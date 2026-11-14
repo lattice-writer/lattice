@@ -315,6 +315,8 @@ impl EditorPanel {
                 .as_ref()
                 .and_then(|views| views.preview.as_ref())
                 .and_then(|preview| preview.focus_handle(cx)),
+            // A bibliography's visual form is no `views.preview`.
+            self.bib_form_focus(cx),
         ];
         handles
             .into_iter()
