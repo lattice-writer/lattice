@@ -138,9 +138,8 @@ pub(super) fn lattice_shape(element: &Element) -> Option<&str> {
 
 /// The wire type of an element, images and embeds included for the listing.
 pub(super) fn wire_type(element: &Element) -> String {
-    match lattice_shape(element) {
-        Some(shape @ ("note" | "highlight")) => return shape.into(),
-        _ => {}
+    if let Some(shape @ ("note" | "highlight")) = lattice_shape(element) {
+        return shape.into();
     }
     match element.ty().as_str() {
         "freedraw" => "draw".into(),
