@@ -124,9 +124,12 @@ pub fn clip_path(
 ) -> Option<Path<Pixels>> {
     let tris: Vec<[[f32; 2]; 3]> = path
         .vertices
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|t| {
-            [&t[0], &t[1], &t[2]].map(|v| [f32::from(v.xy_position.x), f32::from(v.xy_position.y)])
+            t.each_ref()
+                .map(|v| [f32::from(v.xy_position.x), f32::from(v.xy_position.y)])
         })
         .collect();
     // untouched when the whole path is inside `keep` and clear of `hole`
@@ -275,8 +278,8 @@ pub fn transform_image(
         ] {
             let i = ((yy * src.w + xx) * 4) as usize;
             let a = src.px[i + 3] as f64 / 255. * wgt;
-            for k in 0..3 {
-                acc[k] += src.px[i + k] as f64 * a;
+            for (k, sum) in acc.iter_mut().take(3).enumerate() {
+                *sum += src.px[i + k] as f64 * a;
             }
             acc[3] += a;
         }

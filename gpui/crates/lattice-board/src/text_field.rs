@@ -189,7 +189,10 @@ impl Focusable for TextField {
 }
 
 fn prev_word(s: &str, o: usize) -> usize {
-    s[..o].unicode_word_indices().last().map_or(0, |(i, _)| i)
+    s[..o]
+        .unicode_word_indices()
+        .next_back()
+        .map_or(0, |(i, _)| i)
 }
 
 fn next_word(s: &str, o: usize) -> usize {

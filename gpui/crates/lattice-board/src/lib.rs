@@ -10,6 +10,14 @@
 //! serialized scene back when the view says it changed, and keeps the
 //! reader's camera.
 
+// The ported functions keep Excalidraw's signatures and shapes, so each
+// stays traceable to its upstream counterpart.
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::large_enum_variant
+)]
+
 pub mod assets;
 pub mod board;
 pub mod text_field;
@@ -35,7 +43,7 @@ pub mod theme {
 
     thread_local! {
         static DARK: Cell<bool> = const { Cell::new(false) };
-        static UI: RefCell<SharedString> = RefCell::new(SharedString::new_static("Inter"));
+        static UI: RefCell<SharedString> = const { RefCell::new(SharedString::new_static("Inter")) };
         static PALETTE: RefCell<Option<Palette>> = const { RefCell::new(None) };
     }
 

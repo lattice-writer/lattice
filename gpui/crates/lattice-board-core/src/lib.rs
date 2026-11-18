@@ -8,6 +8,14 @@
 //! model, geometry, editing algorithms and history (`board`). The GPUI view
 //! is `lattice-board`.
 
+// The ported functions keep Excalidraw's signatures and shapes, so each
+// stays traceable to its upstream counterpart.
+#![allow(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    clippy::large_enum_variant
+)]
+
 pub mod board;
 mod time;
 pub mod whiteboard;

@@ -56,7 +56,7 @@ pub struct ViewTransform {
 }
 
 impl ViewTransform {
-    fn to_scene(&self, cx: f64, cy: f64) -> Point {
+    fn to_scene(self, cx: f64, cy: f64) -> Point {
         [
             (cx - self.offset_left) / self.zoom - self.scroll_x,
             (cy - self.offset_top) / self.zoom - self.scroll_y,

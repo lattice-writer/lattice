@@ -19,6 +19,10 @@
 //! - Constant-width freedraw uses a perfect-freehand stand-in for
 //!   `@excalidraw/laser-pointer` (see shape.rs); its tests pass with it.
 
+// The ported tests keep Excalidraw's helper signatures, so each stays
+// traceable to its upstream counterpart.
+#![allow(clippy::too_many_arguments)]
+
 mod board {
     use lattice_board_core::board::bounds::*;
     use lattice_board_core::board::collision::*;
