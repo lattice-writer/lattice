@@ -677,7 +677,7 @@ impl Shell {
             self.open_file_pdf(path, window, cx);
             return None;
         }
-        let path = path.canonicalize().unwrap_or(path);
+        let path = dunce::canonicalize(&path).unwrap_or(path);
         // A tldraw board opens as the `.excalidraw` converted beside it, as
         // in the Tauri app (`src/app/tldraw-board.ts`).
         let path = if path
@@ -685,7 +685,7 @@ impl Shell {
             .is_some_and(|extension| extension.eq_ignore_ascii_case("tldr"))
         {
             let root = self.root(cx)?;
-            let root = root.canonicalize().unwrap_or(root);
+            let root = dunce::canonicalize(&root).unwrap_or(root);
             let relative = path
                 .strip_prefix(&root)
                 .ok()?

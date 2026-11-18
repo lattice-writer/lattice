@@ -263,7 +263,7 @@ impl Run {
         for path in [board_path, sheet_path, made] {
             let panel = cx.update(|cx| {
                 self.shell.update(cx, |shell, cx| {
-                    shell.open_editor(&path.canonicalize().unwrap_or(path.clone()), cx)
+                    shell.open_editor(&dunce::canonicalize(&path).unwrap_or(path.clone()), cx)
                 })
             });
             if let Some(panel) = panel {

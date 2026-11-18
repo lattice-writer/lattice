@@ -176,7 +176,7 @@ impl Drop for DeckSession {
 }
 
 fn same_root(a: &Path, b: &Path) -> bool {
-    let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let canonical = |path: &Path| dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     canonical(a) == canonical(b)
 }
 

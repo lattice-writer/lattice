@@ -163,7 +163,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Option<Option<Entity<crate::editor_panel::EditorPanel>>> {
         let root = self.root(cx)?;
-        let canonical_root = root.canonicalize().unwrap_or_else(|_| root.clone());
+        let canonical_root = dunce::canonicalize(&root).unwrap_or_else(|_| root.clone());
         let relative = path
             .strip_prefix(&canonical_root)
             .or_else(|_| path.strip_prefix(&root))

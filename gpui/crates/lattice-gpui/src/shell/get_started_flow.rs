@@ -235,7 +235,7 @@ impl Shell {
     pub(crate) fn manuscript_panel(&self, root: &Path, cx: &gpui::App) -> Option<String> {
         // As `open_path` keys it: by the file's canonical path.
         let path = root.join(SAMPLE_MANUSCRIPT);
-        let path = path.canonicalize().unwrap_or(path);
+        let path = dunce::canonicalize(&path).unwrap_or(path);
         let key = super::views::document_key(root, &path);
         let view = self.view_of_document(&key, cx)?;
         self.shown_panel(&view, cx)

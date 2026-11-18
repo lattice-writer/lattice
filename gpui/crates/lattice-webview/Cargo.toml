@@ -8,6 +8,10 @@ license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+# Canonical paths without the verbatim `\\?\` prefix std's canonicalize gives
+# on Windows, which no path the app writes or matches carries (the tree, the
+# clipboard, SyncTeX, project-relative paths).
+dunce = "1.0"
 futures.workspace = true
 # The bridge token each webview's page proves it is the main frame with.
 getrandom = "0.3"

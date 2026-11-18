@@ -22,9 +22,7 @@ pub struct FileScope {
 
 impl FileScope {
     pub fn new(root: impl AsRef<Path>) -> Result<Self> {
-        let root = root
-            .as_ref()
-            .canonicalize()
+        let root = dunce::canonicalize(root.as_ref())
             .with_context(|| format!("project root {}", root.as_ref().display()))?;
         Ok(Self { root })
     }
@@ -55,13 +53,14 @@ impl FileScope {
         // Follow symlinks: the target, or for a new file its folder, must
         // still be under the root.
         let checked = if joined.exists() {
-            joined.canonicalize()?
+            dunce::canonicalize(&joined)?
         } else {
-            let parent = joined
-                .parent()
-                .ok_or_else(|| anyhow!("{relative} has no folder"))?
-                .canonicalize()
-                .with_context(|| format!("the folder of {relative}"))?;
+            let parent = dunce::canonicalize(
+                joined
+                    .parent()
+                    .ok_or_else(|| anyhow!("{relative} has no folder"))?,
+            )
+            .with_context(|| format!("the folder of {relative}"))?;
             parent.join(joined.file_name().unwrap_or_default())
         };
         if !checked.starts_with(&self.root) {

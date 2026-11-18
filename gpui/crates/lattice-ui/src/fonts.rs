@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn a_complete_copy_embeds_every_face_and_the_license() {
         let download = Download::new("complete", build_script::required_files());
-        let root = fs::canonicalize(&download.0).unwrap();
+        let root = dunce::canonicalize(&download.0).unwrap();
         for required in [false, true] {
             let embedded = build_script::plan(Some(&download.0), required)
                 .unwrap()

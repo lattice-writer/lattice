@@ -34,7 +34,7 @@ impl Run {
             .chain((1..=SHELF).map(|n| format!("a-long-chapter-name-{n:02}.md")))
             .collect();
         for name in &names {
-            let Ok(path) = root.join(name).canonicalize() else {
+            let Ok(path) = dunce::canonicalize(root.join(name)) else {
                 continue;
             };
             let editor = cx.update(|cx| self.shell.update(cx, |shell, cx| shell.open_editor(&path, cx)));
@@ -168,7 +168,7 @@ impl Run {
 
         // Saved and closed, then a preview again, an edited document is kept
         // by its next edit, and the next quick look leaves it.
-        let gamma_path = root.join("gamma.md").canonicalize()?;
+        let gamma_path = dunce::canonicalize(root.join("gamma.md"))?;
         let editor = cx
             .update(|cx| self.shell.update(cx, |shell, cx| shell.open_editor(&gamma_path, cx)))
             .ok_or_else(|| anyhow::anyhow!("gamma.md has no editor"))?;

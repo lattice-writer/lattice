@@ -163,7 +163,7 @@ impl Run {
         // The tutorial, only in the scratch HOME the e2e script gives the
         // run (its Documents folder is where the sample is made).
         let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-        let canonical = |path: &Path| path.canonicalize().unwrap_or(path.to_path_buf());
+        let canonical = |path: &Path| dunce::canonicalize(path).unwrap_or(path.to_path_buf());
         let scratch = home
             .as_deref()
             .and_then(Path::parent)

@@ -42,7 +42,7 @@ impl Run {
         std::fs::create_dir_all(&papers)?;
         let elsewhere = papers.join(PROJECT_NAME);
         std::fs::rename(clone_root, &elsewhere)?;
-        let elsewhere = elsewhere.canonicalize()?;
+        let elsewhere = dunce::canonicalize(&elsewhere)?;
         // Before: the folder sits where only the Tauri app's list would
         // name it, and without reading that list the row offers a download,
         // as this app's picker did before it read the list.

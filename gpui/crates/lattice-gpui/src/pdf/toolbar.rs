@@ -743,8 +743,10 @@ impl PdfView {
 /// Copy the shown PDF to `destination`. Picking the file's own path leaves it
 /// as it is: `fs::copy` truncates the destination before reading the source.
 fn copy_pdf(source: &std::path::Path, destination: &std::path::Path) -> std::io::Result<()> {
-    if let (Ok(from), Ok(to)) = (source.canonicalize(), destination.canonicalize())
-        && from == to
+    if let (Ok(from), Ok(to)) = (
+        dunce::canonicalize(source),
+        dunce::canonicalize(destination),
+    ) && from == to
     {
         return Ok(());
     }

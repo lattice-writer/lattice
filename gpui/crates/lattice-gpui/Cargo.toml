@@ -15,6 +15,10 @@ offscreen-shots = ["gpui/test-support", "gpui_platform/test-support"]
 
 [dependencies]
 anyhow.workspace = true
+# Canonical paths without the verbatim `\\?\` prefix std's canonicalize gives
+# on Windows, which no path the app writes or matches carries (the tree, the
+# clipboard, SyncTeX, project-relative paths).
+dunce = "1.0"
 # A terminal's exit status, from Zed's terminal (terminal/launch.rs).
 async-channel = "2.5"
 # The history timeline's dates in the local time zone (history/time.rs), and

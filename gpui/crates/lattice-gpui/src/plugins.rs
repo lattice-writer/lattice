@@ -83,21 +83,22 @@ impl SecretStore for MemorySecrets {
 /// libraries from as the runtime's reads (the core's own tests do the same).
 /// A packaged app always has the bundled Node and never gets here.
 fn development_node() -> Option<(PathBuf, Vec<PathBuf>)> {
-    let found = std::env::var_os("LATTICE_PLUGIN_NODE")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::split_paths(&std::env::var_os("PATH")?)
-                .map(|dir| dir.join("node"))
-                .find(|path| path.is_file())
-        })
-        .or_else(|| {
-            ["/opt/homebrew/bin/node", "/usr/local/bin/node"]
-                .into_iter()
-                .map(PathBuf::from)
-                .find(|path| path.is_file())
-        })?
-        .canonicalize()
-        .ok()?;
+    let found = dunce::canonicalize(
+        std::env::var_os("LATTICE_PLUGIN_NODE")
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::split_paths(&std::env::var_os("PATH")?)
+                    .map(|dir| dir.join("node"))
+                    .find(|path| path.is_file())
+            })
+            .or_else(|| {
+                ["/opt/homebrew/bin/node", "/usr/local/bin/node"]
+                    .into_iter()
+                    .map(PathBuf::from)
+                    .find(|path| path.is_file())
+            })?,
+    )
+    .ok()?;
     let prefix = found.parent()?.parent()?.to_path_buf();
     let reads = [
         prefix,

@@ -260,7 +260,7 @@ impl EditorPanel {
                 this.update(cx, |this, cx| this.announce_vanished(cx)).ok();
                 return;
             };
-            let destination = destination.canonicalize().unwrap_or(destination);
+            let destination = dunce::canonicalize(&destination).unwrap_or(destination);
             let inside = crate::project::relative_path(&root, &destination);
             let written = cx
                 .background_spawn({

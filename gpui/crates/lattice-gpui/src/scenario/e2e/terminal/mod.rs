@@ -108,7 +108,7 @@ impl Run {
 
         // Native keys reach the shell, which runs in the project folder.
         self.type_text(cx, "pwd\n").await?;
-        let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        let canonical = dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
         let in_root = self
             .wait_for(cx, Duration::from_secs(8), |shell, cx| {
                 let text = terminal_text(shell, cx);

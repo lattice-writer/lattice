@@ -115,7 +115,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         if let Some(root) = self.root(cx) {
-            let path = path.clone().canonicalize().unwrap_or(path.clone());
+            let path = dunce::canonicalize(path.clone()).unwrap_or(path.clone());
             self.tabs.preview_key = Some(super::views::document_key(&root, &path));
         }
         self.open_path(path, line, window, cx);
@@ -131,7 +131,7 @@ impl Shell {
     ) {
         self.open_path(path.clone(), None, window, cx);
         if let Some(root) = self.root(cx) {
-            let path = path.canonicalize().unwrap_or(path);
+            let path = dunce::canonicalize(&path).unwrap_or(path);
             self.keep_document(&super::views::document_key(&root, &path), cx);
         }
     }

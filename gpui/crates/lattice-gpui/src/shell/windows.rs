@@ -335,7 +335,7 @@ pub(crate) fn window_showing_except(
     except: Option<WindowId>,
     cx: &App,
 ) -> Option<AnyWindowHandle> {
-    let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let canonical = dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     cx.windows().into_iter().find(|handle| {
         Some(handle.window_id()) != except
             && root_of(*handle, cx).is_some_and(|shown| shown == root || shown == canonical)

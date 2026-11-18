@@ -10,6 +10,10 @@ license.workspace = true
 # The interface languages (English, Simplified Chinese).
 lattice-i18n.workspace = true
 anyhow.workspace = true
+# Canonical paths without the verbatim `\\?\` prefix std's canonicalize gives
+# on Windows, which no path the app writes or matches carries (the tree, the
+# clipboard, SyncTeX, project-relative paths).
+dunce = "1.0"
 gpui.workspace = true
 gpui-kit.workspace = true
 log.workspace = true

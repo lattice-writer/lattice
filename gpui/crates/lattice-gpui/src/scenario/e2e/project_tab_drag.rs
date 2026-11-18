@@ -58,7 +58,7 @@ impl Run {
         let other = std::env::temp_dir().join(format!("lattice-gpui-tab-drag-{}", std::process::id()));
         std::fs::create_dir_all(&other)?;
         std::fs::write(other.join("main.tex"), "\\documentclass{article}\n\\begin{document}\nOther.\n\\end{document}\n")?;
-        let other = other.canonicalize()?;
+        let other = dunce::canonicalize(&other)?;
         self.with_window(cx, {
             let other = other.clone();
             move |shell, window, cx| shell.update(cx, |shell, cx| shell.open_project(other, window, cx))
@@ -234,7 +234,7 @@ impl Run {
         self.pause(cx, Duration::from_millis(800)).await;
         let closed = cx.update(|cx| !cx.windows().iter().any(|open| open.window_id() == handle.window_id()));
         let order = self.project_order(cx);
-        let canonical = main.canonicalize().unwrap_or(main.clone());
+        let canonical = dunce::canonicalize(&main).unwrap_or(main.clone());
         let here_editor = cx.update(|cx| self.shell.update(cx, |shell, cx| shell.open_editor(&canonical, cx)));
         let caret_here = here_editor.map(|editor| cx.update(|cx| editor.read(cx).text_and_caret(cx).1));
         steps.check(

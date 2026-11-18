@@ -24,7 +24,7 @@ impl Run {
         std::fs::create_dir_all(root.join("appendix"))?;
         std::fs::write(root.join("appendix/intro.tex"), "\\section{Appendix}\n")?;
         let result = self.same_name_tabs_steps(cx, steps, root).await;
-        if let Ok(path) = root.join("appendix/intro.tex").canonicalize() {
+        if let Ok(path) = dunce::canonicalize(root.join("appendix/intro.tex")) {
             cx.update(|cx| {
                 self.shell.update(cx, |shell, cx| {
                     let views: Vec<String> = shell.view_of_document("appendix/intro.tex", cx).into_iter().collect();

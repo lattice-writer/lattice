@@ -77,7 +77,7 @@ impl Presentation {
 
     /// The deck session `label` shows `root`.
     pub fn shows(&self, label: &str, root: &Path) {
-        let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+        let root = dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
         if let Ok(mut shown) = self.shown.lock() {
             shown.insert(label.to_string(), root);
         }

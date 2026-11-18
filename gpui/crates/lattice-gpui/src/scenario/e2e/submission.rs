@@ -65,7 +65,7 @@ impl Run {
         std::fs::write(other.join("main.tex"), "\\documentclass{article}\n")?;
         // The project's root is the folder's canonical path (/private/var
         // for /var on macOS).
-        let other_root = other.canonicalize()?;
+        let other_root = dunce::canonicalize(&other)?;
         // Opening the project in the second window builds it, and a switch
         // while a build runs asks first ("Switch away from …?", the
         // shells' `ask_before_leaving`). That question is the app's one

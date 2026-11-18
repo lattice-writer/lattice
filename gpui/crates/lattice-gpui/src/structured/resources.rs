@@ -17,9 +17,7 @@ use std::path::{Path, PathBuf};
 
 /// The folder of the running binary.
 fn exe_dir() -> Option<PathBuf> {
-    std::env::current_exe()
-        .ok()?
-        .canonicalize()
+    dunce::canonicalize(std::env::current_exe().ok()?)
         .ok()?
         .parent()
         .map(Path::to_path_buf)
