@@ -475,7 +475,7 @@ pub(super) fn validate_paper_bundle(
     if manifest.schema_version != ASSET_MANIFEST_SCHEMA_VERSION {
         return Err("Unsupported paper asset manifest version.".to_string());
     }
-    let canonical_directory = fs::canonicalize(directory).map_err(err)?;
+    let canonical_directory = dunce::canonicalize(directory).map_err(err)?;
     for asset in manifest.assets {
         let relative = Path::new(&asset.path);
         if !is_bundle_asset_path(relative) {
@@ -487,7 +487,7 @@ pub(super) fn validate_paper_bundle(
         ) {
             return Err(format!("Unsupported paper asset type: {}", asset.mime_type));
         }
-        let canonical_path = fs::canonicalize(directory.join(relative))
+        let canonical_path = dunce::canonicalize(directory.join(relative))
             .map_err(|_| format!("Paper asset is missing: {}", asset.path))?;
         if !canonical_path.starts_with(&canonical_directory) || !canonical_path.is_file() {
             return Err(format!("Unsafe paper asset path: {}", asset.path));

@@ -11,7 +11,7 @@ fn link_folder(root: &Path, host: &str, project_id: &str) {
 }
 
 fn canonical(path: &Path) -> String {
-    path.canonicalize().unwrap().to_string_lossy().into_owned()
+    dunce::canonicalize(path).unwrap().to_string_lossy().into_owned()
 }
 
 /// The captain's case: a folder outside the download folder ("Native VLM",
@@ -83,7 +83,7 @@ fn deleted_unlinked_and_other_host_folders_do_not_answer() {
     fs::remove_dir_all(&*deleted).unwrap();
     assert!(local_copies(&config, &[]).is_empty());
     // Only the folder linked elsewhere is still remembered.
-    assert_eq!(read_index(&config).folders, vec![other_host.canonicalize().unwrap()]);
+    assert_eq!(read_index(&config).folders, vec![dunce::canonicalize(&other_host).unwrap()]);
 }
 
 /// Reopening a copy found here records the role the dashboard reports now —
@@ -140,7 +140,7 @@ fn folders_remembered_at_once_are_all_kept() {
     let mut remembered = read_index(&config).folders;
     remembered.sort();
     let mut expected: Vec<PathBuf> =
-        folders.iter().map(|folder| folder.canonicalize().unwrap()).collect();
+        folders.iter().map(|folder| dunce::canonicalize(folder).unwrap()).collect();
     expected.sort();
     assert_eq!(remembered, expected);
 }
@@ -184,12 +184,12 @@ fn another_apps_remembered_folders_are_read_without_rewriting_its_list() {
     link_folder(&gone, host, "proj-2");
     remember_local_copy(&theirs, &gone);
     remember_local_copy(&theirs, &kept);
-    let gone_path = gone.canonicalize().unwrap();
+    let gone_path = dunce::canonicalize(&gone).unwrap();
     drop(gone);
     let before = fs::read_to_string(index_path(&theirs)).unwrap();
 
     let remembered = remembered_local_copies(&theirs);
-    assert_eq!(remembered, vec![kept.canonicalize().unwrap(), gone_path]);
+    assert_eq!(remembered, vec![dunce::canonicalize(&kept).unwrap(), gone_path]);
     let copies = local_copies(&ours, &remembered);
     assert_eq!(copies.get("proj-1").map(|copy| copy.path.clone()), Some(canonical(&kept)));
     assert!(!copies.contains_key("proj-2"));

@@ -133,9 +133,9 @@ fn read_allowed_tail(root: &Path, path: &Path) -> Result<(String, bool), String>
         return Err("refused non-regular or symlinked log file".to_string());
     }
     let canonical_root =
-        root.canonicalize().map_err(|error| format!("log root unavailable: {error}"))?;
+        dunce::canonicalize(root).map_err(|error| format!("log root unavailable: {error}"))?;
     let canonical_path =
-        path.canonicalize().map_err(|error| format!("log unavailable: {error}"))?;
+        dunce::canonicalize(path).map_err(|error| format!("log unavailable: {error}"))?;
     if !canonical_path.starts_with(&canonical_root) {
         return Err("refused log path outside its allowed root".to_string());
     }

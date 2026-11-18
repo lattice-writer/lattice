@@ -57,7 +57,7 @@ fn resolve_project_path(root: &Path, relative: &str, mode: Resolve) -> Result<Pa
     if !stays_inside(relative_path) {
         return Err(OUTSIDE_PROJECT.to_string());
     }
-    let mut cursor = root.canonicalize().map_err(err)?;
+    let mut cursor = dunce::canonicalize(root).map_err(err)?;
     let components = relative_path.components().collect::<Vec<_>>();
     #[cfg(windows)]
     if components.iter().any(|part| matches!(part, Component::Normal(name) if !crate::platform_windows::valid_name(name))) {

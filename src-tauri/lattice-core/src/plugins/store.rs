@@ -116,8 +116,8 @@ impl Store {
 
     /// Install (or re-read) the plugin in `folder`, disabled until enabled.
     pub(crate) fn install_folder(&self, folder: &Path) -> Result<Record, String> {
-        let dir =
-            folder.canonicalize().map_err(|e| format!("Cannot open the plugin folder: {e}"))?;
+        let dir = dunce::canonicalize(folder)
+            .map_err(|e| format!("Cannot open the plugin folder: {e}"))?;
         let manifest = manifest::read(&dir)?;
         self.update(|plugins| {
             if let Some(existing) = plugins.iter().find(|r| r.id == manifest.id) {
@@ -165,7 +165,7 @@ impl Store {
             std::fs::create_dir_all(dir.parent().expect("has parent"))
                 .map_err(|e| e.to_string())?;
             std::fs::rename(&package, &dir).map_err(|e| e.to_string())?;
-            let dir = dir.canonicalize().map_err(|e| e.to_string())?;
+            let dir = dunce::canonicalize(&dir).map_err(|e| e.to_string())?;
             let source = Source::Url { url: url.to_string(), sha256: expected.clone() };
             self.update(|plugins| Ok(upsert(plugins, manifest, source, dir)))
         })();

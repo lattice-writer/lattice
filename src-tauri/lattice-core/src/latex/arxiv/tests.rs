@@ -27,7 +27,7 @@ fn built_project(label: &str) -> Fixture {
     ] {
         fixture.write(path, contents);
     }
-    let root = fixture.root.canonicalize().unwrap();
+    let root = dunce::canonicalize(&fixture.root).unwrap();
     let recorder = format!(
         "PWD {root}\nINPUT /usr/local/texlive/2025/texmf-dist/tex/latex/base/article.cls\nINPUT main.tex\nOUTPUT main.log\nINPUT ./main.aux\nOUTPUT main.aux\nINPUT sections/intro.tex\nINPUT {root}/figures/plot.pdf\nINPUT neurips.sty\nINPUT main.bbl\nINPUT .research/notes.md\nINPUT figures/deleted.pdf\nOUTPUT main.pdf\n",
         root = crate::host_paths::tex_path(&root)
@@ -82,7 +82,7 @@ fn the_pack_is_what_the_build_read_inside_the_project_and_never_app_state() {
 #[test]
 fn files_the_source_names_in_another_case_are_listed() {
     let fixture = built_project("arxiv-case");
-    let root = fixture.root.canonicalize().unwrap();
+    let root = dunce::canonicalize(&fixture.root).unwrap();
     if !root.join("SECTIONS/INTRO.TEX").is_file() {
         return; // A case-sensitive disk: TeX could not have read these.
     }
@@ -289,7 +289,7 @@ fn the_pack_builds_alone_without_bibtex() {
         "\\begin{thebibliography}{1}\n\\bibitem{a} A.\n\\end{thebibliography}\n",
     );
     project::open(&fixture.root).unwrap();
-    let root = fixture.root.canonicalize().unwrap();
+    let root = dunce::canonicalize(&fixture.root).unwrap();
     fixture.write(
         "main.fls",
         format!("PWD {}\nINPUT main.tex\nINPUT body.tex\nINPUT main.bbl\n", root.display()),
@@ -337,7 +337,7 @@ fn a_hidden_folder_builds_bbl_ships_beside_the_document() {
     ] {
         fixture.write(path, contents);
     }
-    let root = fixture.root.canonicalize().unwrap();
+    let root = dunce::canonicalize(&fixture.root).unwrap();
     let (paper, hidden) = (root.join("paper"), root.join(".research/build/paper"));
     let tex = |path: &Path| crate::host_paths::tex_path(path);
     let recorder = format!(

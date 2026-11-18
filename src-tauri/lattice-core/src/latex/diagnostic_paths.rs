@@ -20,7 +20,7 @@ use std::path::{Component, Path};
 /// `.bib` entry it was made from, the file the writer can fix.
 pub(super) fn locate_in_project(root: &Path, document: &str, diagnostics: &mut [Diagnostic]) {
     let folder = Path::new(document).parent().unwrap_or(Path::new(""));
-    let canonical = root.canonicalize().ok();
+    let canonical = dunce::canonicalize(root).ok();
     for diagnostic in diagnostics {
         let Some(file) = diagnostic.file.as_deref().and_then(|file| {
             project_path(folder, file).or_else(|| inside(canonical.as_deref()?, file))
@@ -142,7 +142,7 @@ mod tests {
         );
         root.write("paper/main.tex", "\\bibliography{refs}\n");
         let root = &fixture.root;
-        let bbl = root.canonicalize().unwrap().join(".research/build/paper/main.bbl");
+        let bbl = dunce::canonicalize(root).unwrap().join(".research/build/paper/main.bbl");
         assert_eq!(
             located(root, "paper/main.tex", bbl.to_str().unwrap(), 5),
             (Some("paper/refs.bib".into()), Some(1))

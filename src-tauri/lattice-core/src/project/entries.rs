@@ -393,7 +393,7 @@ mod tests {
     #[test]
     fn code_and_configuration_sources_can_be_created_imported_and_searched() {
         let fixture = Fixture::project("code-config-sources");
-        let canonical_root = fixture.root.canonicalize().unwrap();
+        let canonical_root = dunce::canonicalize(&fixture.root).unwrap();
         let root = &canonical_root;
         for extension in [
             "rs", "go", "c", "cc", "cpp", "h", "hpp", "java", "rb", "pl", "r", "sh", "bash", "zsh",
@@ -421,7 +421,7 @@ mod tests {
     #[test]
     fn python_sources_can_be_created_imported_read_and_searched() {
         let fixture = Fixture::project("python-sources");
-        let canonical_root = fixture.root.canonicalize().unwrap();
+        let canonical_root = dunce::canonicalize(&fixture.root).unwrap();
         let root = &canonical_root;
         let created = create_entry(root, "scripts/plot.py", "file").unwrap();
         assert_eq!(created, "scripts/plot.py");

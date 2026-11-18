@@ -41,7 +41,7 @@ const EXPORT_EXCLUDED_SUFFIXES: &[&str] = &[
 
 /// Export the project as a ZIP suitable for Overleaf / arXiv source packs.
 pub fn export_project_zip(root: &Path, zip_path: &Path) -> Result<(), String> {
-    let root = root.canonicalize().map_err(err)?;
+    let root = dunce::canonicalize(root).map_err(err)?;
     if !root.is_dir() {
         return Err("Open a project before exporting.".to_string());
     }
@@ -193,7 +193,7 @@ pub fn import_project_zip(zip_path: &Path, parent: &Path) -> Result<ProjectSnaps
     if !zip_path.is_file() {
         return Err("Choose a ZIP file to import.".to_string());
     }
-    let parent = parent.canonicalize().map_err(err)?;
+    let parent = dunce::canonicalize(parent).map_err(err)?;
     if !parent.is_dir() {
         return Err("Choose a folder to extract the project into.".to_string());
     }
@@ -453,7 +453,7 @@ mod tests {
         let snapshot = import_project_zip(&zip_path, &parent.root).unwrap();
         // The single `paper/` folder is opened as the project.
         let project = PathBuf::from(&snapshot.root);
-        assert_eq!(project, parent.root.canonicalize().unwrap().join("My-Paper/paper"));
+        assert_eq!(project, dunce::canonicalize(&parent.root).unwrap().join("My-Paper/paper"));
         let main = fs::read_to_string(project.join("main.tex")).unwrap();
         assert_eq!(main, "\\documentclass{article}\n");
         let script = fs::metadata(project.join("build.sh")).unwrap();

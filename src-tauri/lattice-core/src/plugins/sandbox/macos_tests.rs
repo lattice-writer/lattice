@@ -19,7 +19,7 @@ fn fixture() -> Fixture {
     root.write("plugin/readme.txt", "inside");
     root.write("outside/secret.txt", "secret");
     // Paths as the host hands them to a plugin: resolved (/private/var/…).
-    let real = root.canonicalize().unwrap();
+    let real = dunce::canonicalize(&root).unwrap();
     let (plugin, data, outside) =
         (real.join("plugin"), real.join("data"), real.join("outside/secret.txt"));
     Fixture { plugin, data, outside, _root: root }

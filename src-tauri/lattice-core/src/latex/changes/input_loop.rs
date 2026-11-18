@@ -53,7 +53,7 @@ pub(super) fn flattened(folder: &Path, document: &str) -> Vec<String> {
     let (mut seen, mut files, mut pending) =
         (HashSet::new(), Vec::new(), vec![Read { file, base }]);
     while let Some(read) = pending.pop() {
-        let identity = fs::canonicalize(&read.file).unwrap_or_else(|_| read.file.clone());
+        let identity = dunce::canonicalize(&read.file).unwrap_or_else(|_| read.file.clone());
         let Ok(text) = fs::read(&read.file) else { continue };
         if !seen.insert(identity) {
             continue;
@@ -78,7 +78,7 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn visit(&mut self, read: Read) -> Option<Vec<String>> {
-        let identity = fs::canonicalize(&read.file).unwrap_or_else(|_| read.file.clone());
+        let identity = dunce::canonicalize(&read.file).unwrap_or_else(|_| read.file.clone());
         if let Some(at) = self.stack.iter().position(|(seen, _)| *seen == identity) {
             let mut chain: Vec<String> =
                 self.stack.iter().map(|(_, file)| self.shown(file)).collect();

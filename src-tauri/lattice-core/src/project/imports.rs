@@ -35,7 +35,7 @@ fn drop_target(
     root: &Path, target_directory: &str, not_folder: &str,
 ) -> Result<(PathBuf, PathBuf), String> {
     let target = drop_folder(root, target_directory)?;
-    let canonical_root = root.canonicalize().map_err(err)?;
+    let canonical_root = dunce::canonicalize(root).map_err(err)?;
     let target = target.unwrap_or_else(|| canonical_root.clone());
     if target.exists() && !target.is_dir() {
         return Err(not_folder.to_string());
@@ -81,7 +81,7 @@ pub fn import_image_bytes(
     }
     let destination = available_path(&target, name, true, &BTreeSet::new());
     fs::write(&destination, bytes).map_err(err)?;
-    relative_to(&root.canonicalize().map_err(err)?, &destination)
+    relative_to(&dunce::canonicalize(root).map_err(err)?, &destination)
 }
 
 pub fn import_assets(
@@ -172,7 +172,7 @@ pub fn import_sources(
         return Err("Choose an existing project folder.".to_string());
     }
 
-    let canonical_root = root.canonicalize().map_err(err)?;
+    let canonical_root = dunce::canonicalize(root).map_err(err)?;
     let mut imported = Vec::with_capacity(sources.len());
     let mut edits = Vec::new();
     let mut reserved = BTreeSet::new();
@@ -185,7 +185,7 @@ pub fn import_sources(
         if requested_source.metadata().map_err(err)?.len() > 10 * 1024 * 1024 {
             return Err(format!("{name} is larger than the 10 MB source-file limit."));
         }
-        let canonical_source = requested_source.canonicalize().map_err(err)?;
+        let canonical_source = dunce::canonicalize(requested_source).map_err(err)?;
         if let Ok(relative) = canonical_source.strip_prefix(&canonical_root) {
             let relative = relative.to_string_lossy().replace('\\', "/");
             validate_user_entry(&relative)?;
@@ -384,7 +384,8 @@ pub fn import_files(
         for source in sources {
             let requested = Path::new(source);
             let registers_in_place = !copy_existing
-                && requested.canonicalize().is_ok_and(|path| path.starts_with(&canonical_root));
+                && dunce::canonicalize(requested)
+                    .is_ok_and(|path| path.starts_with(&canonical_root));
             let name = file_name(requested, "An imported file")?;
             if !registers_in_place && target.join(name).exists() {
                 conflicts.push(name.to_string());
@@ -415,7 +416,7 @@ pub fn import_files(
         if !file_type.is_file() && !file_type.is_dir() {
             return Err(format!("{name} is not a regular file or folder Lattice can import."));
         }
-        let canonical_source = requested.canonicalize().map_err(err)?;
+        let canonical_source = dunce::canonicalize(requested).map_err(err)?;
         if copy_existing && file_type.is_dir() && target.starts_with(&canonical_source) {
             return Err("A folder cannot be copied inside itself.".to_string());
         }

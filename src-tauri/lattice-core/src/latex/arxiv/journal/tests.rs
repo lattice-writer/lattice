@@ -170,19 +170,19 @@ fn finds_only_entry_files_and_never_hidden_ones() {
     fixture.write("figures/s.tex", "% editable-figure source: s.reactio\nx\n");
     fixture.write("figures/plain.tex", "% just a file\n");
     fixture.write(".research/x.tex", "% editable-figure source: x.reactio\n");
-    let root = fixture.root.canonicalize().unwrap();
+    let root = dunce::canonicalize(&fixture.root).unwrap();
     assert_eq!(entry_files(&root).into_keys().collect::<Vec<_>>(), ["figures/s.tex"]);
 }
 
 #[test]
 fn writes_only_into_its_own_folder_outside_the_project() {
     let fixture = Fixture::empty("journal-folder");
-    let root = fixture.root.canonicalize().unwrap();
+    let root = dunce::canonicalize(&fixture.root).unwrap();
     assert!(output_folder(&root, &root).is_err());
     fs::create_dir_all(root.join("sub")).unwrap();
     assert!(output_folder(&root, &root.join("sub/..")).is_err(), "a parent is compared as it is");
     let parent = Fixture::empty("journal-parent");
-    let parent_root = parent.root.canonicalize().unwrap();
+    let parent_root = dunce::canonicalize(&parent.root).unwrap();
     let name = format!("{}-journal", root.file_name().unwrap().to_string_lossy());
     fs::create_dir_all(parent_root.join(&name)).unwrap();
     fs::write(parent_root.join(&name).join("mine.txt"), "keep").unwrap();

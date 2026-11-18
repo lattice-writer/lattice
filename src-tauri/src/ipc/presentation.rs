@@ -19,7 +19,7 @@ pub async fn presentation_ensure_ready(
         // canonicalizing again keeps a spelling difference from making a
         // live lease look stale.
         let shows = |window: &str| {
-            state.root_for(window).ok().flatten().and_then(|root| fs::canonicalize(root).ok())
+            state.root_for(window).ok().flatten().and_then(|root| dunce::canonicalize(root).ok())
         };
         runtime.ensure(&project_root, owner, &shows)
     })
