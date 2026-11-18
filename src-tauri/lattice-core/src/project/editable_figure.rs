@@ -303,7 +303,7 @@ pub fn import_editable_figure(
     let stem =
         Path::new(entry).file_stem().and_then(|stem| stem.to_str()).unwrap_or("figure").to_string();
     let names: Vec<&str> = named.iter().map(|(name, _)| name.as_str()).collect();
-    let canonical_root = dunce::canonicalize(&root).map_err(err)?;
+    let canonical_root = dunce::canonicalize(root).map_err(err)?;
     let directory = relative_to(&canonical_root, &dunce::canonicalize(&target).map_err(err)?)?;
     for _ in 0..WRITE_ATTEMPTS {
         let (next, renames) = plan_names(root, &target, &names, &stem)?;

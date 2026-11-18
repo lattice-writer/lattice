@@ -326,8 +326,8 @@ pub(crate) fn inside(root: &Path, relative: &str) -> Result<PathBuf, String> {
         return Err(format!("`{relative}` must be a path inside the plugin folder."));
     }
     let root =
-        dunce::canonicalize(&root).map_err(|e| format!("Cannot open the plugin folder: {e}"))?;
-    let resolved = dunce::canonicalize(&root.join(path))
+        dunce::canonicalize(root).map_err(|e| format!("Cannot open the plugin folder: {e}"))?;
+    let resolved = dunce::canonicalize(root.join(path))
         .map_err(|_| format!("The plugin has no file `{relative}`."))?;
     if !resolved.starts_with(&root) || !resolved.is_file() {
         return Err(format!("`{relative}` must be a file inside the plugin folder."));

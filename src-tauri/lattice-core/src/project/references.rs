@@ -272,7 +272,7 @@ fn resolve_graphics_path(root: &Path, source_path: &Path, value: &str) -> Option
         };
         for candidate in candidates {
             let (Ok(canonical), Ok(canonical_root)) =
-                (dunce::canonicalize(&candidate), dunce::canonicalize(&root))
+                (dunce::canonicalize(&candidate), dunce::canonicalize(root))
             else {
                 continue;
             };

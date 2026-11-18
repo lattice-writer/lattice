@@ -116,7 +116,7 @@ impl Store {
 
     /// Install (or re-read) the plugin in `folder`, disabled until enabled.
     pub(crate) fn install_folder(&self, folder: &Path) -> Result<Record, String> {
-        let dir = dunce::canonicalize(&folder)
+        let dir = dunce::canonicalize(folder)
             .map_err(|e| format!("Cannot open the plugin folder: {e}"))?;
         let manifest = manifest::read(&dir)?;
         self.update(|plugins| {

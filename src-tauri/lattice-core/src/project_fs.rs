@@ -52,7 +52,7 @@ pub struct ProjectDir {
 
 impl ProjectDir {
     pub fn open(root: &Path) -> Result<Self, String> {
-        let root = dunce::canonicalize(&root).map_err(err)?;
+        let root = dunce::canonicalize(root).map_err(err)?;
         Ok(Self { root: open_directory(fs::CWD, &root).map_err(err)? })
     }
 

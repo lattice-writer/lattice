@@ -329,7 +329,7 @@ fn stage(root: &Path, options: ArxivOptions) -> Result<Option<Staged>, String> {
 pub(super) fn stage_with(
     root: &Path, options: ArxivOptions, replaced: &BTreeMap<String, String>,
 ) -> Result<Option<Staged>, String> {
-    let root = dunce::canonicalize(&root).map_err(|error| error.to_string())?;
+    let root = dunce::canonicalize(root).map_err(|error| error.to_string())?;
     let manifest = project::read_manifest(&root)?;
     let document = default_root_document(&manifest)?;
     let root_path = project::safe_path(&root, &document.path)?;
@@ -441,7 +441,7 @@ fn recorded_inputs(root: &Path, recorder: &str) -> Recorded {
     let mut spellings = BTreeMap::new();
     for line in recorder.lines() {
         if let Some(path) = line.strip_prefix("PWD ") {
-            cwd = dunce::canonicalize(&Path::new(path)).unwrap_or_else(|_| PathBuf::from(path));
+            cwd = dunce::canonicalize(Path::new(path)).unwrap_or_else(|_| PathBuf::from(path));
         } else if let Some(path) = line.strip_prefix("INPUT ") {
             let Some(file) = project_relative(root, &cwd, path) else { continue };
             let written = relative_parts(root, &normalize(&cwd.join(path)));
@@ -474,7 +474,7 @@ fn recorded_inputs(root: &Path, recorder: &str) -> Recorded {
 /// The project files the root document's last compile wrote, by its
 /// recorder; none before the first one.
 pub(super) fn written_by_build(root: &Path, document: &str) -> Vec<String> {
-    let Ok(root) = dunce::canonicalize(&root) else { return Vec::new() };
+    let Ok(root) = dunce::canonicalize(root) else { return Vec::new() };
     if project::safe_path(&root, document).is_err() {
         return Vec::new();
     }
@@ -483,7 +483,7 @@ pub(super) fn written_by_build(root: &Path, document: &str) -> Vec<String> {
 
 /// The project files a compile wrote, by its recorder (`.fls`) at `recorder`.
 pub(crate) fn written_by_recorder(root: &Path, recorder: &Path) -> Vec<String> {
-    let Ok(root) = dunce::canonicalize(&root) else { return Vec::new() };
+    let Ok(root) = dunce::canonicalize(root) else { return Vec::new() };
     let Ok(recorder) = fs::read_to_string(recorder) else { return Vec::new() };
     recorded_inputs(&root, &recorder).written.into_iter().collect()
 }

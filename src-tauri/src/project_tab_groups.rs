@@ -343,7 +343,7 @@ mod tests {
     fn project(parent: &TempDir, name: &str) -> PathBuf {
         let root = parent.join(name);
         fs::create_dir_all(&root).unwrap();
-        dunce::canonicalize(&root).unwrap()
+        dunce::canonicalize(root).unwrap()
     }
 
     fn group(active: &Path, projects: &[&Path]) -> ProjectTabGroup {

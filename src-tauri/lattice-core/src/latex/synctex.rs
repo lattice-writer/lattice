@@ -48,8 +48,8 @@ pub fn inverse_search_in(
             synctex.as_deref().and_then(|synctex| records::source_at(synctex, page, (x, y)))
         })
         .ok_or_else(|| "No LaTeX source was found for this PDF position.".to_string())?;
-    let canonical_root = dunce::canonicalize(&root).map_err(|error| error.to_string())?;
-    let canonical_input = dunce::canonicalize(&Inputs::new(synctex.as_deref(), &pdf).path(&input))
+    let canonical_root = dunce::canonicalize(root).map_err(|error| error.to_string())?;
+    let canonical_input = dunce::canonicalize(Inputs::new(synctex.as_deref(), &pdf).path(&input))
         .map_err(|error| error.to_string())?;
     let relative = canonical_input
         .strip_prefix(&canonical_root)
@@ -102,7 +102,7 @@ pub fn forward_search_in(
     }
     // `safe_path` resolves beneath the canonical root, so strip that: a root
     // reached through a symlink (macOS's /var and /tmp are) is not its prefix.
-    let canonical_root = dunce::canonicalize(&root).map_err(|error| error.to_string())?;
+    let canonical_root = dunce::canonicalize(root).map_err(|error| error.to_string())?;
     let relative = project::safe_path(root, path)?
         .strip_prefix(&canonical_root)
         .map_err(|_| "Source path is outside this project.".to_string())?
@@ -195,11 +195,11 @@ fn input_names(synctex: &str) -> impl Iterator<Item = &str> {
 /// `..` (`\input{../shared/closing}`) is recorded with the `..` in it, so no
 /// project-relative name finds it.
 fn recorded_name(synctex: &str, pdf: &Path, source: &Path) -> Option<String> {
-    let source = dunce::canonicalize(&source).ok()?;
+    let source = dunce::canonicalize(source).ok()?;
     let inputs = Inputs::new(Some(synctex), pdf);
     input_names(synctex)
         .filter(|name| Path::new(name).file_name() == source.file_name())
-        .find(|name| dunce::canonicalize(&inputs.path(name)).is_ok_and(|name| name == source))
+        .find(|name| dunce::canonicalize(inputs.path(name)).is_ok_and(|name| name == source))
         .map(str::to_string)
 }
 

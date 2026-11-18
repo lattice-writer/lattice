@@ -16,5 +16,5 @@ pub fn convert_tldr_board(root: &Path, relative: &str) -> Result<String, String>
     }
     let beside = board.with_extension(BOARD_EXTENSION);
     let converted = if beside.is_file() { beside } else { convert_tldr_file(&board)? };
-    relative_to(&dunce::canonicalize(&root).map_err(err)?, &converted)
+    relative_to(&dunce::canonicalize(root).map_err(err)?, &converted)
 }

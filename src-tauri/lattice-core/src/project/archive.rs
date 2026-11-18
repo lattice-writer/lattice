@@ -41,7 +41,7 @@ const EXPORT_EXCLUDED_SUFFIXES: &[&str] = &[
 
 /// Export the project as a ZIP suitable for Overleaf / arXiv source packs.
 pub fn export_project_zip(root: &Path, zip_path: &Path) -> Result<(), String> {
-    let root = dunce::canonicalize(&root).map_err(err)?;
+    let root = dunce::canonicalize(root).map_err(err)?;
     if !root.is_dir() {
         return Err("Open a project before exporting.".to_string());
     }
@@ -193,7 +193,7 @@ pub fn import_project_zip(zip_path: &Path, parent: &Path) -> Result<ProjectSnaps
     if !zip_path.is_file() {
         return Err("Choose a ZIP file to import.".to_string());
     }
-    let parent = dunce::canonicalize(&parent).map_err(err)?;
+    let parent = dunce::canonicalize(parent).map_err(err)?;
     if !parent.is_dir() {
         return Err("Choose a folder to extract the project into.".to_string());
     }

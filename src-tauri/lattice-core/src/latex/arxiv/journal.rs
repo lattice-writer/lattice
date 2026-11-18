@@ -79,7 +79,7 @@ pub struct JournalExport {
 pub fn export(
     root: &Path, parent: &Path, options: JournalOptions,
 ) -> Result<JournalExport, String> {
-    let root = dunce::canonicalize(&root).map_err(|error| error.to_string())?;
+    let root = dunce::canonicalize(root).map_err(|error| error.to_string())?;
     let manifest = project::read_manifest(&root)?;
     let document = default_root_document(&manifest)?.path.clone();
     let entries = entry_files(&root);
@@ -293,7 +293,7 @@ fn output_folder(root: &Path, parent: &Path) -> Result<PathBuf, String> {
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| "paper".into());
     // A parent reached through a link, or written with `..`, must not hide that it is inside.
-    let parent = dunce::canonicalize(&parent).map_err(|error| error.to_string())?;
+    let parent = dunce::canonicalize(parent).map_err(|error| error.to_string())?;
     let folder = parent.join(format!("{name}-journal"));
     if folder.starts_with(root) {
         return Err("Choose a folder outside the project for the export.".to_string());

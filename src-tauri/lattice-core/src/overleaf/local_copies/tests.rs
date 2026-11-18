@@ -11,7 +11,7 @@ fn link_folder(root: &Path, host: &str, project_id: &str) {
 }
 
 fn canonical(path: &Path) -> String {
-    dunce::canonicalize(&path).unwrap().to_string_lossy().into_owned()
+    dunce::canonicalize(path).unwrap().to_string_lossy().into_owned()
 }
 
 /// The captain's case: a folder outside the download folder ("Native VLM",
@@ -140,7 +140,7 @@ fn folders_remembered_at_once_are_all_kept() {
     let mut remembered = read_index(&config).folders;
     remembered.sort();
     let mut expected: Vec<PathBuf> =
-        folders.iter().map(|folder| dunce::canonicalize(&folder).unwrap()).collect();
+        folders.iter().map(|folder| dunce::canonicalize(folder).unwrap()).collect();
     expected.sort();
     assert_eq!(remembered, expected);
 }
