@@ -721,8 +721,8 @@ pub fn paste(me: &mut BoardView, plain: bool, window: &mut Window, cx: &mut Cont
             let imgs: Vec<(Vec<u8>, String, Option<String>)> = ix
                 .into_iter()
                 .filter_map(|i| images.get(i))
-                .filter_map(|img| {
-                    Some((
+                .map(|img| {
+                    (
                         img.bytes.clone(),
                         img.format
                             .mime_type()
@@ -732,7 +732,7 @@ pub fn paste(me: &mut BoardView, plain: bool, window: &mut Window, cx: &mut Cont
                             .replace("jpeg", "jpg")
                             .replace("svg+xml", "svg"),
                         None,
-                    ))
+                    )
                 })
                 .collect();
             super::tools::image::insert_images(me, imgs, at, window, cx);
