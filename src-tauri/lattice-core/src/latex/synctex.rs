@@ -48,10 +48,8 @@ pub fn inverse_search_in(
             synctex.as_deref().and_then(|synctex| records::source_at(synctex, page, (x, y)))
         })
         .ok_or_else(|| "No LaTeX source was found for this PDF position.".to_string())?;
-    let canonical_root = root.canonicalize().map_err(|error| error.to_string())?;
-    let canonical_input = Inputs::new(synctex.as_deref(), &pdf)
-        .path(&input)
-        .canonicalize()
+    let canonical_root = dunce::canonicalize(&root).map_err(|error| error.to_string())?;
+    let canonical_input = dunce::canonicalize(&Inputs::new(synctex.as_deref(), &pdf).path(&input))
         .map_err(|error| error.to_string())?;
     let relative = canonical_input
         .strip_prefix(&canonical_root)
@@ -104,7 +102,7 @@ pub fn forward_search_in(
     }
     // `safe_path` resolves beneath the canonical root, so strip that: a root
     // reached through a symlink (macOS's /var and /tmp are) is not its prefix.
-    let canonical_root = root.canonicalize().map_err(|error| error.to_string())?;
+    let canonical_root = dunce::canonicalize(&root).map_err(|error| error.to_string())?;
     let relative = project::safe_path(root, path)?
         .strip_prefix(&canonical_root)
         .map_err(|_| "Source path is outside this project.".to_string())?
@@ -197,11 +195,11 @@ fn input_names(synctex: &str) -> impl Iterator<Item = &str> {
 /// `..` (`\input{../shared/closing}`) is recorded with the `..` in it, so no
 /// project-relative name finds it.
 fn recorded_name(synctex: &str, pdf: &Path, source: &Path) -> Option<String> {
-    let source = source.canonicalize().ok()?;
+    let source = dunce::canonicalize(&source).ok()?;
     let inputs = Inputs::new(Some(synctex), pdf);
     input_names(synctex)
         .filter(|name| Path::new(name).file_name() == source.file_name())
-        .find(|name| inputs.path(name).canonicalize().is_ok_and(|name| name == source))
+        .find(|name| dunce::canonicalize(&inputs.path(name)).is_ok_and(|name| name == source))
         .map(str::to_string)
 }
 
@@ -226,7 +224,7 @@ pub fn body_pages(root: &Path, spans: &[BodySpan]) -> Result<Option<u32>, String
     let spans: Vec<(PathBuf, u32)> = spans
         .iter()
         .filter_map(|span| {
-            let path = project::safe_path(root, &span.path).ok()?.canonicalize().ok()?;
+            let path = dunce::canonicalize(&project::safe_path(root, &span.path).ok()?).ok()?;
             Some((path, span.before.unwrap_or(u32::MAX)))
         })
         .collect();
@@ -237,7 +235,7 @@ pub fn body_pages(root: &Path, spans: &[BodySpan]) -> Result<Option<u32>, String
         if !spans.iter().any(|(path, _)| path.file_name() == input.file_name()) {
             return None;
         }
-        let input = input.canonicalize().ok()?;
+        let input = dunce::canonicalize(&input).ok()?;
         spans.iter().find(|(path, _)| *path == input).map(|(_, before)| *before)
     }))
 }
@@ -262,7 +260,7 @@ pub fn heading_pages(root: &Path, headings: &[SourceLine]) -> Result<Vec<Option<
         .iter()
         .enumerate()
         .filter_map(|(index, heading)| {
-            let path = project::safe_path(root, &heading.path).ok()?.canonicalize().ok()?;
+            let path = dunce::canonicalize(&project::safe_path(root, &heading.path).ok()?).ok()?;
             Some((path, index, heading.line))
         })
         .collect();
@@ -273,7 +271,7 @@ pub fn heading_pages(root: &Path, headings: &[SourceLine]) -> Result<Vec<Option<
         if !headings.iter().any(|(path, ..)| path.file_name() == input.file_name()) {
             return Vec::new();
         }
-        let Ok(input) = input.canonicalize() else { return Vec::new() };
+        let Ok(input) = dunce::canonicalize(&input) else { return Vec::new() };
         headings
             .iter()
             .filter(|(path, ..)| *path == input)

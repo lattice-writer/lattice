@@ -16,7 +16,7 @@ impl ProjectDir {
     pub fn open(root: &Path) -> Result<Self, String> {
         Ok(Self {
             root: Dir::open_ambient_dir(
-                root.canonicalize().map_err(err)?,
+                dunce::canonicalize(&root).map_err(err)?,
                 cap_std::ambient_authority(),
             )
             .map_err(err)?,

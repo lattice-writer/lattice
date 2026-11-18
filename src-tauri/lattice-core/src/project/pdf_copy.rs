@@ -37,7 +37,7 @@ fn copy_checked_version(
     let destination = crate::export::destination(destination, &crate::export::PDF)?;
     let saved_to = Ok(destination.to_string_lossy().to_string());
     // Replace what a link points at, as writing through it did, not the link.
-    let destination = match fs::canonicalize(&destination) {
+    let destination = match dunce::canonicalize(&destination) {
         Ok(resolved) => resolved,
         Err(error) if error.kind() == io::ErrorKind::NotFound => destination,
         Err(error) => return Err(err(error)),

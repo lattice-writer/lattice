@@ -73,7 +73,7 @@ fn write_index(config_dir: &Path, index: &Index) -> Result<(), String> {
 /// so failing to write it must never fail the clone, publish or open that
 /// called this.
 pub fn remember_local_copy(config_dir: &Path, root: &Path) {
-    let Ok(root) = root.canonicalize() else { return };
+    let Ok(root) = dunce::canonicalize(&root) else { return };
     let _lock = lock_index();
     let mut index = read_index(config_dir);
     if index.folders.first() == Some(&root) {
@@ -139,7 +139,7 @@ pub fn local_copies(config_dir: &Path, candidates: &[PathBuf]) -> BTreeMap<Strin
     let mut stale = Vec::new();
     let remembered = index.folders.iter().map(|folder| (folder, true));
     for (folder, from_index) in candidates.iter().map(|folder| (folder, false)).chain(remembered) {
-        let Ok(root) = folder.canonicalize() else {
+        let Ok(root) = dunce::canonicalize(&folder) else {
             if from_index && folder.parent().is_some_and(Path::exists) {
                 stale.push(folder.clone());
             }

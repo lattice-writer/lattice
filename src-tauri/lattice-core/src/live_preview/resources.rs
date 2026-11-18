@@ -75,7 +75,9 @@ pub fn read_image_file(root: &Path, file: &str) -> Result<Vec<u8>, String> {
         return Err(format!("{file} is not an image the live preview draws."));
     }
     let inside = |path: &Path| {
-        let (Ok(path), Ok(root)) = (path.canonicalize(), root.canonicalize()) else { return false };
+        let (Ok(path), Ok(root)) = (dunce::canonicalize(&path), dunce::canonicalize(&root)) else {
+            return false;
+        };
         path.starts_with(root)
     };
     if !inside(&path) {
@@ -88,7 +90,7 @@ pub fn read_image_file(root: &Path, file: &str) -> Result<Vec<u8>, String> {
 /// which must be a PDF in the session's own build folder.
 pub fn read_fallback_pdf(build_dir: &Path, file: &str) -> Result<Vec<u8>, String> {
     let path = build_dir.join(file);
-    let inside = match (path.canonicalize(), build_dir.canonicalize()) {
+    let inside = match (dunce::canonicalize(&path), dunce::canonicalize(&build_dir)) {
         (Ok(path), Ok(build_dir)) => path.starts_with(build_dir),
         _ => false,
     };

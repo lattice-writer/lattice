@@ -65,8 +65,8 @@ fn conpty_executes_in_the_project_resizes_and_obeys_window_ownership() {
     bytes.lock().unwrap().clear();
     let actual = wait_for(&proof, &session, &bytes);
     assert_eq!(
-        std::path::Path::new(actual["folder"].as_str().unwrap()).canonicalize().unwrap(),
-        root.canonicalize().unwrap()
+        dunce::canonicalize(actual["folder"].as_str().unwrap()).unwrap(),
+        dunce::canonicalize(&root).unwrap()
     );
     assert_eq!(actual["cols"], 101);
     assert_eq!(actual["rows"], 33);

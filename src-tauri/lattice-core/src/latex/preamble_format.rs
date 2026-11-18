@@ -288,7 +288,7 @@ fn verdict(
 /// Where this project's format lives, in Lattice's cache rather than the
 /// project, which may be synced to Overleaf or committed.
 fn directory(root: &Path) -> Option<PathBuf> {
-    let root = root.canonicalize().ok()?;
+    let root = dunce::canonicalize(&root).ok()?;
     let name = sha256_hex(root.as_os_str().as_encoded_bytes());
     Some(formats_directory().join(&name[..16]))
 }
@@ -326,7 +326,8 @@ pub(super) fn prepare(
     if !eligible(root, manifest, document_path) {
         return Prepared::Plain;
     }
-    let (Ok(project), Ok(root_document)) = (root.canonicalize(), root_document.canonicalize())
+    let (Ok(project), Ok(root_document)) =
+        (dunce::canonicalize(&root), dunce::canonicalize(&root_document))
     else {
         return Prepared::Plain;
     };
@@ -540,7 +541,7 @@ mod tests {
     /// Prepare the format of the project at `root`, kept in its own folder,
     /// and whether that made it anew.
     fn prepare_here(root: &Path) -> (Option<PreambleFormat>, bool) {
-        let project = root.canonicalize().unwrap();
+        let project = dunce::canonicalize(&root).unwrap();
         let (main, steps) = (project.join("main.tex"), BuildSteps::silent());
         let active = ActiveBuild::default();
         let prepared =

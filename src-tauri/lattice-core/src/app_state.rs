@@ -108,7 +108,7 @@ impl AppState {
         if let Some(root) = std::env::var_os("LATTICE_PROJECT")
             .map(PathBuf::from)
             .filter(|path| path.is_dir())
-            .and_then(|path| path.canonicalize().ok())
+            .and_then(|path| dunce::canonicalize(&path).ok())
         {
             roots.insert(MAIN_WINDOW_LABEL.to_string(), root);
         }

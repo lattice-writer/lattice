@@ -531,7 +531,7 @@ fn startup_error_message(fallback: &str, stderr: &str) -> String {
 }
 
 fn scoped_root(value: &str) -> Result<PathBuf, String> {
-    let root = fs::canonicalize(value)
+    let root = dunce::canonicalize(value)
         .map_err(|error| format!("Could not resolve the presentation project: {error}"))?;
     if !root.is_dir() {
         return Err("The presentation project must be a directory.".into());

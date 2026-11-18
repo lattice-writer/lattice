@@ -268,7 +268,7 @@ impl AuditResult {
 const REPORT_DIRECTORY: &str = "bibliography-audits";
 
 fn report_relative_path(root: &Path) -> Result<String, String> {
-    let canonical = root.canonicalize().map_err(|error| error.to_string())?;
+    let canonical = dunce::canonicalize(&root).map_err(|error| error.to_string())?;
     let digest = sha256_hex(canonical.to_string_lossy().as_bytes());
     // Older proposals predate deposited-venue checks and case protection.
     Ok(format!("{REPORT_DIRECTORY}/v3-{digest}.json"))

@@ -49,7 +49,7 @@ fn only_a_live_page_still_showing_the_project_keeps_its_lease() {
 /// `page-1` of window `main`, with a `sleep` standing in for Open Slide.
 /// Its Node executable does not exist, so any new launch fails at once.
 fn runtime_held_by_main(parent: &crate::test_support::TempDir) -> (PresentationRuntime, PathBuf) {
-    let talk = fs::canonicalize(parent.join("talk")).unwrap();
+    let talk = dunce::canonicalize(parent.join("talk")).unwrap();
     let mut command = crate::test_support::sleep_command(60);
     crate::commands::in_new_process_group(&mut command);
     let runtime = PresentationRuntime {

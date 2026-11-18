@@ -95,16 +95,17 @@ struct Fixture {
 /// from the Homebrew prefix, which the test grants as the runtime's reads.
 fn test_node() -> Option<(PathBuf, Vec<PathBuf>)> {
     let bundled = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../synara-runtime/bin/node");
-    let found = std::env::var_os("LATTICE_PLUGIN_TEST_NODE")
-        .map(PathBuf::from)
-        .or_else(|| bundled.is_file().then_some(bundled))
-        .or_else(|| {
-            std::env::split_paths(&std::env::var_os("PATH")?)
-                .map(|d| d.join("node"))
-                .find(|p| p.is_file())
-        })?
-        .canonicalize()
-        .ok()?;
+    let found = dunce::canonicalize(
+        &std::env::var_os("LATTICE_PLUGIN_TEST_NODE")
+            .map(PathBuf::from)
+            .or_else(|| bundled.is_file().then_some(bundled))
+            .or_else(|| {
+                std::env::split_paths(&std::env::var_os("PATH")?)
+                    .map(|d| d.join("node"))
+                    .find(|p| p.is_file())
+            })?,
+    )
+    .ok()?;
     let prefix = found.parent()?.parent()?.to_path_buf();
     let reads = [prefix, PathBuf::from("/opt/homebrew"), PathBuf::from("/usr/local")]
         .into_iter()

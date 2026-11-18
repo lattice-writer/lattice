@@ -292,7 +292,7 @@ mod tests {
         let project = crate::test_support::TempDir::new("watch-arrivals");
         let outside = crate::test_support::TempDir::new("watch-arrivals-outside");
         project.write("main.tex", "\\documentclass{article}");
-        let root = project.canonicalize().unwrap();
+        let root = dunce::canonicalize(&project).unwrap();
         let (_watcher, reports) = watched(&root);
         // A report naming any of `paths`.
         let reported = |paths: &[&str]| {
@@ -341,7 +341,7 @@ mod tests {
         let uploads = crate::test_support::TempDir::new("watch-hard-links-uploads");
         project.write("main.aux", "\\relax");
         project.write("section/intro.aux", "\\relax");
-        let root = project.canonicalize().unwrap();
+        let root = dunce::canonicalize(&project).unwrap();
         let (_watcher, reports) = watched(&root);
 
         std::fs::hard_link(root.join("main.aux"), uploads.join("1")).unwrap();
@@ -364,7 +364,7 @@ mod tests {
     fn a_folders_own_metadata_or_repeated_creation_is_not_a_change() {
         let project = crate::test_support::TempDir::new("watch-folder-echo");
         project.write("section/intro.tex", "Intro");
-        let root = project.canonicalize().unwrap();
+        let root = dunce::canonicalize(&project).unwrap();
         let since = SystemTime::now();
         std::thread::sleep(Duration::from_millis(20));
         std::fs::create_dir(root.join("appendix")).unwrap();
@@ -402,7 +402,7 @@ mod tests {
         let project = crate::test_support::TempDir::new("watch-reads");
         project.write("main.tex", "\\documentclass{article}");
         project.write("section/intro.tex", "Intro");
-        let root = project.canonicalize().unwrap();
+        let root = dunce::canonicalize(&project).unwrap();
         let (_watcher, reports) = watched(&root);
 
         // What a rescan does: list the folders and read the files.

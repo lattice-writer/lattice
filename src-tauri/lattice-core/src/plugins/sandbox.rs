@@ -59,7 +59,7 @@ pub(crate) fn command(launch: &Launch<'_>) -> Result<Command, String> {
         .map_err(|e| format!("Cannot create the plugin's data folder: {e}"))?;
     // Seatbelt matches resolved paths, so the plugin is told the resolved
     // ones: `/var/folders/…` would be refused where `/private/var/…` is not.
-    let data_dir = launch.data_dir.canonicalize().map_err(|e| e.to_string())?;
+    let data_dir = dunce::canonicalize(&launch.data_dir).map_err(|e| e.to_string())?;
     let profile = profile(launch)?;
     let mut command = Command::new("/usr/bin/sandbox-exec");
     command.arg("-p").arg(profile).arg(launch.program).args(&launch.args);
@@ -114,7 +114,7 @@ const SYSTEM_READ_FILES: &[&str] = &[
 /// The Seatbelt profile for `launch`.
 pub(crate) fn profile(launch: &Launch<'_>) -> Result<String, String> {
     let real = |path: &Path| {
-        path.canonicalize().map_err(|e| format!("Cannot resolve {}: {e}", path.display()))
+        dunce::canonicalize(&path).map_err(|e| format!("Cannot resolve {}: {e}", path.display()))
     };
     let program = real(launch.program)?;
     let plugin_dir = real(launch.plugin_dir)?;

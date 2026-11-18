@@ -278,7 +278,7 @@ fn figure_of(root: &Path, source: &str) -> Result<Figure, String> {
         .and_then(OsStr::to_str)
         .ok_or_else(|| format!("{source} could not be found."))?
         .to_string();
-    let directory = relative_to(&root.canonicalize().map_err(err)?, &folder)?;
+    let directory = relative_to(&dunce::canonicalize(&root).map_err(err)?, &folder)?;
     if !stays_on_line(&source_name) || !tex_safe(&directory) {
         return Err(format!("Rename {source}: a figure's file and folder names cannot hold line breaks or TeX's special characters."));
     }
@@ -622,7 +622,7 @@ fn save_drawing(root: &Path, name: &str, bytes: &[u8]) -> Result<String, String>
             continue;
         }
         match write_new(&path, bytes) {
-            Ok(()) => return relative_to(&root.canonicalize().map_err(err)?, &path),
+            Ok(()) => return relative_to(&dunce::canonicalize(&root).map_err(err)?, &path),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(error) => {
                 let _ = fs::remove_file(&path);
@@ -659,8 +659,8 @@ pub fn import_drawing_path(root: &Path, dropped: &str) -> Result<ImportedFigure,
     if !from.is_absolute() || tool_for(from).is_none() || !regular {
         return Err(not_a_drawing(dropped));
     }
-    let canonical_root = root.canonicalize().map_err(err)?;
-    let canonical = from.canonicalize().map_err(err)?;
+    let canonical_root = dunce::canonicalize(&root).map_err(err)?;
+    let canonical = dunce::canonicalize(&from).map_err(err)?;
     if canonical.starts_with(&canonical_root) {
         return make_editable_figure(root, &relative_to(&canonical_root, &canonical)?);
     }

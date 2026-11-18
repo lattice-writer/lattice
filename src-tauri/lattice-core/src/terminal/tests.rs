@@ -63,7 +63,7 @@ fn alive(pid: i32) -> bool {
 
 fn project() -> (TempDir, PathBuf) {
     let dir = TempDir::new("terminal");
-    let root = dir.canonicalize().unwrap();
+    let root = dunce::canonicalize(&dir).unwrap();
     (dir, root)
 }
 

@@ -252,7 +252,7 @@ impl TexlabPool {
 }
 
 fn canonical(root: &Path) -> PathBuf {
-    root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
+    dunce::canonicalize(root).unwrap_or(root.into())
 }
 
 /// A running TexLab for one project root, and the one document it has open.
