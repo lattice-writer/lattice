@@ -3,6 +3,7 @@
     "GPUI e2e steps that fail on main on the hosted runners (gpui.yml), with the failure each showed there.",
     "scripts/gpui-e2e-verdict.mjs fails a CI e2e job only on a step not listed here for its platform, and lists these apart.",
     "A step joins only with the main run that shows it failing; take it off once it passes on main (the job notes a listed step that passed).",
+    "Take a step off only after it passes in a whole-scenario run on main's sources. A run that names its modules (only=) doesn't reproduce what earlier modules leave behind: #1405, #1409 and #1410 took off steps that only= runs passed, and v0.20.3's whole tag run (46165392094) failed them again (#1415).",
     "The steps of scripts/gpui-e2e-quarantine.json are listed too, as flaky: they caused most red runs while passing on main more often than not.",
     "followup is the issue that owns the fix: LEO-14 for macOS, LEO-15 for Windows, LEO-129 for Linux (a step on several platforms keeps its first issue and is fixed for all).",
     "Collected from main runs macos: 44173099111, 44154544765, 44162980527; windows: 44162980527, 44213516921, and the intermittent ones of 44229692959, 44247550879, 44272220139, 44274671758, 44276458780.",
@@ -957,8 +958,7 @@
       "platforms": [
         "linux"
       ],
-      "tier": "flaky",
-      "reason": "Linux: passed in branch runs 45483277041 and 45505858441 and failed twice (its module rerun) in branch run 45531114205, all on the same GPUI sources; observed {}",
+      "reason": "Linux: passed in branch runs 45483277041 and 45505858441 and failed twice (its module rerun) in branch run 45531114205, all on the same GPUI sources; observed {} | Linux: failed twice (its module rerun too) in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b), so it is listed as failing: tags and main run with --strict-flaky",
       "followup": "LEO-129"
     },
     {
@@ -966,8 +966,7 @@
       "platforms": [
         "linux"
       ],
-      "tier": "flaky",
-      "reason": "Linux: passed in branch runs 45483277041 and 45505858441 and failed twice (its module rerun) in branch run 45531114205, all on the same GPUI sources; observed {\"build\":{\"running\":false,\"finished\":true},\"back\":true,\"start_in_layout\":false,\"question_left_open\":true}",
+      "reason": "Linux: passed in branch runs 45483277041 and 45505858441 and failed twice (its module rerun) in branch run 45531114205, all on the same GPUI sources; observed {\"build\":{\"running\":false,\"finished\":true},\"back\":true,\"start_in_layout\":false,\"question_left_open\":true} | Linux: failed twice (its module rerun too) in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b), so it is listed as failing: tags and main run with --strict-flaky",
       "followup": "LEO-129"
     },
     {
