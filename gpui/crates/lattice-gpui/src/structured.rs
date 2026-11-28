@@ -64,6 +64,8 @@ mod latex_services;
 mod latex_visual;
 mod markdown;
 mod markdown_host;
+mod page_confirm;
+pub(crate) use page_confirm::ask_page_confirm;
 mod page_notice;
 pub(crate) use page_notice::show as show_page_notice;
 mod presentation;
@@ -668,46 +670,6 @@ fn xlsx_request(payload: &Value) -> Result<(PathBuf, Vec<u8>), String> {
     Ok((PathBuf::from(destination), bytes))
 }
 
-/// An island page's `confirmAction` (`island:confirm`: its `ConfirmActionOptions`),
-/// asked in the app's confirm dialog; `answer` gets `"confirm"` or `"cancel"`.
-pub(crate) fn ask_page_confirm(
-    payload: &Value,
-    cx: &mut App,
-    answer: impl Fn(Value, &mut App) + 'static,
-) {
-    let text = |key: &str| {
-        payload
-            .get(key)
-            .and_then(Value::as_str)
-            .filter(|text| !text.is_empty())
-            .map(str::to_string)
-    };
-    let message = text("message").unwrap_or_default();
-    let (title, body) = match text("title") {
-        Some(title) => (title, Some(message)),
-        None => (message, None),
-    };
-    let mut question = crate::confirm::Confirm::new(title);
-    if let Some(body) = body.filter(|body| !body.is_empty()) {
-        question = question.body(body);
-    }
-    if let Some(label) = text("confirmLabel") {
-        question = question.confirm_label(label);
-    }
-    if let Some(label) = text("cancelLabel") {
-        question = question.cancel_label(label);
-    }
-    if payload.get("destructive").and_then(Value::as_bool) == Some(true) {
-        question = question.destructive();
-    }
-    let answer = std::rc::Rc::new(answer);
-    let cancelled = answer.clone();
-    question = question
-        .on_confirm(move |_, cx| answer(json!("confirm"), cx))
-        .on_cancel(move |cx| cancelled(json!("cancel"), cx));
-    crate::confirm::ask(question, cx);
-}
-
 impl Render for StructuredDocument {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The interface language changed (settings redraw every window).
@@ -810,45 +772,4 @@ fn save_view_state(path: &Path, state: Value, cx: &mut App) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn kinds_follow_the_tauri_apps_paths() {
-        for board in ["map.excalidraw", "a/B.EXCALIDRAW"] {
-            assert_eq!(StructuredKind::of(board), Some(StructuredKind::Board));
-        }
-        assert_eq!(
-            StructuredKind::of("figures/map.excalidraw"),
-            Some(StructuredKind::Board)
-        );
-        assert_eq!(
-            StructuredKind::of("data/results.lattice-sheet"),
-            Some(StructuredKind::Sheet)
-        );
-        assert_eq!(
-            StructuredKind::of("slides/understanding-attention/index.tsx"),
-            Some(StructuredKind::Deck)
-        );
-        assert_eq!(StructuredKind::of("slides/a/b/index.tsx"), None);
-        assert_eq!(StructuredKind::of("main.tex"), None);
-        assert_eq!(StructuredKind::of("results.csv"), None);
-    }
-
-    #[test]
-    fn an_xlsx_export_names_its_destination_and_carries_its_bytes() {
-        let engine = base64::engine::general_purpose::STANDARD;
-        let payload = json!({
-            "headers": { "x-xlsx-destination": engine.encode("/tmp/结果.xlsx") },
-            "base64": engine.encode(b"PK\x03\x04"),
-        });
-        let (destination, bytes) = xlsx_request(&payload).unwrap();
-        assert_eq!(destination, PathBuf::from("/tmp/结果.xlsx"));
-        assert_eq!(bytes, b"PK\x03\x04");
-        assert!(xlsx_request(&json!({ "base64": "" })).is_err());
-        assert!(
-            xlsx_request(&json!({ "headers": { "x-xlsx-destination": engine.encode("/x.xlsx") } }))
-                .is_err()
-        );
-    }
-}
+mod tests;
