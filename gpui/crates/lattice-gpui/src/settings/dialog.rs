@@ -419,8 +419,8 @@ impl SettingsDialog {
 
     fn sync_sliders(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let appearance = super::get(cx).appearance.clone();
-        // A face put back from elsewhere (Undo, the file) shows as typed when
-        // it is not listed; an empty one leaves "Other font…" waiting.
+        // A face set elsewhere (Undo, the file) shows as typed when unlisted;
+        // not while its name is being typed, nor an empty one.
         for (other, name, face, faces) in [
             (
                 &mut self.fields.source_other,
@@ -435,7 +435,7 @@ impl SettingsDialog {
                 super::appearance_pane::PROSE_FACES,
             ),
         ] {
-            if face.is_empty() {
+            if face.is_empty() || name.read(cx).focus_handle(cx).is_focused(window) {
                 continue;
             }
             *other = !faces.iter().any(|(family, _)| family == face);

@@ -159,9 +159,10 @@ impl Run {
                 && close(metric(&narrow, "width"), metric(&narrow, "ch"))
                 && metric(&narrow, "width") < metric(&before, "width")
                 // The panel's whole width, past the default column where the
-                // screen let the window grow wide enough to show it.
+                // screen let the window grow wide enough to show it (as wide
+                // as it was asked to be).
                 && (metric(&full, "width") > metric(&before, "width") + 100.
-                    || metric(&before, "panel") < 1000.)
+                    || wide < f32::from(window_was.width) + 800. - 1.)
                 && metric(&restored, "size") == metric(&before, "size")
                 && close(metric(&restored, "line"), metric(&before, "line"))
                 && close(metric(&restored, "width"), metric(&before, "width"))
