@@ -2,11 +2,34 @@
 //! anchored to the selected root even when another process renames a parent.
 use crate::util::{atomic_write_temporary, err};
 use cap_std::fs::{Dir, OpenOptions};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::path::{Component, Path};
+use std::time::{Duration, Instant};
 
 const REFUSED: &str = "Symbolic links cannot be used for project file operations.";
+
+/// How long replacing a file waits for another process to let go of it.
+/// pdflatex, a PDF viewer or an indexer that has the file open without
+/// `FILE_SHARE_DELETE` (the C runtime's `fopen` never passes it) makes the
+/// rename onto it fail with `ERROR_ACCESS_DENIED` until it closes the file,
+/// which a build that started on the last save does within a moment.
+const REPLACE_WAIT: Duration = Duration::from_secs(2);
+
+fn replace(parent: &Dir, temporary: &OsStr, name: &OsStr) -> std::io::Result<()> {
+    let started = Instant::now();
+    loop {
+        match parent.rename(temporary, parent, name) {
+            Err(error)
+                if error.kind() == std::io::ErrorKind::PermissionDenied
+                    && started.elapsed() < REPLACE_WAIT =>
+            {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            result => return result,
+        }
+    }
+}
 
 pub struct ProjectDir {
     root: Dir,
@@ -70,7 +93,7 @@ impl ProjectDir {
             file.sync_all().map_err(err)?;
             drop(file);
             Self::reject_link(&parent, &name)?;
-            parent.rename(&temporary, &parent, &name).map_err(err)
+            replace(&parent, &temporary, &name).map_err(err)
         })();
         if result.is_err() {
             let _ = parent.remove_file(&temporary);
@@ -158,5 +181,33 @@ impl ProjectDir {
             directory.remove_file(name).map_err(err)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProjectDir;
+    use crate::project::test_support::Fixture;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::time::Duration;
+
+    #[test]
+    fn a_write_waits_for_a_reader_that_does_not_share_delete() {
+        let fixture = Fixture::empty("replace-held-file");
+        std::fs::write(fixture.path("main.tex"), "before").unwrap();
+        // FILE_SHARE_READ | FILE_SHARE_WRITE, as pdflatex's fopen opens it.
+        let reader = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1 | 2)
+            .open(fixture.path("main.tex"))
+            .unwrap();
+        let held = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            drop(reader);
+        });
+        let project = ProjectDir::open(&fixture.root).unwrap();
+        project.atomic_write("main.tex", b"after").unwrap();
+        held.join().unwrap();
+        assert_eq!(fixture.read("main.tex"), "after");
     }
 }
