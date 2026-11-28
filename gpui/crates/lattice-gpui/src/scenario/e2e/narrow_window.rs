@@ -234,7 +234,12 @@ impl Run {
     /// Resize the window to `width` × `height` and wait for it to be laid
     /// out at that width; returns the width it reached (a screen narrower
     /// than asked keeps it narrower).
-    pub(super) async fn resize_to(&self, cx: &mut AsyncApp, width: f32, height: f32) -> Result<f32> {
+    pub(super) async fn resize_to(
+        &self,
+        cx: &mut AsyncApp,
+        width: f32,
+        height: f32,
+    ) -> Result<f32> {
         self.with_window(cx, |_, window, _| {
             window.resize(size(px(width), px(height)))
         })?;

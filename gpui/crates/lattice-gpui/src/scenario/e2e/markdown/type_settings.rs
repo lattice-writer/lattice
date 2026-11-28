@@ -82,12 +82,13 @@ impl Run {
         // A wide window, so the default 760px column has room on either
         // side, and Preview: the visual editor alone, as wide as the panel.
         let window_was = self.with_window(cx, |_, window, _| window.viewport_size())?;
-        self.resize_to(
-            cx,
-            f32::from(window_was.width) + 800.,
-            f32::from(window_was.height),
-        )
-        .await?;
+        let wide = self
+            .resize_to(
+                cx,
+                f32::from(window_was.width) + 800.,
+                f32::from(window_was.height),
+            )
+            .await?;
         self.with_window(cx, {
             let panel = panel.clone();
             move |_, window, cx| {
@@ -126,7 +127,9 @@ impl Run {
             })
         });
         let narrow = settle(cx, 16.).await;
-        cx.update(|cx| settings::update_appearance(cx, |a| a.prose_line_width = ProseLineWidth::Full));
+        cx.update(|cx| {
+            settings::update_appearance(cx, |a| a.prose_line_width = ProseLineWidth::Full)
+        });
         self.pause(cx, Duration::from_millis(400)).await;
         let full = self.evaluate(cx, &island, READ).await;
         if shots {
@@ -155,8 +158,10 @@ impl Run {
                 // default 760px column.
                 && close(metric(&narrow, "width"), metric(&narrow, "ch"))
                 && metric(&narrow, "width") < metric(&before, "width")
-                // The panel's whole width, past the default column.
-                && metric(&full, "width") > metric(&before, "width") + 100.
+                // The panel's whole width, past the default column where the
+                // screen let the window grow wide enough to show it.
+                && (metric(&full, "width") > metric(&before, "width") + 100.
+                    || metric(&before, "panel") < 1000.)
                 && metric(&restored, "size") == metric(&before, "size")
                 && close(metric(&restored, "line"), metric(&before, "line"))
                 && close(metric(&restored, "width"), metric(&before, "width"))
@@ -168,6 +173,7 @@ impl Run {
                 "full": full,
                 "restored": restored,
                 "sourceKept": after.editor_font_size,
+                "window": wide,
             }),
         );
         Ok(())

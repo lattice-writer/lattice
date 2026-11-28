@@ -10,9 +10,7 @@
 
 .lx-md-editor {
   /* The writing surface: the long-form reading role, with a looser line for prose. */
-  /* The GPUI app's Settings › Appearance › Line width sets --prose-measure
-     (gpui/islands/shared/editor-type.ts); the Tauri app never does. */
-  --lx-md-measure: var(--prose-measure, 760px);
+  --lx-md-measure: var(--prose-measure);
   /* Settings › Appearance can change both (styles/theme.css). */
   --lx-md-font-size: var(--prose-font-size);
   --lx-md-line-height: var(--prose-line-height);

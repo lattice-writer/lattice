@@ -2,11 +2,14 @@
  * The editors' type from Settings › Appearance on a visual editor's page:
  * the host sends it with `doc:open` (`editorType`) and again as it changes
  * (`doc:editor-type`), from `editor_type` in
- * `gpui/crates/lattice-gpui/src/structured.rs`. The page sets the root tokens
- * the Tauri app's `use-appearance.ts` sets from the same fields, so the
- * stylesheets the page loads from `src/` draw with them as they do there,
+ * `gpui/crates/lattice-gpui/src/structured/editor_type.rs`. The page sets the
+ * root tokens the Tauri app's `use-appearance.ts` sets from the same fields, so
+ * the stylesheets the page loads from `src/` draw with them as they do there,
  * and one more the GPUI app alone has: the visual Markdown editor's line
- * width (`--prose-measure`, read by `lattice-visual-editor.css`).
+ * width (`--prose-measure`, read by `lattice-visual-editor.css` and the paper
+ * header). A width in characters is set in pixels of the prose face: a `ch`
+ * token would resolve in the font of each element that reads it, and the
+ * header and the eligibility notice beside the text are in the interface face.
  */
 import { editorFontStack, cssFontFamily, PROSE_FONT_SIZE, PROSE_LINE_HEIGHT, SOURCE_LINE_HEIGHT } from "../../../src/settings/editor-fonts";
 import { host } from "./host";
@@ -45,6 +48,17 @@ export function editorTypeTokens(type: EditorType): Record<string, string | null
   };
 }
 
+/** A measure in `ch` as pixels of the prose face at its size, from a probe on the page. */
+function inProsePixels(measure: string): string {
+  if (!measure.endsWith("ch")) return measure;
+  const probe = document.createElement("span");
+  probe.style.cssText = `position:absolute;visibility:hidden;font-family:var(--prose-font);font-size:var(--prose-font-size);width:${measure}`;
+  document.body.appendChild(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width > 0 ? `${Math.round(width * 100) / 100}px` : measure;
+}
+
 let applied: string | null = null;
 
 /** Set the tokens on the root, and have the editors measure again when they changed. */
@@ -54,10 +68,18 @@ export function applyEditorType(type: EditorType | null | undefined, root: HTMLE
   if (key === applied) return;
   const first = applied === null;
   applied = key;
-  for (const [name, value] of Object.entries(editorTypeTokens(type))) {
+  const tokens = editorTypeTokens(type);
+  for (const [name, value] of Object.entries(tokens)) {
     if (value === null) root.style.removeProperty(name);
     else root.style.setProperty(name, value);
   }
+  const measure = tokens["--prose-measure"];
+  const setMeasure = () => {
+    if (measure && applied === key) root.style.setProperty("--prose-measure", inProsePixels(measure));
+  };
+  setMeasure();
+  // The prose face may still be loading: measure again once it has.
+  void document.fonts?.ready.then(setMeasure);
   if (first) return;
   // CodeMirror and the visual editor's block window keep the line heights
   // they measured and observe no token; both measure again on a resize
@@ -65,7 +87,7 @@ export function applyEditorType(type: EditorType | null | undefined, root: HTMLE
   const remeasure = () => window.dispatchEvent(new Event("resize"));
   remeasure();
   const faces = [type.sourceFont, type.proseFont].filter(Boolean).map((name) => document.fonts?.load(`16px ${cssFontFamily(name)}`).catch(() => []));
-  if (faces.length) void Promise.all(faces).then(remeasure);
+  if (faces.length) void Promise.all(faces).then(() => { setMeasure(); remeasure(); });
 }
 
 /** Take the host's editor type on every open and every change. */

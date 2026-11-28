@@ -366,7 +366,7 @@ fn fonts(
     )
     .ghost()
     .compact()
-    .disabled(group.is_default(&appearance))
+    .disabled(group.is_default(&appearance) && !other)
     .on_click(move |_: &ClickEvent, _, cx| {
         this.update(cx, |dialog, cx| {
             if source {
