@@ -129,3 +129,27 @@ impl FileTreePanel {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::absolute_path;
+    use std::path::Path;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_nested_row_under_a_verbatim_root_copies_a_plain_windows_path() {
+        assert_eq!(
+            absolute_path(Path::new(r"\\?\D:\paper"), "chapters/intro.tex"),
+            r"D:\paper\chapters\intro.tex"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_nested_row_copies_the_joined_path() {
+        assert_eq!(
+            absolute_path(Path::new("/paper"), "chapters/intro.tex"),
+            "/paper/chapters/intro.tex"
+        );
+    }
+}
