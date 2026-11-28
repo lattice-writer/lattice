@@ -16,7 +16,7 @@ use lattice_webview::Island;
 use serde_json::json;
 
 use super::{Run, Steps};
-use crate::{editor_panel::EditorPanel, native};
+use crate::{editor_panel::EditorPanel, native, submission::references::RenameEvent};
 
 /// A ⌘-chord typed into the page's editor, as WebKit reports one on macOS:
 /// `key` with its key code, which CodeMirror reads its name from there.
@@ -108,6 +108,8 @@ impl Run {
             opened && wrapped,
             json!({ "handled_in_page": asked, "dialog": opened, "typing": typing, "closed": closed, "wrapped": wrapped, "before_prose": line }),
         );
+        // A dialog still up keeps its layer's focus, so ⌘⌥R's would never get the keyboard.
+        self.close_environment_dialog(cx).await?;
 
         // ⌘⌥R with the page's caret inside: the dialog offers `equation`,
         // and the name typed over it renames both delimiters.
@@ -140,14 +142,7 @@ impl Run {
 
         // A dialog a failed step left up stands over the page, where the
         // citation steps after click and right-click: it goes first.
-        self.with_window(cx, |shell, _, cx| {
-            shell.update(cx, |shell, cx| {
-                if shell.references.rename.take().is_some() {
-                    cx.notify();
-                }
-            })
-        })?;
-        self.frame_after_input(cx).await?;
+        self.close_environment_dialog(cx).await?;
 
         // The text as it was, for the steps after.
         self.with_window(cx, |_, window, cx| {
@@ -175,12 +170,33 @@ impl Run {
             let focused = self.with_window(cx, |shell, window, cx| {
                 let shell = shell.read(cx);
                 let dialog = shell.references.rename.as_ref().map(|(dialog, _)| dialog);
-                dialog.is_some_and(|dialog| dialog.read(cx).name_focused(window, cx))
+                dialog.map(|dialog| dialog.read(cx).name_focused(window, cx))
             })?;
+            let Some(focused) = focused else {
+                return Ok(false);
+            };
             if focused || started.elapsed() > Duration::from_secs(3) {
                 return Ok(focused);
             }
             self.pause(cx, Duration::from_millis(100)).await;
         }
+    }
+
+    /// Close the environment dialog if a failed step left it up, as its
+    /// Escape does: the window drops it and gives the page back the keyboard.
+    async fn close_environment_dialog(&self, cx: &mut AsyncApp) -> Result<()> {
+        let dialog = cx.update(|cx| {
+            let shell = self.shell.read(cx);
+            shell
+                .references
+                .rename
+                .as_ref()
+                .map(|(dialog, _)| dialog.clone())
+        });
+        if let Some(dialog) = dialog {
+            cx.update(|cx| dialog.update(cx, |_, cx| cx.emit(RenameEvent::Close)));
+            self.frame_after_input(cx).await?;
+        }
+        Ok(())
     }
 }
