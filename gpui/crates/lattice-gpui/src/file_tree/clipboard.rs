@@ -31,7 +31,7 @@ pub(super) struct Copied {
 /// platform's separator, and on Windows without the `\\?\` prefix the
 /// canonical root carries, since a verbatim path takes no `/` and most
 /// programs refuse it (as Copy path in the tree's menu gives it).
-fn absolute_path(root: &std::path::Path, relative: &str) -> String {
+pub(super) fn absolute_path(root: &std::path::Path, relative: &str) -> String {
     let path = relative
         .split('/')
         .filter(|part| !part.is_empty())

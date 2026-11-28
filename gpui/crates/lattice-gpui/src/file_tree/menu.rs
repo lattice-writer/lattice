@@ -202,6 +202,9 @@ impl FileTreePanel {
                 .icon(if chosen { Icon::CHECK } else { Icon::FILE_PLAY }),
             );
         }
+        let copied = root
+            .as_deref()
+            .map(|root| super::clipboard::absolute_path(root, &path));
         let absolute = root.map(|root| root.join(&path));
         let rename = path.clone();
         menu = menu
@@ -214,12 +217,9 @@ impl FileTreePanel {
             ))
             .item(
                 MenuAction::new(t!("Copy path"), {
-                    let absolute = absolute.clone();
                     move |_, cx| {
-                        if let Some(absolute) = &absolute {
-                            cx.write_to_clipboard(ClipboardItem::new_string(
-                                dunce::simplified(absolute).to_string_lossy().into_owned(),
-                            ));
+                        if let Some(copied) = &copied {
+                            cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
                             super::clipboard::notify_copied(1, cx);
                         }
                     }
