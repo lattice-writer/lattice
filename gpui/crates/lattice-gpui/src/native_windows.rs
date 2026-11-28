@@ -33,9 +33,10 @@ use windows::Win32::{
             VK_ESCAPE, VK_LCONTROL, VK_LSHIFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VkKeyScanW,
         },
         WindowsAndMessaging::{
-            GetClientRect, PostMessageW, SendMessageW, SetForegroundWindow, WM_CLOSE, WM_KEYDOWN,
-            WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
-            WM_RBUTTONUP,
+            GetClientRect, GetCursorPos, GetSystemMetrics, PostMessageW, SM_CXVIRTUALSCREEN,
+            SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SendMessageW, SetCursorPos,
+            SetForegroundWindow, WM_CLOSE, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP,
+            WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP,
         },
     },
 };
@@ -155,6 +156,26 @@ pub enum Mouse {
     Dragged,
 }
 
+/// Keep the system cursor in the virtual screen's bottom-right corner, which
+/// no scripted window covers. Windows sends the window under the cursor a
+/// `WM_MOUSEMOVE` at the cursor's real place whenever a window appears or
+/// goes under it (a submenu opening), which would move GPUI's hover off the
+/// row a step just sent. Moving the cursor along with each message was
+/// tried: its real moves carry no button and ended drags. Best effort: a
+/// locked console has no cursor to move.
+fn park_cursor() {
+    unsafe {
+        let corner = POINT {
+            x: GetSystemMetrics(SM_XVIRTUALSCREEN) + GetSystemMetrics(SM_CXVIRTUALSCREEN) - 1,
+            y: GetSystemMetrics(SM_YVIRTUALSCREEN) + GetSystemMetrics(SM_CYVIRTUALSCREEN) - 1,
+        };
+        let mut now = POINT::default();
+        if GetCursorPos(&mut now).is_ok() && (now.x, now.y) != (corner.x, corner.y) {
+            let _ = SetCursorPos(corner.x, corner.y);
+        }
+    }
+}
+
 /// A left-button mouse message at `position` in window coordinates.
 pub fn send_mouse(native: Native, kind: Mouse, position: Point<Pixels>) -> Result<()> {
     let (message, buttons) = match kind {
@@ -168,6 +189,7 @@ pub fn send_mouse(native: Native, kind: Mouse, position: Point<Pixels>) -> Resul
     // Client coordinates in device pixels, packed as two signed 16-bit words.
     let x = (f32::from(position.x) * native.scale).round() as i16 as u16 as isize;
     let y = (f32::from(position.y) * native.scale).round() as i16 as u16 as isize;
+    park_cursor();
     unsafe {
         SendMessageW(
             native.hwnd,

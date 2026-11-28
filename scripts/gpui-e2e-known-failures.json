@@ -706,14 +706,6 @@
       "followup": "LEO-15"
     },
     {
-      "step": "a click on New split right in a panel's ⋯ Move … to submenu moves the panel into a split of its own",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in 1 of 2 main runs (44213516921), so intermittent; observed {\"editor\":\"main.tex\",\"submenu\":null,\"menu_rows\":[\"Build\",\"Clean rebuild\",\"Stop the build\",\"Reveal cursor in PDF\",\"Find\",\"Source\",\"Visual\",\"Vim mode\",\"Pin tab\",\"Copy path\",\"Copy relative path\",\"Maximize\",\"Float\",\"Move mai…",
-      "followup": "LEO-15"
-    },
-    {
       "step": "⌘C with several rows selected copies each one's path and says how many",
       "platforms": [
         "macos"
