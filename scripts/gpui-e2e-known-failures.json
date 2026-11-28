@@ -690,14 +690,6 @@
       "followup": "LEO-129"
     },
     {
-      "step": "the paper reads in the visual editor's Preview, its page drawn",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in every main run (44162980527, 44213516921); observed {\"state\":[\"Some(Preview)\",false,false]}",
-      "followup": "LEO-15"
-    },
-    {
       "step": "closing a window within the autosave pause saves what was typed, then closes it",
       "platforms": [
         "windows"
