@@ -94,8 +94,18 @@ impl Run {
             json!({ "added": added, "front": front, "ranged": ranged, "rows": shown }),
         );
 
-        // ⌘C copies every selected path, one a line, and says how many.
-        self.tree_key(cx, &tree, "cmd-c")?;
+        // ⌘C copies every selected path, one a line, and says how many. The
+        // tree takes the platform's shortcut key (`Modifiers::secondary`),
+        // Ctrl off macOS, as the Tauri app's `mod` is.
+        self.tree_key(
+            cx,
+            &tree,
+            if cfg!(target_os = "macos") {
+                "cmd-c"
+            } else {
+                "ctrl-c"
+            },
+        )?;
         self.pause(cx, Duration::from_millis(200)).await;
         let copied = cx.update(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
         let notice = self.last_notice(cx)?;
