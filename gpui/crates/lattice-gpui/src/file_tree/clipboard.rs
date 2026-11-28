@@ -26,6 +26,19 @@ pub(super) struct Copied {
     text: String,
 }
 
+/// A project-relative path (`/`-separated, as the tree names rows) under
+/// `root`, as a writer pastes it elsewhere: each part joined with the
+/// platform's separator, and on Windows without the `\\?\` prefix the
+/// canonical root carries, since a verbatim path takes no `/` and most
+/// programs refuse it (as Copy path in the tree's menu gives it).
+fn absolute_path(root: &std::path::Path, relative: &str) -> String {
+    let path = relative
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .fold(root.to_path_buf(), |path, part| path.join(part));
+    dunce::simplified(&path).to_string_lossy().into_owned()
+}
+
 impl FileTreePanel {
     pub(super) fn clipboard_key(
         &mut self,
@@ -78,7 +91,7 @@ impl FileTreePanel {
         let root = project.read(cx).root().to_path_buf();
         let text = paths
             .iter()
-            .map(|path| root.join(path).to_string_lossy().into_owned())
+            .map(|path| absolute_path(&root, path))
             .collect::<Vec<_>>()
             .join("\n");
         cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
