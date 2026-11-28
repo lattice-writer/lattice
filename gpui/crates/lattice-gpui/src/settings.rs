@@ -53,7 +53,7 @@ use std::{
 };
 
 use gpui::{App, Global};
-use lattice_i18n::Locale;
+use lattice_i18n::{Locale, t};
 use lattice_settings::{
     AccentPreset, Appearance as AppearanceSettings, CodeTheme as StoredCodeTheme, CodeThemeVariant,
     EditorKeymap, InterfaceLanguage, Settings, ThemePreference, Tint as StoredTint,
@@ -262,6 +262,31 @@ pub fn update(cx: &mut App, edit: impl FnOnce(&mut Settings)) {
 /// Change the appearance settings.
 pub fn update_appearance(cx: &mut App, edit: impl FnOnce(&mut AppearanceSettings)) {
     update(cx, |settings| edit(&mut settings.appearance));
+}
+
+/// Settings › Appearance › an editor's Restore defaults: put that group's
+/// face, size, line height (and line width) back to their defaults, every
+/// other setting as it is, and offer Undo, which puts back only that group's
+/// choices over whatever changed since.
+pub fn restore_editor_type(group: lattice_settings::EditorTypeGroup, cx: &mut App) {
+    use crate::notices::{self, Notice, NoticeAction};
+    let was = get(cx).appearance.clone();
+    if group.is_default(&was) {
+        return;
+    }
+    update_appearance(cx, |appearance| group.reset(appearance));
+    let title = match group {
+        lattice_settings::EditorTypeGroup::Source => t!("Source editor restored to defaults"),
+        lattice_settings::EditorTypeGroup::Prose => {
+            t!("Visual Markdown editor restored to defaults")
+        }
+    };
+    let notice = Notice::new(lattice_ui::components::ToastLevel::Success, title)
+        .key(format!("editor-type-restore:{group:?}"))
+        .action(NoticeAction::new(t!("Undo"), move |_, cx| {
+            update_appearance(cx, |appearance| group.copy(&was, appearance));
+        }));
+    notices::show(notice, cx);
 }
 
 /// Keep the settings in the file at `path` from now on and watch it, as an

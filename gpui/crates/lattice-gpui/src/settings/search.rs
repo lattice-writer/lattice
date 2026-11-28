@@ -125,6 +125,11 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             .terms(prose_terms.clone()),
         Entry::row(Appearance, prose, "prose-line-height", t!("Line height"))
             .terms(prose_terms.clone()),
+        Entry::row(Appearance, prose, "prose-line-width", t!("Line width")).terms(format!(
+            "{prose_terms} {} {}",
+            t!("Full width"),
+            t!("column measure wide narrow")
+        )),
         Entry::row(Appearance, appearance, "color-theme", t!("Color theme")).terms(format!(
             "{} {} {}",
             t!("Theme"),

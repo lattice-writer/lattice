@@ -26,9 +26,8 @@
  * Host to page, beside the document protocol's `doc:open` (with `projectRoot`,
  * `files`, `texSources`, `split`, `papers`, and `tableWidths`: the file's saved
  * tables' column widths, `[{ index, signature, widths }]`, kept by the owner
- * and never in the file),
- * `doc:source`, `doc:active`, `doc:flush`
- * and `doc:locale`:
+ * and never in the file; `editorType`), `doc:source`, `doc:active`,
+ * `doc:flush`, `doc:locale` and `doc:editor-type` (`shared/editor-type.ts`):
  *   md:split          { split }         the view is Split (source labels kept for its scroll sync)
  *   md:reveal         { id, line }      land on a 1-based line of the file
  *   md:assets-changed                   project files changed: images load again
@@ -70,6 +69,7 @@ import "../shared/install";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { mount, activateLocale } from "../shared/boot";
 import { host } from "../shared/host";
+import { installEditorType } from "../shared/editor-type";
 import { LineIndex, SplitScroll } from "./split-scroll";
 import { UndoGrouping } from "./undo-group";
 import { paperDragReplay, type PaperDragMessage } from "../shared/paper-drag";
@@ -667,4 +667,5 @@ function Markdown() {
   );
 }
 
+installEditorType();
 mount(() => <Markdown />);

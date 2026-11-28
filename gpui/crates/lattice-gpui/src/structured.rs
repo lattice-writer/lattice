@@ -60,6 +60,7 @@ pub use slides::{DeckSession, handles as deck_handles};
 mod agent_tools;
 mod board;
 mod deck_context;
+mod editor_type;
 mod latex_services;
 mod latex_visual;
 mod markdown;
@@ -195,6 +196,8 @@ pub struct StructuredDocument {
     /// The visual Markdown editor's selection, and the carets last sent.
     visual_selection: Option<String>,
     visual: markdown_host::Sent,
+    /// A visual editor's type as last sent (`editor_type.rs`).
+    editor_type: Value,
     /// When the page was asked for, for the Markdown skeleton's clock, and
     /// the width it was last drawn at.
     opened: std::time::Instant,
@@ -251,6 +254,9 @@ impl StructuredDocument {
                 (None, Some(error))
             }
         };
+        if island.is_some() && kind.is_visual_editor() {
+            subscriptions.push(Self::watch_editor_type(cx));
+        }
         let deck = (kind == StructuredKind::Deck).then(|| slides::DeckSession::new(root, cx));
         let board =
             native.then(|| board::NativeBoard::new(&source, &root.join(&relative), window, cx));
@@ -276,6 +282,7 @@ impl StructuredDocument {
             editable: true,
             visual_selection: None,
             visual: <_>::default(),
+            editor_type: Value::Null,
             opened: std::time::Instant::now(),
             skeleton_width: Default::default(),
             _subscriptions: subscriptions,
@@ -394,6 +401,7 @@ impl StructuredDocument {
             payload["projectRoot"] = json!(self.root.to_string_lossy());
             payload["editable"] = json!(self.editable);
         }
+        self.open_editor_type(&mut payload, cx);
         self.markdown_open(&mut payload);
         self.latex_open(&mut payload);
         self.post("doc:open", payload, cx);

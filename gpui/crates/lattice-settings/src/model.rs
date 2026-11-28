@@ -97,6 +97,21 @@ choice!(
     } default Comments
 );
 choice!(
+    /// The visual Markdown editor's line width: its text column's measure.
+    /// `Default` keeps the editor's own 760px column; the others are a
+    /// measure in characters of the reading face (`ch`), so the column
+    /// follows the font size, or the panel's whole width.
+    ProseLineWidth {
+        Default = "default",
+        Ch60 = "60ch",
+        Ch80 = "80ch",
+        Ch100 = "100ch",
+        Ch120 = "120ch",
+        Ch140 = "140ch",
+        Full = "full",
+    } default Default
+);
+choice!(
     /// How panel tabs draw: `Filled` marks only the selected tab;
     /// `Outlined` rings every tab so the strip shows how many are open.
     TabStyle { Filled = "filled", Outlined = "outlined" } default Filled
@@ -250,6 +265,9 @@ pub struct Appearance {
     pub prose_font: String,
     pub prose_font_size: f32,
     pub prose_line_height: f32,
+    /// The visual Markdown editor's text column (GPUI only: the Tauri app
+    /// has no such setting, so its store never holds it).
+    pub prose_line_width: ProseLineWidth,
     /// The Agent's text size, apart from the editors' (`agentFontSize`).
     pub agent_font_size: f32,
     pub editor_keymap: EditorKeymap,
@@ -279,6 +297,7 @@ impl Default for Appearance {
             prose_font: String::new(),
             prose_font_size: PROSE_FONT_SIZE,
             prose_line_height: PROSE_LINE_HEIGHT,
+            prose_line_width: ProseLineWidth::Default,
             agent_font_size: AGENT_FONT_SIZE,
             editor_keymap: EditorKeymap::Default,
             editor_spellcheck: true,
@@ -453,6 +472,7 @@ impl Appearance {
                 field("proseLineHeight"),
                 defaults.prose_line_height,
             ),
+            prose_line_width: choice(field("proseLineWidth"), defaults.prose_line_width),
             agent_font_size: number_or(
                 field("agentFontSize"),
                 defaults.agent_font_size,
@@ -684,6 +704,35 @@ mod tests {
         .unwrap();
         assert_eq!(stored["agentFontSize"], json!(18.));
         assert_eq!(read(stored), 18.);
+    }
+
+    #[test]
+    fn the_line_width_is_read_as_a_choice() {
+        let read = |stored| Appearance::from_value(&stored, false).prose_line_width;
+        assert_eq!(read(json!({})), ProseLineWidth::Default);
+        assert_eq!(
+            read(json!({ "proseLineWidth": "120ch" })),
+            ProseLineWidth::Ch120
+        );
+        assert_eq!(
+            read(json!({ "proseLineWidth": "full" })),
+            ProseLineWidth::Full
+        );
+        assert_eq!(
+            read(json!({ "proseLineWidth": "90ch" })),
+            ProseLineWidth::Default
+        );
+        assert_eq!(
+            read(json!({ "proseLineWidth": 120 })),
+            ProseLineWidth::Default
+        );
+        let stored = serde_json::to_value(Appearance {
+            prose_line_width: ProseLineWidth::Ch80,
+            ..Appearance::default()
+        })
+        .unwrap();
+        assert_eq!(stored["proseLineWidth"], json!("80ch"));
+        assert_eq!(read(stored), ProseLineWidth::Ch80);
     }
 
     #[test]

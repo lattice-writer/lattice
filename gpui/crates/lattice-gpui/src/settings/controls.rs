@@ -162,16 +162,28 @@ fn headed_page(
 
 /// A titled group of rows in one card.
 pub fn group(title: Option<SharedString>, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
-    group_probed(title, rows, false, cx)
+    group_probed(title, None, rows, false, cx)
+}
+
+/// A titled group whose title line holds a control at its right (a group's
+/// Restore defaults).
+pub fn group_with_action(
+    title: SharedString,
+    action: AnyElement,
+    rows: Vec<AnyElement>,
+    cx: &App,
+) -> AnyElement {
+    group_probed(Some(title), Some(action), rows, false, cx)
 }
 
 /// A page's first group, whose card the parity harness measures.
 pub fn first_group(title: Option<SharedString>, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
-    group_probed(title, rows, true, cx)
+    group_probed(title, None, rows, true, cx)
 }
 
 fn group_probed(
     title: Option<SharedString>,
+    action: Option<AnyElement>,
     rows: Vec<AnyElement>,
     probed: bool,
     cx: &App,
@@ -181,12 +193,25 @@ fn group_probed(
         .flex()
         .flex_col()
         .children(title.map(|title| {
-            div()
-                .mb(px(8.))
+            let heading = div()
                 .text_role_in(TextRole::Subtitle, TypeScale::Settings, cx)
                 .font_weight(FONT_WEIGHT_SEMIBOLD)
                 .text_color(palette.text)
-                .child(title)
+                .child(title);
+            match action {
+                None => heading.mb(px(8.)).into_any_element(),
+                // The action sits on the title's line and adds nothing to
+                // its height: the card starts where it would without it.
+                Some(action) => div()
+                    .mb(px(8.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.))
+                    .child(heading)
+                    .child(div().flex().items_center().h(px(0.)).child(action))
+                    .into_any_element(),
+            }
         }))
         .child(
             div()

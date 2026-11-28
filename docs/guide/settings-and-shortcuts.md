@@ -8,7 +8,7 @@ Open **Lattice › Settings…** (`⌘,`). The search box at the top finds any s
 
 | Section | Page | What's there |
 | --- | --- | --- |
-| **General** | **Appearance** | Interface language (**Match system**, English or Simplified Chinese), interface size, sounds, notification position, tab style; font, size and line height for the source and Visual Markdown editors; **Theme** (color theme, palette, theme files, tint, accent, translucency); **Code theme**; **Title bar tools**. See [Plugins and themes](plugins-and-themes.md). |
+| **General** | **Appearance** | Interface language (**Match system**, English or Simplified Chinese), interface size, sounds, notification position, tab style; font, size and line height for the source and Visual Markdown editors, and the Visual Markdown editor's line width; **Theme** (color theme, palette, theme files, tint, accent, translucency); **Code theme**; **Title bar tools**. See [Plugins and themes](plugins-and-themes.md). |
 | | **Editor & builds** | **Editor**: keymap (default, Vim or Emacs), your name, **Check spelling** (macOS's checker). **Builds**: automatic build, auxiliary files and **Hide auxiliary files**, Typst support, and with a project open the compile engine, shell escape, **Stop on first error** and Live preview. **App updates**: the version and **Check for updates**. See [Building](building.md). |
 | **Agent** | | Providers, Display, MCP, Skills, Usage & limits, Archived threads, Model endpoint, Environment. See [The Agent](agent.md). |
 | **Integrations** | | [Overleaf](overleaf.md), Literature services (keys for literature search), [Plugins](plugins-and-themes.md#plugins). |
@@ -18,6 +18,8 @@ Open **Lattice › Settings…** (`⌘,`). The search box at the top finds any s
 ![Settings › Editor & builds: editor keymap, spelling, builds and Hide auxiliary files](images/en-settings-editor.webp)
 
 `⌘+`, `⌘−` and `⌘0` (or **View › Bigger / Smaller / Actual Size**) change the interface size, the same setting as **Appearance › Interface size**, for every window.
+
+The **Source editor** and **Visual Markdown editor** groups in **Appearance** set each editor's font, size and line height, and open documents change as you move a slider. The Visual Markdown editor's settings also apply to a `.tex` file's Visual view. **Line width** sets how wide the Visual Markdown editor's text column is: **Default** keeps the usual column, 60 to 140 characters makes the column a number of characters of the chosen font, so it grows with the font size, and **Full width** uses the whole panel. That helps on a wide display. **Restore defaults**, at the right of each group's title, puts back that editor's font, size, line height and line width and changes nothing else. Choose **Undo** in the notification that follows to bring your choices back.
 
 ## Shortcuts
 

@@ -30,8 +30,9 @@
  * citation cards know beyond the bibliography (`citations.ts`).
  *
  * Host to page, beside the document protocol's `doc:open` (with
- * `projectRoot`, `files`, `texSources`, `index`, `rootDocument`, `build`),
- * `doc:source`, `doc:active`, `doc:flush` and `doc:locale`:
+ * `projectRoot`, `files`, `texSources`, `index`, `rootDocument`, `build`,
+ * `editorType`: `shared/editor-type.ts`), `doc:source`, `doc:active`,
+ * `doc:flush`, `doc:locale` and `doc:editor-type` (the editor type changed):
  *   md:reveal         { id, line }      land on a 1-based line of the file
  *   md:assets-changed                   project files changed: figures load again
  *   md:project        { files, texSources }   the project's tree and TeX sources changed
@@ -88,6 +89,7 @@ import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
 import { invoke } from "@tauri-apps/api/core";
 import { mount, activateLocale } from "../shared/boot";
 import { host } from "../shared/host";
+import { installEditorType } from "../shared/editor-type";
 import "./latex.css";
 import { CodeMirrorHost } from "../../../src/editor/codemirror-host";
 import { CodeMirrorScrollbar } from "../../../src/canvas/codemirror-scrollbar";
@@ -552,4 +554,6 @@ function revealLine(view: EditorView, line: number): void {
   view.focus();
 }
 
+// Settings › Appearance's editor type, on every open and as it changes.
+installEditorType();
 mount(() => <Latex />);

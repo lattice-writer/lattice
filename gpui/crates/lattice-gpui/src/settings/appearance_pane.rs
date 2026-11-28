@@ -12,12 +12,13 @@ use gpui::{
 use lattice_i18n::{t, tc};
 use lattice_settings::{
     Accent as StoredAccent, AccentPreset, Choice as _, CodeTheme as StoredCodeTheme,
-    CodeThemeVariant, INTERFACE_SCALE_STEPS, InterfaceLanguage, TabStyle, ThemePreference,
-    Tint as StoredTint, TitlebarTool, ToastPosition, Translucency, nearest_interface_step,
+    CodeThemeVariant, EditorTypeGroup, INTERFACE_SCALE_STEPS, InterfaceLanguage, ProseLineWidth,
+    TabStyle, ThemePreference, Tint as StoredTint, TitlebarTool, ToastPosition, Translucency,
+    nearest_interface_step,
 };
 use lattice_ui::{
     ActiveLattice as _, Appearance, Palette, TextRole, TextRoleStyle as _, TypeScale,
-    components::{Segmented, Slider},
+    components::{Button, Segmented, Slider},
 };
 
 use super::{
@@ -326,15 +327,65 @@ fn fonts(
         width,
         cx,
     ));
-    controls::group(
-        Some(
+    if !source {
+        let characters = |count: u32| SharedString::from(t!("{count} characters", count = count));
+        let line_width = controls::select(
+            "prose-line-width",
+            vec![
+                (ProseLineWidth::Default, t!("Default").into()),
+                (ProseLineWidth::Ch60, characters(60)),
+                (ProseLineWidth::Ch80, characters(80)),
+                (ProseLineWidth::Ch100, characters(100)),
+                (ProseLineWidth::Ch120, characters(120)),
+                (ProseLineWidth::Ch140, characters(140)),
+                (ProseLineWidth::Full, t!("Full width").into()),
+            ],
+            appearance.prose_line_width,
+            |choice, _, cx| super::update_appearance(cx, |a| a.prose_line_width = choice),
+        );
+        rows.push(row(
+            dialog,
+            Row::new("prose-line-width", t!("Line width")).control(line_width),
+            width,
+            cx,
+        ));
+    }
+    let group = if source {
+        EditorTypeGroup::Source
+    } else {
+        EditorTypeGroup::Prose
+    };
+    let this = cx.entity();
+    let restore = Button::new(
+        if source {
+            "source-type-restore"
+        } else {
+            "prose-type-restore"
+        },
+        t!("Restore defaults"),
+    )
+    .ghost()
+    .compact()
+    .disabled(group.is_default(&appearance))
+    .on_click(move |_: &ClickEvent, _, cx| {
+        this.update(cx, |dialog, cx| {
             if source {
-                t!("Source editor")
+                dialog.fields.source_other = false;
             } else {
-                t!("Visual Markdown editor")
+                dialog.fields.prose_other = false;
             }
-            .into(),
-        ),
+            cx.notify();
+        });
+        super::restore_editor_type(group, cx);
+    });
+    controls::group_with_action(
+        if source {
+            t!("Source editor")
+        } else {
+            t!("Visual Markdown editor")
+        }
+        .into(),
+        restore.into_any_element(),
         rows,
         cx,
     )

@@ -419,6 +419,25 @@ impl SettingsDialog {
 
     fn sync_sliders(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let appearance = super::get(cx).appearance.clone();
+        // A face put back from elsewhere (Undo after Restore defaults, the
+        // file) shows as typed when no listed face is it; an empty one is
+        // left to the select, where "Other font…" may be waiting for a name.
+        for (other, face, faces) in [
+            (
+                &mut self.fields.source_other,
+                &appearance.source_font,
+                super::appearance_pane::SOURCE_FACES,
+            ),
+            (
+                &mut self.fields.prose_other,
+                &appearance.prose_font,
+                super::appearance_pane::PROSE_FACES,
+            ),
+        ] {
+            if !face.is_empty() {
+                *other = !faces.iter().any(|(family, _)| family == face);
+            }
+        }
         for (state, value) in [
             (&self.fields.editor_font_size, appearance.editor_font_size),
             (

@@ -26,9 +26,17 @@ msgstr "显示"
 msgid "Download again"
 msgstr "重新下载"
 
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Full width"
+msgstr "全宽"
+
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Installed ({size} MB). Typst documents compile in Lattice."
 msgstr "已安装（{size} MB）。Typst 文档可在 Lattice 中编译。"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Line width"
+msgstr "行宽"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Not available on this computer."
@@ -41,6 +49,14 @@ msgstr "未安装。首次编译 Typst 时会询问是否下载。"
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Project folder ({name}/)"
 msgstr "项目文件夹（{name}/）"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Restore defaults"
+msgstr "恢复默认"
+
+#: lattice-gpui/src/settings.rs
+msgid "Source editor restored to defaults"
+msgstr "源码编辑器已恢复默认设置"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "The Agent reads and edits files in all of {folder}/. This project’s history, settings and builds stay in {project}/.research."
@@ -61,6 +77,14 @@ msgstr "此次运行不保留日志文件夹。"
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Typst support"
 msgstr "Typst 支持"
+
+#: lattice-gpui/src/settings.rs
+msgid "Visual Markdown editor restored to defaults"
+msgstr "可视化 Markdown 编辑器已恢复默认设置"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "column measure wide narrow"
+msgstr "栏宽 行长 宽 窄"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "text size zoom larger smaller chat"

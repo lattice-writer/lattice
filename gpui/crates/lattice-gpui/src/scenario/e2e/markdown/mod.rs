@@ -38,6 +38,7 @@ use serde_json::{Value, json};
 use theme::ActiveTheme as _;
 
 mod colors;
+mod type_settings;
 
 use super::{Run, Steps};
 use crate::{
@@ -146,6 +147,7 @@ impl Run {
         self.markdown_split_scroll(cx, steps, root).await?;
         self.markdown_page_index(cx, steps, root).await?;
         self.markdown_colors(cx, steps, root).await?;
+        self.markdown_type_settings(cx, steps, root).await?;
         Ok(())
     }
 

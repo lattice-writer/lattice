@@ -8,12 +8,14 @@
 //! there (or by another window) applies as it lands; the first run reads the
 //! Tauri app's own choices from its WebKit storage instead ([`import`]).
 
+mod editor_type;
 pub mod import;
 pub mod migrate;
 mod model;
 
 use std::path::{Path, PathBuf};
 
+pub use editor_type::*;
 pub use model::*;
 
 /// The settings file's name in the app's state directory.
