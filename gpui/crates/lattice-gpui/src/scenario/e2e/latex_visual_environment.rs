@@ -82,8 +82,12 @@ impl Run {
                 shell.read(cx).references.rename.is_some()
             })
             .await;
+        // Keys the dialog does not take land in the page, under the steps after.
+        let typing = self.dialog_takes_keys(cx).await?;
         // The dialog starts at `equation`: Enter takes it.
-        self.press(cx, '\n', false).await?;
+        if typing {
+            self.press(cx, '\n', false).await?;
+        }
         // The empty environment the wrap writes at the caret, which the
         // fixture has nowhere else; what follows it is left to the steps
         // before (an undo step that fails leaves its word there).
@@ -102,7 +106,7 @@ impl Run {
         steps.check(
             "⌘⇧E in the Visual view asks for the environment in the window's dialog, and its Enter wraps the page's selection in it",
             opened && wrapped,
-            json!({ "handled_in_page": asked, "dialog": opened, "closed": closed, "wrapped": wrapped, "before_prose": line }),
+            json!({ "handled_in_page": asked, "dialog": opened, "typing": typing, "closed": closed, "wrapped": wrapped, "before_prose": line }),
         );
 
         // ⌘⌥R with the page's caret inside: the dialog offers `equation`,
@@ -116,8 +120,11 @@ impl Run {
                 shell.read(cx).references.rename.is_some()
             })
             .await;
-        self.press(cx, 'a', true).await?;
-        self.type_text(cx, "align\n").await?;
+        let typing = self.dialog_takes_keys(cx).await?;
+        if typing {
+            self.press(cx, 'a', true).await?;
+            self.type_text(cx, "align\n").await?;
+        }
         let renamed_text = "\\begin{align}\n  \n\\end{align}";
         let renamed = self
             .wait_for(cx, Duration::from_secs(5), |_, cx| {
@@ -128,8 +135,19 @@ impl Run {
         steps.check(
             "⌘⌥R in the Visual view renames both delimiters of the environment at the page's caret to the name typed in the dialog, the keyboard back in the page",
             opened && renamed && page_focused,
-            json!({ "handled_in_page": asked, "dialog": opened, "renamed": renamed, "page_focused": page_focused }),
+            json!({ "handled_in_page": asked, "dialog": opened, "typing": typing, "renamed": renamed, "page_focused": page_focused }),
         );
+
+        // A dialog a failed step left up stands over the page, where the
+        // citation steps after click and right-click: it goes first.
+        self.with_window(cx, |shell, _, cx| {
+            shell.update(cx, |shell, cx| {
+                if shell.references.rename.take().is_some() {
+                    cx.notify();
+                }
+            })
+        })?;
+        self.frame_after_input(cx).await?;
 
         // The text as it was, for the steps after.
         self.with_window(cx, |_, window, cx| {
@@ -139,5 +157,30 @@ impl Run {
             })
         })?;
         Ok(())
+    }
+
+    /// Whether the environment dialog's name field has the keyboard, once
+    /// a frame has drawn it. A key goes to the focused element of the last
+    /// frame drawn, and GitHub's macOS runner draws no frame of a window it
+    /// does not present. There Enter, ⌘A and the typed name went past a
+    /// dialog no frame had drawn, which stayed up, and the keyboard was the
+    /// page's (v0.20.2 and v0.20.3 tag runs). A local run with the page's
+    /// text replaced as those keys would, and the dialog left up, failed the
+    /// citation steps after with the runner's details: "Cited 0× here" read
+    /// as the page settled, and Why cited's right-click under the dialog.
+    async fn dialog_takes_keys(&self, cx: &mut AsyncApp) -> Result<bool> {
+        let started = std::time::Instant::now();
+        loop {
+            self.frame_after_input(cx).await?;
+            let focused = self.with_window(cx, |shell, window, cx| {
+                let shell = shell.read(cx);
+                let dialog = shell.references.rename.as_ref().map(|(dialog, _)| dialog);
+                dialog.is_some_and(|dialog| dialog.read(cx).name_focused(window, cx))
+            })?;
+            if focused || started.elapsed() > Duration::from_secs(3) {
+                return Ok(focused);
+            }
+            self.pause(cx, Duration::from_millis(100)).await;
+        }
     }
 }

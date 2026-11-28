@@ -331,9 +331,32 @@ impl Run {
     ) -> Result<(Option<String>, u32, String)> {
         // The pasteboard is read and written inside a foreground section.
         let _front = self.foreground(cx, "annotation card copy").await?;
-        let Some(note) = self.open_note_card(cx, editor, quote, id).await? else {
+        let Some(mut note) = self.open_note_card(cx, editor, quote, id).await? else {
             return Ok((None, 0, String::new()));
         };
+        // The card is placed from its last frame's size, so its first frames
+        // move it, and the drag lands on the hitboxes of the last frame
+        // drawn. GitHub's macOS runner draws no frame of a window it does not
+        // present, so the card stood where a fixed pause had left it, and the
+        // drag missed its words (v0.20.2: half of them; v0.20.3: none in
+        // three drags). Frames are drawn here until two place the words alike.
+        for _ in 0..10 {
+            self.frame_after_input(cx).await?;
+            let Some(now) = cx.update(|cx| {
+                editor
+                    .read(cx)
+                    .annotation_card_parts()
+                    .into_iter()
+                    .find(|painted| painted.id == id)
+            }) else {
+                return Ok((None, 0, String::new()));
+            };
+            let settled = now.text == note.text;
+            note = now;
+            if settled {
+                break;
+            }
+        }
         cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(String::new())));
         // From the first line's start to past the last line's end.
         let line: Pixels = px(8.);

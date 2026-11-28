@@ -259,6 +259,7 @@ impl Run {
                     && card["facts"]
                         .as_array()
                         .is_some_and(|facts| facts.len() == 2)
+                    && card["rows"].as_array().is_some_and(|rows| !rows.is_empty())
             })
             .await?;
         let rows = card["rows"].as_array().cloned().unwrap_or_default();
