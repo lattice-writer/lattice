@@ -189,7 +189,7 @@ mod tests {
     use super::ProjectDir;
     use crate::project::test_support::Fixture;
     use std::os::windows::fs::OpenOptionsExt;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn a_write_waits_for_a_reader_that_does_not_share_delete() {
@@ -201,13 +201,20 @@ mod tests {
             .share_mode(1 | 2)
             .open(fixture.path("main.tex"))
             .unwrap();
+        // The reader blocks a plain replace, as it blocked the label rename.
+        std::fs::write(fixture.path("replacement"), "after").unwrap();
+        let blocked = std::fs::rename(fixture.path("replacement"), fixture.path("main.tex"));
+        assert_eq!(blocked.unwrap_err().kind(), std::io::ErrorKind::PermissionDenied);
+        std::fs::remove_file(fixture.path("replacement")).unwrap();
+        let project = ProjectDir::open(&fixture.root).unwrap();
+        let started = Instant::now();
         let held = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(300));
             drop(reader);
         });
-        let project = ProjectDir::open(&fixture.root).unwrap();
         project.atomic_write("main.tex", b"after").unwrap();
         held.join().unwrap();
+        assert!(started.elapsed() >= Duration::from_millis(250));
         assert_eq!(fixture.read("main.tex"), "after");
     }
 }
