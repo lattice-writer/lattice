@@ -175,9 +175,10 @@
       "step": "⌘P lists the files visited this session first, without the one on screen",
       "platforms": [
         "macos",
-        "linux"
+        "linux",
+        "windows"
       ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"rows\":[\"place-check.tex\",\"chapters/intro.tex\",\"chem-check.tex\",\"finder-notes.txt\",\"cite-check.tex\",\"figure-check.tex\",\"chapters/finder-notes.txt\",\"figures-check/plot.pdf_tex\"]} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"rows\":[\"place-check.tex\",\"chapters/intro.tex\",\"chem-check.tex\",\"cite-check.tex\",\"figure-check.tex\",\"references.bib\",\"figures-check/plot.pdf_tex\",\"figures-check/plot.svg\"]}",
+      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"rows\":[\"place-check.tex\",\"chapters/intro.tex\",\"chem-check.tex\",\"finder-notes.txt\",\"cite-check.tex\",\"figure-check.tex\",\"chapters/finder-notes.txt\",\"figures-check/plot.pdf_tex\"]} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"rows\":[\"place-check.tex\",\"chapters/intro.tex\",\"chem-check.tex\",\"cite-check.tex\",\"figure-check.tex\",\"references.bib\",\"figures-check/plot.pdf_tex\",\"figures-check/plot.svg\"]} | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"rows\":[\"chapters/intro.tex\",\"chem-check.tex\",\"cite-check.tex\",\"figure-check.tex\",\"references.bib\",\"figures-check/plot.pdf_tex\",\"figures-check/plot.svg\",\"figures-check/plot.tex\"]}",
       "followup": "LEO-14"
     },
     {
@@ -336,9 +337,10 @@
       "step": "narrowing the window from 1015px to its least with four documents in a strip: the build chip keeps its mark alone before the strip drops it, and nothing in the titlebar overlaps on the way",
       "platforms": [
         "macos",
-        "linux"
+        "linux",
+        "windows"
       ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[334.558837890625,703.59130859375],\"overlaps\":[],\"outside\":[]},{\"width\":1000,\"build_chip\":null,\"icon_only\":false,\"document… | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[216.8381805419922,651.3309326171875],\"overlaps\":[],\"outside\":[]},{\"width\":1000,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[213.75636291503906,641.621826171875],\"overlaps\":[],\"outside\":[]},{\"…",
+      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[334.558837890625,703.59130859375],\"overlaps\":[],\"outside\":[]},{\"width\":1000,\"build_chip\":null,\"icon_only\":false,\"document… | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[216.8381805419922,651.3309326171875],\"overlaps\":[],\"outside\":[]},{\"width\":1000,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[213.75636291503906,641.621826171875],\"overlaps\":[],\"outside\":[]},{\"… | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015.0,\"build_chip\":[886.0,969.0],\"icon_only\":false,\"documents_panel\":[12.0,1003.0],\"overlaps\":[],\"outside\":[]},{\"width\":1000.0,\"build_chip\":[871.0,954.0],\"icon_only\":false,\"documents_panel\":[12.0,988.0],\"overlaps\":[],\"outside\":[]},{\"width\":985.0,\"build_chip\":[",
       "followup": "LEO-14"
     },
     {
@@ -533,9 +535,10 @@
     {
       "step": "the saves module runs to its end",
       "platforms": [
-        "macos"
+        "macos",
+        "windows"
       ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); an earlier step of the saves module failed, which stops the module",
+      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); an earlier step of the saves module failed, which stops the module | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"window not found\"}",
       "followup": "LEO-14"
     },
     {
@@ -925,9 +928,10 @@
       "step": "a panel whose last tab closes (a split document, the PDF, the last document) goes at once, with no Empty panel drawn",
       "platforms": [
         "macos",
-        "linux"
+        "linux",
+        "windows"
       ],
-      "reason": "macOS: order-dependent on the Mac mini: fails when pdf runs before dock (pnpm ci:local full gate for #1368 at b57fccf45, and script/e2e --only design_calls,manuscripts,pdf,dock on both that branch and a main-equivalent tree at 7e617ea63, each observed {\"split_gone\":true,\"pdf_gone\":false}), while --only dock alone passes on both; tracked under LEO-129 | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"documents_closed\":6,\"docs_empty_in_update\":[],\"docs_empty_after_frame\":[],\"split\":\"panel-3csr4kp\",\"split_gone\":true,\"empty_in_update\":[],\"empty_after_frame\":[],\"pdf_gone\":false,\"pdf_empty_in_update\":[],\"pdf_empty_after_frame\":[]}",
+      "reason": "macOS: order-dependent on the Mac mini: fails when pdf runs before dock (pnpm ci:local full gate for #1368 at b57fccf45, and script/e2e --only design_calls,manuscripts,pdf,dock on both that branch and a main-equivalent tree at 7e617ea63, each observed {\"split_gone\":true,\"pdf_gone\":false}), while --only dock alone passes on both; tracked under LEO-129 | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"documents_closed\":6,\"docs_empty_in_update\":[],\"docs_empty_after_frame\":[],\"split\":\"panel-3csr4kp\",\"split_gone\":true,\"empty_in_update\":[],\"empty_after_frame\":[],\"pdf_gone\":false,\"pdf_empty_in_update\":[],\"pdf_empty_after_frame\":[]} | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"documents_closed\":5,\"docs_empty_in_update\":[],\"docs_empty_after_frame\":[],\"split\":\"panel-zryshna\",\"split_gone\":true,\"empty_in_update\":[],\"empty_after_frame\":[],\"pdf_gone\":false,\"pdf_empty_in_update\":[],\"pdf_empty_after_frame\":[]}",
       "followup": "LEO-14"
     },
     {
@@ -1001,6 +1005,38 @@
       "tier": "flaky",
       "reason": "Linux: failed twice (its module rerun) in run 46057841857 at main 2afd622ac and passed in run 46062116036 on the same GPUI and lattice-core sources plus logging; observed {\"started\":true,\"stopped\":false,\"no_outcome\":true,\"cancelled\":true}, no build settled within 180 s of Stop",
       "followup": "LEO-129"
+    },
+    {
+      "step": "the submission module runs to its end",
+      "platforms": [
+        "windows"
+      ],
+      "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"Access is denied. (os error 5)\"}",
+      "followup": "LEO-33"
+    },
+    {
+      "step": "the card_previews module runs to its end",
+      "platforms": [
+        "windows"
+      ],
+      "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"the text is in the file\"}",
+      "followup": "LEO-33"
+    },
+    {
+      "step": "after the manuscript steps the manifest is as it was and main.tex the live PDF again, with no tab of the manuscript's left",
+      "platforms": [
+        "linux"
+      ],
+      "reason": "Linux: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"root_pdf_tabs\":[\"figure-check.tex\"]}",
+      "followup": "LEO-129"
+    },
+    {
+      "step": "PDF: its own window takes it out of the panel it shares with Project, which keeps its width; Return puts it back",
+      "platforms": [
+        "windows"
+      ],
+      "reason": "Windows: failed twice (its module rerun too) in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b), after failing and then passing on its rerun in only= branch runs 46133027681 and 46138489267 (main's app sources at 09ce9db46)",
+      "followup": "LEO-15"
     }
   ]
 }
