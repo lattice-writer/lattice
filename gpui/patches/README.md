@@ -108,7 +108,7 @@ The vendored copies cannot run their own tests where they sit (the gpui crate's 
   Closing a window destroys its X11 tree while the webview's entity outlives it. Each webview is now tracked with the GPUI window it was built in, and a window-closed observer moves that window's webviews out to the root window, as the quit observer does (`src/linux.rs`).
 - **`gpui-webview-surface-id.diff`**: `WebView::composition_surface`, the id of the composition surface holding the page (`NativeWebViewSurface::id`).
   Settings' sheet stands its close button on a GPUI surface made as a child of the page's own (`lattice_webview::OverIsland`), since gpui-fast stands a page hosted in a dialog above everything else the dialog draws, and rounds the page's container to the sheet's corners (`lattice_webview::IslandShape`).
-  This is macOS with `gpui-fast` only; elsewhere the method does not exist and the crate behaves as upstream.
+  This is macOS with `gpui-fast` only; elsewhere the method returns `None`.
   The `settings_pages` e2e module checks it.
 - **`gpui-component-lattice-hooks.diff`**: two seams for Lattice's design system, each inert until the app uses it.
   - *A host-drawn menu highlight*: with a `GlobalMenuHighlight` installed, a `PopupMenu`'s rows draw no hover or selection fill of their own; the menu records each row's bounds, section (rows between two separators or labels) and whether it can be highlighted as it is laid out, and hands them with its highlighted item to the host's `MenuHighlight::paint`, behind the rows.

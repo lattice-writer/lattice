@@ -23,6 +23,7 @@ pub(super) const CARD_RADIUS: Pixels = px(14.);
 
 impl SettingsDialog {
     /// The close button's place in the window, as last laid out.
+    #[cfg(target_os = "macos")]
     pub fn close_button_bounds(&self) -> Bounds<Pixels> {
         self.close_button.get()
     }
