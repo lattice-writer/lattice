@@ -126,6 +126,10 @@ impl NativeWebViewSurface {
         }
     }
 
+    pub(super) fn id(&self) -> gpui::CompositionSurfaceId {
+        self.surface.id()
+    }
+
     pub(super) fn set_scale_factor(&self, scale_factor: f32) {
         self.scale_factor.set(scale_factor);
     }

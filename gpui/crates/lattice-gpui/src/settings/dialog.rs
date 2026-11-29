@@ -21,7 +21,7 @@
 //! each draws, and what a page keeps once drawn, is `pages.rs`.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     rc::Rc,
     time::{Duration, Instant},
@@ -42,11 +42,12 @@ use lattice_i18n::t;
 use lattice_settings::SettingsTab;
 use lattice_ui::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, TypeScale,
-    components::{IconButton, LayerPlacement, ModalLayer, rise_in},
+    components::{LayerPlacement, ModalLayer, rise_in},
 };
 
 use super::{
     controls::PageWidth,
+    over_synara::CARD_RADIUS,
     search::{self, Entry},
 };
 use crate::{project::Project, shell::Shell};
@@ -114,6 +115,8 @@ pub struct SettingsDialog {
     /// Each row's place in the page, written as it is drawn, for revealing.
     pub(super) rows: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     viewport: Rc<RefCell<Bounds<Pixels>>>,
+    /// The close button's place in the window, as last laid out.
+    pub(super) close_button: Rc<Cell<Bounds<Pixels>>>,
     /// In the narrow form, a section's page is open (not the list).
     pub(super) narrow_page: bool,
     /// The search result the pointer's fill was on as last adopted, so only
@@ -365,6 +368,7 @@ impl SettingsDialog {
             reveal: None,
             rows: Rc::default(),
             viewport: Rc::default(),
+            close_button: Rc::default(),
             narrow_page: false,
             results_adopted: None,
             overleaf: None,
@@ -582,7 +586,7 @@ impl SettingsDialog {
             .unwrap_or((false, false))
     }
 
-    fn close(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn close(&mut self, cx: &mut Context<Self>) {
         cx.emit(SettingsEvent::Close);
     }
 
@@ -784,11 +788,6 @@ impl Render for SettingsDialog {
         let content_width = if narrow { width } else { width - NAV_WIDTH };
         let nav = show_nav.then(|| self.nav(narrow, window, cx));
         let page = show_page.then(|| self.content(narrow, content_width, window, cx));
-        let close = IconButton::new("settings-close", Icon::X)
-            .tooltip(t!("Close settings"))
-            .on_click(ModalLayer::closing("settings-layer", cx, |this, _, cx| {
-                this.close(cx)
-            }));
         let card = div()
             .id("settings-modal")
             .children(lattice_ui::parity::probe("settings/modal"))
@@ -799,13 +798,14 @@ impl Render for SettingsDialog {
             .flex()
             .w(width)
             .h(height)
-            .rounded(px(14.))
+            .rounded(CARD_RADIUS)
             .overflow_hidden()
             .bg(palette.panel)
             .shadow(lattice_ui::Elevation::Dialog.shadows(&palette))
             .children(nav)
             .children(page)
-            .child(div().absolute().top(px(10.)).right(px(10.)).child(close));
+            .child(self.card_shape(cx))
+            .child(self.close_button(cx));
         let this = cx.entity();
         let sheet = super::pages::sheet(self, cx);
         let layer = ModalLayer::new(

@@ -51,6 +51,8 @@ impl Run {
         root: &Path,
     ) -> Result<()> {
         let before = cx.update(|cx| settings::get(cx).clone());
+        #[cfg(target_os = "macos")]
+        self.close_over_synara_pages(cx, steps).await?;
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.open_settings(Some(SettingsTab::Appearance), window, cx)
@@ -175,6 +177,93 @@ impl Run {
             shell.update(cx, |shell, cx| shell.close_settings(cx))
         })?;
         self.pause(cx, Duration::from_millis(200)).await;
+        Ok(())
+    }
+
+    /// Settings' close button over Synara's Models and MCP pages: the page
+    /// is a native view above everything the dialog draws, and the button is
+    /// drawn on a surface above it (lattice-webview's `OverIsland`). Once the
+    /// page is on screen (AppKit finds it in the middle of the page), AppKit's
+    /// hit test at the button finds no page, as a press there would, and a
+    /// native click on the button closes Settings. With
+    /// `LATTICE_E2E_SHOTS=DIR` each page is saved as it was clicked.
+    #[cfg(target_os = "macos")]
+    async fn close_over_synara_pages(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
+        use crate::native;
+        for (tab, name) in [(SettingsTab::Agent, "Models"), (SettingsTab::Mcp, "MCP")] {
+            self.with_window(cx, |shell, window, cx| {
+                shell.update(cx, |shell, cx| shell.open_settings(Some(tab), window, cx))
+            })?;
+            let native = self.native(cx)?;
+            let mut shown = false;
+            for _ in 0..80 {
+                let page = cx.update(|cx| {
+                    let dialog = self.shell.read(cx).settings.clone()?;
+                    let island = dialog.read(cx).synara_island(cx)?;
+                    island.read(cx).bounds(cx)
+                });
+                if page.is_some_and(|page| native::hits_web_page(native, page.center())) {
+                    shown = true;
+                    break;
+                }
+                self.pause(cx, Duration::from_millis(250)).await;
+            }
+            // The dialog's rise ends.
+            self.pause(cx, Duration::from_millis(600)).await;
+            let close = cx.update(|cx| {
+                let dialog = self.shell.read(cx).settings.clone()?;
+                Some(dialog.read(cx).close_button_bounds()).filter(|close| !close.is_empty())
+            });
+            let Some(close) = close else {
+                steps.check(
+                    &format!("Settings › {name}: the close button is drawn"),
+                    false,
+                    json!({ "shown": shown }),
+                );
+                continue;
+            };
+            let center = close.center();
+            // A press on the page would activate the app.
+            let front = self
+                .foreground(cx, "Settings' close over Synara's page")
+                .await?;
+            let page_hit = native::hits_web_page(native, center);
+            if let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") {
+                let number = native::window_number(native);
+                native::order_front(native);
+                self.pause(cx, Duration::from_millis(300)).await;
+                let out = std::path::Path::new(&dir)
+                    .join(format!("settings-close-{}.png", name.to_lowercase()));
+                std::process::Command::new("screencapture")
+                    .args(["-x", "-o", &format!("-l{number}")])
+                    .arg(&out)
+                    .status()
+                    .ok();
+            }
+            // The pointer comes to the button first, as a hand brings it.
+            native::send_mouse(native, native::Mouse::Moved, center)?;
+            self.pause(cx, Duration::from_millis(150)).await;
+            native::send_click(native, center)?;
+            let closed = self
+                .wait_for(cx, Duration::from_secs(3), |shell, cx| {
+                    shell.read(cx).settings.is_none()
+                })
+                .await;
+            drop(front);
+            steps.check(
+                &format!(
+                    "Settings › {name}: the close button stands above Synara's page and closes Settings"
+                ),
+                shown && !page_hit && closed,
+                json!({ "shown": shown, "page_hit": page_hit, "closed": closed }),
+            );
+            if !closed {
+                self.with_window(cx, |shell, _, cx| {
+                    shell.update(cx, |shell, cx| shell.close_settings(cx))
+                })?;
+                self.pause(cx, Duration::from_millis(300)).await;
+            }
+        }
         Ok(())
     }
 

@@ -70,7 +70,7 @@
 //! is held while a turn runs or waits, since the turn's tool calls for the
 //! window pass through its page.
 
-use std::time::Duration;
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use anyhow::Result;
 use gpui::{
@@ -86,7 +86,7 @@ use crate::{
     bridge::{self, Inbound, Outbound},
     files::FileScope,
     held::hold,
-    masked::Masked,
+    masked::{IslandShape, Masked},
     native::{insert_text, native_frame, native_page_focused, page_undo_script},
     navigation::{FrameOrigins, exact_origin},
     protocol::{self, Bundle, Served},
@@ -94,11 +94,13 @@ use crate::{
     theme::{IslandTheme, theme_payload},
 };
 
+mod above;
 mod build;
 mod file_drops;
 mod page_focus;
 mod windows;
 
+use above::Above;
 use windows::activation;
 pub(crate) use windows::update_in_home;
 
@@ -227,6 +229,10 @@ pub struct Island {
     /// The page's own zoom over the window's interface size
     /// ([`Island::set_page_zoom`]), which a page built again takes too.
     page_zoom: f64,
+    /// Where the shown page may be seen ([`Island::shape`]).
+    shape: Rc<RefCell<Option<IslandShape>>>,
+    /// The GPUI surface over the page ([`Island::surface_above`]).
+    above: Option<Above>,
     _inbox: Option<Task<()>>,
     _drops: Option<Task<()>>,
     /// The page's view taking AppKit's keyboard (`native::watch_keyboard`).
@@ -241,9 +247,16 @@ pub struct Island {
 impl Island {
     pub fn new(config: IslandConfig, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let served = Served::new(config.bundle.clone(), config.files.clone());
-        let subscriptions = vec![cx.observe_global::<lattice_ui::LatticeTheme>(|this, cx| {
-            this.push_theme(cx);
-        })];
+        let subscriptions = vec![
+            cx.observe_global::<lattice_ui::LatticeTheme>(|this, cx| {
+                this.push_theme(cx);
+            }),
+            cx.on_release(|this: &mut Self, cx| {
+                if let Some(above) = this.above.take() {
+                    above.remove(cx);
+                }
+            }),
+        ];
         Registry::add(cx.entity().downgrade(), cx);
         Self {
             config,
@@ -270,6 +283,8 @@ impl Island {
             stats: IslandStats::default(),
             file_drops: false,
             page_zoom: 1.,
+            shape: Rc::default(),
+            above: None,
             _inbox: None,
             _drops: None,
             _keyboard: None,
@@ -495,6 +510,9 @@ impl Island {
             return;
         }
         self.webview = None;
+        if let Some(above) = self.above.take() {
+            above.remove(cx);
+        }
         self.handle = None;
         self._inbox = None;
         self._keyboard = None;
@@ -739,6 +757,7 @@ impl Render for Island {
         let shown = self.revealed && self.page_ready;
         let page_ready = self.page_ready;
         let webview = self.webview.clone();
+        let shape = self.shape.clone();
         div()
             .id(ElementId::Name(self.config.name.clone()))
             .key_context("Island")
@@ -753,8 +772,10 @@ impl Render for Island {
             }))
             .when_some(webview, |this, webview| {
                 this.child(Masked {
-                    child: webview.into_any_element(),
+                    child: webview.clone().into_any_element(),
                     hidden: !shown,
+                    webview,
+                    shape,
                 })
             })
     }

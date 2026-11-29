@@ -283,6 +283,17 @@ impl WebView {
         }
     }
 
+    /// The window composition surface the page is in, so an owner can draw GPUI content over
+    /// the page on a GPUI surface made its child. Only with GPUI Fast's window composition on
+    /// macOS; elsewhere `None`.
+    pub fn composition_surface(&self) -> Option<gpui::CompositionSurfaceId> {
+        #[cfg(all(feature = "gpui-fast", target_os = "macos"))]
+        if let Some(surface) = &self.composition {
+            return Some(surface.id());
+        }
+        None
+    }
+
     /// Take the native view out of its window before that window closes, keeping its page;
     /// [`WebView::move_to_window`] puts it in another. Only with GPUI Fast's window
     /// composition on macOS; elsewhere it does nothing.

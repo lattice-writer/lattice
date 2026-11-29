@@ -495,6 +495,35 @@ pub fn send_right_click(native: Native, position: Point<Pixels>) -> Result<()> {
     Ok(())
 }
 
+/// Whether AppKit's hit test finds a web page's view at `position` (GPUI
+/// window coordinates). gpui-fast gives a press to the native view AppKit
+/// finds under it (`send_window_event`), so a GPUI element there takes a
+/// press only where no page is found.
+pub fn hits_web_page(native: Native, position: Point<Pixels>) -> bool {
+    unsafe {
+        let location = to_window(
+            native.view,
+            f32::from(position.x) as f64,
+            f32::from(position.y) as f64,
+        );
+        let parent: *mut AnyObject = msg_send![native.view, superview];
+        if parent.is_null() {
+            return false;
+        }
+        let point: NSPoint =
+            msg_send![parent, convertPoint: location, fromView: std::ptr::null_mut::<AnyObject>()];
+        let mut view: *mut AnyObject = msg_send![native.view, hitTest: point];
+        while !view.is_null() {
+            let page: Bool = msg_send![view, isKindOfClass: class!(WKWebView)];
+            if page.as_bool() {
+                return true;
+            }
+            view = msg_send![view, superview];
+        }
+        false
+    }
+}
+
 /// A left click at `position` (GPUI window coordinates): mouse down and up.
 pub fn send_click(native: Native, position: Point<Pixels>) -> Result<()> {
     send_mouse(native, Mouse::Down, position)?;

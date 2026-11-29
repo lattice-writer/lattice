@@ -20,12 +20,15 @@ pub mod keys;
 mod masked;
 mod native;
 mod navigation;
+mod over;
 pub mod protocol;
 mod registry;
 mod theme;
 
 pub use files::FileScope;
 pub use island::{HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats};
+pub use masked::IslandShape;
+pub use over::OverIsland;
 pub use protocol::{Bundle, BundleFile};
 pub use registry::{
     check_drawn_after_frame, focused_island, set_dock_dragging, set_hibernate_after,

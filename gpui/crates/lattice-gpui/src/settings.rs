@@ -38,6 +38,7 @@ pub(crate) mod logs_export;
 pub(crate) mod logs_pane;
 mod model_endpoint_pane;
 mod nav;
+mod over_synara;
 pub(crate) mod overleaf_pane;
 mod pages;
 pub(crate) mod plugins_pane;

@@ -1,10 +1,27 @@
 //! The page's element as an island draws it: at its full size, but clipped
-//! away until the page may be seen.
+//! away until the page may be seen, and cut to its owner's shape.
+
+use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Bounds, ContentMask, Element, ElementId, GlobalElementId, InspectorElementId,
-    IntoElement, LayoutId, Pixels, Window,
+    AnyElement, App, Bounds, ContentMask, Element, ElementId, Entity, GlobalElementId,
+    InspectorElementId, IntoElement, LayoutId, Pixels, Window,
 };
+use gpui_webview::WebView;
+
+/// The rounded rectangle a shown page is seen in, in window coordinates:
+/// the dialog card it fills the side of (Settings' sheet, 14px corners).
+///
+/// gpui-fast places the page's native view in a container that clips it to a
+/// rectangle, and stands it above everything else its dialog draws, so where
+/// the page reaches the card's corners they came out square. The page's
+/// container is masked to this shape instead. macOS only; elsewhere the page
+/// keeps its rectangle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IslandShape {
+    pub clip: Bounds<Pixels>,
+    pub radius: Pixels,
+}
 
 /// The page's element, laid out at its full size but clipped away while
 /// `hidden`: gpui-webview keeps a clipped page laid out at its real width and
@@ -12,6 +29,10 @@ use gpui::{
 pub(crate) struct Masked {
     pub(crate) child: AnyElement,
     pub(crate) hidden: bool,
+    pub(crate) webview: Entity<WebView>,
+    /// The owner's shape, written while the frame prepaints (its elements
+    /// may come after the page's), so it is read as the page paints.
+    pub(crate) shape: Rc<RefCell<Option<IslandShape>>>,
 }
 
 impl IntoElement for Masked {
@@ -93,5 +114,13 @@ impl Element for Masked {
         window.with_content_mask(Some(ContentMask { bounds: mask }), |window| {
             self.child.paint(window, cx)
         });
+        if !self.hidden {
+            let shape = self.shape.borrow().clone();
+            crate::native::shape_page(
+                self.webview.read(cx),
+                shape.as_ref(),
+                window.interface_zoom(),
+            );
+        }
     }
 }

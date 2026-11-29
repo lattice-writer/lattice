@@ -471,3 +471,143 @@ mod tests {
         ));
     }
 }
+
+/// Round the shown page's native view to `shape` ([`crate::IslandShape`]):
+/// a mask on the layer of the composition surface holding it (gpui-fast's
+/// container view, which clips it to a rectangle). `zoom` is the window's
+/// interface zoom (GPUI's pixels in points). Without a shape the mask comes
+/// off. A page not in a composition surface (none could be made) sits in
+/// GPUI's own view, whose layer is never touched.
+#[cfg(target_os = "macos")]
+pub(crate) fn shape_page(webview: &WebView, shape: Option<&crate::IslandShape>, zoom: f32) {
+    use objc2::{
+        class, msg_send,
+        rc::Retained,
+        runtime::{AnyObject, Bool},
+    };
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+    use shaped::{CGPathAddRoundedRect, CGPathCreateMutable, CGPathRelease};
+    use wry::WebViewExtMacOS as _;
+
+    let view = webview.raw().webview();
+    // SAFETY: on the main thread; every object is checked before it is used.
+    unsafe {
+        let container: *mut AnyObject = msg_send![&*view, superview];
+        if container.is_null() {
+            return;
+        }
+        let plain: Bool = msg_send![container, isMemberOfClass: class!(NSView)];
+        if !plain.as_bool() {
+            return;
+        }
+        let layer: *mut AnyObject = msg_send![container, layer];
+        if layer.is_null() {
+            return;
+        }
+        let current: *mut AnyObject = msg_send![layer, mask];
+        let Some(shape) = shape else {
+            if !current.is_null() {
+                let _: () = msg_send![layer, setMask: std::ptr::null_mut::<AnyObject>()];
+            }
+            return;
+        };
+        let window: *mut AnyObject = msg_send![container, window];
+        if window.is_null() {
+            return;
+        }
+        let content: *mut AnyObject = msg_send![window, contentView];
+        if content.is_null() {
+            return;
+        }
+        // The clip in the container's own coordinates: its top left in the
+        // window's content, in points from that's top left, as
+        // `native_frame` measures.
+        let bounds: NSRect = msg_send![container, bounds];
+        let frame: NSRect = msg_send![container, convertRect: bounds, toView: content];
+        let content_bounds: NSRect = msg_send![content, bounds];
+        let flipped: Bool = msg_send![container, isFlipped];
+        let zoom = f64::from(zoom);
+        let width = f64::from(shape.clip.size.width) * zoom;
+        let height = f64::from(shape.clip.size.height) * zoom;
+        let x = f64::from(shape.clip.origin.x) * zoom - frame.origin.x;
+        let y = f64::from(shape.clip.origin.y) * zoom
+            - (content_bounds.size.height - frame.origin.y - frame.size.height);
+        let y = if flipped.as_bool() {
+            y
+        } else {
+            bounds.size.height - y - height
+        };
+        let clip = NSRect::new(
+            NSPoint::new(bounds.origin.x + x, bounds.origin.y + y),
+            NSSize::new(width, height),
+        );
+        let radius = (f64::from(shape.radius) * zoom)
+            .min(width / 2.)
+            .min(height / 2.)
+            .max(0.);
+        let path = CGPathCreateMutable();
+        if path.is_null() {
+            return;
+        }
+        CGPathAddRoundedRect(path, std::ptr::null(), clip, radius, radius);
+        // A mask layer is no view's own, so its changes would animate.
+        let _: () = msg_send![class!(CATransaction), begin];
+        let _: () = msg_send![class!(CATransaction), setDisableActions: Bool::YES];
+        let is_shape = !current.is_null() && {
+            let kind: Bool = msg_send![current, isKindOfClass: class!(CAShapeLayer)];
+            kind.as_bool()
+        };
+        let made: Option<Retained<AnyObject>> = if is_shape {
+            None
+        } else {
+            msg_send![class!(CAShapeLayer), new]
+        };
+        let mask = made
+            .as_ref()
+            .map_or(current, |made| Retained::as_ptr(made).cast_mut());
+        if !mask.is_null() {
+            let layer_bounds: NSRect = msg_send![layer, bounds];
+            let _: () = msg_send![mask, setFrame: layer_bounds];
+            let _: () = msg_send![mask, setPath: path.cast_const()];
+            if made.is_some() {
+                let _: () = msg_send![layer, setMask: mask];
+            }
+        }
+        let _: () = msg_send![class!(CATransaction), commit];
+        CGPathRelease(path.cast_const());
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn shape_page(_: &WebView, _: Option<&crate::IslandShape>, _: f32) {}
+
+/// CoreGraphics' paths, for [`shape_page`].
+#[cfg(target_os = "macos")]
+mod shaped {
+    use objc2::{Encoding, RefEncode};
+    use objc2_foundation::NSRect;
+
+    /// CoreGraphics' `CGPath`, only ever behind a pointer.
+    #[repr(C)]
+    pub(super) struct CGPath {
+        _opaque: [u8; 0],
+    }
+
+    // SAFETY: a `CGPathRef` is encoded as a pointer to the `CGPath` struct.
+    unsafe impl RefEncode for CGPath {
+        const ENCODING_REF: Encoding = Encoding::Pointer(&Encoding::Struct("CGPath", &[]));
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        pub(super) fn CGPathCreateMutable() -> *mut CGPath;
+        pub(super) fn CGPathAddRoundedRect(
+            path: *mut CGPath,
+            transform: *const std::ffi::c_void,
+            rect: NSRect,
+            corner_width: f64,
+            corner_height: f64,
+        );
+        pub(super) fn CGPathRelease(path: *const CGPath);
+    }
+}
