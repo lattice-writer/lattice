@@ -19,16 +19,31 @@ name: Nightly e2e
 # It keeps one issue labelled nightly-e2e in step with what failed: opened on
 # the first failure, rewritten while failures persist with a comment for each
 # new one, closed on the first green night.
+#
+# A night is proven only by a run whose e2e job ran to success
+# (scripts/nightly-due.mjs). A run that skipped its e2e, was cancelled, or
+# failed proves nothing about the night, so the night's later crons — and a
+# dispatch by hand — retry it, and its green tick never stands for a scenario
+# that did not run. Once the night has a green e2e, no later run of it starts
+# a second full e2e: that is what keeps one night to one scenario on the Mac
+# mini. A skipped run says so in its e2e job's name and in its summary.
 on:
   schedule:
     # 18:37 UTC, 02:37 in Taipei: after the day's merges, off the hour.
     - cron: "37 18 * * *"
     # Backups: GitHub delays scheduled runs and sometimes drops them (none
-    # fired on 2026-11-26). A backup runs the night only when no run of this
-    # workflow has started since 18:00 UTC (the due job).
+    # fired on 2026-11-26), and a delayed primary lands hours later still in
+    # its own night, so a backup runs it only when no run of that night has a
+    # green e2e yet. A night whose only attempt failed is still unproven: the
+    # backups retry it rather than leave the night unproven.
     - cron: "47 19 * * *"
     - cron: "17 21 * * *"
   workflow_dispatch:
+    inputs:
+      force:
+        description: Run the e2e even when the night already has a green one
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -40,36 +55,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # A scheduled run goes ahead only if it is the night's first: a run of this
-  # workflow started since 18:00 UTC (scheduled or by hand, and not cancelled)
-  # already covers the night. A run by hand always goes ahead, and so does one
-  # whose check fails: a duplicate night costs Mac time, a lost one a day.
+  # Whether this run takes the night: a run of this workflow since 18:00 UTC
+  # whose e2e job ran to success already proves it, and then this one starts
+  # no second full e2e (scripts/nightly-due.mjs reads the runs and their jobs).
+  # A run by hand goes through the same gate, so a second one the same night
+  # skips too; `force` runs it anyway. A night the API cannot be read for
+  # runs: a duplicate night costs Mac time, a lost one a day.
   due:
     if: github.repository == 'lattice-writer/lattice' || github.repository == 'leo1oel/lattice'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       run: ${{ steps.due.outputs.run }}
+      why: ${{ steps.due.outputs.why }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          # The gate itself, at the ref this run is for: main's on a schedule.
+          sparse-checkout: scripts/nightly-due.mjs
+          sparse-checkout-cone-mode: false
       - id: due
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-        run: |
-          if [ "$EVENT" != schedule ]; then echo run=true >> "$GITHUB_OUTPUT"; exit 0; fi
-          since=$(date -u -d "$(date -u +%F) 18:00" +%s)
-          if [ "$since" -gt "$(date -u +%s)" ]; then since=$((since - 86400)); fi
-          started=$(gh api "repos/$REPO/actions/workflows/nightly-e2e.yml/runs?per_page=20" \
-            --jq "[.workflow_runs[] | select(.id != $RUN_ID and .conclusion != \"cancelled\" and (.created_at | fromdateiso8601) >= $since)] | length") \
-            || { echo "could not list the night's runs; running"; started=0; }
-          echo "night's runs so far: $started"
-          if [ "$started" = 0 ]; then echo run=true >> "$GITHUB_OUTPUT"; else echo run=false >> "$GITHUB_OUTPUT"; fi
+          FORCE: ${{ inputs.force }}
+        run: node scripts/nightly-due.mjs
 
   e2e:
     needs: due
     if: needs.due.outputs.run == 'true'
+    # A skipped night reads as skipped in the job list, with the reason: an
+    # e2e that never ran is not something a green tick may stand for.
+    name: "${{ needs.due.outputs.run == 'true' && 'e2e' || format('e2e — skipped: {0}', needs.due.outputs.why) }}"
     runs-on: ${{ vars.LATTICE_MACOS_RUNNER || 'lattice-mac' }}
     timeout-minutes: 615
     steps:
