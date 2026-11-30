@@ -298,9 +298,12 @@ impl Run {
                 std::fs::read_to_string(&copy).is_ok_and(|text| text == "Copied.\n")
             })
             .await;
+        // The tree copies what a writer can paste: no Windows verbatim prefix,
+        // which is what this step's own root carries.
+        let expected = dunce::simplified(&source).to_string_lossy().into_owned();
         steps.check(
             "the tree's ⌘C copies the row's path and ⌘V duplicates it beside itself",
-            selected && clipboard.as_deref() == Some(source.to_string_lossy().as_ref()) && pasted,
+            selected && clipboard.as_deref() == Some(expected.as_str()) && pasted,
             json!({ "selected": selected, "clipboard": clipboard, "pasted": pasted }),
         );
         std::fs::remove_file(&source).ok();
