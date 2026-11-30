@@ -14,8 +14,8 @@
  *
  * Writes `run` and `why` to $GITHUB_OUTPUT; the decision, with the night's
  * runs and what each e2e did, to $GITHUB_STEP_SUMMARY; and an annotation
- * saying a skipped night did not run the scenario, so the run's green tick
- * cannot stand for one. `--dry-run` prints the decision instead, for a hand
+ * on a skipped run saying the night already has a green e2e, so its green
+ * tick cannot stand for a scenario it did not run. `--dry-run` prints the decision instead, for a hand
  * check against the real runs.
  */
 import { execFileSync } from "node:child_process";

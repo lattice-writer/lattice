@@ -347,9 +347,9 @@ lets a run go only when no run of the workflow since 18:00 UTC that night ran
 its e2e job to success, and once one has, no later run of the night starts a
 second full e2e. A run that skipped its e2e, was cancelled or failed proves
 nothing about the night, so the night's later runs retry it, one full
-scenario per cron. A skipped night says so in the run's summary and in a
-warning annotation on it (a job's name cannot carry a `needs` expression), so
-a green tick never stands for a scenario that did not run. A run by hand takes the
+scenario per cron. A skipped run says so in its own summary and in a warning
+annotation on it (a job's name cannot carry a `needs` expression), so a green
+tick never stands for a scenario that did not run. A run by hand takes the
 same gate, so a second one the same night skips; `-f force=true` runs it
 anyway.
 

@@ -27,7 +27,7 @@ name: Nightly e2e
 # that did not run. A night that ends green ran its whole scenario once: once
 # a night has a green e2e, no later run of it starts a second full e2e. A
 # night that keeps failing is retried by each of its crons. A skipped night
-# says so in the run's summary and in a warning annotation on it; a job's
+# run says so in its own summary and in a warning annotation on it; a job's
 # name cannot carry it, since a needs expression there makes this file
 # invalid and its triggers stop registering.
 on:
@@ -70,7 +70,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.due.outputs.run }}
-      why: ${{ steps.due.outputs.why }}
     steps:
       - uses: actions/checkout@v7
         with:

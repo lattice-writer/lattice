@@ -7,7 +7,7 @@ import { decide, greenE2e, nightStart, summary } from "./nightly-due.mjs";
 const now = new Date("2026-11-30T12:00:00Z");
 const at = (hours) => new Date(Date.parse("2026-11-29T18:00:00Z") + hours * 3_600_000).toISOString();
 const run = (id, hours, event = "schedule", sha = "0123456789abcdef") => ({ id, created_at: at(hours), event, head_sha: sha });
-const e2e = (conclusion, name = "e2e") => ({ name, conclusion });
+const e2e = (conclusion) => ({ name: "e2e", conclusion });
 const jobOf = (byRun) => async (id) => byRun[id] ?? [];
 
 describe("nightly-due: the night", () => {
@@ -26,10 +26,6 @@ describe("nightly-due: what proves a night", () => {
     expect(greenE2e([e2e("failure")])).toBeNull();
     expect(greenE2e([e2e("cancelled")])).toBeNull();
     expect(greenE2e([{ name: "due", conclusion: "success" }])).toBeNull();
-  });
-
-  it("counts no job a skipped run shows under its long name", () => {
-    expect(greenE2e([e2e("skipped", "e2e — skipped: the night already has a green e2e")])).toBeNull();
   });
 });
 
