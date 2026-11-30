@@ -85,13 +85,24 @@ describe("nightly-due: the step summary", () => {
   });
 });
 
-// A green tick must never stand for a run that skipped its e2e: the workflow
-// has to call this script and gate the e2e job on what it decided.
+// A green tick must never stand for a run whose e2e never ran, so the wiring
+// that makes that true is checked here: the job gated on this script's
+// decision, the file the script imports, and the way `force` reaches it.
 describe("nightly-due: the workflow", () => {
-  it("gates the e2e job on the decision, from the script", () => {
-    const workflow = readFileSync(new URL("../.github/workflows/nightly-e2e.yml", import.meta.url), "utf8");
-    expect(workflow).toContain("node scripts/nightly-due.mjs");
-    expect(workflow).toContain("if: needs.due.outputs.run == 'true'");
-    expect(workflow).toContain("run: ${{ steps.due.outputs.run }}");
+  const workflow = () => readFileSync(new URL("../.github/workflows/nightly-e2e.yml", import.meta.url), "utf8");
+
+  it("gates the e2e job on the decision the script wrote", () => {
+    expect(workflow()).toContain("run: ${{ steps.due.outputs.run }}");
+    expect(workflow()).toContain("if: needs.due.outputs.run == 'true'");
+    expect(workflow()).toContain("run: node scripts/nightly-due.mjs");
+  });
+
+  it("checks out the script and the helper it imports (without it every night's gate dies and no e2e runs)", () => {
+    expect(workflow()).toMatch(/sparse-checkout: \|\n\s+scripts\/nightly-due\.mjs\n\s+scripts\/lib\/util\.mjs\n/);
+  });
+
+  it("lets a dispatch force a covered night, which needs the input wired to the script", () => {
+    expect(workflow()).toMatch(/workflow_dispatch:\n\s+inputs:\n\s+force:/);
+    expect(workflow()).toContain("FORCE: ${{ inputs.force }}");
   });
 });

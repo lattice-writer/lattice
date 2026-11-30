@@ -24,9 +24,12 @@ name: Nightly e2e
 # (scripts/nightly-due.mjs). A run that skipped its e2e, was cancelled, or
 # failed proves nothing about the night, so the night's later crons — and a
 # dispatch by hand — retry it, and its green tick never stands for a scenario
-# that did not run. Once the night has a green e2e, no later run of it starts
-# a second full e2e: that is what keeps one night to one scenario on the Mac
-# mini. A skipped run says so in its e2e job's name and in its summary.
+# that did not run. A night that ends green ran its whole scenario once: once
+# a night has a green e2e, no later run of it starts a second full e2e. A
+# night that keeps failing is retried by each of its crons. A skipped night
+# says so in the run's summary and in a warning annotation on it; a job's
+# name cannot carry it, since a needs expression there makes this file
+# invalid and its triggers stop registering.
 on:
   schedule:
     # 18:37 UTC, 02:37 in Taipei: after the day's merges, off the hour.
@@ -59,8 +62,8 @@ jobs:
   # whose e2e job ran to success already proves it, and then this one starts
   # no second full e2e (scripts/nightly-due.mjs reads the runs and their jobs).
   # A run by hand goes through the same gate, so a second one the same night
-  # skips too; `force` runs it anyway. A night the API cannot be read for
-  # runs: a duplicate night costs Mac time, a lost one a day.
+  # skips too; `force` runs it anyway. A night whose runs the API cannot be
+  # read for runs anyway: a duplicate night costs Mac time, a lost one a day.
   due:
     if: github.repository == 'lattice-writer/lattice' || github.repository == 'leo1oel/lattice'
     runs-on: ubuntu-latest
@@ -116,8 +119,14 @@ jobs:
       - name: Gate, release build, the whole e2e and the whole Vitest suite on main
         timeout-minutes: 590
         run: node scripts/gpui-nightly.mjs run
+      # A step of this job rather than a job of its own: the due gate reads
+      # this job's conclusion as the night's proof, and the report reads a
+      # record keyed by the commit this checkout has. A report that fails (a
+      # gh rate limit, an issues hiccup) must not turn a green scenario into
+      # an unproven night, which would cost the backups a second full run.
       - name: Open, update or close the nightly issue
         if: ${{ !cancelled() }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/gpui-nightly.mjs report

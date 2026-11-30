@@ -123,10 +123,11 @@ describe("gpui-nightly: the workflow", () => {
     expect(workflow).toMatch(/- name: Reach the shared build tree\n\s+timeout-minutes: 2\n/);
   });
 
-  it("backs its cron up, and a backup runs only when no run started since 18:00 UTC", () => {
+  it("backs its cron up, and the due job lets a run go only by the nightly gate", () => {
     expect(workflow.match(/- cron: "\d+ (\d+) \* \* \*"/g)).toHaveLength(3);
     expect(workflow).toMatch(/e2e:\n\s+needs: due\n\s+if: needs\.due\.outputs\.run == 'true'\n/);
-    expect(workflow).toMatch(/if \[ "\$EVENT" != schedule \]; then echo run=true/);
+    // What a night is, and which run takes it, is scripts/nightly-due.mjs's.
+    expect(workflow).toMatch(/run: node scripts\/nightly-due\.mjs/);
     expect(workflow).toMatch(/actions: read/);
   });
 });
