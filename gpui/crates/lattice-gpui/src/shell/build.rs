@@ -17,7 +17,7 @@ use std::{collections::HashMap, time::Duration};
 
 use futures::{StreamExt as _, channel::mpsc, channel::oneshot};
 use gpui::{App, AppContext as _, AsyncWindowContext, Context, Entity, WeakEntity, Window};
-use lattice_core::latex::{self, BuildResult, BuildStep, BuildSteps};
+use lattice_core::latex::{self, BuildResult, BuildStep, BuildSteps, BuildTarget};
 use lattice_core::project::is_typst_path;
 use lattice_core::typst_wire::Reply;
 use lattice_i18n::{n, t, tr};
@@ -25,9 +25,11 @@ use lattice_ui::components::ToastLevel;
 
 mod automatic;
 mod compiled;
+mod current;
 mod oplog;
 mod request;
 
+pub(crate) use current::editor_blocker as current_document_blocker;
 pub(super) use request::BuildRequest;
 
 use compiled::{fingerprint_pdfs, flatten, read_sources, written};
@@ -56,6 +58,9 @@ impl Shell {
     /// Build and the build chip: save, then build, bringing the problems up if
     /// it fails.
     pub fn build(&mut self, _: &Build, window: &mut Window, cx: &mut Context<Self>) {
+        // The newer ask: a Build current document still queued builds the
+        // main document instead.
+        self.build_once = None;
         self.show_project_pdf(window, cx);
         self.run_build(BuildRequest::requested(), window, cx);
     }
@@ -83,7 +88,8 @@ impl Shell {
             .as_ref()
             .is_some_and(|(_, compilable)| *compilable);
         let main = project.read(cx).main_document().map(str::to_string);
-        if main.is_none() && !compilable && self.build_target.is_none() {
+        if main.is_none() && !compilable && self.build_target.is_none() && self.build_once.is_none()
+        {
             // Autosave and a jump to the PDF reach here too; only the writer
             // pressing Build is told what to add.
             if request.requested {
@@ -102,15 +108,22 @@ impl Shell {
             return;
         }
         if self.build_task.is_some() {
-            self.queued_build = Some(request.merge(self.queued_build.unwrap_or(request)));
+            if !request.once {
+                self.queued_build = Some(request.merge(self.queued_build.unwrap_or(request)));
+            }
             return;
         }
         self.agent_build_started();
-        // A root document's own tab builds that document.
-        let open_document = self
-            .build_target
-            .take()
-            .or_else(|| open_document.map(|(path, _)| path));
+        // Build current document's file builds as its own root; a root
+        // document's own tab builds that document.
+        let once = if request.once {
+            self.build_once.take()
+        } else {
+            None
+        };
+        let current_document = once.is_some();
+        let tab = self.build_target.take();
+        let open_document = once.or(tab).or_else(|| open_document.map(|(path, _)| path));
         let editors = self.open_editors();
         let saves = if request.live {
             Vec::new()
@@ -143,6 +156,7 @@ impl Shell {
         flatten(project.read(cx).files(), &mut files);
         let label = main
             .clone()
+            .filter(|_| !current_document)
             .or_else(|| open_document.clone())
             .unwrap_or_default();
         let candidates: Vec<String> = main.iter().chain(&open_document).cloned().collect();
@@ -175,7 +189,9 @@ impl Shell {
                     .background_spawn({
                         let root = root.clone();
                         let open_document = open_document.clone();
-                        async move { latex::clean(&root, open_document.as_deref()) }
+                        async move {
+                            latex::clean(&root, target(open_document.as_deref(), current_document))
+                        }
                     })
                     .await;
                 if let Err(error) = cleaned {
@@ -198,7 +214,10 @@ impl Shell {
                 cx.background_spawn({
                     let root = root.clone();
                     let open_document = open_document.clone();
-                    async move { latex::current_build(&root, open_document.as_deref(), aux_files) }
+                    async move {
+                        let target = target(open_document.as_deref(), current_document);
+                        latex::current_build(&root, target, aux_files)
+                    }
                 })
                 .await
             } else {
@@ -249,7 +268,8 @@ impl Shell {
                     }
                     let before = fingerprint_pdfs(&root, &candidates);
                     let mut needs_typst = false;
-                    let result = match latex::choose_document(&root, open_document.as_deref()) {
+                    let target = target(open_document.as_deref(), current_document);
+                    let result = match latex::choose_document(&root, target) {
                         Ok((document, one_off)) if is_typst_path(&document) => Ok(match &typst {
                             Some(binary) => crate::typst::helper::build(
                                 binary, &root, &document, &overlay, one_off,
@@ -271,7 +291,7 @@ impl Shell {
                             request.force,
                             request.unattended,
                             &active,
-                            open_document.as_deref(),
+                            target,
                             &steps,
                             aux_files,
                         ),
@@ -594,7 +614,7 @@ impl Shell {
         }
         // `set_project` drops the queue, so what is queued now was asked of
         // the project open now.
-        match self.queued_build.take() {
+        match self.next_build() {
             Some(queued) => self.run_build(queued, window, cx),
             None => {
                 // The writer asked for a build: they hear how the last pass
@@ -682,6 +702,15 @@ impl Shell {
             .active_editor()
             .map(|editor| editor.read(cx).relative().to_string());
         project.read(cx).compiled_is_current(open.as_deref())
+    }
+}
+
+/// What a build compiles: `document` once as its own root for Build current
+/// document, else the root the project's rule picks with `document` open.
+fn target(document: Option<&str>, current: bool) -> BuildTarget<'_> {
+    match document {
+        Some(document) if current => BuildTarget::Current(document),
+        open => BuildTarget::Open(open),
     }
 }
 

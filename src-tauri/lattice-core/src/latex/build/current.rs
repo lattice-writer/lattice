@@ -35,13 +35,13 @@ use std::time::UNIX_EPOCH;
 /// the document may record the compile root in the manifest, as the start
 /// of any build does (`choose_document`). `None` when a build has to run
 /// to know.
-pub fn current_build(
-    root: &Path, open_document: Option<&str>, layout: AuxFiles,
+pub fn current_build<'a>(
+    root: &Path, target: impl Into<super::super::BuildTarget<'a>>, layout: AuxFiles,
 ) -> Option<BuildResult> {
     if project::has_latexmkrc(root) {
         return None;
     }
-    let (document, one_off) = super::super::choose_document(root, open_document).ok()?;
+    let (document, one_off) = super::super::choose_document(root, target).ok()?;
     if project::is_typst_path(&document) {
         return None;
     }

@@ -26,6 +26,7 @@ impl Render for Shell {
             })
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::build))
+            .on_action(cx.listener(Self::build_current_document))
             .on_action(cx.listener(Self::save_all))
             .on_action(cx.listener(Self::forward_sync))
             .on_action(cx.listener(Self::toggle_vim_mode))

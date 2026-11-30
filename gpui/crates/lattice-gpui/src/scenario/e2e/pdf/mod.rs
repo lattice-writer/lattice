@@ -13,7 +13,9 @@
 //! letting go of pages far from the screen, the separate window (opened
 //! again when its project is shown again, and leaving a right dock it shares
 //! with Project as it was), and main.tex's tab asking for a build that Stop
-//! then drops. Building main.tex again trades the two tabs back.
+//! then drops. Building main.tex again trades the two tabs back, and Build
+//! current document builds the supplement once with main.tex set as the
+//! main document (`build_current`).
 
 use std::{path::Path, time::Duration};
 
@@ -29,6 +31,7 @@ use crate::{
     scenario::{Foreground, Run},
 };
 
+mod build_current;
 mod colours;
 mod navigation;
 mod next_frame;
@@ -254,7 +257,9 @@ impl Run {
             built && traded,
             json!({ "built": built }),
         );
-        Ok(())
+        let _front = self.front(cx, "build current document").await?;
+        self.build_current_document(cx, steps, root, &supplement)
+            .await
     }
 
     /// The live document's outline, and an Outline row that opens its line

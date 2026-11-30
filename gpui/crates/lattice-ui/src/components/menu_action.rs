@@ -18,6 +18,7 @@ pub struct MenuAction {
     pub(super) checked: Option<bool>,
     pub(super) secondary: Option<Secondary>,
     pub(super) disabled: bool,
+    pub(super) tooltip: Option<SharedString>,
     pub(super) destructive: bool,
     pub(super) run: Action0,
 }
@@ -43,6 +44,7 @@ impl MenuAction {
             checked: None,
             secondary: None,
             disabled: false,
+            tooltip: None,
             destructive: false,
             run: Rc::new(run),
         }
@@ -111,6 +113,12 @@ impl MenuAction {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// The row's tooltip: on a disabled item, why it is off.
+    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(tooltip.into());
         self
     }
 

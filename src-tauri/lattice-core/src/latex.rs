@@ -73,6 +73,7 @@ pub(crate) use build::begin_active as begin_for_test;
 pub use build::{
     abort, build, classify_build_error, clean, current_build, is_running, ActiveBuild,
 };
+pub use compile_root::BuildTarget;
 pub use shown_pdf::built_pdf_digest;
 
 /// What [`build`] answers for a Typst root document: the native app compiles
@@ -80,12 +81,14 @@ pub use shown_pdf::built_pdf_digest;
 pub const TYPST_NATIVE_ONLY: &str =
     "Typst documents build in Lattice's native app. Open this project there to compile it.";
 
-/// The document a build with `open_document` in the editor compiles, chosen
-/// and recorded as [`build`] would (the manifest default it writes, a
-/// one-off it remembers), and whether it is a one-off. The native app asks
-/// first to send a Typst document to its own compiler.
-pub fn choose_document(root: &Path, open_document: Option<&str>) -> Result<(String, bool), String> {
-    compile_root::choose_compile_root(root, open_document)?;
+/// The document a build of `target` compiles, chosen and recorded as
+/// [`build`] would (the manifest default it writes, a one-off it remembers),
+/// and whether it is a one-off. The native app asks first to send a Typst
+/// document to its own compiler.
+pub fn choose_document<'a>(
+    root: &Path, target: impl Into<BuildTarget<'a>>,
+) -> Result<(String, bool), String> {
+    compile_root::choose_compile_root(root, target)?;
     let manifest = project::read_manifest(root)?;
     let document = compiled_document(root, &manifest)?;
     Ok((document, compile_root::is_one_off_root(root)))
@@ -102,7 +105,7 @@ pub fn typesetting_root(root: &Path, file: &str) -> Option<String> {
         return None;
     }
     let manifest = project::read_manifest(root).ok()?;
-    let target = compile_root::build_target(root, &manifest, Some(&file)).ok()?;
+    let target = compile_root::build_target(root, &manifest, Some(file.as_str())).ok()?;
     let reads = if project::is_typst_path(&target) {
         project::including_typst_root(root, &file).as_ref() == Some(&target)
     } else {

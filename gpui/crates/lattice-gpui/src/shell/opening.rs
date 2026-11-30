@@ -72,6 +72,7 @@ impl Shell {
             .update(cx, |center, _| center.set_root(Some(root.clone())));
         self.refresh_words(cx);
         self.build_target = None;
+        self.build_once = None;
         self.close_root_pdfs(window, cx);
         self.asset_panels.clear();
         // The documents' panels go with the project they were of.

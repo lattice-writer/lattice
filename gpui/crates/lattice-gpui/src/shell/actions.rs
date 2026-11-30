@@ -100,6 +100,7 @@ impl Shell {
             overleaf_syncing: self.overleaf.read(cx).syncing(),
             overleaf_paused: self.overleaf.read(cx).paused(),
             latex_source: self.latex_source_in_front(cx),
+            current_document: self.current_document(cx).is_ok(),
             typst_source: self.active_editor().is_some_and(|editor| {
                 lattice_core::project::is_typst_path(editor.read(cx).relative())
             }),

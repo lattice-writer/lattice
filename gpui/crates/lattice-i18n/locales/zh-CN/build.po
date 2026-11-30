@@ -6,6 +6,16 @@ msgstr "1 小时前"
 msgid "1 minute ago"
 msgstr "1 分钟前"
 
+#: lattice-gpui/src/shell/build/current.rs
+msgid "A Typst file builds with Build."
+msgstr "Typst 文件请用「编译」编译。"
+
+#: lattice-gpui/src/editor_panel/strip.rs
+#: lattice-gpui/src/shell/build/current.rs
+#: lattice-gpui/src/shell/commands.rs
+msgid "Build current document"
+msgstr "编译当前文档"
+
 #: lattice-gpui/src/shell/typst_sync.rs
 msgid "Build the Typst document first, so Lattice can match the PDF to its source."
 msgstr "请先编译 Typst 文档，Lattice 才能将 PDF 与源码对应。"
@@ -54,6 +64,10 @@ msgstr "尚未编译。按 {0} 开始编译"
 msgid "Not now"
 msgstr "以后再说"
 
+#: lattice-gpui/src/shell/build/current.rs
+msgid "Open a .tex file to build it on its own."
+msgstr "打开一个 .tex 文件后才能单独编译它。"
+
 #: lattice-gpui/src/typst.rs
 msgid "Remove Typst support?"
 msgstr "移除 Typst 支持？"
@@ -61,6 +75,10 @@ msgstr "移除 Typst 支持？"
 #: lattice-gpui/src/typst.rs
 msgid "The downloaded Typst support doesn’t match this version of Lattice."
 msgstr "下载的 Typst 支持与此版本的 Lattice 不匹配。"
+
+#: lattice-gpui/src/shell/build/current.rs
+msgid "This file has no \\documentclass of its own, so it builds only as part of the main document."
+msgstr "此文件没有自己的 \\documentclass，只能作为主文档的一部分编译。"
 
 #: lattice-gpui/src/typst.rs
 msgid "Typst files keep their highlighting. The next Typst build asks to download it again."

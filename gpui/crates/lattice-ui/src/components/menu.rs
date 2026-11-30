@@ -36,6 +36,7 @@ use gpui::{
 
 use crate::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
+    components::LatticeTooltip,
     icons::ICON,
     interaction::{fade, mix, track_pointer_and_hover, use_interaction},
     motion::Motion,
@@ -117,6 +118,8 @@ pub struct MenuItem {
     icon: Option<Icon>,
     shortcut: Option<SharedString>,
     disabled: bool,
+    /// Said under the pointer, a disabled row's reason among them.
+    tooltip: Option<SharedString>,
     destructive: bool,
     checked: Option<bool>,
     /// A checkable menu's leading 14px gutter, and whether this row's check
@@ -144,6 +147,7 @@ impl MenuItem {
             icon: None,
             shortcut: None,
             disabled: false,
+            tooltip: None,
             destructive: false,
             checked: None,
             check_gutter: None,
@@ -179,6 +183,13 @@ impl MenuItem {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// A tooltip under the pointer, shown on a disabled row too, to say why
+    /// it is off.
+    pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
+        self.tooltip = Some(tooltip.into());
         self
     }
 
@@ -337,6 +348,9 @@ impl RenderOnce for MenuItem {
                         .justify_center()
                         .child(Icon::CHECK.element(ICON, palette.text)),
                 )
+            })
+            .when_some(self.tooltip, |this, tooltip| {
+                this.tooltip(move |_, cx| LatticeTooltip::view(tooltip.clone(), None, cx))
             })
             .when_some(self.on_click.filter(|_| !disabled), |this, on_click| {
                 this.on_click(move |event, window, cx| on_click(event, window, cx))

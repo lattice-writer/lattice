@@ -7,7 +7,7 @@ use super::build_log::{
 };
 use super::build_stall::{self, Progress, StallLimits};
 use super::build_steps::BuildSteps;
-use super::compile_root::{build_target, choose_compile_root, is_one_off_root};
+use super::compile_root::{build_target, choose_compile_root, is_one_off_root, BuildTarget};
 #[cfg(test)]
 use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
@@ -114,14 +114,13 @@ fn read_lines(pipe: Option<impl Read>, steps: &BuildSteps, progress: &Progress) 
 
 /// latexmk's own clean (`-c`) of one root document's intermediate files,
 /// beside it and in the hidden build folder: the PDF and its SyncTeX map stay.
-/// The document is the one a build started with `open_document` in the
-/// editor compiles (`build_target`), so a Clean rebuild cleans what it then
-/// builds. Never another root's: in a folder holding two, linked by
-/// `xr-hyper`, each reads the other's `.aux`, which only its own build
-/// writes.
-pub fn clean(root: &Path, open_document: Option<&str>) -> Result<String, String> {
+/// The document is the one a build of `target` compiles (`build_target`),
+/// so a Clean rebuild cleans what it then builds. Never another root's: in a
+/// folder holding two, linked by `xr-hyper`, each reads the other's `.aux`,
+/// which only its own build writes.
+pub fn clean<'a>(root: &Path, target: impl Into<BuildTarget<'a>>) -> Result<String, String> {
     let manifest = project::read_manifest(root)?;
-    let document = build_target(root, &manifest, open_document)?;
+    let document = build_target(root, &manifest, target)?;
     clean_layouts(root, &document)
 }
 
@@ -235,13 +234,13 @@ fn missing_root(document: &str) -> String {
 /// is not typeset again (`unchanged`). `layout`: where the intermediate
 /// files go, the global setting (`aux_files`), unless the document builds
 /// only beside itself (`beside`).
-pub fn build(
-    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, open_document: Option<&str>,
-    steps: &BuildSteps, layout: AuxFiles,
+pub fn build<'a>(
+    root: &Path, force: bool, unattended: bool, active: &ActiveBuild,
+    target: impl Into<BuildTarget<'a>>, steps: &BuildSteps, layout: AuxFiles,
 ) -> Result<BuildResult, String> {
     let session = BuildSession::open(active);
     let (mut result, layout) =
-        build_passes(root, force, unattended, active, open_document, steps, layout)?;
+        build_passes(root, force, unattended, active, target.into(), steps, layout)?;
     drop(session);
     result.one_off = is_one_off_root(root);
     result.steps = steps.take();
@@ -282,11 +281,11 @@ fn record_result(result: &BuildResult) {
 
 #[allow(clippy::too_many_arguments)]
 fn build_passes(
-    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, open_document: Option<&str>,
+    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, target: BuildTarget,
     steps: &BuildSteps, layout: AuxFiles,
 ) -> Result<(BuildResult, AuxFiles), String> {
     wide_event::record("force", force);
-    choose_compile_root(root, open_document)?;
+    choose_compile_root(root, target)?;
     let document = project::read_manifest(root)
         .ok()
         .and_then(|m| super::compile_root::compiled_document(root, &m).ok());
@@ -369,7 +368,7 @@ fn build_passes(
     }
     if layout == AuxFiles::Hidden && beside::worth_trying(root, &result) {
         return beside::retry(root, result, |layout| {
-            build_passes(root, force, unattended, active, open_document, steps, layout)
+            build_passes(root, force, unattended, active, target, steps, layout)
         });
     }
     Ok((result, layout))

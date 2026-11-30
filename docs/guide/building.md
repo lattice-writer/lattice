@@ -9,8 +9,9 @@ From the command palette (`⌘K`):
 - **Clean rebuild** deletes the build's intermediate files and builds from scratch. Try it when a build behaves strangely.
 - **Clean aux files** only deletes them.
 - **Stop build** stops a build that is running. Lattice then doesn't build those files on its own again until you change one of them; `⌘S` and the build button still build at once.
+- **Build current document** builds the `.tex` file you are in once, as its own document, when it has its own `\documentclass`: a supplement or rebuttal beside the paper set with **Set as main document**. Its PDF takes the PDF panel, the paper's PDF moves to a tab of its own, and the main document stays as you set it, so the next **Build** or automatic build compiles the paper again. An `⌥`-click on the build button does the same.
 
-The ⋯ menu above the editor has **Clean rebuild** and **Stop the build** too.
+The ⋯ menu above the editor has **Build current document**, **Clean rebuild** and **Stop the build** too. **Build current document** is greyed out in a file with no `\documentclass` of its own (a chapter) and in a Typst file; hover over it to see why.
 
 With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it), **Allow shell escape**, and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). A LuaLaTeX project gets **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time.
 

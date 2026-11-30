@@ -6,8 +6,28 @@ use super::default_root_document;
 use crate::models::ProjectManifest;
 use crate::project;
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
+
+/// What a build is asked to compile.
+#[derive(Clone, Copy, Debug)]
+pub enum BuildTarget<'a> {
+    /// Build: the document the project's rule picks ([`choose_compile_root`])
+    /// with this file, if any, open in the editor.
+    Open(Option<&'a str>),
+    /// Build current document (lattice#1425): this file as its own root, this
+    /// once. A paper's supplement builds and shows its PDF while the paper
+    /// stays the main document, and the next Build, or a save's build,
+    /// compiles the paper again.
+    Current(&'a str),
+}
+
+impl<'a> From<Option<&'a str>> for BuildTarget<'a> {
+    fn from(open_document: Option<&'a str>) -> Self {
+        Self::Open(open_document)
+    }
+}
 
 /// Per project, the document the last build compiled when it was a one-off
 /// (`project::CompileRoot::one_off`: a `standalone` figure, a `subfiles`
@@ -52,7 +72,22 @@ pub(super) fn compiled_document(root: &Path, manifest: &ProjectManifest) -> Resu
 /// built. A standalone figure or subfiles chapter is the exception: it
 /// compiles this once and the default stays, so the chapter edited next
 /// builds the paper again rather than the figure.
-pub(super) fn choose_compile_root(root: &Path, open_document: Option<&str>) -> Result<(), String> {
+///
+/// [`BuildTarget::Current`] compiles its file once whatever the rule says,
+/// and writes nothing to the manifest: the main document builds as itself.
+pub(super) fn choose_compile_root<'a>(
+    root: &Path, target: impl Into<BuildTarget<'a>>,
+) -> Result<(), String> {
+    let open_document = match target.into() {
+        BuildTarget::Current(document) => {
+            let document = current_root(root, document)?;
+            let manifest = project::read_manifest(root)?;
+            let main = default_root_document(&manifest).is_ok_and(|main| main.path == document);
+            set_one_off_root(root, (!main).then_some(document.as_str()));
+            return Ok(());
+        }
+        BuildTarget::Open(open_document) => open_document,
+    };
     match open_target(root, open_document) {
         Some(target) if target.one_off => set_one_off_root(root, Some(&target.path)),
         Some(target) => {
@@ -62,6 +97,24 @@ pub(super) fn choose_compile_root(root: &Path, open_document: Option<&str>) -> R
         None => set_one_off_root(root, None),
     }
     Ok(())
+}
+
+/// The file Build current document compiles: `document` itself, when it is
+/// a `.tex` that declares its own \documentclass outside comments. A chapter
+/// has no preamble to build with, and a Typst file has its own compiler.
+fn current_root(root: &Path, document: &str) -> Result<String, String> {
+    let relative = document.trim().replace('\\', "/");
+    let own_root = relative.to_ascii_lowercase().ends_with(".tex")
+        && project::safe_path(root, &relative)
+            .ok()
+            .and_then(|path| fs::read_to_string(path).ok())
+            .is_some_and(|content| project::declares_document_class(&content));
+    if !own_root {
+        return Err(format!(
+            "{relative} has no \\documentclass of its own, so it builds only as part of the main document."
+        ));
+    }
+    Ok(relative)
 }
 
 /// The root the open file makes a build compile, when it wins over the
@@ -94,17 +147,20 @@ fn including_root(root: &Path, open: &str) -> Option<project::CompileRoot> {
     Some(project::CompileRoot { path: document.path.clone(), one_off: false })
 }
 
-/// The document a build started with `open_document` in the editor would
-/// compile, without recording anything ([`choose_compile_root`] does that
-/// when the build runs).
+/// The document a build of `target` would compile, without recording
+/// anything ([`choose_compile_root`] does that when the build runs).
 ///
 /// A clean ahead of a build asks this, not the last build's document: with
 /// two root documents in a folder (a paper and its supplement, linked by
 /// `xr-hyper`), a Clean rebuild of the paper right after a build of the
 /// supplement deleted the supplement's `.aux`, which the paper reads.
-pub(super) fn build_target(
-    root: &Path, manifest: &ProjectManifest, open_document: Option<&str>,
+pub(super) fn build_target<'a>(
+    root: &Path, manifest: &ProjectManifest, target: impl Into<BuildTarget<'a>>,
 ) -> Result<String, String> {
+    let open_document = match target.into() {
+        BuildTarget::Current(document) => return current_root(root, document),
+        BuildTarget::Open(open_document) => open_document,
+    };
     match open_target(root, open_document) {
         Some(target) => Ok(target.path),
         None => default_root_document(manifest).map(|document| document.path.clone()),
@@ -257,6 +313,70 @@ mod tests {
         choose_compile_root(&root, Some("main_v2.tex")).unwrap();
         assert_eq!(compiled(), "main_v2.tex");
         assert!(!project::main_document_chosen(&root));
+    }
+
+    /// lattice#1425: a paper set as the main document and its supplement,
+    /// both reading `methods.tex`. Build current document compiles the
+    /// supplement once and leaves the manifest as it was; the next ordinary
+    /// build, from either file, compiles the paper.
+    #[test]
+    fn build_current_document_compiles_the_open_root_once_and_the_main_document_stays() {
+        let root = TempDir::new("build-current");
+        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+        let class = |name: &str| {
+            format!("\\documentclass{{article}}\n\\begin{{document}}{name}\\input{{methods}}\\end{{document}}\n")
+        };
+        root.write("paper.tex", class("Paper"));
+        root.write("supplement.tex", class("Supplement"));
+        root.write("methods.tex", "\\section{Methods}\n");
+        root.write("commented.tex", "% \\documentclass{article}\n\\section{Draft}\n");
+        root.write("notes.typ", "= Notes\n");
+        project::choose_root_document(&root, "paper.tex").unwrap();
+        let manifest = || project::read_manifest(&root).unwrap();
+        let roots = || {
+            manifest()
+                .root_documents
+                .iter()
+                .map(|document| (document.path.clone(), document.is_default, document.chosen))
+                .collect::<Vec<_>>()
+        };
+        let compiled = || compiled_document(&root, &manifest()).unwrap();
+        let before = roots();
+
+        choose_compile_root(&root, BuildTarget::Current("supplement.tex")).unwrap();
+        assert_eq!(compiled(), "supplement.tex");
+        assert!(is_one_off_root(&root));
+        assert_eq!(roots(), before, "the main document and the root list stay as they were");
+        assert!(project::main_document_chosen(&root));
+        // A Clean rebuild ahead of it cleans the supplement's files.
+        let target = build_target(&root, &manifest(), BuildTarget::Current("supplement.tex"));
+        assert_eq!(target.unwrap(), "supplement.tex");
+
+        // Build, or a save's build, from the supplement or a shared section:
+        // the paper again.
+        for open in ["supplement.tex", "methods.tex"] {
+            choose_compile_root(&root, BuildTarget::Current("supplement.tex")).unwrap();
+            choose_compile_root(&root, Some(open)).unwrap();
+            assert_eq!(compiled(), "paper.tex");
+            assert!(!is_one_off_root(&root));
+        }
+
+        // The main document itself builds as Build does.
+        choose_compile_root(&root, BuildTarget::Current("paper.tex")).unwrap();
+        assert_eq!(compiled(), "paper.tex");
+        assert!(!is_one_off_root(&root));
+
+        // A chapter, a class only in a comment, Typst, or a file that is gone
+        // has no root of its own to build, and nothing moves.
+        for refused in ["methods.tex", "commented.tex", "notes.typ", "gone.tex"] {
+            assert!(
+                choose_compile_root(&root, BuildTarget::Current(refused)).is_err(),
+                "{refused}"
+            );
+            assert!(build_target(&root, &manifest(), BuildTarget::Current(refused)).is_err());
+        }
+        assert_eq!(compiled(), "paper.tex");
+        assert_eq!(roots(), before);
     }
 
     #[test]

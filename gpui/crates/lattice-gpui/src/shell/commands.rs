@@ -40,6 +40,7 @@ actions!(
         FindInProject,
         ReplaceInProject,
         Build,
+        BuildCurrentDocument,
         Save,
         ForwardSync,
         ToggleVimMode,
@@ -158,6 +159,9 @@ pub struct CommandContext {
     pub overleaf_paused: bool,
     /// The editor in front is a LaTeX source (Insert table's `latexSource`).
     pub latex_source: bool,
+    /// The editor in front is a `.tex` with its own \documentclass, which
+    /// Build current document can build once as its root.
+    pub current_document: bool,
     /// The editor in front is a Typst source, which its helper maps to the
     /// PDF as SyncTeX maps a LaTeX one.
     pub typst_source: bool,
@@ -281,6 +285,17 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
         // ⌘S reaches it through Save, which builds what it saved.
         out.push(Command::new("build", t!("Build project"), Section::Build, Build).keys_of(Save));
         out.push(Command::new("save", t!("Save and build"), Section::Build, Save).keys_only());
+        if context.current_document {
+            out.push(
+                Command::new(
+                    "build-current",
+                    t!("Build current document"),
+                    Section::Build,
+                    BuildCurrentDocument,
+                )
+                .keywords("compile once root supplement"),
+            );
+        }
         out.push(
             Command::new("rebuild", t!("Clean rebuild"), Section::Build, CleanRebuild)
                 .keywords("latexmk")

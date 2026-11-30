@@ -507,6 +507,7 @@ impl RenderOnce for Menu {
                         .check_gutter(gutter)
                         .when_some(secondary, MenuItem::accessory)
                         .disabled(action.disabled)
+                        .when_some(action.tooltip, MenuItem::tooltip)
                         .destructive(action.destructive)
                         .highlighted(hover.lit(cx) == Some(ix))
                         .fluid()

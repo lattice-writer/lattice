@@ -26,6 +26,10 @@ pub(in crate::shell) struct BuildRequest {
     /// build is current (`latex::current_build`), that build is the answer,
     /// and nothing shows a build running.
     pub(in crate::shell) entry: bool,
+    /// Build current document's ask, which builds `Shell.build_once`: it
+    /// waits apart from the queue, so the main document's queued builds
+    /// still run after it (`build::current`).
+    pub(in crate::shell) once: bool,
 }
 
 impl BuildRequest {
@@ -48,6 +52,14 @@ impl BuildRequest {
         Self {
             requested: true,
             ..Self::default()
+        }
+    }
+
+    /// Build current document: the writer asked, for one file.
+    pub(in crate::shell) fn once() -> Self {
+        Self {
+            once: true,
+            ..Self::requested()
         }
     }
 
@@ -82,6 +94,7 @@ impl BuildRequest {
             unattended: self.unattended && other.unattended,
             requested: self.requested || other.requested,
             quiet: self.quiet && other.quiet,
+            once: self.once && other.once,
             queued: true,
         }
     }
@@ -99,6 +112,12 @@ mod tests {
         assert!(automatic.unattended && !automatic.requested);
         let clean = BuildRequest::automatic().merge(BuildRequest::clean_rebuild());
         assert!(clean.clean && clean.force && clean.requested && !clean.unattended);
+    }
+
+    #[test]
+    fn only_build_current_document_asks_for_the_one_off() {
+        assert!(BuildRequest::once().once && BuildRequest::once().requested);
+        assert!(!BuildRequest::automatic().merge(BuildRequest::once()).once);
     }
 
     #[test]

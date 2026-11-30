@@ -53,7 +53,7 @@ use crate::{
     },
     build_panel::{BuildPanel, ChipState},
     editor_panel::EditorPanel,
-    shell::{Build, CleanRebuild},
+    shell::{Build, BuildCurrentDocument, CleanRebuild},
 };
 
 /// What the status bar leaves out as it narrows, as the Tauri app's
@@ -457,10 +457,13 @@ pub fn build_chip(
     })
     .children(wash)
     .children(parity::probe("build-chip"))
-    // ⇧-click is the clean rebuild, as the Tauri app's Build button has it.
+    // ⇧-click is the clean rebuild, as the Tauri app's Build button has it;
+    // ⌥-click builds the file in front once as its own root.
     .on_click(|event, window, cx| {
         if event.modifiers().shift {
             window.dispatch_action(Box::new(CleanRebuild), cx);
+        } else if event.modifiers().alt {
+            window.dispatch_action(Box::new(BuildCurrentDocument), cx);
         } else {
             window.dispatch_action(Box::new(Build), cx);
         }

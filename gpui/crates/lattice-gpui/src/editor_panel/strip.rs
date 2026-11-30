@@ -14,7 +14,10 @@ use super::{
 };
 use crate::{
     editor_status,
-    shell::{Build, CleanRebuild, ForwardSync, StopBuild, ToggleVimMode},
+    shell::{
+        Build, BuildCurrentDocument, CleanRebuild, ForwardSync, StopBuild, ToggleVimMode,
+        current_document_blocker,
+    },
 };
 
 impl Panel for EditorPanel {
@@ -107,9 +110,18 @@ impl EditorPanel {
                         .checked(crate::app::vim_mode_enabled(cx)),
                 );
         }
+        // This file once as its own root, or why it has none.
+        let blocked = current_document_blocker(self, cx);
+        let mut build_current =
+            command(t!("Build current document"), Box::new(BuildCurrentDocument))
+                .disabled(blocked.is_some());
+        if let Some(reason) = blocked {
+            build_current = build_current.tooltip(lattice_i18n::tr(reason));
+        }
         menu.item(
             command(t!("Build"), Box::new(Build)).shortcut(crate::shell::BUILD_SHORTCUT_LABEL),
         )
+        .item(build_current)
         .item(command(t!("Clean rebuild"), Box::new(CleanRebuild)))
         .when(building, |menu| {
             menu.item(command(t!("Stop the build"), Box::new(StopBuild)))
