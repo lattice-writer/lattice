@@ -690,14 +690,6 @@
       "followup": "LEO-129"
     },
     {
-      "step": "closing a window within the autosave pause saves what was typed, then closes it",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed in every main run (44162980527, 44213516921); observed {\"unsaved_before\":false,\"disk\":\"draft\\n\"}",
-      "followup": "LEO-15"
-    },
-    {
       "step": "⌘C with several rows selected copies each one's path and says how many",
       "platforms": [
         "macos"
@@ -803,14 +795,6 @@
       ],
       "reason": "macOS: failed in main run 44454343186 on the hosted runner; observed {\"built\":true,\"shown\":true,\"found\":true,\"question\":\"Open plot.svg in its default app? An SVG file often opens in a web browser, which runs any script it holds.\",\"dismissed\":false} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"built\":true,\"shown\":true,\"found\":true,\"question\":\"Open plot.svg in its default app? An SVG file often opens in a web browser, which runs any script it holds.\",\"dismissed\":false}",
       "followup": "LEO-14"
-    },
-    {
-      "step": "Add reference opens from Add papers' Enter manually",
-      "platforms": [
-        "windows"
-      ],
-      "reason": "Windows: failed once in run 44460622331 attempt 2 of #1148, which does not touch it, and passed in every main run since #1103, so intermittent; observed {}",
-      "followup": "LEO-15"
     },
     {
       "step": "a native click on the zoom controls over the page reaches GPUI, and the page zooms",
