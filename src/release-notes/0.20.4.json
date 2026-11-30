@@ -9,8 +9,8 @@
         "zh": "编译当前文档，不动论文的主文档"
       },
       "body": {
-        "en": "In the native Lattice, Build current document compiles the open .tex file once, as its own document, when it has its own \\documentclass: a supplement or a rebuttal beside the paper you set as main document. Its PDF takes the PDF panel and the paper's PDF moves to a tab of its own, while the main document stays as you set it, so the next Build or automatic build compiles the paper again. It is in the editor's ⋯ menu, the command palette and an ⌥-click on the build button, and it is greyed out, with the reason on hover, in a chapter file or a Typst file. (#1426)",
-        "zh": "在原生 Lattice 中，当前打开的 .tex 文件有自己的 \\documentclass 时（例如和设为论文主文档的论文放在一起的补充材料或 rebuttal），「编译当前文档」会把它当作独立文档编译一次。它的 PDF 显示在 PDF 面板里，论文的 PDF 移到单独的标签页，主文档保持你的设置，所以下一次「编译」或自动编译仍会编译论文。它出现在编辑器上方的 ⋯ 菜单、命令面板，以及按住 ⌥ 点击编译按钮时；在没有自己 \\documentclass 的章节文件或 Typst 文件里，它是灰色的，把指针移上去可以看到原因。（#1426）"
+        "en": "In the native Lattice, Build current document compiles the open .tex file once, as its own document, when it has its own \\documentclass: a supplement or a rebuttal beside the paper you set as main document. Its PDF takes the PDF panel and the paper's PDF moves to a tab of its own, while the main document stays as you set it, so the next Build or automatic build compiles the paper again. It is in the editor's ⋯ menu, the command palette and an ⌥-click on the build button; in a chapter file or a Typst file the ⋯ menu entry is greyed out, with the reason on hover, and the command palette leaves it out. (#1426)",
+        "zh": "在原生 Lattice 中，当前打开的 .tex 文件有自己的 \\documentclass 时（例如补充材料或 rebuttal，与用「设为主文档」指定的论文放在一起），「编译当前文档」会把它当作独立文档编译一次。它的 PDF 显示在 PDF 面板里，论文的 PDF 移到单独的标签页，主文档保持你的设置，所以下一次「编译」或自动编译仍会编译论文。它出现在编辑器上方的 ⋯ 菜单、命令面板，以及按住 ⌥ 点击编译按钮时；在没有自己 \\documentclass 的章节文件或 Typst 文件里，⋯ 菜单里的这一项是灰色的，把指针移上去可以看到原因，命令面板中也不会列出它。（#1426）"
       }
     },
     {
@@ -20,8 +20,8 @@
         "zh": "可视化编辑器随设置即时变化"
       },
       "body": {
-        "en": "In the native Lattice, the font size and line height under Settings › Appearance now reach the Visual Markdown editor as you move the slider instead of after a restart, and a .tex file's Visual view uses them too. A new Line width setting keeps the usual column, sizes it to 60 to 140 characters of the chosen font, or uses the whole panel on a wide display. Restore defaults sits at the right of each editor group's title and puts back that group's font, size, line height and line width only; Undo in the notification that follows brings your choices back. (#1416, #1417)",
-        "zh": "在原生 Lattice 中，「设置 › 外观」里的字号和行高现在拖动滑块时就会作用到可视化 Markdown 编辑器，不再需要重启；.tex 文件的可视视图也使用这些设置。新增的「行宽」可以保持原来的栏宽、按所选字体的 60 到 140 个字符定宽，或在宽屏上占满整个面板。每组编辑器标题右侧的「恢复默认」只恢复这一组的字体、字号、行高和行宽；随后弹出的通知里点「撤销」即可恢复你原来的选择。（#1416、#1417）"
+        "en": "In the native Lattice, the font size and line height under Settings › Appearance now reach the Visual Markdown editor as you move the slider, where before they did not reach it at all, and a .tex file's Visual view uses them too. A new Line width setting keeps the usual column, sizes it to 60 to 140 characters of the chosen font, or uses the whole panel on a wide display. Restore defaults sits at the right of each editor group's title and puts back that group's font, size and line height (and, for the Visual Markdown editor, its line width) only; Undo in the notification that follows brings your choices back. (#1416)",
+        "zh": "在原生 Lattice 中，「设置 › 外观」里的字号和行高现在拖动滑块时就会作用到可视化 Markdown 编辑器（之前根本没有作用到它），.tex 文件的可视视图也使用这些设置。新增的「行宽」可以保持原来的栏宽、按所选字体的 60 到 140 个字符定宽，或在宽屏上占满整个面板。每组编辑器标题右侧的「恢复默认」只恢复这一组的字体、字号和行高（可视化 Markdown 编辑器还包括行宽）；随后弹出的通知里点「撤销」即可恢复你原来的选择。（#1416）"
       }
     },
     {
@@ -32,22 +32,26 @@
       },
       "body": {
         "en": "In the native Lattice, Typst support now lives in one store in your user data folder, keyed by the Typst wire protocol rather than the Lattice version, so every project shares it and an app update adopts the copy already on disk instead of downloading about 22 MB again. An integrity manifest is checked before a build uses it. (#1438)",
-        "zh": "在原生 Lattice 中，Typst 支持现在放在用户数据文件夹里的同一个存储中，按 Typst 的通信协议而不是 Lattice 版本区分，因此各个项目共用同一份，应用更新后也会沿用磁盘上已有的那份，不再重新下载约 22 MB。每次编译使用前都会校验完整性清单。（#1438）"
+        "zh": "在原生 Lattice 中，Typst 支持现在存放在用户数据文件夹里的同一处，按 Typst 的通信协议而不是 Lattice 版本区分，因此各个项目共用同一份，应用更新后也会沿用磁盘上已有的那份，不再重新下载约 22 MB。每次编译使用前都会校验完整性清单。（#1438）"
       }
     }
   ],
   "fixes": [
     {
       "en": "In the native Lattice, Settings keeps its rounded corners, its translucent background and its close button while you are on an embedded page — Models, MCP, Skills, Usage & limits or Archived threads — instead of drawing a square sheet without them (#1424).",
-      "zh": "在原生 Lattice 中，停留在嵌入的页面（模型、MCP、技能、用量与限制、已归档的对话）时，设置面板保留它的圆角、半透明背景和关闭按钮，不再画成没有这些的方形面板（#1424）。"
+      "zh": "在原生 Lattice 中，停留在嵌入的页面（模型、MCP、技能、用量与限制、已归档的对话）时，设置面板保留它的圆角、半透明背景和关闭按钮，不再画成不带圆角和关闭按钮的方形面板（#1424）。"
     },
     {
-      "en": "In the native Lattice, a PDF note's mark under the pointer keeps the tint of its rest state instead of fading below it, so hovering no longer makes a placed note look unplaced (#1437).",
-      "zh": "在原生 Lattice 中，指针下的 PDF 批注标记保持其静止状态的色调，不再比静止时更淡，悬停时已放置的批注不会再看起来像没放上（#1437）。"
+      "en": "In the native Lattice, a PDF note's mark under the pointer keeps at least the tint of its rest state instead of fading below it, so hovering no longer makes a placed note look unplaced (#1437).",
+      "zh": "在原生 Lattice 中，指针下的 PDF 批注标记至少保持其未悬停时的色调，不再变得更淡，悬停时已放置的批注不会再看起来像没放上（#1437）。"
     },
     {
-      "en": "On Windows, a path copied from the file tree no longer carries the \\\\?\\ prefix, saving a file waits for another program that holds it open instead of failing, and Compare export keeps the document's LF line endings.",
-      "zh": "在 Windows 上，从文件树复制的路径不再带有 \\\\?\\ 前缀，保存文件时会等待占用该文件的其他程序而不是直接失败，比较导出也会保留文档的 LF 换行符。"
+      "en": "In the native Lattice, a font name you are typing in Settings is left alone while the field has focus, instead of being overwritten as you type (#1417).",
+      "zh": "在原生 Lattice 中，在设置里输入字体名称时，输入框获得焦点期间不再被覆盖，你打进去的字会保留（#1417）。"
+    },
+    {
+      "en": "On Windows, an embedded page now loads as a secure context, so one that calls crypto.randomUUID as it loads no longer fails (#1423), a path copied from the file tree no longer carries the \\\\?\\ prefix, saving a file waits for another program that holds it open instead of failing, and Compare export keeps the document's LF line endings (#1420, #1428, #1432).",
+      "zh": "在 Windows 上，嵌入的页面现在以安全上下文加载，加载时调用 crypto.randomUUID 的页面不再出错（#1423）；从文件树复制的路径不再带有 \\\\?\\ 前缀，保存文件时会等待占用该文件的其他程序而不是直接失败，在版本对比里导出 PDF 时也会保留文档的 LF 换行符（#1420、#1428、#1432）。"
     }
   ]
 }
