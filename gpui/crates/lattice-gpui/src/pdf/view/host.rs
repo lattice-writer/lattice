@@ -33,6 +33,7 @@ impl PdfView {
     }
 
     /// What the host is still getting, for scripted checks.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn host_load(&self) -> &HostLoad {
         &self.host_load
     }

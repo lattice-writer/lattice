@@ -46,6 +46,7 @@ pub fn returns() -> mpsc::UnboundedReceiver<()> {
 
 /// The network is reachable again: every listener hears it (also what a
 /// scenario calls, as the system would).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn announce_return() {
     if let Ok(mut listeners) = LISTENERS.lock() {
         listeners.retain(|listener| listener.unbounded_send(()).is_ok());
@@ -106,10 +107,12 @@ fn watch() {}
 /// How long the reachability callbacks must stay quiet before a path
 /// change is told. Short, because the probe that follows takes its own
 /// seconds, and a change told twice costs only a second probe.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const PATH_SETTLE: Duration = Duration::from_secs(1);
 
 static PATH_LISTENERS: Mutex<Vec<mpsc::UnboundedSender<()>>> = Mutex::new(Vec::new());
 /// When the path change pending is told, while one is.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 static PATH_DUE: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// A stream of the network's path changing while it stays reachable, each
@@ -128,6 +131,7 @@ pub fn path_changes() -> mpsc::UnboundedReceiver<()> {
 /// One thread waits out each burst, moving its deadline with every change.
 /// Changes as the system wakes are told too: the interfaces come up after
 /// the wake has joined again, and the probe finds the new socket working.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn announce_path_change() {
     let Ok(mut due) = PATH_DUE.lock() else {
         return;
@@ -166,6 +170,7 @@ pub fn announce_path_change() {
 }
 
 /// Drop the path change still settling, if any.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn forget_path_change() {
     if let Ok(mut due) = PATH_DUE.lock() {
         *due = None;
@@ -188,6 +193,7 @@ pub fn wakes() -> mpsc::UnboundedReceiver<()> {
 
 /// The system woke: every listener hears it (also what a scenario calls,
 /// as the system would).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn announce_wake() {
     if let Ok(mut listeners) = WAKE_LISTENERS.lock() {
         listeners.retain(|listener| listener.unbounded_send(()).is_ok());

@@ -604,6 +604,7 @@ impl HistoryPanel {
 
 /// What the parity and e2e scenarios ask of Overleaf's history, as the
 /// writer's clicks would.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 impl HistoryPanel {
     /// The Overleaf view, as its pill chooses it.
     pub fn show_overleaf_for_scenario(&mut self, cx: &mut Context<Self>) {

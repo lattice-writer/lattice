@@ -251,10 +251,12 @@ impl HtmlPreview {
         &self.island
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn view_state(&self) -> HtmlViewState {
         self.view
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn scroll_metrics(&self) -> ScrollMetrics {
         self.scroll.shared.borrow().1
     }

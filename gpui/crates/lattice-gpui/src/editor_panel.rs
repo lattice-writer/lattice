@@ -103,6 +103,7 @@ pub(crate) use annotations::PINS as ANNOTATION_PINS;
 use disk_sync::vanished_key;
 pub use events::EditorPanelEvent;
 pub use latex_view::choose_latex_view;
+#[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use margin_review::{
     LeaveReviewItem, MARGIN_CONTEXT, MarginLayout, MarginMode, NextReviewItem, PreviousReviewItem,
 };

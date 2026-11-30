@@ -28,6 +28,7 @@ impl Shell {
     }
 
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn terminal(&self) -> &Entity<TerminalPanel> {
         &self.terminal
     }

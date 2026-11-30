@@ -329,6 +329,7 @@ pub(crate) fn window_showing_except(
 
 /// The window showing the project at `root`, and its shell, for a scenario.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn shell_showing(
     root: &std::path::Path,
     cx: &App,

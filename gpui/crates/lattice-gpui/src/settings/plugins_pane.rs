@@ -486,11 +486,13 @@ impl PluginsPane {
         self.plugins.clone().unwrap_or_default()
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn is_busy(&self) -> bool {
         self.busy.is_some()
     }
 
     /// The install form's error, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn install_error(&self) -> Option<String> {
         self.errors.get(&Target::Install).cloned()
     }

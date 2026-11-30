@@ -264,10 +264,12 @@ impl SynaraSurface {
     }
 
     /// What the page was last told of the writer's workspace.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn workspace(&self) -> &Value {
         &self.workspace
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn is_drawn(&self) -> bool {
         self.drawn
     }
@@ -381,12 +383,14 @@ impl SynaraSurface {
 
     /// How many paths were ever reported as Lattice's own writes, for a
     /// scenario to count from.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn host_writes_reported(&self) -> usize {
         self.host_writes_reported
     }
 
     /// The paths reported as Lattice's own writes since `count` were, as far
     /// as the last kept go, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn host_writes_since(&self, count: usize) -> impl Iterator<Item = &String> {
         let new = self.host_writes_reported.saturating_sub(count);
         let kept = self.host_writes.len();

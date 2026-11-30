@@ -222,6 +222,7 @@ impl ConfirmHost {
 
     /// The open question's body, for a scenario.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn question_list(&self) -> Vec<SharedString> {
         self.pending
             .as_ref()

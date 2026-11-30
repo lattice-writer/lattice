@@ -147,6 +147,7 @@ impl OverleafBridge {
     /// paused on it (`uncertain`), for a scenario that checks a drop was
     /// taken as one.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn unconfirmed(&self) -> bool {
         !self.documents.uncertain.is_empty()
     }

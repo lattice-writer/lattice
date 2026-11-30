@@ -72,6 +72,7 @@ impl SynaraSurface {
 
     /// The names and types of the files the page's last read of a drop
     /// took, or why it took none, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn drop_read(&self) -> Option<&Result<Vec<(String, String)>, String>> {
         self.drop_read.as_ref()
     }

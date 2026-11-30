@@ -33,11 +33,13 @@ pub fn open_url(url: &str, cx: &mut App) -> Result<(), String> {
 }
 
 /// Put `open` in the system's place, until [`give_back`].
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn stand_in(open: impl Fn(&str) -> Result<(), String> + 'static, cx: &mut App) {
     cx.set_global(StandIn(Rc::new(open)));
 }
 
 /// Give the system its place back.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn give_back(cx: &mut App) {
     if cx.has_global::<StandIn>() {
         cx.remove_global::<StandIn>();

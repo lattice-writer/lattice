@@ -46,6 +46,7 @@ mod pdf;
 pub mod quote_page;
 mod selection;
 use pdf::{PdfSource, ShownPdf, browser_url, pdf_source};
+#[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
 pub use selection::QuoteAction;
 
 /// Which of the bundle's texts is on screen.

@@ -60,6 +60,7 @@ fn cooldown_status_at(until: Option<Instant>, now: Instant) -> Option<String> {
 impl OverleafBridge {
     /// A failed sync is owed again, quietly, for a scenario's checks.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn sync_owed(&self) -> bool {
         self.transport_retry
     }
