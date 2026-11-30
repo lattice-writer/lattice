@@ -236,9 +236,28 @@ impl Run {
         self.pause(cx, Duration::from_millis(300)).await;
 
         let shown = |state: &(bool, Option<gpui::Pixels>, bool)| json!({ "open": state.0, "width": format!("{:?}", state.1), "with_pdf": state.2 });
+        // Windows lays the window out in fractional pixels: each relayout
+        // lands the panel a few hundredths of a pixel from where it was
+        // (497.03px against 497.11px on the hosted runner), so the width it
+        // keeps is compared to half a pixel rather than to the exact value a
+        // whole-pixel scale factor reproduces on macOS.
+        let kept = |now: Option<gpui::Pixels>, was: Option<gpui::Pixels>| match (now, was) {
+            (Some(now), Some(was)) => ((now - was) / gpui::px(1.0)).abs() < 0.5,
+            (now, was) => now.is_none() && was.is_none(),
+        };
         steps.check(
             "PDF: its own window takes it out of the panel it shares with Project, which keeps its width; Return puts it back",
-            shared && opened && docked && before.0 && before.2 && during.0 && !during.2 && during.1 == before.1 && after == before,
+            shared
+                && opened
+                && docked
+                && before.0
+                && before.2
+                && during.0
+                && !during.2
+                && kept(during.1, before.1)
+                && after.0 == before.0
+                && after.2 == before.2
+                && kept(after.1, before.1),
             json!({
                 "shared": shared,
                 "opened": opened,

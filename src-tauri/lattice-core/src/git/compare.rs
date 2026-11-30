@@ -81,7 +81,11 @@ pub fn write_version(root: &Path, rev: Option<&str>, destination: &Path) -> Resu
             let rev = validate_rev(rev)?;
             // Streamed: a project's figures can run to hundreds of megabytes.
             let mut child = git_command(root)
-                .args(["archive", "--format=tar", &rev])
+                // Git for Windows sets `core.autocrlf` machine-wide, and
+                // `archive` would write CRLF into the version's files, which
+                // latexdiff then reads as a change to every line against the
+                // LF file it compares.
+                .args(["-c", "core.autocrlf=false", "archive", "--format=tar", &rev])
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()

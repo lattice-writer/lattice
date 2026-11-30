@@ -261,6 +261,19 @@ fn restores_keep_the_line_endings_the_version_saved() {
     assert_eq!(fs::read(root.join("b.tex")).unwrap(), b"b\n");
 }
 
+/// Git for Windows sets `core.autocrlf` machine-wide; the version exported
+/// for latexdiff still holds the LF text the commit recorded, not CRLF.
+#[test]
+fn exported_versions_keep_the_line_endings_the_commit_saved() {
+    let Some(root) = repo("export-eol") else { return };
+    git(&root, &["config", "core.autocrlf", "true"]);
+    let first = commit(&root, &[("a.tex", "one\ntwo\n")], "first");
+    commit(&root, &[("a.tex", "three\n")], "second");
+    let exported = scratch("export-eol-out");
+    write_version(&root, Some(&first), &exported).unwrap();
+    assert_eq!(fs::read(exported.join("a.tex")).unwrap(), b"one\ntwo\n");
+}
+
 /// Only a `..` path segment is traversal; a file name that contains two
 /// dots is an ordinary project file whose history can be read and restored.
 #[test]
