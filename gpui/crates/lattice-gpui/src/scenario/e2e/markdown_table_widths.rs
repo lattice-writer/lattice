@@ -72,13 +72,22 @@ const REPRESS_DRAG: f64 = 30.;
 const ROW_DRAG: f64 = 30.;
 
 /// The page's view of a table: its first header cell's right edge (brought
-/// into view first), its columns' set widths, and the width of its frame (a
-/// fitted column is never wider).
+/// into view first), its columns' set widths, the width of its frame (a
+/// fitted column is never wider), and its first column's content width (the
+/// widest cell there, in a max-content layout: what a fit measures, whether
+/// the table is stretched to its frame or drawn at its content).
 fn table_facts(index: usize) -> String {
     format!(
         "(() => {{ const table = document.querySelectorAll('.lx-md-surface table')[{index}]; if (!table) return null; \
          const cell = table.querySelector('th'); cell.scrollIntoView({{ block: 'center' }}); const r = cell.getBoundingClientRect(); \
-         return JSON.stringify({{ edge: [r.right - 1, r.top + r.height / 2], width: cell.offsetWidth, frame: table.parentElement?.clientWidth ?? 0, \
+         const probe = document.createElement('table'); \
+         probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;width:max-content;table-layout:auto;margin:0'; \
+         const body = probe.appendChild(document.createElement('tbody')); \
+         let content = 0; try {{ table.parentElement.appendChild(probe); \
+           for (const row of table.rows) {{ const copy = row.cells[0]?.cloneNode(true); if (!copy) continue; \
+             content = Math.max(content, body.appendChild(document.createElement('tr')).appendChild(copy).offsetWidth); }} \
+         }} finally {{ probe.remove(); }} \
+         return JSON.stringify({{ edge: [r.right - 1, r.top + r.height / 2], width: cell.offsetWidth, content, frame: table.parentElement?.clientWidth ?? 0, \
            cols: [...table.querySelectorAll('col')].map((col) => col.style.width), sized: table.hasAttribute('data-sized'), \
            cursor: document.querySelector('.lx-md-editor')?.hasAttribute('data-column-resize') ?? false }}); }})()"
     )
@@ -158,7 +167,7 @@ impl Run {
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
 
         // Hover, then drag the first table's first border.
-        let before = self.evaluate(cx, &island, &table_facts(0)).await;
+        let before = self.settled_page(cx, &island, &table_facts(0)).await?;
         let edge = bounds.and_then(|bounds| to_window(bounds, &before["edge"]));
         let mut hover = Value::Null;
         if let Some(edge) = edge {
@@ -232,7 +241,7 @@ impl Run {
         );
 
         // Double-click the second table's first border: the column fits its long header.
-        let second = self.evaluate(cx, &island, &table_facts(1)).await;
+        let second = self.settled_page(cx, &island, &table_facts(1)).await?;
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &second["edge"])) {
             native::send_mouse(native, native::Mouse::Moved, edge)?;
@@ -243,28 +252,31 @@ impl Run {
             !kept_at(&table_widths::page_widths(root, FILE), 1).is_empty()
         })
         .await;
-        let fitted = self.evaluate(cx, &island, &table_facts(1)).await;
+        let fitted = self.settled_page(cx, &island, &table_facts(1)).await?;
         let fitted_widths = px_widths(&fitted);
         let saved = kept(cx);
+        // The width a fit must land on: the column's content, or the frame in
+        // a pane too narrow for it. The cell's own width is no guide — a table
+        // stretched across a wide pane draws the column wider than its content
+        // before the fit, and narrower in a pane that squeezes it.
+        let content = fitted["content"].as_f64().unwrap_or_default();
+        let frame = fitted["frame"].as_f64().unwrap_or_default();
+        let wanted = content.min(frame);
         steps.check(
             "a double-click on a Markdown table's column border fits the column to its content, kept for that table",
             fitted["sized"] == true
+                && content >= MIN_FIT
                 && kept_at(&saved, 1).len() == 3
                 && fitted_widths.first().is_some_and(|width| (width - fitted["width"].as_f64().unwrap_or_default()).abs() <= 1.)
-                && kept_at(&saved, 1).first().is_some_and(|width| {
-                    // The long header's width, or the frame's in a pane too
-                    // narrow for it (as on CI's runner, its window smaller).
-                    let frame = fitted["frame"].as_f64().unwrap_or_default();
-                    *width > second["width"].as_f64().unwrap_or_default()
-                        && (*width >= MIN_FIT || (*width - frame).abs() <= 1.)
-                }),
-            json!({ "before": second, "after": fitted, "saved": saved }),
+                && kept_at(&saved, 1).first().is_some_and(|width| (width - wanted).abs() <= 2.)
+                && kept_at(&saved, 1).first().zip(fitted_widths.first()).is_some_and(|(kept, shown)| (kept - shown).abs() < 0.5),
+            json!({ "before": second, "after": fitted, "content": content, "frame": frame, "wanted": wanted, "saved": saved }),
         );
 
         // A drag whose release never reaches the page (the window can keep a
         // mouse-up from it): the next press, on the second table's border,
         // still drags that border, and the resize cursor is gone after it.
-        let stale = self.evaluate(cx, &island, &table_facts(0)).await;
+        let stale = self.settled_page(cx, &island, &table_facts(0)).await?;
         if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &stale["edge"])) {
             native::send_mouse(native, native::Mouse::Down, edge)?;
             native::send_mouse(
@@ -274,7 +286,7 @@ impl Run {
             )?;
             self.pause(cx, Duration::from_millis(100)).await;
         }
-        let pressed = self.evaluate(cx, &island, &table_facts(1)).await;
+        let pressed = self.settled_page(cx, &island, &table_facts(1)).await?;
         if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &pressed["edge"])) {
             native::send_mouse(native, native::Mouse::Down, edge)?;
             for step in 1..=6 {
@@ -313,7 +325,7 @@ impl Run {
         // Drag the first table's body row's bottom border down: the row is at
         // least that high, kept by its index; a double-click gives it back
         // its content's height.
-        let row = self.evaluate(cx, &island, &row_facts(0)).await;
+        let row = self.settled_page(cx, &island, &row_facts(0)).await?;
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         let mut hover = Value::Null;
         if let Some(edge) = bounds.and_then(|bounds| to_window(bounds, &row["edge"])) {
@@ -357,7 +369,7 @@ impl Run {
             !heights_at(&table_widths::page_widths(root, FILE), 0).is_empty()
         })
         .await;
-        let raised = self.evaluate(cx, &island, &row_facts(0)).await;
+        let raised = self.settled_page(cx, &island, &row_facts(0)).await?;
         let saved = kept(cx);
         let expected = row["height"].as_f64().unwrap_or_default() + ROW_DRAG;
         let kept_rows = heights_at(&saved, 0);
@@ -475,6 +487,38 @@ impl Run {
         );
         self.close_tab(cx, panel)?;
         Ok(())
+    }
+
+    /// `script`'s value once the page has drawn a frame and two reads a
+    /// frame apart agree on where its table is: a pane still resizing between
+    /// the read and the press moves a border out from under it.
+    async fn settled_page(
+        &self,
+        cx: &mut AsyncApp,
+        island: &Entity<Island>,
+        script: &str,
+    ) -> Result<Value> {
+        let geometry = |facts: &Value| {
+            json!([
+                facts["edge"],
+                facts["width"],
+                facts["content"],
+                facts["frame"]
+            ])
+        };
+        let mut facts = self.evaluate(cx, island, script).await;
+        for _ in 0..20 {
+            self.frame_after_input(cx).await?;
+            let next = self.evaluate(cx, island, script).await;
+            if next.is_null() && facts.is_null() {
+                return Ok(next);
+            }
+            if !next.is_null() && geometry(&next) == geometry(&facts) {
+                return Ok(next);
+            }
+            facts = next;
+        }
+        Ok(facts)
     }
 
     /// The file's visual editor once drawn, with its tables.
