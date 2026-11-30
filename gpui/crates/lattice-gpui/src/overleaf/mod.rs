@@ -98,6 +98,7 @@ pub fn host() -> String {
 /// links and the downloads under `scratch`, for the e2e scenario's stand-in
 /// (`scenario::overleaf_mock`).
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn use_stand_in_for_scenario(host: String, scratch: PathBuf) {
     *STAND_IN.lock().unwrap_or_else(PoisonError::into_inner) = Some(StandIn { host, scratch });
 }

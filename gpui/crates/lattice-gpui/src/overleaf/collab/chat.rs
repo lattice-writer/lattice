@@ -228,6 +228,7 @@ impl OverleafCollabPanel {
     }
 
     /// What the composer holds, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn chat_draft(&self, cx: &App) -> Option<String> {
         let (input, _) = self.chat.input.as_ref()?;
         Some(input.read(cx).value().to_string())

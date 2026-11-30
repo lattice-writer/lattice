@@ -71,6 +71,7 @@ pub struct Session {
     pub number: usize,
     pub name: Option<String>,
     /// The shell's program ("zsh").
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub shell: String,
     pub state: SessionState,
     pub screen: Option<Entity<TerminalScreen>>,
@@ -204,15 +205,18 @@ impl TerminalPanel {
         }
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn sessions(&self) -> &[Session] {
         &self.sessions
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn active_key(&self) -> Option<usize> {
         self.active
     }
 
     /// The keyboard's place in the terminal in front.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn active_screen_focus(&self, cx: &App) -> Option<FocusHandle> {
         self.active_screen().map(|screen| screen.focus_handle(cx))
     }

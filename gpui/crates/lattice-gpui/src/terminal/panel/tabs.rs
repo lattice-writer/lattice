@@ -99,11 +99,13 @@ impl TerminalPanel {
     }
 
     /// The field a tab is being renamed in.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn rename_input(&self) -> Option<Entity<InputState>> {
         self.rename.as_ref().map(|rename| rename.input.clone())
     }
 
     /// The tab in front's place for the keyboard, while the strip shows.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn active_tab_focus(&self) -> Option<FocusHandle> {
         let session = self
             .sessions

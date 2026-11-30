@@ -151,6 +151,7 @@ impl Shell {
     }
 
     /// The smallest a view of `kind` may be laid out.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn view_min_size(&self, kind: &str, cx: &App) -> Option<Size> {
         let workspace = self.workspace.read(cx);
         workspace.engine().options().types.get(kind)?.rules.min_size
@@ -365,6 +366,7 @@ impl Shell {
     }
 
     /// The width the panel holding `view` is drawn at.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn view_width(&self, view: &str, cx: &App) -> Option<gpui::Pixels> {
         let workspace = self.workspace.read(cx);
         let panel = workspace.engine().view_state(view)?.panel_id.clone();
@@ -376,6 +378,7 @@ impl Shell {
     /// Give the top-level column holding `view` `width` px as a drag of its
     /// trailing divider would (the last column's leading one): only its
     /// neighbour gives or takes the room. For the scenarios' sized shots.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn set_view_width(&mut self, view: &str, width: f32, cx: &mut Context<Self>) {
         let Some(current) = self.view_width(view, cx).map(f32::from) else {
             return;

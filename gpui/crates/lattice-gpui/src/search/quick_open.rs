@@ -283,6 +283,7 @@ impl QuickOpen {
 
     /// Type `query` in the field, for a scenario.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn set_query(&mut self, query: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.input
             .update(cx, |input, cx| input.set_value(query, window, cx));

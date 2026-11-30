@@ -123,6 +123,7 @@ fn key_glyph(key: &str) -> String {
 mod tests {
     use super::*;
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     fn label(name: &str) -> String {
         keystrokes_label(&[tauri_keystroke(name).expect(name)])
     }

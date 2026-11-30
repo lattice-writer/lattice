@@ -116,6 +116,7 @@ impl OverleafCollabPanel {
     }
 
     /// A composer is open, writing a new thread.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn composing_comment(&self) -> bool {
         self.composer
             .as_ref()

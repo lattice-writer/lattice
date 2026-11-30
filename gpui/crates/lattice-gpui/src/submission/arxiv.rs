@@ -333,6 +333,7 @@ impl ArxivExportSheet {
     /// Show `check` as the result, the check under way dropped: the parity
     /// harness stages the Tauri bench's pack (`bench-arxiv.ts`) this way.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn stage_for_parity(&mut self, check: ArxivCheck, cx: &mut Context<Self>) {
         self.generation += 1;
         self.checks.cancel();

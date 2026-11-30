@@ -304,6 +304,13 @@ jobs:
           cache-on-failure: true
       - run: script/fetch-pdfium.ps1
       - run: cargo build --release --locked
+      # Nothing else lints the GPUI workspace, and off macOS the e2e modules
+      # that only macOS runs leave code behind it that nothing calls: the
+      # allows that keep `-D warnings` passing there are on those items, so
+      # this job is what keeps a new one from slipping in (`main.rs`, on
+      # `mod scenario;`). Release, so it shares the build's artifacts and
+      # warms the test ones.
+      - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
       # MiKTeX's latexmk is a Perl script; the runner's Strawberry Perl runs
       # it. Packages the documents need are installed on first use, without
       # the prompt a desktop install shows.

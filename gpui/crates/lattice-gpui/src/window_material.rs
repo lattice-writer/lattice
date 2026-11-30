@@ -32,6 +32,7 @@ pub enum Backing {
     #[default]
     Opaque,
     /// Translucency was asked for, but Reduce transparency is on.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     ReducedTransparency,
     /// Not on this platform.
     Unsupported,

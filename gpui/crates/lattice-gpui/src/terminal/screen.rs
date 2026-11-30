@@ -210,6 +210,7 @@ impl TerminalScreen {
     }
 
     /// The caret is in the shown phase of its blink.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn caret_shown(&self) -> bool {
         self.blink_on
     }

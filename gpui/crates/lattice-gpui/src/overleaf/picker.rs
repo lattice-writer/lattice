@@ -58,6 +58,8 @@ use crate::{
 
 mod list;
 mod render;
+// The scenarios' accessors: macOS runs all of them.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod scenario;
 mod stage;

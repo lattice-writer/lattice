@@ -151,6 +151,7 @@ impl SettingsDialog {
     }
 
     /// Settings › Plugins, once drawn.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn plugins_pane(&self) -> Option<Entity<super::plugins_pane::PluginsPane>> {
         self.pages.plugins.clone()
     }

@@ -469,6 +469,7 @@ impl Shell {
     }
 
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn overleaf_picker(&self) -> Option<Entity<OverleafPicker>> {
         self.overleaf_layers
             .picker
@@ -477,6 +478,7 @@ impl Shell {
     }
 
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn overleaf_review(&self) -> Option<Entity<OverleafReview>> {
         self.overleaf_layers
             .review

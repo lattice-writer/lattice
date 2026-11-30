@@ -68,6 +68,7 @@ impl EditorPanel {
     }
 
     /// Whether Vim's `:` line is open.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn vim_ex_open(&self) -> bool {
         self.vim_ex.is_some()
     }

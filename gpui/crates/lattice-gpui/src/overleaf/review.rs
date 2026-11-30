@@ -460,6 +460,7 @@ impl OverleafReview {
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 impl OverleafReview {
     /// The summary under the title, once the preview has loaded.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn scenario_summary(&self) -> Option<String> {
         (!self.loading)
             .then(|| {
@@ -471,6 +472,7 @@ impl OverleafReview {
     }
 
     /// Apply, as its button does.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn scenario_apply(&mut self, cx: &mut Context<Self>) {
         self.apply(cx);
     }

@@ -74,6 +74,7 @@ impl EditorPanel {
 
     /// The spell check of this editor, for the right-click menu and a
     /// scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn spelling(&self) -> Option<&Entity<Spelling>> {
         self.spelling.as_ref()
     }

@@ -110,6 +110,7 @@ impl SynaraPanel {
     }
 
     /// The Agent's separate window, while it has one.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn window_handle(&self) -> Option<AnyWindowHandle> {
         self.window
     }
