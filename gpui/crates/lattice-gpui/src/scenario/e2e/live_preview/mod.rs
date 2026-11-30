@@ -2,8 +2,9 @@
 //! switched to LuaLaTeX downloads the pinned rtex (lattice-core verifies it)
 //! into the scratch HOME and starts it, the pill says each stage, a LuaLaTeX
 //! build gives the base PDF, typing into a paragraph paints it over its page
-//! within moments, the save's build waits for the pause and runs quietly (no
-//! spinner on the Build button), its PDF takes over and the paint goes, rtex
+//! within moments in the page's own black, the save's build waits for the pause
+//! and runs quietly (no spinner on the Build button), its PDF takes over, is
+//! drawn in its own black and the paint goes, rtex
 //! killed mid-session comes back by itself, a document that never gets its
 //! first layout says so and offers to reinstall rtex, which downloads it
 //! again, and Settings' switch turns it off. The project's engine and text
@@ -27,7 +28,10 @@ use crate::{
     shell::StopBuild,
 };
 
+mod ink;
 mod window;
+
+use ink::{INK_SHARE, ink_of};
 
 /// The first download, the preamble loaded into LuaLaTeX and the first
 /// whole-document layout, on a cold machine.
@@ -329,16 +333,35 @@ impl Run {
         let latency = typed_at.elapsed();
         self.pause(cx, Duration::from_millis(300)).await;
         let (pages, draws, covered, ink) = cx.update(|cx| layer_state(&view, cx));
+        // The ink the layer paints is the page's own black, not a lighter
+        // one: a grey span, or the page's black seen through a wash, leaves
+        // the band's stems near two thirds of the way into the paper while
+        // the page's own text stays black.
+        let layer_ink = cx.update(|cx| {
+            let layer = view.read(cx).live_layer()?;
+            let page = *layer.drawn_pages().first()?;
+            let image = layer.image(page)?;
+            ink_of(&image)
+        });
+        // The page's image as it stands before the save's build: a rebuild
+        // keeps a changed page's old image until the new one is drawn, so the
+        // check below has to wait for this one to go rather than measure it.
+        let drawn_before = cx.update(|cx| view.read(cx).page_image(0).map(|(image, _)| image));
         self.snapshot(cx, "live-preview-typed").await;
         steps.check(
-            "typing into a paragraph paints it over its page, a band of paper and ink over the PDF",
-            painted && covered > 0.001 && covered < 0.6 && ink > 0.005,
+            "typing into a paragraph paints it over its page in the page's black, a band of paper and ink",
+            painted
+                && covered > 0.001
+                && covered < 0.6
+                && ink > 0.005
+                && layer_ink.is_some_and(|page| page.is_drawn_in_its_black(INK_SHARE)),
             json!({
                 "seconds": latency.as_secs_f32(),
                 "pages": pages,
                 "draws": draws,
                 "covered": covered,
                 "ink_of_covered": ink,
+                "layer_ink": layer_ink.map(|ink| ink.detail()),
                 "paragraph_updates": cx.update(|cx| preview.read(cx).received("ParagraphUpdate")),
             }),
         );
@@ -466,6 +489,31 @@ impl Run {
                 "seconds_to_quiet_build_end": waited.as_secs_f32(),
                 "chip_spun": chip_spun,
                 "handed_over": handed_over,
+            }),
+        );
+
+        // The page the build drew: its own raster, not the one the rebuild
+        // kept while PDFium caught up.
+        let redrawn = self
+            .wait_for(cx, Duration::from_secs(30), |_, cx| {
+                match view.read(cx).page_image(0) {
+                    Some((image, _)) => drawn_before
+                        .as_ref()
+                        .is_none_or(|before| !Arc::ptr_eq(&image, before)),
+                    None => false,
+                }
+            })
+            .await;
+        let (page_ink, page_dark) = cx
+            .update(|cx| view.read(cx).page_image(0))
+            .map_or((None, false), |(image, dark)| (ink_of(&image), dark));
+        steps.check(
+            "the PDF the build draws reaches the page's own black somewhere, rather than being washed out",
+            redrawn && (page_dark || page_ink.is_some_and(|ink| ink.has_black_somewhere(INK_SHARE))),
+            json!({
+                "redrawn": redrawn,
+                "dark_pages": page_dark,
+                "page_ink": page_ink.map(|ink| ink.detail()),
             }),
         );
 
