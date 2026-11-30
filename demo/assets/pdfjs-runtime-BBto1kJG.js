@@ -1,0 +1,1 @@
+import{S as e,_ as t,v as n}from"./pdf-reader-BPXGF3SI.js";import{t as r}from"./pdfjs-runtime-bS5p6r3X.js";r();export{t as PDFDataRangeTransport,n as PDFDateString,e as getDocument};
