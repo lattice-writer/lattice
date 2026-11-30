@@ -353,6 +353,15 @@ tick never stands for a scenario that did not run. A run by hand takes the
 same gate, so a second one the same night skips; `-f force=true` runs it
 anyway.
 
+The gate reads the night's jobs, not its runs, because a run can be green
+with its e2e job never executed: the gate said no, the run was cancelled, or
+a step before the scenario died. Such a run used to end the night, and then
+the backups skipped too, so the night was green and nothing had been proven
+— on 2026-11-30 four of the workflow's fifteen runs were green with
+`e2e=skipped`, and not one of those fifteen ever had an e2e that ran to
+success. A cancelled or skipped e2e now leaves the night open for the next
+cron, which is what makes the gate's proof stand for the scenario itself.
+
 ### A review round's GPUI e2e, and the main baseline
 
 A review round does not run the whole GPUI `e2e` scenario.
