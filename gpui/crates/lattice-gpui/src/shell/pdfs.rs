@@ -507,6 +507,16 @@ impl Shell {
         self.root_pdfs.clone()
     }
 
+    /// Whether `document`'s PDF is the one in front: the live PDF, or the root
+    /// tab a build gave it when another document's build left it there.
+    pub fn pdf_in_front(&self, document: &str, cx: &gpui::App) -> bool {
+        if self.live_document.as_deref() == Some(document) {
+            return self.in_front("pdf", cx);
+        }
+        self.root_pdfs.iter().any(|(open, _)| open == document)
+            && self.in_front(&root_pdf_id(document), cx)
+    }
+
     /// The live PDF keeps its place under the document it shows now.
     pub(super) fn key_live_place(&self, cx: &mut Context<Self>) {
         if let (Some(root), Some(document)) = (self.root(cx), self.live_document.clone()) {

@@ -16,7 +16,11 @@ use lattice_ui::components::{menu_snapshot, record_menus};
 use serde_json::json;
 
 use super::super::Steps;
-use crate::{native, scenario::Run, shell::BuildCurrentDocument};
+use crate::{
+    native,
+    scenario::Run,
+    shell::{BuildCurrentDocument, Shell},
+};
 
 const EDIT: &str = "% Built on its own.\n";
 const SETTLE: Duration = Duration::from_millis(250);
@@ -140,17 +144,54 @@ impl Run {
         let before = self.builds(cx);
         self.dispatch_to_shell(cx, &BuildCurrentDocument)?;
         let built = self.built_after(cx, before).await;
+        // The edit above is saved by the build, and a save asks for an
+        // automatic build of the main document: whether it lands before the
+        // one-off or behind it is timing, and behind it the Tauri app's tab
+        // model gives the supplement a root tab of its own with that build's
+        // live PDF in the panel (lattice#1295). The promise is the same either
+        // way: the supplement's PDF is the one in front, with all 12 pages,
+        // and main.tex is somewhere the writer can still reach it.
+        let showing = |shell: &Shell, cx: &gpui::App| {
+            let live = shell.live_document() == Some("supplement.tex");
+            let front = shell.pdf_in_front("supplement.tex", cx);
+            let pages = if live {
+                shell.pdf().read(cx).page_count(cx)
+            } else {
+                shell
+                    .root_pdf_tabs()
+                    .into_iter()
+                    .find(|(document, _)| document == "supplement.tex")
+                    .map(|(_, panel)| panel.read(cx).page_count(cx))
+                    .unwrap_or(0)
+            };
+            (front, pages)
+        };
+        let main_tab = |shell: &Shell, cx: &gpui::App| {
+            shell.live_document() == Some("main.tex")
+                || shell
+                    .root_pdf_tabs()
+                    .iter()
+                    .any(|(document, _)| document == "main.tex")
+        };
         let shown = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
                 let shell = shell.read(cx);
-                shell.live_document() == Some("supplement.tex")
-                    && shell.pdf().read(cx).page_count(cx) == 12
-                    && shell
-                        .root_pdf_tabs()
-                        .iter()
-                        .any(|(document, _)| document == "main.tex")
+                let (front, pages) = showing(shell, cx);
+                front && pages == 12 && main_tab(shell, cx)
             })
             .await;
+        // Which clause held when the wait ended: a night where the build
+        // succeeded but the PDF never came forward says which one.
+        let (live, front, pages, main_tab) = cx.update(|cx| {
+            let shell = self.shell.read(cx);
+            let (front, pages) = showing(shell, cx);
+            (
+                shell.live_document().map(str::to_string),
+                front,
+                pages,
+                main_tab(shell, cx),
+            )
+        });
         let succeeded =
             cx.update(|cx| self.shell.read(cx).build_panel().read(cx).succeeded() == Some(true));
         let saved = std::fs::read_to_string(supplement)
@@ -189,6 +230,10 @@ impl Run {
                 "built": built,
                 "succeeded": succeeded,
                 "shown": shown,
+                "live": live,
+                "front": front,
+                "pages": pages,
+                "main_tab": main_tab,
                 "saved": saved,
                 "rebuilt": rebuilt,
                 "main_kept": main_kept,
