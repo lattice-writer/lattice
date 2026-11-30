@@ -1,14 +1,15 @@
 //! The project's annotations on the compiled PDF (`pdf-annotations.tsx`): a
 //! note made in chapters/intro.tex is drawn over the words it quotes where
 //! SyncTeX puts its line, with its pin; a click on its highlight opens its
-//! comment card, and Escape closes it.
+//! comment card, and Escape closes it. Under the pointer the mark keeps its
+//! tint and deepens it, readable in the frame's own pixels.
 
 use std::{path::Path, time::Duration};
 
 use anyhow::Result;
 use gpui::{
-    AsyncApp, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    PlatformInput, Point, point, px,
+    AsyncApp, Bounds, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput,
+    Point, point, px,
 };
 use serde_json::json;
 
@@ -17,6 +18,7 @@ use crate::{
     annotations::{model, store},
     scenario::Run,
 };
+use lattice_ui::{Appearance, LatticeTheme};
 
 impl Run {
     async fn pdf_notes(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
@@ -78,6 +80,7 @@ impl Run {
                 .map(|(_, place)| place)
         });
         self.snapshot(cx, "pdf-note-mark").await;
+        self.pdf_note_wash(cx, steps, &view, &id).await;
         let mut opened = false;
         let mut closed = false;
         if let Some(at) = cx.update(|cx| view.read(cx).note_center(&id)) {
@@ -127,6 +130,87 @@ impl Run {
         Ok(())
     }
 
+    /// Hover the note's pin and read the wash its band draws over the page's
+    /// words: lit, the marker keeps its tint and deepens it away from the
+    /// paper. A wash that thinned into the page on hover left the words
+    /// showing through the mark, which is the bug this guards.
+    async fn pdf_note_wash(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        view: &gpui::Entity<crate::pdf::PdfView>,
+        id: &str,
+    ) {
+        // The light theme's paper, where the band's own background is the
+        // light end of its pixels; the system's appearance decides the window's.
+        cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
+        self.pause(cx, Duration::from_millis(200)).await;
+        let at = cx.update(|cx| view.read(cx).note_pin_center(id));
+        // The band, clipped to the pages on screen: a band scrolled out of
+        // them would be measured over whatever stands there instead.
+        let band = cx.update(|cx| {
+            let view = view.read(cx);
+            let band = view.note_passage_on_window(id)?;
+            let shown = band.intersect(&view.viewport_bounds());
+            let half = |whole: f32, part: f32| part >= whole * 0.5;
+            (half(f32::from(band.size.width), f32::from(shown.size.width))
+                && half(f32::from(band.size.height), f32::from(shown.size.height)))
+            .then_some(shown)
+        });
+        let scale = self
+            .with_window(cx, |_, window, _| window.scale_factor())
+            .unwrap_or(1.);
+        let (mut rest, mut hovered, mut lifted) = (None, None, false);
+        if let (Some(at), Some(band)) = (at, band) {
+            rest = self
+                .window_pixels(cx)
+                .await
+                .ok()
+                .and_then(|image| wash_of(&image, scale, band));
+            self.hover_at(cx, at).await.ok();
+            self.pause(cx, Duration::from_millis(250)).await;
+            lifted = cx.update(|cx| view.read(cx).note_hovered() == Some(id));
+            hovered = self
+                .window_pixels(cx)
+                .await
+                .ok()
+                .and_then(|image| wash_of(&image, scale, band));
+            self.snapshot(cx, "pdf-note-hover-wash").await;
+            self.park_pointer(cx).ok();
+            self.pause(cx, Duration::from_millis(200)).await;
+        }
+        // Both readings a tint of the note's own ink (amber, red over blue),
+        // the lit one a wash clearly deeper and stronger than the resting one.
+        // The faded mark this guards read 237 against 230 at rest.
+        let tinted = |wash: &Wash| wash.warmth >= 8.;
+        let pass = rest.zip(hovered).is_some_and(|(rest, hover)| {
+            tinted(&rest)
+                && tinted(&hover)
+                && hover.level <= rest.level - 10.
+                && hover.warmth >= rest.warmth + 8.
+        }) && lifted;
+        steps.check(
+            "PDF: a note under the pointer keeps its tint, darker, and never thins into the page",
+            pass,
+            json!({
+                "hovered": lifted,
+                "rest": rest.map(|wash| wash.detail()),
+                "lit": hovered.map(|wash| wash.detail()),
+            }),
+        );
+    }
+
+    /// The window as it draws now, decoded from the frame the platform's own
+    /// capture gives (`scenario/capture.rs`), for a check that reads pixels.
+    async fn window_pixels(&self, cx: &mut AsyncApp) -> Result<image::RgbaImage> {
+        let path =
+            std::env::temp_dir().join(format!("lattice-e2e-frame-{}.png", std::process::id()));
+        self.capture(cx, &path.to_string_lossy()).await?;
+        let image = image::open(&path)?.to_rgba8();
+        std::fs::remove_file(&path).ok();
+        Ok(image)
+    }
+
     /// A second note starting on the same line: its pin stands beside the
     /// first one, outward from the column, and each pin opens its own card;
     /// a click off the pages closes the card, and the pointer leaving the
@@ -167,17 +251,6 @@ impl Run {
                     position: at,
                     modifiers: Modifiers::default(),
                     click_count: 1,
-                }),
-            )
-            .ok();
-        };
-        let hover = |cx: &mut AsyncApp, at: Point<Pixels>| {
-            send(
-                cx,
-                PlatformInput::MouseMove(MouseMoveEvent {
-                    position: at,
-                    pressed_button: None,
-                    modifiers: Modifiers::default(),
                 }),
             )
             .ok();
@@ -233,11 +306,11 @@ impl Run {
             click(cx, off);
             self.pause(cx, Duration::from_millis(300)).await;
             off_closes = cx.update(|cx| view.read(cx).note_card().is_none());
-            hover(cx, a);
+            self.hover_at(cx, a).await.ok();
             self.pause(cx, Duration::from_millis(200)).await;
             lit = cx.update(|cx| view.read(cx).note_hovered() == Some(first));
             self.snapshot(cx, "pdf-note-hover-lit").await;
-            hover(cx, off);
+            self.hover_at(cx, off).await.ok();
             self.pause(cx, Duration::from_millis(200)).await;
             unlit = cx.update(|cx| view.read(cx).note_hovered().is_none());
             self.snapshot(cx, "pdf-note-hover-left").await;
@@ -253,6 +326,53 @@ impl Run {
         );
         cx.update(|cx| store.update(cx, |store, cx| store.delete(project, &second, cx)));
     }
+}
+
+/// What a note's band draws behind its words, as a frame reads it: the level
+/// its own background (the pixels between the words) sits at, 0 black to 255
+/// paper, and that colour's warmth, red over blue, which is the note's tint.
+#[derive(Clone, Copy, Debug)]
+struct Wash {
+    level: f32,
+    warmth: f32,
+}
+
+impl Wash {
+    fn detail(self) -> serde_json::Value {
+        json!({ "level": self.level, "warmth": self.warmth })
+    }
+}
+
+/// `band`'s wash in `image` (device pixels at `scale`): the light quarter of
+/// its pixels, the band's own paper between the words it covers. `None` when
+/// the band is off screen or too small to read.
+fn wash_of(image: &image::RgbaImage, scale: f32, band: Bounds<Pixels>) -> Option<Wash> {
+    let device = |value: Pixels| (f32::from(value) * scale).round().max(0.) as u32;
+    let (left, top) = (device(band.left()) + 1, device(band.top()) + 1);
+    let right = device(band.right()).min(image.width());
+    let bottom = device(band.bottom()).min(image.height());
+    let mut pixels: Vec<(u8, i16)> = (top..bottom)
+        .flat_map(|y| (left..right).map(move |x| (x, y)))
+        .filter_map(|(x, y)| {
+            let [r, g, b, a] = image.get_pixel(x, y).0;
+            (a > 0).then(|| {
+                (
+                    ((u16::from(r) + u16::from(g) + u16::from(b)) / 3) as u8,
+                    i16::from(r) - i16::from(b),
+                )
+            })
+        })
+        .collect();
+    if pixels.len() < 16 {
+        return None;
+    }
+    pixels.sort_unstable();
+    let light = &pixels[pixels.len() * 3 / 4..];
+    let mean = |of: fn(&(u8, i16)) -> f32| light.iter().map(of).sum::<f32>() / light.len() as f32;
+    Some(Wash {
+        level: mean(|(level, _)| f32::from(*level)),
+        warmth: mean(|(_, warmth)| f32::from(*warmth)),
+    })
 }
 
 /// This file's registration as the e2e module `pdf_notes`

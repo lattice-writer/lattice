@@ -377,7 +377,7 @@ impl LatticeEditor {
                     0.
                 };
                 let color = mix(ink.marker, ink.current, toward_ink);
-                paint_chevron(cell, line.folded, color.opacity(opacity * color.a), window);
+                paint_chevron(cell, line.folded, color.opacity(opacity), window);
             }
         });
 
@@ -544,7 +544,7 @@ impl LatticeEditor {
     fn fold_placeholder(&self, cx: &App) -> FoldPlaceholder {
         let lattice = cx.lattice();
         let ink = editor_theme::gutter_ink(lattice.code_theme, &lattice.palette);
-        let chip = ink.current.opacity(0.05 * ink.current.a);
+        let chip = ink.current.opacity(0.05);
         let color = ink.marker;
         let editor: WeakEntity<Editor> = self.editor.downgrade();
         FoldPlaceholder {

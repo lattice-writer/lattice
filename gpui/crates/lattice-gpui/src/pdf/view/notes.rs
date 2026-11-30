@@ -457,14 +457,10 @@ impl PdfView {
         let mut out = Vec::new();
         for (note, place, (x, y)) in self.pins_on_page(page, size) {
             let status = Status::of(note);
-            let colors = colors::mark(status, &palette);
+            let mark = colors::mark(status, &palette);
             let lit = self.notes.hovered.as_deref() == Some(note.id.as_str())
                 || self.notes.card.as_deref() == Some(note.id.as_str());
-            let tint = if lit {
-                colors.tint.opacity(colors.tint.a * 2.4)
-            } else {
-                colors.tint
-            };
+            let colors = if lit { mark.lit() } else { mark };
             for band in &place.bands {
                 out.push(
                     div()
@@ -473,7 +469,7 @@ impl PdfView {
                         .top(px(band.y * h))
                         .w(px(band.width * w))
                         .h(px(band.height * h))
-                        .bg(tint)
+                        .bg(colors.tint)
                         .border_b_1()
                         .border_color(colors.rule)
                         .into_any_element(),
@@ -590,8 +586,9 @@ impl PdfView {
         }
     }
 
-    /// The window bounds of `id`'s first band, what its popups stand over.
-    pub(in crate::pdf) fn note_passage_on_window(&self, id: &str) -> Option<Bounds<Pixels>> {
+    /// The window bounds of `id`'s first band, what its popups stand over
+    /// and what a scenario measures the band's wash in.
+    pub fn note_passage_on_window(&self, id: &str) -> Option<Bounds<Pixels>> {
         let place = self.notes.places.get(id)?;
         let first: Band = *place.bands.first()?;
         let size = *self.page_sizes().get(place.page)?;
