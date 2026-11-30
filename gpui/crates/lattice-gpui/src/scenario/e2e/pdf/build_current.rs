@@ -151,6 +151,17 @@ impl Run {
                         .any(|(document, _)| document == "main.tex")
             })
             .await;
+        // Which part of the shown wait the run missed, when it missed one.
+        let live = cx.update(|cx| self.shell.read(cx).live_document().map(str::to_string));
+        let pages = cx.update(|cx| self.shell.read(cx).pdf().read(cx).page_count(cx));
+        let root_tabs = cx.update(|cx| {
+            self.shell
+                .read(cx)
+                .root_pdf_tabs()
+                .into_iter()
+                .map(|(document, _)| document)
+                .collect::<Vec<_>>()
+        });
         let succeeded =
             cx.update(|cx| self.shell.read(cx).build_panel().read(cx).succeeded() == Some(true));
         let saved = std::fs::read_to_string(supplement)
@@ -194,6 +205,9 @@ impl Run {
                 "main_kept": main_kept,
                 "manifest_kept": manifest_kept,
                 "main_document": main_document,
+                "live": live,
+                "pages": pages,
+                "root_pdf_tabs": root_tabs,
             }),
         );
 
