@@ -12,9 +12,11 @@
  * skips too; its `force` input runs it anyway. Any failure of the API below
  * runs the night: a duplicate night costs Mac time, a lost one a day.
  *
- * Writes `run` and `why` to $GITHUB_OUTPUT, and the decision with the
- * night's runs and what each e2e did to $GITHUB_STEP_SUMMARY. `--dry-run`
- * prints the decision instead, for a hand check against the real runs.
+ * Writes `run` and `why` to $GITHUB_OUTPUT; the decision, with the night's
+ * runs and what each e2e did, to $GITHUB_STEP_SUMMARY; and an annotation
+ * saying a skipped night did not run the scenario, so the run's green tick
+ * cannot stand for one. `--dry-run` prints the decision instead, for a hand
+ * check against the real runs.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -112,6 +114,9 @@ async function main() {
   if (!process.env.GITHUB_OUTPUT) throw new Error("run this under the workflow, or pass --dry-run");
   appendFileSync(process.env.GITHUB_OUTPUT, `run=${decision.run}\nwhy=${oneLine(decision.why)}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary(decision, now));
+  // An annotation, so the run's own page says a skipped night's green tick is
+  // not a scenario that ran.
+  console.log(`::${decision.run ? "notice" : "warning"} title=Nightly e2e ${decision.run ? "runs" : "skipped"}::${oneLine(decision.why)}`);
   console.log(`nightly-due: ${decision.run ? "run" : "skip"} — ${decision.why}`);
 }
 

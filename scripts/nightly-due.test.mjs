@@ -86,12 +86,12 @@ describe("nightly-due: the step summary", () => {
 });
 
 // A green tick must never stand for a run that skipped its e2e: the workflow
-// has to call this script and carry its reason into the job's name.
+// has to call this script and gate the e2e job on what it decided.
 describe("nightly-due: the workflow", () => {
-  it("gates the e2e job on the decision and names it with the reason", () => {
+  it("gates the e2e job on the decision, from the script", () => {
     const workflow = readFileSync(new URL("../.github/workflows/nightly-e2e.yml", import.meta.url), "utf8");
     expect(workflow).toContain("node scripts/nightly-due.mjs");
     expect(workflow).toContain("if: needs.due.outputs.run == 'true'");
-    expect(workflow).toContain("format('e2e — skipped: {0}', needs.due.outputs.why)");
+    expect(workflow).toContain("run: ${{ steps.due.outputs.run }}");
   });
 });

@@ -85,9 +85,10 @@ jobs:
   e2e:
     needs: due
     if: needs.due.outputs.run == 'true'
-    # A skipped night reads as skipped in the job list, with the reason: an
-    # e2e that never ran is not something a green tick may stand for.
-    name: "${{ needs.due.outputs.run == 'true' && 'e2e' || format('e2e — skipped: {0}', needs.due.outputs.why) }}"
+    # A night this gate skips is one whose e2e did not run: the due job says
+    # so in its summary and in a warning on the run, so its green tick never
+    # stands for a scenario that ran. A job's name cannot carry it (a `needs`
+    # expression in `name` makes the workflow invalid).
     runs-on: ${{ vars.LATTICE_MACOS_RUNNER || 'lattice-mac' }}
     timeout-minutes: 615
     steps:
