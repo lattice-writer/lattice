@@ -235,10 +235,23 @@ impl Run {
         })?;
         self.pause(cx, Duration::from_millis(300)).await;
 
+        // The dock keeps its width. A re-layout shares the space in f32 and
+        // can land a few hundredths of a pixel off the width before it (on
+        // Windows, a fraction each layout), so the widths are compared to
+        // within half a pixel: what the step asks is that the dock did not
+        // resize, not that a float reproduces exactly.
+        let same = |a: (bool, Option<gpui::Pixels>, bool),
+                    b: (bool, Option<gpui::Pixels>, bool)| {
+            let width = match (a.1, b.1) {
+                (Some(a), Some(b)) => (a - b).abs() <= gpui::px(0.5),
+                (a, b) => a == b,
+            };
+            a.0 == b.0 && width && a.2 == b.2
+        };
         let shown = |state: &(bool, Option<gpui::Pixels>, bool)| json!({ "open": state.0, "width": format!("{:?}", state.1), "with_pdf": state.2 });
         steps.check(
             "PDF: its own window takes it out of the panel it shares with Project, which keeps its width; Return puts it back",
-            shared && opened && docked && before.0 && before.2 && during.0 && !during.2 && during.1 == before.1 && after == before,
+            shared && opened && docked && before.0 && before.2 && during.0 && !during.2 && same(during, before) && same(after, before),
             json!({
                 "shared": shared,
                 "opened": opened,
