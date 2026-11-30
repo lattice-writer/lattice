@@ -72,8 +72,9 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li><strong>从头编译</strong>：删除编译中间文件后重新编译。编译表现异常时可以试试。</li>
 <li><strong>清理缓存</strong>：只删除中间文件。</li>
 <li><strong>停止编译</strong>：停止正在进行的编译。之后要等你修改了其中某个文件，Lattice 才会再自动编译它们；<code>⌘S</code> 和编译按钮仍会立即编译。</li>
+<li><strong>编译当前文档</strong>：当前 <code>.tex</code> 文件有自己的 <code>\documentclass</code> 时（例如和用 <strong>设为主文档</strong> 选定的论文放在一起的补充材料或 rebuttal），把它当作独立文档编译一次。它的 PDF 显示在 PDF 面板里，论文的 PDF 移到单独的标签页，主文档保持你的设置，所以下一次 <strong>编译</strong> 或自动编译仍会编译论文。按住 <code>⌥</code> 点击编译按钮效果相同。</li>
 </ul>
-<p>编辑器上方的 ⋯ 菜单里也有 <strong>从头编译</strong> 和 <strong>停止编译</strong>。</p>
+<p>编辑器上方的 ⋯ 菜单里也有 <strong>编译当前文档</strong>、<strong>从头编译</strong> 和 <strong>停止编译</strong>。在没有自己 <code>\documentclass</code> 的文件（例如章节）或 Typst 文件里，<strong>编译当前文档</strong> 是灰色的；把指针移到上面可以看到原因。</p>
 <p>打开项目后，<strong>设置 › 编辑编译 › 编译</strong> 里还有 <strong>编译方式</strong>（pdfLaTeX、XeLaTeX 或 LuaLaTeX；项目里的 <code>latexmkrc</code> 会覆盖它）、<strong>允许 shell escape</strong> 和 <strong>遇到首个错误即停止</strong>（默认关闭，TeX 会像 Overleaf 那样越过错误继续编译）。LuaLaTeX 项目还有 <strong>实时预览</strong>，边写边在 PDF 中显示修改；第一次使用时会下载它的引擎。</p>
 <h2 id="源码旁边的-pdf">源码旁边的 PDF</h2>
 <p>每次编译都会原地刷新 PDF 面板。在两者之间跳转：</p>
