@@ -425,6 +425,18 @@ same scenarios on both builds. A gated count that moves by a commit or two, or
 not at all, is noise; one your change multiplies is yours. A CI layout or
 scenario failure's screenshot is an artifact on the run's page.
 
+A nightly step that fails on the runner but passes when you run the same
+modules here is usually a race, not a code difference: the runner shares this
+Mac with every other crew gate, so the machine is busy while your interactive
+run is not. Reproduce it before changing anything — take the in-app lock and
+run the failing module set with the machine loaded (`for i in $(seq 1 6); do
+nice -n 20 yes > /dev/null & done`, and kill exactly those PIDs afterwards;
+never a pattern kill on a shared machine). If it fails there, the ordering is
+real, and the state the e2e records at that step says which clause went. If it
+still passes, suspect the assertion before the product: check whether it
+asserts an internal identity — which a later, unrelated build may legitimately
+change — where the promise was about what the writer sees (lattice#1434).
+
 ## Checkpoint / resume
 
 A session can end mid-task (a usage limit, a killed shell). Git history and the
