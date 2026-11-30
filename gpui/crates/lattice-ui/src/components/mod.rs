@@ -15,7 +15,9 @@ mod focus_trap;
 mod form;
 mod icon_button;
 mod menu;
+mod menu_action;
 mod menu_list;
+mod menu_probes;
 mod overlays;
 mod popover;
 mod row;
@@ -23,6 +25,7 @@ mod select;
 mod sheet;
 mod slider;
 mod status_item;
+mod submenu_grace;
 mod surfaces;
 mod tab;
 mod textarea;
@@ -43,8 +46,10 @@ pub use icon_button::IconButton;
 pub use menu::{
     MENU_INSET, MENU_OFFSET, MenuItem, MenuLabel, MenuSeparator, MenuSurface, Step, step_highlight,
 };
+pub use menu_action::MenuAction;
+pub use menu_list::Menu;
 pub(crate) use menu_list::SubmenuBounds;
-pub use menu_list::{Menu, MenuAction, MenuSnapshot, menu_snapshot, record_menus};
+pub use menu_probes::{MenuSnapshot, menu_snapshot, record_menus};
 pub use overlays::{
     DialogCard, LatticeTooltip, PopFrom, exit_frames, pop_in, pop_out, popup_exit, popup_motion,
     rise_in, sink_out, tip_in, toast_in,

@@ -32,15 +32,14 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use gpui::{
-    Action, AnyElement, App, AsKeystroke as _, Bounds, ElementId, Entity, FocusHandle, Global,
-    InteractiveElement as _, IntoElement, KeyContext, KeyDownEvent, MouseButton, MouseMoveEvent,
-    ParentElement, Pixels, Point, RenderOnce, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, anchored, canvas, deferred, div, point,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, Bounds, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, MouseMoveEvent, ParentElement, Pixels, Point, RenderOnce,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, anchored,
+    canvas, deferred, div, point, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::{base::POPUP_PRIORITY, component::Selectable as _};
 
@@ -56,192 +55,15 @@ use crate::{
 };
 
 use super::menu::{MENU_INSET, step_highlight};
+use super::menu_action::{MenuAction, keys_for};
+use super::menu_probes::{MenuProbe, MenuProbes};
+use super::submenu_grace::{Grace, SUBMENU_GRACE, hold_submenu, submenu_lit};
 
 pub(crate) type Action0 = Rc<dyn Fn(&mut Window, &mut App)>;
 type BuildSubmenu = Rc<dyn Fn(Menu, &mut Window, &mut App) -> Menu>;
 
-/// How long the pointer may rest on another row, on its way to an open
-/// submenu, before that row takes over (Radix's pointer grace).
-const SUBMENU_GRACE: Duration = Duration::from_millis(300);
-
-/// Where the pointer last stood on an open submenu's row, and since when it
-/// has been on another row on its way to the submenu.
-#[derive(Clone, Copy, Default)]
-struct Grace {
-    origin: Option<Point<Pixels>>,
-    since: Option<Instant>,
-}
-
-/// Whether `pointer` is on its way from `origin` (where it left the
-/// submenu's row) to `submenu`: inside the triangle from `origin` to the
-/// submenu's near edge, as Radix's submenus keep open.
-fn heading_to_submenu(
-    origin: Point<Pixels>,
-    submenu: Bounds<Pixels>,
-    pointer: Point<Pixels>,
-) -> bool {
-    let edge = if submenu.left() >= origin.x {
-        submenu.left()
-    } else {
-        submenu.right()
-    };
-    let (a, b, c) = (
-        origin,
-        point(edge, submenu.top()),
-        point(edge, submenu.bottom()),
-    );
-    let side = |p: Point<Pixels>, q: Point<Pixels>, r: Point<Pixels>| {
-        f32::from(q.x - p.x) * f32::from(r.y - p.y) - f32::from(q.y - p.y) * f32::from(r.x - p.x)
-    };
-    let (d1, d2, d3) = (
-        side(a, b, pointer),
-        side(b, c, pointer),
-        side(c, a, pointer),
-    );
-    let negative = d1 < 0. || d2 < 0. || d3 < 0.;
-    let positive = d1 > 0. || d2 > 0. || d3 > 0.;
-    !(negative && positive)
-}
-
-/// The submenu the lit row `at` opens: the pointer lighting a submenu row
-/// opens it, as Radix's do; the keys open one only with →, Enter or Space,
-/// so a highlight they move onto the row closes the one open.
-fn submenu_lit(at: usize, is_submenu: bool, by_pointer: bool) -> Option<(usize, bool)> {
-    (is_submenu && by_pointer).then_some((at, false))
-}
-
-/// Whether an open submenu stays open while another row is lit: only when
-/// the pointer lit it, on its way from where it left the submenu's row to
-/// the submenu, and has not rested there for the grace yet. A key move
-/// switches at once.
-fn hold_submenu(
-    by_pointer: bool,
-    grace: Grace,
-    submenu: Option<Bounds<Pixels>>,
-    pointer: Point<Pixels>,
-) -> bool {
-    let waited = grace.since.map_or(Duration::ZERO, |since| since.elapsed());
-    by_pointer
-        && waited < SUBMENU_GRACE
-        && grace.origin.zip(submenu).is_some_and(|(origin, bounds)| {
-            pointer != origin && heading_to_submenu(origin, bounds, pointer)
-        })
-}
-
 /// The room a menu keeps from the window's edges.
 const WINDOW_MARGIN: Pixels = px(8.);
-
-/// One of a menu's items: its label, what it runs, and how it looks.
-pub struct MenuAction {
-    label: SharedString,
-    icon: Option<Icon>,
-    shortcut: Option<SharedString>,
-    command: Option<Box<dyn Action>>,
-    command_focus: Option<FocusHandle>,
-    checked: Option<bool>,
-    secondary: Option<Secondary>,
-    disabled: bool,
-    destructive: bool,
-    run: Action0,
-}
-
-/// A row's secondary action: its glyph, the glyph's tooltip, and what it runs.
-struct Secondary {
-    icon: Icon,
-    label: SharedString,
-    run: Action0,
-}
-
-impl MenuAction {
-    pub fn new(
-        label: impl Into<SharedString>,
-        run: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Self {
-        Self {
-            label: label.into(),
-            icon: None,
-            shortcut: None,
-            command: None,
-            command_focus: None,
-            checked: None,
-            secondary: None,
-            disabled: false,
-            destructive: false,
-            run: Rc::new(run),
-        }
-    }
-
-    /// An item that runs `command` on the focus the menu interrupted (the
-    /// menu closes first, giving it back), its keys shown at the end.
-    pub fn dispatch(label: impl Into<SharedString>, command: Box<dyn Action>) -> Self {
-        let run = command.boxed_clone();
-        let mut this = Self::new(label, move |window, cx| {
-            window.dispatch_action(run.boxed_clone(), cx)
-        });
-        this.command = Some(command);
-        this
-    }
-
-    /// [`MenuAction::dispatch`] on `focus` rather than the focus the menu
-    /// interrupted: a panel's ⋯ item runs on its panel, wherever focus was.
-    pub fn dispatch_on(
-        label: impl Into<SharedString>,
-        command: Box<dyn Action>,
-        focus: FocusHandle,
-    ) -> Self {
-        let run = command.boxed_clone();
-        let target = focus.clone();
-        let mut this = Self::new(label, move |window, cx| {
-            target.focus(window, cx);
-            window.dispatch_action(run.boxed_clone(), cx)
-        });
-        this.command = Some(command);
-        this.command_focus = Some(focus);
-        this
-    }
-
-    pub fn icon(mut self, icon: Icon) -> Self {
-        self.icon = Some(icon);
-        self
-    }
-
-    pub fn shortcut(mut self, keys: impl Into<SharedString>) -> Self {
-        self.shortcut = Some(keys.into());
-        self
-    }
-
-    /// A second action on the row, `icon` at its end with `label` as its
-    /// tooltip. It runs as the row does: the menu closes first.
-    pub fn secondary(
-        mut self,
-        icon: Icon,
-        label: impl Into<SharedString>,
-        run: impl Fn(&mut Window, &mut App) + 'static,
-    ) -> Self {
-        self.secondary = Some(Secondary {
-            icon,
-            label: label.into(),
-            run: Rc::new(run),
-        });
-        self
-    }
-
-    /// A checkable item, and whether it is checked now.
-    pub fn checked(mut self, checked: bool) -> Self {
-        self.checked = Some(checked);
-        self
-    }
-
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = disabled;
-        self
-    }
-
-    pub fn destructive(mut self) -> Self {
-        self.destructive = true;
-        self
-    }
-}
 
 struct Submenu {
     label: SharedString,
@@ -416,83 +238,6 @@ impl Menu {
         self.on_back = Some(handler);
         self
     }
-}
-
-/// The menus drawn while a scripted run records them ([`record_menus`]):
-/// each menu's latest frame, by its id, the newest last.
-#[derive(Default)]
-struct MenuProbes(Vec<(ElementId, MenuProbe)>);
-
-impl Global for MenuProbes {}
-
-struct MenuProbe {
-    labels: Vec<Option<SharedString>>,
-    hover: FluidHover,
-    secondary: Entity<Option<usize>>,
-}
-
-/// What a menu shows now, for a scripted check.
-#[derive(Clone, Debug, Default)]
-pub struct MenuSnapshot {
-    /// The rows the pointer and keys can reach, laid out in the last frame:
-    /// index, label, and bounds in window coordinates.
-    pub rows: Vec<(usize, SharedString, Bounds<Pixels>)>,
-    /// The row the fill is on.
-    pub lit: Option<usize>,
-    /// The row whose secondary glyph the keys are on.
-    pub on_secondary: Option<usize>,
-}
-
-/// Record every menu drawn from now on, for [`menu_snapshot`]. Only a
-/// scripted run calls it; a menu records nothing otherwise.
-pub fn record_menus(cx: &mut App) {
-    if !cx.has_global::<MenuProbes>() {
-        cx.set_global(MenuProbes::default());
-    }
-}
-
-/// The menu drawn last with a row labelled `label`, as it shows now.
-pub fn menu_snapshot(label: &str, cx: &App) -> Option<MenuSnapshot> {
-    let (_, probe) = cx
-        .try_global::<MenuProbes>()?
-        .0
-        .iter()
-        .rev()
-        .find(|(_, probe)| {
-            probe
-                .labels
-                .iter()
-                .any(|row| row.as_ref().is_some_and(|row| row == label))
-        })?;
-    let hover = probe.hover.snapshot(cx);
-    Some(MenuSnapshot {
-        rows: hover
-            .rows
-            .into_iter()
-            .filter_map(|(ix, bounds, _)| {
-                let label = probe.labels.get(ix).cloned().flatten()?;
-                Some((ix, label, bounds))
-            })
-            .collect(),
-        lit: hover.lit,
-        on_secondary: *probe.secondary.read(cx),
-    })
-}
-
-/// The keys bound to `command` where `context` is focused, else anywhere,
-/// spelled as the menus spell them (`⌘B`, `Ctrl+B`).
-fn keys_for(
-    command: &dyn Action,
-    context: Option<&FocusHandle>,
-    window: &Window,
-) -> Option<String> {
-    let binding = context
-        .and_then(|focus| window.highest_precedence_binding_for_action_in(command, focus))
-        .or_else(|| {
-            window.highest_precedence_binding_for_action_in_context(command, KeyContext::default())
-        })?;
-    let key = binding.keystrokes().first()?;
-    Some(gpui_kit::component::kbd::Kbd::format(key.as_keystroke()))
 }
 
 impl RenderOnce for Menu {
@@ -984,67 +729,6 @@ mod tests {
                 Entry::Separator => "rule",
             })
             .collect()
-    }
-
-    #[test]
-    fn the_pointer_keeps_a_submenu_open_on_its_way_there() {
-        // A submenu 160 wide beside its row, which the pointer left at
-        // (100, 50): the submenu's near edge runs from (110, 40) to (110, 200).
-        let submenu = Bounds::new(point(px(110.), px(40.)), gpui::size(px(160.), px(160.)));
-        let origin = point(px(100.), px(50.));
-        // Down and to the right, toward its third row: on the way.
-        assert!(heading_to_submenu(
-            origin,
-            submenu,
-            point(px(105.), px(80.))
-        ));
-        // Straight down the parent menu, or back left: not.
-        assert!(!heading_to_submenu(
-            origin,
-            submenu,
-            point(px(100.), px(90.))
-        ));
-        assert!(!heading_to_submenu(
-            origin,
-            submenu,
-            point(px(80.), px(60.))
-        ));
-        // A submenu that opened to the left, against the window's edge.
-        let left = Bounds::new(point(px(-70.), px(40.)), gpui::size(px(160.), px(160.)));
-        assert!(heading_to_submenu(origin, left, point(px(95.), px(70.))));
-        assert!(!heading_to_submenu(origin, left, point(px(105.), px(70.))));
-    }
-
-    #[test]
-    fn only_the_pointer_opens_a_submenu_by_lighting_its_row() {
-        assert_eq!(submenu_lit(2, true, true), Some((2, false)));
-        assert_eq!(submenu_lit(2, true, false), None);
-        assert_eq!(submenu_lit(3, false, true), None);
-    }
-
-    #[test]
-    fn only_the_pointer_on_its_way_holds_a_submenu_open() {
-        let submenu = Some(Bounds::new(
-            point(px(110.), px(40.)),
-            gpui::size(px(160.), px(160.)),
-        ));
-        let left_row = Grace {
-            origin: Some(point(px(100.), px(50.))),
-            since: None,
-        };
-        let on_the_way = point(px(105.), px(80.));
-        // The pointer crossing a row toward the submenu holds it.
-        assert!(hold_submenu(true, left_row, submenu, on_the_way));
-        // The keys moving the highlight there switch at once, as Radix's do.
-        assert!(!hold_submenu(false, left_row, submenu, on_the_way));
-        // A pointer that rested on that row past the grace switches.
-        let rested = Grace {
-            since: Some(Instant::now() - SUBMENU_GRACE),
-            ..left_row
-        };
-        assert!(!hold_submenu(true, rested, submenu, on_the_way));
-        // With no recorded exit from the submenu's row, nothing holds.
-        assert!(!hold_submenu(true, Grace::default(), submenu, on_the_way));
     }
 
     #[test]
