@@ -180,6 +180,50 @@ impl Run {
             json!({ "asked_again": asked_again, "installed": installed, "built": rebuilt, "ms": started.elapsed().as_millis() }),
         );
 
+        // One copy, outside every project and named for no version of the
+        // app: an update of Lattice, or another project, finds this one
+        // (`crate::typst::install`) instead of downloading it again.
+        let store = cx
+            .update(|cx| crate::typst::store_dir(cx))
+            .context("Typst support is set up")?;
+        let binary = store.join(crate::typst::install::BINARY);
+        let manifest = store.join(crate::typst::install::MANIFEST);
+        let version_folder = store.join(lattice_core::VERSION).exists();
+        let stamped = std::fs::read_to_string(&manifest)
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|manifest| manifest.get("asset")?.as_str().map(str::to_string));
+        // What the last version of Lattice downloaded: the same bytes, its
+        // manifest naming that release's asset. The store still takes it.
+        let earlier = stamped
+            .as_deref()
+            .map(|asset| asset.replace(&format!("_{}_", lattice_core::VERSION), "_0.0.1_"));
+        let reused = match (&earlier, std::fs::read_to_string(&manifest)) {
+            (Some(earlier), Ok(text)) => {
+                let text = text.replace(stamped.as_deref().unwrap_or_default(), earlier);
+                std::fs::write(&manifest, text).is_ok()
+                    && crate::typst::install::installed(&store).is_some()
+            }
+            _ => false,
+        };
+        steps.check(
+            "Typst support is one copy in the app's data folder, outside every project and outside any folder named for the app's version, so an update reuses it",
+            binary.is_file()
+                && manifest.is_file()
+                && !version_folder
+                && !root.join("typst").exists()
+                && !root.join(".research").join("typst").exists()
+                && reused,
+            json!({
+                "store": store.display().to_string(),
+                "binary": binary.is_file(),
+                "manifest": manifest.is_file(),
+                "version_folder": version_folder,
+                "asset": stamped,
+                "reused_after_an_earlier_version": reused,
+            }),
+        );
+
         let (built, took) = self.build(cx).await?;
         let (document, one_off) = cx.update(|cx| {
             let shell = self.shell.read(cx);

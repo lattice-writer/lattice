@@ -8,10 +8,11 @@
 //! The two speak JSON, one object per line: the helper says [`Hello`] when it
 //! starts, then answers each [`Request`] on stdin with one line on stdout: a
 //! [`Reply`] to a compile, a [`Jump`] to a jump between source and PDF.
-//! The helper ships with the app's version and is replaced with it, so
-//! [`PROTOCOL`] guards a helper from another build in development, and one
-//! left in this version's folder by a build before the jumps (protocol 1):
-//! the app takes it as outdated and downloads its own again.
+//! The app keeps one helper for every project and every version of itself
+//! (`gpui/crates/lattice-gpui/src/typst/install.rs`), so [`PROTOCOL`] is what
+//! an installed helper is judged by: one that says another protocol is
+//! downloaded over, and a helper change that must reach writers who already
+//! have the old one is a reason to raise it.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

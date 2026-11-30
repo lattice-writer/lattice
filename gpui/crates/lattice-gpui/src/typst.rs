@@ -10,8 +10,9 @@
 //! checks it with the updater's key, installs it and runs the compile that
 //! asked; Not now leaves the project as it was, and typing stops asking for
 //! the rest of the session (a build asks again). A writer who said yes once
-//! is not asked again when an update of the app needs the helper of its
-//! version. Settings › Editor & builds removes it or downloads it again.
+//! is not asked again, and an update of the app reuses the helper the last
+//! one downloaded (`install`). Settings › Editor & builds removes it or
+//! downloads it again.
 //!
 //! `LATTICE_TYPST_HELPER` names a helper to use as installed (a local
 //! build, for development and the e2e, which then needs no network); a
@@ -48,6 +49,9 @@ pub struct TypstSupport {
     /// A helper to use as installed (`LATTICE_TYPST_HELPER`).
     dev: Option<PathBuf>,
     source: Option<install::Source>,
+    /// The helper the store was found to hold, or its absence: checking it
+    /// hashes the file, and every pause in typing asks.
+    resolved: std::cell::RefCell<Option<Option<PathBuf>>>,
     phase: Phase,
     /// Not now, this session: typing compiles nothing until a build asks.
     declined: bool,
@@ -76,14 +80,21 @@ fn support_mut(cx: &mut App) -> Option<&mut TypstSupport> {
     }
 }
 
+/// Where Typst support lives: one folder in the app's data folder, named for
+/// neither the project in front nor the version of the app, so every project
+/// and every update of Lattice finds the copy the last one downloaded.
+pub(crate) fn store(state: &std::path::Path) -> PathBuf {
+    state.join("typst")
+}
+
 /// Set up Typst support: the helper in the app's data folder (a folder of
 /// the run's own in a scripted run, which keeps nothing).
 pub fn init(scripted: bool, cx: &mut App) {
-    let folder = crate::shell::workspaces::state_dir(scripted)
-        .unwrap_or_else(|| {
+    let folder = store(
+        &crate::shell::workspaces::state_dir(scripted).unwrap_or_else(|| {
             std::env::temp_dir().join(format!("lattice-scenario-{}", std::process::id()))
-        })
-        .join("typst");
+        }),
+    );
     let dev = std::env::var_os("LATTICE_TYPST_HELPER")
         .filter(|path| !path.is_empty() && (cfg!(debug_assertions) || scripted))
         .map(PathBuf::from);
@@ -91,6 +102,7 @@ pub fn init(scripted: bool, cx: &mut App) {
         folder,
         dev,
         source: install::source(),
+        resolved: std::cell::RefCell::new(None),
         phase: Phase::Idle,
         declined: false,
         fetch_failed: false,
@@ -100,13 +112,34 @@ pub fn init(scripted: bool, cx: &mut App) {
     });
 }
 
-/// The helper a compile runs, if Typst support is installed.
+/// The helper a compile runs, if Typst support is installed: the store's
+/// copy, checked whole once per change to it (`forget` after a download or a
+/// removal), never a path named for this version of the app.
 pub fn binary(cx: &App) -> Option<PathBuf> {
     let support = cx.try_global::<TypstSupport>()?;
-    support
-        .dev
-        .clone()
-        .or_else(|| install::installed(&support.folder))
+    if let Some(dev) = &support.dev {
+        return Some(dev.clone());
+    }
+    if let Some(resolved) = support.resolved.borrow().as_ref() {
+        return resolved.clone();
+    }
+    let found = install::ready(&support.folder);
+    *support.resolved.borrow_mut() = Some(found.clone());
+    found
+}
+
+/// Whether the store holds a helper this build found on disk (whether it
+/// works is the compile's to say).
+fn installed_here(cx: &App) -> bool {
+    cx.try_global::<TypstSupport>()
+        .is_some_and(|support| support.dev.is_none() && binary(cx).is_some())
+}
+
+/// Look the store up again, after a download or a removal changed it.
+fn forget(cx: &mut App) {
+    if let Some(support) = support_mut(cx) {
+        *support.resolved.borrow_mut() = None;
+    }
 }
 
 /// Whether typing in a .typ should compile: Typst support is installed, or
@@ -124,10 +157,22 @@ pub fn phase(cx: &App) -> Phase {
         .map_or(Phase::Idle, |support| support.phase.clone())
 }
 
-/// The installed helper's size, for Settings.
+/// The folder Typst support lives in (the e2e checks what is in it).
+pub(crate) fn store_dir(cx: &App) -> Option<PathBuf> {
+    cx.try_global::<TypstSupport>()
+        .map(|support| support.folder.clone())
+}
+
+/// The installed helper's size, for Settings: the manifest's, which `binary`
+/// has already checked the file against (that check hashes 22 MB, so it
+/// happens once, not on every redraw of the same row).
 pub fn installed_size(cx: &App) -> Option<u64> {
     let support = cx.try_global::<TypstSupport>()?;
-    install::installed_size(&support.folder)
+    if support.dev.is_some() {
+        return None;
+    }
+    binary(cx)?;
+    install::manifest_size(&support.folder)
 }
 
 /// Whether this Mac can download Typst support at all.
@@ -145,6 +190,7 @@ pub fn use_source(source: install::Source, cx: &mut App) {
         support.dev = None;
         support.declined = false;
         support.fetch_failed = false;
+        *support.resolved.borrow_mut() = None;
     }
 }
 
@@ -160,6 +206,9 @@ fn megabytes(bytes: u64) -> u64 {
 /// A live compile (`typing`) asks once a session; after Not now it does
 /// nothing.
 pub fn require(typing: bool, then: impl FnOnce(&mut App) + 'static, cx: &mut App) {
+    // Whether the store holds a helper: the compile that asked found it out of
+    // date, or there is none, and the question below is about the same copy.
+    let outdated = installed_here(cx);
     let Some(support) = support_mut(cx) else {
         return;
     };
@@ -177,7 +226,18 @@ pub fn require(typing: bool, then: impl FnOnce(&mut App) + 'static, cx: &mut App
     if support.dev.is_some() {
         return;
     }
-    let outdated = install::installed(&support.folder).is_some();
+    // Another copy of Lattice may have installed the helper since this
+    // session last looked: take that copy and run what asked, rather than
+    // download a second one over it.
+    if !outdated && let Some(binary) = install::ready(&support.folder) {
+        *support.resolved.borrow_mut() = Some(Some(binary));
+        support.waiting.push(Box::new(then));
+        let waiting = std::mem::take(&mut support.waiting);
+        for then in waiting {
+            then(cx);
+        }
+        return;
+    }
     if outdated && support.replaced_outdated {
         // Downloaded again this session and still outdated: say so, rather
         // than fetch it on every build or let a jump do nothing.
@@ -197,7 +257,7 @@ pub fn require(typing: bool, then: impl FnOnce(&mut App) + 'static, cx: &mut App
         return;
     };
     support.waiting.push(Box::new(then));
-    if (outdated || install::installed_before(&support.folder)) && !support.fetch_failed {
+    if (outdated || install::asked_before(&support.folder)) && !support.fetch_failed {
         support.replaced_outdated |= outdated;
         download(cx);
         return;
@@ -256,6 +316,12 @@ pub fn download(cx: &mut App) {
     }
     support.phase = Phase::Downloading(None);
     let folder = support.folder.clone();
+    // The writer said yes: a fetch that fails or is cut off downloads again
+    // without asking twice.
+    install::remember_asked(&folder);
+    // The helper these bytes replace is stopped first: it is out of date or
+    // missing, and its file is written over below.
+    helper::stop();
     notices::show(
         Notice::new(ToastLevel::Info, t!("Downloading Typst support…"))
             .key(NOTICE_KEY)
@@ -265,11 +331,9 @@ pub fn download(cx: &mut App) {
     cx.refresh_windows();
     let (progress_tx, mut progress_rx) = futures::channel::mpsc::unbounded::<Option<f32>>();
     let work = cx.background_spawn(async move {
-        let bytes = install::download(&source, |share| {
+        install::fetch_and_install(&source, &folder, |share| {
             progress_tx.unbounded_send(share).ok();
-        })?;
-        helper::stop();
-        install::unpack(&folder, &bytes)
+        })
     });
     let task = cx.spawn(async move |cx| {
         use futures::StreamExt as _;
@@ -296,6 +360,7 @@ pub fn download(cx: &mut App) {
                 .map(|support| {
                     support.phase = Phase::Idle;
                     support.fetch_failed = installed.is_err();
+                    *support.resolved.borrow_mut() = None;
                     std::mem::take(&mut support.waiting)
                 })
                 .unwrap_or_default();
@@ -354,6 +419,7 @@ pub fn remove(cx: &mut App) {
             if let Err(error) = removed {
                 notices::error(t!("Couldn’t remove Typst support"), error, cx);
             }
+            forget(cx);
             cx.refresh_windows();
         });
     })
