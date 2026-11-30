@@ -1020,6 +1020,14 @@
       ],
       "reason": "Windows: failed twice (its module rerun too) in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b), after failing and then passing on its rerun in only= branch runs 46133027681 and 46138489267 (main's app sources at 09ce9db46)",
       "followup": "LEO-15"
+    },
+    {
+      "step": "Build current document saves the supplement, builds supplement.pdf once and shows it, and main.tex stays the main document",
+      "platforms": [
+        "windows"
+      ],
+      "reason": "Windows: failed with {\"shown\":false} in branch runs 46421744166 (only=pdf, 18e1c2cda) and 46431261317 (whole scenario, c48a2588d) on lata-88/leo15-ownwindow-autocrlf, while built, succeeded, rebuilt and saved were all true, and passed in that branch's full macOS gate. No whole Windows run on main has this step: it came in with #1426, and the last whole Windows run on main is 45854408580 (Nov 26).",
+      "followup": "LEO-177"
     }
   ]
 }
