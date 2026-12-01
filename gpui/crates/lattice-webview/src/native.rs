@@ -452,29 +452,6 @@ pub(crate) fn insert_text(webview: &WebView, text: &str) {
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn insert_text(_: &WebView, _: &str) {}
 
-#[cfg(test)]
-mod tests {
-    use super::without_key_control_characters;
-
-    #[test]
-    fn an_input_methods_text_loses_only_the_keys_control_characters() {
-        assert_eq!(
-            without_key_control_characters("a\u{F702}b\u{F703}\u{F72B}"),
-            "ab"
-        );
-        assert_eq!(
-            without_key_control_characters("a\u{1C}\u{1D}\u{1E}\u{1F}b\u{4}\u{1}\u{7F}"),
-            "ab"
-        );
-        assert_eq!(without_key_control_characters("a\tb\nc\r"), "a\tb\nc\r");
-        assert_eq!(without_key_control_characters("\u{F702}"), "");
-        assert!(matches!(
-            without_key_control_characters("你好 \u{E000} \u{F6FF} \u{F748} \u{F8FF} \u{F900}"),
-            std::borrow::Cow::Borrowed(_)
-        ));
-    }
-}
-
 /// Round the shown page's native view to `shape` ([`crate::IslandShape`]):
 /// a mask on the layer of the composition surface holding it (gpui-fast's
 /// container view, which clips it to a rectangle). `zoom` is the window's
@@ -612,5 +589,28 @@ mod shaped {
             corner_height: f64,
         );
         pub(super) fn CGPathRelease(path: *const CGPath);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_key_control_characters;
+
+    #[test]
+    fn an_input_methods_text_loses_only_the_keys_control_characters() {
+        assert_eq!(
+            without_key_control_characters("a\u{F702}b\u{F703}\u{F72B}"),
+            "ab"
+        );
+        assert_eq!(
+            without_key_control_characters("a\u{1C}\u{1D}\u{1E}\u{1F}b\u{4}\u{1}\u{7F}"),
+            "ab"
+        );
+        assert_eq!(without_key_control_characters("a\tb\nc\r"), "a\tb\nc\r");
+        assert_eq!(without_key_control_characters("\u{F702}"), "");
+        assert!(matches!(
+            without_key_control_characters("你好 \u{E000} \u{F6FF} \u{F748} \u{F8FF} \u{F900}"),
+            std::borrow::Cow::Borrowed(_)
+        ));
     }
 }
