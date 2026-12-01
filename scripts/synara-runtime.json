@@ -2,7 +2,7 @@
   "repository": "https://github.com/leo1oel/synara.git",
   "upstream": "https://github.com/Emanuele-web04/synara.git",
   "branch": "amp/lattice-v1.6.8-sync",
-  "revision": "dfe2ac4df6b8e5e25e5ce90aebc160c143090d37",
+  "revision": "0dd53821d10b6478a2d99f9fa881ccbd89ab3719",
   "sourceDirectory": "../synara-v168-sync",
   "nodeVersion": "24.20.0"
 }

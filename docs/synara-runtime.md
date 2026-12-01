@@ -29,6 +29,7 @@ describes what the sidecar is and how it is built and synced; it is not a second
 - Synara remains an upstream-shaped Node service with its own SQLite and WebSocket layers.
 - The first Agent, source-control, review, or Agent-settings surface starts one sidecar for the Lattice process on a dynamically selected `127.0.0.1` port.
 - Ordinary writing sessions never launch the bundled agent service; after the first request it remains alive because hidden surfaces may still own background turns or terminals.
+- The sidecar keeps a bounded number of idle provider CLIs warm. Upstream stops them after ten minutes and caps them at two; under the `lattice` profile the stop is an hour and the cap six, because a writing session pauses far longer than a coding one and every stop makes the next turn pay a 5-7 s cold start. The thread the panel shows is exempt from both the stop and the cap, so widening a chat never loses its warm runtime. `SYNARA_PROVIDER_RUNTIME_IDLE_STOP_MS` and `SYNARA_MAX_IDLE_PROVIDER_RUNTIMES` still override either; upstream's reaper interval (`SYNARA_PROVIDER_SESSION_REAPER_MS`) is a self-hosted knob Lattice does not set.
 - Sidecar startup and health polling run on a blocking worker, so the native event loop can paint the localized loading surface immediately. The loader also covers the lazy panel module and stays up until the embedded composer has committed.
 - The embedded client reports readiness from the committed composer, without waiting for animation frames while the host covers the frame. Embedded headers use a named, tooltip-equipped handoff icon, and the standalone rail card border is suppressed in embeds.
 - Tauri explicitly stops the sidecar on `RunEvent::Exit`; the sidecar also watches its launching
@@ -54,6 +55,7 @@ describes what the sidecar is and how it is built and synced; it is not a second
   remains unchanged, so the same fork can still be tested against upstream behavior.
 - The host profile owns every model-visible boundary: host prompt, MCP server identity, provider
   client identity, checkpoint namespace, and the exposed tool catalog.
+- Synara Design (Synara Alto/Pro) never reaches Lattice. The `lattice` profile refuses the design canvas before reading any entitlement, so its tools stay out of the model's catalog and every `canvas.*` RPC, its event stream and the per-turn canvas context are off; the embed also renders no canvas surface and never offers the plan upsell.
 
 The model-visible boundary is genuinely confined to the host profile: agent, provider, persistence,
 checkpoint, and protocol implementations still come from Synara, and no upstream tool handler is
