@@ -24,13 +24,15 @@ const ENVIRONMENT_CHANGED_EVENT: &str = "synara-environment-changed";
 const RESTARTED_EVENT: &str = "synara-runtime-restarted";
 
 pub(super) fn read_login_shell() -> ShellRead {
+    // Windows has no login shell to read, and its own environment already
+    // carries the search path git needs, so it stays on the launch's.
     #[cfg(windows)]
     return Ok(std::env::vars().filter(|(name, _)| environment::is_inherited(name)).collect());
     #[cfg(not(windows))]
     shell_env::read(
         &crate::terminal::login_shell(),
         shell_env::SHELL_TIMEOUT,
-        environment::is_inherited,
+        environment::is_from_login_shell,
     )
 }
 
