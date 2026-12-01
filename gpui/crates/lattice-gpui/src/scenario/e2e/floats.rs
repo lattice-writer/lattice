@@ -3,11 +3,11 @@
 //! reading order crosses files), the palette's Floats opening the panel in
 //! the documents' panel, Figures and Tables listing their own floats in
 //! reading order, the filter narrowing both tabs by label and caption, no
-//! match saying so, and a row's click putting `\ref{label}` at the source's
-//! caret as one undo step.
+//! match saying so, the panel coming back on the tab it was left on, and a
+//! row's click putting `\ref{label}` at the source's caret as one undo step.
 //!
-//! The chapter is put back afterwards. With `LATTICE_E2E_SHOTS=DIR` it saves
-//! both tabs in light and dark.
+//! The chapter is put back and the panel closed afterwards. With
+//! `LATTICE_E2E_SHOTS=DIR` it saves both tabs in light and dark.
 
 #![cfg(target_os = "macos")]
 
@@ -108,10 +108,21 @@ impl Run {
             .update(|cx| floats.read(cx).row_bounds("fig:alpha"))
             .context("the float's row is laid out")?
             .center();
+        // In from above, so the pointer lands on the row as a move even when
+        // the step before it left the pointer already on it.
+        self.pointer(
+            cx,
+            super::drops::PointerStep::Move,
+            row - gpui::point(gpui::px(0.), gpui::px(60.)),
+        )
+        .await?;
         self.pointer(cx, super::drops::PointerStep::Move, row)
             .await?;
-        self.pause(cx, Duration::from_millis(700)).await;
-        let open = cx.update(|cx| floats.read(cx).preview_open());
+        let open = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                floats.read(cx).preview_open()
+            })
+            .await;
         self.floats_shots(cx, "floats-preview").await;
         steps.check(
             "the pointer resting on a float's row opens its preview card",
@@ -124,8 +135,13 @@ impl Run {
         self.with_window(cx, |_, window, cx| {
             floats.update(cx, |floats, cx| floats.set_query("alpha", window, cx))
         })?;
-        let filtered = cx.update(|cx| floats.read(cx).labels(cx));
+        let by_label = cx.update(|cx| floats.read(cx).labels(cx));
         self.floats_shots(cx, "floats-filtered").await;
+        // A caption alone finds the row too: `tab:beta`'s says "Beta ablation".
+        self.with_window(cx, |_, window, cx| {
+            floats.update(cx, |floats, cx| floats.set_query("ablation", window, cx))
+        })?;
+        let by_caption = cx.update(|cx| floats.read(cx).labels(cx));
         self.with_window(cx, |_, window, cx| {
             floats.update(cx, |floats, cx| {
                 floats.set_query("no such float", window, cx)
@@ -139,8 +155,34 @@ impl Run {
         })?;
         steps.check(
             "the filter narrows the tab by label and caption, says so with no match, and clears",
-            filtered == ["tab:alpha"] && none.is_empty() && still_listed >= 4,
-            json!({ "filtered": filtered, "none": none, "stillListed": still_listed }),
+            by_label == ["tab:alpha"]
+                && by_caption == ["tab:beta"]
+                && none.is_empty()
+                && still_listed >= 4,
+            json!({ "byLabel": by_label, "byCaption": by_caption, "none": none, "stillListed": still_listed }),
+        );
+
+        // The tab is the panel's own, so the panel comes back on the tab it was
+        // left on rather than on Figures.
+        cx.update(|cx| floats.update(cx, |floats, cx| floats.set_tab(FloatTab::Tables, cx)));
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| shell.show_view("floats", false, window, cx))
+        })?;
+        self.pause(cx, Duration::from_millis(300)).await;
+        self.with_window(cx, |shell, window, cx| {
+            window.focus(&shell.read(cx).focus_handle.clone(), cx);
+            window.dispatch_action(Box::new(crate::shell::OpenFloats), cx)
+        })?;
+        let back = self
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                shell.read(cx).view_on_screen("floats", cx)
+            })
+            .await;
+        let tab_now = cx.update(|cx| floats.read(cx).tab());
+        steps.check(
+            "the panel comes back on the tab it was left on",
+            back && tab_now == FloatTab::Tables,
+            json!({ "onScreen": back, "tab": format!("{tab_now:?}") }),
         );
 
         // The panel docked beside the documents, so a row and the source are
@@ -182,7 +224,21 @@ impl Run {
         })?;
         self.pause(cx, Duration::from_millis(200)).await;
         let (before, caret) = cx.update(|cx| tex.read(cx).text_and_caret(cx));
-        cx.update(|cx| floats.update(cx, |floats, cx| floats.insert("fig:alpha", cx)));
+        let row = cx
+            .update(|cx| floats.read(cx).row_bounds("fig:alpha"))
+            .context("the float's row is laid out")?
+            .center();
+        self.pointer(
+            cx,
+            super::drops::PointerStep::Move,
+            row - gpui::point(gpui::px(0.), gpui::px(60.)),
+        )
+        .await?;
+        self.pointer(cx, super::drops::PointerStep::Move, row)
+            .await?;
+        self.pointer(cx, super::drops::PointerStep::Down, row)
+            .await?;
+        self.pointer(cx, super::drops::PointerStep::Up, row).await?;
         let written = self
             .wait_for(cx, Duration::from_secs(15), |_, cx| {
                 tex.read(cx).text(cx).contains("\\ref{fig:alpha}")
@@ -205,6 +261,11 @@ impl Run {
             written && at == Some(caret) && undone,
             json!({ "at": at, "caret": caret, "undone": undone, "afterUndo": after.chars().take(60).collect::<String>() }),
         );
+        // The panel goes away again, so the modules after this one get the
+        // window they expect.
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| shell.show_view("floats", false, window, cx))
+        })?;
         Ok(())
     }
 
@@ -238,6 +299,10 @@ impl Run {
         self.pointer(cx, super::drops::PointerStep::Move, at)
             .await?;
         self.pause(cx, Duration::from_millis(250)).await;
+        // The editor marks where the reference would land, as it does for a
+        // paper: the ring lit and the drop caret drawn.
+        let (lit, caret_shown) = cx.update(|cx| tex.read(cx).drop_lit(cx));
+        let marked = lit.is_some() && caret_shown;
         self.pointer(cx, super::drops::PointerStep::Up, at).await?;
         let ok = self
             .wait_for(cx, Duration::from_secs(10), |_, cx| {
@@ -250,7 +315,14 @@ impl Run {
         let editor = cx.update(|cx| tex.read(cx).editor().clone());
         let buffer = cx.update(|cx| editor.read(cx).buffer().clone());
         cx.update(|cx| buffer.update(cx, |buffer, cx| buffer.undo(cx)));
-        Ok(ok)
+        // The undo lands a moment later, and the next step reads the text it
+        // starts from: wait for the buffer to be back as it was.
+        let _ = self
+            .wait_for(cx, Duration::from_secs(10), |_, cx| {
+                tex.read(cx).text(cx) == before
+            })
+            .await;
+        Ok(ok && marked)
     }
 
     /// Both tabs, in light and dark, with the panel's tab in front in its

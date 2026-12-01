@@ -145,12 +145,18 @@ impl FloatsPanel {
             cx.observe(&index, |this, _, cx| this.reload(cx))
         });
         self.project = project;
+        self.preview = None;
+        self.scroll.set_offset(point(px(0.), px(0.)));
         self.reload(cx);
     }
 
     /// The labels the panel lists, read again: the project's reference index
     /// for every label, its caption and its place, and the outline's
     /// `\input` walk for their order.
+    ///
+    /// The index refreshes on every save, so the rows are rebuilt under the
+    /// writer's hands: the scroll and the open preview stay where they were,
+    /// and only a new project or another tab puts them back to the top.
     pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
         self.rows = match (&self.project, &self.index) {
             (Some(project), Some(index)) => {
@@ -169,8 +175,7 @@ impl FloatsPanel {
             }
             _ => Vec::new(),
         };
-        self.preview = None;
-        self.scroll.set_offset(point(px(0.), px(0.)));
+        self.preview = self.preview.filter(|at| *at < self.shown(cx).len());
         cx.notify();
     }
 
@@ -183,6 +188,12 @@ impl FloatsPanel {
         self.preview = None;
         self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
+    }
+
+    /// The tab in front.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn tab(&self) -> FloatTab {
+        self.tab
     }
 
     /// The filter as typed.
@@ -549,7 +560,21 @@ impl FloatsPanel {
     }
 
     /// A project with no floats, or a filter that keeps none of them.
-    fn empty(&self, filtered: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// The list's empty state: `None` for a manuscript with no floats yet,
+    /// `Some(tab)` for a tab whose floats the filter keeps none of, and
+    /// `Some(tab)` with the filter empty for a tab that has none of this kind.
+    fn empty(&self, filtered: Option<FloatTab>, cx: &mut Context<Self>) -> AnyElement {
+        let (title, hint) = match filtered {
+            Some(_) if !self.query(cx).trim().is_empty() => {
+                (t!("No floats match this filter"), None)
+            }
+            Some(FloatTab::Figures) => (t!("No figures yet"), None),
+            Some(FloatTab::Tables) => (t!("No tables yet"), None),
+            None => (
+                t!("No figures or tables yet"),
+                Some(t!("A figure or table needs a label to be listed here.")),
+            ),
+        };
         let palette = cx.palette().clone();
         div()
             .flex()
@@ -570,13 +595,9 @@ impl FloatsPanel {
                     .text_role(TextRole::Subtitle, cx)
                     .text_color(palette.text)
                     .text_center()
-                    .child(if filtered {
-                        t!("No floats match this filter")
-                    } else {
-                        t!("No figures or tables yet")
-                    }),
+                    .child(title),
             )
-            .when(!filtered, |empty| {
+            .when_some(hint, |empty, hint| {
                 empty.child(
                     div()
                         .mt(px(4.))
@@ -584,9 +605,7 @@ impl FloatsPanel {
                         .text_role(TextRole::Caption, cx)
                         .text_color(palette.text_secondary)
                         .text_center()
-                        .child(t!(
-                            "A float needs a figure or table environment with a caption and a label."
-                        )),
+                        .child(hint),
                 )
             })
             .into_any_element()
@@ -619,10 +638,11 @@ impl Render for FloatsPanel {
         let menu = ContextMenu::<Float>::keyed("floats-menu", window, cx);
         self.menu = Some(menu.clone());
         let shown = self.shown(cx);
+        let filtered = !self.query(cx).trim().is_empty();
         let content = if self.rows.is_empty() {
-            self.empty(false, cx)
+            self.empty(None, cx)
         } else if shown.is_empty() {
-            self.empty(true, cx)
+            self.empty(filtered.then_some(self.tab), cx)
         } else {
             self.list(&shown, window, cx)
         };

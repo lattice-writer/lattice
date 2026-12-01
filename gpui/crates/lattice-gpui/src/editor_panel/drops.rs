@@ -110,7 +110,9 @@ impl EditorPanel {
     pub fn drop_lit(&self, cx: &App) -> (Option<DropLit>, bool) {
         let hover = self.drop_hover.borrow();
         (
-            hover.lit.filter(|_| DraggedEntry::dropping(cx)),
+            hover
+                .lit
+                .filter(|_| DraggedEntry::dropping(cx) || DraggedFloat::dragging(cx)),
             hover.caret.is_some(),
         )
     }
@@ -183,7 +185,10 @@ impl EditorPanel {
         canvas(
             |_, _, _| {},
             move |bounds, _, window, cx| {
-                if !DraggedEntry::dropping(cx) && !DraggedPaper::dragging(cx) {
+                if !DraggedEntry::dropping(cx)
+                    && !DraggedPaper::dragging(cx)
+                    && !DraggedFloat::dragging(cx)
+                {
                     return;
                 }
                 let hover = hover.borrow();
@@ -259,10 +264,13 @@ impl EditorPanel {
                     let over = inside
                         .then(|| this.float_source_at(event.event.position, cx))
                         .flatten();
-                    this.drop_hover.borrow_mut().caret = over.and_then(|_| {
+                    let mut hover = this.drop_hover.borrow_mut();
+                    hover.lit = over.map(|_| DropLit::Insert);
+                    hover.caret = over.and_then(|_| {
                         this.offset_under(event.event.position, window, cx)
                             .and_then(|offset| this.caret_before(offset, window, cx))
                     });
+                    drop(hover);
                     cx.notify();
                 },
             ))
@@ -294,7 +302,7 @@ impl EditorPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.drop_hover.borrow_mut().caret = None;
+        *self.drop_hover.borrow_mut() = DropHover::default();
         let root = self.project.read(cx).root().to_path_buf();
         let Some(label) = dragged.resolve(&root).map(str::to_string) else {
             return;

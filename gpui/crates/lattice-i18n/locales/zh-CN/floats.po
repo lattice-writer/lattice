@@ -1,6 +1,6 @@
 #: lattice-gpui/src/floats/panel.rs
-msgid "A float needs a figure or table environment with a caption and a label."
-msgstr "浮动体需要 figure 或 table 环境，并带有 caption 与 label。"
+msgid "A figure or table needs a label to be listed here."
+msgstr "图或表需要带有 label，才会列在这里。"
 
 #: lattice-gpui/src/floats/panel.rs
 msgid "Copy \\ref{…}"
@@ -32,8 +32,16 @@ msgid "No figures or tables yet"
 msgstr "还没有图或表"
 
 #: lattice-gpui/src/floats/panel.rs
+msgid "No figures yet"
+msgstr "还没有图"
+
+#: lattice-gpui/src/floats/panel.rs
 msgid "No floats match this filter"
 msgstr "没有符合这一筛选的浮动体"
+
+#: lattice-gpui/src/floats/panel.rs
+msgid "No tables yet"
+msgstr "还没有表"
 
 #: lattice-gpui/src/floats/panel.rs
 msgid "Tables"

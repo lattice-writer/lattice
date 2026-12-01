@@ -7,7 +7,7 @@
 //! `DraggedEntry`).
 
 use gpui::{
-    Context, IntoElement, ParentElement as _, Pixels, Render, Styled as _, Window, div,
+    App, Context, IntoElement, ParentElement as _, Pixels, Render, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
 use lattice_i18n::t;
@@ -39,6 +39,12 @@ impl DraggedFloat {
             caption: float.caption.clone(),
             width: px(260.),
         }
+    }
+
+    /// Whether a float is on its way out of the panel right now: the editor
+    /// paints its ring and drop caret for this as it does a paper's.
+    pub fn dragging(cx: &App) -> bool {
+        cx.has_active_drag_of::<Self>()
     }
 
     /// The label this drag writes in `root`, the project's folder as it is
