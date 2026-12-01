@@ -125,6 +125,9 @@ pub fn settings_from_items(items: &BTreeMap<String, String>) -> Settings {
         app_updates: false,
         // Stored as "true" or "false" (`diff-wrap-setting.ts`).
         history_diff_wrap: item("lattice.history.diff-wrap.v1") == Some("true"),
+        // The GPUI app's own: a native CLI reaches Lattice's tools only once
+        // the writer turns the host on (lattice#1454).
+        mcp_host: false,
     }
 }
 

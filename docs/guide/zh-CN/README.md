@@ -27,6 +27,7 @@ Lattice 是一款 Mac 上的 LaTeX 和 Typst 论文写作应用。论文始终�
 ## AI 助手
 
 - [AI 助手](agent.md)：用 Claude Code、Codex 或自己的模型修改论文。
+- [让命令行工具用上 Lattice 的工具](agent-cli.md)：通过 MCP 把项目的文件、选区、编译诊断和参考文献交给终端里的命令行工具。
 
 ## Overleaf
 

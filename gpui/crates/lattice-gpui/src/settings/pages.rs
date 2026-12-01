@@ -91,6 +91,7 @@ pub fn drawn(tab: SettingsTab) -> SettingsTab {
         | SettingsTab::Archived
         | SettingsTab::ModelEndpoint
         | SettingsTab::AgentDisplay
+        | SettingsTab::McpHost
         | SettingsTab::Environment
         | SettingsTab::Literature
         | SettingsTab::Plugins
@@ -121,6 +122,7 @@ pub fn draw(
         }
         SettingsTab::ModelEndpoint => super::model_endpoint_pane::render(dialog, width, window, cx),
         SettingsTab::AgentDisplay => super::agent_display_pane::render(dialog, width, cx),
+        SettingsTab::McpHost => super::mcp_host_pane::render(dialog, width, cx),
         SettingsTab::Environment => super::environment_pane::render(dialog, width, cx),
         SettingsTab::Literature => super::literature_pane::render(dialog, width, window, cx),
         SettingsTab::Plugins => super::plugins_pane::render(dialog, width, window, cx),

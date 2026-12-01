@@ -34,6 +34,7 @@ mod html_preview;
 mod insert;
 mod interface_zoom;
 mod live_preview;
+mod mcp;
 mod moved_paths;
 #[cfg(target_os = "macos")]
 mod native;

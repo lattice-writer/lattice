@@ -58,7 +58,7 @@ impl Entry {
 pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
     use SettingsTab::{
         Acknowledgements, Agent, AgentDisplay, Api, Appearance, Archived, Doctor, Editor,
-        Environment, Literature, Logs, Mcp, ModelEndpoint, Overleaf, Plugins, Usage,
+        Environment, Literature, Logs, Mcp, McpHost, ModelEndpoint, Overleaf, Plugins, Usage,
     };
     let appearance = t!("Appearance");
     let editor = t!("Editor & builds");
@@ -253,6 +253,10 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
     }
     out.extend([
         Entry::page(Mcp, t!("MCP"), agent),
+        // Its search words are English in either language, as the model
+        // endpoint's are: they name tools, not interface text.
+        Entry::page(McpHost, t!("MCP host"), agent)
+            .terms("claude codex CLI terminal socket bridge local"),
         Entry::page(Api, t!("Skills"), agent),
         Entry::page(Usage, t!("Usage & limits"), agent)
             .terms(t!("quota credits rate limit refresh")),

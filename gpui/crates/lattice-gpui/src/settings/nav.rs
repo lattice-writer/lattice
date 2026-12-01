@@ -84,6 +84,13 @@ fn groups() -> Vec<(SharedString, Vec<(Section, SharedString)>)> {
                 ),
                 (
                     Section {
+                        tab: SettingsTab::McpHost,
+                        icon: ProductIcon::Logs,
+                    },
+                    t!("MCP host").into(),
+                ),
+                (
+                    Section {
                         tab: SettingsTab::Mcp,
                         icon: ProductIcon::Plugs,
                     },

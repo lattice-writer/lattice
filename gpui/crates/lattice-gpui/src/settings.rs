@@ -36,6 +36,7 @@ mod environment_pane;
 mod literature_pane;
 pub(crate) mod logs_export;
 pub(crate) mod logs_pane;
+pub(crate) mod mcp_host_pane;
 mod model_endpoint_pane;
 mod nav;
 mod over_synara;

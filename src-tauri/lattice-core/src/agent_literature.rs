@@ -20,7 +20,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// One request from the sidecar's literature gateway.
-#[derive(serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Deserialize)]
 #[serde(tag = "tool", content = "params", rename_all = "snake_case")]
 pub enum LiteratureRequest {
     SearchLiterature {

@@ -1,0 +1,275 @@
+//! MCP over the socket: one JSON-RPC 2.0 message per line, as the Model
+//! Context Protocol's stdio transport sends them.
+//!
+//! The server answers what a writing tool needs and nothing else:
+//! `initialize`, `tools/list`, `tools/call`, `ping`, and the notifications a
+//! client sends that take no answer. Every other method is a JSON-RPC error,
+//! and a method this server does not implement with a registered tool is
+//! never guessed at.
+//!
+//! A call that changes something does not run here: [`handle`] answers with
+//! the [`Action`] the app performs, and the app's answer arrives later on the
+//! same connection ([`Step::Effect`]). The protocol version Lattice speaks is
+//! the one it was tested against, by an older MCP client whose transport is
+//! the same.
+
+use serde_json::{Value, json};
+
+use super::tools::{self, Action, Answer, Survey};
+
+/// The protocol version this server speaks.
+pub const PROTOCOL_VERSION: &str = "2024-11-05";
+
+/// What one inbound message asks of the app.
+#[derive(Debug, PartialEq)]
+pub enum Step {
+    /// A message that takes no answer: a notification.
+    Nothing,
+    /// The answer to send now.
+    Reply(Value),
+    /// The app performs `action`, then sends [`tool_result`] (or
+    /// [`tool_error`]) under `id`.
+    Effect {
+        id: Value,
+        tool: String,
+        /// The path or document the call named, for the log.
+        touched: Option<String>,
+        action: Action,
+    },
+}
+
+/// Answer one inbound message.
+pub fn handle(survey: &Survey, message: &Value) -> Step {
+    let Some(object) = message.as_object() else {
+        return Step::Reply(error(Value::Null, -32600, "Not a JSON-RPC message."));
+    };
+    let id = object.get("id").cloned();
+    let method = object.get("method").and_then(Value::as_str);
+    let Some(method) = method else {
+        // A response from the client, or a message with no method at all:
+        // nothing here asks Lattice anything.
+        return match id {
+            Some(id) => Step::Reply(error(id, -32600, "Not a JSON-RPC request.")),
+            None => Step::Nothing,
+        };
+    };
+    let Some(id) = id else {
+        // Notifications (`notifications/initialized`, `notifications/cancelled`)
+        // take no answer.
+        return Step::Nothing;
+    };
+    let params = object.get("params").cloned().unwrap_or(Value::Null);
+    match method {
+        "initialize" => Step::Reply(response(id, initialize())),
+        "ping" => Step::Reply(response(id, json!({}))),
+        "tools/list" => Step::Reply(response(id, json!({ "tools": tools::listed() }))),
+        "tools/call" => call(survey, id, &params),
+        other => Step::Reply(error(
+            id,
+            -32601,
+            &format!("Lattice's MCP server has no method {other}."),
+        )),
+    }
+}
+
+fn initialize() -> Value {
+    json!({
+        "protocolVersion": PROTOCOL_VERSION,
+        "capabilities": { "tools": { "listChanged": false } },
+        "serverInfo": {
+            "name": super::SERVER_NAME,
+            "version": lattice_core::VERSION,
+        },
+    })
+}
+
+fn call(survey: &Survey, id: Value, params: &Value) -> Step {
+    let Some(name) = params.get("name").and_then(Value::as_str) else {
+        return Step::Reply(error(id, -32602, "tools/call names no tool."));
+    };
+    let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
+    match tools::call(survey, name, &arguments) {
+        Ok(Answer::Value(value)) => Step::Reply(response(id, tool_result(&value))),
+        Ok(Answer::Effect(action)) => Step::Effect {
+            id,
+            tool: name.to_string(),
+            touched: action.touched().map(str::to_string),
+            action,
+        },
+        Err(reason) => Step::Reply(response(id, tool_error(&reason))),
+    }
+}
+
+/// A tool's answer as MCP carries it: JSON text for a value, the text itself
+/// for a file or a document, which is what a model reads best.
+pub fn tool_result(value: &Value) -> Value {
+    let text = match value {
+        Value::String(text) => text.clone(),
+        other => serde_json::to_string_pretty(other).unwrap_or_else(|_| other.to_string()),
+    };
+    json!({
+        "content": [{ "type": "text", "text": text }],
+        "isError": false,
+    })
+}
+
+/// A refused call. MCP keeps execution errors in the result, so the model
+/// reads why it failed and can try another way.
+pub fn tool_error(reason: &str) -> Value {
+    json!({
+        "content": [{ "type": "text", "text": reason }],
+        "isError": true,
+    })
+}
+
+pub fn response(id: Value, result: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+pub fn error(id: Value, code: i64, message: &str) -> Value {
+    json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": { "code": code, "message": message },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(method: &str, params: Value) -> Value {
+        json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params })
+    }
+
+    #[test]
+    fn the_handshake_advertises_tools_and_the_protocol_version() {
+        let Step::Reply(reply) = handle(
+            &Survey::default(),
+            &request("initialize", json!({ "protocolVersion": PROTOCOL_VERSION })),
+        ) else {
+            panic!("initialize is answered at once");
+        };
+        assert_eq!(reply["id"], 7);
+        assert_eq!(reply["result"]["protocolVersion"], PROTOCOL_VERSION);
+        assert_eq!(reply["result"]["serverInfo"]["name"], "lattice");
+        assert_eq!(
+            reply["result"]["capabilities"]["tools"]["listChanged"],
+            false
+        );
+    }
+
+    #[test]
+    fn listing_names_every_tool_with_a_schema() {
+        let Step::Reply(reply) = handle(&Survey::default(), &request("tools/list", json!({})))
+        else {
+            panic!("tools/list is answered at once");
+        };
+        let listed = reply["result"]["tools"].as_array().unwrap();
+        let names: Vec<&str> = listed
+            .iter()
+            .filter_map(|tool| tool["name"].as_str())
+            .collect();
+        for expected in [
+            "read_file",
+            "read_document",
+            "read_selection",
+            "compile_status",
+            "pdf_position",
+            "search_literature",
+            "cite",
+            "upgrade_bibliography",
+            "write_file",
+            "reveal_line",
+        ] {
+            assert!(names.contains(&expected), "{expected} is not listed");
+        }
+        for tool in listed {
+            assert_eq!(tool["inputSchema"]["type"], "object", "{tool}");
+        }
+    }
+
+    #[test]
+    fn a_call_that_reads_is_answered_and_one_that_writes_is_left_to_the_app() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("main.tex"), "hi").unwrap();
+        let survey = Survey {
+            root: Some(dir.path().to_path_buf()),
+            ..Survey::default()
+        };
+        let Step::Reply(read) = handle(
+            &survey,
+            &request(
+                "tools/call",
+                json!({ "name": "read_file", "arguments": { "path": "main.tex" } }),
+            ),
+        ) else {
+            panic!("a read is answered at once");
+        };
+        assert_eq!(read["result"]["content"][0]["text"], "hi");
+        assert_eq!(read["result"]["isError"], false);
+
+        let Step::Effect {
+            id,
+            tool,
+            touched,
+            action,
+        } = handle(
+            &survey,
+            &request(
+                "tools/call",
+                json!({
+                    "name": "write_file",
+                    "arguments": { "path": "chapters/a.tex", "content": "a" }
+                }),
+            ),
+        )
+        else {
+            panic!("a write is the app's");
+        };
+        assert_eq!(id, 7);
+        assert_eq!(tool, "write_file");
+        assert_eq!(touched.as_deref(), Some("chapters/a.tex"));
+        assert!(matches!(action, Action::WriteFile { .. }));
+    }
+
+    #[test]
+    fn a_refused_call_is_an_error_result_the_model_can_read() {
+        let Step::Reply(reply) = handle(
+            &Survey::default(),
+            &request(
+                "tools/call",
+                json!({ "name": "read_file", "arguments": { "path": "../x.tex" } }),
+            ),
+        ) else {
+            panic!("a refusal is answered at once");
+        };
+        assert_eq!(reply["result"]["isError"], true);
+        assert!(
+            reply["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("No project")
+        );
+        let Step::Reply(unknown) =
+            handle(&Survey::default(), &request("resources/list", json!({})))
+        else {
+            panic!("an unknown method is answered");
+        };
+        assert_eq!(unknown["error"]["code"], -32601);
+    }
+
+    #[test]
+    fn notifications_take_no_answer() {
+        let ping = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+        assert_eq!(handle(&Survey::default(), &ping), Step::Nothing);
+        assert_eq!(
+            handle(&Survey::default(), &json!(["not an object"])),
+            Step::Reply(json!({
+                "jsonrpc": "2.0",
+                "id": null,
+                "error": { "code": -32600, "message": "Not a JSON-RPC message." },
+            }))
+        );
+    }
+}

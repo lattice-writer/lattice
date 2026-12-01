@@ -63,6 +63,7 @@ pub mod templates;
 #[cfg(test)]
 pub(crate) mod test_support;
 mod tree;
+mod write;
 mod typst_root;
 
 pub use agent_folder::{
@@ -157,6 +158,7 @@ pub use symbols::{
 pub use symbols::{RenameSymbolResult, UnusedSymbols};
 pub use tree::{project_tree_path_visible, scan_tree, tree_files, TreeView};
 pub use tree::{read_file, stat_file, ProjectFileStat};
+pub use write::{writable_path, write_text};
 pub(crate) use typst_root::including_typst_root;
 pub use typst_root::is_typst_path;
 // Fixtures for other modules' tests.

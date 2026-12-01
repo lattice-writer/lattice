@@ -29,6 +29,7 @@ use crate::{
 const PAGES: &[(SettingsTab, Option<&str>, Option<&str>)] = &[
     (SettingsTab::Agent, None, Some("providers")),
     (SettingsTab::Mcp, None, Some("integrations")),
+    (SettingsTab::McpHost, Some("mcp-host"), None),
     (SettingsTab::Api, None, Some("skills")),
     (SettingsTab::Usage, None, Some("usage")),
     (SettingsTab::Archived, None, Some("archived")),
@@ -77,6 +78,23 @@ impl Run {
         for (tab, row, section) in PAGES {
             cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_tab(*tab, cx)));
             self.pause(cx, Duration::from_millis(300)).await;
+            // The MCP host page is captured with the host on, which is the
+            // state that shows the socket and the command a writer copies
+            // (`LATTICE_E2E_SHOTS=DIR`, the same shots as the Synara pages').
+            if *tab == SettingsTab::McpHost
+                && let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS")
+            {
+                cx.update(|cx| crate::shell::mcp_host::set_enabled(true, cx));
+                self.pause(cx, Duration::from_millis(500)).await;
+                std::fs::create_dir_all(&dir)?;
+                let out = std::path::Path::new(&dir)
+                    .join("settings-mcp-host.png")
+                    .display()
+                    .to_string();
+                self.capture(cx, &out).await?;
+                cx.update(|cx| crate::shell::mcp_host::set_enabled(false, cx));
+                self.pause(cx, Duration::from_millis(250)).await;
+            }
             let (shown, rows, synara) = cx.update(|cx| {
                 let dialog = dialog.read(cx);
                 (dialog.tab(), dialog.drawn_rows(), dialog.synara_section(cx))

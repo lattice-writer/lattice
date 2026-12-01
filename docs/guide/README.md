@@ -27,6 +27,7 @@ This guide covers the main tasks, one page each, for Lattice on the Mac. Lattice
 ## Agent
 
 - [The Agent](agent.md): Claude Code, Codex or your own model, working on your paper.
+- [A CLI with Lattice's tools](agent-cli.md): lend a terminal CLI your project's files, selection, build diagnostics and bibliography over MCP.
 
 ## Overleaf
 

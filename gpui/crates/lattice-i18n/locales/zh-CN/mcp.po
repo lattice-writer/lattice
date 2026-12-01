@@ -1,0 +1,55 @@
+#: lattice-gpui/src/shell/mcp_host.rs
+msgid "A client gains Lattice's own tools: the open project's files and document, the caret and selection, the build's diagnostics, the compiled PDF's page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography's file, a figure, a slide or Overleaf."
+msgstr "客户端可以使用 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、移动光标; 但接触不到别的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "A program you run in Lattice’s terminal can then read this window’s project — its files, the open document, what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in the project, move your caret and change the bibliography through Lattice’s citation tools. It cannot reach another project, a figure, a slide or Overleaf. Every call is logged."
+msgstr "之后你在 Lattice 终端里运行的程序就能读取这个窗口的项目——它的文件、打开的文档、你的选区、编译诊断和编译出的 PDF 页码——并且能在项目里写文本文件、移动光标, 通过 Lattice 的引用工具改参考文献。它接触不到别的项目、图片、幻灯片或 Overleaf。每次调用都会记录。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Every call is logged with its tool and the path it touched."
+msgstr "每次调用都会记录工具名和它碰到的路径。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "MCP host"
+msgstr "MCP 宿主"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Off. Turn it on to let a CLI in Lattice’s terminal reach Lattice’s own tools: the project’s files and document, the selection, the build’s diagnostics and the bibliography, and to write files in the project."
+msgstr "已关闭。打开后, Lattice 终端里的命令行工具就能用到 Lattice 自己的工具: 项目的文件和文档、选区、编译诊断和参考文献, 也能在项目里写文件。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "On. A client that registered Lattice's socket reaches this window’s project while Lattice runs; turn the host off to close it now."
+msgstr "已打开。注册了 Lattice 套接字的客户端在 Lattice 运行时可以访问这个窗口的项目; 关掉宿主就立刻关闭它。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Open log"
+msgstr "打开日志"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Registers Lattice with Claude Code. Another MCP client takes the same two arguments: the bridge, then this socket."
+msgstr "把 Lattice 注册到 Claude Code。其他 MCP 客户端用的是同样的两个参数: 先桥接程序, 再是这里的套接字。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Setup command"
+msgstr "配置命令"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Socket"
+msgstr "套接字"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "The MCP host runs where Lattice has Unix sockets: macOS and Linux. This build has no way to open one."
+msgstr "MCP 宿主只在有 Unix 套接字的系统上运行: macOS 和 Linux。这个版本没有办法打开套接字。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "This session’s socket, with the token in its name. A client presents the token before Lattice hears anything it asks."
+msgstr "本次运行的套接字, 令牌写在文件名里。客户端要先出示这个令牌, Lattice 才会处理它的任何请求。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Turn it on"
+msgstr "打开"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Turn on the Lattice MCP host?"
+msgstr "打开 Lattice MCP 宿主？"

@@ -174,6 +174,8 @@ choice!(
         Editor = "editor",
         Agent = "agent",
         Mcp = "mcp",
+        /// The GPUI app's own: the local MCP host a native CLI reaches.
+        McpHost = "mcp-host",
         Usage = "usage",
         Archived = "archived",
         Environment = "environment",
@@ -542,6 +544,10 @@ pub struct Settings {
     /// own release channel (`crate::updater`) only while this is on; off
     /// until the writer turns it on.
     pub app_updates: bool,
+    /// Settings › Agent › MCP host: the local socket a native CLI reaches
+    /// Lattice's tools over (lattice#1454); off until the writer turns it on,
+    /// and the socket exists only while the app runs with it on.
+    pub mcp_host: bool,
     /// A source diff in History › Compare versions wraps its long lines
     /// instead of scrolling sideways (`lattice.history.diff-wrap.v1`); off
     /// until the writer turns it on.
@@ -604,6 +610,7 @@ impl Settings {
             build_output_docked: field("buildOutputDocked").and_then(Value::as_bool),
             save_full_text: field("saveFullText") == Some(&Value::Bool(true)),
             app_updates: field("appUpdates") == Some(&Value::Bool(true)),
+            mcp_host: field("mcpHost") == Some(&Value::Bool(true)),
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
         }
     }

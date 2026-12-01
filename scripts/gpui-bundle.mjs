@@ -294,6 +294,11 @@ async function main() {
   const contents = path.join(app, "Contents");
   for (const dir of ["MacOS", "Frameworks", "Resources/zh-Hans.lproj"]) mkdirSync(path.join(contents, dir), { recursive: true });
   cpSync(binary, path.join(contents, "MacOS", EXECUTABLE));
+  // The MCP host's stdio bridge, which Settings › Agent › MCP host tells a
+  // CLI to launch beside the app (crates/lattice-gpui/src/mcp.rs).
+  const bridge = path.join(path.dirname(binary), "lattice-mcp-bridge");
+  if (!existsSync(bridge)) throw new Error(`no MCP bridge at ${bridge}: build -p lattice-gpui without --bin`);
+  cpSync(bridge, path.join(contents, "MacOS", "lattice-mcp-bridge"));
   cpSync(pdfium, path.join(contents, "Frameworks", "libpdfium.dylib"));
   // ditto keeps symlinks, modes and extended attributes as they are staged.
   for (const [name, source] of Object.entries(resources)) {
@@ -318,9 +323,10 @@ async function main() {
   // bundle, whose signature seals the main executable and every resource.
   const signed = signMachOTree(path.join(contents, "Resources"), { identity, entitlements });
   codesign(path.join(contents, "Frameworks", "libpdfium.dylib"), { identity });
+  codesign(path.join(contents, "MacOS", "lattice-mcp-bridge"), { identity });
   codesign(app, { identity, entitlements });
   run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", app]);
-  console.log(`gpui-bundle: signed ${signed + 2} Mach-O files and the bundle ${identity === "-" ? "ad hoc" : `as ${identity}`}`);
+  console.log(`gpui-bundle: signed ${signed + 3} Mach-O files and the bundle ${identity === "-" ? "ad hoc" : `as ${identity}`}`);
 
   // 5. Notarize the app before it is packed, so every package holds the stapled app.
   const base = `${flavor.artifact}_${version}_${arch.suffix}`;
