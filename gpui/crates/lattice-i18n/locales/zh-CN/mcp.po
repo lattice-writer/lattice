@@ -3,6 +3,10 @@ msgid "A client gains Lattice's own tools: the open project's files and document
 msgstr "客户端可以使用 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、移动光标; 但接触不到别的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
 
 #: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."
+msgstr "客户端能用到 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、移动光标; 但接触不到别的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
 msgid "A program you run in Lattice’s terminal can then read this window’s project — its files, the open document, what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in the project, move your caret and change the bibliography through Lattice’s citation tools. It cannot reach another project, a figure, a slide or Overleaf. Every call is logged."
 msgstr "之后你在 Lattice 终端里运行的程序就能读取这个窗口的项目——它的文件、打开的文档、你的选区、编译诊断和编译出的 PDF 页码——并且能在项目里写文本文件、移动光标, 通过 Lattice 的引用工具改参考文献。它接触不到别的项目、图片、幻灯片或 Overleaf。每次调用都会记录。"
 
