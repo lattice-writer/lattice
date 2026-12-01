@@ -23,6 +23,11 @@
  *               themes, patches, rustfmt, the release build, the unit tests
  *               (TeX ones included), and the e2e scenario on a scratch
  *               fixture with a scratch HOME (gpui/script/e2e)
+ *   gpui-windows  clippy for the Windows target, `-D warnings`, through
+ *               `cargo xwin` (scripts/windows-clippy.mjs): what gpui.yml's
+ *               Windows job lints, so a cfg(not(macos)) finding fails here in
+ *               minutes instead of on a long dispatch. Skipped when cargo-xwin
+ *               is not installed.
  *
  * The host has 16 GB of memory, so cargo gets CARGO_BUILD_JOBS=4 unless the
  * caller set it, and every stage that compiles Rust (clippy, cargo-test, the
@@ -49,6 +54,7 @@ import { BUNDLE_INPUTS, CODE_THEME_INPUTS, GPUI_INPUTS } from "./ci-tier.mjs";
 import { changedFiles, gateStages, runStages, rustIncludes } from "./gate-changed.mjs";
 import { isMain } from "./lib/util.mjs";
 import { harnessInputs } from "./perf-bench/harness-inputs.mjs";
+import { cargoXwinInstalled } from "./windows-clippy.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
@@ -136,6 +142,17 @@ export function extraStages(files, mergeBase, options) {
       timeout: 1_800_000,
       needs: "gpui-build",
     }),
+    gpui
+      ? cargoXwinInstalled()
+        ? gpuiStage({
+            name: "gpui-windows",
+            why: "clippy for the Windows target, warnings denied (cargo xwin)",
+            command: "node",
+            args: ["../scripts/windows-clippy.mjs"],
+            timeout: 1_800_000,
+          })
+        : { name: "gpui-windows", skip: "cargo-xwin is not installed (cargo install cargo-xwin)" }
+      : { name: "gpui-windows", skip: "nothing the GPUI app reads changed" },
     // The whole scenario takes 15–20 min on the crew's Macs (the main baseline
     // of da12332a2 took 20 min on the MacBook), so 15 min cut it short.
     gpuiStage({ name: "gpui-e2e", why: "e2e scenario, scratch fixture and HOME", command: "script/e2e", args: [], timeout: 2_400_000, needs: "gpui-build" }),

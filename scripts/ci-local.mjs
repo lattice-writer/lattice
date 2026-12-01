@@ -285,7 +285,7 @@ export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, f
     clippy: jobs.rust,
     "cargo-test": jobs.rust,
   };
-  const heavy = new Set(["clippy", "cargo-test", "gpui-patch", "gpui-build", "gpui-test"]);
+  const heavy = new Set(["clippy", "cargo-test", "gpui-patch", "gpui-build", "gpui-test", "gpui-windows"]);
   for (const stage of extraStages(files, mergeBase, { gpui: jobs.gpui, tauri: jobs.rust })) {
     if (stage.name.startsWith("gpui-") ? !jobs.gpui : !keep[stage.name]) continue;
     if (stage.name !== "gpui-e2e" || stage.skip) {

@@ -172,9 +172,27 @@ that stand for them, chosen from the diff against the merge base
 | --- | --- |
 | documentation only | nothing |
 | `src-tauri/` or web code only | the gate (lint, knip, tsc, i18n, notices, the related Vitest tests); rustfmt, clippy `-D warnings` and `cargo test` for the Tauri crates; the bundle budgets when the bundle's inputs changed, and the WebKit benchmark only when the benchmark itself changed (`touchesWebkitBench`: `scripts/perf-bench/`, `scripts/perf-bench.mjs`, `tools/perf-bench/`, `tools/mock-backend/` and the files the bench imports, not a dependency bump). No GPUI stage. |
-| `gpui/` only | GPUI fmt, release build and unit tests, and the e2e below. No WebKit benchmark. |
+| `gpui/` only | GPUI fmt, release build and unit tests, clippy for the Windows target, and the e2e below. No WebKit benchmark. |
 | a release path (`RELEASE_PATHS`: release workflows, `src-tauri/tauri*.conf.json`, `Info.plist`, `Entitlements.plist`, the icons, either app's updater, `fetch-pdfium`, the bundle, packaging, signing and release scripts) | everything but the WebKit benchmark, as `--full` does, and a trailer that records it (`rust gpui e2e=full`) |
 | only text since a gated commit (below) | the docs-only profile: the build and the tests that read those files, no e2e and no WebKit benchmark, and a `docs from=<gate>` trailer |
+
+The Windows lint is `cargo xwin clippy --target x86_64-pc-windows-msvc
+--workspace --all-targets --locked -- -D warnings` through
+`scripts/windows-clippy.mjs`, in the dev profile here where gpui.yml's Windows
+job adds `--release` to share its build's artifacts, so a
+`cfg(not(target_os = "macos"))` finding — an unused import, dead code, an item
+after a test module — fails here in minutes instead of on an hour-long
+dispatch (lattice#1445, #1447). It needs `cargo-xwin` (`cargo install
+cargo-xwin`, whose MSVC CRT lands in `~/Library/Caches/cargo-xwin` on a Mac on
+first use) and
+skips with that reason when the command is absent. The Mac has neither
+`llvm-rc` nor `llvm-ar`, so the stage writes two stand-ins onto `PATH` for the
+run: `llvm-rc` writes an empty `.res` for embed-resource's invocation, which a
+check never links, and `llvm-ar` archives with `libtool -static` for the `crs
+OUT OBJS…` cc-rs calls. Warm it takes about 2.5 minutes for the whole
+workspace; its build tree is `LATTICE_WINDOWS_TARGET_DIR`, by default
+`.tmp/windows-target` (about 4 GB), so point that at a large disk on the crew's
+Macs.
 
 The GPUI e2e is the smoke flow (open, build, SyncTeX both ways, edits and ⌘S,
 autosave, a second window, the quit that saves) plus the modules the diff
