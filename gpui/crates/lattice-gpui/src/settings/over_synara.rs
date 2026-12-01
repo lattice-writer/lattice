@@ -6,9 +6,10 @@
 //! page is cut to the card's corners (lattice-webview's `IslandShape`), and
 //! the close button stands on a surface over it (`OverIsland`).
 
+#[cfg(target_os = "macos")]
+use gpui::Bounds;
 use gpui::{
-    App, Bounds, Context, Entity, IntoElement, ParentElement as _, Pixels, Styled as _, canvas,
-    div, px,
+    App, Context, Entity, IntoElement, ParentElement as _, Pixels, Styled as _, canvas, div, px,
 };
 use lattice_i18n::t;
 use lattice_ui::{

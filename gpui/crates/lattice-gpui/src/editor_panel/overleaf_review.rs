@@ -247,6 +247,7 @@ impl EditorPanel {
 impl EditorPanel {
     /// The comment threads marked in the source as last shown: each one's
     /// thread id and UTF-16 span.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn overleaf_comment_marks(&self) -> Vec<(String, i64, i64)> {
         self.overleaf_review
             .shown

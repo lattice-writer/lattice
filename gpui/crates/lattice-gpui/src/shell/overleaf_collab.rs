@@ -154,6 +154,7 @@ impl Shell {
     /// answer it: posted, its composer closes; refused, the text stays and
     /// the composer says why. While another comment is on its way, nothing
     /// is sent, so it cannot go twice.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn post_editor_comment(
         &mut self,
         editor: &gpui::Entity<crate::editor_panel::EditorPanel>,

@@ -542,7 +542,7 @@ mod tests {
         // What a release before this one left: the same bytes, a manifest
         // naming the asset of its own version, and no version folder.
         let mut manifest = manifest(folder.path()).unwrap();
-        manifest.asset = format!("Lattice-typst_0.0.1_aarch64.tar.gz");
+        manifest.asset = "Lattice-typst_0.0.1_aarch64.tar.gz".to_string();
         assert_ne!(manifest.asset, asset().unwrap_or_default());
         std::fs::write(
             folder.path().join(MANIFEST),

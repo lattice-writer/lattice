@@ -166,7 +166,7 @@ impl Run {
             };
             (front, pages)
         };
-        let main_tab = |shell: &Shell, cx: &gpui::App| {
+        let main_tab = |shell: &Shell| {
             shell.live_document() == Some("main.tex")
                 || shell
                     .root_pdf_tabs()
@@ -177,7 +177,7 @@ impl Run {
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
                 let shell = shell.read(cx);
                 let (front, pages) = showing(shell, cx);
-                front && pages == 12 && main_tab(shell, cx)
+                front && pages == 12 && main_tab(shell)
             })
             .await;
         // Which clause held when the wait ended: a night where the build
@@ -189,7 +189,7 @@ impl Run {
                 shell.live_document().map(str::to_string),
                 front,
                 pages,
-                main_tab(shell, cx),
+                main_tab(shell),
             )
         });
         let succeeded =

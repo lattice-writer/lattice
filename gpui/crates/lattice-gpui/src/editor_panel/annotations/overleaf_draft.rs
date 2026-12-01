@@ -67,6 +67,7 @@ impl EditorPanel {
     }
 
     /// Whether an Overleaf comment is being written here.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn composing_overleaf_comment(&self) -> bool {
         self.annotations
             .draft
