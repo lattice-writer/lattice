@@ -23,10 +23,17 @@ use trellis::runtime::engine::OpenOptions;
 use super::{Shell, build::BuildRequest, trellis_layout::ROOT_PDF, views::root_pdf_id};
 use crate::{
     notices,
-    pdf::{OutlineState, PdfEvent, PdfPanel, PdfPanelKind, pdf_tab_label},
+    pdf::{OutlineState, PageMode, PdfEvent, PdfPanel, PdfPanelKind, pdf_tab_label},
 };
 
 impl Shell {
+    /// The PDF's pages as one column, or as a book's spreads: one choice for
+    /// every viewer in every window (`pdf::preferences`).
+    pub(super) fn set_pdf_page_mode(&mut self, mode: PageMode, cx: &mut Context<Self>) {
+        let view = self.pdf.read(cx).live_view().clone();
+        view.update(cx, |view, cx| view.set_page_mode(mode, cx));
+    }
+
     pub(super) fn on_pdf_event(
         &mut self,
         panel: &Entity<PdfPanel>,

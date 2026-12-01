@@ -57,6 +57,7 @@ mod place;
 mod pointer;
 mod rebuild;
 mod search;
+mod spread;
 mod sync_mark;
 mod window_wide;
 
@@ -74,7 +75,7 @@ pub(super) use {drafts::DraftField, search::FindState};
 use super::{
     engine::{DocId, DocumentInfo, PdfEngine, PixelRect, RenderRequest},
     find::{FindOptions, Match, first_match_from, normalize_query},
-    layout::{self, FitMode, Layout},
+    layout::{self, FitMode, Layout, PageMode},
     preferences,
     text::{LinkTarget, PageText, Selection, copied},
 };
@@ -139,6 +140,10 @@ pub struct PdfView {
     pub(super) layout: Layout,
     pub(super) scale: f32,
     pub(super) fit: Option<FitMode>,
+    /// One page a row, or the pages paired as an open book's spreads.
+    pub(super) page_mode: PageMode,
+    /// Wheel travel gathered towards the next spread, in the book.
+    book_wheel: f32,
     /// The scale page images are drawn at, which follows `scale` once a
     /// zoom or resize settles.
     render_scale: f32,
@@ -278,6 +283,8 @@ impl PdfView {
             layout: Layout::default(),
             scale: preference.scale,
             fit: preference.fit_mode,
+            page_mode: preference.page_mode,
+            book_wheel: 0.,
             render_scale: preference.scale,
             zoom_unsaved: false,
             scroll: ScrollHandle::new(),
@@ -621,16 +628,30 @@ impl PdfView {
     }
 
     /// Lay the pages out at the current scale and width; a fit takes its
-    /// scale from the page in view.
+    /// scale from the page in view — its spread, in the two-page modes.
     fn relayout(&mut self) {
         let (width, height) = self.viewport_size();
+        let sizes = self.page_sizes().to_vec();
+        let spread = layout::spread_pages(layout::spread_of(self.current_page), sizes.len());
         if let Some(mode) = self.fit
-            && let Some(page) = self.page_sizes().get(self.current_page).copied()
+            && self.page_sizes().get(self.current_page).is_some()
             && width > 0.
         {
-            self.scale = layout::fit_scale(mode, page, (width, height));
+            self.scale = if self.page_mode.spreads() {
+                layout::fit_spread_scale(mode, &sizes, &spread, (width, height))
+            } else if let Some(page) = sizes.get(self.current_page).copied() {
+                layout::fit_scale(mode, page, (width, height))
+            } else {
+                self.scale
+            };
         }
-        self.layout = Layout::new(self.page_sizes(), self.scale, width);
+        self.layout = match self.page_mode {
+            PageMode::Single => Layout::new(&sizes, self.scale, width),
+            PageMode::SpreadContinuous => Layout::continuous(&sizes, self.scale, width),
+            PageMode::Spread => {
+                Layout::spread(&sizes, self.scale, (width, height), self.current_page)
+            }
+        };
     }
 
     /// Change the scale, keeping the point at `anchor` (in the viewport;
@@ -714,9 +735,20 @@ impl PdfView {
         cx.notify();
     }
 
-    /// Scroll so page `page` (0-based) starts at the top of the view.
+    /// Scroll so page `page` (0-based) starts at the top of the view; in the
+    /// book, the spread it is on fills the view instead.
     pub fn go_to_page(&mut self, page: usize, cx: &mut Context<Self>) {
         if page >= self.pages.len() {
+            return;
+        }
+        self.current_page = page;
+        if self.page_mode == PageMode::Spread {
+            // The sheet is the spread in view, so laying it out again is the
+            // whole move; the writer keeps the sideways offset of a zoom.
+            self.relayout();
+            let (x, _) = self.scroll_offset();
+            self.set_scroll((x, 0.), cx);
+            cx.notify();
             return;
         }
         self.pending_scroll = Some(PendingScroll::PagePoint {
@@ -725,14 +757,25 @@ impl PdfView {
             y: 0.,
             at_y: 0.,
         });
-        self.current_page = page;
         self.apply_pending_scroll(cx);
         cx.notify();
     }
 
+    /// The next or previous page in the single column, one spread in the
+    /// two-page modes: a spread never turns by half.
     pub fn step_page(&mut self, delta: isize, cx: &mut Context<Self>) {
-        let page = (self.current_page as isize + delta).clamp(0, self.pages.len() as isize - 1);
-        self.go_to_page(page as usize, cx);
+        let count = self.pages.len();
+        if count == 0 {
+            return;
+        }
+        let page = if self.page_mode.spreads() {
+            let spread = layout::spread_of(self.current_page) as isize + delta;
+            let spread = spread.clamp(0, layout::spread_count(count) as isize - 1);
+            layout::spread_start(spread as usize)
+        } else {
+            (self.current_page as isize + delta).clamp(0, count as isize - 1) as usize
+        };
+        self.go_to_page(page, cx);
     }
 
     fn apply_pending_scroll(&mut self, cx: &mut Context<Self>) {

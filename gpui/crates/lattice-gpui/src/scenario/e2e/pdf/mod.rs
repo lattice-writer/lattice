@@ -39,6 +39,7 @@ mod page_draft;
 mod page_swap;
 mod selection;
 mod separate_window;
+mod spread;
 mod stopped_tab;
 mod supplement;
 
@@ -226,6 +227,7 @@ impl Run {
         pdf_step!(self.navigation_and_zoom(cx, steps));
         pdf_step!(self.page_at_the_displays_resolution(cx, steps));
         pdf_step!(self.pdf_scrollbar(cx, steps));
+        pdf_step!(self.two_page_spread(cx, steps));
         pdf_step!(self.find_in_pdf(cx, steps));
         pdf_step!(self.page_draft(cx, steps));
         pdf_step!(self.links_and_back(cx, steps));

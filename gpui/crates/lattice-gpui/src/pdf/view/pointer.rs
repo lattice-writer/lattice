@@ -22,7 +22,7 @@ impl PdfView {
     /// nearest page in the column, whose text must have been read.
     pub(super) fn caret_at(&self, position: Point<Pixels>) -> Option<(usize, usize)> {
         let (x, y) = self.sheet_point(position);
-        let page = self.layout.page_near(y);
+        let page = self.layout.page_near(x, y);
         let rect = self.layout.page(page)?;
         let text = self.pages.get(page)?.text.as_ref()?;
         let scale = self.layout.scale;
@@ -195,6 +195,31 @@ impl PdfView {
         let (_, height) = self.viewport_size();
         let page = (height - LINE_SCROLL).max(LINE_SCROLL);
         let (x, y) = self.scroll_offset();
+        // In the book a scrolling key turns a spread, as the wheel does, and
+        // ⌘↑ / ⌘↓ reach the first and the last spread.
+        if !modifiers.secondary(cx)
+            && !modifiers.alt
+            && self.book_key(&keystroke.key, modifiers.shift, cx)
+        {
+            cx.stop_propagation();
+            return;
+        }
+        if modifiers.secondary(cx) && !modifiers.shift && !modifiers.alt {
+            let last = self.pages.len().saturating_sub(1);
+            match keystroke.key.as_str() {
+                "up" if self.page_mode().spreads() => {
+                    cx.stop_propagation();
+                    self.go_to_page(0, cx);
+                    return;
+                }
+                "down" if self.page_mode().spreads() => {
+                    cx.stop_propagation();
+                    self.go_to_page(last, cx);
+                    return;
+                }
+                _ => {}
+            }
+        }
         let to = match keystroke.key.as_str() {
             "f" if modifiers.secondary(cx) && !modifiers.shift && !modifiers.alt => {
                 cx.stop_propagation();

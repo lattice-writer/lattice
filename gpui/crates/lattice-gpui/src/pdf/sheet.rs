@@ -348,9 +348,18 @@ impl PdfView {
                             {
                                 return;
                             }
-                            // The wheel stops autoscroll, and scrolls as ever.
+                            // The wheel stops autoscroll and scrolls as ever;
+                            // in the book it turns a spread instead.
                             if !zoom {
-                                view.update(cx, |this, cx| this.stop_autoscroll(cx)).ok();
+                                let book = view
+                                    .update(cx, |this, cx| {
+                                        this.stop_autoscroll(cx);
+                                        this.book_wheel(event, cx)
+                                    })
+                                    .unwrap_or(false);
+                                if book {
+                                    cx.stop_propagation();
+                                }
                                 return;
                             }
                             cx.stop_propagation();

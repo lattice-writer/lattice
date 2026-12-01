@@ -35,7 +35,7 @@ pub(crate) use clicked_word::word_at as clicked_word_at;
 pub(crate) use dark::{enabled as dark_pages, filter as dark_filter};
 pub(crate) use engine::{DocId, PdfEngine, PixelRect, RenderRequest};
 pub use find::FindOptions;
-pub use layout::FitMode;
+pub use layout::{FitMode, PageMode};
 pub(crate) use named_links::citation_keys;
 pub use outline_menu::OutlineState;
 pub use panel::{PdfEvent, PdfPanel, PdfPanelKind, pdf_tab_label};

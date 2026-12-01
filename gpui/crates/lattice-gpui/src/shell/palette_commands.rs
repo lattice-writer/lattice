@@ -12,6 +12,7 @@
 //! features' rows land beside these without editing the table.
 
 use crate::file_tree::new_entries::NewEntry;
+use crate::pdf::PageMode;
 use gpui::{Context, InteractiveElement as _, Window, actions};
 use lattice_i18n::t;
 
@@ -34,6 +35,9 @@ actions!(
         TogglePdfWindow,
         ToggleAgentWindow,
         TogglePdfDarkPages,
+        PdfSinglePage,
+        PdfTwoPageSpread,
+        PdfTwoPageSpreadContinuous,
         NewLatexFileInProject,
         NewMarkdownFileInProject,
         NewTypstFileInProject,
@@ -186,6 +190,34 @@ fn commands(context: &CommandContext, out: &mut Vec<Command>) {
         Section::Layout,
         TogglePdfDarkPages,
     ));
+    // The PDF's pages as one column, or as a book's spreads; a PDF needs a
+    // project, so a window without one is not offered them.
+    if context.in_project {
+        out.push(Command::new(
+            "pdf-single-page",
+            t!("Single page"),
+            Section::Layout,
+            PdfSinglePage,
+        ));
+        out.push(
+            Command::new(
+                "pdf-two-page-spread",
+                t!("Two pages side by side"),
+                Section::Layout,
+                PdfTwoPageSpread,
+            )
+            .keywords(t!("spread facing book wide screen")),
+        );
+        out.push(
+            Command::new(
+                "pdf-two-page-spread-continuous",
+                t!("Two pages side by side continuous"),
+                Section::Layout,
+                PdfTwoPageSpreadContinuous,
+            )
+            .keywords(t!("spread facing book wide screen scroll")),
+        );
+    }
     if context.in_project {
         out.extend(NewEntry::ALL.into_iter().map(entry_command));
         out.push(
@@ -263,6 +295,19 @@ pub(super) const PART: Part = Part {
                 cx.listener(|this: &mut Shell, _: &TogglePdfDarkPages, _, cx| {
                     let view = this.pdf.read(cx).live_view().clone();
                     view.update(cx, |view, cx| view.toggle_dark_pages(cx))
+                }),
+            )
+            .on_action(cx.listener(|this: &mut Shell, _: &PdfSinglePage, _, cx| {
+                this.set_pdf_page_mode(PageMode::Single, cx)
+            }))
+            .on_action(
+                cx.listener(|this: &mut Shell, _: &PdfTwoPageSpread, _, cx| {
+                    this.set_pdf_page_mode(PageMode::Spread, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this: &mut Shell, _: &PdfTwoPageSpreadContinuous, _, cx| {
+                    this.set_pdf_page_mode(PageMode::SpreadContinuous, cx)
                 }),
             )
             .on_action(

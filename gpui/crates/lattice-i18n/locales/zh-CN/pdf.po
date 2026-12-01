@@ -34,6 +34,11 @@ msgstr "PDF 已保存"
 msgid "PDFium was not found"
 msgstr "找不到 PDFium"
 
+#: lattice-gpui/src/pdf/overflow.rs
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "Single page"
+msgstr "单页"
+
 #: lattice-gpui/src/pdf/view.rs
 msgid "The PDF could not be read: it is not a PDF."
 msgstr "PDF 无法读取：这不是 PDF 文件。"
@@ -46,6 +51,23 @@ msgstr "PDF 无法读取：{0}"
 msgid "The PDFium worker stopped."
 msgstr "PDFium 渲染进程已停止。"
 
-#: lattice-gpui/src/pdf/review_sheet/view.rs
+#: lattice-gpui/src/pdf/overflow.rs
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "Two pages side by side"
+msgstr "双页并排"
+
+#: lattice-gpui/src/pdf/overflow.rs
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "Two pages side by side continuous"
+msgstr "双页并排（连续滚动）"
+
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "spread facing book wide screen"
+msgstr "跨页 对开 书本 宽屏"
+
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "spread facing book wide screen scroll"
+msgstr "跨页 对开 书本 宽屏 滚动"
+
 msgid "{count} notes are in {document}, which this PDF does not show."
 msgstr "{count} 条批注在 {document} 中，此 PDF 不包含它们。"

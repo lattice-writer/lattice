@@ -52,6 +52,7 @@ pub(in crate::pdf) fn page_raster(
     height_pt: f32,
     scale: f32,
     scale_factor: f32,
+    spread: f32,
 ) -> PageRaster {
     // Rounded from the layout's own width to the nearest device pixel, so the
     // image and the device pixels it is drawn into differ by at most half a
@@ -60,19 +61,49 @@ pub(in crate::pdf) fn page_raster(
         (width_pt * scale * scale_factor).round().max(1.) as u32,
         (height_pt * scale * scale_factor).round().max(1.) as u32,
     );
+    let alone = ((MAX_PAGE_PIXELS as f64 * f64::from(width_pt) / f64::from(height_pt.max(1.)))
+        .sqrt() as u32)
+        .max(1);
     let capped = u64::from(full.0) * u64::from(full.1) > MAX_PAGE_PIXELS;
-    let base_width = if capped {
-        ((MAX_PAGE_PIXELS as f64 * f64::from(width_pt) / f64::from(height_pt.max(1.))).sqrt()
-            as u32)
-            .max(1)
-    } else {
-        full.0
-    };
+    // A spread's share takes both its pages down together, so neither is
+    // softer than the other (`spread_share`).
+    let base_width = if capped { alone } else { full.0 };
+    let base_width = ((f64::from(base_width) * f64::from(spread.min(1.))) as u32)
+        .max(1)
+        .min(full.0);
     PageRaster {
         full,
         base_width,
-        capped,
+        capped: base_width < full.0,
     }
+}
+
+/// The share of their full-resolution size a spread's pages are drawn at:
+/// 1, or less when the two together would hold more than
+/// [`MAX_PAGE_PIXELS`] device pixels, so one spread costs no more than one
+/// capped page and both of its pages are equally sharp. A lone page keeps
+/// the page's own cap.
+pub(in crate::pdf) fn spread_share(
+    page_sizes: &[(f32, f32)],
+    spread: Range<usize>,
+    scale: f32,
+    scale_factor: f32,
+) -> f32 {
+    if spread.len() < 2 {
+        return 1.;
+    }
+    let pixels: f64 = spread
+        .clone()
+        .filter_map(|page| page_sizes.get(page))
+        .map(|(width, height)| {
+            let (w, h) = (width * scale * scale_factor, height * scale * scale_factor);
+            f64::from(w) * f64::from(h)
+        })
+        .sum();
+    if pixels <= MAX_PAGE_PIXELS as f64 || pixels <= 0. {
+        return 1.;
+    }
+    ((MAX_PAGE_PIXELS as f64 / pixels).sqrt() as f32).min(1.)
 }
 
 /// The image of one page, as drawn for one copy of the document.
@@ -262,7 +293,13 @@ impl PdfView {
         } else {
             self.scale
         };
-        let raster = page_raster(width_pt, height_pt, scale, scale_factor);
+        let spread = layout::spread_pages(layout::spread_of(page), self.pages.len());
+        let share = if self.page_mode.spreads() {
+            spread_share(&document.info.page_sizes, spread, scale, scale_factor)
+        } else {
+            1.
+        };
+        let raster = page_raster(width_pt, height_pt, scale, scale_factor, share);
         let (full_width, full_height) = raster.full;
         let base_width = raster.base_width;
         let capped = raster.capped;
@@ -553,6 +590,24 @@ impl PdfView {
         self.dark
     }
 
+    /// The spread `page` is on, as its first page and one past its last, of
+    /// the pages laid out: a scenario's look at the pairing in the two-page
+    /// modes.
+    pub fn spread_of_page(&self, page: usize) -> Option<(usize, usize)> {
+        self.layout
+            .spread_at(page)
+            .map(|pages| (pages.start, pages.end))
+    }
+
+    /// Where page `page` sits on the sheet (`x`, `y`, width, height), for a
+    /// scenario checking the layout: a spread's pages share a row, and the
+    /// single column's pages share a left edge.
+    pub fn page_box(&self, page: usize) -> Option<(f32, f32, f32, f32)> {
+        self.layout
+            .page(page)
+            .map(|rect| (rect.x, rect.y, rect.w, rect.h))
+    }
+
     /// The links of page `page`, once its text has been read.
     pub fn links(&self, page: usize) -> Option<Vec<crate::pdf::text::Link>> {
         Some(self.pages.get(page)?.text.as_ref()?.links.clone())
@@ -623,11 +678,11 @@ mod tests {
     #[test]
     fn a_page_is_asked_for_at_the_displays_own_resolution() {
         const LETTER: (f32, f32) = (612., 792.);
-        let retina = page_raster(LETTER.0, LETTER.1, 1., 2.);
+        let retina = page_raster(LETTER.0, LETTER.1, 1., 2., 1.);
         assert_eq!(retina.full, (1224, 1584));
         assert_eq!(retina.base_width, 1224);
         assert!(!retina.capped);
-        assert_eq!(page_raster(LETTER.0, LETTER.1, 1., 1.).full, (612, 792));
+        assert_eq!(page_raster(LETTER.0, LETTER.1, 1., 1., 1.).full, (612, 792));
     }
 
     /// A zoom that leaves the page smaller than the pane still asks for one
@@ -636,7 +691,7 @@ mod tests {
     #[test]
     fn a_fitted_page_is_asked_for_at_the_displays_own_resolution() {
         let scale = 204. / 612.;
-        let raster = page_raster(612., 792., scale, 2.);
+        let raster = page_raster(612., 792., scale, 2., 1.);
         assert_eq!(raster.full, (408, 528));
         assert_eq!(raster.base_width, 408);
         assert!(!raster.capped);
@@ -648,7 +703,38 @@ mod tests {
     /// put it, and would resample the page by a pixel's width).
     #[test]
     fn a_fractional_page_rounds_to_the_nearest_device_pixel() {
-        assert_eq!(page_raster(612., 792., 0.9, 2.).full, (1102, 1426));
+        assert_eq!(page_raster(612., 792., 0.9, 2., 1.).full, (1102, 1426));
+    }
+
+    /// A spread draws both its pages at one scale: at 100% the pair is
+    /// under the cap and each is the display's own resolution; past the cap
+    /// both come down by the same share, so neither page is softer than the
+    /// other and the spread costs no more than one capped page.
+    #[test]
+    fn a_spread_shares_one_raster_scale_between_its_pages() {
+        const LETTER: (f32, f32) = (612., 792.);
+        let sizes = [LETTER; 4];
+        // 1224x1584 each at 100% on a Retina display: 3.9 M together.
+        assert_eq!(spread_share(&sizes, 1..3, 1., 2.), 1.);
+        assert_eq!(page_raster(612., 792., 1., 2., 1.).base_width, 1224);
+        // At 200% the pair would be 15.5 M: both pages come down together.
+        let share = spread_share(&sizes, 1..3, 2., 2.);
+        let expected = (MAX_PAGE_PIXELS as f64 / (2. * 2448. * 3168.)).sqrt() as f32;
+        assert!(
+            (share - expected).abs() < 1e-6,
+            "{share} against {expected}"
+        );
+        let (left, right) = (
+            page_raster(612., 792., 2., 2., share),
+            page_raster(612., 792., 2., 2., share),
+        );
+        assert_eq!(left.base_width, right.base_width);
+        assert!(left.capped && right.capped);
+        let height = (f64::from(left.base_width) * 792. / 612.).round() as u64;
+        assert!(2 * u64::from(left.base_width) * height <= MAX_PAGE_PIXELS);
+        // A page on its own keeps the old cap, one page's worth.
+        assert_eq!(spread_share(&sizes, 1..2, 2., 2.), 1.);
+        assert_eq!(page_raster(612., 792., 2., 2., 1.).base_width, 2153);
     }
 
     /// Past `MAX_PAGE_PIXELS` the page image is the largest whole page that
@@ -657,7 +743,7 @@ mod tests {
     /// would be 2448x3168 (7.7 M), so it is capped.
     #[test]
     fn a_page_over_the_cap_keeps_its_full_size_for_the_part() {
-        let raster = page_raster(612., 792., 2., 2.);
+        let raster = page_raster(612., 792., 2., 2., 1.);
         assert_eq!(raster.full, (2448, 3168));
         assert!(raster.capped);
         assert_eq!(raster.base_width, 2153);
@@ -674,7 +760,7 @@ mod tests {
             (612., 2000., 3., 1.),
             (306., 396., 5., 4.),
         ] {
-            let raster = page_raster(width_pt, height_pt, scale, factor);
+            let raster = page_raster(width_pt, height_pt, scale, factor, 1.);
             assert!(raster.capped, "{width_pt}x{height_pt} at {scale}, {factor}");
             let height = (f64::from(raster.base_width) * f64::from(height_pt) / f64::from(width_pt))
                 .round() as u64;

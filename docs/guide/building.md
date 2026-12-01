@@ -26,6 +26,18 @@ Each build updates the PDF panel in place. To move between the two:
 
 The PDF can also move to a window of its own for a second screen: **Open the PDF in a separate window** in the command palette (`⌘K`), and **Return the PDF to the workspace** to bring it back.
 
+### Two pages side by side
+
+A wide screen, or the PDF's own window, can show two pages at once. The PDF toolbar's ⋯ menu has **Single page**, **Two pages side by side** and **Two pages side by side continuous**, and the command palette (`⌘K`) has the same three. The pages pair as a book opens: page 1 stands alone, then pages 2-3, 4-5 and so on, and a last page left without a partner is centred on its own row.
+
+- **Single page** is the column the PDF has always had, and the default.
+- **Two pages side by side** shows one spread at a time, centred. A scroll, a page turn or a page number moves to the next spread, and a spread never turns by half.
+- **Two pages side by side continuous** stacks every spread in one column, so you scroll as usual while each spread stays on its own row.
+
+Both pages of a spread share one zoom and one **Fit page to width**, which in these modes fits the pair rather than each page. Go to page, the page field and a jump from the source land on the spread that holds the page, and the page field keeps showing the page you asked for. The choice is one for the app rather than the project, so every window and every document opens the same way; Typst documents and the PDF's own window read spreads too.
+
+Two pages cost more memory. On a Retina screen, a two-page letter spread at 100% holds about 15.5 MB of page images where one page holds 7.8 MB. A spread whose two pages together would pass the page-image cap is drawn at a lower resolution for both pages at once, so the two are never differently sharp.
+
 ## Auxiliary files
 
 A LaTeX build leaves `.aux`, `.log`, SyncTeX and other files beside your document. The Project panel hides them either way (**Show hidden files** shows them).

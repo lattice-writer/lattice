@@ -2,6 +2,14 @@
 //! them out (`src/pdf/pdf-viewer.css`, PDF.js with `removePageBorders`):
 //! one column, each page centred, and 10px under every page but the last.
 //!
+//! Two-page modes ([`PageMode`]) pair the pages as an open book does: page 1
+//! alone, then 2-3, 4-5 and so on, a lone page centred on its row. The rows
+//! are the pages' boxes in the same order, so everything above the sheet —
+//! hits, selections, the live preview, note pins — keeps working on a page's
+//! own box. [`Layout::continuous`] stacks the spreads in one scrolled
+//! column and [`Layout::spread`] shows a single spread, centred in the view
+//! as the book's page is.
+//!
 //! The 8px of breathing room around the column is the scroll area's
 //! transparent border in the Tauri app, not padding: the pages scroll inside
 //! it, so they always stop 8px short of the panel's edges, and PDF.js fits a
@@ -15,6 +23,10 @@
 //! the view (`view.rs`) keeps no geometry of its own.
 
 use std::ops::Range;
+
+mod spread;
+use spread::Row;
+pub use spread::{PageMode, fit_spread_scale, spread_count, spread_of, spread_pages, spread_start};
 
 /// The scroll area's border around the column (`--space-4`), drawn by the
 /// view around its scroll container.
@@ -74,6 +86,11 @@ pub fn fit_scale(mode: FitMode, page: (f32, f32), viewport: (f32, f32)) -> f32 {
     clamp_scale(scale)
 }
 
+/// How far a sheet point is from a box across, 0 on it.
+fn gap_to(rect: &Rect, x: f32) -> f32 {
+    (rect.x - x).max(x - rect.right()).max(0.)
+}
+
 /// A box in the sheet's coordinates (logical pixels from its top-left).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -101,8 +118,15 @@ impl Rect {
 #[derive(Clone, Debug, Default)]
 pub struct Layout {
     pub scale: f32,
-    /// Each page's box.
+    /// Each laid-out page's box, in page order from [`Self::first`].
     pages: Vec<Rect>,
+    /// The rows those pages are in, in order down the sheet.
+    rows: Vec<Row>,
+    /// The 0-based page of `pages[0]`: 0, or the first page of the one spread
+    /// a book shows.
+    first: usize,
+    /// How many pages the document has, laid out here or not.
+    total: usize,
     /// The sheet's size: as wide as the viewport, or the widest page when
     /// that is wider; as tall as the column.
     pub width: f32,
@@ -118,6 +142,7 @@ impl Layout {
         let width = viewport_width.max(widest);
         let mut y = 0.;
         let count = page_sizes.len();
+        let mut rows = Vec::with_capacity(count);
         let pages = page_sizes
             .iter()
             .enumerate()
@@ -129,6 +154,11 @@ impl Layout {
                     w,
                     h,
                 };
+                rows.push(Row {
+                    pages: ix..ix + 1,
+                    y,
+                    h,
+                });
                 y += h + if ix + 1 < count { PAGE_GAP } else { 0. };
                 rect
             })
@@ -136,33 +166,74 @@ impl Layout {
         Self {
             scale,
             pages,
+            rows,
+            first: 0,
+            total: count,
             width,
             height: y,
         }
     }
 
+    /// A sheet built by [`spread`](Layout::spread) and
+    /// [`continuous`](Layout::continuous): its pages' boxes, its rows, and
+    /// the size it shows at.
+    pub(super) fn from_rows(
+        scale: f32,
+        pages: Vec<Rect>,
+        rows: Vec<Row>,
+        first: usize,
+        total: usize,
+        width: f32,
+        height: f32,
+    ) -> Self {
+        Self {
+            scale,
+            pages,
+            rows,
+            first,
+            total,
+            width,
+            height,
+        }
+    }
+
+    /// How many pages the document has, laid out on this sheet or not.
     pub fn len(&self) -> usize {
-        self.pages.len()
+        self.total
     }
 
     pub fn page(&self, ix: usize) -> Option<Rect> {
-        self.pages.get(ix).copied()
+        self.pages.get(ix.checked_sub(self.first)?).copied()
+    }
+
+    /// The pages of the spread `page` is on, of those laid out here.
+    pub fn spread_at(&self, page: usize) -> Option<Range<usize>> {
+        self.rows
+            .iter()
+            .find(|row| row.pages.contains(&page))
+            .map(|row| row.pages.clone())
     }
 
     /// The pages any part of which is between `top` and `top + height`.
     pub fn visible(&self, top: f32, height: f32) -> Range<usize> {
-        if self.pages.is_empty() {
+        if self.rows.is_empty() {
             return 0..0;
         }
         let bottom = top + height;
-        let start = self.pages.partition_point(|page| page.bottom() <= top);
-        let end = self.pages.partition_point(|page| page.y < bottom);
-        start.min(self.pages.len() - 1)..end.max(start + 1).min(self.pages.len())
+        let start = self.rows.partition_point(|row| row.bottom() <= top);
+        let end = self.rows.partition_point(|row| row.y < bottom);
+        if start >= end {
+            let row = &self.rows[start.min(self.rows.len() - 1)];
+            return row.pages.clone();
+        }
+        self.rows[start].pages.start..self.rows[end - 1].pages.end
     }
 
-    /// The page a reader is on with the viewport at `top`: the one showing
-    /// the most of itself, as PDF.js picks it (`getVisibleElements` sorted
-    /// by visibility), keeping `current` while all of it is still in view.
+    /// The page a reader is on with the viewport at `top`: the one on the
+    /// row showing the most of itself, as PDF.js picks it
+    /// (`getVisibleElements` sorted by visibility), keeping `current` while
+    /// its row is in view; a spread's page that is not `current` reports the
+    /// spread's first page.
     pub fn current_page(&self, top: f32, height: f32, current: usize) -> usize {
         let visible = self.visible(top, height);
         let bottom = top + height;
@@ -176,26 +247,54 @@ impl Layout {
         {
             return current;
         }
-        visible
-            .clone()
+        let best = self
+            .rows
+            .iter()
+            .filter(|row| visible.start < row.pages.end && row.pages.start < visible.end)
             .max_by(|a, b| {
-                let (a_seen, b_seen) = (shown(&self.pages[*a]), shown(&self.pages[*b]));
-                // Ties go to the earlier page.
-                a_seen
-                    .partial_cmp(&b_seen)
+                let seen = |row: &Row| {
+                    let in_view = (row.bottom().min(bottom) - row.y.max(top)).max(0.);
+                    if row.h > 0. { in_view / row.h } else { 0. }
+                };
+                // Ties go to the earlier row.
+                seen(a)
+                    .partial_cmp(&seen(b))
                     .unwrap_or(std::cmp::Ordering::Equal)
-                    .then(b.cmp(a))
-            })
-            .unwrap_or(0)
+                    .then(b.pages.start.cmp(&a.pages.start))
+            });
+        match best {
+            Some(row) if row.pages.contains(&current) => current,
+            Some(row) => row.pages.start,
+            None => 0,
+        }
     }
 
-    /// The page under the sheet point (`x`, `y`), or the nearest one in the
-    /// column (a point in a gap belongs to the page above it).
-    pub fn page_near(&self, y: f32) -> usize {
-        self.pages
-            .partition_point(|page| page.y <= y)
+    /// The page nearest the sheet point (`x`, `y`): the one under it, or in
+    /// its row the one nearest across (a point in a gap belongs to the row
+    /// above it).
+    pub fn page_near(&self, x: f32, y: f32) -> usize {
+        let ix = self
+            .rows
+            .partition_point(|row| row.y <= y)
             .saturating_sub(1)
-            .min(self.pages.len().saturating_sub(1))
+            .min(self.rows.len().saturating_sub(1));
+        let Some(row) = self.rows.get(ix) else {
+            return 0;
+        };
+        let boxes: Vec<(usize, Rect)> = row
+            .pages
+            .clone()
+            .filter_map(|page| self.page(page).map(|rect| (page, rect)))
+            .collect();
+        boxes
+            .iter()
+            .min_by(|(_, a), (_, b)| {
+                gap_to(a, x)
+                    .partial_cmp(&gap_to(b, x))
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(page, _)| *page)
+            .unwrap_or(row.pages.start)
     }
 
     /// Where a point of page `ix`, in PDF points from its top-left corner,
@@ -208,7 +307,7 @@ impl Layout {
     /// The page under a sheet point and the point on it, in PDF points from
     /// its top-left corner; `None` off every page.
     pub fn to_page(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
-        let ix = self.page_near(y);
+        let ix = self.page_near(x, y);
         let page = self.page(ix)?;
         page.contains(x, y)
             .then(|| (ix, (x - page.x) / self.scale, (y - page.y) / self.scale))
@@ -218,7 +317,7 @@ impl Layout {
     /// top-left corner in PDF points, also for a point beside a page or in
     /// the gap below it; `None` in an empty column.
     pub fn page_point_near(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
-        let ix = self.page_near(y);
+        let ix = self.page_near(x, y);
         let page = self.page(ix)?;
         Some((ix, (x - page.x) / self.scale, (y - page.y) / self.scale))
     }
@@ -258,7 +357,7 @@ pub fn anchored_scroll(
         return (0., 0.);
     }
     let point = (scroll.0 + anchor.0, scroll.1 + anchor.1);
-    let ix = before.page_near(point.1).min(after.len() - 1);
+    let ix = before.page_near(point.0, point.1).min(after.len() - 1);
     let (Some(old), Some(new)) = (before.page(ix), after.page(ix)) else {
         return scroll;
     };
@@ -376,7 +475,7 @@ mod tests {
         // In the gap between pages: no page.
         let gap = layout.page(0).unwrap().bottom() + 5.;
         assert_eq!(layout.to_page(500., gap), None);
-        assert_eq!(layout.page_near(gap), 0);
+        assert_eq!(layout.page_near(500., gap), 0);
     }
 
     #[test]
@@ -403,7 +502,7 @@ mod tests {
         let landed = window.page(6).unwrap();
         assert!((sheet_y - (landed.y + landed.h / 3.)).abs() < 0.01);
         // The panel's raw offset would put the window pages earlier.
-        assert!(window.page_near(top) < 6);
+        assert!(window.page_near(0., top) < 6);
         // Beside a page and in the gap under it, the point is still on that
         // page's axes; an empty column has none.
         let gap = panel.page(2).unwrap().bottom() + 5.;

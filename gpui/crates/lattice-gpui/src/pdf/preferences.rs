@@ -1,6 +1,7 @@
 //! What the PDF viewers remember between runs, as the Tauri app keeps it in
-//! its storage: whether pages are dark (`lattice.pdf-dark-pages.v1`), the fit
-//! and zoom a viewer opens with when its file has none of its own
+//! its storage: whether pages are dark (`lattice.pdf-dark-pages.v1`), the fit,
+//! the zoom and the page mode (one page a row, or the book's spreads) a
+//! viewer opens with when its file has none of its own
 //! (`lattice.pdf-view-preference.v1`), and, per project, whether its PDF is
 //! in a window of its own and where that window was left
 //! (`lattice.pdf-window.v1:<root>`); and, per project, where each document's
@@ -23,7 +24,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    layout::{DEFAULT_SCALE, FitMode, clamp_scale},
+    layout::{DEFAULT_SCALE, FitMode, PageMode, clamp_scale},
     view::ViewPlace,
 };
 
@@ -61,6 +62,10 @@ pub struct Preferences {
     pub fit_mode: Option<FitMode>,
     #[serde(default = "default_scale")]
     pub scale: f32,
+    /// One page a row, or the pages paired as an open book's spreads: one
+    /// choice for the app, remembered across windows and runs.
+    #[serde(default)]
+    pub page_mode: PageMode,
     #[serde(default)]
     pub windows: BTreeMap<PathBuf, ProjectWindow>,
     /// Each project's documents' PDF places, by project-relative path.
@@ -113,6 +118,7 @@ impl Default for Preferences {
             dark_pages: false,
             fit_mode: default_fit(),
             scale: DEFAULT_SCALE,
+            page_mode: PageMode::Single,
             windows: BTreeMap::new(),
             places: BTreeMap::new(),
             comment_column_width: None,

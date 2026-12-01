@@ -26,7 +26,7 @@ use lattice_ui::{
 };
 
 use super::{
-    layout::{FitMode, MAX_SCALE, MIN_SCALE},
+    layout::{FitMode, MAX_SCALE, MIN_SCALE, PageMode},
     view::{PdfView, PdfViewEvent},
 };
 
@@ -125,6 +125,7 @@ impl PdfView {
             FitMode::Height => FitMode::Width,
         };
         let scale = self.scale;
+        let page_mode = self.page_mode;
         let can_back = self.can_go_back();
         let can_forward = self.can_go_forward();
         let can_reveal = self.can_reveal;
@@ -213,6 +214,19 @@ impl PdfView {
                         Box::new(move |view, _, cx| view.apply_fit(mode, cx)),
                     )
                 };
+                // One page a row, or the pages paired as a book's spreads,
+                // the mode in use marked.
+                let mode_item =
+                    |mode: PageMode, id: &'static str, label: &'static str, icon: Icon| {
+                        item(
+                            id,
+                            label,
+                            icon,
+                            Some(page_mode == mode),
+                            false,
+                            Box::new(move |view, _, cx| view.set_page_mode(mode, cx)),
+                        )
+                    };
                 let mut menu = MenuSurface::new()
                     .min_w(px(216.))
                     .child(hover.highlight())
@@ -243,6 +257,25 @@ impl PdfView {
                     menu = menu.child(fit_item(other_fit, None));
                 }
                 menu = menu
+                    .child(separator())
+                    .child(mode_item(
+                        PageMode::Single,
+                        "pdf-menu-single-page",
+                        t!("Single page"),
+                        Icon::ROWS_2,
+                    ))
+                    .child(mode_item(
+                        PageMode::Spread,
+                        "pdf-menu-spread",
+                        t!("Two pages side by side"),
+                        Icon::COLUMNS_2,
+                    ))
+                    .child(mode_item(
+                        PageMode::SpreadContinuous,
+                        "pdf-menu-spread-continuous",
+                        t!("Two pages side by side continuous"),
+                        Icon::BOOK_OPEN,
+                    ))
                     .child(separator())
                     .child(item(
                         "pdf-menu-dark",
