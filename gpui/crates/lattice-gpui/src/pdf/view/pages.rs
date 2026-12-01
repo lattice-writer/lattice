@@ -23,7 +23,7 @@ pub(in crate::pdf) const DRAW_AHEAD: usize = 1;
 /// page is drawn at this size with its visible part drawn again on top.
 pub(in crate::pdf) const MAX_PAGE_PIXELS: u64 = 6_000_000;
 
-/// The images a page needs at one place: the whole page at the display's own
+/// The images a page needs at one scale: the whole page at the display's own
 /// resolution, and the page image the viewer asks for, which is that whole
 /// page unless it is over [`MAX_PAGE_PIXELS`].
 ///
@@ -33,9 +33,9 @@ pub(in crate::pdf) const MAX_PAGE_PIXELS: u64 = 6_000_000;
 /// many device pixels is what the GPU shows pixel for pixel, so text is as
 /// sharp as the screen at every zoom, with no resampling. Past the cap a
 /// page is drawn at the largest whole page that fits and its on-screen part
-/// is drawn again at `full` on top (`request_page`): a page over the cap is
-/// sharp where it is read and softer beyond the screen, never blurry at
-/// rest.
+/// is drawn again at `full` on top (`request_page`), so over the cap the
+/// page is at full resolution where it is read and at most that much softer
+/// beyond the screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::pdf) struct PageRaster {
     /// The whole page at the display's resolution, which the part is drawn
@@ -642,13 +642,13 @@ mod tests {
         assert!(!raster.capped);
     }
 
-    /// A fractional layout width rounds to the nearest device pixel, never
-    /// down: a page drawn 469.00003 logical pixels across on a Retina
-    /// display is 938 device pixels, not 937.
+    /// A fractional device width rounds to the nearest pixel rather than
+    /// down: 90% of a letter page on a Retina display is 1101.6 device
+    /// pixels across, drawn 1102, not 1101 (which is where truncating would
+    /// put it, and would resample the page by a pixel's width).
     #[test]
     fn a_fractional_page_rounds_to_the_nearest_device_pixel() {
-        let scale = 469.00003 / 612.;
-        assert_eq!(page_raster(612., 792., scale, 2.).full.0, 938);
+        assert_eq!(page_raster(612., 792., 0.9, 2.).full, (1102, 1426));
     }
 
     /// Past `MAX_PAGE_PIXELS` the page image is the largest whole page that
@@ -661,7 +661,29 @@ mod tests {
         assert_eq!(raster.full, (2448, 3168));
         assert!(raster.capped);
         assert_eq!(raster.base_width, 2153);
-        let base_height = (f64::from(raster.base_width) * 792. / 612.).round() as u64;
-        assert!(u64::from(raster.base_width) * base_height <= MAX_PAGE_PIXELS);
+        // Every page past the cap, however far: the image it is given stays
+        // within the cap and never asks for more than the whole page, while
+        // `full` keeps growing for the part.
+        // (page points, zoom, device pixels per logical pixel): every one of
+        // these is past the cap, a letter page from 176% on a 2x display.
+        for (width_pt, height_pt, scale, factor) in [
+            (612., 792., 1.8, 2.),
+            (612., 792., 2., 2.),
+            (612., 792., 5., 2.),
+            (842., 1191., 1.8, 2.),
+            (612., 2000., 3., 1.),
+            (306., 396., 5., 4.),
+        ] {
+            let raster = page_raster(width_pt, height_pt, scale, factor);
+            assert!(raster.capped, "{width_pt}x{height_pt} at {scale}, {factor}");
+            let height = (f64::from(raster.base_width) * f64::from(height_pt) / f64::from(width_pt))
+                .round() as u64;
+            assert!(
+                u64::from(raster.base_width) * height <= MAX_PAGE_PIXELS,
+                "{width_pt}x{height_pt} at {scale}, {factor}: {}x{height}",
+                raster.base_width
+            );
+            assert!(raster.base_width < raster.full.0);
+        }
     }
 }

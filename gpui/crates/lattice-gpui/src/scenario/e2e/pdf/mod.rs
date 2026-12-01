@@ -506,66 +506,46 @@ impl Run {
     /// asks for at the page's logical width, so the check makes the window
     /// 2x itself: `Window::set_interface_zoom(2)` draws every logical pixel
     /// at two device pixels exactly as a Retina display does, and the image
-    /// must double with it — and fall back to one device pixel when the
-    /// zoom goes away, which a cache keyed without the factor would not.
-    /// The check runs at 100% so the page's logical width, and with it the
-    /// fitted-and-drawn size, is the same on both sides of the change.
+    /// must double with it — and fall back when the zoom goes away, which a
+    /// cache keyed without the factor would not. Because that factor is
+    /// relative to the display's own, the check runs at 50%, where the page
+    /// stays under `MAX_PAGE_PIXELS` at four device pixels per point too (a
+    /// 2x Mac doubles the factor again, and a capped page is meant to be
+    /// softer than its device pixels). A zoom rather than a fit keeps the
+    /// page's logical width the same through the factor change, which a
+    /// fitted page follows the window's width out of.
     async fn page_at_the_displays_resolution(
         &self,
         cx: &mut AsyncApp,
         steps: &mut Steps,
     ) -> Result<()> {
+        const ZOOM: f32 = 0.5;
         let view = self.live_view(cx);
         // Where the steps before left it, to go back to: the drags that
         // follow drag across the whole page, which a zoomed page is too wide
         // for in the dock.
         let (was_scale, was_fit) = self.with_view(cx, |view, _, _| (view.scale(), view.fit()))?;
-        // At a zoom rather than a fit: a fitted page narrows as the window's
-        // logical width narrows, which would hold the image's own width still
-        // through the factor change this checks. A 100% page is the same
-        // logical width at either factor.
-        self.with_view(cx, |view, _, cx| view.zoom_to(1., None, None, cx))?;
-        self.pause(cx, Duration::from_millis(800)).await;
-        let read = |cx: &mut AsyncApp| -> Result<(f32, u32, f32, f32)> {
-            self.with_window(cx, |_, window, cx| {
-                let view = view.read(cx);
-                let factor = window.scale_factor();
-                let image_width = view
-                    .page_image(view.visible_pages().start)
-                    .map(|(image, _)| image.size(0).width.0 as u32)
-                    .unwrap_or(0);
-                (
-                    factor,
-                    image_width,
-                    view.scale(),
-                    view.image_density(view.visible_pages().start).unwrap_or(0.),
-                )
-            })
-        };
-        let (one_factor, one_width, scale, one_density) = read(cx)?;
-        // A page image is the page's logical width times the factor, and the
-        // density is that factor to within the rounding of one pixel.
-        let matches =
-            |factor: f32, width: u32, density: f32| width > 0 && (density - factor).abs() < 0.02;
-        let before = matches(one_factor, one_width, one_density);
+        self.with_view(cx, |view, _, cx| view.zoom_to(ZOOM, None, None, cx))?;
+        let one = self.page_raster_at_rest(cx, &view).await;
+        let (one_factor, one_width, one_density) = (one.factor, one.width, one.density);
+        let before = one.settled();
         self.with_window(cx, |_, window, cx| {
             window.set_interface_zoom(2., cx);
             window.refresh();
         })?;
-        self.pause(cx, Duration::from_millis(900)).await;
-        let (two_factor, two_width, _, two_density) = read(cx)?;
-        let doubled = (two_factor - 2. * one_factor).abs() < 0.01
-            && matches(two_factor, two_width, two_density)
-            && two_width.abs_diff(2 * one_width) <= 1;
+        let two = self.page_raster_at_rest(cx, &view).await;
+        let doubled = two.settled()
+            && (two.factor - 2. * one_factor).abs() < 0.01
+            && two.width.abs_diff(2 * one_width) <= 1;
         self.with_window(cx, |_, window, cx| {
             crate::interface_zoom::apply(window, cx);
             window.refresh();
         })?;
-        self.pause(cx, Duration::from_millis(900)).await;
-        let (back_factor, back_width, _, back_density) = read(cx)?;
-        let restored = (back_factor - one_factor).abs() < 0.01
-            && matches(back_factor, back_width, back_density)
-            && back_width.abs_diff(one_width) <= 1;
+        let back = self.page_raster_at_rest(cx, &view).await;
+        let restored = back.settled()
+            && (back.factor - one_factor).abs() < 0.01
+            && back.width.abs_diff(one_width) <= 1;
+        let scale = self.with_view(cx, |view, _, _| view.scale())?;
         self.with_view(cx, |view, _, cx| view.zoom_to(was_scale, None, was_fit, cx))?;
         self.pause(cx, Duration::from_millis(600)).await;
         steps.check(
@@ -574,11 +554,52 @@ impl Run {
             json!({
                 "scale": scale,
                 "one_device_pixel": { "factor": one_factor, "image_width": one_width, "density": one_density },
-                "two_device_pixels": { "factor": two_factor, "image_width": two_width, "density": two_density },
-                "restored": { "factor": back_factor, "image_width": back_width, "density": back_density },
+                "two_device_pixels": { "factor": two.factor, "image_width": two.width, "density": two.density },
+                "restored": { "factor": back.factor, "image_width": back.width, "density": back.density },
             }),
         );
         Ok(())
+    }
+
+    /// What the live PDF's page 0 is drawn from now: the window's device
+    /// pixels per logical pixel, the image's own width, and the image pixels
+    /// per logical pixel those give.
+    fn page_raster_now(&self, cx: &mut AsyncApp, view: &Entity<PdfView>) -> PageRasterReading {
+        self.with_window(cx, |_, window, cx| {
+            let view = view.read(cx);
+            let page = view.visible_pages().start;
+            PageRasterReading {
+                factor: window.scale_factor(),
+                width: view
+                    .page_image(page)
+                    .map(|(image, _)| image.size(0).width.0 as u32)
+                    .unwrap_or(0),
+                density: view.image_density(page).unwrap_or(0.),
+            }
+        })
+        .unwrap_or(PageRasterReading {
+            factor: 0.,
+            width: 0,
+            density: 0.,
+        })
+    }
+
+    /// The same, once a page image at the window's own resolution has
+    /// arrived: a zoom or a factor change draws the previous image until the
+    /// new one lands, a frame or two later.
+    async fn page_raster_at_rest(
+        &self,
+        cx: &mut AsyncApp,
+        view: &Entity<PdfView>,
+    ) -> PageRasterReading {
+        let started = std::time::Instant::now();
+        loop {
+            let reading = self.page_raster_now(cx, view);
+            if reading.settled() || started.elapsed() > Duration::from_secs(10) {
+                return reading;
+            }
+            self.pause(cx, Duration::from_millis(80)).await;
+        }
     }
 
     async fn page_window(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
@@ -706,6 +727,22 @@ fn capture_screen_once() {
             Ok(status) => log::warn!("screencapture exited with {status}"),
             Err(error) => log::warn!("screencapture: {error}"),
         }
+    }
+}
+
+/// A page's image as drawn: the window's device pixels per logical pixel,
+/// the image's own width in pixels, and the image pixels per logical pixel.
+struct PageRasterReading {
+    factor: f32,
+    width: u32,
+    density: f32,
+}
+
+impl PageRasterReading {
+    /// The image is the page's logical width at the window's own resolution:
+    /// one image pixel per device pixel, so nothing is resampled.
+    fn settled(&self) -> bool {
+        self.width > 0 && self.factor > 0. && (self.density - self.factor).abs() < 0.02
     }
 }
 
