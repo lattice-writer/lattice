@@ -53,8 +53,9 @@ impl PdfView {
         to.push(here);
         self.fit = target.fit;
         self.scale = target.scale;
-        self.relayout();
+        // The page first, so the book lays out the spread the place is on.
         self.current_page = target.page;
+        self.relayout();
         self.pending_scroll = Some(target.scroll());
         self.apply_pending_scroll(cx);
         self.settle(ZOOM_SETTLE, cx);

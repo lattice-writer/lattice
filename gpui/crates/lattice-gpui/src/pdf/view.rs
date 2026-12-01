@@ -788,6 +788,13 @@ impl PdfView {
         match pending {
             PendingScroll::Offset(x, y) => self.set_scroll((x, y), cx),
             PendingScroll::PagePoint { page, x, y, at_y } => {
+                // The book lays out only the spread in view: a jump to a page
+                // on another spread — a link, a find match, a SyncTeX mark,
+                // Back — lays that spread out first, then places the point.
+                if self.page_mode == PageMode::Spread && self.layout.page(page).is_none() {
+                    self.current_page = page;
+                    self.relayout();
+                }
                 let Some((sheet_x, sheet_y)) = self.layout.to_sheet(page, x.unwrap_or(0.), y)
                 else {
                     return;

@@ -126,10 +126,7 @@ impl Run {
             })
             .await;
         // A wheel turn over the pages turns the book a spread as well.
-        let center = self.with_window(cx, |_, window, _| {
-            let size = window.viewport_size();
-            point(size.width / 2., size.height / 2.)
-        })?;
+        let center = cx.update(|cx| self.live_view_of(cx).read(cx).pages_center());
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_event(
                 PlatformInput::Scroll(ScrollEvent {
@@ -162,6 +159,42 @@ impl Run {
             "PDF: the book shows one spread, a page turn moves a whole spread, and the wheel turns it too",
             book && turned && wheeled,
             json!({ "book": book, "turned": turned, "wheeled": wheeled, "state": book_state }),
+        );
+
+        // A jump from the source lands on its spread in the book too: the
+        // outline's Target heading is on page 9, two spreads on from here.
+        let target = cx.update(|cx| {
+            self.shell
+                .read(cx)
+                .outline()
+                .iter()
+                .find(|heading| heading.title == "Target")
+                .cloned()
+        });
+        let mut jumped = false;
+        if let Some(heading) = &target {
+            let (path, line) = (heading.path.clone(), heading.line);
+            self.with_view(cx, move |_, _, cx| {
+                cx.emit(crate::pdf::PdfViewEvent::Outline { path, line })
+            })?;
+            jumped = self
+                .wait_view(cx, 30, |view, _| {
+                    view.current_page() == 8 && view.visible_pages() == (7..9)
+                })
+                .await;
+        }
+        steps.check(
+            "PDF: a jump from the source lands on its spread in the book",
+            jumped,
+            json!({
+                "target": target.as_ref().map(|heading| heading.line),
+                "page": cx.update(|cx| self.live_view_of(cx).read(cx).current_page()),
+                "visible": cx.update(|cx| {
+                    let view = self.live_view_of(cx);
+                    let visible = view.read(cx).visible_pages();
+                    json!([visible.start, visible.end])
+                }),
+            }),
         );
 
         // Single page again: the column's own layout, and the choice kept.

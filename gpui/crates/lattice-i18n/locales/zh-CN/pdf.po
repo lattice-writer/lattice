@@ -69,5 +69,6 @@ msgstr "跨页 对开 书本 宽屏"
 msgid "spread facing book wide screen scroll"
 msgstr "跨页 对开 书本 宽屏 滚动"
 
+#: lattice-gpui/src/pdf/review_sheet/view.rs
 msgid "{count} notes are in {document}, which this PDF does not show."
 msgstr "{count} 条批注在 {document} 中，此 PDF 不包含它们。"

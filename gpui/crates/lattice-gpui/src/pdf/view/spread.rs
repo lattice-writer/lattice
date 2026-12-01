@@ -58,8 +58,11 @@ impl PdfView {
             ScrollDelta::Pixels(delta) => f32::from(delta.y),
             ScrollDelta::Lines(lines) => lines.y * BOOK_WHEEL_LINE,
         };
-        if delta == 0. {
-            return true;
+        // Sideways only (a Shift-wheel or a trackpad pan) is the pages'
+        // own scroll; a spread taller than the view scrolls towards its end
+        // before it turns.
+        if delta == 0. || self.book_can_scroll(delta > 0.) {
+            return false;
         }
         self.book_wheel += delta;
         if self.book_wheel.abs() >= BOOK_WHEEL_STEP {
@@ -68,6 +71,14 @@ impl PdfView {
             self.step_page(direction as isize, cx);
         }
         true
+    }
+
+    /// Whether the book's sheet can still scroll down (`down`) or up within
+    /// the spread it shows, so the wheel and the keys move the page first.
+    fn book_can_scroll(&self, down: bool) -> bool {
+        let (_, max_y) = self.layout.max_scroll(self.viewport_size());
+        let (_, y) = self.scroll_offset();
+        if down { y < max_y - 0.5 } else { y > 0.5 }
     }
 
     /// A key that scrolls the pages, in the book: the same turn as a wheel,
@@ -79,6 +90,15 @@ impl PdfView {
         cx: &mut Context<Self>,
     ) -> bool {
         if self.page_mode != PageMode::Spread {
+            return false;
+        }
+        // A spread that overflows the view scrolls with the keys as one page
+        // does, and turns once it has reached its end.
+        let (down, up) = (
+            matches!(key, "down" | "right" | "pagedown") || (key == "space" && !shifted),
+            matches!(key, "up" | "left" | "pageup") || (key == "space" && shifted),
+        );
+        if (down && self.book_can_scroll(true)) || (up && self.book_can_scroll(false)) {
             return false;
         }
         let delta = match key {
