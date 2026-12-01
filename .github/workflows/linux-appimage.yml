@@ -249,7 +249,11 @@ jobs:
                 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
                   file findutils libgtk-3-0 libegl1 libgl1 libgles2 libgbm1 xauth xvfb >/dev/null
               else
-                dnf install -y -q file findutils gtk3 mesa-libEGL mesa-libGL mesa-libgbm xorg-x11-xauth /usr/bin/xvfb-run >/dev/null
+                # libglvnd-gles is libGLESv2.so.2, which WebKitGTK's EGL path
+                # opens by name; nothing else pulls it in on Fedora, so a
+                # dependency change in the image can leave it out and the app
+                # aborts at launch (v0.20.4's fedora:45 smoke, run 46527989402).
+                dnf install -y -q file findutils gtk3 libglvnd-gles mesa-libEGL mesa-libGL mesa-libgbm xorg-x11-xauth /usr/bin/xvfb-run >/dev/null
               fi
               bash /smoke.sh /artifact.AppImage
             '
