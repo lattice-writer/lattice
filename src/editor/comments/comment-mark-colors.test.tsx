@@ -116,7 +116,7 @@ describe("a comment's mark colour", () => {
     expect(rule(".pdf-annotation-highlight")).toMatch(/var\(--comment-mark-rule\)/);
     expect(rule(".source-editor .cm-annotation")).toMatch(/var\(--comment-mark-rule\)/);
     expect(rule(".pdf-annotation-mark:is([data-hovered], [data-active]) .pdf-annotation-highlight"))
-      .toMatch(/background:\s*color-mix\(in srgb, var\(--comment-mark-rule\) \d+%, var\(--comment-mark-tint\)\)/);
+      .toMatch(/background:\s*color-mix\(in srgb, var\(--comment-mark-rule\) \d+(?:\.\d+)?%, var\(--comment-mark-tint\)\)/);
   });
 
   it("is chosen in comment-marks.css alone", () => {

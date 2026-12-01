@@ -193,7 +193,7 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 | `--color-danger-soft` | `rgb(188 65 62 / 12%)` | `rgb(238 119 114 / 12%)` | Danger Button rest and danger dialog mark, danger 12% |
 | `--color-danger-soft-hover` | `rgb(188 65 62 / 18%)` | `rgb(238 119 114 / 18%)` | Danger Button hover, danger 18% |
 | `--color-danger-soft-pressed` | `rgb(188 65 62 / 24%)` | `rgb(238 119 114 / 24%)` | Danger Button press, danger 24% |
-| `--color-annotation-highlight` | `rgb(154 92 0 / 14%)` | `rgb(242 182 94 / 14%)` | Text under an open local note |
+| `--color-annotation-highlight` | `rgb(154 92 0 / 22%)` | `rgb(242 182 94 / 22%)` | Text under an open local note |
 | `--color-scrim` | `rgb(10 10 12 / 28%)` | `rgb(0 0 0 / 50%)` | Backdrop behind a modal dialog |
 | `--color-drop-target` | `rgb(231 234 246 / 81.6%)` | `rgb(36 38 50 / 81.6%)` | Trellis drop slot wash; its edge is the focus colour |
 | `--color-nav-text-strong` | `#404042` | `#CBCBCA` | Selected row and typed filter in the navigator, a step under the primary ink |

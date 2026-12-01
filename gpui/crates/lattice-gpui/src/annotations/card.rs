@@ -37,6 +37,18 @@ pub const GUTTER_PIN: f32 = 14.;
 /// An annotation's number in its status colour.
 pub fn pin(number: u32, status: Status, size: f32, cx: &App) -> AnyElement {
     let palette = cx.palette();
+    pin_with(
+        number,
+        colors::ink(status, palette),
+        colors::pin_text(palette),
+        size,
+        cx,
+    )
+}
+
+/// The same pin in an ink the caller picks: a dark page's annotation inks
+/// are its own, whatever the chrome's theme is.
+pub fn pin_with(number: u32, ink: Hsla, figure: Hsla, size: f32, cx: &App) -> AnyElement {
     div()
         .flex_none()
         .flex()
@@ -46,8 +58,8 @@ pub fn pin(number: u32, status: Status, size: f32, cx: &App) -> AnyElement {
         .h(px(size))
         .px(px(if size >= PIN { 4. } else { 2. }))
         .rounded_full()
-        .bg(colors::ink(status, palette))
-        .text_color(colors::pin_text(palette))
+        .bg(ink)
+        .text_color(figure)
         .text_role(TextRole::Micro, cx)
         .font_features(tabular_nums())
         .child(number.to_string())

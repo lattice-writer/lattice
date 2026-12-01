@@ -19,6 +19,16 @@ pub const DARK_PAGE: u32 = 0x242424;
 /// sink into (`--dark-page-mark`).
 pub const DARK_PAGE_MARK: u32 = 0xe7e7e4;
 
+// The inks drawn over a dark page (`--dark-page-annotation` and its
+// siblings). The chrome's palette answers for the theme in use, and a light
+// theme's amber sinks into the dark page as surely as its accent would, so
+// the annotations the PDF draws take these instead while pages are dark.
+pub const DARK_PAGE_ANNOTATION: u32 = 0xf2b65e;
+pub const DARK_PAGE_PROPOSED: u32 = 0x8fa5ff;
+pub const DARK_PAGE_ASKED: u32 = 0xbba3f2;
+pub const DARK_PAGE_ACCEPTED: u32 = 0x66bd99;
+pub const DARK_PAGE_PIN_TEXT: u32 = 0x1a1a1c;
+
 const INVERT: f32 = 0.86;
 
 /// `hue-rotate(180deg)`: the spec's matrix with cos = −1, sin = 0. Each row

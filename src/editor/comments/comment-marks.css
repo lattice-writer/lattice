@@ -59,7 +59,7 @@
 /* The passage under the pointer, and the open card's while it is read,
    deepen in their own colour. */
 .pdf-annotation-mark:is([data-hovered], [data-active]) .pdf-annotation-highlight {
-  background: color-mix(in srgb, var(--comment-mark-rule) 45%, var(--comment-mark-tint));
+  background: color-mix(in srgb, var(--comment-mark-rule) 35.8%, var(--comment-mark-tint));
 }
 /* Resolved from its card: the highlight and pin fade with the card before they are taken away. */
 .pdf-annotation-mark[data-resolving] { opacity: 0; transition: opacity var(--motion-moderate-exit); }

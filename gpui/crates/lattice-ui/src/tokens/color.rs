@@ -193,7 +193,7 @@ pub const COLOR_DANGER_SOFT_PRESSED: ColorToken = ColorToken::new(rgba8(188, 65,
 /// Text under an open local note
 ///
 /// App: `--annotation-highlight`.
-pub const COLOR_ANNOTATION_HIGHLIGHT: ColorToken = ColorToken::new(rgba8(154, 92, 0, 0.14), rgba8(242, 182, 94, 0.14));
+pub const COLOR_ANNOTATION_HIGHLIGHT: ColorToken = ColorToken::new(rgba8(154, 92, 0, 0.22), rgba8(242, 182, 94, 0.22));
 /// Backdrop behind a modal dialog
 ///
 /// App: `--scrim-dialog-surface`.

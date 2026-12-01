@@ -584,7 +584,7 @@
   --annotation-asked-ink: var(--glyph-style);
   --annotation-accepted-ink: var(--success);
   --annotation-pin-text: var(--annotation-contrast);
-  --annotation-highlight: color-mix(in srgb, var(--annotation) 14%, transparent);
+  --annotation-highlight: color-mix(in srgb, var(--annotation) 22%, transparent);
   --annotation-highlight-edge: color-mix(in srgb, var(--annotation) 70%, transparent);
   --status-success: var(--success);
   --status-success-soft: color-mix(in srgb, var(--success) 12%, transparent);
@@ -720,7 +720,7 @@
   --annotation-asked-ink: var(--dark-page-asked);
   --annotation-accepted-ink: var(--dark-page-accepted);
   --annotation-pin-text: var(--dark-page-annotation-contrast);
-  --annotation-highlight: color-mix(in srgb, var(--dark-page-annotation) 14%, transparent);
+  --annotation-highlight: color-mix(in srgb, var(--dark-page-annotation) 22%, transparent);
   --annotation-highlight-edge: color-mix(in srgb, var(--dark-page-annotation) 70%, transparent);
 }
 @media (prefers-contrast: more) {

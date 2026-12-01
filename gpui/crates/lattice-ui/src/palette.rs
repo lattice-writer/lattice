@@ -677,7 +677,7 @@ impl Palette {
         }
         if let Some(annotation) = get("annotation") {
             self.annotation = annotation.hsla();
-            self.annotation_highlight = annotation.alpha(0.14);
+            self.annotation_highlight = annotation.alpha(0.22);
         }
     }
 

@@ -724,13 +724,13 @@
     {
       "name": "--color-annotation-highlight",
       "type": "color",
-      "value": "rgb(154 92 0 / 14%)",
+      "value": "rgb(154 92 0 / 22%)",
       "description": "Text under an open local note · app: --annotation-highlight (light)"
     },
     {
       "name": "--color-dark-annotation-highlight",
       "type": "color",
-      "value": "rgb(242 182 94 / 14%)",
+      "value": "rgb(242 182 94 / 22%)",
       "description": "Text under an open local note · app: --annotation-highlight (dark)"
     },
     {

@@ -32,7 +32,10 @@ mod view;
 mod window;
 
 pub(crate) use clicked_word::word_at as clicked_word_at;
-pub(crate) use dark::{enabled as dark_pages, filter as dark_filter};
+pub(crate) use dark::{
+    DARK_PAGE_ACCEPTED, DARK_PAGE_ANNOTATION, DARK_PAGE_ASKED, DARK_PAGE_PIN_TEXT,
+    DARK_PAGE_PROPOSED, enabled as dark_pages, filter as dark_filter,
+};
 pub(crate) use engine::{DocId, PdfEngine, PixelRect, RenderRequest};
 pub use find::FindOptions;
 pub use layout::{FitMode, PageMode};

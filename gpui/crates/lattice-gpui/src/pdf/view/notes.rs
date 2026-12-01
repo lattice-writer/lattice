@@ -32,6 +32,7 @@ use crate::{
     },
     pdf::{
         annotation_place::{self, Band, MarkPlace, MarkReader, Side, SyncBox},
+        dark_pages,
         engine::DocId,
         text::PageText,
     },
@@ -455,9 +456,14 @@ impl PdfView {
         let scale = self.layout.scale;
         let (w, h) = (size.0 * scale, size.1 * scale);
         let mut out = Vec::new();
+        let dark_page = dark_pages();
         for (note, place, (x, y)) in self.pins_on_page(page, size) {
             let status = Status::of(note);
-            let mark = colors::mark(status, &palette);
+            let mark = if dark_page {
+                colors::dark_page(status, &palette)
+            } else {
+                colors::mark(status, &palette)
+            };
             let lit = self.notes.hovered.as_deref() == Some(note.id.as_str())
                 || self.notes.card.as_deref() == Some(note.id.as_str());
             let colors = if lit { mark.lit() } else { mark };
@@ -470,18 +476,31 @@ impl PdfView {
                         .w(px(band.width * w))
                         .h(px(band.height * h))
                         .bg(colors.tint)
-                        .border_b_1()
+                        // The rule the Tauri app draws, and the source
+                        // editor's mark: `inset 0 -1.5px 0` under the band.
+                        .border_b(px(1.5))
                         .border_color(colors.rule)
                         .into_any_element(),
                 );
             }
+            let pin = if dark_page {
+                card::pin_with(
+                    note.number,
+                    colors::dark_page_ink(status),
+                    colors::dark_page_pin_text(),
+                    PIN,
+                    cx,
+                )
+            } else {
+                card::pin(note.number, status, PIN, cx)
+            };
             out.push(
                 div()
                     .absolute()
                     .left(px(x))
                     .top(px(y))
                     .cursor_pointer()
-                    .child(card::pin(note.number, status, PIN, cx))
+                    .child(pin)
                     .into_any_element(),
             );
         }

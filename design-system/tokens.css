@@ -64,7 +64,7 @@
   --color-danger-soft: rgb(188 65 62 / 12%);
   --color-danger-soft-hover: rgb(188 65 62 / 18%);
   --color-danger-soft-pressed: rgb(188 65 62 / 24%);
-  --color-annotation-highlight: rgb(154 92 0 / 14%);
+  --color-annotation-highlight: rgb(154 92 0 / 22%);
   --color-scrim: rgb(10 10 12 / 28%);
   --color-drop-target: rgb(231 234 246 / 81.6%);
   --color-nav-text-strong: #404042;
@@ -325,7 +325,7 @@
   --color-danger-soft: rgb(238 119 114 / 12%);
   --color-danger-soft-hover: rgb(238 119 114 / 18%);
   --color-danger-soft-pressed: rgb(238 119 114 / 24%);
-  --color-annotation-highlight: rgb(242 182 94 / 14%);
+  --color-annotation-highlight: rgb(242 182 94 / 22%);
   --color-scrim: rgb(0 0 0 / 50%);
   --color-drop-target: rgb(36 38 50 / 81.6%);
   --color-nav-text-strong: #CBCBCA;

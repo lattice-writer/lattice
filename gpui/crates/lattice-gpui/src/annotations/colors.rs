@@ -4,6 +4,9 @@
 //! secondary text once resolved; every pin's figure in
 //! `--annotation-contrast`. The palette carries the amber and its tint; the
 //! glyph colours and the contrast are `theme.css`'s, the same in every tint.
+//! On a dark page the third set is `theme.css`'s dark-page block
+//! (`pdf::dark`'s constants), which outranks the palette: the page is the
+//! Tauri app's dark page whatever the chrome's theme is.
 
 use gpui::{Hsla, rgb};
 use lattice_ui::{Appearance, palette::Palette};
@@ -56,9 +59,11 @@ pub fn ink(status: Status, palette: &Palette) -> Hsla {
 }
 
 /// How much of a lit mark's wash is its rule rather than its tint:
-/// `comment-marks.css` mixes the rule 45% into the tint for the passage under
-/// the pointer and the open card's.
-const LIT_RULE_SHARE: f32 = 0.45;
+/// `comment-marks.css` mixes the rule into the tint for the passage under the
+/// pointer and the open card's. The share is what holds the lit amber at
+/// 39.2% while the resting wash rose to 22% — `0.22 + 0.48 × 0.3583` — so the
+/// pointer adds to the mark rather than doubling it.
+const LIT_RULE_SHARE: f32 = 0.3583;
 
 /// The passage's mark in the source (`comment-marks.css`): its wash and the
 /// rule along its bottom, in the note's colour.
@@ -70,7 +75,7 @@ pub struct MarkColors {
 
 impl MarkColors {
     /// The mark under the pointer, or with its card open: the wash takes the
-    /// rule's 45% into its tint, as the Tauri app draws it, and the rule goes
+    /// rule's 35.8% into its tint, as the Tauri app draws it, and the rule goes
     /// to full strength. Every alpha rises — a lit mark that faded would let
     /// the page's words show through it, so the passage and its words read as
     /// one unreadable overlap.
@@ -83,6 +88,36 @@ impl MarkColors {
             rule: Hsla { a: 1., ..self.rule },
         }
     }
+}
+
+/// The mark a dark page takes whatever the chrome's theme is: the inks of
+/// `theme.css`'s dark-page block, which the Tauri app draws on a dark page.
+pub fn dark_page(status: Status, palette: &Palette) -> MarkColors {
+    let ink = dark_page_ink(status);
+    let tint = match status {
+        Status::Proposed | Status::Asked => ink.opacity(0.10),
+        _ => ink.opacity(palette.annotation_highlight.a),
+    };
+    MarkColors {
+        tint,
+        rule: ink.opacity(0.70),
+    }
+}
+
+/// A pin's ink on a dark page (`--dark-page-*`).
+pub fn dark_page_ink(status: Status) -> Hsla {
+    let ink = match status {
+        Status::Proposed => crate::pdf::DARK_PAGE_PROPOSED,
+        Status::Asked => crate::pdf::DARK_PAGE_ASKED,
+        Status::Accepted => crate::pdf::DARK_PAGE_ACCEPTED,
+        _ => crate::pdf::DARK_PAGE_ANNOTATION,
+    };
+    rgb(ink).into()
+}
+
+/// A pin's figure on a dark page (`--dark-page-annotation-contrast`).
+pub fn dark_page_pin_text() -> Hsla {
+    rgb(crate::pdf::DARK_PAGE_PIN_TEXT).into()
 }
 
 pub fn mark(status: Status, palette: &Palette) -> MarkColors {
@@ -108,6 +143,67 @@ mod tests {
 
     use super::*;
 
+    /// A note at rest draws the highlighter's wash before the pointer
+    /// arrives: `--annotation-highlight` at 22%, read over the page's own
+    /// paper. The old 14% was too little to pick a passage out at rest on a
+    /// 250-white editor, where it sat 13 levels below the paper.
+    #[test]
+    fn a_note_rests_at_the_highlighters_wash() {
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            let palette = Palette::new(appearance, Tint::Graphite, Default::default());
+            for status in [Status::Open, Status::Rejected, Status::Failed] {
+                assert!(
+                    (mark(status, &palette).tint.a - 0.22).abs() < 1e-3,
+                    "{appearance:?} {status:?}: {}",
+                    mark(status, &palette).tint.a
+                );
+            }
+            for status in [Status::Proposed, Status::Asked] {
+                assert!(
+                    (mark(status, &palette).tint.a - 0.10).abs() < 1e-3,
+                    "{status:?}"
+                );
+            }
+        }
+    }
+
+    /// A dark page draws its own inks, whatever the chrome's theme is: the
+    /// light theme's amber sinks into `#242424`.
+    #[test]
+    fn a_dark_page_draws_its_own_inks() {
+        let palette = Palette::new(Appearance::Light, Tint::Graphite, Default::default());
+        let wash = palette.annotation_highlight.a;
+        let hex = |colour: Hsla| {
+            let gpui::Rgba { r, g, b, .. } = gpui::Rgba::from(colour);
+            [
+                (r * 255.).round() as u8,
+                (g * 255.).round() as u8,
+                (b * 255.).round() as u8,
+            ]
+        };
+        for (status, ink) in [
+            (Status::Open, crate::pdf::DARK_PAGE_ANNOTATION),
+            (Status::Proposed, crate::pdf::DARK_PAGE_PROPOSED),
+            (Status::Asked, crate::pdf::DARK_PAGE_ASKED),
+            (Status::Accepted, crate::pdf::DARK_PAGE_ACCEPTED),
+        ] {
+            let mark = dark_page(status, &palette);
+            let [r, g, b] = hex(dark_page_ink(status));
+            assert_eq!(
+                ((u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)),
+                ink,
+                "{status:?}"
+            );
+            let expected = if matches!(status, Status::Proposed | Status::Asked) {
+                0.10
+            } else {
+                wash
+            };
+            assert!((mark.tint.a - expected).abs() < 1e-3, "{status:?}");
+            assert!((mark.rule.a - 0.70).abs() < 1e-3, "{status:?}");
+        }
+    }
+
     /// A lit mark deepens its wash, as the Tauri app's `comment-marks.css`
     /// mixes the rule into it, and never fades it: a wash that lightened on
     /// hover left the page's words showing through the mark.
@@ -124,10 +220,10 @@ mod tests {
         ] {
             let rest = mark(status, &palette);
             let lit = rest.lit();
-            // The Tauri app's `color-mix(rule 45%, tint)`: rule 70% of the ink,
-            // the tint 14% amber or 10% blue and violet.
+            // The Tauri app's `color-mix(rule 35.8%, tint)`: rule 70% of the
+            // ink, the tint 22% amber or 10% blue and violet.
             let css = match status {
-                Status::Proposed | Status::Asked => 0.370,
+                Status::Proposed | Status::Asked => 0.315,
                 _ => 0.392,
             };
             assert!(
