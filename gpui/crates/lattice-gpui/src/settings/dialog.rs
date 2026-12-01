@@ -75,6 +75,9 @@ pub struct Fields {
     pub sliders: super::sliders::Sliders,
     /// Whether a face is being typed by name ("Other font…").
     pub source_other: bool,
+    /// Whether the Open tabs row shows its slider ("Custom…"), kept while the
+    /// slider is dragged across the presets it passes.
+    pub open_tabs_custom: bool,
     pub prose_other: bool,
     /// The custom accent's popover is open.
     pub custom_accent_open: bool,
@@ -288,6 +291,9 @@ impl SettingsDialog {
                 prose_font_name,
                 sliders,
                 source_other,
+                open_tabs_custom: appearance.max_open_tabs != 0
+                    && !super::appearance_pane::TAB_LIMIT_PRESETS
+                        .contains(&appearance.max_open_tabs),
                 prose_other,
                 custom_accent_open: false,
                 custom_accent,

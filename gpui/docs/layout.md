@@ -12,7 +12,7 @@ Both marks are the tab's params, saved with the layout.
 Two open documents with one file name each name, after the name in the secondary ink, the folders that tell them apart (`shell/tab_names.rs`, the Tauri app's `src/trellis/tab-names.ts`): the fewest parent folders, the same number for each, that differ between them ("chapters" and "appendix" for two `intro.tex`), a document at the project's top naming none.
 The pointer resting on a document's tab shows its path in the project in Lattice's tooltip (a Paper's tab, its whole title), and a document's tab menu has Copy path and Copy relative path after Pin tab, as the Project tree's menu has.
 A document opened into a strip without room for it closes the tabs the strip can spare, previews first, then the least recently used, never a pinned tab, the one opening, the one in front, one edited this session or a LaTeX root (one holding `\documentclass`); a strip with nothing to spare scrolls.
-Settings › Appearance › Open tabs may cap the window's document tabs ([settings.md](settings.md)): past the cap the least recently used tab closes, never a pinned tab, the tab in front or one with unsaved changes.
+Settings › Appearance › Open tabs may cap the window's document tabs ([settings.md](settings.md)): past the cap the least recently used tab closes, never a pinned tab, the tab in front of a panel or one with unsaved changes.
 
 A strip with more tabs than room is navigable without a side-scrolling mouse.
 A thin bar lies over the tabs' room, as quiet as the app's other scroll areas (it shows while the pointer is over the strip and for a moment after a scroll, and never on a strip that fits), and its thumb is dragged like any other scrollbar.

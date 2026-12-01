@@ -68,7 +68,7 @@ pub fn render(
 }
 
 /// The tab limits Settings offers by name; any other number is "Custom…".
-const TAB_LIMIT_PRESETS: [u16; 4] = [5, 10, 15, 20];
+pub(super) const TAB_LIMIT_PRESETS: [u16; 4] = [5, 10, 15, 20];
 /// The select's "Custom…" entry, past every preset and the off entry.
 const CUSTOM_TAB_LIMIT: usize = usize::MAX;
 
@@ -81,7 +81,8 @@ fn open_tabs(
     cx: &mut Context<SettingsDialog>,
 ) -> Vec<AnyElement> {
     let limit = appearance.max_open_tabs;
-    let custom = limit != 0 && !TAB_LIMIT_PRESETS.contains(&limit);
+    let custom =
+        dialog.fields.open_tabs_custom || (limit != 0 && !TAB_LIMIT_PRESETS.contains(&limit));
     let mut options: Vec<(usize, SharedString)> = vec![(0, t!("No limit").into())];
     options.extend(TAB_LIMIT_PRESETS.iter().map(|count| {
         (
@@ -97,6 +98,7 @@ fn open_tabs(
     } else {
         usize::from(limit)
     };
+    let this = cx.entity();
     let choice = controls::select("open-tabs", options, chosen, move |choice, _, cx| {
         let limit = match choice {
             0 => 0,
@@ -104,6 +106,10 @@ fn open_tabs(
             CUSTOM_TAB_LIMIT => 12,
             preset => preset as u16,
         };
+        this.update(cx, |dialog, cx| {
+            dialog.fields.open_tabs_custom = choice == CUSTOM_TAB_LIMIT;
+            cx.notify();
+        });
         super::update_appearance(cx, |a| a.max_open_tabs = limit);
     });
     let mut rows = vec![row(

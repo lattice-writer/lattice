@@ -325,10 +325,12 @@ impl Shell {
             return;
         }
         let active = self.active_document(cx);
+        let fronts = self.front_documents(cx);
         let dirty = self.dirty_documents(cx);
         let roots = self.root_documents(cx);
         let held = |key: &str| {
             active.as_deref() == Some(key)
+                || fronts.contains(key)
                 || dirty.contains(key)
                 || self.tabs.held.contains(key)
                 || roots.contains(key)
@@ -338,6 +340,19 @@ impl Shell {
             self.workspace
                 .update(cx, |workspace, cx| workspace.close(&close, cx));
         }
+    }
+
+    /// The document tabs a writer sees in front: each panel's selected tab,
+    /// in the panels the layout shows (a hidden panel's is in front of
+    /// nothing, so the cap may still weigh it).
+    fn front_documents(&self, cx: &App) -> HashSet<String> {
+        let doc = self.document(cx);
+        trellis::model::all_panels(&doc)
+            .into_iter()
+            .filter(|panel| !doc.hidden.iter().any(|hidden| hidden.panel.id == panel.id))
+            .map(|panel| file_key(doc.views.get(&panel.selected)))
+            .filter(|key| !key.is_empty())
+            .collect()
     }
 
     /// Every document tab in the window's panels, hidden and floating ones
