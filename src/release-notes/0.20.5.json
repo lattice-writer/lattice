@@ -1,0 +1,32 @@
+{
+  "version": "0.20.5",
+  "date": "2026-12-01",
+  "highlights": [
+    {
+      "title": {
+        "en": "Two pages side by side in the PDF",
+        "zh": "PDF 里并排显示两页"
+      },
+      "body": {
+        "en": "In the native Lattice, the PDF pane's ⋯ menu and the command palette (⌘K) now offer Single page, Two pages side by side and Two pages side by side continuous, with the mode in use marked. Page 1 stands alone, then spreads pair 2-3, 4-5, and a last page left without a partner sits centred on its own row. Both pages of a spread share one zoom and one Fit page to width, which fits the pair rather than each page; Go to page, the page field and a jump from the source land on the spread holding the page you asked for, and a scroll or a page turn moves a whole spread. The choice is one for the app rather than the project, so every window and every document opens the same way, and Typst documents and the PDF's own window read spreads too. A spread whose two pages would together pass the page-image cap is drawn at one lower resolution for both, so the two are never differently sharp, and everything drawn over a page — search hits, the selection, links, note pins and the live preview — works as it does in the column. (#1451)",
+        "zh": "在原生 Lattice 中，PDF 面板的 ⋯ 菜单和命令面板（⌘K）新增「单页」「双页并排」和「双页并排（连续滚动）」，并标出当前使用的模式。页面像翻开的书那样配对：第 1 页单独一页，之后是 2-3 页、4-5 页……最后剩下的一页自己居中一行。同一跨页的两页共用一个缩放和「适合宽度」，后者适应的是两页合起来的宽度而不是单页；跳页、页码输入框和从源码跳转都会落到该页所在的跨页，滚动或翻页也会整屏翻过一个跨页。这个选择按应用记住而不是按项目，所以每个窗口、每个文档打开时都一样，Typst 文档和 PDF 自己的窗口也一样能双页查看。如果跨页的两页合起来会超过页面图像上限，两页会一起以较低的同一分辨率绘制，不会一页清晰一页模糊；画在页面上的内容——搜索命中、选区、链接、批注标记和实时预览——都和单页时一样可用。（#1451）"
+      }
+    },
+    {
+      "title": {
+        "en": "Reasoning effort and speed for each of the Agent's own tasks",
+        "zh": "AI 助手的各项小任务可以分别设置推理强度和速度"
+      },
+      "body": {
+        "en": "In Settings › Agent › Providers, Compile repair, Proofreading and Git writing now take their own reasoning effort and their own speed, instead of one setting for everything the Agent runs. Leave either at Model default to use the model's own setting, or give a compile repair High effort while a commit message runs Low with Fast. Only what the chosen model supports is offered, and a task whose model has no such choice runs at the model's own setting, which its row says. (#1442)",
+        "zh": "在「设置 › AI 助手 › 模型」中，修复编译、校对和 Git 撰写现在各自拥有推理强度和速度，不再由 AI 助手运行的所有任务共用一项设置。两项都留在「模型默认」即沿用模型自身的设置，也可以让修复编译用高强度，而提交说明用低强度加「快速」。只提供所选模型支持的取值；模型没有某项可选时，该任务按模型自身的设置运行，对应的行会说明这一点。（#1442）"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "In-app Commit & push now sees your shell's tools. On macOS the bundled Agent sidecar starts with your login shell's PATH and SSH_AUTH_SOCK as well as Lattice's own environment, so a credential helper installed outside /usr/bin (Homebrew, /usr/local/bin) and a key held by your ssh-agent are reachable, and an agent socket left over in the app's launch environment no longer shadows the live one. That was why the same git push worked in Terminal and failed in the app. (#1452)",
+      "zh": "应用内的「提交并推送」现在能看到你 shell 里的工具。在 macOS 上，内置的 AI 助手边车启动时除了 Lattice 自己的环境，还会带上你登录 shell 的 PATH 和 SSH_AUTH_SOCK，因此装在 /usr/bin 之外的凭据助手（Homebrew、/usr/local/bin）和 ssh-agent 持有的密钥都能被找到，应用启动环境里残留的、已经失效的 agent 套接字也不会再遮蔽当前在用的那个。这正是同一条 git push 在「终端」里成功、在应用里失败的原因。（#1452）"
+    }
+  ]
+}
