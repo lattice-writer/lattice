@@ -561,7 +561,7 @@ impl Run {
         Ok(())
     }
 
-    /// What the live PDF's page 0 is drawn from now: the window's device
+    /// What the live PDF's page in view is drawn from now: the window's device
     /// pixels per logical pixel, the image's own width, and the image pixels
     /// per logical pixel those give.
     fn page_raster_now(&self, cx: &mut AsyncApp, view: &Entity<PdfView>) -> PageRasterReading {
