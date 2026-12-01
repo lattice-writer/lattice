@@ -84,6 +84,15 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 </ul>
 <p><img src="images/en-synctex.webp" alt="After a double-click in the PDF, the editor shows the paragraph that produced it"></p>
 <p>The PDF can also move to a window of its own for a second screen: <strong>Open the PDF in a separate window</strong> in the command palette (<code>⌘K</code>), and <strong>Return the PDF to the workspace</strong> to bring it back.</p>
+<h3 id="two-pages-side-by-side">Two pages side by side</h3>
+<p>A wide screen, or the PDF&#39;s own window, can show two pages at once. The PDF toolbar&#39;s ⋯ menu has <strong>Single page</strong>, <strong>Two pages side by side</strong> and <strong>Two pages side by side continuous</strong>, and the command palette (<code>⌘K</code>) has the same three. The pages pair as a book opens: page 1 stands alone, then pages 2-3, 4-5 and so on, and a last page left without a partner is centred on its own row.</p>
+<ul>
+<li><strong>Single page</strong> is the column the PDF has always had, and the default.</li>
+<li><strong>Two pages side by side</strong> shows one spread at a time, centred. A scroll, a page turn or a page number moves to the next spread, and a spread never turns by half.</li>
+<li><strong>Two pages side by side continuous</strong> stacks every spread in one column, so you scroll as usual while each spread stays on its own row.</li>
+</ul>
+<p>Both pages of a spread share one zoom and one <strong>Fit page to width</strong>, which in these modes fits the pair rather than each page. Go to page, the page field and a jump from the source land on the spread that holds the page, and the page field keeps showing the page you asked for. The choice is one for the app rather than the project, so every window and every document opens the same way; Typst documents and the PDF&#39;s own window read spreads too.</p>
+<p>Two pages cost more memory. On a Retina screen, a two-page letter spread at 100% holds about 15.5 MB of page images where one page holds 7.8 MB. A spread whose two pages together would pass the page-image cap is drawn at a lower resolution for both pages at once, so the two are never differently sharp.</p>
 <h2 id="auxiliary-files">Auxiliary files</h2>
 <p>A LaTeX build leaves <code>.aux</code>, <code>.log</code>, SyncTeX and other files beside your document. The Project panel hides them either way (<strong>Show hidden files</strong> shows them).</p>
 <p>To keep them out of the folder itself, turn on <strong>Settings › Editor &amp; builds › Hide auxiliary files</strong>. From the next build, they go to the project&#39;s hidden <code>.research/build</code> folder and only the PDF stays beside the document. A document that fails there, because a package ignores TeX&#39;s output directory (minted 2.x, for example), builds beside itself instead. <strong>Auxiliary files › Clean</strong> on the same page deletes them.</p>
