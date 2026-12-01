@@ -41,7 +41,7 @@ impl PageMode {
 
 /// The spread (row) a 0-based page is on: page 1 alone, then 2-3, 4-5, …
 pub fn spread_of(page: usize) -> usize {
-    (page + 1) / 2
+    page.div_ceil(2)
 }
 
 /// The first page (0-based) of a spread, in any document.

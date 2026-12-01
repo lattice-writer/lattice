@@ -177,7 +177,7 @@ impl Layout {
     /// A sheet built by [`spread`](Layout::spread) and
     /// [`continuous`](Layout::continuous): its pages' boxes, its rows, and
     /// the size it shows at.
-    pub(super) fn from_rows(
+    fn from_rows(
         scale: f32,
         pages: Vec<Rect>,
         rows: Vec<Row>,
