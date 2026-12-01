@@ -23,6 +23,58 @@ pub(in crate::pdf) const DRAW_AHEAD: usize = 1;
 /// page is drawn at this size with its visible part drawn again on top.
 pub(in crate::pdf) const MAX_PAGE_PIXELS: u64 = 6_000_000;
 
+/// The images a page needs at one place: the whole page at the display's own
+/// resolution, and the page image the viewer asks for, which is that whole
+/// page unless it is over [`MAX_PAGE_PIXELS`].
+///
+/// The resolution is the window's device pixels per logical pixel
+/// (`scale_factor`), not one image pixel per PDF point: a page is drawn
+/// `width_pt × scale` logical pixels across, and an image of exactly that
+/// many device pixels is what the GPU shows pixel for pixel, so text is as
+/// sharp as the screen at every zoom, with no resampling. Past the cap a
+/// page is drawn at the largest whole page that fits and its on-screen part
+/// is drawn again at `full` on top (`request_page`): a page over the cap is
+/// sharp where it is read and softer beyond the screen, never blurry at
+/// rest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::pdf) struct PageRaster {
+    /// The whole page at the display's resolution, which the part is drawn
+    /// at.
+    pub full: (u32, u32),
+    /// The page image to ask for: `full`, or the largest whole page that
+    /// fits the cap.
+    pub base_width: u32,
+    pub capped: bool,
+}
+
+pub(in crate::pdf) fn page_raster(
+    width_pt: f32,
+    height_pt: f32,
+    scale: f32,
+    scale_factor: f32,
+) -> PageRaster {
+    // Rounded from the layout's own width to the nearest device pixel, so the
+    // image and the device pixels it is drawn into differ by at most half a
+    // pixel across the whole page.
+    let full = (
+        (width_pt * scale * scale_factor).round().max(1.) as u32,
+        (height_pt * scale * scale_factor).round().max(1.) as u32,
+    );
+    let capped = u64::from(full.0) * u64::from(full.1) > MAX_PAGE_PIXELS;
+    let base_width = if capped {
+        ((MAX_PAGE_PIXELS as f64 * f64::from(width_pt) / f64::from(height_pt.max(1.))).sqrt()
+            as u32)
+            .max(1)
+    } else {
+        full.0
+    };
+    PageRaster {
+        full,
+        base_width,
+        capped,
+    }
+}
+
 /// The image of one page, as drawn for one copy of the document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::pdf) struct ImageKey {
@@ -210,16 +262,10 @@ impl PdfView {
         } else {
             self.scale
         };
-        let full_width = (width_pt * scale * scale_factor).round().max(1.) as u32;
-        let full_height = (height_pt * scale * scale_factor).round().max(1.) as u32;
-        let capped = u64::from(full_width) * u64::from(full_height) > MAX_PAGE_PIXELS;
-        let base_width = if capped {
-            ((MAX_PAGE_PIXELS as f64 * f64::from(width_pt) / f64::from(height_pt.max(1.))).sqrt()
-                as u32)
-                .max(1)
-        } else {
-            full_width
-        };
+        let raster = page_raster(width_pt, height_pt, scale, scale_factor);
+        let (full_width, full_height) = raster.full;
+        let base_width = raster.base_width;
+        let capped = raster.capped;
         let dark = self.dark;
         let base_key = ImageKey {
             width_px: base_width,
@@ -567,5 +613,55 @@ mod tests {
         }
         assert!(!kept.contains(&0) && !kept.contains(&1) && !kept.contains(&2));
         assert!(drawn.contains(&10) && drawn.contains(&11));
+    }
+
+    /// A page asked for at the display's own resolution: at 100% on a Retina
+    /// display a letter page is the 1224x1584 device pixels it covers, so
+    /// the image is shown pixel for pixel and its text is as sharp as the
+    /// screen. The same page on a 1x display is half that, which is why the
+    /// window's scale factor, not the page's points, decides.
+    #[test]
+    fn a_page_is_asked_for_at_the_displays_own_resolution() {
+        const LETTER: (f32, f32) = (612., 792.);
+        let retina = page_raster(LETTER.0, LETTER.1, 1., 2.);
+        assert_eq!(retina.full, (1224, 1584));
+        assert_eq!(retina.base_width, 1224);
+        assert!(!retina.capped);
+        assert_eq!(page_raster(LETTER.0, LETTER.1, 1., 1.).full, (612, 792));
+    }
+
+    /// A zoom that leaves the page smaller than the pane still asks for one
+    /// image pixel per device pixel: the page is drawn 204 logical pixels
+    /// across on a Retina display, so its image is 408 across, not 204.
+    #[test]
+    fn a_fitted_page_is_asked_for_at_the_displays_own_resolution() {
+        let scale = 204. / 612.;
+        let raster = page_raster(612., 792., scale, 2.);
+        assert_eq!(raster.full, (408, 528));
+        assert_eq!(raster.base_width, 408);
+        assert!(!raster.capped);
+    }
+
+    /// A fractional layout width rounds to the nearest device pixel, never
+    /// down: a page drawn 469.00003 logical pixels across on a Retina
+    /// display is 938 device pixels, not 937.
+    #[test]
+    fn a_fractional_page_rounds_to_the_nearest_device_pixel() {
+        let scale = 469.00003 / 612.;
+        assert_eq!(page_raster(612., 792., scale, 2.).full.0, 938);
+    }
+
+    /// Past `MAX_PAGE_PIXELS` the page image is the largest whole page that
+    /// fits, while `full` stays the display's resolution for the part drawn
+    /// over the on-screen pixels: at 200% on a Retina display a letter page
+    /// would be 2448x3168 (7.7 M), so it is capped.
+    #[test]
+    fn a_page_over_the_cap_keeps_its_full_size_for_the_part() {
+        let raster = page_raster(612., 792., 2., 2.);
+        assert_eq!(raster.full, (2448, 3168));
+        assert!(raster.capped);
+        assert_eq!(raster.base_width, 2153);
+        let base_height = (f64::from(raster.base_width) * 792. / 612.).round() as u64;
+        assert!(u64::from(raster.base_width) * base_height <= MAX_PAGE_PIXELS);
     }
 }

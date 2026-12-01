@@ -224,6 +224,7 @@ impl Run {
         }
         pdf_step!(self.outline(cx, steps));
         pdf_step!(self.navigation_and_zoom(cx, steps));
+        pdf_step!(self.page_at_the_displays_resolution(cx, steps));
         pdf_step!(self.pdf_scrollbar(cx, steps));
         pdf_step!(self.find_in_pdf(cx, steps));
         pdf_step!(self.page_draft(cx, steps));
@@ -492,6 +493,89 @@ impl Run {
                 "file_covered": file,
                 "scheme_covered": scheme,
                 "other_uris": launchers,
+            }),
+        );
+        Ok(())
+    }
+
+    /// The live PDF's page image is at the display's own resolution: the
+    /// image's pixel width is the page's logical width times the window's
+    /// scale factor, so the GPU shows it pixel for pixel and text is sharp.
+    ///
+    /// The crew's Macs are all 1x, where that holds for any image the pane
+    /// asks for at the page's logical width, so the check makes the window
+    /// 2x itself: `Window::set_interface_zoom(2)` draws every logical pixel
+    /// at two device pixels exactly as a Retina display does, and the image
+    /// must double with it — and fall back to one device pixel when the
+    /// zoom goes away, which a cache keyed without the factor would not.
+    /// The check runs at 100% so the page's logical width, and with it the
+    /// fitted-and-drawn size, is the same on both sides of the change.
+    async fn page_at_the_displays_resolution(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+    ) -> Result<()> {
+        let view = self.live_view(cx);
+        // Where the steps before left it, to go back to: the drags that
+        // follow drag across the whole page, which a zoomed page is too wide
+        // for in the dock.
+        let (was_scale, was_fit) = self.with_view(cx, |view, _, _| (view.scale(), view.fit()))?;
+        // At a zoom rather than a fit: a fitted page narrows as the window's
+        // logical width narrows, which would hold the image's own width still
+        // through the factor change this checks. A 100% page is the same
+        // logical width at either factor.
+        self.with_view(cx, |view, _, cx| view.zoom_to(1., None, None, cx))?;
+        self.pause(cx, Duration::from_millis(800)).await;
+        let read = |cx: &mut AsyncApp| -> Result<(f32, u32, f32, f32)> {
+            self.with_window(cx, |_, window, cx| {
+                let view = view.read(cx);
+                let factor = window.scale_factor();
+                let image_width = view
+                    .page_image(view.visible_pages().start)
+                    .map(|(image, _)| image.size(0).width.0 as u32)
+                    .unwrap_or(0);
+                (
+                    factor,
+                    image_width,
+                    view.scale(),
+                    view.image_density(view.visible_pages().start).unwrap_or(0.),
+                )
+            })
+        };
+        let (one_factor, one_width, scale, one_density) = read(cx)?;
+        // A page image is the page's logical width times the factor, and the
+        // density is that factor to within the rounding of one pixel.
+        let matches =
+            |factor: f32, width: u32, density: f32| width > 0 && (density - factor).abs() < 0.02;
+        let before = matches(one_factor, one_width, one_density);
+        self.with_window(cx, |_, window, cx| {
+            window.set_interface_zoom(2., cx);
+            window.refresh();
+        })?;
+        self.pause(cx, Duration::from_millis(900)).await;
+        let (two_factor, two_width, _, two_density) = read(cx)?;
+        let doubled = (two_factor - 2. * one_factor).abs() < 0.01
+            && matches(two_factor, two_width, two_density)
+            && two_width.abs_diff(2 * one_width) <= 1;
+        self.with_window(cx, |_, window, cx| {
+            crate::interface_zoom::apply(window, cx);
+            window.refresh();
+        })?;
+        self.pause(cx, Duration::from_millis(900)).await;
+        let (back_factor, back_width, _, back_density) = read(cx)?;
+        let restored = (back_factor - one_factor).abs() < 0.01
+            && matches(back_factor, back_width, back_density)
+            && back_width.abs_diff(one_width) <= 1;
+        self.with_view(cx, |view, _, cx| view.zoom_to(was_scale, None, was_fit, cx))?;
+        self.pause(cx, Duration::from_millis(600)).await;
+        steps.check(
+            "PDF: the page image is at the display's own resolution, and follows a 2x one",
+            before && doubled && restored,
+            json!({
+                "scale": scale,
+                "one_device_pixel": { "factor": one_factor, "image_width": one_width, "density": one_density },
+                "two_device_pixels": { "factor": two_factor, "image_width": two_width, "density": two_density },
+                "restored": { "factor": back_factor, "image_width": back_width, "density": back_density },
             }),
         );
         Ok(())
