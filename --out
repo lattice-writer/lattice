@@ -1,0 +1,747 @@
+{
+  "scenario": "e2e",
+  "passed": false,
+  "modules": [
+    "settings_pages"
+  ],
+  "steps": [
+    {
+      "step": "the project opens through lattice-core, adopted with main.tex as its main document",
+      "passed": true,
+      "detail": {
+        "root": "/private/var/folders/5l/4_5tkhm975gcyq78xn1brfrh0000gn/T/lattice-gpui-e2e.mrFXXldI3L/project",
+        "main": "main.tex",
+        "rows": [
+          "chapters",
+          "main.tex",
+          "references.bib"
+        ]
+      },
+      "module": null
+    },
+    {
+      "step": "build succeeds and the PDF shows",
+      "passed": true,
+      "detail": {
+        "seconds": 2.2028274536132812,
+        "pages": 1
+      },
+      "module": null
+    },
+    {
+      "step": "the tree hides the build's output, as the Tauri app's does",
+      "passed": true,
+      "detail": {
+        "rows": [
+          "chapters",
+          "main.tex",
+          "references.bib"
+        ]
+      },
+      "module": null
+    },
+    {
+      "step": "opening the project builds it, before the build the smoke flow asks for",
+      "passed": true,
+      "detail": {
+        "builds": 2
+      },
+      "module": null
+    },
+    {
+      "step": "the Build button's card lists the passes latexmk ran",
+      "passed": true,
+      "detail": {
+        "passes": [
+          "pdflatex -ini 1",
+          "bibtex 1",
+          "pdflatex 1"
+        ]
+      },
+      "module": null
+    },
+    {
+      "step": "the status bar counts the manuscript's words (TeXcount, or an estimate without it)",
+      "passed": true,
+      "detail": {
+        "count": [
+          30,
+          "texcount"
+        ]
+      },
+      "module": null
+    },
+    {
+      "step": "Build brings the PDF panel back after it was closed",
+      "passed": true,
+      "detail": {
+        "closed": true,
+        "shown": true
+      },
+      "module": null
+    },
+    {
+      "step": "a .tex file opens with LaTeX highlighting",
+      "passed": true,
+      "detail": {
+        "language": "LaTeX"
+      },
+      "module": null
+    },
+    {
+      "step": "SyncTeX: the caret's line is found and marked in the PDF",
+      "passed": true,
+      "detail": {
+        "mark": 1
+      },
+      "module": null
+    },
+    {
+      "step": "SyncTeX: a double-click in the PDF opens its source line",
+      "passed": true,
+      "detail": {
+        "at": [
+          1196.65771484375,
+          358.523193359375
+        ],
+        "row": 2
+      },
+      "module": null
+    },
+    {
+      "step": "SyncTeX from a .bib entry (⌘⇧J) marks its reference in the PDF",
+      "passed": true,
+      "detail": {
+        "top": 407.6910095214844,
+        "intro_top": 286.7557678222656
+      },
+      "module": null
+    },
+    {
+      "step": "a pause in typing saves the file and builds",
+      "passed": true,
+      "detail": {
+        "saved": true,
+        "built": true
+      },
+      "module": null
+    },
+    {
+      "step": "an edit made outside Lattice reloads a clean buffer",
+      "passed": true,
+      "detail": {},
+      "module": null
+    },
+    {
+      "step": "an outside edit made while the buffer holds edits is merged by the save, not lost",
+      "passed": true,
+      "detail": {
+        "disk": "Typed here.\n\\section{Introduction}\nThis paragraph introduces the document.\nA second line, changed outside.\nAutosaved. The last line, edited outside.\n"
+      },
+      "module": null
+    },
+    {
+      "step": "typing with native key events edits the buffer",
+      "passed": true,
+      "detail": {
+        "dirty": true
+      },
+      "module": null
+    },
+    {
+      "step": "the save shortcut (⌘S / Ctrl+S) saves the file",
+      "passed": true,
+      "detail": {},
+      "module": null
+    },
+    {
+      "step": "a broken build reports the error at its file and line",
+      "passed": true,
+      "detail": {
+        "seconds": 4.032157897949219,
+        "error": "Some(\"chapters/intro.tex\"):Some(3) Undefined control sequence."
+      },
+      "module": null
+    },
+    {
+      "step": "a failed build's card floats over the PDF, explaining the error on its quoted line",
+      "passed": true,
+      "detail": {
+        "card": {
+          "shown": true,
+          "docked": false,
+          "expanded": true,
+          "headline": "Unknown command \\undefinedmacro",
+          "marked": [
+            3,
+            "\\undefinedmacro"
+          ]
+        }
+      },
+      "module": null
+    },
+    {
+      "step": "an unattended build of the unchanged failing document restates its errors without typesetting",
+      "passed": true,
+      "detail": {
+        "replay": [
+          true,
+          false,
+          1,
+          0
+        ]
+      },
+      "module": null
+    },
+    {
+      "step": "following the error puts the cursor on its line",
+      "passed": true,
+      "detail": {
+        "row": 3
+      },
+      "module": null
+    },
+    {
+      "step": "buffer search finds the text",
+      "passed": true,
+      "detail": {},
+      "module": null
+    },
+    {
+      "step": "Vim mode: x deletes the character under the cursor",
+      "passed": true,
+      "detail": {
+        "text": "bc\n"
+      },
+      "module": null
+    },
+    {
+      "step": "repairing the file outside Lattice reloads it and builds cleanly again",
+      "passed": true,
+      "detail": {
+        "reloaded": true
+      },
+      "module": null
+    },
+    {
+      "step": "a second window's PDF loads and draws beside the first window's, at the window's scale factor",
+      "passed": true,
+      "detail": {
+        "pages": 1,
+        "held": [
+          0
+        ],
+        "first_window_pages": 1,
+        "density": 1.0,
+        "scale_factor": 1.0
+      },
+      "module": null
+    },
+    {
+      "step": "⌃` opens the Terminal across the foot of the workspace, running the login shell, focused",
+      "passed": true,
+      "detail": {
+        "bound": true,
+        "running": true,
+        "placed": true,
+        "bounds": {
+          "x": 12.0,
+          "y": 640.2999877929688,
+          "w": 1416.0,
+          "h": 248.6999969482422
+        },
+        "focused": true,
+        "shell": "fish"
+      },
+      "module": null
+    },
+    {
+      "step": "typing runs a command in the shell, in the project folder",
+      "passed": true,
+      "detail": {
+        "root": "/private/var/folders/5l/4_5tkhm975gcyq78xn1brfrh0000gn/T/lattice-gpui-e2e.mrFXXldI3L/project",
+        "tail": "Welcome to fish, the friendly interactive shell\nType help for instructions on how to use fish\nleo@leodeMac-Mini /p/v/f/5/4/T/l/project> pwd\n/private/var/folders/5l/4_5tkhm975gcyq78xn1brfrh0000gn/T/lattice-gpui-e2e.mrFXXldI3L/project\nleo@leodeMac-Mini /p/v/f/5/4/T/l/project>"
+      },
+      "module": null
+    },
+    {
+      "step": "Tab completes in the shell and ⇧Tab reaches it, the keyboard staying in the terminal",
+      "passed": true,
+      "detail": {
+        "completed": true,
+        "tab_kept": true,
+        "completion": "  title = {The TeXbook},\n  author = {Knuth, Donald E.},\n  publisher = {Addison-Wesley},\n  year = {1984}\n}\nleo@leodeMac-Mini /p/v/f/5/4/T/l/project>",
+        "back_tab": true,
+        "shift_tab_kept": true,
+        "back_tab_tail": "  publisher = {Addison-Wesley},\n  year = {1984}\n}\nleo@leodeMac-Mini /p/v/f/5/4/T/l/project> cat -v\n^[[Z\n^[[Z"
+      },
+      "module": null
+    },
+    {
+      "step": "the shell names Lattice as its terminal, and none of Zed's variables",
+      "passed": true,
+      "detail": {
+        "named": true,
+        "zed": false
+      },
+      "module": null
+    },
+    {
+      "step": "a program's colours draw in the design system's: ANSI red is the danger colour",
+      "passed": true,
+      "detail": {
+        "drawn": true,
+        "palette": {
+          "inputs": {
+            "ground": "#fafafa",
+            "ink": "#000000",
+            "danger": "#bc413e",
+            "success": "#2c785c",
+            "warning": "#8d6400",
+            "glyph_tex": "#3b5bd6",
+            "glyph_style": "#7a52c4",
+            "glyph_board": "#13878a"
+          },
+          "kind": "Light",
+          "ansi": [
+            "#000000",
+            "#bc413e",
+            "#2c785c",
+            "#8d6400",
+            "#3b5bd6",
+            "#7a52c4",
+            "#13878a",
+            "#9b9b9b",
+            "#535353",
+            "#8b2e2b",
+            "#1e5742",
+            "#674800",
+            "#29419e",
+            "#593b91",
+            "#0b6365",
+            "#d3d3d3"
+          ]
+        }
+      },
+      "module": null
+    },
+    {
+      "step": "⌘F finds in the scrollback, counting the matches; Escape closes it and the keyboard returns",
+      "passed": true,
+      "detail": {
+        "opened": true,
+        "state": [
+          0,
+          2
+        ],
+        "closed": true,
+        "refocused": true
+      },
+      "module": null
+    },
+    {
+      "step": "New terminal opens a second tab in front; a tab renames in place, and ← → move along the tabs",
+      "passed": true,
+      "detail": {
+        "labels": [
+          "Terminal 1",
+          "Terminal 2"
+        ],
+        "renamed": [
+          "Terminal 1",
+          "latex build"
+        ],
+        "arrows": [
+          1,
+          2
+        ]
+      },
+      "module": null
+    },
+    {
+      "step": "⌘W on a terminal running a command asks before closing it, then closes only that tab",
+      "passed": true,
+      "detail": {
+        "busy": true,
+        "question": "Close the terminal?",
+        "left": [
+          "Terminal 1"
+        ]
+      },
+      "module": null
+    },
+    {
+      "step": "switching to another project with a command running asks first; Escape stays",
+      "passed": true,
+      "detail": {
+        "question": "Switch away from “project”?",
+        "stayed": true
+      },
+      "module": null
+    },
+    {
+      "step": "⌃` hides the panel and brings it back with its shell and scrollback",
+      "passed": true,
+      "detail": {
+        "hidden": true,
+        "kept": 1,
+        "shown": true,
+        "scrollback": true,
+        "placement": "Docked panel-calp414 true"
+      },
+      "module": null
+    },
+    {
+      "step": "a shell exiting with an error keeps its tab, saying so; its last tab closed, the panel waits",
+      "passed": true,
+      "detail": {
+        "ended": true,
+        "waiting": true
+      },
+      "module": null
+    },
+    {
+      "step": "exit closes the last tab and the panel with it; ⌃` brings a fresh terminal",
+      "passed": true,
+      "detail": {
+        "closed": true,
+        "fresh": true
+      },
+      "module": null
+    },
+    {
+      "step": "⌃` hiding the Terminal with the keyboard in it hands the keyboard to the document",
+      "passed": true,
+      "detail": {
+        "hidden": true,
+        "in_document": true,
+        "in_terminal": false
+      },
+      "module": null
+    },
+    {
+      "step": "a terminal starting in a panel brought on screen by itself leaves the keyboard in the document",
+      "passed": true,
+      "detail": {
+        "started": true,
+        "in_document": true,
+        "in_terminal": false
+      },
+      "module": null
+    },
+    {
+      "step": "leaving a tab's rename field for the document keeps the name and leaves the keyboard there",
+      "passed": true,
+      "detail": {
+        "active": true,
+        "labels": [
+          "Terminal 1",
+          "left field"
+        ],
+        "in_document": true,
+        "in_terminal": false
+      },
+      "module": null
+    },
+    {
+      "step": "with Vim turned off, Space on a terminal tab is not held for one of Vim's keys",
+      "passed": true,
+      "detail": {
+        "pending": false,
+        "selected": true
+      },
+      "module": null
+    },
+    {
+      "step": "a terminal exiting cleanly while the writer types in the document leaves the keyboard there",
+      "passed": true,
+      "detail": {
+        "two": true,
+        "exited": true,
+        "in_document": true,
+        "in_terminal": false
+      },
+      "module": null
+    },
+    {
+      "step": "an unfocused terminal asked for a blinking caret keeps it still",
+      "passed": true,
+      "detail": {
+        "in_document": true,
+        "phases": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "module": null
+    },
+    {
+      "step": "⌃` hiding the Terminal with the keyboard in its find field hands the keyboard to the document",
+      "passed": true,
+      "detail": {
+        "in_find": true,
+        "hidden": true,
+        "in_document": true,
+        "in_terminal": false
+      },
+      "module": null
+    },
+    {
+      "step": "closing the panel ends its shells",
+      "passed": true,
+      "detail": {},
+      "module": null
+    },
+    {
+      "step": "an editor tab drags from the center into the right dock",
+      "passed": true,
+      "detail": {
+        "presented": true,
+        "frames_drawn_by_window": "27/27",
+        "dragging": false,
+        "from": [
+          315.0,
+          66.0
+        ],
+        "to": [
+          1190.4317626953125,
+          467.4977722167969
+        ],
+        "strip": {
+          "tabs": "[(\"file-b4if13\", Bounds { origin: Point { x: 294px, y: 52px }, size: Size { 115px × 28px } }), (\"file-q8ilqc\", Bounds { origin: Point { x: 411px, y: 52px }, size: Size { 114px × 28px } }), (\"file-4bhfwj\", Bounds { origin: Point { x: 527px, y: 52px }, size: Size { 150px × 28px } })]",
+          "list": "Some(Bounds { origin: Point { x: 288px, y: 46px }, size: Size { 542px × 40px } })"
+        },
+        "notices_closed": [],
+        "dragged": "file-b4if13",
+        "pdf_panel": {
+          "id": "panel-slbio9",
+          "views": [
+            "pdf",
+            "file-b4if13"
+          ],
+          "selected": "file-b4if13"
+        }
+      },
+      "module": null
+    },
+    {
+      "step": "Settings › Models: the close button stands above Synara's page and closes Settings",
+      "passed": true,
+      "detail": {
+        "shown": true,
+        "page_hit": false,
+        "closed": true
+      },
+      "module": "settings_pages"
+    },
+    {
+      "step": "Settings › MCP: the close button stands above Synara's page and closes Settings",
+      "passed": true,
+      "detail": {
+        "shown": true,
+        "page_hit": false,
+        "closed": true
+      },
+      "module": "settings_pages"
+    },
+    {
+      "step": "every Settings section the Tauri app lists draws its page, Synara's five on one surface",
+      "passed": true,
+      "detail": {
+        "pages": [
+          {
+            "tab": "agent",
+            "shown": "agent",
+            "ok": true,
+            "section": "providers",
+            "rows": 0
+          },
+          {
+            "tab": "mcp",
+            "shown": "mcp",
+            "ok": true,
+            "section": "integrations",
+            "rows": 0
+          },
+          {
+            "tab": "mcp-host",
+            "shown": "mcp-host",
+            "ok": true,
+            "section": "integrations",
+            "rows": 1
+          },
+          {
+            "tab": "api",
+            "shown": "api",
+            "ok": true,
+            "section": "skills",
+            "rows": 0
+          },
+          {
+            "tab": "usage",
+            "shown": "usage",
+            "ok": true,
+            "section": "usage",
+            "rows": 0
+          },
+          {
+            "tab": "archived",
+            "shown": "archived",
+            "ok": true,
+            "section": "archived",
+            "rows": 0
+          },
+          {
+            "tab": "model-endpoint",
+            "shown": "model-endpoint",
+            "ok": true,
+            "section": "archived",
+            "rows": 4
+          },
+          {
+            "tab": "environment",
+            "shown": "environment",
+            "ok": true,
+            "section": "archived",
+            "rows": 1
+          },
+          {
+            "tab": "literature",
+            "shown": "literature",
+            "ok": true,
+            "section": "archived",
+            "rows": 5
+          },
+          {
+            "tab": "editor",
+            "shown": "editor",
+            "ok": true,
+            "section": "archived",
+            "rows": 12
+          },
+          {
+            "tab": "acknowledgements",
+            "shown": "acknowledgements",
+            "ok": true,
+            "section": "archived",
+            "rows": 0
+          }
+        ]
+      },
+      "module": "settings_pages"
+    },
+    {
+      "step": "Settings search finds the agent, integration and build pages and reveals their rows",
+      "passed": true,
+      "detail": {
+        "found": [
+          {
+            "query": "mcp",
+            "ok": true,
+            "revealed": null
+          },
+          {
+            "query": "https_proxy",
+            "ok": true,
+            "revealed": null
+          },
+          {
+            "query": "crossref",
+            "ok": true,
+            "revealed": "literature-email"
+          },
+          {
+            "query": "automatic build",
+            "ok": true,
+            "revealed": "auto-build"
+          }
+        ]
+      },
+      "module": "settings_pages"
+    },
+    {
+      "step": "with full text off, adding a Zotero paper attaches no PDF",
+      "passed": true,
+      "detail": {
+        "started": true,
+        "outcome": {
+          "state": "Added",
+          "note": null,
+          "full_text": false,
+          "pdf": false
+        }
+      },
+      "module": "settings_pages"
+    },
+    {
+      "step": "Acknowledgements opens the third-party notices over Settings, and Escape closes them first",
+      "passed": true,
+      "detail": {
+        "sheet": true,
+        "closed": true,
+        "settings_open": true
+      },
+      "module": "settings_pages"
+    },
+    {
+      "step": "text typed just before quitting is still unsaved when the app quits",
+      "passed": true,
+      "detail": {
+        "file": "/private/var/folders/5l/4_5tkhm975gcyq78xn1brfrh0000gn/T/lattice-gpui-e2e.mrFXXldI3L/project/quit-check.txt"
+      },
+      "module": null
+    },
+    {
+      "step": "no step activates the app outside a foreground section (input_lock.rs)",
+      "passed": false,
+      "detail": {
+        "after_steps": [
+          "a terminal exiting cleanly while the writer types in the document leaves the keyboard there",
+          "closing the panel ends its shells",
+          "an editor tab drags from the center into the right dock",
+          "Settings › MCP: the close button stands above Synara's page and closes Settings",
+          "every Settings section the Tauri app lists draws its page, Synara's five on one surface"
+        ]
+      },
+      "module": null
+    }
+  ],
+  "after_quit": {
+    "file": "/private/var/folders/5l/4_5tkhm975gcyq78xn1brfrh0000gn/T/lattice-gpui-e2e.mrFXXldI3L/project/quit-check.txt",
+    "text": "Saved on quit."
+  },
+  "foreground": {
+    "held_seconds": 1.3563365936279297,
+    "waited_seconds": 0.006060541607439518,
+    "sections": [
+      {
+        "for": "terminal_rename_blur",
+        "waited": 0.00021679200290236622,
+        "held": 0.5755124688148499
+      },
+      {
+        "for": "Settings' close over Synara's page",
+        "waited": 0.0036091250367462635,
+        "held": 0.3827126622200012
+      },
+      {
+        "for": "Settings' close over Synara's page",
+        "waited": 0.002080082893371582,
+        "held": 0.3832493722438812
+      },
+      {
+        "for": "settings pages' sheet",
+        "waited": 0.00015454199456144124,
+        "held": 0.014862041920423508
+      }
+    ],
+    "assume_key": true,
+    "without_lock": []
+  }
+}
