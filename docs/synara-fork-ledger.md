@@ -10,7 +10,7 @@ measurements; re-run the commands rather than quoting them.
 
 The fork as a whole is **not** small. Measured on 2026-12-02 against upstream
 main `240c05506` (the 1.7.0 release and its installer-hosting commit), the current integration changes
-**953 files, +98,217 / −8,108 lines** (about 6,900 of the added lines are the zh-CN catalogs,
+**953 files, +98,217 / −8,108 lines** (7,578 of the added lines are the zh-CN catalogs,
 which upstream no longer ships). It carries embedded-workspace UI, a skills manager,
 source-control and provider-health surfaces, spreadsheet and canvas tool brokers, and their
 contracts. Treat "keep it in the seam" as the goal for new work. Re-measure after each sync:
@@ -460,11 +460,11 @@ The staged runtime is 175.2 MB (1.5.1: 175.0 MB); the lab bundle installs at 342
 
 ## Synara 1.7.0 compatibility
 
-The pin is upstream main `240c05506` (the 1.7.0 release and the commit that serves installers from R2) merged into the `amp/lattice-v1.6.8-sync` line, which now sits at `0dd53821d`. The sync itself landed as fork PR [54](https://github.com/leo1oel/synara/pull/54): `amp/lattice-v1.7.0-sync` started at `2ac6e9257` and carried 25 hand-resolved conflicts (36 hunks). Three follow-ups ride on the base branch before the pin:
+The pin is upstream main `240c05506` (the 1.7.0 release and the commit that serves installers from R2) merged into the `amp/lattice-v1.6.8-sync` line, which now sits at `0dd53821d`. The sync itself landed as fork PR [54](https://github.com/leo1oel/synara/pull/54): `amp/lattice-v1.7.0-sync` started at `2ac6e9257` and carried 25 hand-resolved conflicts (36 hunks). The base branch then took four follow-ups, three of them opened against it:
 
 - [PR 56](https://github.com/leo1oel/synara/pull/56) and [PR 55](https://github.com/leo1oel/synara/pull/55): Compile repair and Git writing choose their own reasoning effort and speed, and a task keeps its model when only that choice changes.
 - [PR 58](https://github.com/leo1oel/synara/pull/58): the settings patch for those choices declared its options `Schema.Unknown`, which the RPC codec encoded as null, so every pick was silently dropped and the row fell back to Model default; it now carries the options through the RPC.
-- [PR 57](https://github.com/leo1oel/synara/pull/57): a wheel over embedded Settings stays on the page when the thing under the pointer scrolls, the selected settings list takes focus, and the Git failure titles are translated.
+- [PR 57](https://github.com/leo1oel/synara/pull/57): a wheel over embedded Settings stays on the page when the thing under the pointer scrolls, the selected settings list takes focus, and the Git failure titles are translated. It was opened against the 1.7.0 line rather than the base, so [PR 59](https://github.com/leo1oel/synara/pull/59) brings that line into the base and is what the pin finally points at.
 
 No database migration arrives with it.
 
@@ -476,7 +476,7 @@ No database migration arrives with it.
 - Chat tab shortcuts jump to an open tab by its position: the host-shortcut bridge still hands Lattice's own keys to Lattice first.
 - Settings › Behavior gains the generated-title word cap (3 to 8 words, default 6), and Compile repair's and Git writing's own effort and speed settings (synara#55, #56) follow the same model picker rules as chat.
 - Image attachment thumbnails load lazily as they approach the viewport.
-- Multi-chat streaming uses less memory: background terminals hibernate, offscreen streams coalesce, and idle provider CLIs are capped, at two by upstream's default and at six under the `lattice` profile (`SYNARA_MAX_IDLE_PROVIDER_RUNTIMES` overrides either). The panel's visible thread is exempt from both the idle stop and the cap, so widening a chat never cold-starts the agent it shows.
+- Multi-chat streaming uses less memory: background terminals hibernate, offscreen streams coalesce, and idle provider CLIs are capped, at two by upstream's default and at six under the `lattice` profile (`SYNARA_MAX_IDLE_PROVIDER_RUNTIMES` overrides either). The panel's visible thread is exempt from that idle stop and that cap, so widening a chat never loses the runtime they would have taken; Synara's older session reaper still stops any session idle past its own 30-minute default, the visible thread included.
 - Fixes: browser sign-ins survive a clean desktop quit; HTML previews render in remote-desktop workspaces; a duplicate answered question merges into one card; a background turn keeps its task status; a new chat starts on the project's default branch; linking an already-linked pull request reports success; a signed-in Antigravity with broken storage no longer hangs quit.
 
 **Not in the embed.** The custom title bar and rounded-window-corner preferences are desktop-only (Windows and Linux, Electron). Synara's product-analytics notice and the empty-chat backdrops stay hidden as before.
