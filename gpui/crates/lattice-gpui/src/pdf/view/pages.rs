@@ -92,12 +92,14 @@ pub(in crate::pdf) fn spread_share(
     if spread.len() < 2 {
         return 1.;
     }
+    // Each page's own image, capped on its own first: the share then brings
+    // the pair to the cap rather than under it.
     let pixels: f64 = spread
         .clone()
         .filter_map(|page| page_sizes.get(page))
         .map(|(width, height)| {
             let (w, h) = (width * scale * scale_factor, height * scale * scale_factor);
-            f64::from(w) * f64::from(h)
+            (f64::from(w) * f64::from(h)).min(MAX_PAGE_PIXELS as f64)
         })
         .sum();
     if pixels <= MAX_PAGE_PIXELS as f64 || pixels <= 0. {
@@ -717,9 +719,10 @@ mod tests {
         // 1224x1584 each at 100% on a Retina display: 3.9 M together.
         assert_eq!(spread_share(&sizes, 1..3, 1., 2.), 1.);
         assert_eq!(page_raster(612., 792., 1., 2., 1.).base_width, 1224);
-        // At 200% the pair would be 15.5 M: both pages come down together.
+        // At 200% each page alone would be capped at 6 M, so the pair would
+        // hold 12 M: both come down together to the pair's own cap.
         let share = spread_share(&sizes, 1..3, 2., 2.);
-        let expected = (MAX_PAGE_PIXELS as f64 / (2. * 2448. * 3168.)).sqrt() as f32;
+        let expected = (MAX_PAGE_PIXELS as f64 / (2. * MAX_PAGE_PIXELS as f64)).sqrt() as f32;
         assert!(
             (share - expected).abs() < 1e-6,
             "{share} against {expected}"
