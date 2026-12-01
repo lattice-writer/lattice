@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A CLI with Lattice&amp;#39;s tools · Lattice User Guide</title>
+<link rel="alternate" hreflang="zh-CN" href="zh-CN/agent-cli.html">
+<style>
+:root { color-scheme: light dark; --text: #1f2328; --muted: #59636e; --line: #d8dbd2; --surface: #f4f5f0; --accent: #556324; --background: #fff; --mark: #e7ecc9; }
+@media (prefers-color-scheme: dark) { :root { --text: #e6e6e3; --muted: #9a9a95; --line: #3a3a37; --surface: #252523; --accent: #b5c47a; --background: #181817; --mark: #3d4423; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
+header { position: sticky; top: 0; z-index: 2; display: flex; gap: 20px; align-items: center; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--background); }
+header a { color: var(--text); text-decoration: none; }
+header .home { font-weight: 650; white-space: nowrap; }
+header .language { margin-left: auto; color: var(--muted); white-space: nowrap; }
+.search { position: relative; flex: 0 1 360px; }
+.search input { width: 100%; font: inherit; font-size: 14px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); }
+.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#results { position: absolute; top: calc(100% + 6px); left: 0; width: min(560px, 90vw); max-height: 70vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--background); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.14); }
+#results a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+#results a:hover, #results a[aria-selected] { background: var(--surface); }
+#results strong { display: block; font-size: 14px; }
+#results span { display: block; font-size: 13px; color: var(--muted); line-height: 1.45; }
+#results mark { background: var(--mark); color: inherit; border-radius: 2px; }
+#results .empty { padding: 8px 10px; color: var(--muted); font-size: 14px; }
+.layout { display: grid; grid-template-columns: 230px minmax(0, 800px); gap: 44px; padding: 28px; }
+nav { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; }
+nav h2 { margin: 18px 0 4px; padding: 0 10px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+nav h2:first-child { margin-top: 0; }
+nav ol { list-style: none; margin: 0; padding: 0; }
+nav a { display: block; padding: 3px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
+nav a:hover { color: var(--text); }
+nav a[aria-current] { background: var(--surface); color: var(--text); font-weight: 600; }
+main h1 { font-size: 30px; line-height: 1.25; margin: 0 0 18px; }
+main h2 { font-size: 21px; margin: 36px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); scroll-margin-top: 64px; }
+main h3 { font-size: 17px; margin: 26px 0 8px; scroll-margin-top: 64px; }
+main a { color: var(--accent); }
+main img { max-width: 100%; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+main code, main kbd { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border-radius: 4px; padding: 1px 5px; }
+main pre { background: var(--surface); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+main pre code { padding: 0; }
+main table { border-collapse: collapse; margin: 12px 0; }
+main th, main td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; vertical-align: top; }
+main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(--accent); color: var(--muted); }
+.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
+.pager a { display: flex; flex-direction: column; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+.pager a[rel="next"] { margin-left: auto; text-align: right; }
+.pager small { color: var(--muted); font-size: 12px; }
+@media (max-width: 860px) { header { flex-wrap: wrap; padding: 10px 16px; } .search { order: 3; flex-basis: 100%; } .layout { grid-template-columns: 1fr; gap: 20px; padding: 16px; } nav { position: static; max-height: none; } }
+</style>
+<script src="search-index.js" defer></script>
+<script src="search.js" defer></script>
+</head>
+<body>
+<header>
+<a class="home" href="index.html">Lattice User Guide</a>
+<div class="search" role="search">
+<input type="search" id="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" data-empty="No pages match.">
+<ol id="results" hidden></ol>
+</div>
+<a class="language" href="zh-CN/agent-cli.html" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents"><h2>Getting started</h2><ol><li><a href="getting-started.html">Getting started</a></li><li><a href="workspaces.html">Panels and workspaces</a></li></ol><h2>Writing</h2><ol><li><a href="writing.html">Writing</a></li><li><a href="boards.html">Boards</a></li><li><a href="history.html">History and Compare versions</a></li></ol><h2>Building and PDF</h2><ol><li><a href="building.html">Building and fixing errors</a></li><li><a href="typst.html">Typst documents</a></li></ol><h2>Citations and Papers</h2><ol><li><a href="citations.html">Citations and papers</a></li></ol><h2>Agent</h2><ol><li><a href="agent.html">The Agent</a></li><li><a href="agent-cli.html" aria-current="page">A CLI with Lattice's tools</a></li></ol><h2>Overleaf</h2><ol><li><a href="overleaf.html">Overleaf sync</a></li></ol><h2>Settings</h2><ol><li><a href="settings-and-shortcuts.html">Settings and shortcuts</a></li><li><a href="plugins-and-themes.html">Plugins and themes</a></li></ol><h2>Troubleshooting</h2><ol><li><a href="troubleshooting.html">Troubleshooting and FAQ</a></li></ol><h2>Developing plugins</h2><ol><li><a href="plugin-development.html">Your first plugin</a></li><li><a href="plugin-reference.html">Plugin manifest and API</a></li><li><a href="plugin-publishing.html">Publishing a plugin</a></li><li><a href="theme-development.html">Making a theme</a></li></ol></nav>
+<main>
+<h1 id="a-cli-with-lattice39s-tools">A CLI with Lattice&#39;s tools</h1>
+<p>A coding CLI you run in Lattice&#39;s terminal — <code>claude</code>, <code>codex</code>, <code>agy</code> — keeps its own terminal interface, skills, subagents and slash commands, and that is usually why you run it there. What it does not have is your project as Lattice sees it: the open document and its caret, the build&#39;s diagnostics, the compiled PDF&#39;s page, the bibliography Lattice verifies. <strong>Settings › Agent › MCP host</strong> lends it those through <a href="https://modelcontextprotocol.io">MCP</a>, the protocol claude code and other CLIs already speak for tools.</p>
+<p>The host is <strong>off</strong> until you turn it on. Once on, Lattice listens on a socket in its own support folder — mode <code>0600</code>, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once.</p>
+<h2 id="set-it-up">Set it up</h2>
+<ol>
+<li><p>Open <strong>Settings › Agent › MCP host</strong> and turn <strong>MCP host</strong> on. Lattice tells you what a client may do before it does; every call is written to its log, which the same page opens.</p>
+</li>
+<li><p>Copy the <strong>Setup command</strong> the page shows and run it in Terminal:</p>
+<pre><code>claude mcp add lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot; &quot;/Users/you/Library/Application Support/app.leo1oel.lattice/mcp/6f0c…e9.sock&quot;
+</code></pre>
+<p>The command names two things: the bridge, a small program that lives beside Lattice&#39;s own and only carries messages, and this session&#39;s socket. The path and the token in the socket&#39;s name are Lattice&#39;s own; the page fills both in, so copy it rather than typing it.</p>
+</li>
+<li><p>Start <code>claude</code> in Lattice&#39;s terminal (<code>⌃\``) and ask it to read a file, or run </code>/mcp<code>to see</code>lattice<code>connected. The tools appear as</code>mcp__lattice__read_file` and so on.</p>
+</li>
+</ol>
+<p>Another MCP client takes the same two arguments — the bridge, then the socket — wherever it registers servers. The socket changes when Lattice quits: the session ends, and a client registered with a path from an earlier session has to be pointed at the new one, which <strong>Settings › Agent › MCP host</strong> shows again.</p>
+<h2 id="what-it-can-do">What it can do</h2>
+<p>Reading:</p>
+<ul>
+<li><code>read_file</code> — a text file of the open project.</li>
+<li><code>read_document</code> — the document in front, its path, its text and the caret.</li>
+<li><code>read_selection</code> — what you have selected, and the lines it spans.</li>
+<li><code>compile_status</code> — how the last build ended, with each problem&#39;s file, line, severity and message.</li>
+<li><code>pdf_position</code> — the page of the compiled PDF on screen and how many pages it has.</li>
+<li><code>search_literature</code>, <code>cite</code>, <code>upgrade_bibliography</code> — the same literature lookup and bibliography changes the Agent&#39;s panel has: a citation is resolved and verified by Lattice, and <code>upgrade_bibliography</code> replaces preprints with their published records.</li>
+</ul>
+<p>Writing:</p>
+<ul>
+<li><code>write_file</code> — a text file in the open project, from scratch or over what is there.</li>
+<li><code>reveal_line</code> — puts the caret on a line of the open document and scrolls it into view, so you see what the CLI is talking about.</li>
+</ul>
+<p>Nothing else is reachable. A path outside the project is refused, and so is a <code>..</code> that would leave it. The bibliography&#39;s <code>.bib</code> file is not writable: entries go in through <code>cite</code> and <code>upgrade_bibliography</code>, which parse and verify them. There is no tool for a figure, a slide, the board or Overleaf, and no way to open another project.</p>
+<p>One client at a time: while a CLI is connected, a second connection is refused with a message saying so, so a stray <code>claude</code> in another terminal cannot take over the one you are using.</p>
+<h2 id="what-is-logged">What is logged</h2>
+<p>Every call goes into Lattice&#39;s log (<strong>Settings › Logs</strong>, or <strong>Open log</strong> on the MCP host page) as a line with the tool&#39;s name and the path it touched, and whether it was refused. The log holds no file contents.</p>
+<h2 id="where-lattice39s-own-tools-differ-from-the-agent39s">Where Lattice&#39;s own tools differ from the Agent&#39;s</h2>
+<p>The Agent&#39;s panel gets its tools from Synara, and Synara declares them in its own source, which Lattice ships as a pinned build. This host declares its tools in Lattice, so the two catalogs are written twice: the bibliography tools run the same code (Lattice resolves and verifies every citation either way), but a tool added to one list is not automatically in the other. A native CLI gets the writing surface above; the panel keeps the canvas, slide, figure and Overleaf tools it had.</p>
+<footer class="pager"><a rel="prev" href="agent.html"><small>Previous</small>The Agent</a><a rel="next" href="overleaf.html"><small>Next</small>Overleaf sync</a></footer>
+</main>
+</div>
+</body>
+</html>
