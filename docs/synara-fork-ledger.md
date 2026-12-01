@@ -10,16 +10,16 @@ measurements; re-run the commands rather than quoting them.
 
 The fork as a whole is **not** small. Measured on 2026-12-01 against upstream
 main `240c05506` (the 1.7.0 release and its installer-hosting commit), the current integration changes
-**951 files, +96,157 / −8,100 lines** (about 6,900 of the added lines are the zh-CN catalogs,
+**952 files, +97,999 / −8,102 lines** (about 6,900 of the added lines are the zh-CN catalogs,
 which upstream no longer ships). It carries embedded-workspace UI, a skills manager,
 source-control and provider-health surfaces, spreadsheet and canvas tool brokers, and their
 contracts. Treat "keep it in the seam" as the goal for new work. Re-measure after each sync:
 
 ```bash
-git diff --shortstat v1.7.0 HEAD
+git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility)), merged with the complete previous
+The current pin is the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility)), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
 Code review inbox remain available. The embedded **Pull requests** view now uses that inbox,
@@ -470,12 +470,12 @@ The pin is upstream main `240c05506` (the 1.7.0 release and the commit that serv
 - Chat tab shortcuts jump to an open tab by its position: the host-shortcut bridge still hands Lattice's own keys to Lattice first.
 - Settings › Behavior gains the generated-title word cap (3 to 8 words, default 6), and Compile repair's and Git writing's own effort and speed settings (synara#55, #56) follow the same model picker rules as chat.
 - Image attachment thumbnails load lazily as they approach the viewport.
-- Multi-chat streaming uses less memory: background terminals hibernate, offscreen streams coalesce, and idle provider CLIs are capped at two by default (`SYNARA_MAX_IDLE_PROVIDER_RUNTIMES`). The panel's visible thread is exempt from both the idle stop and the cap, so widening a chat never cold-starts the agent it shows.
+- Multi-chat streaming uses less memory: background terminals hibernate, offscreen streams coalesce, and idle provider CLIs are capped, at two by upstream's default and at six under the `lattice` profile (`SYNARA_MAX_IDLE_PROVIDER_RUNTIMES` overrides either). The panel's visible thread is exempt from both the idle stop and the cap, so widening a chat never cold-starts the agent it shows.
 - Fixes: browser sign-ins survive a clean desktop quit; HTML previews render in remote-desktop workspaces; a duplicate answered question merges into one card; a background turn keeps its task status; a new chat starts on the project's default branch; linking an already-linked pull request reports success; a signed-in Antigravity with broken storage no longer hangs quit.
 
 **Not in the embed.** The custom title bar and rounded-window-corner preferences are desktop-only (Windows and Linux, Electron). Synara's product-analytics notice and the empty-chat backdrops stay hidden as before.
 
-The zh-CN catalogs are complete again: 622 new keys across `workspace`, `settings` and `git`, so `bun run i18n:check` reports no errors. The canvas strings are translated even though Lattice hides that surface.
+The zh-CN catalogs are complete again: 630 new keys across `workspace`, `settings` and `git`, so `bun run i18n:check` reports no errors. The canvas strings are translated even though Lattice hides that surface.
 
 `pnpm prepare:synara` stages 168.3 MB on the Mac mini (1.6.8: 165.2 MB); the bundled server reports 1.7.0 and the new revision in its manifest.
 
