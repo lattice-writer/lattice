@@ -96,8 +96,9 @@ pub struct FloatsPanel {
     /// The rows' menu, made as the panel draws (`ContextMenu::keyed` needs
     /// the view drawing it).
     menu: Option<Entity<ContextMenu<Float>>>,
-    /// The row whose preview is open, by its place in the tab's rows.
-    preview: Option<usize>,
+    /// The row whose preview is open, by its label: rows move when a save adds
+    /// a float above them, and the card must stay on the row it was opened on.
+    preview: Option<String>,
     /// Where each row was last laid out, by its label.
     places: Rc<std::cell::RefCell<HashMap<String, Bounds<Pixels>>>>,
     /// The preview's size last frame, so it is placed above the row once it
@@ -175,7 +176,6 @@ impl FloatsPanel {
             }
             _ => Vec::new(),
         };
-        self.preview = self.preview.filter(|at| *at < self.shown(cx).len());
         cx.notify();
     }
 
@@ -235,6 +235,31 @@ impl FloatsPanel {
             .into_iter()
             .map(|float| float.label)
             .collect()
+    }
+
+    /// The words the empty state would say, when the list has one: what a
+    /// scenario reads to check that a filter said so.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn empty_text(&self, cx: &App) -> Option<String> {
+        self.shown(cx).is_empty().then(|| {
+            self.empty_words((!self.rows.is_empty()).then_some(self.tab), cx)
+                .0
+        })
+    }
+
+    /// The empty state's title and the hint under it.
+    fn empty_words(&self, filtered: Option<FloatTab>, cx: &App) -> (String, Option<String>) {
+        match filtered {
+            Some(_) if !self.query(cx).trim().is_empty() => {
+                (t!("No floats match this filter").to_string(), None)
+            }
+            Some(FloatTab::Figures) => (t!("No figures yet").to_string(), None),
+            Some(FloatTab::Tables) => (t!("No tables yet").to_string(), None),
+            None => (
+                t!("No figures or tables yet").to_string(),
+                Some(t!("A figure or table needs a label to be listed here.").to_string()),
+            ),
+        }
     }
 
     /// Whether a row's preview card is open (the pointer resting on it).
@@ -394,7 +419,7 @@ impl FloatsPanel {
         let rows: Vec<AnyElement> = shown
             .iter()
             .enumerate()
-            .map(|(at, float)| hover.item(at, self.row(at, float, wide, cx)))
+            .map(|(at, float)| hover.item(at, self.row(float, wide, cx)))
             .collect();
         div()
             .relative()
@@ -408,7 +433,7 @@ impl FloatsPanel {
 
     /// One float: its kind, label and caption, then its section when the
     /// panel has the room.
-    fn row(&self, at: usize, float: &Float, wide: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn row(&self, float: &Float, wide: bool, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.palette().clone();
         let editor_font = cx.lattice().fonts.editor.clone();
         let kind = match float.kind {
@@ -420,6 +445,7 @@ impl FloatsPanel {
             FloatKind::Table => Icon::TABLE_2,
         };
         let label = float.label.clone();
+        let hovered = float.label.clone();
         let places = self.places.clone();
         let row = div()
             .id(SharedString::from(format!("floats-row-{}", float.label)))
@@ -432,10 +458,10 @@ impl FloatsPanel {
             .rounded(lattice_ui::shape::RADIUS_TARGET)
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| this.insert(&label.clone(), cx)))
-            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                if *hovered {
-                    this.preview = Some(at);
-                } else if this.preview == Some(at) {
+            .on_hover(cx.listener(move |this, entered: &bool, _, cx| {
+                if *entered {
+                    this.preview = Some(hovered.clone());
+                } else if this.preview.as_deref() == Some(hovered.as_str()) {
                     this.preview = None;
                 }
                 cx.notify();
@@ -559,22 +585,10 @@ impl FloatsPanel {
         )
     }
 
-    /// A project with no floats, or a filter that keeps none of them.
     /// The list's empty state: `None` for a manuscript with no floats yet,
-    /// `Some(tab)` for a tab whose floats the filter keeps none of, and
-    /// `Some(tab)` with the filter empty for a tab that has none of this kind.
+    /// `Some(tab)` for a tab with none of its kind or none the filter keeps.
     fn empty(&self, filtered: Option<FloatTab>, cx: &mut Context<Self>) -> AnyElement {
-        let (title, hint) = match filtered {
-            Some(_) if !self.query(cx).trim().is_empty() => {
-                (t!("No floats match this filter"), None)
-            }
-            Some(FloatTab::Figures) => (t!("No figures yet"), None),
-            Some(FloatTab::Tables) => (t!("No tables yet"), None),
-            None => (
-                t!("No figures or tables yet"),
-                Some(t!("A figure or table needs a label to be listed here.")),
-            ),
-        };
+        let (title, hint) = self.empty_words(filtered, cx);
         let palette = cx.palette().clone();
         div()
             .flex()
@@ -648,7 +662,8 @@ impl Render for FloatsPanel {
         };
         let preview = self
             .preview
-            .and_then(|at| shown.get(at).cloned())
+            .as_ref()
+            .and_then(|label| shown.iter().find(|float| &float.label == label).cloned())
             .and_then(|float| self.preview_card(&float, window, cx));
         let panel = cx.entity().downgrade();
         let width = self.width.clone();
