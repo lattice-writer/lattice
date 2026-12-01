@@ -541,11 +541,14 @@ mod tests {
             environment.apply(&mut command);
             assert_eq!(command_env(&command)["SSH_AUTH_SOCK"], "/live.sock");
         }
-        // Without one, a launch's own is left as it was, inherited untouched.
-        let environment = AgentEnvironment::layered(dead(Some("/gone.sock")), Ok(map(&[])), None);
-        let mut command = Command::new("git");
-        environment.apply(&mut command);
-        assert_eq!(command_env_entry(&command, "SSH_AUTH_SOCK"), None);
+        // With none of its own, a launch's socket is left as it was, inherited
+        // untouched, whether the shell has no variable or an empty one.
+        for shell in [map(&[]), map(&[("SSH_AUTH_SOCK", "")])] {
+            let environment = AgentEnvironment::layered(dead(Some("/gone.sock")), Ok(shell), None);
+            let mut command = Command::new("git");
+            environment.apply(&mut command);
+            assert_eq!(command_env_entry(&command, "SSH_AUTH_SOCK"), None);
+        }
     }
 
     /// A Finder launch inherits none of the shell's settings; the sidecar
