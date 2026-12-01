@@ -11,7 +11,7 @@ use super::history_flow::{OpenHistory, ResolveConflicts};
 use super::overleaf_flow::{
     OpenOnOverleaf, OpenOverleafProject, PauseOverleafSync, ResumeOverleafSync, SyncOverleaf,
 };
-use super::tools_flow::{ExportArxiv, OpenChecklist, OpenTodos};
+use super::tools_flow::{ExportArxiv, OpenChecklist, OpenFloats, OpenTodos};
 use super::{Shell, commands::*, trellis_layout::Preset, windows, workspaces::Workspaces};
 
 impl Shell {
@@ -159,6 +159,7 @@ impl Shell {
                 cx.listener(|this, _: &OpenHistory, window, cx| this.open_history(window, cx)),
             )
             .on_action(cx.listener(|this, _: &OpenTodos, window, cx| this.open_todos(window, cx)))
+            .on_action(cx.listener(|this, _: &OpenFloats, window, cx| this.open_floats(window, cx)))
             .on_action(cx.listener(|this, _: &super::InsertTable, window, cx| {
                 this.open_table_generator(window, cx)
             }))

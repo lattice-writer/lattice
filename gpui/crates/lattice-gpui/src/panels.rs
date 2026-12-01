@@ -111,6 +111,12 @@ pub fn present_tabs(cx: &mut App) {
             look(Icon::LIST_TODO, Surface::Sheet)
         } else if view
             .clone()
+            .downcast::<crate::floats::FloatsPanel>()
+            .is_ok()
+        {
+            look(Icon::IMAGE, Surface::Sheet)
+        } else if view
+            .clone()
             .downcast::<crate::submission::checklist::ChecklistPanel>()
             .is_ok()
         {

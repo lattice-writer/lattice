@@ -57,6 +57,7 @@ pub const VIEW_TYPES: &[&str] = &[
     "literature",
     "todos",
     "checklist",
+    "floats",
     "start",
 ];
 

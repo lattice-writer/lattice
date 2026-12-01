@@ -17,8 +17,8 @@
 use std::cell::OnceCell;
 
 use gpui::{
-    App, FontWeight, IntoElement, ParentElement as _, RenderOnce, Styled as _, WeakEntity, Window,
-    div, prelude::FluentBuilder as _, px, relative,
+    AnyElement, App, EntityId, FontWeight, IntoElement, ParentElement as _, Pixels, RenderOnce,
+    Styled as _, WeakEntity, Window, div, prelude::FluentBuilder as _, px, relative,
 };
 use language::BufferSnapshot;
 use lattice_i18n::t;
@@ -26,12 +26,12 @@ use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, components::B
 
 use super::{
     cards::{around, capitalize, card_surface, reference_kind_label},
-    preview_cards::{self, ReferencePreviews},
+    preview_cards::{self, CardFrame, ReferencePreviews},
     syntax,
 };
 use crate::{
-    ProjectIndex,
-    hover::{HoverCardContext, HoverProvider, HoverTarget},
+    LatticeEditor, ProjectIndex,
+    hover::{HoverProvider, HoverTarget},
     index::Reference,
 };
 
@@ -40,7 +40,32 @@ use crate::{
 pub struct ReferenceCard {
     pub reference: Reference,
     pub previews: ReferencePreviews,
-    pub context: HoverCardContext,
+    /// What the card is drawn in: its width, and the view that draws again
+    /// when its preview lands.
+    pub frame: CardFrame,
+    /// The editor whose hover this is: Go to opens through it, and the card
+    /// closes there. A panel's card ([`card_for`]) has none, and no bar.
+    pub editor: Option<WeakEntity<LatticeEditor>>,
+}
+
+/// The card for `reference`, for a view that is not an editor: the floats
+/// panel's row preview, drawn by the same code and at the same size as the
+/// card the editor shows for a label (`ReferenceCards`), without Go to.
+pub fn card_for(
+    reference: &Reference,
+    index: &WeakEntity<ProjectIndex>,
+    redraw: EntityId,
+    max_width: Pixels,
+    cx: &App,
+) -> AnyElement {
+    let body = OnceCell::new();
+    ReferenceCard {
+        previews: ReferencePreviews::read_from_text(reference, &body, index, "", cx),
+        reference: reference.clone(),
+        frame: CardFrame::new(max_width, redraw),
+        editor: None,
+    }
+    .into_any_element()
 }
 
 /// The label a card resting on `position` shows, with what defines it, and
@@ -61,17 +86,18 @@ impl ReferenceCard {
         let Self {
             reference,
             previews,
-            context,
+            frame,
+            editor,
         } = self;
         let palette = cx.palette().clone();
         let figure = previews
             .figure
             .as_deref()
-            .and_then(|path| preview_cards::figure_media(path, &context, cx));
+            .and_then(|path| preview_cards::figure_media(path, frame, cx));
         let equation = previews
             .equation
             .as_ref()
-            .map(|(body, macros)| preview_cards::equation(body, macros, &context, window, cx));
+            .map(|(body, macros)| preview_cards::equation(body, macros, frame, window, cx));
         let fact = previews
             .fact
             .map(|fact| preview_cards::compiled_line(fact, cx));
@@ -81,14 +107,19 @@ impl ReferenceCard {
         } else {
             reference.title.clone()
         };
-        let goto = {
-            let context = context.clone();
+        let goto = editor.clone().map(|editor| {
             let (path, line) = (reference.path.clone(), reference.line);
             move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-                context.close(cx);
-                context.open_location(path.clone(), line, cx)
+                editor
+                    .update(cx, |editor, cx| editor.dismiss_hover(cx))
+                    .ok();
+                editor
+                    .update(cx, |editor, cx| {
+                        editor.request_open_location(path.clone(), line, cx)
+                    })
+                    .ok();
             }
-        };
+        });
         let modifier = if cfg!(target_os = "macos") {
             "⌘"
         } else {
@@ -135,35 +166,37 @@ impl ReferenceCard {
                     .text_size(lattice_ui::tokens::TEXT_MICRO)
                     .child(reference.path.clone()),
             )
-            .child(
+            .when_some(goto, |card, goto| {
                 // The citation card's bar, reaching 6px past the text
                 // (`.reference-hover-card .citation-card-actions`).
-                div()
-                    .mt(px(10.))
-                    .mx(px(-6.))
-                    .pt(px(8.))
-                    .border_t_1()
-                    .border_color(palette.line)
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(4.))
-                    .child(
-                        Button::new("reference-card-goto", t!("Go to"))
-                            .tinted()
-                            .compact()
-                            .tooltip(t!(
-                                "{modifier}-click the reference to go there directly",
-                                modifier = modifier
-                            ))
-                            .on_click(goto),
-                    ),
-            )
+                card.child(
+                    div()
+                        .mt(px(10.))
+                        .mx(px(-6.))
+                        .pt(px(8.))
+                        .border_t_1()
+                        .border_color(palette.line)
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(4.))
+                        .child(
+                            Button::new("reference-card-goto", t!("Go to"))
+                                .tinted()
+                                .compact()
+                                .tooltip(t!(
+                                    "{modifier}-click the reference to go there directly",
+                                    modifier = modifier
+                                ))
+                                .on_click(goto),
+                        ),
+                )
+            })
     }
 }
 
 impl RenderOnce for ReferenceCard {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let width = px(360.).min(self.context.max_width);
+        let width = self.frame.card_width();
         let body = self.entry(window, cx);
         card_surface(cx)
             .w(width)
@@ -198,7 +231,8 @@ impl HoverProvider for ReferenceCards {
                 ReferenceCard {
                     previews: ReferencePreviews::read(&reference, &body, &weak, &context.text, cx),
                     reference: reference.clone(),
-                    context: context.clone(),
+                    frame: CardFrame::new(context.max_width, context.editor.entity_id()),
+                    editor: Some(context.editor.clone()),
                 }
                 .into_any_element()
             }),

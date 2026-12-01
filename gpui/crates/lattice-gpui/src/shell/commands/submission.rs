@@ -6,7 +6,9 @@ use gpui::KeyBinding;
 use lattice_i18n::t;
 
 use super::{Command, Section};
-use crate::shell::{ExportArxiv, FindReferences, OpenChecklist, OpenTodos, RenameSymbol};
+use crate::shell::{
+    ExportArxiv, FindReferences, OpenChecklist, OpenFloats, OpenTodos, RenameSymbol,
+};
 
 /// The Edit section's: Manuscript TODOs and the submission checklist.
 pub(super) fn edit_commands(out: &mut Vec<Command>) {
@@ -24,6 +26,10 @@ pub(super) fn edit_commands(out: &mut Vec<Command>) {
             OpenChecklist,
         )
         .keywords("Words / pages / TODOs"),
+    );
+    out.push(
+        Command::new("floats", t!("Floats"), Section::Navigate, OpenFloats)
+            .keywords("Figures / tables / labels"),
     );
 }
 

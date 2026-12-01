@@ -24,6 +24,7 @@ mod empty_slot;
 mod file_tree;
 mod first_pages;
 mod flavor;
+mod floats;
 mod gallery;
 mod get_started;
 mod help;

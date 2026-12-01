@@ -23,7 +23,7 @@ use crate::submission::{
     todos::{TodosEvent, TodosPanel},
 };
 
-actions!(lattice, [OpenTodos, OpenChecklist, ExportArxiv]);
+actions!(lattice, [OpenTodos, OpenChecklist, OpenFloats, ExportArxiv]);
 
 /// The sheets the submission tools put over the window, while open, and
 /// the figure writes that can be undone in the window's project: all of it
@@ -95,6 +95,9 @@ impl Shell {
         self.checklist.update(cx, |checklist, cx| {
             checklist.set_project(project.clone(), window, cx)
         });
+        self.floats.update(cx, |floats, cx| {
+            floats.set_project(Some(project.clone()), cx)
+        });
     }
 
     /// Bring the tool `kind` (a singleton view) on screen, as a tab of the
@@ -113,8 +116,9 @@ impl Shell {
         }
         // The comments stand beside the document, not as a tab of its panel
         // (`toolOpen`): with the PDF, else beside the documents. Once
-        // placed, they stay where the writer puts them.
-        if kind == "comments" {
+        // placed, they stay where the writer puts them. The floats do too:
+        // a row is dragged from it into the source it lists.
+        if kind == "comments" || kind == "floats" {
             match self.placement(kind, cx) {
                 Some((ViewPlacement::Hidden, ..)) => self.show_view(kind, true, window, cx),
                 Some(_) => self.engine_do(cx, |engine| engine.focus(kind)),
@@ -175,6 +179,28 @@ impl Shell {
         }
         cx.notify();
         true
+    }
+
+    /// The manuscript's figures and tables (the palette's "Floats"), listed
+    /// again as it comes forward: the document may have moved on since.
+    pub(crate) fn open_floats(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.reveal_tool("floats", window, cx) {
+            self.floats.update(cx, |floats, cx| floats.reload(cx));
+        }
+    }
+
+    /// What the Floats panel asks of the window: `\ref{label}` at the caret.
+    pub(crate) fn on_floats_event(
+        &mut self,
+        event: &crate::floats::FloatsEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            crate::floats::FloatsEvent::Insert { label } => {
+                self.insert_at_caret("ref", label, window, cx);
+            }
+        }
     }
 
     /// The manuscript's TODOs (the palette's "Manuscript TODOs", the status

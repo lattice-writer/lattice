@@ -132,7 +132,7 @@ pub use overleaf_menus::ReviewHere;
 pub(crate) use palette_groups::init as init_recent_commands;
 pub(crate) use pdf_citations::PaperFetched;
 pub use references_flow::{FindReferences, RenameSymbol};
-pub use tools_flow::{ExportArxiv, OpenChecklist, OpenTodos};
+pub use tools_flow::{ExportArxiv, OpenChecklist, OpenFloats, OpenTodos};
 pub(crate) use workspace_flow::LayoutState;
 
 use crate::{
@@ -144,6 +144,7 @@ use crate::{
     confirm::{self, ConfirmHost},
     editor_panel::EditorPanel,
     file_tree::FileTreePanel,
+    floats::FloatsPanel,
     notices::{self, NoticeStack},
     papers::PapersPanel,
     pdf::{PdfPanel, PdfPanelKind},
@@ -212,6 +213,8 @@ pub struct Shell {
     pub(crate) parts: parts::Parts,
     /// The manuscript's TODOs tool panel (`crate::submission::todos`).
     pub(crate) todos: Entity<crate::submission::todos::TodosPanel>,
+    /// The manuscript's figures and tables (`crate::floats`).
+    pub(crate) floats: Entity<FloatsPanel>,
     /// The Overleaf collaboration panel (`crate::overleaf::collab`).
     pub(crate) overleaf_collab: Entity<crate::overleaf::collab::OverleafCollabPanel>,
     /// The window's margin review mode (`editor_panel::margin_review`).
@@ -395,6 +398,11 @@ impl Shell {
             })
         });
         let (todos, checklist) = Self::tool_panels(&build_panel, &pdf, window, cx);
+        let floats = cx.new(|cx| FloatsPanel::new(window, cx));
+        cx.subscribe_in(&floats, window, |this, _, event, window, cx| {
+            this.on_floats_event(event, window, cx)
+        })
+        .detach();
         pdf.update(cx, |pdf, cx| pdf.set_build_output(card.into(), cx));
         let tex_setup = tex_setup::install(cx);
         tex_setup.update(cx, |center, cx| center.check_at_launch(cx));
@@ -526,6 +534,7 @@ impl Shell {
             build_panel,
             history,
             todos,
+            floats,
             overleaf_collab,
             margin_mode: Default::default(),
             checklist,

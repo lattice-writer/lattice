@@ -23,8 +23,8 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, Pixels,
-    StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window, div, img,
+    AnyElement, App, EntityId, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _,
+    Pixels, StatefulInteractiveElement as _, Styled as _, StyledImage as _, Window, div, img,
     prelude::FluentBuilder as _, px, relative,
 };
 use language::BufferSnapshot;
@@ -39,27 +39,44 @@ use super::{
 };
 use crate::{
     ProjectIndex,
-    hover::{HoverCardContext, HoverProvider, HoverTarget},
+    hover::{HoverProvider, HoverTarget},
     index::Reference,
 };
 
-/// The card's width: 360px, or the editor's room (`.reference-hover-card`).
-fn card_width(context: &HoverCardContext) -> Pixels {
-    px(360.).min(context.max_width)
+/// What a card is drawn in, wherever it is shown: the editor's hover, or a
+/// panel's row preview (the floats panel).
+#[derive(Clone, Copy, Debug)]
+pub struct CardFrame {
+    /// The widest the card may be: the editor's room.
+    pub max_width: Pixels,
+    /// The view that draws again when a preview lands: the editor the card
+    /// belongs to, or the panel that shows it.
+    pub redraw: EntityId,
 }
 
-/// The card's content width, inside its 12px sides.
-fn content_width(context: &HoverCardContext) -> Pixels {
-    card_width(context) - px(24.)
+impl CardFrame {
+    pub fn new(max_width: Pixels, redraw: EntityId) -> Self {
+        Self { max_width, redraw }
+    }
+
+    /// The card's width: 360px, or the room it is given (`.reference-hover-card`).
+    pub fn card_width(self) -> Pixels {
+        px(360.).min(self.max_width)
+    }
+
+    /// The card's content width, inside its 12px sides.
+    pub fn content_width(self) -> Pixels {
+        self.card_width() - px(24.)
+    }
 }
 
 /// A figure's preview (`figurePreview`): `None` without a host, as the
 /// Tauri app's card has none without its figure loader.
-pub fn figure_media(path: &Path, context: &HoverCardContext, cx: &mut App) -> Option<AnyElement> {
-    let preview = previews::figure(path, &context.editor, cx)?;
+pub fn figure_media(path: &Path, frame: CardFrame, cx: &mut App) -> Option<AnyElement> {
+    let preview = previews::figure_for(path, frame.redraw, cx)?;
     let palette = cx.palette().clone();
     // The media reaches 3px past the text on each side (`margin: -2px -3px 9px`).
-    let width = content_width(context) + px(6.);
+    let width = frame.content_width() + px(6.);
     let media = div()
         .w(width)
         .max_h(px(190.))
@@ -142,7 +159,7 @@ pub fn source_block(text: String, cx: &App) -> AnyElement {
 pub fn equation(
     body: &str,
     macros: &MacroSources,
-    context: &HoverCardContext,
+    frame: CardFrame,
     window: &Window,
     cx: &mut App,
 ) -> AnyElement {
@@ -153,13 +170,13 @@ pub fn equation(
         color: cx.palette().text,
         macros: macros.clone(),
     };
-    let picture = match previews::math(&request, &context.editor, cx) {
+    let picture = match previews::math_for(&request, frame.redraw, cx) {
         Some(Preview::Ready(Some(picture))) => picture,
         _ => return source_block(body.to_string(), cx),
     };
     // `.katex-display` centres the formula in the card; one wider than the
     // card starts at its left edge and scrolls.
-    let fits = picture.width <= content_width(context);
+    let fits = picture.width <= frame.content_width();
     div()
         .id("reference-card-math")
         .mt(px(7.))
@@ -220,11 +237,24 @@ impl ReferencePreviews {
         text: &BufferSnapshot,
         cx: &App,
     ) -> Self {
+        Self::read_from_text(reference, body, index, &text.text(), cx)
+    }
+
+    /// [`Self::read`] for a card no editor draws: `text` is the document as
+    /// an editor would hold it, empty for a card made from the index alone
+    /// (the floats panel's), which reads a saved equation's snippet.
+    pub fn read_from_text(
+        reference: &Reference,
+        body: &OnceCell<Option<String>>,
+        index: &gpui::WeakEntity<ProjectIndex>,
+        text: &str,
+        cx: &App,
+    ) -> Self {
         let Some(index) = index.upgrade() else {
             return Self::default();
         };
         let index = index.read(cx);
-        let body = body.get_or_init(|| equation_body(&text.text(), reference));
+        let body = body.get_or_init(|| equation_body(text, reference));
         Self {
             figure: reference
                 .image_path
@@ -274,13 +304,14 @@ impl HoverProvider for GraphicsCards {
             id: "graphics",
             card: Rc::new(move |context, _, cx| {
                 let palette = cx.palette().clone();
+                let frame = CardFrame::new(context.max_width, context.editor.entity_id());
                 card_surface(cx)
-                    .w(card_width(context))
+                    .w(frame.card_width())
                     .pt(px(10.))
                     .px(px(12.))
                     .pb(px(11.))
                     .text_role(TextRole::Body, cx)
-                    .children(figure_media(&absolute, context, cx))
+                    .children(figure_media(&absolute, frame, cx))
                     .child(
                         div()
                             .mt(px(6.))

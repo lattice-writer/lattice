@@ -275,6 +275,7 @@ enum Event {
         starred: bool,
     },
     Include {
+        offset: usize,
         raw: String,
     },
     Appendix,
@@ -329,6 +330,7 @@ fn events(source: &str) -> Vec<Event> {
         } else if name == "input" || name == "include" {
             if let Some(end) = group_end(text, name_end, b'{', b'}') {
                 events.push(Event::Include {
+                    offset: at,
                     raw: text[name_end + 1..end - 1].trim().to_string(),
                 });
                 ix = end;
@@ -340,6 +342,18 @@ fn events(source: &str) -> Vec<Event> {
         }
     }
     events
+}
+
+/// The `\input` and `\include` arguments of `source` with each command's
+/// offset, in reading order (the floats panel follows them, `crate::floats`).
+pub(crate) fn includes_at(source: &str) -> Vec<(usize, String)> {
+    events(source)
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Include { offset, raw } => Some((offset, raw)),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The project file an `\input` or `\include` names, read from the root

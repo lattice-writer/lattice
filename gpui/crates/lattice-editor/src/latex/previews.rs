@@ -325,6 +325,12 @@ pub fn figure(
     editor: &WeakEntity<LatticeEditor>,
     cx: &mut App,
 ) -> Option<Preview<Figure>> {
+    figure_for(path, editor.entity_id(), cx)
+}
+
+/// [`figure`] for any view: `view` (its entity) draws again when the image is
+/// in, as the symbol palette's grid does for its math.
+pub fn figure_for(path: &Path, view: EntityId, cx: &mut App) -> Option<Preview<Figure>> {
     let previews = cx.try_global::<Previews>()?;
     let host = previews.host.clone();
     let metadata = std::fs::metadata(path).ok();
@@ -335,16 +341,10 @@ pub fn figure(
             .and_then(|metadata| metadata.modified().ok()),
         len: metadata.as_ref().map_or(0, |metadata| metadata.len()),
     };
-    if let Some(kept) = cx
-        .global_mut::<Previews>()
-        .figures
-        .get(&key, editor.entity_id())
-    {
+    if let Some(kept) = cx.global_mut::<Previews>().figures.get(&key, view) {
         return Some(kept);
     }
-    cx.global_mut::<Previews>()
-        .figures
-        .start(key.clone(), editor.entity_id());
+    cx.global_mut::<Previews>().figures.start(key.clone(), view);
     let task = host.figure(path, cx);
     cx.spawn(async move |cx| {
         let figure = task.await;

@@ -40,6 +40,7 @@ pub const SINGLETONS: &[&str] = &[
     "history",
     "todos",
     "checklist",
+    "floats",
     "terminal",
     "git",
     "comments",
@@ -118,6 +119,7 @@ pub fn engine_options() -> trellis::Options {
         "literature",
         "todos",
         "checklist",
+        "floats",
     ] {
         types.insert(tool.into(), kind(true, min(200., 160.)));
     }
@@ -205,6 +207,7 @@ impl Shell {
             "git" => panel_handle(self.agent.git.clone()),
             "todos" => panel_handle(self.todos.clone()),
             "checklist" => panel_handle(self.checklist.clone()),
+            "floats" => panel_handle(self.floats.clone()),
             "terminal" => panel_handle(self.terminal.clone()),
             "comments" => self.comments_view(),
             _ => return self.part_panel(kind),
