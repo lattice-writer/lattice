@@ -249,6 +249,13 @@ impl SynaraRuntime {
             if let Some(error) = environment.shell_error() {
                 wide_event::record("login_shell_env", error.code());
             }
+            // Which search path the sidecar's git will resolve a credential
+            // helper in: the login shell's, or the launch's after a failed
+            // read (#1450).
+            wide_event::record(
+                "sidecar_path",
+                if environment.path_from_login_shell() { "login_shell" } else { "launch" },
+            );
             let (mut child, auth_token, startup_logs) = self.spawn(&environment)?;
             let origin = wait_until_ready(&mut child, &startup_logs, &self.home_dir, started)
                 .inspect_err(|_| terminate_process_group(&mut child))?;
