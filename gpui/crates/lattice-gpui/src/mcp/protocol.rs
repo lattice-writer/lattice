@@ -131,7 +131,11 @@ pub fn response(id: Value, result: Value) -> Value {
 /// on one that never comes. A notification, which nobody waits on, gets none.
 pub fn timeout(message: &Value) -> Option<Value> {
     let id = message.get("id")?.clone();
-    Some(error(id, -32603, "Lattice did not answer this request in time."))
+    Some(error(
+        id,
+        -32603,
+        "Lattice did not answer this request in time.",
+    ))
 }
 
 pub fn error(id: Value, code: i64, message: &str) -> Value {

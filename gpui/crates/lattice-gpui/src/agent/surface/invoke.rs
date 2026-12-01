@@ -65,6 +65,15 @@ impl SynaraSurface {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
                 self.respond(id, Ok(Value::Null), cx);
             }
+            // The page's own log lines, which it writes through the Tauri app's
+            // log plugin (`app-log-store.ts`'s file queue): into the app's log
+            // file, where Settings › Logs and the support bundle read them.
+            "plugin:log|log" => {
+                if let Some((level, line)) = page_log_line(&args) {
+                    crate::app_log::write_page_line(level, &line, cx);
+                }
+                self.respond(id, Ok(Value::Null), cx);
+            }
             // The project's annotations, through the window's store
             // (`annotations.rs`).
             "list_annotations" => self.list_annotations(id, cx),
@@ -109,5 +118,61 @@ impl SynaraSurface {
                 );
             }
         }
+    }
+}
+
+/// The level and line of the page's `plugin:log|log` (the Tauri log plugin's
+/// arguments: `level` 1 trace … 5 error, and the message it already built),
+/// or nothing for a call carrying no message.
+fn page_log_line(args: &Value) -> Option<(log::Level, String)> {
+    let line = args
+        .get("message")
+        .and_then(Value::as_str)?
+        .trim()
+        .to_string();
+    if line.is_empty() {
+        return None;
+    }
+    let level = match args.get("level").and_then(Value::as_u64) {
+        Some(5) => log::Level::Error,
+        Some(4) => log::Level::Warn,
+        Some(2) => log::Level::Debug,
+        Some(1) => log::Level::Trace,
+        _ => log::Level::Info,
+    };
+    Some((level, line))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::page_log_line;
+    use serde_json::json;
+
+    /// The page's `plugin:log|log` is answered, not refused: its level number
+    /// and message become a log line, and nothing else does.
+    #[test]
+    fn the_pages_log_line_is_read_not_refused() {
+        let level_and_line = page_log_line(&json!({
+            "level": 5,
+            "message": "{\"schema_version\":1,\"event\":\"app.notification\"}",
+            "location": "app-log-store.ts:268",
+        }));
+        assert_eq!(
+            level_and_line,
+            Some((
+                log::Level::Error,
+                "{\"schema_version\":1,\"event\":\"app.notification\"}".to_string()
+            ))
+        );
+        assert_eq!(
+            page_log_line(&json!({ "level": 3, "message": "info line" })),
+            Some((log::Level::Info, "info line".to_string()))
+        );
+        assert_eq!(
+            page_log_line(&json!({ "level": 4, "message": "a warning" })),
+            Some((log::Level::Warn, "a warning".to_string()))
+        );
+        assert_eq!(page_log_line(&json!({ "level": 3, "message": "  " })), None);
+        assert_eq!(page_log_line(&json!({ "level": 3 })), None);
     }
 }
