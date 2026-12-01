@@ -1,0 +1,62 @@
+{
+  "version": "0.20.6",
+  "date": "2026-12-02",
+  "highlights": [
+    {
+      "title": {
+        "en": "Every figure and table of the paper, in one panel",
+        "zh": "稿件的每一张图和每一个表，都在一个面板里"
+      },
+      "body": {
+        "en": "In the native Lattice, a new Floats panel lists the manuscript's labelled figures and tables under Figures and Tables tabs, in the order the document reads them: a float from a chapter \\input halfway down main.tex sits between the main file's own floats, because the list follows the outline's own include walk. Each row shows its kind, label and a shortened caption, and the section it sits in once the panel is wide enough; the filter narrows the list by label or by caption alone, and says so when nothing matches. Hovering a row draws the same \\ref{} preview card the editor draws, a right-click copies the label or \\ref{label}, a click writes \\ref{label} at the caret in the source, and a row dragged onto a LaTeX source writes it where you drop it, with the editor's drop caret drawn as it does for a dragged paper and one Undo taking it back. The panel opens beside the document from the command palette's Floats entry (⌘K, keywords Figures / tables / labels), and each window remembers the tab it was left on. Dragging onto a .tex file's Visual page does nothing yet, because the page's WebView takes the pointer before the app sees the drag; a click inserts there. (#1455)",
+        "zh": "在原生 Lattice 中，新增的「浮动体」面板在「图片」和「表格」两个标签页下列出稿件里所有带 label 的图和表，顺序就是文档实际的阅读顺序：半路 \\input 进来的章节里的浮动体，会排在主文件自己的浮动体之间，因为列表沿用大纲自己的 include 遍历。每一行显示类型、label 和截短的图注，面板够宽时还会显示它所在的节；筛选框可以只按 label 或只按图注收窄列表，没有匹配时会直接说明。鼠标停在某一行上，会画出和编辑器里同一个 \\ref{} 预览卡片；右键复制 label 或 \\ref{label}；单击会在源码的光标处写入 \\ref{label}；把一行拖到 LaTeX 源码上，它会写在你放下的位置，拖放光标和拖动论文时一样画出来，一次撤销就能撤回。面板从命令面板新增的「浮动体」条目（⌘K，关键词 Figures / tables / labels）打开在文档旁边，每个窗口都会记住上次停留的标签页。把行拖到 .tex 文件的「可视」页上暂时没有反应，因为那一页的 WebView 会在应用看到拖动之前先接住指针；在那里单击可以插入。（#1455）"
+      }
+    },
+    {
+      "title": {
+        "en": "A tab strip that stays navigable, and an optional cap on open tabs",
+        "zh": "标签栏始终好用，打开的标签页数量可以设上限"
+      },
+      "body": {
+        "en": "In the native Lattice, a thin bar now sits over a panel's tabs and its thumb is what dragging moves; a middle-button drag pans the strip anywhere on it, and letting go or Escape ends the pan. A wheel over the strip scrolls its tabs sideways while the editor keeps its vertical wheel, and a strip that already fits does nothing instead of taking the gesture. A chevron appears once the tabs run past the strip's edge by more than its own button and the gap in front of it, and it lists every tab of the panel with the one in front checked, each with its folder when another file shares its name, and it takes the arrows, Home, End and Enter. Every selection change scrolls the selected tab into view. Settings › Appearance › Open tabs then holds a window to No limit (what a fresh install has), 5, 10, 15, 20 or Custom, a 2–40 slider; past the cap a document tab closes, and it is the least recently used one: never a pinned tab, never the tab in front of a panel, never one with unsaved changes, never a root .tex. A window whose every tab is one of those keeps them all rather than drop a word and says nothing, and the close is an ordinary close, so ⌘⇧T brings the tab back. (#1461)",
+        "zh": "在原生 Lattice 中，标签栏上多了一条细细的横条，拖动横条上的滑块就能移动标签栏；在标签栏任意位置按住中键拖动也能平移，松开或按 Escape 结束。鼠标滚轮在标签栏上会把标签向左右滚动，编辑器仍保留自己的纵向滚轮，本来就放得下的标签栏不会抢走这个手势。标签溢出到多出它自己的按钮和前面那道间隙时，会出现一个下拉箭头，列出这个面板的所有标签页并勾出最前面的那个，同名文件还会带上各自的文件夹；它支持方向键、Home、End 和 Enter。每次切换标签页，选中的那个都会滚动到可见范围内。设置 › 外观 › 打开的标签页可以把一个窗口限制为「不限」（全新安装的默认）、5、10、15、20 或「自定义」——一个 2 到 40 的滑块；超过上限时会关闭一个文档标签页，关的是最久没有用过的那个：固定的标签页、面板前的当前标签页、有未保存修改的标签页和根目录的 .tex 都不会被关闭。如果一个窗口里的标签页全都是这一类，它一个都不关，也不会提示；关闭就是普通的关闭，⌘⇧T 可以把它找回来。（#1461）"
+      }
+    },
+    {
+      "title": {
+        "en": "A native CLI in Lattice's terminal can use Lattice's own tools",
+        "zh": "Lattice 终端里的原生 CLI，可以用 Lattice 自己的工具"
+      },
+      "body": {
+        "en": "Lattice now speaks MCP to the claude, codex or agy you run in its terminal, with nothing on the network: a Unix socket in the app, a small bridge program the CLI launches, and one list of tools. It is off until you turn on Settings › Agent › MCP host, which asks first, in the app's own dialog, with the write scope in plain words; the page then shows this session's socket and the claude mcp add lattice -- … command that registers the app, with a Copy button, so the path and token are copied rather than typed. A client gets the open project's files, the document in front with its path, text and caret, what you have selected and the lines it spans, the last build's diagnostics, the compiled PDF's page and page count, and the bibliography the Agent's panel already verifies, and it can write a text file in the project or put the caret on a line so you see what it is talking about. A path outside the project is refused, and so is a .. that would leave it; the .bib is not writable, so entries still go in through the verified citation tools; one client connects at a time; and every call is written to Lattice's log with its tool — and, for a write or a reveal, the path it touched — which the same page opens. There is no tool for a figure, a slide, the board or Overleaf, and no way to reach another project. The host runs where Lattice has Unix sockets (macOS and Linux); on Windows the page says so with the switch off. (#1459)",
+        "zh": "Lattice 现在会用 MCP 与你在它终端里运行的 claude、codex 或 agy 对话，全程不经过网络：应用里开一个 Unix 套接字，CLI 启动一个小桥接程序，工具只在一处声明。打开「设置 › AI 助手 › MCP 宿主」之前它一直是关的；第一次打开会用应用自己的对话框先问一句，平实地讲清写入范围。开启后，这个页面会显示本次会话的套接字，以及注册本应用的 claude mcp add lattice -- … 命令，旁边有复制按钮，路径和令牌都靠复制，不用手打。客户端可以拿到打开项目里的文件、最前面那个文档的路径、正文和光标、你选中的内容和它覆盖的行、上次编译的诊断、已编译 PDF 的当前页和总页数，以及 AI 助手面板本来就会核对的参考文献；它也可以在项目里写文本文件，或者把光标放到某一行，让你看到它在说哪一处。项目之外的路径会被拒绝，会离开项目的 .. 也会被拒绝；.bib 不可写，条目仍然只能通过会解析并核对的引用工具加进去；同一时间只连接一个客户端；每次调用都会带着工具名写进 Lattice 的日志，写文件和把光标定位的那两个还会带上它碰过的路径，同一页可以打开这份日志。没有给图、幻灯片、画板或 Overleaf 的工具，也无法访问另一个项目。宿主只在 Lattice 能用 Unix 套接字的平台运行（macOS 和 Linux）；在 Windows 上这一页会说明，并让开关保持关闭。（#1459）"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Commit & push no longer needs an AI provider. In the native Lattice, Commit & push resolved a generated commit message before it ran git and failed the whole action there when no provider was connected, so nothing was committed; it now commits with a plain message, and when something does fail it names the real reason instead of \"Git action failed\" over nothing. (#1463)",
+      "zh": "提交并推送不再需要先连上 AI 模型。在原生 Lattice 中，「提交并推送」过去要先取到生成的提交说明才会执行 git，没有连接模型时就停在那里，什么也没有提交；现在它会用一条普通的说明提交，真正出错时也会说清原因，而不是只给一句「Git action failed」。（#1463）"
+    },
+    {
+      "en": "A task's reasoning effort and speed now reach the Agent in the native Lattice. Compile repair, Proofreading and Git writing each take their own reasoning effort and speed in Settings › Agent › Providers, with Model default leaving the model's own setting and a row that says so when the chosen model has no such choice. The rows shipped in 0.20.5, but the settings the app sends carried a task's provider options as an unknown field that the RPC's JSON codec encoded as null, so every pick went out empty, the server stored nothing, and the row read Model default again a moment later. The options now travel intact, and changing only an effort or a speed keeps the task's model instead of resetting it. Synara 1.7.0 also brings shortcuts that jump to an open chat tab by its position, generated titles capped to a word count under Settings › Behavior, and the idle runtime limit under the lattice profile. (#1457)",
+      "zh": "在原生 Lattice 中，任务的推理强度和速度现在真的会送到 AI 助手那里。修复编译、校对和 Git 撰写可以在「设置 › AI 助手 › 模型」里各自设置推理强度和速度，「模型默认」表示沿用模型自身的设置，所选模型没有这种选项时，相应的行也会说明。这两行在 0.20.5 就已经出现，但应用发出去的设置把任务的模型选项当作未知字段，RPC 的 JSON 编解码把它编成了 null，于是每次选择都发成空值，服务器什么也没存下，行里的值转瞬又变回「模型默认」。现在这些选项会原样送过去，只改强度或速度时也会保留任务原来的模型，不再把它重置掉。Synara 1.7.0 还带来按位置跳到已打开对话标签页的快捷键、可以在「设置 › 行为」下限制字数的自动标题，以及 lattice 档案下的空闲运行时上限。（#1457）"
+    },
+    {
+      "en": "A Git failure in a Chinese interface says what failed, in Chinese. In the native Lattice running in Simplified Chinese, a failed commit, push, branch creation or pull request now titles its notification 提交失败, 推送失败, 分支创建失败, PR 创建失败 or Git 操作失败 instead of the English title over a Chinese reason. Settings inside the Agent panel also stops latching a mostly vertical wheel gesture to something that only scrolls sideways, so the page moves for the whole gesture, and the first arrow key after a select opens now moves the list instead of doing nothing. (#1457)",
+      "zh": "中文界面下的 Git 失败会说清失败在哪一步。在简体中文的原生 Lattice 中，提交、推送、创建分支或创建 PR 失败时，通知标题现在是「提交失败」「推送失败」「分支创建失败」「PR 创建失败」或「Git 操作失败」，而不是中文原因上方压着一行英文标题。AI 助手面板里的设置也不会再把一段以纵向为主的滚轮手势锁在只能横向滚动的东西上，整个手势期间页面都会跟着滚；下拉框打开后按下的第一个方向键现在会移动选项，而不是什么也不做。（#1457）"
+    },
+    {
+      "en": "The Agent, Git and Settings pages' own log lines now reach the log file. In the native Lattice, a line those pages write themselves goes into the app's log — the one Settings › Logs › Open log folder and the support bundle read — where before every one was refused, so a report from one of those pages arrived with nothing behind the message. (#1462)",
+      "zh": "在原生 Lattice 中，AI 助手、Git 和设置这几个页面自己写下的日志行现在会进入应用的日志——也就是「设置 › 日志」里「打开日志文件夹」和支持包读的那一份——以前每一行都会被拒绝，于是从这些页面发来的报告只剩下消息本身，背后什么也没有。（#1462）"
+    },
+    {
+      "en": "A PDF tab's menu speaks the writer's language and knows its file. In the native Lattice, right-clicking a PDF's tab gave a menu in English in a Chinese interface, and nothing about the PDF itself. Every tab's menu is now drawn in the app's language, and a PDF's tab carries Show in Finder, Copy path and Copy relative path, acting on the path the viewer actually loaded: the build's PDF beside its document, or another root document's kept copy under the build folder. Before a build has left a PDF there, the rows are drawn off with \"No PDF yet\" under the pointer instead of revealing nothing. A document's own tab keeps exactly the rows it had. (#1458)",
+      "zh": "PDF 标签页的菜单说写作语言，也知道自己的文件。在原生 Lattice 中，在 PDF 的标签页上右键，菜单在中文界面里是英文，而且和这个 PDF 本身毫无关系。现在每个标签页的菜单都用应用的语言绘制，PDF 的标签页还带着「在 Finder 中显示」「复制路径」和「复制相对路径」，作用于阅读器实际加载的那个路径：构建出来的、放在文档旁边的 PDF，或者另一个根文档留在构建文件夹里的副本。构建还没产出 PDF 时，这几行会变灰，鼠标移上去显示「还没有 PDF」，而不是点了什么也不发生。文档自己的标签页仍然只有原来的那几行。（#1458）"
+    },
+    {
+      "en": "A note is readable before you point at it. In the native Lattice, a note's resting wash was the highlighter's amber at 14%, legible only once the pointer lit it, so a placed note read as unplaced. It is now 22%, and the hovered mark still lands at 39.2%, so hovering adds to the mark instead of doubling it. A PDF note's band draws its rule at 1.5px as the Tauri app and the source editor's own mark do, and on a dark page the marks, bands and pins take the dark-page inks the Tauri app uses instead of the light theme's amber, which reads at 30 levels of contrast instead of 19. (#1460)",
+      "zh": "批注不用等鼠标移上去就能看清。在原生 Lattice 中，批注静止时的底色是荧光笔的琥珀色 14%，只有指针移到上面才看得清，于是已经放好的批注看起来像还没放。现在静止底色是 22%，指针移上去仍然是 39.2%，指针是在底色上再加一层，而不是把透明度翻倍。PDF 批注色带的边线改为 1.5px，和 Tauri 应用以及源码编辑器自己的标记一致；深色页面上，标记、色带和图钉改用 Tauri 应用那套深色页墨水，而不是浅色主题的琥珀色，对比度从 19 级提高到 30 级。（#1460）"
+    }
+  ]
+}
