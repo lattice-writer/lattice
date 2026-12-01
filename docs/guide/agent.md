@@ -12,7 +12,7 @@ Open the **Agent** panel (`⌘⌥3`). Then use one of:
 
 The rest of **Settings › Agent**:
 
-- **Providers** sets the default provider and the models Lattice uses for its own small tasks (proofreading, commit messages, compile repair). An Antigravity model can do these too; it only reads the text it is given, and while `agy` is signed out its tasks answer that it isn't signed in instead of opening a sign-in.
+- **Providers** sets the default provider and the models Lattice uses for its own small tasks (proofreading, commit messages, compile repair), and each task's **reasoning effort** and **speed**. Leave either at **Model default** to use the model's own setting, or give compile repair High effort while commit messages run Low with **Fast**. Only what the chosen model supports is offered, and a task whose model has no such choice (no Fast speed, say) runs at the model's own setting, which its row says. An Antigravity model can do these tasks too; it only reads the text it is given, and while `agy` is signed out its tasks answer that it isn't signed in instead of opening a sign-in.
 - **Display** sets the Agent's font size, from 11 to 20 px, apart from the editors' sizes.
 - **MCP** adds tools such as Zotero to the Agent; **Skills** manages the skills it can use; **Usage & limits** shows what you have used.
 - **Archived threads**: see [below](#threads).
