@@ -40,9 +40,13 @@ use lattice_ui::{
 use trellis::runtime::engine::frame::{HeaderInput, PanelFrame, TabFrame};
 use trellis::runtime::engine::{MenuAction, MenuEntry};
 use trellis::runtime::header::{HeaderItem, HeaderMeasure};
+use trellis::runtime::labels::{Label as TrellisLabel, label as trellis_label};
 use trellis::{CardStyle, ChromeStyle, PanelMenu, Skin, StripEnd, TabActions};
 
 use super::views::Registry;
+
+mod tab_files;
+mod trellis_labels;
 
 /// The strip's tab list is inset 6px on each side and the strip ends 6px
 /// from the card's edge; the ⋯ button is 24px, 4px after the tools.
@@ -71,6 +75,10 @@ impl LatticeSkin {
         shell: gpui::WeakEntity<super::Shell>,
         texts: super::tab_names::TabTexts,
     ) -> Self {
+        // Trellis draws its own menus and hints (a tab's menu, a drop's label,
+        // a panel's close button): the writer's language for them, installed
+        // once before any menu is drawn, and read again each time one is.
+        trellis_labels::install();
         Self {
             views,
             tools: Rc::default(),
@@ -137,7 +145,7 @@ fn tab_icon(icon: TabIcon, palette: &Palette) -> AnyElement {
 /// An engine menu item's icon, as the Tauri panel menu gives it.
 fn item_icon(id: &str, label: &str) -> Option<Icon> {
     Some(match id {
-        "maximize" if label.starts_with("Restore") => Icon::MINIMIZE,
+        "maximize" if label == trellis_label(TrellisLabel::RestoreSize) => Icon::MINIMIZE,
         "maximize" => Icon::MAXIMIZE,
         "float" => Icon::PICTURE_IN_PICTURE,
         "dock" => Icon::MINIMIZE,
@@ -190,21 +198,55 @@ fn add_entries(mut menu: Menu, entries: Vec<MenuEntry>, run: &RunMenuAction) -> 
     menu
 }
 
-/// A document tab's own items after the document's (`withTabItems`): Keep
-/// open on a preview, then Pin tab or Unpin tab, then Copy path and Copy
-/// relative path for a file (not a Paper), then a separator before the
-/// workspace's.
+/// The PDF a tab shows, for its menu's file rows: `Some` with the path the
+/// viewer loaded (its build's output, or this copy's kept copy) when `view` is
+/// a PDF tab, `Some(None)` before a build left one there, and `None` for any
+/// other view.
+fn tab_pdf(shell: &super::Shell, view: &str, cx: &App) -> Option<Option<std::path::PathBuf>> {
+    let source = |panel: &Entity<crate::pdf::PdfPanel>| {
+        panel.read(cx).source().map(std::path::Path::to_path_buf)
+    };
+    if view == "pdf" {
+        return Some(source(&shell.pdf));
+    }
+    let document = view
+        .strip_prefix(super::trellis_layout::ROOT_PDF)?
+        .strip_prefix(':')?;
+    let (_, panel) = shell.root_pdfs.iter().find(|(open, _)| open == document)?;
+    Some(source(panel))
+}
+
+/// A tab's own items after its view's (`withTabItems`): Keep open on a
+/// preview, then Pin tab or Unpin tab, then the file rows for the document it
+/// edits (not a Paper) or — with Show in Finder, the way to the PDF itself —
+/// for the PDF it shows, then a separator before the workspace's.
 fn tab_items(menu: Menu, shell: &gpui::WeakEntity<super::Shell>, view: &str, cx: &App) -> Menu {
     let Some(this) = shell.upgrade() else {
         return menu;
     };
     let shell_ref = this.read(cx);
     let engine = shell_ref.workspace().read(cx).engine();
+    let root = shell_ref.root(cx);
     if engine
         .view_record(view)
         .is_none_or(|record| record.kind != "file")
     {
-        return menu;
+        // A PDF's tab names no document of the project, but the PDF is on
+        // disk somewhere: its menu reveals and copies that path, off with the
+        // reason while a build has left nothing there.
+        return match tab_pdf(shell_ref, view, cx) {
+            Some(pdf) => tab_files::add(
+                menu,
+                &tab_files::rows(
+                    pdf.as_deref(),
+                    root.as_deref(),
+                    Some(t!("No PDF yet")),
+                    true,
+                ),
+            )
+            .separator(),
+            None => menu,
+        };
     }
     let (preview, pinned) = (
         engine.param_flag(view, "preview"),
@@ -218,7 +260,6 @@ fn tab_items(menu: Menu, shell: &gpui::WeakEntity<super::Shell>, view: &str, cx:
         })
     };
     let key = super::trellis_layout::file_key(engine.view_record(view));
-    let root = shell_ref.root(cx);
     let mut menu = menu;
     if preview {
         menu = menu.item(item(t!("Keep open").to_string(), |shell, view, cx| {
@@ -234,49 +275,20 @@ fn tab_items(menu: Menu, shell: &gpui::WeakEntity<super::Shell>, view: &str, cx:
             shell.pin_view(view, true, cx)
         })
     });
-    let copies = path_copies(&key, root.as_deref());
-    if !copies.is_empty() {
-        menu = menu.separator();
-        for (label, text) in copies {
-            menu = menu.item(copy_item(label, text));
-        }
+    // A Paper's reader and a view that shows no document have no file to name.
+    if key.is_empty() || super::papers::is_reader_key(&key) {
+        return menu.separator();
     }
-    menu.separator()
-}
-
-/// Copy path and Copy relative path for the document `key` names, each with
-/// the text it puts on the clipboard; none for a Paper's reader or a view
-/// that shows no document.
-fn path_copies(key: &str, root: Option<&std::path::Path>) -> Vec<(String, String)> {
-    if key.is_empty() || super::papers::is_reader_key(key) {
-        return Vec::new();
-    }
-    // A key spells its folders with `/`; joining them one at a time puts the
-    // platform's own separator between every part, so a Windows project
-    // copies `C:\p\chapters\intro.tex` as the Tauri app does, not a path
-    // that mixes `\` and `/`.
-    let absolute = root.map_or_else(
-        || key.to_string(),
-        |root| {
-            let path = key
-                .split('/')
-                .fold(root.to_path_buf(), |path, part| path.join(part));
-            dunce::simplified(&path).to_string_lossy().into_owned()
-        },
-    );
-    vec![
-        (t!("Copy path").to_string(), absolute),
-        (t!("Copy relative path").to_string(), key.to_string()),
-    ]
-}
-
-/// A menu item that puts `text` on the clipboard and says so.
-fn copy_item(label: String, text: String) -> Item {
-    Item::new(label, move |_, cx| {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
-        crate::notices::copied(t!("Path copied"), cx);
-    })
-    .icon(Icon::COPY)
+    tab_files::add(
+        menu,
+        &tab_files::rows(
+            Some(tab_files::document_path(&key, root.as_deref()).as_path()),
+            root.as_deref(),
+            None,
+            false,
+        ),
+    )
+    .separator()
 }
 
 /// The items a panel's ⋯ menu leads with, for the view it shows: the
@@ -765,50 +777,4 @@ pub(crate) fn hash(s: &str) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     s.hash(&mut h);
     h.finish()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::path_copies;
-    use std::path::Path;
-
-    #[cfg(not(windows))]
-    #[test]
-    fn a_document_tab_copies_its_whole_path_and_its_path_in_the_project() {
-        assert_eq!(
-            path_copies("chapters/intro.tex", Some(Path::new("/p"))),
-            vec![
-                ("Copy path".to_string(), "/p/chapters/intro.tex".to_string()),
-                (
-                    "Copy relative path".to_string(),
-                    "chapters/intro.tex".to_string()
-                ),
-            ]
-        );
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn a_windows_document_tab_copies_its_path_with_backslashes() {
-        assert_eq!(
-            path_copies("chapters/intro.tex", Some(Path::new(r"C:\p"))),
-            vec![
-                (
-                    "Copy path".to_string(),
-                    r"C:\p\chapters\intro.tex".to_string()
-                ),
-                (
-                    "Copy relative path".to_string(),
-                    "chapters/intro.tex".to_string()
-                ),
-            ]
-        );
-    }
-
-    #[test]
-    fn a_papers_reader_and_a_tool_have_no_path_to_copy() {
-        let reader = crate::shell::papers::reader_key("1706.03762");
-        assert!(path_copies(&reader, Some(Path::new("/p"))).is_empty());
-        assert!(path_copies("", Some(Path::new("/p"))).is_empty());
-    }
 }

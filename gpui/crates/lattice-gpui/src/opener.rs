@@ -4,6 +4,10 @@
 //! the article in your browser"). GPUI's `cx.open_url` reports nothing, so
 //! the links whose failure the writer is told about open through here.
 //!
+//! Showing a file in the system's file manager goes through here too
+//! ([`reveal`]), for the same reason a scripted run needs it: the path the
+//! app asked to reveal can be kept and checked.
+//!
 //! On macOS that is `-[NSWorkspace openURL:]`, which answers whether a
 //! handler took the address (no browser for the scheme, a malformed
 //! address); elsewhere GPUI's opener, which cannot say.
@@ -12,7 +16,7 @@
 //! the system's place ([`stand_in`]) that answers as they choose and keeps
 //! the addresses it was handed.
 
-use std::rc::Rc;
+use std::{path::Path, rc::Rc};
 
 use gpui::{App, Global};
 
@@ -22,6 +26,41 @@ type Open = Rc<dyn Fn(&str) -> Result<(), String>>;
 struct StandIn(Open);
 
 impl Global for StandIn {}
+
+type Reveal = Rc<dyn Fn(&Path)>;
+
+/// What shows a file in the system's file manager in its place, while one is
+/// installed.
+struct RevealStandIn(Reveal);
+
+impl Global for RevealStandIn {}
+
+/// Show `path` in the system's file manager with the item selected: Finder on
+/// macOS (`-[NSWorkspace selectFile:inFileViewerRootedAtPath:]`, through
+/// gpui's `reveal_path`), File Explorer elsewhere. A scripted run can put a
+/// stand-in in its place ([`stand_in_reveal`]) and keep the path the app asked
+/// for, which is how the e2e shows the tab menu reveals the built PDF itself.
+pub fn reveal(path: &Path, cx: &mut App) {
+    if let Some(stand_in) = cx.try_global::<RevealStandIn>() {
+        (stand_in.0.clone())(path);
+        return;
+    }
+    cx.reveal_path(path);
+}
+
+/// Put `reveal` in the file manager's place, until [`give_back_reveal`].
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn stand_in_reveal(reveal: impl Fn(&Path) + 'static, cx: &mut App) {
+    cx.set_global(RevealStandIn(Rc::new(reveal)));
+}
+
+/// Give the system's file manager its place back.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn give_back_reveal(cx: &mut App) {
+    if cx.has_global::<RevealStandIn>() {
+        cx.remove_global::<RevealStandIn>();
+    }
+}
 
 /// Open `url` with the system's handler for it; `Err` with why when the
 /// system did not take it.

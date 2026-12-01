@@ -15,11 +15,11 @@ use super::{FileTreeEvent, FileTreePanel, including, new_entries::NewEntry};
 use crate::confirm::{self, Confirm};
 
 #[cfg(target_os = "macos")]
-const REVEAL_LABEL: &str = n!("Show in Finder");
+pub(crate) const REVEAL_LABEL: &str = n!("Show in Finder");
 #[cfg(target_os = "windows")]
-const REVEAL_LABEL: &str = n!("Show in Explorer");
+pub(crate) const REVEAL_LABEL: &str = n!("Show in Explorer");
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-const REVEAL_LABEL: &str = n!("Show in file manager");
+pub(crate) const REVEAL_LABEL: &str = n!("Show in file manager");
 
 type Run = Box<dyn Fn(&mut FileTreePanel, &mut Window, &mut Context<FileTreePanel>)>;
 

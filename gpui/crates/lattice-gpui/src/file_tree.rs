@@ -76,7 +76,7 @@ mod dragged;
 mod drop_aim;
 mod git_marks;
 pub(crate) mod memory;
-mod menu;
+pub(crate) mod menu;
 mod motion;
 mod naming;
 pub(crate) mod new_entries;

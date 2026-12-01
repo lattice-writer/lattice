@@ -10,7 +10,9 @@ A preview is kept once it is edited, its tab is double-clicked or dragged, its t
 Pin tab puts a pin in the tab's close slot until the pointer is over it, and a pinned tab is never replaced or closed to make room; Unpin tab takes it off.
 Both marks are the tab's params, saved with the layout.
 Two open documents with one file name each name, after the name in the secondary ink, the folders that tell them apart (`shell/tab_names.rs`, the Tauri app's `src/trellis/tab-names.ts`): the fewest parent folders, the same number for each, that differ between them ("chapters" and "appendix" for two `intro.tex`), a document at the project's top naming none.
-The pointer resting on a document's tab shows its path in the project in Lattice's tooltip (a Paper's tab, its whole title), and a document's tab menu has Copy path and Copy relative path after Pin tab, as the Project tree's menu has.
+The pointer resting on a document's tab shows its path in the project in Lattice's tooltip (a Paper's tab, its whole title).
+A document's tab menu has Copy path and Copy relative path after Pin tab, as the Project tree's menu has; the PDF's tab menu has Show in Finder, Copy path and Copy relative path for the PDF the build left — the viewer's own path, under the build folder for another root document's kept copy — drawn off saying there is no PDF yet before the first build.
+A panel's menu, from its ⋯ or a right click on its tab, says Maximize, Float, Move … to, Hide and Close in the writer's language, from the app's own catalog (`shell/skin/trellis_labels.rs`, the Tauri app's `src/trellis/trellis-labels.ts`).
 A document opened into a strip without room for it closes the tabs the strip can spare, previews first, then the least recently used, never a pinned tab, the one opening, the one in front, one edited this session or a LaTeX root (one holding `\documentclass`); a strip with nothing to spare scrolls.
 
 ## In the e2e scenario
