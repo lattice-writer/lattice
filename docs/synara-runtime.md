@@ -42,6 +42,9 @@ describes what the sidecar is and how it is built and synced; it is not a second
   `git` in the source-control and agent surfaces finds the writer's credential helper and the
   key ssh-agent holds, as it does in their terminal (`synara/environment.rs`, #1450). Nothing
   else joins them: credentials, the keychain and git's own config stay the writer's.
+  On Linux both names also reach the guard: the sandbox takes its SSH agent socket from that
+  variable when the writer forwards it (`bibliography_guard/layout.rs`) and unsets it when they
+  do not, and the `PATH` the sidecar gets is the one `bwrap` and `fusermount3` are found on.
 - Telemetry and automatic browser launch are disabled for the bundled process. Background provider probes (Cursor's model discovery and Git-writing text generation) never send an ACP `authenticate`, so a signed-out Cursor account cannot open its sign-in page at startup; sign-in starts only from the **Sign in** button in Settings → Providers, or from a turn the writer sends.
 - Provider usage reads each macOS Keychain item at most once per sidecar and remembers a denied or timed-out read, so usage polls do not prompt again. To retry after granting access, press Refresh in Settings → Agent → Usage & limits (Synara's `usage` page, which sends `forceRefresh`), or restart Lattice.
 - Since 1.5.2, Usage & limits → Analytics prices tokens that have no reported cost from LiteLLM's public price table, refreshed at most once a day (a failed download is retried after 15 minutes) into the runtime data directory (`usagePricing.ts` in the fork); the request carries no user data, and offline the view shows tokens without cost. Its "This Mac" scope, which the writer must pick, reads the local Claude Code and Codex session logs for counts only and uploads nothing. Both are upstream behaviour kept as is; see the [1.5.2 ledger entry](synara-fork-ledger.md#synara-152-compatibility).

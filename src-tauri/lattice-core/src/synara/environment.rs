@@ -8,7 +8,9 @@
 //! `PATH` is the exception, and is merged rather than shadowed: the login
 //! shell's entries come first, ahead of whatever Lattice was launched with, so
 //! git finds a Homebrew credential helper while a Finder launch's system
-//! folders still follow it (#1450).
+//! folders still follow it (#1450). git's other need, `SSH_AUTH_SOCK`, is the
+//! shell's whenever it has one: a launch may carry the socket of an agent that
+//! has gone since.
 //!
 //! Values never reach a log; Settings receives them redacted (`report`).
 
@@ -192,6 +194,11 @@ impl AgentEnvironment {
             shell.get("PATH").map(String::as_str),
             launch.get("PATH").map(String::as_str),
         );
+        // git's two are the shell's when it has them, even where Lattice's own
+        // launch carried a value: a launch can hold the socket of an agent
+        // that has since gone (a terminal's, a forwarded one), and git then
+        // authenticates against nothing while a live agent is right there.
+        let socket = shell.get("SSH_AUTH_SOCK").filter(|socket| !socket.is_empty()).cloned();
         let mut base = BTreeMap::new();
         for (layer, source) in [(launch, Source::Launch), (shell, Source::Shell)] {
             for (name, value) in layer {
@@ -200,6 +207,9 @@ impl AgentEnvironment {
         }
         if let Some(value) = path {
             base.insert("PATH".to_string(), Variable { value, source: Source::Shell });
+        }
+        if let Some(value) = socket {
+            base.insert("SSH_AUTH_SOCK".to_string(), Variable { value, source: Source::Shell });
         }
         let mut environment = Self { variables: BTreeMap::new(), base, shell_error };
         environment.variables = environment.with_system_proxy(system.as_ref());
@@ -511,6 +521,31 @@ mod tests {
         environment.apply(&mut command);
         assert_eq!(command_env_entry(&command, "PATH"), None, "the sidecar inherits Lattice's own");
         assert!(!environment.path_from_login_shell());
+    }
+
+    /// A launch can carry an agent socket that is gone by now (a terminal's, a
+    /// forwarded one); the shell's live one is the one git may use.
+    #[test]
+    fn the_login_shells_agent_wins_over_a_launch_that_carried_one() {
+        let dead = |socket: Option<&str>| {
+            let mut launch = map(&[("PATH", "/usr/bin:/bin")]);
+            if let Some(socket) = socket {
+                launch.insert("SSH_AUTH_SOCK".to_string(), socket.to_string());
+            }
+            launch
+        };
+        let shell = map(&[("PATH", "/opt/homebrew/bin:/usr/bin"), ("SSH_AUTH_SOCK", "/live.sock")]);
+        for launch in [dead(Some("/gone.sock")), dead(Some("")), dead(None)] {
+            let environment = AgentEnvironment::layered(launch, Ok(shell.clone()), None);
+            let mut command = Command::new("git");
+            environment.apply(&mut command);
+            assert_eq!(command_env(&command)["SSH_AUTH_SOCK"], "/live.sock");
+        }
+        // Without one, a launch's own is left as it was, inherited untouched.
+        let environment = AgentEnvironment::layered(dead(Some("/gone.sock")), Ok(map(&[])), None);
+        let mut command = Command::new("git");
+        environment.apply(&mut command);
+        assert_eq!(command_env_entry(&command, "SSH_AUTH_SOCK"), None);
     }
 
     /// A Finder launch inherits none of the shell's settings; the sidecar
