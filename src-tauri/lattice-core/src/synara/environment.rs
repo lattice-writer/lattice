@@ -103,10 +103,7 @@ pub(super) fn is_from_login_shell(name: &str) -> bool {
 /// Finder launch's system folders still are. `None` when the shell gave no
 /// `PATH`, which leaves the launch's own in place.
 fn merged_path(shell: Option<&str>, launch: Option<&str>) -> Option<String> {
-    let mut entries: Vec<&str> = shell?
-        .split(':')
-        .filter(|entry| !entry.is_empty())
-        .collect();
+    let mut entries: Vec<&str> = shell?.split(':').filter(|entry| !entry.is_empty()).collect();
     if entries.is_empty() {
         return None;
     }
