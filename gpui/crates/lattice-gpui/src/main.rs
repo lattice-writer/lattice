@@ -34,6 +34,9 @@ mod html_preview;
 mod insert;
 mod interface_zoom;
 mod live_preview;
+/// Lattice's workspace tools over a local socket, for native CLIs. The
+/// listener is a Unix socket, so Windows has none of it.
+#[cfg(unix)]
 mod mcp;
 mod moved_paths;
 #[cfg(target_os = "macos")]

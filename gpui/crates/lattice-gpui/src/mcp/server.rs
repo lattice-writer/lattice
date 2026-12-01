@@ -68,10 +68,9 @@ impl SocketServer {
     /// Bind the session's socket, creating its folder.
     pub fn bind(data: &Path, token: &str) -> Result<Self, String> {
         let (dir, name) = match session_dir(data).join(format!("{token}.sock")) {
-            candidate if candidate.as_os_str().len() <= MAX_SOCKET_PATH => (
-                session_dir(data),
-                format!("{token}.sock"),
-            ),
+            candidate if candidate.as_os_str().len() <= MAX_SOCKET_PATH => {
+                (session_dir(data), format!("{token}.sock"))
+            }
             // A support folder deep enough to overflow a socket's path (a
             // household with long names, or a state folder set elsewhere)
             // keeps the socket in the user's own temporary folder, which
@@ -239,7 +238,6 @@ fn write_line(out: &mut UnixStream, value: &serde_json::Value) -> std::io::Resul
 mod tests {
     use super::*;
     use serde_json::{Value, json};
-    use std::io::Write as _;
 
     fn echo(message: &Value) -> Option<Value> {
         Some(json!({ "jsonrpc": "2.0", "id": message["id"].clone(), "result": { "echo": true } }))

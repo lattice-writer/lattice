@@ -34,18 +34,18 @@ pub fn render(
             ),
             true,
         ));
-    } else if let Some(session) = crate::shell::mcp_host::session(cx) {
+    } else if let Some(socket) = current_socket(cx) {
         let bridge = bridge_path();
         let command = format!(
             "claude mcp add lattice -- {} {}",
             quoted(&bridge),
-            quoted(&session.socket.display().to_string()),
+            quoted(&socket.display().to_string()),
         );
         rows.push(row(
             dialog,
             Row::new("mcp-socket", t!("Socket"))
                 .description(t!("This session’s socket, with the token in its name. A client presents the token before Lattice hears anything it asks."), cx)
-                .control(copy_button("mcp-socket-copy", session.socket.display().to_string()))
+                .control(copy_button("mcp-socket-copy", socket.display().to_string()))
                 .wrap(Wrap::Line),
             width,
             cx,
@@ -94,7 +94,7 @@ pub fn render(
     rows.push(controls::block(
         super::controls::inline_message(
             controls::Level::Info,
-            crate::shell::mcp_host::scope_note(),
+            t!("A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."),
             cx,
         ),
         true,
@@ -105,6 +105,17 @@ pub fn render(
         vec![controls::first_group(None, rows, cx)],
         cx,
     )
+}
+
+/// This session's socket, where the app has Unix sockets to listen on.
+#[cfg(unix)]
+fn current_socket(cx: &gpui::App) -> Option<std::path::PathBuf> {
+    crate::shell::mcp_host::session(cx).map(|session| session.socket)
+}
+
+#[cfg(not(unix))]
+fn current_socket(_: &gpui::App) -> Option<std::path::PathBuf> {
+    None
 }
 
 fn switch_row(
@@ -129,11 +140,18 @@ fn switch_row(
         Row::new("mcp-host", t!("MCP host"))
             .description(description, cx)
             .control(controls::switch("mcp-host", on, !supported, move |on, _, cx| {
+                #[cfg(not(unix))]
+                {
+                    // Nothing to listen on, and the switch is disabled.
+                    let _ = (on, cx, &dialog_entity);
+                }
+                #[cfg(unix)]
+                {
+                let dialog_entity = dialog_entity.clone();
                 if !on {
                     crate::shell::mcp_host::set_enabled(false, cx);
                     return;
                 }
-                let dialog_entity = dialog_entity.clone();
                 crate::confirm::ask(
                     crate::confirm::Confirm::new(t!("Turn on the Lattice MCP host?"))
                         .body(t!("A program you run in Lattice’s terminal can then read this window’s project — its files, the open document, what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in the project, move your caret and change the bibliography through Lattice’s citation tools. It cannot reach another project, a figure, a slide or Overleaf. Every call is logged."))
@@ -144,6 +162,7 @@ fn switch_row(
                         }),
                     cx,
                 );
+                }
             }))
             .wrap(Wrap::Line),
         width,

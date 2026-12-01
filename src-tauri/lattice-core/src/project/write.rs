@@ -65,20 +65,9 @@ mod tests {
         assert_eq!(fs::read_to_string(root.join("main.tex")).unwrap(), "new");
         // A missing folder is made, as the tree's own create does.
         write_text(root, "chapters/one.tex", "first").unwrap();
-        assert_eq!(
-            fs::read_to_string(root.join("chapters/one.tex")).unwrap(),
-            "first"
-        );
-        for refused in [
-            "../outside.tex",
-            "/tmp/outside.tex",
-            "references.bib",
-            "notes.BIB",
-        ] {
-            assert!(
-                write_text(root, refused, "x").is_err(),
-                "{refused} was written"
-            );
+        assert_eq!(fs::read_to_string(root.join("chapters/one.tex")).unwrap(), "first");
+        for refused in ["../outside.tex", "/tmp/outside.tex", "references.bib", "notes.BIB"] {
+            assert!(write_text(root, refused, "x").is_err(), "{refused} was written");
         }
         assert!(!root.parent().unwrap().join("outside.tex").exists());
         assert!(writable_path(root, "chapters/two.tex").is_ok());

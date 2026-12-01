@@ -50,6 +50,8 @@ mod insert_pickers_flow;
 mod journal_export;
 mod layers;
 mod manuscript_flow;
+/// The MCP host a native CLI reaches Lattice through; its Unix half is gated
+/// inside, and Windows compiles the part and Settings' note only.
 pub(crate) mod mcp_host;
 pub(crate) mod menus;
 mod open_failure;

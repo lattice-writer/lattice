@@ -13,12 +13,10 @@
 //! `claude mcp add lattice -- <this binary> <socket>`, which is the command
 //! Settings › Agent › MCP host shows.
 
-use std::{
-    env,
-    io::{BufRead, BufReader, Write},
-    path::Path,
-    process::ExitCode,
-};
+use std::{env, path::Path, process::ExitCode};
+
+#[cfg(unix)]
+use std::io::{BufRead, BufReader, Write};
 
 fn main() -> ExitCode {
     let mut args = env::args().skip(1);
