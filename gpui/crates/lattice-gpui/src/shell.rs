@@ -84,6 +84,7 @@ mod settings_flow;
 mod shortcut_groups;
 mod shortcut_sheet;
 mod skin;
+pub(crate) mod strip_tabs_menu;
 mod structured_docs;
 mod synctex;
 pub(crate) mod tab_names;
@@ -181,6 +182,8 @@ pub struct Shell {
     views: views::Registry,
     /// Each document tab's detail and tooltip, which the skin draws.
     tab_texts: tab_names::TabTexts,
+    /// Each panel's strip scrollbar thumb as last drawn, which the skin writes.
+    strip_thumbs: skin::StripThumbs,
     /// The document as of the last committed change, for a close to keep
     /// its document panel.
     last_document: LayoutDocument,
@@ -370,10 +373,12 @@ impl Shell {
         crate::panels::present_tabs(cx);
         let views = views::Registry::default();
         let tab_texts = tab_names::TabTexts::default();
+        let strip_thumbs = skin::StripThumbs::default();
         let skin = std::rc::Rc::new(skin::LatticeSkin::new(
             views.clone(),
             cx.entity().downgrade(),
             tab_texts.clone(),
+            strip_thumbs.clone(),
         ));
         let workspace = cx.new(|cx| {
             TrellisWorkspace::new(views::engine_options(), LayoutDocument::default(), skin, cx)
@@ -519,6 +524,7 @@ impl Shell {
             workspace,
             views,
             tab_texts,
+            strip_thumbs,
             last_document: LayoutDocument::default(),
             reset_undo: None,
             view_focus: Default::default(),

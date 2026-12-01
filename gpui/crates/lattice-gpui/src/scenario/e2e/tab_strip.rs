@@ -13,7 +13,7 @@
 use std::{path::Path, time::Duration};
 
 use anyhow::{Context as _, Result};
-use gpui::{AsyncApp, Bounds, Entity, Pixels, px};
+use gpui::{AsyncApp, Bounds, Entity, Modifiers, Pixels, PlatformInput, px};
 use lattice_settings::InterfaceLanguage;
 use lattice_ui::{Appearance, LatticeTheme};
 use serde_json::{Value, json};
@@ -161,6 +161,28 @@ impl Run {
             settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::En);
         });
         self.frame_after_input(cx).await?;
+
+        // The strip's own bar: the pointer over the strip reveals it, and
+        // dragging its thumb moves the tabs, so a side-scrolling mouse is not
+        // the only way along a long strip.
+        let bar = self.strip_bar(cx, &panel).await?;
+        steps.check(
+            "a strip that overflows shows a bar, and dragging its thumb scrolls the tabs",
+            bar["shown"].as_bool() == Some(true)
+                && bar["moved"].as_bool() == Some(true)
+                && bar["followed"].as_bool() == Some(true),
+            bar,
+        );
+
+        // And every tab is one list away: the strip's list of them reaches a
+        // tab past its edge without scrolling to it.
+        let overflow = self.strip_overflow_list(cx, &panel, &titles).await?;
+        steps.check(
+            "the strip's list of every tab brings a tab past its edge forward, from the keyboard",
+            overflow["reached"].as_bool() == Some(true)
+                && overflow["shown_after"].as_bool() == Some(true),
+            overflow,
+        );
 
         // Over the strip that overflows: the wheel scrolls its tabs.
         let (scrolled, mut detail) = self.wheel_over_strip(cx, &panel, 160).await?;
@@ -463,6 +485,205 @@ impl Run {
                 "framed_kept": framed == framed_after,
             }),
         ))
+    }
+
+    /// The strip's own bar: the pointer over the strip reveals it, its thumb
+    /// is pressed and dragged left, and the tabs go back with it. Returns
+    /// whether the bar was drawn, whether the scroll moved and whether the
+    /// thumb followed it.
+    async fn strip_bar(&self, cx: &mut AsyncApp, panel: &str) -> Result<Value> {
+        let (list, before) = cx.update(|cx| {
+            let workspace = self.shell.read(cx).workspace().read(cx);
+            (
+                workspace.tab_list_bounds(panel),
+                workspace.tab_list_scroll(panel).map(f32::from),
+            )
+        });
+        let list = list.context("the strip's list was not drawn")?;
+        let native = self.native(cx)?;
+        // The pointer over the area reveals its bar (`ScrollbarFeel::AREA`).
+        native::send_mouse(native, native::Mouse::Moved, list.center())?;
+        self.frame_after_input(cx).await?;
+        self.pause(cx, Duration::from_millis(200)).await;
+        self.frame_after_input(cx).await?;
+        let thumb = cx.update(|cx| self.shell.read(cx).tab_bar_thumb(panel));
+        let Some(thumb) = thumb else {
+            return Ok(json!({
+                "shown": false,
+                "list": [f32::from(list.left()), f32::from(list.right())],
+            }));
+        };
+        self.tab_strip_shot(cx, "tab-strip-bar").await;
+        let start = thumb.thumb.center();
+        let to = gpui::point(start.x - px(140.), start.y);
+        let drag = self.native_drag(cx, start, to).await?;
+        let after = cx.update(|cx| {
+            let workspace = self.shell.read(cx).workspace().read(cx);
+            workspace.tab_list_scroll(panel).map(f32::from)
+        });
+        let moved = match (before, after) {
+            (Some(before), Some(after)) => (after - before).abs() > 1.,
+            _ => false,
+        };
+        self.frame_after_input(cx).await?;
+        let followed = cx
+            .update(|cx| self.shell.read(cx).tab_bar_thumb(panel))
+            .is_some_and(|drawn| {
+                (f32::from(drawn.thumb.left()) - f32::from(thumb.thumb.left())).abs() > 1.
+            });
+        Ok(json!({
+            "shown": true,
+            "list": [f32::from(list.left()), f32::from(list.right())],
+            "thumb": [f32::from(thumb.thumb.left()), f32::from(thumb.thumb.right())],
+            "scroll_before": before,
+            "scroll_after": after,
+            "moved": moved,
+            "followed": followed,
+            "drag": drag,
+        }))
+    }
+
+    /// The strip's control that lists every tab: pressed, and then driven
+    /// from the keyboard (End, Enter) to a tab past the strip's edge, which
+    /// comes forward and is scrolled into view. The last tab is the one
+    /// reached, hidden before by the bar's drag (`strip_bar`).
+    async fn strip_overflow_list(
+        &self,
+        cx: &mut AsyncApp,
+        panel: &str,
+        titles: &[String],
+    ) -> Result<Value> {
+        let Some(last) = titles.last().cloned() else {
+            anyhow::bail!("no tab to reach");
+        };
+        let last_view = cx
+            .update(|cx| {
+                self.shell
+                    .read(cx)
+                    .view_of_document(&format!("tab-strip/{last}"), cx)
+            })
+            .context("the last tab is not open")?;
+        let shown = |cx: &mut AsyncApp, view: &str| {
+            let view = view.to_string();
+            cx.update(|cx| {
+                let workspace = self.shell.read(cx).workspace().read(cx);
+                let tab = workspace
+                    .tab_bounds(panel)
+                    .into_iter()
+                    .find(|(id, _)| *id == view)
+                    .map(|(_, bounds)| bounds);
+                let list = workspace.tab_list_bounds(panel);
+                match (tab, list) {
+                    (Some(tab), Some(list)) => {
+                        tab.left() >= list.left() - px(0.5) && tab.right() <= list.right() + px(0.5)
+                    }
+                    _ => false,
+                }
+            })
+        };
+        let shown_before = shown(cx, &last_view);
+        // A tab in front other than the last one, so the list's choice has
+        // somewhere to go: one of the tabs the strip shows now (the bar's
+        // drag left it partway along), which is not the last one.
+        let near = cx
+            .update(|cx| {
+                let workspace = self.shell.read(cx).workspace().read(cx);
+                let list = workspace.tab_list_bounds(panel)?;
+                workspace
+                    .tab_bounds(panel)
+                    .into_iter()
+                    .find(|(id, bounds)| {
+                        *id != last_view
+                            && bounds.left() >= list.left()
+                            && bounds.right() <= list.right()
+                    })
+                    .map(|(_, bounds)| bounds)
+            })
+            .context("the strip shows no tab but the last")?;
+        self.click_with(cx, near.center(), Modifiers::default())
+            .await?;
+        self.pause(cx, Duration::from_millis(300)).await;
+        let button = lattice_ui::parity::regions()
+            .get(format!("strip/tabs/{panel}").as_str())
+            .and_then(|region| region.bounds)
+            .context("the strip drew no list of every tab")?;
+        self.click_with(cx, button.center(), Modifiers::default())
+            .await?;
+        self.pause(cx, Duration::from_millis(300)).await;
+        self.frame_after_input(cx).await?;
+        self.tab_strip_shot(cx, "tab-strip-tabs-menu").await;
+        self.menu_key(cx, "end")?;
+        self.menu_key(cx, "enter")?;
+        // One frame applies the reveal, the one after it draws the list
+        // where the reveal put it.
+        self.pause(cx, Duration::from_millis(500)).await;
+        self.frame_after_input(cx).await?;
+        self.pause(cx, Duration::from_millis(200)).await;
+        self.frame_after_input(cx).await?;
+        let active = cx.update(|cx| self.shell.read(cx).active_document(cx));
+        let after_shown = shown(cx, &last_view);
+        let reached = active.as_deref() == Some(format!("tab-strip/{last}").as_str());
+        let last_index = titles.len().saturating_sub(1);
+        let (tab, list, scroll, limits, reveal, selected) = cx.update(|cx| {
+            let workspace = self.shell.read(cx).workspace().read(cx);
+            (
+                workspace
+                    .tab_bounds(panel)
+                    .into_iter()
+                    .find(|(id, _)| *id == last_view)
+                    .map(|(_, bounds)| [f32::from(bounds.left()), f32::from(bounds.right())]),
+                workspace
+                    .tab_list_bounds(panel)
+                    .map(|bounds| [f32::from(bounds.left()), f32::from(bounds.right())]),
+                workspace.tab_list_scroll(panel).map(f32::from),
+                workspace
+                    .tab_list_limits(panel, last_index)
+                    .map(|(max, item)| {
+                        json!({
+                            "max": f32::from(max),
+                            "item": item.map(|b| [f32::from(b.left()), f32::from(b.right())]),
+                        })
+                    }),
+                workspace.strip_reveal(panel),
+                trellis::model::find_node(workspace.engine().doc().root.as_ref(), panel).and_then(
+                    |node| match node {
+                        trellis::model::LayoutNode::Panel(panel) => Some(panel.selected.clone()),
+                        _ => None,
+                    },
+                ),
+            )
+        });
+        Ok(json!({
+            "button": [f32::from(button.left()), f32::from(button.right())],
+            "last": last,
+            "reached": reached,
+            "active": active,
+            "shown_before": shown_before,
+            "shown_after": after_shown,
+            "last_tab": tab,
+            "list": list,
+            "scroll": scroll,
+            "limits": limits,
+            "reveal": reveal,
+            "selected": selected,
+            "last_view": last_view,
+        }))
+    }
+
+    /// One key let go where the keyboard is, as the platform sends it.
+    fn menu_key(&self, cx: &mut AsyncApp, key: &'static str) -> Result<()> {
+        let keystroke = gpui::Keystroke::parse(key)?;
+        self.with_window(cx, move |_, window, cx| {
+            window.dispatch_event(
+                PlatformInput::KeyDown(gpui::KeyDownEvent {
+                    keystroke: keystroke.clone(),
+                    is_held: false,
+                    prefer_character_input: false,
+                }),
+                cx,
+            );
+            window.dispatch_event(PlatformInput::KeyUp(gpui::KeyUpEvent { keystroke }), cx);
+        })
     }
 
     /// Save the window as `name`.png into `LATTICE_E2E_SHOTS`, when set.

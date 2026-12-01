@@ -174,6 +174,30 @@ pub trait Skin: 'static {
         Vec::new()
     }
 
+    /// The bar over a panel's tab list, drawn inside the list's own box and
+    /// scrolling with `handle`: the app's thin bar, which a list that fits
+    /// draws nothing of. `None` draws none at all.
+    fn strip_scrollbar(
+        &self,
+        _panel: &PanelFrame,
+        _handle: gpui::ScrollHandle,
+        _cx: &mut App,
+    ) -> Option<AnyElement> {
+        None
+    }
+
+    /// The strip's control after its tabs, shown while the list overflows:
+    /// every tab of the panel in one list, the one in front marked, so a tab
+    /// is reached without scrolling to it. `None` draws none at all.
+    fn strip_overflow(
+        &self,
+        _panel: &PanelFrame,
+        _tabs: &[TabFrame],
+        _cx: &mut App,
+    ) -> Option<AnyElement> {
+        None
+    }
+
     /// What the skin draws over the whole workspace: a menu it opened with
     /// [`Skin::open_menu_at`].
     fn overlay(&self, _window: &mut Window, _cx: &mut App) -> Option<AnyElement> {

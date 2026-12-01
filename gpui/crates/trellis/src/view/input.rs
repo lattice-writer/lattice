@@ -8,7 +8,7 @@ use gpui::{
     AnyElement, Context, DispatchPhase, HitboxBehavior, InteractiveElement as _, IntoElement,
     Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
     PinchEvent, ScrollDelta, ScrollEvent, Stateful, Styled as _, Subscription, WeakEntity, Window,
-    canvas, div,
+    canvas, div, px,
 };
 
 use crate::runtime::engine::ResizeDir;
@@ -145,6 +145,70 @@ impl TrellisWorkspace {
         true
     }
 
+    /// A middle press on a panel's tab list (Lattice's patch): a list wider
+    /// than its room is panned by the pointer until the button is let go,
+    /// so a long strip is reachable with a plain mouse. A list that fits
+    /// takes nothing, and the camera never moves for it.
+    pub(crate) fn press_strip_pan(
+        &mut self,
+        panel: &str,
+        event: &MouseDownEvent,
+        cx: &mut Context<Self>,
+    ) {
+        if self.held.is_some() || self.strip_pan.is_some() {
+            return;
+        }
+        let Some(scroll) = self.strip_scrolls.get(panel) else {
+            return;
+        };
+        if scroll.handle.max_offset().x <= px(0.) {
+            return;
+        }
+        self.strip_pan = Some(super::StripPan {
+            panel: panel.to_string(),
+            from: event.position.x,
+            scrolled: -scroll.handle.offset().x,
+        });
+        cx.notify();
+    }
+
+    /// The middle button let go: the pan ends where the list is.
+    pub(crate) fn strip_pan_released(&mut self, cx: &mut Context<Self>) {
+        if self.strip_pan.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// The pointer moved: a held pan moves the list by the pointer's travel
+    /// since its press, held inside the list's ends.
+    fn pan_move(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) -> bool {
+        let Some(pan) = self.strip_pan.clone() else {
+            return false;
+        };
+        // The button let go somewhere its release was not seen: the pan ends
+        // here rather than follow a hover.
+        if event.pressed_button != Some(MouseButton::Middle) {
+            self.strip_pan = None;
+            cx.notify();
+            return false;
+        }
+        let Some(handle) = self
+            .strip_scrolls
+            .get(&pan.panel)
+            .map(|scroll| scroll.handle.clone())
+        else {
+            self.strip_pan = None;
+            return true;
+        };
+        let max = handle.max_offset().x.max(px(0.));
+        let scrolled = (pan.scrolled - (event.position.x - pan.from)).clamp(px(0.), max);
+        if -handle.offset().x != scrolled {
+            handle.set_offset(gpui::point(-scrolled, handle.offset().y));
+            cx.notify();
+        }
+        true
+    }
+
     pub(crate) fn press_divider(&mut self, split: &str, index: usize, cx: &mut Context<Self>) {
         if self.held.is_some() {
             return;
@@ -169,6 +233,9 @@ impl TrellisWorkspace {
     }
 
     fn pointer_moved(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        if self.pan_move(event, cx) {
+            return;
+        }
         if self.carried.is_some() && !event.dragging() {
             self.pointer_released(event.position, false, cx);
             return;
@@ -249,6 +316,10 @@ impl TrellisWorkspace {
             }
             entity
                 .update(cx, |this, cx| {
+                    if this.strip_pan.take().is_some() {
+                        cx.stop_propagation();
+                        cx.notify();
+                    }
                     if this.held.is_some() {
                         cx.stop_propagation();
                         this.pointer_released(gpui::Point::default(), false, cx);
@@ -290,13 +361,18 @@ impl TrellisWorkspace {
                     });
                     let up_entity = entity.clone();
                     window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-                        if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
-                            up_entity
-                                .update(cx, |this, cx| {
-                                    this.pointer_released(event.position, true, cx)
-                                })
-                                .ok();
+                        if phase != DispatchPhase::Capture {
+                            return;
                         }
+                        up_entity
+                            .update(cx, |this, cx| match event.button {
+                                MouseButton::Left => {
+                                    this.pointer_released(event.position, true, cx)
+                                }
+                                MouseButton::Middle => this.strip_pan_released(cx),
+                                _ => {}
+                            })
+                            .ok();
                     });
                 },
             )

@@ -177,6 +177,18 @@ impl Shell {
             .map(|(id, _)| id.clone())
     }
 
+    /// Bring `view`'s tab forward from the strip's list of every tab: its
+    /// panel shows it, it takes the keyboard, and the strip scrolls it into
+    /// view, as a press on the tab itself does.
+    pub(crate) fn select_view(&mut self, view: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.document(cx).views.contains_key(view) {
+            return;
+        }
+        self.engine_do(cx, |engine| engine.select_and_focus(view));
+        self.focus_view_content(view, window, cx);
+        cx.notify();
+    }
+
     /// The document `key`'s tab title, else its file name.
     pub(crate) fn document_title(&self, key: String, cx: &App) -> String {
         let panel = self

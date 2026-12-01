@@ -450,7 +450,9 @@ impl Shell {
         })
         .detach();
         cx.observe_global_in::<crate::settings::AppSettings>(window, |this, window, cx| {
-            this.apply_minimum_size(window, cx)
+            this.apply_minimum_size(window, cx);
+            // A cap the writer just set takes the tabs already past it.
+            this.enforce_tab_cap(cx)
         })
         .detach();
         self.apply_minimum_size(window, cx);

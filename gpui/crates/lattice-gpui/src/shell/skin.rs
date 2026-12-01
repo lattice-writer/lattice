@@ -17,7 +17,11 @@
 //! is in `HeaderTools::Icon`, by the saving the panel registers
 //! (`lattice_ui::dock::set_icon_saving`).
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+};
 
 use gpui::{
     Anchor, AnyElement, AnyView, App, Empty, Entity, InteractiveElement as _, IntoElement,
@@ -26,6 +30,7 @@ use gpui::{
 };
 use gpui_kit::component::dock::PanelHandle;
 use lattice_i18n::t;
+use lattice_ui::scrollbar::DrawnThumb;
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, Palette, TextRole, TextRoleStyle as _,
     components::{
@@ -62,14 +67,21 @@ pub struct LatticeSkin {
     /// The window's shell, which takes what is dropped on a view.
     shell: gpui::WeakEntity<super::Shell>,
     /// Each document tab's detail and tooltip, which the shell keeps.
-    texts: super::tab_names::TabTexts,
+    pub(super) texts: super::tab_names::TabTexts,
+    /// Each panel's strip scrollbar thumb as last drawn, for a scenario's
+    /// check (the shell holds the same map).
+    pub(super) strip_thumbs: StripThumbs,
 }
+
+/// Where a strip's scrollbar thumb lands each time it is drawn, by panel.
+pub(crate) type StripThumbs = Rc<RefCell<HashMap<String, Rc<Cell<Option<DrawnThumb>>>>>>;
 
 impl LatticeSkin {
     pub fn new(
         views: Registry,
         shell: gpui::WeakEntity<super::Shell>,
         texts: super::tab_names::TabTexts,
+        strip_thumbs: StripThumbs,
     ) -> Self {
         Self {
             views,
@@ -77,7 +89,22 @@ impl LatticeSkin {
             menu: Rc::default(),
             shell,
             texts,
+            strip_thumbs,
         }
+    }
+
+    /// The surface a panel's card and tab draw on, by its selected view.
+    pub(super) fn surface_of(
+        &self,
+        view_id: &str,
+        cx: &App,
+    ) -> (Surface, lattice_ui::token_types::Srgb) {
+        self.surface(view_id, &cx.palette().clone(), cx)
+    }
+
+    /// The window's shell, for the strip's menu of every tab.
+    pub(super) fn shell(&self) -> gpui::WeakEntity<super::Shell> {
+        self.shell.clone()
     }
 
     fn look(&self, view_id: &str, cx: &App) -> TabLook {
@@ -540,6 +567,30 @@ impl Skin for LatticeSkin {
             accessories,
             menu: Some(button.into_any_element()),
         }
+    }
+
+    /// The strip's own bar, as thin as the app's scroll areas draw theirs and
+    /// over the tabs' room alone: the pointer over the strip reveals it, and
+    /// it is dragged like any other scrollbar. A list that fits draws
+    /// nothing, the bar's own geometry says so.
+    fn strip_scrollbar(
+        &self,
+        panel: &PanelFrame,
+        handle: gpui::ScrollHandle,
+        cx: &mut App,
+    ) -> Option<AnyElement> {
+        super::strip_tabs_menu::bar(panel, handle, &self.strip_thumbs, cx)
+    }
+
+    /// Every tab of this panel in one menu, the one in front checked, so a
+    /// tab past the strip's edge is a click or a key away.
+    fn strip_overflow(
+        &self,
+        panel: &PanelFrame,
+        tabs: &[TabFrame],
+        cx: &mut App,
+    ) -> Option<AnyElement> {
+        super::strip_tabs_menu::every_tab(self, panel, tabs, cx)
     }
 
     fn open_menu_at(

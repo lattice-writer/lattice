@@ -273,6 +273,10 @@ pub struct Appearance {
     pub editor_keymap: EditorKeymap,
     /// Settings › Editor & builds › Check spelling (`editorSpellcheck`).
     pub editor_spellcheck: bool,
+    /// The most document tabs the window keeps open (`maxOpenTabs`), 0 for
+    /// no limit. Past it the least recently used tab closes, never a pinned
+    /// one or one with unsaved changes (`shell/tab_policy.rs`).
+    pub max_open_tabs: u16,
     pub interface_sounds: bool,
     pub toast_position: ToastPosition,
     pub hidden_titlebar_tools: Vec<TitlebarTool>,
@@ -301,6 +305,7 @@ impl Default for Appearance {
             agent_font_size: AGENT_FONT_SIZE,
             editor_keymap: EditorKeymap::Default,
             editor_spellcheck: true,
+            max_open_tabs: 0,
             interface_sounds: true,
             // Clear of the PDF toolbar and the build's diagnostics card,
             // which share the top right.
@@ -336,7 +341,7 @@ fn lattice_theme_id(id: &str) -> bool {
 
 /// JavaScript's `Number(value)`, for the values a store can hold: a number,
 /// a numeric string, a boolean; `None` for what reads as NaN.
-fn js_number(value: Option<&Value>) -> Option<f64> {
+pub(crate) fn js_number(value: Option<&Value>) -> Option<f64> {
     match value? {
         Value::Number(number) => number.as_f64(),
         Value::String(text) if text.trim().is_empty() => Some(0.),
@@ -482,6 +487,7 @@ impl Appearance {
             editor_keymap: choice(field("editorKeymap"), defaults.editor_keymap),
             // Absent means "never chose"; only an explicit false turns it off.
             editor_spellcheck: field("editorSpellcheck") != Some(&Value::Bool(false)),
+            max_open_tabs: super::tab_limit::read(field("maxOpenTabs")),
             interface_sounds: field("interfaceSounds") != Some(&Value::Bool(false)),
             toast_position: choice(field("toastPosition"), defaults.toast_position),
             hidden_titlebar_tools: hidden,

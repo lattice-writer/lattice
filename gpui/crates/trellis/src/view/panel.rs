@@ -25,6 +25,9 @@ use super::{TrellisWorkspace, WorkspaceEvent, place};
 /// strip's top and bottom (28px tabs in a 40px strip), tabs 2px apart.
 const LIST_INSET: f32 = 6.;
 const TAB_GAP: f32 = 2.;
+/// The room the strip's list of every tab takes from the list (its 24px
+/// button and the 4px before it), which a strip must overflow by to show it.
+const OVERFLOW_CONTROL: gpui::Pixels = px(28.);
 
 impl TrellisWorkspace {
     pub(crate) fn render_panel(
@@ -150,12 +153,29 @@ impl TrellisWorkspace {
     /// Lattice's patch (revealTab): once another tab is selected or the
     /// header is fitted again, scroll the strip's list so the selected tab
     /// shows whole, 16px clear of the list's edges (the width of the Tauri
-    /// strip's edge fade); a list that fits does not scroll. It reads the
-    /// layout last drawn, so a tab that has not been laid out yet is revealed
-    /// on the next frame; nothing moves while the pointer holds a tab.
+    /// strip's edge fade); a list that fits does not scroll. It reads the tab
+    /// as last drawn, so it moves the list by the tab's own gap from the
+    /// list's edge and a tab that has not been laid out yet is revealed on
+    /// the next frame; nothing moves while the pointer holds a tab.
     /// Returns the list's scroll handle.
     fn reveal_selected_tab(&mut self, p: &PanelFrame, window: &mut Window) -> gpui::ScrollHandle {
-        let held = self.held.is_some() || p.tabs.iter().any(|t| t.sorting || t.offset != 0.);
+        let held = self.held.is_some()
+            || self.strip_pan.is_some()
+            || p.tabs.iter().any(|t| t.sorting || t.offset != 0.);
+        let selected = p
+            .tabs
+            .iter()
+            .find(|t| t.selected)
+            .map(|t| t.view_id.clone());
+        let drawn = selected.and_then(|view| {
+            self.strips.borrow().get(&p.id).and_then(|boxes| {
+                boxes
+                    .tabs
+                    .iter()
+                    .find(|(id, _)| *id == view)
+                    .map(|(_, bounds)| *bounds)
+            })
+        });
         let scroll = self.strip_scrolls.entry(p.id.clone()).or_default();
         let fit = format!(
             "{}|{}|{:?}|{:?}",
@@ -169,45 +189,46 @@ impl TrellisWorkspace {
             scroll.pending = true;
         }
         // A list that lost tabs (or grew) keeps no scroll past its end.
-        {
-            let handle = &scroll.handle;
-            let max = handle.max_offset().x.max(px(0.));
-            if -handle.offset().x > max {
-                handle.set_offset(point(-max, handle.offset().y));
-            }
+        let max = scroll.handle.max_offset().x.max(px(0.));
+        if -scroll.handle.offset().x > max {
+            scroll
+                .handle
+                .set_offset(point(-max, scroll.handle.offset().y));
         }
         if scroll.pending && !held {
-            let tab = p
-                .tabs
-                .iter()
-                .position(|t| t.selected)
-                .and_then(|i| scroll.handle.bounds_for_item(i));
-            match tab {
-                Some(tab) => {
-                    scroll.pending = false;
-                    let handle = &scroll.handle;
-                    let max = handle.max_offset().x;
-                    if max > px(0.) {
-                        let list = handle.bounds();
+            let list = scroll.handle.bounds();
+            // A list not laid out yet (its handle still at no size) is
+            // measured on the next frame, when the reveal can work; only a
+            // list that fits drops the wait.
+            if list.size.width <= px(0.) {
+                window.request_animation_frame();
+            } else if max <= px(0.) {
+                scroll.pending = false;
+            } else {
+                match drawn {
+                    Some(tab) => {
+                        scroll.pending = false;
                         let margin = px(16.);
-                        let from = -handle.offset().x;
-                        let left = tab.origin.x - list.origin.x;
-                        let right = left + tab.size.width;
-                        let to = if left - margin < from {
-                            left - margin
-                        } else if right + margin > from + list.size.width {
-                            right + margin - list.size.width
+                        let from = -scroll.handle.offset().x;
+                        let left = tab.left() - list.left();
+                        let right = tab.right() - list.left();
+                        let to = if left < margin {
+                            from - (margin - left)
+                        } else if right + margin > list.size.width {
+                            from + (right + margin - list.size.width)
                         } else {
                             from
                         };
                         let to = to.max(px(0.)).min(max);
                         if to != from {
-                            handle.set_offset(point(-to, handle.offset().y));
+                            scroll
+                                .handle
+                                .set_offset(point(-to, scroll.handle.offset().y));
                         }
                     }
+                    None if p.tabs.iter().any(|t| t.selected) => window.request_animation_frame(),
+                    None => scroll.pending = false,
                 }
-                None if p.tabs.iter().any(|t| t.selected) => window.request_animation_frame(),
-                None => scroll.pending = false,
             }
         }
         scroll.handle.clone()
@@ -225,6 +246,13 @@ impl TrellisWorkspace {
         let menu = self.panel_menu(&panel_id, cx);
         let end = self.skin.strip_end(p, menu.clone(), window, cx);
         let scroll = self.reveal_selected_tab(p, window);
+        // The list's room from the frame before this one: a list wider than
+        // that overflows, and the strips that hold more tabs than fit say so
+        // with their bar and their list of every tab. The control the list
+        // makes room for is 28px wide (`skin.rs`'s overflow button), so the
+        // tabs must be more than that past the room it takes, or the button
+        // would keep itself alive by narrowing the list it sits in.
+        let overflows = scroll.max_offset().x > OVERFLOW_CONTROL;
         let mut list = div()
             .id(("trellis-tabs", hash(&p.id)))
             .relative()
@@ -239,7 +267,19 @@ impl TrellisWorkspace {
             .overflow_x_scroll()
             // The list's own bounds come from this handle: a measuring child
             // would scroll with the tabs.
-            .track_scroll(&scroll);
+            .track_scroll(&scroll)
+            // A middle press pans the strip (handled by the workspace), so a
+            // side-scrolling mouse is not the only way along a long strip.
+            .on_mouse_down(MouseButton::Middle, {
+                let entity = entity.clone();
+                let panel = panel_id.clone();
+                move |event: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    entity
+                        .update(cx, |this, cx| this.press_strip_pan(&panel, event, cx))
+                        .ok();
+                }
+            });
         {
             if let Some(boxes) = strips.borrow_mut().get_mut(&panel_id) {
                 boxes
@@ -386,7 +426,32 @@ impl TrellisWorkspace {
                 .size_full()
             })
             .children(self.skin.clone().strip_children(p, cx))
-            .child(list)
+            .child({
+                // The list and the bar laid over it are one box, so the bar
+                // spans the tabs' room alone.
+                let bar = self.skin.strip_scrollbar(p, scroll.clone(), cx);
+                div()
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(list)
+                    .children(bar)
+            })
+            .children(
+                overflows
+                    .then(|| self.skin.strip_overflow(p, &p.tabs, cx))
+                    .flatten()
+                    .map(|tabs| {
+                        div()
+                            .flex()
+                            .flex_none()
+                            .ml(px(4.))
+                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .child(tabs)
+                    }),
+            )
             .children(end.accessories.map(|tools| {
                 // A press on the tools belongs to them, never to a drag.
                 div()

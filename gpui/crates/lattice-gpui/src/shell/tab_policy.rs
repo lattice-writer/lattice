@@ -1,5 +1,6 @@
-//! Preview tabs, pinned tabs and tab eviction, as the Tauri app keeps its
-//! document tabs (`trellis-tab-policy.ts`, `trellis-document-tabs.tsx`).
+//! Preview tabs, pinned tabs, tab eviction, as the Tauri app keeps its
+//! document tabs (`trellis-tab-policy.ts`, `trellis-document-tabs.tsx`), and
+//! the writer's own cap on how many document tabs stay open.
 //!
 //! - A quick look (a click on a tree row, a Quick open pick, a project
 //!   search hit) opens its document as its panel's preview tab, its title
@@ -16,6 +17,12 @@
 //!   a pinned one, the one opening, the one in front, one edited this
 //!   session or a root `.tex` (one holding `\documentclass`). Nothing says so:
 //!   it is a close like any other.
+//! - Settings › Appearance › Open tabs may cap the window's document tabs
+//!   (`maxOpenTabs`, off unless the writer sets it). Past the cap the least
+//!   recently used tab closes, never a pinned tab, the one in front, one
+//!   with unsaved changes or a root `.tex`; a capped window whose every tab
+//!   is one of those keeps them all rather than lose a word. It is a close
+//!   like any other, so ⌘⇧T brings it back from the window's closed tabs.
 
 use std::collections::{HashMap, HashSet};
 
@@ -103,6 +110,28 @@ pub(crate) fn evictions(
         out.push(tab.view.clone());
     }
     out
+}
+
+/// The tabs to close so `tabs` holds at most `cap`: the least recently used
+/// first, never a pinned tab or one `held` spares (the tab in front, a
+/// document with unsaved changes, a root). `cap` 0 is no cap at all. A strip
+/// whose every tab is spared keeps them all, however many.
+pub(crate) fn over_cap(tabs: &[StripTab], cap: usize, held: &dyn Fn(&str) -> bool) -> Vec<String> {
+    if cap == 0 || tabs.len() <= cap {
+        return Vec::new();
+    }
+    let mut candidates: Vec<(usize, &StripTab)> = tabs
+        .iter()
+        .enumerate()
+        .filter(|(_, tab)| !tab.pinned)
+        .filter(|(_, tab)| tab.key.as_deref().is_some_and(|key| !held(key)))
+        .collect();
+    candidates.sort_by_key(|(index, tab)| (tab.used, *index));
+    candidates
+        .iter()
+        .take(tabs.len() - cap)
+        .map(|(_, tab)| tab.view.clone())
+        .collect()
 }
 
 impl Shell {
@@ -279,6 +308,73 @@ impl Shell {
         if let Some((panel, key)) = self.tabs.evict.take() {
             self.make_room(&panel, &key, window, cx);
         }
+        self.enforce_tab_cap(cx);
+    }
+
+    /// Settings › Appearance › Open tabs: past the cap, close the least
+    /// recently used tabs the window can spare, as a close like any other
+    /// (⌘⇧T brings one back). A tab in front, one with unsaved changes, a
+    /// root or a pinned tab is never the one closed.
+    pub(crate) fn enforce_tab_cap(&mut self, cx: &mut Context<Self>) {
+        let cap = usize::from(crate::settings::get(cx).appearance.max_open_tabs);
+        if cap == 0 {
+            return;
+        }
+        let tabs = self.document_tabs(cx);
+        if tabs.len() <= cap {
+            return;
+        }
+        let active = self.active_document(cx);
+        let dirty = self.dirty_documents(cx);
+        let roots = self.root_documents(cx);
+        let held = |key: &str| {
+            active.as_deref() == Some(key)
+                || dirty.contains(key)
+                || self.tabs.held.contains(key)
+                || roots.contains(key)
+        };
+        let close = over_cap(&tabs, cap, &held);
+        if !close.is_empty() {
+            self.workspace
+                .update(cx, |workspace, cx| workspace.close(&close, cx));
+        }
+    }
+
+    /// Every document tab in the window's panels, hidden and floating ones
+    /// too, as the cap weighs them (a cap counts tabs, not their widths).
+    fn document_tabs(&self, cx: &App) -> Vec<StripTab> {
+        let doc = self.document(cx);
+        let engine = self.workspace.read(cx).engine();
+        let mut tabs = Vec::new();
+        for panel in trellis::model::all_panels(&doc) {
+            for view in &panel.views {
+                let key = file_key(doc.views.get(view));
+                if key.is_empty() {
+                    continue;
+                }
+                tabs.push(StripTab {
+                    view: view.clone(),
+                    preview: engine.param_flag(view, "preview"),
+                    pinned: engine.param_flag(view, "pinned"),
+                    used: self.tabs.used.get(&key).copied().unwrap_or(0),
+                    key: Some(key),
+                    width: 0.,
+                });
+            }
+        }
+        tabs
+    }
+
+    /// The open documents with unsaved changes, by key.
+    fn dirty_documents(&mut self, cx: &App) -> HashSet<String> {
+        let Some(root) = self.root(cx) else {
+            return HashSet::new();
+        };
+        self.open_editors()
+            .iter()
+            .filter(|editor| editor.read(cx).is_dirty(cx))
+            .map(|editor| super::views::document_key(&root, editor.read(cx).path()))
+            .collect()
     }
 
     /// Close the tabs `panel`'s strip can spare for `incoming`'s.
@@ -407,6 +503,15 @@ impl Shell {
             .collect()
     }
 
+    /// A panel's strip scrollbar thumb as last drawn: its bounds and its
+    /// track's, `None` while the bar is invisible or the tabs fit.
+    pub fn tab_bar_thumb(&self, panel: &str) -> Option<lattice_ui::scrollbar::DrawnThumb> {
+        self.strip_thumbs
+            .borrow()
+            .get(panel)
+            .and_then(|thumb| thumb.get())
+    }
+
     /// Pin tab or Unpin tab on document `key`'s tab, as its menu does.
     pub fn pin_document(&mut self, key: &str, pinned: bool, cx: &mut Context<Self>) {
         if let Some(view) = self.view_of_document(key, cx) {
@@ -459,5 +564,38 @@ mod tests {
             evictions(&tabs, 400., 6., 300., &|key| key == "b.tex"),
             ["c"]
         );
+    }
+
+    #[test]
+    fn a_cap_closes_the_least_recently_used_tab_first() {
+        let tabs = vec![
+            tab("a", 0., 7),
+            tab("b", 0., 2),
+            tab("c", 0., 5),
+            tab("d", 0., 1),
+        ];
+        // Four tabs, a cap of three: d was in front longest ago.
+        assert_eq!(over_cap(&tabs, 3, &|_| false), ["d"]);
+        // A cap of two takes d, then b.
+        assert_eq!(over_cap(&tabs, 2, &|_| false), ["d", "b"]);
+        // Off, or a cap the strip already holds, closes nothing.
+        assert!(over_cap(&tabs, 0, &|_| false).is_empty());
+        assert!(over_cap(&tabs, 4, &|_| false).is_empty());
+        assert!(over_cap(&tabs, 6, &|_| false).is_empty());
+    }
+
+    #[test]
+    fn a_cap_never_picks_the_front_a_dirty_or_a_pinned_tab() {
+        let mut pinned = tab("a", 0., 0);
+        pinned.pinned = true;
+        let tabs = vec![pinned, tab("b", 0., 1), tab("c", 0., 2), tab("d", 0., 3)];
+        // c is in front and b has unsaved changes: only d can go, so the
+        // cap of two is missed rather than lose a word.
+        let held = |key: &str| key == "b.tex" || key == "c.tex";
+        assert_eq!(over_cap(&tabs, 2, &held), ["d"]);
+        // d alone can make room; the cap of two is missed rather than close
+        // a pinned, front or edited tab.
+        assert_eq!(over_cap(&tabs, 3, &held), ["d"]);
+        assert!(over_cap(&tabs, 4, &held).is_empty());
     }
 }

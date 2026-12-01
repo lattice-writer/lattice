@@ -34,10 +34,7 @@ use gpui::{
     Subscription, Task, WeakEntity, Window, canvas, div, point, prelude::FluentBuilder as _, px,
     svg,
 };
-use gpui_kit::{
-    base::slider::{SliderEvent, SliderState},
-    component::input::{InputEvent, InputState},
-};
+use gpui_kit::component::input::{InputEvent, InputState};
 use lattice_i18n::t;
 use lattice_settings::SettingsTab;
 use lattice_ui::{
@@ -74,12 +71,8 @@ pub struct Fields {
     pub author_name: Entity<InputState>,
     pub source_font_name: Entity<InputState>,
     pub prose_font_name: Entity<InputState>,
-    pub editor_font_size: Entity<SliderState>,
-    pub source_line_height: Entity<SliderState>,
-    pub prose_font_size: Entity<SliderState>,
-    pub prose_line_height: Entity<SliderState>,
-    /// Settings › Agent › Display's font size.
-    pub agent_font_size: Entity<SliderState>,
+    /// Each settings page's sliders, made as Settings opens (`sliders`).
+    pub sliders: super::sliders::Sliders,
     /// Whether a face is being typed by name ("Other font…").
     pub source_other: bool,
     pub prose_other: bool,
@@ -136,16 +129,6 @@ impl Focusable for SettingsDialog {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
     }
-}
-
-fn slider(min: f32, max: f32, step: f32, value: f32, cx: &mut App) -> Entity<SliderState> {
-    cx.new(|_| {
-        SliderState::new()
-            .min(min)
-            .max(max)
-            .step(step)
-            .default_value(value)
-    })
 }
 
 impl SettingsDialog {
@@ -224,15 +207,7 @@ impl SettingsDialog {
             window,
             cx,
         );
-        let (size_min, size_max) = lattice_settings::FONT_SIZE_RANGE;
-        let (line_min, line_max) = lattice_settings::LINE_HEIGHT_RANGE;
-        let editor_font_size = slider(size_min, size_max, 1., appearance.editor_font_size, cx);
-        let source_line_height =
-            slider(line_min, line_max, 0.05, appearance.source_line_height, cx);
-        let prose_font_size = slider(size_min, size_max, 1., appearance.prose_font_size, cx);
-        let prose_line_height = slider(line_min, line_max, 0.05, appearance.prose_line_height, cx);
-        let (agent_min, agent_max) = lattice_settings::AGENT_FONT_SIZE_RANGE;
-        let agent_font_size = slider(agent_min, agent_max, 1., appearance.agent_font_size, cx);
+        let sliders = super::sliders::Sliders::new(appearance, cx);
 
         let mut subscriptions = vec![
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
@@ -279,40 +254,7 @@ impl SettingsDialog {
                 }
             }),
         ];
-        let on_slider = |field: fn(&mut lattice_settings::Appearance, f32)| {
-            move |_: &mut Self,
-                  _: Entity<SliderState>,
-                  event: &SliderEvent,
-                  cx: &mut Context<Self>| {
-                let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
-                let value = value.start();
-                super::update_appearance(cx, |appearance| field(appearance, value));
-            }
-        };
-        subscriptions.push(cx.subscribe(
-            &editor_font_size,
-            on_slider(|appearance, value| appearance.editor_font_size = value.round()),
-        ));
-        subscriptions.push(cx.subscribe(
-            &source_line_height,
-            on_slider(|appearance, value| {
-                appearance.source_line_height = (value * 20.).round() / 20.
-            }),
-        ));
-        subscriptions.push(cx.subscribe(
-            &prose_font_size,
-            on_slider(|appearance, value| appearance.prose_font_size = value.round()),
-        ));
-        subscriptions.push(cx.subscribe(
-            &agent_font_size,
-            on_slider(|appearance, value| appearance.agent_font_size = value.round()),
-        ));
-        subscriptions.push(cx.subscribe(
-            &prose_line_height,
-            on_slider(|appearance, value| {
-                appearance.prose_line_height = (value * 20.).round() / 20.
-            }),
-        ));
+        subscriptions.extend(sliders.subscribe(cx));
         // An edit from outside (the file, another window) moves the sliders.
         subscriptions.push(cx.observe_global_in::<super::AppSettings>(
             window,
@@ -344,11 +286,7 @@ impl SettingsDialog {
                 author_name,
                 source_font_name,
                 prose_font_name,
-                editor_font_size,
-                source_line_height,
-                prose_font_size,
-                prose_line_height,
-                agent_font_size,
+                sliders,
                 source_other,
                 prose_other,
                 custom_accent_open: false,
@@ -448,20 +386,7 @@ impl SettingsDialog {
                 name.update(cx, |input, cx| input.set_value(face.clone(), window, cx));
             }
         }
-        for (state, value) in [
-            (&self.fields.editor_font_size, appearance.editor_font_size),
-            (
-                &self.fields.source_line_height,
-                appearance.source_line_height,
-            ),
-            (&self.fields.prose_font_size, appearance.prose_font_size),
-            (&self.fields.prose_line_height, appearance.prose_line_height),
-            (&self.fields.agent_font_size, appearance.agent_font_size),
-        ] {
-            if state.read(cx).value().start() != value {
-                state.update(cx, |state, cx| state.set_value(value, window, cx));
-            }
-        }
+        self.fields.sliders.sync(&appearance, window, cx);
     }
 
     /// Settings › Providers' page is shown while its tab is open.

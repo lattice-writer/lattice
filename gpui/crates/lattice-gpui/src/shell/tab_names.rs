@@ -49,6 +49,13 @@ impl TabTexts {
     pub fn get(&self, view_id: &str) -> (Option<String>, Option<String>) {
         self.0.borrow().get(view_id).cloned().unwrap_or_default()
     }
+
+    /// A tab's label as a list of every tab draws it: `title`, and the folders
+    /// that set it apart from a namesake.
+    pub fn label(&self, view_id: &str, title: &str) -> gpui::SharedString {
+        let (detail, _) = self.get(view_id);
+        lattice_ui::components::label_with_detail(title, detail.as_deref()).into()
+    }
 }
 
 /// What document view `view_id`'s tab draws beyond its title: the folders

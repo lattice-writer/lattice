@@ -111,6 +111,12 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             tc!("tab style", "Outlined"),
             t!("tabs outline chip Linear")
         )),
+        Entry::row(Appearance, appearance, "open-tabs", t!("Open tabs")).terms(format!(
+            "{} {} {}",
+            t!("No limit"),
+            t!("Custom…"),
+            t!("tabs")
+        )),
         Entry::row(Appearance, source, "source-font", t!("Font")).terms(format!(
             "{source_terms} SF Mono Menlo Inter Atkinson Hyperlegible OpenDyslexic"
         )),

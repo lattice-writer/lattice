@@ -67,6 +67,75 @@ pub fn render(
     controls::page(t!("Appearance"), width, groups, cx)
 }
 
+/// The tab limits Settings offers by name; any other number is "Custom…".
+const TAB_LIMIT_PRESETS: [u16; 4] = [5, 10, 15, 20];
+/// The select's "Custom…" entry, past every preset and the off entry.
+const CUSTOM_TAB_LIMIT: usize = usize::MAX;
+
+/// Settings › Appearance › Open tabs: the writer's cap on the window's
+/// document tabs, off unless they set one, beside the other tab options.
+fn open_tabs(
+    dialog: &SettingsDialog,
+    appearance: &lattice_settings::Appearance,
+    width: PageWidth,
+    cx: &mut Context<SettingsDialog>,
+) -> Vec<AnyElement> {
+    let limit = appearance.max_open_tabs;
+    let custom = limit != 0 && !TAB_LIMIT_PRESETS.contains(&limit);
+    let mut options: Vec<(usize, SharedString)> = vec![(0, t!("No limit").into())];
+    options.extend(TAB_LIMIT_PRESETS.iter().map(|count| {
+        (
+            usize::from(*count),
+            t!("{count} tabs", count = count).into(),
+        )
+    }));
+    options.push((CUSTOM_TAB_LIMIT, t!("Custom…").into()));
+    let chosen = if limit == 0 {
+        0
+    } else if custom {
+        CUSTOM_TAB_LIMIT
+    } else {
+        usize::from(limit)
+    };
+    let choice = controls::select("open-tabs", options, chosen, move |choice, _, cx| {
+        let limit = match choice {
+            0 => 0,
+            CUSTOM_TAB_LIMIT if custom => limit,
+            CUSTOM_TAB_LIMIT => 12,
+            preset => preset as u16,
+        };
+        super::update_appearance(cx, |a| a.max_open_tabs = limit);
+    });
+    let mut rows = vec![row(
+        dialog,
+        Row::new("open-tabs", t!("Open tabs"))
+            .description(
+                t!("Past the limit the least recently used tab closes. A pinned tab, one with unsaved changes and the tab in front never do."),
+                cx,
+            )
+            .control(choice),
+        width,
+        cx,
+    )];
+    if custom {
+        let slider = Slider::new(
+            ElementId::Name("open-tabs-limit-slider".into()),
+            &dialog.fields.sliders.tab_limit,
+        )
+        .label(t!("Tab limit"))
+        .readout(|value| t!("{count} tabs", count = value.round() as u16).into());
+        rows.push(row(
+            dialog,
+            Row::new("open-tabs-limit", t!("Tab limit"))
+                .control(slider)
+                .wrap(Wrap::Line),
+            width,
+            cx,
+        ));
+    }
+    rows
+}
+
 /// A row, measured for revealing and washed while revealed.
 fn row(dialog: &SettingsDialog, row: Row, width: PageWidth, cx: &App) -> AnyElement {
     let id = row.id;
@@ -129,7 +198,7 @@ fn general(
             super::update_appearance(cx, |a| a.tab_style = style)
         });
     }
-    let rows = vec![
+    let mut rows = vec![
         row(
             dialog,
             Row::new("interface-language", t!("Interface language")).control(language),
@@ -167,6 +236,7 @@ fn general(
             cx,
         ),
     ];
+    rows.extend(open_tabs(dialog, &appearance, width, cx));
     // The page title already names these.
     controls::first_group(None, rows, cx)
 }
@@ -286,15 +356,15 @@ fn fonts(
     }
     let (size_state, line_state, size_id, line_id) = if source {
         (
-            dialog.fields.editor_font_size.clone(),
-            dialog.fields.source_line_height.clone(),
+            dialog.fields.sliders.editor_font_size.clone(),
+            dialog.fields.sliders.source_line_height.clone(),
             "editor-font-size",
             "source-line-height",
         )
     } else {
         (
-            dialog.fields.prose_font_size.clone(),
-            dialog.fields.prose_line_height.clone(),
+            dialog.fields.sliders.prose_font_size.clone(),
+            dialog.fields.sliders.prose_line_height.clone(),
             "prose-font-size",
             "prose-line-height",
         )

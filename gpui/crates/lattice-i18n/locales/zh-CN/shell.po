@@ -48,6 +48,10 @@ msgstr "无法清理临时文件"
 msgid "Couldn’t stop the build"
 msgstr "无法停止编译"
 
+#: lattice-gpui/src/shell/skin.rs
+msgid "Every open tab"
+msgstr "所有打开的标签页"
+
 #: lattice-gpui/src/shell/menus.rs
 msgctxt "macOS menu bar"
 msgid "Exit Full Screen"

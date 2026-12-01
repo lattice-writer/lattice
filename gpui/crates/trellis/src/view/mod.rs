@@ -82,6 +82,8 @@ pub struct TrellisWorkspace {
     /// Each panel's tab list scroll, and when it last revealed its selected
     /// tab.
     pub(crate) strip_scrolls: HashMap<String, StripScroll>,
+    /// A middle press panning a panel's tab list, while it is held.
+    pub(crate) strip_pan: Option<StripPan>,
     pub(crate) held: Option<Held>,
     /// The divider under the pointer, and since when (its grip fades in
     /// after a delay).
@@ -97,6 +99,16 @@ pub struct TrellisWorkspace {
 pub(crate) struct StripBoxes {
     pub bar: Option<Bounds<Pixels>>,
     pub tabs: Vec<(String, Bounds<Pixels>)>,
+}
+
+/// A middle-button pan of a panel's tab list (`panel.rs`): the panel, where
+/// the press began (window coordinates) and how far the list was scrolled
+/// then, so a drag moves it by the pointer's own travel.
+#[derive(Clone, Debug)]
+pub(crate) struct StripPan {
+    pub(crate) panel: String,
+    pub(crate) from: Pixels,
+    pub(crate) scrolled: Pixels,
 }
 
 /// A strip's tab list scroll. Lattice's patch (revealTab) scrolls the
@@ -129,6 +141,7 @@ impl TrellisWorkspace {
             bounds: Rc::default(),
             strips: Rc::default(),
             strip_scrolls: HashMap::new(),
+            strip_pan: None,
             held: None,
             divider_hover: None,
             frame: Frame::default(),
@@ -257,6 +270,36 @@ impl TrellisWorkspace {
             .get(panel_id)
             .map(|scroll| scroll.handle.bounds())
             .filter(|b| b.size.width > px(0.))
+    }
+
+    /// A panel's tab list scroll as last laid out: how far it may go and
+    /// item `item`'s bounds (for a scenario's check).
+    pub fn tab_list_limits(
+        &self,
+        panel_id: &str,
+        item: usize,
+    ) -> Option<(Pixels, Option<Bounds<Pixels>>)> {
+        let handle = &self.strip_scrolls.get(panel_id)?.handle;
+        Some((handle.max_offset().x, handle.bounds_for_item(item)))
+    }
+
+    /// Whether a panel's strip still waits to reveal its selected tab, and
+    /// what holds it back: the pointer, a pan, or a tab settling (for a
+    /// scenario's check).
+    pub fn strip_reveal(&self, panel_id: &str) -> Option<(bool, bool, bool, bool)> {
+        let scroll = self.strip_scrolls.get(panel_id)?;
+        Some((
+            scroll.pending,
+            self.held.is_some(),
+            self.strip_pan.is_some(),
+            self.strips
+                .borrow()
+                .get(panel_id)
+                .is_some_and(|boxes| !boxes.tabs.is_empty())
+                && self.frame.panels.iter().any(|p| {
+                    p.id == panel_id && p.tabs.iter().any(|t| t.sorting || t.offset != 0.)
+                }),
+        ))
     }
 
     /// How far a panel's tab list is scrolled, in px from its start.

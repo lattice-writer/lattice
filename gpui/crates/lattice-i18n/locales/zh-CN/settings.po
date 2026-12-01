@@ -18,6 +18,10 @@ msgstr "在启动时和每六小时检查一次 Lattice Beta 自己的发布渠�
 msgid "Could not save the setting"
 msgstr "设置没保存成功"
 
+#: lattice-gpui/src/settings/search.rs
+msgid "Custom…"
+msgstr "自定义…"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Display"
 msgstr "显示"
@@ -46,6 +50,14 @@ msgstr "此电脑不可用。"
 msgid "Not installed. The first Typst build asks to download it."
 msgstr "未安装。首次编译 Typst 时会询问是否下载。"
 
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Open tabs"
+msgstr "打开的标签页"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Past the limit the least recently used tab closes. A pinned tab, one with unsaved changes and the tab in front never do."
+msgstr "超过上限时，会关闭最久未使用的标签页。固定的标签页、有未保存修改的标签页，以及当前标签页都不会被关闭。"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Project folder ({name}/)"
 msgstr "项目文件夹（{name}/）"
@@ -57,6 +69,10 @@ msgstr "恢复默认"
 #: lattice-gpui/src/settings.rs
 msgid "Source editor restored to defaults"
 msgstr "源码编辑器已恢复默认设置"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Tab limit"
+msgstr "标签页上限"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "The Agent reads and edits files in all of {folder}/. This project’s history, settings and builds stay in {project}/.research."
@@ -86,6 +102,10 @@ msgstr "可视化 Markdown 编辑器已恢复默认设置"
 msgid "column measure wide narrow"
 msgstr "栏宽 行长 宽 窄"
 
+#: lattice-gpui/src/settings/search.rs
+msgid "tabs"
+msgstr "标签页"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "text size zoom larger smaller chat"
 msgstr "文字大小 字体 缩放 放大 缩小 对话"
@@ -93,3 +113,7 @@ msgstr "文字大小 字体 缩放 放大 缩小 对话"
 #: lattice-gpui/src/settings/search.rs
 msgid "working folder parent study analysis scripts access"
 msgstr "工作文件夹 上级 研究 分析 脚本 访问"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "{count} tabs"
+msgstr "{count} 个标签页"

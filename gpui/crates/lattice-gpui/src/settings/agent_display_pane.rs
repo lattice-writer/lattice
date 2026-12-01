@@ -25,7 +25,7 @@ pub fn render(
 ) -> AnyElement {
     let size = Slider::new(
         ElementId::Name("agent-font-size-slider".into()),
-        &dialog.fields.agent_font_size,
+        &dialog.fields.sliders.agent_font_size,
     )
     .label(t!("Agent font size"))
     .readout(|value| format!("{}px", value.round()).into());

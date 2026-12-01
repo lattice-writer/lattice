@@ -16,7 +16,9 @@ mod model;
 use std::path::{Path, PathBuf};
 
 pub use editor_type::*;
+mod tab_limit;
 pub use model::*;
+pub use tab_limit::OPEN_TAB_LIMIT_RANGE;
 
 /// The settings file's name in the app's state directory.
 pub const FILE_NAME: &str = "settings.json";

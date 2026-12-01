@@ -44,6 +44,7 @@ mod pages;
 pub(crate) mod plugins_pane;
 mod providers_pane;
 pub(crate) mod search;
+mod sliders;
 mod theme_art;
 mod theme_browse;
 mod theme_files;
