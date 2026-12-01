@@ -130,6 +130,20 @@ fn to_json<T: serde::Serialize>(result: Result<T, String>) -> Result<Value, Stri
 }
 
 impl LiteratureRequest {
+    /// Perform the request for a caller that reports what it touched: a
+    /// bibliography mutation's answer names the `.bib` file it changed (and,
+    /// when the document uses several, why that one) instead of leaving the
+    /// reader to look for it. Searches and fetches answer as they are.
+    pub fn run_naming_bibliography(self, root: &Path) -> Result<Value, String> {
+        let mutation = matches!(self, Self::Cite { .. } | Self::UpgradeBibliography { .. });
+        let result = self.run(root)?;
+        if mutation {
+            with_bibliography(root, result)
+        } else {
+            Ok(result)
+        }
+    }
+
     /// Perform the request against the project at `root`. Bibliography
     /// mutations defer their history entry to the agent turn that asked.
     pub fn run(self, root: &Path) -> Result<Value, String> {

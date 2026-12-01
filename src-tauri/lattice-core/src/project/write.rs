@@ -10,7 +10,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::paths::{creation_path, extension};
+use super::paths::{creation_path, extension, validate_user_entry};
 use crate::util::err;
 
 /// The largest text this writes, as reading measures it (`tree.rs`'s
@@ -19,7 +19,8 @@ const MAX_WRITE_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Where [`write_text`] would write: resolved inside the project (no
 /// traversal, no absolute path, no symbolic link on the way), creating the
-/// folders it is missing, and never a bibliography.
+/// folders it is missing, and never a bibliography or a reserved folder
+/// (`.research`, and anything else the user-facing file operations refuse).
 pub fn writable_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
     if extension(Path::new(relative)).as_deref() == Some("bib") {
         return Err(
@@ -27,6 +28,7 @@ pub fn writable_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
                 .to_string(),
         );
     }
+    validate_user_entry(relative)?;
     creation_path(root, relative)
 }
 
@@ -66,10 +68,26 @@ mod tests {
         // A missing folder is made, as the tree's own create does.
         write_text(root, "chapters/one.tex", "first").unwrap();
         assert_eq!(fs::read_to_string(root.join("chapters/one.tex")).unwrap(), "first");
-        for refused in ["../outside.tex", "/tmp/outside.tex", "references.bib", "notes.BIB"] {
+        for refused in [
+            "../outside.tex",
+            "/tmp/outside.tex",
+            "references.bib",
+            "notes.BIB",
+            ".research/cache/answers.tex",
+        ] {
             assert!(write_text(root, refused, "x").is_err(), "{refused} was written");
         }
         assert!(!root.parent().unwrap().join("outside.tex").exists());
+        assert!(!root.join(".research/cache/answers.tex").exists());
+        // A symbolic link on the way is not a way out of the project.
+        #[cfg(unix)]
+        {
+            let outside = root.parent().unwrap().join("linked");
+            fs::create_dir_all(&outside).unwrap();
+            std::os::unix::fs::symlink(&outside, root.join("escape")).unwrap();
+            assert!(write_text(root, "escape/here.tex", "x").is_err());
+            assert!(!outside.join("here.tex").exists());
+        }
         assert!(writable_path(root, "chapters/two.tex").is_ok());
         assert!(writable_path(root, "../two.tex").is_err());
     }

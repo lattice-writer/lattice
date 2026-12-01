@@ -295,7 +295,7 @@ async function main() {
   for (const dir of ["MacOS", "Frameworks", "Resources/zh-Hans.lproj"]) mkdirSync(path.join(contents, dir), { recursive: true });
   cpSync(binary, path.join(contents, "MacOS", EXECUTABLE));
   // The MCP host's stdio bridge, which Settings › Agent › MCP host tells a
-  // CLI to launch beside the app (crates/lattice-gpui/src/mcp.rs).
+  // CLI to launch beside the app (crates/lattice-gpui/src/bin/lattice-mcp-bridge.rs).
   const bridge = path.join(path.dirname(binary), "lattice-mcp-bridge");
   if (!existsSync(bridge)) throw new Error(`no MCP bridge at ${bridge}: build -p lattice-gpui without --bin`);
   cpSync(bridge, path.join(contents, "MacOS", "lattice-mcp-bridge"));

@@ -314,6 +314,20 @@ fn root(survey: &Survey) -> Result<&Path, String> {
         .ok_or_else(|| "No project is open in Lattice.".to_string())
 }
 
+/// The longest query the literature tools take, as the sandboxed Agent's own
+/// path bounds it (`agent_literature::AgentBibliographyMutation`).
+const MAX_QUERY_CHARS: usize = 4_096;
+
+fn query_arg(arguments: &Value, tool: &str) -> Result<String, String> {
+    let query = string_arg(arguments, "query", tool)?.trim();
+    if query.is_empty() || query.chars().count() > MAX_QUERY_CHARS {
+        return Err(format!(
+            "{tool} needs a query of between 1 and {MAX_QUERY_CHARS} characters."
+        ));
+    }
+    Ok(query.to_string())
+}
+
 fn string_arg<'a>(arguments: &'a Value, key: &str, tool: &str) -> Result<&'a str, String> {
     arguments
         .get(key)
@@ -405,7 +419,7 @@ fn pdf_position(survey: &Survey, _: &Value) -> Result<Answer, String> {
 }
 
 fn search_literature(_: &Survey, arguments: &Value) -> Result<Answer, String> {
-    let query = string_arg(arguments, "query", "search_literature")?.to_string();
+    let query = query_arg(arguments, "search_literature")?;
     let precise = arguments
         .get("precise")
         .and_then(Value::as_bool)
@@ -424,7 +438,7 @@ fn search_literature(_: &Survey, arguments: &Value) -> Result<Answer, String> {
 }
 
 fn cite(_: &Survey, arguments: &Value) -> Result<Answer, String> {
-    let query = string_arg(arguments, "query", "cite")?.to_string();
+    let query = query_arg(arguments, "cite")?;
     Ok(Answer::Effect(Action::Literature(
         LiteratureRequest::Cite { query },
     )))

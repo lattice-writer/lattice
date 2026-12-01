@@ -173,7 +173,13 @@ fn start(cx: &mut App) {
             })
             .ok()?;
         drop(sender);
-        answer.recv_timeout(REQUEST_TIMEOUT).ok().flatten()
+        match answer.recv_timeout(REQUEST_TIMEOUT) {
+            Ok(reply) => reply,
+            // A request the app did not finish in time still gets an answer,
+            // so the CLI hears back rather than waiting on a line the host
+            // will never send.
+            Err(_) => protocol::timeout(message),
+        }
     });
     std::thread::spawn(move || socket.serve(handler));
     let consumer = cx.spawn(async move |cx| {
@@ -287,7 +293,7 @@ fn perform(root: &Option<PathBuf>, action: Action) -> Result<Value, String> {
             lattice_core::project::write_text(root, &relative, &content)?;
             Ok(serde_json::json!({ "written": relative }))
         }
-        Action::Literature(request) => request.run(root),
+        Action::Literature(request) => request.run_naming_bibliography(root),
         // A reveal is the window's; `answer` runs it, never this.
         Action::RevealLine { .. } => Err("A reveal is not a background action.".to_string()),
     }

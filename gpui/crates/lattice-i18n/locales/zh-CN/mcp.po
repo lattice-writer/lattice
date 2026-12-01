@@ -1,7 +1,3 @@
-#: lattice-gpui/src/shell/mcp_host.rs
-msgid "A client gains Lattice's own tools: the open project's files and document, the caret and selection, the build's diagnostics, the compiled PDF's page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography's file, a figure, a slide or Overleaf."
-msgstr "客户端可以使用 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、移动光标; 但接触不到别的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
-
 #: lattice-gpui/src/settings/mcp_host_pane.rs
 msgid "A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."
 msgstr "客户端能用到 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、移动光标; 但接触不到别的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"

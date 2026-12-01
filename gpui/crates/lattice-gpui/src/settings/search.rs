@@ -487,6 +487,7 @@ mod tests {
         let all = entries(true, None);
         for (query, tab) in [
             ("mcp", SettingsTab::Mcp),
+            ("bridge", SettingsTab::McpHost),
             ("skills", SettingsTab::Api),
             ("quota", SettingsTab::Usage),
             ("unarchive", SettingsTab::Archived),

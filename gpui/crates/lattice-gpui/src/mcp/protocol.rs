@@ -126,6 +126,14 @@ pub fn response(id: Value, result: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "result": result })
 }
 
+/// The answer to a request that ran past the wait: an error under the
+/// request's own id, so a CLI waiting on a line hears back instead of hanging
+/// on one that never comes. A notification, which nobody waits on, gets none.
+pub fn timeout(message: &Value) -> Option<Value> {
+    let id = message.get("id")?.clone();
+    Some(error(id, -32603, "Lattice did not answer this request in time."))
+}
+
 pub fn error(id: Value, code: i64, message: &str) -> Value {
     json!({
         "jsonrpc": "2.0",

@@ -230,7 +230,8 @@ async function main() {
     if ((cargoArgs[0] === "build" || cargoArgs[0] === "b") && !elsewhere) {
       const profile = profileDir(cargoArgs);
       // The app, the MCP host's stdio bridge beside it (a second bin of the
-      // same package, crates/lattice-gpui/src/mcp.rs), and the Typst helper
+      // same package, crates/lattice-gpui/src/bin/lattice-mcp-bridge.rs), and
+      // the Typst helper
       // when the build made one (a plain build does: both are default
       // members; script/e2e installs it).
       for (const name of ["lattice-gpui", "lattice-mcp-bridge", "lattice-typst"]) {

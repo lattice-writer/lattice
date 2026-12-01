@@ -35,6 +35,14 @@ use std::{
 /// How often the accept loop looks for the stop flag.
 const ACCEPT_POLL: Duration = Duration::from_millis(25);
 
+/// How long an accepted connection has to present the token. The single
+/// client slot is claimed at accept, so a client that connects and then says
+/// nothing (a `claude` suspended mid-line, a stray `nc`) would otherwise hold
+/// the only slot until the app is restarted. A live session may sit idle
+/// between prompts for hours, so the message loop after the handshake has no
+/// timeout of its own.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+
 /// The longest socket path a Unix socket can have (macOS's `sun_path` is 104
 /// bytes including its terminating NUL, and Linux's is 108): a longer path is
 /// bound in the temporary folder instead, which the app's own folder is a
@@ -73,8 +81,10 @@ impl SocketServer {
             }
             // A support folder deep enough to overflow a socket's path (a
             // household with long names, or a state folder set elsewhere)
-            // keeps the socket in the user's own temporary folder, which
-            // macOS gives every account at mode 0700.
+            // keeps the socket in the user's temporary folder. That folder's
+            // mode is the system's to decide (macOS gives each account its
+            // own at 0700, a bare /tmp is shared), so what keeps another
+            // account out here is the socket's own 0600, not the folder.
             _ => (std::env::temp_dir(), format!("{token}.sock")),
         };
         if dir != std::env::temp_dir() {
@@ -162,16 +172,22 @@ fn connection(stream: UnixStream, token: &str, handler: Handler) {
     let Ok(read) = stream.try_clone() else {
         return;
     };
-    let mut lines = BufReader::new(read).lines();
-    let mut out = stream;
-    let Some(first) = lines.next() else {
+    if stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).is_err() {
         return;
-    };
-    let first = match first {
-        Ok(line) => line,
-        Err(_) => return,
-    };
-    match token_of(&first) {
+    }
+    let mut reader = BufReader::new(read);
+    let mut out = stream;
+    let mut line = String::new();
+    // A read that times out comes back as an error, which counts as nothing
+    // read: the connection ends here and the slot goes back to the accept
+    // loop.
+    if reader.read_line(&mut line).unwrap_or(0) == 0 {
+        return;
+    }
+    // The token line is all the connection has read so far; the messages
+    // after it may take as long as the writer's prompts do.
+    let _ = reader.get_ref().set_read_timeout(None);
+    match token_of(line.trim_end()) {
         Some(presented) if presented == token => {}
         Some(_) => return refuse_line(&mut out, "Lattice's MCP host refused that token."),
         None => {
@@ -184,7 +200,7 @@ fn connection(stream: UnixStream, token: &str, handler: Handler) {
     if write_line(&mut out, &serde_json::json!({ "lattice": "ready" })).is_err() {
         return;
     }
-    for line in lines {
+    for line in reader.lines() {
         let Ok(line) = line else { return };
         let Ok(message) = serde_json::from_str::<serde_json::Value>(&line) else {
             let error = serde_json::json!({
