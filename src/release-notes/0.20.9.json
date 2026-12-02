@@ -1,0 +1,36 @@
+{
+  "version": "0.20.9",
+  "date": "2026-12-02",
+  "highlights": [
+    {
+      "title": {
+        "en": "The word count shows the abstract apart from the body",
+        "zh": "字数统计把摘要和正文分开显示"
+      },
+      "body": {
+        "en": "In the native Lattice, when the manuscript has an abstract, the status bar's word count reads Body and Abstract side by side, for example Body 4,812 · Abstract 247 (正文 · 摘要 in Chinese), as journals cap the abstract's length. Both numbers come from the same counter as the total and add up to it, and clicking the count opens the popover, where the total gains a line naming the two parts. Both \\begin{abstract}…\\end{abstract} and the \\abstract{…} some classes use are read, and a commented-out abstract is left alone. With TeXcount installed, an abstract in an \\input or \\include file is found too; without it, the estimate reads only the main file, so only an abstract there is split off, and the estimate now counts the words inside \\abstract{…}, which it used to leave out. A document without an abstract, a selection and the narrow status bar show one count as before. (#1474)",
+        "zh": "在原生 Lattice 中，稿件有摘要时，状态栏的字数统计会把正文和摘要并排显示，例如「正文 4,812 · 摘要 247」（英文界面为 Body 和 Abstract），因为期刊通常会限制摘要的长度。两个数字与总数出自同一个计数器，加起来正好等于总数；点击字数打开弹出框，总数下方多出一行，列出这两部分。\\begin{abstract}…\\end{abstract} 和部分文档类使用的 \\abstract{…} 都能识别，被注释掉的摘要不算在内。装有 TeXcount 时，位于 \\input 或 \\include 文件中的摘要也能找到；没有 TeXcount 时，估算只读取主文件，因此只有主文件里的摘要会被单独分出，而且估算现在会计入 \\abstract{…} 里的文字，以前这些字被漏掉了。没有摘要的文档、选中文字时以及较窄的状态栏，仍和以前一样只显示一个数字。（#1474）"
+      }
+    },
+    {
+      "title": {
+        "en": "Pause and resume Overleaf sync from the title bar",
+        "zh": "在标题栏暂停和恢复 Overleaf 同步"
+      },
+      "body": {
+        "en": "In the native Lattice, the menu on the title bar's Overleaf button (the arrow beside the cloud) now has Pause sync under the project's name. While sync is paused, the button keeps its menu and shows a crossed-out cloud; the menu says Sync paused and offers Resume sync instead, and a click on the cloud itself resumes too. Before, a paused project lost the menu altogether: the button fell back to the plain cloud of an unlinked project, which opened the project picker. Open in Overleaf now works while sync is paused. These run the same pause and resume as the status bar, the project menu and the command palette. (#1475)",
+        "zh": "在原生 Lattice 中，标题栏 Overleaf 按钮的菜单（云朵旁边的箭头）现在在项目名称下方提供「暂停同步」。同步暂停期间，按钮保留菜单，并显示一朵划掉的云；菜单显示「同步已暂停」，改为提供「恢复同步」，直接点击云朵本身也会恢复同步。以前，暂停的项目会整个失去这个菜单：按钮退回成未关联项目的普通云朵，点击后打开的是项目选择器。暂停期间，「在 Overleaf 中打开」现在也能使用。这些操作与状态栏、项目菜单和命令面板中的暂停、恢复是同一套。（#1475）"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "The Annotate pill stays solid under the pointer. In the native Lattice, pointing at the Annotate (批注) pill over a PDF selection laid a faint 5% wash where its background should be, so the page's text showed through it, and in a dark theme it turned near-white over the paper. It now darkens slightly and stays opaque, like the Tauri app's pill. (#1473)",
+      "zh": "「批注」按钮在指针下保持不透明。在原生 Lattice 中，指针移到 PDF 选区上方的「批注」按钮时，它的背景换成了一层 5% 的淡色，页面上的文字会透过它显示出来；在深色主题下，它还会在纸面上变成近乎白色。现在它只会略微加深，并保持不透明，与 Tauri 版的按钮一致。（#1473）"
+    },
+    {
+      "en": "A live language switch reaches text fields and embedded pages. In the native Lattice, after you change the interface language in Settings, the hint text in a text field now follows at once instead of keeping the old language until a restart: the PDF's find field, the Settings search, the terminal's find field and the other fields across the app. The pages Lattice embeds, such as the Git workspace's Changes and Pull requests tabs, also follow the switch; before, one first opened after a switch could stay in the launch language. (#1472)",
+      "zh": "实时切换语言后，文本框和内嵌页面都会跟着变。在原生 Lattice 中，在设置里切换界面语言后，文本框里的提示文字现在会立即换成新语言，不再一直保持旧语言直到重启：PDF 的查找框、设置搜索框、终端的查找框，以及应用里的其他文本框都是如此。Lattice 内嵌的页面，例如 Git 工作区的「更改」和「PR」标签页，也会跟着切换；以前，切换语言后首次打开的这类页面，可能停留在启动时的语言。（#1472）"
+    }
+  ]
+}
