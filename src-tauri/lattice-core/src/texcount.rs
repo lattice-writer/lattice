@@ -1,6 +1,7 @@
 use crate::{commands, latex, project};
+use regex::Regex;
 use serde::Serialize;
-use std::path::Path;
+use std::{io::Write as _, path::Path, process::Stdio, sync::LazyLock};
 
 pub fn count_project(root: &Path) -> Result<WordCount, String> {
     let manifest = project::read_manifest(root)?;
@@ -10,21 +11,181 @@ pub fn count_project(root: &Path) -> Result<WordCount, String> {
     if !absolute.is_file() {
         return Err(format!("Root document not found: {}", document.path));
     }
+    let content = std::fs::read_to_string(&absolute).unwrap_or_default();
     if commands::available("texcount") {
-        let output = commands::command("texcount")
-            .current_dir(root)
-            .args(["-inc", "-q", &document.path])
-            .output()
-            .ok()
-            .filter(|output| output.status.success());
-        if let Some(count) = output
-            .and_then(|output| parse_texcount_output(&String::from_utf8_lossy(&output.stdout)))
-        {
-            return Ok(count);
+        if let Some(count) = run_texcount(root, &document.path, None) {
+            // The body is TeXcount's count of the same document with its
+            // abstract cut out, so both numbers follow TeXcount's own rules
+            // (math, citations, %TC instructions) and add up to the total.
+            let body = without_abstract(&content, Some(root), 0)
+                .and_then(|body| run_texcount(root, &document.path, Some(&body)));
+            return Ok(with_abstract(count, body));
         }
     }
-    let content = std::fs::read_to_string(&absolute).unwrap_or_default();
-    Ok(estimate_from_latex(&content))
+    // The estimate reads only the root document, so only an abstract there
+    // is in its total to split off.
+    let body = without_abstract(&content, None, 0).map(|body| estimate_from_latex(&body));
+    Ok(with_abstract(estimate_from_latex(&content), body))
+}
+
+/// TeXcount on the root document, or on `stdin` in its place: run from the
+/// project root either way, so `-inc` finds the same included files.
+fn run_texcount(root: &Path, document: &str, stdin: Option<&str>) -> Option<WordCount> {
+    let mut command = commands::command("texcount");
+    command.current_dir(root).args(["-inc", "-q", stdin.map_or(document, |_| "-")]);
+    let output = match stdin {
+        None => command.output().ok()?,
+        Some(text) => {
+            let mut child = command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .ok()?;
+            let written = child.stdin.take()?.write_all(text.as_bytes());
+            let output = child.wait_with_output().ok()?;
+            written.ok()?;
+            output
+        }
+    };
+    output
+        .status
+        .success()
+        .then(|| parse_texcount_output(&String::from_utf8_lossy(&output.stdout)))
+        .flatten()
+}
+
+/// `count` with its abstract's share: what `body`, the same count of the
+/// document without its abstract, leaves out.
+fn with_abstract(count: WordCount, body: Option<WordCount>) -> WordCount {
+    let abstract_words = body.map(|body| count.total.saturating_sub(body.total));
+    WordCount { abstract_words, ..count }
+}
+
+static BEGIN_ABSTRACT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\begin\s*\{abstract\}").unwrap());
+static END_ABSTRACT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\end\s*\{abstract\}").unwrap());
+static ABSTRACT_COMMAND: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\abstract\s*\{").unwrap());
+static INCLUDE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\(?:input|include)\s*\{([^{}]+)\}").unwrap());
+static BEGIN_DOCUMENT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\\begin\s*\{document\}").unwrap());
+
+/// `source` with every abstract cut out (`\begin{abstract}…\end{abstract}`
+/// and the `\abstract{…}` some classes use), or `None` when it has none.
+/// Only the document body is searched, since the counters skip the preamble,
+/// and an abstract in a comment stays. With `root`, an `\input` or
+/// `\include` whose file holds the abstract is inlined in its place, as
+/// TeXcount's `-inc` would read it; every other include is left to `-inc`.
+fn without_abstract(source: &str, root: Option<&Path>, depth: usize) -> Option<String> {
+    let body_start = if depth == 0 {
+        BEGIN_DOCUMENT
+            .find_iter(source)
+            .find(|found| !in_comment(source, found.start()))
+            .map_or(0, |found| found.end())
+    } else {
+        0
+    };
+    let mut cuts: Vec<(usize, usize, String)> = Vec::new();
+    let live = |found: &regex::Match| !in_comment(source, found.start());
+    let mut from = body_start;
+    while let Some(begin) = BEGIN_ABSTRACT.find_at(source, from) {
+        from = begin.end();
+        if !live(&begin) {
+            continue;
+        }
+        let Some(end) = END_ABSTRACT
+            .find_iter(&source[from..])
+            .find(|end| !in_comment(source, from + end.start()))
+        else {
+            break;
+        };
+        from += end.end();
+        cuts.push((begin.start(), from, String::new()));
+    }
+    for found in ABSTRACT_COMMAND.find_iter(&source[body_start..]) {
+        let start = body_start + found.start();
+        if in_comment(source, start) || cuts.iter().any(|cut| (cut.0..cut.1).contains(&start)) {
+            continue;
+        }
+        if let Some(end) = closing_brace(source, body_start + found.end()) {
+            cuts.push((start, end, String::new()));
+        }
+    }
+    if let Some(root) = root.filter(|_| depth < 8) {
+        for found in INCLUDE.captures_iter(&source[body_start..]) {
+            let whole = found.get(0).unwrap();
+            let (start, end) = (body_start + whole.start(), body_start + whole.end());
+            if in_comment(source, start) || cuts.iter().any(|cut| (cut.0..cut.1).contains(&start)) {
+                continue;
+            }
+            let name = found[1].trim();
+            let child = project::safe_path(root, name)
+                .ok()
+                .filter(|path| path.is_file())
+                .or_else(|| project::safe_path(root, &format!("{name}.tex")).ok());
+            let Some(text) = child.and_then(|path| std::fs::read_to_string(path).ok()) else {
+                continue;
+            };
+            if let Some(inlined) = without_abstract(&text, Some(root), depth + 1) {
+                cuts.push((start, end, inlined));
+            }
+        }
+    }
+    if cuts.is_empty() {
+        return None;
+    }
+    cuts.sort_by_key(|cut| cut.0);
+    let mut out = String::with_capacity(source.len());
+    let mut at = 0;
+    for (start, end, replacement) in cuts {
+        out.push_str(&source[at..start]);
+        // A line break in its place, so no words join across the cut.
+        out.push_str(if replacement.is_empty() { "\n" } else { &replacement });
+        at = end;
+    }
+    out.push_str(&source[at..]);
+    Some(out)
+}
+
+/// Whether `at` sits after an unescaped `%` on its line.
+fn in_comment(source: &str, at: usize) -> bool {
+    let line = &source[source[..at].rfind('\n').map_or(0, |start| start + 1)..at];
+    let mut escaped = false;
+    for character in line.chars() {
+        match character {
+            '%' if !escaped => return true,
+            '\\' => escaped = !escaped,
+            _ => escaped = false,
+        }
+    }
+    false
+}
+
+/// The end of the group opened just before `from`, past its closing brace.
+fn closing_brace(source: &str, from: usize) -> Option<usize> {
+    let mut depth = 1;
+    let mut escaped = false;
+    for (offset, character) in source[from..].char_indices() {
+        match character {
+            '\\' => {
+                escaped = !escaped;
+                continue;
+            }
+            '{' if !escaped => depth += 1,
+            '}' if !escaped => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(from + offset + 1);
+                }
+            }
+            _ => {}
+        }
+        escaped = false;
+    }
+    None
 }
 
 fn parse_texcount_output(stdout: &str) -> Option<WordCount> {
@@ -47,7 +208,14 @@ fn parse_texcount_output(stdout: &str) -> Option<WordCount> {
         counts
     };
     let total = text.saturating_add(headers).saturating_add(captions);
-    Some(WordCount { text, headers, captions, total, source: "texcount".to_string() })
+    Some(WordCount {
+        text,
+        headers,
+        captions,
+        total,
+        abstract_words: None,
+        source: "texcount".to_string(),
+    })
 }
 
 fn labeled_count(line: &str, label: &str) -> Option<u32> {
@@ -82,7 +250,14 @@ fn estimate_from_latex(source: &str) -> WordCount {
         })
         .filter(|token| !token.is_empty())
         .count() as u32;
-    WordCount { text: words, headers: 0, captions: 0, total: words, source: "estimate".to_string() }
+    WordCount {
+        text: words,
+        headers: 0,
+        captions: 0,
+        total: words,
+        abstract_words: None,
+        source: "estimate".to_string(),
+    }
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -92,12 +267,116 @@ pub struct WordCount {
     pub headers: u32,
     pub captions: u32,
     pub total: u32,
+    /// The abstract's words, part of `total`, when the document has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub abstract_words: Option<u32>,
     pub source: String,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::TempDir;
+
+    const PAPER: &str = r#"\documentclass{article}
+\begin{document}
+\begin{abstract}
+We study $x^2$ effects \cite{foo} in one two three.
+\end{abstract}
+\section{Intro}
+Body text has five words.
+\end{document}
+"#;
+
+    /// The estimate's split of `source`, as `count_project` makes it
+    /// without TeXcount.
+    fn estimated(source: &str) -> WordCount {
+        let body = without_abstract(source, None, 0).map(|body| estimate_from_latex(&body));
+        with_abstract(estimate_from_latex(source), body)
+    }
+
+    #[test]
+    fn an_abstract_environment_is_counted_apart_from_the_body() {
+        let count = estimated(PAPER);
+        // The estimate keeps the math's letters and drops \cite with its key:
+        // "We study x 2 effects in one two three".
+        assert_eq!(count.abstract_words, Some(9));
+        let body = estimate_from_latex(&PAPER.replace(
+            "\\begin{abstract}\nWe study $x^2$ effects \\cite{foo} in one two three.\n\\end{abstract}\n",
+            "",
+        ));
+        assert_eq!(count.total - 9, body.total);
+    }
+
+    #[test]
+    fn a_document_without_an_abstract_keeps_one_total() {
+        let source = PAPER.replace("abstract", "quote");
+        assert_eq!(without_abstract(&source, None, 0), None);
+        assert_eq!(estimated(&source).abstract_words, None);
+    }
+
+    #[test]
+    fn a_commented_abstract_is_ignored() {
+        let source = "\\begin{document}\n% \\begin{abstract}\nOld words.\n%\\end{abstract}\nPlain body text.\n\\end{document}\n";
+        assert_eq!(without_abstract(source, None, 0), None);
+        // An escaped percent is no comment.
+        let escaped = "\\begin{document}\n50\\% \\begin{abstract}Four words.\\end{abstract}\n\\end{document}\n";
+        assert!(without_abstract(escaped, None, 0).is_some());
+        // A commented \begin before the real one doesn't swallow it.
+        let both =
+            PAPER.replace("\\begin{document}\n", "\\begin{document}\n% \\begin{abstract} draft\n");
+        assert_eq!(estimated(&both).abstract_words, Some(9));
+    }
+
+    #[test]
+    fn the_abstract_command_some_classes_use_counts_as_the_abstract() {
+        let source = "\\begin{document}\n\\abstract{Short {\\em nested} abstract here.}\nBody of two.\n\\end{document}\n";
+        let stripped = without_abstract(source, None, 0).unwrap();
+        assert!(!stripped.contains("Short") && stripped.contains("Body of two."));
+        // The preamble is not counted, so an abstract there is left alone.
+        assert_eq!(
+            without_abstract("\\abstract{Pre}\n\\begin{document}\nText\n\\end{document}", None, 0),
+            None
+        );
+    }
+
+    #[test]
+    fn an_abstract_in_an_included_file_is_inlined_without_it() {
+        let root = TempDir::new("texcount-abstract-include");
+        root.write(
+            "front/abstract.tex",
+            "\\begin{abstract}\nIncluded abstract words.\n\\end{abstract}\nAfter it.\n",
+        );
+        root.write("intro.tex", "Intro words.\n");
+        let main = "\\begin{document}\n\\input{front/abstract}\n\\include{intro}\n% \\input{front/abstract}\n\\end{document}\n";
+        let body = without_abstract(main, Some(&root), 0).unwrap();
+        assert_eq!(
+            body,
+            "\\begin{document}\n\n\nAfter it.\n\n\\include{intro}\n% \\input{front/abstract}\n\\end{document}\n"
+        );
+        // Without the root, as the estimate reads, includes stay closed.
+        assert_eq!(without_abstract(main, None, 0), None);
+    }
+
+    /// TeXcount's own split, where it is installed: math and the citation
+    /// are not words to it, and the abstract's heading goes with the abstract.
+    #[test]
+    fn texcount_splits_the_abstract_by_its_own_rules() {
+        if !commands::available("texcount") {
+            return;
+        }
+        let root = TempDir::new("texcount-abstract-project");
+        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+        root.write(
+            "main.tex",
+            PAPER.replace("\\section{Intro}", "\\section{Intro}\n\\input{more}"),
+        );
+        root.write("more.tex", "Three more words.\n");
+        let count = count_project(&root).unwrap();
+        assert_eq!(count.source, "texcount");
+        assert_eq!(count.abstract_words, Some(8));
+        assert_eq!(count.total, 17);
+    }
 
     #[test]
     fn parses_verbose_texcount_output() {

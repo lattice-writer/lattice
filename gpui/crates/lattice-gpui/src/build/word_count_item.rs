@@ -69,6 +69,7 @@ fn details(labels: &WordCountLabels, cx: &App) -> AnyElement {
         .manuscript_note
         .map(str::to_string)
         .into_iter()
+        .chain(labels.manuscript_split.clone())
         .chain(labels.manuscript_breakdown.clone())
         .collect();
     let mut rows = vec![
@@ -109,27 +110,33 @@ fn details(labels: &WordCountLabels, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// The footer's item: "Manuscript 120,400 words", and its popover.
-/// `scoped`: the scope's name shows (a narrow bar leaves the count alone).
+/// The footer's item: "Manuscript 120,400 words", or with an abstract
+/// "Body 120,153 · Abstract 247", and its popover. `scoped`: the scope's
+/// name shows (a narrow bar leaves the total alone).
 pub fn item(labels: WordCountLabels, scoped: bool, cx: &App) -> AnyElement {
     let palette = cx.palette().clone();
-    let count: SharedString = labels.count.clone().into();
-    let trigger = StatusItem::new("word-count").parity("status/words");
-    let trigger = if scoped {
-        trigger.label(labels.scope)
-    } else {
-        trigger
+    let value = |slot: usize, text: SharedString| {
+        div()
+            // The scope's trailing no-break space and its 4px margin.
+            .when(scoped, |count| count.ml(px(7.)))
+            .text_color(palette.text)
+            .children(parity::text_probe("status/words", slot, text.clone()))
+            .child(text)
     };
-    let trigger = trigger
-        .child(
-            div()
-                // The scope's trailing no-break space and its 4px margin.
-                .when(scoped, |count| count.ml(px(7.)))
-                .text_color(palette.text)
-                .children(parity::text_probe("status/words", 1, count.clone()))
-                .child(count),
-        )
-        .on_click(|_, _, _| {});
+    let trigger = StatusItem::new("word-count").parity("status/words");
+    let trigger = match labels.split.clone().filter(|_| scoped) {
+        Some((body, abstract_words)) => trigger
+            .label(t!("Body"))
+            .child(value(1, body.into()))
+            .label("·")
+            .label(t!("Abstract"))
+            .child(value(4, abstract_words.into())),
+        None if scoped => trigger
+            .label(labels.scope)
+            .child(value(1, labels.count.clone().into())),
+        None => trigger.child(value(1, labels.count.clone().into())),
+    };
+    let trigger = trigger.on_click(|_, _, _| {});
     Popover::new("word-count-popover")
         .anchor(Anchor::BottomRight)
         .offset(px(6.))

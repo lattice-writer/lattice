@@ -10,6 +10,14 @@ msgstr "1 分钟前"
 msgid "A Typst file builds with Build."
 msgstr "Typst 文件请用「编译」编译。"
 
+#: lattice-gpui/src/build/word_count_item.rs
+msgid "Body"
+msgstr "正文"
+
+#: lattice-gpui/src/build/word_count.rs
+msgid "Body {body}, abstract {abstract_words}"
+msgstr "其中正文 {body}，摘要 {abstract_words}"
+
 #: lattice-gpui/src/editor_panel/strip.rs
 #: lattice-gpui/src/shell/build/current.rs
 #: lattice-gpui/src/shell/commands.rs

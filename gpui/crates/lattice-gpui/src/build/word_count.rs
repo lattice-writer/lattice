@@ -6,6 +6,11 @@
 //! on the root document and what it includes, or an estimate without
 //! TeXcount), refreshed when the project opens and after each save; the file
 //! and selection counts follow the buffer.
+//!
+//! A manuscript with an abstract shows its body and abstract apart
+//! ("Body 4,812 · Abstract 247"), as journals cap the abstract's length; the
+//! popover adds the split under the total. lattice-core makes both with the
+//! same counter, so they add up to the total. The Tauri app has no split.
 
 use std::{path::PathBuf, sync::LazyLock};
 
@@ -83,6 +88,11 @@ pub struct WordCountLabels {
     pub manuscript: Option<String>,
     pub manuscript_note: Option<&'static str>,
     pub manuscript_breakdown: Option<String>,
+    /// The footer's body and abstract counts, in place of `count`, while the
+    /// manuscript, with an abstract, is the scope.
+    pub split: Option<(String, String)>,
+    /// The popover's note on the total: its body and abstract.
+    pub manuscript_split: Option<String>,
     pub file: String,
     pub file_note: String,
     pub selection: Option<String>,
@@ -107,6 +117,18 @@ pub fn labels(
             words(count)
         }
     };
+    let manuscript_number = |count: u32| {
+        let count = format_count(count as usize);
+        if estimated {
+            format!("≈{count}")
+        } else {
+            count
+        }
+    };
+    let split = manuscript.and_then(|count| {
+        let abstract_words = count.abstract_words?;
+        Some((count.total.saturating_sub(abstract_words), abstract_words))
+    });
     let (scope, count) = if !selected.is_empty() {
         (t!("Selection"), words(selection.words))
     } else if let Some(manuscript) = manuscript {
@@ -131,6 +153,18 @@ pub fn labels(
                 text = format_count(count.text as usize),
                 headers = format_count(count.headers as usize),
                 captions = format_count(count.captions as usize)
+            ))
+        }),
+        split: split
+            .filter(|_| selected.is_empty())
+            .map(|(body, abstract_words)| {
+                (manuscript_number(body), manuscript_number(abstract_words))
+            }),
+        manuscript_split: split.map(|(body, abstract_words)| {
+            space_mixed_script(&t!(
+                "Body {body}, abstract {abstract_words}",
+                body = manuscript_number(body),
+                abstract_words = manuscript_number(abstract_words)
             ))
         }),
         file: words(file_words),
@@ -229,6 +263,7 @@ mod tests {
             headers: 2,
             captions: 1,
             total,
+            abstract_words: None,
             source: source.into(),
         }
     }
@@ -267,6 +302,42 @@ mod tests {
             ("Selection", "3 words")
         );
         assert_eq!(selection.selection_note, "13 characters, 2 lines");
+    }
+
+    #[test]
+    fn a_manuscript_with_an_abstract_shows_body_and_abstract_apart() {
+        let manuscript = WordCount {
+            abstract_words: Some(247),
+            ..counted(5_059, "texcount")
+        };
+        let shown = labels(Some(&manuscript), 2, 7, "");
+        assert_eq!(shown.scope, "Manuscript");
+        assert_eq!(shown.split, Some(("4,812".to_string(), "247".to_string())));
+        assert_eq!(shown.manuscript.as_deref(), Some("5,059 words"));
+        assert_eq!(
+            shown.manuscript_split.as_deref(),
+            Some("Body 4,812, abstract 247")
+        );
+        // A selection is the scope then, counted whole.
+        let selection = labels(Some(&manuscript), 2, 7, "one two");
+        assert_eq!(
+            (selection.scope, selection.count.as_str(), selection.split),
+            ("Selection", "2 words", None)
+        );
+        assert!(selection.manuscript_split.is_some());
+        // Without an abstract, one total as before.
+        let plain = labels(Some(&counted(5_059, "texcount")), 2, 7, "");
+        assert_eq!((plain.split, plain.manuscript_split), (None, None));
+        assert_eq!(plain.count, "5,059 words");
+        // An estimate's split reads as one too.
+        let estimate = WordCount {
+            abstract_words: Some(40),
+            ..counted(100, "estimate")
+        };
+        assert_eq!(
+            labels(Some(&estimate), 0, 0, "").split,
+            Some(("≈60".to_string(), "≈40".to_string()))
+        );
     }
 
     #[test]
