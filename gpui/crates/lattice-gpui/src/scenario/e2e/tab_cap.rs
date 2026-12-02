@@ -210,7 +210,13 @@ impl Run {
             "ctrl-shift-t"
         };
         self.dispatch_keys(cx, keys)?;
-        self.pause(cx, Duration::from_millis(400)).await;
+        // The tab comes back on the key's event, a frame or two later.
+        self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+            shell.read(cx).tab_state("tab-cap/cap-b.md", cx).is_some()
+        })
+        .await;
+        self.pause(cx, Duration::from_millis(200)).await;
+        self.frame_after_input(cx).await?;
         let restored = self.cap_state(cx, &editors, &pinned);
         steps.check(
             "undo-close opens the tab the cap closed again",

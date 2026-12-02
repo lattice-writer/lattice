@@ -139,6 +139,13 @@ impl Run {
 
         // Settings › Agent › MCP host: the switch flips where it is drawn,
         // after its question, and the session's socket follows it.
+        // The switch's step needs a host that is off to turn on, whatever ran
+        // before this module.
+        cx.update(|cx| {
+            if settings::get(cx).mcp_host {
+                crate::shell::mcp_host::set_enabled(false, cx);
+            }
+        });
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.open_settings(Some(SettingsTab::McpHost), window, cx)
