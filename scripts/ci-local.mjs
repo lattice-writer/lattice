@@ -233,8 +233,8 @@ function mainBaselineStage(mergeBase, verdict = null) {
   // budget), so it writes its record and the worktree comes off before this kills it.
   const timeout = (45 + 90 + 5) * 60_000 + CHUNKS_BUDGET_MS;
   // That worktree is a checkout of its own, already in the shared build dir:
-  // under this checkout's LATTICE_BUILD_ROOT its gpui/target would link to
-  // this checkout's gpui-target and swap main's binary in for the branch's.
+  // under this checkout's LATTICE_BUILD_ROOT its gate would write its logs
+  // and verdicts over this checkout's (scripts/lib/build-root.mjs).
   const env = { LATTICE_BUILD_ROOT: "" };
   if (!verdict) {
     return {

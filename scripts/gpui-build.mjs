@@ -58,10 +58,6 @@
  * only a stub for the bundled Synara runtime (docs/synara-runtime.md), which
  * this creates in the shared tree.
  *
- * With LATTICE_BUILD_ROOT set, this checkout's gpui/target is a link into it,
- * so the copied-back binaries stay off the checkout's disk
- * (scripts/lib/build-root.mjs).
- *
  * The shared tree is `$LATTICE_GPUI_BUILD_DIR/lattice` (default
  * ~/Library/Caches/lattice-gpui-build on macOS, ~/.cache/lattice-gpui-build
  * elsewhere). It is a cache: delete the directory to start over.
@@ -79,7 +75,6 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, renameSync, writeFileSy
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { linkGpuiTarget } from "./lib/build-root.mjs";
 import { acquireGpuiLock, releaseGpuiLock } from "./lib/gpui-lock.mjs";
 import { mirrorTree } from "./lib/mirror-tree.mjs";
 import { testTimeoutSeconds, watchTestOutput } from "./lib/test-timeout.mjs";
@@ -234,11 +229,6 @@ async function main() {
 
     if ((cargoArgs[0] === "build" || cargoArgs[0] === "b") && !elsewhere) {
       const profile = profileDir(cargoArgs);
-      // Under LATTICE_BUILD_ROOT, gpui/target is a link to the root's
-      // gpui-target, so the copies land there; a link left from such a run
-      // gets its directory back (scripts/lib/build-root.mjs).
-      const note = linkGpuiTarget(repo);
-      if (note) console.log(`gpui-build: ${note}`);
       // The app, the MCP host's stdio bridge beside it (a second bin of the
       // same package, crates/lattice-gpui/src/bin/lattice-mcp-bridge.rs), and
       // the Typst helper

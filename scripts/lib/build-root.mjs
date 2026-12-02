@@ -3,26 +3,25 @@
  * is set, else in the checkout as before (docs/agent-validation.md).
  *
  * The crew's Mac mini runs many worktrees on an internal disk that release CI
- * needs 20 GB free on, and one `pnpm ci:local` there left about 4 GB behind
- * in the worktree (`.tmp/windows-target`, the copied-back GPUI binaries) and
- * more in the session's TMPDIR (each scripted GPUI run's scratch). With the
- * root on an external disk, all of that lands there instead:
+ * needs 20 GB free on, and one `pnpm ci:local` there left 3.3 GB of
+ * `.tmp/windows-target` behind in the worktree, and 47 MB more in the
+ * session's TMPDIR for every scripted GPUI run. With the root on an external
+ * disk, those land there instead:
  *
  *   <root>/windows-target  cargo-xwin's build tree (scripts/windows-clippy.mjs),
  *                          unless LATTICE_WINDOWS_TARGET_DIR names another;
  *                          never the macOS build's, which Cargo would rebuild
  *                          from scratch on every switch of target
- *   <root>/gpui-target     what gpui/target links to, so the binaries
- *                          scripts/gpui-build.mjs copies back (and a plain
- *                          cargo build in gpui/) stay off the checkout's disk
  *   <root>/tmp             logs and verdicts (.tmp/ otherwise), and the TMPDIR
  *                          `pnpm ci:local` gives its stages
  *
- * One root per checkout: two checkouts sharing one would share gpui-target and
- * run each other's binaries. The machine-wide shared build tree is not under
- * it; it stays at LATTICE_GPUI_BUILD_DIR (scripts/gpui-build.mjs).
+ * gpui/target stays in the checkout: the app finds the checkout's island
+ * pages, PDFium and runtimes from its own binary's real path
+ * (gpui/crates/lattice-gpui/src/structured/resources.rs), so a binary linked
+ * in from elsewhere runs without them. The machine-wide shared build tree is
+ * not under the root either; it stays at LATTICE_GPUI_BUILD_DIR
+ * (scripts/gpui-build.mjs).
  */
-import { existsSync, lstatSync, mkdirSync, readlinkSync, symlinkSync } from "node:fs";
 import path from "node:path";
 
 // Absolute only: every stage runs from its own cwd, so a relative one would
@@ -38,35 +37,5 @@ export function outputPaths(repo, env = process.env) {
     root,
     tmp: root ? path.join(root, "tmp") : path.join(repo, ".tmp"),
     windowsTarget: env.LATTICE_WINDOWS_TARGET_DIR ? absolute("LATTICE_WINDOWS_TARGET_DIR", env.LATTICE_WINDOWS_TARGET_DIR) : root ? path.join(root, "windows-target") : path.join(repo, ".tmp", "windows-target"),
-    gpuiTarget: root ? path.join(root, "gpui-target") : path.join(repo, "gpui", "target"),
   };
-}
-
-/**
- * Points this checkout's gpui/target at `<root>/gpui-target` when a root is
- * set and gpui/target is not there yet. A link already there, from a run with
- * a root, gets its directory back when the root was cleaned away, with or
- * without the variable now, so copying into it never fails. A real
- * gpui/target is left alone (it may hold a build someone wants); the returned
- * note says to delete it to move it.
- */
-export function linkGpuiTarget(repo, env = process.env) {
-  const { root, gpuiTarget } = outputPaths(repo, env);
-  const link = path.join(repo, "gpui", "target");
-  let stat = null;
-  try {
-    stat = lstatSync(link);
-  } catch {
-    // Not there yet.
-  }
-  if (!root && !stat?.isSymbolicLink()) return null;
-  if (stat && !stat.isSymbolicLink()) return `${link} is a directory, so it stays on this disk; delete it to move it under ${gpuiTarget}`;
-  if (stat) {
-    const target = path.resolve(path.dirname(link), readlinkSync(link));
-    if (!existsSync(target)) mkdirSync(target, { recursive: true });
-    return null;
-  }
-  mkdirSync(gpuiTarget, { recursive: true });
-  symlinkSync(gpuiTarget, link);
-  return null;
 }

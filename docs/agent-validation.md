@@ -92,17 +92,16 @@ The pipeline's test and lint commands start with `node scripts/run-worktree-carg
 One `CARGO_TARGET_DIR` shared by every checkout is not the fix: Cargo judges freshness by mtime and names path crates relative to the workspace root, so a worktree checked out before another's build silently reuses that build's artifacts and tests the other worktree's code.
 
 `LATTICE_BUILD_ROOT` moves a checkout's own build outputs off its disk (`scripts/lib/build-root.mjs`); unset, every path stays where it was.
-Set it to an absolute path of this checkout's own, for example `LATTICE_BUILD_ROOT=/Volumes/LatticeBuild/targets/<thread code>` on the crew's Mac mini, and `pnpm ci:local`, `pnpm gate:changed`, `scripts/gpui-build.mjs`, `scripts/windows-clippy.mjs` and `scripts/gpui-e2e-light.mjs` write under it:
+Set it to an absolute path of this checkout's own, for example `LATTICE_BUILD_ROOT=/Volumes/LatticeBuild/targets/<thread code>` on the crew's Mac mini, and `pnpm ci:local`, `pnpm gate:changed`, `scripts/windows-clippy.mjs` and `scripts/gpui-e2e-light.mjs` write under it:
 
 | Under the root | Without it | What |
 | --- | --- | --- |
 | `windows-target/` | `.tmp/windows-target` | cargo-xwin's Windows build tree, about 4 GB; `LATTICE_WINDOWS_TARGET_DIR` still wins. It is never the macOS build's target dir. |
-| `gpui-target/` | `gpui/target` | `gpui/target` becomes a link to it on the first `scripts/gpui-build.mjs` build, so the copied-back binaries (about 250 MB) and any plain `cargo build` in `gpui/` land there. A real `gpui/target` is left alone; delete it to move it. |
 | `tmp/` | `.tmp/` | The gate's stage logs (`gate-changed/`), the e2e verdicts, and the `TMPDIR` `pnpm ci:local` gives every stage: each scripted GPUI run's `lattice-scenario-<pid>` folder (about 47 MB, never removed), the e2e scratch, test fixtures and Node's compile cache. |
 
 The machine-wide shared build tree and the main baseline stay at `LATTICE_GPUI_BUILD_DIR` (on the Mac mini, `~/Library/Caches/lattice-gpui-build` already links to the external disk), and the locks stay in `/tmp`.
-Use one root per checkout: two checkouts on one root would run each other's binaries from `gpui-target`. For that reason `ci:local` clears the variable for the main-baseline worktree it records in.
-Delete the root when the checkout is done; a link left in `gpui/target` gets its directory back on the next `scripts/gpui-build.mjs` build, with the variable set or not. `rm -rf gpui/target` removes only that link, not the build under the root.
+The copied-back `gpui/target/<profile>/lattice-gpui` (about 250 MB) stays in the checkout: the app finds the checkout's island pages, PDFium and runtimes from its binary's real path, so a binary linked in from elsewhere runs without them (the Agent, Visual and Markdown islands fail to load).
+Use one root per checkout, so gates don't write over each other's logs and verdicts; `ci:local` clears the variable for the main-baseline worktree it records in. Delete the root when the checkout is done.
 
 A `cargo test` through `scripts/gpui-build.mjs` fails as soon as one test runs past a per-test limit (300 s, or `LATTICE_GPUI_TEST_TIMEOUT_SECONDS`), naming the test, instead of holding the build lock while it loops; the limit counts from libtest's "has been running for over 60 seconds" line, so it is never under a minute.
 The build lock (`scripts/lib/gpui-lock.mjs`) prints a timestamped line on acquire and release, and a waiter prints its waiting line every minute with the holder and how long it has held.
