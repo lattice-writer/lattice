@@ -751,6 +751,7 @@ impl PdfView {
     }
 
     /// Annotate's fill at rest and under the pointer, for a scenario.
+    #[cfg(all(target_os = "macos", feature = "offscreen-shots"))]
     pub fn annotate_offer_fills(&self, cx: &App) -> (gpui::Hsla, gpui::Hsla) {
         offer_fills(cx.palette())
     }

@@ -221,6 +221,7 @@ impl Run {
         let away = gpui::point(center.x, center.y + gpui::px(120.));
         let mut looks = Vec::new();
         let mut opaque = true;
+        let was = cx.update(|cx| LatticeTheme::appearance(cx));
         for (appearance, look) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
             cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
             for (hovered, pointer) in [(false, away), (true, center)] {
@@ -229,12 +230,19 @@ impl Run {
                 let (rest, hover) = cx.update(|cx| view.read(cx).annotate_offer_fills(cx));
                 let want = gpui::Rgba::from(if hovered { hover } else { rest });
                 let want = [want.r, want.g, want.b].map(|c| (c * 255.).round() as i32);
-                let (image, scale) = self.with_window(cx, |_, window, cx| {
+                let drawn = self.with_window(cx, |_, window, cx| {
                     window.refresh();
                     let _ = window.draw(cx);
                     (window.render_to_image(), window.scale_factor())
-                })?;
-                let image = image?;
+                });
+                let (image, scale) = match drawn {
+                    Ok((Ok(image), scale)) => (image, scale),
+                    Ok((Err(error), _)) | Err(error) => {
+                        opaque = false;
+                        looks.push(json!({ "look": look, "hovered": hovered, "error": format!("{error:#}") }));
+                        continue;
+                    }
+                };
                 let mut worst = 0;
                 let mut seen = Vec::new();
                 for dy in -5..=5 {
@@ -265,9 +273,15 @@ impl Run {
                 }));
             }
         }
-        cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
+        cx.update(|cx| LatticeTheme::set_appearance(was, cx));
+        // The click that follows lands only on an offer a frame has drawn.
+        self.next_frame(cx).await;
         let still = cx.update(|cx| view.read(cx).offer_shown());
-        steps.check(STEP, opaque && still, json!({ "looks": looks, "offered": still }));
+        steps.check(
+            STEP,
+            opaque && still,
+            json!({ "looks": looks, "offered": still }),
+        );
         Ok(())
     }
 
