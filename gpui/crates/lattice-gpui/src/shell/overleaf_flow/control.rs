@@ -1,14 +1,19 @@
 //! The titlebar's Overleaf control (`canvas-toolbar.tsx`) is the app's:
 //! unlinked, a cloud that opens the picker; linked, a split button on the
 //! accent wash, its left half syncing (Review changes in manual mode) and
-//! its chevron opening a menu with the project's name, Open in Overleaf and
-//! Open another Overleaf project. A dot on its corner says where the link
-//! stands: green while syncing, editing live or with the channel up, a
+//! its chevron opening a menu with the project's name, Pause sync, Open in
+//! Overleaf and Open another Overleaf project. A dot on its corner says
+//! where the link stands: green while syncing, editing live or with the channel up, a
 //! still amber while a 429's cool-down holds live mode's syncs, an accent
 //! dot for work waiting on Overleaf in manual mode, a breathing amber while
 //! the channel joins, and red when it failed
 //! (syncing carries on; the tooltip says why). Its icon fades up into place
 //! when it changes between linked and syncing (`StateSwap`).
+//!
+//! A paused link keeps the split button, on a crossed-out cloud whose left
+//! half resumes, and its menu says the sync is paused and offers Resume
+//! sync where a running one offers Pause sync: the same shell commands the
+//! status bar, the project menu and the palette run (#1309).
 
 use std::time::Duration;
 
@@ -46,7 +51,9 @@ impl Shell {
         let bridge = self.overleaf.read(cx);
         let channel = bridge.channel();
         let detail = bridge.channel_detail();
-        if bridge.link().is_none() {
+        if bridge.paused() {
+            t!("Overleaf sync paused").into()
+        } else if bridge.link().is_none() {
             t!("Open a project from Overleaf").into()
         } else if bridge.syncing() {
             t!("Syncing with Overleaf…").into()
@@ -117,9 +124,10 @@ impl Shell {
         let label = self.overleaf_sync_label(cx);
         let bridge = self.overleaf.read(cx);
         let palette = cx.palette().clone();
+        let paused = bridge.paused();
         let linked = bridge.link().is_some();
         let syncing = bridge.syncing();
-        let project_name = bridge.link().map(|link| link.project_name.clone());
+        let project_name = bridge.any_link().map(|link| link.project_name.clone());
         let dot = |color: gpui::Hsla| {
             div()
                 .absolute()
@@ -202,18 +210,22 @@ impl Shell {
         let radius = px(6.);
         let mut primary = IconButton::new(
             "overleaf",
-            if linked {
+            if paused {
+                Icon::CLOUD_OFF
+            } else if linked {
                 Icon::CLOUD_UPLOAD
             } else {
                 Icon::CLOUD
             },
         )
         .surface(Surface::Titlebar)
-        .on(linked)
+        .on(linked || paused)
         .disabled(syncing)
         .tooltip(label)
         .on_click(cx.listener(move |shell, _, window, cx| {
-            if linked {
+            if paused {
+                shell.resume_overleaf_sync(cx)
+            } else if linked {
                 shell.sync_overleaf(window, cx)
             } else {
                 shell.open_overleaf_picker(window, cx)
@@ -224,6 +236,8 @@ impl Shell {
         }
         let key = if syncing {
             "syncing"
+        } else if paused {
+            "paused"
         } else if linked {
             "linked"
         } else {
@@ -273,7 +287,7 @@ impl Shell {
         if let Some(badge) = badge {
             primary = primary.badge(badge);
         }
-        if !linked {
+        if !linked && !paused {
             return Some(primary.into_any_element());
         }
         let primary = primary.corners(Corners {
@@ -296,25 +310,48 @@ impl Shell {
             })
             .tooltip(t!("Overleaf project actions"));
         let menu = MenuPopover::new("overleaf-menu-popover", button, move |menu, _, _| {
-            let (open, another) = (shell.clone(), shell.clone());
+            let (open, another, sync) = (shell.clone(), shell.clone(), shell.clone());
             let mut menu = menu.min_w(px(256.));
             if let Some(name) = project_name.clone() {
-                menu = menu.label(name).separator();
+                menu = menu.label(name);
             }
-            menu.item(
-                MenuAction::new(t!("Open in Overleaf"), move |_, cx| {
-                    open.update(cx, |shell, cx| shell.open_on_overleaf(cx)).ok();
-                })
-                .icon(Icon::EXTERNAL_LINK),
-            )
-            .item(
-                MenuAction::new(t!("Open another Overleaf project"), move |window, cx| {
-                    another
-                        .update(cx, |shell, cx| shell.open_overleaf_picker(window, cx))
+            if paused {
+                menu = menu.label(t!("Sync paused"));
+            }
+            let (row, icon) = if paused {
+                (t!("Resume sync"), Icon::CLOUD)
+            } else {
+                (t!("Pause sync"), Icon::CLOUD_OFF)
+            };
+            menu.separator()
+                .item(
+                    MenuAction::new(row, move |_, cx| {
+                        sync.update(cx, |shell, cx| {
+                            if paused {
+                                shell.resume_overleaf_sync(cx)
+                            } else {
+                                shell.pause_overleaf_sync(cx)
+                            }
+                        })
                         .ok();
-                })
-                .icon(Icon::CLOUD),
-            )
+                    })
+                    .icon(icon),
+                )
+                .separator()
+                .item(
+                    MenuAction::new(t!("Open in Overleaf"), move |_, cx| {
+                        open.update(cx, |shell, cx| shell.open_on_overleaf(cx)).ok();
+                    })
+                    .icon(Icon::EXTERNAL_LINK),
+                )
+                .item(
+                    MenuAction::new(t!("Open another Overleaf project"), move |window, cx| {
+                        another
+                            .update(cx, |shell, cx| shell.open_overleaf_picker(window, cx))
+                            .ok();
+                    })
+                    .icon(Icon::CLOUD),
+                )
         });
         Some(
             div()
@@ -322,7 +359,12 @@ impl Shell {
                 .flex_none()
                 .items_center()
                 .child(primary)
-                .child(menu)
+                .child(
+                    div()
+                        .relative()
+                        .child(menu)
+                        .children(lattice_ui::parity::probe("overleaf/menu")),
+                )
                 .into_any_element(),
         )
     }

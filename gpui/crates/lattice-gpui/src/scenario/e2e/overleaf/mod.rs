@@ -16,7 +16,9 @@
 //!   and applies it;
 //! - pausing sync holds each side's edits, and resuming merges them; in
 //!   manual mode, resuming from Settings › Overleaf closes Settings and
-//!   leaves Review changes in front (`pause_resume`);
+//!   leaves Review changes in front (`pause_resume`); the titlebar's
+//!   Overleaf menu pauses and resumes too, and the status bar and palette
+//!   agree with it (`menu_pause`);
 //! - a sync Overleaf rate-limits is owed quietly and goes up after the
 //!   cool-down (`rate_limit`);
 //! - Settings › Overleaf says who is signed in and which project syncs;
@@ -35,6 +37,7 @@ mod margin_end;
 mod margin_visual;
 mod margin_walk;
 mod markdown_review;
+mod menu_pause;
 mod network_return;
 mod path_change;
 mod pause_resume;
@@ -502,6 +505,7 @@ impl Run {
         linked
             .overleaf_resume_from_settings(cx, steps, &mock)
             .await?;
+        linked.overleaf_menu_pause(cx, steps).await?;
         linked.overleaf_rate_limit(cx, steps, &mock).await?;
 
         // Settings › Overleaf.

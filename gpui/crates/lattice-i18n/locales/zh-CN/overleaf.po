@@ -71,6 +71,10 @@ msgstr "Overleaf 仍在处理上一项更改，请稍后再试。"
 msgid "Pause Overleaf sync"
 msgstr "暂停 Overleaf 同步"
 
+#: lattice-gpui/src/shell/overleaf_flow/control.rs
+msgid "Pause sync"
+msgstr "暂停同步"
+
 #: lattice-gpui/src/history/overleaf_rows.rs
 msgid "Remove the \"{comment}\" label"
 msgstr "移除“{comment}”标签"
@@ -91,6 +95,10 @@ msgstr "要在 Overleaf 上将整个项目恢复到此版本吗？"
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "Resume Overleaf sync"
 msgstr "恢复 Overleaf 同步"
+
+#: lattice-gpui/src/shell/overleaf_flow/control.rs
+msgid "Resume sync"
+msgstr "恢复同步"
 
 #: lattice-gpui/src/editor_status/save_state.rs
 msgid "Saved, sync paused"

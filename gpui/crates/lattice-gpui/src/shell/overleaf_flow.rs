@@ -487,7 +487,8 @@ impl Shell {
     }
 
     pub(crate) fn open_on_overleaf(&mut self, cx: &mut Context<Self>) {
-        if let Some(link) = self.overleaf.read(cx).link().cloned() {
+        // A paused link still names its project there.
+        if let Some(link) = self.overleaf.read(cx).any_link().cloned() {
             crate::overleaf::bridge::open_on_overleaf(&link, cx);
         }
     }

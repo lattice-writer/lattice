@@ -321,6 +321,12 @@ impl OverleafBridge {
         self.link.is_some()
     }
 
+    /// The project's link even while paused or signed out, for what names
+    /// the project or opens it on Overleaf rather than syncing it.
+    pub fn any_link(&self) -> Option<&OverleafLink> {
+        self.link.as_ref().map(|link| &link.link)
+    }
+
     pub fn syncing(&self) -> bool {
         self.syncing
     }
