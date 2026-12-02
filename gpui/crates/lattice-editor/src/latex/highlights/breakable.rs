@@ -11,11 +11,15 @@ use crate::text_edit::Replace;
 /// and takes `\ref`, `\cite`, math and font commands as they are (soul's
 /// `\hl` fails on `\ref` and `\cite`; lua-ul needs LuaLaTeX). Under xeCJK,
 /// xeCJKfntef lets ulem break between CJK characters too, which have no
-/// spaces for it to break at. `normalem` keeps `\emph` italic.
+/// spaces for it to break at. `normalem` keeps `\emph` italic; it is
+/// passed rather than given, so ulem loaded already without it (by the
+/// class, a style or an `\input` preamble) is no option clash. ulem's
+/// commands are fragile and a `\colorbox` is not, so `\latticehl` is made
+/// robust, to survive a `\section` or `\caption` written to the `.toc`.
 const XCOLOR_LINE: &str = "\\usepackage{xcolor}";
-const ULEM_LINE: &str = "\\usepackage[normalem]{ulem}";
+const ULEM_LINE: &str = "\\PassOptionsToPackage{normalem}{ulem}\\usepackage{ulem}";
 const CJK_LINE: &str = "\\ifdefined\\xeCJKsetup\\usepackage{xeCJKfntef}\\fi";
-const DEFINITION_LINE: &str = "\\providecommand\\latticehl[2]{\\bgroup\\markoverwith{\\textcolor[HTML]{#1}{\\rule[-.6ex]{2pt}{2.6ex}}}\\ULon{#2}}";
+const DEFINITION_LINE: &str = "\\ifdefined\\latticehl\\else\\DeclareRobustCommand\\latticehl[2]{\\bgroup\\markoverwith{\\textcolor[HTML]{#1}{\\rule[-.6ex]{2pt}{2.6ex}}}\\ULon{#2}}\\fi";
 
 /// Every line `\latticehl` needs, for the writer to add by hand.
 pub fn breakable_lines() -> Vec<&'static str> {
@@ -84,9 +88,10 @@ pub fn defines_breakable(text: &str) -> bool {
 
 /// [`Breakable`] for a root document, one with `\documentclass` and
 /// `\begin{document}`; `None` for any other file, whose preamble is its
-/// root's (never written here). The lines go after the preamble's last
-/// package load, else before `\begin{document}`, each only when missing:
-/// ulem is not loaded again in any form (xeCJKfntef loads it too).
+/// root's (never written here). The lines go just before
+/// `\begin{document}`, outside any conditional a package load may sit in,
+/// each only when missing: ulem is not loaded again in any form
+/// (xeCJKfntef loads it too).
 pub fn breakable_in(doc: &str) -> Option<Breakable> {
     let code = blank_comments(doc);
     let begin = BEGIN_DOCUMENT.find(&code)?.start();
@@ -97,13 +102,11 @@ pub fn breakable_in(doc: &str) -> Option<Breakable> {
     if DEFINES.is_match(preamble) {
         return Some(Breakable::Defined);
     }
-    let mut loaded: Vec<&str> = Vec::new();
-    let mut last_load_end = None;
-    for load in PACKAGE_LOAD.captures_iter(preamble) {
-        let names = load.get(1).map_or("", |names| names.as_str());
-        loaded.extend(names.split(',').map(str::trim));
-        last_load_end = load.get(0).map(|whole| whole.end());
-    }
+    let loaded: Vec<&str> = PACKAGE_LOAD
+        .captures_iter(preamble)
+        .filter_map(|load| load.get(1))
+        .flat_map(|names| names.as_str().split(',').map(str::trim))
+        .collect();
     let has = |name: &str| loaded.contains(&name);
     let mut lines = Vec::new();
     if !has("xcolor") {
@@ -117,16 +120,14 @@ pub fn breakable_in(doc: &str) -> Option<Breakable> {
     }
     lines.push(DEFINITION_LINE);
     let text = lines.join("\n");
-    Some(Breakable::Missing(match last_load_end {
-        Some(end) => {
-            let line_end = doc[end..begin].find('\n').map_or(begin, |at| end + at);
-            Replace::new(line_end..line_end, format!("\n{text}"))
-        }
-        None => {
-            let line_start = doc[..begin].rfind('\n').map_or(0, |at| at + 1);
+    let line_start = doc[..begin].rfind('\n').map_or(0, |at| at + 1);
+    Some(Breakable::Missing(
+        if code[line_start..begin].trim().is_empty() {
             Replace::new(line_start..line_start, format!("{text}\n"))
-        }
-    }))
+        } else {
+            Replace::new(begin..begin, format!("\n{text}\n"))
+        },
+    ))
 }
 
 #[cfg(test)]
@@ -154,7 +155,7 @@ mod tests {
         let lines = breakable_lines().join("\n");
         assert!(
             after.starts_with(&format!(
-                "\\documentclass{{article}}\n\\usepackage{{amsmath}}\n{lines}\n% "
+                "\\documentclass{{article}}\n\\usepackage{{amsmath}}\n% \\usepackage{{ulem}}\n{lines}\n\\begin{{document}}"
             )),
             "{after}"
         );
@@ -199,20 +200,33 @@ mod tests {
             !ulem.contains("{ulem}") && !ulem.contains("{xcolor}"),
             "{ulem}"
         );
-        assert!(ulem.contains(r"\providecommand\latticehl"));
+        assert!(ulem.contains(r"\DeclareRobustCommand\latticehl"));
         let fntef = loaded(r"\usepackage{xeCJKfntef}");
         assert!(
             !fntef.contains("ulem") && !fntef.contains("xeCJKfntef"),
             "{fntef}"
         );
         assert_eq!(loaded(r"\newcommand{\latticehl}[2]{#2}"), "Some(Defined)");
-        assert!(loaded(r"% \providecommand\latticehl[2]{#2}").contains(r"\providecommand"));
+        assert!(loaded(r"% \providecommand\latticehl[2]{#2}").contains(r"\DeclareRobustCommand"));
         // No package line: the lines go just before \begin{document}.
         let bare = "\\documentclass{article}\n\\begin{document}\nx\n\\end{document}";
         let Some(Breakable::Missing(lines)) = breakable_in(bare) else {
             panic!("missing")
         };
         assert_eq!(lines.range.start, bare.find("\\begin").unwrap());
+        // \begin{document} on the \documentclass line: after the class.
+        let one_line = "\\documentclass{article}\\begin{document}x\\end{document}";
+        let Some(Breakable::Missing(lines)) = breakable_in(one_line) else {
+            panic!("missing")
+        };
+        assert_eq!(lines.range.start, one_line.find("\\begin").unwrap());
+        assert!(lines.insert.starts_with('\n') && lines.insert.ends_with('\n'));
+        // Never inside a conditional around the last package load.
+        let branch = "\\documentclass{article}\n\\ifdefined\\x\n\\usepackage{amsmath}\n\\fi\n\\begin{document}\nx\n\\end{document}";
+        let Some(Breakable::Missing(lines)) = breakable_in(branch) else {
+            panic!("missing")
+        };
+        assert_eq!(lines.range.start, branch.find("\\begin").unwrap());
         // A chapter has no preamble to write to.
         assert_eq!(breakable_in("\\section{A}\nText."), None);
         assert_eq!(breakable_in("\\begin{document}\nx\n\\end{document}"), None);
@@ -284,6 +298,27 @@ mod tests {
             assert!(ok, "{engine}: {log}");
             assert!(!log.contains("Overfull \\hbox"), "{engine}: {log}");
         }
+    }
+
+    /// ulem loaded already without `normalem` where the scan cannot see it
+    /// is no option clash, and a highlight in a heading survives its trip
+    /// through the `.toc`.
+    #[test]
+    fn the_definition_survives_a_hidden_ulem_and_a_heading() {
+        let doc = PASSAGE.replace(
+            "\\usepackage{xcolor}\n",
+            "\\usepackage{xcolor}\n\\csname usepackage\\endcsname{ulem}\n",
+        );
+        let fixed = highlighted(&doc, Some(&breakable_in(&doc).unwrap())).replace(
+            "\\section{Start}",
+            "\\tableofcontents\n\\section{Start \\latticehl{FFD6E4}{here}}",
+        );
+        let Some((ok, log)) = compiled("pdflatex", &fixed) else {
+            eprintln!("pdflatex is not installed; skipped");
+            return;
+        };
+        assert!(ok, "{log}");
+        assert!(!log.contains("Option clash"), "{log}");
     }
 
     /// A long all-Chinese highlight under ctex wraps too, through xeCJKfntef.
