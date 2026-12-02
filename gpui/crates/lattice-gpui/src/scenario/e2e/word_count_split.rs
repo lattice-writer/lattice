@@ -1,6 +1,6 @@
 //! The status bar's word count with an abstract (`build/word_count.rs`,
-//! `build/word_count_item.rs`): an abstract written into the root document
-//! outside Lattice splits the footer into "Body N · Abstract M", read off the
+//! `build/word_count_item.rs`): an abstract typed into the root document and
+//! saved splits the footer into "Body N · Abstract M", read off the
 //! drawn bar, and taking it out again brings back the one total.
 
 use std::time::Duration;
@@ -30,7 +30,7 @@ impl Run {
         );
         let editor = self.open(cx, &main, Some(1))?;
         let before = self.builds(cx);
-        std::fs::write(&main, &with_abstract)?;
+        self.save_text(cx, &editor, &with_abstract).await?;
         let split = self
             .wait_for(cx, Duration::from_secs(20), |shell, cx| {
                 shell
@@ -46,7 +46,11 @@ impl Run {
         let bar = self.status_words(cx).await?;
         let expected = count.as_ref().and_then(|count| {
             let abstract_words = count.abstract_words?;
-            let mark = if count.source == "texcount" { "" } else { "≈" };
+            let mark = if count.source == "texcount" {
+                ""
+            } else {
+                "≈"
+            };
             Some(format!(
                 "Body {mark}{} · Abstract {mark}{}",
                 format_count((count.total - abstract_words) as usize),
@@ -64,8 +68,10 @@ impl Run {
             json!({ "bar": bar, "expected": expected, "count": count }),
         );
 
+        self.word_count_shots(cx).await?;
+
         let before = self.builds(cx);
-        std::fs::write(&main, &text)?;
+        self.save_text(cx, &editor, &text).await?;
         let single = self
             .wait_for(cx, Duration::from_secs(20), |shell, cx| {
                 shell
@@ -84,6 +90,81 @@ impl Run {
             json!({ "bar": bar }),
         );
         self.close_tab(cx, editor)?;
+        Ok(())
+    }
+
+    /// The editor's text set to `text` and saved, as a save after typing it.
+    async fn save_text(
+        &self,
+        cx: &mut AsyncApp,
+        editor: &gpui::Entity<crate::editor_panel::EditorPanel>,
+        text: &str,
+    ) -> Result<()> {
+        self.with_window(cx, {
+            let (editor, text) = (editor.clone(), text.to_string());
+            move |_, window, cx| {
+                editor.update(cx, |panel, cx| {
+                    panel
+                        .editor()
+                        .update(cx, |editor, cx| editor.set_text(text, window, cx))
+                })
+            }
+        })?;
+        let save = cx.update(|cx| editor.update(cx, |editor, cx| editor.save(cx)));
+        save.await?;
+        Ok(())
+    }
+
+    /// With `LATTICE_E2E_SHOTS=DIR` (and the `offscreen-shots` feature) the
+    /// window is saved with the split bar, then with its popover open, in
+    /// dark and light.
+    async fn word_count_shots(&self, cx: &mut AsyncApp) -> Result<()> {
+        if std::env::var_os("LATTICE_E2E_SHOTS").is_none() {
+            return Ok(());
+        }
+        use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput};
+        use lattice_ui::{Appearance, LatticeTheme};
+        for (appearance, suffix) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
+            cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
+            self.pause(cx, Duration::from_millis(300)).await;
+            self.snapshot(cx, &format!("word-count-split-{suffix}"))
+                .await;
+            let words = lattice_ui::parity::regions()
+                .get("status/words")
+                .and_then(|region| region.bounds)
+                .context("the word count was not drawn")?;
+            self.with_window(cx, move |_, window, cx| {
+                let position = words.center();
+                window.dispatch_event(
+                    PlatformInput::MouseDown(MouseDownEvent {
+                        button: MouseButton::Left,
+                        position,
+                        modifiers: Modifiers::default(),
+                        click_count: 1,
+                        first_mouse: false,
+                    }),
+                    cx,
+                );
+                window.dispatch_event(
+                    PlatformInput::MouseUp(MouseUpEvent {
+                        button: MouseButton::Left,
+                        position,
+                        modifiers: Modifiers::default(),
+                        click_count: 1,
+                    }),
+                    cx,
+                );
+            })?;
+            self.pause(cx, Duration::from_millis(500)).await;
+            self.snapshot(cx, &format!("word-count-split-popover-{suffix}"))
+                .await;
+            let escape =
+                gpui::Keystroke::parse("escape").map_err(|error| anyhow::anyhow!("{error}"))?;
+            self.with_window(cx, move |_, window, cx| {
+                window.dispatch_keystroke(escape, cx);
+            })?;
+            self.pause(cx, Duration::from_millis(400)).await;
+        }
         Ok(())
     }
 
