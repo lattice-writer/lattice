@@ -141,7 +141,7 @@ const PROSE_COMMANDS: &[&str] = &[
 /// colour name, say); `None` for a command whose arguments are not prose.
 fn prose_leading(name: &str) -> Option<usize> {
     match name {
-        "colorbox" | "textcolor" => Some(1),
+        "colorbox" | "latticehl" | "textcolor" => Some(1),
         _ if PROSE_COMMANDS.contains(&name) => Some(0),
         _ => None,
     }

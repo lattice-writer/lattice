@@ -429,7 +429,7 @@ class InlineWriter {
       this.rawArgument(end);
       return this.styled("lx-tex-link", end);
     }
-    if (name === "textcolor" || name === "colorbox") {
+    if (name === "textcolor" || name === "colorbox" || name === "latticehl") {
       this.skipOptions(end, 1);
       this.rawArgument(end);
       return this.styled("", end);

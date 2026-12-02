@@ -54,7 +54,7 @@ const TEXT_ARGUMENT_COMMANDS = new Set(["text", "textrm", "textit", "textbf", "t
 const PLAIN_COMMANDS = new Set(["item", "centering", "hline", "toprule", "midrule", "bottomrule", "multicolumn",
   "parbox", "setlength", "footnote", "endnote", "newcommand", "renewcommand", "newenvironment", "renewenvironment",
   "def", "let", "newtheorem", "theoremstyle", "input", "include", "subfile", "includegraphics", "includesvg", "caption",
-  "textcolor", "colorbox", "hbox", "url", "href", "verb", "lstinline", "affil", "affiliation", "maketitle", "textsf",
+  "textcolor", "colorbox", "latticehl", "hbox", "url", "href", "verb", "lstinline", "affil", "affiliation", "maketitle", "textsf",
   "textmd", "textrm", "textsuperscript", "textsubscript", "sout", "nocite", "nameref", "newline", "noindent", "left",
   "right", "text"]);
 const COMMAND_STYLES = new Map<string, string>([

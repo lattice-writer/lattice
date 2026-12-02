@@ -45,7 +45,7 @@ const PROSE_COMMANDS = new Map<string, number>([
     caption chapter emph enquote footnote marginpar mbox paragraph part section subparagraph subsection
     subsubsection textbf textit textmd textnormal textrm textsc textsf textsl textup thanks title underline
   `).map((name): [string, number] => [name, 0]),
-  ["colorbox", 1], ["textcolor", 1],
+  ["colorbox", 1], ["latticehl", 1], ["textcolor", 1],
 ]);
 /* eslint-enable lingui/no-unlocalized-strings */
 

@@ -110,6 +110,7 @@ const NON_PROSE_ARGUMENTS: &[(&str, usize)] = &[
     ("colorbox", 1),
     ("fcolorbox", 2),
     ("href", 1),
+    ("latticehl", 1),
     ("pagecolor", 1),
     ("textcolor", 1),
 ];

@@ -71,7 +71,7 @@ impl Run {
         self.toolbar(cx, &editor, ToolbarStep::Pen)?;
         let highlighted = self
             .editor_text(cx, &editor)
-            .contains(&format!("\\colorbox[HTML]{{FFF1A6}}{{{WORD}}}"));
+            .contains(&format!("\\latticehl{{FFF1A6}}{{{WORD}}}"));
         let painted = self
             .wait_for(cx, Duration::from_secs(3), |_, cx| {
                 editor.read(cx).highlights_painted(cx) == 1
@@ -82,7 +82,7 @@ impl Run {
         self.toolbar(cx, &editor, ToolbarStep::Unhighlight)?;
         let removed = self.editor_text(cx, &editor) == original;
         steps.check(
-            "the pen highlights the selection in the yellow highlighter, painted in the source behind a square swatch before its \\colorbox; Remove highlight takes it off",
+            "the pen highlights the selection in the yellow highlighter, painted in the source behind a square swatch before its \\latticehl; Remove highlight takes it off",
             highlighted && painted && swatch.is_some() && removed,
             json!({ "highlighted": highlighted, "painted": painted, "swatch": swatch.map(|b| format!("{b:?}")), "removed": removed }),
         );
@@ -160,7 +160,7 @@ impl Run {
                 hex != "#FFF1A6"
                     && self
                         .editor_text(cx, &editor)
-                        .contains(&format!("\\colorbox[HTML]{{{}}}{{{WORD}}}", &hex[1..]))
+                        .contains(&format!("\\latticehl{{{}}}{{{WORD}}}", &hex[1..]))
             });
         }
         let at_drag = dragged
@@ -310,7 +310,7 @@ impl Run {
         })
     }
 
-    /// The swatch painted before the one `\\colorbox` in `editor`, once it
+    /// The swatch painted before the one `\\latticehl` in `editor`, once it
     /// is: square, smaller than a line, standing where the wrapper starts.
     async fn swatch(
         &self,
@@ -318,7 +318,7 @@ impl Run {
         editor: &Entity<EditorPanel>,
     ) -> Option<gpui::Bounds<gpui::Pixels>> {
         let lattice = cx.update(|cx| editor.read(cx).lattice_editor().clone());
-        let wrapper = self.editor_text(cx, editor).find("\\colorbox[HTML]")?;
+        let wrapper = self.editor_text(cx, editor).find("\\latticehl{")?;
         let found = |cx: &gpui::App| {
             lattice
                 .read(cx)

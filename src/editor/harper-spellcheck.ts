@@ -83,7 +83,7 @@ const REFERENCE_COMMANDS = new Set(words(`
 
 /** How many leading arguments of these commands are colors or URLs; the rest is prose. */
 const NON_PROSE_ARGUMENTS = new Map([
-  ["color", 1], ["colorbox", 1], ["fcolorbox", 2], ["href", 1], ["pagecolor", 1], ["textcolor", 1],
+  ["color", 1], ["colorbox", 1], ["fcolorbox", 2], ["href", 1], ["latticehl", 1], ["pagecolor", 1], ["textcolor", 1],
 ]);
 
 const NON_PROSE_ENVIRONMENTS = new Set(words(`

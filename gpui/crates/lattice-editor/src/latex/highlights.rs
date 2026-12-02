@@ -1,5 +1,6 @@
 //! Highlights in LaTeX source, the Tauri app's `latex-highlights.ts`: the
-//! `\colorbox[HTML]{FFF1A6}{…}` the selection toolbar writes, a
+//! `\latticehl{FFF1A6}{…}` the selection toolbar writes (lattice#1476), the
+//! `\colorbox[HTML]{FFF1A6}{…}` it wrote before, a
 //! `\colorbox{yellow}{…}` typed by hand, and soul's `\hl{…}` (coloured by
 //! `\sethlcolor`, which this does not follow). Pure text, so the toolbar,
 //! its Remove, the paint and the Annotations panel read highlights the same
@@ -8,6 +9,10 @@
 use std::ops::Range;
 
 use crate::text_edit::{Replace, TextEdit, map_pos};
+
+mod breakable;
+
+pub use breakable::{Breakable, breakable_in, breakable_lines, defines_breakable};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LatexHighlight {
@@ -21,7 +26,13 @@ pub struct LatexHighlight {
     /// `#RRGGBB` for an HTML colour, a colour name as written, or `None` for
     /// `\hl`.
     pub color: Option<String>,
+    /// A `\colorbox`: one box TeX never breaks across lines.
+    pub boxed: bool,
 }
+
+const COLORBOX: &[u8] = b"\\colorbox";
+const LATTICEHL: &[u8] = b"\\latticehl";
+const HL: &[u8] = b"\\hl";
 
 /// How far from a selection a highlight's ends may lie.
 const REACH: usize = 4000;
@@ -56,13 +67,10 @@ fn skip_space(text: &[u8], mut index: usize) -> usize {
 /// Whether a highlight command starts at `at` (not `\hline` and its like).
 fn command_at(text: &[u8], at: usize) -> Option<usize> {
     let rest = &text[at..];
-    let length = if rest.starts_with(b"\\colorbox") {
-        9
-    } else if rest.starts_with(b"\\hl") {
-        3
-    } else {
-        return None;
-    };
+    let length = [COLORBOX, LATTICEHL, HL]
+        .into_iter()
+        .find(|command| rest.starts_with(command))?
+        .len();
     match rest.get(length) {
         Some(next) if next.is_ascii_alphabetic() || *next == b'@' => None,
         _ => Some(length),
@@ -81,12 +89,13 @@ fn highlight_from(text: &str, from: usize) -> Option<LatexHighlight> {
         return None;
     }
     let length = command_at(bytes, from)?;
-    let is_box = length == 9;
+    let boxed = length == COLORBOX.len();
     let mut index = skip_space(bytes, from + length);
     let mut color = None;
-    if is_box {
-        let mut model = "";
-        if bytes.get(index) == Some(&b'[') {
+    if length != HL.len() {
+        // `\latticehl`'s colour is always HTML.
+        let mut model = if boxed { "" } else { "HTML" };
+        if boxed && bytes.get(index) == Some(&b'[') {
             let close = index + bytes[index..].iter().position(|&b| b == b']')?;
             model = text[index + 1..close].trim();
             index = skip_space(bytes, close + 1);
@@ -114,6 +123,7 @@ fn highlight_from(text: &str, from: usize) -> Option<LatexHighlight> {
         content_from: index + 1,
         content_to: to - 1,
         color,
+        boxed,
     })
 }
 
@@ -165,6 +175,7 @@ pub fn highlight_around(doc: &str, range: Range<usize>) -> Option<LatexHighlight
                 content_from: found.content_from + offset,
                 content_to: found.content_to + offset,
                 color: found.color,
+                boxed: found.boxed,
             });
         }
         if candidate == 0 {
@@ -174,12 +185,15 @@ pub fn highlight_around(doc: &str, range: Range<usize>) -> Option<LatexHighlight
     }
 }
 
-/// The command that opens a highlight of `color` (`#RRGGBB`, or a name).
-pub fn highlight_opening(color: &str) -> String {
+/// The command that opens a highlight of `color` (`#RRGGBB`, or a name):
+/// `\latticehl` for an HTML colour where `breakable`, else a `\colorbox`.
+pub fn highlight_opening(color: &str, breakable: bool) -> String {
     let trimmed = color.trim();
     let hex = trimmed.strip_prefix('#').unwrap_or(trimmed);
     let is_hex = (hex.len() == 6 || hex.len() == 8) && hex.bytes().all(|b| b.is_ascii_hexdigit());
-    if is_hex {
+    if is_hex && breakable {
+        format!("\\latticehl{{{}}}{{", hex[..6].to_ascii_uppercase())
+    } else if is_hex {
         format!("\\colorbox[HTML]{{{}}}{{", hex[..6].to_ascii_uppercase())
     } else {
         format!(
@@ -217,7 +231,18 @@ pub fn document_colors(source: &str) -> Vec<String> {
 /// highlight around the selection; a colour chosen for a whole highlight
 /// recolours it rather than nesting another inside; any other selection is
 /// wrapped. `None` when there is nothing to do.
-pub fn highlight_edit(doc: &str, range: Range<usize>, color: Option<&str>) -> Option<TextEdit> {
+///
+/// A new highlight is a `\latticehl`, its definition added to the preamble
+/// in the same edit when `breakable` says it is missing here. A recoloured
+/// `\colorbox` becomes one only when the document then defines it, so a
+/// recolour never leaves a document that no longer compiles; with
+/// [`Breakable::Unplaced`] it stays a `\colorbox`.
+pub fn highlight_edit(
+    doc: &str,
+    range: Range<usize>,
+    color: Option<&str>,
+    breakable: &Breakable,
+) -> Option<TextEdit> {
     let around = highlight_around(doc, range.clone());
     let whole = around.as_ref().is_some_and(|around| {
         (around.content_from == range.start && around.content_to == range.end)
@@ -228,17 +253,12 @@ pub fn highlight_edit(doc: &str, range: Range<usize>, color: Option<&str>) -> Op
     } else {
         None
     };
-    if let Some(target) = target {
-        let changes = match color {
-            None => vec![
-                Replace::new(target.from..target.content_from, ""),
-                Replace::new(target.content_to..target.to, ""),
-            ],
-            Some(color) => vec![Replace::new(
-                target.from..target.content_from,
-                highlight_opening(color),
-            )],
-        };
+    let Some(color) = color else {
+        let target = target?;
+        let changes = vec![
+            Replace::new(target.from..target.content_from, ""),
+            Replace::new(target.content_to..target.to, ""),
+        ];
         let anchor = map_pos(&changes, target.content_from, 1);
         let head = map_pos(&changes, target.content_to, -1);
         return Some(TextEdit {
@@ -246,14 +266,40 @@ pub fn highlight_edit(doc: &str, range: Range<usize>, color: Option<&str>) -> Op
             anchor,
             head,
         });
+    };
+    let from = target.as_ref().map_or(range.start, |target| target.from);
+    // The definition goes in the preamble, before what is highlighted.
+    let preamble = match breakable {
+        Breakable::Missing(lines) if lines.range.end <= from => Some(lines.clone()),
+        _ => None,
+    };
+    let defined = preamble.is_some() || *breakable == Breakable::Defined;
+    let Some(target) = target else {
+        let opening = highlight_opening(color, defined || *breakable == Breakable::Unplaced);
+        let mut edit = super::format_toggle::wrap_range(doc, range, &opening, "}");
+        if let Some(lines) = preamble.filter(|_| opening.starts_with("\\latticehl")) {
+            edit.anchor += lines.insert.len();
+            edit.head += lines.insert.len();
+            edit.changes.insert(0, lines);
+        }
+        return Some(edit);
+    };
+    let already = doc.as_bytes()[target.from..].starts_with(LATTICEHL);
+    let opening = highlight_opening(color, defined || already);
+    let mut changes = vec![Replace::new(
+        target.from..target.content_from,
+        opening.clone(),
+    )];
+    if let Some(lines) = preamble.filter(|_| opening.starts_with("\\latticehl")) {
+        changes.insert(0, lines);
     }
-    let color = color?;
-    Some(super::format_toggle::wrap_range(
-        doc,
-        range,
-        &highlight_opening(color),
-        "}",
-    ))
+    let anchor = map_pos(&changes, target.content_from, 1);
+    let head = map_pos(&changes, target.content_to, -1);
+    Some(TextEdit {
+        changes,
+        anchor,
+        head,
+    })
 }
 
 /// How a highlight is painted in the source (`latex-highlight-paint.ts`):
@@ -268,6 +314,7 @@ pub fn highlight_edit(doc: &str, range: Range<usize>, color: Option<&str>) -> Op
 /// `text` is the document from `offset` on, the stretch around what the
 /// editor shows.
 ///
+/// A `\latticehl` wraps as prose does, so it is painted on every row.
 /// A `\colorbox` is one box TeX never breaks across lines (lattice#1327),
 /// so its text is painted only while it stands on one row of the editor:
 /// `breaks` says whether the bytes from its first character to the start of
@@ -327,14 +374,16 @@ pub fn paint(
             continue;
         }
         let range = highlight.content_from..highlight.content_to;
-        let last = text[..highlight.content_to - offset]
-            .char_indices()
-            .next_back()
-            .map_or(highlight.content_from, |(at, _)| at + offset);
-        let broken = breaks(highlight.content_from..last);
-        boxes.push((range.clone(), broken));
-        if broken {
-            continue;
+        if highlight.boxed {
+            let last = text[..highlight.content_to - offset]
+                .char_indices()
+                .next_back()
+                .map_or(highlight.content_from, |(at, _)| at + offset);
+            let broken = breaks(highlight.content_from..last);
+            boxes.push((range.clone(), broken));
+            if broken {
+                continue;
+            }
         }
         if dark {
             washes.push(Highlight {
@@ -403,22 +452,47 @@ mod tests {
         assert_eq!(document_colors(text), vec!["#FFF1A6".to_string()]);
     }
 
+    fn at(text: &str, quote: &str) -> Range<usize> {
+        let start = text.find(quote).unwrap();
+        start..start + quote.len()
+    }
+
     #[test]
     fn highlight_wraps_recolours_and_comes_off() {
         let doc = "a word";
-        let edit = highlight_edit(doc, 2..6, Some("#FFF1A6")).unwrap();
+        let edit = highlight_edit(doc, 2..6, Some("#FFF1A6"), &Breakable::Unplaced).unwrap();
         let after = edit.apply(doc);
-        assert_eq!(after, r"a \colorbox[HTML]{FFF1A6}{word}");
-        let word = after.find("word").unwrap()..after.find("word").unwrap() + 4;
+        assert_eq!(after, r"a \latticehl{FFF1A6}{word}");
+        assert_eq!(&after[edit.anchor..edit.head], "word");
+        let word = at(&after, "word");
         let around = highlight_around(&after, word.clone()).unwrap();
         assert_eq!(around.color.as_deref(), Some("#FFF1A6"));
-        let recolored = highlight_edit(&after, word.clone(), Some("#D3E4FF"))
+        assert!(!around.boxed);
+        let recolored = highlight_edit(&after, word.clone(), Some("#D3E4FF"), &Breakable::Unplaced)
             .unwrap()
             .apply(&after);
-        assert_eq!(recolored, r"a \colorbox[HTML]{D3E4FF}{word}");
-        let removed = highlight_edit(&after, word, None).unwrap();
+        assert_eq!(recolored, r"a \latticehl{D3E4FF}{word}");
+        let removed = highlight_edit(&after, word, None, &Breakable::Unplaced).unwrap();
         assert_eq!(removed.apply(&after), doc);
-        assert!(highlight_edit(doc, 2..6, None).is_none());
+        assert!(highlight_edit(doc, 2..6, None, &Breakable::Defined).is_none());
+    }
+
+    #[test]
+    fn an_old_colorbox_still_reads_comes_off_and_upgrades_only_where_defined() {
+        let doc = r"a \colorbox[HTML]{FFF1A6}{word} b";
+        let word = at(doc, "word");
+        let found = highlight_around(doc, word.clone()).unwrap();
+        assert!(found.boxed);
+        assert_eq!(found.color.as_deref(), Some("#FFF1A6"));
+        let removed = highlight_edit(doc, word.clone(), None, &Breakable::Unplaced).unwrap();
+        assert_eq!(removed.apply(doc), "a word b");
+        // Nothing here or in a root defines \latticehl: the recolour keeps
+        // the box, which compiles.
+        let kept =
+            highlight_edit(doc, word.clone(), Some("#D3E4FF"), &Breakable::Unplaced).unwrap();
+        assert_eq!(kept.apply(doc), r"a \colorbox[HTML]{D3E4FF}{word} b");
+        let upgraded = highlight_edit(doc, word, Some("#D3E4FF"), &Breakable::Defined).unwrap();
+        assert_eq!(upgraded.apply(doc), r"a \latticehl{D3E4FF}{word} b");
     }
 
     #[test]
@@ -454,6 +528,16 @@ mod tests {
             swatches[0].look,
             crate::inline_texts::InlineLook::Swatch(gpui::rgb(0xFFF1A6).into())
         );
+    }
+
+    #[test]
+    fn a_latticehl_is_painted_on_every_row_it_wraps_to() {
+        let text = r"ab \latticehl{FFD6E4}{one two three}";
+        let paint = paint(text, 0, false, |_| true);
+        assert_eq!(paint.washes.len(), 1);
+        assert_eq!(&text[paint.washes[0].range.clone()], "one two three");
+        assert!(paint.boxes.is_empty());
+        assert_eq!(paint.swatches.len(), 1);
     }
 
     #[test]

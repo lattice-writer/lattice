@@ -20,7 +20,7 @@ import { inkOn, resolveColor } from "./latex-inline-colors";
  * the line runs past it as an overfull box does, and its argument is filled
  * square with `\fboxsep` either side, in an xcolor base colour as well as an
  * HTML one, its text in the ink that reads on the fill (`inkOn`). Soul's
- * `\hl` is left as it is.
+ * `\hl` and `\latticehl`, which wrap as prose does, are left inline.
  */
 const MARGIN = 2000;
 
@@ -65,7 +65,7 @@ function build(view: EditorView, boxes: boolean): Built {
       const start = from + highlight.from;
       if (seen.has(start)) continue;
       seen.add(start);
-      const isBox = boxes && highlight.color !== null;
+      const isBox = boxes && highlight.boxed;
       if (isBox) units.push([start, from + highlight.to, BOX]);
       const written = highlight.color && /^#[0-9A-F]{6}$/i.test(highlight.color) ? highlight.color : null;
       // A box on the page fills an xcolor base name too (`\colorbox{yellow}`),

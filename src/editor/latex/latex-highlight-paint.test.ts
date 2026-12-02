@@ -39,6 +39,16 @@ describe("highlightPaint", () => {
     expect(boxes.some((box) => box.textContent?.includes(String.raw`\hl`))).toBe(false);
   });
 
+  it("paints a \\latticehl inline, never as a box, since it wraps in TeX (lattice#1476)", () => {
+    const breakable = String.raw`\latticehl{FFD6E4}{a highlight that wraps \ref{s}}`;
+    const view = mount(`Before ${breakable} after.`, true);
+    expect(view.contentDOM.querySelector(".cm-hl-box")).toBeNull();
+    const paint = [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-hl-paint")];
+    expect(paint.map((mark) => mark.textContent)).toEqual([String.raw`a highlight that wraps \ref{s}`]);
+    expect(paint[0].classList.contains("cm-hl-box-fill")).toBe(false);
+    expect(paint[0].style.getPropertyValue("--hl")).toBe("#FFD6E4");
+  });
+
   it("fills a dark named box with white ink and leaves an unknown colour unfilled", () => {
     const view = mount(String.raw`\colorbox{blue}{on blue} \colorbox{myaccent}{unknown}`, true);
     const fills = [...view.contentDOM.querySelectorAll<HTMLElement>(".cm-hl-box-fill")];

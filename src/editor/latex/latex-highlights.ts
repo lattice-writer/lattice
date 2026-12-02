@@ -1,6 +1,6 @@
 /**
  * Highlights in LaTeX source: the `\colorbox[HTML]{FFF1A6}{…}` the selection
- * toolbar writes, a `\colorbox{yellow}{…}` typed by hand, and soul's `\hl{…}`
+ * toolbar writes, the GPUI app's breakable `\latticehl{FFF1A6}{…}` (lattice#1476), a `\colorbox{yellow}{…}` typed by hand, and soul's `\hl{…}`
  * (coloured by `\sethlcolor`, which this does not follow). Pure text, so the
  * toolbar, its Remove and the Annotations panel read highlights the same way.
  */
@@ -16,10 +16,12 @@ export type LatexHighlight = {
   contentTo: number;
   /** `#RRGGBB` for an HTML colour, a colour name as written, or null for `\hl`. */
   color: string | null;
+  /** A `\colorbox`: one box TeX never breaks across lines. */
+  boxed: boolean;
 };
 
-const START = /\\(?:colorbox|hl)(?![A-Za-z@])/g;
-const COMMAND = /^\\(?:colorbox|hl)(?![A-Za-z@])/;
+const START = /\\(?:colorbox|latticehl|hl)(?![A-Za-z@])/g;
+const COMMAND = /^\\(?:colorbox|latticehl|hl)(?![A-Za-z@])/;
 
 /** Just past the brace that closes the group opened at `open`, or -1 when it never closes. */
 function groupEnd(text: string, open: number): number {
@@ -45,12 +47,14 @@ function highlightFrom(text: string, from: number): LatexHighlight | null {
   let slashes = 0;
   while (text[from - 1 - slashes] === "\\") slashes += 1;
   if (slashes % 2) return null;
-  const isBox = text.startsWith("\\colorbox", from);
-  let index = skipSpace(text, from + (isBox ? 9 : 3));
+  const boxed = text.startsWith("\\colorbox", from);
+  const breakable = text.startsWith("\\latticehl", from);
+  let index = skipSpace(text, from + (boxed ? 9 : breakable ? 10 : 3));
   let color: string | null = null;
-  if (isBox) {
-    let model = "";
-    if (text[index] === "[") {
+  if (boxed || breakable) {
+    // `\latticehl`'s colour is always HTML.
+    let model = breakable ? "HTML" : "";
+    if (boxed && text[index] === "[") {
       const close = text.indexOf("]", index);
       if (close < 0) return null;
       model = text.slice(index + 1, close).trim();
@@ -66,7 +70,7 @@ function highlightFrom(text: string, from: number): LatexHighlight | null {
   if (text[index] !== "{") return null;
   const to = groupEnd(text, index);
   if (to < 0) return null;
-  return { from, to, contentFrom: index + 1, contentTo: to - 1, color };
+  return { from, to, contentFrom: index + 1, contentTo: to - 1, color, boxed };
 }
 
 /** Every highlight in `text`, in order; a highlight nested in another follows it. */
@@ -97,7 +101,7 @@ export function highlightAround(doc: Doc, from: number, to: number): LatexHighli
   const start = from - offset;
   const end = to - offset;
   for (let at = start; at >= 0;) {
-    const candidate = Math.max(text.lastIndexOf("\\colorbox", at), text.lastIndexOf("\\hl", at));
+    const candidate = Math.max(text.lastIndexOf("\\colorbox", at), text.lastIndexOf("\\latticehl", at), text.lastIndexOf("\\hl", at));
     if (candidate < 0) return null;
     // `\hline` and its like start the same way.
     const found = COMMAND.test(text.slice(candidate, candidate + 10)) ? highlightFrom(text, candidate) : null;
@@ -105,7 +109,7 @@ export function highlightAround(doc: Doc, from: number, to: number): LatexHighli
       return {
         from: found.from + offset, to: found.to + offset,
         contentFrom: found.contentFrom + offset, contentTo: found.contentTo + offset,
-        color: found.color,
+        color: found.color, boxed: found.boxed,
       };
     }
     at = candidate - 1;

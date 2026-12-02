@@ -368,6 +368,24 @@ impl EditorPanel {
         window.focus(&editor.focus_handle(cx), cx);
     }
 
+    /// Whether a highlight in `text` may be a `\latticehl`: a root document
+    /// answers for itself; any other file by the root that typesets it, as
+    /// saved, else [`highlights::Breakable::Unplaced`].
+    fn breakable(&self, text: &str, cx: &App) -> highlights::Breakable {
+        if let Some(breakable) = highlights::breakable_in(text) {
+            return breakable;
+        }
+        let root = self.project_root(cx);
+        let defined = lattice_core::latex::typesetting_root(&root, self.relative())
+            .and_then(|main| std::fs::read_to_string(root.join(main)).ok())
+            .is_some_and(|main| highlights::defines_breakable(&main));
+        if defined {
+            highlights::Breakable::Defined
+        } else {
+            highlights::Breakable::Unplaced
+        }
+    }
+
     /// Do what a toolbar button asks of the selection.
     pub(super) fn toolbar_action(
         &mut self,
@@ -403,9 +421,32 @@ impl EditorPanel {
                 .map(|url| format_toggle::set_link(&text, range, &url)),
             ToolbarAction::Highlight(color) => {
                 highlight_palette::remember(&color, cx);
-                highlights::highlight_edit(&text, range, Some(&color))
+                let breakable = self.breakable(&text, cx);
+                let edit = highlights::highlight_edit(&text, range, Some(&color), &breakable);
+                // A chapter's highlight needs its root to define \latticehl,
+                // which is the writer's file to change, not this edit's.
+                if breakable == highlights::Breakable::Unplaced
+                    && edit.as_ref().is_some_and(|edit| {
+                        edit.changes
+                            .iter()
+                            .any(|change| change.insert.starts_with("\\latticehl"))
+                    })
+                {
+                    let lines = highlights::breakable_lines().join("\n");
+                    crate::notices::info(
+                        t!("Highlights"),
+                        t!(
+                            "Add to the main document's preamble: {lines}",
+                            lines = lines
+                        ),
+                        cx,
+                    );
+                }
+                edit
             }
-            ToolbarAction::Unhighlight => highlights::highlight_edit(&text, range, None),
+            ToolbarAction::Unhighlight => {
+                highlights::highlight_edit(&text, range, None, &highlights::Breakable::Unplaced)
+            }
             ToolbarAction::Markdown(format) => markdown_format::toggle_inline(&text, range, format),
             ToolbarAction::Block(block) => markdown_format::set_block(&text, range, block),
             ToolbarAction::Annotate | ToolbarAction::CommentOnOverleaf => None,
