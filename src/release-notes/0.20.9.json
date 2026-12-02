@@ -25,8 +25,8 @@
   ],
   "fixes": [
     {
-      "en": "The Annotate pill stays solid under the pointer. In the native Lattice, pointing at the Annotate (批注) pill over a PDF selection laid a faint 5% wash where its background should be, so the page's text showed through it, and in a dark theme it turned near-white over the paper. It now takes a slight tint of the text colour and stays opaque, the same colour as the Tauri app's pill. (#1473)",
-      "zh": "「批注」按钮在指针下保持不透明。在原生 Lattice 中，指针移到 PDF 选区上方的「批注」按钮时，它的背景换成了一层 5% 的淡色，页面上的文字会透过它显示出来；在深色主题下，它还会在纸面上变成近乎白色。现在它只会略微染上一点文字颜色，并保持不透明，与 Tauri 版的按钮颜色一致。（#1473）"
+      "en": "The Annotate pill stays solid under the pointer. In the native Lattice, pointing at the Annotate (批注) pill over a PDF selection laid a faint 5% wash where its background should be, so the page's text showed through it, and in a dark theme it turned near-white over the paper. It now takes a slight tint of the text colour and stays opaque, the same colour as the classic Lattice's pill. (#1473)",
+      "zh": "「批注」按钮在指针下保持不透明。在原生 Lattice 中，指针移到 PDF 选区上方的「批注」按钮时，它的背景换成了一层 5% 的淡色，页面上的文字会透过它显示出来；在深色主题下，它还会在纸面上变成近乎白色。现在它只会略微染上一点文字颜色，并保持不透明，与经典版 Lattice 的按钮颜色一致。（#1473）"
     },
     {
       "en": "A live language switch reaches text fields and embedded pages. In the native Lattice, after you change the interface language in Settings, the hint text in a text field now follows at once instead of keeping the language the field was made in: the PDF's find field, the Settings search, the terminal's find field and the other text fields that stay open across a switch. The pages Lattice embeds, such as the Git workspace's Changes and Pull requests tabs, also follow the switch; before, one first opened after a switch could stay in the launch language. (#1472)",
