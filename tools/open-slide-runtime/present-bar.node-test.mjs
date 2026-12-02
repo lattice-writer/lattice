@@ -6,7 +6,7 @@ import test from "node:test";
 import { transform as transformTsx } from "esbuild";
 import {
   PRESENT_BAR_BUTTONS,
-  isPresentBarButtonVisible,
+  handlePresentBarRequest,
   presentBarHidden,
   readPresentBarHidden,
   writePresentBarHidden,
@@ -28,7 +28,6 @@ async function withStateRoot(run) {
 
 test("shows every presenter-bar button until the writer hides one", () => {
   for (const stored of [undefined, null, [], {}, "fullscreen", [42]]) {
-    for (const id of PRESENT_BAR_BUTTONS) assert.equal(isPresentBarButtonVisible(stored, id), true);
     assert.deepEqual(presentBarHidden(stored), []);
   }
 });
@@ -36,11 +35,9 @@ test("shows every presenter-bar button until the writer hides one", () => {
 test("hides only what the preference names, in bar order", () => {
   const stored = ["exit", "fullscreen", "fullscreen", "tachometer", "counter", 7];
   assert.deepEqual(presentBarHidden(stored), ["fullscreen", "exit"]);
-  assert.equal(isPresentBarButtonVisible(stored, "fullscreen"), false);
-  assert.equal(isPresentBarButtonVisible(stored, "exit"), false);
   // A button this bar still draws but the preference does not mention stays
   // visible, which is what makes a runtime update that adds one show it.
-  assert.equal(isPresentBarButtonVisible(stored, "laser"), true);
+  assert.deepEqual(presentBarHidden(["exit", "fullscreen"]).includes("laser"), false);
 });
 
 test("round-trips the preference through the state file, normalizing on the way in", () => withStateRoot(async (root) => {
@@ -48,7 +45,7 @@ test("round-trips the preference through the state file, normalizing on the way 
   assert.deepEqual(await writePresentBarHidden(root, ["exit", "nonsense", "prev"]), ["prev", "exit"]);
   assert.deepEqual(await readPresentBarHidden(root), ["prev", "exit"]);
   // A later presentation reads the same file, so the writer's bar is unchanged.
-  assert.equal(isPresentBarButtonVisible(await readPresentBarHidden(root), "prev"), false);
+  assert.deepEqual(await readPresentBarHidden(root), ["prev", "exit"]);
   assert.deepEqual(await writePresentBarHidden(root, []), []);
   assert.deepEqual(await readPresentBarHidden(root), []);
   const stored = JSON.parse(await readFile(path.join(root, "present-bar.json"), "utf8"));
@@ -61,6 +58,59 @@ test("falls back to a whole bar when the state file is unreadable", () => withSt
   assert.deepEqual(await readPresentBarHidden(root), []);
   await writeFile(path.join(root, "present-bar.json"), JSON.stringify({ hidden: "fullscreen" }));
   assert.deepEqual(await readPresentBarHidden(root), []);
+}));
+
+/** A request and response pair good enough for the route's own branches. */
+function routeCall({ method = "GET", body = "" } = {}) {
+  const sent = {};
+  const res = {
+    writeHead(status, headers) {
+      sent.status = status;
+      sent.headers = headers;
+      return res;
+    },
+    end(payload) {
+      sent.body = payload ? JSON.parse(payload) : null;
+      return res;
+    },
+  };
+  async function* chunks() {
+    if (body) yield Buffer.from(body);
+  }
+  const req = { method };
+  if (method === "POST") req[Symbol.asyncIterator] = chunks;
+  return { req, res, sent };
+}
+
+test("serves the preference, refusing what it cannot store", () => withStateRoot(async (root) => {
+  const read = routeCall();
+  assert.equal(await handlePresentBarRequest(read.req, read.res, "/__lattice/present-bar", root), true);
+  assert.deepEqual([read.sent.status, read.sent.body], [200, { hidden: [] }]);
+
+  const write = routeCall({ method: "POST", body: JSON.stringify({ hidden: ["exit", "nonsense"] }) });
+  assert.equal(await handlePresentBarRequest(write.req, write.res, "/__lattice/present-bar", root), true);
+  assert.deepEqual([write.sent.status, write.sent.body], [200, { hidden: ["exit"] }]);
+  assert.deepEqual(await readPresentBarHidden(root), ["exit"]);
+
+  const tooLarge = routeCall({ method: "POST", body: JSON.stringify({ hidden: ["x".repeat(8 * 1024)] }) });
+  await handlePresentBarRequest(tooLarge.req, tooLarge.res, "/__lattice/present-bar", root);
+  assert.equal(tooLarge.sent.status, 400);
+  assert.deepEqual(await readPresentBarHidden(root), ["exit"]);
+
+  const malformed = routeCall({ method: "POST", body: "{ hidden: " });
+  await handlePresentBarRequest(malformed.req, malformed.res, "/__lattice/present-bar", root);
+  assert.equal(malformed.sent.status, 400);
+
+  const other = routeCall({ method: "DELETE" });
+  await handlePresentBarRequest(other.req, other.res, "/__lattice/present-bar", root);
+  assert.equal(other.sent.status, 405);
+
+  // Every other path belongs to the rest of the runtime.
+  const elsewhere = routeCall();
+  assert.equal(
+    await handlePresentBarRequest(elsewhere.req, elsewhere.res, "/__lattice/assets-used", root),
+    false,
+  );
 }));
 
 test("draws a guard for every button the preference can hide, and no others", async () => {
@@ -97,6 +147,7 @@ test("keeps the checklist keyboard-operable and says how to get the bar back", a
   assert.match(patched, /aria-checked=\{!hidden\.includes\(id\)\}/);
   assert.match(patched, /t\.present\.showAll/);
   assert.match(patched, /t\.present\.customizeHint/);
+  assert.match(patched, /event\.preventDefault\(\);\n[ ]{4}event\.stopPropagation\(\);\n[ ]{4}rows\[index\]\?\.focus\(\);/);
   // Escape closes the checklist instead of leaving the presentation.
   assert.match(patched, /event\.stopPropagation\(\);\n[ ]{8}onClose\(\);/);
 });
@@ -117,7 +168,7 @@ test("names the bar's copy in every catalog, so no locale loses the entry", asyn
   assert.match(zh, /customizeAria: '自定义工具栏'/);
   assert.match(zh, /customizeTitle: '工具栏按钮'/);
   assert.match(zh, /showAll: '全部显示'/);
-  assert.match(zh, /customizeHint: '按 Esc 可随时退出演示。隐藏的按钮都能在这里重新打开。'/);
+  assert.match(zh, /customizeHint: '按 Esc 关闭此列表，再按一次退出演示。隐藏的按钮都可以在这里重新显示。'/);
   const types = transformOpenSlidePresentBar(await coreSource("src/locale/types.ts"), runtimeId("src/locale/types.ts"));
   for (const key of ["customizeAria", "customizeTitle", "showAll", "customizeHint"]) {
     assert.match(types, new RegExp(`^ {4}${key}: string;$`, "m"), key);

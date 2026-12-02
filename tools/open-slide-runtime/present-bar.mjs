@@ -42,10 +42,6 @@ export function presentBarHidden(stored) {
   return PRESENT_BAR_BUTTONS.filter((id) => ids.includes(id));
 }
 
-export function isPresentBarButtonVisible(stored, id) {
-  return !presentBarHidden(stored).includes(id);
-}
-
 function presentBarFile(stateRoot) {
   return path.join(stateRoot, "present-bar.json");
 }

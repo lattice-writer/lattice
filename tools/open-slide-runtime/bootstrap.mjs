@@ -38,12 +38,9 @@ else navigator.serviceWorker.getRegistrations()
 </script></body></html>`;
 }
 
-/**
- * Where `/__lattice/preview/<slideId>` sends a browser: Open Slide's dev-only,
- * chrome-less page route. Only the page and step selectors pass through, so the
- * entry can open nothing but a preview.
- */
-
+// The script that hands a window opened later (the presenter view) the same
+// session: it rewrites same-origin window.open targets through the bootstrap,
+// which is the only page that sets the locale and theme before Open Slide loads.
 export function createOpenSlideSessionScript(sessionToken, preferences = {}) {
   return `(() => {
   const sessionToken = ${scriptJson(sessionToken)};

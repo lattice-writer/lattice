@@ -15,6 +15,9 @@
 import { requireContract } from "./patch-contract.mjs";
 
 const CONTROL_BAR = "/@open-slide/core/src/app/components/present/control-bar.tsx";
+
+/** The controls the wide bar draws, the entrance to the checklist excluded. */
+const BAR_CONTROL_COUNT = 10;
 const LOCALE_ROOT = "/@open-slide/core/src/locale/";
 
 /** The locales whose catalogs get the bar's new copy, and that copy. */
@@ -24,32 +27,32 @@ const LOCALE_STRINGS = {
     customizeTitle: "Toolbar buttons",
     showAll: "Show all",
     customizeHint:
-      "Press Esc at any time to leave the presentation. Every button you hide can be turned back on here.",
+      "Esc closes this list; press it again to leave the presentation. Any button you hide can be shown again here.",
   },
   es: {
     customizeAria: "Personalizar la barra",
     customizeTitle: "Botones de la barra",
     showAll: "Mostrar todo",
     customizeHint:
-      "Pulsa Esc para salir de la presentación en cualquier momento. Aquí puedes recuperar cualquier botón oculto.",
+      "Esc cierra esta lista; vuelve a pulsarlo para salir de la presentación. Aquí puedes volver a mostrar cualquier botón oculto.",
   },
   ja: {
     customizeAria: "ツールバーをカスタマイズ",
     customizeTitle: "ツールバーのボタン",
     showAll: "すべて表示",
-    customizeHint: "Esc キーでいつでもプレゼンを終了できます。隠したボタンはここで元に戻せます。",
+    customizeHint: "Esc キーでこのリストを閉じ、もう一度押すとプレゼンを終了します。隠したボタンはここで再び表示できます。",
   },
   "zh-cn": {
     customizeAria: "自定义工具栏",
     customizeTitle: "工具栏按钮",
     showAll: "全部显示",
-    customizeHint: "按 Esc 可随时退出演示。隐藏的按钮都能在这里重新打开。",
+    customizeHint: "按 Esc 关闭此列表，再按一次退出演示。隐藏的按钮都可以在这里重新显示。",
   },
   "zh-tw": {
     customizeAria: "自訂工具列",
     customizeTitle: "工具列按鈕",
     showAll: "全部顯示",
-    customizeHint: "按 Esc 可隨時離開簡報。隱藏的按鈕都能在這裡重新開啟。",
+    customizeHint: "按 Esc 關閉此列表，再按一次離開簡報。隱藏的按鈕都可以在這裡重新顯示。",
   },
 };
 
@@ -106,7 +109,7 @@ function patchControlBar(source) {
     whiteout: t.present.whiteoutAria,
     laser: t.present.laserAria,
     presenter: t.present.presenterAria,
-    fullscreen: t.present.enterFullscreenAria,
+    fullscreen: fullscreenAria,
     help: t.present.helpAria,
     exit: t.present.exitAria,
   };`,
@@ -121,6 +124,26 @@ function patchControlBar(source) {
     transformed,
     entriesAnchor,
     `${entriesAnchor}
+
+  // One component for both bars: the checklist is the way back, so it has to
+  // exist wherever a button can be hidden.
+  const checklist = customizeOpen ? (
+    <PresentBarChecklist
+      names={Object.entries(barLabels)
+        .filter(([entryId]) => entryId !== 'exit' || allowExit)
+        .map(([entryId, label]) => ({ id: entryId, name: barButtonName(label) }))}
+      hidden={bar.hidden}
+      onToggle={(entryId) =>
+        bar.save(
+          bar.hidden.includes(entryId)
+            ? bar.hidden.filter((hiddenId) => hiddenId !== entryId)
+            : [...bar.hidden, entryId],
+        )
+      }
+      onShowAll={() => bar.save([])}
+      onClose={() => setCustomizeOpen(false)}
+    />
+  ) : null;
 
   // Where upstream drew dividers, and which control each slot holds. Filtering
   // here rather than inside each control is what keeps the bar tidy: a group
@@ -269,6 +292,19 @@ function patchControlBar(source) {
     buttonsStart.index,
   );
   if (mobileBarStart < 0) throw new Error("Open Slide's presenter bar mobile layout changed");
+  // The row between these two anchors is replaced whole, so anything upstream
+  // adds to it would vanish silently. Require the parts we know, and the count
+  // we re-draw: an extra control fails the build instead of disappearing.
+  const replacedRow = transformed.slice(buttonsStart.index, mobileBarStart);
+  requireContract(
+    replacedRow,
+    ["            {allowExit && (", "<BarButton label={t.present.helpAria}"],
+    "presenter bar buttons",
+  );
+  const drawnControls = replacedRow.match(/<BarButton\b/g)?.length ?? 0;
+  if (drawnControls !== BAR_CONTROL_COUNT) {
+    throw new Error(`Open Slide's presenter bar draws ${drawnControls} controls, not ${BAR_CONTROL_COUNT}`);
+  }
   transformed = `${transformed.slice(0, buttonsStart.index)}            {shownGroups.map((group, groupIndex) => (
               <Fragment key={group.key}>
                 {groupIndex > 0 && <Divider />}
@@ -288,24 +324,7 @@ function patchControlBar(source) {
               >
                 <Settings2 className="size-4" />
               </BarButton>
-              {customizeOpen && (
-                <PresentBarChecklist
-                  names={Object.entries(barLabels).map(([entryId, label]) => ({
-                    id: entryId,
-                    name: barButtonName(label),
-                  }))}
-                  hidden={bar.hidden}
-                  onToggle={(entryId) =>
-                    bar.save(
-                      bar.hidden.includes(entryId)
-                        ? bar.hidden.filter((hiddenId) => hiddenId !== entryId)
-                        : [...bar.hidden, entryId],
-                    )
-                  }
-                  onShowAll={() => bar.save([])}
-                  onClose={() => setCustomizeOpen(false)}
-                />
-              )}
+              {checklist}
             </div>
           </div>
 
@@ -401,6 +420,39 @@ ${mobileButton
     "presenter bar mobile exit",
   );
 
+  // The narrow bar gets its own way in, or a writer who hides something in a
+  // narrow window has no way back on that bar.
+  transformed = replaceRequiredIn(
+    transformed,
+    `              {allowExit && bar.shows('exit') && (
+                <MobileBarButton
+                  label={t.present.exitAria}
+                  onClick={() => handleMobileAction(onExit)}
+                >
+                  <LogOut className="size-4" />
+                </MobileBarButton>
+              )}`,
+    `              {allowExit && bar.shows('exit') && (
+                <MobileBarButton
+                  label={t.present.exitAria}
+                  onClick={() => handleMobileAction(onExit)}
+                >
+                  <LogOut className="size-4" />
+                </MobileBarButton>
+              )}
+              <MobileDivider />
+              <div className="relative flex">
+                <MobileBarButton
+                  label={t.present.customizeAria}
+                  onClick={() => setCustomizeOpen((open) => !open)}
+                >
+                  <Settings2 className="size-4" />
+                </MobileBarButton>
+                {checklist}
+              </div>`,
+    "presenter bar mobile customize",
+  );
+
   const tail = `function BarButton({`;
   requireContract(transformed, [tail], "presenter bar button");
   return transformed.replace(tail, `${CHECKLIST_COMPONENTS}\n${tail}`);
@@ -457,6 +509,7 @@ function PresentBarChecklist({
     const index =
       to === 'first' ? 0 : to === 'last' ? rows.length - 1 : (current + to + rows.length) % rows.length;
     event.preventDefault();
+    event.stopPropagation();
     rows[index]?.focus();
   };
 
@@ -477,13 +530,14 @@ function PresentBarChecklist({
       case ' ':
       case 'Spacebar':
       case 'Enter': {
-        // Space and Enter are the projection's own forward keys; the row that
-        // has focus must toggle instead of advancing the slide.
+        // Space and Enter are the projection's own forward keys, so they never
+        // leave the checklist. A row toggles; anywhere else (Show all) keeps
+        // its own button behaviour.
+        event.stopPropagation();
         const row = document.activeElement as HTMLElement | null;
         const id = row?.dataset.barButton;
         if (!id) break;
         event.preventDefault();
-        event.stopPropagation();
         onToggle(id);
         break;
       }
@@ -509,7 +563,7 @@ function PresentBarChecklist({
       onPointerDown={(event) => event.stopPropagation()}
       className="absolute right-0 bottom-full z-50 mb-2 w-64 rounded-xl border border-white/10 bg-black/85 p-1.5 text-white/85 shadow-[0_8px_30px_-8px_oklch(0_0_0/0.7)] backdrop-blur-md"
     >
-      <p className="eyebrow px-2 pt-1.5 pb-1 text-[10px] text-white/50">
+      <p className="px-2 pt-1.5 pb-1 text-[10px] tracking-[0.12em] uppercase text-white/50">
         {t.present.customizeTitle}
       </p>
       {names.map(({ id, name }, index) => (

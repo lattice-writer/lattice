@@ -145,9 +145,22 @@ async function expectCentred(page, when) {
   return bar;
 }
 
+/** The bar's own "03 / 08", which moves only when the deck does. */
+async function slideCounter(page) {
+  return page.evaluate(() => {
+    const bar = document.querySelector("[data-lattice-present-bar]");
+    if (!bar) return null;
+    return (
+      [...bar.querySelectorAll("span")]
+        .map((span) => span.textContent.trim())
+        .find((text) => /^\d+\s*\/\s*\d+$/.test(text)) ?? null
+    );
+  });
+}
+
 async function expectChecklistInView(page, when) {
   const panel = await page.evaluate(() => {
-    const group = document.querySelector('[role="group"]');
+    const group = document.querySelector('[data-lattice-present-bar] [role="group"]');
     if (!group) return null;
     const box = group.getBoundingClientRect();
     const bar = document.querySelector("[data-lattice-present-bar]").getBoundingClientRect();
@@ -159,16 +172,21 @@ async function expectChecklistInView(page, when) {
   check(panel.bottom <= panel.barTop, `${when}: the checklist overlaps the bar`);
 }
 
+// Both bars carry the entry, and only one is drawn at a time; the wide one is
+// the bar this click-through exercises.
+const wideBar = (page) => page.locator("[data-lattice-present-bar]");
+const checklistRows = (page) => wideBar(page).locator('[role="group"] [role="checkbox"]');
+
 async function openChecklist(page) {
   // Keyboard only, as a writer who never uses the mouse would: focus the entry
   // that opens it, then press Enter.
-  await page.locator(`button[aria-label="${LABELS.customize}"]`).focus();
+  await wideBar(page).locator(`button[aria-label="${LABELS.customize}"]`).focus();
   await page.keyboard.press("Enter");
-  await page.locator('[role="group"] [role="checkbox"]').first().waitFor({ timeout: 10_000 });
+  await checklistRows(page).first().waitFor({ timeout: 10_000 });
 }
 
 async function toggleByKeyboard(page, label) {
-  const row = page.locator('[role="checkbox"]', { hasText: label }).first();
+  const row = checklistRows(page).filter({ hasText: label }).first();
   await row.focus();
   await page.keyboard.press("Space");
 }
@@ -205,7 +223,15 @@ async function main() {
     const pillBefore = bar.pill.width;
 
     await openChecklist(page);
-    const checked = await page.locator('[role="checkbox"][aria-checked="true"]').count();
+    // The deck's own keys (arrows, Home, End) move the checklist's focus, never
+    // the slide behind it.
+    const beforeArrows = await slideCounter(page);
+    for (const key of ["ArrowDown", "ArrowDown", "ArrowUp", "End", "Home"]) await page.keyboard.press(key);
+    check(
+      (await slideCounter(page)) === beforeArrows,
+      "the checklist's arrow keys moved the deck",
+    );
+    const checked = await wideBar(page).locator('[role="checkbox"][aria-checked="true"]').count();
     check(checked >= 8, `the checklist starts with its buttons ticked, saw ${checked}`);
     await expectChecklistInView(page, "as opened");
     await shoot(page, "light-checklist");
@@ -266,7 +292,11 @@ async function main() {
     await shoot(night, "dark-two-hidden");
     await openChecklist(night);
     await shoot(night, "dark-checklist");
-    await night.locator(`button`, { hasText: LABELS.showAll }).first().click();
+    // Show all by keyboard, with focus off the rows: Space must not page the deck.
+    const beforeShowAll = await slideCounter(night);
+    await wideBar(night).locator("button", { hasText: LABELS.showAll }).first().focus();
+    await night.keyboard.press("Space");
+    check((await slideCounter(night)) === beforeShowAll, "Space on Show all also turned the page");
     await night.keyboard.press("Escape");
     check(
       (await night.locator(`button[aria-label="${LABELS.fullscreen}"]`).count()) === 1,
