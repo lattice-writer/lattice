@@ -1,7 +1,12 @@
 use crate::{commands, latex, project};
 use regex::Regex;
 use serde::Serialize;
-use std::{io::Write as _, path::Path, process::Stdio, sync::LazyLock};
+use std::{
+    io::Write as _,
+    path::{Path, PathBuf},
+    process::Stdio,
+    sync::LazyLock,
+};
 
 pub fn count_project(root: &Path) -> Result<WordCount, String> {
     let manifest = project::read_manifest(root)?;
@@ -17,15 +22,21 @@ pub fn count_project(root: &Path) -> Result<WordCount, String> {
             // The body is TeXcount's count of the same document with its
             // abstract cut out, so both numbers follow TeXcount's own rules
             // (math, citations, %TC instructions) and add up to the total.
-            let body = without_abstract(&content, Some(root), 0)
+            let body = without_abstract(&content, Some(root))
                 .and_then(|body| run_texcount(root, &document.path, Some(&body)));
             return Ok(with_abstract(count, body));
         }
     }
-    // The estimate reads only the root document, so only an abstract there
-    // is in its total to split off.
-    let body = without_abstract(&content, None, 0).map(|body| estimate_from_latex(&body));
-    Ok(with_abstract(estimate_from_latex(&content), body))
+    Ok(estimate_with_abstract(&content))
+}
+
+/// The estimate of the root document, with its abstract's share. The
+/// estimate reads only that file, so only an abstract there is split off.
+/// It drops every macro with its arguments, so an `\abstract{…}` is opened
+/// for the total, or its words would never be in it.
+fn estimate_with_abstract(content: &str) -> WordCount {
+    let body = without_abstract(content, None).map(|body| estimate_from_latex(&body));
+    with_abstract(estimate_from_latex(&open_abstract_commands(content)), body)
 }
 
 /// TeXcount on the root document, or on `stdin` in its place: run from the
@@ -79,15 +90,24 @@ static BEGIN_DOCUMENT: LazyLock<Regex> =
 /// and an abstract in a comment stays. With `root`, an `\input` or
 /// `\include` whose file holds the abstract is inlined in its place, as
 /// TeXcount's `-inc` would read it; every other include is left to `-inc`.
-fn without_abstract(source: &str, root: Option<&Path>, depth: usize) -> Option<String> {
-    let body_start = if depth == 0 {
-        BEGIN_DOCUMENT
-            .find_iter(source)
-            .find(|found| !in_comment(source, found.start()))
-            .map_or(0, |found| found.end())
-    } else {
-        0
-    };
+fn without_abstract(source: &str, root: Option<&Path>) -> Option<String> {
+    cut_abstracts(source, root, body_start(source), &mut Vec::new())
+}
+
+/// Where the document body starts: past a live `\begin{document}`, else at
+/// the top (an included file).
+fn body_start(source: &str) -> usize {
+    BEGIN_DOCUMENT
+        .find_iter(source)
+        .find(|found| !in_comment(source, found.start()))
+        .map_or(0, |found| found.end())
+}
+
+/// `without_abstract` from `body_start` on; `seen` holds the included files
+/// already read, so each is read once and a loop of includes ends.
+fn cut_abstracts(
+    source: &str, root: Option<&Path>, body_start: usize, seen: &mut Vec<PathBuf>,
+) -> Option<String> {
     let mut cuts: Vec<(usize, usize, String)> = Vec::new();
     let live = |found: &regex::Match| !in_comment(source, found.start());
     let mut from = body_start;
@@ -114,7 +134,7 @@ fn without_abstract(source: &str, root: Option<&Path>, depth: usize) -> Option<S
             cuts.push((start, end, String::new()));
         }
     }
-    if let Some(root) = root.filter(|_| depth < 8) {
+    if let Some(root) = root {
         for found in INCLUDE.captures_iter(&source[body_start..]) {
             let whole = found.get(0).unwrap();
             let (start, end) = (body_start + whole.start(), body_start + whole.end());
@@ -122,14 +142,22 @@ fn without_abstract(source: &str, root: Option<&Path>, depth: usize) -> Option<S
                 continue;
             }
             let name = found[1].trim();
-            let child = project::safe_path(root, name)
-                .ok()
-                .filter(|path| path.is_file())
-                .or_else(|| project::safe_path(root, &format!("{name}.tex")).ok());
-            let Some(text) = child.and_then(|path| std::fs::read_to_string(path).ok()) else {
+            // TeX tries `name.tex` before `name`.
+            let Some(child) = [format!("{name}.tex"), name.to_string()]
+                .iter()
+                .filter_map(|candidate| project::safe_path(root, candidate).ok())
+                .find(|path| path.is_file())
+            else {
                 continue;
             };
-            if let Some(inlined) = without_abstract(&text, Some(root), depth + 1) {
+            if seen.contains(&child) {
+                continue;
+            }
+            seen.push(child.clone());
+            let Ok(text) = std::fs::read_to_string(&child) else {
+                continue;
+            };
+            if let Some(inlined) = cut_abstracts(&text, Some(root), 0, seen) {
                 cuts.push((start, end, inlined));
             }
         }
@@ -141,6 +169,9 @@ fn without_abstract(source: &str, root: Option<&Path>, depth: usize) -> Option<S
     let mut out = String::with_capacity(source.len());
     let mut at = 0;
     for (start, end, replacement) in cuts {
+        if start < at {
+            continue;
+        }
         out.push_str(&source[at..start]);
         // A line break in its place, so no words join across the cut.
         out.push_str(if replacement.is_empty() { "\n" } else { &replacement });
@@ -148,6 +179,30 @@ fn without_abstract(source: &str, root: Option<&Path>, depth: usize) -> Option<S
     }
     out.push_str(&source[at..]);
     Some(out)
+}
+
+/// `source` with each live `\abstract{…}` in its body replaced by what its
+/// braces hold.
+fn open_abstract_commands(source: &str) -> String {
+    let start = body_start(source);
+    let mut out = String::with_capacity(source.len());
+    let mut at = 0;
+    for found in ABSTRACT_COMMAND.find_iter(&source[start..]) {
+        let (open, inner) = (start + found.start(), start + found.end());
+        if open < at || in_comment(source, open) {
+            continue;
+        }
+        let Some(end) = closing_brace(source, inner) else {
+            continue;
+        };
+        out.push_str(&source[at..open]);
+        out.push(' ');
+        out.push_str(&source[inner..end - 1]);
+        out.push(' ');
+        at = end;
+    }
+    out.push_str(&source[at..]);
+    out
 }
 
 /// Whether `at` sits after an unescaped `%` on its line.
@@ -164,12 +219,19 @@ fn in_comment(source: &str, at: usize) -> bool {
     false
 }
 
-/// The end of the group opened just before `from`, past its closing brace.
+/// The end of the group opened just before `from`, past its closing brace;
+/// braces in comments don't count.
 fn closing_brace(source: &str, from: usize) -> Option<usize> {
     let mut depth = 1;
     let mut escaped = false;
+    let mut comment = false;
     for (offset, character) in source[from..].char_indices() {
+        if comment {
+            comment = character != '\n';
+            continue;
+        }
         match character {
+            '%' if !escaped => comment = true,
             '\\' => {
                 escaped = !escaped;
                 continue;
@@ -291,8 +353,7 @@ Body text has five words.
     /// The estimate's split of `source`, as `count_project` makes it
     /// without TeXcount.
     fn estimated(source: &str) -> WordCount {
-        let body = without_abstract(source, None, 0).map(|body| estimate_from_latex(&body));
-        with_abstract(estimate_from_latex(source), body)
+        estimate_with_abstract(source)
     }
 
     #[test]
@@ -311,17 +372,17 @@ Body text has five words.
     #[test]
     fn a_document_without_an_abstract_keeps_one_total() {
         let source = PAPER.replace("abstract", "quote");
-        assert_eq!(without_abstract(&source, None, 0), None);
+        assert_eq!(without_abstract(&source, None), None);
         assert_eq!(estimated(&source).abstract_words, None);
     }
 
     #[test]
     fn a_commented_abstract_is_ignored() {
         let source = "\\begin{document}\n% \\begin{abstract}\nOld words.\n%\\end{abstract}\nPlain body text.\n\\end{document}\n";
-        assert_eq!(without_abstract(source, None, 0), None);
+        assert_eq!(without_abstract(source, None), None);
         // An escaped percent is no comment.
         let escaped = "\\begin{document}\n50\\% \\begin{abstract}Four words.\\end{abstract}\n\\end{document}\n";
-        assert!(without_abstract(escaped, None, 0).is_some());
+        assert!(without_abstract(escaped, None).is_some());
         // A commented \begin before the real one doesn't swallow it.
         let both =
             PAPER.replace("\\begin{document}\n", "\\begin{document}\n% \\begin{abstract} draft\n");
@@ -331,11 +392,25 @@ Body text has five words.
     #[test]
     fn the_abstract_command_some_classes_use_counts_as_the_abstract() {
         let source = "\\begin{document}\n\\abstract{Short {\\em nested} abstract here.}\nBody of two.\n\\end{document}\n";
-        let stripped = without_abstract(source, None, 0).unwrap();
+        let stripped = without_abstract(source, None).unwrap();
         assert!(!stripped.contains("Short") && stripped.contains("Body of two."));
+        // The estimate drops macros with their arguments, so the command is
+        // opened for its total: four words, nested braces and all.
+        let count = estimated(source);
+        assert_eq!((count.total, count.abstract_words), (7, Some(4)));
+        // A brace in a comment does not close it.
+        let commented =
+            "\\begin{document}\n\\abstract{One two % note }\nthree.}\nBody.\n\\end{document}\n";
+        assert_eq!(estimated(commented).abstract_words, Some(3));
+        // An environment inside the command is one cut, not two.
+        let nested = "\\begin{document}\n\\abstract{see \\begin{abstract}x\\end{abstract}}\nBody.\n\\end{document}\n";
+        assert_eq!(
+            without_abstract(nested, None).as_deref(),
+            Some("\\begin{document}\n\n\nBody.\n\\end{document}\n")
+        );
         // The preamble is not counted, so an abstract there is left alone.
         assert_eq!(
-            without_abstract("\\abstract{Pre}\n\\begin{document}\nText\n\\end{document}", None, 0),
+            without_abstract("\\abstract{Pre}\n\\begin{document}\nText\n\\end{document}", None),
             None
         );
     }
@@ -348,14 +423,16 @@ Body text has five words.
             "\\begin{abstract}\nIncluded abstract words.\n\\end{abstract}\nAfter it.\n",
         );
         root.write("intro.tex", "Intro words.\n");
-        let main = "\\begin{document}\n\\input{front/abstract}\n\\include{intro}\n% \\input{front/abstract}\n\\end{document}\n";
-        let body = without_abstract(main, Some(&root), 0).unwrap();
+        // A loop of includes is read once.
+        root.write("loop.tex", "\\input{loop}\n");
+        let main = "\\begin{document}\n\\input{front/abstract}\n\\include{intro}\n% \\input{front/abstract}\n\\input{loop}\n\\end{document}\n";
+        let body = without_abstract(main, Some(&root)).unwrap();
         assert_eq!(
             body,
-            "\\begin{document}\n\n\nAfter it.\n\n\\include{intro}\n% \\input{front/abstract}\n\\end{document}\n"
+            "\\begin{document}\n\n\nAfter it.\n\n\\include{intro}\n% \\input{front/abstract}\n\\input{loop}\n\\end{document}\n"
         );
         // Without the root, as the estimate reads, includes stay closed.
-        assert_eq!(without_abstract(main, None, 0), None);
+        assert_eq!(without_abstract(main, None), None);
     }
 
     /// TeXcount's own split, where it is installed: math and the citation
