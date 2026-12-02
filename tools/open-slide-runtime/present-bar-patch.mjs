@@ -24,6 +24,7 @@ const LOCALE_ROOT = "/@open-slide/core/src/locale/";
 const LOCALE_STRINGS = {
   en: {
     customizeAria: "Customize the toolbar",
+    fullscreenName: "Fullscreen",
     customizeTitle: "Toolbar buttons",
     showAll: "Show all",
     customizeHint:
@@ -31,6 +32,7 @@ const LOCALE_STRINGS = {
   },
   es: {
     customizeAria: "Personalizar la barra",
+    fullscreenName: "Pantalla completa",
     customizeTitle: "Botones de la barra",
     showAll: "Mostrar todo",
     customizeHint:
@@ -38,25 +40,28 @@ const LOCALE_STRINGS = {
   },
   ja: {
     customizeAria: "ツールバーをカスタマイズ",
+    fullscreenName: "全画面表示",
     customizeTitle: "ツールバーのボタン",
     showAll: "すべて表示",
     customizeHint: "Esc キーでこのリストを閉じ、もう一度押すとプレゼンを終了します。隠したボタンはここで再び表示できます。",
   },
   "zh-cn": {
     customizeAria: "自定义工具栏",
+    fullscreenName: "全屏",
     customizeTitle: "工具栏按钮",
     showAll: "全部显示",
     customizeHint: "按 Esc 关闭此列表，再按一次退出演示。隐藏的按钮都可以在这里重新显示。",
   },
   "zh-tw": {
     customizeAria: "自訂工具列",
+    fullscreenName: "全螢幕",
     customizeTitle: "工具列按鈕",
     showAll: "全部顯示",
     customizeHint: "按 Esc 關閉此列表，再按一次離開簡報。隱藏的按鈕都可以在這裡重新顯示。",
   },
 };
 
-const LOCALE_KEYS = ["customizeAria", "customizeTitle", "showAll", "customizeHint"];
+const LOCALE_KEYS = ["customizeAria", "customizeTitle", "showAll", "customizeHint", "fullscreenName"];
 
 export function transformOpenSlidePresentBar(source, id) {
   const modulePath = id.split("?", 1)[0].replaceAll("\\", "/");
@@ -101,6 +106,9 @@ function patchControlBar(source) {
   const barShown = visible || customizeOpen;
   // One name per bar button, in bar order: the tooltips use these, and so does
   // the checklist, so a hidden button is always named the way it was drawn.
+  // Fullscreen is the exception: its tooltip says what a press does from here,
+  // but inside Lattice's slides island the webview reports fullscreen while
+  // the deck fills only the island, so the row names the control instead.
   const barLabels: Record<string, string> = {
     prev: t.present.prevSlideAria,
     next: t.present.nextSlideAria,
@@ -109,7 +117,7 @@ function patchControlBar(source) {
     whiteout: t.present.whiteoutAria,
     laser: t.present.laserAria,
     presenter: t.present.presenterAria,
-    fullscreen: fullscreenAria,
+    fullscreen: t.present.fullscreenName,
     help: t.present.helpAria,
     exit: t.present.exitAria,
   };
@@ -368,6 +376,22 @@ ${transformed.slice(mobileBarStart)}`;
     "presenter bar hit testing",
   );
 
+  // The narrow bar's `visible` is the player's mobile chrome, which hides 2.2 s
+  // after a tap; an open checklist has to keep taking clicks past that.
+  transformed = replaceRequiredIn(
+    transformed,
+    `          <div
+            className={cn(
+              'flex w-fit max-w-[calc(100vw-1.5rem)] md:hidden',
+              visible ? 'pointer-events-auto' : 'pointer-events-none',`,
+    `          <div
+            data-lattice-present-bar-narrow=""
+            className={cn(
+              'flex w-fit max-w-[calc(100vw-1.5rem)] md:hidden',
+              barShown ? 'pointer-events-auto' : 'pointer-events-none',`,
+    "presenter bar narrow hit testing",
+  );
+
   // The narrow bar (below md) draws its own smaller set; the same preference
   // hides those too, so a button the writer removed never reappears in a
   // narrow window.
@@ -487,13 +511,29 @@ function barButtonName(label: string) {
 
 type BarRow = { id: string; name: string; glyph: React.ReactNode };
 
+// The keys the list walks and toggles with while one of its own buttons has
+// focus; its key handler stops them before they reach the deck.
+const LIST_KEYS = ['ArrowDown', 'ArrowUp', 'Home', 'End', ' ', 'Spacebar', 'Enter'];
+// Everything the projection's window listener answers in a presentation
+// (player.tsx): isForwardKey, isBackwardKey, Home and End, and the bare-letter
+// shortcuts for blackout, whiteout, overview, laser, help and presenter view.
+const DECK_KEYS = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Spacebar'];
+const DECK_LETTERS = ['b', 'w', 'o', 'l', 'h', '?', 'p'];
+
+function isDeckKey(event: KeyboardEvent) {
+  if (DECK_KEYS.includes(event.key)) return true;
+  if (event.metaKey || event.ctrlKey || event.altKey) return false;
+  return DECK_LETTERS.includes(event.key.toLowerCase());
+}
+
 /**
  * The checklist of the bar's own buttons: named rows, ticked while drawn and
  * clear while hidden, with Show all to restore every one. It is a popup above
  * the entry that opened it, with its own surface so it reads the same over a
  * white slide as over a dark one. Rows are real buttons with a checkbox role,
  * so Space and Enter toggle them and the arrow keys, Home and End walk the
- * list. Escape closes the checklist rather than the presentation.
+ * list. Escape closes the checklist rather than the presentation, and no key
+ * pages the deck behind it while it is open.
  */
 function PresentBarChecklist({
   rows,
@@ -514,6 +554,37 @@ function PresentBarChecklist({
 
   useEffect(() => {
     firstRef.current?.focus();
+  }, []);
+
+  // The projection listens on window, and WebKit focuses nothing on a click,
+  // so after a click in the list keys arrive from the body, past the list's
+  // own handler. The list therefore takes the keyboard in window's capture
+  // phase while it is open: Escape closes it whatever has focus, and a deck
+  // key stops here unless a row or Show all is about to use it.
+  // Focus is not handed back to the entry on close: the wide entry is a
+  // tooltip trigger, and Base UI's tooltip dismiss (useDismiss) swallows the
+  // next Escape to close the tooltip that focus opens, so the writer's second
+  // Escape would do nothing instead of leaving the presentation.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        onCloseRef.current();
+        return;
+      }
+      // Both bars mount a checklist and only one is drawn, so this asks
+      // whether focus is in either, not in this instance.
+      const inList = event.target instanceof Element && event.target.closest('[data-lattice-present-checklist]') !== null;
+      if (inList && LIST_KEYS.includes(event.key)) return;
+      if (!isDeckKey(event)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
 
   const move = (event: React.KeyboardEvent, to: number | 'first' | 'last') => {
@@ -557,13 +628,6 @@ function PresentBarChecklist({
         onToggle(id);
         break;
       }
-      case 'Escape':
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-        // Hand focus back to the entry that opened this, which stays mounted.
-        listRef.current?.parentElement?.querySelector('button')?.focus();
-        break;
       default:
         break;
     }
@@ -572,6 +636,7 @@ function PresentBarChecklist({
   return (
     <div
       ref={listRef}
+      data-lattice-present-checklist=""
       role="group"
       aria-label={t.present.customizeTitle}
       onKeyDown={handleKeys}
@@ -602,7 +667,7 @@ function PresentBarChecklist({
               'flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors duration-150',
               hidden.includes(id)
                 ? 'border-white/40 text-transparent'
-                : 'border-transparent bg-[var(--brand,#e5484d)] text-white',
+                : 'border-transparent bg-white text-[#101012]',
             )}
           >
             <Check className="size-3" strokeWidth={3} />

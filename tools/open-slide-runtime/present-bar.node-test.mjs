@@ -140,7 +140,7 @@ test("draws a guard for every button the preference can hide, and no others", as
 test("keeps the checklist keyboard-operable and says how to get the bar back", async () => {
   const source = await coreSource("src/app/components/present/control-bar.tsx");
   const patched = transformOpenSlidePresentBar(source, runtimeId("src/app/components/present/control-bar.tsx"));
-  for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Escape"]) {
+  for (const key of ["ArrowDown", "ArrowUp", "Home", "End"]) {
     assert.match(patched, new RegExp(`case '${key}':`), key);
   }
   assert.match(patched, /role="checkbox"/);
@@ -155,8 +155,41 @@ test("keeps the checklist keyboard-operable and says how to get the bar back", a
   assert.match(patched, /absolute right-0 bottom-full/);
   assert.match(patched, /const barGlyphs: Record<string, React\.ReactNode> = \{/);
   assert.match(patched, /event\.preventDefault\(\);\n[ ]{4}event\.stopPropagation\(\);\n[ ]{4}items\[index\]\?\.focus\(\);/);
-  // Escape closes the checklist instead of leaving the presentation.
-  assert.match(patched, /event\.stopPropagation\(\);\n[ ]{8}onClose\(\);/);
+  // Escape closes the checklist instead of leaving the presentation, whatever
+  // has focus: the list listens in window's capture phase, ahead of the deck.
+  assert.match(patched, /window\.addEventListener\('keydown', onKey, true\)/);
+  assert.match(patched, /if \(event\.key === 'Escape'\) \{\n\s+event\.preventDefault\(\);\n\s+event\.stopImmediatePropagation\(\);\n\s+onClose\(\);/);
+  // Focus going back to the wide entry opens its tooltip, which eats the next Escape.
+  assert.doesNotMatch(patched, /parentElement\?\.querySelector\('button'\)\?\.focus\(\)/);
+});
+
+test("stops every key the projection answers while the checklist is open", async () => {
+  const source = await coreSource("src/app/components/present/control-bar.tsx");
+  const patched = transformOpenSlidePresentBar(source, runtimeId("src/app/components/present/control-bar.tsx"));
+  const deckKeys = /const DECK_KEYS = \[([^\]]*)\]/.exec(patched)?.[1] ?? "";
+  // The projection's own key predicates, read from Open Slide, so a key it
+  // learns to page on fails here instead of paging behind an open list.
+  const keys = await coreSource("src/app/lib/keys.ts");
+  const pagingKeys = [...keys.matchAll(/e\.key === '([^']+)'/g)].map((match) => match[1]);
+  assert.ok(pagingKeys.includes("ArrowRight") && pagingKeys.includes("PageUp"));
+  for (const key of [...pagingKeys, "Home", "End"]) {
+    assert.ok(deckKeys.includes(`'${key}'`), `${key} reaches the deck`);
+  }
+});
+
+test("keeps the narrow bar hittable while its checklist is open", async () => {
+  const source = await coreSource("src/app/components/present/control-bar.tsx");
+  const patched = transformOpenSlidePresentBar(source, runtimeId("src/app/components/present/control-bar.tsx"));
+  assert.match(
+    patched,
+    /data-lattice-present-bar-narrow=""\n\s+className=\{cn\(\n\s+'flex w-fit max-w-\[calc\(100vw-1\.5rem\)\] md:hidden',\n\s+barShown \? 'pointer-events-auto'/,
+  );
+  // Neither bar's hit testing follows the auto-hiding chrome alone any more.
+  assert.doesNotMatch(patched, /visible \? 'pointer-events-auto'/);
+  // A ticked box reads on the dark popup in either appearance, not on --brand,
+  // which Lattice maps to a near-white accent in light.
+  assert.match(patched, /'border-transparent bg-white text-\[#101012\]'/);
+  assert.match(patched, /fullscreen: t\.present\.fullscreenName,/);
 });
 
 test("gives every checklist row its control's own glyph", async () => {
@@ -171,7 +204,7 @@ test("names the bar's copy in every catalog, so no locale loses the entry", asyn
     const source = await coreSource(`src/locale/${locale}.ts`);
     const patched = transformOpenSlidePresentBar(source, runtimeId(`src/locale/${locale}.ts`));
     await transformTsx(patched, { loader: "ts" });
-    for (const key of ["customizeAria", "customizeTitle", "showAll", "customizeHint"]) {
+    for (const key of ["customizeAria", "customizeTitle", "showAll", "customizeHint", "fullscreenName"]) {
       assert.match(patched, new RegExp(`^ {4}${key}: '`, "m"), `${locale} ${key}`);
     }
   }
@@ -182,9 +215,10 @@ test("names the bar's copy in every catalog, so no locale loses the entry", asyn
   assert.match(zh, /customizeAria: '自定义工具栏'/);
   assert.match(zh, /customizeTitle: '工具栏按钮'/);
   assert.match(zh, /showAll: '全部显示'/);
+  assert.match(zh, /fullscreenName: '全屏'/);
   assert.match(zh, /customizeHint: '按 Esc 关闭此列表，再按一次退出演示。隐藏的按钮都可以在这里重新显示。'/);
   const types = transformOpenSlidePresentBar(await coreSource("src/locale/types.ts"), runtimeId("src/locale/types.ts"));
-  for (const key of ["customizeAria", "customizeTitle", "showAll", "customizeHint"]) {
+  for (const key of ["customizeAria", "customizeTitle", "showAll", "customizeHint", "fullscreenName"]) {
     assert.match(types, new RegExp(`^ {4}${key}: string;$`, "m"), key);
   }
 });

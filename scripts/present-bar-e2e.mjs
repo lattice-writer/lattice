@@ -8,12 +8,15 @@
 // Run on a machine with the runtime installed (tools/open-slide-runtime) and
 // Playwright's WebKit: `pnpm exec playwright-core install webkit`, then
 //   node scripts/present-bar-e2e.mjs --out /tmp/present-bar-shots
+// Pass `--runtime src-tauri/presentation-runtime` after
+// `node scripts/prepare-presentation-runtime.mjs` to drive the pruned tree the
+// apps actually ship instead of the development install.
 // It opens its own loopback runtime over a scratch project and never touches a
 // user project, so it is safe beside a running app. Not part of `pnpm test`:
 // it needs a browser, and the runtime's CI job has none.
 
 import { spawn } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, mkdir } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,12 +24,17 @@ import { setTimeout as delay } from "node:timers/promises";
 import { webkit } from "playwright-core";
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));
-const runtimeRoot = path.join(projectRoot, "tools/open-slide-runtime");
 const deck = "understanding-attention";
 const VIEWPORT = { width: 1440, height: 900 };
+// Below Tailwind's md breakpoint (768 px) the player draws its narrow bar,
+// which hides itself 2.2 s after it was revealed.
+const NARROW_VIEWPORT = { width: 640, height: 800 };
 const LABELS = {
   customize: "自定义工具栏",
   fullscreen: "进入全屏",
+  // The checklist names the fullscreen control by what it is, not by what it
+  // would do from the deck's current state.
+  fullscreenRow: "全屏",
   // Checklist rows drop the keyboard hint the bar's tooltips carry.
   laser: "激光笔",
   laserButton: "激光笔 (L)",
@@ -36,6 +44,14 @@ const LABELS = {
 const args = process.argv.slice(2);
 const outIndex = args.indexOf("--out");
 const shotsDir = outIndex >= 0 ? path.resolve(args[outIndex + 1]) : path.join(tmpdir(), "present-bar-shots");
+// `--only <part of a regression's name>` runs just the matching regressions.
+const onlyIndex = args.indexOf("--only");
+const onlyRegression = onlyIndex >= 0 ? args[onlyIndex + 1] : null;
+const runtimeIndex = args.indexOf("--runtime");
+const runtimeRoot = path.resolve(
+  projectRoot,
+  runtimeIndex >= 0 ? args[runtimeIndex + 1] : "tools/open-slide-runtime",
+);
 
 function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -87,17 +103,23 @@ async function startRuntime({ workspace, cache, state }) {
   };
 }
 
-async function enterPresentation(page, runtime, locale, theme) {
+async function enterPresentation(page, runtime, locale, theme, { narrow = false } = {}) {
   const url = `http://127.0.0.1:${runtime.port}/__lattice/bootstrap?token=${runtime.sessionToken}` +
     `&locale=${locale}&theme=${theme}&next=%2Fs%2F${deck}`;
   await page.goto(url, { waitUntil: "domcontentloaded" });
   const present = page.locator(`button[aria-label="演示"]`).first();
-  await present.waitFor({ timeout: 180_000 });
+  await present.waitFor({ state: "attached", timeout: 180_000 });
   // Enter is the editor's own shortcut for presenting in a window, which keeps
   // the browser out of the fullscreen API and the bar where the writer sees it.
   await page.evaluate(() => document.activeElement?.blur?.());
   await page.keyboard.press("Enter");
   await page.locator("[data-lattice-present-bar]").waitFor({ state: "attached", timeout: 60_000 });
+  // The narrow bar shows itself on entry for 2.2 s; the caller acts inside
+  // that window or, on purpose, after it.
+  if (narrow) {
+    await narrowEntry(page).waitFor({ timeout: 10_000 });
+    return;
+  }
   // The bar reveals itself when the pointer comes near the bottom of the slide.
   await page.mouse.move(VIEWPORT.width / 2, VIEWPORT.height - 6);
   await page.waitForFunction(
@@ -177,6 +199,14 @@ async function expectChecklistInView(page, when) {
 const wideBar = (page) => page.locator("[data-lattice-present-bar]");
 const checklistRows = (page) => wideBar(page).locator('[role="group"] [role="checkbox"]');
 
+// The narrow bar's controls, found by being drawn rather than by a hook of
+// ours, so the same lookups run against a runtime from before this check.
+const narrowEntry = (page) => page.locator(`button[aria-label="${LABELS.customize}"]:visible`).first();
+const openRows = (page) => page.locator('[role="group"] [role="checkbox"]:visible');
+const openList = (page) => page.locator('[role="group"]:visible');
+const presenting = (page) =>
+  page.evaluate(() => document.querySelector("[data-lattice-present-bar]") !== null);
+
 async function openChecklist(page) {
   // Keyboard only, as a writer who never uses the mouse would: focus the entry
   // that opens it, then press Enter.
@@ -246,6 +276,15 @@ async function checklistAppearance(page, when) {
     const text = paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(row).color);
     const glyphInk = paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(glyph).color);
     const tickBorder = paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(tick).borderTopColor);
+    // A ticked box: its fill against the popup, and the tick against its fill.
+    const tickedBox = panel.querySelector("[role='checkbox'][aria-checked='true'] span");
+    const tickedFill = paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(tickedBox).backgroundColor);
+    const tickMark = paint(
+      worstCaseBase,
+      panelStyle.backgroundColor,
+      getComputedStyle(tickedBox).backgroundColor,
+      getComputedStyle(tickedBox.querySelector("svg")).color,
+    );
     return {
       anyUnticked: panel.querySelector("[role='checkbox'][aria-checked='false']") !== null,
       panelAlpha: alpha(panelStyle.backgroundColor),
@@ -257,6 +296,8 @@ async function checklistAppearance(page, when) {
       textContrast: ratio(text, surface),
       glyphContrast: ratio(glyphInk, surface),
       tickContrast: ratio(tickBorder, surface),
+      tickedBoxContrast: ratio(tickedFill, surface),
+      tickMarkContrast: ratio(tickMark, tickedFill),
       hintContrast: ratio(paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(hint).color), surface),
       surfaceContrast: ratio(surface, paint(worstCaseBase)),
     };
@@ -278,6 +319,7 @@ async function checklistAppearance(page, when) {
   console.log(
     `${when} checklist over a white slide: surface ${look.surfaceContrast.toFixed(2)}:1, ` +
       `text ${look.textContrast.toFixed(2)}:1, glyph ${look.glyphContrast.toFixed(2)}:1, ` +
+      `ticked box ${look.tickedBoxContrast.toFixed(2)}:1, tick on box ${look.tickMarkContrast.toFixed(2)}:1, ` +
       `unticked box ${look.anyUnticked ? `${look.tickContrast.toFixed(2)}:1` : "n/a (all ticked)"}, ` +
       `panel alpha ${look.panelAlpha}`,
   );
@@ -286,7 +328,204 @@ async function checklistAppearance(page, when) {
     `  panel rect x ${Math.round(look.panel.left)} y ${Math.round(look.panel.top)} ` +
       `w ${Math.round(look.panel.width)} h ${Math.round(look.panel.height)}`,
   );
+  // Reported together, so one run shows every way the rows read wrong.
+  const unreadable = [
+    !look.names.includes(LABELS.fullscreenRow) && `the fullscreen row is not named ${LABELS.fullscreenRow}`,
+    look.tickMarkContrast < 3 && `the tick reads at ${look.tickMarkContrast.toFixed(2)}:1 on its box`,
+    look.tickedBoxContrast < 3 && `the ticked box reads at ${look.tickedBoxContrast.toFixed(2)}:1 on the popup`,
+  ].filter(Boolean);
+  check(unreadable.length === 0, `${when}: ${unreadable.join("; ")}`);
   return look;
+}
+
+/** Whether `predicate` comes true within `timeout`, without throwing. */
+async function settles(page, predicate, arg, timeout = 3_000) {
+  try {
+    await page.waitForFunction(predicate, arg, { timeout, polling: 100 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A real pointer click at the middle of what `locator` draws. Playwright's own
+ * click waits until the target takes pointer events, which would hide exactly
+ * the click-through these checks are for.
+ */
+async function clickAt(page, locator) {
+  const box = await locator.boundingBox();
+  check(box !== null, "nothing to click");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/**
+ * The keys the projection pages on (player.tsx: isForwardKey, isBackwardKey,
+ * Home, End), pressed one at a time so a key that pages and a key that pages
+ * back cannot cancel out. Up, Down, Home and End walk the list when it has
+ * focus, so they count only where they would otherwise reach the deck.
+ */
+async function expectDeckKeysSwallowed(page, when, keys) {
+  const before = await slideCounter(page);
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    await delay(150);
+    const after = await slideCounter(page);
+    check(after === before, `${when}: ${key} paged the deck from ${before} to ${after}`);
+    check((await openList(page).count()) === 1, `${when}: ${key} closed the list`);
+  }
+}
+
+async function readHidden(state) {
+  try {
+    return JSON.parse(await readFile(path.join(state, "present-bar.json"), "utf8")).hidden;
+  } catch {
+    return null;
+  }
+}
+
+/** Esc closes the open list and keeps the deck up; the next Esc leaves. */
+async function expectEscOrder(page, when) {
+  check((await openList(page).count()) === 1, `${when}: the list was not open before Esc`);
+  await page.keyboard.press("Escape");
+  check(
+    await settles(page, () => document.querySelectorAll('[role="group"] [role="checkbox"]').length === 0),
+    `${when}: the first Esc left the list open`,
+  );
+  check(await presenting(page), `${when}: the first Esc left the presentation instead of closing the list`);
+  await page.keyboard.press("Escape");
+  check(
+    await settles(page, () => document.querySelector("[data-lattice-present-bar]") === null, undefined, 5_000),
+    `${when}: the second Esc did not leave the presentation`,
+  );
+}
+
+async function openNarrowByKeyboard(page) {
+  await narrowEntry(page).focus();
+  await page.keyboard.press("Enter");
+  await openRows(page).first().waitFor({ timeout: 5_000 });
+}
+
+async function openNarrowByMouse(page) {
+  await clickAt(page, narrowEntry(page));
+  await openRows(page).first().waitFor({ timeout: 5_000 });
+}
+
+/**
+ * The checklist's failures from the v0.20.7 checklist (LATA-155), each in a
+ * presentation of its own so one regression cannot hide the next: they run to
+ * the end and are reported together.
+ */
+const REGRESSIONS = [
+  {
+    name: "wide: deck keys with the list open",
+    run: async (page) => {
+      await openChecklist(page);
+      await expectDeckKeysSwallowed(page, "focus in the list", ["ArrowRight", "ArrowLeft", "PageDown", "PageUp"]);
+      // A mouse click leaves WebKit's focus on the body, where the deck's own
+      // window listener hears every key.
+      await clickAt(page, openRows(page).filter({ hasText: LABELS.laser }).first());
+      await expectDeckKeysSwallowed(page, "after a click in the list", [
+        "ArrowRight",
+        "ArrowLeft",
+        "PageDown",
+        "PageUp",
+        "ArrowDown",
+        "ArrowUp",
+        "Space",
+        "End",
+        "Home",
+      ]);
+    },
+  },
+  {
+    name: "narrow: deck keys with the list open",
+    narrow: true,
+    run: async (page) => {
+      await openNarrowByKeyboard(page);
+      await expectDeckKeysSwallowed(page, "focus in the list", ["ArrowRight", "ArrowLeft", "PageDown", "PageUp"]);
+    },
+  },
+  {
+    name: "narrow: a row clicked 3 s after the bar appeared",
+    narrow: true,
+    run: async (page, { state }) => {
+      await openNarrowByMouse(page);
+      // Past the narrow bar's 2.2 s show timer.
+      await delay(3_000);
+      const row = openRows(page).filter({ hasText: LABELS.laser }).first();
+      check((await row.getAttribute("aria-checked")) === "true", "the laser row starts ticked");
+      await clickAt(page, row);
+      check(
+        await settles(
+          page,
+          (name) =>
+            [...document.querySelectorAll('[role="group"] [role="checkbox"]')].some(
+              (item) => item.textContent.trim() === name && item.getAttribute("aria-checked") === "false",
+            ),
+          LABELS.laser,
+        ),
+        "the late click did not untick the laser row",
+      );
+      let hidden = null;
+      for (let tries = 0; tries < 20 && !hidden?.includes("laser"); tries += 1) {
+        await delay(150);
+        hidden = await readHidden(state);
+      }
+      check(hidden?.includes("laser"), `the late click saved ${JSON.stringify(hidden)}`);
+      check((await openList(page).count()) === 1, "the list closed under the late click");
+      await shoot(page, "narrow-late-click");
+    },
+  },
+  { name: "wide: Esc order from keyboard focus", run: (page) => openChecklist(page).then(() => expectEscOrder(page, "keyboard")) },
+  {
+    name: "wide: Esc order after a click in the list",
+    run: async (page) => {
+      await clickAt(page, wideBar(page).locator(`button[aria-label="${LABELS.customize}"]`));
+      await checklistRows(page).first().waitFor({ timeout: 5_000 });
+      await clickAt(page, checklistRows(page).filter({ hasText: LABELS.laser }).first());
+      await expectEscOrder(page, "after a click");
+    },
+  },
+  {
+    name: "narrow: Esc order from keyboard focus",
+    narrow: true,
+    run: (page) => openNarrowByKeyboard(page).then(() => expectEscOrder(page, "keyboard")),
+  },
+  {
+    name: "narrow: Esc order after a click in the list",
+    narrow: true,
+    run: async (page) => {
+      await openNarrowByMouse(page);
+      await clickAt(page, openRows(page).filter({ hasText: LABELS.laser }).first());
+      await expectEscOrder(page, "after a click");
+    },
+  },
+];
+
+async function runRegressions(bundler, runtime, state) {
+  const failures = [];
+  await mkdir(state, { recursive: true });
+  for (const regression of REGRESSIONS.filter((item) => !onlyRegression || item.name.includes(onlyRegression))) {
+    await writeFile(path.join(state, "present-bar.json"), JSON.stringify({ hidden: [] }));
+    const context = await bundler.newContext({
+      viewport: regression.narrow ? NARROW_VIEWPORT : VIEWPORT,
+      locale: "zh-CN",
+    });
+    const page = await context.newPage();
+    try {
+      await enterPresentation(page, runtime, "zh-CN", "light", { narrow: regression.narrow });
+      await regression.run(page, { state });
+      console.log(`PASS ${regression.name}`);
+    } catch (error) {
+      failures.push(`${regression.name}: ${error.message}`);
+      console.log(`FAIL ${regression.name}: ${error.message}`);
+      await page.screenshot({ path: path.join(shotsDir, `fail-${regression.name.replace(/\W+/g, "-")}.png`) }).catch(() => undefined);
+    } finally {
+      await context.close();
+    }
+  }
+  return failures;
 }
 
 async function shoot(page, name) {
@@ -310,6 +549,12 @@ async function main() {
     );
 
     runtime = await startRuntime({ workspace, cache: path.join(scratch, "vite-1"), state });
+    const failures = await runRegressions(bundler, runtime, state);
+    if (onlyRegression) {
+      check(failures.length === 0, `${failures.length} regression check(s) failed:\n  ${failures.join("\n  ")}`);
+      return;
+    }
+    await rm(path.join(state, "present-bar.json"), { force: true });
 
     const light = await bundler.newContext({ viewport: VIEWPORT, locale: "zh-CN" });
     const page = await light.newPage();
@@ -336,7 +581,7 @@ async function main() {
     await shoot(page, "light-checklist");
 
     await toggleByKeyboard(page, LABELS.laser);
-    await toggleByKeyboard(page, LABELS.fullscreen);
+    await toggleByKeyboard(page, LABELS.fullscreenRow);
     await page.keyboard.press("Escape");
     check(
       (await page.locator(`button[aria-label="${LABELS.fullscreen}"]`).count()) === 0,
@@ -409,6 +654,7 @@ async function main() {
     await dark.close();
     await relaunched.close();
     console.log(`screenshots in ${shotsDir}`);
+    check(failures.length === 0, `${failures.length} regression check(s) failed:\n  ${failures.join("\n  ")}`);
   } finally {
     await bundler.close().catch(() => undefined);
     await runtime?.stop();
