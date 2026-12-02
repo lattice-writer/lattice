@@ -167,7 +167,9 @@ impl Run {
                     probe = self.frame_probe(cx, island).await;
                     // The frame takes its page's height from the page's
                     // report, a moment after its selects draw.
-                    if probe["triggers"].as_array().is_some_and(|list| !list.is_empty())
+                    if probe["triggers"]
+                        .as_array()
+                        .is_some_and(|list| !list.is_empty())
                         && geometry["maxScroll"].as_f64().is_some_and(|max| max > 0.)
                     {
                         self.pause(cx, Duration::from_millis(500)).await;
@@ -232,7 +234,9 @@ impl Run {
         let mut looks = Vec::new();
         let mut all = true;
         let zoom = cx.update(|cx| island.read(cx).page_zoom());
-        let Some(origin) = cx.update(|cx| island.read(cx).bounds(cx)).map(|bounds| bounds.origin)
+        let Some(origin) = cx
+            .update(|cx| island.read(cx).bounds(cx))
+            .map(|bounds| bounds.origin)
         else {
             steps.check("Synara's Settings island is drawn", false, json!({}));
             return Ok(());
@@ -322,7 +326,9 @@ impl Run {
                 ..popup
             });
             let drawn = opened["popup"]["opacity"].as_str() == Some("1")
-                && opened["popup"]["options"].as_u64().is_some_and(|count| count > 0);
+                && opened["popup"]["options"]
+                    .as_u64()
+                    .is_some_and(|count| count > 0);
             let inside = popup.is_some_and(|popup| {
                 popup.height > 0.
                     && popup.y >= sheet_top - SLACK
