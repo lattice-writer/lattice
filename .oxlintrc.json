@@ -147,6 +147,12 @@
       "env": { "browser": true }
     },
     {
+      // The presenter-bar click-through inspects the bar through Playwright's
+      // page, so the functions it hands that page read the page's globals.
+      "files": ["scripts/present-bar-e2e.mjs"],
+      "env": { "browser": true }
+    },
+    {
       "files": ["**/*.{ts,tsx}"],
       "env": { "es2022": true },
       "globals": {

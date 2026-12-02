@@ -188,6 +188,10 @@ pub struct PresentationRuntime {
     node: NodeRuntime,
     entry_path: PathBuf,
     shadow_parent: PathBuf,
+    /// Where the runtime keeps the presentation preferences that outlive a
+    /// launch — the writer's hidden presenter-bar buttons — in app data
+    /// rather than in the cache the shadows and Vite's dependencies use.
+    state_root: PathBuf,
     running: Arc<Mutex<Option<Running>>>,
     /// The page each window last presented itself as. Its own lock, never
     /// held for long: `running` is held through a whole startup, and window
@@ -199,6 +203,8 @@ impl PresentationRuntime {
     pub fn new(resources: &Resources) -> Result<Self, Box<dyn std::error::Error>> {
         let shadow_parent = resources.app_cache_dir.join("presentation-shadows");
         fs::create_dir_all(&shadow_parent)?;
+        let state_root = resources.app_data_dir.join("presentation");
+        fs::create_dir_all(&state_root)?;
         for entry in fs::read_dir(&shadow_parent)?.flatten() {
             if entry.file_name() != format!("vite-cache-{VERSION}").as_str() {
                 let _ = fs::remove_dir_all(entry.path());
@@ -210,6 +216,7 @@ impl PresentationRuntime {
                 &resources.bundle_dir.join("presentation-runtime").join("server.mjs"),
             ),
             shadow_parent,
+            state_root,
             running: Arc::default(),
             pages: Arc::default(),
         })
@@ -348,6 +355,7 @@ impl PresentationRuntime {
             .arg(&self.entry_path)
             .current_dir(node_script_path(shadow))
             .env("OPEN_SLIDE_SHADOW_ROOT", node_script_path(shadow))
+            .env("OPEN_SLIDE_STATE_ROOT", node_script_path(&self.state_root))
             .env(
                 "OPEN_SLIDE_CACHE_ROOT",
                 node_script_path(&self.shadow_parent.join(format!("vite-cache-{VERSION}"))),

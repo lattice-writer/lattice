@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { transform as transformTsx } from "esbuild";
+import {
+  PRESENT_BAR_BUTTONS,
+  isPresentBarButtonVisible,
+  presentBarHidden,
+  readPresentBarHidden,
+  writePresentBarHidden,
+} from "./present-bar.mjs";
+import { transformOpenSlidePresentBar } from "./present-bar-patch.mjs";
+
+const CORE = "node_modules/@open-slide/core/";
+const coreSource = (relative) => readFile(new URL(`./${CORE}${relative}`, import.meta.url), "utf8");
+const runtimeId = (relative) => `/runtime/${CORE}${relative}?direct`;
+
+async function withStateRoot(run) {
+  const root = await mkdtemp(path.join(tmpdir(), "lattice-present-bar-"));
+  try {
+    await run(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+test("shows every presenter-bar button until the writer hides one", () => {
+  for (const stored of [undefined, null, [], {}, "fullscreen", [42]]) {
+    for (const id of PRESENT_BAR_BUTTONS) assert.equal(isPresentBarButtonVisible(stored, id), true);
+    assert.deepEqual(presentBarHidden(stored), []);
+  }
+});
+
+test("hides only what the preference names, in bar order", () => {
+  const stored = ["exit", "fullscreen", "fullscreen", "tachometer", "counter", 7];
+  assert.deepEqual(presentBarHidden(stored), ["fullscreen", "exit"]);
+  assert.equal(isPresentBarButtonVisible(stored, "fullscreen"), false);
+  assert.equal(isPresentBarButtonVisible(stored, "exit"), false);
+  // A button this bar still draws but the preference does not mention stays
+  // visible, which is what makes a runtime update that adds one show it.
+  assert.equal(isPresentBarButtonVisible(stored, "laser"), true);
+});
+
+test("round-trips the preference through the state file, normalizing on the way in", () => withStateRoot(async (root) => {
+  assert.deepEqual(await readPresentBarHidden(root), []);
+  assert.deepEqual(await writePresentBarHidden(root, ["exit", "nonsense", "prev"]), ["prev", "exit"]);
+  assert.deepEqual(await readPresentBarHidden(root), ["prev", "exit"]);
+  // A later presentation reads the same file, so the writer's bar is unchanged.
+  assert.equal(isPresentBarButtonVisible(await readPresentBarHidden(root), "prev"), false);
+  assert.deepEqual(await writePresentBarHidden(root, []), []);
+  assert.deepEqual(await readPresentBarHidden(root), []);
+  const stored = JSON.parse(await readFile(path.join(root, "present-bar.json"), "utf8"));
+  assert.deepEqual(stored, { hidden: [] });
+}));
+
+test("falls back to a whole bar when the state file is unreadable", () => withStateRoot(async (root) => {
+  await mkdir(root, { recursive: true });
+  await writeFile(path.join(root, "present-bar.json"), "{ not json");
+  assert.deepEqual(await readPresentBarHidden(root), []);
+  await writeFile(path.join(root, "present-bar.json"), JSON.stringify({ hidden: "fullscreen" }));
+  assert.deepEqual(await readPresentBarHidden(root), []);
+}));
+
+test("draws a guard for every button the preference can hide, and no others", async () => {
+  const source = await coreSource("src/app/components/present/control-bar.tsx");
+  const patched = transformOpenSlidePresentBar(source, runtimeId("src/app/components/present/control-bar.tsx"));
+  assert.notEqual(patched, source);
+  await transformTsx(patched, { loader: "tsx", jsx: "automatic" });
+  const barButtons = [...patched.matchAll(/^ {10}id: '([a-z]+)',$/gm)].map((match) => match[1]);
+  // The counter and the elapsed clock are not buttons, so they are always
+  // drawn and can never be hidden; every other entry is a button the
+  // preference knows by the same id.
+  const buttonIds = barButtons.filter((id) => !["counter", "clock"].includes(id));
+  assert.deepEqual(buttonIds, PRESENT_BAR_BUTTONS);
+  assert.match(patched, /filter\(\(entry\) => bar\.shows\(entry\.id\)\)/);
+  assert.match(patched, /label=\{t\.present\.customizeAria\}/);
+  // The narrow bar hides the same ids it shares with the wide one.
+  for (const id of ["prev", "next", "overview"]) {
+    assert.match(patched, new RegExp(`\\{bar\\.shows\\('${id}'\\) && \\(\\n\\s+<MobileBarButton`), id);
+  }
+  assert.match(patched, /\{allowExit && bar\.shows\('exit'\) && \(/);
+  assert.match(patched, /<PresentBarChecklist/);
+  for (const hiddenId of PRESENT_BAR_BUTTONS) {
+    assert.match(patched, new RegExp(`: '${hiddenId}',`), `${hiddenId} is named in the bar`);
+  }
+});
+
+test("keeps the checklist keyboard-operable and says how to get the bar back", async () => {
+  const source = await coreSource("src/app/components/present/control-bar.tsx");
+  const patched = transformOpenSlidePresentBar(source, runtimeId("src/app/components/present/control-bar.tsx"));
+  for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Escape"]) {
+    assert.match(patched, new RegExp(`case '${key}':`), key);
+  }
+  assert.match(patched, /role="checkbox"/);
+  assert.match(patched, /aria-checked=\{!hidden\.includes\(id\)\}/);
+  assert.match(patched, /t\.present\.showAll/);
+  assert.match(patched, /t\.present\.customizeHint/);
+  // Escape closes the checklist instead of leaving the presentation.
+  assert.match(patched, /event\.stopPropagation\(\);\n[ ]{8}onClose\(\);/);
+});
+
+test("names the bar's copy in every catalog, so no locale loses the entry", async () => {
+  for (const locale of ["en", "es", "ja", "zh-cn", "zh-tw"]) {
+    const source = await coreSource(`src/locale/${locale}.ts`);
+    const patched = transformOpenSlidePresentBar(source, runtimeId(`src/locale/${locale}.ts`));
+    await transformTsx(patched, { loader: "ts" });
+    for (const key of ["customizeAria", "customizeTitle", "showAll", "customizeHint"]) {
+      assert.match(patched, new RegExp(`^ {4}${key}: '`, "m"), `${locale} ${key}`);
+    }
+  }
+  const zh = transformOpenSlidePresentBar(
+    await coreSource("src/locale/zh-cn.ts"),
+    runtimeId("src/locale/zh-cn.ts"),
+  );
+  assert.match(zh, /customizeAria: '自定义工具栏'/);
+  assert.match(zh, /customizeTitle: '工具栏按钮'/);
+  assert.match(zh, /showAll: '全部显示'/);
+  assert.match(zh, /customizeHint: '按 Esc 可随时退出演示。隐藏的按钮都能在这里重新打开。'/);
+  const types = transformOpenSlidePresentBar(await coreSource("src/locale/types.ts"), runtimeId("src/locale/types.ts"));
+  for (const key of ["customizeAria", "customizeTitle", "showAll", "customizeHint"]) {
+    assert.match(types, new RegExp(`^ {4}${key}: string;$`, "m"), key);
+  }
+});
+
+test("fails loudly when Open Slide's presenter bar moves", () => {
+  const controlBar = "src/app/components/present/control-bar.tsx";
+  assert.throws(
+    () => transformOpenSlidePresentBar("const nothing = true;\n", runtimeId(controlBar)),
+    /presenter bar/,
+  );
+  assert.equal(
+    transformOpenSlidePresentBar("const nothing = true;\n", runtimeId("src/app/routes/slide.tsx")),
+    null,
+  );
+});

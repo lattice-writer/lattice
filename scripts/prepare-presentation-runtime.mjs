@@ -200,7 +200,10 @@ async function preparePresentationRuntime() {
     "patch-contract.mjs",
     "lucide-open-slide.mjs",
     "locale-copy.mjs",
+    "present-bar-patch.mjs",
+    "present-bar.mjs",
     "prebundled-dependencies.mjs",
+    "toolbar-patch.mjs",
   ];
   for (const file of runtimeFiles) {
     cpSync(join(source, file), join(stage, file));

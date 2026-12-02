@@ -56,6 +56,7 @@ fn runtime_held_by_main(parent: &crate::test_support::TempDir) -> (PresentationR
         node: NodeRuntime { executable: parent.join("missing/node") },
         entry_path: parent.join("missing/server.mjs"),
         shadow_parent: parent.join("shadows"),
+        state_root: parent.join("state"),
         running: Arc::default(),
         pages: Arc::default(),
     };
