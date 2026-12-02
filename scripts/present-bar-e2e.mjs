@@ -391,14 +391,13 @@ async function expectDeckKeysSwallowed(page, when, keys) {
 /** Move the deck with the list closed, by the keys a presenter would use. */
 async function goToSlide(page, slide) {
   await page.keyboard.press(slide === 1 ? "Home" : "End");
-  await page.waitForFunction(
-    (want) => {
-      const bar = document.querySelector("[data-lattice-present-bar]");
-      return [...(bar?.querySelectorAll("span") ?? [])].some((span) => span.textContent.trim().startsWith(want));
-    },
-    String(slide).padStart(2, "0"),
-    { timeout: 5_000 },
-  );
+  // The whole "01 / 02", not any span: the total alone also reads "02".
+  const want = String(slide).padStart(2, "0");
+  for (let tries = 0; tries < 50; tries += 1) {
+    if ((await slideCounter(page))?.startsWith(`${want} `)) return;
+    await delay(100);
+  }
+  throw new Error(`the deck did not reach slide ${want}, the counter reads ${await slideCounter(page)}`);
 }
 
 /**
