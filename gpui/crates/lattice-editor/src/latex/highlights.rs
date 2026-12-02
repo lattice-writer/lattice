@@ -232,11 +232,10 @@ pub fn document_colors(source: &str) -> Vec<String> {
 /// recolours it rather than nesting another inside; any other selection is
 /// wrapped. `None` when there is nothing to do.
 ///
-/// A new highlight is a `\latticehl`, its definition added to the preamble
-/// in the same edit when `breakable` says it is missing here. A recoloured
-/// `\colorbox` becomes one only when the document then defines it, so a
-/// recolour never leaves a document that no longer compiles; with
-/// [`Breakable::Unplaced`] it stays a `\colorbox`.
+/// A highlight is a `\latticehl` wherever the document then defines it: it
+/// did, or the same edit adds the definition to its preamble. With
+/// [`Breakable::Unplaced`] a new highlight is a `\colorbox` and a recoloured
+/// one stays one: a highlight that overflows beats a build that fails.
 pub fn highlight_edit(
     doc: &str,
     range: Range<usize>,
@@ -275,7 +274,7 @@ pub fn highlight_edit(
     };
     let defined = preamble.is_some() || *breakable == Breakable::Defined;
     let Some(target) = target else {
-        let opening = highlight_opening(color, defined || *breakable == Breakable::Unplaced);
+        let opening = highlight_opening(color, defined);
         let mut edit = super::format_toggle::wrap_range(doc, range, &opening, "}");
         if let Some(lines) = preamble.filter(|_| opening.starts_with("\\latticehl")) {
             edit.anchor += lines.insert.len();
@@ -460,7 +459,7 @@ mod tests {
     #[test]
     fn highlight_wraps_recolours_and_comes_off() {
         let doc = "a word";
-        let edit = highlight_edit(doc, 2..6, Some("#FFF1A6"), &Breakable::Unplaced).unwrap();
+        let edit = highlight_edit(doc, 2..6, Some("#FFF1A6"), &Breakable::Defined).unwrap();
         let after = edit.apply(doc);
         assert_eq!(after, r"a \latticehl{FFF1A6}{word}");
         assert_eq!(&after[edit.anchor..edit.head], "word");
@@ -475,6 +474,22 @@ mod tests {
         let removed = highlight_edit(&after, word, None, &Breakable::Unplaced).unwrap();
         assert_eq!(removed.apply(&after), doc);
         assert!(highlight_edit(doc, 2..6, None, &Breakable::Defined).is_none());
+    }
+
+    #[test]
+    fn a_new_highlight_is_a_colorbox_where_latticehl_cannot_be_defined() {
+        // A chapter whose root lacks the definition: a box that overflows
+        // beats \latticehl failing the build.
+        let doc = "a long word";
+        let range = at(doc, "long word");
+        let edit =
+            highlight_edit(doc, range.clone(), Some("#FFD6E4"), &Breakable::Unplaced).unwrap();
+        let after = edit.apply(doc);
+        assert_eq!(after, r"a \colorbox[HTML]{FFD6E4}{long word}");
+        assert_eq!(&after[edit.anchor..edit.head], "long word");
+        // Once its root defines it, the same highlight is a \latticehl.
+        let defined = highlight_edit(doc, range, Some("#FFD6E4"), &Breakable::Defined).unwrap();
+        assert_eq!(defined.apply(doc), r"a \latticehl{FFD6E4}{long word}");
     }
 
     #[test]

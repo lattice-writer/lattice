@@ -423,15 +423,10 @@ impl EditorPanel {
                 highlight_palette::remember(&color, cx);
                 let breakable = self.breakable(&text, cx);
                 let edit = highlights::highlight_edit(&text, range, Some(&color), &breakable);
-                // A chapter's highlight needs its root to define \latticehl,
-                // which is the writer's file to change, not this edit's.
-                if breakable == highlights::Breakable::Unplaced
-                    && edit.as_ref().is_some_and(|edit| {
-                        edit.changes
-                            .iter()
-                            .any(|change| change.insert.starts_with("\\latticehl"))
-                    })
-                {
+                // A chapter's highlight wraps only once its root defines
+                // \latticehl, which is the writer's file to change, not this
+                // edit's; until then it is a \colorbox.
+                if breakable == highlights::Breakable::Unplaced && edit.is_some() {
                     let lines = highlights::breakable_lines().join("\n");
                     crate::notices::info(
                         t!("Highlights"),
