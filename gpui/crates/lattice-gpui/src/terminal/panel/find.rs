@@ -19,6 +19,7 @@ use lattice_ui::{
 };
 
 use super::TerminalPanel;
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 /// The find field's input (`.terminal-find input`), and the least it gives
 /// way to in a narrow panel.
@@ -59,7 +60,9 @@ impl TerminalPanel {
             });
             return;
         }
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find in terminal")));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("Find in terminal"), window, cx)
+        });
         let subscription = cx.subscribe_in(
             &input,
             window,
