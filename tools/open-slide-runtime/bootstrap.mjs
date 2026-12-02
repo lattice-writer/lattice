@@ -1,0 +1,72 @@
+// The page a webview enters through: the bootstrap document that hands the
+// session token and the writer's locale and theme to Open Slide before the
+// editor loads, and the script that routes later windows (the presenter view)
+// through the same bootstrap. Split out of server.mjs, which stages the
+// runtime.
+
+function scriptJson(value) {
+  return JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+}
+
+function normalizeOpenSlidePreferences(preferences = {}) {
+  return {
+    locale: preferences.locale === "en" || preferences.locale === "zh-CN"
+      ? preferences.locale
+      : null,
+    theme: preferences.theme === "light" || preferences.theme === "dark"
+      ? preferences.theme
+      : null,
+  };
+}
+
+export function createBootstrapDocument(next, preferences = {}) {
+  const normalizedPreferences = normalizeOpenSlidePreferences(preferences);
+  return `<!doctype html>
+<html><head><meta charset="utf-8"><title>Starting Open Slide</title></head>
+<body><script>
+const next = ${scriptJson(next)};
+const preferences = ${scriptJson(normalizedPreferences)};
+try {
+  if (preferences.locale) localStorage.setItem("open-slide:locale", preferences.locale);
+  if (preferences.theme) localStorage.setItem("theme", preferences.theme);
+} catch {}
+const navigate = () => location.replace(next);
+if (!("serviceWorker" in navigator)) navigate();
+else navigator.serviceWorker.getRegistrations()
+  .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
+  .then(navigate, navigate);
+</script></body></html>`;
+}
+
+/**
+ * Where `/__lattice/preview/<slideId>` sends a browser: Open Slide's dev-only,
+ * chrome-less page route. Only the page and step selectors pass through, so the
+ * entry can open nothing but a preview.
+ */
+
+export function createOpenSlideSessionScript(sessionToken, preferences = {}) {
+  return `(() => {
+  const sessionToken = ${scriptJson(sessionToken)};
+  const preferences = ${scriptJson(normalizeOpenSlidePreferences(preferences))};
+  try {
+    if (preferences.locale) localStorage.setItem("open-slide:locale", preferences.locale);
+    if (preferences.theme) localStorage.setItem("theme", preferences.theme);
+  } catch {}
+  const nativeOpen = window.open.bind(window);
+  window.open = (value, target, features) => {
+    if (typeof value === "string") {
+      try {
+        const requested = new URL(value, location.href);
+        if (requested.origin === location.origin && requested.pathname !== "/__lattice/bootstrap") {
+          const next = requested.pathname + requested.search + requested.hash;
+          const bootstrap = new URL("/__lattice/bootstrap", location.origin);
+          bootstrap.searchParams.set("token", sessionToken);
+          bootstrap.searchParams.set("next", next);
+          value = bootstrap.href;
+        }
+      } catch {}
+    }
+    return nativeOpen(value, target, features);
+  };
+})();`;
+}

@@ -194,6 +194,7 @@ async function preparePresentationRuntime() {
     "server.mjs",
     "agent-chat.mjs",
     "agent-presence.mjs",
+    "bootstrap.mjs",
     "deck-error-overlay.mjs",
     "home-chrome.mjs",
     "patch-contract.mjs",

@@ -11,6 +11,10 @@ import { OPEN_SLIDE_CONFIG, transformOpenSlideAgentEntryPoints } from "./agent-c
 import { createAgentActivityChannel, transformOpenSlideAgentPresence } from "./agent-presence.mjs";
 import { DECK_ERROR_OVERLAY_MODULE, DECK_ERROR_OVERLAY_SOURCE } from "./deck-error-overlay.mjs";
 import { moduleFilePath, replaceRequired, requireContract } from "./patch-contract.mjs";
+import {
+  createBootstrapDocument,
+  createOpenSlideSessionScript,
+} from "./bootstrap.mjs";
 import { transformOpenSlideHomeChrome } from "./home-chrome.mjs";
 import { transformOpenSlideConnectionCopy } from "./locale-copy.mjs";
 import { PREBUNDLED_DEPENDENCIES } from "./prebundled-dependencies.mjs";
@@ -1297,9 +1301,7 @@ function safeBootstrapTarget(value) {
   }
 }
 
-function scriptJson(value) {
-  return JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
-}
+export { createBootstrapDocument, createOpenSlideSessionScript };
 
 export function isSameOriginBrowserRequest(req, host) {
   const expected = `http://${host}`;
@@ -1312,41 +1314,6 @@ export function isSameOriginBrowserRequest(req, host) {
   return req.headers["sec-fetch-site"] === "same-origin";
 }
 
-function normalizeOpenSlidePreferences(preferences = {}) {
-  return {
-    locale: preferences.locale === "en" || preferences.locale === "zh-CN"
-      ? preferences.locale
-      : null,
-    theme: preferences.theme === "light" || preferences.theme === "dark"
-      ? preferences.theme
-      : null,
-  };
-}
-
-export function createBootstrapDocument(next, preferences = {}) {
-  const normalizedPreferences = normalizeOpenSlidePreferences(preferences);
-  return `<!doctype html>
-<html><head><meta charset="utf-8"><title>Starting Open Slide</title></head>
-<body><script>
-const next = ${scriptJson(next)};
-const preferences = ${scriptJson(normalizedPreferences)};
-try {
-  if (preferences.locale) localStorage.setItem("open-slide:locale", preferences.locale);
-  if (preferences.theme) localStorage.setItem("theme", preferences.theme);
-} catch {}
-const navigate = () => location.replace(next);
-if (!("serviceWorker" in navigator)) navigate();
-else navigator.serviceWorker.getRegistrations()
-  .then((registrations) => Promise.all(registrations.map((registration) => registration.unregister())))
-  .then(navigate, navigate);
-</script></body></html>`;
-}
-
-/**
- * Where `/__lattice/preview/<slideId>` sends a browser: Open Slide's dev-only,
- * chrome-less page route. Only the page and step selectors pass through, so the
- * entry can open nothing but a preview.
- */
 function previewTarget(slideId, searchParams) {
   if (!PRESENTATION_ID_RE.test(slideId)) return null;
   const target = new URL(`/s/${slideId}/preview`, "http://127.0.0.1");
@@ -1493,33 +1460,6 @@ if (window.parent !== window) {
   });
 }
 `;
-
-export function createOpenSlideSessionScript(sessionToken, preferences = {}) {
-  return `(() => {
-  const sessionToken = ${scriptJson(sessionToken)};
-  const preferences = ${scriptJson(normalizeOpenSlidePreferences(preferences))};
-  try {
-    if (preferences.locale) localStorage.setItem("open-slide:locale", preferences.locale);
-    if (preferences.theme) localStorage.setItem("theme", preferences.theme);
-  } catch {}
-  const nativeOpen = window.open.bind(window);
-  window.open = (value, target, features) => {
-    if (typeof value === "string") {
-      try {
-        const requested = new URL(value, location.href);
-        if (requested.origin === location.origin && requested.pathname !== "/__lattice/bootstrap") {
-          const next = requested.pathname + requested.search + requested.hash;
-          const bootstrap = new URL("/__lattice/bootstrap", location.origin);
-          bootstrap.searchParams.set("token", sessionToken);
-          bootstrap.searchParams.set("next", next);
-          value = bootstrap.href;
-        }
-      } catch {}
-    }
-    return nativeOpen(value, target, features);
-  };
-})();`;
-}
 
 export async function start({ root = process.env.OPEN_SLIDE_SHADOW_ROOT, controlToken = process.env.OPEN_SLIDE_CONTROL_TOKEN } = {}) {
   if (!root || !controlToken) throw new Error("Managed shadow root and control token are required");
