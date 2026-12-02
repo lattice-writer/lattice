@@ -158,7 +158,11 @@ test("keeps the checklist keyboard-operable and says how to get the bar back", a
   // Escape closes the checklist instead of leaving the presentation, whatever
   // has focus: the list listens in window's capture phase, ahead of the deck.
   assert.match(patched, /window\.addEventListener\('keydown', onKey, true\)/);
-  assert.match(patched, /if \(event\.key === 'Escape'\) \{\n\s+event\.preventDefault\(\);\n\s+event\.stopImmediatePropagation\(\);\n\s+onClose\(\);/);
+  assert.match(patched, /if \(event\.key === 'Escape'\) \{\n\s+event\.preventDefault\(\);\n\s+event\.stopImmediatePropagation\(\);\n\s+onCloseRef\.current\(\);/);
+  // A press outside the entry and its list closes it, so an overlay a bar
+  // button opens never has its keys eaten by a list still listening.
+  assert.match(patched, /window\.addEventListener\('pointerdown', onPointer, true\)/);
+  assert.equal(patched.match(/data-lattice-present-customize=""/g)?.length, 2);
   // Focus going back to the wide entry opens its tooltip, which eats the next Escape.
   assert.doesNotMatch(patched, /parentElement\?\.querySelector\('button'\)\?\.focus\(\)/);
 });

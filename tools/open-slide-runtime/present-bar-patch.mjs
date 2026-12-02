@@ -40,7 +40,7 @@ const LOCALE_STRINGS = {
   },
   ja: {
     customizeAria: "ツールバーをカスタマイズ",
-    fullscreenName: "全画面表示",
+    fullscreenName: "フルスクリーン",
     customizeTitle: "ツールバーのボタン",
     showAll: "すべて表示",
     customizeHint: "Esc キーでこのリストを閉じ、もう一度押すとプレゼンを終了します。隠したボタンはここで再び表示できます。",
@@ -340,7 +340,7 @@ function patchControlBar(source) {
 
             <Divider />
 
-            <div className="relative flex">
+            <div data-lattice-present-customize="" tabIndex={-1} className="relative flex outline-none">
               <BarButton
                 label={t.present.customizeAria}
                 onClick={() => setCustomizeOpen((open) => !open)}
@@ -481,7 +481,7 @@ ${mobileButton
                 </MobileBarButton>
               )}
               <MobileDivider />
-              <div className="relative flex">
+              <div data-lattice-present-customize="" tabIndex={-1} className="relative flex outline-none">
                 <MobileBarButton
                   label={t.present.customizeAria}
                   onClick={() => setCustomizeOpen((open) => !open)}
@@ -561,10 +561,13 @@ function PresentBarChecklist({
   // own handler. The list therefore takes the keyboard in window's capture
   // phase while it is open: Escape closes it whatever has focus, and a deck
   // key stops here unless a row or Show all is about to use it.
-  // Focus is not handed back to the entry on close: the wide entry is a
-  // tooltip trigger, and Base UI's tooltip dismiss (useDismiss) swallows the
-  // next Escape to close the tooltip that focus opens, so the writer's second
-  // Escape would do nothing instead of leaving the presentation.
+  // Escape hands focus back to the entry's wrapper, not the entry: the wide
+  // entry is a tooltip trigger, and Base UI's tooltip dismiss (useDismiss)
+  // swallows the next Escape to close the tooltip that focus opens, so the
+  // writer's second Escape would do nothing instead of leaving the
+  // presentation. A press anywhere outside the entry and its list closes the
+  // list too, so a bar action that opens an overlay (Overview, Help) never
+  // leaves this listener eating that overlay's keys.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
@@ -573,6 +576,11 @@ function PresentBarChecklist({
         event.preventDefault();
         event.stopImmediatePropagation();
         onCloseRef.current();
+        // Both bars mount a checklist and only one is drawn; focus the drawn
+        // entry's wrapper.
+        Array.from(document.querySelectorAll<HTMLElement>('[data-lattice-present-customize]'))
+          .find((wrapper) => wrapper.offsetParent !== null)
+          ?.focus({ preventScroll: true });
         return;
       }
       // Both bars mount a checklist and only one is drawn, so this asks
@@ -580,11 +588,20 @@ function PresentBarChecklist({
       const inList = event.target instanceof Element && event.target.closest('[data-lattice-present-checklist]') !== null;
       if (inList && LIST_KEYS.includes(event.key)) return;
       if (!isDeckKey(event)) return;
-      event.preventDefault();
       event.stopImmediatePropagation();
+      // A focused bar button keeps Space and Enter as its own activation.
+      if (!(event.target instanceof Element && event.target.closest('button'))) event.preventDefault();
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('[data-lattice-present-customize]')) return;
+      onCloseRef.current();
     };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onPointer, true);
+    };
   }, []);
 
   const move = (event: React.KeyboardEvent, to: number | 'first' | 'last') => {

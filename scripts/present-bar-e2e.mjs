@@ -118,6 +118,18 @@ async function enterPresentation(page, runtime, locale, theme, { narrow = false 
   // that window or, on purpose, after it.
   if (narrow) {
     await narrowEntry(page).waitFor({ timeout: 10_000 });
+    // :visible holds through the 360 ms reveal, while the bar still moves.
+    await page.waitForFunction(
+      (label) => {
+        const entry = [...document.querySelectorAll(`button[aria-label="${label}"]`)].find(
+          (button) => button.offsetParent !== null,
+        );
+        const wrapper = entry?.closest("[data-state]");
+        return wrapper?.dataset.state === "visible" && wrapper.getAnimations({ subtree: true }).length === 0;
+      },
+      LABELS.customize,
+      { timeout: 10_000 },
+    );
     return;
   }
   // The bar reveals itself when the pointer comes near the bottom of the slide.
@@ -376,6 +388,36 @@ async function expectDeckKeysSwallowed(page, when, keys) {
   }
 }
 
+/** Move the deck with the list closed, by the keys a presenter would use. */
+async function goToSlide(page, slide) {
+  await page.keyboard.press(slide === 1 ? "Home" : "End");
+  await page.waitForFunction(
+    (want) => {
+      const bar = document.querySelector("[data-lattice-present-bar]");
+      return [...(bar?.querySelectorAll("span") ?? [])].some((span) => span.textContent.trim().startsWith(want));
+    },
+    String(slide).padStart(2, "0"),
+    { timeout: 5_000 },
+  );
+}
+
+/**
+ * Forward keys on the first slide and backward keys on the last, so every key
+ * pressed could actually move the two-slide deck if it got through.
+ */
+async function expectDeckKeysSwallowedBothWays(page, when, open, { forward, backward }) {
+  for (const [slide, keys] of [
+    [1, forward],
+    [2, backward],
+  ]) {
+    await goToSlide(page, slide);
+    await open();
+    await expectDeckKeysSwallowed(page, `${when}, slide ${slide}`, keys);
+    await page.keyboard.press("Escape");
+    await openList(page).waitFor({ state: "detached", timeout: 3_000 });
+  }
+}
+
 async function readHidden(state) {
   try {
     return JSON.parse(await readFile(path.join(state, "present-bar.json"), "utf8")).hidden;
@@ -420,31 +462,30 @@ const REGRESSIONS = [
   {
     name: "wide: deck keys with the list open",
     run: async (page) => {
-      await openChecklist(page);
-      await expectDeckKeysSwallowed(page, "focus in the list", ["ArrowRight", "ArrowLeft", "PageDown", "PageUp"]);
+      await expectDeckKeysSwallowedBothWays(page, "focus in the list", () => openChecklist(page), {
+        forward: ["ArrowRight", "PageDown"],
+        backward: ["ArrowLeft", "PageUp"],
+      });
       // A mouse click leaves WebKit's focus on the body, where the deck's own
       // window listener hears every key.
-      await clickAt(page, openRows(page).filter({ hasText: LABELS.laser }).first());
-      await expectDeckKeysSwallowed(page, "after a click in the list", [
-        "ArrowRight",
-        "ArrowLeft",
-        "PageDown",
-        "PageUp",
-        "ArrowDown",
-        "ArrowUp",
-        "Space",
-        "End",
-        "Home",
-      ]);
+      const openAndClick = async () => {
+        await openChecklist(page);
+        await clickAt(page, openRows(page).filter({ hasText: LABELS.laser }).first());
+      };
+      await expectDeckKeysSwallowedBothWays(page, "after a click in the list", openAndClick, {
+        forward: ["ArrowRight", "PageDown", "ArrowDown", "Space", "End"],
+        backward: ["ArrowLeft", "PageUp", "ArrowUp", "Home"],
+      });
     },
   },
   {
     name: "narrow: deck keys with the list open",
     narrow: true,
-    run: async (page) => {
-      await openNarrowByKeyboard(page);
-      await expectDeckKeysSwallowed(page, "focus in the list", ["ArrowRight", "ArrowLeft", "PageDown", "PageUp"]);
-    },
+    run: (page) =>
+      expectDeckKeysSwallowedBothWays(page, "focus in the list", () => openNarrowByKeyboard(page), {
+        forward: ["ArrowRight", "PageDown"],
+        backward: ["ArrowLeft", "PageUp"],
+      }),
   },
   {
     name: "narrow: a row clicked 3 s after the bar appeared",
