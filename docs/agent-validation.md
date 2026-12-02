@@ -211,7 +211,9 @@ The GPUI e2e is the smoke flow (open, build, SyncTeX both ways, edits and ⌘S,
 autosave, a second window, the quit that saves) plus the modules the diff
 picks, through the one table from crates and paths to modules, `E2E_TABLE`
 in `scripts/ci-local-select.mjs`. A module's own scenario file picks that
-module. What every window is built from runs the whole scenario even where a
+module. `scripts/ci-local.mjs` itself takes the smoke flow alone on macOS
+(`MACOS_SMOKE`); the selector, `scripts/ci-local-select.mjs`, still takes the
+whole e2e, so a narrowed table never judges its own edit. What every window is built from runs the whole scenario even where a
 module's `covers` names it: the scenario harness, `gpui/patches/`, the
 manifests, each crate's `main.rs`/`lib.rs` and the app's `app.rs`,
 the vendored crates under `gpui/compat/` (gpui-fast, which draws every

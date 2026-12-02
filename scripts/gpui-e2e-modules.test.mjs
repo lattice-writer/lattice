@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { e2eNeeds } from "./ci-local-select.mjs";
+import { e2eNeeds, macosNeeds } from "./ci-local-select.mjs";
+import { ciTier } from "./ci-tier.mjs";
 import { KNOWN_FAILURES_FILE, MODULES, knownFailuresNeeds, modulesFor, readModules } from "./gpui-e2e-modules.mjs";
 
 describe("modulesFor", () => {
@@ -81,13 +82,17 @@ describe("knownFailuresNeeds", () => {
   });
 });
 
-describe("e2eNeeds: the local gate's own drivers", () => {
-  it("gate on the smoke flow, not the whole e2e", () => {
-    const drivers = ["scripts/ci-local.mjs", "scripts/ci-local-select.mjs", "scripts/gate-changed.mjs", "scripts/signoff.mjs", "scripts/gpui-build.mjs", "scripts/windows-clippy.mjs", "scripts/lib/build-root.mjs"];
-    expect(e2eNeeds(drivers)).toMatchObject({ full: false, modules: [] });
+describe("the e2e a change to ci:local's own driver needs", () => {
+  const e2e = (files) => macosNeeds(ciTier(files), files, null).e2e;
+
+  it("is the smoke flow on macOS", () => {
+    expect(e2e(["scripts/ci-local.mjs", "scripts/lib/build-root.mjs"])).toMatchObject({ full: false, modules: [] });
   });
 
-  it("leave what judges or picks the e2e modules on the whole scenario", () => {
-    for (const file of ["scripts/gpui-e2e-verdict.mjs", "scripts/gpui-e2e-modules.mjs"]) expect(e2eNeeds([file]), file).toMatchObject({ full: true });
+  it("stays whole for the selector and what judges the e2e, beside any other file", () => {
+    for (const file of ["scripts/ci-local-select.mjs", "scripts/gpui-e2e-modules.mjs", "scripts/gpui-e2e-verdict.mjs"]) {
+      expect(e2e([file, "scripts/lib/build-root.mjs"]), file).toMatchObject({ full: true });
+      expect(e2e([file, "src/index.css"]), file).toMatchObject({ full: true });
+    }
   });
 });

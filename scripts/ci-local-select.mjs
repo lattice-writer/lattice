@@ -146,7 +146,11 @@ const AGENT_MODULES = [...new Set([...ISLAND_MODULES, ...[...MODULE_COVERS.keys(
  * of E2E_TABLE, whose empty rows the Windows and Linux tiers read as files no
  * e2e step reads anywhere (windows-e2e-tier.mjs NO_STEP).
  */
-const MACOS_SMOKE = [/^gpui\/crates\/lattice-gpui\/src\/native_(linux|windows)\.rs$/, /^src\/locales\//, /^\.github\/workflows\/gpui\.yml$/];
+// ci:local's own driver too (LATA-165): no step reads it, its unit tests
+// check it, and the smoke flow shows it still builds and runs the app, where a
+// whole e2e held the in-app lock past 30 minutes. Not this selector, whose
+// table must never judge its own edit.
+const MACOS_SMOKE = [/^gpui\/crates\/lattice-gpui\/src\/native_(linux|windows)\.rs$/, /^src\/locales\//, /^\.github\/workflows\/gpui\.yml$/, /^scripts\/ci-local\.mjs$/];
 
 /**
  * lattice-core's LaTeX build: how latexmk is invoked (latex.rs), the build
@@ -185,12 +189,6 @@ export const E2E_TABLE = [
   // lattice-core's and lattice-theme's unit tests, which no window runs.
   [/^src-tauri\/lattice-(core|theme)\/(tests\/|src\/(.*\/)?tests?(\.rs$|\/))/, []],
   [/^THIRD_PARTY_NOTICES\.md$/, []],
-  // The local gate's own drivers: ci:local and this selector, what
-  // gate:changed and signoff run, the shared-tree build, Windows clippy and
-  // the build root. No step reads them, their unit tests check them, and the
-  // smoke flow shows they still build and run the app; a whole e2e for each
-  // edit held the in-app lock past 30 minutes (LATA-165).
-  [/^scripts\/((ci-local(-select)?|gate-changed|signoff|gpui-build|windows-clippy)\.mjs|lib\/build-root\.mjs)$/, []],
   // What every window is built from.
   [/^gpui\/patches\//, FULL],
   // The vendored crates under compat/: gpui-fast, the GPUI every window is
