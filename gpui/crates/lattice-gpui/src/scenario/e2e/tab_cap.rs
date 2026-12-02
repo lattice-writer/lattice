@@ -179,9 +179,9 @@ impl Run {
         let within = after["count"]
             .as_u64()
             .is_some_and(|count| count <= u64::from(cap));
-        let closed_lru = !open(&after, "tab-cap/cap-b.md")
-            && open(&after, "tab-cap/cap-a.md")
-            && open(&after, "tab-cap/cap-c.md");
+        let closed_by_cap = !open(&after, "tab-cap/cap-b.md");
+        let closed_lru =
+            closed_by_cap && open(&after, "tab-cap/cap-a.md") && open(&after, "tab-cap/cap-c.md");
         steps.check(
             "past the cap, the least recently used tab closes, and a tab with unsaved changes is never the one closed",
             typed && within && closed_lru,
@@ -202,16 +202,20 @@ impl Run {
         self.pause(cx, Duration::from_millis(200)).await;
 
         // The tab the cap closed comes back from the window's closed tabs
-        // with ⌘⇧T: the cap closes a tab as any other close does.
-        self.dispatch_keys(cx, "cmd-shift-t")?;
+        // with undo-close: the cap closes a tab as any other close does. The
+        // key is ⌘⇧T on macOS and Ctrl⇧T elsewhere, as the keymap binds it.
+        let keys = if cfg!(target_os = "macos") {
+            "cmd-shift-t"
+        } else {
+            "ctrl-shift-t"
+        };
+        self.dispatch_keys(cx, keys)?;
         self.pause(cx, Duration::from_millis(400)).await;
         let restored = self.cap_state(cx, &editors, &pinned);
         steps.check(
-            "⌘⇧T opens the tab the cap closed again",
-            restored["open"]
-                .as_array()
-                .is_some_and(|open| open.contains(&json!("tab-cap/cap-b.md"))),
-            restored,
+            "undo-close opens the tab the cap closed again",
+            closed_by_cap && open(&restored, "tab-cap/cap-b.md"),
+            json!({ "closed_by_cap": closed_by_cap, "restored": restored }),
         );
 
         for (_, editor) in editors {

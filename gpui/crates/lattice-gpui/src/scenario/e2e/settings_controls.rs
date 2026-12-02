@@ -1,7 +1,7 @@
 //! Settings' own controls under the pointer, end to end: the Open tabs
 //! select opens its list where it is drawn, takes the pointer's choice and
 //! leaves Settings open, and the MCP host switch flips where it is drawn,
-//! asks first, and takes the host down again.
+//! asks first, and takes the host down again with its socket.
 //!
 //! The presses are native ones, through the window (`native::send_click`), so
 //! the route AppKit and the window's overlay view take is the one tested:
@@ -56,10 +56,44 @@ impl Run {
         native::send_click(native, at)
     }
 
-    async fn settings_controls(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
+    /// The sheet's controls, whatever the steps found: the cap and the MCP
+    /// host are put back as they were, the host's socket closed and Settings
+    /// shut, so the modules and the quit after this one start from where the
+    /// run was.
+    pub(super) async fn settings_controls(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+    ) -> Result<()> {
+        let cap_before = cx.update(|cx| settings::get(cx).appearance.max_open_tabs);
+        let mcp_before = cx.update(|cx| settings::get(cx).mcp_host);
+        let result = self.settings_controls_steps(cx, steps, cap_before).await;
+        cx.update(|cx| {
+            settings::update_appearance(cx, |appearance| appearance.max_open_tabs = cap_before);
+            if settings::get(cx).mcp_host != mcp_before {
+                crate::shell::mcp_host::set_enabled(mcp_before, cx);
+            }
+            self.shell.update(cx, |shell, cx| shell.close_settings(cx));
+        });
+        self.pause(cx, Duration::from_millis(300)).await;
+        if let Err(error) = result {
+            steps.check(
+                "Settings' own controls take the pointer",
+                false,
+                json!({ "error": format!("{error:#}") }),
+            );
+        }
+        Ok(())
+    }
+
+    async fn settings_controls_steps(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        cap_before: u16,
+    ) -> Result<()> {
         lattice_ui::parity::enable();
         lattice_ui::parity::forget("settings/");
-        let before = cx.update(|cx| settings::get(cx).appearance.max_open_tabs);
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.open_settings(Some(SettingsTab::Appearance), window, cx)
@@ -72,15 +106,15 @@ impl Run {
 
         // The Open tabs select: a press on it opens the list where the row
         // draws it, and Settings stays as it was.
-        let mut row = self.settings_region(cx, "settings/select/open-tabs").await;
+        let select = self.settings_region(cx, "settings/select/open-tabs").await;
         let mut opened = None;
         let mut chosen = None;
-        if let Some(select) = row {
+        if let Some(select) = select {
             self.native_click(cx, select.center()).await?;
             self.pause(cx, Duration::from_millis(600)).await;
             opened = Some(cx.update(|cx| Self::settings_shown(&self.shell, cx)));
-            // The list's second entry ("5 tabs") stands under the trigger:
-            // its 4px offset, the surface's own 4px inset, then a 32px row.
+            // The list's second entry ("5 tabs") stands under the trigger: its
+            // 4px offset, the surface's own 4px inset, then a 32px row.
             let option = point(
                 select.center().x,
                 select.bottom() + MENU_OFFSET + MENU_INSET + px(32. + 16.),
@@ -90,22 +124,21 @@ impl Run {
             chosen = Some(cx.update(|cx| settings::get(cx).appearance.max_open_tabs));
         }
         steps.check(
-            "a press on Settings' Open tabs select opens its list instead of closing the sheet",
-            row.is_some() && opened == Some(true),
-            json!({ "select": format!("{row:?}"), "settings_open": opened }),
-        );
-        steps.check(
-            "picking an entry in the Open tabs select sets the cap and leaves the sheet open",
-            chosen == Some(5) && opened == Some(true),
-            json!({ "max_open_tabs": chosen, "settings_open": opened }),
+            "a press on Settings' Open tabs select leaves the sheet open, and its list takes the choice",
+            select.is_some() && opened == Some(true) && chosen == Some(5),
+            json!({
+                "select": format!("{select:?}"),
+                "settings_open": opened,
+                "max_open_tabs": chosen,
+                "cap_before": cap_before,
+            }),
         );
         cx.update(|cx| {
-            settings::update_appearance(cx, |appearance| appearance.max_open_tabs = before)
+            settings::update_appearance(cx, |appearance| appearance.max_open_tabs = cap_before)
         });
 
         // Settings › Agent › MCP host: the switch flips where it is drawn,
         // after its question, and the session's socket follows it.
-        let mcp_before = cx.update(|cx| settings::get(cx).mcp_host);
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
                 shell.open_settings(Some(SettingsTab::McpHost), window, cx)
@@ -114,14 +147,24 @@ impl Run {
         self.pause(cx, Duration::from_millis(900)).await;
         lattice_ui::parity::forget("settings/switch/mcp-host");
         lattice_ui::parity::forget("confirm/");
-        row = self.settings_region(cx, "settings/switch/mcp-host").await;
+        let switch = self.settings_region(cx, "settings/switch/mcp-host").await;
         let mut asked = None;
-        let mut on = None;
-        if let Some(switch) = row {
+        let mut answered = false;
+        let mut on: Option<bool> = None;
+        let mut socket: Option<std::path::PathBuf> = None;
+        if let Some(switch) = switch {
             self.native_click(cx, switch.center()).await?;
             self.pause(cx, Duration::from_millis(700)).await;
-            asked = Some(cx.update(|cx| Self::settings_shown(&self.shell, cx)));
+            // The press asks first: the host is still off, and its question is
+            // drawn.
+            asked = Some(cx.update(|cx| {
+                (
+                    Self::settings_shown(&self.shell, cx),
+                    settings::get(cx).mcp_host,
+                )
+            }));
             if let Some(answer) = self.settings_region(cx, "confirm/answer").await {
+                answered = true;
                 self.native_click(cx, answer.center()).await?;
             }
             self.wait_for(cx, Duration::from_secs(3), |_, cx| {
@@ -129,29 +172,36 @@ impl Run {
             })
             .await;
             self.pause(cx, Duration::from_millis(400)).await;
-            on = Some(cx.update(|cx| {
+            let state = cx.update(|cx| {
                 let socket = crate::shell::mcp_host::session(cx).map(|session| session.socket);
-                json!({
-                    "enabled": settings::get(cx).mcp_host,
-                    "socket": socket.map(|socket| socket.display().to_string()),
-                })
-            }));
+                (settings::get(cx).mcp_host, socket)
+            });
+            on = Some(state.0);
+            socket = state.1;
         }
+        let asked_first = asked == Some((true, false));
+        let listening = socket.as_ref().is_some_and(|path| path.exists());
         steps.check(
             "a press on Settings' MCP host switch asks first and turns the host on, Settings staying open",
-            row.is_some()
-                && asked == Some(true)
-                && on
-                    .as_ref()
-                    .is_some_and(|on| on["enabled"] == true && on["socket"].is_string()),
-            json!({ "settings_open": asked, "mcp_host": on }),
+            switch.is_some()
+                && asked_first
+                && answered
+                && on == Some(true)
+                && listening,
+            json!({
+                "settings_open_and_off": asked,
+                "asked": answered,
+                "mcp_host": on,
+                "socket": socket.map(|socket| socket.display().to_string()),
+                "socket_exists": listening,
+            }),
         );
 
         // Off again, from the switch, and the socket goes with it. The row
         // draws its "On" caption now, which moves nothing above it.
         lattice_ui::parity::forget("settings/switch/mcp-host");
-        row = self.settings_region(cx, "settings/switch/mcp-host").await;
-        if let Some(switch) = row {
+        let switch = self.settings_region(cx, "settings/switch/mcp-host").await;
+        if let Some(switch) = switch {
             self.native_click(cx, switch.center()).await?;
         }
         let off = self
@@ -169,20 +219,16 @@ impl Run {
         });
         steps.check(
             "a press on the switch again turns the MCP host off and closes its socket",
-            off && after["enabled"] == false && after["socket"] == false,
-            after,
+            // The host was on before this press, so the switch is what turned
+            // it off rather than a host that never came up.
+            on == Some(true)
+                && switch.is_some()
+                && off
+                && after["enabled"] == false
+                && after["socket"] == false
+                && after["settings_open"] == true,
+            json!({ "was_on": on, "after": after }),
         );
-        cx.update(|cx| {
-            if settings::get(cx).mcp_host {
-                crate::shell::mcp_host::set_enabled(false, cx);
-            }
-            crate::settings::update(cx, |settings| settings.mcp_host = mcp_before);
-        });
-
-        self.with_window(cx, |shell, _, cx| {
-            shell.update(cx, |shell, cx| shell.close_settings(cx))
-        })?;
-        self.pause(cx, Duration::from_millis(300)).await;
         Ok(())
     }
 }
