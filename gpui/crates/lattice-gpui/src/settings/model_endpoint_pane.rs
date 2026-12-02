@@ -11,9 +11,7 @@
 //! configuration when it starts: a restart stops every window's running
 //! turns, so while one runs it is offered, not made.
 
-use gpui::{
-    AppContext as _, Context, Entity, SharedString, Subscription, Task, WeakEntity, Window,
-};
+use gpui::{AppContext as _, Context, Entity, Subscription, Task, WeakEntity, Window};
 use gpui_kit::component::input::{InputEvent, InputState};
 use lattice_i18n::t;
 use serde_json::{Value, json};
@@ -28,6 +26,7 @@ use super::{
     dialog::SettingsDialog,
 };
 use crate::agent::{agent_home, commands::agent_turns, runtime::AgentRuntime};
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 /// Pi's own defaults for a model that does not say.
 const DEFAULT_CONTEXT: &str = "128000";
@@ -137,14 +136,17 @@ impl ModelEndpointPane {
 
     fn input(
         value: &str,
-        placeholder: impl Into<SharedString>,
+        placeholder: Option<fn() -> &'static str>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<InputState> {
         let value = value.to_string();
-        let placeholder = placeholder.into();
         cx.new(|cx| {
-            let mut state = InputState::new(window, cx).placeholder(placeholder);
+            let state = InputState::new(window, cx);
+            let mut state = match placeholder {
+                Some(placeholder) => state.localized_placeholder(placeholder, window, cx),
+                None => state,
+            };
             state.set_value(value, window, cx);
             state
         })
@@ -160,9 +162,9 @@ impl ModelEndpointPane {
         cx: &mut Context<Self>,
     ) -> ModelDraft {
         let draft = ModelDraft {
-            id: Self::input(id, t!("model-name"), window, cx),
-            context_window: Self::input(context_window, "", window, cx),
-            max_tokens: Self::input(max_tokens, "", window, cx),
+            id: Self::input(id, Some(|| t!("model-name")), window, cx),
+            context_window: Self::input(context_window, None, window, cx),
+            max_tokens: Self::input(max_tokens, None, window, cx),
             images,
         };
         for input in [&draft.id, &draft.context_window, &draft.max_tokens] {

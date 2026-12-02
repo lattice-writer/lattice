@@ -32,6 +32,7 @@ use lattice_i18n::t;
 
 use super::PapersPanel;
 use crate::notices::{self, Notice, NoticeAction};
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 pub mod add;
 mod detail;
@@ -208,7 +209,13 @@ impl BibEditor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search references")));
+        let query = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Search references"),
+                window,
+                cx,
+            )
+        });
         let mut subscriptions = vec![
             cx.subscribe(&buffer, |this, _, event: &BufferEvent, cx| {
                 if matches!(event, BufferEvent::Edited { .. } | BufferEvent::Reloaded) {

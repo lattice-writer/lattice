@@ -52,6 +52,7 @@ use super::{
 use crate::{
     pdf::PdfPanel,
     research_art::{Drawing, research_art},
+    settings::localized::LocalizedPlaceholder as _,
 };
 
 mod cards;
@@ -166,7 +167,13 @@ impl EventEmitter<AnnotationsPanelEvent> for AnnotationsPanel {}
 impl AnnotationsPanel {
     pub fn new(host: PanelHost, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let store = store::store(cx);
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter annotations…")));
+        let query = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Filter annotations…"),
+                window,
+                cx,
+            )
+        });
         let subscriptions = vec![
             cx.observe(&store, |_, _, cx| cx.notify()),
             // A citation reason joins the notes once its cite is gone.

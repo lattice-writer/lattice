@@ -29,6 +29,7 @@ use lattice_ui::{
 };
 
 use super::super::proofread::inline_edits::{self, Shown, Status};
+use crate::settings::localized::LocalizedPlaceholder as _;
 use crate::{
     annotations::{card::pin, model},
     build::chip_mark::infinity_loader,
@@ -165,7 +166,11 @@ impl ReviewCard {
     fn open_retry(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let field = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(t!("What should the agent change? (optional)"))
+                .localized_placeholder(
+                    || t!("What should the agent change? (optional)"),
+                    window,
+                    cx,
+                )
                 .auto_grow(2, 6)
         });
         field.update(cx, |field, cx| field.focus(window, cx));

@@ -10,6 +10,7 @@
 //! `submission-templates.json` in the app's state folder in the Tauri app's
 //! stored shape.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::path::PathBuf;
 
 use gpui::{
@@ -266,7 +267,13 @@ impl ChecklistPanel {
     }
 
     fn open_template_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let field = cx.new(|cx| InputState::new(window, cx).placeholder(t!("e.g. Camera-ready")));
+        let field = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("e.g. Camera-ready"),
+                window,
+                cx,
+            )
+        });
         window.focus(&gpui::Focusable::focus_handle(field.read(cx), cx), cx);
         // The name decides Save or Replace as it is typed; Enter saves.
         let watch = cx.subscribe_in(

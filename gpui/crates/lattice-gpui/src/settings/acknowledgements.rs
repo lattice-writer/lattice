@@ -13,6 +13,7 @@ mod credits;
 mod notices;
 mod sheets;
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::collections::BTreeSet;
 
 use gpui::{
@@ -75,8 +76,13 @@ pub fn render(
 
 impl Acknowledgements {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search by name or license")));
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Search by name or license"),
+                window,
+                cx,
+            )
+        });
         let subscription = cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if let InputEvent::Change = event {
                 cx.notify();

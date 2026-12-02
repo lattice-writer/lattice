@@ -9,6 +9,7 @@
 //! near (or Load more is pressed); a deeper page is fetched only once those
 //! run out.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use lattice_i18n::t;
 use std::collections::HashSet;
 
@@ -102,8 +103,11 @@ impl Literature {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| {
-            let mut state = InputState::new(window, cx)
-                .placeholder(t!("Attention Is All You Need, diffusion, …"));
+            let mut state = InputState::new(window, cx).localized_placeholder(
+                || t!("Attention Is All You Need, diffusion, …"),
+                window,
+                cx,
+            );
             state.set_value(query.clone(), window, cx);
             state
         });

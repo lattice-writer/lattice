@@ -24,12 +24,15 @@ import { useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nProvider } from "@lingui/react";
 import { registerConfirmActionHandler, type ConfirmActionChoice, type ConfirmActionOptions } from "../../../src/app-utils";
-import { activateAppLocale, i18n } from "../../../src/i18n";
+import { i18n } from "../../../src/i18n";
 import { installPointerFocus } from "../../../src/components/ui/pointer-focus";
 import {
   dismissAppToast, useAppToastsSnapshot, type AppLogEntry, type AppToastAction,
 } from "../../../src/telemetry/app-log-store";
 import { host } from "./host";
+import { activateLocale } from "./locale";
+
+export { activateLocale };
 
 export type MountOptions = {
   /** Whether a toast the page raised goes to the host; one it keeps is only dropped. Every toast by default. */
@@ -83,13 +86,6 @@ function ToastRelay({ relay }: { relay?: (entry: AppLogEntry) => boolean }) {
   return null;
 }
 
-let localeActivated: Promise<void> | null = null;
-
-/** Activate `locale` from the app's catalog; resolves once its messages are loaded. */
-export function activateLocale(locale: "en" | "zh-CN"): Promise<void> {
-  if (i18n.locale !== locale || !localeActivated) localeActivated = activateAppLocale(locale);
-  return localeActivated;
-}
 
 /**
  * Mount `render`'s tree in the page's root, inside the app's providers.

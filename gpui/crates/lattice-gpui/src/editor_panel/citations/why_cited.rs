@@ -23,6 +23,7 @@ use lattice_ui::{
 };
 
 use super::reasons;
+use crate::settings::localized::LocalizedPlaceholder as _;
 use crate::{annotations::store, editor_panel::EditorPanel};
 
 /// The popover's width at most, and its margin inside the editor.
@@ -91,7 +92,8 @@ impl EditorPanel {
             .map(|reason| reason.body.clone())
             .unwrap_or_default();
         let note = cx.new(|cx| {
-            let mut state = InputState::new(window, cx).placeholder(t!("Add a note"));
+            let mut state =
+                InputState::new(window, cx).localized_placeholder(|| t!("Add a note"), window, cx);
             state.set_value(body, window, cx);
             state
         });

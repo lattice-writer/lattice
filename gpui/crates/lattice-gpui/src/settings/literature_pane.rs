@@ -9,6 +9,7 @@
 //! where each service's key comes from. A failure never shows the backend's
 //! words, which may hold a URL or a key.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use gpui::{
     AnyElement, AppContext as _, Context, ElementId, Entity, ParentElement as _, SharedString,
     Styled as _, Subscription, Task, Window, div, prelude::FluentBuilder as _, px,
@@ -123,7 +124,9 @@ impl LiteraturePane {
             cx.new(|cx| InputState::new(window, cx).masked(true))
         };
         let drafts = [masked(window, cx), masked(window, cx), masked(window, cx)];
-        let email = cx.new(|cx| InputState::new(window, cx).placeholder(t!("name@example.org")));
+        let email = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("name@example.org"), window, cx)
+        });
         let mut subscriptions = Vec::new();
         for input in drafts.iter().chain([&email]) {
             subscriptions.push(cx.subscribe(input, |this, _, event: &InputEvent, cx| {

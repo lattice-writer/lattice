@@ -49,6 +49,7 @@ use super::{
     parts::{self, Tone, glyph, stage_message, stage_text, wash},
     sync,
 };
+use crate::settings::localized::LocalizedPlaceholder as _;
 use crate::{
     build::chip_mark::infinity_loader,
     confirm::{self, Confirm},
@@ -241,8 +242,11 @@ fn ordered(projects: &[OverleafProject], query: &str, show_archived: bool) -> Ve
 impl OverleafPicker {
     pub fn new(setup: PickerSetup, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(t!("Search by project or owner, or paste a link…"))
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Search by project or owner, or paste a link…"),
+                window,
+                cx,
+            )
         });
         let publish_name = cx.new(|cx| {
             let mut input = InputState::new(window, cx);

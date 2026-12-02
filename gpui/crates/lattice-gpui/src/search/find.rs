@@ -14,6 +14,7 @@
 //! each. The query and the tab are kept across reopening, the query coming
 //! back selected.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{collections::HashSet, ops::Range, path::PathBuf, time::Duration};
 
 use gpui::{
@@ -94,8 +95,11 @@ impl ProjectFind {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| {
-            let mut state = InputState::new(window, cx)
-                .placeholder(lattice_i18n::t!("Search files and papers…"));
+            let mut state = InputState::new(window, cx).localized_placeholder(
+                || lattice_i18n::t!("Search files and papers…"),
+                window,
+                cx,
+            );
             state.set_value(memory.query.clone(), window, cx);
             state
         });

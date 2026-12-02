@@ -33,6 +33,7 @@ mod view;
 pub use browse::details_sheet;
 
 use super::{controls::PageWidth, dialog::SettingsDialog};
+use crate::settings::localized::LocalizedPlaceholder as _;
 use crate::{
     confirm::{self, Confirm},
     plugins::{self, text},
@@ -100,13 +101,21 @@ pub fn render(
 
 impl PluginsPane {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let url = cx
-            .new(|cx| InputState::new(window, cx).placeholder(t!("Link to the .zip (https://…)")));
-        let sha256 = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t!("SHA-256 (64 hexadecimal characters)"))
+        let url = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Link to the .zip (https://…)"),
+                window,
+                cx,
+            )
         });
-        let search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search installed plugins")));
+        let sha256 = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("SHA-256 (64 hexadecimal characters)"),
+                window,
+                cx,
+            )
+        });
+        let search = cx.new(|cx| InputState::new(window, cx));
         let mut subscriptions = vec![cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if let InputEvent::Change = event {
                 cx.notify();
@@ -148,13 +157,6 @@ impl PluginsPane {
     /// Browse shows, not on every visit to Settings.
     fn set_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         self.view = view;
-        let placeholder = match view {
-            View::Installed => t!("Search installed plugins"),
-            View::Browse => t!("Search by name, description or author"),
-        };
-        self.search.update(cx, |input, cx| {
-            input.set_placeholder(placeholder, window, cx)
-        });
         if view == View::Browse && !self.fetched {
             self.fetched = true;
             self.load_listing(true, window, cx);
@@ -315,19 +317,9 @@ impl PluginsPane {
     fn adopt(&mut self, list: Vec<PluginInfo>, window: &mut Window, cx: &mut Context<Self>) {
         for plugin in &list {
             for secret in &plugin.secrets {
-                let input = self
-                    .secrets
+                self.secrets
                     .entry((plugin.id.clone(), secret.name.clone()))
-                    .or_insert_with(|| cx.new(|cx| InputState::new(window, cx).masked(true)))
-                    .clone();
-                let placeholder = if secret.saved {
-                    t!("Enter a replacement")
-                } else {
-                    t!("Paste the value")
-                };
-                input.update(cx, |input, cx| {
-                    input.set_placeholder(placeholder, window, cx)
-                });
+                    .or_insert_with(|| cx.new(|cx| InputState::new(window, cx).masked(true)));
             }
         }
         self.plugins = Some(list);

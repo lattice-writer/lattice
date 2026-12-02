@@ -17,6 +17,7 @@
 //! at its zoom is drawn smaller, with the part on screen drawn again at full
 //! size on top, as PDF.js caps a canvas and adds a detail one.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{
     ops::Range,
     path::{Path, PathBuf},
@@ -237,7 +238,9 @@ impl PdfView {
         preferences::load();
         let preference = preferences::get();
         let engine = PdfEngine::global(cx);
-        let find_input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find in PDF")));
+        let find_input = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("Find in PDF"), window, cx)
+        });
         let page_input = cx.new(|cx| InputState::new(window, cx));
         let zoom_input = cx.new(|cx| InputState::new(window, cx));
         let subscriptions = vec![

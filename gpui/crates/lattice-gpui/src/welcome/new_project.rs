@@ -18,6 +18,7 @@
 //! `templates::instantiate` for a saved template, as the Tauri app's
 //! `create_project`), and an error lands under the fields.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::path::{Path, PathBuf};
 
 use super::save_template::{SaveTemplateDialog, SaveTemplateEvent};
@@ -97,7 +98,13 @@ impl EventEmitter<NewProjectEvent> for NewProjectDialog {}
 
 impl NewProjectDialog {
     pub fn new(current: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let name = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Untitled research")));
+        let name = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Untitled research"),
+                window,
+                cx,
+            )
+        });
         // The preview follows the name as it is typed.
         let subscription = cx.subscribe(&name, |this, _, event, cx| match event {
             InputEvent::PressEnter { .. } => this.create(cx),

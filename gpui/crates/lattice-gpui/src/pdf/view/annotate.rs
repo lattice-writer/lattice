@@ -397,7 +397,7 @@ impl PdfView {
         let (body, intent) = written.unwrap_or_default();
         let field = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(t!("What should change here?"))
+                .localized_placeholder(|| t!("What should change here?"), window, cx)
                 .auto_grow(2, 8)
                 .default_value(body)
         });

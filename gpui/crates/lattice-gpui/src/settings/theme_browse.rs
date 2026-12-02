@@ -7,6 +7,7 @@
 
 mod model;
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{collections::HashMap, sync::Arc};
 
 use gpui::{
@@ -60,7 +61,11 @@ impl ThemeBrowse {
         cx: &mut Context<Self>,
     ) -> Self {
         let search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t!("Search by name, description or author"))
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Search by name, description or author"),
+                window,
+                cx,
+            )
         });
         let subscription = cx.subscribe(&search, |_, _, event: &InputEvent, cx| {
             if let InputEvent::Change = event {

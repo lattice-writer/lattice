@@ -43,6 +43,7 @@ use lattice_core::{
 };
 use lattice_i18n::t;
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use crate::{
     build_panel::BuildPanel,
     pdf::PdfPanel,
@@ -101,7 +102,9 @@ impl ChecklistPanel {
         cx: &mut Context<Self>,
     ) -> Self {
         let field = |window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| InputState::new(window, cx).placeholder(t!("No limit")))
+            cx.new(|cx| {
+                InputState::new(window, cx).localized_placeholder(|| t!("No limit"), window, cx)
+            })
         };
         let counters = crate::status_counters::project_counters(cx);
         let words = crate::build::word_count::manuscript_words(cx);

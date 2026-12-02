@@ -12,6 +12,7 @@
 //! (`card_previews.rs`) and kept per command; until it is in, the cell shows
 //! the symbol's text, and a command KaTeX cannot set shows its name.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{cell::Cell, ops::Range, rc::Rc};
 
 use editor::ToOffset as _;
@@ -125,7 +126,11 @@ impl EditorPanel {
         let text = self.buffer.read(cx).snapshot();
         let range = text.anchor_before(range.0)..text.anchor_after(range.1);
         let input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t!("Search by symbol, command or meaning"))
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Search by symbol, command or meaning"),
+                window,
+                cx,
+            )
         });
         let subscription = cx.subscribe_in(
             &input,

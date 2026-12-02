@@ -10,6 +10,7 @@
 //! highlighters are: kept in `selection-instructions.json` in the app's
 //! state folder.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::path::PathBuf;
 
 use gpui::{
@@ -94,8 +95,13 @@ impl EditorPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let field = cx
-            .new(|cx| InputState::new(window, cx).placeholder(t!("What should the agent change?")));
+        let field = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("What should the agent change?"),
+                window,
+                cx,
+            )
+        });
         field.update(cx, |field, cx| field.focus(window, cx));
         let submit = cx.subscribe_in(&field, window, |this, field, event, window, cx| {
             if let InputEvent::PressEnter { .. } = event {

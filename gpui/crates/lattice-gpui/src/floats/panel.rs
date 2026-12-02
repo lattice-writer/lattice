@@ -40,6 +40,7 @@ use lattice_ui::{
 };
 
 use super::{Float, FloatKind};
+use crate::settings::localized::LocalizedPlaceholder as _;
 use crate::{
     project::Project,
     research_art::{Drawing, research_art},
@@ -113,8 +114,13 @@ impl EventEmitter<PanelEvent> for FloatsPanel {}
 
 impl FloatsPanel {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter figures and tables…")));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Filter figures and tables…"),
+                window,
+                cx,
+            )
+        });
         let subscription = cx.subscribe_in(&input, window, |_, _, event, _, cx| {
             if matches!(event, InputEvent::Change) {
                 cx.notify();

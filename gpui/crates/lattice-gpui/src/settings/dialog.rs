@@ -42,6 +42,7 @@ use lattice_ui::{
     components::{LayerPlacement, ModalLayer, rise_in},
 };
 
+use super::localized::LocalizedPlaceholder as _;
 use super::{
     controls::PageWidth,
     over_synara::CARD_RADIUS,
@@ -157,22 +158,25 @@ impl SettingsDialog {
                 state
             })
         };
-        let search = input("", t!("Search").into(), window, cx);
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("Search"), window, cx)
+        });
         // The name Git or Overleaf signs comments with ahead of this one,
         // read as Settings opens (where a writer goes after signing in).
         let root = project
             .as_ref()
             .map(|project| project.read(cx).root().to_path_buf());
         let known_author = crate::annotations::store::known_name(root.as_deref());
-        let author_name = input(
-            &settings.author_name,
-            known_author
-                .clone()
-                .map(SharedString::from)
-                .unwrap_or_else(|| t!("Anonymous").into()),
-            window,
-            cx,
-        );
+        let author_name = cx.new(|cx| {
+            let known = known_author.clone();
+            let mut state = InputState::new(window, cx).localized_placeholder(
+                move || known.clone().unwrap_or_else(|| t!("Anonymous").to_string()),
+                window,
+                cx,
+            );
+            state.set_value(settings.author_name.clone(), window, cx);
+            state
+        });
         let listed_source = super::appearance_pane::SOURCE_FACES
             .iter()
             .any(|(family, _)| *family == appearance.source_font);
@@ -320,6 +324,17 @@ impl SettingsDialog {
             _reveal_task: None,
             _subscriptions: subscriptions,
         }
+    }
+
+    /// The search box's placeholder as it draws.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn search_placeholder(&self, cx: &App) -> SharedString {
+        self.fields
+            .search
+            .read(cx)
+            .presentation()
+            .placeholder()
+            .clone()
     }
 
     /// Put the keyboard in the search, as Settings opens: typing is how most

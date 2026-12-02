@@ -9,6 +9,7 @@
 //! Each edit builds on the list as last saved: the manifest is written off
 //! the main thread and the project reads it again (`ChecklistPanel::save_items`).
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use gpui::{
     AnyElement, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
@@ -52,7 +53,9 @@ struct ItemForm {
 
 impl ItemsState {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ChecklistPanel>) -> Self {
-        let adding = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Add an item")));
+        let adding = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("Add an item"), window, cx)
+        });
         let subscription = cx.subscribe_in(&adding, window, |this, field, event, window, cx| {
             if let InputEvent::PressEnter { .. } = event {
                 let title = field.read(cx).value().trim().to_string();

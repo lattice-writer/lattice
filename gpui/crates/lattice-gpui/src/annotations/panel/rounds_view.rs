@@ -24,6 +24,7 @@ use lattice_ui::{
 
 use super::AnnotationsPanel;
 use crate::annotations::rounds::{self, AnnotationRounds};
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 /// What the panel keeps of the rounds: the window's rounds, and the answers
 /// being typed to the agent's questions, each dropped once sent or once its
@@ -205,7 +206,7 @@ impl AnnotationsPanel {
                     .or_insert_with(|| {
                         let field = cx.new(|cx| {
                             TextareaState::new(window, cx)
-                                .placeholder(t!("Your answer…"))
+                                .localized_placeholder(|| t!("Your answer…"), window, cx)
                                 .auto_grow(2, 6)
                         });
                         let answer_id = id.clone();

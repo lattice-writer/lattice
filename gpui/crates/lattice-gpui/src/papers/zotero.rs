@@ -19,6 +19,7 @@
 //! subfolder switch or the Papers list changes, and the folders' counts
 //! once per read, so a keystroke in a search box redraws without either.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
@@ -297,9 +298,12 @@ impl EventEmitter<ZoteroBrowserEvent> for ZoteroBrowser {}
 
 impl ZoteroBrowser {
     pub fn new(papers: Entity<PapersPanel>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let folder_query =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search folders")));
-        let paper_query = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search papers")));
+        let folder_query = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("Search folders"), window, cx)
+        });
+        let paper_query = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("Search papers"), window, cx)
+        });
         let subscriptions = vec![
             cx.subscribe(&folder_query, |_, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {

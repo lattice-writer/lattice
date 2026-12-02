@@ -10,6 +10,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use crate::{
     confirm::{self, Confirm},
     history::messages,
@@ -252,7 +253,13 @@ impl HistoryPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let field = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Name this version…")));
+        let field = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Name this version…"),
+                window,
+                cx,
+            )
+        });
         let subscription = cx.subscribe(&field, |this, field, event, cx| {
             if let InputEvent::PressEnter { .. } = event {
                 let label = field.read(cx).value().to_string();

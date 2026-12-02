@@ -27,6 +27,7 @@ mod form;
 mod typeset;
 mod venue;
 use crate::search::sheet::SheetFrame;
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 /// The types the form offers, as BibTeX writes them.
 const TYPES: [&str; 4] = ["article", "inproceedings", "book", "misc"];
@@ -142,8 +143,11 @@ pub struct AddReference {
 impl AddReference {
     pub fn new(target: AddTarget, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let lookup = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(t!("10.1038/… or arXiv:1706.03762 or paper title"))
+            InputState::new(window, cx).localized_placeholder(
+                || t!("10.1038/… or arXiv:1706.03762 or paper title"),
+                window,
+                cx,
+            )
         });
         let mut subscriptions =
             vec![
@@ -156,17 +160,27 @@ impl AddReference {
         let inputs: Vec<(Field, Entity<InputState>)> = FIELDS
             .iter()
             .map(|field| {
-                let placeholder = match field {
-                    Field::Author => t!("Last, First and Last, First"),
-                    Field::Venue => t!("NeurIPS, CVPR, Nature, …"),
-                    Field::Doi => "10.…",
-                    Field::Key => "author2024title",
-                    _ => "",
-                };
-                (
-                    *field,
-                    cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
-                )
+                let field = *field;
+                let input = cx.new(|cx| {
+                    let state = InputState::new(window, cx);
+                    // The key's placeholder follows the draft (`form.rs`).
+                    match field {
+                        Field::Author => state.localized_placeholder(
+                            || t!("Last, First and Last, First"),
+                            window,
+                            cx,
+                        ),
+                        Field::Venue => state.localized_placeholder(
+                            || t!("NeurIPS, CVPR, Nature, …"),
+                            window,
+                            cx,
+                        ),
+                        Field::Doi => state.placeholder("10.…"),
+                        Field::Key => state.placeholder("author2024title"),
+                        _ => state,
+                    }
+                });
+                (field, input)
             })
             .collect();
         for (field, input) in &inputs {

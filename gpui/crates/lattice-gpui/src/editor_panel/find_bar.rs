@@ -22,6 +22,7 @@
 mod query;
 mod view;
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc};
 
 use editor::{
@@ -103,8 +104,11 @@ impl EventEmitter<FindBarEvent> for FindBar {}
 
 impl FindBar {
     pub fn new(editor: Entity<Editor>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Find")));
-        let replacement = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Replace")));
+        let query = cx
+            .new(|cx| InputState::new(window, cx).localized_placeholder(|| t!("Find"), window, cx));
+        let replacement = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("Replace"), window, cx)
+        });
         let subscriptions =
             vec![
                 cx.subscribe_in(&query, window, |this, _, event: &InputEvent, window, cx| {

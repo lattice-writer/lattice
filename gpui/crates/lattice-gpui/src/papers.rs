@@ -50,6 +50,7 @@ use gpui_kit::component::{
 use lattice_core::papers::{self as core_papers, PaperSummary};
 
 use crate::project::{Project, ProjectEvent};
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 pub mod add_sheet;
 pub mod audit;
@@ -262,8 +263,6 @@ pub struct PapersPanel {
     /// match against it (the Zotero browser).
     pub(crate) list_revision: u64,
     input: Entity<InputState>,
-    /// The interface language the search box's placeholder was set in.
-    locale: lattice_i18n::Locale,
     /// The query the text hits answer, and the hits by search identity.
     text_query: String,
     pub(crate) text_hits: HashMap<String, TextMatch>,
@@ -337,8 +336,13 @@ impl EventEmitter<PapersEvent> for PapersPanel {}
 impl PapersPanel {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let counters = crate::status_counters::project_counters(cx);
-        let input =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search or add papers")));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Search or add papers"),
+                window,
+                cx,
+            )
+        });
         let subscription =
             cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
                 InputEvent::Change => this.query_changed(cx),
@@ -356,7 +360,6 @@ impl PapersPanel {
             list_revision: 0,
             hover: None,
             input,
-            locale: lattice_i18n::locale(),
             text_query: String::new(),
             text_hits: HashMap::new(),
             text_search: TextSearch::Idle,

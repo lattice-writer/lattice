@@ -31,6 +31,7 @@ use lattice_ui::{
 
 use super::logs_export::{ExportDialog, ExportEvent};
 use crate::app_log::{self, AppLog, Entry, Level, groups};
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 /// Within this of the bottom, new entries keep the view at the bottom.
 const FOLLOW_SLACK: f32 = 48.;
@@ -80,7 +81,9 @@ pub struct LogsPane {
 impl LogsPane {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let log = app_log::global(cx);
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Search logs…")));
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(|| t!("Search logs…"), window, cx)
+        });
         let subscriptions = vec![
             cx.observe(&log, |_, _, cx| cx.notify()),
             cx.subscribe(&search, |_, _, event: &InputEvent, cx| {

@@ -5,6 +5,7 @@
 //! key, and a row's keys are alternatives side by side ("⌘K / ⇧⌘P") or the
 //! ends of a range ("⌘1 – ⌘9").
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render,
@@ -42,8 +43,13 @@ impl ShortcutSheet {
         context.in_project = true;
         context.latex_source = true;
         let groups = shortcut_groups(&commands::commands(&context), cx);
-        let input =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t!("Filter by name or key")));
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Filter by name or key"),
+                window,
+                cx,
+            )
+        });
         let subscription = cx.subscribe(&input, |this, input, event: &InputEvent, cx| {
             if let InputEvent::Change = event {
                 this.shown = filter_groups(&this.groups, &input.read(cx).value());

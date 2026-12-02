@@ -29,6 +29,7 @@ use super::{
     diff_view::{FileChange, LoadedDiff},
     panel::{HistoryEvent, HistoryPanel, Latest},
 };
+use crate::settings::localized::LocalizedPlaceholder as _;
 use crate::{
     notices::{self, Notice},
     overleaf::OverleafBridge,
@@ -528,7 +529,13 @@ impl HistoryPanel {
         else {
             return;
         };
-        let field = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Name this version…")));
+        let field = cx.new(|cx| {
+            InputState::new(window, cx).localized_placeholder(
+                || t!("Name this version…"),
+                window,
+                cx,
+            )
+        });
         let subscription = cx.subscribe(&field, move |this, field, event, cx| match event {
             InputEvent::PressEnter { .. } => {
                 let comment = field.read(cx).value().to_string();

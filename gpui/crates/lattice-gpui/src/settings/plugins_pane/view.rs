@@ -20,6 +20,7 @@ use super::{PluginsPane, Target, View, model};
 use crate::{
     plugins::text,
     settings::controls::{self, Level, Marks, PageWidth, Row},
+    settings::localized::sync_placeholder,
     shell::commands::{CommandPalette, keys_label},
 };
 
@@ -48,6 +49,29 @@ impl PluginsPane {
         let palette = cx.palette().clone();
         let busy = self.busy.is_some();
         let this = cx.entity();
+        // Placeholders in the language of this draw, for the list that shows
+        // and for each secret as saved or not.
+        sync_placeholder(
+            &self.search,
+            match self.view {
+                View::Installed => t!("Search installed plugins"),
+                View::Browse => t!("Search by name, description or author"),
+            },
+            window,
+            cx,
+        );
+        for plugin in self.plugins.iter().flatten() {
+            for secret in &plugin.secrets {
+                if let Some(input) = self.secrets.get(&(plugin.id.clone(), secret.name.clone())) {
+                    let placeholder = if secret.saved {
+                        t!("Enter a replacement")
+                    } else {
+                        t!("Paste the value")
+                    };
+                    sync_placeholder(input, placeholder, window, cx);
+                }
+            }
+        }
         // The palette's key as this keymap binds it, as the title bar shows it.
         let palette_keys = keys_label(&CommandPalette, window).unwrap_or_else(|| "⌘K".into());
         let mut groups = vec![

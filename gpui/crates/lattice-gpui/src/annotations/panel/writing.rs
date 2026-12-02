@@ -7,6 +7,7 @@ use lattice_core::project::EditorComment;
 use lattice_i18n::t;
 
 use super::{AnnotationsPanel, Outcome, Writing, model, store};
+use crate::settings::localized::LocalizedPlaceholder as _;
 
 impl AnnotationsPanel {
     pub(super) fn start_edit(
@@ -17,7 +18,7 @@ impl AnnotationsPanel {
     ) {
         let field = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(t!("Update annotation…"))
+                .localized_placeholder(|| t!("Update annotation…"), window, cx)
                 .auto_grow(3, 10)
                 .default_value(comment.body.clone())
         });
@@ -44,7 +45,7 @@ impl AnnotationsPanel {
             .unwrap_or_default();
         let field = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder(t!("Reply to {author}", author = author))
+                .localized_placeholder(move || t!("Reply to {author}", author = author), window, cx)
                 .auto_grow(2, 10)
         });
         field.update(cx, |field, cx| field.focus(window, cx));

@@ -5,6 +5,7 @@
 //! focus, or on Enter (⌘Enter in a long field); a value that cannot be
 //! written keeps its box and says why.
 
+use crate::settings::localized::LocalizedPlaceholder as _;
 use gpui::{
     AnyElement, AppContext as _, ClickEvent, Context, Entity, Focusable as _,
     InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, ScrollHandle,
@@ -176,8 +177,12 @@ impl BibEditor {
                     input
                 }),
                 Vec::new(),
-                cx.new(|cx| InputState::new(window, cx).placeholder(t!("Field"))),
-                cx.new(|cx| InputState::new(window, cx).placeholder(t!("Value"))),
+                cx.new(|cx| {
+                    InputState::new(window, cx).localized_placeholder(|| t!("Field"), window, cx)
+                }),
+                cx.new(|cx| {
+                    InputState::new(window, cx).localized_placeholder(|| t!("Value"), window, cx)
+                }),
                 ScrollHandle::default(),
             ),
         };
