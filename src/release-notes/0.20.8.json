@@ -1,0 +1,31 @@
+{
+  "version": "0.20.8",
+  "date": "2026-12-02",
+  "highlights": [],
+  "fixes": [
+    {
+      "en": "The deck stays put while the toolbar list is open. While the presentation bar's Toolbar buttons list is open, the arrow keys, Space, Page Up and Page Down, Home and End and the one-letter shortcuts B, W, O, L, H, ? and P no longer reach the presentation behind it: the slide does not turn and nothing else opens, whether a row has focus or you have just clicked in the list. With a row focused, ↑, ↓, Home, End, Space and Enter still move through the list and tick its rows. (#1469)",
+      "zh": "清单打开时，演示不再跟着按键走。演示工具栏的「工具栏按钮」清单打开期间，方向键、空格、Page Up 和 Page Down、Home 和 End，以及单字母快捷键 B、W、O、L、H、? 和 P 都不再传到后面的演示：幻灯片不翻页，也不会打开别的东西，无论焦点在某一行上，还是你刚在清单里点了一下。焦点在某一行上时，↑、↓、Home、End、空格和回车仍然用来在清单里移动和勾选。（#1469）"
+    },
+    {
+      "en": "The narrow bar keeps taking clicks while its list is open. In a window below the desktop width, the narrower bar stays clickable for as long as the list is open. Before, it stopped taking clicks a couple of seconds after it appeared, so a later click on a row went through to the slide. (#1469)",
+      "zh": "窄工具栏在清单打开期间一直能点。窗口窄于桌面宽度时，窄工具栏在清单打开期间始终可以点击。以前它出现几秒后就不再接收点击，之后点清单里的一行，点击会落到幻灯片上。（#1469）"
+    },
+    {
+      "en": "Escape closes the list first, wherever focus is. One Escape closes the Toolbar buttons list, even right after you clicked one of its rows, and the next Escape leaves the presentation. Before, Escape after a click left the presentation with the list still open, and on the full bar the second Escape did nothing. (#1469)",
+      "zh": "Esc 先关清单，无论焦点在哪里。按一次 Esc 关闭「工具栏按钮」清单，即使你刚点过其中一行也是如此；再按一次才离开演示。以前点过清单后按 Esc，会在清单仍打开时直接离开演示；在完整工具栏上，第二次 Esc 则没有反应。（#1469）"
+    },
+    {
+      "en": "A click outside the list closes it. Clicking the slide or another button on the bar closes the Toolbar buttons list, so the overview or the keyboard shortcuts opened from the bar answer the keyboard as usual. (#1469)",
+      "zh": "点清单外面会关闭清单。点幻灯片或工具栏上的其他按钮，都会关闭「工具栏按钮」清单，所以从工具栏打开的幻灯片总览或键盘快捷键能照常响应键盘。（#1469）"
+    },
+    {
+      "en": "The fullscreen row is called Fullscreen. In the list, the fullscreen button's row is now named Fullscreen on both bars (全屏 in Chinese), instead of Enter fullscreen or Exit fullscreen. In the native Lattice, where a deck plays inside the window, the row read Exit fullscreen although the deck was not fullscreen. The button's own tooltip still says what a press does. (#1469)",
+      "zh": "全屏那一行就叫「全屏」。清单里全屏按钮那一行，在两种工具栏上现在都叫「全屏」（英文 Fullscreen），不再是「进入全屏」或「退出全屏」。在原生版 Lattice 里，幻灯片在窗口内播放，这一行以前显示「退出全屏」，而幻灯片其实并未全屏。按钮自己的提示仍然说明按下后会怎样。（#1469）"
+    },
+    {
+      "en": "A ticked box is easy to see. A ticked row now shows a white box with a dark tick. Before, with a light theme, the tick was white on a near-white box and could hardly be seen. (#1469)",
+      "zh": "勾选框一眼能看清。已勾选的行现在显示白色方框和深色对勾。以前在浅色主题下，对勾是白色的，画在近乎白色的方框上，几乎看不出来。（#1469）"
+    }
+  ]
+}
