@@ -56,6 +56,7 @@ use crate::{
 
 mod cards;
 mod rounds_view;
+mod writing;
 
 /// A card leaving the list goes on the moderate exit (`LEAVE_MS`), then
 /// the change lands.
@@ -439,93 +440,6 @@ impl AnnotationsPanel {
             })
             .ok();
         }));
-    }
-
-    fn start_edit(&mut self, comment: &EditorComment, window: &mut Window, cx: &mut Context<Self>) {
-        let field = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .placeholder(t!("Update annotation…"))
-                .auto_grow(3, 10)
-                .default_value(comment.body.clone())
-        });
-        field.update(cx, |field, cx| field.focus(window, cx));
-        let sub = cx.subscribe(&field, |_, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                cx.notify();
-            }
-        });
-        self.writing = Some(Writing::Edit {
-            id: comment.id.clone(),
-            field,
-            _sub: sub,
-        });
-        cx.notify();
-    }
-
-    fn start_reply(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
-        let author = self
-            .root
-            .as_ref()
-            .and_then(|root| self.store.read(cx).get(root, &id))
-            .map(|comment| model::author_display(&comment.author_name))
-            .unwrap_or_default();
-        let field = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .placeholder(t!("Reply to {author}", author = author))
-                .auto_grow(2, 10)
-        });
-        field.update(cx, |field, cx| field.focus(window, cx));
-        let sub = cx.subscribe(&field, |_, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                cx.notify();
-            }
-        });
-        self.writing = Some(Writing::Reply {
-            id,
-            field,
-            _sub: sub,
-        });
-        cx.notify();
-    }
-
-    fn finish_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(Writing::Edit { id, field, .. }) = self.writing.take() else {
-            return;
-        };
-        let body = field.read(cx).value().trim().to_string();
-        let Some(root) = self.root.clone() else {
-            return;
-        };
-        let before = self
-            .store
-            .read(cx)
-            .get(&root, &id)
-            .map(|comment| comment.body.clone());
-        if !body.is_empty() && before.as_deref() != Some(body.as_str()) {
-            self.store.update(cx, |store, cx| {
-                store.update(&root, &id, |comment| comment.body = body, cx)
-            });
-            self.answer(id, Outcome::Saved, cx);
-        }
-        cx.notify();
-    }
-
-    fn send_reply(&mut self, cx: &mut Context<Self>) {
-        let Some(Writing::Reply { id, field, .. }) = self.writing.take() else {
-            return;
-        };
-        let body = field.read(cx).value().to_string();
-        let Some(root) = self.root.clone() else {
-            return;
-        };
-        let author = store::author(&root, cx);
-        let sent = self
-            .store
-            .update(cx, |store, cx| store.reply(&root, &id, &body, &author, cx));
-        if sent {
-            self.answer(id, Outcome::Replied, cx);
-        }
-        cx.notify();
     }
 
     fn delete(&mut self, id: String, cx: &mut Context<Self>) {
