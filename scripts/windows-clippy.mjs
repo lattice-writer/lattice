@@ -19,14 +19,16 @@
  *            Windows manifest), which is enough for `cargo check`/`clippy`.
  *   llvm-ar  archives with `libtool -static`, the `crs OUT OBJS…` cc-rs calls.
  *
- * The build tree is `LATTICE_WINDOWS_TARGET_DIR`, defaulting to
- * `.tmp/windows-target` in this checkout (about 4 GB; point it at a large disk
- * on the crew's Macs). Warm, the whole workspace takes about 2.5 minutes.
+ * The build tree is `LATTICE_WINDOWS_TARGET_DIR`, else
+ * `$LATTICE_BUILD_ROOT/windows-target`, else `.tmp/windows-target` in this
+ * checkout (about 4 GB; scripts/lib/build-root.mjs). It is never the macOS
+ * build's target dir. Warm, the whole workspace takes about 2.5 minutes.
  */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { outputPaths } from "./lib/build-root.mjs";
 import { isMain } from "./lib/util.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -88,8 +90,8 @@ if (isMain(import.meta.url)) {
     console.error("windows-clippy: cargo-xwin is not installed. Run `cargo install cargo-xwin`, or leave this stage out (`ci:local` skips it on its own).");
     process.exit(1);
   }
-  const shims = writeShims(path.join(repo, ".tmp", "windows-clippy-shims"));
-  const targetDir = process.env.LATTICE_WINDOWS_TARGET_DIR ?? path.join(repo, ".tmp", "windows-target");
+  const { tmp, windowsTarget: targetDir } = outputPaths(repo);
+  const shims = writeShims(path.join(tmp, "windows-clippy-shims"));
   console.log(`windows-clippy: ${TARGET} clippy -D warnings, build tree ${targetDir}`);
   const run = spawnSync(
     "cargo",

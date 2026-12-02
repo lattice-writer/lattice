@@ -185,6 +185,12 @@ export const E2E_TABLE = [
   // lattice-core's and lattice-theme's unit tests, which no window runs.
   [/^src-tauri\/lattice-(core|theme)\/(tests\/|src\/(.*\/)?tests?(\.rs$|\/))/, []],
   [/^THIRD_PARTY_NOTICES\.md$/, []],
+  // The local gate's own drivers: ci:local and this selector, what
+  // gate:changed and signoff run, the shared-tree build, Windows clippy and
+  // the build root. No step reads them, their unit tests check them, and the
+  // smoke flow shows they still build and run the app; a whole e2e for each
+  // edit held the in-app lock past 30 minutes (LATA-165).
+  [/^scripts\/((ci-local(-select)?|gate-changed|signoff|gpui-build|windows-clippy)\.mjs|lib\/build-root\.mjs)$/, []],
   // What every window is built from.
   [/^gpui\/patches\//, FULL],
   // The vendored crates under compat/: gpui-fast, the GPUI every window is

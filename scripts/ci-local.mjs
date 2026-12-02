@@ -99,6 +99,7 @@ import { JOBS, ciTier, knownFailuresInert, selectorListsEdited } from "./ci-tier
 import { changedFiles, gateStages, runStages } from "./gate-changed.mjs";
 import { ancestorBaseline, readBaseline } from "./gpui-e2e-light.mjs";
 import { CHUNKS, CHUNKS_BUDGET_MS, baselineDir } from "./gpui-main-baseline.mjs";
+import { outputPaths } from "./lib/build-root.mjs";
 import { isMain } from "./lib/util.mjs";
 import { extraStages } from "./signoff.mjs";
 
@@ -231,11 +232,16 @@ function mainBaselineStage(mergeBase, verdict = null) {
   // The script's own bounds (the gate's 45 min, the build's 90, the chunks'
   // budget), so it writes its record and the worktree comes off before this kills it.
   const timeout = (45 + 90 + 5) * 60_000 + CHUNKS_BUDGET_MS;
+  // That worktree is a checkout of its own, already in the shared build dir:
+  // under this checkout's LATTICE_BUILD_ROOT its gpui/target would link to
+  // this checkout's gpui-target and swap main's binary in for the branch's.
+  const env = { LATTICE_BUILD_ROOT: "" };
   if (!verdict) {
     return {
       name: "gpui-main",
       why: `the merge base's e2e on this Mac, for the baseline (${mergeBase.slice(0, 9)})`,
       locksItself: true,
+      env,
       command: "sh",
       args: ["-c", `${record}; exit $status`, "sh", worktree, mergeBase],
       timeout,
@@ -246,6 +252,7 @@ function mainBaselineStage(mergeBase, verdict = null) {
     why: `the e2e failed beyond the older baseline: the merge base's own (${mergeBase.slice(0, 9)}), and those failures judged against it`,
     rescues: "gpui-e2e",
     locksItself: true,
+    env,
     command: "sh",
     args: ["-c", `[ -f "$3" ] || { echo "gpui-main: the e2e saved no verdict (it did not finish), so a baseline would not settle it"; exit 1; }; [ -f "$4" ] || { ${record}; [ $status = 0 ] || exit $status; }; exec node scripts/gpui-e2e-verdict.mjs --rejudge "$3" --baseline "$4"`, "sh", worktree, mergeBase, verdict, path.join(baselineDir(), `known-failures@${mergeBase}.json`)],
     timeout,
@@ -299,7 +306,7 @@ export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, f
     const only = e2eNeed.modules.length ? e2eNeed.modules.join(",") : "smoke";
     const ancestor = e2eNeed.full && !readBaseline(mergeBase)?.exact ? ancestorBaseline(mergeBase) : null;
     const older = ancestor?.distance <= OLDER_BASELINE_MAX ? ancestor : null;
-    const verdict = path.join(repo, ".tmp", "ci-local", "e2e-verdict.json");
+    const verdict = path.join(outputPaths(repo).tmp, "ci-local", "e2e-verdict.json");
     if (e2eNeed.full && !older) stages.push(mainBaselineStage(mergeBase));
     const e2e = e2eNeed.full
       ? { ...stage, why: "the whole e2e scenario, failing only on steps main fails too" }
@@ -383,6 +390,15 @@ async function main() {
     else throw new Error(`Unknown option ${argv[index]}`);
   }
   const started = Date.now();
+  // Every stage's scratch (scripted GPUI runs' folders, test fixtures, Node's
+  // compile cache) follows the build root off this disk; the locks are in
+  // /tmp itself, so they stay shared with every other run.
+  const { root, tmp } = outputPaths(repo);
+  if (root && !options.plan) {
+    mkdirSync(tmp, { recursive: true });
+    process.env.TMPDIR = tmp;
+    console.log(`ci:local: build outputs under ${root} (LATTICE_BUILD_ROOT)`);
+  }
   const { mergeBase, files } = changedFiles(options.base);
   const docs = options.full ? null : docsOnlyPass(files, repo, mergeBase);
   if (docs) {

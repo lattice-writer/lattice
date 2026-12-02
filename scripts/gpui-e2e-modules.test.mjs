@@ -80,3 +80,14 @@ describe("knownFailuresNeeds", () => {
     expect(e2eNeeds([KNOWN_FAILURES_FILE], new Map(), null, { full: true, modules: [], why: "x" })).toMatchObject({ full: true });
   });
 });
+
+describe("e2eNeeds: the local gate's own drivers", () => {
+  it("gate on the smoke flow, not the whole e2e", () => {
+    const drivers = ["scripts/ci-local.mjs", "scripts/ci-local-select.mjs", "scripts/gate-changed.mjs", "scripts/signoff.mjs", "scripts/gpui-build.mjs", "scripts/windows-clippy.mjs", "scripts/lib/build-root.mjs"];
+    expect(e2eNeeds(drivers)).toMatchObject({ full: false, modules: [] });
+  });
+
+  it("leave what judges or picks the e2e modules on the whole scenario", () => {
+    for (const file of ["scripts/gpui-e2e-verdict.mjs", "scripts/gpui-e2e-modules.mjs"]) expect(e2eNeeds([file]), file).toMatchObject({ full: true });
+  });
+});

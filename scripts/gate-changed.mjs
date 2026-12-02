@@ -33,7 +33,7 @@
  *
  * Every stage runs, so one pass shows every red. Each prints one line, and a
  * failed one prints a bounded excerpt of its log, which is kept whole under
- * .tmp/gate-changed/. A stage that outlives its timeout is killed and fails.
+ * .tmp/gate-changed/ (under LATTICE_BUILD_ROOT/tmp when that is set). A stage that outlives its timeout is killed and fails.
  * Nothing here opens a browser or builds Rust. When a change reaches the Rust
  * crate — src-tauri/, or a file elsewhere that Rust `include_str!`s — it says
  * so; `pnpm signoff` (scripts/signoff.mjs) runs these same stages and adds the
@@ -47,11 +47,13 @@ import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { outputPaths } from "./lib/build-root.mjs";
 import { importers, nearTests } from "./lib/import-graph.mjs";
 import { invariantTests } from "./test-invariants.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const logDir = path.join(repo, ".tmp/gate-changed");
+// .tmp/gate-changed, or under LATTICE_BUILD_ROOT (scripts/lib/build-root.mjs).
+const logDir = path.join(outputPaths(repo).tmp, "gate-changed");
 
 function parseArgs(argv) {
   const options = { base: "origin/main" };
@@ -281,7 +283,8 @@ export async function runStages(stages) {
     if (!result.ok) {
       failedNames.add(stage.name);
       console.log(excerpt(result.log).map((line) => `    | ${line}`).join("\n"));
-      console.log(`    full log: ${path.relative(repo, result.file)}`);
+      const relative = path.relative(repo, result.file);
+      console.log(`    full log: ${relative.startsWith("..") ? result.file : relative}`);
     }
   }
   return failedNames.size;
