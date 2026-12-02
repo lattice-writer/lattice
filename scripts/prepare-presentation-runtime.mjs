@@ -195,6 +195,7 @@ async function preparePresentationRuntime() {
     "agent-chat.mjs",
     "agent-presence.mjs",
     "deck-error-overlay.mjs",
+    "home-chrome.mjs",
     "patch-contract.mjs",
     "lucide-open-slide.mjs",
     "locale-copy.mjs",
