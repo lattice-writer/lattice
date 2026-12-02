@@ -191,6 +191,104 @@ async function toggleByKeyboard(page, label) {
   await page.keyboard.press("Space");
 }
 
+/**
+ * What a writer actually sees: a popup with a surface of its own, above the
+ * entry that opened it, named the way the bar's controls are, with contrast
+ * measured rather than eyeballed. Colours resolve through a canvas because the
+ * editor's stylesheet writes them as oklab().
+ */
+async function checklistAppearance(page, when) {
+  const look = await page.evaluate((customizeLabel) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    // Painted in order, so a translucent colour composites over what is under it.
+    const paint = (...colors) => {
+      context.clearRect(0, 0, 1, 1);
+      for (const color of colors) {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+      return [r, g, b];
+    };
+    const luminance = ([r, g, b]) => {
+      const channel = (value) => {
+        const scaled = value / 255;
+        return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+    };
+    const ratio = (a, b) => {
+      const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (light + 0.05) / (dark + 0.05);
+    };
+    const alpha = (color) => {
+      const match = color.match(/\/\s*([\d.]+)\s*\)/);
+      return match ? Number(match[1]) : 1;
+    };
+
+    const panel = document.querySelector("[data-lattice-present-bar] [role='group']");
+    const gear = document.querySelector(`[data-lattice-present-bar] button[aria-label="${customizeLabel}"]`);
+    const row = panel.querySelector("[role='checkbox']");
+    // The unticked box is the one that has to read against the surface; every
+    // row starts ticked, so fall back to a ticked row's ring when none is off.
+    const unticked = panel.querySelector("[role='checkbox'][aria-checked='false']") ?? row;
+    const tick = unticked.querySelector("span");
+    const glyph = row.querySelectorAll("span")[1];
+    const hint = panel.querySelector("p:last-of-type");
+    // A white slide is the worst case for white text on the popup, and the one
+    // the previous light-rendered checklist disappeared into.
+    const worstCaseBase = "#ffffff";
+    const panelStyle = getComputedStyle(panel);
+    const surface = paint(worstCaseBase, panelStyle.backgroundColor);
+    const text = paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(row).color);
+    const glyphInk = paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(glyph).color);
+    const tickBorder = paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(tick).borderTopColor);
+    return {
+      anyUnticked: panel.querySelector("[role='checkbox'][aria-checked='false']") !== null,
+      panelAlpha: alpha(panelStyle.backgroundColor),
+      shadow: panelStyle.boxShadow,
+      panel: panel.getBoundingClientRect().toJSON(),
+      gear: gear.getBoundingClientRect().toJSON(),
+      names: [...panel.querySelectorAll("[role='checkbox']")].map((item) => item.textContent.trim()),
+      glyphRows: [...panel.querySelectorAll("[role='checkbox']")].filter((item) => item.querySelectorAll("span").length >= 3).length,
+      textContrast: ratio(text, surface),
+      glyphContrast: ratio(glyphInk, surface),
+      tickContrast: ratio(tickBorder, surface),
+      hintContrast: ratio(paint(worstCaseBase, panelStyle.backgroundColor, getComputedStyle(hint).color), surface),
+      surfaceContrast: ratio(surface, paint(worstCaseBase)),
+    };
+  }, LABELS.customize);
+  check(look.names.every((name) => name.length > 0), `${when}: a checklist row has no name`);
+  check(look.glyphRows === look.names.length, `${when}: ${look.glyphRows} of ${look.names.length} rows carry a glyph`);
+  check(look.panelAlpha >= 0.9, `${when}: the checklist surface is ${look.panelAlpha} opaque`);
+  check(look.shadow !== "none", `${when}: the checklist has no shadow`);
+  check(
+    Math.abs(look.panel.right - look.gear.right) <= 2,
+    `${when}: the checklist is not aligned to its entry (${look.panel.right} vs ${look.gear.right})`,
+  );
+  check(look.panel.bottom <= look.gear.top, `${when}: the checklist is not above its entry`);
+  check(look.textContrast >= 4.5, `${when}: checklist text contrast is ${look.textContrast.toFixed(2)}:1`);
+  check(look.hintContrast >= 4.5, `${when}: checklist hint contrast is ${look.hintContrast.toFixed(2)}:1`);
+  if (look.anyUnticked) {
+    check(look.tickContrast >= 3, `${when}: the unticked box contrast is ${look.tickContrast.toFixed(2)}:1`);
+  }
+  console.log(
+    `${when} checklist over a white slide: surface ${look.surfaceContrast.toFixed(2)}:1, ` +
+      `text ${look.textContrast.toFixed(2)}:1, glyph ${look.glyphContrast.toFixed(2)}:1, ` +
+      `unticked box ${look.anyUnticked ? `${look.tickContrast.toFixed(2)}:1` : "n/a (all ticked)"}, ` +
+      `panel alpha ${look.panelAlpha}`,
+  );
+  console.log(`  rows: ${look.names.join(" / ")}`);
+  console.log(
+    `  panel rect x ${Math.round(look.panel.left)} y ${Math.round(look.panel.top)} ` +
+      `w ${Math.round(look.panel.width)} h ${Math.round(look.panel.height)}`,
+  );
+  return look;
+}
+
 async function shoot(page, name) {
   await page.screenshot({ path: path.join(shotsDir, `${name}.png`) });
   console.log(`shot ${name}`);
@@ -234,6 +332,7 @@ async function main() {
     const checked = await wideBar(page).locator('[role="checkbox"][aria-checked="true"]').count();
     check(checked >= 8, `the checklist starts with its buttons ticked, saw ${checked}`);
     await expectChecklistInView(page, "as opened");
+    await checklistAppearance(page, "light");
     await shoot(page, "light-checklist");
 
     await toggleByKeyboard(page, LABELS.laser);
@@ -291,6 +390,7 @@ async function main() {
     await expectCentred(night, "dark, with two hidden");
     await shoot(night, "dark-two-hidden");
     await openChecklist(night);
+    await checklistAppearance(night, "dark");
     await shoot(night, "dark-checklist");
     // Show all by keyboard, with focus off the rows: Space must not page the deck.
     const beforeShowAll = await slideCounter(night);

@@ -112,6 +112,18 @@ function patchControlBar(source) {
     fullscreen: fullscreenAria,
     help: t.present.helpAria,
     exit: t.present.exitAria,
+  };
+  const barGlyphs: Record<string, React.ReactNode> = {
+    prev: <ChevronLeft className="size-3.5" />,
+    next: <ChevronRight className="size-3.5" />,
+    overview: <Grid2x2 className="size-3.5" />,
+    blackout: <Square className="size-3.5 fill-current" />,
+    whiteout: <Sun className="size-3.5" />,
+    laser: <Crosshair className="size-3.5" />,
+    presenter: <MonitorSpeaker className="size-3.5" />,
+    fullscreen: windowed ? <Maximize className="size-3.5" /> : <Minimize className="size-3.5" />,
+    help: <Keyboard className="size-3.5" />,
+    exit: <LogOut className="size-3.5" />,
   };`,
     "presenter bar state",
   );
@@ -129,9 +141,13 @@ function patchControlBar(source) {
   // exist wherever a button can be hidden.
   const checklist = customizeOpen ? (
     <PresentBarChecklist
-      names={Object.entries(barLabels)
+      rows={Object.entries(barLabels)
         .filter(([entryId]) => entryId !== 'exit' || allowExit)
-        .map(([entryId, label]) => ({ id: entryId, name: barButtonName(label) }))}
+        .map(([entryId, label]) => ({
+          id: entryId,
+          name: barButtonName(label),
+          glyph: barGlyphs[entryId],
+        }))}
       hidden={bar.hidden}
       onToggle={(entryId) =>
         bar.save(
@@ -463,30 +479,30 @@ function replaceRequiredIn(source, before, after, contract) {
   return source.replace(before, after);
 }
 
-/** The shortest form of a bar control's name, for a checklist row. */
-const CHECKLIST_COMPONENTS = `type BarEntry = { id: string; node: React.ReactNode };
-
-type BarGroup = { key: string; entries: BarEntry[] };
-
-/** A control's name without the keyboard hint the tooltip carries. */
+/** The checklist and the visibility hook, appended to the transformed module. */
+const CHECKLIST_COMPONENTS = `/** A control's name without the keyboard hint the tooltip carries. */
 function barButtonName(label: string) {
   return label.replace(/\\s*\\([^)]*\\)\\s*$/, '');
 }
 
+type BarRow = { id: string; name: string; glyph: React.ReactNode };
+
 /**
- * The checklist of the bar's own buttons: ticked while drawn, cleared while
- * hidden, with Show all to restore every one. Rows are real buttons with a
- * checkbox role, so Space and Enter toggle them, and the arrow keys, Home and
- * End walk the list. Escape closes the checklist rather than the presentation.
+ * The checklist of the bar's own buttons: named rows, ticked while drawn and
+ * clear while hidden, with Show all to restore every one. It is a popup above
+ * the entry that opened it, with its own surface so it reads the same over a
+ * white slide as over a dark one. Rows are real buttons with a checkbox role,
+ * so Space and Enter toggle them and the arrow keys, Home and End walk the
+ * list. Escape closes the checklist rather than the presentation.
  */
 function PresentBarChecklist({
-  names,
+  rows,
   hidden,
   onToggle,
   onShowAll,
   onClose,
 }: {
-  names: { id: string; name: string }[];
+  rows: BarRow[];
   hidden: string[];
   onToggle: (id: string) => void;
   onShowAll: () => void;
@@ -501,16 +517,16 @@ function PresentBarChecklist({
   }, []);
 
   const move = (event: React.KeyboardEvent, to: number | 'first' | 'last') => {
-    const rows = Array.from(
+    const items = Array.from(
       listRef.current?.querySelectorAll<HTMLButtonElement>('[role="checkbox"]') ?? [],
     );
-    if (rows.length === 0) return;
-    const current = rows.indexOf(document.activeElement as HTMLButtonElement);
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
     const index =
-      to === 'first' ? 0 : to === 'last' ? rows.length - 1 : (current + to + rows.length) % rows.length;
+      to === 'first' ? 0 : to === 'last' ? items.length - 1 : (current + to + items.length) % items.length;
     event.preventDefault();
     event.stopPropagation();
-    rows[index]?.focus();
+    items[index]?.focus();
   };
 
   const handleKeys = (event: React.KeyboardEvent) => {
@@ -561,12 +577,12 @@ function PresentBarChecklist({
       onKeyDown={handleKeys}
       onClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
-      className="absolute right-0 bottom-full z-50 mb-2 w-64 rounded-xl border border-white/10 bg-black/85 p-1.5 text-white/85 shadow-[0_8px_30px_-8px_oklch(0_0_0/0.7)] backdrop-blur-md"
+      className="absolute right-0 bottom-full z-50 mb-2 w-60 rounded-2xl border border-white/12 bg-[#101012]/95 p-1.5 shadow-[0_20px_50px_-12px_oklch(0_0_0/0.8)] backdrop-blur-md"
     >
-      <p className="px-2 pt-1.5 pb-1 text-[10px] tracking-[0.12em] uppercase text-white/50">
+      <p className="px-2 pt-1.5 pb-2 text-[10px] font-medium tracking-[0.14em] uppercase text-white/55">
         {t.present.customizeTitle}
       </p>
-      {names.map(({ id, name }, index) => (
+      {rows.map(({ id, name, glyph }, index) => (
         <button
           key={id}
           ref={index === 0 ? firstRef : undefined}
@@ -578,20 +594,23 @@ function PresentBarChecklist({
             event.stopPropagation();
             onToggle(id);
           }}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[12px] text-white/85 transition-colors duration-150 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+          className="flex w-full items-center gap-2 rounded-lg py-1.5 pr-2 pl-1.5 text-left text-[12.5px] leading-none text-white/90 transition-colors duration-150 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <span
             aria-hidden
             className={cn(
               'flex size-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors duration-150',
               hidden.includes(id)
-                ? 'border-white/25 text-transparent'
-                : 'border-[var(--brand,#e5484d)] bg-[var(--brand,#e5484d)] text-white',
+                ? 'border-white/40 text-transparent'
+                : 'border-transparent bg-[var(--brand,#e5484d)] text-white',
             )}
           >
             <Check className="size-3" strokeWidth={3} />
           </span>
-          <span className="truncate">{name}</span>
+          <span aria-hidden className="flex size-4 shrink-0 items-center justify-center text-white/55">
+            {glyph}
+          </span>
+          <span className="flex-1 truncate">{name}</span>
         </button>
       ))}
       <div aria-hidden className="my-1 h-px bg-white/10" />
@@ -601,11 +620,11 @@ function PresentBarChecklist({
           event.stopPropagation();
           onShowAll();
         }}
-        className="w-full rounded-lg px-2 py-1.5 text-left text-[12px] text-white/85 transition-colors duration-150 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/35"
+        className="w-full rounded-lg px-2 py-1.5 text-left text-[12.5px] leading-none text-white/90 transition-colors duration-150 hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
       >
         {t.present.showAll}
       </button>
-      <p className="px-2 pt-1 pb-1 text-[10.5px] leading-relaxed text-white/45">
+      <p className="px-2 pt-1.5 pb-1 text-[10.5px] leading-relaxed text-white/50">
         {t.present.customizeHint}
       </p>
     </div>

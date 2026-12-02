@@ -196,6 +196,7 @@ async function preparePresentationRuntime() {
     "agent-presence.mjs",
     "bootstrap.mjs",
     "deck-error-overlay.mjs",
+    "editor-styles.mjs",
     "home-chrome.mjs",
     "patch-contract.mjs",
     "lucide-open-slide.mjs",

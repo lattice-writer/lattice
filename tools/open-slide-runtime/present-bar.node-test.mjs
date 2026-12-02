@@ -147,9 +147,23 @@ test("keeps the checklist keyboard-operable and says how to get the bar back", a
   assert.match(patched, /aria-checked=\{!hidden\.includes\(id\)\}/);
   assert.match(patched, /t\.present\.showAll/);
   assert.match(patched, /t\.present\.customizeHint/);
-  assert.match(patched, /event\.preventDefault\(\);\n[ ]{4}event\.stopPropagation\(\);\n[ ]{4}rows\[index\]\?\.focus\(\);/);
+  // A row is a tick, the control's glyph and its name in the writer's language,
+  // inside a popup with a surface of its own, or it reads as a bare checkbox.
+  assert.match(patched, /<span className="flex-1 truncate">\{name\}<\/span>/);
+  assert.match(patched, /\{glyph\}/);
+  assert.match(patched, /bg-\[#101012\]\/95/);
+  assert.match(patched, /absolute right-0 bottom-full/);
+  assert.match(patched, /const barGlyphs: Record<string, React\.ReactNode> = \{/);
+  assert.match(patched, /event\.preventDefault\(\);\n[ ]{4}event\.stopPropagation\(\);\n[ ]{4}items\[index\]\?\.focus\(\);/);
   // Escape closes the checklist instead of leaving the presentation.
   assert.match(patched, /event\.stopPropagation\(\);\n[ ]{8}onClose\(\);/);
+});
+
+test("gives every checklist row its control's own glyph", async () => {
+  const source = await coreSource("src/app/components/present/control-bar.tsx");
+  const patched = transformOpenSlidePresentBar(source, runtimeId("src/app/components/present/control-bar.tsx"));
+  const glyphs = [...patched.matchAll(/^ {4}([a-z]+): (?:windowed \? )?<[A-Z][a-zA-Z0-9]* /gm)].map((match) => match[1]);
+  assert.deepEqual(glyphs, PRESENT_BAR_BUTTONS);
 });
 
 test("names the bar's copy in every catalog, so no locale loses the entry", async () => {
