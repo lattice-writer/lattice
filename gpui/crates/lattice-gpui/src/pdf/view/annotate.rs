@@ -45,6 +45,20 @@ const COMPOSER_WIDTH: Pixels = px(360.);
 const OFFER_GAP: f32 = 4.;
 /// The offer's height (`--control-height-compact`).
 const OFFER_HEIGHT: f32 = 24.;
+/// How much of the ink deepens the offer under the pointer
+/// (`.pdf-annotate-offer:hover`: the raised surface mixed 92% with the ink).
+const OFFER_HOVER_INK: f32 = 0.08;
+
+/// The offer's fill at rest and under the pointer. The offer is the surface
+/// itself, over the page's words, so both are opaque: `palette.hover` is a
+/// 5% wash meant to lie over a surface, and in its place the page showed
+/// through the hovered pill.
+fn offer_fills(palette: &lattice_ui::Palette) -> (gpui::Hsla, gpui::Hsla) {
+    (
+        palette.raised,
+        palette.ink_on(OFFER_HOVER_INK, palette.raised_srgb),
+    )
+}
 
 /// The note being written, as a scenario reads it: where SyncTeX placed it
 /// (its file and line), and its error.
@@ -346,6 +360,7 @@ impl PdfView {
         let &[_, _, x1, y1] = offer.selected.rects.last()?;
         let scale = self.layout.scale;
         let palette = cx.palette().clone();
+        let (rest, hovered) = offer_fills(&palette);
         let button = div()
             .id("pdf-annotate-offer")
             .flex()
@@ -354,13 +369,13 @@ impl PdfView {
             .h(px(OFFER_HEIGHT))
             .px(SPACING_4)
             .rounded_full()
-            .bg(palette.raised)
+            .bg(rest)
             .shadow(Elevation::Popover.shadows(&palette))
             .text_color(palette.text)
             .text_role(TextRole::BodyCompact, cx)
             .whitespace_nowrap()
             .cursor_pointer()
-            .hover(|this| this.bg(palette.hover))
+            .hover(move |this| this.bg(hovered))
             // The press keeps the selection, and its release offers nothing.
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_up(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -735,6 +750,11 @@ impl PdfView {
         ))
     }
 
+    /// Annotate's fill at rest and under the pointer, for a scenario.
+    pub fn annotate_offer_fills(&self, cx: &App) -> (gpui::Hsla, gpui::Hsla) {
+        offer_fills(cx.palette())
+    }
+
     /// The note being written, for a scenario: its location once mapped,
     /// and its error.
     pub fn annotate_composer_state(&self) -> Option<ComposerState> {
@@ -778,5 +798,36 @@ impl PdfView {
             gpui::point(from.left(), from.center().y),
             gpui::point(to.right(), to.center().y),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lattice_ui::{Accent, Appearance, Palette, Tint};
+
+    use super::*;
+
+    #[test]
+    fn the_offer_is_an_opaque_surface_at_rest_and_under_the_pointer() {
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            for tint in Tint::ALL {
+                let palette = Palette::new(appearance, tint, Accent::Graphite);
+                let (rest, hovered) = offer_fills(&palette);
+                assert_eq!(rest.a, 1., "{appearance:?} {tint:?} at rest");
+                assert!(
+                    hovered.a > 0.999,
+                    "{appearance:?} {tint:?} hovered: {hovered:?}"
+                );
+                let (rest, hovered) = (gpui::Rgba::from(rest), gpui::Rgba::from(hovered));
+                let apart = (rest.r - hovered.r)
+                    .abs()
+                    .max((rest.g - hovered.g).abs())
+                    .max((rest.b - hovered.b).abs());
+                assert!(
+                    apart > 10. / 255.,
+                    "{appearance:?} {tint:?}: hover reads as rest"
+                );
+            }
+        }
     }
 }
