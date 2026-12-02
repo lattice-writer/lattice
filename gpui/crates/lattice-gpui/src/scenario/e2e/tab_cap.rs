@@ -201,6 +201,19 @@ impl Run {
         cx.update(|cx| settings::update_appearance(cx, |a| a.max_open_tabs = 0));
         self.pause(cx, Duration::from_millis(200)).await;
 
+        // The tab the cap closed comes back from the window's closed tabs
+        // with ⌘⇧T: the cap closes a tab as any other close does.
+        self.dispatch_keys(cx, "cmd-shift-t")?;
+        self.pause(cx, Duration::from_millis(400)).await;
+        let restored = self.cap_state(cx, &editors, &pinned);
+        steps.check(
+            "⌘⇧T opens the tab the cap closed again",
+            restored["open"]
+                .as_array()
+                .is_some_and(|open| open.contains(&json!("tab-cap/cap-b.md"))),
+            restored,
+        );
+
         for (_, editor) in editors {
             self.close_tab(cx, editor)?;
         }

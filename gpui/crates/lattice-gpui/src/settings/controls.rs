@@ -409,6 +409,7 @@ pub fn select<T: Copy + PartialEq + 'static>(
     div()
         .w(CONTROL_WIDTH)
         .min_w(CONTROL_WIDTH)
+        .children(parity::probe(format!("settings/select/{id}")))
         .child(
             Select::new(
                 ElementId::Name(format!("settings-select-{id}").into()),
@@ -446,9 +447,14 @@ pub fn switch(
     disabled: bool,
     on_toggle: impl Fn(bool, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    Switch::new(ElementId::Name(format!("settings-switch-{id}").into()), on)
-        .disabled(disabled)
-        .on_toggle(move |on, window, cx| on_toggle(*on, window, cx))
+    div()
+        .flex()
+        .children(parity::probe(format!("settings/switch/{id}")))
+        .child(
+            Switch::new(ElementId::Name(format!("settings-switch-{id}").into()), on)
+                .disabled(disabled)
+                .on_toggle(move |on, window, cx| on_toggle(*on, window, cx)),
+        )
         .into_any_element()
 }
 
