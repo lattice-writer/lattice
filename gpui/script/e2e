@@ -89,7 +89,7 @@ fi
 # TeX is looked up on PATH; MacTeX's texbin is not on a non-login shell's.
 # The lock's label, shown to a run waiting for it: this checkout.
 LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
-GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/home" "$app" "$project" --scenario e2e --out "$out" ${only[@]+"${only[@]}"}
+GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/home" "$app" "$project" --scenario e2e --out "$out" ${only[@]+"${only[@]}"}
 cat "$out"
 # LATTICE_E2E_VERDICT=1 (pnpm ci:local) judges the run as CI does: only a step
 # main passes fails it (../scripts/gpui-e2e-verdict.mjs), plus the save check.
@@ -99,7 +99,7 @@ cat "$out"
 if [ "${LATTICE_E2E_VERDICT:-}" = 1 ]; then
   mkdir -p "$scratch/rerun-home"
   if LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
-    GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/rerun-home" \
+    GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/rerun-home" \
     node "$root/../scripts/gpui-e2e-verdict.mjs" --platform macos --check-quit ${LATTICE_E2E_BASELINE:+--baseline "$LATTICE_E2E_BASELINE"} \
     --rerun-app "$app" --fixture "$root/fixtures/e2e" "$out"; then
     echo "e2e: passed (known failures aside)"

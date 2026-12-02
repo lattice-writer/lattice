@@ -109,6 +109,8 @@ pub(crate) use windows::update_in_home;
 pub const HIBERNATE_AFTER: Duration = Duration::from_secs(20);
 /// How often a shown island checks that it is still drawn.
 const DRAWN_POLL: Duration = Duration::from_millis(250);
+/// What an e2e run adds to every subframe of an island page (`frame_probe.js`).
+pub const FRAME_PROBE: &str = include_str!("island/frame_probe.js");
 
 /// What an island is.
 #[derive(Clone)]

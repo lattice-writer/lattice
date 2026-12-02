@@ -10,6 +10,15 @@ pub(crate) fn lab_ignore_occlusion() -> bool {
     std::env::var_os("GPUI_LAB_IGNORE_OCCLUSION").is_some()
 }
 
+/// The e2e scenario's switch (`LATTICE_E2E_FRAME_PROBE`, set by
+/// `gpui/script/e2e`): every island page's subframes get
+/// `island::FRAME_PROBE`, so the scenario can read
+/// inside a cross-origin frame (Synara's settings page) what its own
+/// `evaluate` cannot reach. Never set outside a scripted run.
+pub(crate) fn lab_frame_probe() -> bool {
+    std::env::var_os("LATTICE_E2E_FRAME_PROBE").is_some()
+}
+
 /// WebKit stops drawing, and runs no animation frames, in a page whose window
 /// it believes covered; its private switch turns that off, as the Phase 0
 /// spike's runs did. Only ever under the lab switch.

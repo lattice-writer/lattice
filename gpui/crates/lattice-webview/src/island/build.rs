@@ -12,8 +12,8 @@ use super::{DRAWN_POLL, Island, IslandState, update_in_home};
 use crate::{
     bridge,
     native::{
-        keep_drawing_when_occluded, lab_ignore_occlusion, refuse_keyboard_while_hidden,
-        watch_keyboard,
+        keep_drawing_when_occluded, lab_frame_probe, lab_ignore_occlusion,
+        refuse_keyboard_while_hidden, watch_keyboard,
     },
     navigation::{navigable, origin_of},
     protocol,
@@ -156,6 +156,9 @@ impl Island {
                 channel(rgba.b),
                 channel(rgba.a),
             ));
+        }
+        if lab_frame_probe() {
+            builder = builder.with_initialization_script_for_main_only(super::FRAME_PROBE, false);
         }
         if lab_ignore_occlusion() {
             builder = builder.with_background_throttling(wry::BackgroundThrottlingPolicy::Disabled);
