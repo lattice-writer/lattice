@@ -125,7 +125,7 @@ export function highlightAround(doc: Doc, from: number, to: number): LatexHighli
  * holds, or inside a comment.
  */
 export function crossesBraces(text: string, from: number, to: number): boolean {
-  let at = text.lastIndexOf("\n", from - 1) + 1;
+  let at = from > 0 ? text.lastIndexOf("\n", from - 1) + 1 : 0;
   for (; at < from; at += 1) {
     if (text[at] === "\\") at += 1;
     else if (text[at] === "%") return true;
