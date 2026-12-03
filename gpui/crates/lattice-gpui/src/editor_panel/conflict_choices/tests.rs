@@ -185,6 +185,23 @@ fn restores_markers_an_edit_took_but_not_a_whole_spot() {
 }
 
 #[test]
+fn reads_marker_lines_as_whole_until_one_is_joined_or_taken() {
+    let lines = vec![
+        ("<<<<<<< This Mac".to_string(), 1),
+        ("=======".to_string(), 2),
+    ];
+    assert!(lines_intact(
+        &lines,
+        "<<<<<<< This Mac\na\n=======\nb\n=======\n"
+    ));
+    assert!(!lines_intact(
+        &lines,
+        "<<<<<<< This Maca\n=======\nb\n=======\n"
+    ));
+    assert!(!lines_intact(&lines, "<<<<<<< This Mac\na\n=======\nb\n"));
+}
+
+#[test]
 fn every_fold_leaves_the_text_diff3() {
     // Folds change only what is drawn; each choice is the one edit.
     let spot = &conflict_spots(TWO)[0];

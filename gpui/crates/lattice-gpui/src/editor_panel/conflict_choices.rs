@@ -37,6 +37,7 @@ use lattice_ui::{
     tokens::{FONT_WEIGHT_SEMIBOLD, RADIUS_COMPACT},
 };
 
+use self::guard::{Guard, damaged_to_restore, guard_ranges, guarded_lines, lines_intact};
 use super::EditorPanel;
 use crate::history::conflicts::{ConflictChoice, ConflictHunk, conflict_hunks};
 
@@ -70,18 +71,15 @@ pub(super) struct ConflictLayer {
     /// What the last edits took from the guards, waiting to be put back if
     /// the writer made them in this editor.
     pending: Vec<(Range<language::Anchor>, String)>,
+    /// Each line the guards held and how often the text held it, when they
+    /// were recorded, and those the pending damage is measured against.
+    guarded_lines: Vec<(String, usize)>,
+    pending_lines: Vec<(String, usize)>,
     /// The editor's transactions, watched once a spot is painted.
     edits: Option<gpui::Subscription>,
     /// The next paint follows a restore: the guards it compares against
     /// were read from the damaged text, so it records them afresh only.
     restoring: bool,
-}
-
-/// A stretch of marker text, with the line breaks that hold it on lines of
-/// its own, and what it read when painted.
-struct Guard {
-    range: Range<language::Anchor>,
-    text: String,
 }
 
 /// The sides' tints (`.cm-conflict-ours`, `.cm-conflict-theirs`): this
@@ -261,74 +259,6 @@ fn row_tones(spot: &Spot, expanded: bool) -> Vec<(u32, Tone)> {
     tones
 }
 
-/// The stretches each spot's guards cover: each run of marker rows (the
-/// base's lines too while it is folded away) with the line break before it
-/// and the one after it, so neither joining a line onto a marker nor typing
-/// on a header row goes unseen. A run that starts the file, or follows the
-/// previous spot's end marker, starts at its own row; typing at an edge
-/// that is a line of text stays outside.
-fn guard_ranges(
-    spots: &[Spot],
-    expanded: &[bool],
-    line_len: impl Fn(u32) -> u32,
-    last_row: u32,
-) -> Vec<Vec<(Range<Point>, Bias, Bias)>> {
-    let mut guarded: Vec<Vec<u32>> = Vec::new();
-    for (spot, &expanded) in spots.iter().zip(expanded) {
-        let mut rows = vec![spot.start];
-        if let Some(base) = spot.base {
-            if expanded {
-                rows.push(base);
-            } else {
-                rows.extend(base..spot.middle);
-            }
-        }
-        rows.extend([spot.middle, spot.end]);
-        guarded.push(rows);
-    }
-    let is_guarded = |row: u32| guarded.iter().flatten().any(|&guarded| guarded == row);
-    guarded
-        .iter()
-        .map(|rows| {
-            let mut runs: Vec<(u32, u32)> = Vec::new();
-            for &row in rows {
-                match runs.last_mut() {
-                    Some((_, last)) if *last + 1 == row => *last = row,
-                    _ => runs.push((row, row)),
-                }
-            }
-            runs.into_iter()
-                .map(|(first, last)| {
-                    let (start, start_bias) = if first == 0 || is_guarded(first - 1) {
-                        (Point::new(first, 0), Bias::Left)
-                    } else {
-                        (Point::new(first - 1, line_len(first - 1)), Bias::Right)
-                    };
-                    let (end, end_bias) = if last < last_row {
-                        (Point::new(last + 1, 0), Bias::Left)
-                    } else {
-                        (Point::new(last, line_len(last)), Bias::Right)
-                    };
-                    (start..end, start_bias, end_bias)
-                })
-                .collect()
-        })
-        .collect()
-}
-
-/// Which of a spot's guards to put back: those an edit changed, unless it
-/// changed every one, which is the whole spot taken on purpose.
-fn damaged_to_restore(recorded: &[&str], now: &[String]) -> Vec<usize> {
-    let damaged: Vec<usize> = (0..recorded.len())
-        .filter(|&index| now.get(index).map(String::as_str) != Some(recorded[index]))
-        .collect();
-    if damaged.len() == recorded.len() {
-        Vec::new()
-    } else {
-        damaged
-    }
-}
-
 /// A side's name as the interface says it: the names Overleaf sync writes
 /// are translated, Git's branch names are shown as they are.
 fn side_name(name: &str, fallback: &str) -> SharedString {
@@ -361,10 +291,14 @@ impl EditorPanel {
     /// them down when none is left.
     pub(crate) fn paint_conflicts(&mut self, cx: &mut Context<Self>) {
         let damage = self.damaged_markers(cx);
+        let lines_then = std::mem::take(&mut self.conflicts.guarded_lines);
+        // Only the damage of the edit just made counts: one from outside the
+        // editor is never put back by a later edit's restore.
         if std::mem::take(&mut self.conflicts.restoring) {
             self.conflicts.pending.clear();
-        } else if !damage.is_empty() {
+        } else {
             self.conflicts.pending = damage;
+            self.conflicts.pending_lines = lines_then;
         }
         let text = self.buffer.read(cx).text();
         let spots = if text.contains(START) {
@@ -447,6 +381,7 @@ impl EditorPanel {
         } else {
             Vec::new()
         };
+        self.conflicts.guarded_lines = guarded_lines(&self.conflicts.guards, &text);
         self.editor.update(cx, |editor, cx| {
             let end = editor.buffer().read(cx).len(cx);
             editor.remove_folds_with_type(
@@ -529,12 +464,16 @@ impl EditorPanel {
         cx: &mut Context<Self>,
     ) {
         let pending = std::mem::take(&mut self.conflicts.pending);
+        let lines_then = std::mem::take(&mut self.conflicts.pending_lines);
         let buffer = self.buffer.read(cx);
         // An Undo or a Redo leaves the redo stack standing; a new edit
-        // clears it.
+        // clears it. A guard can read as changed while every marker line is
+        // still whole (a Redo that brings back a restored copy), and then
+        // there is nothing to put back.
         if pending.is_empty()
             || buffer.peek_redo_stack().is_some()
             || self.editor.read(cx).read_only(cx)
+            || lines_intact(&lines_then, &buffer.text())
         {
             return;
         }
@@ -762,7 +701,11 @@ fn render_piece(piece: Piece, info: &HeaderInfo, cx: &mut App) -> AnyElement {
                         {
                             window.focus(&focus, cx);
                         }
-                        window.dispatch_action(Box::new(crate::shell::ResolveConflicts), cx)
+                        // "Resolve conflicts…", by its name: the shell's
+                        // flows are its own.
+                        if let Ok(action) = cx.build_action("lattice::ResolveConflicts", None) {
+                            window.dispatch_action(action, cx);
+                        }
                     }
                 }))
         })
@@ -851,5 +794,6 @@ fn spot_edit(
     (start..end, insert)
 }
 
+mod guard;
 #[cfg(test)]
 mod tests;

@@ -271,6 +271,20 @@ impl Run {
                 editor.read(cx).editor().read(cx).text(cx) == marked
             })
             .await;
+        // An Undo and a Redo of that step leave the markers as they were.
+        self.with_window(cx, |_, window, cx| {
+            let zed = editor.read(cx).editor().clone();
+            zed.update(cx, |zed, cx| {
+                zed.undo(&editor::actions::Undo, window, cx);
+                zed.redo(&editor::actions::Redo, window, cx);
+            })
+        })?;
+        let replayed = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                editor.read(cx).editor().read(cx).text(cx) == marked
+            })
+            .await;
+        let guarded = guarded && replayed;
         cx.update(|cx| editor.update(cx, |editor, cx| editor.keep_mine_for_scenario(cx)));
         let kept = self
             .wait_for(cx, Duration::from_secs(10), |_, _| {
