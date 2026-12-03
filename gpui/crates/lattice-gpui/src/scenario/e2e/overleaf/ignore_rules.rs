@@ -171,6 +171,35 @@ impl Run {
                 && mock.file(UNCHANGED).is_none(),
             json!({ "label": label, "rules": rules_after, "came_down": came_down, "unmarked": unmarked }),
         );
+
+        // A rule written by hand that leaves out the document the build
+        // reads is warned about; taking it back out lets it sync again.
+        std::fs::write(&rules, format!("/{UNCHANGED}\n/main.tex\n"))?;
+        self.with_window(cx, |shell, _, cx| {
+            let bridge = shell.read(cx).overleaf.clone();
+            bridge.update(cx, |bridge, cx| bridge.files_changed(None, cx))
+        })?;
+        let warned = self
+            .wait_for(cx, Duration::from_secs(20), |_, cx| {
+                crate::notices::install(cx)
+                    .read(cx)
+                    .titles()
+                    .iter()
+                    .any(|title| title.contains("main.tex is used to build the paper"))
+            })
+            .await;
+        std::fs::write(&rules, format!("/{UNCHANGED}\n"))?;
+        self.with_window(cx, |shell, _, cx| {
+            let bridge = shell.read(cx).overleaf.clone();
+            bridge.update(cx, |bridge, cx| bridge.files_changed(None, cx))
+        })?;
+        self.wait_for(cx, Duration::from_secs(60), |shell, cx| settled(shell, cx))
+            .await;
+        steps.check(
+            "a rule that leaves out the document the build reads is warned about",
+            warned,
+            json!({ "warned": warned }),
+        );
         Ok(())
     }
 

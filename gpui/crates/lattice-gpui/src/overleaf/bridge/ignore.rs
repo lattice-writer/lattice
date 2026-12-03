@@ -50,20 +50,11 @@ impl OverleafBridge {
         self.check_build_files(cx);
     }
 
-    /// A project was opened: its rules are read, and its build files checked
-    /// against them even when they are the same bytes as the last project's.
-    pub(super) fn read_project_rules(&mut self, cx: &mut Context<Self>) {
-        let before = self.ignore.clone();
-        self.read_rules(cx);
-        if self.ignore == before {
-            self.check_build_files(cx);
-        }
-    }
-
     /// Warn when the rules leave out a file the build reads (the root
     /// document, an \input, a figure, the bibliography). Said once for each
-    /// set of such files, not on every change to the rules.
-    fn check_build_files(&mut self, cx: &mut Context<Self>) {
+    /// set of such files, not on every change to the rules; also once the
+    /// link is read, since an unlinked project has nothing to warn about.
+    pub(super) fn check_build_files(&mut self, cx: &mut Context<Self>) {
         let (Some(root), Some(_)) = (self.root.clone(), self.any_link()) else {
             return;
         };
