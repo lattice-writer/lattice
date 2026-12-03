@@ -120,10 +120,28 @@ impl MockOverleaf {
     /// A co-author's edit: `path` now reads `text`, at the next version.
     pub fn edit(&self, path: &str, text: &str) {
         let mut project = self.project.lock().unwrap();
-        project
+        let added = project
             .files
-            .insert(path.to_string(), text.as_bytes().to_vec());
+            .insert(path.to_string(), text.as_bytes().to_vec())
+            .is_none();
         bump(&mut project, path, CO_AUTHOR);
+        // A file new to the project reaches a joined client as Overleaf
+        // announces one, into the flat root `joinProject` describes.
+        if added {
+            let (name, entity) = if realtime::is_doc(path) {
+                (
+                    "reciveNewDoc",
+                    json!({ "_id": realtime::doc_id(path), "name": path }),
+                )
+            } else {
+                (
+                    "reciveNewFile",
+                    json!({ "_id": format!("file-{path}"), "name": path }),
+                )
+            };
+            let frame = realtime::event(name, json!(["root-mock", entity]));
+            realtime::broadcast(&project.live, None, &frame);
+        }
     }
 
     pub fn file(&self, path: &str) -> Option<String> {
@@ -353,6 +371,20 @@ const ME: &str = "u-mock";
 
 fn bump(project: &mut Project, path: &str, author: &str) {
     bump_by(project, &[path.to_string()], author, None);
+}
+
+/// The project reached its next version, the writer removing `path`, as
+/// Overleaf's history records a tree operation.
+fn removed(project: &mut Project, path: &str) {
+    let (from, to) = (project.version, project.version + 1);
+    let now = chrono::Utc::now().timestamp_millis();
+    let meta = json!({ "start_ts": now, "end_ts": now, "users": [history::person(ME)] });
+    project.history.insert(
+        0,
+        json!({ "fromV": from, "toV": to, "pathnames": [], "project_ops": [{ "atV": from, "remove": { "pathname": path } }], "meta": meta }),
+    );
+    project.version = to;
+    project.snapshots.insert(to, project.files.clone());
 }
 
 /// The project reached its next version, `author` changing `paths`, from
@@ -684,6 +716,27 @@ fn answer(stream: TcpStream, project: Arc<Mutex<Project>>) -> std::io::Result<()
                         None,
                         b"{\"success\":false}".to_vec(),
                     ),
+                }
+            }
+            // Removing a document or file (`delete_entity`), by the id the
+            // live channel's tree gave it.
+            ("DELETE", p)
+                if p.starts_with(&format!("{project_path}/doc/"))
+                    || p.starts_with(&format!("{project_path}/file/")) =>
+            {
+                let id = p.rsplit('/').next().unwrap_or_default();
+                let found = (project.files.keys())
+                    .find(|path| realtime::doc_id(path) == id || format!("file-{path}") == id)
+                    .cloned();
+                match found {
+                    Some(path) => {
+                        project.files.remove(&path);
+                        removed(&mut project, &path);
+                        let frame = realtime::event("removeEntity", json!([id]));
+                        realtime::broadcast(&project.live, None, &frame);
+                        (200, "application/json", None, b"{}".to_vec())
+                    }
+                    None => (404, "text/plain", None, b"not found".to_vec()),
                 }
             }
             _ => (404, "text/plain", None, b"not found".to_vec()),

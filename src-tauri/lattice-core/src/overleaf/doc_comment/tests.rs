@@ -102,6 +102,8 @@ fn remote(host: &str) -> Remote {
         state: SyncState { host: host.into(), project_id: "proj-1".into(), ..Default::default() },
         host: host.into(),
         build_pdf: Default::default(),
+        ignore: Default::default(),
+        newly_ignored: Default::default(),
     }
 }
 

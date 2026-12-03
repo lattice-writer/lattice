@@ -122,7 +122,9 @@ fn remove(
                 }
                 match outcome {
                     Ok(RemoteDelete::Deleted) => removed += 1,
-                    Ok(RemoteDelete::ChangedOnOverleaf) => kept.push(path),
+                    Ok(RemoteDelete::ChangedOnOverleaf | RemoteDelete::NotAgreed) => {
+                        kept.push(path)
+                    }
                     Ok(RemoteDelete::BackHere) => {}
                     Err(error) => notices::show(
                         Notice::new(

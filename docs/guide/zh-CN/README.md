@@ -31,7 +31,7 @@ Lattice 是一款 Mac 上的 LaTeX 和 Typst 论文写作应用。论文始终�
 
 ## Overleaf
 
-- [Overleaf 同步](overleaf.md)：打开 Overleaf 项目、上传项目、同步规则。
+- [Overleaf 同步](overleaf.md)：打开 Overleaf 项目、上传项目、同步规则、不同步的文件。
 
 ## 设置
 

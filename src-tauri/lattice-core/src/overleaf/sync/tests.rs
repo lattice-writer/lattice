@@ -9,6 +9,7 @@ mod changes;
 mod collaboration;
 mod conflicts;
 mod deletions;
+mod ignored;
 mod left_here;
 mod own_writes;
 mod prefetch;

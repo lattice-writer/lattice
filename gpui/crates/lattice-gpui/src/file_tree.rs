@@ -80,6 +80,7 @@ pub(crate) mod menu;
 mod motion;
 mod naming;
 pub(crate) mod new_entries;
+mod overleaf_rows;
 mod probes;
 mod rows;
 mod search;
@@ -125,6 +126,13 @@ pub enum FileTreeEvent {
     /// Save the clipboard's image into `target` (⌘V otherwise, or a
     /// folder's "Paste clipboard image as figure").
     PasteImage { target: String },
+    /// Keep `path` (a folder with `folder`) out of Overleaf sync, or with
+    /// `sync` bring it back: the row menu's Overleaf item.
+    OverleafSync {
+        path: String,
+        folder: bool,
+        sync: bool,
+    },
     /// Files dropped from Finder on the folder `target`.
     DropFiles { paths: Vec<PathBuf>, target: String },
     /// The file row at `path` dragged out of the tree, the pointer at
@@ -148,6 +156,10 @@ pub struct FileTreePanel {
     marks: Rc<GitMarks>,
     /// The rows that drag into an editor as a figure.
     figures: Rc<HashSet<String>>,
+    /// The project's `.overleafignore` while it is linked to Overleaf.
+    overleaf: Option<lattice_core::overleaf::OverleafIgnore>,
+    /// The rows marked as not syncing to Overleaf (`overleaf_rows`).
+    excluded: Rc<HashSet<String>>,
     /// What the tree's ⌘C last put on the clipboard.
     copied: Option<clipboard::Copied>,
     /// The rows' fluid hover, as last drawn, for a scenario's check.
@@ -211,6 +223,8 @@ impl FileTreePanel {
             expanded: HashSet::new(),
             marks: Rc::default(),
             figures: Rc::default(),
+            overleaf: None,
+            excluded: Rc::default(),
             copied: None,
             aim: Rc::default(),
             pressed_row: Rc::default(),
@@ -327,6 +341,7 @@ impl FileTreePanel {
         // While the field holds a query only its matches and their folders
         // show, opened; the folders the writer opened wait until it closes.
         let all = tree_items(&nodes, &self.expanded);
+        self.mark_excluded(&all);
         let mut known = HashSet::new();
         item_ids(&all, &mut known);
         self.known = Rc::new(known);

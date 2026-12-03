@@ -42,6 +42,16 @@ The PDF that a main document builds never syncs, for every main document in the 
 
 Overleaf refuses some file names, such as one with a backslash or an asterisk, or one starting or ending with a space. Such a file stays on this Mac and everything else keeps syncing; a warning names the file and the rule it breaks. Rename it to sync it. Uploading a project with such a name to Overleaf asks you to rename them first.
 
+## Keep files off Overleaf
+
+A `.overleafignore` file at the project's root lists files and folders that stay on this Mac and never sync. It uses the same patterns as `.gitignore`: `/notes.md` for one file, `drafts/` for a folder anywhere, `*.log` for every file with that ending, and `!` in front to bring a file back. The file itself never syncs either.
+
+To leave a file or folder out without writing patterns, right-click it in the file tree and choose **Don't sync to Overleaf**. Lattice adds its line to `.overleafignore`, and the row shows a crossed-out cloud. **Sync to Overleaf again** on the same row takes the line back out.
+
+Leaving a file out never deletes it, on either side and whatever **When you delete a file here** says. Its copy here stays, and if Overleaf already has it, Overleaf keeps it too: the next sync says **Overleaf still has a copy**. That notice offers **Remove from Overleaf**, which removes Overleaf's copy only when nobody changed it there since it last synced here; a copy a co-author has edited since stays, and a notice says so. A file a co-author adds or edits on Overleaf that your rules match is not brought down; the sync's summary names it. Take the rule out and the next sync merges both sides' edits against the last version you agreed on.
+
+When a file your main document needs to build, such as an `\input` chapter, a figure or the bibliography, is left out, a warning says Overleaf's compile won't find it.
+
 ## Comments, suggestions and chat
 
 Comments and suggestions from Overleaf appear in the margin of the source and in the Overleaf panel (**Comments**, **Suggestions** and **Chat**). For a linked project, **View › Margin Review** chooses how much the margin shows: **Auto**, **Markers Only** or **Off**.

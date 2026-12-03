@@ -9,8 +9,8 @@
 
 use super::{agreed_copy, sync_client};
 use crate::overleaf::api::Remote;
-use crate::overleaf::files::disk_path;
-use crate::overleaf::review::{delete_entity, history_since};
+use crate::overleaf::files::{disk_path, validate_inventory_path};
+use crate::overleaf::review::{delete_entity, history_since, HistoryFrom};
 use serde::Serialize;
 use std::path::Path;
 
@@ -24,6 +24,10 @@ pub enum RemoteDelete {
     ChangedOnOverleaf,
     /// It exists here again, so there is no deletion left to carry out.
     BackHere,
+    /// Left out by `.overleafignore` while Overleaf's copy differed from the
+    /// one this copy last agreed on, or never synced here at all: a
+    /// co-author's work Lattice cannot vouch for, so it stays on Overleaf.
+    NotAgreed,
 }
 
 /// Remove `path` (entity `entity_id`) from Overleaf, unless Overleaf changed
@@ -47,18 +51,63 @@ pub fn delete_unchanged(
     }
     let remote = Remote::open(config_dir, root)?;
     let from = agreed_copy(&remote.state);
-    // A file is touched by a change to itself or to a folder above it, which
-    // Overleaf records under the folder's name only.
-    let touches = |changed: &String| {
-        (path.strip_prefix(changed.as_str()))
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-    };
-    let client = sync_client()?;
-    let history = history_since(&remote, &client, |update| update.after(from))
-        .map_err(|error| format!("Could not check whether {path} changed on Overleaf: {error}"))?;
-    let changed = history.iter().any(|update| update.paths.iter().any(touches));
-    if changed {
+    if changed_since(&remote, path, from)? {
         return Ok(RemoteDelete::ChangedOnOverleaf);
+    }
+    delete_entity(config_dir, root, kind, entity_id)?;
+    Ok(RemoteDelete::Deleted)
+}
+
+/// Whether Overleaf's history shows a change to `path` after `from`: to it,
+/// to a folder above it (which Overleaf records under the folder's name
+/// only), or for a folder, to anything in it.
+fn changed_since(remote: &Remote, path: &str, from: Option<HistoryFrom>) -> Result<bool, String> {
+    let within = |inner: &str, outer: &str| {
+        inner.strip_prefix(outer).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    let touches = |changed: &String| within(path, changed) || within(changed, path);
+    let client = sync_client()?;
+    let history = history_since(remote, &client, |update| update.after(from))
+        .map_err(|error| format!("Could not check whether {path} changed on Overleaf: {error}"))?;
+    Ok(history.iter().any(|update| update.paths.iter().any(touches)))
+}
+
+/// Remove from Overleaf `path` (entity `entity_id`, a file or a folder),
+/// which the writer's `.overleafignore` leaves out of sync and so stays here:
+/// the explicit Remove from Overleaf after Don't sync to Overleaf.
+///
+/// Its copy here is never touched. The rules no longer let a sync bring a
+/// co-author's later edit down, so the check is stricter than
+/// [`delete_unchanged`]'s: every file of it Overleaf has must be one this copy
+/// had agreed on when it was left out (`SyncState::ignored_on_overleaf`), and
+/// Overleaf's history must show no change to it, or inside it, since. Anything
+/// else leaves it on Overleaf.
+pub fn remove_ignored(
+    config_dir: &Path, root: &Path, path: &str, kind: &str, entity_id: &str,
+) -> Result<RemoteDelete, String> {
+    validate_inventory_path(path)?;
+    let remote = Remote::open(config_dir, root)?;
+    if !remote.ignore.matches(path, kind == "folder") {
+        return Err(format!(
+            "{path} still syncs with Overleaf. Delete it here to remove it there too."
+        ));
+    }
+    let inside = |entry: &str| {
+        entry.strip_prefix(path).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    let files: Vec<&Option<HistoryFrom>> = (remote.state.ignored_on_overleaf.iter())
+        .filter(|(entry, _)| inside(entry))
+        .map(|(_, since)| since)
+        .collect();
+    if files.is_empty() || files.iter().any(|since| since.is_none()) {
+        return Ok(RemoteDelete::NotAgreed);
+    }
+    let mut froms: Vec<HistoryFrom> = files.into_iter().flatten().copied().collect();
+    froms.dedup();
+    for from in froms {
+        if changed_since(&remote, path, Some(from))? {
+            return Ok(RemoteDelete::ChangedOnOverleaf);
+        }
     }
     delete_entity(config_dir, root, kind, entity_id)?;
     Ok(RemoteDelete::Deleted)

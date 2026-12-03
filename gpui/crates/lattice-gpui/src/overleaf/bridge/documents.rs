@@ -324,6 +324,11 @@ impl OverleafBridge {
         if held || self.documents.suspended.contains(&path) {
             return None;
         }
+        // Left out of sync by the writer's `.overleafignore`: its edits
+        // stay here, the live channel's included.
+        if self.ignore.is_ignored(&path) {
+            return None;
+        }
         // Never publish conflict markers: regular sync keeps them here.
         if has_conflict_markers(&editor.read(cx).overleaf_text(cx)) {
             return None;

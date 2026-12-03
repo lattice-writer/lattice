@@ -7213,6 +7213,7 @@ dependencies = [
  "flate2",
  "fuser",
  "futures-util",
+ "ignore",
  "jieba-rs",
  "keyring",
  "lattice-theme",

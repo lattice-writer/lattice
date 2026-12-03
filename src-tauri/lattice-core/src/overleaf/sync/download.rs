@@ -43,7 +43,12 @@ fn fetch_remote_files(
         automatic_remote_deletes.push(TRANSIENT_PDF_RENDER_DIRECTORY.to_string());
     }
     automatic_remote_deletes.sort();
-    let mut files = syncable(entries);
+    let ignored = (entries.iter())
+        .filter(|(path, _)| remote.ignore.is_ignored(path))
+        .map(|(path, bytes)| (path.clone(), Some(sha256_hex(bytes))))
+        .collect();
+    let mut files = syncable(entries, &remote.ignore);
     files.retain(|path, _| !remote.build_pdf.is(path));
-    Ok(RemoteFiles { files, automatic_remote_deletes, unsettled: BTreeSet::new() })
+    let ignored = Some(ignored);
+    Ok(RemoteFiles { files, automatic_remote_deletes, unsettled: BTreeSet::new(), ignored })
 }

@@ -117,6 +117,9 @@ pub struct TreeRow {
     git: Option<GitMark>,
     /// A folder with a changed file somewhere under it.
     contains_change: bool,
+    /// A quiet glyph after the name, before Git's lane: what the row's
+    /// file does not take part in (Overleaf sync, for one).
+    aside: Option<Icon>,
     /// The list's fluid hover probe (`FluidHover::probe`): the row records
     /// its bounds for the tree's one gliding fill and draws none of its own.
     fluid: Option<AnyElement>,
@@ -136,6 +139,7 @@ impl TreeRow {
             editing: None,
             git: None,
             contains_change: false,
+            aside: None,
             fluid: None,
             drop: DropMark::None,
             turn: 0.,
@@ -174,6 +178,12 @@ impl TreeRow {
     /// A folder with a changed file under it.
     pub fn contains_change(mut self, contains: bool) -> Self {
         self.contains_change = contains;
+        self
+    }
+
+    /// Draw `icon` after the name, small and in the quietest ink.
+    pub fn aside(mut self, icon: Option<Icon>) -> Self {
+        self.aside = icon;
         self
     }
 
@@ -321,6 +331,13 @@ impl TreeRow {
                             .text_color(label_ink)
                             .when(self.selected, |label| label.font_weight(FONT_WEIGHT_MEDIUM)),
                     })
+                    .children(self.aside.map(|icon| {
+                        svg()
+                            .path(icon.path())
+                            .size(ICON_SMALL)
+                            .flex_none()
+                            .text_color(palette.text_secondary.opacity(0.7))
+                    }))
                     .children(lane),
             )
     }

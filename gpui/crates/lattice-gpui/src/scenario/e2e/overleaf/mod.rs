@@ -21,6 +21,9 @@
 //!   agree with it (`menu_pause`);
 //! - a sync Overleaf rate-limits is owed quietly and goes up after the
 //!   cool-down (`rate_limit`);
+//! - the tree's Don't sync to Overleaf keeps a file out of sync on both
+//!   sides, and Remove from Overleaf refuses a file a co-author edited
+//!   (`ignore_rules`);
 //! - Settings › Overleaf says who is signed in and which project syncs;
 //! - a project the Tauri app linked somewhere else opens from that folder,
 //!   and syncs there, instead of downloading again (`local_copy`).
@@ -30,6 +33,7 @@
 mod chat;
 mod comment_detach;
 mod editor_comments;
+mod ignore_rules;
 mod live;
 mod local_copy;
 mod margin;
@@ -507,6 +511,7 @@ impl Run {
             .await?;
         linked.overleaf_menu_pause(cx, steps).await?;
         linked.overleaf_rate_limit(cx, steps, &mock).await?;
+        linked.overleaf_ignore(cx, steps, &mock).await?;
 
         // Settings › Overleaf.
         linked.with_window(cx, |shell, window, cx| {
@@ -569,6 +574,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     setup: false,
     covers: &[
         "gpui/crates/lattice-gpui/src/overleaf",
+        "gpui/crates/lattice-gpui/src/file_tree/overleaf_rows.rs",
         "gpui/crates/lattice-gpui/src/shell/overleaf_flow",
         "gpui/crates/lattice-gpui/src/shell/overleaf_collab.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/annotations/overleaf_draft.rs",

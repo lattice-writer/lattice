@@ -38,6 +38,21 @@ pub(crate) fn summarize_paths<S: AsRef<str>>(paths: &[S]) -> String {
 /// The line a finished sync ends on: what moved, or why nothing did. A file
 /// held back still marked up is not synced, so it never reads as up to date.
 pub fn summary(result: &OverleafSyncResult) -> String {
+    let moved = moved_summary(result);
+    // A co-author's files the writer's `.overleafignore` keeps from coming
+    // down: said on every sync, so their absence here is explained.
+    if result.not_pulled.is_empty() {
+        return moved;
+    }
+    let files = summarize_paths(&result.not_pulled);
+    let not_pulled = t!(
+        "Not brought down, as .overleafignore asks: {files}.",
+        files = &files
+    );
+    format!("{moved} {not_pulled}")
+}
+
+fn moved_summary(result: &OverleafSyncResult) -> String {
     let (pulled, pushed, merged) = (
         result.pulled.len(),
         result.pushed.len(),

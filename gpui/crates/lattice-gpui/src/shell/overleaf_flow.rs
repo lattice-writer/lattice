@@ -180,6 +180,11 @@ impl Shell {
                 self.open_settings(Some(SettingsTab::Overleaf), window, cx)
             }
             OverleafBridgeEvent::PresenceChanged => self.show_overleaf_carets(cx),
+            OverleafBridgeEvent::RulesChanged => {
+                let rules = self.overleaf.read(cx).overleaf_ignore().cloned();
+                self.file_tree
+                    .update(cx, |tree, cx| tree.set_overleaf(rules, cx));
+            }
             // What was edited while paused was kept on disk here and
             // against the last sync's copy there, so this sync merges both
             // sides line by line and leaves a clash marked up, as any sync.

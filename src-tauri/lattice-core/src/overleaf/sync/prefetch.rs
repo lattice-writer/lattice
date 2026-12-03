@@ -5,7 +5,7 @@
 
 use super::{fetch, remote_copy, sync_client, RemoteCopy, RemoteFiles};
 use crate::overleaf::api::{DownloadGate, DownloadProgress, Remote};
-use crate::overleaf::files::{read_local_files, BuildPdf};
+use crate::overleaf::files::{read_local_files, BuildPdf, OverleafIgnore};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -18,6 +18,8 @@ pub struct Prefetched {
     files: BTreeMap<String, String>,
     /// The build output the download left out (`BuildPdf`).
     build_pdf: BuildPdf,
+    /// The `.overleafignore` the download was taken under.
+    ignore: OverleafIgnore,
     pub(super) downloaded: RemoteFiles,
 }
 
@@ -40,7 +42,10 @@ impl Prefetched {
         &self, linked: &Remote, live: &BTreeSet<String>, local: &BTreeMap<String, Vec<u8>>,
     ) -> Option<BTreeSet<String>> {
         let state = &linked.state;
-        if !state.pending_relocations.is_empty() || self.build_pdf != linked.build_pdf {
+        if !state.pending_relocations.is_empty()
+            || self.build_pdf != linked.build_pdf
+            || self.ignore != linked.ignore
+        {
             return None;
         }
         let stand_ins = &self.downloaded.unsettled;
@@ -96,6 +101,6 @@ pub fn prefetch(
         return Ok(None);
     }
     let downloaded = fetch(&linked, &client, copy, gate, progress)?;
-    let (files, build_pdf) = (linked.state.files, linked.build_pdf);
-    Ok(Some(Prefetched { version, files, build_pdf, downloaded }))
+    let (files, build_pdf, ignore) = (linked.state.files, linked.build_pdf, linked.ignore);
+    Ok(Some(Prefetched { version, files, build_pdf, ignore, downloaded }))
 }

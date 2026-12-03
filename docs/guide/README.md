@@ -31,7 +31,7 @@ This guide covers the main tasks, one page each, for Lattice on the Mac. Lattice
 
 ## Overleaf
 
-- [Overleaf sync](overleaf.md): open an Overleaf project, upload one, how sync behaves.
+- [Overleaf sync](overleaf.md): open an Overleaf project, upload one, how sync behaves, keeping files off Overleaf.
 
 ## Settings
 

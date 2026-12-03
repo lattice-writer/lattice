@@ -12,7 +12,7 @@ use gpui::{
 use gpui_kit::component::{input::Input, list::ListItem, tree::tree};
 use lattice_i18n::t;
 use lattice_ui::{
-    ActiveLattice as _, TextRole, TextRoleStyle as _,
+    ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
     components::{ContextMenu, TreeRow, context_menu_trigger},
     fluid_hover::{FluidHover, ItemKind},
     scrollbar::{FluidScrollbar, ScrollbarFeel},
@@ -129,6 +129,7 @@ impl Render for FileTreePanel {
         let row_pressed = self.pressed_row.clone();
         let marks = self.marks.clone();
         let figures = self.figures.clone();
+        let excluded = self.excluded.clone();
         // The tree's hover is one fill gliding between rows, as the app's
         // (`project-tree-hover.tsx`): the open file's row keeps its own
         // selection fill and is never lit, and rows recycled under a resting
@@ -319,6 +320,11 @@ impl Render for FileTreePanel {
                                                     .selected(row_selected)
                                                     .git(marks.files.get(&relative).copied())
                                             }
+                                            .aside(
+                                                excluded
+                                                    .contains(&relative)
+                                                    .then_some(Icon::CLOUD_OFF),
+                                            )
                                             .turn(
                                                 frame
                                                     .as_ref()

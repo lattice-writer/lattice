@@ -55,6 +55,7 @@ pub use documents::OverleafSaveState;
 mod finished;
 mod hosts;
 pub use hosts::{link_matches_session, open_on_overleaf};
+mod ignore;
 mod live;
 mod pause;
 mod presence;
@@ -108,6 +109,9 @@ pub enum OverleafBridgeEvent {
     PresenceChanged,
     /// A paused link was resumed and may sync again (`pause`).
     Resumed,
+    /// The project's `.overleafignore` or its link changed: what the tree
+    /// badges as not syncing may have too (`ignore`).
+    RulesChanged,
 }
 
 #[derive(Clone, Default)]
@@ -166,6 +170,10 @@ pub struct OverleafBridge {
     /// Files the writer chose to keep on Overleaf when asked, for the
     /// session: the safe side of forgetting is a file left on Overleaf.
     declined_deletes: HashSet<(PathBuf, String)>,
+    /// The project's `.overleafignore`, read again whenever it changes.
+    ignore: lattice_core::overleaf::OverleafIgnore,
+    /// The files the build reads that the rules leave out, as last warned.
+    warned_build_files: Vec<String>,
     sync_task: Option<Task<()>>,
     /// The running sync's entry in the log.
     sync_trace: Option<crate::app_log::trace::Trace>,
@@ -240,6 +248,8 @@ impl OverleafBridge {
             rate_limits: 0,
             cooldown_task: None,
             declined_deletes: HashSet::new(),
+            ignore: Default::default(),
+            warned_build_files: Vec::new(),
             sync_task: None,
             sync_trace: None,
             sync_waiters: Vec::new(),
@@ -367,7 +377,9 @@ impl OverleafBridge {
         self.toasted_failure = None;
         self.rejoined = false;
         self.whole_files = Default::default();
+        self.warned_build_files.clear();
         self.stop(cx);
+        self.read_rules(cx);
         self.reload_link(cx);
     }
 
@@ -459,6 +471,7 @@ impl OverleafBridge {
                 {
                     cx.emit(OverleafBridgeEvent::Resumed);
                 }
+                cx.emit(OverleafBridgeEvent::RulesChanged);
                 cx.notify();
             })
             .ok();

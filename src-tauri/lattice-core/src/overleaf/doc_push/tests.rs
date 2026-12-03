@@ -27,6 +27,8 @@ fn remote(host: &str) -> Remote {
         },
         host: host.into(),
         build_pdf: Default::default(),
+        ignore: Default::default(),
+        newly_ignored: Default::default(),
     }
 }
 

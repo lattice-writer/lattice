@@ -86,6 +86,18 @@ const PRESENTATION_AUTHORING_CONTEXT = {
   explicitUnsupportedRequestPolicy: "explain_unsupported_offer_native",
 } as const;
 
+// For a project linked to Overleaf: a file the writer wants kept off Overleaf
+// gets a pattern in .overleafignore (lattice-core's `overleafignore.rs`).
+// Deleting or moving it would delete it on Overleaf too, under the
+// "Delete on Overleaf too" setting.
+const OVERLEAF_SYNC_CONTEXT = {
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- Agent-facing context, not shown in the interface
+  ignoreFile: ".overleafignore",
+  ignoreSyntax: "gitignore",
+  ignoreFileSyncs: false,
+  keepOffOverleafPolicy: "add_pattern_to_ignore_file_never_delete_or_move",
+} as const;
+
 /** 1-based first and last line of an editor selection in its file. */
 export type AgentSelectionLines = { start: number; end: number };
 
@@ -101,6 +113,7 @@ export interface AgentHostContextSnapshot {
   requestId?: string;
   editorComments?: AgentCommentsCollection;
   presentationAuthoring: typeof PRESENTATION_AUTHORING_CONTEXT;
+  overleafSync: typeof OVERLEAF_SYNC_CONTEXT;
   activeSurface: AgentHostSurface;
   /** `selectionLines` places the source editor's selection; the visual editor reports none. */
   editor?: ImageSelectionContext & { path: string; line: number; column: number; selectionLines?: AgentSelectionLines };
@@ -167,6 +180,7 @@ export function buildAgentHostContext(input: {
     capturedAt: (input.now ?? (() => new Date()))().toISOString(),
     workspaceRoot: input.workspaceRoot,
     presentationAuthoring: PRESENTATION_AUTHORING_CONTEXT,
+    overleafSync: OVERLEAF_SYNC_CONTEXT,
   } as const;
   if (input.activePaper) {
     const { title, arxivId, citationKey, hasLocalPdf } = input.activePaper;

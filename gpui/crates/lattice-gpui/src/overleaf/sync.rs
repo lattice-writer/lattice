@@ -193,6 +193,24 @@ pub fn delete_entity(
     })
 }
 
+/// Remove from Overleaf `path`, which the writer's `.overleafignore` leaves
+/// out, unless a co-author changed it there since this copy last agreed on
+/// it (`overleaf::remove_ignored`). The copy here stays.
+pub fn remove_ignored(
+    root: &Path,
+    path: &str,
+    kind: &str,
+    entity_id: &str,
+) -> Settled<RemoteDelete> {
+    settled(overleaf::remove_ignored(
+        &config_dir(),
+        root,
+        path,
+        kind,
+        entity_id,
+    ))
+}
+
 /// One sync, as the Tauri app's `overleaf_sync` runs it: read ahead (the
 /// download, which only reads and is most of a sync's time), then sync
 /// against what was read; round again while the link moved past what was

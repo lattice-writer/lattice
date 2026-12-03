@@ -22,9 +22,17 @@ msgstr "可见行上的评论与修订建议。滚动以查看其他内容。"
 msgid "Comments go to Overleaf once this file is open live with it."
 msgstr "此文件与 Overleaf 实时同步后，评论才会发送到 Overleaf。"
 
+#: lattice-gpui/src/overleaf/bridge/ignore.rs
+msgid "Could not remove {0} from Overleaf"
+msgstr "无法从 Overleaf 移除 {0}"
+
 #: lattice-gpui/src/overleaf/bridge/finished.rs
 msgid "Could not restore the file"
 msgstr "无法恢复该文件"
+
+#: lattice-gpui/src/overleaf/bridge/ignore.rs
+msgid "Could not update .overleafignore"
+msgstr "无法更新 .overleafignore"
 
 #: lattice-gpui/src/overleaf/collab/comments.rs
 msgid "Delete this discussion?"
@@ -70,6 +78,14 @@ msgstr "保留本机的"
 msgid "Last sync"
 msgstr "上次同步"
 
+#: lattice-gpui/src/overleaf/bridge/ignore.rs
+msgid "Lattice needs its live connection to Overleaf to remove {names}. Try again once it's connected."
+msgstr "移除 {names} 需要与 Overleaf 的实时连接，连接后请再试一次。"
+
+#: lattice-gpui/src/overleaf/outcome.rs
+msgid "Not brought down, as .overleafignore asks: {files}."
+msgstr "按 .overleafignore 的设置，未下载：{files}。"
+
 #: lattice-gpui/src/editor_panel/annotations/overleaf_draft.rs
 msgid "Not connected to Overleaf. The comment can be sent once it reconnects."
 msgstr "未连接到 Overleaf。重新连接后即可发送评论。"
@@ -91,6 +107,10 @@ msgstr "暂停 Overleaf 同步"
 msgid "Pause sync"
 msgstr "暂停同步"
 
+#: lattice-gpui/src/overleaf/bridge/ignore.rs
+msgid "Remove from Overleaf"
+msgstr "从 Overleaf 移除"
+
 #: lattice-gpui/src/history/overleaf_rows.rs
 msgid "Remove the \"{comment}\" label"
 msgstr "移除“{comment}”标签"
@@ -98,6 +118,10 @@ msgstr "移除“{comment}”标签"
 #: lattice-gpui/src/history/overleaf.rs
 msgid "Remove the “{comment}” label from this Overleaf version?"
 msgstr "要移除此 Overleaf 版本的“{comment}”标签吗？"
+
+#: lattice-gpui/src/overleaf/bridge/ignore.rs
+msgid "Removed {names} from Overleaf. The copy here stays."
+msgstr "已从 Overleaf 移除 {names}，本地副本保留。"
 
 #: lattice-gpui/src/overleaf/collab/comments.rs
 msgid "Resolved by {name}"
@@ -167,6 +191,18 @@ msgstr "{count} 人正在 Overleaf 上"
 #: lattice-gpui/src/editor_panel/margin_review.rs
 msgid "{count} suggestions"
 msgstr "{count} 处修订建议"
+
+#: lattice-gpui/src/overleaf/bridge/ignore.rs
+msgid "{files} is used to build the paper, but .overleafignore keeps it off Overleaf, so Overleaf's compile won't find it."
+msgstr "论文编译需要 {files}，但 .overleafignore 让它不同步到 Overleaf，Overleaf 编译时会找不到它。"
+
+#: lattice-gpui/src/overleaf/bridge/ignore.rs
+msgid "{names} changed on Overleaf since it was last synced here, so it stays there. Only a copy this Mac last agreed on is removed."
+msgstr "{names} 在上次同步后已在 Overleaf 上被修改，因此保留在那里。只有与本机上次同步一致的副本才会被移除。"
+
+#: lattice-gpui/src/overleaf/bridge/ignore.rs
+msgid "{names} no longer syncs. Overleaf still has a copy."
+msgstr "{names} 已不再同步，Overleaf 上仍保留一份。"
 
 #: lattice-gpui/src/shell/overleaf_presence.rs
 msgid "{name} at {place}. Click to jump there"

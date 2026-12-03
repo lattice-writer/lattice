@@ -91,6 +91,12 @@ impl OverleafBridge {
         if self.staged {
             return;
         }
+        // The rules hold from the next sync on, which in live mode this
+        // change itself starts below.
+        let rules = lattice_core::overleaf::IGNORE_FILE;
+        if paths.is_none_or(|paths| paths.iter().any(|path| path == rules)) {
+            self.read_rules(cx);
+        }
         if self.mode != OverleafSyncMode::Live || self.link().is_none() {
             return;
         }

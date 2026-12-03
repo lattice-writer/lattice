@@ -4,7 +4,7 @@
 //! project. Uploads are `upload`'s.
 
 use super::account::{ensure_user_id, load_session, normalize_host, SessionFile};
-use super::files::{retain_syncable, BuildPdf};
+use super::files::{retain_syncable, BuildPdf, OverleafIgnore};
 use super::link::{load_state, SyncState, PAUSED};
 use super::retry_after::retry_after;
 use crate::overleaf_rt::{SESSION_EXPIRED, USER_AGENT};
@@ -432,6 +432,12 @@ pub(super) struct Remote {
     pub host: String,
     /// This copy's build output, left out of the copy fetched from Overleaf.
     pub build_pdf: BuildPdf,
+    /// The writer's `.overleafignore`, left out of both sides.
+    pub ignore: OverleafIgnore,
+    /// The paths the agreed table held that `ignore` dropped as the link
+    /// opened for a sync (excluded since the last one), with their agreed
+    /// hashes.
+    pub newly_ignored: BTreeMap<String, String>,
 }
 
 impl Remote {
@@ -439,7 +445,8 @@ impl Remote {
         let session = load_session(config_dir)?;
         let state = load_state(root)?;
         let host = sync_host(&state, &session)?;
-        Ok(Remote { session, state, host, build_pdf: BuildPdf::of(root) })
+        let (build_pdf, ignore) = (BuildPdf::of(root), OverleafIgnore::of(root));
+        Ok(Remote { session, state, host, build_pdf, ignore, newly_ignored: BTreeMap::new() })
     }
 
     /// The linked project, ready to sync: not paused, and with the file table
@@ -457,13 +464,13 @@ impl Remote {
         if state.paused {
             return Err(PAUSED.to_string());
         }
-        let build_pdf = BuildPdf::of(root);
+        let (build_pdf, ignore) = (BuildPdf::of(root), OverleafIgnore::of(root));
         // Dropped from the table, not deleted: a file the last sync agreed on
         // that now takes no part stays where it is on both sides.
-        retain_syncable(&mut state.files, &build_pdf);
+        let newly_ignored = retain_syncable(&mut state.files, &build_pdf, &ignore);
         let host = sync_host(&state, &session)?;
         ensure_user_id(config_dir, &mut session);
-        Ok(Remote { session, state, host, build_pdf })
+        Ok(Remote { session, state, host, build_pdf, ignore, newly_ignored })
     }
 
     /// See [`fetch_remote_version`].

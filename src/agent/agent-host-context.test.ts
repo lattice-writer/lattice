@@ -62,6 +62,12 @@ describe("agent host context", () => {
         supportsPdfExport: true,
         explicitUnsupportedRequestPolicy: "explain_unsupported_offer_native",
       },
+      overleafSync: {
+        ignoreFile: ".overleafignore",
+        ignoreSyntax: "gitignore",
+        ignoreFileSyncs: false,
+        keepOffOverleafPolicy: "add_pattern_to_ignore_file_never_delete_or_move",
+      },
       activeSurface: "editor",
       editor: { path: "main.tex", line: 42, column: 7, selection: "related work" },
       pdf: { page: 3, pageCount: 8 },

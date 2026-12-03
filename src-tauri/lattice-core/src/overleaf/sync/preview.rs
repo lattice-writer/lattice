@@ -68,7 +68,7 @@ pub fn preview(
     config_dir: &Path, root: &Path, live: &BTreeSet<String>,
 ) -> Result<OverleafPreview, String> {
     let mut linked = Remote::open(config_dir, root)?;
-    retain_syncable(&mut linked.state.files, &linked.build_pdf);
+    retain_syncable(&mut linked.state.files, &linked.build_pdf, &linked.ignore);
     let client = sync_client()?;
     let mut local = read_local_files(root)?.files;
     let version = linked.version(&client);

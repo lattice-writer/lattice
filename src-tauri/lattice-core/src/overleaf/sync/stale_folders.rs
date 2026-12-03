@@ -26,7 +26,8 @@
 //! once.
 
 use crate::overleaf::files::{
-    disk_path, is_build_output_of, is_transient_pdf_render_path, BuildPdf, APP_FOLDERS, BASE_DIR,
+    disk_path, is_build_output_of, is_transient_pdf_render_path, BuildPdf, OverleafIgnore,
+    APP_FOLDERS, BASE_DIR,
 };
 use crate::{latex, wide_event};
 use serde::{Deserialize, Serialize};
@@ -246,6 +247,9 @@ pub(super) fn clear<'a>(
     once_synced.extend(base_folders(root));
     let synced: BTreeSet<String> = synced_before.iter().map(|path| path.to_lowercase()).collect();
     let evidence = Evidence { build_pdf: BuildPdf::of(root), synced: &synced };
+    // A folder the writer left out of sync is theirs alone: not one Overleaf
+    // lost, whatever Overleaf has.
+    let ignore = OverleafIgnore::of(root);
 
     let mut stale = Vec::new();
     let mut walker = walkdir::WalkDir::new(root).min_depth(1).into_iter();
@@ -256,7 +260,7 @@ pub(super) fn clear<'a>(
         }
         let Some(rel) = relative(root, entry.path()) else { continue };
         let name = entry.file_name().to_string_lossy();
-        if never_synced_folder(&rel, &name) {
+        if never_synced_folder(&rel, &name) || ignore.matches(&rel, true) {
             walker.skip_current_dir();
         } else if !occupied.contains(&rel.to_lowercase()) {
             if once_synced.contains(&rel.to_lowercase()) {

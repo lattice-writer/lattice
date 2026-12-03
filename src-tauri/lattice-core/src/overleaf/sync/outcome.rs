@@ -109,6 +109,17 @@ pub struct OverleafSyncResult {
     /// by the sync that clears the rest.
     #[serde(default)]
     pub kept_folders: Vec<KeptFolder>,
+    /// Files the writer's `.overleafignore` left out since the last sync that
+    /// Overleaf still has, as this copy last agreed on them or not: a sync
+    /// never removes one there, the writer may (`remove_ignored`). Named
+    /// once, by the sync that leaves them out.
+    #[serde(default)]
+    pub left_on_overleaf: Vec<String>,
+    /// Files on Overleaf the writer's `.overleafignore` keeps from coming
+    /// down, that were never here: a co-author's. Named on every sync that
+    /// looks, so their absence here is explained.
+    #[serde(default)]
+    pub not_pulled: Vec<String>,
 }
 
 /// Of the files this sync holds marked up, those `state` (the last sync's)
@@ -135,6 +146,8 @@ pub(super) fn record_result(result: &OverleafSyncResult) {
         ("case_collisions", result.case_collisions.len()),
         ("held_renames", result.held_renames.len()),
         ("kept_folders", result.kept_folders.len()),
+        ("left_on_overleaf", result.left_on_overleaf.len()),
+        ("not_pulled", result.not_pulled.len()),
     ] {
         if count > 0 {
             wide_event::record(key, count);

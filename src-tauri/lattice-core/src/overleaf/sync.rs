@@ -32,6 +32,10 @@ pub(super) struct RemoteFiles {
     /// (see `SyncState::unsettled`): a download has none; a fetch carries the
     /// live documents it did not fetch.
     pub unsettled: BTreeSet<String>,
+    /// The files on Overleaf the writer's `.overleafignore` left out, each
+    /// with its hash where the copy carried its bytes; `None` when the copy
+    /// did not come from Overleaf's tree (the agreed one stood in).
+    pub ignored: Option<BTreeMap<String, Option<String>>>,
 }
 
 pub(super) fn sync_stamp() -> String {
@@ -170,7 +174,7 @@ fn sync_files(
         None => linked.version(&client).or(observed_remote_version),
     };
     let remote_version_before = version.or(linked.state.remote_version);
-    let (read, RemoteFiles { files: mut remote, automatic_remote_deletes, mut unsettled, .. }) =
+    let (read, RemoteFiles { files: mut remote, automatic_remote_deletes, mut unsettled, ignored }) =
         match prefetched {
             Some(Prefetched { downloaded, .. }) => (read, downloaded),
             None => match remote_copy(&linked, &client, root, version, &read.files, live) {
@@ -407,11 +411,15 @@ fn sync_files(
     // unverified latest version to what we sent.
     state.remote_version = if result.pushed.is_empty() { remote_version_before } else { None };
     state.agreed_version = remote_version_before;
+    let agreed = agreed_copy(&state);
+    let (ignore, newly_ignored) = (&linked.ignore, &linked.newly_ignored);
+    ignored::record(root, &mut state, &mut result, ignore, agreed, newly_ignored, ignored.as_ref());
     save_state(root, &state)?;
     renames::forget_old_bases(root, &renames);
     let held = renames.held.keys().chain(&held_back).chain(&stood_down);
     let held = held.chain(&result.edited_during_sync);
     let kept = state.files.keys().chain(remote.keys()).chain(&aside).chain(held);
+    let kept = kept.chain(state.ignored_on_overleaf.keys());
     result.kept_folders = stale_folders::clear(root, kept, &synced_before);
     // Every list is already in path order: the plan walks paths sorted.
     Ok(Some(result))
@@ -424,6 +432,7 @@ mod changes;
 mod download;
 mod failure;
 mod history_evidence;
+mod ignored;
 mod outcome;
 mod plan;
 mod prefetch;
@@ -447,7 +456,7 @@ pub use prefetch::{prefetch, Prefetched};
 pub use preview::{preview, OverleafChange, OverleafPreview};
 pub use probe::{probe, OverleafProbe};
 pub use relocations::sync_relocations;
-pub use remote_delete::{delete_unchanged, RemoteDelete};
+pub use remote_delete::{delete_unchanged, remove_ignored, RemoteDelete};
 use renames::{carry, hold, move_local, remote_renames, report};
 use since_read::{since_read, SinceRead};
 

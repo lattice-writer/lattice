@@ -247,6 +247,10 @@ impl FileTreePanel {
                 .icon(Icon::FOLDER_OPEN),
             )
             .separator();
+        // Only a linked project has anything to keep off Overleaf.
+        if this.read(cx).overleaf.is_some() {
+            menu = Self::overleaf_item(view, &path, folder, menu, cx).separator();
+        }
         menu = Self::view_items(view, show_hidden, menu);
         // Offered on the primary bibliography too, where it says why it is
         // kept rather than leaving the writer to wonder where Delete went.

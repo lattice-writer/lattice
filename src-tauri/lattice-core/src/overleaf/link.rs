@@ -11,7 +11,8 @@ use super::api::{
 use super::case_collisions::set_aside;
 use super::files::{
     excluded_in, has_conflict_markers, is_latex_save_error_path, is_transient_pdf_render_path,
-    read_local_files, sha256_hex, write_base_copy, write_local_file, LocalFiles,
+    read_local_files, sha256_hex, write_base_copy, write_local_file, LocalFiles, OverleafIgnore,
+    IGNORE_FILE,
 };
 use super::local_copies::remember_local_copy;
 use super::review::HistoryFrom;
@@ -119,6 +120,20 @@ pub(super) struct SyncState {
     /// never confirm a download that would wipe the file out.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub own_writes: BTreeMap<String, HistoryFrom>,
+    /// The paths on Overleaf the writer's `.overleafignore` leaves out, as of
+    /// the last look at Overleaf's tree, each with where in history this copy
+    /// and Overleaf's last agreed on it: `None` for a file never synced here
+    /// (a co-author's), or one Overleaf had changed by the time it was left
+    /// out. Removing one from Overleaf goes ahead only from an agreement, and
+    /// only if nobody changed it there since (`remove_ignored`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ignored_on_overleaf: BTreeMap<String, Option<HistoryFrom>>,
+    /// The `.overleafignore` this table was agreed under
+    /// (`OverleafIgnore::fingerprint`). While the rules differ, the table
+    /// cannot stand in for Overleaf's copy: a path they now bring back may
+    /// have changed there while it was left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ignore_rules: Option<String>,
 }
 
 /// Why the agreed table differs from Overleaf's copy at a path (see
@@ -531,7 +546,12 @@ pub fn clone_project(
     let (collisions, _) = set_aside(&mut entries, &mut BTreeMap::new(), &BTreeMap::new());
 
     fs::create_dir_all(&root).map_err(err)?;
+    // A `.overleafignore` someone put on Overleaf holds here from the start:
+    // what it leaves out is not brought down, as a sync would not.
+    let ignore =
+        entries.get(IGNORE_FILE).map(|bytes| OverleafIgnore::parse(bytes)).unwrap_or_default();
     let mut files = BTreeMap::new();
+    let mut ignored_on_overleaf = BTreeMap::new();
     for (rel, data) in &entries {
         // Old Lattice versions could upload local PDF-render intermediates and
         // failed-build outputs. Do not materialize either when cloning the
@@ -539,8 +559,12 @@ pub fn clone_project(
         if is_transient_pdf_render_path(rel) || is_latex_save_error_path(rel) {
             continue;
         }
+        if ignore.is_ignored(rel) {
+            ignored_on_overleaf.insert(rel.clone(), None);
+            continue;
+        }
         write_local_file(&root, rel, data)?;
-        if !excluded_in(&entries, rel) {
+        if !excluded_in(&entries, rel, &ignore) {
             files.insert(rel.clone(), sha256_hex(data));
             // The freshly cloned state is the first common ancestor, so later
             // syncs can merge concurrent edits, not pick a winner.
@@ -552,6 +576,8 @@ pub fn clone_project(
         agreed_at: Some(super::clock::now_ms(&session.host)),
         remote_version: remote_version.filter(|_| collisions.is_empty()),
         files,
+        ignored_on_overleaf,
+        ignore_rules: ignore.fingerprint().map(str::to_string),
         ..SyncState::linked(session.host, project_id, project_name, access_level)
     };
     save_state(&root, &state)?;
@@ -654,6 +680,7 @@ pub fn publish_project(
         agreed_at: Some(super::clock::now_ms(&session.host)),
         remote_version,
         files: files.iter().map(|(path, bytes)| (path.clone(), sha256_hex(bytes))).collect(),
+        ignore_rules: OverleafIgnore::of(root).fingerprint().map(str::to_string),
         ..SyncState::linked(session.host.clone(), &project_id, &project_name, Some("owner"))
     };
     let finish_link = (|| {

@@ -40,6 +40,11 @@ impl Shell {
                 self.move_entries(paths.clone(), target.clone(), window, cx)
             }
             FileTreeEvent::Delete(paths) => self.delete_entries(paths.clone(), window, cx),
+            FileTreeEvent::OverleafSync { path, folder, sync } => {
+                let (path, folder, sync) = (path.clone(), *folder, *sync);
+                self.overleaf
+                    .update(cx, |bridge, cx| bridge.set_synced(&path, folder, sync, cx));
+            }
             FileTreeEvent::Import { target } => self.choose_imports(target.clone(), window, cx),
             FileTreeEvent::NewManuscript { directory } => {
                 self.open_new_manuscript(directory.clone(), window, cx)

@@ -1,3 +1,7 @@
+#: lattice-gpui/src/file_tree/overleaf_rows.rs
+msgid "Don't sync to Overleaf"
+msgstr "不同步到 Overleaf"
+
 #: lattice-gpui/src/file_tree/new_entries.rs
 msgid "New Typst file"
 msgstr "新建 Typst"
@@ -14,3 +18,7 @@ msgstr "在资源管理器中显示"
 #: lattice-gpui/src/file_tree/menu.rs
 msgid "Show in file manager"
 msgstr "在文件管理器中显示"
+
+#: lattice-gpui/src/file_tree/overleaf_rows.rs
+msgid "Sync to Overleaf again"
+msgstr "重新同步到 Overleaf"

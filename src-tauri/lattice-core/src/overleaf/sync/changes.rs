@@ -94,6 +94,12 @@ pub(super) fn remote_copy(
     let (Some(unsettled), Some(version)) = (state.unsettled.as_ref(), version) else {
         return RemoteCopy::Download;
     };
+    // The writer changed `.overleafignore` since the table was agreed: a path
+    // it brings back may have changed on Overleaf while it was left out, and
+    // one it leaves out now must be seen as Overleaf has it (`ignored`).
+    if state.ignore_rules.as_deref() != remote.ignore.fingerprint() {
+        return RemoteCopy::Download;
+    }
     if unsettled.values().any(|why| *why == Unsettled::Download) {
         return RemoteCopy::Download;
     }
@@ -167,6 +173,7 @@ pub(super) fn remote_copy(
             files: agreed,
             automatic_remote_deletes: Vec::new(),
             unsettled: still_live,
+            ignored: None,
         });
     }
     let agreed_bytes: usize = agreed.values().map(Vec::len).sum();
@@ -244,8 +251,13 @@ fn fetch_with(
         automatic_remote_deletes.push(TRANSIENT_PDF_RENDER_DIRECTORY.to_string());
     }
     automatic_remote_deletes.sort();
+    let ignored = entries
+        .keys()
+        .filter(|path| remote.ignore.is_ignored(path))
+        .map(|path| (path.clone(), None));
+    let ignored = ignored.collect();
     let left_out: Vec<String> = (entries.keys())
-        .filter(|path| excluded_in(&entries, path) || remote.build_pdf.is(path))
+        .filter(|path| excluded_in(&entries, path, &remote.ignore) || remote.build_pdf.is(path))
         .cloned()
         .collect();
     for path in left_out {
@@ -294,7 +306,8 @@ fn fetch_with(
     }
     wide_event::record("fetched_files", missing.len());
     wide_event::record("fetched_bytes", fetched_bytes);
-    Ok(RemoteFiles { files, automatic_remote_deletes, unsettled: changes.unsettled })
+    let ignored = Some(ignored);
+    Ok(RemoteFiles { files, automatic_remote_deletes, unsettled: changes.unsettled, ignored })
 }
 
 /// Whether `path` is `changed` itself or lies in the folder `changed`: what
