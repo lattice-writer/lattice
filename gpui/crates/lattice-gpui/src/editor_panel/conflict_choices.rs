@@ -25,11 +25,12 @@ use std::{any::TypeId, ops::Range, sync::Arc};
 
 use editor::{FoldPlaceholder, MultiBufferOffset, RowHighlightOptions, display_map::Crease};
 use gpui::{
-    AnyElement, App, Context, ElementId, Hsla, InteractiveElement as _, IntoElement as _,
-    MouseButton, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
-    WeakEntity, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Context, ElementId, Focusable as _, Hsla, InteractiveElement as _,
+    IntoElement as _, MouseButton, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, WeakEntity, Window, div,
+    prelude::FluentBuilder as _, px,
 };
-use language::{Bias, Point, ToPoint as _};
+use language::{Bias, Point, ToOffset as _, ToPoint as _};
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, TextRole, TextRoleStyle as _,
@@ -63,6 +64,24 @@ pub(super) struct ConflictLayer {
     choices: bool,
     /// The spots whose last-synced text is open, by their start marker.
     expanded: Vec<language::Anchor>,
+    /// Each spot's marker text as it was painted, by spot: what an edit
+    /// that the writer could not see takes from it is put back.
+    guards: Vec<Vec<Guard>>,
+    /// What the last edits took from the guards, waiting to be put back if
+    /// the writer made them in this editor.
+    pending: Vec<(Range<language::Anchor>, String)>,
+    /// The editor's transactions, watched once a spot is painted.
+    edits: Option<gpui::Subscription>,
+    /// The next paint follows a restore: the guards it compares against
+    /// were read from the damaged text, so it records them afresh only.
+    restoring: bool,
+}
+
+/// A stretch of marker text, with the line breaks that hold it on lines of
+/// its own, and what it read when painted.
+struct Guard {
+    range: Range<language::Anchor>,
+    text: String,
 }
 
 /// The sides' tints (`.cm-conflict-ours`, `.cm-conflict-theirs`): this
@@ -158,8 +177,8 @@ fn conflict_spots(text: &str) -> Vec<Spot> {
             let end = start + hunk.rows - 1;
             let mut section = Section::Ours;
             let (mut base, mut middle) = (None, None);
-            for row in start + 1..end {
-                match marker(lines[row]) {
+            for (row, line) in lines.iter().enumerate().take(end).skip(start + 1) {
+                match marker(line) {
                     Some(Section::Base) if section == Section::Ours => {
                         base = Some(row);
                         section = Section::Base;
@@ -242,6 +261,74 @@ fn row_tones(spot: &Spot, expanded: bool) -> Vec<(u32, Tone)> {
     tones
 }
 
+/// The stretches each spot's guards cover: each run of marker rows (the
+/// base's lines too while it is folded away) with the line break before it
+/// and the one after it, so neither joining a line onto a marker nor typing
+/// on a header row goes unseen. A run that starts the file, or follows the
+/// previous spot's end marker, starts at its own row; typing at an edge
+/// that is a line of text stays outside.
+fn guard_ranges(
+    spots: &[Spot],
+    expanded: &[bool],
+    line_len: impl Fn(u32) -> u32,
+    last_row: u32,
+) -> Vec<Vec<(Range<Point>, Bias, Bias)>> {
+    let mut guarded: Vec<Vec<u32>> = Vec::new();
+    for (spot, &expanded) in spots.iter().zip(expanded) {
+        let mut rows = vec![spot.start];
+        if let Some(base) = spot.base {
+            if expanded {
+                rows.push(base);
+            } else {
+                rows.extend(base..spot.middle);
+            }
+        }
+        rows.extend([spot.middle, spot.end]);
+        guarded.push(rows);
+    }
+    let is_guarded = |row: u32| guarded.iter().flatten().any(|&guarded| guarded == row);
+    guarded
+        .iter()
+        .map(|rows| {
+            let mut runs: Vec<(u32, u32)> = Vec::new();
+            for &row in rows {
+                match runs.last_mut() {
+                    Some((_, last)) if *last + 1 == row => *last = row,
+                    _ => runs.push((row, row)),
+                }
+            }
+            runs.into_iter()
+                .map(|(first, last)| {
+                    let (start, start_bias) = if first == 0 || is_guarded(first - 1) {
+                        (Point::new(first, 0), Bias::Left)
+                    } else {
+                        (Point::new(first - 1, line_len(first - 1)), Bias::Right)
+                    };
+                    let (end, end_bias) = if last < last_row {
+                        (Point::new(last + 1, 0), Bias::Left)
+                    } else {
+                        (Point::new(last, line_len(last)), Bias::Right)
+                    };
+                    (start..end, start_bias, end_bias)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Which of a spot's guards to put back: those an edit changed, unless it
+/// changed every one, which is the whole spot taken on purpose.
+fn damaged_to_restore(recorded: &[&str], now: &[String]) -> Vec<usize> {
+    let damaged: Vec<usize> = (0..recorded.len())
+        .filter(|&index| now.get(index).map(String::as_str) != Some(recorded[index]))
+        .collect();
+    if damaged.len() == recorded.len() {
+        Vec::new()
+    } else {
+        damaged
+    }
+}
+
 /// A side's name as the interface says it: the names Overleaf sync writes
 /// are translated, Git's branch names are shown as they are.
 fn side_name(name: &str, fallback: &str) -> SharedString {
@@ -249,6 +336,8 @@ fn side_name(name: &str, fallback: &str) -> SharedString {
         "This Mac" => t!("This Mac").into(),
         "Overleaf" => t!("Overleaf").into(),
         "Last sync" => t!("Last sync").into(),
+        "current" => t!("Current text").into(),
+        "before agent" => t!("Before the agent").into(),
         "" => SharedString::from(fallback.to_string()),
         other => SharedString::from(other.to_string()),
     }
@@ -271,6 +360,12 @@ impl EditorPanel {
     /// Put the headers, choices and tints on the buffer's spots, or take
     /// them down when none is left.
     pub(crate) fn paint_conflicts(&mut self, cx: &mut Context<Self>) {
+        let damage = self.damaged_markers(cx);
+        if std::mem::take(&mut self.conflicts.restoring) {
+            self.conflicts.pending.clear();
+        } else if !damage.is_empty() {
+            self.conflicts.pending = damage;
+        }
         let text = self.buffer.read(cx).text();
         let spots = if text.contains(START) {
             conflict_spots(&text)
@@ -281,6 +376,16 @@ impl EditorPanel {
             return;
         }
         let editable = !self.editor.read(cx).read_only(cx);
+        if self.conflicts.edits.is_none() {
+            self.conflicts.edits = Some(cx.subscribe(
+                &self.editor,
+                |this, _, event: &editor::EditorEvent, cx| {
+                    if let editor::EditorEvent::Edited { transaction_id } = event {
+                        this.restore_markers(*transaction_id, cx);
+                    }
+                },
+            ));
+        }
         self.conflicts.painted = !spots.is_empty();
         self.conflicts.choices = editable && !spots.is_empty();
         let buffer = self.buffer.read(cx).snapshot();
@@ -295,6 +400,7 @@ impl EditorPanel {
         let panel = cx.entity().downgrade();
         let mut creases = Vec::new();
         let mut tones = Vec::new();
+        let mut opened = Vec::new();
         for spot in &spots {
             let expanded = self
                 .conflicts
@@ -315,7 +421,32 @@ impl EditorPanel {
                 creases.push(Crease::simple(range, placeholder(piece, info.clone())));
             }
             tones.extend(row_tones(spot, expanded));
+            opened.push(expanded);
         }
+        let last_row = lines.len().saturating_sub(1) as u32;
+        self.conflicts.guards = if editable {
+            guard_ranges(&spots, &opened, line_len, last_row)
+                .into_iter()
+                .map(|ranges| {
+                    ranges
+                        .into_iter()
+                        .map(|(range, start_bias, end_bias)| {
+                            let (start, end) = (
+                                buffer.point_to_offset(range.start),
+                                buffer.point_to_offset(range.end),
+                            );
+                            Guard {
+                                range: buffer.anchor_at(start, start_bias)
+                                    ..buffer.anchor_at(end, end_bias),
+                                text: text[start..end].to_string(),
+                            }
+                        })
+                        .collect()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         self.editor.update(cx, |editor, cx| {
             let end = editor.buffer().read(cx).len(cx);
             editor.remove_folds_with_type(
@@ -364,6 +495,75 @@ impl EditorPanel {
         });
     }
 
+    /// The marker text the edits since the last paint took from a spot
+    /// without taking the whole spot (a Backspace at the start of a side's
+    /// first line joins it to the folded header; a Delete before a folded end
+    /// marker takes it), with what it read. An edit that takes every marker
+    /// of a spot (a choice, a select-all, a resolved file read again) takes
+    /// nothing here.
+    fn damaged_markers(&mut self, cx: &App) -> Vec<(Range<language::Anchor>, String)> {
+        let guards = std::mem::take(&mut self.conflicts.guards);
+        let buffer = self.buffer.read(cx).snapshot();
+        let mut damage = Vec::new();
+        for spot in &guards {
+            let now: Vec<String> = spot
+                .iter()
+                .map(|guard| buffer.text_for_range(guard.range.clone()).collect())
+                .collect();
+            let recorded: Vec<&str> = spot.iter().map(|guard| guard.text.as_str()).collect();
+            for index in damaged_to_restore(&recorded, &now) {
+                damage.push((spot[index].range.clone(), spot[index].text.clone()));
+            }
+        }
+        damage
+    }
+
+    /// The editor ended `transaction`: put back the marker text it took,
+    /// in the same undo step. Only an edit the writer made here does this:
+    /// an Undo or a Redo, and an edit from outside the editor (a reload, an
+    /// Overleaf or Agent change), are let be, and so is anything the
+    /// transaction did not touch.
+    pub(super) fn restore_markers(
+        &mut self,
+        transaction: language::TransactionId,
+        cx: &mut Context<Self>,
+    ) {
+        let pending = std::mem::take(&mut self.conflicts.pending);
+        let buffer = self.buffer.read(cx);
+        // An Undo or a Redo leaves the redo stack standing; a new edit
+        // clears it.
+        if pending.is_empty()
+            || buffer.peek_redo_stack().is_some()
+            || self.editor.read(cx).read_only(cx)
+        {
+            return;
+        }
+        let snapshot = buffer.snapshot();
+        let edited: Vec<Range<usize>> = buffer
+            .edited_ranges_for_transaction_id::<usize>(transaction)
+            .collect();
+        let edits: Vec<(Range<usize>, String)> = pending
+            .into_iter()
+            .map(|(range, text)| {
+                (
+                    range.start.to_offset(&snapshot)..range.end.to_offset(&snapshot),
+                    text,
+                )
+            })
+            .filter(|(range, _)| {
+                edited
+                    .iter()
+                    .any(|edit| edit.start <= range.end && range.start <= edit.end)
+            })
+            .collect();
+        if edits.is_empty() {
+            return;
+        }
+        self.conflicts.restoring = true;
+        self.buffer
+            .update(cx, |buffer, cx| buffer.edit(edits, None, cx));
+    }
+
     /// Whether any spot shows its choices, for a scenario.
     pub fn conflict_choices_shown(&self) -> bool {
         self.conflicts.choices
@@ -373,6 +573,31 @@ impl EditorPanel {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn buffer_has_markers_for_scenario(&self, cx: &App) -> bool {
         self.buffer.read(cx).text().contains(START)
+    }
+
+    /// A Backspace at the start of the first spot's first line, as the key
+    /// does it, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn backspace_into_first_marker_for_scenario(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let text = self.buffer.read(cx).text();
+        let Some(spot) = conflict_spots(&text).into_iter().next() else {
+            return;
+        };
+        let offset = self
+            .buffer
+            .read(cx)
+            .snapshot()
+            .point_to_offset(Point::new(spot.start + 1, 0));
+        self.editor.update(cx, |editor, cx| {
+            editor.change_selections(Default::default(), window, cx, |selections| {
+                selections.select_ranges([MultiBufferOffset(offset)..MultiBufferOffset(offset)])
+            });
+            editor.backspace(&editor::actions::Backspace, window, cx);
+        });
     }
 
     /// Keep mine on the first spot, as its button does, for a scenario.
@@ -451,12 +676,9 @@ fn placeholder(piece: Piece, info: HeaderInfo) -> FoldPlaceholder {
 fn render_piece(piece: Piece, info: &HeaderInfo, cx: &mut App) -> AnyElement {
     let (ink, name) = match piece {
         Piece::Hidden => return gpui::Empty.into_any_element(),
-        Piece::OursHeader => (ours_ink(cx), side_name(&info.ours, &t!("Current text"))),
-        Piece::BaseHeader => (base_ink(cx), side_name(&info.base_name, &t!("Last sync"))),
-        Piece::TheirsHeader => (
-            theirs_ink(cx),
-            side_name(&info.theirs, &t!("Incoming text")),
-        ),
+        Piece::OursHeader => (ours_ink(cx), side_name(&info.ours, t!("Current text"))),
+        Piece::BaseHeader => (base_ink(cx), side_name(&info.base_name, t!("Last sync"))),
+        Piece::TheirsHeader => (theirs_ink(cx), side_name(&info.theirs, t!("Incoming text"))),
     };
     let row = info.row;
     let header = div()
@@ -528,15 +750,21 @@ fn render_piece(piece: Piece, info: &HeaderInfo, cx: &mut App) -> AnyElement {
                     cx,
                     choose(ConflictChoice::Both),
                 ))
-                .child(action(
-                    "conflict-compare",
-                    row,
-                    t!("Compare").into(),
-                    cx,
-                    |window, cx| {
+                .child(action("conflict-compare", row, t!("Compare").into(), cx, {
+                    let panel = info.panel.clone();
+                    move |window: &mut Window, cx: &mut App| {
+                        // The dialog's action reaches the window's shell
+                        // from the editor; a click on a header moves no
+                        // focus, so it is put there first.
+                        if let Some(focus) = panel
+                            .upgrade()
+                            .map(|panel| panel.read(cx).editor.focus_handle(cx))
+                        {
+                            window.focus(&focus, cx);
+                        }
                         window.dispatch_action(Box::new(crate::shell::ResolveConflicts), cx)
-                    },
-                ))
+                    }
+                }))
         })
         .when(info.has_base, |header| {
             let label = if info.expanded {
@@ -624,147 +852,4 @@ fn spot_edit(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const MARKED: &str = "Intro.\n<<<<<<< This Mac\nThe result never holds.\n||||||| Last sync\nThe result holds.\n=======\nThe result holds always.\n>>>>>>> Overleaf\nEnd.\n";
-
-    fn apply(text: &str, choice: ConflictChoice) -> String {
-        let hunk = conflict_hunks(text).remove(0);
-        let (range, insert) = spot_edit(text, &hunk, choice);
-        format!("{}{insert}{}", &text[..range.start], &text[range.end..])
-    }
-
-    #[test]
-    fn keeps_each_side_never_the_last_synced_text() {
-        assert_eq!(
-            apply(MARKED, ConflictChoice::Ours),
-            "Intro.\nThe result never holds.\nEnd.\n"
-        );
-        assert_eq!(
-            apply(MARKED, ConflictChoice::Theirs),
-            "Intro.\nThe result holds always.\nEnd.\n"
-        );
-        assert_eq!(
-            apply(MARKED, ConflictChoice::Both),
-            "Intro.\nThe result never holds.\nThe result holds always.\nEnd.\n"
-        );
-    }
-
-    #[test]
-    fn removes_a_spot_whose_kept_side_is_empty_line_break_and_all() {
-        let text = "a\n<<<<<<< This Mac\n=======\ngone\n>>>>>>> Overleaf\nb";
-        assert_eq!(apply(text, ConflictChoice::Ours), "a\nb");
-        let last = "a\n<<<<<<< This Mac\nmine\n=======\ntheirs\n>>>>>>> Overleaf";
-        assert_eq!(apply(last, ConflictChoice::Theirs), "a\ntheirs");
-    }
-
-    #[test]
-    fn reads_each_marker_and_only_markers() {
-        assert!(marker("<<<<<<< This Mac") == Some(Section::Ours));
-        assert!(marker("||||||| Last sync") == Some(Section::Base));
-        assert!(marker("=======") == Some(Section::Theirs));
-        assert!(marker(">>>>>>> Overleaf") == Some(Section::End));
-        assert!(marker("========").is_none());
-        assert!(marker("text").is_none());
-    }
-
-    const TWO: &str = "a\n<<<<<<< This Mac\nmine\n||||||| Last sync\nold\nolder\n=======\ntheirs\n>>>>>>> Overleaf\nb\n<<<<<<< HEAD\n=======\nfeature line\n>>>>>>> feature\n";
-
-    #[test]
-    fn reads_each_spots_marker_rows_and_names() {
-        assert_eq!(
-            conflict_spots(TWO),
-            vec![
-                Spot {
-                    start: 1,
-                    base: Some(3),
-                    middle: 6,
-                    end: 8,
-                    ours: "This Mac".into(),
-                    base_name: "Last sync".into(),
-                    theirs: "Overleaf".into(),
-                },
-                Spot {
-                    start: 10,
-                    base: None,
-                    middle: 11,
-                    end: 13,
-                    ours: "HEAD".into(),
-                    base_name: String::new(),
-                    theirs: "feature".into(),
-                },
-            ]
-        );
-        assert!(conflict_spots("a\n<<<<<<< ours\nmine\n=======\ntheirs\nb").is_empty());
-    }
-
-    #[test]
-    fn folds_markers_into_headers_and_the_base_away_until_opened() {
-        let lines: Vec<&str> = TWO.split('\n').collect();
-        let len = |row: u32| lines[row as usize].len() as u32;
-        let spot = &conflict_spots(TWO)[0];
-        let p = Point::new;
-        assert_eq!(
-            fold_plan(spot, false, len),
-            vec![
-                (p(1, 0)..p(1, 16), Piece::OursHeader),
-                (p(2, 4)..p(5, 5), Piece::Hidden),
-                (p(6, 0)..p(6, 7), Piece::TheirsHeader),
-                (p(7, 6)..p(8, 16), Piece::Hidden),
-            ]
-        );
-        assert_eq!(
-            fold_plan(spot, true, len)[1],
-            (p(3, 0)..p(3, 17), Piece::BaseHeader)
-        );
-        let empty_ours = &conflict_spots(TWO)[1];
-        assert_eq!(
-            fold_plan(empty_ours, false, len),
-            vec![
-                (p(10, 0)..p(10, 12), Piece::OursHeader),
-                (p(11, 0)..p(11, 7), Piece::TheirsHeader),
-                (p(12, 12)..p(13, 15), Piece::Hidden),
-            ]
-        );
-    }
-
-    #[test]
-    fn tints_each_side_and_the_open_base_only() {
-        let spot = &conflict_spots(TWO)[0];
-        assert_eq!(
-            row_tones(spot, false),
-            vec![
-                (1, Tone::OursHeader),
-                (2, Tone::Ours),
-                (6, Tone::TheirsHeader),
-                (7, Tone::Theirs),
-            ]
-        );
-        assert_eq!(
-            row_tones(spot, true),
-            vec![
-                (1, Tone::OursHeader),
-                (2, Tone::Ours),
-                (3, Tone::BaseHeader),
-                (4, Tone::Base),
-                (5, Tone::Base),
-                (6, Tone::TheirsHeader),
-                (7, Tone::Theirs),
-            ]
-        );
-    }
-
-    #[test]
-    fn every_fold_leaves_the_text_diff3() {
-        // Folds change only what is drawn; each choice is the one edit.
-        let spot = &conflict_spots(TWO)[0];
-        let lines: Vec<&str> = TWO.split('\n').collect();
-        let len = |row: u32| lines[row as usize].len() as u32;
-        for (range, _) in fold_plan(spot, false, len) {
-            assert!(range.start <= range.end);
-            assert!(range.end.row <= spot.end);
-        }
-        assert_eq!(apply(TWO, ConflictChoice::Theirs).matches(START).count(), 1);
-    }
-}
+mod tests;

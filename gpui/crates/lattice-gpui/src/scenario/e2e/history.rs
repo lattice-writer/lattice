@@ -257,6 +257,20 @@ impl Run {
                 editor.read(cx).conflict_choices_shown()
             })
             .await;
+        // The markers are folded into headers, so a Backspace at the start
+        // of a side's first line would join it to one unseen: the marker
+        // is put back, in the same undo step.
+        let marked = cx.update(|cx| editor.read(cx).editor().read(cx).text(cx));
+        self.with_window(cx, |_, window, cx| {
+            editor.update(cx, |editor, cx| {
+                editor.backspace_into_first_marker_for_scenario(window, cx)
+            })
+        })?;
+        let guarded = self
+            .wait_for(cx, Duration::from_secs(10), |_, cx| {
+                editor.read(cx).editor().read(cx).text(cx) == marked
+            })
+            .await;
         cx.update(|cx| editor.update(cx, |editor, cx| editor.keep_mine_for_scenario(cx)));
         let kept = self
             .wait_for(cx, Duration::from_secs(10), |_, _| {
@@ -266,9 +280,9 @@ impl Run {
             .await;
         let cleared = cx.update(|cx| !editor.read(cx).conflict_choices_shown());
         steps.check(
-            "a marked file opens with the choices on its spot, and Keep mine saves that side, never the last synced text",
-            shown && kept && cleared,
-            json!({ "shown": shown, "kept": kept, "cleared": cleared, "text": std::fs::read_to_string(&inline).ok() }),
+            "a marked file opens with the choices on its spot, its markers survive an edit beside them, and Keep mine saves that side, never the last synced text",
+            shown && guarded && kept && cleared,
+            json!({ "shown": shown, "guarded": guarded, "kept": kept, "cleared": cleared, "text": std::fs::read_to_string(&inline).ok() }),
         );
         self.close_tab(cx, editor)?;
         std::fs::remove_file(&inline).ok();
