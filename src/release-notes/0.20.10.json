@@ -1,0 +1,36 @@
+{
+  "version": "0.20.10",
+  "date": "2026-12-03",
+  "highlights": [
+    {
+      "title": {
+        "en": "Overleaf conflicts read as two labelled blocks",
+        "zh": "Overleaf 冲突显示为两个带标签的区块"
+      },
+      "body": {
+        "en": "In the native Lattice, a sync conflict no longer shows as raw <<<<<<< This Mac … >>>>>>> Overleaf markers. Each side now sits in its own tinted block under a header that names it, This Mac or Overleaf, and the first header offers Keep this Mac, Keep Overleaf, Keep both and Compare, which opens the Resolve conflicts dialog for the file. When the conflict carries the last synced copy, Show last sync unfolds it. Git and Agent Undo conflicts get the same look with their own side names, and a read-only editor shows the headers without the choices. The file itself still holds standard markers until you choose, each choice is one step to undo, and an edit that would break a hidden marker line, such as Backspace at the start of a block, is put back. (#1480)",
+        "zh": "在原生 Lattice 中，同步冲突不再显示成原始的 <<<<<<< This Mac … >>>>>>> Overleaf 标记。两边各自放在一个着色区块里，上方的标题注明是「本机」还是「Overleaf」；第一个标题上提供「保留本机的」「保留 Overleaf 的」「Keep both」和「Compare」，后者会打开这个文件的「解决冲突」对话框。冲突里带有上次同步的版本时，点「显示上次同步」即可展开。Git 冲突和 Agent 撤销产生的冲突也是同样的样式，各用自己的两边名称；只读编辑器显示这些标题，但不提供选项。在你做出选择之前，文件本身仍保留标准的冲突标记，每个选择都可以一步撤销；如果某次编辑会破坏隐藏的标记行，例如在区块开头按退格键，这次改动会被还原。（#1480）"
+      }
+    },
+    {
+      "title": {
+        "en": "Keep files off Overleaf",
+        "zh": "让文件不同步到 Overleaf"
+      },
+      "body": {
+        "en": "In the native Lattice, a .overleafignore file at the project's root lists files and folders that stay on this Mac, in the same patterns as .gitignore. A file it matches is never uploaded, never brought down and never deleted on either side, whatever the delete setting. Right-click a file or folder in the file tree and choose Don't sync to Overleaf to add its line; the row then shows a crossed-out cloud, and Sync to Overleaf again takes the line back out and merges the file back in. When a file stops syncing but Overleaf still has it, a notice offers Remove from Overleaf, which deletes Overleaf's copy only if nobody has changed it there since and always keeps the one here. Lattice also warns when the rules leave out a file the paper needs to build, and the Agent is told to keep a file off Overleaf this way rather than by deleting or moving it. The user guide's Overleaf page has a new section on it. (#1481)",
+        "zh": "在原生 Lattice 中，项目根目录下的 .overleafignore 文件列出只留在本机的文件和文件夹，写法与 .gitignore 相同。被它匹配的文件不会上传、不会下载，也不会在任何一边被删除，无论删除设置如何。在文件树里右键点文件或文件夹，选「不同步到 Overleaf」即可加上对应的一行；文件树中的这一项随后显示一朵划掉的云，选「重新同步到 Overleaf」会把这行规则删掉，并把文件合并回来。文件不再同步、但 Overleaf 上仍有一份时，会出现提示并提供「从 Overleaf 移除」：只有在 Overleaf 上的副本此后无人修改时才会删除它，本机的副本始终保留。规则漏掉论文编译需要的文件时，Lattice 也会提醒；Agent 也被告知用这种方式让文件不同步，而不是删除或移动它。用户指南的 Overleaf 页面新增了一节介绍。（#1481）"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "The word count follows an edit made outside Lattice. In the native Lattice, the status bar's word count, with its Body and Abstract split, was recounted only when the project opened and after a save inside Lattice, so an edit made in another editor, by the Agent or through Overleaf sync left it showing the old count until the next save in Lattice. It now recounts when a .tex file in the project changes on disk, a chapter that isn't open included. As before, typing changes the count only once you save. (#1482)",
+      "zh": "字数统计会跟上在 Lattice 之外做的修改。在原生 Lattice 中，状态栏的字数统计（包括正文和摘要的分开显示）以前只在打开项目时和在 Lattice 中保存后重新计算，因此在其他编辑器里、由 Agent 或通过 Overleaf 同步做的修改，会让它一直显示旧的数字，直到下次在 Lattice 中保存。现在，项目中的 .tex 文件在磁盘上发生变化时它就会重新计算，没有打开的章节文件也一样。和以前一样，打字时字数要等保存后才会更新。（#1482）"
+    },
+    {
+      "en": "A highlight longer than a line wraps inside the margin. In the native Lattice, a highlight from the selection toolbar was written as \\colorbox, which TeX never breaks, so a long one ran off the page in the PDF. It is now written as \\latticehl, which wraps like prose under pdfLaTeX, XeLaTeX and LuaLaTeX, and the first highlight in a main document adds the lines that define it just before \\begin{document}. In a chapter file, the highlight wraps once its main document defines \\latticehl; until then it stays a \\colorbox and a notice lists the lines to add. Existing \\colorbox highlights still show and come off as before, and recolouring one makes it a \\latticehl where the document can define it. (#1478)",
+      "zh": "长于一行的高亮会在页边距内换行。在原生 Lattice 中，选区工具栏添加的高亮以前写成 \\colorbox，而 TeX 从不在其中断行，所以较长的高亮会在 PDF 中超出页面。现在它写成 \\latticehl，在 pdfLaTeX、XeLaTeX 和 LuaLaTeX 下都会像正文一样换行；在主文档中第一次添加高亮时，会在 \\begin{document} 之前加上定义它的几行。在章节文件中，主文档定义了 \\latticehl 之后高亮才会换行；在那之前仍写成 \\colorbox，并弹出提示，列出需要添加的几行。已有的 \\colorbox 高亮仍和以前一样显示，也能移除；改色时，若文档能定义 \\latticehl，会改写成 \\latticehl。（#1478）"
+    }
+  ]
+}
