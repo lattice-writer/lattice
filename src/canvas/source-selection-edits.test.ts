@@ -65,7 +65,14 @@ describe("the LaTeX selection toolbar's edits", () => {
     const inside = editor(doc, "phrase was");
     applySourceSelectionEdit(inside, "highlight", "#FFE2C2");
     expect(inside.state.doc.toString()).toBe(String.raw`a \colorbox[HTML]{FFE58F}{this \colorbox[HTML]{FFE2C2}{phrase was} highlighted} b`);
-    expect(crossesBraces(String.raw`x} \{ y % {`, 3, 12)).toBe(false);
     expect(crossesBraces("x} y", 0, 2)).toBe(true);
+    const crossing = (text: string, selected: string) => crossesBraces(text, text.indexOf(selected), text.indexOf(selected) + selected.length);
+    expect(crossing("a \\{b\\} c", "{b\\}")).toBe(true);
+    expect(crossing("a b\\ c", "a b\\")).toBe(true);
+    expect(crossing("text % note", "text % no")).toBe(true);
+    expect(crossing("x % a {\nb} y", "{\nb}")).toBe(true);
+    expect(crossing("a \\{b\\} c", "a \\{b\\}")).toBe(false);
+    expect(crossing("text % note\nnext", "text % note\nnext")).toBe(false);
+    expect(crossing("a \\\\ b", "a \\\\")).toBe(false);
   });
 });

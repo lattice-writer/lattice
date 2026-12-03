@@ -207,29 +207,34 @@ pub fn highlight_opening(color: &str, breakable: bool) -> String {
     }
 }
 
-/// Whether the selection `range` of `doc` holds part of a pair of braces:
-/// a `{` without its `}`, or the other way round, outside comments. Wrapped
-/// in a highlight it would leave the braces unbalanced, as a selection that
-/// starts on an older highlight's `{` and ends inside its text does.
+/// Whether a highlight around the selection `range` of `doc` would leave
+/// its braces unbalanced: the selection holds a `{` without its `}` or the
+/// other way round, as one that starts on an older highlight's `{` and ends
+/// inside its text does, or its ends fall where the highlight's own braces
+/// would be read as something else: just after a backslash, on the end of a
+/// backslash it holds, or inside a comment.
 pub fn crosses_braces(doc: &str, range: Range<usize>) -> bool {
     let bytes = doc.as_bytes();
-    let escaped = bytes[..range.start]
-        .iter()
-        .rev()
-        .take_while(|&&b| b == b'\\')
-        .count()
-        % 2
-        == 1;
+    let mut at = doc[..range.start].rfind('\n').map_or(0, |at| at + 1);
+    while at < range.start {
+        match bytes[at] {
+            b'\\' => at += 1,
+            b'%' => return true,
+            _ => {}
+        }
+        at += 1;
+    }
+    if at > range.start {
+        return true;
+    }
     let mut depth = 0usize;
-    let mut at = range.start + usize::from(escaped);
     while at < range.end {
         match bytes[at] {
             b'\\' => at += 1,
-            b'%' => {
-                while at + 1 < range.end && bytes[at + 1] != b'\n' {
-                    at += 1;
-                }
-            }
+            b'%' => match bytes[at..range.end].iter().position(|&b| b == b'\n') {
+                Some(newline) => at += newline,
+                None => return true,
+            },
             b'{' => depth += 1,
             b'}' if depth == 0 => return true,
             b'}' => depth -= 1,
@@ -237,7 +242,7 @@ pub fn crosses_braces(doc: &str, range: Range<usize>) -> bool {
         }
         at += 1;
     }
-    depth != 0
+    at > range.end || depth != 0
 }
 
 /// The highlight colours a source already uses, most used first.
@@ -539,8 +544,16 @@ mod tests {
         let mixed = "x} y \\textbf{z} \\{ \\} w % {\nv";
         assert!(crosses_braces(mixed, 0..2));
         assert!(!crosses_braces(mixed, 3..mixed.len()));
-        let escaped = mixed.find("{ ").unwrap();
-        assert!(!crosses_braces(mixed, escaped..escaped + 1));
+        // The highlight's own braces must not land after a backslash or in a
+        // comment (the reviewer's cases).
+        let crossing = |doc: &str, selected: &str| crosses_braces(doc, at(doc, selected));
+        assert!(crossing(r"a \{b\} c", r"{b\}"));
+        assert!(crossing(r"a b\ c", r"a b\"));
+        assert!(crossing("text % note", "text % no"));
+        assert!(crossing("x % a {\nb} y", "{\nb}"));
+        assert!(!crossing(r"a \{b\} c", r"a \{b\}"));
+        assert!(!crossing("text % note\nnext", "text % note\nnext"));
+        assert!(!crossing(r"a \\ b", r"a \\"));
     }
 
     #[test]

@@ -420,7 +420,6 @@ impl EditorPanel {
             ToolbarAction::Link(url) => format_toggle::link_target(&url)
                 .map(|url| format_toggle::set_link(&text, range, &url)),
             ToolbarAction::Highlight(color) => {
-                highlight_palette::remember(&color, cx);
                 // Half a pair of braces wrapped in a highlight would break
                 // the document.
                 if highlights::crosses_braces(&text, range.clone()) {
@@ -434,6 +433,7 @@ impl EditorPanel {
                     self.refocus_editor(window, cx);
                     return;
                 }
+                highlight_palette::remember(&color, cx);
                 let breakable = self.breakable(&text, cx);
                 let edit = highlights::highlight_edit(&text, range, Some(&color), &breakable);
                 // A chapter's highlight wraps only once its root defines

@@ -118,22 +118,31 @@ export function highlightAround(doc: Doc, from: number, to: number): LatexHighli
 }
 
 /**
- * Whether the selection `from`…`to` of `text` holds part of a pair of braces: a `{` without its `}`, or the other way
- * round, outside comments (`crosses_braces` in the GPUI app's highlights.rs). Wrapped in a highlight it would leave
- * the braces unbalanced, as a selection that starts on an older highlight's `{` and ends inside its text does.
+ * Whether a highlight around the selection `from`…`to` of `text` would leave its braces unbalanced
+ * (`crosses_braces` in the GPUI app's highlights.rs): the selection holds a `{` without its `}` or the other way
+ * round, as one that starts on an older highlight's `{` and ends inside its text does, or its ends fall where the
+ * highlight's own braces would be read as something else: just after a backslash, on the end of a backslash it
+ * holds, or inside a comment.
  */
 export function crossesBraces(text: string, from: number, to: number): boolean {
-  let slashes = 0;
-  while (from - slashes > 0 && text[from - 1 - slashes] === "\\") slashes += 1;
+  let at = text.lastIndexOf("\n", from - 1) + 1;
+  for (; at < from; at += 1) {
+    if (text[at] === "\\") at += 1;
+    else if (text[at] === "%") return true;
+  }
+  if (at > from) return true;
   let depth = 0;
-  for (let at = from + (slashes % 2); at < to; at += 1) {
+  for (; at < to; at += 1) {
     const char = text[at];
     if (char === "\\") at += 1;
-    else if (char === "%") while (at + 1 < to && text[at + 1] !== "\n") at += 1;
-    else if (char === "{") depth += 1;
+    else if (char === "%") {
+      const newline = text.indexOf("\n", at);
+      if (newline < 0 || newline >= to) return true;
+      at = newline;
+    } else if (char === "{") depth += 1;
     else if (char === "}" && depth-- === 0) return true;
   }
-  return depth !== 0;
+  return at > to || depth !== 0;
 }
 
 /** The command that opens a highlight of `color` (`#RRGGBB`, or a colour name). */
