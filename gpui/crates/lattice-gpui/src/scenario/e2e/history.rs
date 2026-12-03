@@ -13,7 +13,7 @@ use gpui::AsyncApp;
 use serde_json::json;
 
 use super::Steps;
-use crate::scenario::Run;
+use crate::scenario::{Run, sleep};
 
 impl Run {
     pub(super) async fn history_and_versions(
@@ -271,19 +271,29 @@ impl Run {
                 editor.read(cx).editor().read(cx).text(cx) == marked
             })
             .await;
-        // An Undo and a Redo of that step leave the markers as they were.
+        // An Undo and a Redo of that step leave the markers as they were;
+        // each runs on its own, so its events land on the text it made.
         self.with_window(cx, |_, window, cx| {
             let zed = editor.read(cx).editor().clone();
-            zed.update(cx, |zed, cx| {
-                zed.undo(&editor::actions::Undo, window, cx);
-                zed.redo(&editor::actions::Redo, window, cx);
-            })
+            zed.update(cx, |zed, cx| zed.undo(&editor::actions::Undo, window, cx))
         })?;
-        let replayed = self
+        let undone = self
             .wait_for(cx, Duration::from_secs(5), |_, cx| {
                 editor.read(cx).editor().read(cx).text(cx) == marked
             })
             .await;
+        sleep(cx, Duration::from_millis(200)).await;
+        self.with_window(cx, |_, window, cx| {
+            let zed = editor.read(cx).editor().clone();
+            zed.update(cx, |zed, cx| zed.redo(&editor::actions::Redo, window, cx))
+        })?;
+        sleep(cx, Duration::from_millis(200)).await;
+        let replayed = undone
+            && self
+                .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                    editor.read(cx).editor().read(cx).text(cx) == marked
+                })
+                .await;
         let guarded = guarded && replayed;
         cx.update(|cx| editor.update(cx, |editor, cx| editor.keep_mine_for_scenario(cx)));
         let kept = self
