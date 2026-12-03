@@ -127,6 +127,7 @@ pub use environment_flow::{RenameEnvironment, WrapInEnvironment};
 pub use export_zip::ExportProjectZip;
 pub use get_started_flow::ShowGetStarted;
 pub use help_flow::{ReportProblem, WhatsNew};
+pub(crate) use history_flow::ResolveConflicts;
 pub use insert_flow::{InsertTable, PasteImageAsFigure};
 pub use insert_pickers_flow::{GoToLine, GoToSymbol, InsertCitation, InsertReference};
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
