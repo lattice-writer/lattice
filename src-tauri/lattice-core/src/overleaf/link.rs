@@ -547,7 +547,9 @@ pub fn clone_project(
 
     fs::create_dir_all(&root).map_err(err)?;
     // A `.overleafignore` someone put on Overleaf holds here from the start:
-    // what it leaves out is not brought down, as a sync would not.
+    // what it leaves out is not brought down, as a sync would not. The file
+    // itself is written once, like the other excluded files below, so its
+    // rules are this copy's; no sync carries it either way after that.
     let ignore =
         entries.get(IGNORE_FILE).map(|bytes| OverleafIgnore::parse(bytes)).unwrap_or_default();
     let mut files = BTreeMap::new();

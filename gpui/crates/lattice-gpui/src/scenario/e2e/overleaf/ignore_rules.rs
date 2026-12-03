@@ -111,10 +111,14 @@ impl Run {
         self.with_window(cx, |shell, _, cx| {
             let bridge = shell.read(cx).overleaf.clone();
             let paths = [UNCHANGED.to_string(), EDITED.to_string()];
-            bridge.update(cx, |bridge, cx| bridge.remove_left(root.clone(), &paths, cx));
+            bridge.update(cx, |bridge, cx| {
+                bridge.remove_left(root.clone(), &paths, cx)
+            });
         })?;
         let removed = self
-            .wait_for(cx, Duration::from_secs(30), |_, _| mock.file(UNCHANGED).is_none())
+            .wait_for(cx, Duration::from_secs(30), |_, _| {
+                mock.file(UNCHANGED).is_none()
+            })
             .await;
         let refused = self
             .wait_for(cx, Duration::from_secs(30), |_, cx| {
@@ -122,7 +126,9 @@ impl Run {
                     .read(cx)
                     .titles()
                     .iter()
-                    .any(|title| title.contains("changed on Overleaf since it was last synced here"))
+                    .any(|title| {
+                        title.contains("changed on Overleaf since it was last synced here")
+                    })
             })
             .await;
         let still_there = mock.file(EDITED);
@@ -149,7 +155,12 @@ impl Run {
             })
             .await;
         let unmarked = cx.update(|cx| {
-            !self.shell.read(cx).file_tree().read(cx).marked_not_synced(EDITED)
+            !self
+                .shell
+                .read(cx)
+                .file_tree()
+                .read(cx)
+                .marked_not_synced(EDITED)
         });
         steps.check(
             "Sync to Overleaf again takes the pattern back out of .overleafignore, and the co-author's edit comes down",
@@ -165,7 +176,11 @@ impl Run {
 
     async fn ignore_shots(&self, cx: &mut AsyncApp) -> Result<()> {
         let tree = cx.update(|cx| self.shell.read(cx).file_tree().clone());
-        cx.update(|cx| tree.update(cx, |tree, cx| tree.reveal_paths(vec![EDITED.to_string()], cx)));
+        cx.update(|cx| {
+            tree.update(cx, |tree, cx| {
+                tree.reveal_paths(vec![EDITED.to_string()], cx)
+            })
+        });
         self.pause(cx, Duration::from_millis(400)).await;
         let looks = [
             (Appearance::Light, InterfaceLanguage::En, "en-light"),
@@ -176,12 +191,15 @@ impl Run {
         for (appearance, language, look) in looks {
             set_look(cx, appearance, language);
             self.pause(cx, Duration::from_millis(400)).await;
-            self.ignore_shot(cx, &format!("overleafignore-tree-{look}")).await;
+            self.ignore_shot(cx, &format!("overleafignore-tree-{look}"))
+                .await;
             let row = cx.update(|cx| {
                 let tree = tree.read(cx);
                 let ix = tree.row_paths(cx).iter().position(|path| path == EDITED)?;
                 let rows = tree.hover_snapshot(cx)?.rows;
-                rows.iter().find(|(at, _, _)| *at == ix).map(|(_, bounds, _)| *bounds)
+                rows.iter()
+                    .find(|(at, _, _)| *at == ix)
+                    .map(|(_, bounds, _)| *bounds)
             });
             let Some(row) = row else {
                 log::warn!("no row for {EDITED} to open its menu on");
@@ -191,7 +209,8 @@ impl Run {
             native::send_mouse(native, native::Mouse::Moved, row.center())?;
             native::send_right_click(native, row.center())?;
             self.pause(cx, Duration::from_millis(300)).await;
-            self.ignore_shot(cx, &format!("overleafignore-menu-{look}")).await;
+            self.ignore_shot(cx, &format!("overleafignore-menu-{look}"))
+                .await;
             native::send_key(native, '\u{1b}', false)?;
             self.pause(cx, Duration::from_millis(300)).await;
         }

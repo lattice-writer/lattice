@@ -81,7 +81,9 @@ fn changed_since(remote: &Remote, path: &str, from: Option<HistoryFrom>) -> Resu
 /// [`delete_unchanged`]'s: every file of it Overleaf has must be one this copy
 /// had agreed on when it was left out (`SyncState::ignored_on_overleaf`), and
 /// Overleaf's history must show no change to it, or inside it, since. Anything
-/// else leaves it on Overleaf.
+/// else leaves it on Overleaf. A folder that still holds a file that syncs
+/// (one a `!` pattern brings back) is refused: removing it there would take
+/// that file too, and the next sync would then delete it here.
 pub fn remove_ignored(
     config_dir: &Path, root: &Path, path: &str, kind: &str, entity_id: &str,
 ) -> Result<RemoteDelete, String> {
@@ -95,6 +97,11 @@ pub fn remove_ignored(
     let inside = |entry: &str| {
         entry.strip_prefix(path).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
     };
+    if remote.state.files.keys().any(|entry| inside(entry)) {
+        return Err(format!(
+            "{path} still holds files that sync with Overleaf. Remove the files left out one by one."
+        ));
+    }
     let files: Vec<&Option<HistoryFrom>> = (remote.state.ignored_on_overleaf.iter())
         .filter(|(entry, _)| inside(entry))
         .map(|(_, since)| since)

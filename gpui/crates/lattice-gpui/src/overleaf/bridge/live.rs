@@ -88,14 +88,15 @@ impl OverleafBridge {
     /// probe before the push reads the files against the copy the sync
     /// agreed on, so they cost one small request and no sync.
     pub fn files_changed(&mut self, paths: Option<&[String]>, cx: &mut Context<Self>) {
+        // The rules hold from the next sync on, which in live mode this
+        // change itself starts below; read even while staged, so the tree's
+        // marks follow an edit made then.
+        let rules = lattice_core::overleaf::IGNORE_FILE;
+        if paths.is_none_or(|paths| paths.iter().any(|path| path.eq_ignore_ascii_case(rules))) {
+            self.read_rules(cx);
+        }
         if self.staged {
             return;
-        }
-        // The rules hold from the next sync on, which in live mode this
-        // change itself starts below.
-        let rules = lattice_core::overleaf::IGNORE_FILE;
-        if paths.is_none_or(|paths| paths.iter().any(|path| path == rules)) {
-            self.read_rules(cx);
         }
         if self.mode != OverleafSyncMode::Live || self.link().is_none() {
             return;

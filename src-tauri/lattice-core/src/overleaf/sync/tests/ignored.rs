@@ -202,6 +202,22 @@ fn remove_from_overleaf_takes_only_what_nobody_changed_there_since() {
 }
 
 #[test]
+fn remove_from_overleaf_refuses_a_folder_that_still_holds_a_file_that_syncs() {
+    let base: Files = &[("main.tex", b"body"), ("notes/a.tex", b"out"), ("notes/keep.tex", b"in")];
+    let lab = lab(base, base, base);
+    lab.ignore("/notes/\n!/notes/keep.tex\n");
+    let result = lab.sync();
+    assert_eq!(result.left_on_overleaf, ["notes/a.tex"]);
+    let removed = remove_ignored(&lab.config, &lab.root, "notes", "folder", &entity_id("notes"));
+    assert!(removed.is_err(), "{removed:?}");
+    assert!(lab.server.with_method("DELETE").is_empty());
+    let one =
+        remove_ignored(&lab.config, &lab.root, "notes/a.tex", "doc", &entity_id("notes/a.tex"));
+    assert_eq!(one, Ok(RemoteDelete::Deleted));
+    assert!(lab.shared.lock().unwrap().files.contains_key("notes/keep.tex"));
+}
+
+#[test]
 fn a_file_overleaf_had_changed_when_it_was_left_out_is_never_removed_there() {
     let base: Files = &[("main.tex", b"body"), ("notes/a.tex", b"mine")];
     let remote: Files = &[("main.tex", b"body"), ("notes/a.tex", b"their edit, never pulled")];

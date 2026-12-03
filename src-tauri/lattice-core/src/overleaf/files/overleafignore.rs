@@ -103,7 +103,7 @@ impl OverleafIgnore {
 fn pattern(path: &str, folder: bool) -> String {
     let mut line = String::from("/");
     for ch in path.chars() {
-        if matches!(ch, '*' | '?' | '[' | ']' | '\\' | '!' | '#') {
+        if matches!(ch, '*' | '?' | '[' | ']' | '{' | '}' | '\\' | '!' | '#') {
             line.push('\\');
         }
         line.push(ch);
@@ -260,6 +260,16 @@ mod tests {
         let ignore = OverleafIgnore::of(&dir);
         assert!(!ignore.is_ignored("notes/keep.tex"));
         assert!(ignore.is_ignored("notes/other.tex"));
+
+        // Braces are literal in a name, not alternatives.
+        exclude_from_overleaf(&dir, "fig{1}.tex", false).unwrap();
+        exclude_from_overleaf(&dir, "fig{1}.tex", false).unwrap();
+        exclude_from_overleaf(&dir, "a{b,c}.tex", false).unwrap();
+        let ignore = OverleafIgnore::of(&dir);
+        assert!(ignore.is_ignored("fig{1}.tex") && !ignore.is_ignored("fig1.tex"));
+        assert!(ignore.is_ignored("a{b,c}.tex") && !ignore.is_ignored("ab.tex"));
+        let text = fs::read_to_string(dir.join(IGNORE_FILE)).unwrap();
+        assert_eq!(text.matches("/fig\\{1\\}.tex").count(), 1, "{text}");
     }
 
     #[test]

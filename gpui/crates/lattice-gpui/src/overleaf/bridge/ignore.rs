@@ -50,6 +50,16 @@ impl OverleafBridge {
         self.check_build_files(cx);
     }
 
+    /// A project was opened: its rules are read, and its build files checked
+    /// against them even when they are the same bytes as the last project's.
+    pub(super) fn read_project_rules(&mut self, cx: &mut Context<Self>) {
+        let before = self.ignore.clone();
+        self.read_rules(cx);
+        if self.ignore == before {
+            self.check_build_files(cx);
+        }
+    }
+
     /// Warn when the rules leave out a file the build reads (the root
     /// document, an \input, a figure, the bibliography). Said once for each
     /// set of such files, not on every change to the rules.
@@ -57,14 +67,18 @@ impl OverleafBridge {
         let (Some(root), Some(_)) = (self.root.clone(), self.any_link()) else {
             return;
         };
-        let ignore = self.ignore.clone();
+        let (ignore, checked) = (self.ignore.clone(), self.ignore.clone());
         let read_root = root.clone();
         let task =
             cx.background_spawn(async move { overleaf::build_files_left_out(&read_root, &ignore) });
         cx.spawn(async move |this, cx| {
             let left_out = task.await;
             this.update(cx, |this, cx| {
-                if !this.is_current(&root) || left_out == this.warned_build_files {
+                // Rules read again since are the newer check's to report.
+                if !this.is_current(&root)
+                    || this.ignore != checked
+                    || left_out == this.warned_build_files
+                {
                     return;
                 }
                 this.warned_build_files = left_out.clone();
@@ -140,7 +154,9 @@ impl OverleafBridge {
                 }
                 (folders.into_iter().rev())
                     .find(|folder| {
-                        self.ignore.matches(folder, true) && self.entities.contains_key(*folder)
+                        self.ignore.matches(folder, true)
+                            && self.entities.contains_key(*folder)
+                            && self.all_left_out_under(folder)
                     })
                     .unwrap_or(path)
                     .to_string()
@@ -149,6 +165,17 @@ impl OverleafBridge {
         targets.sort();
         targets.dedup();
         targets
+    }
+
+    /// Whether every file Overleaf has under `folder` is one the rules
+    /// leave out: a `!` pattern may bring one back, which removing the
+    /// folder there would take too.
+    fn all_left_out_under(&self, folder: &str) -> bool {
+        let prefix = format!("{folder}/");
+        self.entities
+            .iter()
+            .filter(|(path, (_, kind))| path.starts_with(&prefix) && kind != "folder")
+            .all(|(path, _)| self.ignore.is_ignored(path))
     }
 
     /// Remove from Overleaf what a sync left there after the rules left it

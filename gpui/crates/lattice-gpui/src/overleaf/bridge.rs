@@ -379,7 +379,7 @@ impl OverleafBridge {
         self.whole_files = Default::default();
         self.warned_build_files.clear();
         self.stop(cx);
-        self.read_rules(cx);
+        self.read_project_rules(cx);
         self.reload_link(cx);
     }
 

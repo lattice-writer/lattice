@@ -228,7 +228,7 @@ pub(super) fn is_excluded(path: &str) -> bool {
         || is_transient_pdf_render_path(path)
         || path == ".gitignore"
         // The writer's own sync rules (`overleafignore`), never a co-author's.
-        || path == IGNORE_FILE
+        || path.eq_ignore_ascii_case(IGNORE_FILE)
         || file_name == ".DS_Store"
         // `ProjectDir::atomic_write`'s temporary, caught before its rename.
         || crate::util::is_atomic_write_temporary(file_name)
