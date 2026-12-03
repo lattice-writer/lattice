@@ -91,11 +91,8 @@ const PRESENTATION_AUTHORING_CONTEXT = {
 // Deleting or moving it would delete it on Overleaf too, under the
 // "Delete on Overleaf too" setting.
 const OVERLEAF_SYNC_CONTEXT = {
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- Agent-facing context, not shown in the interface
   ignoreFile: ".overleafignore",
-  ignoreSyntax: "gitignore",
-  ignoreFileSyncs: false,
-  keepOffOverleafPolicy: "add_pattern_to_ignore_file_never_delete_or_move",
+  keepFileOffOverleaf: "add_gitignore_pattern_never_delete_or_move",
 } as const;
 
 /** 1-based first and last line of an editor selection in its file. */

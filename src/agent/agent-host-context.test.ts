@@ -64,9 +64,7 @@ describe("agent host context", () => {
       },
       overleafSync: {
         ignoreFile: ".overleafignore",
-        ignoreSyntax: "gitignore",
-        ignoreFileSyncs: false,
-        keepOffOverleafPolicy: "add_pattern_to_ignore_file_never_delete_or_move",
+        keepFileOffOverleaf: "add_gitignore_pattern_never_delete_or_move",
       },
       activeSurface: "editor",
       editor: { path: "main.tex", line: 42, column: 7, selection: "related work" },
