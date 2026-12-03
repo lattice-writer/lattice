@@ -1,14 +1,17 @@
+import { msg } from "@lingui/core/macro";
 import type { Text, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { wrapRange } from "../editor/latex/latex-edits";
 import {
   setLatexHeading, setLatexLink, toggleLatexInline, toggleLatexQuote, type FormatEdit,
 } from "../editor/latex/latex-format-toggle";
-import { highlightAround, highlightOpening, recolorHighlight, removeHighlight } from "../editor/latex/latex-highlights";
+import { crossesBraces, highlightAround, highlightOpening, recolorHighlight, removeHighlight } from "../editor/latex/latex-highlights";
 import type { LatexSelectionAction } from "../editor/latex/latex-selection-toolbar";
 import {
   setMarkdownBlock, toggleMarkdownInline, type MarkdownBlockType, type MarkdownInlineFormat,
 } from "../editor/markdown/markdown-source-format";
+import { i18n } from "../i18n";
+import { notifyInfo } from "../telemetry/app-notify";
 
 /** A Markdown source toolbar edit: an inline format to toggle or a block type to set. */
 type MarkdownSourceEdit = { format: MarkdownInlineFormat } | { block: MarkdownBlockType };
@@ -74,7 +77,14 @@ export function applySourceSelectionEdit(view: EditorView, action: Exclude<Sourc
     if (action === "unhighlight") return;
   }
   if (action === "highlight") {
-    const edit = wrapRange(view.state.doc.toString(), range.from, range.to, highlightOpening(value ?? ""), "}");
+    const doc = view.state.doc.toString();
+    // Half a pair of braces wrapped in a highlight would break the document.
+    if (crossesBraces(doc, range.from, range.to)) {
+      notifyInfo(i18n._(msg`Highlights`), i18n._(msg`This selection starts or ends inside a pair of braces. Select whole pairs to highlight it.`));
+      view.focus();
+      return;
+    }
+    const edit = wrapRange(doc, range.from, range.to, highlightOpening(value ?? ""), "}");
     editAndFocus(view, { changes: edit, selection: { anchor: edit.cursorFrom, head: edit.cursorTo } });
     return;
   }

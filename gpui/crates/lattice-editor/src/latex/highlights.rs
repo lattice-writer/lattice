@@ -207,6 +207,39 @@ pub fn highlight_opening(color: &str, breakable: bool) -> String {
     }
 }
 
+/// Whether the selection `range` of `doc` holds part of a pair of braces:
+/// a `{` without its `}`, or the other way round, outside comments. Wrapped
+/// in a highlight it would leave the braces unbalanced, as a selection that
+/// starts on an older highlight's `{` and ends inside its text does.
+pub fn crosses_braces(doc: &str, range: Range<usize>) -> bool {
+    let bytes = doc.as_bytes();
+    let escaped = bytes[..range.start]
+        .iter()
+        .rev()
+        .take_while(|&&b| b == b'\\')
+        .count()
+        % 2
+        == 1;
+    let mut depth = 0usize;
+    let mut at = range.start + usize::from(escaped);
+    while at < range.end {
+        match bytes[at] {
+            b'\\' => at += 1,
+            b'%' => {
+                while at + 1 < range.end && bytes[at + 1] != b'\n' {
+                    at += 1;
+                }
+            }
+            b'{' => depth += 1,
+            b'}' if depth == 0 => return true,
+            b'}' => depth -= 1,
+            _ => {}
+        }
+        at += 1;
+    }
+    depth != 0
+}
+
 /// The highlight colours a source already uses, most used first.
 pub fn document_colors(source: &str) -> Vec<String> {
     let mut counts: Vec<(String, usize)> = Vec::new();
@@ -269,16 +302,22 @@ pub fn highlight_edit(
     let from = target.as_ref().map_or(range.start, |target| target.from);
     // The definition goes in the preamble, before what is highlighted.
     let preamble = match breakable {
-        Breakable::Missing(lines) if lines.range.end <= from => Some(lines.clone()),
+        Breakable::Missing(lines) | Breakable::Outdated(lines) if lines.range.end <= from => {
+            Some(lines.clone())
+        }
         _ => None,
     };
-    let defined = preamble.is_some() || *breakable == Breakable::Defined;
+    let defined =
+        preamble.is_some() || matches!(breakable, Breakable::Defined | Breakable::Outdated(_));
     let Some(target) = target else {
+        if crosses_braces(doc, range.clone()) {
+            return None;
+        }
         let opening = highlight_opening(color, defined);
         let mut edit = super::format_toggle::wrap_range(doc, range, &opening, "}");
         if let Some(lines) = preamble.filter(|_| opening.starts_with("\\latticehl")) {
-            edit.anchor += lines.insert.len();
-            edit.head += lines.insert.len();
+            edit.anchor = edit.anchor + lines.insert.len() - lines.range.len();
+            edit.head = edit.head + lines.insert.len() - lines.range.len();
             edit.changes.insert(0, lines);
         }
         return Some(edit);
@@ -474,6 +513,34 @@ mod tests {
         let removed = highlight_edit(&after, word, None, &Breakable::Unplaced).unwrap();
         assert_eq!(removed.apply(&after), doc);
         assert!(highlight_edit(doc, 2..6, None, &Breakable::Defined).is_none());
+    }
+
+    #[test]
+    fn a_selection_crossing_a_brace_is_not_wrapped() {
+        // LATA-174: from an older highlight's `{` to the middle of its text.
+        let doc = r"a \colorbox[HTML]{FFE58F}{this phrase was highlighted} b";
+        let start = doc.find("{this").unwrap();
+        let sloppy = start..doc.find("lighted").unwrap();
+        assert!(crosses_braces(doc, sloppy.clone()));
+        assert!(highlight_edit(doc, sloppy, Some("#FFE2C2"), &Breakable::Defined).is_none());
+        let inside = at(doc, "phrase was");
+        assert!(!crosses_braces(doc, inside.clone()));
+        assert!(highlight_edit(doc, inside, Some("#FFE2C2"), &Breakable::Defined).is_some());
+        // Its text exactly, or the whole command, is recoloured as before.
+        let text = at(doc, "this phrase was highlighted");
+        let recolored = highlight_edit(doc, text, Some("#FFE2C2"), &Breakable::Defined).unwrap();
+        assert_eq!(
+            recolored.apply(doc),
+            r"a \latticehl{FFE2C2}{this phrase was highlighted} b"
+        );
+        let whole = doc.find(r"\colorbox").unwrap()..doc.find(" b").unwrap();
+        assert!(highlight_edit(doc, whole, Some("#FFE2C2"), &Breakable::Defined).is_some());
+        // A closing brace alone, whole groups, and escaped or commented braces.
+        let mixed = "x} y \\textbf{z} \\{ \\} w % {\nv";
+        assert!(crosses_braces(mixed, 0..2));
+        assert!(!crosses_braces(mixed, 3..mixed.len()));
+        let escaped = mixed.find("{ ").unwrap();
+        assert!(!crosses_braces(mixed, escaped..escaped + 1));
     }
 
     #[test]

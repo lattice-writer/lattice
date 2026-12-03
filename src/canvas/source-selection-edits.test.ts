@@ -1,5 +1,6 @@
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
+import { crossesBraces } from "../editor/latex/latex-highlights";
 import { applySourceSelectionEdit } from "./source-selection-edits";
 
 let view: EditorView | null = null;
@@ -53,5 +54,18 @@ describe("the LaTeX selection toolbar's edits", () => {
     applySourceSelectionEdit(linked, "link", "https://b.example/{x}");
     expect(linked.state.doc.toString()).toBe("see \\href{https://b.example/%7Bx%7D}{docs}");
     expect(selection(linked)).toBe("docs");
+  });
+
+  it("leaves a selection that crosses a highlight's brace unwrapped, rather than unbalancing the braces", () => {
+    const doc = String.raw`a \colorbox[HTML]{FFE58F}{this phrase was highlighted} b`;
+    const sloppy = editor(doc, "{this phrase was high");
+    applySourceSelectionEdit(sloppy, "highlight", "#FFE2C2");
+    expect(sloppy.state.doc.toString()).toBe(doc);
+    sloppy.destroy();
+    const inside = editor(doc, "phrase was");
+    applySourceSelectionEdit(inside, "highlight", "#FFE2C2");
+    expect(inside.state.doc.toString()).toBe(String.raw`a \colorbox[HTML]{FFE58F}{this \colorbox[HTML]{FFE2C2}{phrase was} highlighted} b`);
+    expect(crossesBraces(String.raw`x} \{ y % {`, 3, 12)).toBe(false);
+    expect(crossesBraces("x} y", 0, 2)).toBe(true);
   });
 });

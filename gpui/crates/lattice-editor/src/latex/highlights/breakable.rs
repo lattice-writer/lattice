@@ -16,10 +16,28 @@ use crate::text_edit::Replace;
 /// class, a style or an `\input` preamble) is no option clash. ulem's
 /// commands are fragile and a `\colorbox` is not, so `\latticehl` is made
 /// robust, to survive a `\section` or `\caption` written to the `.toc`.
+///
+/// ulem sets each word, a braced group or a piece of math in its own box,
+/// which TeX can neither hyphenate nor break inside, so a line that ends on
+/// a long one has only its spaces left to stretch. With TeX's own spaces a
+/// dense highlight (bold, a formula and a `\cite` on three lines) ran 16pt
+/// into the margin where the same words unhighlighted broke cleanly. Its
+/// spaces stretch to 1.5 spaces more instead: a highlighted line that needs
+/// it is set loose rather than overfull, and one that does not is set as
+/// before, since TeX stretches a line no further than it must.
+/// `\emergencystretch` would only be read at the paragraph's end, outside
+/// the highlight, and still left a 4036-badness line.
 const XCOLOR_LINE: &str = "\\usepackage{xcolor}";
 const ULEM_LINE: &str = "\\PassOptionsToPackage{normalem}{ulem}\\usepackage{ulem}";
 const CJK_LINE: &str = "\\ifdefined\\xeCJKsetup\\usepackage{xeCJKfntef}\\fi";
-const DEFINITION_LINE: &str = "\\ifdefined\\latticehl\\else\\DeclareRobustCommand\\latticehl[2]{\\bgroup\\markoverwith{\\textcolor[HTML]{#1}{\\rule[-.6ex]{2pt}{2.6ex}}}\\ULon{#2}}\\fi";
+const DEFINITION_LINE: &str = "\\ifdefined\\latticehl\\else\\DeclareRobustCommand\\latticehl[2]{\\bgroup\\spaceskip=\\fontdimen2\\font plus1.5\\fontdimen2\\font minus\\fontdimen4\\font\\relax\\markoverwith{\\textcolor[HTML]{#1}{\\rule[-.6ex]{2pt}{2.6ex}}}\\ULon{#2}}\\fi";
+
+/// Definitions an earlier Lattice wrote, word for word, which a root
+/// document gets the current one in place of (0.20.10's, whose spaces did
+/// not stretch). One the writer has changed in any way is theirs, and kept.
+const OUTDATED_DEFINITION_LINES: &[&str] = &[
+    "\\ifdefined\\latticehl\\else\\DeclareRobustCommand\\latticehl[2]{\\bgroup\\markoverwith{\\textcolor[HTML]{#1}{\\rule[-.6ex]{2pt}{2.6ex}}}\\ULon{#2}}\\fi",
+];
 
 /// Every line `\latticehl` needs, for the writer to add by hand.
 pub fn breakable_lines() -> Vec<&'static str> {
@@ -35,6 +53,9 @@ pub enum Breakable {
     /// This root document lacks it: the edit puts these lines in its
     /// preamble.
     Missing(Replace),
+    /// This root document has a definition an earlier Lattice wrote: the
+    /// edit puts the current one in its place.
+    Outdated(Replace),
     /// A file with no preamble of its own whose root lacks it, or none was
     /// found: the writer is told to add [`breakable_lines`].
     Unplaced,
@@ -98,6 +119,15 @@ pub fn breakable_in(doc: &str) -> Option<Breakable> {
     let preamble = &code[..begin];
     if !DOCUMENTCLASS.is_match(preamble) {
         return None;
+    }
+    if let Some((at, old)) = OUTDATED_DEFINITION_LINES
+        .iter()
+        .find_map(|old| preamble.find(old).map(|at| (at, old)))
+    {
+        return Some(Breakable::Outdated(Replace::new(
+            at..at + old.len(),
+            DEFINITION_LINE.to_string(),
+        )));
     }
     if DEFINES.is_match(preamble) {
         return Some(Breakable::Defined);
@@ -258,10 +288,14 @@ mod tests {
     }
 
     /// The toolbar's highlight over a passage longer than a line, with bold,
-    /// math, a \ref and a \cite in it, in `doc` (lattice#1476).
+    /// math, a \ref and a \cite in it, in `doc` (lattice#1476): from
+    /// "This highlighted passage" or "Attention lets" to " After.".
     fn highlighted(doc: &str, breakable: Option<&Breakable>) -> String {
-        let range = at(doc, "This highlighted passage");
-        let range = range.start..doc.find(" After.").unwrap();
+        let start = doc
+            .find("This highlighted passage")
+            .or_else(|| doc.find("Attention lets"))
+            .unwrap();
+        let range = start..doc.find(" After.").unwrap();
         match breakable {
             Some(breakable) => highlight_edit(doc, range, Some("#FFD6E4"), breakable)
                 .unwrap()
@@ -278,6 +312,12 @@ mod tests {
 
     const PASSAGE: &str = "\\documentclass[11pt]{article}\n\\usepackage{xcolor}\n\\begin{document}\n\\section{Start}\\label{s}\nBefore it some prose. This highlighted passage runs over \\textbf{more than one} line of the page, with \\emph{nested} commands, math $x^2+y$, a reference to Section~\\ref{s} and a citation~\\cite{k}, so that TeX has to break it across lines. After.\n\\begin{thebibliography}{9}\\bibitem{k} K.\\end{thebibliography}\n\\end{document}\n";
 
+    /// Three dense lines of 10pt prose: bold, a formula and a \cite, whose
+    /// first line ends on the formula, which 0.20.10's definition ran 15.9pt
+    /// into the margin (7.6pt with the formula cut to `$s_{ij}$`), and which
+    /// break cleanly unhighlighted (LATA-174).
+    const DENSE: &str = "\\documentclass{article}\n\\usepackage{amsmath}\n\\usepackage{xcolor}\n\\begin{document}\n\\section{Introduction}\nAttention lets a \\textbf{sequence model} weigh every position, with scores $s_{ij} = q_i^\\top k_j / \\sqrt{d_k}$ normalised by a softmax,\nas described in Section~\\ref{sec:method} and first popularised by the Transformer \\cite{vaswani2017attention}, which replaced recurrence\nentirely and made long-range dependencies cheap to model across very long input sequences of tokens in practice. After.\n\\section{Method}\\label{sec:method}\n\\begin{thebibliography}{9}\\bibitem{vaswani2017attention} A. Vaswani.\\end{thebibliography}\n\\end{document}\n";
+
     #[test]
     fn a_highlight_longer_than_a_line_wraps_inside_the_margin() {
         let boxed = highlighted(PASSAGE, None);
@@ -289,15 +329,78 @@ mod tests {
             log.contains("Overfull \\hbox"),
             "a \\colorbox overflows: {log}"
         );
-        let fixed = highlighted(PASSAGE, Some(&breakable_in(PASSAGE).unwrap()));
-        assert!(fixed.contains(r"\latticehl{FFD6E4}{This highlighted"));
-        for engine in ["pdflatex", "xelatex", "lualatex"] {
-            let Some((ok, log)) = compiled(engine, &fixed) else {
-                continue;
-            };
-            assert!(ok, "{engine}: {log}");
-            assert!(!log.contains("Overfull \\hbox"), "{engine}: {log}");
+        let short = DENSE.replace(r"$s_{ij} = q_i^\top k_j / \sqrt{d_k}$", "$s_{ij}$");
+        for doc in [PASSAGE, DENSE, short.as_str()] {
+            let fixed = highlighted(doc, Some(&breakable_in(doc).unwrap()));
+            assert!(fixed.contains(r"\latticehl{FFD6E4}{"));
+            for engine in ["pdflatex", "xelatex", "lualatex"] {
+                let Some((ok, log)) = compiled(engine, &fixed) else {
+                    continue;
+                };
+                assert!(ok, "{engine}: {log}");
+                assert!(!log.contains("Overfull \\hbox"), "{engine}: {log}");
+            }
         }
+        // The unhighlighted control breaks cleanly, and 0.20.10's definition,
+        // whose spaces did not stretch, overflowed.
+        let (_, plain) = compiled("pdflatex", DENSE).unwrap();
+        assert!(!plain.contains("Overfull \\hbox"), "{plain}");
+        let outdated = highlighted(DENSE, Some(&breakable_in(DENSE).unwrap()))
+            .replace(DEFINITION_LINE, OUTDATED_DEFINITION_LINES[0]);
+        let (_, log) = compiled("pdflatex", &outdated).unwrap();
+        assert!(log.contains("Overfull \\hbox"), "{log}");
+    }
+
+    #[test]
+    fn a_definition_lattice_wrote_is_upgraded_and_an_edited_one_kept() {
+        let old = format!(
+            "\\documentclass{{article}}\n\\usepackage{{xcolor}}\n{ULEM_LINE}\n{CJK_LINE}\n{}\n\\begin{{document}}\nSome long passage here.\n\\end{{document}}\n",
+            OUTDATED_DEFINITION_LINES[0]
+        );
+        let support = breakable_in(&old).unwrap();
+        assert!(matches!(support, Breakable::Outdated(_)), "{support:?}");
+        let edit =
+            highlight_edit(&old, at(&old, "long passage"), Some("#FFD6E4"), &support).unwrap();
+        let after = edit.apply(&old);
+        assert_eq!(&after[edit.anchor..edit.head], "long passage");
+        assert_eq!(
+            after,
+            old.replace(OUTDATED_DEFINITION_LINES[0], DEFINITION_LINE)
+                .replace("long passage", r"\latticehl{FFD6E4}{long passage}")
+        );
+        assert_eq!(breakable_in(&after), Some(Breakable::Defined));
+        // A recolour upgrades it too, and keeps the text selected.
+        let recolored = old.replace("long passage", r"\latticehl{FFF1A6}{long passage}");
+        let edit = highlight_edit(
+            &recolored,
+            at(&recolored, "long passage"),
+            Some("#D3E4FF"),
+            &breakable_in(&recolored).unwrap(),
+        )
+        .unwrap();
+        let after = edit.apply(&recolored);
+        assert_eq!(&after[edit.anchor..edit.head], "long passage");
+        assert!(after.contains(DEFINITION_LINE) && after.contains(r"\latticehl{D3E4FF}{long"));
+        // One the writer changed, or commented out beside their own, is theirs.
+        let edited = old.replace("2.6ex", "2.4ex");
+        assert_eq!(breakable_in(&edited), Some(Breakable::Defined));
+        let after = highlight_edit(
+            &edited,
+            at(&edited, "long passage"),
+            Some("#FFD6E4"),
+            &Breakable::Defined,
+        )
+        .unwrap()
+        .apply(&edited);
+        assert!(after.contains(r"{2pt}{2.4ex}}}\ULon{#2}}\fi"));
+        let commented = old.replace(
+            OUTDATED_DEFINITION_LINES[0],
+            &format!(
+                "% {}\n\\newcommand\\latticehl[2]{{#2}}",
+                OUTDATED_DEFINITION_LINES[0]
+            ),
+        );
+        assert_eq!(breakable_in(&commented), Some(Breakable::Defined));
     }
 
     /// ulem loaded already without `normalem` where the scan cannot see it

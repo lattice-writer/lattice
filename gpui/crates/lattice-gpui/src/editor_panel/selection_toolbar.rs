@@ -421,19 +421,34 @@ impl EditorPanel {
                 .map(|url| format_toggle::set_link(&text, range, &url)),
             ToolbarAction::Highlight(color) => {
                 highlight_palette::remember(&color, cx);
+                // Half a pair of braces wrapped in a highlight would break
+                // the document.
+                if highlights::crosses_braces(&text, range.clone()) {
+                    crate::notices::info(
+                        t!("Highlights"),
+                        t!(
+                            "This selection starts or ends inside a pair of braces. Select whole pairs to highlight it."
+                        ),
+                        cx,
+                    );
+                    self.refocus_editor(window, cx);
+                    return;
+                }
                 let breakable = self.breakable(&text, cx);
                 let edit = highlights::highlight_edit(&text, range, Some(&color), &breakable);
                 // A chapter's highlight wraps only once its root defines
                 // \latticehl, which is the writer's file to change, not this
-                // edit's; until then it is a \colorbox.
+                // edit's; until then it is a \colorbox. The lines are longer
+                // than a card's four lines of detail, so they go on Copy.
                 if breakable == highlights::Breakable::Unplaced && edit.is_some() {
-                    let lines = highlights::breakable_lines().join("\n");
-                    crate::notices::info(
-                        t!("Highlights"),
-                        t!(
-                            "Add to the main document's preamble: {lines}",
-                            lines = lines
-                        ),
+                    crate::notices::show(
+                        crate::notices::Notice::new(
+                            lattice_ui::components::ToastLevel::Info,
+                            t!("Highlights"),
+                        )
+                        .key("latticehl-lines")
+                        .detail(t!("This highlight stays a \\colorbox, which never wraps, until the main document defines \\latticehl. Copy the lines that define it into that document's preamble."))
+                        .copy(highlights::breakable_lines().join("\n")),
                         cx,
                     );
                 }

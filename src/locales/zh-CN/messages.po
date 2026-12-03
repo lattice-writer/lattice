@@ -7804,6 +7804,7 @@ msgstr "高亮的文字"
 msgid "Highlighters"
 msgstr "荧光笔"
 
+#: src/canvas/source-selection-edits.ts
 #: src/editor/comments/editor-comments-panel.tsx
 msgid "Highlights"
 msgstr "高亮"
@@ -18360,6 +18361,10 @@ msgstr "无法更新这条引用"
 #: src/build/compile-explain.ts
 msgid "This row has more cells than the table has columns. Remove an &, or add a column to the table’s column spec."
 msgstr "这一行的单元格比表格的列多。删掉一个 &，或在表格的列格式里加一列。"
+
+#: src/canvas/source-selection-edits.ts
+msgid "This selection starts or ends inside a pair of braces. Select whole pairs to highlight it."
+msgstr "选区的开头或结尾落在一对花括号之内。请选中完整的花括号对再添加高亮。"
 
 #: src/editor/grammar-rule-text.ts
 msgid "This sentence does not start with a capital letter."

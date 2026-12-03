@@ -117,6 +117,25 @@ export function highlightAround(doc: Doc, from: number, to: number): LatexHighli
   return null;
 }
 
+/**
+ * Whether the selection `from`…`to` of `text` holds part of a pair of braces: a `{` without its `}`, or the other way
+ * round, outside comments (`crosses_braces` in the GPUI app's highlights.rs). Wrapped in a highlight it would leave
+ * the braces unbalanced, as a selection that starts on an older highlight's `{` and ends inside its text does.
+ */
+export function crossesBraces(text: string, from: number, to: number): boolean {
+  let slashes = 0;
+  while (from - slashes > 0 && text[from - 1 - slashes] === "\\") slashes += 1;
+  let depth = 0;
+  for (let at = from + (slashes % 2); at < to; at += 1) {
+    const char = text[at];
+    if (char === "\\") at += 1;
+    else if (char === "%") while (at + 1 < to && text[at + 1] !== "\n") at += 1;
+    else if (char === "{") depth += 1;
+    else if (char === "}" && depth-- === 0) return true;
+  }
+  return depth !== 0;
+}
+
 /** The command that opens a highlight of `color` (`#RRGGBB`, or a colour name). */
 export function highlightOpening(color: string): string {
   const hex = color.trim().match(/^#?([0-9a-f]{6})(?:[0-9a-f]{2})?$/i);
