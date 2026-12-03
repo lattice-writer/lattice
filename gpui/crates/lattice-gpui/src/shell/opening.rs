@@ -109,11 +109,26 @@ impl Shell {
             // a sync's own writes apart).
             crate::project::ProjectEvent::FilesChanged(paths) => {
                 let paths = paths.clone();
+                // TeXcount reads the manuscript from disk, so an outside edit
+                // of a source changes its count as a save here does. Typing
+                // is counted at its save, not here; an open editor's reload
+                // (`EditorPanelEvent::DiskEdit`) counts too, for the edits the
+                // watcher missed.
+                if paths
+                    .as_ref()
+                    .is_none_or(|paths| paths.iter().any(|path| path.ends_with(".tex")))
+                {
+                    this.refresh_words(cx);
+                }
                 this.agent_files_changed(paths.as_deref(), cx);
                 this.overleaf
                     .update(cx, |bridge, cx| bridge.files_changed(paths.as_deref(), cx));
             }
-            crate::project::ProjectEvent::ManifestChanged => this.agent_folder_changed(cx),
+            // A new main document is another manuscript to count.
+            crate::project::ProjectEvent::ManifestChanged => {
+                this.refresh_words(cx);
+                this.agent_folder_changed(cx);
+            }
             _ => {}
         }));
         self.overleaf

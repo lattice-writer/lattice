@@ -89,6 +89,47 @@ impl Run {
             single && bar.starts_with("Manuscript ") && bar.ends_with(" words"),
             json!({ "bar": bar }),
         );
+
+        // LEO-224: the same abstract written from outside Lattice and taken
+        // out again, with no save here: the open editor reloads each, and the
+        // count follows the disk.
+        std::fs::write(&main, &with_abstract)?;
+        let split = self
+            .wait_for(cx, Duration::from_secs(20), |shell, cx| {
+                shell
+                    .read(cx)
+                    .words()
+                    .read(cx)
+                    .count()
+                    .is_some_and(|count| count.abstract_words.is_some())
+            })
+            .await;
+        let bar = self.status_words(cx).await?;
+        steps.check(
+            "an abstract written into the open file from outside splits the status bar",
+            split && bar.starts_with("Body ") && bar.contains(" · Abstract "),
+            json!({ "bar": bar }),
+        );
+        let before = self.builds(cx);
+        std::fs::write(&main, &text)?;
+        let single = self
+            .wait_for(cx, Duration::from_secs(20), |shell, cx| {
+                editor.read(cx).text(cx) == text
+                    && shell
+                        .read(cx)
+                        .words()
+                        .read(cx)
+                        .count()
+                        .is_some_and(|count| count.abstract_words.is_none())
+            })
+            .await;
+        self.built_after(cx, before).await;
+        let bar = self.status_words(cx).await?;
+        steps.check(
+            "an abstract removed from the open file from outside leaves the one total",
+            single && bar.starts_with("Manuscript ") && bar.ends_with(" words"),
+            json!({ "bar": bar }),
+        );
         self.close_tab(cx, editor)?;
         Ok(())
     }

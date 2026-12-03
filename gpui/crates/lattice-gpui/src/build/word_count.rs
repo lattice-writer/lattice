@@ -4,7 +4,8 @@
 //! manuscript, else this file; its popover lays every count out by scope.
 //! The manuscript count is lattice-core's (`texcount::count_project`: TeXcount
 //! on the root document and what it includes, or an estimate without
-//! TeXcount), refreshed when the project opens and after each save; the file
+//! TeXcount), refreshed when the project opens, after each save and after
+//! each outside edit of a source (the watcher's report, an editor's reload); the file
 //! and selection counts follow the buffer.
 //!
 //! A manuscript with an abstract shows its body and abstract apart
