@@ -5,7 +5,8 @@
 //! The manuscript count is lattice-core's (`texcount::count_project`: TeXcount
 //! on the root document and what it includes, or an estimate without
 //! TeXcount), refreshed when the project opens, after each save and after
-//! each outside edit of a source (the watcher's report, an editor's reload); the file
+//! each outside edit of a source (the watcher's report, an editor's
+//! reload), the requests of one moment counted once; the file
 //! and selection counts follow the buffer.
 //!
 //! A manuscript with an abstract shows its body and abstract apart
@@ -13,7 +14,7 @@
 //! popover adds the split under the total. lattice-core makes both with the
 //! same counter, so they add up to the total. The Tauri app has no split.
 
-use std::{path::PathBuf, sync::LazyLock};
+use std::{path::PathBuf, sync::LazyLock, time::Duration};
 
 use gpui::{App, AppContext as _, Context, Entity, Global, Task};
 use lattice_core::texcount::{self, WordCount};
@@ -175,6 +176,10 @@ pub fn labels(
     }
 }
 
+/// Longer than the watcher's own pause (`fs_watch`, 300 ms), so a save and
+/// the watcher's report of it are one count.
+const COALESCE: Duration = Duration::from_millis(500);
+
 /// The open project's manuscript count. One per app: the status bars of
 /// every editor read it for the project they belong to.
 pub struct ManuscriptWords {
@@ -217,12 +222,15 @@ impl ManuscriptWords {
     /// the count of the project that closed. A count of the project open
     /// before never lands on this one.
     ///
+    /// One write reaches here up to three times (a save, the watcher's
+    /// report of it, an editor's reload), and each count runs TeXcount
+    /// twice, which a dropped task does not stop once started: the count
+    /// waits for the requests to pause (`COALESCE`), and the newest one
+    /// runs it.
+    ///
     /// The status bar's annotation and TODO counts are read again at the
     /// same moments (`status_counters`).
     pub fn refresh(&mut self, root: Option<PathBuf>, cx: &mut Context<Self>) {
-        if let Some(root) = root.clone() {
-            crate::status_counters::refresh(root, cx);
-        }
         self.generation += 1;
         let generation = self.generation;
         if self.root != root {
@@ -235,6 +243,10 @@ impl ManuscriptWords {
             return;
         };
         self._task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(COALESCE).await;
+            let read = root.clone();
+            this.update(cx, |_, cx| crate::status_counters::refresh(read, cx))
+                .ok();
             let counted = cx
                 .background_spawn(async move { texcount::count_project(&root).ok() })
                 .await;

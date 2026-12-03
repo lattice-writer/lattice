@@ -137,9 +137,9 @@ impl Shell {
     }
 
     /// An open editor took in an outside edit of `path`: the manuscript is
-    /// counted again, as the watcher may not have reported the edit (the
-    /// editor's 2.5 s disk check found it), and it builds with the other
-    /// outside writes, once they pause.
+    /// counted again, for an edit the watcher missed and the editor's 2.5 s
+    /// disk check found (a reported one folds into the watcher's count), and
+    /// it builds with the other outside writes, once they pause.
     pub(super) fn outside_edit(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.refresh_words(cx);
         let Some(project) = self.project.clone() else {

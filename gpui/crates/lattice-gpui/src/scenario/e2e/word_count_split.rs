@@ -93,6 +93,7 @@ impl Run {
         // LEO-224: the same abstract written from outside Lattice and taken
         // out again, with no save here: the open editor reloads each, and the
         // count follows the disk.
+        let before = self.builds(cx);
         std::fs::write(&main, &with_abstract)?;
         let split = self
             .wait_for(cx, Duration::from_secs(20), |shell, cx| {
@@ -104,6 +105,7 @@ impl Run {
                     .is_some_and(|count| count.abstract_words.is_some())
             })
             .await;
+        self.built_after(cx, before).await;
         let bar = self.status_words(cx).await?;
         steps.check(
             "an abstract written into the open file from outside splits the status bar",
