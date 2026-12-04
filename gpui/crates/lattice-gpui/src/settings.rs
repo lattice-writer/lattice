@@ -282,7 +282,7 @@ pub fn restore_editor_type(group: lattice_settings::EditorTypeGroup, cx: &mut Ap
     let title = match group {
         lattice_settings::EditorTypeGroup::Source => t!("Source editor restored to defaults"),
         lattice_settings::EditorTypeGroup::Prose => {
-            t!("Visual Markdown editor restored to defaults")
+            t!("Visual editor restored to defaults")
         }
     };
     let notice = Notice::new(lattice_ui::components::ToastLevel::Success, title)

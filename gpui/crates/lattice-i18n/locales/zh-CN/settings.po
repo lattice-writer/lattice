@@ -105,10 +105,13 @@ msgstr "在 Markdown 可视化编辑器中，输入的引号变为弯引号，--
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Typst support"
 msgstr "Typst 支持"
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Visual editor"
+msgstr "可视化编辑器"
 
 #: lattice-gpui/src/settings.rs
-msgid "Visual Markdown editor restored to defaults"
-msgstr "可视化 Markdown 编辑器已恢复默认设置"
+msgid "Visual editor restored to defaults"
+msgstr "可视化编辑器已恢复默认设置"
 
 #: lattice-gpui/src/settings/search.rs
 msgid "column measure wide narrow"
