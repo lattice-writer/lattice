@@ -109,7 +109,8 @@ import { SYNARA_POPUP_OPEN, LATTICE_OUTSIDE_POINTER_DOWN } from "../../../src/ag
 import type { AgentGitWorkspaceView } from "../../../src/agent/synara-runtime";
 import { isSynaraPermissionMode, persistSynaraThread, type AgentTurnReview } from "../../../src/app/app-synara-embed";
 import type { CanvasMode, EditorPosition, PaperSummary, ProjectSnapshot } from "../../../src/app-types";
-import type { ThemeAccent, ThemeTint, Translucency } from "../../../src/settings/theme-customization";
+import type { ThemeAccent, Translucency } from "../../../src/settings/theme-customization";
+import { useRootTheme } from "./root-theme";
 
 type Locale = "en" | "zh-CN";
 type Surface = "agent" | "git" | "settings";
@@ -203,21 +204,6 @@ function relayCombos(relay: readonly string[], primaryIsMeta: boolean): Required
       alt: has("alt"),
     }];
   });
-}
-
-/** The root element's theme attributes, which the bridge keeps as the host's. */
-function rootTheme() {
-  const dataset = document.documentElement.dataset;
-  return {
-    theme: dataset.theme === "dark" ? "dark" as const : "light" as const,
-    tint: (dataset.tint ?? "graphite") as ThemeTint,
-  };
-}
-
-function useRootTheme() {
-  const [theme, setTheme] = useState(rootTheme);
-  useEffect(() => host().on("host:theme", () => setTheme(rootTheme())), []);
-  return theme;
 }
 
 const noop = () => undefined;
