@@ -109,8 +109,8 @@
    it to solid (drawn-caret.ts), so it stays solid while the writer types,
    and typing moves it at once. */
 [data-smooth-caret] .lx-md-editor .lx-md-caret {
-  transition: transform var(--duration-fast) var(--ease-fast);
-  animation: lx-md-caret-breathe var(--duration-linger) ease-in-out infinite;
+  transition: transform var(--motion-fast);
+  animation: lx-md-caret-breathe 1.6s ease-in-out infinite;
 }
 [data-smooth-caret] .lx-md-editor .lx-md-caret[data-typed] { transition: none; }
 @keyframes lx-md-caret-breathe {
