@@ -12,7 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from "react";
 import { useLingui } from "@lingui/react/macro";
-import { Extension, type AnyExtension, type EditorOptions } from "@tiptap/core";
+import { Extension, type EditorOptions } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
@@ -28,22 +28,22 @@ import { DocumentHeadingRail } from "../document-heading-rail";
 import type { VisualMarkdownEditorProps, VisualRevealTarget } from "../visual-editor-props";
 import { resolveCommentAnchor } from "../../comments/editor-comment-data";
 import { focusWhenShown } from "../../focus-when-shown";
-import { blockAnchors } from "./block-anchors";
-import { blockWindow, revealPosition, scrollToTarget } from "./block-window";
-import { HeadingAnchors, REFRESH_ANCHORS, plannedHeadings } from "./heading-anchors";
+import { revealPosition, scrollToTarget } from "./block-window";
+import { REFRESH_ANCHORS, plannedHeadings } from "./heading-anchors";
 import { NO_HEADINGS, railHeadings, sameHeadings } from "./rail-headings";
 import { PassiveView, passiveFor, revealPassiveLine } from "./passive-view";
 import type { ImeGuard } from "./engine-keymap";
-import { MathMacrosContext, engineNodeViews } from "./engine-node-views";
-import { engineSchemaExtensions, type RawBlockKind } from "./engine-schema";
+import { MathMacrosContext } from "./engine-node-views";
+import type { RawBlockKind } from "./engine-schema";
+import { editorExtensions, readingExtensions } from "./editor-extensions";
 import { adoptNodes, openMarkdown, serializeMarkdown, type MarkdownBaseline } from "./markdown-document";
 import { openOptions } from "./open-options";
 import { initialDocument, rebindBaseline } from "./initial-document";
 import { SourceMap } from "./source-map";
-import { SourceOverlays, buildOverlays, setOverlays } from "./source-overlays";
-import { REVEAL_FLASH_MS, RevealFlash, setRevealFlash } from "./reveal-flash";
+import { buildOverlays, setOverlays } from "./source-overlays";
+import { REVEAL_FLASH_MS, setRevealFlash } from "./reveal-flash";
 import { TableControls } from "./views/table-controls";
-import { EngineChrome, EngineFindBar, chromeExtensions, createChrome, type Chrome } from "./chrome/engine-chrome";
+import { EngineChrome, EngineFindBar, createChrome } from "./chrome/engine-chrome";
 import { watchPointerHold, type PointerHold } from "../../../lib/pointer-hold";
 import "./lattice-visual-editor.css";
 import "./lattice-visual-blocks.css";
@@ -522,25 +522,6 @@ function surfaceProps(label: string): EditorOptions["editorProps"] {
   };
 }
 
-/** What any view of a document needs: the engine's schema and its block views. */
-function readingExtensions(labels: Partial<Record<RawBlockKind, string>>, ime: ImeGuard): AnyExtension[] {
-  const views = engineNodeViews({ ime });
-  const viewNames = new Set(views.map((view) => view.name));
-  return [...engineSchemaExtensions({ rawBlockLabels: labels }).filter((extension) => !viewNames.has(extension.name)), ...views];
-}
-
-/** The complete editor: a long document is drawn only near the viewport (R-PERF-3). */
-function editorExtensions(labels: Partial<Record<RawBlockKind, string>>, ime: ImeGuard, chrome: Chrome): AnyExtension[] {
-  return blockWindow([
-    ...readingExtensions(labels, ime),
-    ...chromeExtensions(chrome),
-    SourceOverlays,
-    RevealFlash,
-    HeadingAnchors.configure({ paper: () => Boolean(chrome.host.props().optimizeForReading) }),
-    HostHistory,
-  ], { anchors: blockAnchors });
-}
-
 /**
  * The editor once its ProseMirror view is mounted, else null. Tiptap creates
  * the editor before `EditorContent` mounts the view, and every view access
@@ -613,7 +594,7 @@ export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): J
   });
   const [chrome] = useState(() => createChrome(props));
   // Extensions are read once, when the editor is created; labels are fixed then.
-  const [extensions] = useState(() => editorExtensions(labels, ime, chrome));
+  const [extensions] = useState(() => editorExtensions(labels, ime, chrome, HostHistory));
   const [reading] = useState(() => () => readingExtensions(labels, ime));
 
   // A large read-only document opens passive until the reader asks for the complete editor (R-PERF-1–3).
