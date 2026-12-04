@@ -267,7 +267,7 @@ impl SynaraSurface {
             body.push_str(&t!("The Agent says: {reason}", reason = question.reason));
         }
         body.push_str("\n\n");
-        body.push_str(&t!("The Agent will only read this folder. You can remove it later in Settings › Agent › Display."));
+        body.push_str(t!("The Agent will only read this folder. You can remove it later in Settings › Agent › Display."));
         let this = cx.entity().downgrade();
         let (once, always, denied) = (this.clone(), this.clone(), this);
         let dialog =
