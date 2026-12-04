@@ -126,6 +126,8 @@ export interface AgentHostContextSnapshot {
     /** The paper's own pages, when its bundle keeps them (a Zotero attachment). */
     pdfPath?: string;
   };
+  /** Folders outside the project the writer lets the Agent read (the native app's grants). */
+  readableFolders?: string[];
 }
 
 function boundedSelection(value: string, length?: number | null): SelectionContext {
@@ -160,6 +162,8 @@ export function buildAgentHostContext(input: {
   selectionImage?: (AgentHostSelectionImage & { source: AgentHostSurface }) | null;
   presentation?: AgentPresentationContext | null;
   activeSurface: AgentHostSurface;
+  /** Folders outside the project the writer lets the Agent read; left out when there are none. */
+  readableFolders?: readonly string[];
   now?: () => Date;
 }): AgentHostContextSnapshot {
   const bounded = boundedSelection(input.selection, input.selectionLength);
@@ -178,6 +182,7 @@ export function buildAgentHostContext(input: {
     workspaceRoot: input.workspaceRoot,
     presentationAuthoring: PRESENTATION_AUTHORING_CONTEXT,
     overleafSync: OVERLEAF_SYNC_CONTEXT,
+    ...(input.readableFolders?.length ? { readableFolders: [...input.readableFolders] } : {}),
   } as const;
   if (input.activePaper) {
     const { title, arxivId, citationKey, hasLocalPdf } = input.activePaper;

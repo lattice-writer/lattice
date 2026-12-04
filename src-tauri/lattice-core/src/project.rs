@@ -29,6 +29,7 @@
 //! `crate::project_fs::ProjectDir`, an undo record, a search-index refresh).
 
 mod agent_folder;
+mod agent_read_folders;
 mod annotations;
 mod archive;
 mod assets;
@@ -69,6 +70,9 @@ mod write;
 pub use agent_folder::{
     agent_folder, may_widen_to, projects_inside, set_agent_folder,
     MAX_LEVELS as AGENT_FOLDER_MAX_LEVELS,
+};
+pub use agent_read_folders::{
+    grant_read_folder, read_folders, read_target, revoke_read_folder, ReadTarget, MAX_READ_FOLDERS,
 };
 pub(crate) use annotations::retain_open_annotation_saves;
 pub use annotations::{

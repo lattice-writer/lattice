@@ -1,4 +1,8 @@
 #: lattice-gpui/src/settings/agent_display_pane.rs
+msgid "Add Folder…"
+msgstr "添加文件夹…"
+
+#: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Agent font size"
 msgstr "AI 助手字号"
 
@@ -34,6 +38,10 @@ msgstr "显示"
 msgid "Download again"
 msgstr "重新下载"
 
+#: lattice-gpui/src/settings/agent_display_pane.rs
+msgid "Folders the Agent can read"
+msgstr "AI 助手可读取的文件夹"
+
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Full width"
 msgstr "全宽"
@@ -41,6 +49,10 @@ msgstr "全宽"
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Installed ({size} MB). Typst documents compile in Lattice."
 msgstr "已安装（{size} MB）。Typst 文档可在 Lattice 中编译。"
+
+#: lattice-gpui/src/settings/agent_display_pane.rs
+msgid "Let the Agent Read"
+msgstr "允许 AI 助手读取"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Line width"
@@ -57,6 +69,10 @@ msgstr "未安装。首次编译 Typst 时会询问是否下载。"
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Open tabs"
 msgstr "打开的标签页"
+
+#: lattice-gpui/src/settings/agent_display_pane.rs
+msgid "Outside this project"
+msgstr "项目以外"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Past the limit the least recently used tab closes. A pinned tab, one with unsaved changes and the tab in front never do."
@@ -91,6 +107,10 @@ msgid "The Agent reads and edits files in this project’s folder."
 msgstr "AI 助手读取和编辑此项目文件夹中的文件。"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
+msgid "The Agent reads these folders outside the project without asking, and doesn’t change them unless you ask it to. When it needs another folder, it asks you first. This guides the Agent; it isn’t a sandbox."
+msgstr "AI 助手无需询问即可读取项目以外的这些文件夹；除非你要求，否则不会修改它们。需要其他文件夹时，它会先问你。这只是对 AI 助手的引导，并不是沙盒。"
+
+#: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "The Agent’s conversation and composer, in the panel and in its own window. The editors keep their own size."
 msgstr "AI 助手面板及其独立窗口中的对话和输入框。编辑器保持各自的字号。"
 
@@ -113,6 +133,10 @@ msgstr "可视化 Markdown 编辑器已恢复默认设置"
 #: lattice-gpui/src/settings/search.rs
 msgid "column measure wide narrow"
 msgstr "栏宽 行长 宽 窄"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "read outside project zotero allow permission access grant"
+msgstr "读取 项目外 zotero 允许 权限 访问 授权"
 
 #: lattice-gpui/src/settings/search.rs
 msgid "tabs"

@@ -258,6 +258,17 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             Entry::row(AgentDisplay, display, "agent-folder", t!("Agent’s folder"))
                 .terms(t!("working folder parent study analysis scripts access")),
         );
+        out.push(
+            Entry::row(
+                AgentDisplay,
+                display,
+                "agent-read-folders",
+                t!("Folders the Agent can read"),
+            )
+            .terms(t!(
+                "read outside project zotero allow permission access grant"
+            )),
+        );
     }
     out.extend([
         Entry::page(Mcp, t!("MCP"), agent),

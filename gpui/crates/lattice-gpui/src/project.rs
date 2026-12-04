@@ -38,6 +38,8 @@ pub enum ProjectEvent {
     ManifestChanged,
     /// What Git says of the files changed.
     GitChanged,
+    /// The folders outside the project the Agent may read changed.
+    ReadFoldersChanged,
 }
 
 pub struct Project {
@@ -65,6 +67,9 @@ pub struct Project {
     index: Entity<ProjectIndex>,
     /// The project's TexLab, for the editors' diagnostics.
     texlab: Entity<TexlabService>,
+    /// The folders outside the project the writer lets the Agent read
+    /// (`lattice_core::project::read_folders`), as last read.
+    read_folders: Vec<PathBuf>,
     _watcher: Option<ProjectWatcher>,
     _watch_task: Option<Task<()>>,
     _scan: Option<Task<()>>,
@@ -142,6 +147,7 @@ impl Project {
             active_build: ActiveBuild::default(),
             input_revision: 0,
             compiled: None,
+            read_folders: Vec::new(),
             _watcher: watcher,
             _watch_task: Some(watch_task),
             _scan: None,
@@ -152,6 +158,7 @@ impl Project {
         if project.show_hidden {
             project.rescan(cx);
         }
+        project.reload_read_folders(cx);
         project
     }
 
@@ -197,6 +204,64 @@ impl Project {
                     error,
                     cx,
                 ),
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The folders outside the project the writer lets the Agent read.
+    pub fn read_folders(&self) -> &[PathBuf] {
+        &self.read_folders
+    }
+
+    /// Read the Agent's folders again: a grant from the Agent's question
+    /// (`agent/surface/read_folders.rs`) was written beside this.
+    pub fn reload_read_folders(&mut self, cx: &mut Context<Self>) {
+        let root = self.root.clone();
+        let read = cx.background_spawn(async move { project::read_folders(&root) });
+        self.apply_read_folders(async move { Ok(read.await) }, None, cx);
+    }
+
+    /// Let the Agent read `folder` (Settings › Agent › Add Folder…).
+    pub fn grant_read_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        let root = self.root.clone();
+        let written =
+            cx.background_spawn(async move { project::grant_read_folder(&root, &folder) });
+        let failed = lattice_i18n::t!("Could not let the Agent read that folder");
+        self.apply_read_folders(written, Some(failed.into()), cx);
+    }
+
+    /// Stop letting the Agent read `folder` (Settings › Agent).
+    pub fn revoke_read_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        let root = self.root.clone();
+        let written =
+            cx.background_spawn(async move { project::revoke_read_folder(&root, &folder) });
+        let failed = lattice_i18n::t!("Could not remove the folder");
+        self.apply_read_folders(written, Some(failed.into()), cx);
+    }
+
+    fn apply_read_folders(
+        &mut self,
+        folders: impl std::future::Future<Output = Result<Vec<PathBuf>, String>> + 'static,
+        failed: Option<gpui::SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn(async move |this, cx| {
+            let folders = folders.await;
+            this.update(cx, |this, cx| match folders {
+                Ok(folders) => {
+                    if this.read_folders != folders {
+                        this.read_folders = folders;
+                        cx.emit(ProjectEvent::ReadFoldersChanged);
+                        cx.notify();
+                    }
+                }
+                Err(error) => {
+                    if let Some(title) = failed {
+                        crate::notices::error(title, error, cx);
+                    }
+                }
             })
             .ok();
         })

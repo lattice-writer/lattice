@@ -102,6 +102,7 @@ impl Shell {
         }
         self.push_git_state(cx);
         self.push_agent_workspace(cx);
+        self.push_agent_read_folders(cx);
         self.push_agent_checkpoints(cx);
         if let Some(root) = root {
             let looked_up = root.clone();
@@ -145,6 +146,17 @@ impl Shell {
         surface.update(cx, |surface, cx| surface.set_project(root, agent_root, cx));
         self.push_agent_workspace(cx);
         self.push_agent_checkpoints(cx);
+    }
+
+    /// Tell the Agent's page which folders outside the project it may read.
+    pub(crate) fn push_agent_read_folders(&mut self, cx: &mut Context<Self>) {
+        let folders = self
+            .project
+            .as_ref()
+            .map(|project| project.read(cx).read_folders().to_vec())
+            .unwrap_or_default();
+        self.agent_surface(cx)
+            .update(cx, |surface, cx| surface.set_read_folders(&folders, cx));
     }
 
     /// The project's files changed on disk: the Agent's paper library reads
@@ -275,6 +287,11 @@ impl Shell {
             SurfaceEvent::History(snapshot) => self.agent_history(snapshot.clone(), window, cx),
             SurfaceEvent::Turn(presence) => self.agent_turn(presence.clone(), cx),
             SurfaceEvent::TurnStarted => self.agent_turn_started(cx),
+            SurfaceEvent::ReadFoldersChanged => {
+                if let Some(project) = self.project.clone() {
+                    project.update(cx, |project, cx| project.reload_read_folders(cx));
+                }
+            }
         }
     }
 }

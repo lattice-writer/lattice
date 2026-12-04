@@ -56,6 +56,21 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The Agent can't be given the home folder or a folder above it.", &[]),
     },
     Entry {
+        file: "project/agent_read_folders.rs",
+        literal: "That file or folder isn't there.",
+        text: Text::Message("That file or folder isn't there.", &[]),
+    },
+    Entry {
+        file: "project/agent_read_folders.rs",
+        literal: "The Agent can't be given a hidden folder of the home folder, the keychains or Lattice's own files.",
+        text: Text::Message("The Agent can't be given a hidden folder of the home folder, the keychains or Lattice's own files.", &[]),
+    },
+    Entry {
+        file: "project/agent_read_folders.rs",
+        literal: "A project can let the Agent read at most 64 folders. Remove one first.",
+        text: Text::Message("A project can let the Agent read at most 64 folders. Remove one first.", &[]),
+    },
+    Entry {
         file: "project/paths.rs",
         literal: "History records cannot edit themselves.",
         text: Text::Message("History records cannot edit themselves.", &[]),

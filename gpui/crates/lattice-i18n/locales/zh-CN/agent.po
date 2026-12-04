@@ -1,6 +1,22 @@
+#: lattice-gpui/src/agent/surface/read_folders.rs
+msgid "Allow Once"
+msgstr "允许一次"
+
+#: lattice-gpui/src/agent/surface/read_folders.rs
+msgid "Allow the Agent to read “{name}”?"
+msgstr "允许 AI 助手读取“{name}”吗？"
+
+#: lattice-gpui/src/agent/surface/read_folders.rs
+msgid "Always Allow for This Project"
+msgstr "在此项目中始终允许"
+
 #: lattice-gpui/src/agent.rs
 msgid "Could not open the Agent in a new window"
 msgstr "无法在新窗口中打开 AI 助手"
+
+#: lattice-gpui/src/agent/surface/read_folders.rs
+msgid "Don’t Allow"
+msgstr "不允许"
 
 #: lattice-gpui/src/shell/palette_commands.rs
 msgid "Open the Agent in a separate window"
@@ -17,3 +33,11 @@ msgstr "AI 助手无法启动"
 #: lattice-gpui/src/agent.rs
 msgid "The Agent is in a separate window"
 msgstr "AI 助手在单独的窗口中"
+
+#: lattice-gpui/src/agent/surface/read_folders.rs
+msgid "The Agent says: {reason}"
+msgstr "AI 助手的说明：{reason}"
+
+#: lattice-gpui/src/agent/surface/read_folders.rs
+msgid "The Agent will only read this folder. You can remove it later in Settings › Agent › Display."
+msgstr "AI 助手只会读取这个文件夹，不会修改。之后可以在“设置 › AI 助手 › 显示”中移除。"

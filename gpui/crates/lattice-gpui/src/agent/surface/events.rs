@@ -49,6 +49,9 @@ pub enum SurfaceEvent {
     Turn(Option<Value>),
     /// A turn started: the writer asked the Agent something.
     TurnStarted,
+    /// The writer let the Agent read another folder outside the project
+    /// (\`read_folders.rs\`): the project reads its list again.
+    ReadFoldersChanged,
 }
 
 /// A turn's checkpoint diff, reviewable after the working tree moved on.

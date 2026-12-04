@@ -46,6 +46,8 @@
  *   agent:frame-message { … }                a message for the Agent's frame, as the Tauri
  *                                            host posts it (a checkpoint's Undo, a build's result)
  *   agent:overleaf    { linked, docPaths }   the project's Overleaf link (`library.ts`)
+ *   agent:read-folders { folders }           the folders outside the project the writer lets
+ *                                            the Agent read (`readableFolders` in its context)
  * Page to host (requests):
  *   agent:document-tool, agent:create-document   the Agent's work on the window's documents (`documents.ts`)
  * Page to host:
@@ -111,6 +113,7 @@ import { isSynaraPermissionMode, persistSynaraThread, type AgentTurnReview } fro
 import type { CanvasMode, EditorPosition, PaperSummary, ProjectSnapshot } from "../../../src/app-types";
 import type { ThemeAccent, Translucency } from "../../../src/settings/theme-customization";
 import { useRootTheme } from "./root-theme";
+import { readFoldersOf } from "./read-folders";
 
 type Locale = "en" | "zh-CN";
 type Surface = "agent" | "git" | "settings";
@@ -211,9 +214,10 @@ const noop = () => undefined;
 /** Open Slide's last request for the composer, numbered so a repeat is a new one. */
 type DeckRequest = { request: OpenSlideAgentRequest; nonce: number };
 
-function Agent({ opened, workspace, visible, appearance, git, overleaf, deckRequest, takeDeckRequest }: {
+function Agent({ opened, workspace, readFolders, visible, appearance, git, overleaf, deckRequest, takeDeckRequest }: {
   opened: AgentOpen;
   workspace: Workspace;
+  readFolders: readonly string[];
   visible: boolean;
   appearance: Appearance;
   git: GitState;
@@ -326,7 +330,8 @@ function Agent({ opened, workspace, visible, appearance, git, overleaf, deckRequ
     selectionPdfDocument: workspace.selectionPdfDocument,
     selectionImage: null,
     activeSurface: workspace.activeSurface,
-  }), [opened.projectRoot, workspace]);
+    readableFolders: readFolders,
+  }), [opened.projectRoot, readFolders, workspace]);
   const paperLibrary = useAgentPaperLibrary(opened.projectRoot);
   useEffect(() => {
     Object.assign(latest.current, { hostContext, paperLibrary });
@@ -525,6 +530,7 @@ function AgentIsland() {
   const [git, setGit] = useState<GitState>({ view: "changes", turnReview: null, remoteUrl: null });
   const [settings, setSettings] = useState<SettingsLayout>({ compact: false, section: "providers", label: null, target: null });
   const [overleaf, setOverleaf] = useState<OverleafState>(NOT_LINKED);
+  const [readFolders, setReadFolders] = useState<readonly string[]>([]);
   const [deckRequest, setDeckRequest] = useState<DeckRequest | null>(null);
   const takeDeckRequest = useCallback((nonce: number) => {
     setDeckRequest((current) => (current?.nonce === nonce ? null : current));
@@ -540,6 +546,7 @@ function AgentIsland() {
         if (open.thread) persistSynaraThread((open.surface === "agent" ? open.agentRoot : null) ?? open.projectRoot, open.thread);
         setOpened(open);
         setOverleaf(NOT_LINKED);
+        setReadFolders([]);
         setVisible(open.visible);
         setAppearance(open.appearance);
         if (open.git) setGit(open.git);
@@ -560,6 +567,7 @@ function AgentIsland() {
       }),
       bridge.on("agent:visible", (payload) => setVisible(Boolean((payload as { visible?: unknown } | null)?.visible))),
       bridge.on("agent:overleaf", (payload) => setOverleaf(overleafState(payload))),
+      bridge.on("agent:read-folders", (payload) => setReadFolders(readFoldersOf(payload))),
       bridge.on("agent:workspace", (payload) => setWorkspace({ ...EMPTY_WORKSPACE, ...(payload as Partial<Workspace>) })),
       bridge.on("agent:appearance", (payload) => setAppearance(payload as Appearance)),
       bridge.on("agent:git", (payload) => setGit((current) => ({ ...current, ...(payload as Partial<GitState>) }))),
@@ -607,7 +615,7 @@ function AgentIsland() {
       />
     );
   }
-  return <Agent key={`${opened.surface}\n${opened.projectRoot}`} opened={opened} workspace={workspace} visible={visible} appearance={appearance} git={git} overleaf={overleaf} deckRequest={deckRequest} takeDeckRequest={takeDeckRequest} />;
+  return <Agent key={`${opened.surface}\n${opened.projectRoot}`} opened={opened} workspace={workspace} readFolders={readFolders} visible={visible} appearance={appearance} git={git} overleaf={overleaf} deckRequest={deckRequest} takeDeckRequest={takeDeckRequest} />;
 }
 
 mount(() => <AgentIsland />, {

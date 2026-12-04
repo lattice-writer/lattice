@@ -22,6 +22,7 @@ import {
   executeAgentProjectDocumentToolRequest, parseAgentProjectDocumentToolRequest, rejectAgentProjectDocumentToolRequest, type AgentProjectDocumentToolRequest,
 } from "../agent/agent-project-document-tools";
 import { executeAgentFigureToolRequest, parseAgentFigureToolRequest } from "../agent/agent-figure-tools";
+import { executeAgentFolderAccessToolRequest, parseAgentFolderAccessToolRequest } from "../agent/agent-folder-access-tools";
 import { executeAgentPresentationToolRequest, parseAgentPresentationToolRequest } from "../agent/agent-presentation-tools";
 import { executeAgentSpreadsheetToolRequest, parseAgentSpreadsheetToolRequest } from "../agent/agent-spreadsheet-tools";
 import {
@@ -123,6 +124,10 @@ const TOOL_ROUTES: Array<(
   (data, _bridge, projectRoot) => {
     const request = parseAgentFigureToolRequest(data);
     return request && executeAgentFigureToolRequest(request, projectRoot);
+  },
+  (data, _bridge, projectRoot) => {
+    const request = parseAgentFolderAccessToolRequest(data);
+    return request && executeAgentFolderAccessToolRequest(request, projectRoot);
   },
 ];
 

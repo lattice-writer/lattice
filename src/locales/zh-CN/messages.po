@@ -1628,6 +1628,10 @@ msgid "A preamble command inside the document"
 msgstr "导言区命令写在了正文里"
 
 #: src/platform/host-errors-project.ts
+msgid "A project can let the Agent read at most 64 folders. Remove one first."
+msgstr "一个项目最多可让 AI 助手读取 64 个文件夹。请先移除一个。"
+
+#: src/platform/host-errors-project.ts
 msgid "A project ignores at most 1000 rules and 1000 sentences."
 msgstr "一个项目最多忽略 1000 条规则和 1000 个句子"
 
@@ -16591,6 +16595,10 @@ msgid "That file is outside this project, so the tab closed."
 msgstr "该文件不在这个项目里，所以标签页已关闭。"
 
 #: src/platform/host-errors-project.ts
+msgid "That file or folder isn't there."
+msgstr "该文件或文件夹不存在。"
+
+#: src/platform/host-errors-project.ts
 msgid "That file or folder no longer exists."
 msgstr "该文件或文件夹已不存在"
 
@@ -16682,6 +16690,10 @@ msgstr "AI 助手问：{0}"
 #: src/platform/host-errors-project.ts
 msgid "The Agent can only be given a folder at least three levels deep."
 msgstr "只能把至少三层深的文件夹交给 AI 助手。"
+
+#: src/platform/host-errors-project.ts
+msgid "The Agent can't be given a hidden folder of the home folder, the keychains or Lattice's own files."
+msgstr "不能把主目录下的隐藏文件夹、钥匙串或 Lattice 自身的文件交给 AI 助手。"
 
 #: src/platform/host-errors-project.ts
 msgid "The Agent can't be given the home folder or a folder above it."

@@ -37,6 +37,19 @@ const baseInput: Parameters<typeof buildAgentHostContext>[0] = {
 };
 
 describe("agent host context", () => {
+  it("names the folders outside the project the Agent may read, and leaves the field out when there are none", () => {
+    const folders = ["/Users/ada/Zotero/storage/XZNA6DVR", "/Users/ada/StyleSSP"];
+    expect(buildAgentHostContext({ ...baseInput, readableFolders: folders }).readableFolders).toEqual(folders);
+    const paper = buildAgentHostContext({
+      ...baseInput,
+      readableFolders: folders,
+      activePaper: { title: "T", arxivId: "2401.00001", hasLocalPdf: false } as never,
+    });
+    expect(paper.readableFolders).toEqual(folders);
+    expect(buildAgentHostContext({ ...baseInput, readableFolders: [] })).not.toHaveProperty("readableFolders");
+    expect(buildAgentHostContext(baseInput)).not.toHaveProperty("readableFolders");
+  });
+
   it("shares bounded editor and PDF location metadata", () => {
     expect(buildAgentHostContext({
       ...baseInput,

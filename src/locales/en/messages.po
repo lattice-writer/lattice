@@ -1628,6 +1628,10 @@ msgid "A preamble command inside the document"
 msgstr "A preamble command inside the document"
 
 #: src/platform/host-errors-project.ts
+msgid "A project can let the Agent read at most 64 folders. Remove one first."
+msgstr "A project can let the Agent read at most 64 folders. Remove one first."
+
+#: src/platform/host-errors-project.ts
 msgid "A project ignores at most 1000 rules and 1000 sentences."
 msgstr "A project ignores at most 1000 rules and 1000 sentences."
 
@@ -16591,6 +16595,10 @@ msgid "That file is outside this project, so the tab closed."
 msgstr "That file is outside this project, so the tab closed."
 
 #: src/platform/host-errors-project.ts
+msgid "That file or folder isn't there."
+msgstr "That file or folder isn't there."
+
+#: src/platform/host-errors-project.ts
 msgid "That file or folder no longer exists."
 msgstr "That file or folder no longer exists."
 
@@ -16682,6 +16690,10 @@ msgstr "The agent asks: {0}"
 #: src/platform/host-errors-project.ts
 msgid "The Agent can only be given a folder at least three levels deep."
 msgstr "The Agent can only be given a folder at least three levels deep."
+
+#: src/platform/host-errors-project.ts
+msgid "The Agent can't be given a hidden folder of the home folder, the keychains or Lattice's own files."
+msgstr "The Agent can't be given a hidden folder of the home folder, the keychains or Lattice's own files."
 
 #: src/platform/host-errors-project.ts
 msgid "The Agent can't be given the home folder or a folder above it."

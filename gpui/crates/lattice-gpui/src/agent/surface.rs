@@ -55,6 +55,7 @@ mod events;
 mod invoke;
 mod notices;
 pub mod permission;
+mod read_folders;
 mod skeleton;
 
 use events::surface_event;
@@ -135,6 +136,8 @@ pub struct SynaraSurface {
     deck: Option<crate::structured::DeckSession>,
     /// What the page was last told of the project's Overleaf link.
     overleaf: Value,
+    /// The folders outside the project the Agent may read (`read_folders.rs`).
+    read_folders: read_folders::ReadFolders,
     /// The last paths reported as Lattice's own writes, for a scenario,
     /// and how many were ever reported.
     host_writes: std::collections::VecDeque<String>,
@@ -241,6 +244,7 @@ impl SynaraSurface {
             settings_section: ("providers", String::new()),
             deck: None,
             overleaf: Value::Null,
+            read_folders: Default::default(),
             host_writes: std::collections::VecDeque::new(),
             host_writes_reported: 0,
             permission: None,
@@ -344,6 +348,7 @@ impl SynaraSurface {
         // (the page keys its host by the project).
         self.workspace = Value::Null;
         self.overleaf = Value::Null;
+        self.forget_folder_questions();
         self.permission = None;
         self.deck = None;
         if self.kind == SurfaceKind::Agent {
@@ -530,6 +535,9 @@ impl SynaraSurface {
         }
         if !self.overleaf.is_null() {
             self.post("agent:overleaf", self.overleaf.clone(), cx);
+        }
+        if !self.read_folders.told.is_null() {
+            self.post("agent:read-folders", self.read_folders.told.clone(), cx);
         }
     }
 

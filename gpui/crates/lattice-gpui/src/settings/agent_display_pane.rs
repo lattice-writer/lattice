@@ -3,13 +3,15 @@
 //! draws at it as a page zoom (`agent/surface.rs`'s `font_zoom`), in the
 //! docked panel and in its own window alike, so the conversation, the
 //! composer and code blocks grow together and keep their proportions. With
-//! a project open, This project's Agent folder follows (lattice#1293).
+//! a project open, This project's Agent folder follows (lattice#1293), and
+//! the folders outside the project the Agent may read (lattice-core's
+//! \`agent_read_folders.rs\`), each removable.
 
 use std::path::Path;
 
 use gpui::{AnyElement, Context, ElementId, Entity};
 use lattice_i18n::t;
-use lattice_ui::components::Slider;
+use lattice_ui::components::{Button, Slider};
 
 use super::{
     controls::{self, PageWidth, Row, Wrap},
@@ -44,6 +46,7 @@ pub fn render(
     let mut groups = vec![controls::first_group(None, rows, cx)];
     if let Some(project) = dialog.project.clone() {
         groups.push(agent_folder(dialog, &project, width, cx));
+        groups.push(read_folders(dialog, &project, width, cx));
     }
     controls::page(t!("Display"), width, groups, cx)
 }
@@ -116,4 +119,71 @@ fn agent_folder(
         cx,
     )];
     controls::group(Some(t!("This project").into()), rows, cx)
+}
+
+/// The folders outside the project the Agent may read: Add Folder… and,
+/// beside each, Remove. The Agent's own question adds to the same list.
+fn read_folders(
+    dialog: &mut SettingsDialog,
+    project: &Entity<Project>,
+    width: PageWidth,
+    cx: &mut Context<SettingsDialog>,
+) -> AnyElement {
+    let folders = project.read(cx).read_folders().to_vec();
+    let adding = project.clone();
+    let add = Button::new("agent-read-folder-add", t!("Add Folder…"))
+        .compact()
+        .on_click(move |_, _, cx| {
+            let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+                files: false,
+                directories: true,
+                multiple: false,
+                prompt: Some(t!("Let the Agent Read").into()),
+            });
+            let project = adding.clone();
+            cx.spawn(async move |cx| {
+                let Ok(Ok(Some(paths))) = picked.await else {
+                    return;
+                };
+                if let Some(folder) = paths.into_iter().next() {
+                    project
+                        .update(cx, |project, cx| project.grant_read_folder(folder, cx))
+                        .ok();
+                }
+            })
+            .detach();
+        });
+    let mut rows = vec![row(
+        dialog,
+        Row::new("agent-read-folders", t!("Folders the Agent can read"))
+            .description(
+                t!("The Agent reads these folders outside the project without asking, and doesn’t change them unless you ask it to. When it needs another folder, it asks you first. This guides the Agent; it isn’t a sandbox."),
+                cx,
+            )
+            .control(add),
+        width,
+        cx,
+    )];
+    for folder in folders {
+        let name = folder.file_name().map_or_else(
+            || folder.display().to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        );
+        let path = folder.display().to_string();
+        let id = controls::row_id("agent-read-folder", &path);
+        let removing = project.clone();
+        let remove = Button::new(ElementId::Name(format!("{id}-remove").into()), t!("Remove"))
+            .compact()
+            .on_click(move |_, _, cx| {
+                let folder = folder.clone();
+                removing.update(cx, |project, cx| project.revoke_read_folder(folder, cx));
+            });
+        rows.push(row(
+            dialog,
+            Row::new(id, name).description(path, cx).control(remove),
+            width,
+            cx,
+        ));
+    }
+    controls::group(Some(t!("Outside this project").into()), rows, cx)
 }

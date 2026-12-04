@@ -127,6 +127,7 @@ impl Shell {
                     .update(cx, |bridge, cx| bridge.files_changed(paths.as_deref(), cx));
             }
             crate::project::ProjectEvent::ManifestChanged => this.agent_folder_changed(cx),
+            crate::project::ProjectEvent::ReadFoldersChanged => this.push_agent_read_folders(cx),
             _ => {}
         }));
         self.overleaf

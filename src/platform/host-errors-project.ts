@@ -52,6 +52,11 @@ export const PROJECT_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["project/agent_folder.rs", "The Agent's folder must be a folder above the project.", () => t`The Agent's folder must be a folder above the project.`],
   ["project/agent_folder.rs", "The Agent can only be given a folder at least three levels deep.", () => t`The Agent can only be given a folder at least three levels deep.`],
   ["project/agent_folder.rs", "The Agent can't be given the home folder or a folder above it.", () => t`The Agent can't be given the home folder or a folder above it.`],
+  // The folders outside a project the Agent may read (project/agent_read_folders.rs);
+  // its other refusals are agent_folder.rs's words, translated above.
+  ["project/agent_read_folders.rs", "That file or folder isn't there.", () => t`That file or folder isn't there.`],
+  ["project/agent_read_folders.rs", "The Agent can't be given a hidden folder of the home folder, the keychains or Lattice's own files.", () => t`The Agent can't be given a hidden folder of the home folder, the keychains or Lattice's own files.`],
+  ["project/agent_read_folders.rs", "A project can let the Agent read at most 64 folders. Remove one first.", () => t`A project can let the Agent read at most 64 folders. Remove one first.`],
   ["project/paths.rs", "History records cannot edit themselves.", () => t`History records cannot edit themselves.`],
   ["project/paths.rs", "{what} has an invalid file name.", ([what]) => {
     const item = unnamedPath(what);

@@ -3,6 +3,14 @@ msgid "Could not change the Agent’s folder"
 msgstr "无法更改 AI 助手的文件夹"
 
 #: lattice-gpui/src/project.rs
+msgid "Could not let the Agent read that folder"
+msgstr "无法让 AI 助手读取该文件夹"
+
+#: lattice-gpui/src/project.rs
+msgid "Could not remove the folder"
+msgstr "无法移除该文件夹"
+
+#: lattice-gpui/src/project.rs
 msgid "Could not set the main document"
 msgstr "无法设为主文档"
 

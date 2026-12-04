@@ -80,6 +80,9 @@ impl SynaraSurface {
             "record_annotation_tool" => self.record_annotation_tool(id, &args, cx),
             // The bytes of the Finder drop that just happened (`drops.rs`).
             "read_agent_composer_files" => self.read_dropped(id, cx),
+            // Whether the Agent may read a folder outside the project
+            // (\`read_folders.rs\`).
+            "request_agent_folder_access" => self.request_folder_access(id, &args, cx),
             _ if documents::is_presentation(&command) => self.invoke_deck(id, &command, &args, cx),
             _ if commands::handles(&command) => {
                 let Some(root) = self.root.clone() else {
