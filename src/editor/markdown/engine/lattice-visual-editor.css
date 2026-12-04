@@ -51,8 +51,7 @@
   box-sizing: border-box;
   min-height: 100%;
   margin: 0;
-  /* Typewriter mode's room (typewriter.ts) lets the first and last lines reach the middle. */
-  padding-block: var(--lx-md-typewriter-room, var(--space-16)) var(--lx-md-typewriter-room, 40vh);
+  padding-block: var(--space-16) 40vh;
   padding-inline: max(var(--lx-md-rail-lane) + var(--lx-md-gutter), var(--lx-md-centering)) max(var(--lx-md-gutter), var(--lx-md-centering));
   outline: none;
   font-family: var(--prose-font);
@@ -65,6 +64,13 @@
   /* The app turns synthesis off globally; Inter, the reading face when the
      build has no Timeless, ships no italic of its own. */
   font-synthesis: style;
+}
+
+/* Typewriter mode (typewriter.ts), where the host turns it on: room above the
+   first line and below the last, so either can reach the middle of the pane.
+   A document that cannot be edited never centres, so it keeps its margins. */
+[data-typewriter] .lx-md-editor .lx-md-surface[contenteditable="true"] {
+  padding-block: 50vh;
 }
 
 /* CJK spacing and punctuation width, drawn only (cjk-spacing.ts). Code keeps

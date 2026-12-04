@@ -11,6 +11,7 @@ msgid "Beta updates"
 msgstr "Beta 版更新"
 
 #: lattice-gpui/src/settings/search.rs
+#: lattice-gpui/src/shell/commands/appearance.rs
 msgid "Centre the caret line while writing"
 msgstr "写作时让光标所在行居中 打字机"
 

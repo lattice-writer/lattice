@@ -494,6 +494,7 @@ function Markdown() {
 
   const masthead = Boolean(paper?.fullText);
   const editorType = useEditorType();
+  const typewriter = Boolean(editorType?.typewriter) && !paper;
   useEffect(() => { if (!masthead) setEligibility(null); }, [masthead]);
   // The reader's strip names the paper only while the masthead is off screen
   // (`useMastheadInView` in paper-reader.tsx): the viewport clips the title,
@@ -533,6 +534,8 @@ function Markdown() {
       viewportClassName="editor-doc-scroll"
       viewportProps={{
         "data-testid": "editor-scroll-container",
+        // Typewriter mode's room (lattice-visual-editor.css); a paper is read, not written.
+        "data-typewriter": typewriter ? "" : undefined,
         // Split follows the source itself; native anchoring would be a second writer.
         style: split ? { overflowAnchor: "none" } : undefined,
         onClickCapture: (event) => followSourceLink(event, paper),
@@ -563,7 +566,7 @@ function Markdown() {
           textColors
           cjkSpacing
           smartTypography={Boolean(editorType?.smartTypography)}
-          typewriter={Boolean(editorType?.typewriter)}
+          typewriter={typewriter}
           onEligibilityChange={masthead ? setEligibility : undefined}
           onChangeMarkdown={onChangeMarkdown}
           onFlushPendingChange={onFlushPendingChange}

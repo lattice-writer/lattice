@@ -2,8 +2,8 @@
  * Typewriter mode (Settings › Editor & builds, off unless chosen): the line
  * the caret is on stays in the middle of the pane. When typing wraps onto a
  * new line, or the caret moves by keys or a click, the pane glides there on
- * a critically damped spring (about a quarter of a second, never past the
- * line), and jumps there at once when the system asks for reduced motion.
+ * a critically damped spring (about a quarter of a second, and from rest
+ * never past the line), and jumps there at once when the system asks for reduced motion.
  * Room above the first line and below the last (`--lx-md-typewriter-room`,
  * set with the setting) lets either reach the middle.
  *
@@ -48,8 +48,9 @@ class TypewriterView {
   private readonly hold: PointerHold;
   private scroller: HTMLElement | null = null;
   private pending: number | null = null;
-  private glide: { frame: number; state: Glide; target: number; last: number } | null = null;
+  private glide: { frame: number; state: Glide; target: number; last: number; written: number } | null = null;
   private readonly schedule = () => {
+    if (!this.enabled()) return;
     this.pending ??= requestAnimationFrame(() => {
       this.pending = null;
       this.centre();
@@ -68,7 +69,7 @@ class TypewriterView {
   update(view: EditorView, previous: EditorState) {
     if (!this.enabled()) return;
     const { state } = view;
-    if (state.doc.eq(previous.doc) && state.selection.eq(previous.selection)) return;
+    if (state.doc === previous.doc && state.selection.eq(previous.selection)) return;
     this.schedule();
   }
 
@@ -113,12 +114,18 @@ class TypewriterView {
       this.glide.target = target;
       return;
     }
-    const glide = { frame: 0, state: { position: scroller.scrollTop, velocity: 0 }, target, last: performance.now() };
+    const glide = { frame: 0, state: { position: scroller.scrollTop, velocity: 0 }, target, last: performance.now(), written: scroller.scrollTop };
     const step = (now: number) => {
-      glide.state = glideStep(glide.state, glide.target, Math.min((now - glide.last) / 1000, 0.05));
+      // Something else scrolled the pane (an outline jump, a search reveal): it wins.
+      if (Math.abs(scroller.scrollTop - glide.written) > 1) {
+        this.glide = null;
+        return;
+      }
+      glide.state = glideStep(glide.state, glide.target, Math.max(0, Math.min((now - glide.last) / 1000, 0.05)));
       glide.last = now;
       const settled = Math.abs(glide.state.position - glide.target) < 0.5 && Math.abs(glide.state.velocity) < 5;
       scroller.scrollTop = settled ? glide.target : glide.state.position;
+      glide.written = scroller.scrollTop;
       if (settled) this.glide = null;
       else glide.frame = requestAnimationFrame(step);
     };
