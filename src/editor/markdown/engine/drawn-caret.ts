@@ -8,7 +8,8 @@
  * to its type, and it is drawn and blinks like the source editor's
  * (`--editor-caret-width`, `--code-caret`, CodeMirror's 1.2s blink). Where
  * the host asks for a smooth caret (`[data-smooth-caret]`, the native app's
- * editor), it glides between places and fades instead of blinking.
+ * editor), it glides to a place keys or a click move it to, follows typing
+ * at once, and fades instead of blinking.
  *
  * It shows only for an empty text selection in the focused, editable surface;
  * otherwise (a range, a node or gap selection, IME composition, another
@@ -17,7 +18,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 /** A caret's height in its block's font size: about a line's ascent and descent. */
@@ -56,6 +57,8 @@ class DrawnCaretView {
   private readonly resize: ResizeObserver | null;
   private frame: number | null = null;
   private placed = "";
+  /** The document changed since the caret was last placed: it moved because the writer typed. */
+  private typed = false;
   private readonly schedule = () => {
     this.frame ??= requestAnimationFrame(() => {
       this.frame = null;
@@ -84,7 +87,8 @@ class DrawnCaretView {
     this.schedule();
   }
 
-  update() {
+  update(view: EditorView, previous: EditorState) {
+    if (view.state.doc !== previous.doc) this.typed = true;
     this.schedule();
   }
 
@@ -135,8 +139,15 @@ class DrawnCaretView {
     if (!view.dom.hasAttribute("data-drawn-caret")) view.dom.setAttribute("data-drawn-caret", "");
     // Placed before it shows: a hidden caret has no style to transition from,
     // so a smooth caret appears where it belongs instead of gliding in.
+    const typed = this.typed;
+    this.typed = false;
     if (key !== this.placed) {
       this.placed = key;
+      // A smooth caret follows typing at once and glides only when it is
+      // moved: a glide on every keystroke repainted the window for its whole
+      // length (keylat's p90 rose 11ms). Written only when the kind of move
+      // changes, so a run of typing adds no mutation.
+      if (typed !== this.caret.hasAttribute("data-typed")) this.caret.toggleAttribute("data-typed", typed);
       const height = `${place.height}px`;
       this.caret.style.transform = `translate(${place.left}px, ${place.top}px)`;
       if (this.caret.style.height !== height) this.caret.style.height = height;
