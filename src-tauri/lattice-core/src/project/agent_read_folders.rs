@@ -18,6 +18,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Mutex;
 
 /// The most folders one project lets the Agent read; the Agent's page refuses
 /// a longer list (`MAX_READABLE_FOLDERS` in the fork's `embedMode.ts`).
@@ -55,14 +56,47 @@ fn named(path: &Path) -> usize {
     path.components().filter(|part| matches!(part, Component::Normal(_))).count()
 }
 
+/// Grants and revocations read, change and write the one file: one at a
+/// time, so a Settings Add racing the Agent's Always loses neither.
+static WRITES: Mutex<()> = Mutex::new(());
+
+/// The macOS data volume, which also shows every user folder under this
+/// prefix (a firmlink): `/System/Volumes/Data/Users/x` is `/Users/x`.
+const DATA_VOLUME: &str = "/System/Volumes/Data";
+
+/// `path` resolved, and named as from `/` when it was reached through the
+/// data volume's prefix, so the home folder's checks see it.
+fn resolve(path: &Path) -> std::io::Result<PathBuf> {
+    let resolved = fs::canonicalize(path)?;
+    let Ok(rest) = resolved.strip_prefix(DATA_VOLUME) else {
+        return Ok(resolved);
+    };
+    let firm = Path::new("/").join(rest);
+    Ok(if same_file(&resolved, &firm) { firm } else { resolved })
+}
+
+#[cfg(unix)]
+fn same_file(one: &Path, other: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (fs::metadata(one), fs::metadata(other)) {
+        (Ok(one), Ok(other)) => one.dev() == other.dev() && one.ino() == other.ino(),
+        _ => false,
+    }
+}
+
+#[cfg(not(unix))]
+fn same_file(_: &Path, _: &Path) -> bool {
+    false
+}
+
 fn key(path: &Path) -> Option<String> {
-    fs::canonicalize(path).ok().map(|path| path.to_string_lossy().into_owned())
+    resolve(path).ok().map(|path| path.to_string_lossy().into_owned())
 }
 
 impl Places {
     fn host() -> Self {
         Self {
-            home: crate::host_paths::home_dir().and_then(|home| fs::canonicalize(home).ok()),
+            home: crate::host_paths::home_dir().and_then(|home| resolve(&home).ok()),
             grants: crate::commands::app_support_dir().map(|dir| dir.join(GRANTS)),
         }
     }
@@ -70,7 +104,7 @@ impl Places {
     /// The folder `path` names (a file's own folder), resolved, or why it may
     /// not be given.
     fn folder(&self, path: &Path) -> Result<PathBuf, &'static str> {
-        let resolved = fs::canonicalize(path).map_err(|_| MISSING)?;
+        let resolved = resolve(path).map_err(|_| MISSING)?;
         let folder = if resolved.is_dir() {
             resolved
         } else {
@@ -83,6 +117,9 @@ impl Places {
         if home.starts_with(&folder) {
             return Err(ABOVE_HOME);
         }
+        if home.join("Library/Keychains").starts_with(&folder) {
+            return Err(PRIVATE);
+        }
         if let Ok(below) = folder.strip_prefix(home) {
             let mut parts = below.components();
             let first = parts.next().map(|part| part.as_os_str().to_string_lossy().into_owned());
@@ -93,11 +130,7 @@ impl Places {
                 return Err(PRIVATE);
             }
         }
-        let own = self
-            .grants
-            .as_deref()
-            .and_then(Path::parent)
-            .and_then(|dir| fs::canonicalize(dir).ok());
+        let own = self.grants.as_deref().and_then(Path::parent).and_then(|dir| resolve(dir).ok());
         if own.is_some_and(|own| own.starts_with(&folder) || folder.starts_with(&own)) {
             return Err(PRIVATE);
         }
@@ -139,8 +172,8 @@ impl Places {
     }
 
     fn target(&self, root: &Path, path: &Path) -> Result<ReadTarget, String> {
-        let resolved = fs::canonicalize(path).map_err(|_| MISSING.to_string())?;
-        let project = fs::canonicalize(root).map_err(|_| MISSING.to_string())?;
+        let resolved = resolve(path).map_err(|_| MISSING.to_string())?;
+        let project = resolve(root).map_err(|_| MISSING.to_string())?;
         if resolved.starts_with(&project) {
             return Ok(ReadTarget::InProject(resolved));
         }
@@ -154,23 +187,22 @@ impl Places {
     fn grant(&self, root: &Path, path: &Path) -> Result<Vec<PathBuf>, String> {
         let folder = self.folder(path).map_err(str::to_string)?;
         let project = key(root).ok_or_else(|| MISSING.to_string())?;
-        let mut folders = self.read_folders(root);
+        let folders = self.read_folders(root);
         if folders.iter().any(|granted| folder.starts_with(granted)) {
             return Ok(folders);
         }
+        // The list as stored: a folder on a disk that is unplugged now
+        // stays granted for when it is back.
+        let mut all = self.all();
+        let stored = all.entry(project).or_default();
         // A folder holding granted ones stands for them.
-        folders.retain(|granted| !granted.starts_with(&folder));
-        if folders.len() >= MAX_READ_FOLDERS {
+        stored.retain(|granted| !Path::new(granted).starts_with(&folder));
+        if stored.len() >= MAX_READ_FOLDERS {
             return Err(TOO_MANY.to_string());
         }
-        folders.push(folder);
-        let mut all = self.all();
-        all.insert(
-            project,
-            folders.iter().map(|folder| folder.to_string_lossy().into_owned()).collect(),
-        );
+        stored.push(folder.to_string_lossy().into_owned());
         self.save(&all)?;
-        Ok(folders)
+        Ok(self.read_folders(root))
     }
 
     fn revoke(&self, root: &Path, folder: &Path) -> Result<Vec<PathBuf>, String> {
@@ -205,12 +237,14 @@ pub fn read_target(root: &Path, path: &Path) -> Result<ReadTarget, String> {
 /// Let the Agent of the project at `root` read the folder `path` names (a
 /// file's own folder). Returns the project's folders.
 pub fn grant_read_folder(root: &Path, path: &Path) -> Result<Vec<PathBuf>, String> {
+    let _one_at_a_time = WRITES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     Places::host().grant(root, path)
 }
 
 /// Stop letting the Agent of the project at `root` read `folder`. Returns
 /// the project's folders.
 pub fn revoke_read_folder(root: &Path, folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let _one_at_a_time = WRITES.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     Places::host().revoke(root, folder)
 }
 
@@ -301,6 +335,7 @@ mod tests {
         let support = places.grants.as_deref().unwrap().parent().unwrap().to_path_buf();
         fs::create_dir_all(support.join("inner")).unwrap();
         assert_eq!(places.grant(root, &support.join("inner")).unwrap_err(), PRIVATE);
+        assert_eq!(places.grant(root, &home.join("Library")).unwrap_err(), PRIVATE);
         let homeless = Places { home: None, grants: places.grants.clone() };
         assert_eq!(homeless.grant(root, &home.join("papers/StyleSSP")).unwrap_err(), ABOVE_HOME);
     }
@@ -318,6 +353,38 @@ mod tests {
         fs::create_dir_all(&one_more).unwrap();
         assert_eq!(places.grant(root, &one_more).unwrap_err(), TOO_MANY);
         assert_eq!(places.read_folders(root).len(), MAX_READ_FOLDERS);
+    }
+
+    #[test]
+    fn a_folder_that_is_gone_stays_granted_through_another_grant() {
+        let scene = scene("read-folders-unplugged");
+        let (places, root, home) = (&scene.places, &scene.root, &scene.home);
+        let style = home.join("papers/StyleSSP");
+        places.grant(root, &style).unwrap();
+        let away = home.join("away");
+        fs::rename(&style, &away).unwrap();
+        places.grant(root, &home.join("Zotero/storage")).unwrap();
+        fs::rename(&away, &style).unwrap();
+        assert_eq!(places.read_folders(root), vec![style, home.join("Zotero/storage")]);
+    }
+
+    /// The data volume's prefix names the same home folder, so its hidden
+    /// folders stay refused through it.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_data_volumes_name_for_a_folder_is_checked_as_the_folder() {
+        let scene = scene("read-folders-firmlink");
+        let (places, root, home) = (&scene.places, &scene.root, &scene.home);
+        let through = Path::new(DATA_VOLUME).join(home.strip_prefix("/").unwrap());
+        if !through.exists() {
+            return;
+        }
+        assert_eq!(places.grant(root, &through.join(".ssh")).unwrap_err(), PRIVATE);
+        assert_eq!(places.grant(root, &through).unwrap_err(), ABOVE_HOME);
+        assert_eq!(
+            places.grant(root, &through.join("papers/StyleSSP")).unwrap(),
+            vec![home.join("papers/StyleSSP")]
+        );
     }
 
     #[cfg(unix)]

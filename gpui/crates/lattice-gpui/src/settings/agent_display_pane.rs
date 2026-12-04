@@ -155,7 +155,7 @@ fn read_folders(
         dialog,
         Row::new("agent-read-folders", t!("Folders the Agent can read"))
             .description(
-                t!("The Agent reads these folders outside the project without asking, and doesn’t change them unless you ask it to. When it needs another folder, it asks you first. This guides the Agent; it isn’t a sandbox."),
+                t!("The Agent is told it may read these folders outside the project without asking, and not to change them unless you ask. When it needs another folder, it’s told to ask you first. This guides the Agent; it isn’t a sandbox."),
                 cx,
             )
             .control(add),

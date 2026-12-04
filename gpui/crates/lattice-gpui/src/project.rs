@@ -70,6 +70,8 @@ pub struct Project {
     /// The folders outside the project the writer lets the Agent read
     /// (`lattice_core::project::read_folders`), as last read.
     read_folders: Vec<PathBuf>,
+    /// Bumped per read or write of `read_folders`: only the newest lands.
+    read_folders_generation: u64,
     _watcher: Option<ProjectWatcher>,
     _watch_task: Option<Task<()>>,
     _scan: Option<Task<()>>,
@@ -148,6 +150,7 @@ impl Project {
             input_revision: 0,
             compiled: None,
             read_folders: Vec::new(),
+            read_folders_generation: 0,
             _watcher: watcher,
             _watch_task: Some(watch_task),
             _scan: None,
@@ -247,9 +250,12 @@ impl Project {
         failed: Option<gpui::SharedString>,
         cx: &mut Context<Self>,
     ) {
+        self.read_folders_generation += 1;
+        let generation = self.read_folders_generation;
         cx.spawn(async move |this, cx| {
             let folders = folders.await;
             this.update(cx, |this, cx| match folders {
+                Ok(_) if this.read_folders_generation != generation => {}
                 Ok(folders) => {
                     if this.read_folders != folders {
                         this.read_folders = folders;

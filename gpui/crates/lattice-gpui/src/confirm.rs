@@ -45,6 +45,9 @@ pub struct Confirm {
     /// The question went unanswered: Cancel, a click outside, Escape, or
     /// another question asked over it.
     on_cancel: Option<Dismissal>,
+    /// Another question asked over this one, when that is not to count as
+    /// unanswered: a question the writer never saw go keeps waiting.
+    on_replaced: Option<Dismissal>,
 }
 
 impl Confirm {
@@ -59,6 +62,7 @@ impl Confirm {
             on_confirm: Rc::new(|_, _| {}),
             alternative: None,
             on_cancel: None,
+            on_replaced: None,
         }
     }
 
@@ -109,6 +113,13 @@ impl Confirm {
         self.on_cancel = Some(Box::new(cancel));
         self
     }
+
+    /// What to do when another question is asked over this one, instead of
+    /// `on_cancel`.
+    pub fn on_replaced(mut self, replaced: impl FnOnce(&mut App) + 'static) -> Self {
+        self.on_replaced = Some(Box::new(replaced));
+        self
+    }
 }
 
 pub struct ConfirmHost {
@@ -157,7 +168,8 @@ pub fn ask(question: Confirm, cx: &mut App) {
         cx.notify();
         host.pending.replace(question)
     });
-    if let Some(cancel) = replaced.and_then(|question| question.on_cancel) {
+    if let Some(cancel) = replaced.and_then(|question| question.on_replaced.or(question.on_cancel))
+    {
         cx.defer(cancel);
     }
 }

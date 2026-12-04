@@ -39,5 +39,5 @@ msgid "The Agent says: {reason}"
 msgstr "AI 助手的说明：{reason}"
 
 #: lattice-gpui/src/agent/surface/read_folders.rs
-msgid "The Agent will only read this folder. You can remove it later in Settings › Agent › Display."
-msgstr "AI 助手只会读取这个文件夹，不会修改。之后可以在“设置 › AI 助手 › 显示”中移除。"
+msgid "Lattice tells the Agent to only read this folder; this isn’t a sandbox. You can remove it later in Settings › Agent › Display."
+msgstr "Lattice 会告诉 AI 助手只读取这个文件夹，但这并不是沙盒。之后可以在“设置 › AI 助手 › 显示”中移除。"

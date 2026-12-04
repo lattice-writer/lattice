@@ -66,7 +66,7 @@ impl Decision {
     }
 }
 
-const PENDING: &str = "Lattice is asking the user, who has not answered yet. Tell the user Lattice is waiting for their answer, stop here, and call request_folder_access again with the same path once they have answered.";
+const PENDING: &str = "Lattice is asking the user, who has not answered yet. Tell the user Lattice is waiting for their answer, stop here, and call request_folder_access again with the same path on the user's next message; do not call it again before then.";
 
 struct Question {
     /// The project asked for: the window may show another by the answer.
@@ -169,6 +169,14 @@ impl SynaraSurface {
             .and_then(Value::as_u64)
             .map_or(MAX_WAIT, Duration::from_millis)
             .min(MAX_WAIT);
+        if !Path::new(&path).exists() {
+            self.respond(
+                id,
+                Err(format!("There is no file or folder at {path}.")),
+                cx,
+            );
+            return;
+        }
         let folder = match project::read_target(&root, Path::new(&path)) {
             Err(refusal) => {
                 let message =
@@ -267,9 +275,9 @@ impl SynaraSurface {
             body.push_str(&t!("The Agent says: {reason}", reason = question.reason));
         }
         body.push_str("\n\n");
-        body.push_str(t!("The Agent will only read this folder. You can remove it later in Settings › Agent › Display."));
+        body.push_str(t!("Lattice tells the Agent to only read this folder; this isn’t a sandbox. You can remove it later in Settings › Agent › Display."));
         let this = cx.entity().downgrade();
-        let (once, always, denied) = (this.clone(), this.clone(), this);
+        let (once, always, denied, replaced) = (this.clone(), this.clone(), this.clone(), this);
         let dialog =
             crate::confirm::Confirm::new(t!("Allow the Agent to read “{name}”?", name = name))
                 .body(body)
@@ -288,6 +296,11 @@ impl SynaraSurface {
                     denied
                         .update(cx, |this, cx| this.folder_answered(Decision::Denied, cx))
                         .ok();
+                })
+                .on_replaced(move |cx| {
+                    replaced
+                        .update(cx, |this, cx| this.folder_question_replaced(cx))
+                        .ok();
                 });
         crate::confirm::ask(dialog, cx);
     }
@@ -300,8 +313,13 @@ impl SynaraSurface {
         questions.showing = false;
         let question = questions.queue.remove(0);
         // Kept for a call that comes later; an answer once only when no call
-        // waiting has spent it.
-        if decision != Decision::Once || question.waiting.is_empty() {
+        // waiting has spent it. Always is not kept: the grant is written, and
+        // a folder removed in Settings since must be asked about again. An
+        // answer for a project the window has left is not this one's.
+        if decision != Decision::Always
+            && (decision != Decision::Once || question.waiting.is_empty())
+            && Some(&question.root) == self.root.as_ref()
+        {
             questions
                 .answers
                 .insert(question.folder.clone(), (decision, Instant::now()));
@@ -353,15 +371,32 @@ impl SynaraSurface {
         .detach();
     }
 
+    /// Another question took the dialog before the writer answered this
+    /// one: it waits its turn again rather than count as Don't Allow.
+    fn folder_question_replaced(&mut self, cx: &mut Context<Self>) {
+        if !self.read_folders.questions.showing {
+            return;
+        }
+        self.read_folders.questions.showing = false;
+        self.ask_next_folder(cx);
+    }
+
     /// Another project: its questions and answers are not this one's.
-    pub(super) fn forget_folder_questions(&mut self) {
-        self.read_folders.questions.answers.clear();
-        // A question in the dialog still closes through it; the rest go.
-        let showing = self.read_folders.questions.showing;
-        self.read_folders
-            .questions
-            .queue
-            .truncate(usize::from(showing));
+    pub(super) fn forget_folder_questions(&mut self, cx: &mut Context<Self>) {
+        let questions = &mut self.read_folders.questions;
+        questions.answers.clear();
+        // A question in the dialog still closes through it; the rest go,
+        // and the calls waiting on them hear "pending" now.
+        let dropped = questions.queue.split_off(usize::from(questions.showing));
         self.read_folders.told = Value::Null;
+        for question in dropped {
+            for id in question.waiting {
+                self.respond(
+                    id,
+                    Ok(answer("pending", &question.folder, PENDING, None)),
+                    cx,
+                );
+            }
+        }
     }
 }

@@ -348,7 +348,7 @@ impl SynaraSurface {
         // (the page keys its host by the project).
         self.workspace = Value::Null;
         self.overleaf = Value::Null;
-        self.forget_folder_questions();
+        self.forget_folder_questions(cx);
         self.permission = None;
         self.deck = None;
         if self.kind == SurfaceKind::Agent {
