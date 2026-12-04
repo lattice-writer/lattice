@@ -77,6 +77,23 @@ fn agent_composer_files_carry_bytes_for_figures_and_text_sources() {
 }
 
 #[test]
+fn a_dropped_pdf_over_synaras_file_cap_is_refused_where_it_shows() {
+    let fixture = Fixture::empty("agent-composer-file-cap");
+    let grow = |name: &str, len: u64| {
+        let path = fixture.outside(name, b"x");
+        fs::File::options().write(true).open(&path).unwrap().set_len(len).unwrap();
+        path
+    };
+    let cap = MAX_AGENT_FILE_ATTACHMENT_BYTES;
+    assert_eq!(read_agent_composer_files(&paths([grow("edge.pdf", cap)])).unwrap().len(), 1);
+    assert_eq!(
+        read_agent_composer_files(&paths([grow("paper.pdf", cap + 1)])).unwrap_err(),
+        "paper.pdf is larger than the 25 MB limit for agent file attachments."
+    );
+    assert_eq!(read_agent_composer_files(&paths([grow("plot.png", cap + 1)])).unwrap().len(), 1);
+}
+
+#[test]
 fn agent_attachments_take_any_regular_file_whatever_its_format() {
     let fixture = Fixture::empty("agent-attachments");
     let docx = b"PK\x03\x04word/document.xml\x00\xff\xfe";

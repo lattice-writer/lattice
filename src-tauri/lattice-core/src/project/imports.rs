@@ -150,8 +150,16 @@ pub fn read_agent_composer_files(sources: &[String]) -> Result<Vec<AgentComposer
             return Err(format!("{name} is not an image, PDF, or text file the agent can read."));
         };
         let name = file_name(source, "A dropped file")?;
-        if fs::metadata(source).map_err(err)?.len() > MAX_AGENT_COMPOSER_FILE_BYTES {
+        let size = fs::metadata(source).map_err(err)?.len();
+        if size > MAX_AGENT_COMPOSER_FILE_BYTES {
             return Err(format!("{name} is larger than the 64 MB limit for agent attachments."));
+        }
+        // A PDF or text file goes to Synara as a file, which drops one over
+        // its own 25 MB cap without a word: refuse it here, where it shows.
+        if !mime_type.starts_with("image/") && size > MAX_AGENT_FILE_ATTACHMENT_BYTES {
+            return Err(format!(
+                "{name} is larger than the 25 MB limit for agent file attachments."
+            ));
         }
         files.push(AgentComposerFile {
             name: name.to_string(),
