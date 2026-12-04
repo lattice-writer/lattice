@@ -47,8 +47,10 @@ describe("caretPlacement", () => {
 });
 
 describe("the drawn caret in the editor", () => {
-  function renderFocused(text: string) {
-    render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
+  function renderFocused(text: string, { smooth = false } = {}) {
+    const container = document.body.appendChild(document.createElement("div"));
+    if (smooth) container.setAttribute("data-smooth-caret", "");
+    render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />, { container });
     const { editor } = surface();
     const computed = window.getComputedStyle.bind(window);
     vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
@@ -135,7 +137,7 @@ describe("the drawn caret in the editor", () => {
   });
 
   it("marks a move made by typing, which a smooth caret follows at once, and clears it for a move by keys", async () => {
-    const editor = renderFocused("Body text");
+    const editor = renderFocused("Body text", { smooth: true });
     vi.mocked(editor.view.coordsAtPos).mockImplementation((at) => ({ left: 10 * at, right: 10 * at + 1, top: 100, bottom: 120 }));
     place(editor, 2);
     await waitFor(() => expect(caret().hidden).toBe(false));
@@ -147,6 +149,33 @@ describe("the drawn caret in the editor", () => {
     expect(caret()).toHaveAttribute("data-typed");
     place(editor, 6);
     await waitFor(() => expect(caret().style.transform).toContain("translate(60px"));
+    expect(caret()).not.toHaveAttribute("data-typed");
+  });
+
+  it("does not carry a typed move that left the caret in place over to a later move by keys", async () => {
+    const editor = renderFocused("Body text", { smooth: true });
+    vi.mocked(editor.view.coordsAtPos).mockImplementation(() => ({ left: 20, right: 21, top: 100, bottom: 120 }));
+    place(editor, 2);
+    await waitFor(() => expect(caret().hidden).toBe(false));
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText("x", 8));
+    });
+    await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
+    vi.mocked(editor.view.coordsAtPos).mockImplementation((at) => ({ left: 10 * at, right: 10 * at + 1, top: 100, bottom: 120 }));
+    place(editor, 5);
+    await waitFor(() => expect(caret().style.transform).toContain("translate(50px"));
+    expect(caret()).not.toHaveAttribute("data-typed");
+  });
+
+  it("leaves a caret outside a smooth host unmarked, so typing there writes nothing new", async () => {
+    const editor = renderFocused("Body text");
+    vi.mocked(editor.view.coordsAtPos).mockImplementation((at) => ({ left: 10 * at, right: 10 * at + 1, top: 100, bottom: 120 }));
+    place(editor, 2);
+    await waitFor(() => expect(caret().hidden).toBe(false));
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText("x"));
+    });
+    await waitFor(() => expect(caret().style.transform).toContain("translate(30px"));
     expect(caret()).not.toHaveAttribute("data-typed");
   });
 });

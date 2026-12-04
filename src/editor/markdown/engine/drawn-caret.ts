@@ -59,6 +59,8 @@ class DrawnCaretView {
   private placed = "";
   /** The document changed since the caret was last placed: it moved because the writer typed. */
   private typed = false;
+  /** Under a host that asks for the smooth caret (`[data-smooth-caret]`), read once it shows. */
+  private smooth: boolean | null = null;
   private readonly schedule = () => {
     this.frame ??= requestAnimationFrame(() => {
       this.frame = null;
@@ -147,7 +149,8 @@ class DrawnCaretView {
       // moved: a glide on every keystroke repainted the window for its whole
       // length (keylat's p90 rose 11ms). Written only when the kind of move
       // changes, so a run of typing adds no mutation.
-      if (typed !== this.caret.hasAttribute("data-typed")) this.caret.toggleAttribute("data-typed", typed);
+      this.smooth ??= this.host.closest("[data-smooth-caret]") !== null;
+      if (this.smooth && typed !== this.caret.hasAttribute("data-typed")) this.caret.toggleAttribute("data-typed", typed);
       const height = `${place.height}px`;
       this.caret.style.transform = `translate(${place.left}px, ${place.top}px)`;
       if (this.caret.style.height !== height) this.caret.style.height = height;
