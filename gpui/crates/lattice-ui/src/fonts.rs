@@ -240,6 +240,23 @@ mod tests {
         assert_eq!(bundled, roles);
     }
 
+    /// DirectWrite derives a face's family from its STAT table when it has
+    /// one, and from its names otherwise; a STAT on some of Inter's faces
+    /// and not the others split them into two families on Windows
+    /// (`script/make-fonts`), so no bundled face carries one.
+    #[test]
+    fn no_bundled_face_carries_a_stat_table() {
+        let stat = ttf_parser::Tag::from_bytes(b"STAT");
+        for bytes in BUNDLED {
+            let face = ttf_parser::RawFace::parse(bytes, 0).expect("a bundled face parses");
+            assert!(
+                face.table(stat).is_none(),
+                "{} has a STAT table",
+                family(bytes)
+            );
+        }
+    }
+
     #[test]
     fn timeless_build_scales_the_sans() {
         let fonts = Fonts::timeless();

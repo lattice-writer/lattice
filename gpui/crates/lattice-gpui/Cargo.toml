@@ -114,6 +114,11 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 # client already uses.
 tungstenite = { version = "0.29.0", default-features = false, features = ["handshake"] }
 
+# Embeds resources/windows/lattice.rc in the Windows binary (build.rs); the
+# build script itself asks for the target's OS, so this is not target-gated.
+[build-dependencies]
+embed-resource = "3"
+
 [dev-dependencies]
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
@@ -146,6 +151,10 @@ system-configuration = "0.7"
 
 # The version Zed's gpui_windows already uses, so it adds no crate.
 [target.'cfg(target_os = "windows")'.dependencies]
+# The Windows resources the app owns: its manifest and its icon, which
+# resources/windows/lattice.rc embeds (build.rs). GPUI embeds its manifest by
+# default and only the manifest, which left the exe with the generic file icon.
+gpui = { workspace = true, features = ["windows-manifest-provided-by-host"] }
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

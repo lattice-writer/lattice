@@ -38,6 +38,7 @@ fn main() {
     fs::write(target, out).expect("the release notes list is written");
     e2e_modules(&manifest);
     window_parts(&manifest);
+    windows_resources(&manifest);
 }
 
 /// Declare every module of the e2e scenario (`src/scenario/e2e/*.rs` and
@@ -154,4 +155,22 @@ fn window_parts(manifest: &std::path::Path) {
     if fs::read_to_string(&target).ok().as_deref() != Some(out.as_str()) {
         fs::write(target, out).expect("the window parts list is written");
     }
+}
+
+/// The app binary's own Windows resources: its manifest, which a host that
+/// asks GPUI for windows-manifest-provided-by-host must embed itself, and the
+/// app's icon, which GPUI never embeds (the exe otherwise shows the generic
+/// file icon). Only the Windows binary has them.
+fn windows_resources(manifest: &std::path::Path) {
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    let dir = manifest.join("resources/windows");
+    println!("cargo::rerun-if-changed={}", dir.display());
+    embed_resource::compile(
+        dir.join("lattice.rc"),
+        embed_resource::ParamsIncludeDirs([&dir]),
+    )
+    .manifest_required()
+    .expect("the app's Windows resources");
 }
