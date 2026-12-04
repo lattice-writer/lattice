@@ -86,6 +86,12 @@ fn editor(
         false,
         |on, _, cx| super::update_appearance(cx, |a| a.editor_spellcheck = on),
     );
+    let smart = controls::switch(
+        "smart-typography",
+        settings.appearance.smart_typography,
+        false,
+        |on, _, cx| super::update_appearance(cx, |a| a.smart_typography = on),
+    );
     let rows = vec![
         row(
             dialog,
@@ -115,6 +121,18 @@ fn editor(
             dialog,
             Row::new("spellcheck", t!("Check spelling"))
                 .control(spellcheck)
+                .wrap(Wrap::Never),
+            width,
+            cx,
+        ),
+        row(
+            dialog,
+            Row::new("smart-typography", t!("Smart punctuation"))
+                .description(
+                    t!("Typed quotes curl, -- and --- become dashes and ... an ellipsis in the Markdown visual editor. Code and math stay as typed."),
+                    cx,
+                )
+                .control(smart)
                 .wrap(Wrap::Never),
             width,
             cx,

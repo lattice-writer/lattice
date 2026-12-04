@@ -223,6 +223,10 @@ pub struct Appearance {
     pub editor_keymap: EditorKeymap,
     /// Settings › Editor & builds › Check spelling (`editorSpellcheck`).
     pub editor_spellcheck: bool,
+    /// Settings › Editor & builds › Smart punctuation (`smartTypography`,
+    /// GPUI only): the visual Markdown editor curls typed quotes and makes
+    /// dashes and ellipses. Off unless chosen.
+    pub smart_typography: bool,
     /// The most document tabs the window keeps open (`maxOpenTabs`), 0 for
     /// no limit. Past it the least recently used tab closes, never a pinned
     /// one or one with unsaved changes (`shell/tab_policy.rs`).
@@ -255,6 +259,7 @@ impl Default for Appearance {
             agent_font_size: AGENT_FONT_SIZE,
             editor_keymap: EditorKeymap::Default,
             editor_spellcheck: true,
+            smart_typography: false,
             max_open_tabs: 0,
             interface_sounds: true,
             // Clear of the PDF toolbar and the build's diagnostics card,
@@ -437,6 +442,7 @@ impl Appearance {
             editor_keymap: choice(field("editorKeymap"), defaults.editor_keymap),
             // Absent means "never chose"; only an explicit false turns it off.
             editor_spellcheck: field("editorSpellcheck") != Some(&Value::Bool(false)),
+            smart_typography: field("smartTypography") == Some(&Value::Bool(true)),
             max_open_tabs: super::tab_limit::read(field("maxOpenTabs")),
             interface_sounds: field("interfaceSounds") != Some(&Value::Bool(false)),
             toast_position: choice(field("toastPosition"), defaults.toast_position),
@@ -593,6 +599,9 @@ mod tests {
         assert!(appearance.editor_spellcheck);
         let off = Appearance::from_value(&serde_json::json!({ "editorSpellcheck": false }), false);
         assert!(!off.editor_spellcheck);
+        assert!(!appearance.smart_typography);
+        let smart = Appearance::from_value(&serde_json::json!({ "smartTypography": true }), false);
+        assert!(smart.smart_typography);
     }
 
     #[test]

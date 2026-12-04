@@ -19,6 +19,10 @@ msgid "Could not save the setting"
 msgstr "设置没保存成功"
 
 #: lattice-gpui/src/settings/search.rs
+msgid "Curly quotes dashes ellipsis typography"
+msgstr "弯引号 破折号 省略号 排版 智能标点"
+
+#: lattice-gpui/src/settings/search.rs
 msgid "Custom…"
 msgstr "自定义…"
 
@@ -66,6 +70,10 @@ msgstr "项目文件夹（{name}/）"
 msgid "Restore defaults"
 msgstr "恢复默认"
 
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "Smart punctuation"
+msgstr "智能标点"
+
 #: lattice-gpui/src/settings.rs
 msgid "Source editor restored to defaults"
 msgstr "源码编辑器已恢复默认设置"
@@ -89,6 +97,10 @@ msgstr "AI 助手面板及其独立窗口中的对话和输入框。编辑器保
 #: lattice-gpui/src/settings/logs_export.rs
 msgid "This run keeps no log folder."
 msgstr "此次运行不保留日志文件夹。"
+
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "Typed quotes curl, -- and --- become dashes and ... an ellipsis in the Markdown visual editor. Code and math stay as typed."
+msgstr "在 Markdown 可视化编辑器中，输入的引号变为弯引号，-- 和 --- 变为短破折号和长破折号，... 变为省略号。代码和数学公式保持原样。"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Typst support"

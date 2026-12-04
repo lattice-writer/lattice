@@ -12,6 +12,7 @@
  * header and the eligibility notice beside the text are in the interface face.
  */
 import { editorFontStack, cssFontFamily, PROSE_FONT_SIZE, PROSE_LINE_HEIGHT, SOURCE_LINE_HEIGHT } from "../../../src/settings/editor-fonts";
+import { useSyncExternalStore } from "react";
 import { host } from "./host";
 
 export type EditorType = {
@@ -23,6 +24,8 @@ export type EditorType = {
   proseLineHeight: number;
   /** `default`, `<n>ch` or `full` (lattice-settings' `ProseLineWidth`). */
   proseLineWidth: string;
+  /** Settings › Editor & builds › Smart punctuation, for the visual Markdown editor. */
+  smartTypography?: boolean;
 };
 
 /** The measure a line width stands for, or null to keep the editor's own. */
@@ -60,12 +63,25 @@ function inProsePixels(measure: string): string {
 }
 
 let applied: string | null = null;
+let current: EditorType | null = null;
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** The editor type the host last sent, for a page's React tree. */
+export function useEditorType(): EditorType | null {
+  return useSyncExternalStore(subscribe, () => current);
+}
 
 /** Set the tokens on the root, and have the editors measure again when they changed. */
 export function applyEditorType(type: EditorType | null | undefined, root: HTMLElement = document.documentElement): void {
   if (!type) return;
   const key = JSON.stringify(type);
   if (key === applied) return;
+  current = type;
+  for (const listener of listeners) listener();
   const first = applied === null;
   applied = key;
   const tokens = editorTypeTokens(type);

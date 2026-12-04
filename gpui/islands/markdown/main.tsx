@@ -69,7 +69,7 @@ import "../shared/install";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { mount, activateLocale } from "../shared/boot";
 import { host } from "../shared/host";
-import { installEditorType } from "../shared/editor-type";
+import { installEditorType, useEditorType } from "../shared/editor-type";
 import { LineIndex, SplitScroll } from "./split-scroll";
 import { UndoGrouping } from "./undo-group";
 import { paperDragReplay, type PaperDragMessage } from "../shared/paper-drag";
@@ -493,6 +493,7 @@ function Markdown() {
   const paperPdf = useMemo(() => (paper ? selectionPdf(paper) : null), [paper]);
 
   const masthead = Boolean(paper?.fullText);
+  const editorType = useEditorType();
   useEffect(() => { if (!masthead) setEligibility(null); }, [masthead]);
   // The reader's strip names the paper only while the masthead is off screen
   // (`useMastheadInView` in paper-reader.tsx): the viewport clips the title,
@@ -561,6 +562,7 @@ function Markdown() {
           optimizeForReading={Boolean(paper)}
           textColors
           cjkSpacing
+          smartTypography={Boolean(editorType?.smartTypography)}
           onEligibilityChange={masthead ? setEligibility : undefined}
           onChangeMarkdown={onChangeMarkdown}
           onFlushPendingChange={onFlushPendingChange}

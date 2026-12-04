@@ -13,6 +13,7 @@ import { engineNodeViews } from "./engine-node-views";
 import { engineSchemaExtensions, type RawBlockKind } from "./engine-schema";
 import { HeadingAnchors } from "./heading-anchors";
 import { RevealFlash } from "./reveal-flash";
+import { SmartTypography } from "./smart-typography";
 import { SourceOverlays } from "./source-overlays";
 import { chromeExtensions, type Chrome } from "./chrome/engine-chrome";
 
@@ -35,6 +36,7 @@ export function editorExtensions(labels: Partial<Record<RawBlockKind, string>>, 
     RevealFlash,
     HeadingAnchors.configure({ paper: () => Boolean(chrome.host.props().optimizeForReading) }),
     CjkSpacing.configure({ enabled: () => Boolean(chrome.host.props().cjkSpacing) }),
+    SmartTypography.configure({ enabled: () => Boolean(chrome.host.props().smartTypography) }),
     history,
   ], { anchors: blockAnchors });
 }

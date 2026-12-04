@@ -33,6 +33,8 @@ export type VisualMarkdownEditorProps = {
    * as drawing only (cjk-spacing.ts). The native app's editor sets it.
    */
   cjkSpacing?: boolean;
+  /** Typed quotes, dashes and ellipses in their typographic form (smart-typography.ts). */
+  smartTypography?: boolean;
   /** Lets a parent place the eligibility notice outside the article body. */
   onEligibilityChange?: (reason: string | null) => void;
   synchronizeSourceScroll?: boolean;
