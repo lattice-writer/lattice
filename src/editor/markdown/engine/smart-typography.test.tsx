@@ -92,4 +92,39 @@ describe("smart typography", () => {
     });
     expect(editor.state.doc.textContent).toBe("a --");
   });
+
+  it("leaves code and math being typed, and link targets, as typed", () => {
+    expect(typedInto("a\n", " \u0060x -- \"y\"")).toBe("a \u0060x -- \"y\"");
+    cleanup();
+    expect(typedInto("a\n", " [t](https://a.com/x--y")).toBe("a [t](https://a.com/x--y");
+    cleanup();
+    expect(typedInto("a\n", " https://a.com/?q='b'")).toBe("a https://a.com/?q='b'");
+    cleanup();
+    expect(typedInto("a\n", " [[It's")).toBe("a [[It's");
+    cleanup();
+    expect(typedInto("a\n", " $x--y")).toBe("a $x--y");
+  });
+
+  it("reads a dollar before a digit as a price", () => {
+    expect(typedInto("It\n", " costs $5, it's")).toBe("It costs $5, it\u2019s");
+  });
+
+  it("curls quotes in CJK text by the quotes before them", () => {
+    expect(typedInto("他说\n", "\"好\"，\"行\"")).toBe("他说\u201C好\u201D，\u201C行\u201D");
+  });
+
+  it("opens a quote after emphasis markers and closes one before them", () => {
+    // The closing `*` makes the run italic, so only the quotes stay as text.
+    expect(typedInto("a\n", " *\"x\"*")).toBe("a \u201Cx\u201D");
+  });
+
+  it("keeps typing plain after Backspace gave the characters back", () => {
+    const editor = open("a\n");
+    type(editor, " --");
+    act(() => {
+      editor.commands.undoInputRule();
+    });
+    type(editor, "-");
+    expect(editor.state.doc.textContent).toBe("a ---");
+  });
 });

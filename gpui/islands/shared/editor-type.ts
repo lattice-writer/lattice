@@ -78,13 +78,16 @@ export function useEditorType(): EditorType | null {
 /** Set the tokens on the root, and have the editors measure again when they changed. */
 export function applyEditorType(type: EditorType | null | undefined, root: HTMLElement = document.documentElement): void {
   if (!type) return;
-  const key = JSON.stringify(type);
+  if (JSON.stringify(type) !== JSON.stringify(current)) {
+    current = type;
+    for (const listener of listeners) listener();
+  }
+  // Only a change to the tokens makes the editors measure again.
+  const tokens = editorTypeTokens(type);
+  const key = JSON.stringify(tokens);
   if (key === applied) return;
-  current = type;
-  for (const listener of listeners) listener();
   const first = applied === null;
   applied = key;
-  const tokens = editorTypeTokens(type);
   for (const [name, value] of Object.entries(tokens)) {
     if (value === null) root.style.removeProperty(name);
     else root.style.setProperty(name, value);
