@@ -5,7 +5,7 @@
  *
  * Clean implementation for Lattice from the W3C CLREQ and JLREQ notes.
  */
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cjkMarks } from "./cjk-spacing";
@@ -25,9 +25,9 @@ afterEach(() => {
 describe("cjkMarks", () => {
   it("spaces ideographs from Latin letters and digits, both ways", () => {
     expect(cjkMarks("用Rust写3个", true)).toEqual([
-      { offset: 0, kind: "space" }, { offset: 4, kind: "space" }, { offset: 5, kind: "space" }, { offset: 6, kind: "space" },
+      { offset: 0, length: 1, kind: "space" }, { offset: 4, length: 1, kind: "space" }, { offset: 5, length: 1, kind: "space" }, { offset: 6, length: 1, kind: "space" },
     ]);
-    expect(cjkMarks("かなKana", true)).toEqual([{ offset: 1, kind: "space" }]);
+    expect(cjkMarks("かなKana", true)).toEqual([{ offset: 1, length: 1, kind: "space" }]);
   });
 
   it("leaves a written space, fullwidth Latin, Hangul and punctuation unspaced", () => {
@@ -43,15 +43,21 @@ describe("cjkMarks", () => {
 
   it("sets adjacent punctuation at half width (trim-adjacent)", () => {
     // Closing then closing: the first loses its trailing half.
-    expect(cjkMarks("」。", true)).toEqual([{ offset: 0, kind: "trim-end" }]);
+    expect(cjkMarks("」。", true)).toEqual([{ offset: 0, length: 1, kind: "trim-end" }]);
     // Closing or opening then opening: the second loses its leading half.
-    expect(cjkMarks("，「", true)).toEqual([{ offset: 1, kind: "trim-start" }]);
-    expect(cjkMarks("「『", true)).toEqual([{ offset: 1, kind: "trim-start" }]);
+    expect(cjkMarks("，「", true)).toEqual([{ offset: 1, length: 1, kind: "trim-start" }]);
+    expect(cjkMarks("「『", true)).toEqual([{ offset: 1, length: 1, kind: "trim-start" }]);
     // A middle dot is context on either side, never trimmed itself.
-    expect(cjkMarks("」・「", true)).toEqual([{ offset: 0, kind: "trim-end" }, { offset: 2, kind: "trim-start" }]);
+    expect(cjkMarks("」・「", true)).toEqual([{ offset: 0, length: 1, kind: "trim-end" }, { offset: 2, length: 1, kind: "trim-start" }]);
     // A lone mark, or opening then closing, keeps its full width.
     expect(cjkMarks("中文。", true)).toEqual([]);
     expect(cjkMarks("（）", true)).toEqual([]);
+  });
+
+  it("reads a character past the BMP as one", () => {
+    // U+20000, an Extension B ideograph: two UTF-16 units, one mark over both.
+    expect(cjkMarks("\u{20000}a", true)).toEqual([{ offset: 0, length: 2, kind: "space" }]);
+    expect(cjkMarks("a\u{20000}", true)).toEqual([{ offset: 0, length: 1, kind: "space" }]);
   });
 
   it("never reaches across a break", () => {
@@ -97,5 +103,33 @@ describe("CJK spacing in the editor", () => {
     expect(classed("lx-cjk-trim-end")).toEqual(["」"]);
     expect(editor.state.doc.textContent).toBe("中文abc」。第二段");
     expect(surface().textContent).toBe("中文abc」。第二段");
+  });
+
+  it("follows inline code toggled on and off", () => {
+    renderEditor("用a\n");
+    const { editor } = surface();
+    expect(classed("lx-cjk-space")).toEqual(["用"]);
+    act(() => {
+      editor.chain().setTextSelection({ from: 1, to: 3 }).toggleCode().run();
+    });
+    expect(surface().querySelector(".lx-cjk-space")).toBeNull();
+    act(() => {
+      editor.chain().setTextSelection({ from: 1, to: 3 }).toggleCode().run();
+    });
+    expect(classed("lx-cjk-space")).toEqual(["用"]);
+  });
+
+  it("holds its marks while an IME composes and draws them once it ends", async () => {
+    renderEditor("中文\n");
+    const { editor } = surface();
+    // Pinyin's marked text: Latin letters in the text until the commit.
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText("zh", 3).setMeta("composition", 1));
+    });
+    expect(surface().querySelector(".lx-cjk-space")).toBeNull();
+    act(() => {
+      surface().dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    });
+    await waitFor(() => expect(classed("lx-cjk-space")).toEqual(["文"]));
   });
 });

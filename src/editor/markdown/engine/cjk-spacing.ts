@@ -16,7 +16,9 @@
  *   half comes off as a negative margin. PingFang SC draws closing marks (and
  *   `：；？！`, which Simplified Chinese sets like them) in the left half of
  *   the em and opening marks in the right half; the middle dot is centred, so
- *   it is never trimmed itself.
+ *   it is never trimmed itself. A face that centres `：；？！` (Japanese, Traditional
+ *   Chinese) would need them out of the closing class. Curly quotes come from
+ *   the Latin face at their own proportional width, so `。”` is left as drawn.
  *
  * Code (blocks and spans) is left as written, and an inline node (math, a
  * citation, a wiki link) breaks a run. A keystroke re-reads only the
@@ -26,9 +28,9 @@
  */
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { changedBlockRanges } from "./changed-ranges";
+import { changedBlockRanges, type Range } from "./changed-ranges";
 
 const IDEOGRAPH = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Bopomofo}]/u;
 // Fullwidth Latin (U+FF01–FF5E) already carries its own space.
@@ -44,24 +46,32 @@ const isAlphanumeric = (char: string) => ALPHANUMERIC.test(char) && !FULLWIDTH.t
 /** What a run reads in place of code or an inline node: nothing spaces or trims across it. */
 const BREAK = "\uFFFC";
 
-export type CjkMark = { offset: number; kind: "space" | "trim-end" | "trim-start" };
+export type CjkMark = { offset: number; length: number; kind: "space" | "trim-end" | "trim-start" };
 
 /**
- * The marks one run of text gets, by UTF-16 offset: `space` on an ideograph
- * or alphanumeric followed directly by the other, and the punctuation trims
- * above. With `autospace` false the spaces are left to CSS.
+ * The marks one run of text gets, by UTF-16 offset and length (a character
+ * past the BMP, such as an Extension B ideograph, is two units): `space` on an
+ * ideograph or alphanumeric followed directly by the other, and the
+ * punctuation trims above. With `autospace` false the spaces are left to CSS.
  */
 export function cjkMarks(text: string, autospace: boolean): CjkMark[] {
+  const chars: { offset: number; char: string }[] = [];
+  for (let offset = 0; offset < text.length;) {
+    const char = String.fromCodePoint(text.codePointAt(offset)!);
+    chars.push({ offset, char });
+    offset += char.length;
+  }
   const marks: CjkMark[] = [];
-  for (let index = 0; index + 1 < text.length; index += 1) {
-    const char = text[index]!;
-    const next = text[index + 1]!;
+  for (let index = 0; index + 1 < chars.length; index += 1) {
+    const { offset, char } = chars[index]!;
+    const after = chars[index + 1]!;
+    const next = after.char;
     if (char === BREAK || next === BREAK) continue;
     if (autospace && ((isIdeograph(char) && isAlphanumeric(next)) || (isAlphanumeric(char) && isIdeograph(next)))) {
-      marks.push({ offset: index, kind: "space" });
+      marks.push({ offset, length: char.length, kind: "space" });
     }
-    if (CLOSING.has(char) && (CLOSING.has(next) || MIDDLE_DOT.has(next))) marks.push({ offset: index, kind: "trim-end" });
-    if (OPENING.has(next) && (OPENING.has(char) || CLOSING.has(char) || MIDDLE_DOT.has(char))) marks.push({ offset: index + 1, kind: "trim-start" });
+    if (CLOSING.has(char) && (CLOSING.has(next) || MIDDLE_DOT.has(next))) marks.push({ offset, length: 1, kind: "trim-end" });
+    if (OPENING.has(next) && (OPENING.has(char) || CLOSING.has(char) || MIDDLE_DOT.has(char))) marks.push({ offset: after.offset, length: 1, kind: "trim-start" });
   }
   return marks;
 }
@@ -98,17 +108,50 @@ function decorationsBetween(doc: PmNode, from: number, to: number, autospace: bo
     const { text, positions } = blockRun(node, pos + 1);
     for (const mark of cjkMarks(text, autospace)) {
       const at = positions[mark.offset]!;
-      decorations.push(Decoration.inline(at, at + 1, { class: CLASSES[mark.kind] }));
+      decorations.push(Decoration.inline(at, at + mark.length, { class: CLASSES[mark.kind] }));
     }
     return false;
   });
   return decorations;
 }
 
+/**
+ * What a transaction changed, as whole top-level blocks: its replaced ranges,
+ * and the ranges its mark steps covered (inline code toggled on or off moves
+ * text in or out of a run, and a mark step maps no range).
+ */
+function touchedRanges(transaction: Transaction): Range[] {
+  const { doc, mapping } = transaction;
+  const ranges = changedBlockRanges(transaction);
+  transaction.steps.forEach((step, index) => {
+    const { from, to } = step as unknown as { from?: number; to?: number };
+    if (typeof from !== "number" || typeof to !== "number") return;
+    const rest = mapping.slice(index + 1);
+    ranges.push(topLevel(doc, rest.map(from, -1), rest.map(to, 1)));
+  });
+  return ranges;
+}
+
+function topLevel(doc: PmNode, from: number, to: number): Range {
+  const size = doc.content.size;
+  const start = doc.resolve(Math.min(from, size));
+  const end = doc.resolve(Math.min(Math.max(to, from), size));
+  return { from: start.depth > 0 ? start.before(1) : start.pos, to: end.depth > 0 ? end.after(1) : end.pos };
+}
+
 /** Whether this WebKit spaces CJK and Latin itself. */
 const cssAutospace = () => typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("text-autospace", "normal");
 
-const cjkKey = new PluginKey<DecorationSet>("latticeCjkSpacing");
+/**
+ * The drawn marks, and the ranges an IME composition changed and that wait
+ * for it to end: Pinyin or romaji puts Latin letters in the text while it
+ * composes, and a mark appearing beside them would redraw the text the IME
+ * is editing (and move it) on every key.
+ */
+type CjkState = { decorations: DecorationSet; pending: Range[] };
+
+const cjkKey = new PluginKey<CjkState>("latticeCjkSpacing");
+const FLUSH = "flush";
 
 type CjkSpacingOptions = { enabled: () => boolean; cssAutospace: () => boolean };
 
@@ -119,23 +162,43 @@ export const CjkSpacing = Extension.create<CjkSpacingOptions>({
   addProseMirrorPlugins() {
     if (!this.options.enabled()) return [];
     const autospace = !this.options.cssAutospace();
-    const between = (doc: PmNode, from: number, to: number) => decorationsBetween(doc, from, to, autospace);
-    return [new Plugin<DecorationSet>({
+    return [new Plugin<CjkState>({
       key: cjkKey,
       state: {
-        init: (_config, state) => DecorationSet.create(state.doc, between(state.doc, 0, state.doc.content.size)),
+        init: (_config, state) => ({
+          decorations: DecorationSet.create(state.doc, decorationsBetween(state.doc, 0, state.doc.content.size, autospace)),
+          pending: [],
+        }),
         apply: (transaction, current) => {
-          if (!transaction.docChanged) return current;
-          let next = current.map(transaction.mapping, transaction.doc);
-          for (const range of changedBlockRanges(transaction)) {
-            next = next.remove(next.find(range.from, range.to)).add(transaction.doc, between(transaction.doc, range.from, range.to));
+          const flush = transaction.getMeta(cjkKey) === FLUSH;
+          if (!transaction.docChanged && !flush) return current;
+          const { doc, mapping } = transaction;
+          let decorations = current.decorations.map(mapping, doc);
+          const ranges = [
+            ...current.pending.map((range) => ({ from: mapping.map(range.from, -1), to: mapping.map(range.to, 1) })),
+            ...(transaction.docChanged ? touchedRanges(transaction) : []),
+          ];
+          if (transaction.getMeta("composition") != null && !flush) return { decorations, pending: ranges };
+          for (const range of ranges) {
+            const { from, to } = topLevel(doc, range.from, range.to);
+            decorations = decorations.remove(decorations.find(from, to)).add(doc, decorationsBetween(doc, from, to, autospace));
           }
-          return next;
+          return { decorations, pending: [] };
         },
       },
       props: {
-        decorations: (state) => cjkKey.getState(state),
+        decorations: (state) => cjkKey.getState(state)?.decorations,
         attributes: { "data-cjk-spacing": autospace ? "drawn" : "css" },
+        handleDOMEvents: {
+          // WebKit can commit the composition just after compositionend.
+          compositionend: (view) => {
+            setTimeout(() => {
+              if (view.isDestroyed || view.composing || !cjkKey.getState(view.state)?.pending.length) return;
+              view.dispatch(view.state.tr.setMeta(cjkKey, FLUSH));
+            });
+            return false;
+          },
+        },
       },
     })];
   },
