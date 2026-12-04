@@ -35,6 +35,8 @@ export type VisualMarkdownEditorProps = {
   cjkSpacing?: boolean;
   /** Typed quotes, dashes and ellipses in their typographic form (smart-typography.ts). */
   smartTypography?: boolean;
+  /** Keep the caret's line in the middle of the pane, gliding to it (typewriter.ts). */
+  typewriter?: boolean;
   /** Lets a parent place the eligibility notice outside the article body. */
   onEligibilityChange?: (reason: string | null) => void;
   synchronizeSourceScroll?: boolean;

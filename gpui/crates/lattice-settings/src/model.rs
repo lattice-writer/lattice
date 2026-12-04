@@ -227,6 +227,10 @@ pub struct Appearance {
     /// GPUI only): the visual Markdown editor curls typed quotes and makes
     /// dashes and ellipses. Off unless chosen.
     pub smart_typography: bool,
+    /// Settings › Editor & builds › Typewriter mode (`typewriterMode`, GPUI
+    /// only): the visual Markdown editor keeps the caret's line in the middle
+    /// of its pane. Off unless chosen.
+    pub typewriter_mode: bool,
     /// The most document tabs the window keeps open (`maxOpenTabs`), 0 for
     /// no limit. Past it the least recently used tab closes, never a pinned
     /// one or one with unsaved changes (`shell/tab_policy.rs`).
@@ -260,6 +264,7 @@ impl Default for Appearance {
             editor_keymap: EditorKeymap::Default,
             editor_spellcheck: true,
             smart_typography: false,
+            typewriter_mode: false,
             max_open_tabs: 0,
             interface_sounds: true,
             // Clear of the PDF toolbar and the build's diagnostics card,
@@ -443,6 +448,7 @@ impl Appearance {
             // Absent means "never chose"; only an explicit false turns it off.
             editor_spellcheck: field("editorSpellcheck") != Some(&Value::Bool(false)),
             smart_typography: field("smartTypography") == Some(&Value::Bool(true)),
+            typewriter_mode: field("typewriterMode") == Some(&Value::Bool(true)),
             max_open_tabs: super::tab_limit::read(field("maxOpenTabs")),
             interface_sounds: field("interfaceSounds") != Some(&Value::Bool(false)),
             toast_position: choice(field("toastPosition"), defaults.toast_position),
@@ -602,6 +608,10 @@ mod tests {
         assert!(!appearance.smart_typography);
         let smart = Appearance::from_value(&serde_json::json!({ "smartTypography": true }), false);
         assert!(smart.smart_typography);
+        assert!(!appearance.typewriter_mode);
+        let typewriter =
+            Appearance::from_value(&serde_json::json!({ "typewriterMode": true }), false);
+        assert!(typewriter.typewriter_mode);
     }
 
     #[test]

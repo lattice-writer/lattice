@@ -123,6 +123,7 @@ impl Shell {
             pdf_window: self.pdf.read(cx).is_detached(),
             agent_window: self.agent.panel.read(cx).is_detached(),
             theme: crate::settings::get(cx).theme_preference,
+            typewriter: crate::settings::get(cx).appearance.typewriter_mode,
         }
     }
 

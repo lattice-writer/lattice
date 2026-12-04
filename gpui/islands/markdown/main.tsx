@@ -563,6 +563,7 @@ function Markdown() {
           textColors
           cjkSpacing
           smartTypography={Boolean(editorType?.smartTypography)}
+          typewriter={Boolean(editorType?.typewriter)}
           onEligibilityChange={masthead ? setEligibility : undefined}
           onChangeMarkdown={onChangeMarkdown}
           onFlushPendingChange={onFlushPendingChange}

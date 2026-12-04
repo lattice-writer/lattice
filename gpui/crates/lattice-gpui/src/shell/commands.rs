@@ -181,6 +181,8 @@ pub struct CommandContext {
     pub agent_window: bool,
     /// The theme the writer chose.
     pub theme: lattice_settings::ThemePreference,
+    /// Typewriter mode is on (Settings › Editor & builds).
+    pub typewriter: bool,
 }
 
 /// One row of the table.

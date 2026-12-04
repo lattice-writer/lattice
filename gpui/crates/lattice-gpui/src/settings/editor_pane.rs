@@ -92,6 +92,12 @@ fn editor(
         false,
         |on, _, cx| super::update_appearance(cx, |a| a.smart_typography = on),
     );
+    let typewriter = controls::switch(
+        "typewriter-mode",
+        settings.appearance.typewriter_mode,
+        false,
+        |on, _, cx| super::update_appearance(cx, |a| a.typewriter_mode = on),
+    );
     let rows = vec![
         row(
             dialog,
@@ -133,6 +139,18 @@ fn editor(
                     cx,
                 )
                 .control(smart)
+                .wrap(Wrap::Never),
+            width,
+            cx,
+        ),
+        row(
+            dialog,
+            Row::new("typewriter-mode", t!("Typewriter mode"))
+                .description(
+                    t!("The Markdown visual editor keeps the line you are writing in the middle of the pane."),
+                    cx,
+                )
+                .control(typewriter)
                 .wrap(Wrap::Never),
             width,
             cx,

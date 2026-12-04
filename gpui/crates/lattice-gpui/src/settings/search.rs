@@ -207,6 +207,8 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             .terms(t!("Check spelling in prose")),
         Entry::row(Editor, editor, "smart-typography", t!("Smart punctuation"))
             .terms(t!("Curly quotes dashes ellipsis typography")),
+        Entry::row(Editor, editor, "typewriter-mode", t!("Typewriter mode"))
+            .terms(t!("Centre the caret line while writing")),
         Entry::row(Editor, editor, "auto-build", t!("Automatic build"))
             .terms(format!("{} ⌘S", t!("Manual only"))),
         Entry::row(Editor, editor, "aux-files", t!("Auxiliary files"))

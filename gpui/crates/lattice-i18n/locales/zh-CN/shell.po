@@ -165,6 +165,14 @@ msgstr "此文件夹包含多个 Lattice 项目"
 msgid "This highlight stays a \\colorbox, which never wraps, until the main document defines \\latticehl. Copy the lines that define it into that document's preamble."
 msgstr "主文档定义 \\latticehl 之前，这个高亮会保持为不会换行的 \\colorbox。请把定义它的几行复制到主文档的导言区。"
 
+#: lattice-gpui/src/shell/typewriter_mode.rs
+msgid "Turn off typewriter mode"
+msgstr "关闭打字机模式"
+
+#: lattice-gpui/src/shell/typewriter_mode.rs
+msgid "Turn on typewriter mode"
+msgstr "打开打字机模式"
+
 #: lattice-gpui/src/shell/commands.rs
 msgid "Writing layout"
 msgstr "写作布局"

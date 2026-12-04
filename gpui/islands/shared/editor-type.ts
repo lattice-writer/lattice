@@ -26,6 +26,8 @@ export type EditorType = {
   proseLineWidth: string;
   /** Settings › Editor & builds › Smart punctuation, for the visual Markdown editor. */
   smartTypography?: boolean;
+  /** Settings › Editor & builds › Typewriter mode, for the visual Markdown editor. */
+  typewriter?: boolean;
 };
 
 /** The measure a line width stands for, or null to keep the editor's own. */
@@ -48,6 +50,8 @@ export function editorTypeTokens(type: EditorType): Record<string, string | null
     "--prose-line-height": type.proseLineHeight !== PROSE_LINE_HEIGHT ? String(type.proseLineHeight) : null,
     "--prose-reading-line-height": type.proseLineHeight !== PROSE_LINE_HEIGHT ? String(type.proseLineHeight) : null,
     "--prose-measure": proseMeasure(type.proseLineWidth),
+    // Typewriter mode: room above the first line and below the last, so each can reach the middle.
+    "--lx-md-typewriter-room": type.typewriter ? "50vh" : null,
   };
 }
 
