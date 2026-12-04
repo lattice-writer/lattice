@@ -1,7 +1,7 @@
 //! The folders outside the project the Agent may read: the list the page
 //! puts in the Agent's context (`readableFolders`, `agent:read-folders`),
 //! and the Agent's `request_folder_access` question, asked in the app's
-//! confirm dialog: Allow Once, Always Allow for This Project, or Don't
+//! confirm dialog: Allow Once, Always Allow (for this project), or Don't
 //! Allow (`src/agent/agent-folder-access-tools.ts` sends it).
 //!
 //! A provider gives up on a tool call after a minute (Codex), so the page
@@ -275,14 +275,14 @@ impl SynaraSurface {
             body.push_str(&t!("The Agent says: {reason}", reason = question.reason));
         }
         body.push_str("\n\n");
-        body.push_str(t!("Lattice tells the Agent to only read this folder; this isn’t a sandbox. You can remove it later in Settings › Agent › Display."));
+        body.push_str(t!("Lattice tells the Agent to only read this folder; this isn’t a sandbox. Always Allow keeps it for this project until you remove it in Settings › Agent › Display."));
         let this = cx.entity().downgrade();
         let (once, always, denied, replaced) = (this.clone(), this.clone(), this.clone(), this);
         let dialog =
             crate::confirm::Confirm::new(t!("Allow the Agent to read “{name}”?", name = name))
                 .body(body)
                 .cancel_label(t!("Don’t Allow"))
-                .alternative(t!("Always Allow for This Project"), move |_, cx| {
+                .alternative(t!("Always Allow"), move |_, cx| {
                     always
                         .update(cx, |this, cx| this.folder_answered(Decision::Always, cx))
                         .ok();

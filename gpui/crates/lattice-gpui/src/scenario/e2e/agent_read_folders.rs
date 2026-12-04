@@ -99,7 +99,7 @@ impl Run {
         second.pause(cx, Duration::from_millis(400)).await;
         let asked_again = cx.update(|cx| host.read(cx).is_open());
         steps.check(
-            "The Agent asking to read a file outside the project asks about its folder, and Always Allow for This Project grants it to the project and the Agent's page",
+            "The Agent asking to read a file outside the project asks about its folder, and Always Allow grants it to the project and the Agent's page",
             asked
                 && question.as_deref() == Some("Allow the Agent to read “XZNA6DVR”?")
                 && body.as_deref().is_some_and(|body| {

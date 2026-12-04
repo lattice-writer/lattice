@@ -7,8 +7,8 @@ msgid "Allow the Agent to read “{name}”?"
 msgstr "允许 AI 助手读取“{name}”吗？"
 
 #: lattice-gpui/src/agent/surface/read_folders.rs
-msgid "Always Allow for This Project"
-msgstr "在此项目中始终允许"
+msgid "Always Allow"
+msgstr "始终允许"
 
 #: lattice-gpui/src/agent.rs
 msgid "Could not open the Agent in a new window"
@@ -19,8 +19,8 @@ msgid "Don’t Allow"
 msgstr "不允许"
 
 #: lattice-gpui/src/agent/surface/read_folders.rs
-msgid "Lattice tells the Agent to only read this folder; this isn’t a sandbox. You can remove it later in Settings › Agent › Display."
-msgstr "Lattice 会告诉 AI 助手只读取这个文件夹，但这并不是沙盒。之后可以在“设置 › AI 助手 › 显示”中移除。"
+msgid "Lattice tells the Agent to only read this folder; this isn’t a sandbox. Always Allow keeps it for this project until you remove it in Settings › Agent › Display."
+msgstr "Lattice 会告诉 AI 助手只读取这个文件夹，但这并不是沙盒。“始终允许”只对此项目有效，可在“设置 › AI 助手 › 显示”中移除。"
 
 #: lattice-gpui/src/shell/palette_commands.rs
 msgid "Open the Agent in a separate window"
