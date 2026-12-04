@@ -85,17 +85,13 @@ impl ModelEndpointPane {
                         Level::Info,
                         t!("In “Ask before outside edits and network”, Pi asks before it edits a file or runs a command; in “Never ask” it doesn’t. Each edit is checkpointed so you can undo it, and .bib files stay protected."),
                         cx,
-                    ),
-                    false,
-                ),
+                    )),
                 controls::block(
                     controls::inline_message(
                         Level::Info,
                         t!("Proofread, Polish and revision requests use the endpoint once you choose one of its models under Providers › Proofreading model. It isn’t chosen automatically."),
                         cx,
-                    ),
-                    false,
-                ),
+                    )),
                 marks.row(
                     Row::new("model-endpoint-runtime", t!("Pi runtime"))
                     .description(
@@ -187,15 +183,19 @@ impl ModelEndpointPane {
                     .control(more)
                     .wrap(Wrap::Never)
                     .render(width, cx),
-                marks.row(
-                    Row::new("model-endpoint-address", t!("Address"))
-                        .description(self.protocol.address_help(), cx),
-                    width,
-                    cx,
+                controls::joined(
+                    marks.row(
+                        Row::new("model-endpoint-address", t!("Address"))
+                            .description(self.protocol.address_help(), cx),
+                        width,
+                        cx,
+                    ),
+                    Field::new(&self.base_url).disabled(disabled),
                 ),
-                controls::block(Field::new(&self.base_url).disabled(disabled), true),
-                marks.row(key_row, width, cx),
-                controls::block(Field::new(&self.key).disabled(disabled), true),
+                controls::joined(
+                    marks.row(key_row, width, cx),
+                    Field::new(&self.key).disabled(disabled),
+                ),
             ],
             cx,
         ));
@@ -213,7 +213,7 @@ impl ModelEndpointPane {
         };
         groups.push(controls::group(
             Some(t!("Models").into()),
-            vec![
+            vec![controls::joined(
                 marks.row(
                     Row::new("model-endpoint-models", t!("Models to offer"))
                     .description(
@@ -225,8 +225,8 @@ impl ModelEndpointPane {
                     width,
                     cx,
                 ),
-                controls::block(self.models_grid(disabled, cx), true),
-            ],
+                self.models_grid(disabled, cx),
+            )],
             cx,
         ));
 

@@ -24,17 +24,22 @@ pub fn render(
 ) -> AnyElement {
     let on = super::get(cx).mcp_host;
     let supported = cfg!(unix);
-    let mut rows = vec![switch_row(dialog, on && supported, supported, width, cx)];
+    let switch = switch_row(dialog, on && supported, supported, width, cx);
+    let mut rows = Vec::new();
     if !supported {
-        rows.push(controls::block(
+        // Why the switch is off, under it.
+        rows.push(controls::joined(
+            switch,
             controls::inline_message(
                 controls::Level::Info,
                 t!("The MCP host runs where Lattice has Unix sockets: macOS and Linux. This build has no way to open one."),
                 cx,
             ),
-            true,
         ));
-    } else if let Some(socket) = current_socket(cx) {
+    } else {
+        rows.push(switch);
+    }
+    if let Some(socket) = current_socket(cx) {
         let bridge = bridge_path();
         let command = format!(
             "claude mcp add lattice -- {} {}",
@@ -97,7 +102,6 @@ pub fn render(
             t!("A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."),
             cx,
         ),
-        true,
     ));
     controls::page(
         t!("MCP host"),

@@ -212,7 +212,6 @@ impl PluginsPane {
                             .child(Field::new(&self.sha256).disabled(busy)),
                     )
                     .child(install),
-                false,
             ));
         }
         let pick = {

@@ -207,10 +207,11 @@ impl EnvironmentPane {
 
         let mut rows: Vec<AnyElement> = Vec::new();
         if let Some(notice) = shell_notice {
-            rows.push(controls::block(
-                controls::inline_message(Level::Warning, notice, cx),
-                false,
-            ));
+            rows.push(controls::block(controls::inline_message(
+                Level::Warning,
+                notice,
+                cx,
+            )));
         }
         let variables = report
             .as_ref()

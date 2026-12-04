@@ -292,10 +292,7 @@ impl Acknowledgements {
         let title = t!("All third-party software ({total})", total = total);
         controls::group(
             Some(title.into()),
-            vec![controls::block(
-                div().flex().flex_col().children(body),
-                false,
-            )],
+            vec![controls::block(div().flex().flex_col().children(body))],
             cx,
         )
     }

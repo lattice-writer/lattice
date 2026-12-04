@@ -9,7 +9,9 @@
 //! - A group: its title in Settings' subtitle, semibold, 8px over a card on
 //!   the raised panel surface with the hairline edge and 10px corners; 28px
 //!   between groups. Rows are at least 52px, 10px over and under and 16px
-//!   in, a hairline drawn inside the row above each one after the first.
+//!   in, a hairline drawn inside the row above each one after the first. A
+//!   field that belongs to the row naming it ([`joined`]) shares that row's
+//!   part of the card, with no hairline between them.
 //! - A row: the label (Settings' body compact) over an optional caption in
 //!   the tertiary ink, 2px apart; the control at the right, 16px off the
 //!   copy; a select, a field or a button takes the 170px control column.
@@ -237,7 +239,8 @@ fn group_probed(
                                 .left_0()
                                 .right_0()
                                 .h(px(1.))
-                                .bg(palette.line),
+                                .bg(palette.line)
+                                .children(numbered_probe("hairline")),
                         )
                     })
                 })),
@@ -504,17 +507,57 @@ pub fn inline_message(level: Level, text: impl Into<SharedString>, cx: &App) -> 
         .into_any_element()
 }
 
-/// What sits among a group's rows without being one (a key's field, a
-/// notice): the card's 12px and 16px inset, under the hairline (chrome.css
-/// `.ui-settings-group-body > *`). `joined` drops the space over it, for a
-/// field that belongs to the row naming it.
-pub fn block(child: impl IntoElement, joined: bool) -> AnyElement {
+/// What sits among a group's rows without being one (a notice, a list): the
+/// card's 12px and 16px inset, under the hairline (chrome.css
+/// `.ui-settings-group-body > *`).
+pub fn block(child: impl IntoElement) -> AnyElement {
+    inset(child, px(12.))
+}
+
+/// `row` with what belongs to it under it (a key's field and its buttons, a
+/// note on why the row's control is off), as one part of the group's card:
+/// no hairline between them and no space over the field, the row's own 10px
+/// under its copy standing for it (literature-settings.css,
+/// model-endpoint-settings.css: `padding-top: 0; box-shadow: none`). Group
+/// the two here rather than as two rows, or the group draws its hairline on
+/// the field's top edge.
+pub fn joined(row: AnyElement, child: impl IntoElement) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .child(row)
+        .child(inset(child, px(0.)))
+        .into_any_element()
+}
+
+fn inset(child: impl IntoElement, top: Pixels) -> AnyElement {
     div()
         .px(px(16.))
-        .pt(if joined { px(0.) } else { px(12.) })
+        .pt(top)
         .pb(px(12.))
-        .child(child)
+        .child(
+            div()
+                .relative()
+                .children(numbered_probe("content"))
+                .child(child),
+        )
         .into_any_element()
+}
+
+/// A probe for one of a page's many unnamed parts (a group's hairlines, what
+/// a block holds), so a scenario can check where they fall against each
+/// other. Every frame numbers them afresh; a check forgets
+/// `settings/<kind>/` and redraws before it reads them.
+fn numbered_probe(kind: &str) -> Option<AnyElement> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    if !parity::enabled() {
+        return None;
+    }
+    parity::probe(format!(
+        "settings/{kind}/{}",
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ))
 }
 
 /// A `'static` row id for a row made from data (a credited

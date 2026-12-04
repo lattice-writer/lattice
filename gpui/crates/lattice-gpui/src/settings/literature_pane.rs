@@ -360,10 +360,11 @@ impl LiteraturePane {
             .as_ref()
             .filter(|notice| notice.target == target)
             .map(|notice| {
-                controls::block(
-                    controls::inline_message(notice.level, notice.text.clone(), cx),
-                    true,
-                )
+                controls::block(controls::inline_message(
+                    notice.level,
+                    notice.text.clone(),
+                    cx,
+                ))
             })
     }
 
@@ -506,7 +507,7 @@ impl LiteraturePane {
             )
             .description(described, cx)
             .control(controls::in_column(get_key));
-            let mut rows = vec![marks.row(key_row, width, cx), controls::block(form, true)];
+            let mut rows = vec![controls::joined(marks.row(key_row, width, cx), form)];
             rows.extend(self.message(provider, cx));
             groups.push(controls::group(Some(name.into()), rows, cx));
         }
@@ -523,32 +524,29 @@ impl LiteraturePane {
                     this.update(cx, |pane, cx| pane.save_email(window, cx))
                 })
         };
-        let mut rows = vec![
+        let mut rows = vec![controls::joined(
             marks.row(
                 Row::new("literature-email", t!("Contact email"))
                     .description(t!("Sent to Crossref"), cx),
                 width,
                 cx,
             ),
-            controls::block(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(Field::new(&self.email).disabled(disabled))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.))
-                            .child(save_email)
-                            .when(self.busy == Some("crossref"), |this| {
-                                this.child(loader("literature-email-working", 14.))
-                            }),
-                    ),
-                true,
-            ),
-        ];
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(Field::new(&self.email).disabled(disabled))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.))
+                        .child(save_email)
+                        .when(self.busy == Some("crossref"), |this| {
+                            this.child(loader("literature-email-working", 14.))
+                        }),
+                ),
+        )];
         rows.extend(self.message("crossref", cx));
         groups.push(controls::group(Some("Crossref".into()), rows, cx));
         controls::page(t!("Literature services"), width, groups, cx)
