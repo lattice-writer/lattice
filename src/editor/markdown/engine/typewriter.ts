@@ -4,8 +4,9 @@
  * new line, or the caret moves by keys or a click, the pane glides there on
  * a critically damped spring (about a quarter of a second, and from rest
  * never past the line), and jumps there at once when the system asks for reduced motion.
- * Room above the first line and below the last (`--lx-md-typewriter-room`,
- * set with the setting) lets either reach the middle.
+ * Room above the first line and below the last lets either reach the
+ * middle: the host's `[data-typewriter]` rule in lattice-visual-editor.css,
+ * on an editable page only.
  *
  * It waits while a selection is dragged out (and centres where the pointer
  * let go), while an IME composes, and for a scroll the writer makes: a wheel

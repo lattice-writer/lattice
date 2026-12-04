@@ -114,4 +114,23 @@ describe("the drawn caret in the editor", () => {
     expect(caretWrites.map((record) => [record.target, record.attributeName])).toEqual([[caret(), "style"]]);
     expect(rewound).toEqual([0]);
   });
+
+  it("takes its new place before it shows, so a smooth caret never glides in from its last one", async () => {
+    const editor = renderFocused("Body text");
+    vi.mocked(editor.view.coordsAtPos).mockImplementation((at) => ({ left: 10 * at, right: 10 * at + 1, top: 100, bottom: 120 }));
+    place(editor, 2);
+    await waitFor(() => expect(caret().hidden).toBe(false));
+    act(() => editor.view.dom.blur());
+    await waitFor(() => expect(caret().hidden).toBe(true));
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((batch) => records.push(...batch));
+    observer.observe(caret(), { attributes: true });
+    place(editor, 5);
+    act(() => editor.view.focus());
+    await waitFor(() => expect(caret().hidden).toBe(false));
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    expect(caret().style.transform).toContain("translate(50px");
+    expect(records.map((record) => record.attributeName)).toEqual(["style", "hidden"]);
+  });
 });

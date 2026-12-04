@@ -103,6 +103,19 @@
   0% { opacity: 1; }
   50% { opacity: 0; }
 }
+/* The smooth caret, where the host asks for it (the native app's editor):
+   it glides to where it goes, and instead of a hard blink it rests solid,
+   then fades out and back in slowly. Each move rewinds it to solid
+   (drawn-caret.ts), so it stays solid while the writer types. */
+[data-smooth-caret] .lx-md-editor .lx-md-caret {
+  transition: transform var(--duration-fast) var(--ease-fast);
+  animation: lx-md-caret-breathe var(--duration-linger) ease-in-out infinite;
+}
+@keyframes lx-md-caret-breathe {
+  0%, 40% { opacity: 1; }
+  60%, 80% { opacity: 0; }
+  100% { opacity: 1; }
+}
 
 .lx-md-editor .lx-md-surface > :first-child { margin-top: 0; }
 /* A long document drawn in a window holds the reader's place itself (block-window.ts). */

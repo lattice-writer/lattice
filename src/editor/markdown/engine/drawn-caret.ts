@@ -6,7 +6,9 @@
  * the text block it is in (the block's font size, never more than its line),
  * so every line of a paragraph has the same caret and a heading's is scaled
  * to its type, and it is drawn and blinks like the source editor's
- * (`--editor-caret-width`, `--code-caret`, CodeMirror's 1.2s blink).
+ * (`--editor-caret-width`, `--code-caret`, CodeMirror's 1.2s blink). Where
+ * the host asks for a smooth caret (`[data-smooth-caret]`, the native app's
+ * editor), it glides between places and fades instead of blinking.
  *
  * It shows only for an empty text selection in the focused, editable surface;
  * otherwise (a range, a node or gap selection, IME composition, another
@@ -131,12 +133,15 @@ class DrawnCaretView {
     // mutation (perf:bench's markdown-visual-typing budgets them), so only a
     // change is written: typing along a line moves the caret's x and nothing else.
     if (!view.dom.hasAttribute("data-drawn-caret")) view.dom.setAttribute("data-drawn-caret", "");
+    // Placed before it shows: a hidden caret has no style to transition from,
+    // so a smooth caret appears where it belongs instead of gliding in.
+    if (key !== this.placed) {
+      this.placed = key;
+      const height = `${place.height}px`;
+      this.caret.style.transform = `translate(${place.left}px, ${place.top}px)`;
+      if (this.caret.style.height !== height) this.caret.style.height = height;
+    } else if (!this.caret.hidden) return;
     if (this.caret.hidden) this.caret.hidden = false;
-    if (key === this.placed) return;
-    this.placed = key;
-    const height = `${place.height}px`;
-    this.caret.style.transform = `translate(${place.left}px, ${place.top}px)`;
-    if (this.caret.style.height !== height) this.caret.style.height = height;
     // A caret that moved shows solid for a full beat before it blinks again.
     // Rewinding the blink's CSS animation restarts it without a style write;
     // a caret that has just been shown starts its blink from the top anyway.
