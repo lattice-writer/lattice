@@ -64,7 +64,7 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
     let editor = t!("Editor & builds");
     let builds = t!("Builds");
     let source = t!("Source editor");
-    let prose = t!("Visual Markdown editor");
+    let prose = t!("Visual editor");
     let font_words = t!("font typeface text size spacing readability accessibility dyslexia");
     let source_terms = format!("{source} {font_words}");
     let prose_terms = format!("{prose} Markdown {font_words}");

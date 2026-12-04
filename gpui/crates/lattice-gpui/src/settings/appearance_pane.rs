@@ -458,7 +458,7 @@ fn fonts(
         if source {
             t!("Source editor")
         } else {
-            t!("Visual Markdown editor")
+            t!("Visual editor")
         }
         .into(),
         restore.into_any_element(),
