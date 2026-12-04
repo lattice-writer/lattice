@@ -255,7 +255,12 @@ impl Project {
         cx.spawn(async move |this, cx| {
             let folders = folders.await;
             this.update(cx, |this, cx| match folders {
-                Ok(_) if this.read_folders_generation != generation => {}
+                // A write a newer read overtook: read again, after its save.
+                Ok(_) if this.read_folders_generation != generation => {
+                    if failed.is_some() {
+                        this.reload_read_folders(cx);
+                    }
+                }
                 Ok(folders) => {
                     if this.read_folders != folders {
                         this.read_folders = folders;

@@ -377,7 +377,20 @@ impl SynaraSurface {
         if !self.read_folders.questions.showing {
             return;
         }
-        self.read_folders.questions.showing = false;
+        let questions = &mut self.read_folders.questions;
+        questions.showing = false;
+        // The question kept through a project switch is not asked again in
+        // the next project's window.
+        if questions
+            .queue
+            .first()
+            .is_some_and(|question| Some(&question.root) != self.root.as_ref())
+        {
+            let left = questions.queue.remove(0);
+            for id in left.waiting {
+                self.respond(id, Ok(answer("pending", &left.folder, PENDING, None)), cx);
+            }
+        }
         self.ask_next_folder(cx);
     }
 
