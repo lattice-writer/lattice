@@ -29,6 +29,7 @@
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
+import { AddMarkStep, RemoveMarkStep } from "@tiptap/pm/transform";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { changedBlockRanges, type Range } from "./changed-ranges";
 
@@ -124,10 +125,9 @@ function touchedRanges(transaction: Transaction): Range[] {
   const { doc, mapping } = transaction;
   const ranges = changedBlockRanges(transaction);
   transaction.steps.forEach((step, index) => {
-    const { from, to } = step as unknown as { from?: number; to?: number };
-    if (typeof from !== "number" || typeof to !== "number") return;
+    if (!(step instanceof AddMarkStep || step instanceof RemoveMarkStep)) return;
     const rest = mapping.slice(index + 1);
-    ranges.push(topLevel(doc, rest.map(from, -1), rest.map(to, 1)));
+    ranges.push(topLevel(doc, rest.map(step.from, -1), rest.map(step.to, 1)));
   });
   return ranges;
 }
@@ -171,7 +171,8 @@ export const CjkSpacing = Extension.create<CjkSpacingOptions>({
         }),
         apply: (transaction, current) => {
           const flush = transaction.getMeta(cjkKey) === FLUSH;
-          if (!transaction.docChanged && !flush) return current;
+          // A composition's late commit can queue ranges after the flush; the next transaction of any kind draws them.
+          if (!transaction.docChanged && !flush && !current.pending.length) return current;
           const { doc, mapping } = transaction;
           let decorations = current.decorations.map(mapping, doc);
           const ranges = [
@@ -190,12 +191,13 @@ export const CjkSpacing = Extension.create<CjkSpacingOptions>({
         decorations: (state) => cjkKey.getState(state)?.decorations,
         attributes: { "data-cjk-spacing": autospace ? "drawn" : "css" },
         handleDOMEvents: {
-          // WebKit can commit the composition just after compositionend.
+          // WebKit can commit the composition just after compositionend, and
+          // prosemirror-view tags changes as composition for 20 ms more.
           compositionend: (view) => {
             setTimeout(() => {
               if (view.isDestroyed || view.composing || !cjkKey.getState(view.state)?.pending.length) return;
               view.dispatch(view.state.tr.setMeta(cjkKey, FLUSH));
-            });
+            }, 40);
             return false;
           },
         },
