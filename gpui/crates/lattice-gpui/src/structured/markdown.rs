@@ -570,7 +570,7 @@ impl StructuredDocument {
             }
             "md:load-asset" => {
                 let path = text(payload, "path").unwrap_or_default();
-                if !IMG_DRAWS_PDF && is_pdf(&path) {
+                if is_pdf(&path) {
                     self.load_pdf_figure(id, &path, cx);
                 } else {
                     let url = self.asset_url(&path, cx);
@@ -607,29 +607,51 @@ impl StructuredDocument {
         Some(format!("{url}?v={}", revision(&absolute)))
     }
 
-    /// A PDF figure's first page as a PNG `data:` URL, as the Tauri app's
-    /// `referenceAssetPreviewDataUrl` hands it out, for a page whose
-    /// `<img>` draws no PDF; `None` when it cannot be read or drawn.
+    /// A PDF figure the page can draw: the file's own URL where an img
+    /// element draws a PDF (macOS), else the first page as a PNG data URL.
+    /// Either way the answer names the page's width in points, which the
+    /// page sizes the figure's labels against: a PDF loaded from a URL
+    /// reports no intrinsic size, and a PNG arrives at twice the points.
     fn load_pdf_figure(&self, id: u64, relative: &str, cx: &mut Context<Self>) {
         let absolute = self
             .files
             .as_ref()
             .and_then(|files| files.resolve(relative).ok())
             .filter(|absolute| absolute.is_file());
+        let Some(absolute) = absolute else {
+            self.respond(id, Ok(Value::Null), cx);
+            return;
+        };
+        let vector = IMG_DRAWS_PDF;
+        let relative = relative.to_string();
         cx.spawn(async move |this, cx| {
-            let png = match absolute {
-                Some(absolute) => crate::card_previews::pdf_figure_png(absolute, cx).await,
-                None => None,
+            let (url, points) = if vector {
+                let points = crate::card_previews::pdf_figure_points(absolute, cx).await;
+                let url = this
+                    .update(cx, |this, cx| this.asset_url(&relative, cx))
+                    .ok()
+                    .flatten();
+                (url, points)
+            } else {
+                match crate::card_previews::pdf_figure_preview(absolute, cx).await {
+                    Some((png, points)) => {
+                        use base64::Engine as _;
+                        let encoded = base64::engine::general_purpose::STANDARD.encode(png);
+                        (
+                            Some(format!("data:image/png;base64,{encoded}")),
+                            Some(points),
+                        )
+                    }
+                    None => (None, None),
+                }
             };
-            let url = png.map(|png| {
-                use base64::Engine as _;
-                let encoded = base64::engine::general_purpose::STANDARD.encode(png);
-                Value::String(format!("data:image/png;base64,{encoded}"))
-            });
-            this.update(cx, |this, cx| {
-                this.respond(id, Ok(url.unwrap_or(Value::Null)), cx)
-            })
-            .ok();
+            let answer = match (url, points) {
+                (Some(url), Some(points)) => json!({ "url": url, "points": points }),
+                (Some(url), None) => json!({ "url": url }),
+                _ => Value::Null,
+            };
+            this.update(cx, |this, cx| this.respond(id, Ok(answer), cx))
+                .ok();
         })
         .detach();
     }

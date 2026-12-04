@@ -13,12 +13,20 @@ import { latexView, subscribeLatexView } from "./latex-view-choice";
 import type { LatexEditorLiveData } from "./latex-editor";
 import type { DefinitionTarget } from "./latex-text";
 
+/** A loaded figure image: its URL, and a PDF page's width in points where the host knows it. */
+export type LoadedImage = { url: string; points?: number };
+
+/** A loader's answer as the bare URL an image takes, or null when it holds none. */
+export function imageSource(loaded: string | LoadedImage | null): string | null {
+  return typeof loaded === "string" ? loaded : loaded?.url ?? null;
+}
+
 /** What Visual mode reads from the editor's host when it draws, never while it is built. */
 export type LatexVisualHost = {
   /** The project data the LaTeX editor reads: macros, the last build, citations, paths. */
   data: () => LatexEditorLiveData;
-  /** A figure's image as a data or asset URL (the reference-image loader), or null when it cannot be read. */
-  loadImage: (path: string) => Promise<string | null>;
+  /** A figure's image as a data or asset URL (the reference-image loader), or null when it cannot be read. A PDF page also comes with its width in points, which its labels are sized against. */
+  loadImage: (path: string) => Promise<string | LoadedImage | null>;
   /** Follow a link Visual mode draws (an `\input`'s file). */
   open: (target: DefinitionTarget) => void;
   /** A project file's text, for the entry file of an editable figure an `\input` names. */

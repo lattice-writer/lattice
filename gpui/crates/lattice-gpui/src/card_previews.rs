@@ -141,6 +141,17 @@ async fn first_page(
     width: impl FnOnce(f32) -> u32,
     cx: &mut gpui::AsyncApp,
 ) -> Option<Arc<gpui::RenderImage>> {
+    first_page_with_points(engine, path, width, cx)
+        .await
+        .map(|(image, _)| image)
+}
+
+async fn first_page_with_points(
+    engine: &Arc<crate::pdf::PdfEngine>,
+    path: std::path::PathBuf,
+    width: impl FnOnce(f32) -> u32,
+    cx: &mut gpui::AsyncApp,
+) -> Option<(Arc<gpui::RenderImage>, f32)> {
     let bytes = cx
         .background_executor()
         .spawn(async move { read_figure(&path) })
@@ -162,24 +173,45 @@ async fn first_page(
             .await
             .ok()?
             .ok()?;
-        Some(page.image)
+        Some((page.image, points))
     }
     .await;
     engine.close(doc);
     drawn
 }
 
-/// A PDF figure's first page as a PNG, for a page that cannot draw a PDF
-/// in an `<img>` (WebView2 and WebKitGTK; WKWebView can): drawn as
-/// `referenceAssetPreviewDataUrl` draws it, twice its size in points and
-/// at most [`PDF_WIDTH`] pixels wide, the scale the LaTeX Visual page's
-/// figure labels assume (`visual-widgets.ts`).
-pub async fn pdf_figure_png(path: std::path::PathBuf, cx: &mut gpui::AsyncApp) -> Option<Vec<u8>> {
+/// A PDF figure's first page as a PNG, with the page's width in points, which the visual page
+/// sizes a figure's labels against: a PNG preview arrives at twice that
+/// width, and the PDF a WKWebView page loads from a file URL reports no
+/// intrinsic size at all, so the page cannot work the scale out itself.
+pub async fn pdf_figure_preview(
+    path: std::path::PathBuf,
+    cx: &mut gpui::AsyncApp,
+) -> Option<(Vec<u8>, f32)> {
     let engine = cx.update(|cx| crate::pdf::PdfEngine::global(cx).ok())?;
-    let image = first_page(&engine, path, page_preview_width, cx).await?;
-    cx.background_executor()
+    let (image, points) = first_page_with_points(&engine, path, page_preview_width, cx).await?;
+    let png = cx
+        .background_executor()
         .spawn(async move { png_of_bgra(&image) })
+        .await?;
+    Some((png, points))
+}
+
+/// The first page's width in points, without drawing it.
+pub async fn pdf_figure_points(path: std::path::PathBuf, cx: &mut gpui::AsyncApp) -> Option<f32> {
+    let engine = cx.update(|cx| crate::pdf::PdfEngine::global(cx).ok())?;
+    let bytes = cx
+        .background_executor()
+        .spawn(async move { read_figure(&path) })
+        .await?;
+    let doc = engine.new_document();
+    let info = engine
+        .open(doc, bytes)
         .await
+        .ok()
+        .and_then(|opened| opened.ok());
+    engine.close(doc);
+    info?.page_sizes.first().map(|(points, _)| *points)
 }
 
 fn page_preview_width(points: f32) -> u32 {

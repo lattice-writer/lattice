@@ -76,7 +76,7 @@
  *   tex:open-paper    { key, page }     a citation card's Open paper, at the page its note names or null
  *   tex:save-reason   { reason }        Why cited's Save: the reason, new or replacing the one with its id
  *   tex:delete-reason { id }            Why cited's Remove
- *   md:load-asset     (request) { path } → url | null
+ *   md:load-asset     (request) { path } → url | { url, points } | null   a PDF also comes with its page width in points
  */
 import "../shared/install";
 import { useCallback, useEffect, useMemo, useReducer } from "react";
@@ -174,7 +174,11 @@ const replyToAnnotation = (id: string, body: string) => {
 /** A jump that arrived before the editor was there, taken once it is. */
 let pendingReveal: number | null = null;
 
-const loadAsset = (path: string) => host().request<string | null>("md:load-asset", { path }).catch(() => null);
+/** A figure as the host loads it: its URL, and a PDF page's width in points where the host knows it. */
+type LoadedImage = { url: string; points?: number };
+const loadImage = (path: string) => host().request<string | LoadedImage | null>("md:load-asset", { path }).catch(() => null);
+/** The same answer as the plain URL the reference-image previews take. */
+const loadAsset = (path: string) => loadImage(path).then((loaded) => (typeof loaded === "string" ? loaded : loaded?.url ?? null));
 
 /** Follow a link the editor draws or a definition it jumps to, in the GPUI app. */
 function openTarget(target: DefinitionTarget): void {
@@ -224,7 +228,7 @@ function editorExtensions(visual: VisualModule, path: string, spellcheck: boolea
   const data = { get current() { return liveData; } };
   const visualHost: LatexVisualHost = {
     data: () => liveData,
-    loadImage: loadAsset,
+    loadImage,
     open: openTarget,
     readFile: (filePath) => invoke<string>("read_project_file", { path: filePath, projectRoot: liveData.projectRoot }),
   };

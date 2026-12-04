@@ -10,6 +10,7 @@ import { EditorView, WidgetType } from "@codemirror/view";
 import { msg } from "@lingui/core/macro";
 import { i18n } from "../../../i18n";
 import { element } from "../../dom-utils";
+import { imageSource, type LoadedImage } from "../latex-visual-switch";
 import type { FloatNode } from "./visual-float";
 import { renderInline, type InlineContext } from "./visual-inline";
 import type { Table } from "./visual-table";
@@ -43,7 +44,7 @@ export class FloatWidget extends WidgetType {
     readonly nodes: readonly DrawnNode[],
     /** Everything the drawing depends on: the source, the numbers, the macros and the project data it was drawn with. */
     readonly key: string,
-    readonly load: (path: string) => Promise<string | null>,
+    readonly load: (path: string) => Promise<string | LoadedImage | null>,
     readonly context: InlineContext,
     /** A table on its own, rather than a float. */
     readonly bare: boolean,
@@ -141,7 +142,8 @@ export class FloatWidget extends WidgetType {
       EditorView.findFromDOM(dom)?.requestMeasure();
     };
     const loading = node.resolved && !/^https?:/.test(node.resolved) ? this.load(node.resolved) : Promise.resolve(null);
-    void loading.then((source) => {
+    void loading.then((loaded) => {
+      const source = imageSource(loaded);
       if (!source) return settle(i18n._(msg`No preview for ${path}; the PDF shows it.`), "failed");
       const image = element("img");
       image.alt = path;

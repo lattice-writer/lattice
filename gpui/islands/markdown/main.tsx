@@ -55,7 +55,7 @@
  *   md:masthead       { inView }        a paper's masthead (its title at the top) is on screen or not
  *   md:paper-source   { page, first, last }   a source link into the paper's own PDF was followed
  *   md:read           (request) { path } → text   a project file, for the page index
- *   md:load-asset     (request) { path } → url | null
+ *   md:load-asset     (request) { path } → url | { url, points } | null   a PDF also comes with its page width in points
  *   md:import-asset   (request) { base64, type } → project path | null
  *   md:locate-quote   (request) { quote } → { page, first, last } | null   a passage of the paper's
  *                     full text in its PDF, for the reader's Copy source link and Add to note
@@ -207,7 +207,11 @@ const undoGrouping = new UndoGrouping();
 document.addEventListener("beforeinput", () => undoGrouping.input(performance.now()), true);
 
 const readProjectFile = (path: string) => host().request<string>("md:read", { path });
-const loadAsset = (path: string) => host().request<string | null>("md:load-asset", { path }).catch(() => null);
+/** A figure as the host loads it: its URL, and a PDF page's width in points where the host knows it. */
+type LoadedImage = { url: string; points?: number };
+const loadAsset = (path: string) => host().request<string | LoadedImage | null>("md:load-asset", { path })
+  .then((loaded) => (typeof loaded === "string" ? loaded : loaded?.url ?? null))
+  .catch(() => null);
 
 async function importAsset(file: File): Promise<string | null> {
   const bytes = new Uint8Array(await file.arrayBuffer());

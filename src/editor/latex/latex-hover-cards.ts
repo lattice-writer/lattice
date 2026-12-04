@@ -18,7 +18,7 @@ import { hoverAnchor } from "../hover-anchor";
 import { citationUsesSection } from "./citation-card-uses";
 import type { CitationReasonsApi } from "./citation-reason-editor";
 import { compiledLabels } from "./compiled-labels";
-import { coveredByVisual } from "./latex-visual-switch";
+import { coveredByVisual, imageSource, type LoadedImage } from "./latex-visual-switch";
 import type { LatexEditorLiveData } from "./latex-editor";
 import { citationHoverTarget, graphicsHoverTarget, referenceHoverTarget, resolveProjectPath } from "./latex-symbols";
 import { visibleLatexSource } from "./latex-visible-source";
@@ -350,7 +350,7 @@ export function citationCardAtCursor(
 function figurePreview(
   imagePath: string,
   alt: string,
-  loadImage: (path: string) => Promise<string | null>,
+  loadImage: (path: string) => Promise<string | LoadedImage | null>,
   destroyed: () => boolean,
 ): HTMLElement {
   const mediaClassName = "reference-hover-media loading";
@@ -368,7 +368,8 @@ function figurePreview(
     media.removeAttribute("aria-label");
     media.replaceChildren(content);
   };
-  void loadImage(imagePath).then((source) => {
+  void loadImage(imagePath).then((loaded) => {
+    const source = imageSource(loaded);
     if (!source) return settle(i18n._(msg`Preview unavailable for this figure format.`));
     const image = element("img");
     image.src = source;
@@ -432,7 +433,7 @@ type ReferenceCardHost = {
   data: LatexEditorLiveData;
   /** The edited file's text, which may hold the label's equation unsaved. */
   text: string;
-  loadImage?: (path: string) => Promise<string | null>;
+  loadImage?: (path: string) => Promise<string | LoadedImage | null>;
   destroyed: () => boolean;
   close: () => void;
   onGotoDefinition?: (target: DefinitionTarget) => void;
@@ -499,7 +500,7 @@ export function referenceKeysCard(view: EditorView, keys: readonly string[], hos
 
 export function referenceTooltips(
   live: () => LatexEditorLiveData,
-  loadImage?: (path: string) => Promise<string | null>,
+  loadImage?: (path: string) => Promise<string | LoadedImage | null>,
   onGotoDefinition?: (target: DefinitionTarget) => void,
 ) {
   return hoverTooltip((view, position, side) => {
@@ -531,7 +532,7 @@ export function referenceTooltips(
  * resolves it (extensions, \graphicspath). A path that names no project file
  * gets no card: the missing-figure diagnostic already says so.
  */
-export function graphicsTooltips(live: () => LatexEditorLiveData, loadImage: (path: string) => Promise<string | null>) {
+export function graphicsTooltips(live: () => LatexEditorLiveData, loadImage: (path: string) => Promise<string | LoadedImage | null>) {
   return hoverTooltip((view, position, side) => {
     if (coveredByVisual(view.state, position, side)) return null;
     const target = graphicsHoverTarget(view.state.doc.toString(), position);

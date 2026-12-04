@@ -1,9 +1,10 @@
 //! A `.tex` file's Visual view draws a PDF figure (`structured/markdown.rs`'s
-//! `md:load-asset`, `card_previews.rs`'s `pdf_figure_png`): the page's
+//! `md:load-asset`, `card_previews.rs`'s `pdf_figure_preview`): the page's
 //! `<img>` holds the figure, loaded and of a size, on every platform. WKWebView
 //! draws the PDF itself; WebView2 and WebKitGTK draw none, so there the host
 //! hands the page the first page as a PNG, as the Tauri app's
-//! `referenceAssetPreviewDataUrl` does.
+//! `referenceAssetPreviewDataUrl` does. Both answers carry the page's width in points, which the
+//! page sizes an editable figure's labels against.
 //!
 //! The chapter and the figure are written into the scratch project for this
 //! module and taken out after.

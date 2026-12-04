@@ -8,6 +8,7 @@ import { EditorView, WidgetType } from "@codemirror/view";
 import { msg } from "@lingui/core/macro";
 import { i18n } from "../../../i18n";
 import { element } from "../../dom-utils";
+import { imageSource, type LoadedImage } from "../latex-visual-switch";
 import type { FigureLabel } from "./visual-figure";
 import { renderInline, type InlineContext } from "./visual-inline";
 
@@ -245,7 +246,7 @@ const missingPreview = (path: string) => i18n._(msg`No preview for ${path}; the 
 export class ImageWidget extends WidgetType {
   constructor(
     readonly path: string,
-    readonly load: () => Promise<string | null>,
+    readonly load: () => Promise<string | LoadedImage | null>,
     /** The share of the column it takes (`width=0.6\linewidth`), or null for its natural size. */
     readonly width: number | null,
     readonly block: boolean,
@@ -272,7 +273,8 @@ export class ImageWidget extends WidgetType {
       EditorView.findFromDOM(dom)?.requestMeasure();
     };
     const path = this.path;
-    void this.load().then((source) => {
+    void this.load().then((loaded) => {
+      const source = imageSource(loaded);
       if (!source) return settle(missingPreview(path), "failed");
       const image = element("img");
       image.alt = path;
@@ -294,7 +296,7 @@ export class ImageWidget extends WidgetType {
 }
 
 /** What an editable figure draws: its graphic as an image URL (null when it has none to show) and the labels set over it. */
-export type FigurePicture = { graphic: string; image: string | null; labels: readonly FigureLabel[] };
+export type FigurePicture = { graphic: string; image: string | null; labels: readonly FigureLabel[]; points?: number };
 
 /**
  * The previews' scale for a PDF page: twice its size in points, up to 720
@@ -342,16 +344,16 @@ export class FigureWidget extends WidgetType {
       rememberHeight(`figure:${path}`, dom);
       EditorView.findFromDOM(dom)?.requestMeasure();
     };
-    void this.load().then(({ graphic, image, labels }) => {
+    void this.load().then(({ graphic, image, labels, points }) => {
       if (!image) return settle(missingPreview(graphic), "failed");
-      settle(this.picture(image, graphic, labels), "loaded");
+      settle(this.picture(image, graphic, labels, points), "loaded");
     }, () => settle(i18n._(msg`${path} could not be read.`), "failed"));
     opensOnClick(dom, this.offset);
     return dom;
   }
 
   /** The graphic with its labels over it, the labels sized as the entry sets them against the graphic's width. */
-  private picture(source: string, graphic: string, labels: readonly FigureLabel[]): HTMLElement {
+  private picture(source: string, graphic: string, labels: readonly FigureLabel[], known?: number): HTMLElement {
     const canvas = element("div", "lx-tex-figure-canvas");
     const image = element("img");
     image.alt = graphic;
@@ -372,7 +374,13 @@ export class FigureWidget extends WidgetType {
     }
     // One point of the figure, in pixels as it is drawn: what the labels' sizes are in.
     const scale = () => {
-      const points = image.naturalWidth >= 720 ? WIDE_PAGE_POINTS : image.naturalWidth / PREVIEW_SCALE;
+      // The host's own width for the page when it gave one. A PDF in an <img>
+      // reports its page in points, not the preview's doubled pixels (WKWebView
+      // draws it at its own size), so the halving below only suits a PNG made at
+      // PREVIEW_SCALE.
+      const points = known && known > 0
+        ? known
+        : image.naturalWidth >= 720 ? WIDE_PAGE_POINTS : image.naturalWidth / PREVIEW_SCALE;
       if (points > 0 && image.clientWidth > 0) layer.style.setProperty("--lx-tex-figure-point", `${image.clientWidth / points}px`);
     };
     image.addEventListener("load", () => {

@@ -102,6 +102,42 @@ describe("LaTeX Visual mode's chemistry figures", () => {
     expect(text(view)).toContain("\\input{figures/scheme}");
   });
 
+  it("sizes an editable figure's labels against the width the host gives a PDF page, not the preview's scale", async () => {
+    const entry = [
+      "% editable-figure source: scheme.reactio",
+      "\\begin{tikzpicture}",
+      "  \\node[inner sep=0pt,anchor=south west] (rdfig) at (0,0) {\\includegraphics{scheme.pdf}};",
+      "  \\begin{scope}[x={(rdfig.south east)},y={(rdfig.north west)}]",
+      "    \\node at (0.25,0.1) {\\fontsize{10}{12}\\selectfont \\rcmpd{1}};",
+      "  \\end{scope}",
+      "\\end{tikzpicture}%",
+    ].join("\n");
+    const visualHost = {
+      ...host({ projectPaths: ["main.tex", "figures/scheme.tex", "figures/scheme.pdf", "figures/scheme.reactio"] }),
+      readFile: async (path: string) => (path === "figures/scheme.tex" ? entry : ""),
+      // What the app answers for a PDF: the page itself, and its width in points.
+      loadImage: async () => ({ url: "lattice://figures/scheme.pdf", points: 200 }),
+    };
+    // A rendered page 600 px wide whose image reports no intrinsic size, as WKWebView draws a PDF.
+    const width = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth")!;
+    Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get: () => 600 });
+    try {
+      const doc = "Text.\n\\begin{scheme}\n  \\input{figures/scheme}\n  \\caption{}\n\\end{scheme}\nEnd";
+      const view = await visualView(doc, 0, visualHost);
+      const figure = await vi.waitFor(() => {
+        const drawn = view.contentDOM.querySelector<HTMLElement>(".lx-tex-figure.is-loaded");
+        expect(drawn).not.toBeNull();
+        return drawn!;
+      });
+      const image = figure.querySelector("img")!;
+      expect(image.naturalWidth).toBe(0);
+      image.dispatchEvent(new Event("load"));
+      const layer = figure.querySelector<HTMLElement>(".lx-tex-figure-labels")!;
+      await vi.waitFor(() => expect(layer.style.getPropertyValue("--lx-tex-figure-point")).toBe("3px"));
+    } finally {
+      Object.defineProperty(Element.prototype, "clientWidth", width);
+    }
+  });
   it("opens an empty caption's braces on a click, so typing fills the caption", async () => {
     const doc = "Text.\n\\begin{figure}\n  \\caption{}\n\\end{figure}\nEnd";
     const view = await visualView(doc, 0, host({}));

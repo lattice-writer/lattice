@@ -15,7 +15,7 @@ import type { EditorSelection, EditorState, Range, RangeSet, RangeValue } from "
 import { msg } from "@lingui/core/macro";
 import { i18n } from "../../../i18n";
 import { figureEntryBeside } from "../../../project/figure-source-open";
-import type { LatexVisualHost } from "../latex-visual-switch";
+import { imageSource, type LatexVisualHost } from "../latex-visual-switch";
 import { resolveProjectPath } from "../latex-symbols";
 import { overlaysTouch } from "../../source-overlays";
 import type { Construct, ScanFrame, Span } from "./visual-scan";
@@ -149,8 +149,10 @@ function figurePicture(entry: string, host: LatexVisualHost, projectPaths: reado
   return async () => {
     const text = await (host.readFile?.(entry) ?? Promise.resolve(""));
     const graphic = entryGraphic(entry, figureEntryGraphic(text), projectPaths);
-    const image = await host.loadImage(graphic);
-    return { graphic, image, labels: figureEntryLabels(text) };
+    const loaded = await host.loadImage(graphic);
+    const image = imageSource(loaded);
+    const points = typeof loaded === "object" && loaded ? loaded.points : undefined;
+    return { graphic, image, points, labels: figureEntryLabels(text) };
   };
 }
 
