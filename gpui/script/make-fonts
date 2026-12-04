@@ -110,6 +110,14 @@ def inter(variable: pathlib.Path) -> None:
             0b100000 if style == "Bold" else 0b1000000
         )
         static["head"].macStyle = 1 if style == "Bold" else 0
+        # The instancer leaves a STAT naming the pinned optical size "Text",
+        # not elidable. DirectWrite builds a face's weight-stretch-style
+        # family from STAT, adding the name of every non-elidable axis it
+        # cannot express (opsz), so these faces became family "Inter Text"
+        # and a request for "Inter" matched only the obliques, which carry no
+        # STAT: every interface string drew slanted on Windows. Without it,
+        # DirectWrite groups the six faces by their names, as CoreText does.
+        del static["STAT"]
         static.save(out / f"Inter-{style}.ttf")
     inter_obliques(out)
 
