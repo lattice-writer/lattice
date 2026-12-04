@@ -16,25 +16,41 @@
 //! which a resize already takes) detaches the link, draws into the layer's
 //! `nextDrawable` and presents it with the transaction, then attaches a new
 //! link: the letter shows at the next composite, about 40 ms after the key on
-//! the same machine.
-//! Frames that no key asked for (animations, scrolling, a reparse's
-//! highlights) keep the link's pacing.
+//! the same machine. Frames that no key asked for (animations, scrolling, a
+//! reparse's highlights) keep the link's pacing.
 //!
-//! A drawable the link handed out before the key is either drawn already and
-//! committed, so it is shown before the key's frame, or released unused when
-//! the link is detached, so nothing older is shown after the key's frame.
+//! A drawable the link already committed is shown at its own target time,
+//! which detaching the link does not cancel. So while one is still waiting to
+//! be shown (a key arriving within about 50 ms of the previous key's follow-up
+//! frame, a key repeat, typing while a scroll animates), the key keeps the
+//! link's pacing: its frame presented with the transaction would reach the
+//! screen first, and the older frame would then replace it for a refresh.
+//!
+//! Only key events take this path: text an input method inserts outside one
+//! (dictation, the character viewer, a candidate picked with the mouse) keeps
+//! the link's pacing, as does a key that arrives while the window already
+//! waits for a frame, since GPUI then asks for none. Windows paced by a
+//! `CVDisplayLink` (before macOS 14, or with `GPUI_LAB_IGNORE_OCCLUSION`)
+//! behave as upstream.
 
 use std::cell::Cell;
 
 use objc2::runtime::AnyObject;
 use objc2_app_kit::NSView;
 
-/// Whether a key is being handled, and whether GPUI asked for a frame while
-/// it was. Kept on a window's `MetalFrames`, which GPUI's frame waker reaches.
+unsafe extern "C" {
+    /// Host time in seconds, the clock of `targetPresentationTimestamp`.
+    fn CACurrentMediaTime() -> f64;
+}
+
+/// Whether a key is being handled, whether GPUI asked for a frame while it
+/// was, and when the last frame the link committed is shown. Kept on a
+/// window's `MetalFrames`, which GPUI's frame waker reaches.
 #[derive(Default)]
 pub(crate) struct KeyWake {
     depth: Cell<u32>,
     woken: Cell<bool>,
+    link_shows_at: Cell<f64>,
 }
 
 impl KeyWake {
@@ -45,32 +61,39 @@ impl KeyWake {
         }
     }
 
+    /// The link committed a frame to be shown at `at` (host seconds).
+    pub(crate) fn link_presents_at(&self, at: f64) {
+        self.link_shows_at.set(self.link_shows_at.get().max(at));
+    }
+
     fn begin(&self) {
         self.depth.set(self.depth.get() + 1);
     }
 
-    /// Ends one key's handling; true when the outermost key asked for a frame.
-    fn end(&self) -> bool {
+    /// Ends one key's handling at host time `now`; true when the outermost
+    /// key asked for a frame and no frame the link committed is still to be
+    /// shown.
+    fn end(&self, now: f64) -> bool {
         let depth = self.depth.get().saturating_sub(1);
         self.depth.set(depth);
-        depth == 0 && self.woken.replace(false)
+        depth == 0 && self.woken.replace(false) && now >= self.link_shows_at.get()
     }
 }
 
-/// Held while a key is handled (`handle_key_event`, which the input method's
-/// insertions run inside); on drop, marks the view as needing display when the
-/// key asked for a frame.
-pub(crate) struct KeyPresent {
+/// Held while a key is handled (`handle_key_event`, inside which the input
+/// method inserts and marks the key's text); on drop, marks the view as
+/// needing display when the key asked for a frame.
+pub(crate) struct KeyPresent<'a> {
     frames: std::rc::Rc<crate::MetalFrames>,
-    view: *const AnyObject,
+    view: &'a AnyObject,
 }
 
-impl KeyPresent {
-    /// `None` when the window is paced by a `CVDisplayLink` (before macOS
-    /// 14), whose frames are not held back this way.
+impl<'a> KeyPresent<'a> {
+    /// `None` when the window is paced by a `CVDisplayLink`, whose frames
+    /// are not held back this way.
     pub(crate) fn begin(
         frames: Option<std::rc::Rc<crate::MetalFrames>>,
-        view: &AnyObject,
+        view: &'a AnyObject,
     ) -> Option<Self> {
         let frames = frames?;
         frames.key_wake().begin();
@@ -78,11 +101,11 @@ impl KeyPresent {
     }
 }
 
-impl Drop for KeyPresent {
+impl Drop for KeyPresent<'_> {
     fn drop(&mut self) {
-        if self.frames.key_wake().end() {
-            // SAFETY: the view outlives the key event it is handling.
-            let view = unsafe { &*self.view.cast::<NSView>() };
+        if self.frames.key_wake().end(unsafe { CACurrentMediaTime() }) {
+            // SAFETY: `view` is the GPUI view handling this key.
+            let view = unsafe { &*(self.view as *const AnyObject).cast::<NSView>() };
             view.setNeedsDisplay(true);
         }
     }
@@ -97,12 +120,12 @@ mod tests {
         let wake = KeyWake::default();
         wake.woke();
         wake.begin();
-        assert!(!wake.end());
+        assert!(!wake.end(1.0));
         wake.begin();
         wake.woke();
-        assert!(wake.end());
+        assert!(wake.end(1.0));
         wake.begin();
-        assert!(!wake.end());
+        assert!(!wake.end(1.0));
     }
 
     #[test]
@@ -111,7 +134,19 @@ mod tests {
         wake.begin();
         wake.begin();
         wake.woke();
-        assert!(!wake.end());
-        assert!(wake.end());
+        assert!(!wake.end(1.0));
+        assert!(wake.end(1.0));
+    }
+
+    #[test]
+    fn a_key_waits_while_a_link_frame_is_still_to_be_shown() {
+        let wake = KeyWake::default();
+        wake.link_presents_at(2.0);
+        wake.begin();
+        wake.woke();
+        assert!(!wake.end(1.9));
+        wake.begin();
+        wake.woke();
+        assert!(wake.end(2.0));
     }
 }

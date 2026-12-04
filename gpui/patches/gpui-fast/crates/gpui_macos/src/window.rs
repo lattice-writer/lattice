@@ -3570,6 +3570,11 @@ fn metal_frame(
     // A frame with nothing to draw leaves its drawable unused; releasing it
     // lets the link hand it out again.
     let used_drawable = lock.renderer.set_frame_drawable(None).is_none();
+    if used_drawable {
+        metal_frames
+            .key_wake()
+            .link_presents_at(update.targetPresentationTimestamp());
+    }
     metal_frames.end_frame(used_drawable);
 }
 
