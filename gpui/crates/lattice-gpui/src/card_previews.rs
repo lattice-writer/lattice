@@ -119,7 +119,7 @@ impl PreviewHost for Host {
                     let Some(engine) = engine else {
                         return Figure::Failed;
                     };
-                    match first_page(&engine, path, cx).await {
+                    match first_page(&engine, path, |_| PDF_WIDTH, cx).await {
                         Some(image) => Figure::Shown(ImageSource::Render(image)),
                         None => Figure::Failed,
                     }
@@ -133,10 +133,12 @@ impl PreviewHost for Host {
     }
 }
 
-/// A PDF figure's first page, [`PDF_WIDTH`] pixels wide.
+/// A PDF figure's first page, drawn `width(points)` pixels wide for a page
+/// `points` wide.
 async fn first_page(
     engine: &Arc<crate::pdf::PdfEngine>,
     path: std::path::PathBuf,
+    width: impl FnOnce(f32) -> u32,
     cx: &mut gpui::AsyncApp,
 ) -> Option<Arc<gpui::RenderImage>> {
     let bytes = cx
@@ -146,12 +148,13 @@ async fn first_page(
     let doc = engine.new_document();
     let drawn = async {
         let info = engine.open(doc, bytes).await.ok()?.ok()?;
+        let (points, _) = *info.page_sizes.first()?;
         let page = engine
             .render(crate::pdf::RenderRequest {
                 doc,
                 generation: info.generation,
                 page: 0,
-                width_px: PDF_WIDTH,
+                width_px: width(points),
                 region: None,
                 dark: false,
                 cancel: Arc::new(AtomicBool::new(false)),
@@ -164,6 +167,36 @@ async fn first_page(
     .await;
     engine.close(doc);
     drawn
+}
+
+/// A PDF figure's first page as a PNG, for a page that cannot draw a PDF
+/// in an `<img>` (WebView2 and WebKitGTK; WKWebView can): drawn as
+/// `referenceAssetPreviewDataUrl` draws it, twice its size in points and
+/// at most [`PDF_WIDTH`] pixels wide, the scale the LaTeX Visual page's
+/// figure labels assume (`visual-widgets.ts`).
+pub async fn pdf_figure_png(path: std::path::PathBuf, cx: &mut gpui::AsyncApp) -> Option<Vec<u8>> {
+    let engine = cx.update(|cx| crate::pdf::PdfEngine::global(cx).ok())?;
+    let image = first_page(&engine, path, page_preview_width, cx).await?;
+    cx.background_executor()
+        .spawn(async move { png_of_bgra(&image) })
+        .await
+}
+
+fn page_preview_width(points: f32) -> u32 {
+    ((points * 2.).floor() as u32).clamp(1, PDF_WIDTH)
+}
+
+/// PDFium's pages are BGRA (`render_page`); a PNG is RGBA.
+fn png_of_bgra(image: &gpui::RenderImage) -> Option<Vec<u8>> {
+    let size = image.size(0);
+    let mut pixels = image.as_bytes(0)?.to_vec();
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let buffer = image::RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, pixels)?;
+    let mut png = std::io::Cursor::new(Vec::new());
+    buffer.write_to(&mut png, image::ImageFormat::Png).ok()?;
+    Some(png.into_inner())
 }
 
 #[cfg(test)]
@@ -187,5 +220,21 @@ mod tests {
         assert!(matches!(kind_of(Path::new("a.pdf")), Kind::Pdf));
         assert!(matches!(kind_of(Path::new("a.eps")), Kind::Other));
         assert!(matches!(kind_of(Path::new("a")), Kind::Other));
+    }
+
+    #[test]
+    fn a_page_figure_is_drawn_at_twice_its_size_up_to_720_pixels() {
+        assert_eq!(page_preview_width(120.), 240);
+        assert_eq!(page_preview_width(200.4), 400);
+        assert_eq!(page_preview_width(612.), PDF_WIDTH);
+    }
+
+    #[test]
+    fn a_page_figure_reaches_the_page_as_a_png_in_its_own_colours() {
+        let red_bgra = image::RgbaImage::from_raw(1, 1, vec![0, 0, 255, 255]).unwrap();
+        let page = gpui::RenderImage::new(smallvec::smallvec![image::Frame::new(red_bgra)]);
+        let png = png_of_bgra(&page).unwrap();
+        let decoded = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert_eq!(decoded.get_pixel(0, 0).0, [255, 0, 0, 255]);
     }
 }

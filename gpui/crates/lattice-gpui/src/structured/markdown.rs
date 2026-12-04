@@ -249,6 +249,16 @@ fn revision(path: &Path) -> u128 {
         .unwrap_or_default()
 }
 
+/// Whether the page's `<img>` draws a PDF: WKWebView's does, so macOS
+/// hands the page the file itself; WebView2's and WebKitGTK's draw nothing.
+const IMG_DRAWS_PDF: bool = cfg!(target_os = "macos");
+
+fn is_pdf(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"))
+}
+
 fn text(payload: &Value, key: &str) -> Option<String> {
     payload.get(key).and_then(Value::as_str).map(str::to_string)
 }
@@ -560,8 +570,12 @@ impl StructuredDocument {
             }
             "md:load-asset" => {
                 let path = text(payload, "path").unwrap_or_default();
-                let url = self.asset_url(&path, cx);
-                self.respond(id, Ok(url.map_or(Value::Null, Value::String)), cx);
+                if !IMG_DRAWS_PDF && is_pdf(&path) {
+                    self.load_pdf_figure(id, &path, cx);
+                } else {
+                    let url = self.asset_url(&path, cx);
+                    self.respond(id, Ok(url.map_or(Value::Null, Value::String)), cx);
+                }
             }
             "md:import-asset" => {
                 let base64 = text(payload, "base64").unwrap_or_default();
@@ -591,6 +605,33 @@ impl StructuredDocument {
         }
         let url = island.read(cx).grant(relative);
         Some(format!("{url}?v={}", revision(&absolute)))
+    }
+
+    /// A PDF figure's first page as a PNG `data:` URL, as the Tauri app's
+    /// `referenceAssetPreviewDataUrl` hands it out, for a page whose
+    /// `<img>` draws no PDF; `None` when it cannot be read or drawn.
+    fn load_pdf_figure(&self, id: u64, relative: &str, cx: &mut Context<Self>) {
+        let absolute = self
+            .files
+            .as_ref()
+            .and_then(|files| files.resolve(relative).ok())
+            .filter(|absolute| absolute.is_file());
+        cx.spawn(async move |this, cx| {
+            let png = match absolute {
+                Some(absolute) => crate::card_previews::pdf_figure_png(absolute, cx).await,
+                None => None,
+            };
+            let url = png.map(|png| {
+                use base64::Engine as _;
+                let encoded = base64::engine::general_purpose::STANDARD.encode(png);
+                Value::String(format!("data:image/png;base64,{encoded}"))
+            });
+            this.update(cx, |this, cx| {
+                this.respond(id, Ok(url.unwrap_or(Value::Null)), cx)
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub(super) fn answer_off_thread(
