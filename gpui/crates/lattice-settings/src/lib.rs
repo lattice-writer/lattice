@@ -8,6 +8,7 @@
 //! there (or by another window) applies as it lands; the first run reads the
 //! Tauri app's own choices from its WebKit storage instead ([`import`]).
 
+mod accent;
 mod editor_type;
 pub mod import;
 pub mod migrate;
@@ -15,6 +16,7 @@ mod model;
 
 use std::path::{Path, PathBuf};
 
+pub use accent::*;
 pub use editor_type::*;
 mod tab_limit;
 pub use model::*;

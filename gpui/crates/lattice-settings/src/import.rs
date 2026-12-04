@@ -281,7 +281,10 @@ pub fn read_storage(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Accent, AccentPreset, CodeTheme, EditorKeymap, InterfaceLanguage};
+    use crate::{
+        Accent,
+        model::{AccentPreset, CodeTheme, EditorKeymap, InterfaceLanguage},
+    };
 
     fn scratch(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
