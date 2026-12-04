@@ -356,7 +356,9 @@ impl HistoryPanel {
                     }
                 }
                 ProjectEvent::GitChanged => this.settle_then_reload(cx),
-                ProjectEvent::TreeChanged | ProjectEvent::ManifestChanged => {}
+                ProjectEvent::TreeChanged
+                | ProjectEvent::ManifestChanged
+                | ProjectEvent::ReadFoldersChanged => {}
             }
         }));
         let same = self.root.as_deref() == Some(root.as_path());

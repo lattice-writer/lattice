@@ -30,10 +30,10 @@ export type AgentFolderAccessToolRequest = {
   expiresAt: number;
 };
 
-export type FolderAccessDecision = "once" | "always" | "denied" | "pending";
+type FolderAccessDecision = "once" | "always" | "denied" | "pending";
 
 /** What the native app answers (`agent/surface/read_folders.rs`). */
-export type FolderAccessAnswer = {
+type FolderAccessAnswer = {
   decision: FolderAccessDecision;
   folder: string;
   message: string;

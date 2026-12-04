@@ -133,8 +133,21 @@ impl SynaraSurface {
         self.post("agent:read-folders", folders, cx);
     }
 
+    /// The folders the page was last told of.
+    pub fn told_read_folders(&self) -> Vec<String> {
+        self.read_folders.told["folders"]
+            .as_array()
+            .map(|folders| {
+                folders
+                    .iter()
+                    .filter_map(|folder| folder.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// The page's `request_agent_folder_access`.
-    pub(super) fn request_folder_access(&mut self, id: u64, args: &Value, cx: &mut Context<Self>) {
+    pub(crate) fn request_folder_access(&mut self, id: u64, args: &Value, cx: &mut Context<Self>) {
         let text = |key: &str| {
             args.get(key)
                 .and_then(Value::as_str)

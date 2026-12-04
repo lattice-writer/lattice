@@ -154,7 +154,9 @@ impl ChecklistPanel {
     ) {
         self._project = Some(cx.subscribe(&project, |this, _, event, cx| match event {
             ProjectEvent::FilesChanged(_) | ProjectEvent::ManifestChanged => this.refresh(cx),
-            ProjectEvent::TreeChanged | ProjectEvent::GitChanged => {}
+            ProjectEvent::TreeChanged
+            | ProjectEvent::GitChanged
+            | ProjectEvent::ReadFoldersChanged => {}
         }));
         let manifest = project.read(cx).manifest().clone();
         self.project = Some(project);

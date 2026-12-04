@@ -219,7 +219,7 @@ impl LivePreview {
                     });
                     this.files_changed(paths, cx);
                 }
-                ProjectEvent::GitChanged => {}
+                ProjectEvent::GitChanged | ProjectEvent::ReadFoldersChanged => {}
             })
         });
         self.project = project;

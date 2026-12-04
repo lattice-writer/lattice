@@ -409,7 +409,9 @@ impl PapersPanel {
                 ProjectEvent::FilesChanged(_) | ProjectEvent::ManifestChanged => {
                     this.reload_soon(cx)
                 }
-                ProjectEvent::TreeChanged | ProjectEvent::GitChanged => {}
+                ProjectEvent::TreeChanged
+                | ProjectEvent::GitChanged
+                | ProjectEvent::ReadFoldersChanged => {}
             }));
         // The venues are the bibliography's, which the index reads.
         self._subscriptions

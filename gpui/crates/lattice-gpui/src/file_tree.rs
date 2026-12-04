@@ -269,7 +269,7 @@ impl FileTreePanel {
                     this.read_marks(cx);
                     this.redraw_rows(cx);
                 }
-                ProjectEvent::FilesChanged(_) => {}
+                ProjectEvent::FilesChanged(_) | ProjectEvent::ReadFoldersChanged => {}
             }));
         // The folders open when this project was last shown come back, and
         // Kit's tree lets go of the last project's rows first: the rebuild
