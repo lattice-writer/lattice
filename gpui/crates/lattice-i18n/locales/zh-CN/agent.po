@@ -18,6 +18,10 @@ msgstr "无法在新窗口中打开 AI 助手"
 msgid "Don’t Allow"
 msgstr "不允许"
 
+#: lattice-gpui/src/agent/surface/read_folders.rs
+msgid "Lattice tells the Agent to only read this folder; this isn’t a sandbox. You can remove it later in Settings › Agent › Display."
+msgstr "Lattice 会告诉 AI 助手只读取这个文件夹，但这并不是沙盒。之后可以在“设置 › AI 助手 › 显示”中移除。"
+
 #: lattice-gpui/src/shell/palette_commands.rs
 msgid "Open the Agent in a separate window"
 msgstr "在单独窗口中打开 AI 助手"
@@ -37,7 +41,3 @@ msgstr "AI 助手在单独的窗口中"
 #: lattice-gpui/src/agent/surface/read_folders.rs
 msgid "The Agent says: {reason}"
 msgstr "AI 助手的说明：{reason}"
-
-#: lattice-gpui/src/agent/surface/read_folders.rs
-msgid "Lattice tells the Agent to only read this folder; this isn’t a sandbox. You can remove it later in Settings › Agent › Display."
-msgstr "Lattice 会告诉 AI 助手只读取这个文件夹，但这并不是沙盒。之后可以在“设置 › AI 助手 › 显示”中移除。"

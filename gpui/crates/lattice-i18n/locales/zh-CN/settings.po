@@ -99,16 +99,16 @@ msgid "Tab limit"
 msgstr "标签页上限"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
+msgid "The Agent is told it may read these folders outside the project without asking, and not to change them unless you ask. When it needs another folder, it’s told to ask you first. This guides the Agent; it isn’t a sandbox."
+msgstr "AI 助手会被告知：可以无需询问读取项目以外的这些文件夹，除非你要求，否则不要修改它们；需要其他文件夹时，先问你。这只是对 AI 助手的引导，并不是沙盒。"
+
+#: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "The Agent reads and edits files in all of {folder}/. This project’s history, settings and builds stay in {project}/.research."
 msgstr "AI 助手读取和编辑整个 {folder}/ 中的文件。此项目的历史记录、设置和构建仍保留在 {project}/.research 中。"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "The Agent reads and edits files in this project’s folder."
 msgstr "AI 助手读取和编辑此项目文件夹中的文件。"
-
-#: lattice-gpui/src/settings/agent_display_pane.rs
-msgid "The Agent is told it may read these folders outside the project without asking, and not to change them unless you ask. When it needs another folder, it’s told to ask you first. This guides the Agent; it isn’t a sandbox."
-msgstr "AI 助手会被告知：可以无需询问读取项目以外的这些文件夹，除非你要求，否则不要修改它们；需要其他文件夹时，先问你。这只是对 AI 助手的引导，并不是沙盒。"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "The Agent’s conversation and composer, in the panel and in its own window. The editors keep their own size."
