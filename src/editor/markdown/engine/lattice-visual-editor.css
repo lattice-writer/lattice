@@ -66,6 +66,14 @@
   font-synthesis: style;
 }
 
+/* CJK spacing and punctuation width, drawn only (cjk-spacing.ts). Code keeps
+   its characters' own widths. */
+.lx-md-editor .lx-md-surface[data-cjk-spacing="css"] { text-autospace: normal; }
+.lx-md-editor .lx-md-surface[data-cjk-spacing="css"] :is(code, pre) { text-autospace: no-autospace; }
+.lx-md-editor .lx-cjk-space { margin-inline-end: 0.125em; }
+.lx-md-editor .lx-cjk-trim-end { margin-inline-end: -0.5em; }
+.lx-md-editor .lx-cjk-trim-start { margin-inline-start: -0.5em; }
+
 /* The drawn caret (drawn-caret.ts) stands in for the native one while it
    shows. WebKit takes caret-color from the text the caret is in, so the
    transparent ink reaches every descendant; a field inside a block keeps its own. */

@@ -28,6 +28,11 @@ export type VisualMarkdownEditorProps = {
    * app leaves them as raw HTML, since new features go to the native app.
    */
   textColors?: boolean;
+  /**
+   * Space CJK and Latin apart and set adjacent CJK punctuation at half width,
+   * as drawing only (cjk-spacing.ts). The native app's editor sets it.
+   */
+  cjkSpacing?: boolean;
   /** Lets a parent place the eligibility notice outside the article body. */
   onEligibilityChange?: (reason: string | null) => void;
   synchronizeSourceScroll?: boolean;

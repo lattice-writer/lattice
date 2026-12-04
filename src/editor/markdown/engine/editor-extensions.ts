@@ -7,6 +7,7 @@
 import type { AnyExtension } from "@tiptap/core";
 import { blockAnchors } from "./block-anchors";
 import { blockWindow } from "./block-window";
+import { CjkSpacing } from "./cjk-spacing";
 import type { ImeGuard } from "./engine-keymap";
 import { engineNodeViews } from "./engine-node-views";
 import { engineSchemaExtensions, type RawBlockKind } from "./engine-schema";
@@ -33,6 +34,7 @@ export function editorExtensions(labels: Partial<Record<RawBlockKind, string>>, 
     SourceOverlays,
     RevealFlash,
     HeadingAnchors.configure({ paper: () => Boolean(chrome.host.props().optimizeForReading) }),
+    CjkSpacing.configure({ enabled: () => Boolean(chrome.host.props().cjkSpacing) }),
     history,
   ], { anchors: blockAnchors });
 }

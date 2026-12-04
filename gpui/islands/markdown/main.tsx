@@ -626,6 +626,7 @@ function Markdown() {
           projectRoot={paper ? undefined : opened.projectRoot}
           optimizeForReading={Boolean(paper)}
           textColors
+          cjkSpacing
           onEligibilityChange={masthead ? setEligibility : undefined}
           onChangeMarkdown={onChangeMarkdown}
           onFlushPendingChange={onFlushPendingChange}
