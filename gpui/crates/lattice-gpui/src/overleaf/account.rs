@@ -114,6 +114,8 @@ fn open_login_window(cx: &mut App) -> Result<(), String> {
         focus: true,
         ..Default::default()
     };
+    // The first page made fixes WebKit's text substitutions for the process.
+    lattice_webview::leave_typed_text_alone();
     let builder = wry::WebViewBuilder::new()
         .with_url(&login)
         .with_initialization_script_for_main_only(script, true)

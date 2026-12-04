@@ -28,6 +28,7 @@ mod theme;
 pub use files::FileScope;
 pub use island::{HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats};
 pub use masked::IslandShape;
+pub use native::leave_typed_text_alone;
 pub use over::OverIsland;
 pub use protocol::{Bundle, BundleFile};
 pub use registry::{

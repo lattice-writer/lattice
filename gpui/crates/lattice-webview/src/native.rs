@@ -48,9 +48,10 @@ pub(crate) fn keep_drawing_when_occluded(_: &WebView) {}
 /// The visual Markdown editor has a setting of its own for that
 /// (`smart-typography.ts`). WebKit reads these two defaults, before the
 /// system's choice, once per process when the first page is made, so they
-/// are registered (never written to the app's stored defaults) before then.
+/// are registered (never written to the app's stored defaults) before then,
+/// by every page Lattice builds: the islands and the Overleaf sign-in.
 #[cfg(target_os = "macos")]
-pub(crate) fn leave_typed_text_alone() {
+pub fn leave_typed_text_alone() {
     use objc2::{
         class, msg_send,
         runtime::{AnyObject, Bool},
@@ -76,7 +77,7 @@ pub(crate) fn leave_typed_text_alone() {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn leave_typed_text_alone() {}
+pub fn leave_typed_text_alone() {}
 
 /// A hidden page never keeps the keyboard. WebKit makes a page's view
 /// AppKit's first responder when the page focuses an element of its own (the
