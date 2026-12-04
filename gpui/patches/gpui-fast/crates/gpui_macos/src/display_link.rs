@@ -306,6 +306,7 @@ pub struct MetalFrames {
     source: RefCell<Option<MetalFrameSource>>,
     /// Whether GPUI asked for a frame since the current update began.
     woken: Cell<bool>,
+    key_wake: crate::fast::key_present::KeyWake,
 }
 
 impl MetalFrames {
@@ -319,12 +320,17 @@ impl MetalFrames {
 
     pub fn wake(&self) {
         self.woken.set(true);
+        self.key_wake.woke();
         // A source being replaced starts unpaused, so skipping it is safe.
         if let Ok(source) = self.source.try_borrow()
             && let Some(source) = source.as_ref()
         {
             source.set_paused(false);
         }
+    }
+
+    pub(crate) fn key_wake(&self) -> &crate::fast::key_present::KeyWake {
+        &self.key_wake
     }
 
     pub fn begin_frame(&self) {

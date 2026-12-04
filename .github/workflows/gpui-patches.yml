@@ -48,7 +48,7 @@ jobs:
           # the checkout's root. The vendoring diff only reshapes manifests
           # for building out of the repository, so it is not applied here.
           cd "$work"
-          for diff in gpui-fast-lab-occlusion gpui-fast-motion-and-type gpui-fast-overlay-first-mouse gpui-fast-interface-zoom gpui-fast-backdrop-blur gpui-fast-font-smoothing gpui-fast-deferred-draw-splice gpui-fast-glyph-outline gpui-fast-single-scene-insert gpui-fast-lazy-journal gpui-fast-ime-bindings gpui-fast-native-cursor gpui-fast-held-keys gpui-fast-overlay-bounds; do
+          for diff in gpui-fast-lab-occlusion gpui-fast-motion-and-type gpui-fast-overlay-first-mouse gpui-fast-interface-zoom gpui-fast-backdrop-blur gpui-fast-font-smoothing gpui-fast-deferred-draw-splice gpui-fast-glyph-outline gpui-fast-single-scene-insert gpui-fast-lazy-journal gpui-fast-ime-bindings gpui-fast-native-cursor gpui-fast-held-keys gpui-fast-overlay-bounds gpui-fast-key-present; do
             git apply "$GITHUB_WORKSPACE/gpui/patches/$diff.diff"
           done
           echo "GPUI_FAST_DIR=$work/gpui-fast" >> "$GITHUB_ENV"

@@ -2761,6 +2761,13 @@ extern "C" fn handle_key_event(
 ) -> Bool {
     let window_state = unsafe { get_window_state(this) };
     let mut lock = window_state.as_ref().lock();
+    let _key_present = crate::fast::key_present::KeyPresent::begin(
+        match &lock.frame_source {
+            FrameSource::Metal(frames) => Some(frames.clone()),
+            _ => None,
+        },
+        this,
+    );
 
     let window_height = lock.content_size().height;
     let event = unsafe { platform_input_from_native(native_event, Some(window_height)) };
