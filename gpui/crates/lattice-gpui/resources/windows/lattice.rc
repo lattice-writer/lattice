@@ -1,0 +1,6 @@
+#define RT_MANIFEST 24
+1 RT_MANIFEST "lattice.manifest.xml"
+// The app icon Explorer, the taskbar and Alt+Tab show for lattice-gpui.exe:
+// GPUI embeds its manifest alone, and a host that asks for
+// windows-manifest-provided-by-host provides both.
+2 ICON "lattice.ico"
