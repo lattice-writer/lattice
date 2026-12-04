@@ -146,9 +146,7 @@ fn read_folders(
                     return;
                 };
                 if let Some(folder) = paths.into_iter().next() {
-                    project
-                        .update(cx, |project, cx| project.grant_read_folder(folder, cx))
-                        .ok();
+                    project.update(cx, |project, cx| project.grant_read_folder(folder, cx));
                 }
             })
             .detach();

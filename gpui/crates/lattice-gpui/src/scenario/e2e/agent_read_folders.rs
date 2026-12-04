@@ -39,14 +39,19 @@ impl Run {
         std::fs::create_dir_all(&style)?;
 
         let _foreground = self
-            .foreground(cx, "the Agent's folders outside the project, in a window of its own")
+            .foreground(
+                cx,
+                "the Agent's folders outside the project, in a window of its own",
+            )
             .await?;
         let (window, shell) = cx.update(|cx| Shell::open_window(None, cx))?;
         let second = self.for_window(shell, window);
         second.pause(cx, Duration::from_millis(300)).await;
         second.with_window(cx, {
             let paper = paper.clone();
-            move |shell, window, cx| shell.update(cx, |shell, cx| shell.open_project(paper, window, cx))
+            move |shell, window, cx| {
+                shell.update(cx, |shell, cx| shell.open_project(paper, window, cx))
+            }
         })?;
         second
             .wait_for(cx, Duration::from_secs(15), |shell, cx| {
@@ -60,12 +65,15 @@ impl Run {
             steps.check("The Agent's folders: the project opened", false, json!({}));
             return Ok(());
         };
-        let listed = |cx: &mut AsyncApp| {
-            cx.update(|cx| project.read(cx).read_folders().to_vec())
-        };
+        let listed = |cx: &mut AsyncApp| cx.update(|cx| project.read(cx).read_folders().to_vec());
         let ask = |cx: &mut AsyncApp, id: u64, path: &std::path::Path| {
-            let args = json!({ "path": path, "reason": "Read the method section.", "waitMs": 30_000 });
-            cx.update(|cx| surface.update(cx, |surface, cx| surface.request_folder_access(id, &args, cx)));
+            let args =
+                json!({ "path": path, "reason": "Read the method section.", "waitMs": 30_000 });
+            cx.update(|cx| {
+                surface.update(cx, |surface, cx| {
+                    surface.request_folder_access(id, &args, cx)
+                })
+            });
         };
 
         ask(cx, 9_001, &zotero.join("paper.pdf"));
@@ -83,7 +91,8 @@ impl Run {
         let granted = second
             .wait_for(cx, Duration::from_secs(10), |_, cx| {
                 project.read(cx).read_folders() == [zotero.clone()]
-                    && surface.read(cx).told_read_folders() == [zotero.to_string_lossy().into_owned()]
+                    && surface.read(cx).told_read_folders()
+                        == [zotero.to_string_lossy().into_owned()]
             })
             .await;
         ask(cx, 9_002, &zotero.join("paper.pdf"));
@@ -106,7 +115,9 @@ impl Run {
         let once_asked = second
             .wait_for(cx, Duration::from_secs(5), |_, cx| host.read(cx).is_open())
             .await;
-        second.with_window(cx, |_, window, cx| host.update(cx, |host, cx| host.accept(window, cx)))?;
+        second.with_window(cx, |_, window, cx| {
+            host.update(cx, |host, cx| host.accept(window, cx))
+        })?;
         second.pause(cx, Duration::from_millis(300)).await;
         ask(cx, 9_004, &style);
         let asked_after_once = second
@@ -124,18 +135,29 @@ impl Run {
         );
 
         second.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.open_settings(Some(SettingsTab::AgentDisplay), window, cx))
+            shell.update(cx, |shell, cx| {
+                shell.open_settings(Some(SettingsTab::AgentDisplay), window, cx)
+            })
         })?;
         second.pause(cx, Duration::from_millis(500)).await;
         let rows = cx.update(|cx| {
-            second.shell.read(cx).settings.as_ref().map(|dialog| dialog.read(cx).drawn_rows())
+            second
+                .shell
+                .read(cx)
+                .settings
+                .as_ref()
+                .map(|dialog| dialog.read(cx).drawn_rows())
         });
         second.read_folders_shot(cx, "en-settings").await;
         if std::env::var_os("LATTICE_E2E_SHOTS").is_some() {
-            cx.update(|cx| settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::ZhCn));
+            cx.update(|cx| {
+                settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::ZhCn)
+            });
             second.pause(cx, Duration::from_millis(300)).await;
             second.read_folders_shot(cx, "zh-settings").await;
-            second.with_window(cx, |shell, _, cx| shell.update(cx, |shell, cx| shell.close_settings(cx)))?;
+            second.with_window(cx, |shell, _, cx| {
+                shell.update(cx, |shell, cx| shell.close_settings(cx))
+            })?;
             let reading = base.join("研究资料");
             std::fs::create_dir_all(&reading)?;
             ask(cx, 9_006, &reading);
@@ -144,14 +166,23 @@ impl Run {
                 .await;
             second.read_folders_shot(cx, "zh-question").await;
             cx.update(|cx| host.update(cx, |host, cx| host.dismiss(cx)));
-            cx.update(|cx| settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::En));
+            cx.update(|cx| {
+                settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::En)
+            });
         } else {
-            second.with_window(cx, |shell, _, cx| shell.update(cx, |shell, cx| shell.close_settings(cx)))?;
+            second.with_window(cx, |shell, _, cx| {
+                shell.update(cx, |shell, cx| shell.close_settings(cx))
+            })?;
         }
-        cx.update(|cx| project.update(cx, |project, cx| project.revoke_read_folder(zotero.clone(), cx)));
+        cx.update(|cx| {
+            project.update(cx, |project, cx| {
+                project.revoke_read_folder(zotero.clone(), cx)
+            })
+        });
         let removed = second
             .wait_for(cx, Duration::from_secs(10), |_, cx| {
-                project.read(cx).read_folders().is_empty() && surface.read(cx).told_read_folders().is_empty()
+                project.read(cx).read_folders().is_empty()
+                    && surface.read(cx).told_read_folders().is_empty()
             })
             .await;
         steps.check(
@@ -163,7 +194,9 @@ impl Run {
         );
 
         cx.update(|cx| crate::notices::install(cx).update(cx, |stack, cx| stack.clear(cx)));
-        window.update(cx, |_, window, _| window.remove_window()).ok();
+        window
+            .update(cx, |_, window, _| window.remove_window())
+            .ok();
         Ok(())
     }
 
@@ -172,7 +205,8 @@ impl Run {
             return;
         }
         self.pause(cx, Duration::from_millis(400)).await;
-        self.snapshot(cx, &format!("agent-read-folders-{name}")).await;
+        self.snapshot(cx, &format!("agent-read-folders-{name}"))
+            .await;
     }
 }
 
