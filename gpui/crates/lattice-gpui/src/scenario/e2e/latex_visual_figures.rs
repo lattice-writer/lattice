@@ -79,6 +79,9 @@ impl Run {
         steps: &mut Steps,
         root: &Path,
     ) -> Result<()> {
+        std::fs::create_dir_all(root.join("figures"))?;
+        std::fs::write(root.join(FIGURE), figure_pdf())?;
+        std::fs::write(root.join(CHAPTER), SOURCE)?;
         // A save would build the chapter as a root document of its own.
         let builds = cx.update(|cx| crate::settings::get(cx).auto_build_mode);
         cx.update(|cx| {
@@ -86,9 +89,6 @@ impl Run {
                 settings.auto_build_mode = lattice_settings::AutoBuildMode::Manual
             })
         });
-        std::fs::create_dir_all(root.join("figures"))?;
-        std::fs::write(root.join(FIGURE), figure_pdf())?;
-        std::fs::write(root.join(CHAPTER), SOURCE)?;
         let result = self.latex_visual_figures_steps(cx, steps, root).await;
         cx.update(|cx| choose_latex_view(LatexView::Source, cx));
         std::fs::remove_file(root.join(CHAPTER)).ok();
@@ -167,6 +167,14 @@ impl Run {
     }
 }
 
+/// How the page is handed the figure: the file itself where its `<img>`
+/// draws a PDF (WKWebView), its first page as a PNG elsewhere.
+const FIGURE_SCHEME: &str = if cfg!(target_os = "macos") {
+    "lattice"
+} else {
+    "data"
+};
+
 fn shows_figure(page: &Value) -> bool {
     page["images"].as_array().is_some_and(|images| {
         images.iter().any(|image| {
@@ -176,6 +184,7 @@ fn shows_figure(page: &Value) -> bool {
                 && image["complete"] == true
                 && image["width"].as_u64().is_some_and(|width| width > 0)
                 && image["height"].as_u64().is_some_and(|height| height > 0)
+                && image["scheme"] == FIGURE_SCHEME
         })
     })
 }
