@@ -41,6 +41,43 @@ pub(crate) fn keep_drawing_when_occluded(webview: &WebView) {
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn keep_drawing_when_occluded(_: &WebView) {}
 
+/// Typed text reaches a page as typed. WebKit applies macOS's own smart
+/// quotes and dashes (System Settings › Keyboard › Text Input, on by default)
+/// to every editable page, code included, so a Markdown or `.tex` file
+/// gained curly quotes and dashes nobody chose, inside TeX's own quotes too.
+/// The visual Markdown editor has a setting of its own for that
+/// (`smart-typography.ts`). WebKit reads these two defaults, before the
+/// system's choice, once per process when the first page is made, so they
+/// are registered (never written to the app's stored defaults) before then.
+#[cfg(target_os = "macos")]
+pub(crate) fn leave_typed_text_alone() {
+    use objc2::{
+        class, msg_send,
+        runtime::{AnyObject, Bool},
+    };
+    use objc2_foundation::NSString;
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+    REGISTER.call_once(|| {
+        // SAFETY: Foundation's own classes and selectors, on the main thread.
+        unsafe {
+            let off: *mut AnyObject = msg_send![class!(NSNumber), numberWithBool: Bool::NO];
+            let defaults: *mut AnyObject = msg_send![class!(NSMutableDictionary), dictionary];
+            for key in [
+                "WebAutomaticQuoteSubstitutionEnabled",
+                "WebAutomaticDashSubstitutionEnabled",
+            ] {
+                let key = NSString::from_str(key);
+                let _: () = msg_send![defaults, setObject: off, forKey: &*key];
+            }
+            let store: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
+            let _: () = msg_send![store, registerDefaults: defaults];
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn leave_typed_text_alone() {}
+
 /// A hidden page never keeps the keyboard. WebKit makes a page's view
 /// AppKit's first responder when the page focuses an element of its own (the
 /// sheet's Univer does as it loads), hidden or not. A hidden view holding it

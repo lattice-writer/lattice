@@ -12,7 +12,7 @@ use super::{DRAWN_POLL, Island, IslandState, update_in_home};
 use crate::{
     bridge,
     native::{
-        keep_drawing_when_occluded, lab_frame_probe, lab_ignore_occlusion,
+        keep_drawing_when_occluded, lab_frame_probe, lab_ignore_occlusion, leave_typed_text_alone,
         refuse_keyboard_while_hidden, watch_keyboard,
     },
     navigation::{navigable, origin_of},
@@ -113,6 +113,7 @@ impl Island {
         let served = self.served.clone();
         let frame_origins = self.frame_origins.clone();
         let token = bridge::new_token()?;
+        leave_typed_text_alone();
         let mut builder = wry::WebViewBuilder::new()
             .with_url(protocol::url(&format!("bundle/{}", self.config.entry)))
             .with_custom_protocol(protocol::SCHEME.into(), move |_, request| {
