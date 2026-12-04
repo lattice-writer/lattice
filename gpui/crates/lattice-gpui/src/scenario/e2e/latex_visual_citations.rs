@@ -39,7 +39,7 @@ use crate::{
     papers::{PapersEvent, PapersPanel},
 };
 
-/// The key the module's document cites twice (`latex_visual.rs`'s `PAPER`).
+/// The key the module's document cites twice (`latex_visual/mod.rs`'s `PAPER`).
 const KEY: &str = "e2evisual2024";
 const ENTRY: &str = "\n@article{e2evisual2024,\n  title = {Visual Citations in Practice},\n  author = {{Lattice Team} and Doe, Jane},\n  journal = {Journal of Examples},\n  year = {2024},\n  eprint = {2401.00001},\n  doi = {10.5555/e2e.visual.2024}\n}\n";
 const BUNDLE: &str = ".research/papers/2401.00001";

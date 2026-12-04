@@ -32,6 +32,8 @@
 
 #![cfg(target_os = "macos")]
 
+mod line_width;
+
 use std::{cell::RefCell, path::Path, rc::Rc, time::Duration};
 
 use anyhow::Result;
@@ -189,6 +191,7 @@ impl Run {
                 .await?;
             self.latex_visual_follows(cx, steps, &panel, &island)
                 .await?;
+            self.latex_visual_line_width(cx, steps, &island).await?;
             self.latex_visual_find(cx, steps, &panel, &island).await?;
             // ⌘⇧E and ⌘⌥R (`latex_visual_environment.rs`).
             self.latex_visual_environment(cx, steps, &panel, &island)

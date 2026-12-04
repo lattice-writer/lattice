@@ -8,7 +8,9 @@
  */
 
 .source-editor .cm-editor.cm-latex-visual {
-  --lx-tex-measure: 760px;
+  /* Settings › Appearance's line width (theme.css keeps 760px; the GPUI
+     app's page sets it from the setting, gpui/islands/shared/editor-type.ts). */
+  --lx-tex-measure: var(--prose-measure);
   --lx-tex-indent: 1.6em;
   --lx-tex-chip-surface: color-mix(in srgb, var(--text-primary) 6%, transparent);
   /* What stays as source on a page (a command Visual mode does not draw) reads

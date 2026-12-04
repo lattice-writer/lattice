@@ -5,9 +5,9 @@
  * `gpui/crates/lattice-gpui/src/structured/editor_type.rs`. The page sets the
  * root tokens the Tauri app's `use-appearance.ts` sets from the same fields, so
  * the stylesheets the page loads from `src/` draw with them as they do there,
- * and one more the GPUI app alone has: the visual Markdown editor's line
- * width (`--prose-measure`, read by `lattice-visual-editor.css` and the paper
- * header). A width in characters is set in pixels of the prose face: a `ch`
+ * and one more the GPUI app alone has: the visual editors' line width
+ * (`--prose-measure`, read by `lattice-visual-editor.css`, the paper header
+ * and LaTeX Visual's `latex-visual.css`). A width in characters is set in pixels of the prose face: a `ch`
  * token would resolve in the font of each element that reads it, and the
  * header and the eligibility notice beside the text are in the interface face.
  */
