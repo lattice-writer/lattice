@@ -395,6 +395,12 @@ impl Shell {
                     settings.theme_preference = lattice_settings::ThemePreference::System
                 })
             }))
+            // Settings › Editor & builds › Typewriter mode.
+            .on_action(cx.listener(|_, _: &ToggleTypewriterMode, _, cx| {
+                crate::settings::update_appearance(cx, |appearance| {
+                    appearance.typewriter_mode = !appearance.typewriter_mode
+                })
+            }))
             // The interface size: every window takes it, and this one raises
             // its size pill.
             .on_action(cx.listener(|this, _: &LargerInterface, _, cx| {

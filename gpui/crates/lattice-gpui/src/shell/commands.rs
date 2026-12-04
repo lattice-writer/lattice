@@ -97,6 +97,7 @@ actions!(
         LargerInterface,
         SmallerInterface,
         ResetInterfaceSize,
+        ToggleTypewriterMode,
         NextProject,
         PreviousProject,
         CloseProject,
@@ -578,7 +579,7 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
         submission::insert_commands(context, &mut out);
     }
     projects::project_commands(context, &mut out);
-    appearance::appearance_commands(context.theme, &mut out);
+    appearance::appearance_commands(context.theme, context.typewriter, &mut out);
     // The registered parts' rows (`parts`): after the table's own, which
     // keep their order in each section.
     super::parts::commands(context, &mut out);

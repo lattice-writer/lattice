@@ -95,7 +95,6 @@ mod tab_policy;
 mod terminal_flow;
 mod tools_flow;
 pub mod trellis_layout;
-mod typewriter_mode;
 mod typst_sync;
 pub mod views;
 mod welcome_flow;

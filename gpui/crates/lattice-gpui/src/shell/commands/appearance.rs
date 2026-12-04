@@ -1,6 +1,8 @@
 //! The palette's appearance commands (`use-command-table.ts`): the theme
 //! light, dark or the system's, and the interface size, which ⌘+ / ⌘= / ⌘−
-//! / ⌘0 also reach (`interface_zoom`).
+//! / ⌘0 also reach (`interface_zoom`), and typewriter mode, which keeps
+//! the visual Markdown editor's caret line in the middle of its pane
+//! (`typewriter.ts`).
 
 use gpui::Action;
 use lattice_i18n::t;
@@ -8,11 +10,15 @@ use lattice_settings::ThemePreference;
 
 use super::{
     Command, LargerInterface, ResetInterfaceSize, Section, SmallerInterface, ThemeDark, ThemeLight,
-    ThemeSystem,
+    ThemeSystem, ToggleTypewriterMode,
 };
 
 /// The theme rows leave out the one in use (`preference !== themePreference`).
-pub(super) fn appearance_commands(theme: ThemePreference, out: &mut Vec<Command>) {
+pub(super) fn appearance_commands(
+    theme: ThemePreference,
+    typewriter: bool,
+    out: &mut Vec<Command>,
+) {
     for (preference, id, label, action) in [
         (
             ThemePreference::Light,
@@ -79,6 +85,19 @@ pub(super) fn appearance_commands(theme: ThemePreference, out: &mut Vec<Command>
             keys_of: None,
         });
     }
+    out.push(
+        Command::new(
+            "typewriter-mode",
+            if typewriter {
+                t!("Turn off typewriter mode")
+            } else {
+                t!("Turn on typewriter mode")
+            },
+            Section::Appearance,
+            ToggleTypewriterMode,
+        )
+        .keywords(t!("Centre the caret line while writing")),
+    );
 }
 
 #[cfg(test)]
@@ -94,7 +113,7 @@ mod tests {
             (ThemePreference::System, "theme-system"),
         ] {
             let mut out = Vec::new();
-            appearance_commands(theme, &mut out);
+            appearance_commands(theme, false, &mut out);
             let themes: Vec<_> = out
                 .iter()
                 .map(|command| command.id.to_string())
@@ -103,5 +122,19 @@ mod tests {
             assert_eq!(themes.len(), 2);
             assert!(!themes.iter().any(|id| id == left_out));
         }
+    }
+
+    #[test]
+    fn the_typewriter_row_says_what_it_will_do() {
+        let label = |typewriter| {
+            let mut out = Vec::new();
+            appearance_commands(ThemePreference::System, typewriter, &mut out);
+            out.into_iter()
+                .find(|command| command.id.as_ref() == "typewriter-mode")
+                .map(|command| command.label)
+                .unwrap()
+        };
+        assert_eq!(label(false).as_ref(), "Turn on typewriter mode");
+        assert_eq!(label(true).as_ref(), "Turn off typewriter mode");
     }
 }
