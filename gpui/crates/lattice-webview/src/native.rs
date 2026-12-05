@@ -42,14 +42,19 @@ pub(crate) fn keep_drawing_when_occluded(webview: &WebView) {
 pub(crate) fn keep_drawing_when_occluded(_: &WebView) {}
 
 /// Typed text reaches a page as typed. WebKit applies macOS's own smart
-/// quotes and dashes (System Settings › Keyboard › Text Input, on by default)
-/// to every editable page, code included, so a Markdown or `.tex` file
-/// gained curly quotes and dashes nobody chose, inside TeX's own quotes too.
-/// The visual Markdown editor has a setting of its own for that
-/// (`smart-typography.ts`). WebKit reads these two defaults, before the
-/// system's choice, once per process when the first page is made, so they
-/// are registered (never written to the app's stored defaults) before then,
-/// by every page Lattice builds: the islands and the Overleaf sign-in.
+/// quotes and dashes and its automatic spelling correction (System Settings ›
+/// Keyboard › Text Input, on by default) to every editable page, code
+/// included, so a Markdown or `.tex` file gained curly quotes and dashes
+/// nobody chose, inside TeX's own quotes too, and a word the checker did not
+/// know (a package, a citation key, a name) was replaced by its guess once a
+/// space followed. The visual Markdown editor has a setting of its own for
+/// punctuation (`smart-typography.ts`). Continuous spell checking is left to
+/// the system and each page's `spellcheck`, so misspellings stay underlined
+/// and their guesses stay on the right-click menu. WebKit reads these
+/// defaults, before the system's choice, once per process when the first
+/// page is made, so they are registered (never written to the app's stored
+/// defaults) before then, by every page Lattice builds: the islands and the
+/// Overleaf sign-in.
 #[cfg(target_os = "macos")]
 pub fn leave_typed_text_alone() {
     use objc2::{
@@ -66,6 +71,7 @@ pub fn leave_typed_text_alone() {
             for key in [
                 "WebAutomaticQuoteSubstitutionEnabled",
                 "WebAutomaticDashSubstitutionEnabled",
+                "WebAutomaticSpellingCorrectionEnabled",
             ] {
                 let key = NSString::from_str(key);
                 let _: () = msg_send![defaults, setObject: off, forKey: &*key];
@@ -659,5 +665,43 @@ mod tests {
             without_key_control_characters("你好 \u{E000} \u{F6FF} \u{F748} \u{F8FF} \u{F900}"),
             std::borrow::Cow::Borrowed(_)
         ));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn pages_get_no_autocorrect_or_smart_punctuation_but_keep_spell_checking() {
+        use objc2::{
+            class, msg_send,
+            runtime::{AnyObject, Bool},
+        };
+        use objc2_foundation::NSString;
+        super::leave_typed_text_alone();
+        // SAFETY: Foundation's own classes and selectors.
+        let registered = |key: &str| -> Option<bool> {
+            unsafe {
+                let store: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
+                let domain = NSString::from_str("NSRegistrationDomain");
+                let defaults: *mut AnyObject = msg_send![store, volatileDomainForName: &*domain];
+                let key = NSString::from_str(key);
+                let value: *mut AnyObject = msg_send![defaults, objectForKey: &*key];
+                (!value.is_null()).then(|| {
+                    let on: Bool = msg_send![value, boolValue];
+                    on.as_bool()
+                })
+            }
+        };
+        for key in [
+            "WebAutomaticSpellingCorrectionEnabled",
+            "WebAutomaticQuoteSubstitutionEnabled",
+            "WebAutomaticDashSubstitutionEnabled",
+        ] {
+            assert_eq!(registered(key), Some(false), "{key}");
+        }
+        for key in [
+            "WebContinuousSpellCheckingEnabled",
+            "WebGrammarCheckingEnabled",
+        ] {
+            assert_eq!(registered(key), None, "{key}");
+        }
     }
 }

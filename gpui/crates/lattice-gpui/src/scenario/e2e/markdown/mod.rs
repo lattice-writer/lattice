@@ -479,6 +479,37 @@ impl Run {
             apple,
             json!({ "apple": apple }),
         );
+
+        // macOS's automatic spelling correction is off in every page
+        // (`lattice_webview::leave_typed_text_alone`): misspellings typed
+        // with a space after each are saved as typed, where the system's
+        // default would have replaced them with its guesses at the space. The
+        // page still asks WebKit to check its spelling, so they stay underlined.
+        for character in " recieve tomorow ".chars() {
+            native::send_key(native, character, false)?;
+            self.pause(cx, Duration::from_millis(40)).await;
+        }
+        let kept = self
+            .wait_for(cx, Duration::from_secs(10), |_, _| {
+                std::fs::read_to_string(path).is_ok_and(|text| text.contains("recieve tomorow "))
+            })
+            .await;
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let page = self
+            .evaluate(
+                cx,
+                island,
+                "JSON.stringify({ editable: Boolean(document.activeElement?.isContentEditable), spellcheck: document.activeElement?.spellcheck ?? null })",
+            )
+            .await;
+        steps.check(
+            "misspellings typed in the visual editor, each followed by a space, are saved as typed (no macOS autocorrect), and the page keeps WebKit's spell check on",
+            kept && !text.contains("receive")
+                && !text.contains("tomorrow")
+                && page["editable"] == true
+                && page["spellcheck"] == true,
+            json!({ "kept": kept, "page": page, "text": if kept { Value::Null } else { json!(text) } }),
+        );
         Ok(())
     }
 
