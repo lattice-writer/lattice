@@ -8,9 +8,10 @@
 //! the mark and the X pin to the title's line instead. The title is the
 //! subtitle's 13/18 at medium weight, wrapped whole up to ten lines, the card
 //! growing with it, so a message naming a file can always be read to its end
-//! (LATA-187: the Tauri app's three-line clamp cut a path-heavy warning off
-//! with no way to read the rest); a title that could pass ten lines has the
-//! whole of it in a tooltip, as the detail does. The detail the
+//! (LATA-187: a three-line clamp, the Tauri app's, cut a path-heavy warning
+//! off with no way to read the rest; the Tauri card still clamps at three);
+//! a title that could pass ten lines has the whole of it in a tooltip, as
+//! the detail does. The detail the
 //! caption's 12/16 in the secondary ink, four lines at most, its line breaks
 //! kept, the whole of it in a tooltip. Actions are compact Buttons 6px
 //! apart, the first tinted, after a Copy button when the card has text to

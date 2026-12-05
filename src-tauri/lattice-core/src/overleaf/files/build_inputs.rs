@@ -13,6 +13,7 @@
 use super::super::link::STATE_DIR;
 use super::overleafignore::OverleafIgnore;
 use super::APP_FOLDERS;
+use crate::project_fs::ProjectDir;
 use regex::Regex;
 use std::collections::{BTreeSet, VecDeque};
 use std::fs;
@@ -77,15 +78,17 @@ fn resolve(root: &Path, name: &str, extensions: &[&str]) -> Option<String> {
 
 /// The document Overleaf compiles, whose build this reads from: Overleaf's
 /// main document as the live channel last reported it; else the writer's
-/// default root document, which a linked project keeps in step with it;
-/// only without either, each `.tex` that starts a document of its own.
+/// default root document, which builds here compile and a linked project
+/// starts from Overleaf's; only without either, each `.tex` that starts a
+/// document of its own.
 ///
 /// Overleaf compiles one main document, not every file that could be one.
 /// A copy of the paper the writer keeps out of sync (an arXiv upload folder,
 /// a build's output, an old draft) starts a document too, and counting it as
 /// a root warned that the rules left out the very file they were meant to
 /// (LATA-187: `arxiv/build/upload/main.tex`). So the search for documents
-/// skips what the rules leave out: Overleaf never sees those to compile.
+/// skips what the rules leave out, unless they leave out every one: then
+/// the paper itself is among them, and that is worth the warning.
 fn roots(root: &Path, ignore: &OverleafIgnore) -> Vec<String> {
     let is_file = |path: &String| root.join(path).is_file();
     let reported = crate::overleaf::reported_root_document(root).flatten();
@@ -105,20 +108,25 @@ fn roots(root: &Path, ignore: &OverleafIgnore) -> Vec<String> {
             || !(entry.file_type().is_dir()
                 && APP_FOLDERS.contains(&entry.file_name().to_string_lossy().as_ref()))
     });
-    let mut roots = Vec::new();
+    let mut documents = Vec::new();
     for entry in walker.filter_map(Result::ok).filter(|entry| entry.file_type().is_file()) {
         let Ok(rel) = entry.path().strip_prefix(root) else { continue };
         let rel = rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>();
         let rel = rel.join("/");
         if rel.to_ascii_lowercase().ends_with(".tex")
-            && !ignore.is_ignored(&rel)
             && fs::read_to_string(entry.path())
                 .is_ok_and(|text| without_comments(&text).contains("\\documentclass"))
         {
-            roots.push(rel);
+            documents.push(rel);
         }
     }
-    roots
+    let synced: Vec<String> =
+        documents.iter().filter(|path| !ignore.is_ignored(path)).cloned().collect();
+    if synced.is_empty() {
+        documents
+    } else {
+        synced
+    }
 }
 
 /// Every project file Overleaf's build reads, from its root document down.
@@ -190,9 +198,10 @@ pub fn record_warned_build_files(root: &Path, files: &[String]) -> Result<(), St
             _ => Ok(()),
         };
     }
-    fs::create_dir_all(root.join(STATE_DIR)).map_err(|error| error.to_string())?;
     let body = serde_json::to_string(files).map_err(|error| error.to_string())?;
-    fs::write(path, body + "\n").map_err(|error| error.to_string())
+    fs::create_dir_all(root.join(STATE_DIR)).map_err(|error| error.to_string())?;
+    ProjectDir::open(root)?
+        .atomic_write(&format!("{STATE_DIR}/{WARNED_FILE}"), (body + "\n").as_bytes())
 }
 
 #[cfg(test)]
@@ -267,6 +276,11 @@ mod tests {
         }
         // A file the paper itself reads is still warned about.
         assert_eq!(left_out(&dir, "build/\nsections/\n"), ["cvpr/sections/intro.tex"]);
+        // Leaving out every document, the paper's own among them, still is.
+        assert_eq!(
+            left_out(&dir, "*.tex\n"),
+            ["cvpr/arxiv/build/upload/main.tex", "cvpr/main.tex", "cvpr/sections/intro.tex"]
+        );
     }
 
     #[test]
