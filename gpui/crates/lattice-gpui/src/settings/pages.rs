@@ -2,7 +2,9 @@
 //! has been drawn (a form's fields, a report read off the main thread), for
 //! as long as Settings stays open.
 
-use gpui::{AnyElement, Context, Entity, IntoElement as _, Window};
+use gpui::{
+    AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window,
+};
 use lattice_settings::SettingsTab;
 
 use super::{controls::PageWidth, dialog::SettingsDialog};
@@ -91,7 +93,6 @@ pub fn drawn(tab: SettingsTab) -> SettingsTab {
         | SettingsTab::Archived
         | SettingsTab::ModelEndpoint
         | SettingsTab::AgentDisplay
-        | SettingsTab::McpHost
         | SettingsTab::Environment
         | SettingsTab::Literature
         | SettingsTab::Plugins
@@ -99,6 +100,9 @@ pub fn drawn(tab: SettingsTab) -> SettingsTab {
         | SettingsTab::Doctor
         | SettingsTab::Overleaf
         | SettingsTab::Logs => tab,
+        // The MCP host's page became a section of MCP's (LATA-186); a link
+        // or a remembered tab naming it opens MCP.
+        SettingsTab::McpHost => SettingsTab::Mcp,
         _ => SettingsTab::Appearance,
     }
 }
@@ -112,17 +116,28 @@ pub fn draw(
 ) -> AnyElement {
     match dialog.tab {
         SettingsTab::Editor => super::editor_pane::render(dialog, width, window, cx),
-        SettingsTab::Agent
-        | SettingsTab::Mcp
-        | SettingsTab::Api
-        | SettingsTab::Usage
-        | SettingsTab::Archived => {
+        SettingsTab::Mcp => {
+            // Synara's connections take what the MCP host's section leaves.
+            let surface = dialog.providers();
+            let connections =
+                super::providers_pane::render(surface, dialog.tab, width.narrow_dialog, cx);
+            let host = super::mcp_host_pane::section(dialog, width, cx);
+            gpui::div()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .flex()
+                .flex_col()
+                .child(connections)
+                .child(host)
+                .into_any_element()
+        }
+        SettingsTab::Agent | SettingsTab::Api | SettingsTab::Usage | SettingsTab::Archived => {
             let surface = dialog.providers();
             super::providers_pane::render(surface, dialog.tab, width.narrow_dialog, cx)
         }
         SettingsTab::ModelEndpoint => super::model_endpoint_pane::render(dialog, width, window, cx),
         SettingsTab::AgentDisplay => super::agent_display_pane::render(dialog, width, cx),
-        SettingsTab::McpHost => super::mcp_host_pane::render(dialog, width, cx),
         SettingsTab::Environment => super::environment_pane::render(dialog, width, cx),
         SettingsTab::Literature => super::literature_pane::render(dialog, width, window, cx),
         SettingsTab::Plugins => super::plugins_pane::render(dialog, width, window, cx),

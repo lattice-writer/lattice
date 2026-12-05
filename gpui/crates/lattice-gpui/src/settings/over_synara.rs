@@ -29,6 +29,22 @@ impl SettingsDialog {
         self.close_button.get()
     }
 
+    /// Take Synara's page off screen while a question the page's own
+    /// section asked is up (MCP's host switch), and put it back after: the
+    /// page stands above everything Settings draws, the confirm's card
+    /// included, so the card would open under it.
+    pub fn cover_synara(&self, covered: bool, cx: &mut App) {
+        let shown = !covered && super::providers_pane::section(self.tab).is_some();
+        self.providers()
+            .update(cx, |surface, cx| surface.set_shown(shown, cx));
+    }
+
+    /// Synara's page is on screen, for a scenario.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub fn synara_shown(&self, cx: &App) -> bool {
+        self.providers().read(cx).is_shown()
+    }
+
     /// The island Synara's pages are drawn in, once it is built.
     pub fn synara_island(&self, cx: &App) -> Option<Entity<lattice_webview::Island>> {
         self.providers().read(cx).island().cloned()

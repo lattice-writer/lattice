@@ -5,7 +5,7 @@
 //! The door is small on purpose. The socket lives in the app's own support
 //! folder, in a directory only its owner may read (0700) and at 0600, so the
 //! operating system already keeps other accounts out; its name carries a
-//! per-session token the app prints in Settings › Agent › MCP host, and a
+//! per-session token the app prints in Settings › Agent › MCP's MCP host section, and a
 //! client must present that token in a first line before a single MCP message
 //! is read. One client at a time: a second connection is refused with a line
 //! saying so, which keeps a stray `claude` in another terminal from fighting

@@ -58,7 +58,7 @@ impl Entry {
 pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
     use SettingsTab::{
         Acknowledgements, Agent, AgentDisplay, Api, Appearance, Archived, Doctor, Editor,
-        Environment, Literature, Logs, Mcp, McpHost, ModelEndpoint, Overleaf, Plugins, Usage,
+        Environment, Literature, Logs, Mcp, ModelEndpoint, Overleaf, Plugins, Usage,
     };
     let appearance = t!("Appearance");
     let editor = t!("Editor & builds");
@@ -274,10 +274,13 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
     }
     out.extend([
         Entry::page(Mcp, t!("MCP"), agent),
-        // Its search words are English in either language, as the model
-        // endpoint's are: they name tools, not interface text.
-        Entry::page(McpHost, t!("MCP host"), agent)
-            .terms("claude codex CLI terminal socket bridge local"),
+        // MCP's own section, under Synara's connections. Its search words
+        // are English in either language, as the model endpoint's are: they
+        // name tools, not interface text.
+        Entry::row(Mcp, t!("MCP"), "mcp-host", t!("MCP host")).terms(format!(
+            "{} claude codex CLI terminal socket bridge local",
+            t!("Lattice tools in the terminal")
+        )),
         Entry::page(Api, t!("Skills"), agent),
         Entry::page(Usage, t!("Usage & limits"), agent)
             .terms(t!("quota credits rate limit refresh")),
@@ -508,7 +511,7 @@ mod tests {
         let all = entries(true, None);
         for (query, tab) in [
             ("mcp", SettingsTab::Mcp),
-            ("bridge", SettingsTab::McpHost),
+            ("bridge", SettingsTab::Mcp),
             ("skills", SettingsTab::Api),
             ("quota", SettingsTab::Usage),
             ("unarchive", SettingsTab::Archived),
@@ -522,6 +525,8 @@ mod tests {
         ] {
             assert_eq!(search(&all, query)[0].tab, tab, "{query}");
         }
+        // The MCP host is a section of MCP's page, revealed there.
+        assert_eq!(search(&all, "bridge")[0].id, Some("mcp-host"));
     }
 
     #[test]

@@ -11,7 +11,7 @@
 //! token is the socket's name unless one is given, and the app refuses the
 //! connection outright when it does not match. Setting a CLI up is
 //! `claude mcp add lattice -- <this binary> <socket>`, which is the command
-//! Settings › Agent › MCP host shows.
+//! Settings › Agent › MCP's MCP host section shows.
 
 use std::{env, path::Path, process::ExitCode};
 

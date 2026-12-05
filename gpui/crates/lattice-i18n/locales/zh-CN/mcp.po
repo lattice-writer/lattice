@@ -11,6 +11,14 @@ msgid "Every call is logged with its tool and the path it touched."
 msgstr "每次调用都会记录工具名和它碰到的路径。"
 
 #: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Lattice tools in the terminal"
+msgstr "终端里的 Lattice 工具"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
+msgid "Lets claude or codex in Lattice’s terminal use Lattice’s own tools."
+msgstr "让 Lattice 终端里的 claude / codex 使用 Lattice 的工具。"
+
+#: lattice-gpui/src/settings/mcp_host_pane.rs
 msgid "MCP host"
 msgstr "MCP 宿主"
 

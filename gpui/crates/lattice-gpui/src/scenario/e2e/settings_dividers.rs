@@ -25,13 +25,16 @@ use crate::settings::{self, SettingsDialog};
 /// The least room between a hairline and the content under it.
 const MIN_GAP: f32 = 8.;
 
-/// The pages the GPUI app draws itself; Synara's draw in their island.
+/// The pages the GPUI app draws itself, or a part of; Synara's draw in their
+/// island.
 const PAGES: &[SettingsTab] = &[
     SettingsTab::Appearance,
     SettingsTab::Editor,
     SettingsTab::ModelEndpoint,
     SettingsTab::AgentDisplay,
-    SettingsTab::McpHost,
+    // Synara's connections draw in their island; the MCP host's section
+    // under them is the app's own.
+    SettingsTab::Mcp,
     SettingsTab::Environment,
     SettingsTab::Literature,
     SettingsTab::Plugins,
@@ -69,7 +72,7 @@ const SHOTS: &[(SettingsTab, Option<&str>, &str)] = &[
         Some("model-endpoint-models"),
         "model-endpoint-models",
     ),
-    (SettingsTab::McpHost, None, "mcp-host"),
+    (SettingsTab::Mcp, Some("mcp-host"), "mcp-host"),
 ];
 
 /// Every frame numbers the probes afresh, so one part can be recorded under

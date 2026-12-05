@@ -28,8 +28,8 @@ use crate::{
 /// Each page, the row it must draw, and for Synara's pages the section.
 const PAGES: &[(SettingsTab, Option<&str>, Option<&str>)] = &[
     (SettingsTab::Agent, None, Some("providers")),
-    (SettingsTab::Mcp, None, Some("integrations")),
-    (SettingsTab::McpHost, Some("mcp-host"), None),
+    // The MCP host's switch is a section under Synara's connections.
+    (SettingsTab::Mcp, Some("mcp-host"), Some("integrations")),
     (SettingsTab::Api, None, Some("skills")),
     (SettingsTab::Usage, None, Some("usage")),
     (SettingsTab::Archived, None, Some("archived")),
@@ -78,10 +78,11 @@ impl Run {
         for (tab, row, section) in PAGES {
             cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_tab(*tab, cx)));
             self.pause(cx, Duration::from_millis(300)).await;
-            // The MCP host page is captured with the host on, which is the
-            // state that shows the socket and the command a writer copies
-            // (`LATTICE_E2E_SHOTS=DIR`, the same shots as the Synara pages').
-            if *tab == SettingsTab::McpHost
+            // MCP's page is captured with the host on, which is the state
+            // that shows the socket and the command a writer copies under the
+            // connections (`LATTICE_E2E_SHOTS=DIR`, the same shots as the
+            // Synara pages').
+            if *tab == SettingsTab::Mcp
                 && let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS")
             {
                 #[cfg(unix)]
@@ -116,6 +117,21 @@ impl Run {
             json!({ "pages": drawn }),
         );
 
+        // A link to the MCP host's old page opens MCP's, with its section.
+        cx.update(|cx| {
+            dialog.update(cx, |dialog, cx| dialog.open_tab(SettingsTab::McpHost, cx))
+        });
+        self.pause(cx, Duration::from_millis(300)).await;
+        let (shown, rows) = cx.update(|cx| {
+            let dialog = dialog.read(cx);
+            (dialog.tab(), dialog.drawn_rows())
+        });
+        steps.check(
+            "a link to the MCP host's old page opens MCP's, its section under the connections",
+            shown == SettingsTab::Mcp && rows.contains(&"mcp-host"),
+            json!({ "shown": shown.tag(), "rows": rows }),
+        );
+
         // Search finds the new pages and reveals their rows.
         let mut found = Vec::new();
         let mut searched = true;
@@ -128,6 +144,8 @@ impl Run {
                 Some("literature-email"),
             ),
             ("automatic build", SettingsTab::Editor, Some("auto-build")),
+            // Last: a page-level result leaves the row revealed before it.
+            ("bridge", SettingsTab::Mcp, Some("mcp-host")),
         ] {
             let result = cx.update(|cx| {
                 let dialog = dialog.read(cx);

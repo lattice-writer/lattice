@@ -176,7 +176,8 @@ choice!(
         Editor = "editor",
         Agent = "agent",
         Mcp = "mcp",
-        /// The GPUI app's own: the local MCP host a native CLI reaches.
+        /// The GPUI app's own: the local MCP host a native CLI reaches. Now
+        /// a section of MCP's page, which a remembered or linked one opens.
         McpHost = "mcp-host",
         Usage = "usage",
         Archived = "archived",
@@ -510,7 +511,7 @@ pub struct Settings {
     /// own release channel (`crate::updater`) only while this is on; off
     /// until the writer turns it on.
     pub app_updates: bool,
-    /// Settings › Agent › MCP host: the local socket a native CLI reaches
+    /// Settings › Agent › MCP, its MCP host section: the local socket a native CLI reaches
     /// Lattice's tools over (lattice#1454); off until the writer turns it on,
     /// and the socket exists only while the app runs with it on.
     pub mcp_host: bool,

@@ -1,12 +1,12 @@
 # A CLI with Lattice's tools
 
-A coding CLI you run in Lattice's terminal — `claude`, `codex`, `agy` — keeps its own terminal interface, skills, subagents and slash commands, and that is usually why you run it there. What it does not have is your project as Lattice sees it: the open document and its caret, the build's diagnostics, the compiled PDF's page, the bibliography Lattice verifies. **Settings › Agent › MCP host** lends it those through [MCP](https://modelcontextprotocol.io), the protocol claude code and other CLIs already speak for tools.
+A coding CLI you run in Lattice's terminal — `claude`, `codex`, `agy` — keeps its own terminal interface, skills, subagents and slash commands, and that is usually why you run it there. What it does not have is your project as Lattice sees it: the open document and its caret, the build's diagnostics, the compiled PDF's page, the bibliography Lattice verifies. **Lattice tools in the terminal**, a section at the foot of **Settings › Agent › MCP**, lends it those through [MCP](https://modelcontextprotocol.io), the protocol claude code and other CLIs already speak for tools.
 
 The host is **off** until you turn it on. Once on, Lattice listens on a socket in its own support folder — mode `0600`, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once.
 
 ## Set it up
 
-1. Open **Settings › Agent › MCP host** and turn **MCP host** on. Lattice tells you what a client may do before it does; every call is written to its log, which the same page opens.
+1. Open **Settings › Agent › MCP**, and under the connections, in **Lattice tools in the terminal**, turn **MCP host** on. Lattice tells you what a client may do before it does; every call is written to its log, which the same section opens.
 2. Copy the **Setup command** the page shows and run it in Terminal:
 
    ```
@@ -16,7 +16,7 @@ The host is **off** until you turn it on. Once on, Lattice listens on a socket i
    The command names two things: the bridge, a small program that lives beside Lattice's own and only carries messages, and this session's socket. The path and the token in the socket's name are Lattice's own; the page fills both in, so copy it rather than typing it.
 3. Start `claude` in Lattice's terminal (`⌃\``) and ask it to read a file, or run `/mcp` to see `lattice` connected. The tools appear as `mcp__lattice__read_file` and so on.
 
-Another MCP client takes the same two arguments — the bridge, then the socket — wherever it registers servers. The socket changes when Lattice quits: the session ends, and a client registered with a path from an earlier session has to be pointed at the new one, which **Settings › Agent › MCP host** shows again.
+Another MCP client takes the same two arguments — the bridge, then the socket — wherever it registers servers. The socket changes when Lattice quits: the session ends, and a client registered with a path from an earlier session has to be pointed at the new one, which **Settings › Agent › MCP** shows again under **Lattice tools in the terminal**.
 
 ## What it can do
 
@@ -40,7 +40,7 @@ One client at a time: while a CLI is connected, a second connection is refused w
 
 ## What is logged
 
-Every call goes into Lattice's log (**Settings › Logs**, or **Open log** on the MCP host page) as a line with the tool's name and the path it touched, and whether it was refused. The log holds no file contents.
+Every call goes into Lattice's log (**Settings › Logs**, or **Open log** in the MCP host's section of **Settings › Agent › MCP**) as a line with the tool's name and the path it touched, and whether it was refused. The log holds no file contents.
 
 ## Where Lattice's own tools differ from the Agent's
 

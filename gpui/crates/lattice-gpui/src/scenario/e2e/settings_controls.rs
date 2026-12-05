@@ -48,6 +48,14 @@ impl Run {
         shell.read(cx).settings.is_some()
     }
 
+    /// Whether Settings' Synara page is on screen, while Settings is open.
+    fn synara_shown(shell: &gpui::Entity<crate::shell::Shell>, cx: &mut AsyncApp) -> Option<bool> {
+        cx.update(|cx| {
+            let dialog = shell.read(cx).settings.clone()?;
+            Some(dialog.read(cx).synara_shown(cx))
+        })
+    }
+
     /// A press and release at `at`, through the window as a hand's is.
     async fn native_click(&self, cx: &mut AsyncApp, at: Point<Pixels>) -> Result<()> {
         let native = self.native(cx)?;
@@ -137,8 +145,11 @@ impl Run {
             settings::update_appearance(cx, |appearance| appearance.max_open_tabs = cap_before)
         });
 
-        // Settings › Agent › MCP host: the switch flips where it is drawn,
-        // after its question, and the session's socket follows it.
+        // Settings › Agent › MCP, the MCP host's section under Synara's
+        // connections: the switch flips where it is drawn, after its
+        // question, and the session's socket follows it. The press lands
+        // beside the connections' island, so it also proves the island
+        // takes no press outside its own rectangle.
         // The switch's step needs a host that is off to turn on, whatever ran
         // before this module.
         cx.update(|cx| {
@@ -148,7 +159,7 @@ impl Run {
         });
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {
-                shell.open_settings(Some(SettingsTab::McpHost), window, cx)
+                shell.open_settings(Some(SettingsTab::Mcp), window, cx)
             })
         })?;
         self.pause(cx, Duration::from_millis(900)).await;
@@ -159,6 +170,8 @@ impl Run {
         let mut answered = false;
         let mut on: Option<bool> = None;
         let mut socket: Option<std::path::PathBuf> = None;
+        let mut covered = None;
+        let mut uncovered = None;
         if let Some(switch) = switch {
             self.native_click(cx, switch.center()).await?;
             self.pause(cx, Duration::from_millis(700)).await;
@@ -170,6 +183,10 @@ impl Run {
                     settings::get(cx).mcp_host,
                 )
             }));
+            // Synara's page stands above everything Settings draws, so it
+            // steps aside while the question is up, or the card opens under
+            // it, and comes back once the question is answered.
+            covered = Some(Self::synara_shown(&self.shell, cx));
             if let Some(answer) = self.settings_region(cx, "confirm/answer").await {
                 answered = true;
                 self.native_click(cx, answer.center()).await?;
@@ -185,9 +202,15 @@ impl Run {
             });
             on = Some(state.0);
             socket = state.1;
+            uncovered = Some(Self::synara_shown(&self.shell, cx));
         }
         let asked_first = asked == Some((true, false));
         let listening = socket.as_ref().is_some_and(|path| path.exists());
+        steps.check(
+            "MCP's connections page steps aside while the MCP host's question is up, and returns after",
+            covered == Some(Some(false)) && uncovered == Some(Some(true)),
+            json!({ "shown_while_asking": covered, "shown_after": uncovered }),
+        );
         steps.check(
             "a press on Settings' MCP host switch asks first and turns the host on, Settings staying open",
             switch.is_some()
@@ -249,6 +272,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/settings/controls.rs",
         "gpui/crates/lattice-gpui/src/settings/mcp_host_pane.rs",
+        "gpui/crates/lattice-gpui/src/settings/pages.rs",
         "gpui/crates/lattice-gpui/src/settings/appearance_pane.rs",
         "gpui/crates/lattice-ui/src/components/select.rs",
         "gpui/crates/lattice-ui/src/components/form.rs",

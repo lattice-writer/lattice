@@ -359,6 +359,10 @@ impl SynaraSurface {
         cx.notify();
     }
 
+    pub fn is_shown(&self) -> bool {
+        self.shown
+    }
+
     /// The panel became, or stopped being, the one displayed.
     pub fn set_shown(&mut self, shown: bool, cx: &mut Context<Self>) {
         if self.shown == shown {

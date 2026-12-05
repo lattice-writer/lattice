@@ -1,23 +1,36 @@
-//! Settings › Agent › MCP host (lattice#1454): the switch a native CLI in
-//! Lattice's terminal needs, the socket this session listens on, and the one
-//! command that registers Lattice with `claude`.
+//! Settings › Agent › MCP, its "Lattice tools in the terminal" section
+//! (lattice#1454; a page of its own until LATA-186): the switch a native CLI
+//! in Lattice's terminal needs, the socket this session listens on, and the
+//! one command that registers Lattice with `claude`. It sits under Synara's
+//! connections, beside the servers the Agent reaches, as the other direction
+//! of the same protocol.
 //!
 //! Off until the writer turns it on, and the socket exists only while the app
 //! runs with it on. Turning it on asks first, in the app's own confirm, with
 //! the write scope in plain words: a client reads the open project and writes
 //! files in it, and nothing beyond that.
 
-use gpui::{AnyElement, ClipboardItem, Context, IntoElement as _, ParentElement as _, Styled as _};
+use gpui::{
+    AnyElement, ClipboardItem, Context, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, StatefulInteractiveElement as _, Styled as _, px, relative,
+};
 use lattice_i18n::t;
-use lattice_ui::components::Button;
+use lattice_ui::{
+    ActiveLattice as _, TextRole, TextRoleStyle as _, TypeScale, components::Button,
+    tokens::FONT_WEIGHT_SEMIBOLD,
+};
 
 use super::{
-    controls::{self, PageWidth, Row, Wrap},
+    controls::{self, CONTENT_MAX_WIDTH, PageWidth, Row, Wrap},
     dialog::SettingsDialog,
     editor_pane::row,
 };
 
-pub fn render(
+/// The section's share of the page at most: Synara's connections keep the
+/// rest, and the section scrolls inside it when the host's rows outgrow it.
+const MAX_SHARE: f32 = 0.5;
+
+pub fn section(
     dialog: &mut SettingsDialog,
     width: PageWidth,
     cx: &mut Context<SettingsDialog>,
@@ -103,12 +116,45 @@ pub fn render(
             cx,
         ),
     ));
-    controls::page(
-        t!("MCP host"),
-        width,
-        vec![controls::first_group(None, rows, cx)],
-        cx,
-    )
+    let palette = cx.palette().clone();
+    gpui::div()
+        .id("mcp-host-section")
+        .flex_none()
+        .w_full()
+        .max_h(relative(MAX_SHARE))
+        .overflow_y_scroll()
+        .border_t_1()
+        .border_color(palette.line)
+        .bg(palette.panel)
+        .child(
+            gpui::div()
+                .w_full()
+                .max_w(CONTENT_MAX_WIDTH)
+                .pt(px(20.))
+                .px(width.inset())
+                .pb(px(24.))
+                .flex()
+                .flex_col()
+                .child(
+                    gpui::div()
+                        .text_role_in(TextRole::Subtitle, TypeScale::Settings, cx)
+                        .font_weight(FONT_WEIGHT_SEMIBOLD)
+                        .text_color(palette.text)
+                        .child(t!("Lattice tools in the terminal")),
+                )
+                .child(
+                    gpui::div()
+                        .mt(px(2.))
+                        .mb(px(10.))
+                        .text_role_in(TextRole::Caption, TypeScale::Settings, cx)
+                        .text_color(palette.text_secondary)
+                        .child(t!(
+                            "Lets claude or codex in Lattice’s terminal use Lattice’s own tools."
+                        )),
+                )
+                .child(controls::group(None, rows, cx)),
+        )
+        .into_any_element()
 }
 
 /// This session's socket, where the app has Unix sockets to listen on.
@@ -156,13 +202,24 @@ fn switch_row(
                     crate::shell::mcp_host::set_enabled(false, cx);
                     return;
                 }
+                // The connections' page above would hide the question.
+                dialog_entity.update(cx, |dialog, cx| dialog.cover_synara(true, cx));
+                let uncover = dialog_entity.downgrade();
                 crate::confirm::ask(
                     crate::confirm::Confirm::new(t!("Turn on the Lattice MCP host?"))
                         .body(t!("A program you run in Lattice’s terminal can then read this window’s project — its files, the open document, what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in the project, move your caret and change the bibliography through Lattice’s citation tools. It cannot reach another project, a figure, a slide or Overleaf. Every call is logged."))
                         .confirm_label(t!("Turn it on"))
                         .on_confirm(move |_, cx| {
                             crate::shell::mcp_host::set_enabled(true, cx);
-                            dialog_entity.update(cx, |_, cx| cx.notify());
+                            dialog_entity.update(cx, |dialog, cx| {
+                                dialog.cover_synara(false, cx);
+                                cx.notify();
+                            });
+                        })
+                        .on_cancel(move |cx| {
+                            uncover
+                                .update(cx, |dialog, cx| dialog.cover_synara(false, cx))
+                                .ok();
                         }),
                     cx,
                 );
