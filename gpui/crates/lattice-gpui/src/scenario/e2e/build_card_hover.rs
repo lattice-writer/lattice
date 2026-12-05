@@ -228,6 +228,9 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     rank: 64,
     needs: &[],
     setup: true,
-    covers: &["gpui/crates/lattice-gpui/src/build/card.rs"],
+    covers: &[
+        "gpui/crates/lattice-gpui/src/build/card.rs",
+        "gpui/crates/lattice-gpui/src/build_panel.rs",
+    ],
     run: |run, cx, steps, _| Box::pin(run.build_card_hover(cx, steps)),
 };
