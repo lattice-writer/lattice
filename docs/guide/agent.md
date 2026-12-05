@@ -33,6 +33,10 @@ Providers, MCP, Skills, Usage & limits and Archived threads need a project open.
 - The permission menu in the panel's header decides when the Agent asks first: **Never ask**, **Ask for risky actions**, or **Ask before outside edits and network**.
 - Long lines in the Agent's diffs wrap. The wrap button in a diff's toolbar, or `⌥Z`, turns wrapping off and on again, and Lattice remembers the choice.
 
+## Folders outside the project
+
+In the native Lattice, the Agent reads files outside the project that you name in the conversation or attach to a message. To let it read a whole folder elsewhere, such as your Zotero storage or a sibling project, add it under **Settings › Agent › Display › Outside this project** with **Add Folder…**; **Remove** takes it off the list. When the Agent needs a folder that isn't listed, it asks first: **Allow Once**, **Always Allow** (kept for this project until you remove it in Settings) or **Don't Allow**. The list is kept per project on this Mac, so a cloned project brings none with it, and the home folder itself, its hidden folders, the keychains and Lattice's own files can't be added. This guides the Agent; it isn't a sandbox.
+
 ## Threads
 
 Threads are kept per project; the clock next to the thread name lists earlier ones. **Settings › Agent › Archived threads** lists archived threads, such as ones archived after a while unused, and can restore one to the history or delete it for good.

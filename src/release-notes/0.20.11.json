@@ -1,0 +1,86 @@
+{
+  "version": "0.20.11",
+  "date": "2026-12-05",
+  "highlights": [
+    {
+      "title": {
+        "en": "The Agent can read folders outside the project",
+        "zh": "AI 助手可以读取项目以外的文件夹"
+      },
+      "body": {
+        "en": "In the native Lattice, you can let the Agent read a folder that isn't part of the project, such as your Zotero storage or a sibling project with the house style. Add it under Settings › Agent › Display › Outside this project with Add Folder…, and take it away there with Remove. When the Agent needs a folder you haven't listed, it asks first, in Lattice's own dialog: Allow Once, Always Allow, which keeps the folder for this project until you remove it in Settings, or Don't Allow. Folders are kept per project on this Mac, so a cloned project brings none with it, and the home folder itself, its hidden folders, the keychains and Lattice's own files can't be added. The Agent now also reads a file outside the project that you name in the conversation or attach to a message, instead of refusing it. This guides the Agent; it isn't a sandbox. (#1497, #1502)",
+        "zh": "在原生 Lattice 中，你可以让 AI 助手读取不属于项目的文件夹，例如 Zotero 的存储文件夹，或者存放样式规范的另一个项目。在「设置 › AI 助手 › 显示 › 项目以外」中用「添加文件夹…」加入，也可以在那里用「移除」去掉。AI 助手需要一个你没有列出的文件夹时，会先在 Lattice 自己的对话框里问你：「允许一次」、「始终允许」（对这个项目一直有效，直到你在设置中移除）或「不允许」。这些文件夹按项目保存在这台 Mac 上，所以克隆来的项目不会带着任何授权；主目录本身、主目录下的隐藏文件夹、钥匙串和 Lattice 自己的文件都不能加入。此外，你在对话中提到的、或附在消息里的项目以外的文件，AI 助手现在也会去读，而不是拒绝。这只是对 AI 助手的引导，并不是沙盒。（#1497、#1502）"
+      }
+    },
+    {
+      "title": {
+        "en": "Format a selection in Visual view",
+        "zh": "在可视化视图中给选中的文字设置格式"
+      },
+      "body": {
+        "en": "In the native Lattice, selecting text in a .tex file's Visual view now shows a small toolbar, drawn like the source editor's, with Bold, Italic, Underline, Strikethrough and Quote. A format that is already applied shows as pressed, and pressing it again takes it off. A selection that crosses a paragraph, a command, an environment or math, which could not be wrapped cleanly, shows no toolbar. Escape puts the toolbar away. (#1503)",
+        "zh": "在原生 Lattice 中，在 .tex 文件的「可视化」视图里选中文字，现在会出现一个小工具栏，样子和源码编辑器的一样，提供「加粗」、「斜体」、「下划线」、「删除线」和「引用块」。已经应用的格式显示为按下状态，再点一次即可去掉。选区跨过段落、命令、环境或公式时无法干净地包裹，因此不会出现工具栏。按 Esc 可以收起工具栏。（#1503）"
+      }
+    },
+    {
+      "title": {
+        "en": "Typewriter mode and a smooth caret in the Markdown editor",
+        "zh": "Markdown 编辑器的打字机模式和平滑光标"
+      },
+      "body": {
+        "en": "In the native Lattice's visual Markdown editor, Settings › Editor & builds › Typewriter mode keeps the line you are writing in the middle of the pane, gliding there as you type or move; it is off until you turn it on, and the command palette's Turn on typewriter mode switches it too. The caret now glides to where an arrow key or a click puts it, stays solid while you type, and fades gently instead of blinking once you stop. With Reduce motion on in macOS, typewriter mode jumps instead of gliding, and the caret stays still and solid. (#1494, #1499)",
+        "zh": "在原生 Lattice 的 Markdown 可视化编辑器中，「设置 › 编辑编译 › 打字机模式」会让你正在写的那一行始终停在窗格中间，打字或移动光标时平滑滑动过去；它默认关闭，也可以用命令面板里的「打开打字机模式」来切换。光标现在会平滑地滑到方向键或点按所指的位置，打字时保持常亮，停下后会柔和地淡入淡出，而不是生硬地闪烁。在 macOS 中打开「减弱动态效果」后，打字机模式会直接跳到位而不滑动，光标也保持静止常亮。（#1494、#1499）"
+      }
+    },
+    {
+      "title": {
+        "en": "Smart punctuation, when you want it",
+        "zh": "智能标点，需要时再打开"
+      },
+      "body": {
+        "en": "In the native Lattice's visual Markdown editor, Settings › Editor & builds › Smart punctuation curls the quotes you type, turns -- into an en dash, --- into an em dash and ... into an ellipsis. It is off by default, leaves code, math, links and Markdown syntax as typed, follows Chinese text when it picks a quote's direction, and Backspace right after a change gives the plain characters back. macOS's own smart quotes and dashes, on by default in System Settings, no longer apply in the native Lattice's Markdown and Visual editors or the Agent's message box, so a .md or .tex file no longer gains curly quotes or dashes you didn't ask for. (#1490)",
+        "zh": "在原生 Lattice 的 Markdown 可视化编辑器中，「设置 › 编辑编译 › 智能标点」会把输入的引号变成弯引号，把 -- 变成短破折号（en dash），--- 变成长破折号（em dash），... 变成省略号。它默认关闭，不会改动代码、公式、链接和 Markdown 语法；在中文文字后，它会根据前文判断引号的方向；改动之后立刻按退格键，可以恢复成原来的字符。macOS 自带的智能引号和破折号（在系统设置中默认打开）不再作用于原生 Lattice 的 Markdown 编辑器、可视化编辑器和 AI 助手的输入框，所以 .md 或 .tex 文件不会再多出你没想要的弯引号或破折号。（#1490）"
+      }
+    },
+    {
+      "title": {
+        "en": "Chinese and Japanese read better in the Markdown editor",
+        "zh": "Markdown 编辑器里的中文和日文更易读"
+      },
+      "body": {
+        "en": "In the native Lattice's visual Markdown editor, Chinese or Japanese text now gets a thin space next to Latin letters and digits, and two punctuation marks in a row, such as 」。, sit at half width, as Chinese and Japanese typesetting asks. Only the drawing changes: the file keeps exactly the characters you typed, so Overleaf sync and Git diffs stay clean. (#1487)",
+        "zh": "在原生 Lattice 的 Markdown 可视化编辑器中，中文或日文与拉丁字母、数字相邻时，现在会留出一点间距；两个标点连在一起时（例如 」。），会按中日文排版的要求挤成半宽。改变的只是显示：文件里仍然是你输入的那些字符，所以 Overleaf 同步和 Git 差异都保持干净。（#1487）"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "A typed letter shows a frame sooner. In the native Lattice's source editor, a key reached the screen about a frame after it was drawn. It is now shown with the keystroke itself: on a 60 Hz display, typical typing latency fell from about 61 ms to 36 ms. (#1488)",
+      "zh": "输入的字早一帧显示。在原生 Lattice 的源码编辑器中，按下的键在画好之后还要晚大约一帧才出现在屏幕上。现在它随着这次按键一起显示：在 60 Hz 的显示器上，常见的打字延迟从大约 61 毫秒降到了 36 毫秒。（#1488）"
+    },
+    {
+      "en": "Visual view follows Line width. In the native Lattice, Settings › Appearance › Visual editor › Line width only ever changed the Markdown editor; a .tex file's Visual view kept a fixed column. It now follows the setting too. The group that holds it is now called Visual editor instead of Editor, since it styles both visual views. (#1496, #1500)",
+      "zh": "可视化视图会跟随行宽设置。在原生 Lattice 中，「设置 › 外观 › 可视化编辑器 › 行宽」以前只作用于 Markdown 编辑器，.tex 文件的可视化视图一直是固定栏宽。现在它也会跟随这个设置。这个设置所在的分组也从「编辑」改名为「可视化编辑器」，因为它同时设置两种可视化视图的样式。（#1496、#1500）"
+    },
+    {
+      "en": "Labels on a PDF figure draw at their size. In the native Lattice's Visual view, the labels drawn on an editable figure that is a PDF came out at twice the size they were set to. They now match it. (#1498)",
+      "zh": "PDF 图片上的标签按设定的大小显示。在原生 Lattice 的可视化视图中，可编辑的 PDF 图片上画出的标签以前会显示为设定大小的两倍，现在与设定一致。（#1498）"
+    },
+    {
+      "en": "Highlights. In the native Lattice, a highlight full of bold text, formulas or citations no longer runs into the margin of the PDF, and a document that still has 0.20.10's \\latticehl definition gets the new one on its next highlight. In both apps, highlighting a selection that holds only half of a pair of braces, or starts or ends inside a comment, is refused with a short notice instead of writing broken LaTeX. (#1485)",
+      "zh": "高亮。在原生 Lattice 中，满是粗体、公式或引用的高亮不再在 PDF 中超出页边距；仍带有 0.20.10 版 \\latticehl 定义的文档，会在下一次高亮时换成新的定义。在两个版本的 Lattice 中，如果选区只包含一对花括号中的一半，或者从注释里开始或结束，高亮都会被拒绝，并弹出简短的提示，而不会写出有问题的 LaTeX。（#1485）"
+    },
+    {
+      "en": "Settings fields sit inside their rows. In the native Lattice's Settings, a key or address field, such as the OpenAlex key under Literature services, no longer sits on the divider under its row. (#1486)",
+      "zh": "设置中的输入框回到所在的行里。在原生 Lattice 的设置中，密钥或地址的输入框（例如「文献来源」下的 OpenAlex 密钥）不再压在所在行下方的分隔线上。（#1486）"
+    },
+    {
+      "en": "The Agent refuses a file it can't take. In the classic Lattice, dropping a PDF or other non-image file over 25 MB on the Agent now says it is over the limit, instead of looking attached while the Agent never got it. (#1495)",
+      "zh": "AI 助手会拒绝它收不了的文件。在经典版 Lattice 中，把超过 25 MB 的 PDF 或其他非图片文件拖到 AI 助手上，现在会提示超出了大小限制，而不是看起来已附上、AI 助手却根本没有收到。（#1495）"
+    },
+    {
+      "en": "Building the native Lattice for Windows. For anyone building the native app for Windows from source: interface text is upright instead of slanted, the window has minimize, maximize and close buttons in its title bar, the app carries Lattice's icon, and PDF figures show in Visual view. (#1491, #1492, #1493, #1501)",
+      "zh": "为 Windows 构建原生 Lattice。对于从源码为 Windows 构建原生版本的人：界面文字不再倾斜，窗口标题栏里有了最小化、最大化和关闭按钮，应用带上了 Lattice 的图标，可视化视图里也能显示 PDF 图片。（#1491、#1492、#1493、#1501）"
+    }
+  ]
+}

@@ -21,6 +21,7 @@ Useful while writing:
 - Markdown notes, spreadsheets, HTML pages, slides and [boards](boards.md) live in the same project and open in their own editors. Typst documents have [a page of their own](typst.md).
 - **Code files**: Python, TypeScript, JavaScript, Rust, Go, C and C++, Java, R, Lua, shell scripts, YAML, TOML, JSON, Makefiles, Dockerfiles, CSS, HTML and BibTeX open with syntax highlighting. A fenced code block in a Markdown note is highlighted in the same languages and in the same colors as a file of that language, from the [code theme](plugins-and-themes.md#code-themes).
 - **Markdown tables**: drag a column border in the visual editor to resize the column, or double-click it to fit the column to its content. Drag a row's bottom border to make the row taller, or double-click it to give the row its content's height again. Widths and heights are remembered for the next time you open the file, and the `.md` file itself stays plain Markdown.
+- **Writing in the Markdown editor**: in **Settings › Editor & builds**, **Typewriter mode** keeps the line you are writing in the middle of the pane (the command palette's **Turn on typewriter mode** switches it too), and **Smart punctuation** curls the quotes you type and turns `--`, `---` and `...` into an en dash, an em dash and an ellipsis, leaving code and math as typed; **Backspace** right after a change gives the plain characters back. Both are off until you turn them on. The caret glides to where an arrow key or a click puts it and fades gently instead of blinking; with **Reduce motion** on in macOS it stays still. Chinese and Japanese text gets a thin space next to Latin letters and digits, drawn only, so the file keeps exactly what you typed.
 - **Spreadsheets**: Control-click or right-click opens a cell's menu; `⌘`-click adds another range to the selection.
 
 Lattice saves as you type. The status bar shows the line and column, whether the file is saved, and the word count.
@@ -28,5 +29,7 @@ Lattice saves as you type. The status bar shows the line and column, whether the
 ## Select text to work on it
 
 Selecting text in the editor shows a small toolbar: **Proofread** (`⌘⌥P`), **Polish**, **Rewrite with an instruction** and **Annotate**. The first three ask the Agent for an edit with a reason for each change, which you accept or reject in place; **Annotate** leaves a note for later. See [The Agent](agent.md#work-with-it).
+
+In a `.tex` file's **Visual** view, selecting text shows a formatting toolbar instead: **Bold**, **Italic**, **Underline**, **Strikethrough** and **Quote**. A format already applied shows as pressed, and pressing it again takes it off. It doesn't show for a selection that crosses a paragraph, a command, an environment or math, and **Escape** puts it away.
 
 The PDF beside your source, and jumping between the two, are on [Building and fixing errors](building.md#the-pdf-beside-your-source).
