@@ -499,9 +499,32 @@ function Markdown() {
   const masthead = Boolean(paper?.fullText);
   const editorType = useEditorType();
   const typewriter = Boolean(editorType?.typewriter) && !paper;
-  // WebKit's misspelling underlines follow Check spelling; a paper is read,
-  // not written.
-  const spellcheck = editorType?.spellcheck !== false && !paper;
+  // WebKit keeps the misspelling marks it drew when Check spelling turns
+  // off (the page's root follows the setting, editor-type.ts), so the editor
+  // is drawn again then, at the place it was; its undo is the buffer's.
+  const spellcheck = editorType?.spellcheck !== false;
+  const spelledBefore = useRef(spellcheck);
+  const [unmarked, setUnmarked] = useState<{ count: number; place: PreviewViewportSnapshot | null }>({ count: 0, place: null });
+  useEffect(() => {
+    const turnedOff = spelledBefore.current && !spellcheck;
+    spelledBefore.current = spellcheck;
+    if (!turnedOff) return;
+    const viewport = viewportRef.current;
+    setUnmarked(({ count }) => ({ count: count + 1, place: viewport ? capturePreviewViewport(viewport) : null }));
+  }, [spellcheck]);
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    const place = unmarked.place;
+    if (!viewport || !place) return;
+    let frame = 0;
+    let tries = 0;
+    const restore = () => {
+      if (restorePreviewViewport(viewport, place) || ++tries > 30) return;
+      frame = requestAnimationFrame(restore);
+    };
+    frame = requestAnimationFrame(restore);
+    return () => cancelAnimationFrame(frame);
+  }, [unmarked]);
   useEffect(() => { if (!masthead) setEligibility(null); }, [masthead]);
   // The reader's strip names the paper only while the masthead is off screen
   // (`useMastheadInView` in paper-reader.tsx): the viewport clips the title,
@@ -545,8 +568,8 @@ function Markdown() {
         "data-typewriter": typewriter ? "" : undefined,
         // The caret glides and fades rather than blinking (lattice-visual-editor.css).
         "data-smooth-caret": "",
-        // The editor's contenteditable inherits it.
-        spellCheck: spellcheck,
+        // A paper is read, not written: no misspelling marks over it.
+        spellCheck: paper ? false : undefined,
         // Split follows the source itself; native anchoring would be a second writer.
         style: split ? { overflowAnchor: "none" } : undefined,
         onClickCapture: (event) => followSourceLink(event, paper),
@@ -565,9 +588,7 @@ function Markdown() {
           </div>
         </header>
       )}
-      {/* WebKit keeps the marks it drew when spellcheck turns off, so the
-          editor is drawn again then (its undo is the buffer's). */}
-      <Fragment key={`${opened.projectRoot}\n${opened.path}\n${spellcheck}`}>
+      <Fragment key={`${opened.projectRoot}\n${opened.path}\n${unmarked.count}`}>
         <LatticeVisualMarkdownEditor
           text={settled}
           activePath={opened.path}

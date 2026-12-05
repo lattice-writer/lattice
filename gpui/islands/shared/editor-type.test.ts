@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { editorTypeTokens, proseMeasure, type EditorType } from "./editor-type";
+import { describe, expect, it, vi } from "vitest";
+import { applyEditorType, editorTypeTokens, proseMeasure, type EditorType } from "./editor-type";
 
 const defaults: EditorType = {
   editorFontSize: 14, sourceFont: "", sourceLineHeight: 1.6,
@@ -34,6 +34,20 @@ describe("editorTypeTokens", () => {
       "--prose-reading-line-height": "1.9",
       "--prose-measure": "120ch",
     });
+  });
+});
+
+describe("applyEditorType", () => {
+  it("has the page's root follow Check spelling, on unless it is off", () => {
+    vi.stubGlobal("document", {});
+    const root = { spellcheck: false, style: { setProperty: () => {}, removeProperty: () => {} } } as unknown as HTMLElement;
+    applyEditorType({ ...defaults, spellcheck: true }, root);
+    expect(root.spellcheck).toBe(true);
+    applyEditorType({ ...defaults, spellcheck: false }, root);
+    expect(root.spellcheck).toBe(false);
+    applyEditorType(defaults, root);
+    expect(root.spellcheck).toBe(true);
+    vi.unstubAllGlobals();
   });
 });
 

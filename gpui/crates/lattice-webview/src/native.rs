@@ -53,8 +53,10 @@ pub(crate) fn keep_drawing_when_occluded(_: &WebView) {}
 /// Continuous spell checking is on: WebKit's own default for an app's pages
 /// is off, so the visual Markdown editor drew no misspelling at all. It is
 /// one switch for the whole process, so each page says where it applies
-/// with `spellcheck`: the Markdown page follows Settings › Check spelling,
-/// and the LaTeX page's CodeMirror turns it off, Harper drawing its marks.
+/// with `spellcheck`: the Markdown and LaTeX pages' roots follow Settings ›
+/// Check spelling (`editor-type.ts`), the LaTeX page's CodeMirror turns it
+/// off for itself, Harper drawing its marks, and the other pages' fields (the
+/// Agent's composer) are checked as a browser checks them.
 /// The Text Replacements listed in Keyboard › Text Replacements are left on.
 ///
 /// WebKit reads these defaults, before the system's choice, once per process

@@ -28,7 +28,11 @@ export type EditorType = {
   smartTypography?: boolean;
   /** Settings › Editor & builds › Typewriter mode, for the visual Markdown editor. */
   typewriter?: boolean;
-  /** Settings › Editor & builds › Check spelling: WebKit's underlines in the visual Markdown editor. */
+  /**
+   * Settings › Editor & builds › Check spelling: WebKit's misspelling marks
+   * on the page (its root's `spellcheck`). The LaTeX page's CodeMirror
+   * turns them off for itself, Harper drawing its own.
+   */
   spellcheck?: boolean;
 };
 
@@ -82,6 +86,7 @@ export function useEditorType(): EditorType | null {
 /** Set the tokens on the root, and have the editors measure again when they changed. */
 export function applyEditorType(type: EditorType | null | undefined, root: HTMLElement = document.documentElement): void {
   if (!type) return;
+  root.spellcheck = type.spellcheck !== false;
   if (JSON.stringify(type) !== JSON.stringify(current)) {
     current = type;
     for (const listener of listeners) listener();
