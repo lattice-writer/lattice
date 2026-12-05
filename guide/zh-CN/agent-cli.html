@@ -65,11 +65,11 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html" aria-current="page">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf</h2><ol><li><a href="overleaf.html">Overleaf 同步</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
 <main>
 <h1 id="让命令行工具用上-lattice-的工具">让命令行工具用上 Lattice 的工具</h1>
-<p>在 Lattice 终端里运行的编码命令行工具——<code>claude</code>、<code>codex</code>、<code>agy</code>——有自己的终端界面、技能、子代理和斜杠命令, 这也正是你用它的原因。它没有的, 是 Lattice 眼里的项目: 打开的文档和光标、编译诊断、编译出的 PDF 页码、由 Lattice 核实的参考文献。<strong>设置 › AI 助手 › MCP 宿主</strong> 通过 <a href="https://modelcontextprotocol.io">MCP</a> 把这些借给它, 而 Claude Code 这类工具本来就讲这个协议。</p>
+<p>在 Lattice 终端里运行的编码命令行工具——<code>claude</code>、<code>codex</code>、<code>agy</code>——有自己的终端界面、技能、子代理和斜杠命令, 这也正是你用它的原因。它没有的, 是 Lattice 眼里的项目: 打开的文档和光标、编译诊断、编译出的 PDF 页码、由 Lattice 核实的参考文献。<strong>设置 › AI 助手 › MCP</strong> 页底部的 <strong>终端里的 Lattice 工具</strong> 一节通过 <a href="https://modelcontextprotocol.io">MCP</a> 把这些借给它, 而 Claude Code 这类工具本来就讲这个协议。</p>
 <p>宿主默认<strong>关闭</strong>。打开后, Lattice 在自己的支持目录里监听一个套接字: 权限 <code>0600</code>, 所在目录只有你能读, 而且只在 Lattice 运行且宿主开着时存在。关掉宿主, 套接字立刻关闭。</p>
 <h2 id="配置">配置</h2>
 <ol>
-<li><p>打开 <strong>设置 › AI 助手 › MCP 宿主</strong>, 打开 <strong>MCP 宿主</strong> 开关。Lattice 会先告诉你客户端能做什么; 每次调用都会写进日志, 同一页可以打开日志。</p>
+<li><p>打开 <strong>设置 › AI 助手 › MCP</strong>, 在连接列表下面的 <strong>终端里的 Lattice 工具</strong> 一节里打开 <strong>MCP 宿主</strong> 开关。Lattice 会先告诉你客户端能做什么; 每次调用都会写进日志, 同一节可以打开日志。</p>
 </li>
 <li><p>复制页面上的 <strong>配置命令</strong>, 在终端里运行:</p>
 <pre><code>claude mcp add lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot; &quot;/Users/you/Library/Application Support/app.leo1oel.lattice/mcp/6f0c…e9.sock&quot;
@@ -79,7 +79,7 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li><p>在 Lattice 的终端里(<code>⌃`</code>)启动 <code>claude</code>, 让它读一个文件, 或者输入 <code>/mcp</code> 看 <code>lattice</code> 是否已连接。工具会显示为 <code>mcp__lattice__read_file</code> 等。</p>
 </li>
 </ol>
-<p>其他 MCP 客户端用的是同样的两个参数——先桥接程序, 再是套接字——在它注册服务器的地方填入即可。Lattice 退出后套接字随之消失: 那次运行结束了, 用旧路径注册的客户端要改成新的路径, <strong>设置 › AI 助手 › MCP 宿主</strong> 会再显示一次。</p>
+<p>其他 MCP 客户端用的是同样的两个参数——先桥接程序, 再是套接字——在它注册服务器的地方填入即可。Lattice 退出后套接字随之消失: 那次运行结束了, 用旧路径注册的客户端要改成新的路径, <strong>设置 › AI 助手 › MCP</strong> 的 <strong>终端里的 Lattice 工具</strong> 一节会再显示一次。</p>
 <h2 id="它能做什么">它能做什么</h2>
 <p>读取:</p>
 <ul>
@@ -98,7 +98,7 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <p>其他都碰不到。项目外的路径会被拒绝, 想用 <code>..</code> 离开项目也一样。参考文献的 <code>.bib</code> 文件不可写: 条目只能通过 <code>cite</code> 和 <code>upgrade_bibliography</code> 加入, 这两个会解析并核实。图片、幻灯片、白板和 Overleaf 都没有工具, 也打不开别的项目。</p>
 <p>同一时间只服务一个客户端: 一个命令行工具连着时, 第二个连接会被拒绝并说明原因, 这样另一个终端里误开的 <code>claude</code> 不会抢走你正在用的那个。</p>
 <h2 id="日志">日志</h2>
-<p>每次调用都会写进 Lattice 的日志(<strong>设置 › 日志</strong>, 或 MCP 宿主页上的 <strong>打开日志</strong>), 一行一条, 记工具名、它碰到的路径, 以及是否被拒绝。日志不保存文件内容。</p>
+<p>每次调用都会写进 Lattice 的日志(<strong>设置 › 日志</strong>, 或 <strong>设置 › AI 助手 › MCP</strong> 里 MCP 宿主一节的 <strong>打开日志</strong>), 一行一条, 记工具名、它碰到的路径, 以及是否被拒绝。日志不保存文件内容。</p>
 <h2 id="与-ai-助手的工具差在哪里">与 AI 助手的工具差在哪里</h2>
 <p>AI 助手面板的工具来自 Synara, 而 Synara 在自己的源码里声明这些工具, Lattice 以固定版本打包它。这个宿主在 Lattice 里声明工具, 所以两份清单是分别写的: 参考文献工具跑的是同一份代码(Lattice 两条路都会解析并核实每个引用), 但加到一边的工具不会自动出现在另一边。命令行工具拿到的是上面这些写作相关的工具; 面板保留它原有的画布、幻灯片、图片和 Overleaf 工具。</p>
 <footer class="pager"><a rel="prev" href="agent.html"><small>上一页</small>AI 助手</a><a rel="next" href="overleaf.html"><small>下一页</small>Overleaf 同步</a></footer>
