@@ -499,6 +499,9 @@ function Markdown() {
   const masthead = Boolean(paper?.fullText);
   const editorType = useEditorType();
   const typewriter = Boolean(editorType?.typewriter) && !paper;
+  // WebKit's misspelling underlines follow Check spelling; a paper is read,
+  // not written.
+  const spellcheck = editorType?.spellcheck !== false && !paper;
   useEffect(() => { if (!masthead) setEligibility(null); }, [masthead]);
   // The reader's strip names the paper only while the masthead is off screen
   // (`useMastheadInView` in paper-reader.tsx): the viewport clips the title,
@@ -542,9 +545,8 @@ function Markdown() {
         "data-typewriter": typewriter ? "" : undefined,
         // The caret glides and fades rather than blinking (lattice-visual-editor.css).
         "data-smooth-caret": "",
-        // WebKit's misspelling underlines follow Check spelling; the editor's
-        // contenteditable inherits the attribute. A paper is read, not written.
-        spellCheck: editorType?.spellcheck !== false && !paper,
+        // The editor's contenteditable inherits it.
+        spellCheck: spellcheck,
         // Split follows the source itself; native anchoring would be a second writer.
         style: split ? { overflowAnchor: "none" } : undefined,
         onClickCapture: (event) => followSourceLink(event, paper),
@@ -563,7 +565,9 @@ function Markdown() {
           </div>
         </header>
       )}
-      <Fragment key={`${opened.projectRoot}\n${opened.path}`}>
+      {/* WebKit keeps the marks it drew when spellcheck turns off, so the
+          editor is drawn again then (its undo is the buffer's). */}
+      <Fragment key={`${opened.projectRoot}\n${opened.path}\n${spellcheck}`}>
         <LatticeVisualMarkdownEditor
           text={settled}
           activePath={opened.path}
