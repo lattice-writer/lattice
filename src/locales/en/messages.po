@@ -3043,6 +3043,7 @@ msgid "Body words"
 msgstr "Body words"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Bold"
@@ -8686,6 +8687,7 @@ msgid "It works through the AI tools you are signed in to there. Proofread, Poli
 msgstr "It works through the AI tools you are signed in to there. Proofread, Polish and Revise from annotations answer here from a script."
 
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Italic"
@@ -13299,6 +13301,7 @@ msgid "quota credits rate limit refresh"
 msgstr "quota credits rate limit refresh"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/chrome/slash-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
@@ -16034,6 +16037,7 @@ msgid "Streams replies"
 msgstr "Streams replies"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Strikethrough"
@@ -18819,6 +18823,7 @@ msgid "Under arXiv’s size limit"
 msgstr "Under arXiv’s size limit"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
 msgid "Underline"

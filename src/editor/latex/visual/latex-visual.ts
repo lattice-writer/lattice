@@ -220,8 +220,10 @@ export function latexVisual(host: LatexVisualHost): Extension {
     drawn.replacements.between(from, to, (widgetFrom, widgetTo) => {
       // Touching an edge is not covering it: the braces a format hides end
       // exactly where its text starts.
-      if (widgetFrom < to && widgetTo > from) covered = true;
-      return false;
+      if (widgetFrom < to && widgetTo > from) {
+        covered = true;
+        return false;
+      }
     });
     return covered;
   };

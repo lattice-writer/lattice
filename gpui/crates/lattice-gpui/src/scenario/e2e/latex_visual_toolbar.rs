@@ -78,7 +78,8 @@ impl Run {
         self.select_text(cx, &panel, WORD)?;
         let source_shown = self
             .wait_for(cx, Duration::from_secs(5), |_, cx| {
-                panel.read(cx).selection_toolbar_shown()
+                let panel = panel.read(cx);
+                panel.selection_toolbar_shown() && !panel.selection_toolbar_areas().is_empty()
             })
             .await;
         let source_rect = cx.update(|cx| panel.read(cx).selection_toolbar_areas().first().copied());
@@ -102,13 +103,15 @@ impl Run {
         let native = self.native(cx)?;
         let mut toolbar = Value::Null;
         let mut island_bounds = None;
+        // A click into the page activates the app, and the page's toolbar
+        // shows only while the page holds focus: the selection, the wait and
+        // the shots run in the foreground.
+        let front = self.foreground(cx, "latex visual toolbar").await?;
         if let Some(island) = self.island(cx, &panel).filter(|_| drawn) {
             let bounds = cx.update(|cx| island.read(cx).bounds(cx));
             island_bounds = bounds;
             let found = self.page(&island, cx, SELECT).await;
             if let Some(at) = bounds.and_then(|bounds| word_point(bounds, &found["at"])) {
-                // A click into the page activates the app.
-                let _front = self.foreground(cx, "latex visual toolbar selection").await?;
                 native::send_mouse(native, native::Mouse::Moved, at)?;
                 self.pause(cx, Duration::from_millis(120)).await;
                 native::send_double_click(native, at)?;
@@ -126,6 +129,7 @@ impl Run {
             Bounds::new(island.origin + rect.origin, rect.size)
         });
         self.toolbar_shots(cx, "latex-visual-toolbar", visual_rect).await;
+        drop(front);
         steps.check(
             "a word selected in the drawn page shows the selection toolbar, with the formats it can take",
             drawn
@@ -172,7 +176,7 @@ impl Run {
         for suffix in ["light", "dark"] {
             let shot = Path::new(&dir).join(format!("{name}-{suffix}.png"));
             let crop = Path::new(&dir).join(format!("{name}-{suffix}-crop.png"));
-            if let Err(error) = crop_shot(&shot, &crop, rect, f32::from(viewport.width)) {
+            if let Err(error) = crop_shot(&shot, &crop, rect, viewport) {
                 log::warn!("e2e crop {name}-{suffix}: {error:#}");
             }
         }
@@ -219,9 +223,16 @@ impl Run {
 
 /// Cut `rect` (window points), with a 12pt margin, out of the shot at `from`,
 /// scaled by the shot's pixels per window point.
-fn crop_shot(from: &Path, to: &Path, rect: Bounds<Pixels>, window_width: f32) -> Result<()> {
+fn crop_shot(from: &Path, to: &Path, rect: Bounds<Pixels>, viewport: gpui::Size<Pixels>) -> Result<()> {
     let shot = image::open(from)?;
-    let scale = shot.width() as f32 / window_width;
+    let scale = shot.width() as f32 / f32::from(viewport.width);
+    let scale_y = shot.height() as f32 / f32::from(viewport.height);
+    anyhow::ensure!(
+        (scale - scale_y).abs() < 0.05,
+        "the shot ({}x{}) is not the window's content ({viewport:?})",
+        shot.width(),
+        shot.height()
+    );
     let margin = 12.;
     let x = ((f32::from(rect.origin.x) - margin) * scale).max(0.) as u32;
     let y = ((f32::from(rect.origin.y) - margin) * scale).max(0.) as u32;

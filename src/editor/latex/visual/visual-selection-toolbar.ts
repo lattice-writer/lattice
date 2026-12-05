@@ -7,10 +7,15 @@
  * a drawn widget (math, a figure, a table, a citation chip), keeps its
  * selection and gets no toolbar.
  *
- * It stands centred over the selection's first line, 8px above it and under
- * it when that line is within 52px of the editor's top, kept 8px inside the
- * editor: the source editor's own placement (`editor_panel/selection_toolbar.rs`).
- * Pressing a button never takes the editor's selection or its focus.
+ * It stands over the selection's first line, 8px above it and under it when
+ * that line is within 52px of the editor's top, kept 8px inside the editor,
+ * centred on that line's part of the selection (or, when the selection wraps
+ * on, a little in from its start): the source editor's own placement
+ * (`editor_panel/selection_toolbar.rs`). Like the source bar it waits for a
+ * pointer drag to end, shows only while the editor holds focus, follows the
+ * page as it scrolls, hides when the line leaves the editor, and goes away on
+ * Escape until the selection changes. Pressing a button never takes the
+ * editor's selection or its focus.
  */
 import { EditorSelection, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
@@ -119,16 +124,44 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
     class {
       private toolbar: HTMLElement | null = null;
       private sheet: HTMLElement | null = null;
+      /** A pointer press in the text that has not been let go: a drag still choosing. */
+      private dragging = false;
+      /** The selection Escape put the toolbar away for, until it changes. */
+      private dismissed: { from: number; to: number } | null = null;
+      private readonly pressed = (event: PointerEvent) => {
+        if (event.button === 0) this.dragging = true;
+      };
+      private readonly released = () => {
+        if (!this.dragging) return;
+        this.dragging = false;
+        this.sync();
+      };
+      private readonly scrolled = () => this.sync();
+      private readonly escaped = (event: KeyboardEvent) => {
+        if (event.key !== "Escape" || !this.toolbar?.classList.contains("is-shown")) return;
+        const { from, to } = this.view.state.selection.main;
+        this.dismissed = { from, to };
+        event.preventDefault();
+        this.hide();
+      };
 
       constructor(private readonly view: EditorView) {
+        view.contentDOM.addEventListener("pointerdown", this.pressed);
+        view.contentDOM.addEventListener("keydown", this.escaped);
+        view.scrollDOM.addEventListener("scroll", this.scrolled, { passive: true });
+        view.dom.ownerDocument.defaultView?.addEventListener("pointerup", this.released, true);
         this.sync();
       }
 
       update(update: ViewUpdate) {
-        if (update.selectionSet || update.docChanged || update.viewportChanged || update.focusChanged) this.sync();
+        if (update.selectionSet || update.docChanged || update.viewportChanged || update.focusChanged || update.geometryChanged) this.sync();
       }
 
       destroy() {
+        this.view.contentDOM.removeEventListener("pointerdown", this.pressed);
+        this.view.contentDOM.removeEventListener("keydown", this.escaped);
+        this.view.scrollDOM.removeEventListener("scroll", this.scrolled);
+        this.view.dom.ownerDocument.defaultView?.removeEventListener("pointerup", this.released, true);
         this.toolbar?.remove();
         this.toolbar = null;
         this.sheet = null;
@@ -137,7 +170,9 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
       private sync() {
         const { state } = this.view;
         const range = state.selection.main;
+        if (this.dismissed && (this.dismissed.from !== range.from || this.dismissed.to !== range.to)) this.dismissed = null;
         if (state.selection.ranges.length !== 1 || range.empty) return this.hide();
+        if (this.dismissed || this.dragging || !this.view.hasFocus) return this.hide();
         if (crossesStructure(state, range.from, range.to)) return this.hide();
         if (coveredByWidget(state, range.from, range.to)) return this.hide();
         this.show(range.from, range.to);
@@ -150,18 +185,27 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
       private show(from: number, to: number) {
         const formats = latexSelectionFormats(this.view.state.doc, from, to);
         const toolbar = this.toolbar ?? this.build();
+        toolbar.setAttribute("aria-label", i18n._(msg`Format selected LaTeX`));
         for (const button of toolbar.querySelectorAll<HTMLElement>("[data-action]")) {
           const action = ACTIONS.find((candidate) => candidate.id === button.dataset.action);
-          button.classList.toggle("is-pressed", Boolean(action?.pressed(formats)));
+          if (!action) continue;
+          const pressed = action.pressed(formats);
+          button.classList.toggle("is-pressed", pressed);
+          button.setAttribute("aria-pressed", String(pressed));
+          // Named on each show, so a language switch reaches a live toolbar.
+          button.title = action.name();
+          button.setAttribute("aria-label", action.name());
         }
         toolbar.classList.add("is-shown");
+        // The first line's end, or the selection's end when it stops on that line.
+        const lineEnd = Math.min(to, this.view.state.doc.lineAt(from).to);
         // Read the page's layout outside the update it arrived in.
         this.view.requestMeasure({
           key: this,
           read: () => ({
             box: this.sheet?.getBoundingClientRect() ?? null,
-            start: this.view.coordsAtPos(from),
-            end: this.view.coordsAtPos(to),
+            start: this.view.coordsAtPos(from, 1),
+            end: this.view.coordsAtPos(lineEnd, -1),
             width: toolbar.offsetWidth,
             height: toolbar.offsetHeight,
           }),
@@ -178,8 +222,6 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
           const button = element("button", "lx-tex-selection-toolbar-button");
           button.type = "button";
           button.dataset.action = action.id;
-          button.title = action.name();
-          button.setAttribute("aria-label", action.name());
           button.append(glyph(action.id));
           button.addEventListener("click", (event) => {
             event.preventDefault();
@@ -202,27 +244,32 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
           changes: edit.changes,
           selection: EditorSelection.single(edit.selection.anchor, edit.selection.head),
           scrollIntoView: true,
+          userEvent: "input.format",
         });
         this.view.focus();
-        this.sync();
       }
 
-      private place(measured: { box: DOMRect | null; start: { left: number; right: number; top: number; bottom: number } | null; end: { left: number; right: number; top: number; bottom: number } | null; width: number; height: number }, toolbar: HTMLElement) {
+      private place(measured: { box: DOMRect | null; start: Coords | null; end: Coords | null; width: number; height: number }, toolbar: HTMLElement) {
         const { box, start, width, height } = measured;
+        // Off the editor (scrolled away, or not laid out yet): nothing to stand over.
+        if (!box || !start || start.bottom < box.top || start.top > box.bottom) return this.hide();
         const end = measured.end ?? start;
-        if (!box || !start) return;
-        const left = (start.left + (end?.right ?? start.left)) / 2 - width / 2;
+        const center = Math.abs(start.top - end.top) < 1
+          ? (start.left + end.right) / 2
+          : start.left + clamp(box.width / 5, 20, 72);
         // Whole page pixels, so the 1px ring lands on one row and column.
-        const x = clamp(left - box.left, EDGE, Math.max(EDGE, box.width - width - EDGE));
+        const x = clamp(center - width / 2 - box.left, EDGE, Math.max(EDGE, box.width - width - EDGE));
         toolbar.style.left = `${Math.round(box.left + x) - box.left}px`;
-        const above = start.top - box.top - height - GAP;
-        const below = (end?.bottom ?? start.bottom) - box.top + GAP;
-        const y = Math.max(0, above < FLIP_WITHIN ? below : above);
-        toolbar.style.top = `${Math.round(box.top + y) - box.top}px`;
+        const y = start.top - box.top < FLIP_WITHIN
+          ? start.bottom - box.top + GAP
+          : start.top - box.top - height - GAP;
+        toolbar.style.top = `${Math.round(box.top + Math.max(0, y)) - box.top}px`;
       }
     },
   );
 }
+
+type Coords = { left: number; right: number; top: number; bottom: number };
 
 function clamp(value: number, least: number, most: number): number {
   return Math.min(Math.max(value, least), most);

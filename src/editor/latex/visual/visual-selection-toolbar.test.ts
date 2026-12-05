@@ -5,11 +5,12 @@ import { host, visualView } from "./visual-test-editor";
 const toolbar = (container: ParentNode) => container.querySelector<HTMLElement>(".lx-tex-selection-toolbar");
 const buttons = (container: ParentNode) => [...container.querySelectorAll<HTMLElement>(".lx-tex-selection-toolbar-button")];
 
-const doc = "The method introduces a measure.\n\nA second paragraph.\nInline $x + y$ math.\n";
+const doc = "The method introduces a measure.\n\nA second paragraph.\nInline $x + y$ math.\nA \\textbf{bold} word and \\ref{sec:a} here.\n";
 
 /** A Visual editor with the native app's toolbar on, a selection over [from, to). */
 async function selected(from: number, to: number) {
   return visualView(doc, from, { ...host(), selectionToolbar: true }, []).then(async (view) => {
+    view.focus();
     view.dispatch({ selection: { anchor: from, head: to } });
     await Promise.resolve();
     return view;
@@ -26,6 +27,7 @@ describe("Visual mode's selection toolbar", () => {
       "bold", "italic", "underline", "strikethrough", "quote",
     ]);
     expect(buttons(view.dom.parentElement!).every((button) => !button.classList.contains("is-pressed"))).toBe(true);
+    expect(buttons(view.dom.parentElement!).every((button) => button.getAttribute("aria-pressed") === "false")).toBe(true);
   });
 
   it("draws each format as the source toolbar's glyph, named for assistive tech", async () => {
@@ -68,5 +70,39 @@ describe("Visual mode's selection toolbar", () => {
     const at = doc.indexOf("method");
     const view = await selected(at, at);
     expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).not.toBe(true);
+  });
+
+  it("stands aside for a selection from a format's hidden brace over a drawn reference", async () => {
+    const from = doc.indexOf("bold}");
+    const to = doc.indexOf(" here");
+    const view = await selected(from, to);
+    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).not.toBe(true);
+  });
+
+  it("hides when the editor loses focus", async () => {
+    const from = doc.indexOf("introduces");
+    const view = await selected(from, from + "introduces".length);
+    view.contentDOM.blur();
+    view.dispatch({ selection: { anchor: from, head: from + 3 } });
+    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).not.toBe(true);
+  });
+
+  it("goes away on Escape until the selection changes", async () => {
+    const from = doc.indexOf("introduces");
+    const view = await selected(from, from + "introduces".length);
+    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).toBe(false);
+    view.dispatch({ selection: { anchor: from, head: from + 3 } });
+    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).toBe(true);
+  });
+
+  it("waits for a pointer drag to end", async () => {
+    const from = doc.indexOf("introduces");
+    const view = await selected(from, from);
+    view.contentDOM.dispatchEvent(new PointerEvent("pointerdown", { button: 0, bubbles: true }));
+    view.dispatch({ selection: { anchor: from, head: from + "introduces".length } });
+    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).not.toBe(true);
+    window.dispatchEvent(new PointerEvent("pointerup", { button: 0 }));
+    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).toBe(true);
   });
 });
