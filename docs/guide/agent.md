@@ -35,7 +35,7 @@ Providers, MCP, Skills, Usage & limits and Archived threads need a project open.
 
 ## Folders outside the project
 
-In the native Lattice, the Agent reads files outside the project that you name in the conversation or attach to a message. To let it read a whole folder elsewhere, such as your Zotero storage or a sibling project, add it under **Settings › Agent › Display › Outside this project** with **Add Folder…**; **Remove** takes it off the list. When the Agent needs a folder that isn't listed, it asks first: **Allow Once**, **Always Allow** (kept for this project until you remove it in Settings) or **Don't Allow**. The list is kept per project on this Mac, so a cloned project brings none with it, and the home folder itself, its hidden folders, the keychains and Lattice's own files can't be added. This guides the Agent; it isn't a sandbox.
+The Agent reads a file outside the project that you name in the conversation, attach to a message or that your sources reference by path. In the native Lattice, to let it read a whole folder elsewhere, such as your Zotero storage or a sibling project, add it under **Settings › Agent › Display › Outside this project** with **Add Folder…**; **Remove** takes it off the list. When the Agent needs a folder that isn't listed, it asks first: **Allow Once**, **Always Allow** (kept for this project until you remove it in Settings) or **Don't Allow**. The list is kept per project on this Mac, so a cloned project brings none with it, and the home folder or anything above it, its hidden folders, the keychains and Lattice's own files can't be added. This guides the Agent; it isn't a sandbox.
 
 ## Threads
 
