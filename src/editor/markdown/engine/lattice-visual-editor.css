@@ -86,7 +86,7 @@
    transparent ink reaches every descendant; a field inside a block keeps its own. */
 .lx-md-editor .lx-md-surface[data-drawn-caret],
 .lx-md-editor .lx-md-surface[data-drawn-caret] :not(input, textarea) { caret-color: transparent; }
-.lx-md-editor [data-lx-md-caret-host] { position: relative; }
+.lx-md-editor :is([data-lx-md-caret-host], [data-lx-md-selection-host]) { position: relative; }
 .lx-md-editor .lx-md-caret {
   position: absolute;
   z-index: var(--z-editor-overlay);
@@ -125,6 +125,22 @@
 .lx-md-editor .lx-md-surface ::selection { background: var(--editor-selection-surface); }
 /* A selected inline formula draws its own highlight; the hidden DOM range ProseMirror keeps around it must not paint as text (WebKit painted it from the paragraph start). */
 .lx-md-editor .lx-md-surface.ProseMirror-hideselection:has(.lx-md-math.is-selected) ::selection { background: transparent; }
+/* The drawn selection (drawn-selection.ts) stands in for the native highlight
+   while it shows: one band per line, only as wide and tall as the glyphs.
+   It lies over the text, so it is blended rather than laid on: on a light
+   page multiply and on a dark one screen give the tint over the bare page,
+   as the native highlight did, and leave the ink as it was. */
+.lx-md-editor .lx-md-surface[data-drawn-selection] ::selection { background: transparent; }
+.lx-md-editor .lx-md-selection { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; pointer-events: none; }
+.lx-md-editor .lx-md-selection-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 2px;
+  background: var(--editor-selection-surface);
+  mix-blend-mode: multiply;
+}
+:root[data-theme="dark"] .lx-md-editor .lx-md-selection-band { mix-blend-mode: screen; }
 
 /* Prose */
 .lx-md-editor .lx-md-surface p { margin: 0 0 var(--lx-md-flow); }

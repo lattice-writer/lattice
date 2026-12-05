@@ -11,6 +11,7 @@ import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
 import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
 import { BlockControls, BlockMoveKeymap } from "./block-controls";
 import { DrawnCaret } from "../drawn-caret";
+import { DrawnSelection } from "../drawn-selection";
 import { TableColumnWidthsExtension } from "../table-column-widths";
 import { createChromeHost, type ChromeHost } from "./chrome-host";
 import { FindBar, FindReplace, findShortcuts } from "./find-replace";
@@ -49,6 +50,7 @@ export function chromeExtensions(chrome: Chrome): AnyExtension[] {
     findShortcuts(chrome.host),
     BlockMoveKeymap,
     DrawnCaret,
+    DrawnSelection,
     TableColumnWidthsExtension.configure({ source: () => chrome.host.props().tableColumnWidths }),
     Extension.create({
       name: "latticeLinkShortcut",
