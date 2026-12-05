@@ -8,8 +8,8 @@
         "zh": "Markdown 编辑器中的选区贴合文字"
       },
       "body": {
-        "en": "In both apps' visual Markdown editor, selected text is now highlighted one band per line, as tall as the letters and the same height on every line of a paragraph. The highlight stops at the last selected character instead of running to the edge of the page, and no longer reaches up into the line above on a paragraph's lower lines. Chinese text, formulas and wide tables get the same bands. (#1511)",
-        "zh": "在原生版和经典版 Lattice 的 Markdown 可视化编辑器中，选中的文字现在按行高亮，每行一条，高度与文字相同，同一段落的每一行都一样高。高亮停在最后一个选中的字符处，不再一直延伸到页面边缘；段落靠下的几行也不再向上伸进上一行。中文、公式和宽表格也按同样的方式绘制。（#1511）"
+        "en": "In both apps' visual Markdown editor, selected text is now highlighted one band per line, as tall as the letters and the same height on every line of a paragraph. The highlight stops at the last selected character instead of running to the edge of the page, and no longer reaches up into the line above on a paragraph's lower lines. Chinese text and wide tables get the same bands, and a formula is highlighted as its box. (#1511)",
+        "zh": "在原生版和经典版 Lattice 的 Markdown 可视化编辑器中，选中的文字现在按行高亮，每行一条，高度与文字相同，同一段落的每一行都一样高。高亮停在最后一个选中的字符处，不再一直延伸到页面边缘；段落靠下的几行也不再向上伸进上一行。中文和宽表格也按同样的方式绘制，公式则整体高亮。（#1511）"
       }
     },
     {
@@ -18,8 +18,8 @@
         "zh": "Markdown 编辑器会标出拼写错误，但绝不替你改"
       },
       "body": {
-        "en": "In the native Lattice's visual Markdown editor, a misspelled word now gets macOS's red underline while Settings › Editor & builds › Check spelling is on, and turning it off clears the underlines at once, with the file still open. macOS's automatic spelling correction no longer applies in the native Lattice's web-based editors, the Markdown and Visual editors and the Agent's message box included, so a word the checker doesn't know stays as you typed it instead of being replaced when you press Space. Your own Text Replacements from System Settings still work. (#1505, #1506)",
-        "zh": "在原生 Lattice 的 Markdown 可视化编辑器中，打开「设置 › 编辑编译 › 检查拼写」时，拼错的单词会显示 macOS 的红色下划线；把它关掉，下划线立刻消失，文件不用重新打开。macOS 的自动拼写更正不再作用于原生 Lattice 中任何基于网页的编辑器，包括 Markdown 编辑器、可视化编辑器和 AI 助手的输入框，所以检查器不认识的单词会保持你输入的样子，不会在你按空格时被替换。你在系统设置里自己定义的文本替换仍然有效。（#1505、#1506）"
+        "en": "In the native Lattice's visual Markdown editor, a misspelled word now gets macOS's red underline while Settings › Editor & builds › Check spelling is on, and turning it off clears the underlines at once, with the file still open. macOS's automatic spelling correction no longer applies in the native Lattice's web-based editors, the Markdown and Visual editors and the Agent's message box included, so a word the checker doesn't know stays as you typed it instead of being replaced when you press Space. The Agent's message box underlines misspellings too. Your own Text Replacements from System Settings still work. (#1505, #1506)",
+        "zh": "在原生 Lattice 的 Markdown 可视化编辑器中，打开「设置 › 编辑编译 › 检查拼写」时，拼错的单词会显示 macOS 的红色下划线；把它关掉，下划线立刻消失，文件不用重新打开。macOS 的自动拼写更正不再作用于原生 Lattice 中任何基于网页的编辑器，包括 Markdown 编辑器、可视化编辑器和 AI 助手的输入框，所以检查器不认识的单词会保持你输入的样子，不会在你按空格时被替换。AI 助手的输入框也会给拼错的单词加下划线。你在系统设置里自己定义的文本替换仍然有效。（#1505、#1506）"
       }
     },
     {
@@ -35,8 +35,8 @@
   ],
   "fixes": [
     {
-      "en": "No false warning for a left-out copy of the paper. In the native Lattice, a project whose .overleafignore leaves out a copy of the paper, such as an arXiv upload folder with its own main.tex, no longer warns that Overleaf's compile needs that file. The check now starts from the document Overleaf compiles, and still warns when a rule leaves out a chapter, figure or bibliography that document reads. (#1508)",
-      "zh": "被排除的论文副本不再误报。在原生 Lattice 中，如果项目的 .overleafignore 排除了论文的一份副本，例如带有自己 main.tex 的 arXiv 上传文件夹，不再警告 Overleaf 编译需要这个文件。现在的检查从 Overleaf 编译的文档出发；如果规则排除了该文档用到的章节、图片或参考文献，仍然会警告。（#1508）"
+      "en": "No false warning for a left-out copy of the paper. In the native Lattice, a project whose .overleafignore leaves out a copy of the paper, such as an arXiv upload folder with its own main.tex, no longer warns that Overleaf's compile needs that file. The check now starts from the document Overleaf compiles, and still warns when a rule leaves out a chapter, figure or bibliography that document reads. The warning comes once for each set of such files, not again every time you open the project. (#1508)",
+      "zh": "被排除的论文副本不再误报。在原生 Lattice 中，如果项目的 .overleafignore 排除了论文的一份副本，例如带有自己 main.tex 的 arXiv 上传文件夹，不再警告 Overleaf 编译需要这个文件。现在的检查从 Overleaf 编译的文档出发；如果规则排除了该文档用到的章节、图片或参考文献，仍然会警告。同一组文件只提醒一次，不会每次打开项目都重复。（#1508）"
     },
     {
       "en": "Long notices show their whole title. In the native Lattice, a notice whose title runs long, such as one naming a deep path, now wraps to up to ten lines instead of being cut off after three. (#1508)",
