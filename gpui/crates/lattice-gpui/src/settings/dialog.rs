@@ -119,6 +119,9 @@ pub struct SettingsDialog {
     /// The search result the pointer's fill was on as last adopted, so only
     /// a new one moves the arrows' place.
     pub(super) results_adopted: Option<usize>,
+    /// The sections' fluid hover as last drawn, for a scripted check.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(super) nav_hover: Option<lattice_ui::fluid_hover::FluidHover>,
     /// Settings › Overleaf's view of the account, once the page is drawn.
     pub(super) overleaf: Option<Entity<super::overleaf_pane::OverleafConnection>>,
     /// What the other pages keep once drawn.
@@ -319,6 +322,7 @@ impl SettingsDialog {
             close_button: Rc::default(),
             narrow_page: false,
             results_adopted: None,
+            nav_hover: None,
             overleaf: None,
             pages: Default::default(),
             _reveal_task: None,
@@ -366,6 +370,16 @@ impl SettingsDialog {
 
     pub fn tab(&self) -> SettingsTab {
         self.tab
+    }
+
+    /// What the sections' fluid hover shows, for a scripted check: `None`
+    /// while the search's results or the narrow cards are drawn instead.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub fn nav_hover_snapshot(
+        &self,
+        cx: &App,
+    ) -> Option<lattice_ui::fluid_hover::FluidHoverSnapshot> {
+        self.nav_hover.as_ref().map(|hover| hover.snapshot(cx))
     }
 
     /// The row a search result revealed, while it is washed.

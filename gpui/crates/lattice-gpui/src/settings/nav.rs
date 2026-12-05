@@ -192,6 +192,16 @@ fn groups() -> Vec<(SharedString, Vec<(Section, SharedString)>)> {
 }
 
 impl SettingsDialog {
+    /// The sections in the order the left column draws them, which is their
+    /// number in its fluid hover, for a scripted check.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub fn nav_tabs(&self) -> Vec<SettingsTab> {
+        groups()
+            .into_iter()
+            .flat_map(|(_, sections)| sections.into_iter().map(|(section, _)| section.tab))
+            .collect()
+    }
+
     /// The left column: the search, then the sections or the results.
     pub(super) fn nav(
         &mut self,
@@ -253,6 +263,7 @@ impl SettingsDialog {
                 .children(lattice_ui::parity::probe("settings/search"))
                 .child(Field::new(&self.fields.search).search().compact()),
         );
+        self.nav_hover = None;
         if searching {
             return column
                 .child(self.results_list(window, cx))
@@ -267,6 +278,7 @@ impl SettingsDialog {
                 .fill(palette.hover)
                 .radius(NAV_RADIUS)
         });
+        self.nav_hover = hover.clone();
         let groups = groups();
         let mut index = 0;
         let mut items: Vec<AnyElement> = Vec::new();
@@ -323,9 +335,20 @@ impl SettingsDialog {
             }
             items.push(group.into_any_element());
         }
+        // The fill is laid over the sections' own box, not the scrolling
+        // column: an absolute child of a scroll container spans only its
+        // viewport and scrolls with the content, so the sections below the
+        // first screenful (Diagnostics, About) fell outside the fill's
+        // hitbox and never lit (Leo, 2026-12-05).
         column
-            .children(hover.map(|hover| hover.highlight()))
-            .children(items)
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .children(hover.map(|hover| hover.highlight()))
+                    .children(items),
+            )
             .into_any_element()
     }
 
