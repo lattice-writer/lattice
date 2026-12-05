@@ -83,11 +83,13 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li>Markdown 笔记、表格、HTML 页面、幻灯片和 <a href="boards.html">白板</a> 都放在同一个项目里，用各自的编辑器打开。Typst 文档见 <a href="typst.html">单独一页</a>。</li>
 <li><strong>代码文件</strong>：Python、TypeScript、JavaScript、Rust、Go、C 和 C++、Java、R、Lua、Shell 脚本、YAML、TOML、JSON、Makefile、Dockerfile、CSS、HTML 和 BibTeX 打开即有语法高亮。Markdown 笔记里这些语言的代码块也会高亮，颜色与同一语言的文件一致，都来自 <a href="plugins-and-themes.html#%E4%BB%A3%E7%A0%81%E4%B8%BB%E9%A2%98">代码主题</a>。</li>
 <li><strong>Markdown 表格</strong>：在可视编辑器里拖动列边框可以调整列宽，双击边框则让这一列适应内容宽度。拖动一行的下边框可以把这一行拉高，双击则让这一行恢复内容高度。下次打开文件时列宽和行高保持不变，.md 文件本身仍是普通的 Markdown。</li>
+<li><strong>在 Markdown 编辑器里写作</strong>：在 <strong>设置 › 编辑编译</strong> 中，<strong>打字机模式</strong> 会让你正在写的那一行始终停在窗格中间（命令面板里的 <strong>打开打字机模式</strong> 也能切换）；<strong>智能标点</strong> 会把输入的引号变成弯引号，把 <code>--</code>、<code>---</code> 和 <code>...</code> 变成短破折号、长破折号和省略号，代码和公式保持原样，改动之后立刻按退格键可以恢复原来的字符。两者默认都关闭。光标会平滑地滑到方向键或点按所指的位置，停下后柔和地淡入淡出而不是闪烁；在 macOS 中打开 <strong>减弱动态效果</strong> 后它保持静止。中文和日文与拉丁字母、数字相邻时会留出一点间距，连在一起的两个标点中，前一个会挤成半宽；这只是显示效果，文件里仍是你输入的字符。</li>
 <li><strong>表格文件</strong>：按住 Control 点按或右键点按会打开单元格的菜单；按住 <code>⌘</code> 点按会在选区中再加一个范围。</li>
 </ul>
 <p>Lattice 边写边保存。状态栏显示行号和列号、文件是否已保存，以及字数。</p>
 <h2 id="选中文字再处理">选中文字再处理</h2>
 <p>在编辑器里选中文字，会出现一个小工具栏：<strong>校对</strong>（<code>⌘⌥P</code>）、<strong>润色</strong>、<strong>按指令改写</strong> 和 <strong>批注</strong>。前三个让 AI 助手给出修改，每处都附带理由，你在原处接受或拒绝；<strong>批注</strong> 留下一条之后再处理的意见。见 <a href="agent.html#%E4%BD%BF%E7%94%A8">AI 助手</a>。</p>
+<p>在 <code>.tex</code> 文件的 <strong>可视化</strong> 视图里选中文字，出现的则是格式工具栏：<strong>加粗</strong>、<strong>斜体</strong>、<strong>下划线</strong>、<strong>删除线</strong> 和 <strong>引用块</strong>。已经应用的格式显示为按下状态，再点一次即可去掉。选区跨过段落、命令、环境或公式时不会出现工具栏，按 Esc 可以收起它。</p>
 <p>源码旁边的 PDF 以及两者之间的跳转，见 <a href="building.html#%E6%BA%90%E7%A0%81%E6%97%81%E8%BE%B9%E7%9A%84-pdf">编译与排错</a>。</p>
 <footer class="pager"><a rel="prev" href="workspaces.html"><small>上一页</small>面板与工作区</a><a rel="next" href="boards.html"><small>下一页</small>白板</a></footer>
 </main>

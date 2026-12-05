@@ -79,17 +79,17 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <tbody><tr>
 <td><strong>通用</strong></td>
 <td><strong>外观</strong></td>
-<td>语言（<strong>跟随系统</strong>、English 或简体中文）、界面大小、声音、通知位置、标签样式；源码编辑器和<strong>可视化编辑器</strong>（Markdown 预览和 .tex 文件的 Visual 视图）的字体、字号和行高，以及可视化编辑器的行宽；<strong>主题</strong>（颜色主题、配色、主题文件、色调、主题色、毛玻璃）；<strong>代码主题</strong>；<strong>标题栏工具</strong>。见 <a href="plugins-and-themes.html">插件与主题</a>。</td>
+<td>语言（<strong>跟随系统</strong>、English 或简体中文）、界面大小、声音、通知位置、标签样式；源码编辑器和<strong>可视化编辑器</strong>（Markdown 预览和 .tex 文件的可视视图）的字体、字号和行高，以及可视化编辑器的行宽；<strong>主题</strong>（颜色主题、配色、主题文件、色调、主题色、毛玻璃）；<strong>代码主题</strong>；<strong>标题栏工具</strong>。见 <a href="plugins-and-themes.html">插件与主题</a>。</td>
 </tr>
 <tr>
 <td></td>
 <td><strong>编辑编译</strong></td>
-<td><strong>编辑器</strong>：键盘方案（默认、Vim 或 Emacs）、你的名字、<strong>检查拼写</strong>（使用 macOS 的检查器）。<strong>编译</strong>：自动编译、临时文件和 <strong>隐藏临时文件</strong>、Typst 支持，打开项目后还有编译方式、shell escape、<strong>遇到首个错误即停止</strong> 和实时预览。<strong>更新</strong>：当前版本和 <strong>检查更新</strong>。见 <a href="building.html">编译与排错</a>。</td>
+<td><strong>编辑器</strong>：键盘方案（默认、Vim 或 Emacs）、你的名字、<strong>检查拼写</strong>（使用 macOS 的检查器），以及 Markdown 编辑器的 <strong>智能标点</strong> 和 <strong>打字机模式</strong>（见 <a href="writing.html#%E7%BC%96%E8%BE%91%E5%99%A8">写作</a>）。<strong>编译</strong>：自动编译、临时文件和 <strong>隐藏临时文件</strong>、Typst 支持，打开项目后还有编译方式、shell escape、<strong>遇到首个错误即停止</strong> 和实时预览。<strong>更新</strong>：当前版本和 <strong>检查更新</strong>。见 <a href="building.html">编译与排错</a>。</td>
 </tr>
 <tr>
 <td><strong>AI 助手</strong></td>
 <td></td>
-<td>模型、显示、MCP、技能、用量与限制、已归档的对话、模型接口、环境变量。见 <a href="agent.html">AI 助手</a>。</td>
+<td>模型、显示（包括 AI 助手可读取的项目以外的文件夹）、MCP、技能、用量与限制、已归档的对话、模型接口、环境变量。见 <a href="agent.html">AI 助手</a>。</td>
 </tr>
 <tr>
 <td><strong>服务连接</strong></td>
@@ -109,7 +109,7 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 </tbody></table>
 <p><img src="../images/zh-settings-editor.webp" alt="设置 › 编辑编译：键盘方案、拼写、编译和隐藏临时文件"></p>
 <p><code>⌘+</code>、<code>⌘−</code> 和 <code>⌘0</code>（或 <strong>视图 › 放大 / 缩小 / 实际大小</strong>）调整界面大小，与 <strong>外观 › 界面大小</strong> 是同一个设置，对所有窗口生效。</p>
-<p><strong>外观</strong> 里的 <strong>源码编辑器</strong> 和 <strong>可视化 Markdown 编辑器</strong> 两组分别设置各自的字体、字号和行高，拖动滑块时已打开的文档会立即跟着变化。可视化 Markdown 编辑器的设置也用于 <code>.tex</code> 文件的可视视图。<strong>行宽</strong> 决定可视化 Markdown 编辑器正文栏的宽度：<strong>默认</strong> 保持原来的栏宽；60 到 140 个字符按所选字体的字符数定宽，字号变大时栏也随之变宽；<strong>全宽</strong> 占满整个面板，适合宽屏。每组标题右侧的 <strong>恢复默认</strong> 只把这一组的字体、字号、行高和行宽恢复为默认值，不改动其他设置；之后弹出的通知里点 <strong>撤销</strong> 可以恢复你原来的选择。</p>
+<p><strong>外观</strong> 里的 <strong>源码编辑器</strong> 和 <strong>可视化编辑器</strong> 两组分别设置各自的字体、字号和行高，拖动滑块时已打开的文档会立即跟着变化。经典版 Lattice 仍把第二组叫作 <strong>可视化 Markdown 编辑器</strong>。<strong>可视化编辑器</strong> 这一组的设置用于 Markdown 预览和 <code>.tex</code> 文件的可视视图。<strong>行宽</strong> 决定可视化编辑器正文栏的宽度：<strong>默认</strong> 保持原来的栏宽；60 到 140 个字符按所选字体的字符数定宽，字号变大时栏也随之变宽；<strong>全宽</strong> 占满整个面板，适合宽屏。每组标题右侧的 <strong>恢复默认</strong> 只把这一组的字体、字号、行高和行宽恢复为默认值，不改动其他设置；之后弹出的通知里点 <strong>撤销</strong> 可以恢复你原来的选择。</p>
 <h2 id="快捷键">快捷键</h2>
 <p>按 <code>⌘?</code>（<code>⌘⇧/</code>）打开 <strong>快捷键</strong>，查看完整列表，可以按名称或按键筛选。列表跟随当前可用的命令，因此总是最新的。值得先记住的几个：</p>
 <table>
