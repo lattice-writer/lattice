@@ -13,9 +13,9 @@
  * on, a little in from its start): the source editor's own placement
  * (`editor_panel/selection_toolbar.rs`). Like the source bar it waits for a
  * pointer drag to end, shows only while the editor holds focus, follows the
- * page as it scrolls, hides when the line leaves the editor, and goes away on
- * Escape until the selection changes. Pressing a button never takes the
- * editor's selection or its focus.
+ * page as it scrolls, and hides when the line leaves the editor (Escape
+ * collapses the selection, as in the source editor, and so puts it away).
+ * Pressing a button never takes the editor's selection or its focus.
  */
 import { EditorSelection, type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
@@ -35,6 +35,8 @@ import {
 const GAP = 8;
 const FLIP_WITHIN = 52;
 const EDGE = 8;
+/** The events that end a pointer press in the text. */
+const RELEASES = ["pointerup", "pointercancel", "dragend"] as const;
 
 /**
  * The source toolbar's glyphs (`tools.rs`, Lucide's bold, italic, underline
@@ -126,8 +128,6 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
       private sheet: HTMLElement | null = null;
       /** A pointer press in the text that has not been let go: a drag still choosing. */
       private dragging = false;
-      /** The selection Escape put the toolbar away for, until it changes. */
-      private dismissed: { from: number; to: number } | null = null;
       private readonly pressed = (event: PointerEvent) => {
         if (event.button === 0) this.dragging = true;
       };
@@ -137,19 +137,13 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
         this.sync();
       };
       private readonly scrolled = () => this.sync();
-      private readonly escaped = (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || !this.toolbar?.classList.contains("is-shown")) return;
-        const { from, to } = this.view.state.selection.main;
-        this.dismissed = { from, to };
-        event.preventDefault();
-        this.hide();
-      };
 
       constructor(private readonly view: EditorView) {
         view.contentDOM.addEventListener("pointerdown", this.pressed);
-        view.contentDOM.addEventListener("keydown", this.escaped);
         view.scrollDOM.addEventListener("scroll", this.scrolled, { passive: true });
-        view.dom.ownerDocument.defaultView?.addEventListener("pointerup", this.released, true);
+        // A press ends with its release, or with a cancel or a drag-and-drop.
+        const window = view.dom.ownerDocument.defaultView;
+        for (const type of RELEASES) window?.addEventListener(type, this.released, true);
         this.sync();
       }
 
@@ -159,9 +153,9 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
 
       destroy() {
         this.view.contentDOM.removeEventListener("pointerdown", this.pressed);
-        this.view.contentDOM.removeEventListener("keydown", this.escaped);
         this.view.scrollDOM.removeEventListener("scroll", this.scrolled);
-        this.view.dom.ownerDocument.defaultView?.removeEventListener("pointerup", this.released, true);
+        const window = this.view.dom.ownerDocument.defaultView;
+        for (const type of RELEASES) window?.removeEventListener(type, this.released, true);
         this.toolbar?.remove();
         this.toolbar = null;
         this.sheet = null;
@@ -170,9 +164,8 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
       private sync() {
         const { state } = this.view;
         const range = state.selection.main;
-        if (this.dismissed && (this.dismissed.from !== range.from || this.dismissed.to !== range.to)) this.dismissed = null;
         if (state.selection.ranges.length !== 1 || range.empty) return this.hide();
-        if (this.dismissed || this.dragging || !this.view.hasFocus) return this.hide();
+        if (this.dragging || !this.view.hasFocus) return this.hide();
         if (crossesStructure(state, range.from, range.to)) return this.hide();
         if (coveredByWidget(state, range.from, range.to)) return this.hide();
         this.show(range.from, range.to);

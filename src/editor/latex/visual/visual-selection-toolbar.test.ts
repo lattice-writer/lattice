@@ -5,7 +5,7 @@ import { host, visualView } from "./visual-test-editor";
 const toolbar = (container: ParentNode) => container.querySelector<HTMLElement>(".lx-tex-selection-toolbar");
 const buttons = (container: ParentNode) => [...container.querySelectorAll<HTMLElement>(".lx-tex-selection-toolbar-button")];
 
-const doc = "The method introduces a measure.\n\nA second paragraph.\nInline $x + y$ math.\nA \\textbf{bold} word and \\ref{sec:a} here.\n";
+const doc = "The method introduces a measure.\n\nA second paragraph.\nInline $x + y$ math.\nA \\textbf{bold} word here.\n";
 
 /** A Visual editor with the native app's toolbar on, a selection over [from, to). */
 async function selected(from: number, to: number) {
@@ -72,11 +72,20 @@ describe("Visual mode's selection toolbar", () => {
     expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).not.toBe(true);
   });
 
-  it("stands aside for a selection from a format's hidden brace over a drawn reference", async () => {
+  it("stands aside for a selection from inside a format past its hidden closing brace", async () => {
+    // The hidden \\textbf{ ends where the selection starts; the hidden } inside it still refuses it.
     const from = doc.indexOf("bold}");
-    const to = doc.indexOf(" here");
-    const view = await selected(from, to);
+    const view = await selected(from, doc.indexOf(" word") + " word".length);
     expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).not.toBe(true);
+  });
+
+  it("comes back after a press that ends in a cancel", async () => {
+    const from = doc.indexOf("introduces");
+    const view = await selected(from, from);
+    view.contentDOM.dispatchEvent(new PointerEvent("pointerdown", { button: 0, bubbles: true }));
+    window.dispatchEvent(new PointerEvent("pointercancel"));
+    view.dispatch({ selection: { anchor: from, head: from + "introduces".length } });
+    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).toBe(true);
   });
 
   it("hides when the editor loses focus", async () => {
@@ -85,15 +94,6 @@ describe("Visual mode's selection toolbar", () => {
     view.contentDOM.blur();
     view.dispatch({ selection: { anchor: from, head: from + 3 } });
     expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).not.toBe(true);
-  });
-
-  it("goes away on Escape until the selection changes", async () => {
-    const from = doc.indexOf("introduces");
-    const view = await selected(from, from + "introduces".length);
-    view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).toBe(false);
-    view.dispatch({ selection: { anchor: from, head: from + 3 } });
-    expect(toolbar(view.dom.parentElement!)?.classList.contains("is-shown")).toBe(true);
   });
 
   it("waits for a pointer drag to end", async () => {

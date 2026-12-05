@@ -7262,6 +7262,7 @@ msgid "Format document"
 msgstr "Format document"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
+#: src/editor/latex/visual/visual-selection-toolbar.ts
 msgid "Format selected LaTeX"
 msgstr "Format selected LaTeX"
 
