@@ -260,6 +260,8 @@ It also carries the rules that make the bibliography boundary real rather than a
 The policy degrades honestly, on two axes. When a provider session has no safely thread-scoped MCP
 connection, `gatewayControlAvailable` is false and the model is told the Lattice task, automation,
 device and literature tools are unavailable, instead of being handed a tool list it cannot reach.
+
+Since `c705f93ac` (policy v3), the Lattice branch no longer scopes reads to the project. Outside it the model may read what the writer names, attachments, files the sources reference by path, `readableFolders` from the active context, and a scratch folder of its own. For any other folder it calls `request_folder_access` (only when `gatewayControlAvailable`) rather than refusing. It writes outside the project only when the writer asks. This steers the model; on macOS the sidecar's only file guard is still the `.bib` write deny.
 Independently, when `deviceControlAvailable` is false the simulator sentence is dropped and the model
 is told not to reach for shell commands or OS automation instead. Lattice never grants device control,
 so for Lattice it is always false.
