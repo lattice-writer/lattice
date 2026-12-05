@@ -118,9 +118,7 @@ impl Run {
         );
 
         // A link to the MCP host's old page opens MCP's, with its section.
-        cx.update(|cx| {
-            dialog.update(cx, |dialog, cx| dialog.open_tab(SettingsTab::McpHost, cx))
-        });
+        cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_tab(SettingsTab::McpHost, cx)));
         self.pause(cx, Duration::from_millis(300)).await;
         let (shown, rows) = cx.update(|cx| {
             let dialog = dialog.read(cx);

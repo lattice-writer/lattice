@@ -204,17 +204,21 @@ fn switch_row(
                 }
                 // The connections' page above would hide the question.
                 dialog_entity.update(cx, |dialog, cx| dialog.cover_synara(true, cx));
-                let uncover = dialog_entity.downgrade();
+                let weak = dialog_entity.downgrade();
+                let uncover = weak.clone();
                 crate::confirm::ask(
                     crate::confirm::Confirm::new(t!("Turn on the Lattice MCP host?"))
                         .body(t!("A program you run in Lattice’s terminal can then read this window’s project — its files, the open document, what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in the project, move your caret and change the bibliography through Lattice’s citation tools. It cannot reach another project, a figure, a slide or Overleaf. Every call is logged."))
                         .confirm_label(t!("Turn it on"))
                         .on_confirm(move |_, cx| {
                             crate::shell::mcp_host::set_enabled(true, cx);
-                            dialog_entity.update(cx, |dialog, cx| {
+                            // Settings may have closed meanwhile; a closed
+                            // dialog must not show the page again.
+                            weak.update(cx, |dialog, cx| {
                                 dialog.cover_synara(false, cx);
                                 cx.notify();
-                            });
+                            })
+                            .ok();
                         })
                         .on_cancel(move |cx| {
                             uncover
