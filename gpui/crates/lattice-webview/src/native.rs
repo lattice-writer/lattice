@@ -49,8 +49,10 @@ pub(crate) fn keep_drawing_when_occluded(_: &WebView) {}
 /// know (a package, a citation key, a name) was replaced by its guess once a
 /// space followed. The visual Markdown editor has a setting of its own for
 /// punctuation (`smart-typography.ts`). Continuous spell checking is left to
-/// the system and each page's `spellcheck`, so misspellings stay underlined
-/// and their guesses stay on the right-click menu. WebKit reads these
+/// WebKit's own default and each page's `spellcheck`, so misspellings stay
+/// underlined and their guesses stay on the right-click menu. The writer's
+/// own Text Replacements (Keyboard › Text Replacements) are left on: they
+/// expand only shortcuts the writer made. WebKit reads these
 /// defaults, before the system's choice, once per process when the first
 /// page is made, so they are registered (never written to the app's stored
 /// defaults) before then, by every page Lattice builds: the islands and the
