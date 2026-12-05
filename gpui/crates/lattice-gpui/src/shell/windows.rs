@@ -776,21 +776,8 @@ pub(super) fn titlebar_options() -> Option<gpui::TitlebarOptions> {
     })
 }
 
-/// On Windows the system keeps its title bar, and Lattice's sits under it,
-/// with room for the buttons in TRAFFIC_LIGHTS. GPUI hides the system bar for
-/// a window given no titlebar options at all, which left a Lattice window with
-/// no minimize, maximize or close button.
-#[cfg(target_os = "windows")]
-pub(super) fn titlebar_options() -> Option<gpui::TitlebarOptions> {
-    Some(gpui::TitlebarOptions {
-        title: None,
-        appears_transparent: false,
-        traffic_light_position: None,
-    })
-}
-
 /// Elsewhere the system keeps its title bar, and Lattice's sits under it.
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+#[cfg(not(target_os = "macos"))]
 pub(super) fn titlebar_options() -> Option<gpui::TitlebarOptions> {
     None
 }

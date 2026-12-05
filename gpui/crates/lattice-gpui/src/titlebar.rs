@@ -34,7 +34,8 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    Styled as _, Window, WindowControlArea, canvas, div, prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, canvas, div,
+    prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::InteractiveElementExt as _;
 use lattice_i18n::t;
@@ -183,7 +184,22 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         }));
 
     if focus {
-        return focus_bar::focus_bar(bar, shell, window, cx);
+        let bar = focus_bar::focus_bar(bar, shell, window, cx);
+        // Focus mode keeps the window's controls, as the macOS build keeps
+        // its traffic lights.
+        #[cfg(target_os = "windows")]
+        let bar = if fullscreen {
+            bar
+        } else {
+            div()
+                .flex()
+                .w_full()
+                .h(STRIP_HEIGHT)
+                .child(div().flex_1().min_w_0().child(bar))
+                .child(controls(window_buttons(window, cx, &palette)))
+                .into_any_element()
+        };
+        return bar;
     }
 
     let room_cell = shell.titlebar_drag().measured.clone();
@@ -338,11 +354,85 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
                 .child(controls(tools)),
         );
 
-    bar.child(project)
-        .child(main)
-        .children(search_inline)
-        .into_any_element()
+    let bar = bar.child(project).child(main).children(search_inline);
+    // Windows has no system caption of its own to draw (see `window_buttons`),
+    // so the bar ends with its buttons, where the OS would put them.
+    #[cfg(target_os = "windows")]
+    let bar = if fullscreen {
+        bar
+    } else {
+        bar.child(controls(window_buttons(window, cx, &palette)))
+    };
+    bar.into_any_element()
 }
+
+/// Windows' caption buttons, at the title bar's right end. GPUI hides the
+/// system title bar for a window given no titlebar options, and the platform
+/// gives a normal window no `WS_CAPTION`, so the OS draws no caption to hold
+/// them. Each does what its caption does: minimize and maximize through GPUI's
+/// own window calls, a restore as the `WM_SYSCOMMAND` its caption posts, and
+/// the app's close, which saves a dirty editor first.
+#[cfg(target_os = "windows")]
+fn window_buttons(
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+    palette: &lattice_ui::palette::Palette,
+) -> gpui::Div {
+    use crate::native;
+    let maximized = window.is_maximized();
+    let minimizable = window.is_minimizable();
+    let resizable = window.is_resizable();
+    let hover = palette.hover;
+    let ink = palette.text_secondary;
+    // Windows acts on the release, so a press that drifts off is no click.
+    let button = move |id: &'static str, icon: Icon, wash: gpui::Hsla| {
+        div()
+            .id(id)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .w(px(WINDOW_BUTTON))
+            .h_full()
+            .hover(move |style| style.bg(wash))
+            .child(icon.element(px(10.), ink))
+    };
+    div()
+        .flex()
+        .flex_none()
+        .items_start()
+        .h_full()
+        .when(minimizable, |bar| {
+            bar.child(
+                button("window-minimize", Icon::MINUS, hover)
+                    .on_click(|_, window, _| window.minimize_window()),
+            )
+        })
+        .when(resizable, |bar| {
+            bar.child(
+                button(
+                    "window-maximize",
+                    if maximized {
+                        Icon::COPY
+                    } else {
+                        Icon::RECTANGLE_HORIZONTAL
+                    },
+                    hover,
+                )
+                .on_click(|_, window, _| native::toggle_maximized(window)),
+            )
+        })
+        .child(
+            // The app's own close, so a dirty editor is saved first.
+            button("window-close", Icon::CLOSE, palette.danger_soft).on_click(cx.listener(
+                |shell, _: &gpui::ClickEvent, window, cx| shell.close_window(window, cx),
+            )),
+        )
+}
+
+/// How wide one of Windows' caption buttons is, as the OS draws them.
+#[cfg(target_os = "windows")]
+const WINDOW_BUTTON: f32 = 46.;
 
 /// The titlebar's own press starts a window move on the next mouse move, and
 /// its double click zooms; a press on a control stops there, so a click that

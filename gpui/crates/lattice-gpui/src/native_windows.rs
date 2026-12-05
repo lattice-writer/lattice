@@ -33,10 +33,11 @@ use windows::Win32::{
             VK_ESCAPE, VK_LCONTROL, VK_LSHIFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VkKeyScanW,
         },
         WindowsAndMessaging::{
-            GetClientRect, GetCursorPos, GetSystemMetrics, PostMessageW, SM_CXVIRTUALSCREEN,
-            SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SendMessageW, SetCursorPos,
-            SetForegroundWindow, WM_CLOSE, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP,
-            WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP,
+            GetClientRect, GetCursorPos, GetSystemMetrics, PostMessageW, SC_RESTORE,
+            SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+            SendMessageW, SetCursorPos, SetForegroundWindow, WM_CLOSE, WM_KEYDOWN, WM_KEYUP,
+            WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
+            WM_RBUTTONUP, WM_SYSCOMMAND,
         },
     },
 };
@@ -251,6 +252,36 @@ pub fn send_double_click(native: Native, position: Point<Pixels>) -> Result<()> 
         send_mouse(native, Mouse::Up, position)?;
     }
     Ok(())
+}
+
+/// A maximized window back where it was: `WM_SYSCOMMAND` with `SC_RESTORE`,
+/// as its caption sends it. GPUI's `minimize_window` and `zoom_window` cover
+/// the other two.
+pub fn restore(window: &Window) {
+    let Ok(native) = native(window) else {
+        return;
+    };
+    // Posted, not sent: `SendMessageW` would run the window procedure inside
+    // this frame, and the resize it starts would land while the app is
+    // borrowed, so the viewport size would keep the pre-click size.
+    unsafe {
+        let _ = PostMessageW(
+            Some(native.hwnd),
+            WM_SYSCOMMAND,
+            WPARAM(SC_RESTORE as usize),
+            LPARAM(0),
+        );
+    }
+}
+
+/// The maximize button's two jobs: restore when the window fills the screen,
+/// maximize when it does not.
+pub fn toggle_maximized(window: &Window) {
+    if window.is_maximized() {
+        restore(window);
+    } else {
+        window.zoom_window();
+    }
 }
 
 /// Close the window as its close button does: `WM_CLOSE`, which GPUI hands
