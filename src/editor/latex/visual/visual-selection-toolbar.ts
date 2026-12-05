@@ -31,6 +31,42 @@ const GAP = 8;
 const FLIP_WITHIN = 52;
 const EDGE = 8;
 
+/**
+ * The source toolbar's glyphs (`tools.rs`, Lucide's bold, italic, underline
+ * and strikethrough from gpui-kit-assets, and lattice-ui's `quote.svg`), as
+ * stroked 24-unit paths drawn in the button's text colour.
+ */
+const ICONS: Record<string, readonly string[]> = {
+  bold: ["M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"],
+  italic: ["M19 4h-9", "M14 20H5", "M15 4 9 20"],
+  underline: ["M6 4v6a6 6 0 0 0 12 0V4", "M4 20h16"],
+  strikethrough: ["M16 4H9a3 3 0 0 0-2.83 4", "M14 12a4 4 0 0 1 0 8H6", "M4 12h16"],
+  quote: [
+    "M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z",
+    "M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z",
+  ],
+};
+
+const SVG = "http://www.w3.org/2000/svg";
+
+function glyph(id: string): SVGSVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("class", "lx-tex-selection-toolbar-icon");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of ICONS[id] ?? []) {
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 /** One button: the format it toggles, what it is called, and the edit it writes. */
 type Action = {
   id: string;
@@ -143,7 +179,8 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
           button.type = "button";
           button.dataset.action = action.id;
           button.title = action.name();
-          button.textContent = action.name();
+          button.setAttribute("aria-label", action.name());
+          button.append(glyph(action.id));
           button.addEventListener("click", (event) => {
             event.preventDefault();
             this.apply(action);
@@ -175,10 +212,13 @@ export function visualSelectionToolbar(coveredByWidget: WidgetCover): Extension 
         const end = measured.end ?? start;
         if (!box || !start) return;
         const left = (start.left + (end?.right ?? start.left)) / 2 - width / 2;
-        toolbar.style.left = `${clamp(left - box.left, EDGE, Math.max(EDGE, box.width - width - EDGE))}px`;
+        // Whole page pixels, so the 1px ring lands on one row and column.
+        const x = clamp(left - box.left, EDGE, Math.max(EDGE, box.width - width - EDGE));
+        toolbar.style.left = `${Math.round(box.left + x) - box.left}px`;
         const above = start.top - box.top - height - GAP;
         const below = (end?.bottom ?? start.bottom) - box.top + GAP;
-        toolbar.style.top = `${Math.max(0, above < FLIP_WITHIN ? below : above)}px`;
+        const y = Math.max(0, above < FLIP_WITHIN ? below : above);
+        toolbar.style.top = `${Math.round(box.top + y) - box.top}px`;
       }
     },
   );

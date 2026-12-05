@@ -28,6 +28,18 @@ describe("Visual mode's selection toolbar", () => {
     expect(buttons(view.dom.parentElement!).every((button) => !button.classList.contains("is-pressed"))).toBe(true);
   });
 
+  it("draws each format as the source toolbar's glyph, named for assistive tech", async () => {
+    const from = doc.indexOf("introduces");
+    const view = await selected(from, from + "introduces".length);
+    for (const button of buttons(view.dom.parentElement!)) {
+      expect(button.textContent).toBe("");
+      expect(button.getAttribute("aria-label")).toBe(button.title);
+      const icon = button.querySelector("svg.lx-tex-selection-toolbar-icon");
+      expect(icon?.getAttribute("stroke")).toBe("currentColor");
+      expect(icon?.querySelectorAll("path").length).toBeGreaterThan(0);
+    }
+  });
+
   it("wraps the selection in \\textbf from Bold, and shows Bold pressed", async () => {
     const from = doc.indexOf("introduces");
     const view = await selected(from, from + "introduces".length);

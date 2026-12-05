@@ -290,7 +290,7 @@ impl Run {
         Ok(())
     }
 
-    fn select_text(
+    pub(super) fn select_text(
         &self,
         cx: &mut AsyncApp,
         editor: &Entity<EditorPanel>,
