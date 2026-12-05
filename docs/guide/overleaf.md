@@ -50,7 +50,7 @@ To leave a file or folder out without writing patterns, right-click it in the fi
 
 Leaving a file out never deletes it, on either side and whatever **When you delete a file here** says. Its copy here stays, and if Overleaf already has it, Overleaf keeps it too: the next sync says **Overleaf still has a copy**. That notice offers **Remove from Overleaf**, which removes Overleaf's copy only when nobody changed it there since it last synced here; a copy a co-author has edited since stays, and a notice says so. A file a co-author adds or edits on Overleaf that your rules match is not brought down; the sync's summary names it. Take the rule out and the next sync merges both sides' edits against the last version you agreed on.
 
-When a file your main document needs to build, such as an `\input` chapter, a figure or the bibliography, is left out, a warning says Overleaf's compile won't find it.
+When a file your main document needs to build, such as an `\input` chapter, a figure or the bibliography, is left out, a warning says Overleaf's compile won't find it. Leaving out a copy of the paper, such as an arXiv upload folder with its own `main.tex`, gives no warning.
 
 ## Comments, suggestions and chat
 

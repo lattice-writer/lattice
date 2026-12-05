@@ -1,0 +1,50 @@
+{
+  "version": "0.20.12",
+  "date": "2026-12-06",
+  "highlights": [
+    {
+      "title": {
+        "en": "Selections in the Markdown editor fit the text",
+        "zh": "Markdown 编辑器中的选区贴合文字"
+      },
+      "body": {
+        "en": "In both apps' visual Markdown editor, selected text is now highlighted one band per line, as tall as the letters and the same height on every line of a paragraph. The highlight stops at the last selected character instead of running to the edge of the page, and no longer reaches up into the line above on a paragraph's lower lines. Chinese text, formulas and wide tables get the same bands. (#1511)",
+        "zh": "在原生版和经典版 Lattice 的 Markdown 可视化编辑器中，选中的文字现在按行高亮，每行一条，高度与文字相同，同一段落的每一行都一样高。高亮停在最后一个选中的字符处，不再一直延伸到页面边缘；段落靠下的几行也不再向上伸进上一行。中文、公式和宽表格也按同样的方式绘制。（#1511）"
+      }
+    },
+    {
+      "title": {
+        "en": "Misspellings are underlined in the Markdown editor, and never corrected for you",
+        "zh": "Markdown 编辑器会标出拼写错误，但绝不替你改"
+      },
+      "body": {
+        "en": "In the native Lattice's visual Markdown editor, a misspelled word now gets macOS's red underline while Settings › Editor & builds › Check spelling is on, and turning it off clears the underlines at once, with the file still open. macOS's automatic spelling correction no longer applies in the native Lattice's web-based editors, the Markdown and Visual editors and the Agent's message box included, so a word the checker doesn't know stays as you typed it instead of being replaced when you press Space. Your own Text Replacements from System Settings still work. (#1505, #1506)",
+        "zh": "在原生 Lattice 的 Markdown 可视化编辑器中，打开「设置 › 编辑编译 › 检查拼写」时，拼错的单词会显示 macOS 的红色下划线；把它关掉，下划线立刻消失，文件不用重新打开。macOS 的自动拼写更正不再作用于原生 Lattice 中任何基于网页的编辑器，包括 Markdown 编辑器、可视化编辑器和 AI 助手的输入框，所以检查器不认识的单词会保持你输入的样子，不会在你按空格时被替换。你在系统设置里自己定义的文本替换仍然有效。（#1505、#1506）"
+      }
+    },
+    {
+      "title": {
+        "en": "The MCP host moved to the MCP page",
+        "zh": "MCP 宿主移到了 MCP 页面"
+      },
+      "body": {
+        "en": "In the native Lattice, the switch that lets claude or codex in Lattice's terminal use Lattice's own tools is now a section of Settings › Agent › MCP, under your MCP connections, titled Lattice tools in the terminal, with its socket, setup command, Copy and Open log. It is still off until you turn it on, and asks before it starts. The separate MCP host page is gone; a search for it in Settings or the command palette now takes you to the section. (#1509)",
+        "zh": "在原生 Lattice 中，让 Lattice 终端里的 claude 或 codex 使用 Lattice 自己工具的开关，现在是「设置 › AI 助手 › MCP」页面中的一节，位于你的 MCP 连接下方，标题为「终端里的 Lattice 工具」，套接字、配置命令、「复制」和「打开日志」也都在这里。它仍然默认关闭，打开前会先征求你的确认。单独的「MCP 宿主」页面已经去掉；在设置或命令面板中搜索它，会直接带你到这一节。（#1509）"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "No false warning for a left-out copy of the paper. In the native Lattice, a project whose .overleafignore leaves out a copy of the paper, such as an arXiv upload folder with its own main.tex, no longer warns that Overleaf's compile needs that file. The check now starts from the document Overleaf compiles, and still warns when a rule leaves out a chapter, figure or bibliography that document reads. (#1508)",
+      "zh": "被排除的论文副本不再误报。在原生 Lattice 中，如果项目的 .overleafignore 排除了论文的一份副本，例如带有自己 main.tex 的 arXiv 上传文件夹，不再警告 Overleaf 编译需要这个文件。现在的检查从 Overleaf 编译的文档出发；如果规则排除了该文档用到的章节、图片或参考文献，仍然会警告。（#1508）"
+    },
+    {
+      "en": "Long notices show their whole title. In the native Lattice, a notice whose title runs long, such as one naming a deep path, now wraps to up to ten lines instead of being cut off after three. (#1508)",
+      "zh": "较长的通知能显示完整标题。在原生 Lattice 中，标题较长的通知（例如包含很深的路径）现在最多可以折成十行，不再在第三行后被截断。（#1508）"
+    },
+    {
+      "en": "Every row lights on hover. In the native Lattice's Settings, TeX doctor, Logs and Acknowledgements at the bottom of the sidebar now light up under the pointer like the sections above them. In the build card, the docked build strip and the Build panel's Messages tab, messages below the first screenful of a long list now light up too. (#1507, #1510)",
+      "zh": "每一行都有悬停效果。在原生 Lattice 的设置中，侧边栏底部的「TeX 检查」、「日志」和「致谢」现在也会像上面的各节一样在指针下亮起。在编译卡片、停靠的编译条以及编译面板的「消息」标签页中，长列表第一屏以下的消息现在也会亮起。（#1507、#1510）"
+    }
+  ]
+}
