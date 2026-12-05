@@ -171,7 +171,8 @@ function emptyBlockBands(view: EditorView, from: number, to: number): Box[] {
       // The block's content element: a code block's view also holds its header.
       const { node: content } = view.domAtPos(pos + 1);
       const element = content instanceof HTMLElement ? content : content.parentElement;
-      if (element instanceof HTMLElement) {
+      // A block the window has not drawn (block-window.ts) is only its placeholder.
+      if (element instanceof HTMLElement && !element.closest("[data-lx-virtual]")) {
         const type = blockMetrics(element);
         if (type) {
           const style = getComputedStyle(element);
