@@ -303,7 +303,8 @@ impl Run {
                 );
             });
             self.pause(cx, Duration::from_millis(800)).await;
-            self.ignore_shot(cx, &format!("toast-long-path-{look}")).await;
+            self.ignore_shot(cx, &format!("toast-long-path-{look}"))
+                .await;
             cx.update(|cx| crate::notices::dismiss("lata-187-shot", cx));
         }
         set_look(cx, Appearance::Light, InterfaceLanguage::En);
