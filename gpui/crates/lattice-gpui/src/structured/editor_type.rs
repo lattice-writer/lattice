@@ -32,7 +32,8 @@ impl StructuredDocument {
 /// `gpui/islands/shared/editor-type.ts`): the Tauri app's `use-appearance.ts`
 /// sets the same tokens from the same fields. A Markdown file's page draws
 /// with the prose ones; a `.tex` file's Visual page with both. The visual
-/// Markdown editor also takes Smart punctuation and Typewriter mode from here.
+/// Markdown editor also takes Smart punctuation, Typewriter mode and Check
+/// spelling (WebKit's underlines, `spellcheck` on its page) from here.
 fn editor_type(appearance: &lattice_settings::Appearance) -> Value {
     use lattice_settings::Choice as _;
     json!({
@@ -45,6 +46,7 @@ fn editor_type(appearance: &lattice_settings::Appearance) -> Value {
         "proseLineWidth": appearance.prose_line_width.tag(),
         "smartTypography": appearance.smart_typography,
         "typewriter": appearance.typewriter_mode,
+        "spellcheck": appearance.editor_spellcheck,
     })
 }
 
@@ -76,6 +78,7 @@ mod tests {
                 "proseLineWidth": "120ch",
                 "smartTypography": false,
                 "typewriter": false,
+                "spellcheck": true,
             })
         );
         assert_eq!(

@@ -48,15 +48,19 @@ pub(crate) fn keep_drawing_when_occluded(_: &WebView) {}
 /// nobody chose, inside TeX's own quotes too, and a word the checker did not
 /// know (a package, a citation key, a name) was replaced by its guess once a
 /// space followed. The visual Markdown editor has a setting of its own for
-/// punctuation (`smart-typography.ts`). Continuous spell checking is left to
-/// WebKit's own default and each page's `spellcheck`, so misspellings stay
-/// underlined and their guesses stay on the right-click menu. The writer's
-/// own Text Replacements (Keyboard › Text Replacements) are left on: they
-/// expand only shortcuts the writer made. WebKit reads these
-/// defaults, before the system's choice, once per process when the first
-/// page is made, so they are registered (never written to the app's stored
-/// defaults) before then, by every page Lattice builds: the islands and the
-/// Overleaf sign-in.
+/// punctuation (`smart-typography.ts`).
+///
+/// Continuous spell checking is on: WebKit's own default for an app's pages
+/// is off, so the visual Markdown editor drew no misspelling at all. It is
+/// one switch for the whole process, so each page says where it applies
+/// with `spellcheck`: the Markdown page follows Settings › Check spelling,
+/// and the LaTeX page's CodeMirror turns it off, Harper drawing its marks.
+/// The Text Replacements listed in Keyboard › Text Replacements are left on.
+///
+/// WebKit reads these defaults, before the system's choice, once per process
+/// when the first page is made, so they are registered (never written to the
+/// app's stored defaults) before then, by every page Lattice builds: the
+/// islands and the Overleaf sign-in.
 #[cfg(target_os = "macos")]
 pub fn leave_typed_text_alone() {
     use objc2::{
@@ -78,6 +82,9 @@ pub fn leave_typed_text_alone() {
                 let key = NSString::from_str(key);
                 let _: () = msg_send![defaults, setObject: off, forKey: &*key];
             }
+            let on: *mut AnyObject = msg_send![class!(NSNumber), numberWithBool: Bool::YES];
+            let key = NSString::from_str("WebContinuousSpellCheckingEnabled");
+            let _: () = msg_send![defaults, setObject: on, forKey: &*key];
             let store: *mut AnyObject = msg_send![class!(NSUserDefaults), standardUserDefaults];
             let _: () = msg_send![store, registerDefaults: defaults];
         }
@@ -671,7 +678,7 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn pages_get_no_autocorrect_or_smart_punctuation_but_keep_spell_checking() {
+    fn pages_get_spell_checking_but_no_autocorrect_or_smart_punctuation() {
         use objc2::{
             class, msg_send,
             runtime::{AnyObject, Bool},
@@ -699,11 +706,7 @@ mod tests {
         ] {
             assert_eq!(registered(key), Some(false), "{key}");
         }
-        for key in [
-            "WebContinuousSpellCheckingEnabled",
-            "WebGrammarCheckingEnabled",
-        ] {
-            assert_eq!(registered(key), None, "{key}");
-        }
+        assert_eq!(registered("WebContinuousSpellCheckingEnabled"), Some(true));
+        assert_eq!(registered("WebGrammarCheckingEnabled"), None);
     }
 }

@@ -542,6 +542,9 @@ function Markdown() {
         "data-typewriter": typewriter ? "" : undefined,
         // The caret glides and fades rather than blinking (lattice-visual-editor.css).
         "data-smooth-caret": "",
+        // WebKit's misspelling underlines follow Check spelling; the editor's
+        // contenteditable inherits the attribute. A paper is read, not written.
+        spellCheck: editorType?.spellcheck !== false && !paper,
         // Split follows the source itself; native anchoring would be a second writer.
         style: split ? { overflowAnchor: "none" } : undefined,
         onClickCapture: (event) => followSourceLink(event, paper),

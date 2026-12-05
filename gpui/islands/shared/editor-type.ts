@@ -28,6 +28,8 @@ export type EditorType = {
   smartTypography?: boolean;
   /** Settings › Editor & builds › Typewriter mode, for the visual Markdown editor. */
   typewriter?: boolean;
+  /** Settings › Editor & builds › Check spelling: WebKit's underlines in the visual Markdown editor. */
+  spellcheck?: boolean;
 };
 
 /** The measure a line width stands for, or null to keep the editor's own. */
