@@ -479,15 +479,25 @@ fn message_list(
                 .child(header)
                 .child(div().flex().flex_col().children(rows))
         });
+    // The fill is laid over the messages' own box, not the scrolling list:
+    // an absolute child of a scroll container spans only its viewport and
+    // scrolls with the content, so the messages below the first screenful
+    // fell outside the fill's hitbox and never lit (as Settings' sections
+    // did, lattice#1507).
     div()
         .id("compile-diagnostics-list")
-        .relative()
         .flex()
         .flex_col()
-        .gap(px(8.))
         .overflow_y_scroll()
-        .child(hover.highlight())
-        .children(groups)
+        .child(
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(hover.highlight())
+                .children(groups),
+        )
 }
 
 /// A row's place in the messages' fluid hover.

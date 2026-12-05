@@ -136,6 +136,9 @@ pub struct BuildPanel {
     last: Option<LastBuild>,
     pub(crate) expanded: bool,
     pub(crate) dismissed: bool,
+    /// The card's messages' fluid hover as last drawn, for a scripted check.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    card_hover: Option<lattice_ui::fluid_hover::FluidHover>,
     dismissed_fingerprint: Option<String>,
     /// Floating over the page or docked under it; until the writer chooses,
     /// a build that succeeded docks and a failed one floats.
@@ -182,6 +185,7 @@ impl BuildPanel {
             project_files: Vec::new(),
             last: None,
             expanded: false,
+            card_hover: None,
             dismissed: false,
             dismissed_fingerprint: None,
             docked_choice: crate::settings::get(cx).build_output_docked,
@@ -583,6 +587,15 @@ impl BuildPanel {
         cx.notify();
     }
 
+    /// What the card's messages' fluid hover shows, for a scripted check.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub fn card_hover_snapshot(
+        &self,
+        cx: &App,
+    ) -> Option<lattice_ui::fluid_hover::FluidHoverSnapshot> {
+        self.card_hover.as_ref().map(|hover| hover.snapshot(cx))
+    }
+
     pub fn set_expanded(&mut self, expanded: bool, cx: &mut Context<Self>) {
         self.expanded = expanded;
         cx.notify();
@@ -778,6 +791,7 @@ impl Render for DiagnosticsCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let build = self.build.clone();
         let hover = card::diagnostics_hover("build-card-diagnostics-hover", window, cx);
+        build.update(cx, |build, _| build.card_hover = Some(hover.clone()));
         let panel = build.read(cx);
         if !panel.card_shown() {
             return div().into_any_element();
