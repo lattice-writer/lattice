@@ -345,7 +345,7 @@
 
 /* Visual mode's selection toolbar: the formats a selection can take, over it.
    It matches the source editor's toolbar (editor_panel/selection_toolbar.rs):
-   a raised face (--panel-strong is the host's palette.raised) with the popover
+   a raised face (--surface-elevated is the host's palette.raised) with the popover
    ring and shadow, 3px padding around 28px cells holding 14px glyphs. */
 .lx-tex-selection-toolbar {
   position: absolute;
@@ -354,7 +354,7 @@
   align-items: center;
   padding: 3px;
   border-radius: var(--radius-panel);
-  background: var(--panel-strong);
+  background: var(--surface-elevated);
   box-shadow: var(--elevation-popover);
 }
 .lx-tex-selection-toolbar.is-shown { display: flex; }
@@ -372,6 +372,6 @@
   cursor: pointer;
 }
 .lx-tex-selection-toolbar-icon { width: 14px; height: 14px; flex: none; pointer-events: none; }
-.lx-tex-selection-toolbar-button:hover { background: var(--accent-soft); }
-.lx-tex-selection-toolbar-button.is-pressed { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text-primary); }
-.lx-tex-selection-toolbar-button.is-pressed:hover { background: var(--accent-soft); }
+.lx-tex-selection-toolbar-button:hover { background: var(--control-active-soft); }
+.lx-tex-selection-toolbar-button.is-pressed { background: var(--toolbar-active-surface); color: var(--text-primary); }
+.lx-tex-selection-toolbar-button.is-pressed:hover { background: var(--control-active-soft); }

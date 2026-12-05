@@ -83,7 +83,8 @@ impl Run {
             })
             .await;
         let source_rect = cx.update(|cx| panel.read(cx).selection_toolbar_areas().first().copied());
-        self.toolbar_shots(cx, "latex-source-toolbar", source_rect).await;
+        self.toolbar_shots(cx, "latex-source-toolbar", source_rect)
+            .await;
         steps.check(
             "the same word in the source shows the source editor's selection toolbar",
             source_shown,
@@ -125,10 +126,11 @@ impl Run {
                 self.pause(cx, Duration::from_millis(250)).await;
             }
         }
-        let visual_rect = island_bounds.zip(page_rect(&toolbar["rect"])).map(|(island, rect)| {
-            Bounds::new(island.origin + rect.origin, rect.size)
-        });
-        self.toolbar_shots(cx, "latex-visual-toolbar", visual_rect).await;
+        let visual_rect = island_bounds
+            .zip(page_rect(&toolbar["rect"]))
+            .map(|(island, rect)| Bounds::new(island.origin + rect.origin, rect.size));
+        self.toolbar_shots(cx, "latex-visual-toolbar", visual_rect)
+            .await;
         drop(front);
         steps.check(
             "a word selected in the drawn page shows the selection toolbar, with the formats it can take",
@@ -149,10 +151,16 @@ impl Run {
         Ok(())
     }
 
+    /// The look review's shots need the island's page in the window shot,
+    /// which only macOS composites (`window_shots`); elsewhere there are none.
+    #[cfg(not(target_os = "macos"))]
+    async fn toolbar_shots(&self, _: &mut AsyncApp, _: &str, _: Option<Bounds<Pixels>>) {}
+
     /// Save the window, page included, as `<name>-light.png` and
     /// `<name>-dark.png` into `LATTICE_E2E_SHOTS`, when set, each with a
     /// `-crop` copy cut to `rect` (window points) and 12pt around it, so the
     /// ring and shadow show.
+    #[cfg(target_os = "macos")]
     async fn toolbar_shots(&self, cx: &mut AsyncApp, name: &str, rect: Option<Bounds<Pixels>>) {
         let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
             return;
@@ -169,7 +177,9 @@ impl Run {
             log::warn!("e2e shots {name}: {error:#}");
             return;
         }
-        let viewport = self.with_window(cx, |_, window, _| window.viewport_size()).ok();
+        let viewport = self
+            .with_window(cx, |_, window, _| window.viewport_size())
+            .ok();
         let (Some(rect), Some(viewport)) = (rect, viewport) else {
             return;
         };
@@ -223,7 +233,13 @@ impl Run {
 
 /// Cut `rect` (window points), with a 12pt margin, out of the shot at `from`,
 /// scaled by the shot's pixels per window point.
-fn crop_shot(from: &Path, to: &Path, rect: Bounds<Pixels>, viewport: gpui::Size<Pixels>) -> Result<()> {
+#[cfg(target_os = "macos")]
+fn crop_shot(
+    from: &Path,
+    to: &Path,
+    rect: Bounds<Pixels>,
+    viewport: gpui::Size<Pixels>,
+) -> Result<()> {
     let shot = image::open(from)?;
     let scale = shot.width() as f32 / f32::from(viewport.width);
     let scale_y = shot.height() as f32 / f32::from(viewport.height);
@@ -255,8 +271,15 @@ fn rect_json(rect: Bounds<Pixels>) -> Value {
 
 /// The page's `[left, top, width, height]` as bounds relative to the island.
 fn page_rect(rect: &Value) -> Option<Bounds<Pixels>> {
-    let at = |index: usize| rect.get(index).and_then(Value::as_f64).map(|value| px(value as f32));
-    Some(Bounds::new(point(at(0)?, at(1)?), gpui::size(at(2)?, at(3)?)))
+    let at = |index: usize| {
+        rect.get(index)
+            .and_then(Value::as_f64)
+            .map(|value| px(value as f32))
+    };
+    Some(Bounds::new(
+        point(at(0)?, at(1)?),
+        gpui::size(at(2)?, at(3)?),
+    ))
 }
 
 /// The word's page position as a point in the window.
