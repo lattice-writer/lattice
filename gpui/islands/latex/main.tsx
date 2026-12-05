@@ -229,6 +229,9 @@ function editorExtensions(visual: VisualModule, path: string, spellcheck: boolea
   const visualHost: LatexVisualHost = {
     data: () => liveData,
     loadImage,
+    // The native app draws the selection toolbar over the drawn page; the
+    // classic app draws its own over the source.
+    selectionToolbar: true,
     open: openTarget,
     readFile: (filePath) => invoke<string>("read_project_file", { path: filePath, projectRoot: liveData.projectRoot }),
   };

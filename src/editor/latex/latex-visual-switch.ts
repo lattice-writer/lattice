@@ -31,6 +31,8 @@ export type LatexVisualHost = {
   open: (target: DefinitionTarget) => void;
   /** A project file's text, for the entry file of an editable figure an `\input` names. */
   readFile?: (path: string) => Promise<string>;
+  /** Draw the selection toolbar over a Visual selection (the native app draws it; the classic app has its own). */
+  selectionToolbar?: boolean;
   /** Open the drawing an editable figure's entry file was made from (docs/editable-figures.md). */
   openDrawing?: (entryPath: string) => void;
 };

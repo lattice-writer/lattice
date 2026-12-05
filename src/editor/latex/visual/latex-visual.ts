@@ -28,6 +28,7 @@ import { isPointerRelease, pointerSelection } from "../../pointer-selection";
 import { overlaysTouch, sourceOverlays } from "../../source-overlays";
 import { buildReplacements, buildStyles, revealedConstructs, selectionPoints } from "./visual-decorations";
 import { visualDeletion } from "./visual-deletion";
+import { visualSelectionToolbar } from "./visual-selection-toolbar";
 import { visualChipNavigation } from "./visual-hover";
 import { endDocumentOf, environmentEnd, environmentIndex, openEnvironments, preambleOf } from "./visual-environments";
 import { scanConstructs, type Construct, type ScanFrame, type Span } from "./visual-scan";
@@ -211,6 +212,20 @@ export function latexVisual(host: LatexVisualHost): Extension {
     ],
   });
 
+  /** Whether the drawn page covers [from, to) with a widget: math, a figure, a table, a chip. */
+  const coveredByDrawn = (state: EditorState, from: number, to: number): boolean => {
+    const drawn = state.field(field, false);
+    if (!drawn) return false;
+    let covered = false;
+    drawn.replacements.between(from, to, (widgetFrom, widgetTo) => {
+      // Touching an edge is not covering it: the braces a format hides end
+      // exactly where its text starts.
+      if (widgetFrom < to && widgetTo > from) covered = true;
+      return false;
+    });
+    return covered;
+  };
+
   const windowPlugin = ViewPlugin.define((view) => {
     let scheduled = false;
     let destroyed = false;
@@ -306,6 +321,9 @@ export function latexVisual(host: LatexVisualHost): Extension {
     })),
     itemCaretGuard(field),
     visualDeletion((state) => state.field(field, false)),
+    // A selection in the drawn page shows the formats it can take, in the
+    // native app (the classic app draws its own toolbar over the source).
+    host.selectionToolbar ? visualSelectionToolbar(coveredByDrawn) : [],
   ];
 }
 

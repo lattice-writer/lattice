@@ -342,3 +342,32 @@
 }
 .cm-latex-visual .lx-tex-figure:hover .lx-tex-figure-edit,
 .cm-latex-visual .lx-tex-figure-edit:focus-visible { opacity: 1; }
+
+/* Visual mode's selection toolbar: the formats a selection can take, over it. */
+.lx-tex-selection-toolbar {
+  position: absolute;
+  z-index: 40;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-elevated);
+  box-shadow: var(--elevation-popover);
+  font-family: var(--ui-font);
+  font-size: var(--type-caption-size);
+}
+.lx-tex-selection-toolbar.is-shown { display: flex; }
+.lx-tex-selection-toolbar-button {
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-icon);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: default;
+}
+.lx-tex-selection-toolbar-button:hover { background: var(--chrome-hover-surface); color: var(--text-primary); }
+.lx-tex-selection-toolbar-button.is-pressed { background: var(--chrome-hover-surface); color: var(--text-primary); font-weight: var(--weight-semibold); }
