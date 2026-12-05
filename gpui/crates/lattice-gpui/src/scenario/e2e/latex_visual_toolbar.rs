@@ -8,6 +8,10 @@
 //! module adds the drawn page's own, whose selection is made with the double
 //! click a writer makes, and the pair of shots.
 
+// The page is drawn by WKWebView here, and only macOS composites it into a
+// window shot (`window_shots`), as the other Visual modules do.
+#![cfg(target_os = "macos")]
+
 use std::{path::Path, time::Duration};
 
 use anyhow::Result;
@@ -151,16 +155,10 @@ impl Run {
         Ok(())
     }
 
-    /// The look review's shots need the island's page in the window shot,
-    /// which only macOS composites (`window_shots`); elsewhere there are none.
-    #[cfg(not(target_os = "macos"))]
-    async fn toolbar_shots(&self, _: &mut AsyncApp, _: &str, _: Option<Bounds<Pixels>>) {}
-
     /// Save the window, page included, as `<name>-light.png` and
     /// `<name>-dark.png` into `LATTICE_E2E_SHOTS`, when set, each with a
     /// `-crop` copy cut to `rect` (window points) and 12pt around it, so the
     /// ring and shadow show.
-    #[cfg(target_os = "macos")]
     async fn toolbar_shots(&self, cx: &mut AsyncApp, name: &str, rect: Option<Bounds<Pixels>>) {
         let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
             return;
@@ -233,7 +231,6 @@ impl Run {
 
 /// Cut `rect` (window points), with a 12pt margin, out of the shot at `from`,
 /// scaled by the shot's pixels per window point.
-#[cfg(target_os = "macos")]
 fn crop_shot(
     from: &Path,
     to: &Path,
