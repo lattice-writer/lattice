@@ -71,8 +71,8 @@ pub use destination::{check_download_parent, download_parent, remember_download_
 pub use doc_comment::{comment_in_document, CommentPlacement};
 pub use files::{
     agreed_text, build_files_left_out, checkpoint_realtime_text, exclude_from_overleaf,
-    include_in_overleaf, is_conflict_copy, restore_set_aside, OverleafIgnore, RealtimeCheckpoint,
-    IGNORE_FILE,
+    include_in_overleaf, is_conflict_copy, record_warned_build_files, restore_set_aside,
+    warned_build_files, OverleafIgnore, RealtimeCheckpoint, IGNORE_FILE,
 };
 pub use link::{
     adopt_project, clone_project, clone_target, download_folders, project_link, publish_project,

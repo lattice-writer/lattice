@@ -10,7 +10,9 @@
 //! - Remove from Overleaf removes the one nobody changed there and refuses
 //!   the one the co-author edited, both copies here untouched;
 //! - Sync to Overleaf again takes the pattern back out, and the co-author's
-//!   edit comes down.
+//!   edit comes down;
+//! - leaving out an arXiv upload copy of the paper is not warned about, and
+//!   leaving out the main document is.
 //!
 //! With `LATTICE_E2E_SHOTS` it saves the marked rows and the row menu on
 //! one, in English and Chinese, light and dark
@@ -172,6 +174,36 @@ impl Run {
             json!({ "label": label, "rules": rules_after, "came_down": came_down, "unmarked": unmarked }),
         );
 
+        // An arXiv upload copy of the paper starts a document of its own, but
+        // Overleaf compiles the main document: leaving the copy out is no
+        // warning (LATA-187).
+        std::fs::write(&rules, format!("/{UNCHANGED}\nbuild/\n"))?;
+        let copy = root.join("arxiv/build/upload/main.tex");
+        std::fs::create_dir_all(copy.parent().expect("a folder"))?;
+        std::fs::write(&copy, std::fs::read(root.join("main.tex"))?)?;
+        self.with_window(cx, |shell, _, cx| {
+            let bridge = shell.read(cx).overleaf.clone();
+            bridge.update(cx, |bridge, cx| bridge.files_changed(None, cx))
+        })?;
+        let copy_warned = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                crate::notices::install(cx)
+                    .read(cx)
+                    .titles()
+                    .iter()
+                    .any(|title| title.contains("is used to build the paper"))
+            })
+            .await;
+        std::fs::remove_dir_all(root.join("arxiv"))?;
+        steps.check(
+            "leaving out an arXiv upload copy of the paper is not warned about",
+            !copy_warned,
+            json!({ "warned": copy_warned }),
+        );
+        if std::env::var_os("LATTICE_E2E_SHOTS").is_some() {
+            self.long_warning_shots(cx).await;
+        }
+
         // A rule written by hand that leaves out the document the build
         // reads is warned about; taking it back out lets it sync again.
         std::fs::write(&rules, format!("/{UNCHANGED}\n/main.tex\n"))?;
@@ -246,6 +278,36 @@ impl Run {
         set_look(cx, Appearance::Light, InterfaceLanguage::En);
         self.pause(cx, Duration::from_millis(300)).await;
         Ok(())
+    }
+
+    /// The build-files warning naming a long path, as Leo's project said it
+    /// (LATA-187): the toast's title wraps to its end instead of clamping
+    /// at three lines (`toast-long-path-{en,zh}-{light,dark}`).
+    async fn long_warning_shots(&self, cx: &mut AsyncApp) {
+        let looks = [
+            (Appearance::Light, InterfaceLanguage::ZhCn, "zh-light"),
+            (Appearance::Dark, InterfaceLanguage::En, "en-dark"),
+        ];
+        for (appearance, language, look) in looks {
+            set_look(cx, appearance, language);
+            cx.update(|cx| {
+                crate::notices::install(cx).update(cx, |stack, cx| stack.clear(cx));
+                let message = lattice_i18n::t!(
+                    "{files} is used to build the paper, but .overleafignore keeps it off Overleaf, so Overleaf's compile won't find it.",
+                    files = "cvpr/arxiv/build/upload/main.tex"
+                );
+                crate::notices::show(
+                    crate::notices::Notice::new(lattice_ui::components::ToastLevel::Warning, message)
+                        .key("lata-187-shot"),
+                    cx,
+                );
+            });
+            self.pause(cx, Duration::from_millis(800)).await;
+            self.ignore_shot(cx, &format!("toast-long-path-{look}")).await;
+            cx.update(|cx| crate::notices::dismiss("lata-187-shot", cx));
+        }
+        set_look(cx, Appearance::Light, InterfaceLanguage::En);
+        self.pause(cx, Duration::from_millis(400)).await;
     }
 
     async fn ignore_shot(&self, cx: &mut AsyncApp, name: &str) {

@@ -6,7 +6,11 @@
 //! apart, 10px in (12px on the mark's side). One line keeps the three on one
 //! centre; past one line (a long title or detail, actions, a progress bar)
 //! the mark and the X pin to the title's line instead. The title is the
-//! subtitle's 13/18 at medium weight, three lines at most; the detail the
+//! subtitle's 13/18 at medium weight, wrapped whole up to ten lines, the card
+//! growing with it, so a message naming a file can always be read to its end
+//! (LATA-187: the Tauri app's three-line clamp cut a path-heavy warning off
+//! with no way to read the rest); a title that could pass ten lines has the
+//! whole of it in a tooltip, as the detail does. The detail the
 //! caption's 12/16 in the secondary ink, four lines at most, its line breaks
 //! kept, the whole of it in a tooltip. Actions are compact Buttons 6px
 //! apart, the first tinted, after a Copy button when the card has text to
@@ -47,6 +51,11 @@ const CLOSE: f32 = 24.;
 /// The title's line box (`--type-subtitle-line-height`), which the mark and
 /// the X centre on past one line.
 const TITLE_LINE: f32 = 18.;
+/// The most lines a title wraps to before it clamps.
+const TITLE_LINES: usize = 10;
+/// About as many narrow characters as the title's line holds (a wide one,
+/// CJK, counts twice): past `TITLE_LINES` of them the title may clamp.
+const TITLE_LINE_CHARS: usize = 36;
 /// How long Copy shows its check (`copy-button.tsx`).
 const COPIED_FOR: Duration = Duration::from_millis(1600);
 /// The indeterminate bar's sweep (`app-toast-sweep`, 1.4 s ease-in-out).
@@ -213,6 +222,15 @@ impl Toast {
     }
 }
 
+/// Whether `title` could pass [`TITLE_LINES`] and clamp.
+fn may_clamp(title: &str) -> bool {
+    let width: usize = title
+        .chars()
+        .map(|ch| if ch.is_ascii() { 1 } else { 2 })
+        .sum();
+    width > TITLE_LINES * TITLE_LINE_CHARS
+}
+
 impl RenderOnce for Toast {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let palette = cx.palette().clone();
@@ -227,11 +245,18 @@ impl RenderOnce for Toast {
         // Past one line the mark and the X stand on the title's line box.
         let pin = |size: f32| px(((TITLE_LINE - size) / 2.).max(-8.));
         let detail = self.detail.clone();
+        let title_tip = may_clamp(&self.title).then(|| self.title.clone());
         let title = div()
+            .id(child("title"))
             .text_role(TextRole::Subtitle, cx)
             .font_weight(FONT_WEIGHT_MEDIUM)
             .text_color(palette.text)
-            .line_clamp(3)
+            .line_clamp(TITLE_LINES)
+            .when_some(title_tip, |this, tip| {
+                this.tooltip(move |_, cx| -> AnyView {
+                    LatticeTooltip::view(tip.clone(), None, cx)
+                })
+            })
             .when_some(self.parity.clone(), |this, name| {
                 let region = format!("{name}/title");
                 this.relative()

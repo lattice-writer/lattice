@@ -207,7 +207,7 @@ fn is_compiled_pdf(path: &str, has: impl Fn(&str) -> bool) -> bool {
 mod build_inputs;
 mod build_pdf;
 mod overleafignore;
-pub use build_inputs::build_files_left_out;
+pub use build_inputs::{build_files_left_out, record_warned_build_files, warned_build_files};
 pub(super) use build_pdf::BuildPdf;
 mod set_aside;
 pub use overleafignore::{exclude_from_overleaf, include_in_overleaf, OverleafIgnore, IGNORE_FILE};

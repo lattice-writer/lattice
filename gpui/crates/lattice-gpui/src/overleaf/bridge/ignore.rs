@@ -50,30 +50,43 @@ impl OverleafBridge {
         self.check_build_files(cx);
     }
 
-    /// Warn when the rules leave out a file the build reads (the root
+    /// Warn when the rules leave out a file Overleaf's build reads (its main
     /// document, an \input, a figure, the bibliography). Said once for each
-    /// set of such files, not on every change to the rules; also once the
-    /// link is read, since an unlinked project has nothing to warn about.
+    /// set of such files, not on every change to the rules nor on every
+    /// open: the set last warned about is kept with the link's state, and
+    /// only a different set, or the same one after it cleared, is said
+    /// again. Also checked once the link is read, since an unlinked project
+    /// has nothing to warn about.
     pub(super) fn check_build_files(&mut self, cx: &mut Context<Self>) {
         let (Some(root), Some(_)) = (self.root.clone(), self.any_link()) else {
             return;
         };
         let (ignore, checked) = (self.ignore.clone(), self.ignore.clone());
         let read_root = root.clone();
-        let task =
-            cx.background_spawn(async move { overleaf::build_files_left_out(&read_root, &ignore) });
+        let task = cx.background_spawn(async move {
+            let left_out = overleaf::build_files_left_out(&read_root, &ignore);
+            (left_out, overleaf::warned_build_files(&read_root))
+        });
         cx.spawn(async move |this, cx| {
-            let left_out = task.await;
+            let (left_out, warned) = task.await;
             this.update(cx, |this, cx| {
                 // Rules read again since are the newer check's to report.
-                if !this.is_current(&root)
-                    || this.ignore != checked
-                    || left_out == this.warned_build_files
-                {
+                if !this.is_current(&root) || this.ignore != checked {
                     return;
                 }
+                let said = left_out == this.warned_build_files || left_out == warned;
                 this.warned_build_files = left_out.clone();
-                if left_out.is_empty() {
+                if left_out != warned {
+                    let record = (root.clone(), left_out.clone());
+                    cx.background_spawn(async move {
+                        if let Err(error) = overleaf::record_warned_build_files(&record.0, &record.1)
+                        {
+                            log::warn!("could not record the build files warned about: {error}");
+                        }
+                    })
+                    .detach();
+                }
+                if said || left_out.is_empty() {
                     return;
                 }
                 let files = summarize_paths(&left_out);
