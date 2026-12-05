@@ -32,7 +32,11 @@ impl Run {
     /// The window as the screen composes it, the visual editor's webview
     /// with it (the offscreen read-back has GPUI's frame alone), into
     /// `LATTICE_E2E_SHOTS`; none on a locked screen.
-    pub(in crate::scenario) async fn composited_shot(&self, cx: &mut AsyncApp, name: &str) -> Result<()> {
+    pub(in crate::scenario) async fn composited_shot(
+        &self,
+        cx: &mut AsyncApp,
+        name: &str,
+    ) -> Result<()> {
         let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
             return Ok(());
         };

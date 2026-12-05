@@ -52,7 +52,13 @@ describe("selectionBands", () => {
       run(paragraph, 400, 400, 100, 121),
       run(paragraph, 80, 300, 100, 121),
     ], metrics);
-    expect(bands).toEqual([{ left: 80, right: 400, top: 40, bottom: 66 }, { left: 80, right: 300, top: 100, bottom: 121 }]);
+    expect(bands.map(({ block, ...box }) => [block, box])).toEqual([[heading, { left: 80, right: 400, top: 40, bottom: 66 }], [paragraph, { left: 80, right: 300, top: 100, bottom: 121 }]]);
+  });
+
+  it("draws a block atom (a display formula) as its own box, taller than any line", () => {
+    const formula = document.createElement("div");
+    const [band] = selectionBands([run(formula, 80, 500, 100, 180)], (block) => (block === formula ? null : metrics(block)));
+    expect(height(band)).toBe(80);
   });
 
   it("does not merge two blocks' lines that sit side by side (table cells)", () => {

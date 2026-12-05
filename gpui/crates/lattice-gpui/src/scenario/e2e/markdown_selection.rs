@@ -9,8 +9,8 @@
 //! - a selection that runs past a line's end into the next block draws
 //!   nothing past that line's last glyph (no fill to the column's edge or
 //!   across the gap between blocks);
-//! - the whole document selected bands every heading, item, quote and CJK
-//!   line the same way.
+//! - the whole document selected bands every heading, item, quote, CJK and
+//!   code line the same way, and paints nothing over a code block's header.
 //!
 //! Each band is judged against the selected glyphs measured one character at
 //! a time, apart from how the layer groups them. With `LATTICE_E2E_SHOTS`
@@ -43,6 +43,11 @@ const NOTES: &str = "# Selection
 > A quote long enough to wrap onto a second line in the visual editor's column, so that its lower line is checked as well.
 
 视觉语言模型为什么会误读图像？我们研究在视觉潜空间中思考是否比只用文字更好，以及它能否让感知更加敏锐，这一段足够长，会在编辑器的栏里换到第二行甚至第三行。
+
+```python
+def perceive(image):
+    return model.read(image)
+```
 ";
 
 /// Select from `start`'s `start_at`th character to `end`'s `end_at`th, each
@@ -62,7 +67,8 @@ fn select(start: &str, start_at: usize, end: &str, end_at: usize) -> String {
     )
 }
 
-/// The drawn bands, and the selected glyphs measured a character at a time:
+/// The drawn bands, and the selected glyphs measured a character at a time
+/// (a code line's indentation is text):
 /// per text block and visual line, the leftmost and rightmost glyph edges
 /// and the glyphs' height, with the block's font size and line height.
 const MEASURE: &str = "(() => { const surface = document.querySelector('.lx-md-surface'); const page = getSelection(); \
@@ -72,7 +78,7 @@ const MEASURE: &str = "(() => { const surface = document.querySelector('.lx-md-s
     const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT); \
     for (let node = walker.nextNode(); node; node = walker.nextNode()) { if (!range.intersectsNode(node)) continue; \
       const block = node.parentElement.closest(blocks); if (!block) continue; const style = getComputedStyle(block); \
-      for (let i = 0; i < node.nodeValue.length; i += 1) { if (/\\s/.test(node.nodeValue[i])) continue; \
+      for (let i = 0; i < node.nodeValue.length; i += 1) { const ch = node.nodeValue[i]; if (ch === '\\n' || (block.tagName !== 'PRE' && /\\s/.test(ch))) continue; \
         probe.setStart(node, i); probe.setEnd(node, i + 1); \
         if (range.compareBoundaryPoints(Range.START_TO_START, probe) > 0 || range.compareBoundaryPoints(Range.END_TO_END, probe) < 0) continue; \
         for (const r of probe.getClientRects()) { if (r.width < 0.5) continue; const mid = (r.top + r.bottom) / 2; \
@@ -81,7 +87,8 @@ const MEASURE: &str = "(() => { const surface = document.querySelector('.lx-md-s
           else { line.left = Math.min(line.left, r.left); line.right = Math.max(line.right, r.right); line.top = Math.min(line.top, r.top); line.bottom = Math.max(line.bottom, r.bottom); } } } } \
     const bands = [...document.querySelectorAll('.lx-md-selection-band')].map((band) => { const r = band.getBoundingClientRect(); \
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, blend: getComputedStyle(band).mixBlendMode }; }); \
-    return JSON.stringify({ theme: document.documentElement.dataset.theme, drawn: surface.hasAttribute('data-drawn-selection'), \
+    const chrome = [...surface.querySelectorAll('.lx-md-code-header')].map((header) => { const r = header.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }); \
+    return JSON.stringify({ theme: document.documentElement.dataset.theme, drawn: surface.hasAttribute('data-drawn-selection'), chrome, \
       lines: lines.map(({ block, ...line }) => ({ ...line, index: all.indexOf(block) })), bands }); })()";
 
 fn num(value: &Value, key: &str) -> f64 {
@@ -108,6 +115,21 @@ fn faults(page: &Value) -> Vec<String> {
         faults.push("no selected glyphs".into());
     }
     for band in &bands {
+        if let Some(header) = page["chrome"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|header| {
+                num(band, "top").max(num(header, "top"))
+                    < num(band, "bottom").min(num(header, "bottom"))
+                    && num(band, "left").max(num(header, "left"))
+                        < num(band, "right").min(num(header, "right"))
+            })
+        {
+            faults.push(format!(
+                "a band over a code block's header: band {band}, header {header}"
+            ));
+        }
         let height = num(band, "bottom") - num(band, "top");
         let Some(line) = lines.iter().find(|line| overlaps(band, line)) else {
             faults.push(format!("a band over no selected glyph: {band}"));
@@ -126,12 +148,16 @@ fn faults(page: &Value) -> Vec<String> {
         if num(band, "right") > num(line, "right") + 0.4 * size
             || num(band, "left") < num(line, "left") - 1.5
         {
-            faults.push(format!("a band past its line's glyphs: band {band}, glyphs {line}"));
+            faults.push(format!(
+                "a band past its line's glyphs: band {band}, glyphs {line}"
+            ));
         }
         if num(band, "top") < num(line, "top") - 0.25 * size
             || num(band, "bottom") > num(line, "bottom") + 0.25 * size
         {
-            faults.push(format!("a band off its line's glyphs: band {band}, glyphs {line}"));
+            faults.push(format!(
+                "a band off its line's glyphs: band {band}, glyphs {line}"
+            ));
         }
     }
     for line in &lines {
@@ -144,7 +170,10 @@ fn faults(page: &Value) -> Vec<String> {
             faults.push(format!("a selected line without its band: {line}"));
         }
     }
-    let mut indexes: Vec<i64> = lines.iter().filter_map(|line| line["index"].as_i64()).collect();
+    let mut indexes: Vec<i64> = lines
+        .iter()
+        .filter_map(|line| line["index"].as_i64())
+        .collect();
     indexes.dedup();
     for index in indexes {
         let heights: Vec<f64> = bands
@@ -159,7 +188,9 @@ fn faults(page: &Value) -> Vec<String> {
         let low = heights.iter().copied().fold(f64::MAX, f64::min);
         let high = heights.iter().copied().fold(f64::MIN, f64::max);
         if heights.len() > 1 && high - low > 1.5 {
-            faults.push(format!("block {index}'s bands differ in height: {heights:?}"));
+            faults.push(format!(
+                "block {index}'s bands differ in height: {heights:?}"
+            ));
         }
     }
     faults
@@ -194,7 +225,7 @@ const CASES: [Case; 4] = [
         to: ("A heading", 6),
     },
     Case {
-        name: "the whole document selected in the visual editor bands every heading, list item, quote and CJK line as tall as its glyphs and no wider",
+        name: "the whole document selected in the visual editor bands every heading, list item, quote, CJK and code line as tall as its glyphs and no wider, and nothing over the code block's header",
         shot: "all",
         from: ("", 0),
         to: ("", 0),
@@ -269,7 +300,12 @@ impl Run {
     }
 
     /// The page measured once its bands and theme have settled (two reads alike).
-    async fn selection_settled(&self, cx: &mut AsyncApp, island: &Entity<Island>, theme: &str) -> Value {
+    async fn selection_settled(
+        &self,
+        cx: &mut AsyncApp,
+        island: &Entity<Island>,
+        theme: &str,
+    ) -> Value {
         let mut last = Value::Null;
         let started = std::time::Instant::now();
         while started.elapsed() < Duration::from_secs(3) {

@@ -21,8 +21,10 @@ import type { EditorView } from "@tiptap/pm/view";
 
 /** A box on the page, in client pixels. */
 export type Box = { left: number; right: number; top: number; bottom: number };
-/** One selected run's box and the text block it is in. */
+/** One selected run's box and the text block it is in (a block atom is its own). */
 export type SelectedRun = { block: Element; box: Box };
+/** A band to paint and the block it is drawn for. */
+export type Band = Box & { block: Element };
 /** A text block's type metrics: its font size and its line's height. */
 export type BlockMetrics = { fontSize: number; lineHeight: number };
 
@@ -41,7 +43,7 @@ const centre = (box: Box) => (box.top + box.bottom) / 2;
  * Runs on one line are the ones whose middles each fall inside the other's
  * height; empty runs (a collapsed space at a wrap) paint nothing.
  */
-export function selectionBands(runs: readonly SelectedRun[], metrics: (block: Element) => BlockMetrics | null): Box[] {
+export function selectionBands(runs: readonly SelectedRun[], metrics: (block: Element) => BlockMetrics | null): Band[] {
   const byBlock = new Map<Element, Box[]>();
   for (const { block, box } of runs) {
     if (box.right - box.left < 0.5 || box.bottom - box.top < 0.5) continue;
@@ -49,7 +51,7 @@ export function selectionBands(runs: readonly SelectedRun[], metrics: (block: El
     if (boxes) boxes.push(box);
     else byBlock.set(block, [box]);
   }
-  const bands: Box[] = [];
+  const bands: Band[] = [];
   for (const [block, boxes] of byBlock) {
     const lines: Box[] = [];
     for (const box of [...boxes].sort((a, b) => a.top - b.top || a.left - b.left)) {
@@ -70,7 +72,7 @@ export function selectionBands(runs: readonly SelectedRun[], metrics: (block: El
         line.top = middle - limit / 2;
         line.bottom = middle + limit / 2;
       }
-      bands.push(line);
+      bands.push({ ...line, block });
     }
   }
   return bands;
@@ -80,15 +82,40 @@ function boxOf(rect: DOMRect): Box {
   return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
 }
 
+/** \`box\` cut to \`clip\`, or null where nothing of it is left. */
+function clipped(box: Box, clip: Box | null): Box | null {
+  if (!clip) return box;
+  const out = { left: Math.max(box.left, clip.left), right: Math.min(box.right, clip.right), top: Math.max(box.top, clip.top), bottom: Math.min(box.bottom, clip.bottom) };
+  return out.right > out.left && out.bottom > out.top ? out : null;
+}
+
+type ViewDesc = { node?: { isLeaf: boolean; isInline: boolean } | null };
+
 /**
- * Every selected run of `range` inside `root`: each text node's part of it,
- * one box per line it wraps onto. An inline atom (a formula, a chip) counts
- * as one run of its own box, as the native highlight painted it, never its
- * hidden markup's text.
+ * Every selected run of \`range\` inside \`view\`'s surface: each text node's
+ * part of it, one box per line it wraps onto, cut to the sideways scrollers
+ * it sits in (a wide table, a long display formula). A leaf node view (an
+ * inline formula, a chip, a display formula) counts as one run of its own
+ * box, as the native highlight painted it, never its hidden markup's text; a
+ * block one is its own block. Other text outside the editable content (a
+ * code block's header, a footnote's number) and unselectable text never
+ * painted, and paint nothing here either.
  */
-function selectedRuns(range: Range, root: HTMLElement): SelectedRun[] {
+function selectedRuns(range: Range, view: EditorView): SelectedRun[] {
+  const root = view.dom;
   const runs: SelectedRun[] = [];
   const atoms = new Set<Element>();
+  const clips = new Map<Element, Box | null>();
+  const clipOf = (element: Element): Box | null => {
+    if (element === root || !root.contains(element)) return null;
+    const known = clips.get(element);
+    if (known !== undefined) return known;
+    const outer = element.parentElement ? clipOf(element.parentElement) : null;
+    const style = getComputedStyle(element);
+    const own = style.overflowX === "visible" && style.overflowY === "visible" ? outer : clipped(boxOf(element.getBoundingClientRect()), outer) ?? { left: 0, right: 0, top: 0, bottom: 0 };
+    clips.set(element, own);
+    return own;
+  };
   const blockOf = (node: Element) => {
     const block = node.closest(TEXT_BLOCKS);
     return block && root.contains(block) ? block : root;
@@ -100,12 +127,16 @@ function selectedRuns(range: Range, root: HTMLElement): SelectedRun[] {
     if (!range.intersectsNode(node) || !node.nodeValue) continue;
     const parent = node.parentElement;
     if (!parent || !root.contains(parent)) continue;
-    const atom = parent.closest('[contenteditable="false"]');
-    if (atom && atom !== root && root.contains(atom)) {
-      if (atoms.has(atom)) continue;
+    const editable = parent.closest("[contenteditable]");
+    if (editable && editable !== root && editable.getAttribute("contenteditable") === "false") {
+      let atom: Element | null = editable;
+      while (atom && atom !== root && !(atom as Element & { pmViewDesc?: ViewDesc }).pmViewDesc?.node) atom = atom.parentElement;
+      const leaf = atom && atom !== root ? (atom as Element & { pmViewDesc?: ViewDesc }).pmViewDesc?.node : null;
+      if (!atom || !leaf?.isLeaf || atoms.has(atom)) continue;
       atoms.add(atom);
-      const box = atom.getBoundingClientRect();
-      runs.push({ block: blockOf(atom), box: boxOf(box) });
+      if (getComputedStyle(atom).userSelect === "none") continue;
+      const box = clipped(boxOf(atom.getBoundingClientRect()), clipOf(atom.parentElement ?? root));
+      if (box) runs.push({ block: leaf.isInline ? blockOf(atom) : atom, box });
       continue;
     }
     part.selectNodeContents(node);
@@ -113,7 +144,11 @@ function selectedRuns(range: Range, root: HTMLElement): SelectedRun[] {
     if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(range.endContainer, range.endOffset);
     if (part.collapsed) continue;
     const block = blockOf(parent);
-    for (const rect of part.getClientRects()) runs.push({ block, box: boxOf(rect) });
+    const clip = clipOf(parent);
+    for (const rect of part.getClientRects()) {
+      const box = clipped(boxOf(rect), clip);
+      if (box) runs.push({ block, box });
+    }
   }
   return runs;
 }
@@ -133,7 +168,9 @@ function emptyBlockBands(view: EditorView, from: number, to: number): Box[] {
   view.state.doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isTextblock) return true;
     if (node.content.size === 0 && pos + 1 >= from && pos + 1 <= to) {
-      const element = view.nodeDOM(pos);
+      // The block's content element: a code block's view also holds its header.
+      const { node: content } = view.domAtPos(pos + 1);
+      const element = content instanceof HTMLElement ? content : content.parentElement;
       if (element instanceof HTMLElement) {
         const type = blockMetrics(element);
         if (type) {
@@ -198,8 +235,10 @@ class DrawnSelectionView {
 
   /** The range the page shows inside the surface, when it is one this layer paints. */
   private shownRange(): Range | null {
+    // Decided from the page's range: a drag extends it a frame before
+    // ProseMirror's own selection follows.
     const { selection } = this.view.state;
-    if (selection.empty || !(selection instanceof TextSelection || selection instanceof AllSelection)) return null;
+    if (!(selection instanceof TextSelection || selection instanceof AllSelection)) return null;
     const page = this.view.dom.ownerDocument.getSelection();
     if (!page || page.rangeCount === 0 || page.isCollapsed) return null;
     const range = page.getRangeAt(0);
@@ -209,11 +248,19 @@ class DrawnSelectionView {
   private refresh() {
     const range = this.shownRange();
     if (!range) {
-      this.paint([]);
+      if (this.drawn) this.paint([]);
       return;
     }
-    const { from, to } = this.view.state.selection;
-    const bands = [...selectionBands(selectedRuns(range, this.view.dom), blockMetrics), ...emptyBlockBands(this.view, from, to)];
+    let from: number;
+    let to: number;
+    try {
+      from = this.view.posAtDOM(range.startContainer, range.startOffset);
+      to = this.view.posAtDOM(range.endContainer, range.endOffset);
+    } catch {
+      ({ from, to } = this.view.state.selection);
+    }
+    const lineMetrics = (block: Element) => (block.matches(TEXT_BLOCKS) ? blockMetrics(block) : null);
+    const bands = [...selectionBands(selectedRuns(range, this.view), lineMetrics), ...emptyBlockBands(this.view, Math.min(from, to), Math.max(from, to))];
     this.paint(bands);
   }
 
