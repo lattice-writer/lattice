@@ -21,7 +21,7 @@ import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { ExternalLink, Pencil } from "lucide-react";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
-import { projectAssetMarkdownHref } from "../../markdown-link-routing";
+import { openMarkdownLink, projectAssetMarkdownHref } from "../../markdown-link-routing";
 import type { VisualMarkdownEditorProps } from "../../visual-editor-props";
 import { PAPER_HREF } from "../inline-syntax";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
@@ -356,10 +356,17 @@ export function LinkHoverCard({ editor, host }: { editor: Editor; host: ChromeHo
 
   useLayoutEffect(() => {
     if (element && hovered) place(element, hovered.anchor.getBoundingClientRect());
-  }, [element, hovered]);
+    // The preview makes the card taller once it arrives; placing again keeps
+    // it off the link (when flipped above) and inside the window.
+  }, [element, hovered, metadata]);
 
   if (!hovered || !hovered.anchor.isConnected) return null;
   const external = EXTERNAL_URL.test(hovered.href);
+  const open = () => {
+    const { activePath, onOpenProjectPath } = host.props();
+    setHovered(null);
+    openMarkdownLink(activePath, hovered.href, onOpenProjectPath, editor.view.dom);
+  };
   const edit = () => {
     const position = editor.view.posAtDOM(hovered.anchor, 0);
     setHovered(null);
@@ -380,10 +387,16 @@ export function LinkHoverCard({ editor, host }: { editor: Editor; host: ChromeHo
         timers.current.close = setTimeout(() => setHovered(null), GRACE_MS);
       }}
     >
-      {external && metadata && <ExternalLinkPreview metadata={metadata} />}
+      {external && metadata && (
+        <button type="button" className="lx-md-link-card-open" aria-label={t`Open link`} onClick={open}>
+          <ExternalLinkPreview metadata={metadata} />
+        </button>
+      )}
       <div className="lx-md-link-card-row">
-        {external ? <ExternalLink className="lx-md-link-card-icon" aria-hidden="true" /> : null}
-        <span className="lx-md-link-card-url" title={hovered.href}>{hovered.href}</span>
+        <button type="button" className="lx-md-link-card-open lx-md-link-card-target" title={hovered.href} onClick={open}>
+          {external ? <ExternalLink className="lx-md-link-card-icon" aria-hidden="true" /> : null}
+          <span className="lx-md-link-card-url">{hovered.href}</span>
+        </button>
         {editor.isEditable && (
           <button type="button" className="lx-md-link-card-edit" aria-label={t`Edit link`} title={t`Edit link`} onClick={edit}>
             <Pencil aria-hidden="true" />

@@ -5044,6 +5044,10 @@ msgstr "Could not open the article in your browser"
 msgid "Could not open the drawing"
 msgstr "Could not open the drawing"
 
+#: src/editor/markdown/external-link.ts
+msgid "Could not open the link"
+msgstr "Could not open the link"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Could not open the log folder: {error}"
 msgstr "Could not open the log folder: {error}"
@@ -9562,6 +9566,10 @@ msgstr "Linked library…"
 msgid "Linked to an Overleaf project"
 msgstr "Linked to an Overleaf project"
 
+#: src/editor/markdown/external-link.ts
+msgid "Links"
+msgstr "Links"
+
 #: src/project/submission-review.tsx
 msgid "Links to your accounts"
 msgstr "Links to your accounts"
@@ -11715,6 +11723,10 @@ msgstr "Open in this window"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "Open invitation"
 msgstr "Open invitation"
+
+#: src/editor/markdown/engine/chrome/link-chrome.tsx
+msgid "Open link"
+msgstr "Open link"
 
 #: src/overleaf/overleaf-pasted-link.tsx
 #: src/project/paper-inspector.tsx

@@ -5044,6 +5044,10 @@ msgstr "浏览器打不开原文"
 msgid "Could not open the drawing"
 msgstr "无法打开绘图"
 
+#: src/editor/markdown/external-link.ts
+msgid "Could not open the link"
+msgstr "无法打开链接"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Could not open the log folder: {error}"
 msgstr "无法打开日志文件夹：{error}"
@@ -9562,6 +9566,10 @@ msgstr "关联的文献库…"
 msgid "Linked to an Overleaf project"
 msgstr "已关联 Overleaf 项目"
 
+#: src/editor/markdown/external-link.ts
+msgid "Links"
+msgstr "链接"
+
 #: src/project/submission-review.tsx
 msgid "Links to your accounts"
 msgstr "指向作者账号的链接"
@@ -11715,6 +11723,10 @@ msgstr "在此窗口中打开"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "Open invitation"
 msgstr "打开邀请"
+
+#: src/editor/markdown/engine/chrome/link-chrome.tsx
+msgid "Open link"
+msgstr "打开链接"
 
 #: src/overleaf/overleaf-pasted-link.tsx
 #: src/project/paper-inspector.tsx

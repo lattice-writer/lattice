@@ -13,13 +13,16 @@ import {
   LanguageSupport,
   StreamLanguage,
   syntaxHighlighting,
+  syntaxTree,
   type StreamParser,
 } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { bibtex } from "codemirror-lang-bib";
 import { isHtmlFilePath } from "../app-utils";
 import { baseName } from "../lib/base-name";
+import { openExternalLink, WEB_LINK } from "./markdown/external-link";
 
 /** Shared empty array: a new `[]` per call would reconfigure CodeMirror needlessly. */
 export const EMPTY_EXTENSIONS: Extension[] = [];
@@ -84,12 +87,35 @@ function once<T>(load: () => Promise<T>): () => Promise<T> {
   return () => (promise ??= load());
 }
 
+/**
+ * Source mode keeps a plain click for placing the caret in the text; Mod-click
+ * on a web or mail link (inline, reference-style target or bare URL) opens it.
+ */
+const modClickLinks = EditorView.domEventHandlers({
+  mousedown(event, view) {
+    if (!event.metaKey && !event.ctrlKey) return false;
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (pos === null) return false;
+    for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(view.state).resolveInner(pos, 1); node; node = node.parent) {
+      if (node.name !== "URL" && node.name !== "Link" && node.name !== "Image") continue;
+      const url = node.name === "URL" ? node : node.getChild("URL");
+      const href = url ? view.state.sliceDoc(url.from, url.to).replace(/^<|>$/g, "") : "";
+      if (!WEB_LINK.test(href)) return false;
+      event.preventDefault();
+      openExternalLink(href);
+      return true;
+    }
+    return false;
+  },
+});
+
 const loadMarkdownExtensions = once(() => Promise.all([
   import("@codemirror/lang-markdown"),
   import("@codemirror/language-data"),
 ]).then(([{ markdown }, { languages }]): Extension[] => [
   markdown({ codeLanguages: languages }),
   syntaxHighlighting(markdownHighlightStyle),
+  modClickLinks,
 ]));
 
 const loadHtmlExtensions = once(() => import("@codemirror/lang-html").then(({ html }): Extension[] => [html()]));

@@ -154,7 +154,10 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
-.lx-md-link-card-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-5); }
+.lx-md-link-card-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.lx-md-link-card-open:hover { background: var(--control-hover-surface); }
+.lx-md-link-card-target { display: flex; flex: 1; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) 0; }
+.lx-md-link-card-row { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-2) 0 var(--space-5); }
 .lx-md-link-card-icon { width: 13px; height: 13px; flex: none; color: var(--text-tertiary); }
 .lx-md-link-card-url { flex: 1; min-width: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--type-body-compact-size); text-overflow: ellipsis; white-space: nowrap; }
 .lx-md-link-card-edit {

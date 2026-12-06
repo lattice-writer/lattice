@@ -3,7 +3,7 @@ import { openMarkdownLink } from "./markdown-link-routing";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
-const openUrl = vi.hoisted(() => vi.fn(async () => undefined));
+const openUrl = vi.hoisted(() => vi.fn<(url: string) => Promise<void>>(async () => undefined));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
 const notifyError = vi.hoisted(() => vi.fn());
 vi.mock("../../telemetry/app-notify", () => ({ notifyError }));
@@ -13,6 +13,16 @@ afterEach(() => vi.clearAllMocks());
 const ZOTERO = "zotero://open-pdf/library/items/PDF00001?page=3&annotation=ANNHIGH1";
 
 describe("a link in a note", () => {
+  it("to the web opens in the browser, and a refusal from the opener is shown", async () => {
+    openMarkdownLink("notes/a.md", "https://arxiv.org/abs/2401.00001");
+    expect(openUrl).toHaveBeenCalledWith("https://arxiv.org/abs/2401.00001");
+    openUrl.mockRejectedValueOnce("not allowed by the opener scope");
+    openMarkdownLink("notes/a.md", "https://arxiv.org/abs/2401.00002");
+    await vi.waitFor(() => expect(notifyError).toHaveBeenCalledWith("Links", "Could not open the link", {
+      detail: "not allowed by the opener scope",
+    }));
+  });
+
   it("into Zotero's PDF reader goes to the backend, which opens only that kind", async () => {
     invoke.mockResolvedValue(undefined);
     openMarkdownLink("notes/Lee2024Sparse.md", ZOTERO);

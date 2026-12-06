@@ -1,7 +1,7 @@
 /** Where a link clicked in the visual editor goes: an in-document anchor, a project file, or the web. */
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { baseArxivId } from "../../papers/arxiv-id";
 import { scrollToTarget } from "./engine/block-window";
+import { openExternalLink, WEB_LINK } from "./external-link";
 
 const toSlashes = (path: string) => path.replace(/\\/g, "/");
 const directoryParts = (path: string) => toSlashes(path).split("/").slice(0, -1).filter(Boolean);
@@ -99,12 +99,12 @@ export function openMarkdownLink(
   if (localFragment) {
     const target = markdownAnchorTarget(editorElement, localFragment.id);
     if (target) scrollToTarget(target, { block: "start" });
-    else if (localFragment.fallbackUrl) void openUrl(localFragment.fallbackUrl).catch(() => undefined);
+    else if (localFragment.fallbackUrl) openExternalLink(localFragment.fallbackUrl);
     return;
   }
   const path = resolveProjectLink(activePath, href);
   if (path) onOpenProjectPath?.(path);
-  else if (/^(?:https?:|mailto:)/i.test(href)) void openUrl(href).catch(() => undefined);
+  else if (WEB_LINK.test(href)) openExternalLink(href);
   // An annotation a paper's note brought in from Zotero (papers/zotero-annotations.ts).
   else if (/^zotero:\/\/open-pdf\/library\/items\//i.test(href)) {
     void import("../../papers/zotero-link").then(({ openZoteroAnnotation }) => openZoteroAnnotation(href));
