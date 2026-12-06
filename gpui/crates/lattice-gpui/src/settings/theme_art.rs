@@ -34,6 +34,7 @@ use lattice_ui::{
     elevation::ring,
     interaction::{fade, mix, track_pointer, use_interaction},
     motion::Motion,
+    parity,
     tokens::{FONT_WEIGHT_MEDIUM, RADIUS_COMPACT},
 };
 
@@ -75,8 +76,15 @@ pub fn tile(
         vec![ring(edge)]
     };
     let name: gpui::SharedString = name.into();
+    // The scenario finds a tile by its id (`settings_other_font`).
+    let probe = match &id {
+        ElementId::Name(tile) => parity::probe(format!("settings/tile/{tile}")),
+        _ => None,
+    };
     let element = div()
         .id(id)
+        .relative()
+        .children(probe)
         .flex()
         .flex_col()
         .items_center()

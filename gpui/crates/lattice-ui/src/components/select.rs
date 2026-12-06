@@ -426,8 +426,13 @@ impl RenderOnce for Select {
                     }
                     cx.stop_propagation();
                 })
+                // The open list takes the pointer from what it covers: a press
+                // on an option would otherwise also land on whatever lies
+                // under it, a theme tile or the scrim that closes Settings
+                // (lattice#1489). Leaving, it takes no input.
                 .when(leaving.is_none(), |list| {
-                    list.on_mouse_down_out(move |_, window, cx| close(None, window, cx))
+                    list.occlude()
+                        .on_mouse_down_out(move |_, window, cx| close(None, window, cx))
                 })
                 .child(
                     MenuSurface::new()

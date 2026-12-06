@@ -3,9 +3,14 @@
 //! Settings open and shows the Font name row under the select, its field
 //! ready for a face's name, the face set until then kept.
 //!
+//! The list hangs over the Theme group, and the press lands on the part of
+//! the entry that lies over the Dark tile, as the report's did: it reaches
+//! the entry alone, so the theme stays as it was. Before the list stood
+//! above what it covers, the same press also chose Dark, and over Settings'
+//! scrim it closed Settings.
+//!
 //! The presses are native ones, through the window, so the route the
-//! platform's events take is the one tested; the report came from Windows,
-//! where a press on the entry closed Settings.
+//! platform's events take is the one tested; the report came from Windows.
 
 use std::time::Duration;
 
@@ -20,6 +25,8 @@ use crate::{native, settings};
 
 const SELECT: &str = "settings/select/prose-font";
 const NAME_ROW: &str = "settings/row/prose-font-name";
+/// The Theme group's Dark tile (`theme_art::tile`).
+const DARK_TILE: &str = "settings/tile/theme-mode-dark";
 
 impl Run {
     /// What the parity probes recorded under `name`, waiting up to `wait`.
@@ -53,9 +60,11 @@ impl Run {
         steps: &mut Steps,
     ) -> Result<()> {
         let was = cx.update(|cx| settings::get(cx).appearance.clone());
+        let theme = cx.update(|cx| settings::get(cx).theme_preference);
         let result = self.settings_other_font_steps(cx, steps).await;
         cx.update(|cx| {
             settings::update_appearance(cx, |appearance| *appearance = was.clone());
+            settings::update(cx, |settings| settings.theme_preference = theme);
             self.shell.update(cx, |shell, cx| shell.close_settings(cx));
         });
         self.pause(cx, Duration::from_millis(300)).await;
@@ -104,8 +113,10 @@ impl Run {
         let select = self
             .other_font_region(cx, SELECT, Duration::from_secs(5))
             .await;
+        let theme = cx.update(|cx| settings::get(cx).theme_preference);
         let mut listed = None;
         let mut option = None;
+        let mut over_dark = None;
         if let Some(select) = select {
             self.other_font_click(cx, select.center()).await?;
             self.pause(cx, Duration::from_millis(600)).await;
@@ -113,11 +124,20 @@ impl Run {
             self.snapshot(cx, "settings-other-font-list").await;
             // "Other font…" is the list's last entry, after Default and the
             // six faces (`PROSE_FACES`): the list's 4px offset, the
-            // surface's own 4px inset, then 32px rows.
-            let at = point(
-                select.center().x,
-                select.bottom() + MENU_OFFSET + MENU_INSET + px(32. * 7. + 16.),
+            // surface's own 4px inset, then 32px rows, as wide as the
+            // trigger at least.
+            let top = select.bottom() + MENU_OFFSET + MENU_INSET + px(32. * 7.);
+            let entry = Bounds::from_corners(
+                point(select.left() + MENU_INSET, top),
+                point(select.right() - MENU_INSET, top + px(32.)),
             );
+            let dark = self
+                .other_font_region(cx, DARK_TILE, Duration::from_secs(1))
+                .await;
+            over_dark = dark
+                .map(|dark| dark.intersect(&entry))
+                .filter(|over| over.size.width > px(4.) && over.size.height > px(4.));
+            let at = over_dark.map_or(entry.center(), |over| over.center());
             option = Some(at);
             self.other_font_click(cx, at).await?;
             self.pause(cx, Duration::from_millis(800)).await;
@@ -130,21 +150,27 @@ impl Run {
             None
         };
         let face = cx.update(|cx| settings::get(cx).appearance.prose_font.clone());
+        let theme_after = cx.update(|cx| settings::get(cx).theme_preference);
         self.snapshot(cx, "settings-other-font-chosen").await;
         steps.check(
-            "a press on Settings' Other font… keeps Settings open and shows the Font name row, the face kept until a name is typed",
+            "a press on Settings' Other font… over the Dark tile keeps Settings open and shows the Font name row, the face kept until a name is typed and the theme as it was",
             select.is_some()
                 && listed == Some(true)
+                && over_dark.is_some()
                 && open
                 && name_row.is_some()
-                && face == "Georgia",
+                && face == "Georgia"
+                && theme_after == theme,
             json!({
                 "select": format!("{select:?}"),
                 "option": format!("{option:?}"),
+                "over_dark_tile": format!("{over_dark:?}"),
                 "open_with_list": listed,
                 "settings_open": open,
                 "name_row": format!("{name_row:?}"),
                 "prose_font": face,
+                "theme_before": format!("{theme:?}"),
+                "theme_after": format!("{theme_after:?}"),
             }),
         );
         Ok(())
@@ -160,6 +186,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     setup: false,
     covers: &[
         "gpui/crates/lattice-gpui/src/settings/appearance_pane.rs",
+        "gpui/crates/lattice-gpui/src/settings/theme_art.rs",
         "gpui/crates/lattice-ui/src/components/select.rs",
     ],
     run: |run, cx, steps, _| Box::pin(run.settings_other_font(cx, steps)),
