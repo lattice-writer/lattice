@@ -11,7 +11,7 @@
 
 #![cfg(target_os = "windows")]
 
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use anyhow::Result;
 use gpui::{AsyncApp, Bounds, Pixels, point, px};
@@ -44,19 +44,38 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     run: |run, cx, steps, _| Box::pin(run.window_buttons(cx, steps)),
 };
 
-/// What is drawn in `cell` that is not the cell's own ground, in logical
-/// pixels: the screen's copy is in device pixels at `scale`. The cell's
-/// outer two pixels are left out, so the bar's hairline never counts.
-fn glyph_extent(image: &RgbaImage, cell: Bounds<Pixels>, scale: f32) -> Option<Bounds<Pixels>> {
+/// What is drawn within `reach` of `cell`'s centre that is not the cell's
+/// own ground, in logical pixels: the screen's copy is in device pixels at
+/// `scale`. Only that square is read, because the copy leaves the window's
+/// top four rows black, inside the cells. The ground is the colour most of
+/// the square has; a glyph is a few strokes over it.
+fn glyph_extent(
+    image: &RgbaImage,
+    cell: Bounds<Pixels>,
+    reach: Pixels,
+    scale: f32,
+) -> Option<Bounds<Pixels>> {
     let device = |value: Pixels| (f32::from(value) * scale).round().max(0.) as u32;
-    let (left, top) = (device(cell.left()) + 2, device(cell.top()) + 2);
-    let right = device(cell.right()).min(image.width()).saturating_sub(2);
-    let bottom = device(cell.bottom()).min(image.height()).saturating_sub(2);
+    let centre = cell.center();
+    let left = device((centre.x - reach).max(cell.left()));
+    let top = device((centre.y - reach).max(cell.top()));
+    let right = device((centre.x + reach).min(cell.right())).min(image.width());
+    let bottom = device((centre.y + reach).min(cell.bottom())).min(image.height());
     if left >= right || top >= bottom {
         return None;
     }
-    let ground = image.get_pixel(left, top).0;
-    let ink = |pixel: [u8; 4]| {
+    let colour = |x: u32, y: u32| {
+        let [r, g, b, _] = image.get_pixel(x, y).0;
+        [r, g, b]
+    };
+    let mut counts: HashMap<[u8; 3], u32> = HashMap::new();
+    for y in top..bottom {
+        for x in left..right {
+            *counts.entry(colour(x, y)).or_default() += 1;
+        }
+    }
+    let ground = counts.into_iter().max_by_key(|(_, count)| *count)?.0;
+    let ink = |pixel: [u8; 3]| {
         (0..3)
             .map(|channel| pixel[channel].abs_diff(ground[channel]))
             .max()
@@ -66,7 +85,7 @@ fn glyph_extent(image: &RgbaImage, cell: Bounds<Pixels>, scale: f32) -> Option<B
     let mut found: Option<(u32, u32, u32, u32)> = None;
     for y in top..bottom {
         for x in left..right {
-            if ink(image.get_pixel(x, y).0) {
+            if ink(colour(x, y)) {
                 found = Some(match found {
                     None => (x, y, x, y),
                     Some((x0, y0, x1, y1)) => (x0.min(x), y0.min(y), x1.max(x), y1.max(y)),
@@ -125,7 +144,8 @@ impl Run {
                 seen.push(json!({ "button": name, "bounds": null }));
                 continue;
             };
-            let glyph = glyph_extent(&image, cell, scale);
+            // Twice the glyph's size across, so one drawn too large still shows.
+            let glyph = glyph_extent(&image, cell, px(GLYPH * zoom), scale);
             if let Some(bar) = bar {
                 placed &= near(cell.top(), bar.top(), 0.5)
                     && near(cell.size.height, bar.size.height, 0.5)
