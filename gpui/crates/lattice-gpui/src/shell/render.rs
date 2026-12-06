@@ -8,6 +8,7 @@ use super::*;
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::scenario::SHELL_RENDERS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // Another editor came to the front: the Agent's context follows.
         self.agent_follow_front(window, cx);
         // The revision rounds read the project and its open editors.

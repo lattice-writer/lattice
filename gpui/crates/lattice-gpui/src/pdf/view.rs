@@ -551,6 +551,13 @@ impl PdfView {
     }
 
     /// The scroll offset, positive down and right.
+    /// Lab-only (gpui-preview-7 memcmp): scroll the pages by `dy` pixels.
+    pub fn lab_scroll_by(&mut self, dy: f32, cx: &mut Context<Self>) {
+        let (x, y) = self.scroll_offset();
+        self.set_scroll((x, y + dy), cx);
+        cx.notify();
+    }
+
     pub(super) fn scroll_offset(&self) -> (f32, f32) {
         let offset = self.scroll.offset();
         (-f32::from(offset.x), -f32::from(offset.y))

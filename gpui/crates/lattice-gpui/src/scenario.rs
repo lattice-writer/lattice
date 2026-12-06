@@ -22,6 +22,9 @@ mod e2e;
 mod input_lock;
 #[cfg(target_os = "macos")]
 mod measure;
+#[cfg(target_os = "macos")]
+mod memcmp;
+pub(crate) use memcmp::SHELL_RENDERS;
 mod overleaf_history_mock;
 mod overleaf_mock;
 mod overleaf_realtime_mock;
@@ -113,6 +116,8 @@ pub fn start(shell: Entity<Shell>, window: AnyWindowHandle, args: ScenarioArgs, 
             "ime" => run.ime(cx).await,
             #[cfg(target_os = "macos")]
             "memory" => run.memory(cx).await,
+            #[cfg(target_os = "macos")]
+            "memcmp" => run.memcmp(cx).await,
             #[cfg(target_os = "macos")]
             "ime-protocol" => run.ime_protocol(cx).await,
             #[cfg(target_os = "macos")]
