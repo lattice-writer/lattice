@@ -196,7 +196,7 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
                 .w_full()
                 .h(STRIP_HEIGHT)
                 .child(div().flex_1().min_w_0().child(bar))
-                .child(controls(window_buttons(window, cx, &palette)))
+                .child(window_buttons(window, cx, &palette))
                 .into_any_element()
         };
         return bar;
@@ -361,7 +361,7 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
     let bar = if fullscreen {
         bar
     } else {
-        bar.child(controls(window_buttons(window, cx, &palette)))
+        bar.child(window_buttons(window, cx, &palette))
     };
     bar.into_any_element()
 }
@@ -372,6 +372,13 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
 /// them. Each does what its caption does: minimize and maximize through GPUI's
 /// own window calls, a restore as the `WM_SYSCOMMAND` its caption posts, and
 /// the app's close, which saves a dirty editor first.
+///
+/// They are drawn as Windows draws its own: 46px wide, as tall as the bar,
+/// so the whole cell takes the press and the hover, and the glyphs are the
+/// system's caption glyphs at their 10px. The bar lays its children out
+/// from the top without stretching them, so the height is set on every
+/// level down; a percentage of a parent sized by its content resolved to the
+/// glyph's own height and left a 10px strip at the bar's top (lattice#1489).
 #[cfg(target_os = "windows")]
 fn window_buttons(
     window: &mut Window,
@@ -383,11 +390,12 @@ fn window_buttons(
     let minimizable = window.is_minimizable();
     let resizable = window.is_resizable();
     let hover = palette.hover;
-    let ink = palette.text_secondary;
     // Windows acts on the release, so a press that drifts off is no click.
-    let button = move |id: &'static str, icon: Icon, wash: gpui::Hsla| {
+    let button = move |id: &'static str, glyph: &'static str, wash: gpui::Hsla| {
         div()
             .id(id)
+            .relative()
+            .children(parity::probe(format!("titlebar/{id}")))
             .flex()
             .flex_none()
             .items_center()
@@ -395,16 +403,19 @@ fn window_buttons(
             .w(px(WINDOW_BUTTON))
             .h_full()
             .hover(move |style| style.bg(wash))
-            .child(icon.element(px(10.), ink))
+            .child(glyph)
     };
-    div()
+    let buttons = div()
         .flex()
         .flex_none()
-        .items_start()
         .h_full()
+        .font_family(native::caption_glyph_font())
+        .text_size(px(CAPTION_GLYPH))
+        .line_height(px(CAPTION_GLYPH))
+        .text_color(palette.text_secondary)
         .when(minimizable, |bar| {
             bar.child(
-                button("window-minimize", Icon::MINUS, hover)
+                button("window-minimize", CHROME_MINIMIZE, hover)
                     .on_click(|_, window, _| window.minimize_window()),
             )
         })
@@ -413,9 +424,9 @@ fn window_buttons(
                 button(
                     "window-maximize",
                     if maximized {
-                        Icon::COPY
+                        CHROME_RESTORE
                     } else {
-                        Icon::RECTANGLE_HORIZONTAL
+                        CHROME_MAXIMIZE
                     },
                     hover,
                 )
@@ -424,15 +435,31 @@ fn window_buttons(
         })
         .child(
             // The app's own close, so a dirty editor is saved first.
-            button("window-close", Icon::CLOSE, palette.danger_soft).on_click(cx.listener(
+            button("window-close", CHROME_CLOSE, palette.danger_soft).on_click(cx.listener(
                 |shell, _: &gpui::ClickEvent, window, cx| shell.close_window(window, cx),
             )),
-        )
+        );
+    controls(buttons).h_full()
 }
 
 /// How wide one of Windows' caption buttons is, as the OS draws them.
 #[cfg(target_os = "windows")]
 const WINDOW_BUTTON: f32 = 46.;
+
+/// The size Windows draws its caption glyphs at.
+#[cfg(target_os = "windows")]
+const CAPTION_GLYPH: f32 = 10.;
+
+/// The caption glyphs' code points, the same in Segoe Fluent Icons and Segoe
+/// MDL2 Assets (`native::caption_glyph_font`).
+#[cfg(target_os = "windows")]
+const CHROME_MINIMIZE: &str = "\u{E921}";
+#[cfg(target_os = "windows")]
+const CHROME_MAXIMIZE: &str = "\u{E922}";
+#[cfg(target_os = "windows")]
+const CHROME_RESTORE: &str = "\u{E923}";
+#[cfg(target_os = "windows")]
+const CHROME_CLOSE: &str = "\u{E8BB}";
 
 /// The titlebar's own press starts a window move on the next mouse move, and
 /// its double click zooms; a press on a control stops there, so a click that

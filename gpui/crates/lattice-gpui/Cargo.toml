@@ -156,9 +156,11 @@ system-configuration = "0.7"
 # default and only the manifest, which left the exe with the generic file icon.
 gpui = { workspace = true, features = ["windows-manifest-provided-by-host"] }
 windows = { version = "0.62", features = [
+    "Wdk_System_SystemServices",
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
+    "Win32_System_SystemInformation",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }

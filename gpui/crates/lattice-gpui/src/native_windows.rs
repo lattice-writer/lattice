@@ -15,11 +15,12 @@
 //! macOS. Neither needs the window in front or the console unlocked. The
 //! wheel goes the same way, in the screen coordinates its message carries.
 
-use std::time::Duration;
+use std::{sync::OnceLock, time::Duration};
 
 use anyhow::{Result, anyhow};
 use gpui::{Pixels, Point, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use windows::Wdk::System::SystemServices::RtlGetVersion;
 use windows::Win32::{
     Foundation::{HWND, LPARAM, POINT, RECT, WPARAM},
     Graphics::Gdi::{
@@ -27,6 +28,7 @@ use windows::Win32::{
         CreateCompatibleBitmap, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC,
         GetDIBits, ROP_CODE, ReleaseDC, SRCCOPY, SelectObject,
     },
+    System::SystemInformation::OSVERSIONINFOW,
     UI::{
         Input::KeyboardAndMouse::{
             GetKeyboardState, MAPVK_VK_TO_VSC, MapVirtualKeyW, SetKeyboardState, VK_CONTROL,
@@ -272,6 +274,27 @@ pub fn restore(window: &Window) {
             LPARAM(0),
         );
     }
+}
+
+/// The face Windows draws its own caption buttons' glyphs in: Segoe Fluent
+/// Icons from Windows 11 (build 22000) on, Segoe MDL2 Assets before it. Both
+/// ship with the system and hold the glyphs at the same code points.
+pub fn caption_glyph_font() -> &'static str {
+    static FONT: OnceLock<&'static str> = OnceLock::new();
+    FONT.get_or_init(|| {
+        let mut version = OSVERSIONINFOW {
+            dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+            ..Default::default()
+        };
+        // `RtlGetVersion` reports the build the system runs; `GetVersionEx`
+        // reports what the app's manifest declares it was tested on.
+        let status = unsafe { RtlGetVersion(&mut version) };
+        if status.is_ok() && version.dwBuildNumber >= 22000 {
+            "Segoe Fluent Icons"
+        } else {
+            "Segoe MDL2 Assets"
+        }
+    })
 }
 
 /// The maximize button's two jobs: restore when the window fills the screen,
