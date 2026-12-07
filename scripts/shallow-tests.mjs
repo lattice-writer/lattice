@@ -39,7 +39,10 @@ try {
   // A GIT_DIR, GIT_WORK_TREE or the like from a hook would point the copy at this checkout.
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
   Object.assign(env, { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
-  const git = (...args) => execFileSync("git", ["-c", "user.name=shallow-tests", "-c", "user.email=shallow-tests@localhost", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: copy, env, stdio: "ignore" });
+  // gc.auto=0: committing the whole tree as loose objects otherwise starts a
+  // detached `git gc --auto`, which writes into .git while the cleanup below
+  // deletes it (ENOTEMPTY on .git, after the tests passed).
+  const git = (...args) => execFileSync("git", ["-c", "user.name=shallow-tests", "-c", "user.email=shallow-tests@localhost", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0", ...args], { cwd: copy, env, stdio: "ignore" });
   git("init", "-q");
   git("add", "-A");
   git("commit", "-q", "-m", "the working tree, alone");
