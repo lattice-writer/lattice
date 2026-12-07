@@ -1,0 +1,19 @@
+{
+  "version": "0.20.13",
+  "date": "2026-12-07",
+  "highlights": [],
+  "fixes": [
+    {
+      "en": "Links in the Markdown hover card and in source mode open. In the native Lattice, a link you click in the hover card of the visual Markdown editor, or in source mode, now opens in your browser, as it does in the editor itself. If the system cannot open the link, Lattice now shows a notice saying so instead of doing nothing. (#1513)",
+      "zh": "Markdown 悬停卡片与源码模式中的链接可以打开。在原生 Lattice 中，点击可视化 Markdown 编辑器悬停卡片或源码模式中的链接，现在会像在编辑器里一样在浏览器中打开。如果系统无法打开该链接，Lattice 会显示提示，而不再毫无反应。(#1513)"
+    },
+    {
+      "en": "Windows title bar buttons fill the bar. In the native Lattice on Windows, the minimize, maximize and close buttons now fill the full height of the title bar, and an open list keeps its press while the pointer stays over it, so a click on a list row no longer falls through to the control underneath. (#1514)",
+      "zh": "Windows 标题栏按钮铺满标题栏。在 Windows 上的原生 Lattice 中，最小化、最大化和关闭按钮现在占满标题栏的整个高度；打开的列表在指针停留其上时保持按下状态，因此点击列表行不再穿透到下方的控件。(#1514)"
+    },
+    {
+      "en": "The release gate's GPUI end-to-end check is steadier. A GPUI end-to-end module that stops part way on its first run now passes when its rerun runs it to the end, instead of failing the release gate. This affects the build's own checks, not the app you use. (#1516)",
+      "zh": "发布闸门的 GPUI 端到端检查更稳定。某个模块首次运行时中途停止，若重跑时运行到结束，现在会通过检查，而不再导致发布闸门失败。这只影响构建自身的检查，不影响你使用的应用。(#1516)"
+    }
+  ]
+}
