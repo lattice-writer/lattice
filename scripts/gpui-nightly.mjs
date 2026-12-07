@@ -256,7 +256,7 @@ function runNightly() {
       const out = path.join(dir, `nightly-rerun@${sha}.json`);
       rmSync(out, { force: true });
       spawnSync(path.join(repo, "scripts", "inapp-lock"), ["--thread", `nightly-e2e ${sha.slice(0, 9)} rerun`, "--wait", "1800", "--kind", "e2e", "--", "node", fileURLToPath(import.meta.url), "rerun", rerunModules(result, retry).join(","), out], { cwd: repo, stdio: "inherit" });
-      verdict = settle(verdict, existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null);
+      verdict = settle(verdict, existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null, { result, entries: knownFailures(), platform: "macos" });
     }
   }
   const nightly = { sha, subject, run: runId(), finished: new Date().toISOString(), baseline: record ? path.basename(baselineFile) : null, failures: failuresOf(record, verdict, existsSync(quitFile) ? readFileSync(quitFile, "utf8").trim() : null), flaky: verdict?.flaky ?? [], fixed: verdict?.fixed ?? [] };

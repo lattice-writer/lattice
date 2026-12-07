@@ -44,8 +44,10 @@
  * failed and are not listed (`--only`, in a fresh copy of the fixture), and a
  * step that passes the second time is reported as flaky rather than new. The
  * hosted Windows runner fails a different handful of steps on most runs; one
- * rerun tells those from a change that broke a step. A run that did not
- * finish is not rerun.
+ * rerun tells those from a change that broke a step. A module that stopped
+ * part way (`the <module> module runs to its end`) is flaky the same way when
+ * the rerun runs it to its end, and the rerun alone judges the module's steps
+ * the stop kept from running. A run that did not finish is not rerun.
  *
  * `--check-quit` also checks what the scenario cannot check from inside:
  * once the app has quit, the file holds the text typed just before
@@ -98,11 +100,48 @@ export function rerunModules(result, fresh) {
   return [...modules];
 }
 
-/** The verdict once the rerun is in: a new or flaky-tier failure that passed there is flaky. */
-export function settle(verdict, rerun) {
-  const passed = new Set((rerun?.steps ?? []).filter((step) => step.passed === true).map((step) => step.step));
-  const flaky = [...verdict.fresh, ...verdict.quarantined].filter((step) => passed.has(step));
-  const settled = { ...verdict, fresh: verdict.fresh.filter((step) => !passed.has(step)), quarantined: verdict.quarantined.filter((step) => !passed.has(step)), flaky };
+/** The step `run_modules` (gpui/crates/lattice-gpui/src/scenario/e2e.rs) records, failed, for a module that stopped part way; it never records it passed. */
+const stopOf = (module) => `the ${module} module runs to its end`;
+
+/**
+ * The modules a rerun ran to their end: it recorded steps of theirs and no
+ * stop. Only a rerun that finished says so: a scenario that stops in a
+ * module's setup records its own stop under that module's name.
+ */
+function finishedModules(rerun) {
+  if (!rerun || rerun.error) return new Set();
+  const ran = new Set();
+  const stopped = new Set();
+  for (const step of rerun.steps ?? []) {
+    if (step.module) (step.step === stopOf(step.module) ? stopped : ran).add(step.module);
+  }
+  return new Set([...ran].filter((module) => !stopped.has(module)));
+}
+
+/**
+ * The verdict once the rerun is in: a new or flaky-tier failure that passed
+ * there is flaky, and so is a module's stop when the rerun ran that module to
+ * its end. The steps a stopped module never reached in `result` have no first
+ * run, so a rerun that finished judges them alone, with `entries` for
+ * `platform` as `judge` does: one that fails there and no list excuses is new.
+ */
+export function settle(verdict, rerun, { result, entries, platform }) {
+  const retried = [...verdict.fresh, ...verdict.quarantined];
+  const first = result?.steps ?? [];
+  const stopped = new Set(first.filter((step) => step.module && step.step === stopOf(step.module) && retried.includes(step.step)).map((step) => step.module));
+  const finished = finishedModules(rerun);
+  const passed = new Set([...(rerun?.steps ?? []).filter((step) => step.passed === true).map((step) => step.step), ...[...stopped].filter((module) => finished.has(module)).map(stopOf)]);
+  const reached = new Set(first.map((step) => step.step));
+  const skipped = rerun && !rerun.error ? (rerun.steps ?? []).filter((step) => stopped.has(step.module) && !reached.has(step.step)) : [];
+  const late = judge({ steps: skipped }, entries, platform, { strict: verdict.strict });
+  const settled = {
+    ...verdict,
+    fresh: [...verdict.fresh.filter((step) => !passed.has(step)), ...late.fresh],
+    quarantined: [...verdict.quarantined.filter((step) => !passed.has(step)), ...late.quarantined],
+    known: [...verdict.known, ...late.known],
+    fixed: [...verdict.fixed, ...late.fixed],
+    flaky: retried.filter((step) => passed.has(step)),
+  };
   return { ...settled, ok: passes(settled) };
 }
 
@@ -160,7 +199,7 @@ function main() {
   }
   let verdict = judge(result, entries, platform, { strict: argv.includes("--strict-flaky") });
   const retry = [...verdict.fresh, ...verdict.quarantined];
-  if (app && retry.length && !verdict.error) verdict = settle(verdict, rerun(app, fixture, rerunModules(result, retry)));
+  if (app && retry.length && !verdict.error) verdict = settle(verdict, rerun(app, fixture, rerunModules(result, retry)), { result, entries, platform });
   const reasons = new Map(entries.filter((entry) => entry.platforms.includes(platform)).map((entry) => [entry.step, entry]));
   const twice = app ? "failed twice" : "failed, not rerun";
   const lines = [`${verdict.total} steps on ${platform}: ${verdict.fresh.length} new failure(s), ${verdict.flaky.length} flaky (passed on a rerun), ${verdict.quarantined.length} of the flaky tier ${twice}${verdict.strict ? " (counted on main)" : " (not counted on a branch)"}, ${verdict.known.length} known (scripts/gpui-e2e-known-failures.json), ${verdict.fixed.length} known that passed.`];

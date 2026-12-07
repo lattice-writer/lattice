@@ -159,7 +159,10 @@ that passed. Add a step there only with the main run that shows it failing,
 and take it off once it passes on main.
 
 Any other step that fails has its module run once more on a fresh fixture,
-and a step that passes there is a flaky warning. Entries with
+and a step that passes there is a flaky warning. A module that stopped part
+way records `the <module> module runs to its end`, failed, and never that step
+passed; it is a flaky warning when the rerun runs the module to its end, and
+the rerun alone judges the steps the stop kept from running. Entries with
 `"tier": "flaky"` in the same file are steps that pass on main more often than
 not and fail the hosted runners now and then for reasons outside the change
 (a clipboard read, the question dialog over Settings, Replace in project on
