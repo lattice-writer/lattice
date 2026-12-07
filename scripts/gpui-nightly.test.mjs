@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { failuresOf, guardFailures, issueBody, listedFailures, nightlyFor, planIssue, vitestFailures } from "./gpui-nightly.mjs";
 
@@ -65,9 +66,11 @@ describe("gpui-nightly: the guards", () => {
 
 describe("gpui-nightly: the whole Vitest suite", () => {
   it("is nothing when it passed, names each file that failed, and fails closed without a result or with a bare failure", () => {
-    const file = (name, status) => ({ name: new URL(`../${name}`, import.meta.url).pathname, status });
-    expect(vitestFailures({ success: true, testResults: [file("src/a.test.ts", "passed"), file("src/b.test.ts", "skipped")] }, 0)).toEqual([]);
-    expect(vitestFailures({ success: false, testResults: [file("src/a.test.ts", "failed"), file("src/b.test.ts", "passed")] }, 1)).toEqual(["vitest: src/a.test.ts"]);
+    // Vitest's JSON report names each file by its plain path on disk; a URL's
+    // pathname would escape a space in the checkout's path.
+    const file = (name, status) => ({ name: fileURLToPath(new URL(`../${name}`, import.meta.url)), status });
+    expect(vitestFailures({ success: true, testResults: [file("src/app-utils.test.ts", "passed"), file("src/i18n.test.ts", "skipped")] }, 0)).toEqual([]);
+    expect(vitestFailures({ success: false, testResults: [file("src/app-utils.test.ts", "failed"), file("src/i18n.test.ts", "passed")] }, 1)).toEqual(["vitest: src/app-utils.test.ts"]);
     expect(vitestFailures(null, "SIGTERM")).toEqual(["vitest: no result (exit SIGTERM)"]);
     expect(vitestFailures({ success: false, testResults: [] }, 1)).toEqual(["vitest: failed (exit 1) without a failing file"]);
   });
