@@ -54,6 +54,22 @@ pub enum SurfaceEvent {
     ReadFoldersChanged,
 }
 
+/// What a press in Settings › MCP's host section asks of the app. Only the
+/// settings page draws that section (`mcp-host-section.tsx`, under Synara's
+/// connections), so this is an event of its own, which the Settings dialog
+/// hears and the Agent panel's owner never does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum McpHostAction {
+    /// The switch, to the state it was pressed towards.
+    Switch(bool),
+    /// Copy this session's socket.
+    CopySocket,
+    /// Copy the command that registers Lattice with Claude Code.
+    CopyCommand,
+    /// Show the log's folder.
+    OpenLog,
+}
+
 /// A turn's checkpoint diff, reviewable after the working tree moved on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TurnReview {
@@ -101,6 +117,22 @@ pub(super) fn surface_event(kind: &str, payload: &Value) -> Option<SurfaceEvent>
     })
 }
 
+/// An `agent:mcp-host-action` message's press; `None` for one that names
+/// nothing the section has.
+pub(super) fn mcp_host_action(payload: &Value) -> Option<McpHostAction> {
+    let text = |key: &str| payload.get(key).and_then(Value::as_str);
+    Some(match text("kind")? {
+        "switch" => McpHostAction::Switch(payload.get("on")?.as_bool()?),
+        "copy" => match text("what")? {
+            "socket" => McpHostAction::CopySocket,
+            "command" => McpHostAction::CopyCommand,
+            _ => return None,
+        },
+        "open-log" => McpHostAction::OpenLog,
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -142,5 +174,36 @@ mod tests {
             surface_event("agent:turn", &json!({ "presence": { "state": "running" } })),
             Some(SurfaceEvent::Turn(Some(json!({ "state": "running" }))))
         );
+    }
+
+    /// The MCP host section's presses as `mcp-host-section.tsx` posts them
+    /// (`McpHostAction`).
+    #[test]
+    fn mcp_host_presses_name_what_was_pressed() {
+        let action = |payload| mcp_host_action(&payload);
+        assert_eq!(
+            action(json!({ "kind": "switch", "on": true })),
+            Some(McpHostAction::Switch(true))
+        );
+        assert_eq!(
+            action(json!({ "kind": "switch", "on": false })),
+            Some(McpHostAction::Switch(false))
+        );
+        assert_eq!(
+            action(json!({ "kind": "copy", "what": "socket" })),
+            Some(McpHostAction::CopySocket)
+        );
+        assert_eq!(
+            action(json!({ "kind": "copy", "what": "command" })),
+            Some(McpHostAction::CopyCommand)
+        );
+        assert_eq!(
+            action(json!({ "kind": "open-log" })),
+            Some(McpHostAction::OpenLog)
+        );
+        // A switch press without its state, or a copy of something else,
+        // asks nothing.
+        assert_eq!(action(json!({ "kind": "switch" })), None);
+        assert_eq!(action(json!({ "kind": "copy", "what": "token" })), None);
     }
 }

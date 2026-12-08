@@ -59,8 +59,8 @@ mod read_folders;
 mod settings_page;
 mod skeleton;
 
-use events::surface_event;
-pub use events::{SurfaceEvent, TurnReview};
+pub use events::{McpHostAction, SurfaceEvent, TurnReview};
+use events::{mcp_host_action, surface_event};
 
 /// Which of the page's three surfaces this is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,6 +132,9 @@ pub struct SynaraSurface {
     /// The Synara settings section on screen (`providers`, `integrations`,
     /// `skills`, `usage`) and its Settings tab's label.
     settings_section: (&'static str, String),
+    /// What Settings' page was last told of the MCP host, for MCP's section
+    /// of it (`settings/mcp_host_pane.rs`).
+    mcp_host: Value,
     /// The Agent's own page previews' standing with Open Slide, made on
     /// the first (`documents.rs`).
     deck: Option<crate::structured::DeckSession>,
@@ -166,6 +169,7 @@ pub struct SynaraSurface {
 const HOST_WRITES_KEPT: usize = 32;
 
 impl EventEmitter<SurfaceEvent> for SynaraSurface {}
+impl EventEmitter<McpHostAction> for SynaraSurface {}
 
 impl SynaraSurface {
     pub fn new(kind: SurfaceKind, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -243,6 +247,7 @@ impl SynaraSurface {
             git: json!({ "view": "changes", "turnReview": null, "remoteUrl": null }),
             settings_compact: false,
             settings_section: ("providers", String::new()),
+            mcp_host: Value::Null,
             deck: None,
             overleaf: Value::Null,
             read_folders: Default::default(),
@@ -375,8 +380,8 @@ impl SynaraSurface {
         cx.notify();
     }
 
-    fn sync_active(&mut self, cx: &mut Context<Self>) {
-        let active = self.shown && self.root.is_some();
+    fn sync_active(&mut self, cx: &mut App) {
+        let active = self.shown && (self.root.is_some() || self.opens_without_project());
         if let Some(island) = &self.island {
             island.update(cx, |island, cx| island.set_active(active, cx));
         }
@@ -476,16 +481,17 @@ impl SynaraSurface {
 
     /// Send the page everything it needs to show the surface.
     fn open_page(&mut self, cx: &mut Context<Self>) {
-        let Some(root) = self.root.clone() else {
+        let root = self.root.clone();
+        if root.is_none() && self.kind != SurfaceKind::Settings {
             return;
-        };
+        }
         self.locale = lattice_i18n::locale();
         if !self.drawn && self.opening.is_none() {
             self.opening = Some(Instant::now());
         }
         let payload = json!({
             "surface": self.kind.name(),
-            "projectRoot": root.to_string_lossy(),
+            "projectRoot": root.as_ref().map(|root| root.to_string_lossy()),
             "agentRoot": self.agent_root.as_ref().map(|folder| folder.to_string_lossy()),
             "locale": self.locale.tag(),
             "visible": self.shown,
@@ -496,6 +502,9 @@ impl SynaraSurface {
         self.post("agent:open", payload, cx);
         if self.kind == SurfaceKind::Settings {
             self.post_settings_layout(cx);
+            if !self.mcp_host.is_null() {
+                self.post("agent:mcp-host", self.mcp_host.clone(), cx);
+            }
         }
         if !self.workspace.is_null() {
             self.post("agent:workspace", self.workspace.clone(), cx);
@@ -587,6 +596,10 @@ impl SynaraSurface {
                     cx.emit(SurfaceEvent::History(snapshot))
                 }
                 None => log::debug!("{}: malformed agent:history", self.kind.name()),
+            },
+            "agent:mcp-host-action" => match mcp_host_action(payload) {
+                Some(action) => cx.emit(action),
+                None => log::debug!("{}: malformed agent:mcp-host-action", self.kind.name()),
             },
             "agent:permission-mode" => {
                 if let Some(mode) = payload["mode"].as_str().and_then(PermissionMode::parse) {
@@ -779,8 +792,9 @@ impl Render for SynaraSurface {
             .when_some(placeholder, |this, since| {
                 this.child(skeleton::agent(since, self.width.clone(), window, cx))
             })
-            .when(self.root.is_some(), |this| {
-                this.children(self.island.clone())
-            })
+            .when(
+                self.root.is_some() || self.opens_without_project(),
+                |this| this.children(self.island.clone()),
+            )
     }
 }

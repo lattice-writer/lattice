@@ -53,7 +53,7 @@ pub mod text_task;
 pub mod window;
 pub mod workspace;
 
-pub use surface::{SurfaceEvent, SurfaceKind, SynaraSurface, TurnReview};
+pub use surface::{McpHostAction, SurfaceEvent, SurfaceKind, SynaraSurface, TurnReview};
 
 /// The Agent's home, where its state, skills and `models.json` live: the
 /// GPUI app's own (`structured::resources::app_dirs`), never the Tauri

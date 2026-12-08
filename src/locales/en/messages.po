@@ -1475,6 +1475,10 @@ msgstr "A checklist holds at most 200 items."
 msgid "A citation key cannot be empty or contain spaces, commas, braces, quotes or %."
 msgstr "A citation key cannot be empty or contain spaces, commas, braces, quotes or %."
 
+#: src/settings/mcp-host-section.tsx
+msgid "A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."
+msgstr "A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."
+
 #: src/history/review-mode-extension.ts
 msgid "A co-author edited text you changed. Both versions are kept."
 msgstr "A co-author edited text you changed. Both versions are kept."
@@ -4788,6 +4792,7 @@ msgstr "Copied"
 #: src/components/copy-button.tsx
 #: src/plugins/plugin-text.ts
 #: src/project/paper-library.tsx
+#: src/settings/mcp-host-section.tsx
 #: src/telemetry/toast-stack.tsx
 msgid "Copy"
 msgstr "Copy"
@@ -6658,6 +6663,10 @@ msgstr "Estimator / unit vector mark"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Eta"
 msgstr "Eta"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Every call is logged with its tool and the path it touched."
+msgstr "Every call is logged with its tool and the path it touched."
 
 #: src/project/arxiv-export.ts
 msgid "Every figure is included"
@@ -9243,6 +9252,10 @@ msgstr "Lattice runs the one it finds on your PATH, the way Terminal does. Insta
 msgid "Lattice theme"
 msgstr "Lattice theme"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Lattice tools in the terminal"
+msgstr "Lattice tools in the terminal"
+
 #: src/app/native-app-dialog.tsx
 msgid "Lattice tries again the next time it starts."
 msgstr "Lattice tries again the next time it starts."
@@ -9390,6 +9403,10 @@ msgstr "Less than or equal"
 #: src/settings/settings-search-index.ts
 msgid "Let the agent use your SSH agent"
 msgstr "Let the agent use your SSH agent"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Lets claude or codex in Lattice’s terminal use Lattice’s own tools."
+msgstr "Lets claude or codex in Lattice’s terminal use Lattice’s own tools."
 
 #: src/plugins/plugin-settings.tsx
 msgid "Licence: {license}"
@@ -9798,6 +9815,7 @@ msgid "Location"
 msgstr "Location"
 
 #: src/build/compile-diagnostics-panel.tsx
+#: src/settings/mcp-host-section.tsx
 msgid "Log"
 msgstr "Log"
 
@@ -10047,6 +10065,10 @@ msgstr "May include document text and file paths"
 #: src/settings/settings-search-index.ts
 msgid "MCP"
 msgstr "MCP"
+
+#: src/settings/mcp-host-section.tsx
+msgid "MCP host"
+msgstr "MCP host"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Mean / conjugate mark"
@@ -11409,6 +11431,10 @@ msgstr "Off for academic writing: {0}"
 msgid "Off while Reduce transparency is on in System Settings"
 msgstr "Off while Reduce transparency is on in System Settings"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Off. Turn it on to let a CLI in Lattice’s terminal reach Lattice’s own tools: the project’s files and document, the selection, the build’s diagnostics and the bibliography, and to write files in the project."
+msgstr "Off. Turn it on to let a CLI in Lattice’s terminal reach Lattice’s own tools: the project’s files and document, the selection, the build’s diagnostics and the bibliography, and to write files in the project."
+
 #: src/papers/audit-messages.ts
 msgid "Official verification incomplete"
 msgstr "Official verification incomplete"
@@ -11451,6 +11477,10 @@ msgstr "on line"
 #: src/canvas/status-save-state.tsx
 msgid "On this Mac"
 msgstr "On this Mac"
+
+#: src/settings/mcp-host-section.tsx
+msgid "On. A client that registered Lattice’s socket reaches this window’s project while Lattice runs; turn the host off to close it now."
+msgstr "On. A client that registered Lattice’s socket reaches this window’s project while Lattice runs; turn the host off to close it now."
 
 #: src/papers/add-papers-sheet.tsx
 msgid "One record matches"
@@ -11733,6 +11763,10 @@ msgstr "Open link"
 #: src/project/paper-row.tsx
 msgid "Open link in browser"
 msgstr "Open link in browser"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Open log"
+msgstr "Open log"
 
 #: src/telemetry/app-log.tsx
 msgid "Open log folder"
@@ -13596,6 +13630,10 @@ msgstr "Refusing to install uv into an invalid managed tools folder: {path}"
 msgid "Regex"
 msgstr "Regex"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Registers Lattice with Claude Code. Another MCP client takes the same two arguments: the bridge, then this socket."
+msgstr "Registers Lattice with Claude Code. Another MCP client takes the same two arguments: the bridge, then this socket."
+
 #: src/editor/latex/search-panel.ts
 #: src/project/project-replace-dialog.tsx
 msgid "Regular expression"
@@ -15333,6 +15371,10 @@ msgctxt "macOS menu bar"
 msgid "Settings…"
 msgstr "Settings…"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Setup command"
+msgstr "Setup command"
+
 #: src/papers/add-papers-sheet.tsx
 msgid "Several matches"
 msgstr "Several matches"
@@ -15681,6 +15723,10 @@ msgstr "Smaller interface"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Smile relation"
 msgstr "Smile relation"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Socket"
+msgstr "Socket"
 
 #: src/components/ui/color-picker.tsx
 msgid "Soft {name}"
@@ -17308,6 +17354,10 @@ msgstr "The live preview PDF is not in its build folder."
 msgid "The lookup returned no record."
 msgstr "The lookup returned no record."
 
+#: src/settings/mcp-host-section.tsx
+msgid "The MCP host runs where Lattice has Unix sockets: macOS and Linux. This build has no way to open one."
+msgstr "The MCP host runs where Lattice has Unix sockets: macOS and Linux. This build has no way to open one."
+
 #: src/platform/host-errors-setup.ts
 msgid "The MiKTeX packages could not be searched.\n"
 "{detail}"
@@ -18402,6 +18452,10 @@ msgstr "This sentence does not start with a capital letter."
 #: src/editor/grammar-rule-text.ts
 msgid "This sentence is {count} words long."
 msgstr "This sentence is {count} words long."
+
+#: src/settings/mcp-host-section.tsx
+msgid "This session’s socket, with the token in its name. A client presents the token before Lattice hears anything it asks."
+msgstr "This session’s socket, with the token in its name. A client presents the token before Lattice hears anything it asks."
 
 #: src/app/use-synctex-navigation.ts
 msgid "This source line has no matching position in the PDF."

@@ -32,9 +32,6 @@ const PAGES: &[SettingsTab] = &[
     SettingsTab::Editor,
     SettingsTab::ModelEndpoint,
     SettingsTab::AgentDisplay,
-    // Synara's connections draw in their island; the MCP host's section
-    // under them is the app's own.
-    SettingsTab::Mcp,
     SettingsTab::Environment,
     SettingsTab::Literature,
     SettingsTab::Plugins,
@@ -72,7 +69,6 @@ const SHOTS: &[(SettingsTab, Option<&str>, &str)] = &[
         Some("model-endpoint-models"),
         "model-endpoint-models",
     ),
-    (SettingsTab::Mcp, Some("mcp-host"), "mcp-host"),
 ];
 
 /// Every frame numbers the probes afresh, so one part can be recorded under
@@ -154,12 +150,12 @@ impl Run {
                 "collisions": collisions,
             }));
         }
-        // Literature holds four groups' fields, and Model endpoint's and MCP
-        // host's notes sit 12px under a hairline: a run that measured none
-        // of them measured nothing.
+        // Literature holds four groups' fields, and Model endpoint's note
+        // sits 12px under a hairline: a run that measured none of them
+        // measured nothing.
         steps.check(
             "no Settings field or notice starts on a group's hairline (8px at least between them)",
-            clear && literature_blocks >= 4 && spaced >= 2,
+            clear && literature_blocks >= 4 && spaced >= 1,
             json!({ "pages": pages, "spaced": spaced }),
         );
 

@@ -1,0 +1,39 @@
+/* The section continues Synara's page in one scroll and in its column. That
+   page takes Settings' insets from the host's compact flag, not from this
+   page's width (which is always narrow), so the section does too. The page
+   ends in its own bottom padding, so the section adds none above itself;
+   reaching up into that padding would put the title under the frame. */
+.settings-section.mcp-host-section {
+  padding: 0 var(--settings-content-padding-inline) var(--settings-content-padding-bottom);
+}
+
+.settings-section.mcp-host-section[data-compact="true"] {
+  padding: 0 var(--settings-content-padding-inline-compact) var(--settings-content-padding-bottom-compact);
+}
+
+.mcp-host-section > .ui-settings-group-title {
+  margin-bottom: 0;
+}
+
+.mcp-host-summary {
+  margin: 2px 0 10px;
+  color: var(--text-secondary);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line-height);
+}
+
+.mcp-host-summary + .ui-settings-group {
+  margin-top: 0;
+}
+
+/* A note belongs to the row above it: no hairline between them. */
+.mcp-host-section .ui-settings-group-body > .mcp-host-joined {
+  padding-top: 0;
+  box-shadow: none;
+}
+
+.mcp-host-command {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

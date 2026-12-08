@@ -4,7 +4,8 @@
 //! surface, filling the page as `synara-settings-pane.tsx` fills the Tauri dialog's. One surface serves
 //! the five, so a switch between them is a message to its loaded page, never
 //! a reload. The page scrolls in the island, so the surface takes the whole
-//! content column.
+//! content column. MCP's page also holds the MCP host's section, which needs
+//! no project, so it opens without one.
 
 use gpui::{AnyElement, App, Entity, IntoElement, ParentElement as _, Styled as _, div};
 use lattice_i18n::t;
@@ -33,15 +34,15 @@ pub fn render(
     cx: &mut App,
 ) -> AnyElement {
     let page = div().flex_1().min_h_0().w_full().flex().flex_col();
-    if surface.read(cx).root().is_none() {
+    let (section, label) = section(tab).unwrap_or(("providers", t!("Providers").to_string()));
+    surface.update(cx, |surface, cx| {
+        surface.set_settings_layout(compact, section, label, cx)
+    });
+    if surface.read(cx).root().is_none() && tab != SettingsTab::Mcp {
         return page
             .justify_center()
             .child(EmptyState::new(t!("No project open")))
             .into_any_element();
     }
-    let (section, label) = section(tab).unwrap_or(("providers", t!("Providers").to_string()));
-    surface.update(cx, |surface, cx| {
-        surface.set_settings_layout(compact, section, label, cx)
-    });
     page.child(surface).into_any_element()
 }

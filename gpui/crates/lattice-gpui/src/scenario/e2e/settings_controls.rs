@@ -1,7 +1,10 @@
 //! Settings' own controls under the pointer, end to end: the Open tabs
 //! select opens its list where it is drawn, takes the pointer's choice and
-//! leaves Settings open, and the MCP host switch flips where it is drawn,
-//! asks first, and takes the host down again with its socket.
+//! leaves Settings open, and the MCP host switch, which MCP's page draws in
+//! Synara's island under the connections, flips where it is drawn, asks
+//! first, shows the socket and its setup command, and takes the host down
+//! again with its socket. The switch's steps read the island's page, which
+//! only the macOS scenario does.
 //!
 //! The presses are native ones, through the window (`native::send_click`), so
 //! the route AppKit and the window's overlay view take is the one tested:
@@ -49,6 +52,7 @@ impl Run {
     }
 
     /// Whether Settings' Synara page is on screen, while Settings is open.
+    #[cfg(target_os = "macos")]
     fn synara_shown(shell: &gpui::Entity<crate::shell::Shell>, cx: &mut AsyncApp) -> Option<bool> {
         cx.update(|cx| {
             let dialog = shell.read(cx).settings.clone()?;
@@ -145,13 +149,18 @@ impl Run {
             settings::update_appearance(cx, |appearance| appearance.max_open_tabs = cap_before)
         });
 
+        #[cfg(target_os = "macos")]
+        self.mcp_host_switch(cx, steps).await?;
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    async fn mcp_host_switch(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         // Settings › Agent › MCP, the MCP host's section under Synara's
-        // connections: the switch flips where it is drawn, after its
-        // question, and the session's socket follows it. The press lands
-        // beside the connections' island, so it also proves the island
-        // takes no press outside its own rectangle.
-        // The switch's step needs a host that is off to turn on, whatever ran
-        // before this module.
+        // connections, drawn in Synara's page: the switch flips where it is
+        // drawn, after the app's question, and the session's socket follows
+        // it. The switch's step needs a host that is off to turn on, whatever
+        // ran before this module.
         cx.update(|cx| {
             if settings::get(cx).mcp_host {
                 crate::shell::mcp_host::set_enabled(false, cx);
@@ -163,9 +172,8 @@ impl Run {
             })
         })?;
         self.pause(cx, Duration::from_millis(900)).await;
-        lattice_ui::parity::forget("settings/switch/mcp-host");
         lattice_ui::parity::forget("confirm/");
-        let switch = self.settings_region(cx, "settings/switch/mcp-host").await;
+        let switch = self.mcp_section_point(cx, MCP_SWITCH, Some(false)).await;
         let mut asked = None;
         let mut answered = false;
         let mut on: Option<bool> = None;
@@ -173,7 +181,7 @@ impl Run {
         let mut covered = None;
         let mut uncovered = None;
         if let Some(switch) = switch {
-            self.native_click(cx, switch.center()).await?;
+            self.native_click(cx, switch).await?;
             self.pause(cx, Duration::from_millis(700)).await;
             // The press asks first: the host is still off, and its question is
             // drawn.
@@ -222,17 +230,42 @@ impl Run {
                 "settings_open_and_off": asked,
                 "asked": answered,
                 "mcp_host": on,
-                "socket": socket.map(|socket| socket.display().to_string()),
+                "socket": socket.as_ref().map(|socket| socket.display().to_string()),
                 "socket_exists": listening,
             }),
         );
 
-        // Off again, from the switch, and the socket goes with it. The row
-        // draws its "On" caption now, which moves nothing above it.
-        lattice_ui::parity::forget("settings/switch/mcp-host");
-        let switch = self.settings_region(cx, "settings/switch/mcp-host").await;
+        // The page hears the host is on: the switch reads on, and the
+        // socket's and the setup command's rows are drawn under it.
+        let island = cx.update(|cx| {
+            let dialog = self.shell.read(cx).settings.clone()?;
+            dialog.read(cx).synara_island(cx)
+        });
+        let mut shown = serde_json::Value::Null;
+        if let Some(island) = &island {
+            for _ in 0..20 {
+                shown = self.evaluate(cx, island, MCP_ROWS).await;
+                if shown["on"] == true {
+                    break;
+                }
+                self.pause(cx, Duration::from_millis(150)).await;
+            }
+        }
+        let command = socket.as_ref().is_some_and(|socket| {
+            shown["command"]
+                .as_str()
+                .is_some_and(|text| text.contains(&socket.display().to_string()))
+        });
+        steps.check(
+            "once the MCP host is on, its section shows the switch on, the socket and the setup command naming it",
+            shown["on"] == true && shown["socket"] == true && command,
+            json!({ "section": shown, "socket": socket.map(|socket| socket.display().to_string()) }),
+        );
+
+        // Off again, from the switch, and the socket goes with it.
+        let switch = self.mcp_section_point(cx, MCP_SWITCH, Some(true)).await;
         if let Some(switch) = switch {
-            self.native_click(cx, switch.center()).await?;
+            self.native_click(cx, switch).await?;
         }
         let off = self
             .wait_for(cx, Duration::from_secs(3), |_, cx| {
@@ -261,7 +294,75 @@ impl Run {
         );
         Ok(())
     }
+
+    /// The centre of what `selector` finds in MCP's host section, in the
+    /// window, once the page has scrolled it to its middle as a writer
+    /// scrolls to it. With `checked`, only once a switch reads that way: the
+    /// page hears the host's state a moment after it changes. The section
+    /// draws once the page above it has, so this waits for it.
+    #[cfg(target_os = "macos")]
+    async fn mcp_section_point(
+        &self,
+        cx: &mut AsyncApp,
+        selector: &str,
+        checked: Option<bool>,
+    ) -> Option<Point<Pixels>> {
+        let checked = match checked {
+            Some(checked) => format!("'{checked}'"),
+            None => "null".into(),
+        };
+        let script = format!(
+            "(() => {{ const element = document.querySelector({selector:?}); \
+             if (!element || ({checked} !== null && element.getAttribute('aria-checked') !== {checked})) \
+               return JSON.stringify(null); \
+             element.scrollIntoView({{ block: 'center', behavior: 'instant' }}); \
+             const box = element.getBoundingClientRect(); \
+             return JSON.stringify({{ x: box.x + box.width / 2, y: box.y + box.height / 2 }}); }})()"
+        );
+        for _ in 0..120 {
+            let island = cx.update(|cx| {
+                let dialog = self.shell.read(cx).settings.clone()?;
+                dialog.read(cx).synara_island(cx)
+            });
+            if let Some(island) = island
+                && !self.evaluate(cx, &island, &script).await.is_null()
+            {
+                // Read again once the scroll has drawn.
+                self.pause(cx, Duration::from_millis(250)).await;
+                let at = self.evaluate(cx, &island, &script).await;
+                let (x, y) = (at["x"].as_f64()?, at["y"].as_f64()?);
+                let (origin, zoom) = cx.update(|cx| {
+                    let island = island.read(cx);
+                    (
+                        island.bounds(cx).map(|bounds| bounds.origin),
+                        island.page_zoom(),
+                    )
+                });
+                let origin = origin?;
+                return Some(point(
+                    origin.x + px((x * zoom) as f32),
+                    origin.y + px((y * zoom) as f32),
+                ));
+            }
+            self.pause(cx, Duration::from_millis(250)).await;
+        }
+        None
+    }
 }
+
+/// The MCP host's switch in its section of Synara's page.
+#[cfg(target_os = "macos")]
+const MCP_SWITCH: &str = "[data-setting=\"mcp-host\"] [role=\"switch\"]";
+
+/// What MCP's host section shows of the host.
+#[cfg(target_os = "macos")]
+const MCP_ROWS: &str = "(() => { \
+     const switchElement = document.querySelector('[data-setting=\"mcp-host\"] [role=\"switch\"]'); \
+     const command = document.querySelector('[data-setting=\"mcp-command\"] .mcp-host-command'); \
+     return JSON.stringify({ \
+       on: switchElement ? switchElement.getAttribute('aria-checked') === 'true' : null, \
+       socket: !!document.querySelector('[data-setting=\"mcp-socket\"]'), \
+       command: command ? command.textContent : null }); })()";
 
 /// This file's registration as the e2e module `settings_controls`.
 pub(super) const MODULE: super::registry::Module = super::registry::Module {
@@ -273,6 +374,8 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/settings/controls.rs",
         "gpui/crates/lattice-gpui/src/settings/mcp_host_pane.rs",
         "gpui/crates/lattice-gpui/src/settings/pages.rs",
+        "src/settings/mcp-host-section.tsx",
+        "gpui/islands/agent/",
         "gpui/crates/lattice-gpui/src/settings/appearance_pane.rs",
         "gpui/crates/lattice-ui/src/components/select.rs",
         "gpui/crates/lattice-ui/src/components/form.rs",

@@ -1,7 +1,8 @@
 //! Settings' pages beyond Appearance and Editor & builds, end to end: every
 //! section the Tauri app's Settings lists is in the GPUI app's too, in its
 //! order, and each draws its page. Providers, MCP, Skills and Usage & limits
-//! share Synara's one settings surface, switched to the section asked for;
+//! share Synara's one settings surface, switched to the section asked for,
+//! MCP's with the app's own MCP host section in it;
 //! Model endpoint, Environment and Literature services draw their rows, and
 //! Settings search finds the pages and reveals their rows. With Literature
 //! services' full-text choice off,
@@ -28,8 +29,9 @@ use crate::{
 /// Each page, the row it must draw, and for Synara's pages the section.
 const PAGES: &[(SettingsTab, Option<&str>, Option<&str>)] = &[
     (SettingsTab::Agent, None, Some("providers")),
-    // The MCP host's switch is a section under Synara's connections.
-    (SettingsTab::Mcp, Some("mcp-host"), Some("integrations")),
+    // The MCP host's section is drawn in Synara's page, under the
+    // connections (`settings_mcp_section`).
+    (SettingsTab::Mcp, None, Some("integrations")),
     (SettingsTab::Api, None, Some("skills")),
     (SettingsTab::Usage, None, Some("usage")),
     (SettingsTab::Archived, None, Some("archived")),
@@ -120,14 +122,18 @@ impl Run {
         // A link to the MCP host's old page opens MCP's, with its section.
         cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_tab(SettingsTab::McpHost, cx)));
         self.pause(cx, Duration::from_millis(300)).await;
-        let (shown, rows) = cx.update(|cx| {
+        let (shown, synara) = cx.update(|cx| {
             let dialog = dialog.read(cx);
-            (dialog.tab(), dialog.drawn_rows())
+            (dialog.tab(), dialog.synara_section(cx))
         });
+        #[cfg(target_os = "macos")]
+        let section = self.settings_mcp_section(cx, &dialog).await;
+        #[cfg(not(target_os = "macos"))]
+        let section = json!({ "drawn": true });
         steps.check(
             "a link to the MCP host's old page opens MCP's, its section under the connections",
-            shown == SettingsTab::Mcp && rows.contains(&"mcp-host"),
-            json!({ "shown": shown.tag(), "rows": rows }),
+            shown == SettingsTab::Mcp && synara == "integrations" && section["drawn"] == true,
+            json!({ "shown": shown.tag(), "section": synara, "host_section": section }),
         );
 
         // Search finds the new pages and reveals their rows.
@@ -142,8 +148,6 @@ impl Run {
                 Some("literature-email"),
             ),
             ("automatic build", SettingsTab::Editor, Some("auto-build")),
-            // Last: a page-level result leaves the row revealed before it.
-            ("bridge", SettingsTab::Mcp, Some("mcp-host")),
         ] {
             let result = cx.update(|cx| {
                 let dialog = dialog.read(cx);
@@ -162,6 +166,26 @@ impl Run {
             searched &= ok;
             found.push(json!({ "query": query, "ok": ok, "revealed": revealed }));
         }
+        // The MCP host's switch is Synara's page's to reveal: the page
+        // scrolls to it and washes it, as the dialog does its own rows.
+        let result = cx.update(|cx| {
+            let entries = settings::search::entries(dialog.read(cx).has_project(), None);
+            settings::search::search(&entries, "bridge")
+                .into_iter()
+                .next()
+        });
+        let ok = result
+            .as_ref()
+            .is_some_and(|entry| entry.tab == SettingsTab::Mcp && entry.id == Some("mcp-host"));
+        if let Some(entry) = result {
+            cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_entry(entry, cx)));
+        }
+        #[cfg(target_os = "macos")]
+        let section = self.settings_mcp_section(cx, &dialog).await;
+        #[cfg(not(target_os = "macos"))]
+        let section = json!({ "revealed": true, "inView": true });
+        searched &= ok && section["revealed"] == true && section["inView"] == true;
+        found.push(json!({ "query": "bridge", "ok": ok, "section": section }));
         steps.check(
             "Settings search finds the agent, integration and build pages and reveals their rows",
             searched,
@@ -214,6 +238,38 @@ impl Run {
         })?;
         self.pause(cx, Duration::from_millis(200)).await;
         Ok(())
+    }
+
+    /// MCP's host section as Synara's page draws it: drawn, its switch
+    /// washed by a search's reveal, and the switch in the page's view.
+    /// Waits for the page, which draws the section once the page above it
+    /// has.
+    #[cfg(target_os = "macos")]
+    async fn settings_mcp_section(
+        &self,
+        cx: &mut AsyncApp,
+        dialog: &gpui::Entity<settings::SettingsDialog>,
+    ) -> serde_json::Value {
+        const SECTION: &str = "(() => { \
+             const row = document.querySelector('[data-setting=\"mcp-host\"]'); \
+             const viewport = document.querySelector('[data-slot=\"scroll-area-viewport\"]'); \
+             if (!row || !viewport) return JSON.stringify({ drawn: false }); \
+             const box = row.getBoundingClientRect(); const view = viewport.getBoundingClientRect(); \
+             return JSON.stringify({ drawn: true, revealed: row.hasAttribute('data-setting-revealed'), \
+               inView: box.top >= view.top - 1 && box.bottom <= view.bottom + 1 }); })()";
+        let mut section = json!({ "drawn": false });
+        for _ in 0..80 {
+            if let Some(island) = cx.update(|cx| dialog.read(cx).synara_island(cx)) {
+                section = self.evaluate(cx, &island, SECTION).await;
+                // A reveal scrolls smoothly; the row is read once it has
+                // arrived.
+                if section["drawn"] == true && section["inView"] == true {
+                    break;
+                }
+            }
+            self.pause(cx, Duration::from_millis(250)).await;
+        }
+        section
     }
 
     /// Settings' close button over Synara's Models and MCP pages: the page

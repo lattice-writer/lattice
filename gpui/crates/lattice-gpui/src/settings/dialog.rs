@@ -265,6 +265,14 @@ impl SettingsDialog {
             }),
         ];
         subscriptions.extend(sliders.subscribe(cx));
+        // What MCP's page asks of the MCP host, from its section under
+        // Synara's connections.
+        subscriptions.push(cx.subscribe(
+            &providers,
+            |this, _, action: &crate::agent::McpHostAction, cx| {
+                super::mcp_host_pane::act(this, *action, cx)
+            },
+        ));
         // An edit from outside (the file, another window) moves the sliders.
         subscriptions.push(cx.observe_global_in::<super::AppSettings>(
             window,
@@ -458,7 +466,14 @@ impl SettingsDialog {
     /// Open a search result: its page, its row brought into view and washed.
     pub fn open_entry(&mut self, entry: Entry, cx: &mut Context<Self>) {
         self.open_tab(entry.tab, cx);
-        if entry.id.is_some() {
+        // A row on Synara's page (MCP's host section) is the page's to
+        // scroll to and wash; the dialog has no row of its own there.
+        if let Some(row) = entry.id
+            && super::providers_pane::section(entry.tab).is_some()
+        {
+            self.providers
+                .update(cx, |surface, cx| surface.reveal_row(row, cx));
+        } else if entry.id.is_some() {
             self.reveal = Some((entry, Instant::now()));
             // Scrolled once the page has drawn and its rows are measured.
             self._reveal_task = Some(cx.spawn(async move |this, cx| {

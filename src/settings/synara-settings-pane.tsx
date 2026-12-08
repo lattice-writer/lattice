@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -92,6 +92,13 @@ export function SynaraSettingsPane(props: {
    * whose page is a window of its own).
    */
   compact?: boolean;
+  /**
+   * The host's own content under the page, in the same scroll (the GPUI app's
+   * MCP host section under MCP's connections). Shown once the page above it
+   * has drawn its section, or could not load, so it never stands where the
+   * page is about to draw and then jumps down.
+   */
+  footer?: ReactNode;
   onRetry: () => void;
 }) {
   const { runtime, section, url, viewportRef } = props;
@@ -369,38 +376,44 @@ export function SynaraSettingsPane(props: {
 
   if (section && !url) {
     return (
-      <div className="synara-settings-state">
-        {runtime.state === "ready"
-          ? <EmptyState fill title={t`No project open`} />
-          : <SynaraLoadingSurface runtime={runtime} onRetry={props.onRetry} />}
-      </div>
+      <>
+        <div className="synara-settings-state">
+          {runtime.state === "ready"
+            ? <EmptyState fill title={t`No project open`} />
+            : <SynaraLoadingSurface runtime={runtime} onRetry={props.onRetry} />}
+        </div>
+        {runtime.state !== "starting" && props.footer}
+      </>
     );
   }
   if (!frame || !visited) return null;
   const synaraSettingsLabel = visited.label;
   return (
-    <div
-      ref={embedRef}
-      className="synara-settings-embed"
-      data-active={Boolean(section)}
-      data-ready={ready}
-      aria-busy={section ? !ready : undefined}
-    >
-      <iframe
-        ref={frameRef}
-        className="synara-settings-frame"
-        src={frame.src}
-        title={t`Synara ${synaraSettingsLabel} settings`}
-        allow="clipboard-read; clipboard-write"
-        sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
-        scrolling="no"
-        onLoad={postLayout}
-      />
-      {section && !ready && (
-        <div className="synara-settings-loading" role="status">
-          <InfinityLoader size={14} /> {t`Loading settings…`}
-        </div>
-      )}
-    </div>
+    <>
+      <div
+        ref={embedRef}
+        className="synara-settings-embed"
+        data-active={Boolean(section)}
+        data-ready={ready}
+        aria-busy={section ? !ready : undefined}
+      >
+        <iframe
+          ref={frameRef}
+          className="synara-settings-frame"
+          src={frame.src}
+          title={t`Synara ${synaraSettingsLabel} settings`}
+          allow="clipboard-read; clipboard-write"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
+          scrolling="no"
+          onLoad={postLayout}
+        />
+        {section && !ready && (
+          <div className="synara-settings-loading" role="status">
+            <InfinityLoader size={14} /> {t`Loading settings…`}
+          </div>
+        )}
+      </div>
+      {ready && props.footer}
+    </>
   );
 }

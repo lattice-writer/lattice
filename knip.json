@@ -17,6 +17,9 @@
   // `readFigure` of the *-figures.mjs file a manifest entry names, by path.
   // Open Slide scripts are staged by prepare-presentation-runtime.mjs and
   // launched by Rust or the nested package's test script, not frontend imports.
+  // The GPUI app's Settings page (gpui/islands/agent/settings.tsx) is the only
+  // importer of src/settings/mcp-host-section.tsx, which sits in src because
+  // the catalogs are extracted from src alone (lingui.config.ts).
   "workspaces": {
     ".": {
       "entry": [
@@ -30,7 +33,8 @@
         "scripts/perf-bench/tab-drag-timing.mjs",
         "scripts/perf-bench/*-figures.mjs",
         "tools/perf-bench/bench-page.ts",
-        "tools/web-demo/demo-page.ts"
+        "tools/web-demo/demo-page.ts",
+        "gpui/islands/agent/settings.tsx"
       ],
       "project": ["src/**", "scripts/**", "tools/**"],
       // src/assets/fonts/reading-aids/reading-aids.css names these packages'

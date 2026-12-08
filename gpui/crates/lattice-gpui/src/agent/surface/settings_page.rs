@@ -1,11 +1,12 @@
 //! Settings' page on the `settings` surface: the Synara section Settings
 //! shows (Providers, MCP, Skills, Usage and Archived share the one page),
-//! Settings' insets for it, and the places on it Settings reveals.
+//! Settings' insets for it, and the places on it Settings reveals. MCP's
+//! page also holds the app's own MCP host section, under the connections.
 
 use gpui::App;
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::SynaraSurface;
+use super::{SurfaceKind, SynaraSurface};
 
 impl SynaraSurface {
     /// Settings' insets, compact while the dialog is in its narrow form, and
@@ -23,6 +24,7 @@ impl SynaraSurface {
             self.settings_compact = compact;
             self.settings_section = next;
             self.post_settings_layout(cx);
+            self.sync_active(cx);
         }
     }
 
@@ -44,5 +46,26 @@ impl SynaraSurface {
     /// Open and reveal a place on Settings › Providers.
     pub fn reveal_setting(&self, target: &str, cx: &mut App) {
         self.post("agent:settings-target", json!({ "target": target }), cx);
+    }
+
+    /// Reveal a row the page draws for the app (the MCP host's switch), as
+    /// Settings search reveals a native row.
+    pub fn reveal_row(&self, row: &str, cx: &mut App) {
+        self.post("agent:settings-reveal", json!({ "row": row }), cx);
+    }
+
+    /// The MCP host as Settings › MCP's section shows it; unchanged, nothing
+    /// is sent.
+    pub fn set_mcp_host(&mut self, state: Value, cx: &mut App) {
+        if state != self.mcp_host {
+            self.mcp_host = state.clone();
+            self.post("agent:mcp-host", state, cx);
+        }
+    }
+
+    /// The page opens without a project: Settings › MCP, whose section of the
+    /// app's own serves whichever project a window opens.
+    pub(super) fn opens_without_project(&self) -> bool {
+        self.kind == SurfaceKind::Settings && self.settings_section.0 == "integrations"
     }
 }

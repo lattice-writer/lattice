@@ -2,9 +2,7 @@
 //! has been drawn (a form's fields, a report read off the main thread), for
 //! as long as Settings stays open.
 
-use gpui::{
-    AnyElement, Context, Entity, IntoElement as _, ParentElement as _, Styled as _, Window,
-};
+use gpui::{AnyElement, Context, Entity, IntoElement as _, Window};
 use lattice_settings::SettingsTab;
 
 use super::{controls::PageWidth, dialog::SettingsDialog};
@@ -116,24 +114,18 @@ pub fn draw(
 ) -> AnyElement {
     match dialog.tab {
         SettingsTab::Editor => super::editor_pane::render(dialog, width, window, cx),
-        SettingsTab::Mcp => {
-            // Synara's connections take what the MCP host's section leaves.
+        SettingsTab::Agent
+        | SettingsTab::Mcp
+        | SettingsTab::Api
+        | SettingsTab::Usage
+        | SettingsTab::Archived => {
             let surface = dialog.providers();
-            let connections =
-                super::providers_pane::render(surface, dialog.tab, width.narrow_dialog, cx);
-            let host = super::mcp_host_pane::section(dialog, width, cx);
-            gpui::div()
-                .flex_1()
-                .min_h_0()
-                .w_full()
-                .flex()
-                .flex_col()
-                .child(connections)
-                .child(host)
-                .into_any_element()
-        }
-        SettingsTab::Agent | SettingsTab::Api | SettingsTab::Usage | SettingsTab::Archived => {
-            let surface = dialog.providers();
+            // MCP's page draws the MCP host's section under Synara's
+            // connections, in the same scroll (`mcp_host_pane.rs`).
+            if dialog.tab == SettingsTab::Mcp {
+                let state = super::mcp_host_pane::state(cx);
+                surface.update(cx, |surface, cx| surface.set_mcp_host(state, cx));
+            }
             super::providers_pane::render(surface, dialog.tab, width.narrow_dialog, cx)
         }
         SettingsTab::ModelEndpoint => super::model_endpoint_pane::render(dialog, width, window, cx),
