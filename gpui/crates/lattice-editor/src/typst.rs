@@ -1,0 +1,186 @@
+//! What a ⌘-click or F12 on a path in a Typst source opens: the file an
+//! `#include` or an `#import` names, and the project file an `#image`
+//! names. The app asks ([`crate::typst`] is only the lookup); the LaTeX
+//! editor's counterpart is `crate::latex::definition`.
+//!
+//! Typst reads a path from the folder of the file that writes it, and from
+//! the project's folder when it starts with `/`. It adds no extension and
+//! searches no path, so a path is looked up as written — but case is
+//! ignored, as the disk on macOS ignores it and the build on Linux does not.
+//! All offsets are bytes.
+
+use std::sync::OnceLock;
+
+use regex::Regex;
+
+use crate::latex::definition::{fold_case, normalize_project_path};
+
+/// The commands whose string names a file: `#include` and `#import` take
+/// their path bare (`#include "chapters/one.typ"`) or in a call
+/// (`#include("chapters/one.typ")`), and `#image` only in a call.
+fn path_pattern() -> &'static Regex {
+    static CELL: OnceLock<Regex> = OnceLock::new();
+    CELL.get_or_init(|| {
+        Regex::new(r#"#(?:include|import|image)\s*\(?\s*"([^"]+)""#).expect("a valid pattern")
+    })
+}
+
+/// The project file the path under `position` names, read from the folder
+/// of `document_path` (a project-relative path); `None` when `position` is
+/// on no path, or the path leaves the project.
+pub fn target_at(
+    text: &str,
+    position: usize,
+    document_path: &str,
+    project_paths: &[String],
+) -> Option<String> {
+    let written = path_pattern().captures_iter(text).find_map(|found| {
+        let content = found.get(1)?;
+        (content.start()..=content.end())
+            .contains(&position)
+            .then(|| content.as_str().to_string())
+    })?;
+    resolve(&written, document_path, project_paths)
+}
+
+/// `path` as a project path, spelled as the project's own file is spelled:
+/// from the writer's folder, or from the project's when it starts with `/`.
+fn resolve(path: &str, document_path: &str, project_paths: &[String]) -> Option<String> {
+    let path = path.trim();
+    // A URL names no file in the project.
+    if path.is_empty() || path.contains("://") {
+        return None;
+    }
+    let joined = match path.strip_prefix('/') {
+        Some(from_project) => from_project.to_string(),
+        None => match document_path.rsplit_once('/') {
+            Some((folder, _)) => format!("{folder}/{path}"),
+            None => path.to_string(),
+        },
+    };
+    let wanted = normalize_project_path(&joined)?;
+    if let Some(known) = project_paths.iter().find(|known| **known == wanted) {
+        return Some(known.clone());
+    }
+    let folded = fold_case(&wanted);
+    // A file the project does not list is still what the writer named: the
+    // open goes on and says it is missing, as the LaTeX lookup does.
+    project_paths
+        .iter()
+        .find(|known| fold_case(known) == folded)
+        .cloned()
+        .or(Some(wanted))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn paths(list: &[&str]) -> Vec<String> {
+        list.iter().map(|path| path.to_string()).collect()
+    }
+
+    /// `target_at` with `position` on the first character of `needle`.
+    fn target(source: &str, needle: &str, document: &str, project: &[&str]) -> Option<String> {
+        let at = source.find(needle).expect("the needle is in the source");
+        target_at(source, at, document, &paths(project))
+    }
+
+    #[test]
+    fn an_include_opens_the_file_it_names() {
+        let source = "#include \"entries/2026-12-07-one.typ\"\n";
+        assert_eq!(
+            target(
+                source,
+                "entries/2026-12-07-one.typ",
+                "journal.typ",
+                &["journal.typ", "entries/2026-12-07-one.typ"]
+            ),
+            Some("entries/2026-12-07-one.typ".into())
+        );
+    }
+
+    #[test]
+    fn a_path_is_read_from_the_folder_of_the_file_that_writes_it() {
+        let source = "#include \"two.typ\"\n";
+        assert_eq!(
+            target(
+                source,
+                "two.typ",
+                "entries/one.typ",
+                &["entries/one.typ", "entries/two.typ"]
+            ),
+            Some("entries/two.typ".into())
+        );
+    }
+
+    #[test]
+    fn a_path_that_starts_with_a_slash_is_read_from_the_project() {
+        let source = "#import \"/lib/template.typ\": *\n";
+        assert_eq!(
+            target(
+                source,
+                "/lib/template.typ",
+                "entries/one.typ",
+                &["lib/template.typ"]
+            ),
+            Some("lib/template.typ".into())
+        );
+    }
+
+    #[test]
+    fn a_called_import_and_an_image_are_paths_too() {
+        let source = "#import(\"lib.typ\")\n#image(\"fig/model.png\")\n";
+        assert_eq!(
+            target(source, "lib.typ", "main.typ", &["lib.typ"]),
+            Some("lib.typ".into())
+        );
+        assert_eq!(
+            target(source, "fig/model.png", "main.typ", &["fig/model.png"]),
+            Some("fig/model.png".into())
+        );
+    }
+
+    #[test]
+    fn a_click_away_from_the_path_opens_nothing() {
+        let source = "#include \"one.typ\"\n";
+        assert_eq!(target(source, "#include", "main.typ", &["one.typ"]), None);
+        assert_eq!(
+            target_at(source, source.len() - 1, "main.typ", &paths(&["one.typ"])),
+            None
+        );
+    }
+
+    #[test]
+    fn a_path_that_climbs_out_of_the_project_opens_nothing() {
+        let source = "#include \"../../etc/passwd\"\n";
+        assert_eq!(target(source, "../../etc/passwd", "a/one.typ", &[]), None);
+    }
+
+    #[test]
+    fn a_path_the_project_lists_under_another_case_opens_that_file() {
+        let source = "#include \"Entries/One.typ\"\n";
+        assert_eq!(
+            target(source, "Entries/One.typ", "main.typ", &["entries/one.typ"]),
+            Some("entries/one.typ".into())
+        );
+    }
+
+    #[test]
+    fn a_path_the_project_does_not_list_is_kept_as_written() {
+        let source = "#include \"missing/one.typ\"\n";
+        assert_eq!(
+            target(source, "missing/one.typ", "main.typ", &["main.typ"]),
+            Some("missing/one.typ".into())
+        );
+    }
+
+    #[test]
+    fn a_url_is_no_path_in_the_project() {
+        let source = "#image(\"https://example.com/fig.png\")\n";
+        assert_eq!(
+            target(source, "https://example.com/fig.png", "main.typ", &[]),
+            None
+        );
+    }
+}
