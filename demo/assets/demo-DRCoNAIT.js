@@ -1,0 +1,1 @@
+import{t as e}from"./app-PmqjM21J.js";await e();
