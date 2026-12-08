@@ -1,11 +1,12 @@
-//! Go to definition in a LaTeX source (F12, and ⌘-click from
-//! `source_pointer.rs`), as the Tauri app's editor has it (`gotoDefinition`
-//! in `latex-editor.ts`): what the caret or the click is on
+//! Go to definition in a source (F12, and ⌘-click from `source_pointer.rs`),
+//! as the Tauri app's editor has it (`gotoDefinition` in `latex-editor.ts`):
+//! in LaTeX, what the caret or the click is on
 //! (`lattice_editor::latex::definition`) opens where it is defined, a
 //! label's `\label` with the open file's unsaved labels among the project's,
 //! a citation key's bibliography entry, an `\input`'s file or a figure.
-//! Anywhere else TexLab is asked, when it is installed, and its answer
-//! opens.
+//! In Typst, the path an `#include`, `#import` or `#image` writes opens
+//! (`lattice_editor::typst`). Anywhere else in LaTeX, TexLab is asked, when
+//! it is installed, and its answer opens.
 
 use std::path::Path;
 
@@ -60,10 +61,23 @@ impl EditorPanel {
     /// LaTeX file or nothing there has one (and TexLab is not installed).
     pub(crate) fn go_to_definition(&mut self, offset: usize, cx: &mut Context<Self>) -> Definition {
         let relative = self.relative().to_string();
+        let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
+        // A Typst file has no labels or citations to look up, but the path an
+        // `#include`, `#import` or `#image` writes names a file, as LaTeX's
+        // `\input` does.
+        if lattice_core::project::is_typst_path(&relative) {
+            let mut paths = Vec::new();
+            project_paths(self.project.read(cx).files(), &mut paths);
+            let Some(path) = lattice_editor::typst::target_at(&text, offset, &relative, &paths)
+            else {
+                return Definition::None;
+            };
+            cx.emit(EditorPanelEvent::OpenFile { path });
+            return Definition::Found;
+        }
         if !lattice_editor::latex::is_tex_source(Path::new(&relative)) {
             return Definition::None;
         }
-        let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
         let project = self.project.read(cx);
         let index = project.index().read(cx);
         let references = merge_references(

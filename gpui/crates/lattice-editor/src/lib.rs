@@ -50,6 +50,7 @@ pub mod remote_cursors;
 pub mod spelling;
 pub mod texlab;
 pub mod text_edit;
+pub mod typst;
 
 pub use adapter::{
     LatticeEditor, LatticeEditorEvent, Painted, PaintedCursor, PaintedGutter, PaintedLine,
