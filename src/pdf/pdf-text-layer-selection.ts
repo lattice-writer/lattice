@@ -37,6 +37,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { isAgentEntryTarget } from "../agent/agent-entry";
 import { watchPointerHold } from "../lib/pointer-hold";
+import { watchBlankPressDrag } from "./pdf-blank-press-drag";
 import { placeEndOfContentForRange } from "./pdf-end-of-content";
 import { addListeners, normalizePdfSelection } from "./pdf-viewer-utils";
 
@@ -388,14 +389,18 @@ function enableGlobalSelectionListener() {
   selectionAbort = new AbortController();
   const { signal } = selectionAbort;
   let pointerDown = false;
+  const beginDrag = () => {
+    pointerDown = true;
+    parked = null;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && isEditableSelectAllTarget(active)) active.blur();
+  };
+  const blankPress = watchBlankPressDrag(signal, () => textLayers.keys(), beginDrag, pageOf);
 
   document.addEventListener("pointerdown", (event) => {
     if (event.button !== 0) return;
     if (isVisualPdfGlyphEvent(event)) {
-      pointerDown = true;
-      parked = null;
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && isEditableSelectAllTarget(active)) active.blur();
+      beginDrag();
       const span = glyphSpanFromTarget(event.target);
       if (span) pageOf(span)?.classList.add("is-selecting-text");
       return;
@@ -407,6 +412,7 @@ function enableGlobalSelectionListener() {
     // remove the context in the very click that goes to use it.
     if (isAgentEntryTarget(event.target)) return;
     clearPdfTextSelection();
+    blankPress.press(event);
   }, { capture: true, signal });
   document.addEventListener("pointerup", () => {
     if (!pointerDown) return;
@@ -428,6 +434,7 @@ function enableGlobalSelectionListener() {
     armPdfCopyField(live);
   }, { signal });
   window.addEventListener("blur", () => {
+    blankPress.cancel();
     pointerDown = false;
   }, { signal });
   document.addEventListener("keydown", (event) => {
