@@ -262,8 +262,13 @@ impl Run {
             if let Some(island) = cx.update(|cx| dialog.read(cx).synara_island(cx)) {
                 section = self.evaluate(cx, &island, SECTION).await;
                 // A reveal scrolls smoothly; the row is read once it has
-                // arrived.
-                if section["drawn"] == true && section["inView"] == true {
+                // arrived and been washed. Without a runtime the section
+                // sits under the page's short loading surface, in view
+                // before the reveal has run.
+                if section["drawn"] == true
+                    && section["revealed"] == true
+                    && section["inView"] == true
+                {
                     break;
                 }
             }

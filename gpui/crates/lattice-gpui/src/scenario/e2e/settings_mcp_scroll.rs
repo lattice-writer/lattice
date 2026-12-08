@@ -142,29 +142,23 @@ impl Run {
             );
             return Ok(());
         };
+        // The page keeps its scroll while Settings is open, and an earlier
+        // module may have left it scrolled (a search's reveal).
+        let layout = self.scroll_mcp_page(cx, &island, 0.).await;
         if shots.is_some() {
             self.composited_shot(cx, "settings-mcp-scroll-top").await?;
         }
 
         let max_scroll = layout["maxScroll"].as_f64().unwrap_or(0.);
-        self.evaluate(
-            cx,
-            &island,
-            &format!(
-                "(() => {{ document.querySelector('[data-slot=\"scroll-area-viewport\"]').scrollTop = {max_scroll}; \
-                 return JSON.stringify(true); }})()"
-            ),
-        )
-        .await;
-        self.pause(cx, Duration::from_millis(400)).await;
-        let scrolled = self.evaluate(cx, &island, LAYOUT).await;
+        let scrolled = self.scroll_mcp_page(cx, &island, max_scroll).await;
         if shots.is_some() {
             self.composited_shot(cx, "settings-mcp-scroll-bottom")
                 .await?;
         }
 
         let top = |layout: &Value, part: &str| layout[part]["top"].as_f64();
-        let moved = scrolled["scrollTop"].as_f64().unwrap_or(0.);
+        let scroll_top = |layout: &Value| layout["scrollTop"].as_f64().unwrap_or(0.);
+        let moved = scroll_top(&scrolled) - scroll_top(&layout);
         let below_above = top(&layout, "section")
             .zip(layout["above"]["bottom"].as_f64())
             .is_some_and(|(section, above)| section >= above - SLACK);
@@ -182,6 +176,26 @@ impl Run {
             }),
         );
         Ok(())
+    }
+
+    /// Scroll MCP's page to `top` and read its layout there.
+    async fn scroll_mcp_page(
+        &self,
+        cx: &mut AsyncApp,
+        island: &gpui::Entity<lattice_webview::Island>,
+        top: f64,
+    ) -> Value {
+        self.evaluate(
+            cx,
+            island,
+            &format!(
+                "(() => {{ document.querySelector('[data-slot=\"scroll-area-viewport\"]').scrollTop = {top}; \
+                 return JSON.stringify(true); }})()"
+            ),
+        )
+        .await;
+        self.pause(cx, Duration::from_millis(400)).await;
+        self.evaluate(cx, island, LAYOUT).await
     }
 }
 
