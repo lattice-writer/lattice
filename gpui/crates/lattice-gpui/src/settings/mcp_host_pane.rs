@@ -17,7 +17,6 @@
 //! files in it, and nothing beyond that.
 
 use gpui::{App, ClipboardItem, Context};
-use lattice_i18n::t;
 use serde_json::{Value, json};
 
 use super::dialog::SettingsDialog;
@@ -67,6 +66,8 @@ fn copy(text: String, cx: &mut App) {
 /// writer agrees.
 #[cfg(unix)]
 fn switch(dialog: &SettingsDialog, on: bool, cx: &mut Context<SettingsDialog>) {
+    use lattice_i18n::t;
+
     // A press the page made from a state it had not yet heard changed.
     if on == super::get(cx).mcp_host {
         return;

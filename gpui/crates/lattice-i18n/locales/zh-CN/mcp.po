@@ -3,18 +3,6 @@ msgid "A program you run in Lattice’s terminal can then read this window’s p
 msgstr "之后你在 Lattice 终端里运行的程序就能读取这个窗口的项目——它的文件、打开的文档、你的选区、编译诊断和编译出的 PDF 页码——并且能在项目里写文本文件、移动光标, 通过 Lattice 的引用工具改参考文献。它接触不到别的项目、图片、幻灯片或 Overleaf。每次调用都会记录。"
 
 #: lattice-gpui/src/settings/mcp_host_pane.rs
-msgid "Lattice tools in the terminal"
-msgstr "终端里的 Lattice 工具"
-
-#: lattice-gpui/src/settings/mcp_host_pane.rs
-msgid "MCP host"
-msgstr "MCP 宿主"
-
-#: lattice-gpui/src/settings/mcp_host_pane.rs
-msgid "Open log"
-msgstr "打开日志"
-
-#: lattice-gpui/src/settings/mcp_host_pane.rs
 msgid "Turn it on"
 msgstr "打开"
 

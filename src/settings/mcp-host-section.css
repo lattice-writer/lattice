@@ -16,7 +16,7 @@
 }
 
 .mcp-host-summary {
-  margin: 2px 0 10px;
+  margin: var(--space-1) 0 var(--space-5);
   color: var(--text-secondary);
   font-size: var(--type-caption-size);
   line-height: var(--type-caption-line-height);
