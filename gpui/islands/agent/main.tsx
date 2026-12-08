@@ -33,9 +33,7 @@
  *                                            as the Tauri backend emits them
  *   agent:pointer                            the pointer is over the app, not the page
  *   agent:notify-action { id, action }       a Synara notification's button, pressed in GPUI
- *   agent:settings-layout { compact, section, label }  Settings' compact insets and the Synara page
- *                                            on screen (providers, integrations, skills, usage), for `settings`
- *   agent:settings-target { target }         a place on Settings › Providers to reveal
+ *   agent:settings-…                         Settings' layout and reveals, for `settings` (`settings.tsx`)
  *   host:outside-pointerdown                 a press in the app (the bridge's)
  *   agent:deck-request { kind, deckPath }    Open Slide's request for the composer
  *   agent:files-changed { paths }            the project watcher's burst (`library.ts`)
@@ -76,7 +74,7 @@ import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ExternalLink, X } from "lucide-react";
 import { mount, activateLocale } from "../shared/boot";
-import { SettingsSurface, type SettingsLayout } from "./settings";
+import { SettingsSurface, useSettingsLayout } from "./settings";
 // Trellis's rules for the hosts its panels lay these surfaces in
 // (`.trellis-agent-host`, `.trellis-tool-host > .trellis-docked-drawer`).
 import "../../../src/trellis/trellis.css";
@@ -528,7 +526,7 @@ function AgentIsland() {
   const [workspace, setWorkspace] = useState<Workspace>(EMPTY_WORKSPACE);
   const [appearance, setAppearance] = useState<Appearance>({ translucency: "subtle", translucent: false, accent: "graphite" });
   const [git, setGit] = useState<GitState>({ view: "changes", turnReview: null, remoteUrl: null });
-  const [settings, setSettings] = useState<SettingsLayout>({ compact: false, section: "providers", label: null, target: null });
+  const settings = useSettingsLayout();
   const [overleaf, setOverleaf] = useState<OverleafState>(NOT_LINKED);
   const [readFolders, setReadFolders] = useState<readonly string[]>([]);
   const [deckRequest, setDeckRequest] = useState<DeckRequest | null>(null);
@@ -571,19 +569,6 @@ function AgentIsland() {
       bridge.on("agent:workspace", (payload) => setWorkspace({ ...EMPTY_WORKSPACE, ...(payload as Partial<Workspace>) })),
       bridge.on("agent:appearance", (payload) => setAppearance(payload as Appearance)),
       bridge.on("agent:git", (payload) => setGit((current) => ({ ...current, ...(payload as Partial<GitState>) }))),
-      bridge.on("agent:settings-layout", (payload) => {
-        const layout = (payload ?? {}) as { compact?: unknown; section?: unknown; label?: unknown };
-        setSettings((current) => ({
-          ...current,
-          compact: Boolean(layout.compact),
-          section: typeof layout.section === "string" ? layout.section : current.section,
-          label: typeof layout.label === "string" ? layout.label : current.label,
-        }));
-      }),
-      bridge.on("agent:settings-target", (payload) => {
-        const target = (payload as { target?: unknown } | null)?.target;
-        if (typeof target === "string") setSettings((current) => ({ ...current, target: { target } }));
-      }),
       bridge.on("agent:locale", (payload) => {
         const locale = (payload as { locale: Locale }).locale;
         void switchLocale(locale).then(() => setOpened((current) => current && { ...current, locale }));

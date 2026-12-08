@@ -7,13 +7,19 @@
  * The page is the dialog's content column: its scroll area here is the one
  * the Tauri dialog's page scrolls in, and the pane sizes the frame and
  * forwards its wheel to it exactly as it does there.
+ *
+ * Host to page, for `settings` (beside `main.tsx`'s protocol):
+ *   agent:settings-layout { compact, section, label }  Settings' compact insets and the Synara page
+ *                                            on screen (providers, integrations, skills, usage)
+ *   agent:settings-target { target }         a place on Settings › Providers to reveal
  */
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { ScrollArea } from "../../../src/components/ui/scroll-area";
 import { SynaraSettingsPane } from "../../../src/settings/synara-settings-pane";
 import { useSynaraRuntime } from "../../../src/agent/use-synara-runtime";
 import { synaraFrameUrl } from "../../../src/agent/synara-runtime";
+import { host } from "../shared/host";
 import type { ThemeAccent, ThemeTint, Translucency } from "../../../src/settings/theme-customization";
 
 export type SettingsLayout = {
@@ -26,6 +32,34 @@ export type SettingsLayout = {
   /** A place on the page to open and reveal; a fresh object per request. */
   target: { target: string } | null;
 };
+
+/**
+ * Settings' layout as the host sends it. Called by the page's root, so it
+ * listens from the page's first message on, whichever surface opens.
+ */
+export function useSettingsLayout(): SettingsLayout {
+  const [settings, setSettings] = useState<SettingsLayout>({ compact: false, section: "providers", label: null, target: null });
+  useEffect(() => {
+    const bridge = host();
+    const stops = [
+      bridge.on("agent:settings-layout", (payload) => {
+        const layout = (payload ?? {}) as { compact?: unknown; section?: unknown; label?: unknown };
+        setSettings((current) => ({
+          ...current,
+          compact: Boolean(layout.compact),
+          section: typeof layout.section === "string" ? layout.section : current.section,
+          label: typeof layout.label === "string" ? layout.label : current.label,
+        }));
+      }),
+      bridge.on("agent:settings-target", (payload) => {
+        const target = (payload as { target?: unknown } | null)?.target;
+        if (typeof target === "string") setSettings((current) => ({ ...current, target: { target } }));
+      }),
+    ];
+    return () => { for (const stop of stops) stop(); };
+  }, []);
+  return settings;
+}
 
 export function SettingsSurface(props: {
   projectRoot: string;
