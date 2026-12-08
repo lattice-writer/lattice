@@ -8,9 +8,9 @@ measurements; re-run the commands rather than quoting them.
 
 ## The current pin
 
-The fork as a whole is **not** small. Measured on 2026-12-02 against upstream
+The fork as a whole is **not** small. Measured on 2026-12-07 against upstream
 main `240c05506` (the 1.7.0 release and its installer-hosting commit), the current integration changes
-**953 files, +98,217 / −8,108 lines** (7,578 of the added lines are the zh-CN catalogs,
+**965 files, +99,550 / −8,183 lines** (7,579 of the added lines are the zh-CN catalogs,
 which upstream no longer ships). It carries embedded-workspace UI, a skills manager,
 source-control and provider-health surfaces, spreadsheet and canvas tool brokers, and their
 contracts. Treat "keep it in the seam" as the goal for new work. Re-measure after each sync:
@@ -19,7 +19,7 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility)), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
+The current pin is `f54e8898`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
 Code review inbox remain available. The embedded **Pull requests** view now uses that inbox,
@@ -495,6 +495,18 @@ The zh-CN catalogs are complete again: 630 new keys across `workspace`, `setting
 - **Empty chat.** At full density the empty Lattice chat says any file can be dropped in, even one from outside the project (en, zh-CN).
 
 **Follow-up pin `d3565c07e` (lattice-writer/lattice#1515).** Fork PR [64](https://github.com/leo1oel/synara/pull/64): a refused Keychain prompt stays refused when the usage page refreshes. Refresh in Settings → Agent → Usage & limits sends `forceRefresh` for every provider, and the server answered it by forgetting every denied or timed-out Keychain read, so one refresh showed each refused prompt again: "Cursor Safe Storage" (the key that unseals Cursor's token, read by `/usr/bin/security`) came back after Deny although nothing about Cursor had changed, and the same held for Claude and Factory. An explicit refresh now forgets only items that were absent, which never prompt, and lets a caller whose granted token was rejected re-read it once (`resetKeychainReadsForExplicitRefresh` in `keychainReads.ts`); a denied or timed-out read stays until the sidecar restarts. The fork's `keychainReads.test.ts` runs every order of up to four later steps (polls, a rewritten credential file, re-reads, explicit refreshes, a day passing) after a refused and after a timed-out first read and requires no second read; `keychainPrompts.test.ts` reads a sealed `state.vscdb` through the real Cursor fetcher with a stand-in `security` and sees one read across polls and two forced refreshes of every provider; `index.test.ts` does the same through `server.listProviderUsage`. The pin is the PR's head commit, which the branch carries once the PR merges with a merge commit. A denial still lasts only as long as the sidecar, so each Lattice launch can ask once more while that provider stays enabled; a per-provider retry on the usage card, and a denial kept across restarts, would be a UI change in the fork.
+
+**Follow-up pin `f54e8898`.** Fork PRs [65](https://github.com/leo1oel/synara/pull/65) and [66](https://github.com/leo1oel/synara/pull/66) on `amp/lattice-v1.6.8-sync`, each landed as one squash commit (`29c16c2a8`, then `f54e88988` on top of it), so the pin is PR 66's squash commit and carries PR 65 beneath it.
+Neither PR's head commit is an ancestor of the pin; their squash commits are.
+
+- **A disabled provider stays off.** A `false` legacy `providers.<kind>.enabled` in Synara's settings is moved onto the built-in instance as `providerInstances.<kind>.enabled: false` when the settings load, before the all-providers-enabled override runs, and an explicit instance value wins over the legacy flag.
+  Such a provider gets no usage poll and no Keychain read on any launch, Cursor's "Cursor Safe Storage" included.
+  A settings file that still holds a stale `false` now switches that provider off, which is the intended change and the one to expect when a user reports a missing provider.
+  `providerUsage/cursorDisabledKeychain.test.ts` runs the real loader across two launches and two polls with a faked `security`, plus a forced refresh each, and requires 0 reads for either disabled flag and 1 then 2 reads for the control.
+  The standalone Synara panel's disabled-providers write still strips `providers.enabled`, so that panel cannot change the flag; Lattice never shows that panel.
+- **A provider hidden from the picker stops too.** Hiding a provider with "Show X in the provider picker" stops its usage polling and its Keychain read.
+  `ServerListProviderUsageInput` gains `excludeProviders`, and the web app sends the hidden set and drops hidden usage from its cache, so hidden providers leave every usage view.
+  The server test reads 0 Cursor items with the provider hidden and 1 in the control, and a bounded check covers every subset of the ten provider kinds.
 
 ## Synara 1.6.8 compatibility
 
