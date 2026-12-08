@@ -1,14 +1,15 @@
 //! The typing guard (LEO-6, \`script/typing-guard\`): typing into a long
-//! \`.tex\` document costs few frames and little CPU, in its source editor and
+//! \`.tex\` document costs few frames and few instructions, in its source editor and
 //! in its Visual view. Native keys go one every 110 ms at a line of prose of
 //! a 240 KB document written into the project (the size of the Ethereum
 //! Yellow Paper that LEO-6 measured), and each view's frames per key and this
-//! process's CPU are held to limits a third above (frames) and about twice
-//! (CPU) the most main cost on the Mac mini. A Visual page asking TexLab on every letter again drew 1.8
-//! frames a key (lattice#1347), which its limit catches.
+//! process's instructions per key are held to limits a third above (frames)
+//! and about twice (instructions) the most main cost on the Mac mini. A
+//! Visual page asking TexLab on every letter again drew 1.8 frames a key (lattice#1347), which its limit catches.
 //!
 //! The frames are GPUI's own count (\`Window::layout_stats\`, test support,
-//! hence the offscreen-shots build), the CPU \`getrusage\` of this process,
+//! hence the offscreen-shots build), the instructions this process retired
+//! (\`proc_pid_rusage\`; its CPU share is in the result, but only as a note),
 //! so TexLab and WebKit's processes are not in it. Each phase's epoch-ms
 //! window is in the result for an outside sampler that wants them
 //! (\`LATTICE_TYPING_SECS\` lengthens the phases for such a run). Typing
@@ -35,12 +36,17 @@ const KEY_INTERVAL: Duration = Duration::from_millis(110);
 const SETTLE: Duration = Duration::from_secs(20);
 /// The document typed into, written into the project's folder.
 const FILE: &str = "typing-guard.tex";
-/// Frames a key may draw, and this process's share of a core while typing,
-/// per view. Main on the Mac mini, three runs: source 2.2-2.3 frames a key at
-/// 4.2-6.5%, Visual 1.21-1.23 at 4.0-5.5%.
+/// Frames a key may draw, and the instructions this process retires per key,
+/// per view. Main on the Mac mini, five runs: source 2.0-2.4 frames and
+/// 61.5-62.4 million instructions a key, Visual 1.0-1.5 frames and 41.8-44.0
+/// million; the frames limit is a third above the Visual run that drew most,
+/// the instructions limit twice the dearest main. CPU time is not the limit:
+/// the same typing took 5-19% of a core on that Mac as other work came and
+/// went, which failed the nightly every night at a limit of 10%.
 const SOURCE_FRAMES_PER_KEY: f64 = 3.0;
 const VISUAL_FRAMES_PER_KEY: f64 = 1.6;
-const CPU_PERCENT: f64 = 10.;
+const SOURCE_MINSTRUCTIONS_PER_KEY: f64 = 125.;
+const VISUAL_MINSTRUCTIONS_PER_KEY: f64 = 90.;
 /// Below this the window is not drawing the keys at all (covered, or on a
 /// display that sleeps), which would pass the limits while measuring nothing.
 const DRAWING_FRAMES_PER_KEY: f64 = 0.5;
@@ -62,6 +68,25 @@ fn cpu_seconds() -> f64 {
     };
     let seconds = |t: libc::timeval| t.tv_sec as f64 + t.tv_usec as f64 / 1e6;
     seconds(usage.ru_utime) + seconds(usage.ru_stime)
+}
+
+/// Instructions this process has retired, user and system. Unlike CPU time it
+/// does not stretch when the Mac is busy with other work (a loaded scheduler
+/// runs threads on slower cores and clocks), which is what the nightly's
+/// machine is much of the time.
+fn instructions_retired() -> Result<u64> {
+    let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v4>::zeroed();
+    // SAFETY: proc_pid_rusage fills in the RUSAGE_INFO_V4 struct it is given.
+    let status = unsafe {
+        libc::proc_pid_rusage(
+            std::process::id() as libc::c_int,
+            libc::RUSAGE_INFO_V4,
+            usage.as_mut_ptr().cast(),
+        )
+    };
+    anyhow::ensure!(status == 0, "proc_pid_rusage failed: {status}");
+    // SAFETY: the call above succeeded.
+    Ok(unsafe { usage.assume_init() }.ri_instructions)
 }
 
 /// A paper of about 240 KB: 300 sections of prose with inline and display
@@ -151,6 +176,7 @@ impl Run {
         let footprint_before = footprint()["footprint"].clone();
         self.with_window(cx, |_, window, _| window.reset_layout_stats())?;
         let cpu_before = cpu_seconds();
+        let instructions_before = instructions_retired()?;
         let start = epoch_ms();
         let began = Instant::now();
         let phrase: Vec<char> = PHRASE.chars().collect();
@@ -161,6 +187,7 @@ impl Run {
             sleep(cx, KEY_INTERVAL).await;
         }
         let cpu = 100. * (cpu_seconds() - cpu_before) / began.elapsed().as_secs_f64();
+        let instructions = instructions_retired()?.saturating_sub(instructions_before);
         let end = epoch_ms();
         let frames = self.with_window(cx, |_, window, _| window.layout_stats().frames)?;
         sleep(cx, Duration::from_secs(2)).await;
@@ -172,6 +199,7 @@ impl Run {
             "inserted": inserted,
             "frames_per_key": frames as f64 / keys.max(1) as f64,
             "cpu_percent": cpu,
+            "minstructions_per_key": instructions as f64 / 1e6 / keys.max(1) as f64,
             "footprint_before": footprint_before,
             "footprint_after": footprint()["footprint"].clone(),
         }))
@@ -241,9 +269,17 @@ impl Run {
         let editor = self.open(cx, &root.join(FILE), Some(1))?;
         sleep(cx, SETTLE).await;
         let mut checks = Vec::new();
-        for (view, limit) in [
-            ("source", SOURCE_FRAMES_PER_KEY),
-            ("Visual", VISUAL_FRAMES_PER_KEY),
+        for (view, limit, instructions_limit) in [
+            (
+                "source",
+                SOURCE_FRAMES_PER_KEY,
+                SOURCE_MINSTRUCTIONS_PER_KEY,
+            ),
+            (
+                "Visual",
+                VISUAL_FRAMES_PER_KEY,
+                VISUAL_MINSTRUCTIONS_PER_KEY,
+            ),
         ] {
             let phase = {
                 let _front = self.foreground(cx, "typing").await?;
@@ -270,9 +306,9 @@ impl Run {
             }));
             // Keys that never landed cost nothing, which says nothing.
             checks.push(json!({
-                "name": format!("typing in the {view} view of a long document costs the app at most {CPU_PERCENT}% of a core"),
-                "passed": typed && phase["cpu_percent"].as_f64().is_some_and(|cpu| cpu <= CPU_PERCENT),
-                "detail": { "cpu_percent": phase["cpu_percent"], "typed": typed },
+                "name": format!("typing in the {view} view of a long document costs the app at most {instructions_limit} million instructions a key"),
+                "passed": typed && phase["minstructions_per_key"].as_f64().is_some_and(|cost| cost <= instructions_limit),
+                "detail": { "minstructions_per_key": phase["minstructions_per_key"], "cpu_percent": phase["cpu_percent"], "typed": typed },
             }));
         }
         cx.update(|cx| choose_latex_view(LatexView::Source, cx));

@@ -525,12 +525,18 @@ impl Run {
             (Some(before), Some(after)) => (after - before).abs() > 1.,
             _ => false,
         };
+        // A writer keeps the pointer over the strip after a drag, so read the
+        // thumb there: where the drag ended may lie off the list's area, and
+        // the bar hides within 280 ms of the pointer leaving it, taking the
+        // thumb with it.
+        native::send_mouse(native, native::Mouse::Moved, list.center())?;
         self.frame_after_input(cx).await?;
-        let followed = cx
-            .update(|cx| self.shell.read(cx).tab_bar_thumb(panel))
-            .is_some_and(|drawn| {
-                (f32::from(drawn.thumb.left()) - f32::from(thumb.thumb.left())).abs() > 1.
-            });
+        self.pause(cx, Duration::from_millis(200)).await;
+        self.frame_after_input(cx).await?;
+        let thumb_after = cx.update(|cx| self.shell.read(cx).tab_bar_thumb(panel));
+        let followed = thumb_after.is_some_and(|drawn| {
+            (f32::from(drawn.thumb.left()) - f32::from(thumb.thumb.left())).abs() > 1.
+        });
         Ok(json!({
             "shown": true,
             "list": [f32::from(list.left()), f32::from(list.right())],
@@ -539,6 +545,7 @@ impl Run {
             "scroll_after": after,
             "moved": moved,
             "followed": followed,
+            "thumb_after": thumb_after.map(|drawn| [f32::from(drawn.thumb.left()), f32::from(drawn.thumb.right())]),
             "drag": drag,
         }))
     }
