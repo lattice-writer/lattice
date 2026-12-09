@@ -39,7 +39,7 @@ The Agent reads a file outside the project that you name in the conversation or 
 
 ## Threads
 
-Threads are kept per project; the clock next to the thread name lists earlier ones. **Settings › Agent › Archived threads** lists archived threads, such as ones archived after a while unused, and can restore one to the history or delete it for good.
+Threads are kept per project; the clock next to the thread name lists earlier ones. To rename a thread, click the pencil on its row there, type a new name and save; the thread you click isn't opened. **Settings › Agent › Archived threads** lists archived threads, such as ones archived after a while unused, and can restore one to the history or delete it for good.
 
 Threads you had in the classic version show up as well. Each time the Agent starts, it adds the classic version's threads it doesn't have yet and says how many in a short notice. When you continue one, the Agent's first reply gets a condensed recap of it: the last few messages in more detail, older ones shortened, and the oldest left out of a long thread. It doesn't get the classic version's tool calls, checkpoints or session.
 
