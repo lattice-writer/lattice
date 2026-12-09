@@ -176,11 +176,15 @@ pub fn let_definition<'a>(
 }
 
 /// The colour literals in `text` written with a hex string
-/// (`rgb("#FF8800")`), as the byte offset of `rgb` and the colour: the
-/// swatch a source shows before each one.
+/// (`rgb("#FF8800")`, or without the `#`, which Typst reads the same), as
+/// the byte offset of `rgb` and the colour: the swatch a source shows before
+/// each one. Every edit of a Typst source asks again.
 pub fn colour_swatches(text: &str) -> Vec<(usize, gpui::Hsla)> {
-    let pattern = Regex::new(r##"rgb\s*\(\s*"#([0-9a-fA-F]{3,8})""##).expect("a valid pattern");
-    pattern
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    PATTERN
+        .get_or_init(|| {
+            Regex::new(r##"rgb\s*\(\s*"#?([0-9a-fA-F]{3,8})""##).expect("a valid pattern")
+        })
         .captures_iter(text)
         .filter_map(|found| {
             let hex = found.get(1)?;
@@ -372,6 +376,18 @@ mod tests {
         assert_eq!(swatches.len(), 2);
         assert_eq!(swatches[0].0, source.find("rgb").unwrap());
         assert_eq!(swatches[1].0, source.rfind("rgb").unwrap());
+    }
+
+    #[test]
+    fn a_hex_colour_without_its_hash_gives_a_swatch() {
+        // Typst's `rgb` takes the hex string "optionally with a leading hash".
+        let source = "#let accent = rgb(\"d4572a\")\n";
+        let swatches = colour_swatches(source);
+        assert_eq!(swatches.len(), 1);
+        assert_eq!(swatches[0].0, source.find("rgb").unwrap());
+        let gpui::Rgba { r, g, b, a } = swatches[0].1.to_rgb();
+        let channels = [r, g, b, a].map(|channel| (channel * 255.).round() as u8);
+        assert_eq!(channels, [0xd4, 0x57, 0x2a, 0xff]);
     }
 
     #[test]
