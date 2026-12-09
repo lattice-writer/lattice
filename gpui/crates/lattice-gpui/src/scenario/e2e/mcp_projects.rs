@@ -27,9 +27,11 @@ use std::{
 
 use anyhow::{Context as _, Result};
 use gpui::{AppContext as _, AsyncApp, Focusable as _};
+use lattice_i18n::t;
+use lattice_ui::components::{menu_snapshot, record_menus};
 use serde_json::{Value, json};
 
-use super::Steps;
+use super::{Steps, drops::PointerStep};
 use crate::{
     mcp::session,
     native,
@@ -400,9 +402,11 @@ impl Run {
             last["project"] == "mcp-third-project",
             json!({ "answer": last }),
         );
-        // Every window of a run counts as active (`GPUI_LAB_ASSUME_KEY`), so
-        // activating one changes nothing the host could follow; this is the
-        // call the window's activation observer makes.
+        // Every window of a run counts as active (`GPUI_LAB_ASSUME_KEY`), and
+        // a run without it cannot make a window key here (the app never
+        // becomes active under the harness), so bringing a window to the
+        // front changes nothing the host could follow. This is the call the
+        // window's activation observer makes.
         let entity = self.shell.entity_id();
         cx.update(|cx| mcp_host::window_used(entity, cx));
         let (_, now) = self.mcp_tool(cx, &agent, "read_document", json!({})).await;
@@ -433,14 +437,34 @@ impl Run {
         let names: Vec<String> =
             cx.update(|cx| mcp_host::clients(cx).iter().map(|client| client.label()).collect());
         self.mcp_shot(cx, "mcp-clients").await;
-        let id = cx.update(|cx| {
-            mcp_host::clients(cx)
-                .into_iter()
-                .find(|client| client.name == "e2e-other")
-                .map(|client| client.id)
+        cx.update(record_menus);
+        // Press the plug button, then Disconnect on the row naming e2e-other.
+        let button = cx.update(|_| {
+            lattice_ui::parity::regions()
+                .get("titlebar/mcp-clients")
+                .and_then(|region| region.bounds)
         });
-        if let Some(id) = id {
-            cx.update(|cx| mcp_host::disconnect(id, cx));
+        let wanted = t!("Disconnect {name}", name = "e2e-other").to_string();
+        let mut row = None;
+        if let Some(button) = button {
+            self.pointer(cx, PointerStep::Move, button.center()).await?;
+            self.pointer(cx, PointerStep::Down, button.center()).await?;
+            self.pointer(cx, PointerStep::Up, button.center()).await?;
+            self.pause(cx, Duration::from_millis(500)).await;
+            row = cx.update(|cx| {
+                menu_snapshot(&wanted, cx).and_then(|menu| {
+                    menu.rows
+                        .into_iter()
+                        .find(|(_, label, _)| *label == wanted)
+                        .map(|(_, _, bounds)| bounds.center())
+                })
+            });
+            self.mcp_shot(cx, "mcp-clients-menu").await;
+            if let Some(row) = row {
+                self.pointer(cx, PointerStep::Move, row).await?;
+                self.pointer(cx, PointerStep::Down, row).await?;
+                self.pointer(cx, PointerStep::Up, row).await?;
+            }
         }
         self.pause(cx, Duration::from_millis(500)).await;
         let (cut, _) = self.mcp_tool(cx, &other, "list_open", json!({})).await;
@@ -454,7 +478,7 @@ impl Run {
                 && cut
                 && !refused
                 && after == ["e2e-agent"],
-            json!({ "before": names, "after": after }),
+            json!({ "before": names, "after": after, "button": button.is_some(), "row": row.is_some() }),
         );
 
         // An agent with a shell and no MCP: the bridge's `tools` and `call`.
