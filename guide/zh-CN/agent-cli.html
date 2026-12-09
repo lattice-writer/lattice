@@ -72,31 +72,36 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li><p>打开 <strong>设置 › AI 助手 › MCP</strong>, 在连接列表下面的 <strong>终端里的 Lattice 工具</strong> 一节里打开 <strong>MCP 宿主</strong> 开关。Lattice 会先告诉你客户端能做什么; 每次调用都会写进日志, 同一节可以打开日志。</p>
 </li>
 <li><p>复制页面上的 <strong>配置命令</strong>, 在终端里运行:</p>
-<pre><code>claude mcp add lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot; &quot;/Users/you/Library/Application Support/app.leo1oel.lattice/mcp/6f0c…e9.sock&quot;
+<pre><code>claude mcp add lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot;
 </code></pre>
-<p>命令里有两个东西: 一个是桥接程序, 就在 Lattice 自己的程序旁边, 只负责转发消息; 另一个是本次运行的套接字。路径和套接字名里的令牌都是 Lattice 自己起的, 页面会填好, 直接复制即可。</p>
+<p>命令里只有一个东西: 桥接程序, 就在 Lattice 自己的程序旁边, 只负责转发消息。它通过宿主写在 Lattice 支持目录里的会话文件(权限 <code>0600</code>)找到正在运行的 Lattice, 所以只需注册一次: Lattice 退出再启动后, 桥接程序会自动连上新的会话。</p>
 </li>
 <li><p>在 Lattice 的终端里(<code>⌃`</code>)启动 <code>claude</code>, 让它读一个文件, 或者输入 <code>/mcp</code> 看 <code>lattice</code> 是否已连接。工具会显示为 <code>mcp__lattice__read_file</code> 等。</p>
 </li>
 </ol>
-<p>其他 MCP 客户端用的是同样的两个参数——先桥接程序, 再是套接字——在它注册服务器的地方填入即可。Lattice 退出后套接字随之消失: 那次运行结束了, 用旧路径注册的客户端要改成新的路径, <strong>设置 › AI 助手 › MCP</strong> 的 <strong>终端里的 Lattice 工具</strong> 一节会再显示一次。</p>
+<p>其他 MCP 客户端在注册服务器的地方把桥接程序作为命令填入, 不带参数。只有终端、没有 MCP 的程序可以运行 <code>lattice-mcp-bridge tools</code> 列出工具, 用 <code>lattice-mcp-bridge call &lt;工具&gt; &#39;{&quot;path&quot;: &quot;main.tex&quot;}&#39;</code> 运行一个; 答复会打印出来, 调用被拒绝时退出状态为 1。</p>
+<h2 id="多个项目">多个项目</h2>
+<p>每个窗口、每个窗口里的每个项目标签页都能访问。<code>list_open</code> 列出窗口、它们的项目标签页、哪个窗口和标签页在最前面、每个项目的文件夹, 以及其中打开的各类文档。其他工具都可以带一个可选的 <code>project</code>(文件夹或项目名); 不带时, 调用会去你最近使用的窗口和那里最前面的项目。没有打开的项目会被拒绝, 答复里会列出已打开的项目。</p>
+<p>后台标签页里的项目只有名字和文件夹: 它的文件、批注和引用可以读写, 但没有光标和选区可读, 因为它没有显示在屏幕上。<code>read_selection</code> 和 <code>read_document</code> 会如实说明, 而不是猜。</p>
 <h2 id="它能做什么">它能做什么</h2>
 <p>读取:</p>
 <ul>
-<li><code>read_file</code>——打开项目里的文本文件。</li>
+<li><code>list_open</code>——窗口、项目标签页和打开的文档, 以及哪些在最前面。</li>
+<li><code>read_file</code>——项目里的文本文件。</li>
 <li><code>read_document</code>——最前面的文档, 它的路径、全文和光标位置。</li>
-<li><code>read_selection</code>——你选中的内容和所在行。</li>
+<li><code>read_selection</code>——你选中的内容: 编辑器或 PDF 里的文字、表格里选中的单元格及其值、参考文献表单里选中的条目, 以及所在行。</li>
+<li><code>list_annotations</code>——项目的批注, 含内容、状态和回复, 可按状态或文件筛选。</li>
 <li><code>compile_status</code>——上一次编译的结果, 以及每个问题的文件、行号、级别和说明。</li>
 <li><code>pdf_position</code>——屏幕上编译出的 PDF 的页码和总页数。</li>
 <li><code>search_literature</code>、<code>cite</code>、<code>upgrade_bibliography</code>——和 AI 助手面板里同样的文献检索与参考文献改动: 引用由 Lattice 解析和核实, <code>upgrade_bibliography</code> 把预印本换成正式发表记录。</li>
 </ul>
 <p>写入:</p>
 <ul>
-<li><code>write_file</code>——在打开的项目里写文本文件, 新建或覆盖。</li>
-<li><code>reveal_line</code>——把光标放到打开文档的某一行并滚动到可见处, 让你看到命令行工具在说什么。</li>
+<li><code>write_file</code>——在项目里写文本文件, 新建或覆盖。</li>
+<li><code>reveal</code>——在屏幕上打开项目的某个文件并跳到某一行, 让你看到命令行工具在说什么。后台标签页里的项目会被拒绝: 没有窗口显示它。</li>
 </ul>
-<p>其他都碰不到。项目外的路径会被拒绝, 想用 <code>..</code> 离开项目也一样。参考文献的 <code>.bib</code> 文件不可写: 条目只能通过 <code>cite</code> 和 <code>upgrade_bibliography</code> 加入, 这两个会解析并核实。图片、幻灯片、白板和 Overleaf 都没有工具, 也打不开别的项目。</p>
-<p>同一时间只服务一个客户端: 一个命令行工具连着时, 第二个连接会被拒绝并说明原因, 这样另一个终端里误开的 <code>claude</code> 不会抢走你正在用的那个。</p>
+<p>其他都碰不到。项目外的路径会被拒绝, 想用 <code>..</code> 离开项目也一样。参考文献的 <code>.bib</code> 文件不可写: 条目只能通过 <code>cite</code> 和 <code>upgrade_bibliography</code> 加入, 这两个会解析并核实。图片、幻灯片、白板和 Overleaf 都没有工具, 也打不开尚未打开的项目。写入不需要确认, 也不会离开项目、改动 <code>.bib</code> 文件或进入 <code>.research</code>。</p>
+<p>可以同时连接多个程序, 最多 16 个。标题栏里的插头按钮按各自报上的名字列出它们, 每个都有 <strong>断开</strong>; 断开的程序要重新启动才会再连上。日志里会记下每次调用是哪个程序发起的。</p>
 <h2 id="日志">日志</h2>
 <p>每次调用都会写进 Lattice 的日志(<strong>设置 › 日志</strong>, 或 <strong>设置 › AI 助手 › MCP</strong> 里 MCP 宿主一节的 <strong>打开日志</strong>), 一行一条, 记工具名、它碰到的路径, 以及是否被拒绝。日志不保存文件内容。</p>
 <h2 id="与-ai-助手的工具差在哪里">与 AI 助手的工具差在哪里</h2>

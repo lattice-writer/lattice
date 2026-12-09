@@ -72,31 +72,36 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li><p>Open <strong>Settings › Agent › MCP</strong>, and under the connections, in <strong>Lattice tools in the terminal</strong>, turn <strong>MCP host</strong> on. Lattice tells you what a client may do before it does; every call is written to its log, which the same section opens.</p>
 </li>
 <li><p>Copy the <strong>Setup command</strong> the page shows and run it in Terminal:</p>
-<pre><code>claude mcp add lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot; &quot;/Users/you/Library/Application Support/app.leo1oel.lattice/mcp/6f0c…e9.sock&quot;
+<pre><code>claude mcp add lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot;
 </code></pre>
-<p>The command names two things: the bridge, a small program that lives beside Lattice&#39;s own and only carries messages, and this session&#39;s socket. The path and the token in the socket&#39;s name are Lattice&#39;s own; the page fills both in, so copy it rather than typing it.</p>
+<p>The command names one thing: the bridge, a small program that lives beside Lattice&#39;s own and only carries messages. It finds the running Lattice through a session file the host keeps in Lattice&#39;s support folder (mode <code>0600</code>), so you register it once: when Lattice quits and starts again, the bridge connects to the new session by itself.</p>
 </li>
 <li><p>Start <code>claude</code> in Lattice&#39;s terminal (<code>⌃\``) and ask it to read a file, or run </code>/mcp<code>to see</code>lattice<code>connected. The tools appear as</code>mcp__lattice__read_file` and so on.</p>
 </li>
 </ol>
-<p>Another MCP client takes the same two arguments — the bridge, then the socket — wherever it registers servers. The socket changes when Lattice quits: the session ends, and a client registered with a path from an earlier session has to be pointed at the new one, which <strong>Settings › Agent › MCP</strong> shows again under <strong>Lattice tools in the terminal</strong>.</p>
+<p>Another MCP client takes the bridge as its command, with no arguments, wherever it registers servers. A program with a shell and no MCP can run <code>lattice-mcp-bridge tools</code> to list the tools and <code>lattice-mcp-bridge call &lt;tool&gt; &#39;{&quot;path&quot;: &quot;main.tex&quot;}&#39;</code> to run one; the answer is printed, and the exit status is 1 when Lattice refused the call.</p>
+<h2 id="several-projects">Several projects</h2>
+<p>Every window, and every project tab in a window, can be reached. <code>list_open</code> lists the windows, their project tabs, which window and tab is in front, each project&#39;s folder and the documents open in it, of every kind. Every other tool takes an optional <code>project</code> (a folder, or the project&#39;s name); without it, a call goes to the window you used last and the project in front there. A project that is not open is refused, and the answer names the ones that are.</p>
+<p>A project in a background tab is a name and a folder: its files, annotations and citations can be read and written, but there is no caret or selection to read, because nothing of it is on screen. <code>read_selection</code> and <code>read_document</code> say so rather than guess.</p>
 <h2 id="what-it-can-do">What it can do</h2>
 <p>Reading:</p>
 <ul>
-<li><code>read_file</code> — a text file of the open project.</li>
+<li><code>list_open</code> — the windows, project tabs and open documents, and which are in front.</li>
+<li><code>read_file</code> — a text file of a project.</li>
 <li><code>read_document</code> — the document in front, its path, its text and the caret.</li>
-<li><code>read_selection</code> — what you have selected, and the lines it spans.</li>
+<li><code>read_selection</code> — what you have selected: text in the editor or the PDF, the cells selected in a sheet with their values, the entry selected in a bibliography&#39;s form, and the lines it spans.</li>
+<li><code>list_annotations</code> — the annotations of a project, with their notes, status and replies, filtered by status or file.</li>
 <li><code>compile_status</code> — how the last build ended, with each problem&#39;s file, line, severity and message.</li>
 <li><code>pdf_position</code> — the page of the compiled PDF on screen and how many pages it has.</li>
 <li><code>search_literature</code>, <code>cite</code>, <code>upgrade_bibliography</code> — the same literature lookup and bibliography changes the Agent&#39;s panel has: a citation is resolved and verified by Lattice, and <code>upgrade_bibliography</code> replaces preprints with their published records.</li>
 </ul>
 <p>Writing:</p>
 <ul>
-<li><code>write_file</code> — a text file in the open project, from scratch or over what is there.</li>
-<li><code>reveal_line</code> — puts the caret on a line of the open document and scrolls it into view, so you see what the CLI is talking about.</li>
+<li><code>write_file</code> — a text file in a project, from scratch or over what is there.</li>
+<li><code>reveal</code> — opens a file of a project on screen at a line, so you see what the CLI is talking about. A project in a background tab is refused: it has no window showing it.</li>
 </ul>
-<p>Nothing else is reachable. A path outside the project is refused, and so is a <code>..</code> that would leave it. The bibliography&#39;s <code>.bib</code> file is not writable: entries go in through <code>cite</code> and <code>upgrade_bibliography</code>, which parse and verify them. There is no tool for a figure, a slide, the board or Overleaf, and no way to open another project.</p>
-<p>One client at a time: while a CLI is connected, a second connection is refused with a message saying so, so a stray <code>claude</code> in another terminal cannot take over the one you are using.</p>
+<p>Nothing else is reachable. A path outside the project is refused, and so is a <code>..</code> that would leave it. The bibliography&#39;s <code>.bib</code> file is not writable: entries go in through <code>cite</code> and <code>upgrade_bibliography</code>, which parse and verify them. There is no tool for a figure, a slide, the board or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project, touches a <code>.bib</code> file or reaches <code>.research</code>.</p>
+<p>Several programs can be connected at once, up to 16. Each is listed by the name it gave Lattice in a plug button in the title bar, with a <strong>Disconnect</strong> for each; a program you disconnect stays disconnected until it is started again. The log names the program that made each call.</p>
 <h2 id="what-is-logged">What is logged</h2>
 <p>Every call goes into Lattice&#39;s log (<strong>Settings › Logs</strong>, or <strong>Open log</strong> in the MCP host&#39;s section of <strong>Settings › Agent › MCP</strong>) as a line with the tool&#39;s name and the path it touched, and whether it was refused. The log holds no file contents.</p>
 <h2 id="where-lattice39s-own-tools-differ-from-the-agent39s">Where Lattice&#39;s own tools differ from the Agent&#39;s</h2>
