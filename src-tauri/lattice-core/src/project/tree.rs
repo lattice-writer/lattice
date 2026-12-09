@@ -295,11 +295,6 @@ fn classify_tree_file(path: &Path, metadata: &fs::Metadata) -> Result<ContentKin
     Ok(kind)
 }
 
-/// Cached literature under `.research/papers/`.
-pub(super) fn is_paper_library_path(relative: &str) -> bool {
-    relative == ".research/papers" || relative.starts_with(".research/papers/")
-}
-
 /// Why sync and search never see a path; `None` means it is project content.
 fn exclusion_reason(relative: &Path, name: &str, path: &Path) -> Option<&'static str> {
     let normalized = relative.to_string_lossy().replace('\\', "/");
@@ -343,7 +338,9 @@ fn exclusion_reason(relative: &Path, name: &str, path: &Path) -> Option<&'static
 /// [`exclusion_reason`] plus what the Project pane hides from people: dotted
 /// paths and agent configuration.
 fn project_tree_exclusion_reason(relative: &Path, name: &str, path: &Path) -> Option<&'static str> {
-    exclusion_reason(relative, name, path).or_else(|| {
+    let generated =
+        exclusion_reason(relative, name, path).filter(|_| !matches!(name, "build" | "dist"));
+    generated.or_else(|| {
         let normalized = relative.to_string_lossy().replace('\\', "/");
         (normalized.split('/').any(|segment| segment.starts_with('.')) || name == "opencode.json")
             .then_some("hidden-project-config")

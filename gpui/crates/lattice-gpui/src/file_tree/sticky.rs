@@ -3,7 +3,8 @@
 //! at the top, one under another down the open folders, each at its depth
 //! times the row height. As the folder's last row leaves, its pinned row is
 //! pushed up with it and slides under the one above. Pinned rows are drawn
-//! on the tree's ground, with no rule or shadow, their chevron open.
+//! on the tree's ground with their chevron open, and a one-pixel rule under
+//! the lowest of them shows the tree continues above (the rows they cover).
 //!
 //! A click on a pinned row selects that folder, closes it, and scrolls it to
 //! just under its own pinned folders. A wheel over them scrolls the tree.
@@ -120,6 +121,7 @@ impl FileTreePanel {
         let bottom = pinned.iter().map(|pin| pin.top + ROW).fold(0., f32::max);
         let palette = cx.palette().clone();
         let ground = palette.side_panel;
+        let rule = palette.line;
         let selected = self.selected_paths(cx);
         let state = self.state.read(cx);
         let rows: Vec<AnyElement> = pinned
@@ -176,6 +178,15 @@ impl FileTreePanel {
                     .left_0()
                     .right_0()
                     .children(rows)
+                    .child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .top(px(bottom - 1.))
+                            .h(px(1.))
+                            .bg(rule),
+                    )
                     .into_any_element(),
             ),
             bottom,

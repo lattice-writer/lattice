@@ -5,10 +5,10 @@
 use super::assets::asset_mime_type;
 use super::history::apply_transaction;
 use super::paths::{
-    available_path, display_name, extension, file_name, relative_to, safe_path, source_kind,
-    validate_entry_name, validate_user_entry,
+    available_path, display_name, extension, file_name, is_paper_library_path, relative_to,
+    safe_path, source_kind, validate_entry_name, validate_user_entry,
 };
-use super::tree::{classify_regular_file, is_paper_library_path, is_supported_asset, ContentKind};
+use super::tree::{classify_regular_file, is_supported_asset, ContentKind};
 use crate::project_fs::ProjectDir;
 use crate::util::err;
 use base64::{engine::general_purpose::STANDARD, Engine};

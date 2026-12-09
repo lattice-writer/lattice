@@ -7,6 +7,11 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
+/// Cached literature under `.research/papers/`.
+pub(super) fn is_paper_library_path(relative: &str) -> bool {
+    relative == ".research/papers" || relative.starts_with(".research/papers/")
+}
+
 const OUTSIDE_PROJECT: &str = "The requested path is outside the project.";
 
 /// A path that is not there, or whose folder is not.

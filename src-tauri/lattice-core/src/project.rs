@@ -64,6 +64,8 @@ pub mod templates;
 #[cfg(test)]
 pub(crate) mod test_support;
 mod tree;
+#[cfg(test)]
+mod tree_build_folders_tests;
 mod typst_root;
 mod write;
 
