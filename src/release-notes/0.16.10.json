@@ -28,8 +28,8 @@
         "zh": "实验性 Windows 安装包"
       },
       "body": {
-        "en": "Each release now includes an unsigned Windows x64 installer. It is experimental; read docs/windows-installer.md in the Lattice repository before installing. Thanks to @LucasDavidTPE.",
-        "zh": "每个版本现在都附带未签名的 Windows x64 安装包。该安装包仍处于实验阶段，安装前请先阅读 Lattice 仓库中的 docs/windows-installer.md。感谢 @LucasDavidTPE。"
+        "en": "Each release now includes an unsigned Windows x64 installer. It is experimental; read docs/windows.md in the Lattice repository before installing. Thanks to @LucasDavidTPE.",
+        "zh": "每个版本现在都附带未签名的 Windows x64 安装包。该安装包仍处于实验阶段，安装前请先阅读 Lattice 仓库中的 docs/windows.md。感谢 @LucasDavidTPE。"
       }
     }
   ],

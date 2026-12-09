@@ -17,7 +17,7 @@ release.
 
 An independent **experimental Windows x64 NSIS installer** can also be attached
 after its own install, native-app and uninstall checks pass. See
-[Windows installer](windows-installer.md) and
+[Windows installer](windows.md#installer-implementation) and
 `.github/workflows/windows-installer.yml`. It uses open-licensed fonts, is
 unsigned, keeps the Agent disabled and provides manual updates only. Its
 namespaced installer, checksum, build information and SmartScreen instructions
@@ -40,7 +40,7 @@ The script only edits files — it does not commit or tag. It bumps the version 
 lockstep across `package.json`, `src-tauri/tauri.conf.json`,
 `src-tauri/Cargo.toml`, `src-tauri/lattice-core/Cargo.toml`, the
 `research-writer` and `lattice-core` entries in `src-tauri/Cargo.lock`, and the
-`lattice-core` entry in `gpui/Cargo.lock` (the GPUI preview app builds on
+`lattice-core` entry in `gpui/Cargo.lock` (the native Mac app builds on
 `lattice-core` with `--locked`), and writes the What's new notes (below), then
 prints the exact next commands:
 

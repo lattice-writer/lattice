@@ -185,9 +185,9 @@ export function parseTrace(text, source = "trace") {
   }
 }
 
-/** The committed fixtures in evals/agent-research/ under `root` (the repository root). */
+/** The committed fixtures in scripts/evals/agent-research/ under `root` (the repository root). */
 export async function fixturePaths(root = process.cwd()) {
-  const directory = resolve(root, "evals/agent-research");
+  const directory = resolve(root, "scripts/evals/agent-research");
   return (await readdir(directory))
     .filter((name) => name.endsWith(".json") || name.endsWith(".ndjson"))
     .sort()

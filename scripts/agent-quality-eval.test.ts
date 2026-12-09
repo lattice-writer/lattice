@@ -118,7 +118,7 @@ describe("agent quality eval", () => {
       { type: "tool", ...ids, tool: { name: "read_paper", status: "success" } },
     ])).toEqual(["stop-terminal"]);
   });
-  // The committed transcripts in evals/agent-research/ are the eval's own
+  // The committed transcripts in scripts/evals/agent-research/ are the eval's own
   // regression corpus: each must still come out the way it declares.
   it("grades every committed eval fixture as its expected outcome", async () => {
     const results = await evaluateFixtures(await fixturePaths());

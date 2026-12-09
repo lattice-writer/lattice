@@ -1,14 +1,15 @@
-# Lattice on GPUI (preview)
+# Lattice native app (GPUI)
 
-A native GPUI version of Lattice's LaTeX writing flow, growing beside the Tauri app in this repository.
-The Tauri app in `../src` and `../src-tauri` keeps shipping; nothing here is built, tested or released with it, and `gpui/` is its own Cargo workspace.
+The native Lattice for Mac: the app every Mac runs since 0.20.0, built on GPUI and Zed's editor.
+Windows and Linux run the classic Tauri app in `../src` and `../src-tauri`, which this app shares its backend with; `gpui/` is its own Cargo workspace, and `../src` is also where the web "islands" it embeds (Agent page, boards, spreadsheets, slides, the visual Markdown editor) are built from (`gpui/islands/`, `script/build-islands`).
+Releases build and ship it through `release.yml` and `macos-intel.yml`.
 
 Its backend is the Tauri app's own: `lattice-core` (`../src-tauri/lattice-core`), the crate both apps share.
 What it does so far, and nothing more, one line per feature, each with its own page under [`docs/`](docs/):
 
 - [Agent](docs/agent.md): runs the Agent as the Tauri app embeds it, with its Git workspace and its document tools.
 - [Annotations](docs/annotations.md): keeps the writer's notes on passages of the sources, marked and pinned in the editor and listed in the Annotations panel.
-- [App updater](docs/updater.md): updates the app as the Tauri app does, from the GPUI app's own release channel, once Settings › Editor & builds › Beta updates is on (off by default).
+- [App updater](docs/updater.md): updates Lattice from the native feed, `latest-native.json`, with Settings › Editor & builds › Check for updates; Lattice Beta follows its own channel once Beta updates is on (off by default).
 - [App's log and Help](docs/app-log-and-help.md): the app's log, Settings › Logs, Report a problem and What's new.
 - [Boards, spreadsheets and decks](docs/structured-documents.md): opens boards, spreadsheets and Open Slide decks in the Tauri app's own editors.
 - [Builds](docs/builds.md): builds with lattice-core's latexmk build, explains its errors and offers their fixes.
@@ -59,7 +60,7 @@ The window's panels are laid out with it, so the GPUI app as built includes Trel
 - The rest of the GPUI app: GPL-3.0-or-later.
 - Lattice is free software, distributed without charge and for non-commercial use.
 - Anyone who redistributes the GPUI app, or builds on `crates/trellis`, must also respect Trellis's non-commercial terms: keep its license files and the attribution "Uses Trellis by DanFessler - github.com/DanFessler/trellis", and use it commercially only under a Trellis commercial license from its author.
-- GPL-3.0 forbids imposing further restrictions on a distributed work (sections 7 and 10), so Trellis's non-commercial terms conflict with it for a distributed GPUI binary that combines the two; the maintainer intends to ask Trellis's author for a GPL-compatible grant before any public release of the GPUI app.
+- GPL-3.0 forbids imposing further restrictions on a distributed work (sections 7 and 10), so Trellis's non-commercial terms conflict with it for a distributed GPUI binary that combines the two; the native app now ships to Macs, and this repository records no GPL-compatible grant from Trellis's author; the maintainer is to confirm or request one.
 
 These are the facts of how the code is licensed, not legal advice; the license texts themselves are what apply.
 
@@ -131,7 +132,7 @@ It signs with the Developer ID in `APPLE_SIGNING_IDENTITY` (ad hoc without one),
 `../.github/workflows/gpui-package.yml` (Actions › GPUI package › Run workflow) does the same with the release secrets and keeps the files as the run's artifact; it publishes nothing.
 It keeps its data in the GPUI app's own folders (`~/Library/Application Support/lattice-gpui`, `~/Library/Caches/lattice-gpui`), apart from Lattice.app's.
 The Tauri app's local Beta flavor is named Lattice Tauri Beta (`../docs/release-process.md`), so the two install side by side.
-Only Apple silicon macOS is packaged so far.
+Apple silicon and Intel Macs are both packaged (`release.yml`, `macos-intel.yml`); Windows and Linux run the classic app.
 
 ## CI
 

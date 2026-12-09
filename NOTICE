@@ -2,7 +2,8 @@ Lattice
 Copyright 2026 Leonardo and the Lattice contributors
 
 Lattice is licensed under the Apache License, Version 2.0 (see LICENSE).
-The GPUI preview app in gpui/ is a separate program licensed under
+The native Mac app in gpui/ (the app Macs run, beside the classic Tauri app
+that Windows and Linux run) is a separate program licensed under
 GPL-3.0-or-later (see gpui/LICENSE and gpui/README.md).
 Releases up to and including 0.1.341 were distributed under
 GPL-3.0-or-later and remain available under those terms.
@@ -15,7 +16,8 @@ Exception: Trellis is not covered by the Apache License.
 own non-commercial license (with a commercial tier), not Apache-2.0. Its
 license files are in public/licenses/trellis-LICENSE.md,
 trellis-LICENSE-NONCOMMERCIAL.md and trellis-LICENSE-COMMERCIAL.md, and
-ship in the application under licenses/. Its terms apply to anyone using
+ship in the application under licenses/ (the application's own
+licenses folder, not a folder of this repository). Its terms apply to anyone using
 Lattice: the free tier permits non-commercial use only, so use at a
 company or for-profit organization requires a Trellis license from its
 author. Lattice applies a small patch to Trellis

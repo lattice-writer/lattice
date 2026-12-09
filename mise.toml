@@ -69,7 +69,7 @@ sources = [
   # modules must invalidate this stage just like src/ does.
   "scripts/**",
   # scripts/agent-quality-eval.test.ts grades the committed agent transcripts.
-  "evals/**",
+  "scripts/evals/**",
   # Compatibility tests execute the shipping script and check its HTML order.
   "public/polyfills.js",
   "index.html",
@@ -205,7 +205,7 @@ sources = [
 # `--allow-unresolved` is deliberate. The generator exits 2 when a package
 # declares a license but ships no text and none was found in its repository
 # either (`pnpm notices --fetch-upstream` recovers the rest into
-# licenses/upstream/). That is a standing condition recorded in the file itself,
+# third_party/upstream-licenses/). That is a standing condition recorded in the file itself,
 # not drift, and a gate that is red on every run is a gate people learn to
 # ignore. This stage checks only that
 # the generated section matches the installed trees; run `pnpm notices` to see
@@ -237,7 +237,7 @@ sources = [
   "scripts/lib/dependency-closures.mjs",
   "scripts/lib/upstream-licenses.mjs",
   "public/licenses/**",
-  "licenses/**",
+  "third_party/**",
   "THIRD_PARTY_NOTICES.md",
 ]
 

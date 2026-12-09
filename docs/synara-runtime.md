@@ -288,7 +288,7 @@ The two recovery stores retain separate ownership:
 
 Lattice does not copy checkpoint contents into `.research/history`. A checkpoint from an inactive
 task stays visible but cannot be restored until that task is open. See
-[`project-history-architecture.md`](./project-history-architecture.md) for the schema and migration
+[`adr/0001-project-history-timeline.md`](adr/0001-project-history-timeline.md) for the schema and migration
 decision.
 
 For a new build-relevant Agent checkpoint, automatic-build mode waits for the build pass containing

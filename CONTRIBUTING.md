@@ -4,7 +4,7 @@ Thanks for helping make Lattice a better research companion. Bug reports,
 feature ideas, documentation improvements, and focused code contributions are
 all welcome.
 Everyone taking part is expected to follow the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+[Code of Conduct](.github/CODE_OF_CONDUCT.md).
 
 ## Report a bug or suggest an improvement
 
@@ -161,6 +161,20 @@ Unless you are changing the agent surface itself, stop here — you can run the
 whole gate, the frontend dev server (`pnpm dev`), and every test without the
 Synara source.
 
+### Running the native Mac app
+
+Macs run the native app in `gpui/`; it has its own Cargo workspace and needs only Rust and a TeX distribution, not the Synara source for a plain run.
+From the repository root:
+
+```bash
+gpui/script/fetch-pdfium                       # PDFium, SHA-256 checked, into gpui/vendor/
+node scripts/gpui-build.mjs                    # release build in the machine-wide shared build tree
+gpui/target/release/lattice-gpui path/to/project
+```
+
+Use `scripts/gpui-build.mjs` rather than a bare `cargo build --release` in a fresh worktree: a cold build takes minutes, and the shared tree compiles only what changed.
+`gpui/README.md` lists the requirements, the shortcuts and the CI jobs; `gpui/docs/` has one page per feature.
+
 ### Release builds run on the maintainer's Mac mini
 
 `release.yml`'s Apple silicon build and `gpui-package.yml` run on a self-hosted runner, the maintainer's Mac mini, through [runner-up](https://github.com/kunchenguid/runner-up) (`runs-on: lattice-mac`). It serves this repository only, refuses jobs from forks' pull requests, and runs one job at a time. Setting the repository variable `LATTICE_MACOS_RUNNER` to `macos-latest` sends those jobs back to GitHub's runners. Everything else, pull-request CI included, runs on GitHub's runners as before. [`docs/release-process.md`, "Where the macOS jobs run"](docs/release-process.md#where-the-macos-jobs-run) has the setup, the signing cleanup and the fallback.
@@ -277,6 +291,7 @@ a stage passes locally and fails in CI, suspect the freshness cache first —
 | `src/` | The desktop interface, editors, and frontend tests |
 | `src-tauri/lattice-core/` | Project operations, LaTeX builds, Git, papers, Overleaf, and agent supervision |
 | `src-tauri/src/` | The Tauri shell: command handlers (`ipc/`), windows and their chrome |
+| `gpui/` | The native Mac app (own Cargo workspace, GPL-3.0-or-later; see `gpui/README.md`) and the web "islands" it embeds |
 | `literature-worker/` | The public literature proxy Worker and its tests |
 | `docs/` | Design decisions and subsystem documentation for contributors |
 

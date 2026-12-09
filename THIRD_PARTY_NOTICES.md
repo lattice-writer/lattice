@@ -17,7 +17,7 @@ Slide sidecars and bundled as Tauri resources. Regenerate it with `pnpm notices`
 notices:check` fails if it has drifted. The generator never touches the
 hand-written half. When a package's published artifact omits its license text,
 `pnpm notices --fetch-upstream` copies the file from the package's repository
-into `licenses/upstream/`, where the generator reads it from then on.
+into `third_party/upstream-licenses/`, where the generator reads it from then on.
 
 The [gaps](#known-attribution-gaps-todo) section lists what is shipped but still
 not attributed. The generator resolved most of what used to be listed there; the
@@ -59,7 +59,7 @@ GPL-3.0 forbids imposing further restrictions on a distributed work (sections 7 
 
 ## Excalidraw
 
-The board editor is [Excalidraw](https://github.com/excalidraw/excalidraw), pinned at `@excalidraw/excalidraw@0.18.1` in `package.json`, MIT, Copyright (c) 2020 Excalidraw. The npm package ships no license file, so its text is recorded from the upstream repository under `licenses/upstream/npm/@excalidraw/` and reproduced below with the other recovered texts.
+The board editor is [Excalidraw](https://github.com/excalidraw/excalidraw), pinned at `@excalidraw/excalidraw@0.18.1` in `package.json`, MIT, Copyright (c) 2020 Excalidraw. The npm package ships no license file, so its text is recorded from the upstream repository under `third_party/upstream-licenses/npm/@excalidraw/` and reproduced below with the other recovered texts.
 
 ### Board fonts
 
@@ -77,8 +77,8 @@ The two gpui-fast patches the board needs (`gpui/patches/gpui-fast-glyph-outline
 ## Typst (the GPUI app's Typst support, `gpui/crates/lattice-typst/`, `gpui/crates/lattice-editor/languages/typst/`)
 
 - **Compiler**: the GPUI app compiles `.typ` documents with Typst support, the `lattice-typst` helper it downloads on first use (a release asset of its own, not part of the app), built from the [Typst](https://github.com/typst/typst) crates `typst`, `typst-pdf` and `typst-kit` 0.15.1 and the crates they depend on (`typst-library`, `typst-layout`, `typst-syntax` and the rest of the `typst-*` family), Apache License 2.0, Copyright Typst GmbH and the Typst contributors.
-- **Bundled fonts** (`typst-assets` 0.15.1, compiled into the helper as Typst's defaults): Libertinus Serif (SIL Open Font License 1.1, Copyright © 2012-2024 The Libertinus Project Authors, Reserved Font Names "Linux Libertine", "Biolinum", "STIX Fonts"), New Computer Modern (GUST Font License 1.0, and for NewCM10-Regular the SIL Open Font License 1.1) and DejaVu Sans Mono (the Bitstream Vera and Arev font licenses, Copyright (c) 2003 Bitstream, Inc. and Copyright (c) 2006 Tavmjong Bah). The crate's NOTICE, with every license text in full, is copied verbatim to `licenses/upstream/crates/typst-assets@0.15.1/NOTICE`.
-- **Highlighting grammar**: [tree-sitter-typst](https://github.com/uben0/tree-sitter-typst) (MIT License, Copyright (c) 2023 Gerbais-Nief Eddie), through Codebook's crates.io release `codebook-tree-sitter-typst` 0.12.2 (MIT). Its license text is at `licenses/upstream/crates/codebook-tree-sitter-typst@0.12.2/LICENSE`. Lattice's highlight query (`highlights.scm`) is written for its code themes; it follows the grammar's own query only in which nodes it names.
+- **Bundled fonts** (`typst-assets` 0.15.1, compiled into the helper as Typst's defaults): Libertinus Serif (SIL Open Font License 1.1, Copyright © 2012-2024 The Libertinus Project Authors, Reserved Font Names "Linux Libertine", "Biolinum", "STIX Fonts"), New Computer Modern (GUST Font License 1.0, and for NewCM10-Regular the SIL Open Font License 1.1) and DejaVu Sans Mono (the Bitstream Vera and Arev font licenses, Copyright (c) 2003 Bitstream, Inc. and Copyright (c) 2006 Tavmjong Bah). The crate's NOTICE, with every license text in full, is copied verbatim to `third_party/upstream-licenses/crates/typst-assets@0.15.1/NOTICE`.
+- **Highlighting grammar**: [tree-sitter-typst](https://github.com/uben0/tree-sitter-typst) (MIT License, Copyright (c) 2023 Gerbais-Nief Eddie), through Codebook's crates.io release `codebook-tree-sitter-typst` 0.12.2 (MIT). Its license text is at `third_party/upstream-licenses/crates/codebook-tree-sitter-typst@0.12.2/LICENSE`. Lattice's highlight query (`highlights.scm`) is written for its code themes; it follows the grammar's own query only in which nodes it names.
 
 ## tldraw
 
@@ -379,7 +379,7 @@ installed packages cannot answer.
   - The client ships raw SVGs from `apps/web/public/central-icons-fill/` and `central-icons-reversed/` ("Central icons", rendered by `apps/web/src/lib/central-icons.tsx`). The Synara repository records **no license or provenance** for them. If they are the commercial Central Icon System, redistributing the raw SVGs may not be permitted. This needs an answer from the Synara upstream.
   - Every other package compiled into the client bundle (rather than installed in `node_modules`) is likewise unattributed until the generator, or Synara's own build, emits a notices file for it.
 - **The Claude Agent SDK's redistribution grant.** See the section above. Attribution is now complete — the terms are quoted in full — but whether Lattice may redistribute proprietary, all-rights-reserved JavaScript inside its application is a question only Anthropic can close.
-- **Packages that declare a license but ship no text, and found none upstream.** The generated "Unresolved attribution" sections list these, each with what `pnpm notices --fetch-upstream` found when it looked in the package's repository. Most packages that ship no text — nearly all of them crates whose published archive omits the `LICENSE` file at the root of their workspace — now have that file recovered from their repository, at the commit they were published from where one is recorded, and reproduced in the generated section: 115 in the npm and crates closures and 2 in the Open Slide runtime. The Synara sidecar section is carried over from a staging of an older pin, so it still lists five; four of those texts are already recovered in `licenses/upstream/` and leave the list when `pnpm prepare:synara` and `pnpm notices` next regenerate it. What remains has no license file in its repository at all: the SPDX identifier is known, but MIT, BSD and ISC require the *copyright notice* specifically, and nothing upstream states one. The packages that used to declare no license at all are resolved: `buffers@0.1.1` left the tree when ExcelJS's `unzipper` was moved to a release without it (a `pnpm.overrides` entry; ExcelJS's browser build, which is what Vite bundles, never contained it), `khroma@2.1.0` is no longer a dependency, and `@univerjs/telemetry@0.25.1` ships the Apache-2.0 license of the Univer repository, which the generator now records for it.
+- **Packages that declare a license but ship no text, and found none upstream.** The generated "Unresolved attribution" sections list these, each with what `pnpm notices --fetch-upstream` found when it looked in the package's repository. Most packages that ship no text — nearly all of them crates whose published archive omits the `LICENSE` file at the root of their workspace — now have that file recovered from their repository, at the commit they were published from where one is recorded, and reproduced in the generated section: 115 in the npm and crates closures and 2 in the Open Slide runtime. The Synara sidecar section is carried over from a staging of an older pin, so it still lists five; four of those texts are already recovered in `third_party/upstream-licenses/` and leave the list when `pnpm prepare:synara` and `pnpm notices` next regenerate it. What remains has no license file in its repository at all: the SPDX identifier is known, but MIT, BSD and ISC require the *copyright notice* specifically, and nothing upstream states one. The packages that used to declare no license at all are resolved: `buffers@0.1.1` left the tree when ExcelJS's `unzipper` was moved to a release without it (a `pnpm.overrides` entry; ExcelJS's browser build, which is what Vite bundles, never contained it), `khroma@2.1.0` is no longer a dependency, and `@univerjs/telemetry@0.25.1` ships the Apache-2.0 license of the Univer repository, which the generator now records for it.
 - **`harper-core`'s dictionary data** (`src-tauri/Cargo.toml`). The crate itself is now attributed (Apache-2.0, though it ships no license text — see above). Its bundled dictionary and corpus data (`dictionary.dict`, `annotations.json`, the irregular-verb and proper-noun tables) may carry separate terms from the code; that has not been checked, and the generator only reads a crate's own license files.
 - **Phosphor Icons** (`src/animated-icons/bakai/*`). These components are hand-rebuilt from Phosphor glyphs (each file's header names the source glyph and weight, e.g. `Faders`, FILL weight). Phosphor Icons is MIT; the required copyright notice is not reproduced anywhere in this repository. Not a dependency, so not covered by the generator.
 - **The `@pierre/trees` patch** (`patches/@pierre__trees@1.0.0-beta.6.patch`). The package's own terms are now attributed (Apache-2.0). The patch is a modification, and Apache-2.0 §4(b) requires modified files to carry prominent notices of the change; whether the patch satisfies that has not been checked.
@@ -482,7 +482,7 @@ These packages declare a license but their published artifact omits the
 text — usually a crate in a workspace whose LICENSE sits at the repository
 root, which `cargo package` does not include. The verbatim file was taken
 from the package's Git repository at the commit it was published from and
-is kept in `licenses/upstream/`; it is reproduced in the license texts
+is kept in `third_party/upstream-licenses/`; it is reproduced in the license texts
 below like any other notice. An entry marked *default branch* was taken
 from the repository's current default branch instead, because no commit or
 tag identifies the release or the release commit had no license file; the
@@ -863,7 +863,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 2. MIT — 78 package(s), from `licenses/upstream/npm/franc-min@6.2.0/license`
+#### 2. MIT — 78 package(s), from `third_party/upstream-licenses/npm/franc-min@6.2.0/license`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -1997,7 +1997,7 @@ Apache License
    limitations under the License.
 ```
 
-#### 14. MIT — 6 package(s), from `licenses/upstream/npm/lru_map@0.4.1/LICENSE.txt`
+#### 14. MIT — 6 package(s), from `third_party/upstream-licenses/npm/lru_map@0.4.1/LICENSE.txt`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -8038,7 +8038,7 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-#### 73. ISC — 1 package(s), from `licenses/upstream/npm/saxes@5.0.1/LICENSE`
+#### 73. ISC — 1 package(s), from `third_party/upstream-licenses/npm/saxes@5.0.1/LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -10861,7 +10861,7 @@ The normal and build dependency closure of `src-tauri/Cargo.toml`, from `cargo m
 
 ### License texts (122 distinct texts across 1006 packages)
 
-#### 1. MIT OR Apache-2.0 (+18 other declarations) — 514 package(s), from `licenses/upstream/crates/tracel-llvm-bundler@20.1.4-7/LICENSE-MIT`
+#### 1. MIT OR Apache-2.0 (+18 other declarations) — 514 package(s), from `third_party/upstream-licenses/crates/tracel-llvm-bundler@20.1.4-7/LICENSE-MIT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -12015,7 +12015,7 @@ MIT License
     SOFTWARE
 ```
 
-#### 8. Zlib OR Apache-2.0 OR MIT (+1 other declarations) — 21 package(s), from `licenses/upstream/crates/objc2-foundation@0.3.2/LICENSE.md`
+#### 8. Zlib OR Apache-2.0 OR MIT (+1 other declarations) — 21 package(s), from `third_party/upstream-licenses/crates/objc2-foundation@0.3.2/LICENSE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -12546,7 +12546,7 @@ The Rand project includes code from the Rust project
 published under these same licenses.
 ```
 
-#### 17. MIT OR Apache-2.0 — 8 package(s), from `licenses/upstream/crates/cubecl-quant@0.8.1/NOTICE.md`
+#### 17. MIT OR Apache-2.0 — 8 package(s), from `third_party/upstream-licenses/crates/cubecl-quant@0.8.1/NOTICE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -13092,7 +13092,7 @@ according to those terms.
 ../LICENSE.MIT
 ```
 
-#### 23. MIT OR Apache-2.0 (+2 other declarations) — 6 package(s), from `licenses/upstream/crates/tracel-llvm-bundler@20.1.4-7/COPYRIGHT`
+#### 23. MIT OR Apache-2.0 (+2 other declarations) — 6 package(s), from `third_party/upstream-licenses/crates/tracel-llvm-bundler@20.1.4-7/COPYRIGHT`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -13407,7 +13407,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 ```
 
-#### 26. MIT/Apache-2.0 — 5 package(s), from `licenses/upstream/crates/unic-ucd-ident@0.9.0/COPYRIGHT.md`
+#### 26. MIT/Apache-2.0 — 5 package(s), from `third_party/upstream-licenses/crates/unic-ucd-ident@0.9.0/COPYRIGHT.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -13911,7 +13911,7 @@ Redistribution and use in source and binary forms, with or without modification,
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-#### 30. MIT OR Apache-2.0 — 4 package(s), from `licenses/upstream/crates/gpu-descriptor@0.3.2/COPYING`
+#### 30. MIT OR Apache-2.0 — 4 package(s), from `third_party/upstream-licenses/crates/gpu-descriptor@0.3.2/COPYING`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -14731,7 +14731,7 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-#### 44. MIT OR Apache-2.0 — 3 package(s), from `licenses/upstream/crates/embassy-time@0.4.0/LICENSE-CC-BY-SA`
+#### 44. MIT OR Apache-2.0 — 3 package(s), from `third_party/upstream-licenses/crates/embassy-time@0.4.0/LICENSE-CC-BY-SA`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -15167,7 +15167,7 @@ public licenses.
 Creative Commons may be contacted at creativecommons.org.
 ```
 
-#### 45. MIT OR Apache-2.0 — 3 package(s), from `licenses/upstream/crates/embassy-time@0.4.0/NOTICE.md`
+#### 45. MIT OR Apache-2.0 — 3 package(s), from `third_party/upstream-licenses/crates/embassy-time@0.4.0/NOTICE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -15854,7 +15854,7 @@ Some files in the "tests/data" subdirectory of this repository are under other
 licences; see files named LICENSE.*.txt for details.
 ```
 
-#### 58. Apache-2.0 (+1 other declarations) — 2 package(s), from `licenses/upstream/crates/tao-macros@0.1.3/LICENSE.spdx`
+#### 58. Apache-2.0 (+1 other declarations) — 2 package(s), from `third_party/upstream-licenses/crates/tao-macros@0.1.3/LICENSE.spdx`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -19196,7 +19196,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-#### 91. MIT OR Apache-2.0 — 1 package(s), from `licenses/upstream/crates/yaml-rust2@0.10.4/Apache-LICENSE`
+#### 91. MIT OR Apache-2.0 — 1 package(s), from `third_party/upstream-licenses/crates/yaml-rust2@0.10.4/Apache-LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -19930,7 +19930,7 @@ See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 ```
 
-#### 105. Apache-2.0 OR MIT — 1 package(s), from `licenses/upstream/crates/tauri-plugin@2.6.3/LICENSE.spdx`
+#### 105. Apache-2.0 OR MIT — 1 package(s), from `third_party/upstream-licenses/crates/tauri-plugin@2.6.3/LICENSE.spdx`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -21779,7 +21779,7 @@ These packages declare a license but their published artifact omits the
 text — usually a crate in a workspace whose LICENSE sits at the repository
 root, which `cargo package` does not include. The verbatim file was taken
 from the package's Git repository at the commit it was published from and
-is kept in `licenses/upstream/`; it is reproduced in the license texts
+is kept in `third_party/upstream-licenses/`; it is reproduced in the license texts
 below like any other notice. An entry marked *default branch* was taken
 from the repository's current default branch instead, because no commit or
 tag identifies the release or the release commit had no license file; the
@@ -22012,7 +22012,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-#### 4. MIT — 8 package(s), from `licenses/upstream/npm/@xterm/headless@6.0.0/LICENSE`
+#### 4. MIT — 8 package(s), from `third_party/upstream-licenses/npm/@xterm/headless@6.0.0/LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22395,7 +22395,7 @@ Copyright notices (1):
 © Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.
 ```
 
-#### 10. Apache-2.0 (+1 other declarations) — 2 package(s), from `licenses/upstream/npm/standardwebhooks@1.3.0/LICENSE`
+#### 10. Apache-2.0 (+1 other declarations) — 2 package(s), from `third_party/upstream-licenses/npm/standardwebhooks@1.3.0/LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -22617,7 +22617,7 @@ Apache License
    limitations under the License.
 ```
 
-#### 11. MIT — 2 package(s), from `licenses/upstream/npm/lru_map@0.4.1/LICENSE.txt`
+#### 11. MIT — 2 package(s), from `third_party/upstream-licenses/npm/lru_map@0.4.1/LICENSE.txt`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -24163,7 +24163,7 @@ These packages declare a license but their published artifact omits the
 text — usually a crate in a workspace whose LICENSE sits at the repository
 root, which `cargo package` does not include. The verbatim file was taken
 from the package's Git repository at the commit it was published from and
-is kept in `licenses/upstream/`; it is reproduced in the license texts
+is kept in `third_party/upstream-licenses/`; it is reproduced in the license texts
 below like any other notice. An entry marked *default branch* was taken
 from the repository's current default branch instead, because no commit or
 tag identifies the release or the release commit had no license file; the
@@ -24989,7 +24989,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-#### 10. MIT — 2 package(s), from `licenses/upstream/npm/@rolldown/binding-darwin-arm64@1.2.15/LICENSE`
+#### 10. MIT — 2 package(s), from `third_party/upstream-licenses/npm/@rolldown/binding-darwin-arm64@1.2.15/LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
