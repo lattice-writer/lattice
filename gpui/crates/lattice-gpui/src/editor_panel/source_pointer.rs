@@ -19,14 +19,22 @@ use editor::{
     actions::{Copy, Cut, Paste, SelectAll},
 };
 use gpui::{
-    Context, Div, Focusable as _, InteractiveElement as _, MouseButton, MouseDownEvent,
-    ParentElement as _, Stateful, Window,
+    Context, Div, Focusable as _, Hsla, InteractiveElement as _, Modifiers,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
+    Stateful, Window,
 };
-use lattice_editor::spelling::Misspelling;
+use lattice_editor::{
+    decorations::{Mark, MarkStyle, Underline},
+    spelling::Misspelling,
+};
 use lattice_i18n::tc;
+use lattice_ui::ActiveLattice as _;
 use lattice_ui::components::{ContextMenu, Menu, MenuAction};
 
 use super::{EditorPanel, definition::Definition};
+
+/// The decoration layer the ⌘-hold underline writes.
+const LINK_LAYER: &str = "definition-link";
 
 impl EditorPanel {
     /// The source's ⌘-click and right-click, on its element.
@@ -69,6 +77,17 @@ impl EditorPanel {
                     }
                 }),
             )
+            .on_mouse_move(cx.listener(
+                |this, event: &MouseMoveEvent, window, cx| {
+                    this.pointer = Some(event.position);
+                    this.underline_definition(event.modifiers, window, cx);
+                },
+            ))
+            .on_modifiers_changed(cx.listener(
+                |this, event: &ModifiersChangedEvent, window, cx| {
+                    this.underline_definition(event.modifiers, window, cx);
+                },
+            ))
             .children(ContextMenu::layer(
                 &menu,
                 window,
@@ -113,6 +132,53 @@ impl EditorPanel {
                     ))
                 },
             ))
+    }
+
+    /// Underline the path or name under the pointer while ⌘ is held, so the
+    /// ⌘-click's target shows before it is taken.
+    fn underline_definition(
+        &mut self,
+        modifiers: Modifiers,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let span = match (modifiers.secondary(cx), self.pointer) {
+            (true, Some(position)) if lattice_core::project::is_typst_path(self.relative()) => {
+                let offset = self
+                    .lattice
+                    .update(cx, |lattice, cx| lattice.character_at(position, window, cx));
+                let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
+                let mut paths = Vec::new();
+                super::definition::project_paths(self.project.read(cx).files(), &mut paths);
+                let relative = self.relative().to_string();
+                offset.and_then(|offset| {
+                    lattice_editor::typst::clickable_span_at(&text, offset, &relative, &paths)
+                })
+            }
+            _ => None,
+        };
+        if span == self.link_span {
+            return;
+        }
+        self.link_span = span.clone();
+        let color: Hsla = cx.palette().accent;
+        let marks = span
+            .map(|range| {
+                vec![Mark {
+                    range,
+                    style: MarkStyle {
+                        underline: Some(Underline {
+                            color,
+                            wavy: false,
+                            thickness: gpui::px(1.),
+                        }),
+                        ..MarkStyle::default()
+                    },
+                }]
+            })
+            .unwrap_or_default();
+        self.lattice
+            .update(cx, |lattice, cx| lattice.set_marks(LINK_LAYER, marks, cx));
     }
 
     /// Whether `at` is over a margin review card, pip or popover, drawn over

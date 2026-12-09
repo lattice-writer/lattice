@@ -52,6 +52,7 @@ mod buffer_counts;
 mod card_context;
 pub(crate) mod citation_card;
 mod citations;
+mod colour_swatches;
 mod conflict_choices;
 pub(crate) mod definition;
 mod disk_sync;
@@ -166,6 +167,12 @@ pub struct EditorPanel {
     find_bar: Entity<find_bar::FindBar>,
     /// What a drag over the editor last saw (`drops.rs`).
     drop_hover: drops::SharedDropHover,
+    /// Where the pointer last stood over the source, for the ⌘-hold
+    /// underline (`source_pointer.rs`).
+    pointer: Option<gpui::Point<gpui::Pixels>>,
+    /// The bytes the underline marks now, so a move that changes nothing
+    /// writes no decoration.
+    link_span: Option<std::ops::Range<usize>>,
     build: Entity<BuildPanel>,
     /// The strip's build chip (`editor_status::BuildChip`).
     build_chip: Entity<editor_status::BuildChip>,
@@ -348,6 +355,7 @@ impl EditorPanel {
                     this.citations_edited(cx);
                     this.review_edited(cx);
                     this.highlights_edited(cx);
+                    this.refresh_colour_swatches(cx);
                     this.paint_conflicts(cx);
                 }
                 BufferEvent::DirtyChanged | BufferEvent::Saved => {
@@ -454,6 +462,8 @@ impl EditorPanel {
             builds_seen,
             find_bar,
             drop_hover: Default::default(),
+            pointer: None,
+            link_span: None,
             build_chip: cx.new(|cx| editor_status::BuildChip::new(build.clone(), cx)),
             build,
             cursor: (1, 1),

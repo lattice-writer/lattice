@@ -9,12 +9,14 @@
 //! ignored, as the disk on macOS ignores it and the build on Linux does not.
 //! All offsets are bytes.
 
-use std::sync::OnceLock;
+use std::{
+    ops::Range,
+    sync::OnceLock,
+};
 
 use regex::Regex;
 
 use crate::latex::definition::{fold_case, normalize_project_path};
-
 /// The commands whose string names a file: `#include` and `#import` take
 /// their path bare (`#include "chapters/one.typ"`) or in a call
 /// (`#include("chapters/one.typ")`), and `image` is a call — written with a
@@ -79,6 +81,11 @@ fn resolve(path: &str, document_path: &str, project_paths: &[String]) -> Option<
 /// The Typst name under `position` — letters, digits, `_` and `-`, starting
 /// with a letter or `_` — if any.
 pub fn identifier_at(text: &str, position: usize) -> Option<String> {
+    identifier_span(text, position).map(|span| text[span].to_string())
+}
+
+/// The bytes of the name under `position`.
+pub fn identifier_span(text: &str, position: usize) -> Option<Range<usize>> {
     let bytes = text.as_bytes();
     let is_name = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-';
     if position >= bytes.len() || !is_name(bytes[position]) {
@@ -92,9 +99,45 @@ pub fn identifier_at(text: &str, position: usize) -> Option<String> {
     while end + 1 < bytes.len() && is_name(bytes[end + 1]) {
         end += 1;
     }
-    let name = &text[start..=end];
-    name.starts_with(|first: char| first.is_ascii_alphabetic() || first == '_')
-        .then(|| name.to_string())
+    text[start..=end]
+        .starts_with(|first: char| first.is_ascii_alphabetic() || first == '_')
+        .then_some(start..end + 1)
+}
+
+/// The bytes a ⌘-hold underlines: only where a click would open something —
+/// the path of an `#include`, `#import` or `image` that resolves, or a name
+/// this file defines with `#let`.
+pub fn clickable_span_at(
+    text: &str,
+    position: usize,
+    document_path: &str,
+    project_paths: &[String],
+) -> Option<Range<usize>> {
+    if let Some(path) = target_at(text, position, document_path, project_paths) {
+        let folded = fold_case(&path);
+        let known = project_paths
+            .iter()
+            .any(|entry| *entry == path || fold_case(entry) == folded);
+        if known {
+            return span_at(text, position);
+        }
+    }
+    let name = identifier_at(text, position)?;
+    let span = identifier_span(text, position)?;
+    let defined_here = let_definition(&name, [(document_path, text)]).is_some();
+    defined_here.then_some(span)
+}
+
+/// The bytes a ⌘-hold underlines: the path of an `#include`, `#import` or
+/// `image`, or the name beside it.
+pub fn span_at(text: &str, position: usize) -> Option<Range<usize>> {
+    let path = path_pattern().captures_iter(text).find_map(|found| {
+        let content = found.get(1)?;
+        (content.start()..=content.end())
+            .contains(&position)
+            .then(|| content.range())
+    });
+    path.or_else(|| identifier_span(text, position))
 }
 
 /// The `#let` that defines `name`, in one of `sources` (project path, text)
@@ -113,6 +156,42 @@ pub fn let_definition<'a>(
         return Some((path.to_string(), line));
     }
     None
+}
+
+/// The colour literals in `text` written with a hex string
+/// (`rgb("#FF8800")`), as the byte offset of `rgb` and the colour: the
+/// swatch a source shows before each one.
+pub fn colour_swatches(text: &str) -> Vec<(usize, gpui::Hsla)> {
+    let pattern = Regex::new(r##"rgb\s*\(\s*"#([0-9a-fA-F]{3,8})""##).expect("a valid pattern");
+    pattern
+        .captures_iter(text)
+        .filter_map(|found| {
+            let hex = found.get(1)?;
+            let color = hex_colour(hex.as_str())?;
+            Some((found.get(0)?.start(), color))
+        })
+        .collect()
+}
+
+/// `#RRGGBB`, `#RGB`, and the same with an alpha byte, as a colour.
+fn hex_colour(hex: &str) -> Option<gpui::Hsla> {
+    let unit = |at: usize| u8::from_str_radix(&hex[at..at + 1], 16).ok().map(|v| v * 17);
+    let byte = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).ok();
+    let (r, g, b, a) = match hex.len() {
+        3 | 4 => (unit(0)?, unit(1)?, unit(2)?, if hex.len() == 4 { unit(3)? } else { 255 }),
+        6 | 8 => (byte(0)?, byte(2)?, byte(4)?, if hex.len() == 8 { byte(6)? } else { 255 }),
+        _ => return None,
+    };
+    let channel = |value: u8| f32::from(value) / 255.;
+    Some(
+        gpui::Rgba {
+            r: channel(r),
+            g: channel(g),
+            b: channel(b),
+            a: channel(a),
+        }
+        .into(),
+    )
 }
 
 #[cfg(test)]
@@ -252,6 +331,49 @@ mod tests {
             target(source, "@preview/cetz:0.3.1", "main.typ", &["main.typ"]),
             None
         );
+    }
+
+    #[test]
+    fn a_hex_colour_literal_gives_a_swatch() {
+        let source = "bg-paper: rgb(\"#FFFFFF\"),\nbrand: rgb(\"#1d293d\"),\n";
+        let swatches = colour_swatches(source);
+        assert_eq!(swatches.len(), 2);
+        assert_eq!(swatches[0].0, source.find("rgb").unwrap());
+        assert_eq!(swatches[1].0, source.rfind("rgb").unwrap());
+    }
+
+    #[test]
+    fn a_colour_written_another_way_gives_no_swatch() {
+        let source = "rgb(255, 0, 0)\n#text(fill: red)[x]\n";
+        assert!(colour_swatches(source).is_empty());
+    }
+
+    #[test]
+    fn only_a_path_or_name_that_opens_is_underlined() {
+        let source = "#include \"entries/one.typ\"\nplain words\n#let here = 1\n";
+        let paths = vec!["entries/one.typ".to_string()];
+        let at_path = source.find("entries/one.typ").unwrap() + 2;
+        assert!(clickable_span_at(source, at_path, "main.typ", &paths).is_some());
+        let at_word = source.find("words").unwrap();
+        assert_eq!(clickable_span_at(source, at_word, "main.typ", &paths), None);
+        let at_name = source.find("here").unwrap();
+        assert!(clickable_span_at(source, at_name, "main.typ", &paths).is_some());
+    }
+
+    #[test]
+    fn a_path_the_project_does_not_hold_is_not_underlined() {
+        let source = "#include \"gone/one.typ\"\n";
+        let at = source.find("gone/one.typ").unwrap() + 2;
+        assert_eq!(clickable_span_at(source, at, "main.typ", &[]), None);
+    }
+
+    #[test]
+    fn the_span_under_the_pointer_is_the_path_or_the_name() {
+        let source = "#include \"entries/one.typ\"\n#show: journal-entry\n";
+        let at = source.find("entries/one.typ").unwrap() + 3;
+        assert_eq!(span_at(source, at), Some(10..25));
+        let at = source.find("journal-entry").unwrap() + 2;
+        assert_eq!(&source[span_at(source, at).unwrap()], "journal-entry");
     }
 
     #[test]
