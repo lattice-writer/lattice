@@ -25,6 +25,8 @@
 
 pub mod install;
 pub mod manifest;
+#[cfg(target_os = "macos")]
+mod relaunch;
 
 use std::time::Duration;
 
@@ -278,9 +280,15 @@ impl Updater {
             ToastLevel::Info,
             t!("New version {version}", version = version).to_string(),
             String::new(),
-            vec![NoticeAction::new(t!("Update now"), move |_, cx| {
-                this.update(cx, |this, cx| this.install(cx)).ok();
-            })],
+            // The click answers the card, which then carries the download:
+            // `install` shows "Downloading update…" under the same key, so
+            // taking the card down after the click would take that down.
+            vec![
+                NoticeAction::new(t!("Update now"), move |_, cx| {
+                    this.update(cx, |this, cx| this.install(cx)).ok();
+                })
+                .keep_open(),
+            ],
             cx,
         );
     }
@@ -396,9 +404,12 @@ impl Updater {
                 ToastLevel::Warning,
                 t!("Restart Lattice now?").to_string(),
                 t!("Restarting now stops {running}.", running = running).to_string(),
-                vec![NoticeAction::new(t!("Restart anyway"), move |_, cx| {
-                    this.update(cx, |this, cx| this.restart(true, cx)).ok();
-                })],
+                vec![
+                    NoticeAction::new(t!("Restart anyway"), move |_, cx| {
+                        this.update(cx, |this, cx| this.restart(true, cx)).ok();
+                    })
+                    .keep_open(),
+                ],
                 cx,
             );
             return;
@@ -409,8 +420,25 @@ impl Updater {
             cx,
         );
         // Each window writes its open edits as the app quits.
-        cx.defer(|cx| cx.restart());
+        cx.defer(relaunch_app);
     }
+}
+
+/// Quit and reopen this app: through a script that logs how the reopening
+/// went on macOS, and otherwise (or when it cannot start) the platform's own
+/// restart.
+fn relaunch_app(cx: &mut App) {
+    #[cfg(target_os = "macos")]
+    if let Some(bundle) = install::running_bundle() {
+        let log = relaunch::log_file(crate::app_log::global(cx).read(cx).log_folder());
+        match relaunch::spawn(&bundle, &log) {
+            Ok(()) => return cx.quit(),
+            Err(error) => {
+                eprintln!("could not start the relaunch script: {error}");
+            }
+        }
+    }
+    cx.restart();
 }
 
 fn show(

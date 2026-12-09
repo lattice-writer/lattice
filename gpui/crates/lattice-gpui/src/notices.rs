@@ -70,10 +70,6 @@ impl NoticeAction {
     }
 
     /// Leave the card up once the action has run.
-    #[allow(
-        dead_code,
-        reason = "the Tauri app's `keepOpen`, for an action that leaves a choice"
-    )]
     pub fn keep_open(mut self) -> Self {
         self.keep_open = true;
         self

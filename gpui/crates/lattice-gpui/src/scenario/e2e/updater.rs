@@ -9,15 +9,19 @@
 //! reason, since the scenario's binary is not in an app bundle (the Tauri
 //! app's "Lattice update failed").
 
-use std::time::Duration;
+use std::{
+    io::{Read as _, Write as _},
+    net::TcpListener,
+    time::Duration,
+};
 
-use anyhow::Result;
-use gpui::{AsyncApp, OwnedMenuItem};
+use anyhow::{Result, anyhow};
+use gpui::{AsyncApp, OwnedMenuItem, point, px};
 use serde_json::json;
 
 use super::Steps;
 use crate::{
-    notices,
+    native, notices,
     scenario::Run,
     updater::{self, Channel, Phase},
 };
@@ -50,6 +54,31 @@ fn titles(cx: &mut AsyncApp) -> Vec<String> {
         .into_iter()
         .map(|title| title.to_string())
         .collect()
+}
+
+/// Serve `body` once per request at `/Lattice.app.tar.gz` in four pieces,
+/// `gap` apart, so a download takes long enough to watch. Gives the URL.
+fn slow_archive(body: &'static [u8], gap: Duration) -> std::io::Result<String> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let url = format!("http://127.0.0.1:{}/Lattice.app.tar.gz", listener.local_addr()?.port());
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut request = [0; 2048];
+            let _ = stream.read(&mut request);
+            let _ = stream.set_nodelay(true);
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            for piece in body.chunks(body.len().div_ceil(4)) {
+                let _ = stream.write_all(piece);
+                let _ = stream.flush();
+                std::thread::sleep(gap);
+            }
+        }
+    });
+    Ok(url)
 }
 
 impl Run {
@@ -149,6 +178,106 @@ impl Run {
                     .as_deref()
                     .is_some_and(|phase| phase.contains("app bundle")),
             json!({ "phase": phase, "titles": shown }),
+        );
+        cx.update(|cx| notices::dismiss("app-update", cx));
+        self.update_card_carries_the_download(cx, steps, &scratch).await
+    }
+
+    /// A person's click on the offer's Update now (the LATT-46 report): the
+    /// card must stay up and show the download until the install ends,
+    /// where it used to vanish at the click and come back only for the
+    /// install.
+    async fn update_card_carries_the_download(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        scratch: &tempfile::TempDir,
+    ) -> Result<()> {
+        lattice_ui::parity::enable();
+        let url = slow_archive(ARCHIVE, Duration::from_millis(500))?;
+        let platforms: serde_json::Map<String, serde_json::Value> =
+            updater::manifest::platform_keys()
+                .into_iter()
+                .take(1)
+                .map(|key| (key, json!({ "url": url, "signature": SIGNATURE })))
+                .collect();
+        let manifest = scratch.path().join("slow.json");
+        std::fs::write(
+            &manifest,
+            serde_json::to_string(&json!({ "version": "99.0.1", "platforms": platforms }))?,
+        )?;
+        cx.update(|cx| {
+            updater::use_channel(
+                Channel {
+                    endpoints: vec![format!("file://{}", manifest.display())],
+                    public_key: PUBLIC_KEY.to_string(),
+                },
+                cx,
+            );
+            if let Some(updater) = updater::global(cx) {
+                updater.update(cx, |updater, cx| updater.check(true, cx));
+            }
+        });
+        self.wait_for(cx, Duration::from_secs(10), |_, cx| {
+            updater::known_update(cx).is_some()
+        })
+        .await;
+        // Hover the stack and let it settle, then click where the card draws
+        // Update now: the first button of the action row, which starts at
+        // the title's left edge, 10 px above the card's bottom.
+        let locate = || {
+            let regions = lattice_ui::parity::regions();
+            let card = regions.get("toast/front")?.bounds?;
+            let title = regions.get("toast/front/title")?.bounds?;
+            Some(point(
+                title.origin.x + px(24.),
+                card.origin.y + card.size.height - px(21.),
+            ))
+        };
+        self.pause(cx, Duration::from_millis(900)).await;
+        let _front = self.foreground(cx, "the update card's click").await?;
+        let first = locate().ok_or_else(|| anyhow!("the offer card was not drawn"))?;
+        let native = self.native(cx)?;
+        native::send_mouse(native, native::Mouse::Moved, first)?;
+        self.pause(cx, Duration::from_millis(700)).await;
+        native::send_click(native, locate().unwrap_or(first))?;
+        self.park_pointer(cx)?;
+
+        // Sample the card every 100 ms until the install ends.
+        let (mut downloading, mut with_card, mut fractions) = (0, 0, Vec::<f32>::new());
+        for _ in 0..200 {
+            let (phase, shown) = cx.update(|cx| {
+                (
+                    updater::global(cx).map(|updater| updater.read(cx).phase.clone()),
+                    notices::is_running("app-update", cx),
+                )
+            });
+            match phase {
+                Some(Phase::Downloading { progress, .. }) => {
+                    downloading += 1;
+                    with_card += usize::from(shown);
+                    if let Some(progress) = progress.filter(|p| !fractions.contains(p)) {
+                        fractions.push(progress);
+                    }
+                }
+                Some(Phase::Error(_)) => break,
+                _ => {}
+            }
+            self.pause(cx, Duration::from_millis(100)).await;
+        }
+        let shown = titles(cx);
+        steps.check(
+            "Update now keeps the card up with the download's progress until the install ends",
+            downloading >= 5
+                && with_card == downloading
+                && fractions.len() >= 2
+                && shown.iter().any(|title| title == "Lattice update failed"),
+            json!({
+                "downloadingSamples": downloading,
+                "withCard": with_card,
+                "fractions": fractions,
+                "titles": shown,
+            }),
         );
         cx.update(|cx| notices::dismiss("app-update", cx));
         Ok(())
