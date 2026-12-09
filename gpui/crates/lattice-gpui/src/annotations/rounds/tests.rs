@@ -78,3 +78,21 @@ fn an_outside_agents_note_is_revisable_once_its_proposal_is_decided() {
     assert!(revisable(&outside("rejected"), &none));
     assert!(revisable(&outside("accepted"), &none));
 }
+
+// A proposal made while the open round's version is being saved must start
+// the next round: the save marks its round settled when it ends, which would
+// leave the proposal in a round that is already recorded.
+#[test]
+fn nothing_joins_a_round_whose_version_is_being_saved() {
+    let round = |number: u32, settled: bool| AnnotationRound {
+        number,
+        started_at: "1".into(),
+        settled_at: settled.then(|| "2".into()),
+        outcomes: BTreeMap::new(),
+        history_id: None,
+    };
+    let rounds = [round(1, true), round(2, false)];
+    assert_eq!(joinable_round(&rounds, None).map(|round| round.number), Some(2));
+    assert!(joinable_round(&rounds, Some(2)).is_none());
+    assert_eq!(joinable_round(&rounds, Some(1)).map(|round| round.number), Some(2));
+}

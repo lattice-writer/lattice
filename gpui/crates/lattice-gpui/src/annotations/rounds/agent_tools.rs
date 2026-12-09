@@ -49,7 +49,7 @@ impl AnnotationRounds {
         if comment.resolved {
             return Err("The annotation is already resolved.".into());
         }
-        let round = Self::join_round(&root, &[id.to_string()], cx);
+        let round = Self::join_round(&root, &[id.to_string()], self.settling, cx);
         let revision = match answer {
             ToolAnswer::Proposal { text, reason } => {
                 self.keep_baseline(&root, round, std::slice::from_ref(&comment.path), cx);

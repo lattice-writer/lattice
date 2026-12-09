@@ -119,7 +119,7 @@ mod queries;
 mod review;
 
 pub use agent_tools::ToolAnswer;
-use queries::open_round;
+use queries::{joinable_round, open_round};
 pub use queries::{pending_proposals, revisable, round_progress};
 
 impl AnnotationRounds {
@@ -234,7 +234,7 @@ impl AnnotationRounds {
     }
 
     /// The open round, or a new one; `ids` join it.
-    fn join_round(root: &Path, ids: &[String], cx: &mut App) -> u32 {
+    fn join_round(root: &Path, ids: &[String], settling: Option<u32>, cx: &mut App) -> u32 {
         let mut number = 0;
         let ids = ids.to_vec();
         let store = store::store(cx);
@@ -242,7 +242,7 @@ impl AnnotationRounds {
             store.commit(
                 root,
                 |notes| {
-                    let open = open_round(&notes.rounds).map(|round| round.number);
+                    let open = joinable_round(&notes.rounds, settling).map(|round| round.number);
                     number = open
                         .unwrap_or_else(|| notes.rounds.last().map_or(0, |round| round.number) + 1);
                     if open.is_none() {
@@ -705,7 +705,7 @@ impl AnnotationRounds {
         if ids.is_empty() {
             return;
         }
-        let round = Self::join_round(&root, &ids, cx);
+        let round = Self::join_round(&root, &ids, self.settling, cx);
         let paths: Vec<String> = Self::notes(&root, cx)
             .into_iter()
             .filter(|comment| ids.contains(&comment.id))
