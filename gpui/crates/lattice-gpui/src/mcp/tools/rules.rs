@@ -151,7 +151,8 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
                     {
                         let args = json!({
                             "project": asked, "path": "main.tex", "content": "x",
-                            "line": 1, "query": "q",
+                            "line": 1, "query": "q", "note": "n", "id": "i", "body": "b",
+                            "question": "q", "text": "t",
                         });
                         let answer = call(world, tool.name, &args);
                         let live = matches!(
@@ -161,6 +162,8 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
                                 | "compile_status"
                                 | "pdf_position"
                                 | "reveal"
+                                | "ask"
+                                | "propose"
                         );
                         if live && !on_screen {
                             assert!(answer.is_err(), "{} {asked}: {answer:?}", tool.name);
@@ -307,6 +310,67 @@ fn an_accepted_write_never_leaves_the_project_or_touches_a_bibliography_or_resea
     // The generator reaches the accepted case as well as the refused ones.
     assert!(
         accepted > 500,
+        "only {accepted} of 20000 paths were accepted"
+    );
+}
+
+// LATT-27 piece 2: a note's file is only read, and never one under
+// `.research`, whatever the spelling of the path.
+#[test]
+fn an_accepted_comment_is_on_a_file_inside_the_project_and_outside_research() {
+    let folders = folders();
+    let world = World {
+        windows: vec![WindowView {
+            id: 1,
+            projects: vec![ProjectView {
+                name: "p0".into(),
+                root: folders.roots[0].clone(),
+                live: Some(Survey::default()),
+            }],
+            shown: Some(0),
+        }],
+    };
+    let root = folders.roots[0].canonicalize().unwrap();
+    std::fs::create_dir_all(root.join(".research")).unwrap();
+    std::fs::write(root.join(".research/annotations.json"), "{}").unwrap();
+    for folder in ["a", "sub"] {
+        std::fs::create_dir_all(root.join(folder)).unwrap();
+        std::fs::write(root.join(folder).join("x.tex"), "text").unwrap();
+    }
+    let research = std::fs::metadata(root.join(".research")).unwrap();
+    let mut seed = 20_261_210;
+    let mut accepted = 0;
+    for _ in 0..20_000 {
+        let path = generated_path(&mut seed);
+        let args = json!({ "path": path, "line": 1, "note": "n" });
+        let Ok(Answer::Effect(effect)) = call(&world, "comment", &args) else {
+            continue;
+        };
+        accepted += 1;
+        let Action::Comment { path: relative, .. } = effect.action else {
+            panic!("comment asked for {:?}", effect.action);
+        };
+        let pieces: Vec<&str> = relative
+            .split('/')
+            .filter(|piece| !piece.is_empty() && *piece != ".")
+            .collect();
+        assert!(
+            !pieces.is_empty() && pieces.iter().all(|piece| *piece != ".."),
+            "{path:?}"
+        );
+        assert!(!relative.starts_with('/'), "{path:?}");
+        if let Ok(named) = std::fs::metadata(root.join(pieces[0])) {
+            use std::os::unix::fs::MetadataExt as _;
+            assert_ne!(
+                (named.dev(), named.ino()),
+                (research.dev(), research.ino()),
+                "{path:?}"
+            );
+        }
+        assert!(root.join(&relative).starts_with(&root), "{path:?}");
+    }
+    assert!(
+        accepted > 50,
         "only {accepted} of 20000 paths were accepted"
     );
 }

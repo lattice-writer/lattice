@@ -486,6 +486,7 @@ mod tests {
             question: None,
             answer: None,
             error: None,
+            agent: None,
         });
         assert_eq!(Status::of(&comment), Status::Accepted);
     }

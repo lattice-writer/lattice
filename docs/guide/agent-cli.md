@@ -42,6 +42,16 @@ Writing:
 - `write_file` — a text file in a project, from scratch or over what is there.
 - `reveal` — opens a file of a project on screen at a line, so you see what the CLI is talking about. A project in a background tab is refused: it has no window showing it.
 
+Talking with you in the annotations:
+
+- `comment` — leaves a numbered note on a passage, named by its text or its line. You see a pin on the passage and a card signed with the name the program connected under, and you answer in the card.
+- `reply` — replies on an annotation's thread.
+- `ask` — puts a question to you on a note, which then shows as needing your answer.
+- `propose` — offers a replacement for a note's passage. Nothing is written until you accept it; accepting is one undo step and adds a round to History. A program that you asked to change a file changes it directly with its own tools instead, so `propose` is for when it wants your opinion first.
+- `wait_for_activity` — holds the call until you have done something on the notes the program follows (its own, and the ones it replied on, asked about or proposed on): your replies, your answer to its question, and your accepting or rejecting its proposal. Each is returned once; with nothing new it comes back empty after the timeout (60 seconds by default, 120 at most).
+
+These change only your annotation list, never a project file. They stay on your Mac, also in a project linked to Overleaf: nothing is posted there. `ask` and `propose` need the project to be on screen, because the revision round that records them belongs to its window; `comment` and `reply` also work for a project in a background tab. A proposal on a `.bib` file is refused, and your answer to a program's question goes to that program, not to Lattice's own Agent.
+
 Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide, the board or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project, touches a `.bib` file or reaches `.research`.
 
 Several programs can be connected at once, up to 16. Each is listed by the name it gave Lattice in a plug button in the title bar, with a **Disconnect** for each; a program you disconnect stays disconnected until it is started again. The log names the program that made each call.

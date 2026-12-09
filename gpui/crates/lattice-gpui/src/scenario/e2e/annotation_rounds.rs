@@ -579,7 +579,7 @@ impl Run {
     }
 
     /// Wait for note `id`'s revision to read `state`.
-    async fn wait_state(
+    pub(super) async fn wait_state(
         &self,
         cx: &mut AsyncApp,
         root: &Path,

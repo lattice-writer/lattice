@@ -14,13 +14,13 @@ use anyhow::{Context as _, Result};
 use serde_json::{Value, json};
 
 /// One client of the host, past its handshake and `initialize`.
-pub(super) struct Conn {
+pub(in crate::scenario::e2e) struct Conn {
     write: UnixStream,
     read: BufReader<UnixStream>,
     next: u64,
 }
 
-pub(super) type Client = Arc<Mutex<Conn>>;
+pub(in crate::scenario::e2e) type Client = Arc<Mutex<Conn>>;
 
 impl Conn {
     pub(super) fn open(socket: &Path, token: &str, name: &str) -> Result<Self> {

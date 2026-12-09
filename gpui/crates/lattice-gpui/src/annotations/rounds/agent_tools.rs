@@ -1,4 +1,5 @@
-//! The Agent's annotation tools from the conversation (`propose`, `ask`),
+//! The annotation tools from a conversation (`propose`, `ask`), the Agent's
+//! or an outside agent's over the MCP host (`mcp::discussion`),
 //! recorded into the open round as the Tauri app's rounds record them
 //! (`toolHost` in `src/app/annotation-rounds.ts`): the annotation joins the
 //! open round, or a new one; a proposal keeps its file's text from before
@@ -25,12 +26,14 @@ pub enum ToolAnswer {
 }
 
 impl AnnotationRounds {
-    /// Record the Agent tool's `answer` about annotation `id` into the open
-    /// round, or a new one; why it could not, when it could not.
+    /// Record the tool's `answer` about annotation `id` into the open round,
+    /// or a new one; why it could not, when it could not. `agent` names the
+    /// outside agent that made the call, `None` for the in-app Agent.
     pub fn record_tool(
         &mut self,
         id: &str,
         answer: ToolAnswer,
+        agent: Option<&str>,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         let root = self.root(cx).ok_or("No project is open.")?;
@@ -59,6 +62,7 @@ impl AnnotationRounds {
                     question: None,
                     answer: None,
                     error: None,
+                    agent: agent.map(str::to_string),
                 }
             }
             ToolAnswer::Question(question) => AnnotationRevision {
@@ -70,6 +74,7 @@ impl AnnotationRounds {
                 question: Some(question),
                 answer: None,
                 error: None,
+                agent: agent.map(str::to_string),
             },
         };
         let asked = revision.state == "asked";

@@ -47,7 +47,7 @@ const SHEET: &str = include_str!(
 
 impl Run {
     /// One tool call, run off the main thread: the host answers on it.
-    async fn mcp_tool(
+    pub(in crate::scenario::e2e) async fn mcp_tool(
         &self,
         cx: &mut AsyncApp,
         client: &Client,
@@ -65,7 +65,7 @@ impl Run {
         done.unwrap_or_else(|error| (true, json!({ "io": format!("{error:#}") })))
     }
 
-    async fn mcp_connect(&self, cx: &mut AsyncApp, name: &'static str) -> Result<Client> {
+    pub(in crate::scenario::e2e) async fn mcp_connect(&self, cx: &mut AsyncApp, name: &'static str) -> Result<Client> {
         let data = crate::structured::resources::app_dirs().data;
         let file = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
         let conn = cx

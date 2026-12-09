@@ -18,6 +18,7 @@ fn note(id: &str, number: u32, path: &str, from: u32, state: Option<&str>) -> Ed
         question: None,
         answer: None,
         error: None,
+        agent: None,
     });
     comment
 }
