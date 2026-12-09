@@ -84,6 +84,9 @@ impl CommentsView {
         collab: Entity<OverleafCollabPanel>,
         cx: &mut Context<Self>,
     ) {
+        collab.update(cx, |collab, cx| {
+            collab.set_local(self.annotations.clone(), cx)
+        });
         self._observe = vec![
             cx.observe(&bridge, |_, _, cx| cx.notify()),
             cx.observe(&collab, |_, _, cx| cx.notify()),
@@ -239,6 +242,16 @@ impl Shell {
         self.reveal_tool("comments", window, cx);
     }
 
+    /// Show the local Annotations panel: a linked project's Local tab, which
+    /// is where an outside program's notes are answered.
+    pub(crate) fn open_local_annotations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.overleaf.read(cx).link().is_some() {
+            self.open_overleaf_collab(Some(crate::overleaf::collab::CollabTab::Local), window, cx);
+            return;
+        }
+        self.reveal_tool("comments", window, cx);
+    }
+
     /// Open the note's file and show its passage, the panel staying beside
     /// the editor (`openComment`).
     fn open_annotation(
@@ -319,14 +332,14 @@ impl Shell {
                 panel.update(cx, |panel, cx| {
                     panel.set_active_note(root.clone(), Some(id.clone()), cx)
                 });
-                self.open_annotations(window, cx);
+                self.open_local_annotations(window, cx);
             }
             AnnotationRequest::Resolve(id) => {
                 let store = store::store(cx);
                 store.update(cx, |store, cx| store.set_resolved(&root, id, true, cx));
             }
             AnnotationRequest::Reply(id) => {
-                self.open_annotations(window, cx);
+                self.open_local_annotations(window, cx);
                 panel.update(cx, |panel, cx| {
                     panel.reply_to(root.clone(), id.clone(), window, cx)
                 });
