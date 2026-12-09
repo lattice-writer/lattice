@@ -10,7 +10,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::paths::{creation_path, extension, validate_user_entry};
+use super::paths::{creation_path, extension, names_research_on_disk, validate_user_entry};
 use crate::util::err;
 
 /// The largest text this writes, as reading measures it (`tree.rs`'s
@@ -29,6 +29,9 @@ pub fn writable_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
         );
     }
     validate_user_entry(relative)?;
+    if names_research_on_disk(root, relative) {
+        return Err("Choose a project-relative path outside .research.".to_string());
+    }
     creation_path(root, relative)
 }
 
@@ -77,6 +80,7 @@ mod tests {
             "./.research/cache/answers.tex",
             ".RESEARCH/annotations.json",
             ".Research/cache/answers.tex",
+            ".re\u{17f}earch/annotations.json",
             "chapters/../.research/x.tex",
         ] {
             assert!(write_text(root, refused, "x").is_err(), "{refused} was written");

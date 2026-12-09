@@ -11432,8 +11432,8 @@ msgid "Off while Reduce transparency is on in System Settings"
 msgstr "Off while Reduce transparency is on in System Settings"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Off. Turn it on to let a CLI in Lattice’s terminal reach Lattice’s own tools: the project’s files and document, the selection, the build’s diagnostics and the bibliography, and to write files in the project."
-msgstr "Off. Turn it on to let a CLI in Lattice’s terminal reach Lattice’s own tools: the project’s files and document, the selection, the build’s diagnostics and the bibliography, and to write files in the project."
+msgid "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them."
+msgstr "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them."
 
 #: src/papers/audit-messages.ts
 msgid "Official verification incomplete"

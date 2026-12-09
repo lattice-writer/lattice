@@ -200,7 +200,7 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
 /// A path as an agent might send it: pieces of every shape that matters to
 /// a write, joined with either separator.
 fn generated_path(seed: &mut u64) -> String {
-    const PIECES: [&str; 16] = [
+    const PIECES: [&str; 18] = [
         "a",
         "sub",
         "..",
@@ -215,6 +215,9 @@ fn generated_path(seed: &mut u64) -> String {
         // The default macOS volume names one folder by either case.
         ".RESEARCH",
         ".Research/annotations.json",
+        // U+017F folds to `s` on APFS, so these name the same folder too.
+        ".re\u{17f}earch/annotations.json",
+        ".RE\u{17f}EARCH",
         "/",
         "\\",
         "~",
@@ -255,6 +258,8 @@ fn an_accepted_write_never_leaves_the_project_or_touches_a_bibliography_or_resea
         }],
     };
     let root = folders.roots[0].canonicalize().unwrap();
+    std::fs::create_dir(root.join(".research")).unwrap();
+    let research = std::fs::metadata(root.join(".research")).unwrap();
     let mut seed = 20_261_209;
     let mut accepted = 0;
     for _ in 0..20_000 {
@@ -285,7 +290,16 @@ fn an_accepted_write_never_leaves_the_project_or_touches_a_bibliography_or_resea
             !pieces.last().unwrap().to_lowercase().ends_with(".bib"),
             "{path:?}"
         );
-        assert!(!pieces[0].eq_ignore_ascii_case(".research"), "{path:?}");
+        // Whatever the spelling, the folder it names is not `.research`
+        // itself, as the disk decides.
+        if let Ok(named) = std::fs::metadata(root.join(pieces[0])) {
+            use std::os::unix::fs::MetadataExt as _;
+            assert_ne!(
+                (named.dev(), named.ino()),
+                (research.dev(), research.ino()),
+                "{path:?}"
+            );
+        }
         // Where it would land is under the project.
         let landing = root.join(&relative);
         assert!(landing.starts_with(&root), "{path:?}");

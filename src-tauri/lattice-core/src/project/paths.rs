@@ -95,14 +95,45 @@ fn resolve_project_path(root: &Path, relative: &str, mode: Resolve) -> Result<Pa
     Ok(cursor)
 }
 
+/// Whether `name` is `.research` as a case-insensitive volume reads it. APFS
+/// folds case by Unicode rules, not ASCII alone (`.reſearch`, with U+017F,
+/// opens `.research`), so the name is folded the way it is.
+fn is_research_name(name: &str) -> bool {
+    name.to_uppercase().to_lowercase() == ".research"
+}
+
+/// Whether `relative`'s first folder is the project's `.research`, by what
+/// the disk says: the same file as `root/.research`, whatever it is spelled.
+/// Catches the spellings a name comparison cannot foresee.
+#[cfg(unix)]
+pub(super) fn names_research_on_disk(root: &Path, relative: &str) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+
+    let Some(Component::Normal(first)) =
+        Path::new(relative.trim()).components().find(|part| !matches!(part, Component::CurDir))
+    else {
+        return false;
+    };
+    let (Ok(named), Ok(research)) =
+        (std::fs::metadata(root.join(first)), std::fs::metadata(root.join(".research")))
+    else {
+        return false;
+    };
+    (named.dev(), named.ino()) == (research.dev(), research.ino())
+}
+
+#[cfg(not(unix))]
+pub(super) fn names_research_on_disk(_: &Path, _: &str) -> bool {
+    false
+}
+
 /// User-facing file operations never reach into `.research`.
 pub(super) fn validate_user_entry(relative: &str) -> Result<(), String> {
     let trimmed = relative.trim();
     // `./.research/x` is `.research/x`: a leading `.` names the project folder.
-    // The default macOS volume is case-insensitive, so `.RESEARCH` is the same folder.
     let first = Path::new(trimmed).components().find(|part| !matches!(part, Component::CurDir));
     if trimmed.is_empty()
-        || matches!(first, Some(Component::Normal(value)) if value.to_string_lossy().eq_ignore_ascii_case(".research"))
+        || matches!(first, Some(Component::Normal(value)) if is_research_name(&value.to_string_lossy()))
     {
         return Err("Choose a project-relative path outside .research.".to_string());
     }
