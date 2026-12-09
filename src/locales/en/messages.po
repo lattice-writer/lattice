@@ -3453,9 +3453,21 @@ msgstr "Cannot apply the change because {path} changed. Try again."
 msgid "Cannot apply the live update because {path} changed outside live editing."
 msgstr "Cannot apply the live update because {path} changed outside live editing."
 
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot create the plugin's data folder: {error}"
+msgstr "Cannot create the plugin's data folder: {error}"
+
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot open the plugin folder: {error}"
+msgstr "Cannot open the plugin folder: {error}"
+
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 msgid "Cannot precisely locate this selection in Markdown source. Switch to Source view to add a comment."
 msgstr "Cannot precisely locate this selection in Markdown source. Switch to Source view to add a comment."
+
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot read {file}: {error}"
+msgstr "Cannot read {file}: {error}"
 
 #: src/platform/host-errors-plugins.ts
 msgid "Cannot read the plugin registry: {error}"
@@ -3473,6 +3485,10 @@ msgstr "Cannot remove the reference because {path} changed. Try again."
 msgid "Cannot remove the secret: {error}"
 msgstr "Cannot remove the secret: {error}"
 
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot resolve {path}: {error}"
+msgstr "Cannot resolve {path}: {error}"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Cannot restore {path} because it changed after this history entry. Review the newer changes first."
 msgstr "Cannot restore {path} because it changed after this history entry. Review the newer changes first."
@@ -3480,6 +3496,10 @@ msgstr "Cannot restore {path} because it changed after this history entry. Revie
 #: src/platform/host-errors-workspace.ts
 msgid "Cannot save {path} because it was deleted outside the editor."
 msgstr "Cannot save {path} because it was deleted outside the editor."
+
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot save the secret: {error}"
+msgstr "Cannot save the secret: {error}"
 
 #: src/build/tex-doctor-messages.ts
 msgid "Cannot verify fonts (kpsewhich missing). Install BasicTeX from Lattice."
@@ -11146,6 +11166,10 @@ msgstr "North-west arrow"
 msgid "Not a PDF: {path}"
 msgstr "Not a PDF: {path}"
 
+#: src/platform/host-errors-plugins.ts
+msgid "Not a zip archive: {error}"
+msgstr "Not a zip archive: {error}"
+
 #: src/papers/add-papers-sheet.tsx
 msgid "Not added"
 msgstr "Not added"
@@ -17095,6 +17119,10 @@ msgid "the documents area"
 msgstr "the documents area"
 
 #: src/platform/host-errors-plugins.ts
+msgid "The download failed: {error}"
+msgstr "The download failed: {error}"
+
+#: src/platform/host-errors-plugins.ts
 msgid "The download failed: HTTP {status}."
 msgstr "The download failed: HTTP {status}."
 
@@ -17579,6 +17607,10 @@ msgstr "The plugin didn’t finish within 2 minutes."
 #: src/plugins/plugin-text.ts
 msgid "The plugin failed."
 msgstr "The plugin failed."
+
+#: src/platform/host-errors-plugins.ts
+msgid "The plugin has no file `{file}`."
+msgstr "The plugin has no file `{file}`."
 
 #: src/platform/host-errors-plugins.ts
 msgid "The plugin id must be reverse-domain, like dev.example.my-plugin."
@@ -18362,9 +18394,17 @@ msgstr "This plugin does not declare that secret."
 msgid "This plugin has a warning: {reason}"
 msgstr "This plugin has a warning: {reason}"
 
+#: src/platform/host-errors-plugins.ts
+msgid "This plugin has no executable for {target}."
+msgstr "This plugin has no executable for {target}."
+
 #: src/plugins/plugin-text.ts
 msgid "This plugin is no longer installed."
 msgstr "This plugin is no longer installed."
+
+#: src/platform/host-errors-plugins.ts
+msgid "This plugin is not installed."
+msgstr "This plugin is not installed."
 
 #: src/plugins/plugin-text.ts
 msgid "This plugin is turned off. Turn it on in Settings › Plugins."
@@ -19076,6 +19116,10 @@ msgstr "Unresolved"
 #: src/platform/host-errors-papers.ts
 msgid "Unsafe paper asset path: {path}"
 msgstr "Unsafe paper asset path: {path}"
+
+#: src/platform/host-errors-plugins.ts
+msgid "Unsafe path in the archive: {name}"
+msgstr "Unsafe path in the archive: {name}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Unsafe ZIP entry path."

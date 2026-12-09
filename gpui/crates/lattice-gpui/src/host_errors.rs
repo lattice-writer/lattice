@@ -378,6 +378,28 @@ mod tests {
         );
     }
 
+    // Settings › Plugins shows the host's error for a folder with no
+    // manifest, the plugin catalog's (`host-errors-plugins.ts`); the oracle
+    // is its zh-CN messages.po translation, with the OS's text worded by
+    // errno.
+    #[test]
+    fn a_plugin_install_error_reads_in_chinese() {
+        let expected = lattice_i18n::fill_named(
+            lattice_i18n::chinese(None, "Cannot read {file}: {error}").unwrap(),
+            &[
+                ("file", &"lattice-plugin.toml"),
+                (
+                    "error",
+                    &lattice_i18n::chinese(None, "No such file or folder.").unwrap(),
+                ),
+            ],
+        );
+        assert_eq!(
+            zh("Cannot read lattice-plugin.toml: No such file or directory (os error 2)"),
+            expected
+        );
+    }
+
     // An argument that is another host message is translated in turn, and
     // the OS's own text is worded by errno.
     #[test]

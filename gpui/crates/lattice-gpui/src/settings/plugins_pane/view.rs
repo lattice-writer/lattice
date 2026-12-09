@@ -155,7 +155,11 @@ impl PluginsPane {
                     .into_any_element()
             });
         if let Some(error) = self.errors.get(&Target::Updates) {
-            groups.push(controls::inline_message(Level::Error, error.clone(), cx));
+            groups.push(controls::inline_message(
+                Level::Error,
+                crate::host_errors::text(error),
+                cx,
+            ));
         }
         let toggle_url = {
             let this = this.clone();
@@ -233,7 +237,11 @@ impl PluginsPane {
         ));
         groups.push(controls::first_group(Some(t!("Install").into()), rows, cx));
         if let Some(error) = self.errors.get(&Target::Install) {
-            groups.push(controls::inline_message(Level::Error, error.clone(), cx));
+            groups.push(controls::inline_message(
+                Level::Error,
+                crate::host_errors::text(error),
+                cx,
+            ));
         }
         let query = self.search.read(cx).value().trim().to_string();
         match self.plugins.clone() {
@@ -583,8 +591,8 @@ impl PluginsPane {
         let errors = plugin
             .error
             .iter()
+            .chain(self.errors.get(&Target::Plugin(id.clone())))
             .map(|error| crate::host_errors::text(error))
-            .chain(self.errors.get(&Target::Plugin(id.clone())).cloned())
             .map(|error| {
                 div()
                     .mx(px(12.))
