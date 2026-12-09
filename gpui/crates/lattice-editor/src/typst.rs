@@ -76,6 +76,45 @@ fn resolve(path: &str, document_path: &str, project_paths: &[String]) -> Option<
         .or(Some(wanted))
 }
 
+/// The Typst name under `position` — letters, digits, `_` and `-`, starting
+/// with a letter or `_` — if any.
+pub fn identifier_at(text: &str, position: usize) -> Option<String> {
+    let bytes = text.as_bytes();
+    let is_name = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-';
+    if position >= bytes.len() || !is_name(bytes[position]) {
+        return None;
+    }
+    let mut start = position;
+    while start > 0 && is_name(bytes[start - 1]) {
+        start -= 1;
+    }
+    let mut end = position;
+    while end + 1 < bytes.len() && is_name(bytes[end + 1]) {
+        end += 1;
+    }
+    let name = &text[start..=end];
+    name.starts_with(|first: char| first.is_ascii_alphabetic() || first == '_')
+        .then(|| name.to_string())
+}
+
+/// The `#let` that defines `name`, in one of `sources` (project path, text)
+/// and in the order given: its project path and 1-based line.
+pub fn let_definition<'a>(
+    name: &str,
+    sources: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Option<(String, u32)> {
+    let pattern = format!(r"(?m)^[ \t]*#let\s+{}\b", regex::escape(name));
+    let definition = Regex::new(&pattern).ok()?;
+    for (path, text) in sources {
+        let Some(found) = definition.find(text) else {
+            continue;
+        };
+        let line = text[..found.start()].matches('\n').count() as u32 + 1;
+        return Some((path.to_string(), line));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,6 +250,37 @@ mod tests {
         );
         assert_eq!(
             target(source, "@preview/cetz:0.3.1", "main.typ", &["main.typ"]),
+            None
+        );
+    }
+
+    #[test]
+    fn an_identifier_under_the_pointer_is_found() {
+        let source = "#show: journal-entry\n";
+        let at = source.find("journal-entry").unwrap() + 4;
+        assert_eq!(identifier_at(source, at), Some("journal-entry".into()));
+        // A digit is no name's first character.
+        let source = "#let one = 1\n";
+        assert_eq!(identifier_at(source, source.find('1').unwrap()), None);
+    }
+
+    #[test]
+    fn a_let_definition_opens_where_it_is_written() {
+        let journal = "#show: journal-entry\n";
+        let style = "// The style.\n#let journal-entry(body) = {\n  body\n}\n";
+        assert_eq!(
+            let_definition(
+                "journal-entry",
+                [("journal.typ", journal), ("journal-style.typ", style)]
+            ),
+            Some(("journal-style.typ".into(), 2))
+        );
+    }
+
+    #[test]
+    fn a_name_the_project_never_defines_opens_nothing() {
+        assert_eq!(
+            let_definition("journal-entry", [("journal.typ", "#show: journal-entry\n")]),
             None
         );
     }

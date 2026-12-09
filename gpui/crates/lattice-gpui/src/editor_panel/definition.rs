@@ -64,15 +64,35 @@ impl EditorPanel {
         let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
         // A Typst file has no labels or citations to look up, but the path an
         // `#include`, `#import` or `#image` writes names a file, as LaTeX's
-        // `\input` does.
+        // `\input` does, and a name the project defines with `#let` opens
+        // where it is written.
         if lattice_core::project::is_typst_path(&relative) {
             let mut paths = Vec::new();
             project_paths(self.project.read(cx).files(), &mut paths);
-            let Some(path) = lattice_editor::typst::target_at(&text, offset, &relative, &paths)
-            else {
+            if let Some(path) = lattice_editor::typst::target_at(&text, offset, &relative, &paths) {
+                cx.emit(EditorPanelEvent::OpenFile { path });
+                return Definition::Found;
+            }
+            let Some(name) = lattice_editor::typst::identifier_at(&text, offset) else {
                 return Definition::None;
             };
-            cx.emit(EditorPanelEvent::OpenFile { path });
+            let folder = self.project_root(cx);
+            let mut sources = vec![(relative.clone(), text.clone())];
+            for path in paths.iter().filter(|path| **path != relative && path.ends_with(".typ")) {
+                if let Ok(source) = lattice_core::project::read_file(&folder, path) {
+                    sources.push((path.clone(), source));
+                }
+            }
+            let found = lattice_editor::typst::let_definition(
+                &name,
+                sources
+                    .iter()
+                    .map(|(path, text)| (path.as_str(), text.as_str())),
+            );
+            let Some((path, line)) = found else {
+                return Definition::None;
+            };
+            cx.emit(EditorPanelEvent::OpenLocation { path, line });
             return Definition::Found;
         }
         if !lattice_editor::latex::is_tex_source(Path::new(&relative)) {
