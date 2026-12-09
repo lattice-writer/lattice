@@ -32,7 +32,7 @@ Reading:
 - `read_file` — a text file of a project.
 - `read_document` — the document in front, its path, its text and the caret.
 - `read_selection` — what you have selected: text in the editor or the PDF, the cells selected in a sheet with their values, the entry selected in a bibliography's form, and the lines it spans.
-- `list_annotations` — the annotations of a project, with their notes, status and replies, filtered by status, author or file.
+- `list_annotations` — the annotations of a project, with their notes, status and replies, filtered by status or file.
 - `compile_status` — how the last build ended, with each problem's file, line, severity and message.
 - `pdf_position` — the page of the compiled PDF on screen and how many pages it has.
 - `search_literature`, `cite`, `upgrade_bibliography` — the same literature lookup and bibliography changes the Agent's panel has: a citation is resolved and verified by Lattice, and `upgrade_bibliography` replaces preprints with their published records.

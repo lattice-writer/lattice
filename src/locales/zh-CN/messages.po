@@ -1476,8 +1476,8 @@ msgid "A citation key cannot be empty or contain spaces, commas, braces, quotes 
 msgstr "引用名不能为空，也不能包含空格、逗号、花括号、引号或 %。"
 
 #: src/settings/mcp-host-section.tsx
-msgid "A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."
-msgstr "客户端能用到 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、移动光标; 但接触不到别的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
+msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
+msgstr "客户端能用到 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、批注、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、在指定行打开文件; 但接触不到没有打开的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
 
 #: src/history/review-mode-extension.ts
 msgid "A co-author edited text you changed. Both versions are kept."
@@ -11479,8 +11479,8 @@ msgid "On this Mac"
 msgstr "这台 Mac"
 
 #: src/settings/mcp-host-section.tsx
-msgid "On. A client that registered Lattice’s socket reaches this window’s project while Lattice runs; turn the host off to close it now."
-msgstr "已打开。注册了 Lattice 套接字的客户端在 Lattice 运行时可以访问这个窗口的项目; 关掉宿主就立刻关闭它。"
+msgid "On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now."
+msgstr "已打开。注册了桥接程序的程序在 Lattice 运行时可以访问 Lattice 里打开的项目; 关掉宿主就立刻关闭它。"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "One record matches"
@@ -13631,8 +13631,8 @@ msgid "Regex"
 msgstr "高级匹配"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Registers Lattice with Claude Code. Another MCP client takes the same two arguments: the bridge, then this socket."
-msgstr "把 Lattice 注册到 Claude Code。其他 MCP 客户端用的是同样的两个参数: 先桥接程序, 再是这里的套接字。"
+msgid "Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command."
+msgstr "把 Lattice 注册到 Claude Code, 只需一次: 桥接程序会自己找到正在运行的 Lattice, Lattice 重启后仍然有效。其他 MCP 客户端只需把桥接程序作为命令。"
 
 #: src/editor/latex/search-panel.ts
 #: src/project/project-replace-dialog.tsx

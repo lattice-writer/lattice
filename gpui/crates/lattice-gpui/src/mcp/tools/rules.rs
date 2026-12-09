@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use super::*;
-use crate::mcp::world::{ProjectView, WindowView};
+use crate::mcp::world::{Document, Pdf, ProjectView, Selection, WindowView};
 
 struct Folders {
     // Held so the folders outlive the checks.
@@ -81,11 +81,40 @@ fn worlds(folders: &Folders) -> Vec<World> {
     for world in &mut all {
         for window in &mut world.windows {
             if let Some(shown) = window.shown {
-                window.projects[shown].live = Some(Survey::default());
+                let project = &mut window.projects[shown];
+                project.live = Some(survey_of(&project.name));
             }
         }
     }
     all
+}
+
+/// What a window shows of project `name` (`p3`), with a value of its own in
+/// every field a tool reads, so an answer says whose window it came from.
+fn survey_of(name: &str) -> Survey {
+    let number: u32 = name[1..].parse().unwrap();
+    Survey {
+        document: Some(Document {
+            path: "main.tex".into(),
+            text: format!("document {number}"),
+            caret: (number + 1, number),
+        }),
+        selection: Some(Selection {
+            text: format!("selection {number}"),
+            length: 11,
+            lines: (number + 1, number + 1),
+        }),
+        build: Some(Build {
+            state: BuildState::Succeeded,
+            root_document: Some(format!("root-{number}.tex")),
+            diagnostics: Vec::new(),
+        }),
+        pdf: Some(Pdf {
+            page: number as usize + 1,
+            page_count: number as usize + 10,
+        }),
+        ..Survey::default()
+    }
 }
 
 // LATT-27: a call naming a project reads and changes that project and its
@@ -112,21 +141,56 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
                         }
                         other => panic!("read_file answered {other:?}"),
                     }
-                    // A change or a project-wide read is sent to its window
-                    // and folder.
-                    for tool in ["write_file", "list_annotations"] {
-                        match call(world, tool, &args).unwrap() {
+                    // Every other tool, with arguments any of them takes: a
+                    // call that acts is sent to its window and folder, and a
+                    // live read answers from that project's own window, or is
+                    // refused for a background tab.
+                    for tool in TOOLS
+                        .iter()
+                        .filter(|tool| !matches!(tool.name, "list_open" | "read_file"))
+                    {
+                        let args = json!({
+                            "project": asked, "path": "main.tex", "content": "x",
+                            "line": 1, "query": "q",
+                        });
+                        let answer = call(world, tool.name, &args);
+                        let live = matches!(
+                            tool.name,
+                            "read_document"
+                                | "read_selection"
+                                | "compile_status"
+                                | "pdf_position"
+                                | "reveal"
+                        );
+                        if live && !on_screen {
+                            assert!(answer.is_err(), "{} {asked}: {answer:?}", tool.name);
+                            continue;
+                        }
+                        match answer
+                            .unwrap_or_else(|error| panic!("{} {asked}: {error}", tool.name))
+                        {
                             Answer::Effect(effect) => {
-                                assert_eq!(effect.site.window, window.id, "{tool} {asked}");
-                                assert_eq!(effect.site.root, project.root, "{tool} {asked}");
+                                assert_eq!(effect.site.window, window.id, "{} {asked}", tool.name);
+                                assert_eq!(effect.site.root, project.root, "{} {asked}", tool.name);
                             }
-                            other => panic!("{tool} answered {other:?}"),
+                            Answer::Value(value) => {
+                                let ours = match tool.name {
+                                    "read_document" => {
+                                        value["text"] == format!("document {number}")
+                                    }
+                                    "read_selection" => {
+                                        value["text"] == format!("selection {number}")
+                                    }
+                                    "compile_status" => {
+                                        value["rootDocument"] == format!("root-{number}.tex")
+                                    }
+                                    "pdf_position" => value["page"] == number + 1,
+                                    other => panic!("{other} answered a value: {value}"),
+                                };
+                                assert!(ours, "{} {asked}: {value}", tool.name);
+                            }
                         }
                     }
-                    // A live read answers for that project when it is on
-                    // screen, and refuses when it is a background tab.
-                    let live = call(world, "compile_status", &args);
-                    assert_eq!(live.is_ok(), on_screen, "{asked}: {live:?}");
                 }
             }
         }
@@ -136,7 +200,7 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
 /// A path as an agent might send it: pieces of every shape that matters to
 /// a write, joined with either separator.
 fn generated_path(seed: &mut u64) -> String {
-    const PIECES: [&str; 14] = [
+    const PIECES: [&str; 16] = [
         "a",
         "sub",
         "..",
@@ -148,6 +212,9 @@ fn generated_path(seed: &mut u64) -> String {
         "n.Bib",
         ".research",
         ".research/annotations.json",
+        // The default macOS volume names one folder by either case.
+        ".RESEARCH",
+        ".Research/annotations.json",
         "/",
         "\\",
         "~",
@@ -218,7 +285,7 @@ fn an_accepted_write_never_leaves_the_project_or_touches_a_bibliography_or_resea
             !pieces.last().unwrap().to_lowercase().ends_with(".bib"),
             "{path:?}"
         );
-        assert_ne!(pieces[0], ".research", "{path:?}");
+        assert!(!pieces[0].eq_ignore_ascii_case(".research"), "{path:?}");
         // Where it would land is under the project.
         let landing = root.join(&relative);
         assert!(landing.starts_with(&root), "{path:?}");

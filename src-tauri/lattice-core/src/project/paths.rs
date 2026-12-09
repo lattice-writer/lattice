@@ -99,8 +99,10 @@ fn resolve_project_path(root: &Path, relative: &str, mode: Resolve) -> Result<Pa
 pub(super) fn validate_user_entry(relative: &str) -> Result<(), String> {
     let trimmed = relative.trim();
     // `./.research/x` is `.research/x`: a leading `.` names the project folder.
+    // The default macOS volume is case-insensitive, so `.RESEARCH` is the same folder.
     let first = Path::new(trimmed).components().find(|part| !matches!(part, Component::CurDir));
-    if trimmed.is_empty() || matches!(first, Some(Component::Normal(value)) if value == ".research")
+    if trimmed.is_empty()
+        || matches!(first, Some(Component::Normal(value)) if value.to_string_lossy().eq_ignore_ascii_case(".research"))
     {
         return Err("Choose a project-relative path outside .research.".to_string());
     }

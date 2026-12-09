@@ -74,7 +74,7 @@ export function McpHostSection(props: {
           data-setting="mcp-host"
           label={t`MCP host`}
           description={on
-            ? t`On. A client that registered Lattice’s socket reaches this window’s project while Lattice runs; turn the host off to close it now.`
+            ? t`On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now.`
             : t`Off. Turn it on to let a CLI in Lattice’s terminal reach Lattice’s own tools: the project’s files and document, the selection, the build’s diagnostics and the bibliography, and to write files in the project.`}
           checked={on}
           disabled={!state.supported}
@@ -105,7 +105,7 @@ export function McpHostSection(props: {
         )}
         {state.command && (
           <InlineMessage className="mcp-host-joined">
-            {t`Registers Lattice with Claude Code. Another MCP client takes the same two arguments: the bridge, then this socket.`}
+            {t`Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command.`}
           </InlineMessage>
         )}
         {state.socket && (
@@ -118,7 +118,7 @@ export function McpHostSection(props: {
           </SettingsRow>
         )}
         <InlineMessage>
-          {t`A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf.`}
+          {t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf.`}
         </InlineMessage>
       </SettingsGroup>
     </section>

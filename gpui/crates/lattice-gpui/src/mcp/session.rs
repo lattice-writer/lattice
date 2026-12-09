@@ -8,7 +8,7 @@
 //! add lattice -- lattice-mcp-bridge`) outlives restarts.
 //!
 //! The bridge binary includes this file by path rather than depending on the
-//! app, so it uses nothing but std, `serde_json` and `libc`.
+//! app, so it uses nothing but std, `serde_json`, `libc` and `dirs`.
 
 use std::{
     fs,

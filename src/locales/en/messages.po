@@ -1476,8 +1476,8 @@ msgid "A citation key cannot be empty or contain spaces, commas, braces, quotes 
 msgstr "A citation key cannot be empty or contain spaces, commas, braces, quotes or %."
 
 #: src/settings/mcp-host-section.tsx
-msgid "A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."
-msgstr "A client gains Lattice’s own tools: the open project’s files and document, the caret and selection, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in the open project and move the caret; it cannot reach another project, the bibliography’s file, a figure, a slide or Overleaf."
+msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
+msgstr "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
 
 #: src/history/review-mode-extension.ts
 msgid "A co-author edited text you changed. Both versions are kept."
@@ -11479,8 +11479,8 @@ msgid "On this Mac"
 msgstr "On this Mac"
 
 #: src/settings/mcp-host-section.tsx
-msgid "On. A client that registered Lattice’s socket reaches this window’s project while Lattice runs; turn the host off to close it now."
-msgstr "On. A client that registered Lattice’s socket reaches this window’s project while Lattice runs; turn the host off to close it now."
+msgid "On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now."
+msgstr "On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now."
 
 #: src/papers/add-papers-sheet.tsx
 msgid "One record matches"
@@ -13631,8 +13631,8 @@ msgid "Regex"
 msgstr "Regex"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Registers Lattice with Claude Code. Another MCP client takes the same two arguments: the bridge, then this socket."
-msgstr "Registers Lattice with Claude Code. Another MCP client takes the same two arguments: the bridge, then this socket."
+msgid "Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command."
+msgstr "Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command."
 
 #: src/editor/latex/search-panel.ts
 #: src/project/project-replace-dialog.tsx

@@ -84,7 +84,7 @@ fn switch(dialog: &SettingsDialog, on: bool, cx: &mut Context<SettingsDialog>) {
     let uncover = weak.clone();
     crate::confirm::ask(
         crate::confirm::Confirm::new(t!("Turn on the Lattice MCP host?"))
-            .body(t!("A program you run in Lattice’s terminal can then read the projects open in Lattice — their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."))
+            .body(t!("A program you run on this computer can then read the projects open in Lattice — their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."))
             .confirm_label(t!("Turn it on"))
             .on_confirm(move |_, cx| {
                 crate::shell::mcp_host::set_enabled(true, cx);

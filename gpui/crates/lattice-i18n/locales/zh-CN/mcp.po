@@ -1,6 +1,14 @@
 #: lattice-gpui/src/settings/mcp_host_pane.rs
-msgid "A program you run in Lattice’s terminal can then read the projects open in Lattice — their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."
+msgid "A program you run on this computer can then read the projects open in Lattice — their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."
 msgstr "之后你运行的程序就能读取 Lattice 里打开的项目——它们的文件、批注和打开的文档,以及屏幕上这个项目的选区、编译诊断和编译出的 PDF 页码——并且能在其中写文本文件、在指定行打开文件, 通过 Lattice 的引用工具改参考文献。它接触不到没有打开的项目或 Overleaf。可以同时连接多个程序, 标题栏里逐个列出, 每次调用都会记录。"
+
+#: lattice-gpui/src/titlebar/mcp_clients.rs
+msgid "Disconnect {name}"
+msgstr "断开 {name}"
+
+#: lattice-gpui/src/titlebar/mcp_clients.rs
+msgid "Programs connected to Lattice"
+msgstr "已连接到 Lattice 的程序"
 
 #: lattice-gpui/src/settings/mcp_host_pane.rs
 msgid "Turn it on"
@@ -9,14 +17,6 @@ msgstr "打开"
 #: lattice-gpui/src/settings/mcp_host_pane.rs
 msgid "Turn on the Lattice MCP host?"
 msgstr "打开 Lattice MCP 宿主？"
-
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "Programs connected to Lattice"
-msgstr "已连接到 Lattice 的程序"
-
-#: lattice-gpui/src/titlebar/mcp_clients.rs
-msgid "Disconnect {name}"
-msgstr "断开 {name}"
 
 #: lattice-gpui/src/titlebar/mcp_clients.rs
 msgid "{count} programs connected"

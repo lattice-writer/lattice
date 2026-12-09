@@ -75,6 +75,8 @@ mod tests {
             "notes.BIB",
             ".research/cache/answers.tex",
             "./.research/cache/answers.tex",
+            ".RESEARCH/annotations.json",
+            ".Research/cache/answers.tex",
             "chapters/../.research/x.tex",
         ] {
             assert!(write_text(root, refused, "x").is_err(), "{refused} was written");

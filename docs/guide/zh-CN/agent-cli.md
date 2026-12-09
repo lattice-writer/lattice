@@ -32,7 +32,7 @@
 - `read_file`——项目里的文本文件。
 - `read_document`——最前面的文档, 它的路径、全文和光标位置。
 - `read_selection`——你选中的内容: 编辑器或 PDF 里的文字、表格里选中的单元格及其值、参考文献表单里选中的条目, 以及所在行。
-- `list_annotations`——项目的批注, 含内容、状态和回复, 可按状态、作者或文件筛选。
+- `list_annotations`——项目的批注, 含内容、状态和回复, 可按状态或文件筛选。
 - `compile_status`——上一次编译的结果, 以及每个问题的文件、行号、级别和说明。
 - `pdf_position`——屏幕上编译出的 PDF 的页码和总页数。
 - `search_literature`、`cite`、`upgrade_bibliography`——和 AI 助手面板里同样的文献检索与参考文献改动: 引用由 Lattice 解析和核实, `upgrade_bibliography` 把预印本换成正式发表记录。
