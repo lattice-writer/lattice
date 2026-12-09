@@ -17,11 +17,13 @@ use crate::latex::definition::{fold_case, normalize_project_path};
 
 /// The commands whose string names a file: `#include` and `#import` take
 /// their path bare (`#include "chapters/one.typ"`) or in a call
-/// (`#include("chapters/one.typ")`), and `#image` only in a call.
+/// (`#include("chapters/one.typ")`), and `image` is a call — written with a
+/// `#` in markup, and bare inside a code block such as `#figure(image("…"))`.
 fn path_pattern() -> &'static Regex {
     static CELL: OnceLock<Regex> = OnceLock::new();
     CELL.get_or_init(|| {
-        Regex::new(r#"#(?:include|import|image)\s*\(?\s*"([^"]+)""#).expect("a valid pattern")
+        Regex::new(r#"(?:#(?:include|import)|#?image)\s*\(?\s*"([^"]+)""#)
+            .expect("a valid pattern")
     })
 }
 
@@ -138,6 +140,20 @@ mod tests {
         assert_eq!(
             target(source, "fig/model.png", "main.typ", &["fig/model.png"]),
             Some("fig/model.png".into())
+        );
+    }
+
+    #[test]
+    fn an_image_written_bare_inside_a_figure_is_a_path_too() {
+        let source = "#figure(\n  image(\"../assets/plot.png\", width: 95%),\n  caption: [A plot.],\n)\n";
+        assert_eq!(
+            target(
+                source,
+                "../assets/plot.png",
+                "entries/one.typ",
+                &["entries/one.typ", "assets/plot.png"]
+            ),
+            Some("assets/plot.png".into())
         );
     }
 
