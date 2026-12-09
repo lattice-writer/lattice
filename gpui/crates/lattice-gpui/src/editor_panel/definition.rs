@@ -78,7 +78,10 @@ impl EditorPanel {
             };
             let folder = self.project_root(cx);
             let mut sources = vec![(relative.clone(), text.clone())];
-            for path in paths.iter().filter(|path| **path != relative && path.ends_with(".typ")) {
+            for path in paths
+                .iter()
+                .filter(|path| **path != relative && path.ends_with(".typ"))
+            {
                 if let Ok(source) = lattice_core::project::read_file(&folder, path) {
                     sources.push((path.clone(), source));
                 }

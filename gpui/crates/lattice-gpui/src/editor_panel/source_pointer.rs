@@ -19,9 +19,8 @@ use editor::{
     actions::{Copy, Cut, Paste, SelectAll},
 };
 use gpui::{
-    Context, Div, Focusable as _, Hsla, InteractiveElement as _, Modifiers,
-    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
-    Stateful, Window,
+    Context, Div, Focusable as _, Hsla, InteractiveElement as _, Modifiers, ModifiersChangedEvent,
+    MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _, Stateful, Window,
 };
 use lattice_editor::{
     decorations::{Mark, MarkStyle, Underline},
@@ -77,17 +76,15 @@ impl EditorPanel {
                     }
                 }),
             )
-            .on_mouse_move(cx.listener(
-                |this, event: &MouseMoveEvent, window, cx| {
-                    this.pointer = Some(event.position);
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
+                this.pointer = Some(event.position);
+                this.underline_definition(event.modifiers, window, cx);
+            }))
+            .on_modifiers_changed(
+                cx.listener(|this, event: &ModifiersChangedEvent, window, cx| {
                     this.underline_definition(event.modifiers, window, cx);
-                },
-            ))
-            .on_modifiers_changed(cx.listener(
-                |this, event: &ModifiersChangedEvent, window, cx| {
-                    this.underline_definition(event.modifiers, window, cx);
-                },
-            ))
+                }),
+            )
             .children(ContextMenu::layer(
                 &menu,
                 window,

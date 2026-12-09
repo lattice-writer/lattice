@@ -9,14 +9,12 @@
 //! ignored, as the disk on macOS ignores it and the build on Linux does not.
 //! All offsets are bytes.
 
-use std::{
-    ops::Range,
-    sync::OnceLock,
-};
+use std::{ops::Range, sync::OnceLock};
 
 use regex::Regex;
 
 use crate::latex::definition::{fold_case, normalize_project_path};
+
 /// The commands whose string names a file: `#include` and `#import` take
 /// their path bare (`#include "chapters/one.typ"`) or in a call
 /// (`#include("chapters/one.typ")`), and `image` is a call — written with a
@@ -24,8 +22,7 @@ use crate::latex::definition::{fold_case, normalize_project_path};
 fn path_pattern() -> &'static Regex {
     static CELL: OnceLock<Regex> = OnceLock::new();
     CELL.get_or_init(|| {
-        Regex::new(r#"(?:#(?:include|import)|#?image)\s*\(?\s*"([^"]+)""#)
-            .expect("a valid pattern")
+        Regex::new(r#"(?:#(?:include|import)|#?image)\s*\(?\s*"([^"]+)""#).expect("a valid pattern")
     })
 }
 
@@ -175,11 +172,25 @@ pub fn colour_swatches(text: &str) -> Vec<(usize, gpui::Hsla)> {
 
 /// `#RRGGBB`, `#RGB`, and the same with an alpha byte, as a colour.
 fn hex_colour(hex: &str) -> Option<gpui::Hsla> {
-    let unit = |at: usize| u8::from_str_radix(&hex[at..at + 1], 16).ok().map(|v| v * 17);
+    let unit = |at: usize| {
+        u8::from_str_radix(&hex[at..at + 1], 16)
+            .ok()
+            .map(|v| v * 17)
+    };
     let byte = |at: usize| u8::from_str_radix(&hex[at..at + 2], 16).ok();
     let (r, g, b, a) = match hex.len() {
-        3 | 4 => (unit(0)?, unit(1)?, unit(2)?, if hex.len() == 4 { unit(3)? } else { 255 }),
-        6 | 8 => (byte(0)?, byte(2)?, byte(4)?, if hex.len() == 8 { byte(6)? } else { 255 }),
+        3 | 4 => (
+            unit(0)?,
+            unit(1)?,
+            unit(2)?,
+            if hex.len() == 4 { unit(3)? } else { 255 },
+        ),
+        6 | 8 => (
+            byte(0)?,
+            byte(2)?,
+            byte(4)?,
+            if hex.len() == 8 { byte(6)? } else { 255 },
+        ),
         _ => return None,
     };
     let channel = |value: u8| f32::from(value) / 255.;
@@ -265,7 +276,8 @@ mod tests {
 
     #[test]
     fn an_image_written_bare_inside_a_figure_is_a_path_too() {
-        let source = "#figure(\n  image(\"../assets/plot.png\", width: 95%),\n  caption: [A plot.],\n)\n";
+        let source =
+            "#figure(\n  image(\"../assets/plot.png\", width: 95%),\n  caption: [A plot.],\n)\n";
         assert_eq!(
             target(
                 source,
