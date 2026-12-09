@@ -28,6 +28,7 @@ impl Shell {
             cx.background_spawn(async move { crate::typst::helper::prewarm(&binary) })
                 .detach();
         }
+        editor.update(cx, |panel, cx| panel.refresh_colour_swatches(cx));
         self.editors.push(editor.downgrade());
         self.show_outline(cx);
         self.show_editable(cx);
