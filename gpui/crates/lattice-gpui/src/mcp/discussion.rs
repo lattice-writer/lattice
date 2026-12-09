@@ -294,7 +294,12 @@ pub fn check_proposal(comment: &EditorComment) -> Result<(), String> {
 pub fn check_free(comment: &EditorComment, name: &str) -> Result<(), String> {
     match comment.revision.as_ref() {
         Some(revision)
-            if matches!(revision.state.as_str(), "proposed" | "asked")
+            if (revision.state == "proposed"
+                || (revision.state == "asked"
+                    && revision
+                        .answer
+                        .as_deref()
+                        .is_none_or(|answer| answer.trim().is_empty())))
                 && revision.agent.as_deref() != Some(name) =>
         {
             let who = revision.agent.as_deref().unwrap_or("The in-app Agent");
@@ -541,18 +546,6 @@ mod tests {
         assert_eq!(since.as_deref(), Some("2026-12-09T10:05:00.000Z"));
     }
 
-    // Two sessions of one client name each keep their own `since`, so one
-    // taking events does not hide them from the other.
-    #[test]
-    fn a_since_belongs_to_the_caller_not_to_the_client_name() {
-        let mut mine = note("m", &agent_id("claude-code"), "main.tex");
-        reply_by(&mut mine, "r1", "writer");
-        let all = activity(&[mine], "claude-code");
-        let (one, _) = after(all.clone(), None);
-        let (other, _) = after(all, None);
-        assert_eq!((one.len(), other.len()), (1, 1));
-    }
-
     // Another party's waiting proposal or question is not recorded over.
     #[test]
     fn a_waiting_proposal_or_question_is_not_replaced_by_another_party() {
@@ -563,6 +556,11 @@ mod tests {
         assert!(check_free(&waiting, "codex").is_ok());
         revised(&mut waiting, "asked", None, None);
         assert!(check_free(&waiting, "claude-code").is_err());
+        revised(&mut waiting, "asked", Some("codex"), Some("Keep it."));
+        assert!(
+            check_free(&waiting, "claude-code").is_ok(),
+            "an answered question is decided"
+        );
         revised(&mut waiting, "rejected", Some("codex"), None);
         assert!(check_free(&waiting, "claude-code").is_ok());
     }

@@ -280,11 +280,33 @@ impl Run {
                 json!({ "timeoutSeconds": 10, "since": since }),
             )
             .await;
+        since = told["since"].clone();
         steps.check(
             "an outside agent's proposal waits for the writer; accepting it writes the passage, adds a round to History and comes back through wait_for_activity",
             !refused && waiting && untouched && shown && accepted && settled
                 && told["events"][0]["type"] == "accepted",
             json!({ "proposed": proposed, "waiting": waiting, "untouched": untouched, "shown": shown, "accepted": accepted, "settled": settled, "told": told }),
+        );
+
+        // A second connection under the same name has its own `since`: it
+        // is told everything, though the first has taken it.
+        let second = self.mcp_connect(cx, AGENT).await?;
+        let (_, all) = self
+            .mcp_tool(cx, &second, "wait_for_activity", json!({ "timeoutSeconds": 2 }))
+            .await;
+        let (_, none) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "wait_for_activity",
+                json!({ "timeoutSeconds": 1, "since": since }),
+            )
+            .await;
+        steps.check(
+            "two connections under one name each keep their own since: the second is told the whole thread, the first nothing new",
+            all["events"].as_array().is_some_and(|events| events.len() >= 3)
+                && none["events"].as_array().is_some_and(Vec::is_empty),
+            json!({ "second": all, "first": none }),
         );
 
         // What stays refused.
