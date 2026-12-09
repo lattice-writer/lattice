@@ -260,8 +260,11 @@ impl Run {
             })
             .await
         };
+        // The History snapshot is written on a background thread, so how long
+        // it takes follows the machine's load; the wait ends as soon as it is
+        // recorded.
         let settled = self
-            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+            .wait_for(cx, Duration::from_secs(30), |_, cx| {
                 store::try_store(cx)
                     .and_then(|store| store.read(cx).notes(root).cloned())
                     .is_some_and(|notes| {
