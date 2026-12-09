@@ -1,5 +1,6 @@
-import { windowApi, synaraHook, chooseLayoutPreset, mockAppCommand, projectCommands, projectSnapshot, buildResult, deferred, type Deferred, setAutoBuildMode, buildButton, waitForBuildIdle, findFrame, postWindowMessage, expectInvoked, invokeCalls, pause, persistLayoutWithoutAgent, openAgentFrame, postProjectHistory, agentCheckpoint, postedOfType, chooseProjectMenuItem, selectPanelTab } from "./app-test-utils";
+import { windowApi, synaraHook, chooseLayoutPreset, mockAppCommand, projectCommands, projectSnapshot, buildResult, deferred, type Deferred, setAutoBuildMode, buildButton, waitForBuildIdle, findFrame, postWindowMessage, expectInvoked, invokeCalls, pause, persistLayoutWithoutAgent, openAgentFrame, postProjectHistory, agentCheckpoint, postedOfType, chooseProjectMenuItem, selectPanelTab, fileNode, queryProjectTreeItem, argPath } from "./app-test-utils";
 import { appHarness } from "./app-test-mount";
+import { formatAppLogs } from "../telemetry/app-log-store";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -229,4 +230,25 @@ describe("Agent panel", () => {
     await pause(100);
     expect(tutorialBuilds()).toHaveLength(2);
   }, 90_000);
+
+  it("reveals and selects a folder the Agent links instead of opening it as a file", async () => {
+    const sections = fileNode("sections", "folder", { children: [fileNode("sections/intro.tex")] });
+    const snapshot = projectSnapshot({ files: [fileNode("main.tex"), sections] });
+    renderApp({
+      ...projectCommands(snapshot),
+      // lattice-core's read_file refuses a folder with this text (tree.rs NOT_EDITABLE).
+      read_project_file: (args) => {
+        if (argPath(args) === "sections") throw new Error("This is a binary or unsupported file and cannot be opened in the source editor.");
+        return "\\documentclass{article}";
+      },
+      stat_project_file: () => ({ exists: true, mtimeMs: 1 }),
+    });
+    await screen.findByRole("button", { name: "Switch project" });
+    const { frame } = await openAgentFrame();
+    // What Synara's embedded chat posts for a `sections/` link: the slash is dropped.
+    postWindowMessage(frame.contentWindow, { type: "synara:open-file", filePath: "sections" });
+    await waitFor(() => expect(queryProjectTreeItem("sections/")).toHaveAttribute("data-item-selected", "true"));
+    expect(invokeCalls("read_project_file").map(([, args]) => argPath(args))).not.toContain("sections");
+    expect(formatAppLogs()).not.toContain("binary or unsupported");
+  });
 });

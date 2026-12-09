@@ -231,7 +231,18 @@ impl Shell {
         match event {
             SurfaceEvent::OpenPath(path) => {
                 let Some(root) = self.root(cx) else { return };
-                self.open_path(root.join(path), None, window, cx);
+                let target = root.join(path);
+                // A folder has no editor: Synara posts it as it posts a file,
+                // so the tree shows and selects it instead of the editor
+                // refusing it as a binary file.
+                if target.is_dir() {
+                    self.show_view("project", false, window, cx);
+                    let revealed = vec![path.trim_end_matches('/').to_string()];
+                    self.file_tree
+                        .update(cx, |tree, cx| tree.reveal_paths(revealed, cx));
+                    return;
+                }
+                self.open_path(target, None, window, cx);
             }
             SurfaceEvent::OpenReview(turn) => self.open_git(turn.clone(), window, cx),
             SurfaceEvent::OpenProviderSettings(target) => {

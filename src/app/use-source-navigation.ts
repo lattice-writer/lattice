@@ -12,7 +12,7 @@ import { bibliographyEntryLine, type DefinitionTarget, type SymbolTarget } from 
 import { parsePaperLinkPath } from "../papers/paper-link";
 import { flattenProjectPaths } from "../build/compile-diagnostics";
 import type { SymbolOccurrence } from "../project/references-panel";
-import type { PaperSummary, ProjectSnapshot, RenameTarget } from "../app-types";
+import type { FileNode, PaperSummary, ProjectSnapshot, RenameTarget } from "../app-types";
 import { isProjectAssetFilePath, resolveKnownWholeFileProjectPath } from "../app-utils";
 import { showingErrors } from "./notify";
 import { submitSymbolRename, type ReferenceHits } from "./symbol-rename-action";
@@ -21,6 +21,11 @@ import type { EditorComments } from "./use-editor-comments";
 import type { OpenDocuments } from "./use-open-documents";
 import type { useProjectLibrary } from "./use-project-library";
 import type { useProjectTree } from "./use-project-tree";
+
+function findFolder(nodes: FileNode[], path: string): boolean {
+  return nodes.some((node) => (node.path === path && (node.kind === "folder" || node.contentKind === "directory"))
+    || findFolder(node.children ?? [], path));
+}
 
 export function useSourceNavigation({
   project, projectRef, papers, documents, library, forgetIncludedSources, updateCanvasRequest, tree, openProjectPathRef, editorComments,
@@ -32,7 +37,7 @@ export function useSourceNavigation({
   library: Pick<ReturnType<typeof useProjectLibrary>, "applyBibliographyIndex" | "refreshUnusedSymbols" | "refreshHistory">;
   forgetIncludedSources: () => void;
   updateCanvasRequest: UpdateCanvasRequest;
-  tree: Pick<ReturnType<typeof useProjectTree>, "openFileFromClick" | "openAssetFromClick">;
+  tree: Pick<ReturnType<typeof useProjectTree>, "openFileFromClick" | "openAssetFromClick" | "revealInTree">;
   /** Where the agent's links reach `openMarkdownProjectPath`: the Synara host is set up before it. */
   openProjectPathRef: RefObject<(path: string) => void>;
   editorComments: Pick<EditorComments, "renameCitationKey">;
@@ -41,7 +46,7 @@ export function useSourceNavigation({
   const { file: activeFile, text: source, openFile, openAsset, openPaper, load: loadFile } = documents;
   const { applyBibliographyIndex, refreshUnusedSymbols, refreshHistory } = library;
   const { renameCitationKey } = editorComments;
-  const { openFileFromClick: openProjectFileFromClick, openAssetFromClick: openProjectAssetFromClick } = tree;
+  const { openFileFromClick: openProjectFileFromClick, openAssetFromClick: openProjectAssetFromClick, revealInTree } = tree;
   const [referenceHits, setReferenceHits] = useState<ReferenceHits | null>(null);
   const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -65,9 +70,14 @@ export function useSourceNavigation({
         return;
       }
     }
+    // A folder has no editor: it is shown and selected in the Project tree.
+    if (findFolder(projectRef.current?.files ?? [], resolvedPath)) {
+      revealInTree([resolvedPath]);
+      return;
+    }
     if (isProjectAssetFilePath(resolvedPath)) openProjectAssetFromClick(resolvedPath);
     else openProjectFileFromClick(resolvedPath);
-  }, [openPaper, openProjectAssetFromClick, openProjectFileFromClick, papers, projectRef]);
+  }, [openPaper, openProjectAssetFromClick, openProjectFileFromClick, papers, projectRef, revealInTree]);
   useEffect(() => {
     openProjectPathRef.current = openMarkdownProjectPath;
   }, [openMarkdownProjectPath, openProjectPathRef]);

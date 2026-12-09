@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
+import { useTreeReveal } from "./use-tree-reveal";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { OverleafLink, ProjectSnapshot } from "../app-types";
 import {
@@ -115,7 +116,7 @@ export function useProjectTree(deps: ProjectTreeDeps) {
   const [fileDropTargetActive, setFileDropTargetActive] = useState(false);
   const [agentPanelDropActive, setAgentPanelDropActive] = useState(false);
   const [importConflict, setImportConflict] = useState<ImportConflictRequest | null>(null);
-  const [revealRequest, setRevealRequest] = useState<{ paths: string[]; serial: number } | null>(null);
+  const { revealRequest, revealInTree } = useTreeReveal(trellis);
   const nativeDragPathsRef = useRef<string[]>([]);
   const suppressedFigureClick = useRef<string | null>(null);
   const suppressedFileClick = useRef<string | null>(null);
@@ -302,12 +303,12 @@ export function useProjectTree(deps: ProjectTreeDeps) {
       : skippedCount ? t`Skipped ${skippedCount} items that are already there.` : undefined;
     trace.ok(title, { detail, dedupeKey: IMPORT_TOAST });
     if (!count) return;
-    setRevealRequest((previous) => ({ paths: entries, serial: (previous?.serial ?? 0) + 1 }));
+    revealInTree(entries);
     // As with a new file, a live-synced Overleaf project gets the imports now
     // rather than at the next save or poll; other modes sync them as usual.
     const { overleaf } = depsRef.current;
     if (overleaf.link && overleaf.syncMode === "live") void overleaf.syncRef.current({ auto: true });
-  }, [depsRef, importIntoProject, projectRoot, t]);
+  }, [depsRef, importIntoProject, projectRoot, revealInTree, t]);
 
   /** Import files…: the Mac's open panel, files and folders together, into `targetDirectory`. */
   const chooseFiles = useCallback(async (targetDirectory: string) => {
@@ -629,7 +630,7 @@ export function useProjectTree(deps: ProjectTreeDeps) {
     assetImporting, assetDropTarget,
     /** Where a Finder drag is over: a figure would insert into the editor, a file would open there, the Agent would attach it. */
     drops: { editor: editorDropActive, fileTarget: fileDropTargetActive, agentPanel: agentPanelDropActive },
-    openFileFromClick, openAssetFromClick, beginFigureDrag, beginFileDrag,
+    openFileFromClick, openAssetFromClick, revealInTree, beginFigureDrag, beginFileDrag,
     createEntry, deleteEntries, renameEntry, moveEntries, copyEntries, revealItem, chooseAssets, chooseFiles,
     /** The answer an import is waiting on, for names its target already has. */
     importConflict,
