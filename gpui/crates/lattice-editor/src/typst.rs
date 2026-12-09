@@ -1,7 +1,9 @@
-//! What a ⌘-click or F12 on a path in a Typst source opens: the file an
-//! `#include` or an `#import` names, and the project file an `#image`
-//! names. The app asks ([`crate::typst`] is only the lookup); the LaTeX
-//! editor's counterpart is `crate::latex::definition`.
+//! What a ⌘-click or F12 in a Typst source opens: the file an `#include` or
+//! an `#import` names, the project file an `#image` names, and the `#let`
+//! that defines a name in code (`code.rs` tells code from prose); and the
+//! colour swatches before hex colour literals. The app asks
+//! ([`crate::typst`] is only the lookup); the LaTeX editor's counterpart is
+//! `crate::latex::definition`.
 //!
 //! Typst reads a path from the folder of the file that writes it, and from
 //! the project's folder when it starts with `/`. It adds no extension and
@@ -14,6 +16,10 @@ use std::{ops::Range, sync::OnceLock};
 use regex::Regex;
 
 use crate::latex::definition::{fold_case, normalize_project_path};
+
+mod code;
+
+use code::Mode;
 
 /// The commands whose string names a file: `#include` and `#import` take
 /// their path bare (`#include "chapters/one.typ"`) or in a call
@@ -81,8 +87,20 @@ pub fn identifier_at(text: &str, position: usize) -> Option<String> {
     identifier_span(text, position).map(|span| text[span].to_string())
 }
 
-/// The bytes of the name under `position`.
+/// The bytes of the name under `position`: a word in code, or of two
+/// letters or more in maths (where one letter is only a letter), never a
+/// word of prose, a string or a comment.
 pub fn identifier_span(text: &str, position: usize) -> Option<Range<usize>> {
+    let span = word_span(text, position)?;
+    match code::mode_at(text, span.start) {
+        Mode::Code => Some(span),
+        Mode::Math if span.len() > 1 => Some(span),
+        _ => None,
+    }
+}
+
+/// The bytes of the name-shaped word under `position`, wherever it stands.
+fn word_span(text: &str, position: usize) -> Option<Range<usize>> {
     let bytes = text.as_bytes();
     let is_name = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-';
     if position >= bytes.len() || !is_name(bytes[position]) {
@@ -372,6 +390,22 @@ mod tests {
         assert_eq!(clickable_span_at(source, at_word, "main.typ", &paths), None);
         let at_name = source.find("here").unwrap();
         assert!(clickable_span_at(source, at_name, "main.typ", &paths).is_some());
+    }
+
+    #[test]
+    fn a_word_of_prose_spelled_as_a_name_is_no_name() {
+        // The PR's description: "Prose, a missing path and a package
+        // import stay plain"; a ⌘-click on prose adds a cursor.
+        let source = "#let entry = [x]\nThe entry the journal includes.\n#entry\n";
+        let prose = source.find("The entry").unwrap() + "The ".len();
+        assert_eq!(identifier_at(source, prose), None);
+        assert_eq!(clickable_span_at(source, prose, "main.typ", &[]), None);
+        let called = source.rfind("entry").unwrap();
+        assert_eq!(identifier_at(source, called), Some("entry".into()));
+        assert_eq!(
+            clickable_span_at(source, called, "main.typ", &[]),
+            Some(called..called + "entry".len())
+        );
     }
 
     #[test]
