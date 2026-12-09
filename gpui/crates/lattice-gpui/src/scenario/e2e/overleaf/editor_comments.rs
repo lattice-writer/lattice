@@ -360,11 +360,42 @@ impl Run {
         self.with_window(cx, |_, _, cx| {
             collab.update(cx, |collab, cx| collab.set_tab(CollabTab::Comments, cx))
         })?;
-        self.with_window(cx, |_, window, cx| {
-            window.dispatch_action(Box::new(crate::shell::ShowLocalAnnotations), cx)
-        })?;
+        // Clicked where the status bar draws it, so the counter's own action
+        // is what runs.
+        lattice_ui::parity::enable();
+        lattice_ui::parity::forget("status/annotations");
+        cx.update(|cx| cx.refresh_windows());
         self.pause(cx, Duration::from_millis(300)).await;
-        let counter_local = cx.update(|cx| collab.read(cx).showing_local());
+        let counter = lattice_ui::parity::regions()
+            .get("status/annotations")
+            .and_then(|region| region.bounds);
+        if let Some(counter) = counter {
+            use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput};
+            self.with_window(cx, move |_, window, cx| {
+                let position = counter.center();
+                window.dispatch_event(
+                    PlatformInput::MouseDown(MouseDownEvent {
+                        button: MouseButton::Left,
+                        position,
+                        modifiers: Modifiers::default(),
+                        click_count: 1,
+                        first_mouse: false,
+                    }),
+                    cx,
+                );
+                window.dispatch_event(
+                    PlatformInput::MouseUp(MouseUpEvent {
+                        button: MouseButton::Left,
+                        position,
+                        modifiers: Modifiers::default(),
+                        click_count: 1,
+                    }),
+                    cx,
+                );
+            })?;
+        }
+        self.pause(cx, Duration::from_millis(300)).await;
+        let counter_local = counter.is_some() && cx.update(|cx| collab.read(cx).showing_local());
         self.with_window(cx, |_, _, cx| {
             collab.update(cx, |collab, cx| collab.set_tab(CollabTab::Comments, cx))
         })?;
@@ -415,7 +446,7 @@ impl Run {
         steps.check(
             "an outside program's note in a linked project is answered and its proposal reviewed from the comments view: Reply… shows the Local notes tab, replies, answers and the decision on its proposal stay on this computer, and the card offers no Share",
             local && replied && asked && field && answered && kept && no_share && proposed && shown && still_local && counter_local && revise_local && rejected && untouched,
-            json!({ "local": local, "replied": replied, "asked": asked, "field": field, "answered": answered, "kept": kept, "no_share": no_share, "proposed": proposed, "shown": shown, "still_local": still_local, "rejected": rejected, "counter_local": counter_local, "revise_local": revise_local, "overleaf_untouched": untouched }),
+            json!({ "local": local, "replied": replied, "asked": asked, "field": field, "answered": answered, "kept": kept, "no_share": no_share, "proposed": proposed, "shown": shown, "still_local": still_local, "rejected": rejected, "counter_local": counter_local, "counter_drawn": counter.is_some(), "revise_local": revise_local, "overleaf_untouched": untouched }),
         );
         cx.update(|cx| {
             store::store(cx).update(cx, |store, cx| {

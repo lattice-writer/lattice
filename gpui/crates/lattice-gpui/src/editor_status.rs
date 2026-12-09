@@ -220,6 +220,7 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> [AnyElement; 2
                 count: usize,
                 open: Option<Box<dyn gpui::Action>>| {
         StatusItem::new(id)
+            .when(id == "status-comments", |item| item.parity("status/annotations"))
             .icon(icon)
             .accent_icon(count > 0)
             .when(!nouns_folded, |item| item.label(noun))
