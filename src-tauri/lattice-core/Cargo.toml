@@ -101,7 +101,7 @@ keyring = { version = "3", features = ["apple-native", "sync-secret-service", "c
 # 0.2.4 aborts the whole conversion when even one page is classified as
 # needing OCR (including arXiv 2605.30170); keep the tested 0.1 line until the
 # new API can preserve the remaining text-layer pages.
-anydoc = "0.1.9"
+anydoc = "0.2.5"
 # Already in the tree through anydoc; direct for the review PDF's annotations
 # (review_pdf.rs), written as an incremental update after the built bytes.
 lopdf = "0.42"
