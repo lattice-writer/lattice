@@ -435,7 +435,7 @@ mod tests {
         let manifest = manifest::read_manifest(&root).unwrap();
         assert_eq!(manifest.venue, "blank");
         assert!(manifest.page_budget.is_none());
-        assert_eq!(manifest.engine, "lualatex");
+        assert_eq!(manifest.engine, "pdf");
         // Still free to fall back to pdfLaTeX if the writer adds pdfTeX-only code.
         assert!(!manifest.keep_engine);
         // Nothing LuaLaTeX warns about or rejects: no inputenc/fontenc, no \\pdfoutput.

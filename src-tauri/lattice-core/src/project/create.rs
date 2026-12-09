@@ -212,9 +212,10 @@ impl Venue {
     /// The engine a new project builds with. The conference styles are written
     /// for pdfLaTeX (and arXiv compiles submissions with it), so they keep it;
     /// AAAI's refuses any other. The Chinese thesis classes require XeLaTeX. A
-    /// blank article has no such constraint and gets LuaLaTeX: Unicode source
-    /// without inputenc/fontenc, and the rtex live preview, which only runs on
-    /// LuaLaTeX. Only new projects: an existing project keeps its manifest.
+    /// blank article has no such constraint and gets pdfLaTeX, the engine
+    /// writers expect by default; the rtex live preview, which only runs on
+    /// LuaLaTeX, is one Settings choice away. Only new projects: an existing
+    /// project keeps its manifest.
     /// ctex builds with either Unicode engine, but under LuaLaTeX it loads
     /// luatexja, which takes several times as long, so the Chinese article
     /// gets XeLaTeX and gives up the live preview.
@@ -229,9 +230,9 @@ impl Venue {
             | Self::Aaai
             | Self::IeeeConference
             | Self::IeeeJournal
-            | Self::Acm => "pdf",
+            | Self::Acm
+            | Self::Blank => "pdf",
             Self::Thuthesis | Self::Ustcthesis | Self::ChineseArticle => "xelatex",
-            Self::Blank => "lualatex",
             // Never runs: a Typst root goes to the native app's compiler.
             Self::Typst => "pdf",
         }

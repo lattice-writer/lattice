@@ -66,7 +66,7 @@ pub fn open(root: &Path) -> Result<ProjectSnapshot, String> {
     wide_event::record("adopted", adopted);
     let mut manifest = if adopted { adopt_folder(&root)? } else { read_manifest(&root)? };
     let replaced = replace_missing_root(&root, &mut manifest);
-    let magic = apply_tex_magic_comments(&root, &mut manifest)?;
+    let magic = adopted && apply_tex_magic_comments(&root, &mut manifest)?;
     // After the root is settled: the bibliography is the one it uses.
     let rebibliographed = follow_document_bibliography(&root, &mut manifest);
     if magic || replaced || rebibliographed {
@@ -256,7 +256,7 @@ fn replace_missing_root(root: &Path, manifest: &mut ProjectManifest) -> bool {
     changed
 }
 
-/// Honor `% !TEX root=` / `% !TEX program=` style magic comments when present.
+/// First open only: `% !TEX root=`/`program=` later undo Settings.
 fn apply_tex_magic_comments(root: &Path, manifest: &mut ProjectManifest) -> Result<bool, String> {
     let seed = default_root_document(manifest)
         .map_or_else(|| "main.tex".to_string(), |document| document.path.clone());

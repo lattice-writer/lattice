@@ -51,6 +51,8 @@ mod linked_bibliography;
 #[cfg(test)]
 mod linked_sources_tests;
 mod manifest;
+#[cfg(test)]
+mod manifest_reopen_tests;
 mod manifest_settings;
 mod manuscript;
 mod moved_file;
