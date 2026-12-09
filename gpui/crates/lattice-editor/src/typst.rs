@@ -49,8 +49,10 @@ pub fn target_at(
 /// from the writer's folder, or from the project's when it starts with `/`.
 fn resolve(path: &str, document_path: &str, project_paths: &[String]) -> Option<String> {
     let path = path.trim();
-    // A URL names no file in the project.
-    if path.is_empty() || path.contains("://") {
+    // A URL names no file in the project, and neither does a package
+    // (`@local/satz:0.2.1`): Typst reads that from its own package folder,
+    // which is not the project's.
+    if path.is_empty() || path.starts_with('@') || path.contains("://") {
         return None;
     }
     let joined = match path.strip_prefix('/') {
@@ -196,6 +198,19 @@ mod tests {
         let source = "#image(\"https://example.com/fig.png\")\n";
         assert_eq!(
             target(source, "https://example.com/fig.png", "main.typ", &[]),
+            None
+        );
+    }
+
+    #[test]
+    fn a_package_import_is_no_path_in_the_project() {
+        let source = "#import \"@local/satz:0.2.1\": *\n#import \"@preview/cetz:0.3.1\"\n";
+        assert_eq!(
+            target(source, "@local/satz:0.2.1", "main.typ", &["main.typ"]),
+            None
+        );
+        assert_eq!(
+            target(source, "@preview/cetz:0.3.1", "main.typ", &["main.typ"]),
             None
         );
     }
