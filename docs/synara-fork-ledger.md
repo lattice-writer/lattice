@@ -513,6 +513,7 @@ In the embedded Agent panel, each row of the chat history menu has a pencil besi
 
 - **Entry point:** the pencil opens Synara's existing rename dialog for the clicked chat without opening it, prefilled with its title (empty for a placeholder title). Saving sends the existing thread rename for that chat; an unsent active draft stays uncreated. It is embed-only; standalone Synara's menu is unchanged.
 - **Unchanged:** the server's rule that a generated title never replaces a manual one, `/rename` in the composer and the agent's `set_task_title` tool. The title is the chat's `thread.title`, which Lattice's History drawer reads for its checkpoint rows.
+  **Known limit:** the embed posts project-history snapshots, and with them the title, only for the chat that is open, and Lattice keeps the checkpoint rows of every chat opened this session. A chat renamed from its pencil while another chat is open therefore keeps its old name in the History drawer until that chat is opened again or Lattice restarts. The menu and the server show the new name at once.
 - **Chinese copy:** the dialog's title reads 重命名对话, from the `latticeZhOverrides.json` override of `common:sidebar_renameChat`; the `lattice.json` strings are the pencil's tooltip and accessible name.
 - **Tests:** three browser tests in the fork's `ChatView.browser.tsx` cover renaming the clicked chat from the embed's history menu, the empty dialog for a placeholder title, and renaming another chat while an unsent draft is active (the draft stays uncreated).
 
