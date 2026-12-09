@@ -4,7 +4,8 @@
 //! (`lattice_editor::latex::definition`) opens where it is defined, a
 //! label's `\label` with the open file's unsaved labels among the project's,
 //! a citation key's bibliography entry, an `\input`'s file or a figure.
-//! In Typst, the path an `#include`, `#import` or `#image` writes opens
+//! In Typst, the path an `#include`, `#import` or `#image` writes opens, and
+//! a name in code opens at the `#let` that defines it
 //! (`lattice_editor::typst`). Anywhere else in LaTeX, TexLab is asked, when
 //! it is installed, and its answer opens.
 
@@ -46,7 +47,7 @@ pub(crate) fn project_paths(nodes: &[lattice_core::models::FileNode], into: &mut
 
 impl EditorPanel {
     /// F12's handler, on the panel's element: the caret's definition, or the
-    /// key goes on outside a LaTeX file.
+    /// key goes on where there is none.
     pub(super) fn definition_actions(element: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         use gpui::InteractiveElement as _;
         element.on_action(cx.listener(|this, _: &GotoDefinition, _, cx| {
@@ -57,8 +58,9 @@ impl EditorPanel {
         }))
     }
 
-    /// Open the definition of what `offset` is on; false when this is no
-    /// LaTeX file or nothing there has one (and TexLab is not installed).
+    /// Open the definition of what `offset` is on; `Definition::None` when
+    /// this is neither a LaTeX nor a Typst file or nothing there has one (and
+    /// TexLab is not installed).
     pub(crate) fn go_to_definition(&mut self, offset: usize, cx: &mut Context<Self>) -> Definition {
         let relative = self.relative().to_string();
         let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
