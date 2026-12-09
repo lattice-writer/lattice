@@ -15,7 +15,7 @@
 
 use serde_json::{Value, json};
 
-use super::tools::{self, Action, Answer, Survey};
+use super::tools::{self, Answer, Effect, World};
 
 /// The protocol version this server speaks.
 pub const PROTOCOL_VERSION: &str = "2024-11-05";
@@ -34,12 +34,12 @@ pub enum Step {
         tool: String,
         /// The path or document the call named, for the log.
         touched: Option<String>,
-        action: Action,
+        effect: Effect,
     },
 }
 
 /// Answer one inbound message.
-pub fn handle(survey: &Survey, message: &Value) -> Step {
+pub fn handle(world: &World, message: &Value) -> Step {
     let Some(object) = message.as_object() else {
         return Step::Reply(error(Value::Null, -32600, "Not a JSON-RPC message."));
     };
@@ -63,13 +63,29 @@ pub fn handle(survey: &Survey, message: &Value) -> Step {
         "initialize" => Step::Reply(response(id, initialize())),
         "ping" => Step::Reply(response(id, json!({}))),
         "tools/list" => Step::Reply(response(id, json!({ "tools": tools::listed() }))),
-        "tools/call" => call(survey, id, &params),
+        "tools/call" => call(world, id, &params),
         other => Step::Reply(error(
             id,
             -32601,
             &format!("Lattice's MCP server has no method {other}."),
         )),
     }
+}
+
+/// The name a client gives itself in `initialize` (`clientInfo.name`), which
+/// the title bar and the log call it by.
+pub fn client_name(message: &Value) -> Option<String> {
+    if message.get("method")?.as_str()? != "initialize" {
+        return None;
+    }
+    let name = message
+        .get("params")?
+        .get("clientInfo")?
+        .get("name")?
+        .as_str()?;
+    let name: String = name.chars().filter(|c| !c.is_control()).take(48).collect();
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_string())
 }
 
 fn initialize() -> Value {
@@ -83,18 +99,18 @@ fn initialize() -> Value {
     })
 }
 
-fn call(survey: &Survey, id: Value, params: &Value) -> Step {
+fn call(world: &World, id: Value, params: &Value) -> Step {
     let Some(name) = params.get("name").and_then(Value::as_str) else {
         return Step::Reply(error(id, -32602, "tools/call names no tool."));
     };
     let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
-    match tools::call(survey, name, &arguments) {
+    match tools::call(world, name, &arguments) {
         Ok(Answer::Value(value)) => Step::Reply(response(id, tool_result(&value))),
-        Ok(Answer::Effect(action)) => Step::Effect {
+        Ok(Answer::Effect(effect)) => Step::Effect {
             id,
             tool: name.to_string(),
-            touched: action.touched().map(str::to_string),
-            action,
+            touched: effect.action.touched().map(str::to_string),
+            effect,
         },
         Err(reason) => Step::Reply(response(id, tool_error(&reason))),
     }
@@ -149,6 +165,10 @@ pub fn error(id: Value, code: i64, message: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mcp::{
+        tools::{Action, Survey},
+        world::{ProjectView, WindowView},
+    };
 
     fn request(method: &str, params: Value) -> Value {
         json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params })
@@ -157,7 +177,7 @@ mod tests {
     #[test]
     fn the_handshake_advertises_tools_and_the_protocol_version() {
         let Step::Reply(reply) = handle(
-            &Survey::default(),
+            &World::default(),
             &request("initialize", json!({ "protocolVersion": PROTOCOL_VERSION })),
         ) else {
             panic!("initialize is answered at once");
@@ -173,7 +193,7 @@ mod tests {
 
     #[test]
     fn listing_names_every_tool_with_a_schema() {
-        let Step::Reply(reply) = handle(&Survey::default(), &request("tools/list", json!({})))
+        let Step::Reply(reply) = handle(&World::default(), &request("tools/list", json!({})))
         else {
             panic!("tools/list is answered at once");
         };
@@ -183,16 +203,18 @@ mod tests {
             .filter_map(|tool| tool["name"].as_str())
             .collect();
         for expected in [
+            "list_open",
             "read_file",
             "read_document",
             "read_selection",
+            "list_annotations",
             "compile_status",
             "pdf_position",
             "search_literature",
             "cite",
             "upgrade_bibliography",
             "write_file",
-            "reveal_line",
+            "reveal",
         ] {
             assert!(names.contains(&expected), "{expected} is not listed");
         }
@@ -205,9 +227,16 @@ mod tests {
     fn a_call_that_reads_is_answered_and_one_that_writes_is_left_to_the_app() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("main.tex"), "hi").unwrap();
-        let survey = Survey {
-            root: Some(dir.path().to_path_buf()),
-            ..Survey::default()
+        let survey = World {
+            windows: vec![WindowView {
+                id: 3,
+                projects: vec![ProjectView {
+                    name: "p".into(),
+                    root: dir.path().to_path_buf(),
+                    live: Some(Survey::default()),
+                }],
+                shown: Some(0),
+            }],
         };
         let Step::Reply(read) = handle(
             &survey,
@@ -225,7 +254,7 @@ mod tests {
             id,
             tool,
             touched,
-            action,
+            effect,
         } = handle(
             &survey,
             &request(
@@ -242,13 +271,14 @@ mod tests {
         assert_eq!(id, 7);
         assert_eq!(tool, "write_file");
         assert_eq!(touched.as_deref(), Some("chapters/a.tex"));
-        assert!(matches!(action, Action::WriteFile { .. }));
+        assert_eq!(effect.site.window, 3);
+        assert!(matches!(effect.action, Action::WriteFile { .. }));
     }
 
     #[test]
     fn a_refused_call_is_an_error_result_the_model_can_read() {
         let Step::Reply(reply) = handle(
-            &Survey::default(),
+            &World::default(),
             &request(
                 "tools/call",
                 json!({ "name": "read_file", "arguments": { "path": "../x.tex" } }),
@@ -263,8 +293,7 @@ mod tests {
                 .unwrap()
                 .contains("No project")
         );
-        let Step::Reply(unknown) =
-            handle(&Survey::default(), &request("resources/list", json!({})))
+        let Step::Reply(unknown) = handle(&World::default(), &request("resources/list", json!({})))
         else {
             panic!("an unknown method is answered");
         };
@@ -272,11 +301,33 @@ mod tests {
     }
 
     #[test]
+    fn a_client_is_named_by_what_it_says_in_initialize() {
+        let init = |info: Value| request("initialize", json!({ "clientInfo": info }));
+        assert_eq!(
+            client_name(&init(json!({ "name": "claude-code", "version": "2.1" }))),
+            Some("claude-code".into())
+        );
+        // A name is one line the title bar can show.
+        assert_eq!(
+            client_name(&init(json!({ "name": "  evil\nname\u{7} " }))),
+            Some("evilname".into())
+        );
+        assert_eq!(
+            client_name(&init(json!({ "name": "x".repeat(200) })))
+                .unwrap()
+                .len(),
+            48
+        );
+        assert_eq!(client_name(&init(json!({}))), None);
+        assert_eq!(client_name(&request("tools/list", json!({}))), None);
+    }
+
+    #[test]
     fn notifications_take_no_answer() {
         let ping = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
-        assert_eq!(handle(&Survey::default(), &ping), Step::Nothing);
+        assert_eq!(handle(&World::default(), &ping), Step::Nothing);
         assert_eq!(
-            handle(&Survey::default(), &json!(["not an object"])),
+            handle(&World::default(), &json!(["not an object"])),
             Step::Reply(json!({
                 "jsonrpc": "2.0",
                 "id": null,

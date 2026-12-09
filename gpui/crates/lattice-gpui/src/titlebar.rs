@@ -51,6 +51,7 @@ use lattice_ui::{
 mod fit;
 mod focus_bar;
 mod hidden_chips;
+mod mcp_clients;
 mod panels_menu;
 mod project_group;
 mod project_menu;
@@ -308,6 +309,7 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .items_center()
         .gap(px(2.))
         .children(parity::probe("titlebar/tools"))
+        .children(mcp_clients::mcp_clients(cx))
         .child(shell.review_button(window, cx))
         // A project linked to Overleaf keeps its notes in Overleaf's
         // comments, reached from the Overleaf control instead.

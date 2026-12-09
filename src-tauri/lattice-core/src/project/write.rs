@@ -74,6 +74,8 @@ mod tests {
             "references.bib",
             "notes.BIB",
             ".research/cache/answers.tex",
+            "./.research/cache/answers.tex",
+            "chapters/../.research/x.tex",
         ] {
             assert!(write_text(root, refused, "x").is_err(), "{refused} was written");
         }

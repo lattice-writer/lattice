@@ -86,6 +86,17 @@ impl StructuredDocument {
         &self.relative
     }
 
+    /// The cells selected in a sheet and their values, from the selection its
+    /// page last reported and the text the window holds. `None` for any other
+    /// document, or before the page reported a selection.
+    pub fn sheet_selection(&self, cx: &gpui::App) -> Option<Value> {
+        if self.kind != StructuredKind::Sheet {
+            return None;
+        }
+        let view = super::saved_view_state(&self.root.join(&self.relative), cx);
+        crate::mcp::sheet::selection(&self.source, &view)
+    }
+
     /// Its panel is the one its group displays.
     pub fn is_shown(&self) -> bool {
         self.shown

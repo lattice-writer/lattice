@@ -7,16 +7,19 @@
 //! operating system already keeps other accounts out; its name carries a
 //! per-session token the app prints in Settings › Agent › MCP's MCP host section, and a
 //! client must present that token in a first line before a single MCP message
-//! is read. One client at a time: a second connection is refused with a line
-//! saying so, which keeps a stray `claude` in another terminal from fighting
-//! the one the writer is using.
+//! is read. Several clients may be connected at once (a terminal's `claude`
+//! and an agent in another window), each under a [`ClientId`] the handler is
+//! told with every message, so the app can name them and cut one off
+//! ([`Stopper::disconnect`]); a stray connection that never presents the token
+//! is dropped after [`HANDSHAKE_TIMEOUT`], and [`MAX_CLIENTS`] bounds the rest.
 //!
 //! Nothing here knows what a tool is: [`SocketServer::serve`] takes a handler
 //! that answers one message with one message (or none, for a notification),
-//! so the handshake, the token and the single-client rule are tested without
-//! a window.
+//! so the handshake, the token and the client rules are tested without a
+//! window.
 
 use std::{
+    collections::HashMap,
     fs,
     io::{BufRead, BufReader, Write},
     os::unix::{
@@ -25,8 +28,8 @@ use std::{
     },
     path::{Path, PathBuf},
     sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread,
     time::Duration,
@@ -35,12 +38,11 @@ use std::{
 /// How often the accept loop looks for the stop flag.
 const ACCEPT_POLL: Duration = Duration::from_millis(25);
 
-/// How long an accepted connection has to present the token. The single
-/// client slot is claimed at accept, so a client that connects and then says
-/// nothing (a `claude` suspended mid-line, a stray `nc`) would otherwise hold
-/// the only slot until the app is restarted. A live session may sit idle
-/// between prompts for hours, so the message loop after the handshake has no
-/// timeout of its own.
+/// How long an accepted connection has to present the token. A client that
+/// connects and then says nothing (a `claude` suspended mid-line, a stray
+/// `nc`) would otherwise hold a slot until the app is restarted. A live
+/// session may sit idle between prompts for hours, so the message loop after
+/// the handshake has no timeout of its own.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The longest socket path a Unix socket can have (macOS's `sun_path` is 104
@@ -49,8 +51,33 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 /// fallback for, and Settings shows whichever it is.
 const MAX_SOCKET_PATH: usize = 100;
 
-/// Answers one message; `None` when it takes no answer.
-pub type Handler = Arc<dyn Fn(&serde_json::Value) -> Option<serde_json::Value> + Send + Sync>;
+/// How many clients may be connected at once. Every one is a thread and an
+/// entry in the title bar, so a runaway program cannot be left to open them
+/// without end.
+pub const MAX_CLIENTS: usize = 16;
+
+/// One connection of this session, named by the order it arrived in.
+pub type ClientId = u64;
+
+/// Answers one message from a client; `None` when it takes no answer.
+pub type Handler =
+    Arc<dyn Fn(ClientId, &serde_json::Value) -> Option<serde_json::Value> + Send + Sync>;
+
+/// What happened to a connection, for the app's list of clients.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presence {
+    /// The client presented the token and is being served.
+    Joined(ClientId),
+    /// The client's connection ended, by its own hand, a disconnect or a
+    /// stop.
+    Left(ClientId),
+}
+
+/// Told of every [`Presence`] change, on the connection's own thread.
+pub type Observer = Arc<dyn Fn(Presence) + Send + Sync>;
+
+/// The streams of the connected clients, which a disconnect shuts.
+type Streams = Arc<Mutex<HashMap<ClientId, UnixStream>>>;
 
 /// The folder a session's socket lives in, inside the app's support folder.
 pub fn session_dir(data: &Path) -> PathBuf {
@@ -70,6 +97,7 @@ pub struct SocketServer {
     path: PathBuf,
     token: String,
     stop: Arc<AtomicBool>,
+    streams: Streams,
 }
 
 impl SocketServer {
@@ -107,6 +135,7 @@ impl SocketServer {
             path,
             token: token.to_string(),
             stop: Arc::new(AtomicBool::new(false)),
+            streams: Streams::default(),
         })
     }
 
@@ -119,14 +148,15 @@ impl SocketServer {
     pub fn stopper(&self) -> Stopper {
         Stopper {
             stop: self.stop.clone(),
+            streams: self.streams.clone(),
         }
     }
 
     /// Serve connections until the [`Stopper`] asks otherwise. Each
     /// connection is handled on its own thread, so a client that keeps its
-    /// connection open does not stop the next one from being refused.
-    pub fn serve(self, handler: Handler) {
-        let busy = Arc::new(AtomicBool::new(false));
+    /// connection open does not hold up the next one.
+    pub fn serve(self, handler: Handler, observer: Observer) {
+        let next = AtomicU64::new(1);
         while !self.stop.load(Ordering::SeqCst) {
             match self.listener.accept() {
                 Ok((stream, _)) => {
@@ -134,15 +164,36 @@ impl SocketServer {
                     // O_NONBLOCK, so a read that waits would fail instead of
                     // waiting: this connection reads normally.
                     let _ = stream.set_nonblocking(false);
-                    if busy.swap(true, Ordering::SeqCst) {
-                        refuse(stream, "Lattice's MCP host already has a client.");
-                        continue;
+                    let id = next.fetch_add(1, Ordering::SeqCst);
+                    // Registered before the thread starts, so the count the
+                    // limit reads includes every connection accepted so far.
+                    {
+                        let Ok(mut streams) = self.streams.lock() else {
+                            break;
+                        };
+                        if streams.len() >= MAX_CLIENTS {
+                            drop(streams);
+                            refuse(stream, "Lattice's MCP host has too many clients.");
+                            continue;
+                        }
+                        match stream.try_clone() {
+                            Ok(kept) => streams.insert(id, kept),
+                            Err(_) => continue,
+                        };
                     }
-                    let (handler, token, busy) =
-                        (handler.clone(), self.token.clone(), busy.clone());
+                    let (handler, observer, token, streams) = (
+                        handler.clone(),
+                        observer.clone(),
+                        self.token.clone(),
+                        self.streams.clone(),
+                    );
                     thread::spawn(move || {
-                        connection(stream, &token, handler);
-                        busy.store(false, Ordering::SeqCst);
+                        if connection(stream, &token, id, &handler, &observer) {
+                            observer(Presence::Left(id));
+                        }
+                        if let Ok(mut streams) = streams.lock() {
+                            streams.remove(&id);
+                        }
                     });
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -156,24 +207,50 @@ impl SocketServer {
     }
 }
 
-/// Ends a [`SocketServer`] from another thread; the socket goes with it.
+/// Ends a [`SocketServer`] from another thread, or one of its clients; the
+/// socket goes with the server.
 pub struct Stopper {
     stop: Arc<AtomicBool>,
+    streams: Streams,
 }
 
 impl Stopper {
+    /// Stop accepting, and cut every client off: the socket's file goes, but
+    /// a connection already made would otherwise stay served.
     pub fn stop(&self) {
         self.stop.store(true, Ordering::SeqCst);
+        if let Ok(streams) = self.streams.lock() {
+            for stream in streams.values() {
+                let _ = stream.shutdown(std::net::Shutdown::Both);
+            }
+        }
+    }
+
+    /// Cut one client off. It reads the end of its stream and its connection
+    /// ends; it may connect again, which is the writer's to allow or not.
+    pub fn disconnect(&self, id: ClientId) {
+        if let Ok(streams) = self.streams.lock()
+            && let Some(stream) = streams.get(&id)
+        {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+        }
     }
 }
 
-/// One client: the token line, then one message per line in and out.
-fn connection(stream: UnixStream, token: &str, handler: Handler) {
+/// One client: the token line, then one message per line in and out. True
+/// when the client joined, so that its leaving is announced.
+fn connection(
+    stream: UnixStream,
+    token: &str,
+    id: ClientId,
+    handler: &Handler,
+    observer: &Observer,
+) -> bool {
     let Ok(read) = stream.try_clone() else {
-        return;
+        return false;
     };
     if stream.set_read_timeout(Some(HANDSHAKE_TIMEOUT)).is_err() {
-        return;
+        return false;
     }
     let mut reader = BufReader::new(read);
     let mut out = stream;
@@ -182,26 +259,31 @@ fn connection(stream: UnixStream, token: &str, handler: Handler) {
     // read: the connection ends here and the slot goes back to the accept
     // loop.
     if reader.read_line(&mut line).unwrap_or(0) == 0 {
-        return;
+        return false;
     }
     // The token line is all the connection has read so far; the messages
     // after it may take as long as the writer's prompts do.
     let _ = reader.get_ref().set_read_timeout(None);
     match token_of(line.trim_end()) {
         Some(presented) if presented == token => {}
-        Some(_) => return refuse_line(&mut out, "Lattice's MCP host refused that token."),
+        Some(_) => {
+            refuse_line(&mut out, "Lattice's MCP host refused that token.");
+            return false;
+        }
         None => {
-            return refuse_line(
+            refuse_line(
                 &mut out,
                 "Lattice's MCP host needs the session token first.",
             );
+            return false;
         }
     }
     if write_line(&mut out, &serde_json::json!({ "lattice": "ready" })).is_err() {
-        return;
+        return false;
     }
+    observer(Presence::Joined(id));
     for line in reader.lines() {
-        let Ok(line) = line else { return };
+        let Ok(line) = line else { return true };
         let Ok(message) = serde_json::from_str::<serde_json::Value>(&line) else {
             let error = serde_json::json!({
                 "jsonrpc": "2.0",
@@ -209,17 +291,18 @@ fn connection(stream: UnixStream, token: &str, handler: Handler) {
                 "error": { "code": -32700, "message": "Lattice could not parse that message." },
             });
             if write_line(&mut out, &error).is_err() {
-                return;
+                return true;
             }
             continue;
         };
-        let Some(answer) = handler(&message) else {
+        let Some(answer) = handler(id, &message) else {
             continue;
         };
         if write_line(&mut out, &answer).is_err() {
-            return;
+            return true;
         }
     }
+    true
 }
 
 /// The token a first line presents, from `{"lattice":"hello","token":"…"}`.
@@ -255,8 +338,16 @@ mod tests {
     use super::*;
     use serde_json::{Value, json};
 
-    fn echo(message: &Value) -> Option<Value> {
-        Some(json!({ "jsonrpc": "2.0", "id": message["id"].clone(), "result": { "echo": true } }))
+    fn echo(client: ClientId, message: &Value) -> Option<Value> {
+        Some(json!({
+            "jsonrpc": "2.0",
+            "id": message["id"].clone(),
+            "result": { "echo": true, "client": client },
+        }))
+    }
+
+    fn quiet() -> Observer {
+        Arc::new(|_| {})
     }
 
     fn hello(stream: &mut UnixStream, token: &str) -> String {
@@ -279,7 +370,7 @@ mod tests {
         let server = SocketServer::bind(dir.path(), &token).unwrap();
         let path = server.socket_path().to_path_buf();
         let stopper = server.stopper();
-        thread::spawn(move || server.serve(Arc::new(echo)));
+        thread::spawn(move || server.serve(Arc::new(echo), quiet()));
         let mut stream = UnixStream::connect(&path).unwrap();
         let ready: Value = serde_json::from_str(&hello(&mut stream, &token)).unwrap();
         assert_eq!(ready["lattice"], "ready");
@@ -303,7 +394,7 @@ mod tests {
         let server = SocketServer::bind(dir.path(), &token).unwrap();
         let path = server.socket_path().to_path_buf();
         let stopper = server.stopper();
-        thread::spawn(move || server.serve(Arc::new(echo)));
+        thread::spawn(move || server.serve(Arc::new(echo), quiet()));
 
         let mut wrong = UnixStream::connect(&path).unwrap();
         let answer: Value = serde_json::from_str(&hello(&mut wrong, "not-the-token")).unwrap();
@@ -334,45 +425,90 @@ mod tests {
         stopper.stop();
     }
 
+    // The writer's terminal and an agent in another window are both served,
+    // each under an id of its own, and one can be cut off without the other
+    // noticing.
     #[test]
-    fn a_second_client_is_refused_while_the_first_is_connected() {
+    fn several_clients_are_served_and_one_can_be_disconnected() {
         let dir = tempfile::tempdir().unwrap();
         let token = new_token();
         let server = SocketServer::bind(dir.path(), &token).unwrap();
         let path = server.socket_path().to_path_buf();
         let stopper = server.stopper();
-        thread::spawn(move || server.serve(Arc::new(echo)));
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let seen = events.clone();
+        thread::spawn(move || {
+            server.serve(
+                Arc::new(echo),
+                Arc::new(move |presence| seen.lock().unwrap().push(presence)),
+            )
+        });
         let mut first = UnixStream::connect(&path).unwrap();
-        assert_eq!(
-            serde_json::from_str::<Value>(&hello(&mut first, &token)).unwrap()["lattice"],
-            "ready"
-        );
         let mut second = UnixStream::connect(&path).unwrap();
-        let refused: Value = serde_json::from_str(&hello(&mut second, &token)).unwrap();
+        for client in [&mut first, &mut second] {
+            let ready: Value = serde_json::from_str(&hello(client, &token)).unwrap();
+            assert_eq!(ready["lattice"], "ready");
+        }
+        let ping = |stream: &mut UnixStream| -> Value {
+            writeln!(
+                stream,
+                "{}",
+                json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" })
+            )
+            .unwrap();
+            stream.flush().unwrap();
+            serde_json::from_str(&read_line(stream)).unwrap()
+        };
+        let (a, b) = (ping(&mut first), ping(&mut second));
+        assert_ne!(a["result"]["client"], b["result"]["client"]);
+        let first_id = a["result"]["client"].as_u64().unwrap();
+        stopper.disconnect(first_id);
+        // The cut client reads the end of its stream; the other still answers.
+        let mut rest = String::new();
+        BufReader::new(first.try_clone().unwrap())
+            .read_line(&mut rest)
+            .unwrap();
+        assert_eq!(rest, "");
+        assert_eq!(ping(&mut second)["result"]["echo"], true);
+        let left = (0..40).any(|_| {
+            thread::sleep(Duration::from_millis(25));
+            events.lock().unwrap().contains(&Presence::Left(first_id))
+        });
+        assert!(
+            left,
+            "the disconnect was not announced: {:?}",
+            events.lock().unwrap()
+        );
+        assert!(events.lock().unwrap().contains(&Presence::Joined(first_id)));
+        stopper.stop();
+    }
+
+    // A program that opens connections without end is refused past the limit
+    // rather than given a thread each.
+    #[test]
+    fn clients_past_the_limit_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let token = new_token();
+        let server = SocketServer::bind(dir.path(), &token).unwrap();
+        let path = server.socket_path().to_path_buf();
+        let stopper = server.stopper();
+        thread::spawn(move || server.serve(Arc::new(echo), quiet()));
+        let mut held = Vec::new();
+        for _ in 0..MAX_CLIENTS {
+            let mut stream = UnixStream::connect(&path).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Value>(&hello(&mut stream, &token)).unwrap()["lattice"],
+                "ready"
+            );
+            held.push(stream);
+        }
+        let mut extra = UnixStream::connect(&path).unwrap();
+        let refused: Value = serde_json::from_str(&read_line(&mut extra)).unwrap();
         assert_eq!(refused["lattice"], "error");
         assert!(
-            refused["message"]
-                .as_str()
-                .unwrap()
-                .contains("already has a client"),
+            refused["message"].as_str().unwrap().contains("too many"),
             "{refused}"
         );
-        // Once the first goes, the next one is served. The connection's
-        // thread clears the client slot as it ends, so the retry waits for it.
-        drop(first);
-        let ready = (0..40)
-            .find_map(|_| {
-                let mut third = UnixStream::connect(&path).ok()?;
-                let answer: Value = serde_json::from_str(&hello(&mut third, &token)).ok()?;
-                (answer["lattice"] == "ready")
-                    .then_some(answer)
-                    .or_else(|| {
-                        thread::sleep(Duration::from_millis(25));
-                        None
-                    })
-            })
-            .expect("the next client is served once the first has gone");
-        assert_eq!(ready["lattice"], "ready", "{ready}");
         stopper.stop();
     }
 

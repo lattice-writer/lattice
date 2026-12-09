@@ -1,112 +1,63 @@
 //! The workspace tools, each described once: name, description, input
 //! schema and what a call does.
 //!
-//! A call reads a [`Survey`] — what the window showed when the request
+//! An agent already reads, writes and creates files with its own tools, so
+//! what is here is what only Lattice can say: the projects and documents
+//! open in its windows, where the caret is, what is selected in an editor, a
+//! PDF, a paper, a sheet, the annotations on the passages, the build, and
+//! the citations Lattice verifies. `read_file` and `write_file` stay for an
+//! agent sandboxed away from the project's folder, which can reach it only
+//! through them.
+//!
+//! A call reads a [`World`] — what Lattice's windows showed when the request
 //! arrived, gathered on the main thread — and answers with a value or with an
-//! [`Action`] the app performs (a write, a reveal in the editor, a
-//! bibliography request). Nothing here touches a window, so every rule this
-//! registry enforces is testable without one: the argument checks, the path
-//! scoping that keeps a tool inside the open project, and the refusal to
-//! write a bibliography.
+//! [`Effect`] the app performs (a write, a reveal in a window, a bibliography
+//! request, an annotations read). Nothing here touches a window, so every
+//! rule this registry enforces is testable without one: the project a call is
+//! for, the path scoping that keeps a tool inside that project, and the
+//! refusal to write a bibliography or the `.research` folder.
+//!
+//! Every tool takes an optional `project`, the folder or the name of an open
+//! project. Without it a call is for the project in front in the window used
+//! last; a project that is not open is refused ([`World::resolve`]).
 //!
 //! The bibliography tools are names only here: `search_literature`, `cite`
 //! and `upgrade_bibliography` carry the same names the Agent's panel uses and
 //! run through the same implementation (`lattice_core::agent_literature`), so
 //! a native CLI gets the citations Lattice verified rather than its own.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use lattice_core::agent_literature::LiteratureRequest;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-/// What the window showed when a call arrived.
-#[derive(Clone, Debug, Default)]
-pub struct Survey {
-    /// The open project's folder, when one is open.
-    pub root: Option<PathBuf>,
-    /// The document in front of the writer.
-    pub document: Option<Document>,
-    /// The selection the Agent's panel would see (`agent::workspace`).
-    pub selection: Option<Selection>,
-    /// The last build, or the one running.
-    pub build: Option<Build>,
-    /// The compiled PDF's page, when a build has one.
-    pub pdf: Option<Pdf>,
-}
+pub use super::world::{Build, BuildState, Site, Survey, Target, World};
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Document {
-    /// Project-relative, forward slashes.
-    pub path: String,
-    pub text: String,
-    /// 1-based line, 0-based column from the line's start.
-    pub caret: (u32, u32),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Selection {
-    pub text: String,
-    /// The whole selection's length in characters, when `text` was cut.
-    pub length: usize,
-    /// 1-based, inclusive.
-    pub lines: (u32, u32),
-}
-
+/// Which annotations `list_annotations` returns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BuildState {
-    /// No build since the project opened.
-    Idle,
-    Running,
-    Succeeded,
-    Failed,
+pub enum AnnotationFilter {
+    Open,
+    Resolved,
+    All,
 }
 
-impl BuildState {
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Idle => "idle",
-            Self::Running => "running",
-            Self::Succeeded => "succeeded",
-            Self::Failed => "failed",
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Build {
-    pub state: BuildState,
-    /// The root document the build compiled, project-relative.
-    pub root_document: Option<String>,
-    pub diagnostics: Vec<Diagnostic>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Diagnostic {
-    pub file: Option<String>,
-    pub line: Option<u32>,
-    /// `error`, `warning` or `info`.
-    pub severity: &'static str,
-    pub message: String,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Pdf {
-    /// 1-based.
-    pub page: usize,
-    pub page_count: usize,
-}
-
-/// What a call that changes something asks the app to do.
+/// What a call that changes or reads something asks the app to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     /// Write `content` to the project file `relative`, which the registry has
     /// already resolved and checked.
     WriteFile { relative: String, content: String },
-    /// Put the caret at the start of the 1-based `line` of the open document
-    /// and scroll it into view.
-    RevealLine { line: u32, document: Option<String> },
-    /// Run a bibliography request against the open project.
+    /// Open the project file `path` in the window if it is not open, and put
+    /// the caret at the start of the 1-based `line` and scroll it into view.
+    Reveal { path: String, line: u32 },
+    /// Run a bibliography request against the project.
     Literature(LiteratureRequest),
+    /// Read the project's annotations from its `.research` file, which a
+    /// project in a background tab has as much as one on screen.
+    ListAnnotations {
+        status: AnnotationFilter,
+        path: Option<String>,
+    },
 }
 
 impl Action {
@@ -114,17 +65,25 @@ impl Action {
     pub fn touched(&self) -> Option<&str> {
         match self {
             Self::WriteFile { relative, .. } => Some(relative),
-            Self::RevealLine { document, .. } => document.as_deref(),
+            Self::Reveal { path, .. } => Some(path),
+            Self::ListAnnotations { path, .. } => path.as_deref(),
             Self::Literature(_) => None,
         }
     }
+}
+
+/// An action, and the project and window it is for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Effect {
+    pub site: Site,
+    pub action: Action,
 }
 
 /// A call's answer.
 #[derive(Debug, PartialEq)]
 pub enum Answer {
     Value(Value),
-    Effect(Action),
+    Effect(Effect),
 }
 
 /// One tool, as both surfaces describe it.
@@ -132,7 +91,7 @@ pub struct Tool {
     pub name: &'static str,
     pub description: &'static str,
     pub schema: fn() -> Value,
-    handler: fn(&Survey, &Value) -> Result<Answer, String>,
+    handler: fn(&World, &Value) -> Result<Answer, String>,
 }
 
 impl Tool {
@@ -140,57 +99,107 @@ impl Tool {
         (self.schema)()
     }
 
-    pub fn call(&self, survey: &Survey, arguments: &Value) -> Result<Answer, String> {
-        (self.handler)(survey, arguments)
+    pub fn call(&self, world: &World, arguments: &Value) -> Result<Answer, String> {
+        (self.handler)(world, arguments)
     }
 }
 
-/// Every tool of this phase. No canvas, slides, figure preview or Overleaf
-/// tool is here yet: a native CLI gets the writing surface and nothing that
-/// could change a figure or a shared project behind the writer's back.
+/// The `project` argument every tool but `list_open` takes.
+fn project_property() -> Value {
+    json!({
+        "type": "string",
+        "description": "The open project this call is for: its folder, or its name when \
+            only one open project has it (list_open names them). Without it, the \
+            project in front in the window used last."
+    })
+}
+
+/// A schema of `properties`, each with the `project` argument beside them.
+fn schema(properties: Value, required: &[&str]) -> Value {
+    let mut properties = properties.as_object().cloned().unwrap_or_default();
+    properties.insert("project".into(), project_property());
+    let mut schema = json!({ "type": "object", "properties": properties });
+    if !required.is_empty() {
+        schema["required"] = json!(required);
+    }
+    schema
+}
+
+/// Every tool. No canvas, slides, figure preview or Overleaf tool is here: a
+/// native CLI gets the context only Lattice has, and nothing that could
+/// change a figure or a shared project behind the writer's back.
 pub const TOOLS: &[Tool] = &[
     Tool {
+        name: "list_open",
+        description: "Every Lattice window and the projects open in each, which \
+            window was used last, which project tab is in front, each project's \
+            folder, and the documents open in the project on screen with their \
+            kind (latex, markdown, html, bib, sheet, board, deck, pdf, image, \
+            paper). A project in a background tab is only a name and a folder.",
+        schema: || json!({ "type": "object", "properties": {} }),
+        handler: list_open,
+    },
+    Tool {
         name: "read_file",
-        description: "Read a text file of the open project. The path is \
-            project-relative; anything outside the project is refused.",
+        description: "Read a text file of a project. The path is \
+            project-relative; anything outside the project is refused. Works \
+            for any open project, background tabs included.",
         schema: || {
-            json!({
-                "type": "object",
-                "properties": {
-                    "path": { "type": "string", "description": "Project-relative path, such as chapters/intro.tex." }
-                },
-                "required": ["path"]
-            })
+            schema(
+                json!({ "path": { "type": "string", "description": "Project-relative path, such as chapters/intro.tex." } }),
+                &["path"],
+            )
         },
         handler: read_file,
     },
     Tool {
         name: "read_document",
-        description: "The text of the document open in front, its \
-            project-relative path and its caret. The text is the editor's \
-            buffer, unsaved edits included.",
-        schema: no_arguments,
+        description: "What is in front in the project on screen: the file, its \
+            kind, the surface the writer is working in (editor, pdf or paper), \
+            the editor's text (unsaved edits included) and caret, the compiled \
+            PDF's page, an Open Slide deck's slide, the cells selected in a \
+            sheet, the entry selected in a .bib form.",
+        schema: || schema(json!({}), &[]),
         handler: read_document,
     },
     Tool {
         name: "read_selection",
-        description: "The text selected in the document in front, with the \
-            lines it spans. Empty when nothing is selected.",
-        schema: no_arguments,
+        description: "What the writer has selected, from whichever surface owns \
+            the selection: the source or visual editor (an HTML file included), \
+            a PDF with its page, a paper, or the cells of a sheet with their \
+            values. Empty when nothing is selected.",
+        schema: || schema(json!({}), &[]),
         handler: read_selection,
     },
     Tool {
+        name: "list_annotations",
+        description: "The writer's annotations on the project's passages: each \
+            with its number, file and line, the quoted passage, the note, its \
+            status and its replies. Works for any open project, background \
+            tabs included.",
+        schema: || {
+            schema(
+                json!({
+                    "status": { "type": "string", "enum": ["open", "resolved", "all"], "description": "Which annotations; open by default." },
+                    "path": { "type": "string", "description": "Only the annotations on this project-relative file." }
+                }),
+                &[],
+            )
+        },
+        handler: list_annotations,
+    },
+    Tool {
         name: "compile_status",
-        description: "How the last build of the open project ended, and its \
+        description: "How the last build of the project on screen ended, and its \
             diagnostics with file, line, severity and message.",
-        schema: no_arguments,
+        schema: || schema(json!({}), &[]),
         handler: compile_status,
     },
     Tool {
         name: "pdf_position",
         description: "The page of the compiled PDF on screen and how many \
             pages it has.",
-        schema: no_arguments,
+        schema: || schema(json!({}), &[]),
         handler: pdf_position,
     },
     Tool {
@@ -199,15 +208,14 @@ pub const TOOLS: &[Tool] = &[
             with (OpenAlex, Crossref and the rest) for papers matching a \
             query. Returns candidates; nothing is added to the project.",
         schema: || {
-            json!({
-                "type": "object",
-                "properties": {
+            schema(
+                json!({
                     "query": { "type": "string", "description": "A title, author, DOI or arXiv id, or words to search." },
                     "precise": { "type": "boolean", "description": "Only exact metadata matches (a DOI or arXiv id)." },
                     "page": { "type": "integer", "minimum": 1, "description": "Page of results, 1-based." }
-                },
-                "required": ["query"]
-            })
+                }),
+                &["query"],
+            )
         },
         handler: search_literature,
     },
@@ -217,13 +225,10 @@ pub const TOOLS: &[Tool] = &[
             arXiv id, title or URL, verified by Lattice. The entry goes into \
             the project's own citations bibliography.",
         schema: || {
-            json!({
-                "type": "object",
-                "properties": {
-                    "query": { "type": "string", "description": "A DOI, arXiv id, title, or URL of the paper to cite." }
-                },
-                "required": ["query"]
-            })
+            schema(
+                json!({ "query": { "type": "string", "description": "A DOI, arXiv id, title, or URL of the paper to cite." } }),
+                &["query"],
+            )
         },
         handler: cite,
     },
@@ -233,53 +238,48 @@ pub const TOOLS: &[Tool] = &[
             published records where a DOI resolves. A dry run reports what \
             would change without writing.",
         schema: || {
-            json!({
-                "type": "object",
-                "properties": {
-                    "dryRun": { "type": "boolean", "description": "Report what would change without writing it." }
-                }
-            })
+            schema(
+                json!({ "dryRun": { "type": "boolean", "description": "Report what would change without writing it." } }),
+                &[],
+            )
         },
         handler: upgrade_bibliography,
     },
     Tool {
         name: "write_file",
-        description: "Write a text file of the open project, overwriting what \
-            is there. The path is project-relative. The bibliography is \
-            changed with cite and upgrade_bibliography instead.",
+        description: "Write a text file of a project, overwriting what is \
+            there. The path is project-relative. For an agent that cannot \
+            reach the project's folder itself: one that can writes files \
+            directly. The bibliography is changed with cite and \
+            upgrade_bibliography instead, and .research is never written.",
         schema: || {
-            json!({
-                "type": "object",
-                "properties": {
+            schema(
+                json!({
                     "path": { "type": "string", "description": "Project-relative path to write." },
                     "content": { "type": "string", "description": "The file's whole new text." }
-                },
-                "required": ["path", "content"]
-            })
+                }),
+                &["path", "content"],
+            )
         },
         handler: write_file,
     },
     Tool {
-        name: "reveal_line",
-        description: "Put the caret at the start of a line of the open \
-            document and scroll it into view, so the writer sees it.",
+        name: "reveal",
+        description: "Show the writer a place in the project on screen: open the \
+            file in Lattice when it is not open, put the caret at the start of \
+            the line and scroll it into view.",
         schema: || {
-            json!({
-                "type": "object",
-                "properties": {
-                    "line": { "type": "integer", "minimum": 1, "description": "1-based line number." },
-                    "path": { "type": "string", "description": "The document's project-relative path, when more than one could be meant." }
-                },
-                "required": ["line"]
-            })
+            schema(
+                json!({
+                    "path": { "type": "string", "description": "Project-relative path of the file." },
+                    "line": { "type": "integer", "minimum": 1, "description": "1-based line number." }
+                }),
+                &["path", "line"],
+            )
         },
-        handler: reveal_line,
+        handler: reveal,
     },
 ];
-
-fn no_arguments() -> Value {
-    json!({ "type": "object", "properties": {} })
-}
 
 /// The tool named `name`, when this registry has one.
 pub fn tool(name: &str) -> Option<&'static Tool> {
@@ -301,17 +301,56 @@ pub fn listed() -> Vec<Value> {
 }
 
 /// Run the tool `name` as `arguments` asks it.
-pub fn call(survey: &Survey, name: &str, arguments: &Value) -> Result<Answer, String> {
+pub fn call(world: &World, name: &str, arguments: &Value) -> Result<Answer, String> {
     tool(name)
         .ok_or_else(|| format!("Lattice has no tool named {name}."))?
-        .call(survey, arguments)
+        .call(world, arguments)
 }
 
-fn root(survey: &Survey) -> Result<&Path, String> {
-    survey
-        .root
-        .as_deref()
-        .ok_or_else(|| "No project is open in Lattice.".to_string())
+/// The kind a project file is, as `list_open` and the context name it.
+pub fn kind_of(path: &str, is_paper: bool) -> &'static str {
+    use crate::structured::StructuredKind;
+
+    if is_paper {
+        return "paper";
+    }
+    match StructuredKind::of(path) {
+        Some(StructuredKind::Sheet) => return "sheet",
+        Some(StructuredKind::Board) => return "board",
+        Some(StructuredKind::Deck) => return "deck",
+        _ => {}
+    }
+    let extension = Path::new(path)
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    match extension.as_str() {
+        "tex" | "ltx" | "sty" | "cls" | "dtx" => "latex",
+        "md" | "markdown" | "mdx" => "markdown",
+        "html" | "htm" => "html",
+        "bib" | "bibtex" => "bib",
+        "pdf" => "pdf",
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "bmp" | "tif" | "tiff" | "eps" => "image",
+        _ => "text",
+    }
+}
+
+/// Whether a kind is edited as text in the source editor, so its buffer and
+/// caret mean something.
+fn is_text(kind: &str) -> bool {
+    !matches!(kind, "sheet" | "board" | "deck" | "pdf" | "image" | "paper")
+}
+
+/// The project a call is for, and what its window shows of it when it is
+/// on screen.
+fn live<'a>(world: &'a World, arguments: &Value) -> Result<(Target<'a>, &'a Survey), String> {
+    let target = world.resolve(project_arg(arguments))?;
+    let survey = world.live(target)?;
+    Ok((target, survey))
+}
+
+fn project_arg(arguments: &Value) -> Option<&str> {
+    arguments.get("project").and_then(Value::as_str)
 }
 
 /// The longest query the literature tools take, as the sandboxed Agent's own
@@ -343,45 +382,233 @@ fn count_arg(arguments: &Value, key: &str, tool: &str) -> Result<u32, String> {
         .ok_or_else(|| format!("{tool} needs a `{key}` positive integer."))
 }
 
-fn read_file(survey: &Survey, arguments: &Value) -> Result<Answer, String> {
+fn list_open(world: &World, _: &Value) -> Result<Answer, String> {
+    let last = world.windows.len().checked_sub(1);
+    let windows: Vec<Value> = world
+        .windows
+        .iter()
+        .enumerate()
+        .rev()
+        .map(|(index, window)| {
+            let projects: Vec<Value> = window
+                .projects
+                .iter()
+                .enumerate()
+                .map(|(position, project)| {
+                    let on_screen = window.shown == Some(position);
+                    let mut entry = json!({
+                        "name": project.name,
+                        "root": project.root.display().to_string(),
+                        "onScreen": on_screen,
+                    });
+                    if let Some(survey) = &project.live {
+                        entry["documents"] = survey
+                            .documents
+                            .iter()
+                            .map(|document| {
+                                json!({
+                                    "path": document.path,
+                                    "kind": document.kind,
+                                    "front": document.front,
+                                })
+                            })
+                            .collect();
+                        entry["front"] = json!(front_file(survey));
+                    }
+                    entry
+                })
+                .collect();
+            json!({ "window": window.id, "lastUsed": Some(index) == last, "projects": projects })
+        })
+        .collect();
+    Ok(Answer::Value(json!({ "windows": windows })))
+}
+
+fn read_file(world: &World, arguments: &Value) -> Result<Answer, String> {
     let path = string_arg(arguments, "path", "read_file")?;
-    let root = root(survey)?;
-    let text = lattice_core::project::read_file(root, path)?;
+    let target = world.resolve(project_arg(arguments))?;
+    let text = lattice_core::project::read_file(&target.project.root, path)?;
     Ok(Answer::Value(Value::String(text)))
 }
 
-fn read_document(survey: &Survey, _: &Value) -> Result<Answer, String> {
-    let document = survey
-        .document
-        .as_ref()
-        .ok_or_else(|| "No document is open in front in Lattice.".to_string())?;
-    Ok(Answer::Value(json!({
-        "path": document.path,
-        "text": document.text,
-        "caret": { "line": document.caret.0, "column": document.caret.1 },
-    })))
+/// The file in front in the project on screen.
+fn front_file(survey: &Survey) -> Option<String> {
+    survey
+        .context
+        .get("activeFile")
+        .and_then(Value::as_str)
+        .filter(|file| !file.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            survey
+                .document
+                .as_ref()
+                .map(|document| document.path.clone())
+        })
 }
 
-fn read_selection(survey: &Survey, _: &Value) -> Result<Answer, String> {
-    let document = survey
-        .document
-        .as_ref()
-        .ok_or_else(|| "No document is open in front in Lattice.".to_string())?;
-    let selected = survey.selection.clone().unwrap_or(Selection {
-        text: String::new(),
-        length: 0,
-        lines: (0, 0),
-    });
-    Ok(Answer::Value(json!({
-        "path": document.path,
-        "text": selected.text,
-        "length": selected.length,
-        "lines": { "start": selected.lines.0, "end": selected.lines.1 },
-    })))
+/// The fields `read_document` and `read_selection` share: the project, the
+/// file in front and its kind, the surface, and what only some kinds have.
+fn front(
+    target: Target<'_>,
+    survey: &Survey,
+) -> Result<(Map<String, Value>, Option<String>), String> {
+    let path =
+        front_file(survey).ok_or_else(|| "No document is open in front in Lattice.".to_string())?;
+    let paper = survey
+        .context
+        .get("activePaper")
+        .is_some_and(|paper| !paper.is_null());
+    let kind = kind_of(&path, paper);
+    let mut out = Map::new();
+    out.insert("project".into(), json!(target.project.name));
+    out.insert("path".into(), json!(path));
+    out.insert("kind".into(), json!(kind));
+    out.insert(
+        "surface".into(),
+        survey
+            .context
+            .get("activeSurface")
+            .cloned()
+            .unwrap_or_else(|| json!("editor")),
+    );
+    if let Some(sheet) = survey.sheet.clone().filter(|_| kind == "sheet") {
+        out.insert("sheet".into(), sheet);
+    }
+    if let Some(entry) = survey.bib_entry.clone().filter(|_| kind == "bib") {
+        out.insert("bibEntry".into(), json!(entry));
+    }
+    Ok((out, Some(path)))
 }
 
-fn compile_status(survey: &Survey, _: &Value) -> Result<Answer, String> {
-    root(survey)?;
+fn read_document(world: &World, arguments: &Value) -> Result<Answer, String> {
+    let (target, survey) = live(world, arguments)?;
+    let (mut out, path) = front(target, survey)?;
+    let kind = out["kind"].as_str().unwrap_or("text").to_string();
+    if let Some(document) = survey
+        .document
+        .as_ref()
+        .filter(|document| Some(&document.path) == path.as_ref() && is_text(&kind))
+    {
+        out.insert("text".into(), json!(document.text));
+        out.insert(
+            "caret".into(),
+            json!({ "line": document.caret.0, "column": document.caret.1 }),
+        );
+    }
+    if let Some(pages) = survey
+        .context
+        .get("pdfPageCount")
+        .filter(|pages| !pages.is_null())
+    {
+        out.insert(
+            "pdf".into(),
+            json!({ "page": survey.context["pdfPage"], "pageCount": pages }),
+        );
+    }
+    for (key, field) in [("presentation", "presentation"), ("paper", "activePaper")] {
+        if let Some(value) = survey.context.get(field).filter(|value| !value.is_null()) {
+            out.insert(key.into(), value.clone());
+        }
+    }
+    if let Some(view) = survey
+        .context
+        .get("paperView")
+        .filter(|_| out.contains_key("paper"))
+    {
+        out.insert("paperView".into(), view.clone());
+    }
+    Ok(Answer::Value(Value::Object(out)))
+}
+
+fn read_selection(world: &World, arguments: &Value) -> Result<Answer, String> {
+    let (target, survey) = live(world, arguments)?;
+    let (mut out, _) = front(target, survey)?;
+    let context = &survey.context;
+    // The window's shared selection names its owner; before the window has
+    // reported one, the editor's own is what there is.
+    let from_context = context
+        .get("selectionSource")
+        .and_then(Value::as_str)
+        .map(|source| {
+            (
+                source.to_string(),
+                context["selection"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+                context["selectionLength"]
+                    .as_u64()
+                    .map(|length| length as usize),
+                context
+                    .get("selectionLines")
+                    .filter(|lines| !lines.is_null())
+                    .cloned(),
+            )
+        });
+    let (source, text, length, lines) = match from_context {
+        Some(found) => found,
+        None => match &survey.selection {
+            Some(selection) => (
+                "editor".to_string(),
+                selection.text.clone(),
+                Some(selection.length),
+                Some(json!({ "start": selection.lines.0, "end": selection.lines.1 })),
+            ),
+            None => (String::new(), String::new(), None, None),
+        },
+    };
+    out.insert(
+        "source".into(),
+        if source.is_empty() {
+            Value::Null
+        } else {
+            json!(source)
+        },
+    );
+    out.insert(
+        "length".into(),
+        json!(length.unwrap_or_else(|| text.chars().count())),
+    );
+    out.insert("text".into(), json!(text));
+    out.insert("lines".into(), lines.unwrap_or(Value::Null));
+    if let Some(pdf) = context
+        .get("selectionPdfDocument")
+        .filter(|pdf| !pdf.is_null())
+    {
+        out.insert("pdfDocument".into(), pdf.clone());
+    }
+    Ok(Answer::Value(Value::Object(out)))
+}
+
+fn list_annotations(world: &World, arguments: &Value) -> Result<Answer, String> {
+    let status = match arguments.get("status").and_then(Value::as_str) {
+        None | Some("open") => AnnotationFilter::Open,
+        Some("resolved") => AnnotationFilter::Resolved,
+        Some("all") => AnnotationFilter::All,
+        Some(other) => {
+            return Err(format!(
+                "list_annotations takes status open, resolved or all, not {other}."
+            ));
+        }
+    };
+    let target = world.resolve(project_arg(arguments))?;
+    let path = match arguments.get("path").and_then(Value::as_str) {
+        Some(path) => {
+            let relative = path.replace('\\', "/");
+            lattice_core::project::safe_path(&target.project.root, &relative)?;
+            Some(relative)
+        }
+        None => None,
+    };
+    Ok(Answer::Effect(Effect {
+        site: target.site(),
+        action: Action::ListAnnotations { status, path },
+    }))
+}
+
+fn compile_status(world: &World, arguments: &Value) -> Result<Answer, String> {
+    let (_, survey) = live(world, arguments)?;
     let build = survey.build.clone().unwrap_or(Build {
         state: BuildState::Idle,
         root_document: None,
@@ -406,8 +633,8 @@ fn compile_status(survey: &Survey, _: &Value) -> Result<Answer, String> {
     })))
 }
 
-fn pdf_position(survey: &Survey, _: &Value) -> Result<Answer, String> {
-    root(survey)?;
+fn pdf_position(world: &World, arguments: &Value) -> Result<Answer, String> {
+    let (_, survey) = live(world, arguments)?;
     let Some(pdf) = survey.pdf else {
         return Ok(Answer::Value(json!({ "open": false })));
     };
@@ -418,7 +645,19 @@ fn pdf_position(survey: &Survey, _: &Value) -> Result<Answer, String> {
     })))
 }
 
-fn search_literature(_: &Survey, arguments: &Value) -> Result<Answer, String> {
+fn literature(
+    world: &World,
+    arguments: &Value,
+    request: LiteratureRequest,
+) -> Result<Answer, String> {
+    let target = world.resolve(project_arg(arguments))?;
+    Ok(Answer::Effect(Effect {
+        site: target.site(),
+        action: Action::Literature(request),
+    }))
+}
+
+fn search_literature(world: &World, arguments: &Value) -> Result<Answer, String> {
     let query = query_arg(arguments, "search_literature")?;
     let precise = arguments
         .get("precise")
@@ -428,362 +667,82 @@ fn search_literature(_: &Survey, arguments: &Value) -> Result<Answer, String> {
         Some(_) => count_arg(arguments, "page", "search_literature")?.max(1),
         None => 1,
     };
-    Ok(Answer::Effect(Action::Literature(
+    literature(
+        world,
+        arguments,
         LiteratureRequest::SearchLiterature {
             query,
             precise,
             page,
         },
-    )))
+    )
 }
 
-fn cite(_: &Survey, arguments: &Value) -> Result<Answer, String> {
+fn cite(world: &World, arguments: &Value) -> Result<Answer, String> {
     let query = query_arg(arguments, "cite")?;
-    Ok(Answer::Effect(Action::Literature(
-        LiteratureRequest::Cite { query },
-    )))
+    literature(world, arguments, LiteratureRequest::Cite { query })
 }
 
-fn upgrade_bibliography(_: &Survey, arguments: &Value) -> Result<Answer, String> {
+fn upgrade_bibliography(world: &World, arguments: &Value) -> Result<Answer, String> {
     let dry_run = arguments
         .get("dryRun")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    Ok(Answer::Effect(Action::Literature(
+    literature(
+        world,
+        arguments,
         LiteratureRequest::UpgradeBibliography { dry_run },
-    )))
+    )
 }
 
-fn write_file(survey: &Survey, arguments: &Value) -> Result<Answer, String> {
+fn write_file(world: &World, arguments: &Value) -> Result<Answer, String> {
     let path = string_arg(arguments, "path", "write_file")?;
     let content = string_arg(arguments, "content", "write_file")?;
-    let root = root(survey)?;
+    let target = world.resolve(project_arg(arguments))?;
     // The same resolution the write itself uses, so a path outside the
-    // project, a `..` escape or a symlink is refused before anything runs.
-    lattice_core::project::writable_path(root, path)?;
-    Ok(Answer::Effect(Action::WriteFile {
-        relative: path.replace('\\', "/"),
-        content: content.to_string(),
+    // project, a `..` escape or a symlink is refused before anything runs;
+    // it is the same one that refuses a bibliography and `.research`.
+    // The path is checked as it will be written, with `/` for `\`: checked
+    // raw, a name that is one file on this platform could be another once
+    // normalised.
+    let relative = path.replace('\\', "/");
+    if relative
+        .split('/')
+        .all(|piece| piece.is_empty() || piece == ".")
+    {
+        return Err(format!("{path} does not name a file."));
+    }
+    lattice_core::project::writable_path(&target.project.root, &relative)?;
+    Ok(Answer::Effect(Effect {
+        site: target.site(),
+        action: Action::WriteFile {
+            relative,
+            content: content.to_string(),
+        },
     }))
 }
 
-fn reveal_line(survey: &Survey, arguments: &Value) -> Result<Answer, String> {
-    let line = count_arg(arguments, "line", "reveal_line")?.max(1);
-    let document = survey
-        .document
-        .as_ref()
-        .ok_or_else(|| "No document is open in front in Lattice.".to_string())?;
-    let asked = arguments.get("path").and_then(Value::as_str);
-    if let Some(path) = asked
-        && path.replace('\\', "/") != document.path
-    {
-        return Err(format!(
-            "{path} is not the document in front ({}).",
-            document.path
-        ));
+fn reveal(world: &World, arguments: &Value) -> Result<Answer, String> {
+    let path = string_arg(arguments, "path", "reveal")?;
+    let line = count_arg(arguments, "line", "reveal")?.max(1);
+    let (target, _) = live(world, arguments)?;
+    // A file that is not there, or is outside the project, is refused here,
+    // so the window is asked to open only a real file of this project.
+    let relative = path.replace('\\', "/");
+    let resolved = lattice_core::project::safe_path(&target.project.root, &relative)?;
+    if !resolved.is_file() {
+        return Err(format!("{path} is not a file of the project."));
     }
-    Ok(Answer::Effect(Action::RevealLine {
-        line,
-        document: Some(document.path.clone()),
+    Ok(Answer::Effect(Effect {
+        site: target.site(),
+        action: Action::Reveal {
+            path: relative,
+            line,
+        },
     }))
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn project() -> tempfile::TempDir {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(dir.path().join("chapters")).unwrap();
-        std::fs::write(dir.path().join("main.tex"), "\\documentclass{article}\n").unwrap();
-        std::fs::write(dir.path().join("chapters/intro.tex"), "Hello\n").unwrap();
-        std::fs::write(dir.path().join("references.bib"), "@article{a}\n").unwrap();
-        dir
-    }
-
-    fn survey(dir: &tempfile::TempDir) -> Survey {
-        Survey {
-            root: Some(dir.path().to_path_buf()),
-            document: Some(Document {
-                path: "chapters/intro.tex".into(),
-                text: "Hello\n".into(),
-                caret: (1, 2),
-            }),
-            selection: Some(Selection {
-                text: "Hell".into(),
-                length: 4,
-                lines: (1, 1),
-            }),
-            build: Some(Build {
-                state: BuildState::Failed,
-                root_document: Some("main.tex".into()),
-                diagnostics: vec![Diagnostic {
-                    file: Some("main.tex".into()),
-                    line: Some(3),
-                    severity: "error",
-                    message: "Undefined control sequence.".into(),
-                }],
-            }),
-            pdf: Some(Pdf {
-                page: 2,
-                page_count: 7,
-            }),
-        }
-    }
-
-    fn text(answer: Answer) -> String {
-        match answer {
-            Answer::Value(Value::String(text)) => text,
-            other => panic!("expected a text answer, got {other:?}"),
-        }
-    }
-
-    #[test]
-    fn every_tool_is_described_with_a_valid_schema() {
-        let mut names: Vec<&str> = TOOLS.iter().map(|tool| tool.name).collect();
-        let count = names.len();
-        names.sort_unstable();
-        names.dedup();
-        assert_eq!(names.len(), count, "two tools share a name");
-        for tool in TOOLS {
-            let schema = tool.input_schema();
-            assert_eq!(schema["type"], "object", "{}", tool.name);
-            assert!(schema["properties"].is_object(), "{}", tool.name);
-            assert!(!tool.description.trim().is_empty(), "{}", tool.name);
-            // A schema that requires nothing must accept `{}`; a tool that
-            // needs an argument names it, and the handler refuses without it.
-            let required: Vec<&str> = schema["required"]
-                .as_array()
-                .map(|names| names.iter().filter_map(Value::as_str).collect())
-                .unwrap_or_default();
-            let handler = tool.call(&Survey::default(), &json!({}));
-            match required.first() {
-                Some(first) => {
-                    let error = handler.expect_err(tool.name);
-                    assert!(
-                        error.contains(first),
-                        "{} names `{first}` in its schema but its handler says {error}",
-                        tool.name
-                    );
-                }
-                None => {
-                    // Tools with no arguments read the window, which this
-                    // empty survey has nothing of; the bibliography ones
-                    // answer with the request they would run.
-                    if let Err(error) = &handler {
-                        assert!(
-                            !error.contains("needs a"),
-                            "{} needs an argument its schema does not require: {error}",
-                            tool.name
-                        );
-                    }
-                }
-            }
-        }
-        let listed = listed();
-        assert_eq!(listed.len(), TOOLS.len());
-        assert_eq!(listed[0]["inputSchema"]["type"], "object");
-    }
-
-    #[test]
-    fn a_file_reads_and_a_path_outside_the_project_does_not() {
-        let dir = project();
-        let survey = survey(&dir);
-        let read = |path: &str| call(&survey, "read_file", &json!({ "path": path }));
-        assert_eq!(text(read("chapters/intro.tex").unwrap()), "Hello\n");
-        let outside = tempfile::tempdir().unwrap();
-        std::fs::write(outside.path().join("secret.tex"), "no").unwrap();
-        for refused in [
-            "../secret.tex",
-            "chapters/../../secret.tex",
-            outside.path().to_str().unwrap(),
-            "/etc/hosts",
-            "",
-        ] {
-            assert!(
-                read(refused).is_err(),
-                "{refused} was read from outside the project"
-            );
-        }
-        // A file that is not there says so rather than pretending.
-        assert!(read("chapters/missing.tex").is_err());
-        // The project's own root is what a call without one refuses.
-        let none = Survey::default();
-        assert!(call(&none, "read_file", &json!({ "path": "main.tex" })).is_err());
-    }
-
-    #[test]
-    fn a_read_refuses_a_traversal_the_platform_would_resolve() {
-        let dir = project();
-        let survey = survey(&dir);
-        // The escape in the middle of a path is refused, not normalised away.
-        let error = call(
-            &survey,
-            "read_file",
-            &json!({ "path": "chapters/../main.tex" }),
-        )
-        .expect_err("a path with `..` is refused");
-        assert!(
-            error.contains("outside the project") || error.contains("no longer exists"),
-            "{error}"
-        );
-    }
-
-    #[test]
-    fn the_window_is_reported_as_the_writer_sees_it() {
-        let dir = project();
-        let survey = survey(&dir);
-        let document = match call(&survey, "read_document", &json!({})).unwrap() {
-            Answer::Value(value) => value,
-            other => panic!("{other:?}"),
-        };
-        assert_eq!(document["path"], "chapters/intro.tex");
-        assert_eq!(document["text"], "Hello\n");
-        assert_eq!(document["caret"]["line"], 1);
-        assert_eq!(document["caret"]["column"], 2);
-        let selection = match call(&survey, "read_selection", &json!({})).unwrap() {
-            Answer::Value(value) => value,
-            other => panic!("{other:?}"),
-        };
-        assert_eq!(selection["text"], "Hell");
-        assert_eq!(selection["lines"]["end"], 1);
-        let build = match call(&survey, "compile_status", &json!({})).unwrap() {
-            Answer::Value(value) => value,
-            other => panic!("{other:?}"),
-        };
-        assert_eq!(build["state"], "failed");
-        assert_eq!(build["rootDocument"], "main.tex");
-        assert_eq!(build["diagnostics"][0]["file"], "main.tex");
-        assert_eq!(build["diagnostics"][0]["line"], 3);
-        assert_eq!(build["diagnostics"][0]["severity"], "error");
-        let pdf = match call(&survey, "pdf_position", &json!({})).unwrap() {
-            Answer::Value(value) => value,
-            other => panic!("{other:?}"),
-        };
-        assert_eq!(pdf["page"], 2);
-        assert_eq!(pdf["pageCount"], 7);
-        // A window with nothing open says so instead of inventing a state.
-        let empty = Survey {
-            root: Some(dir.path().to_path_buf()),
-            ..Survey::default()
-        };
-        assert!(call(&empty, "read_document", &json!({})).is_err());
-        let idle = match call(&empty, "compile_status", &json!({})).unwrap() {
-            Answer::Value(value) => value,
-            other => panic!("{other:?}"),
-        };
-        assert_eq!(idle["state"], "idle");
-        assert_eq!(idle["diagnostics"].as_array().unwrap().len(), 0);
-        assert_eq!(
-            call(&empty, "pdf_position", &json!({})).unwrap(),
-            Answer::Value(json!({ "open": false }))
-        );
-    }
-
-    #[test]
-    fn a_write_is_scoped_and_never_reaches_the_bibliography() {
-        let dir = project();
-        let survey = survey(&dir);
-        let write = |path: &str, content: &str| {
-            call(
-                &survey,
-                "write_file",
-                &json!({ "path": path, "content": content }),
-            )
-        };
-        assert_eq!(
-            write("chapters/new.tex", "x").unwrap(),
-            Answer::Effect(Action::WriteFile {
-                relative: "chapters/new.tex".into(),
-                content: "x".into(),
-            })
-        );
-        for refused in ["../escape.tex", "/tmp/escape.tex", "references.bib"] {
-            let error = write(refused, "x").expect_err(refused);
-            assert!(!error.is_empty());
-        }
-        assert!(!dir.path().parent().unwrap().join("escape.tex").exists());
-        assert_eq!(
-            std::fs::read_to_string(dir.path().join("references.bib")).unwrap(),
-            "@article{a}\n"
-        );
-        // A tool that needs its arguments refuses an incomplete call.
-        assert!(call(&survey, "write_file", &json!({ "path": "a.tex" })).is_err());
-    }
-
-    #[test]
-    fn the_bibliography_tools_ask_lattice_to_run_them() {
-        let survey = Survey::default();
-        let search = call(
-            &survey,
-            "search_literature",
-            &json!({ "query": "attention", "precise": true, "page": 2 }),
-        )
-        .unwrap();
-        assert_eq!(
-            search,
-            Answer::Effect(Action::Literature(LiteratureRequest::SearchLiterature {
-                query: "attention".into(),
-                precise: true,
-                page: 2,
-            }))
-        );
-        assert_eq!(
-            call(&survey, "cite", &json!({ "query": "1706.03762" })).unwrap(),
-            Answer::Effect(Action::Literature(LiteratureRequest::Cite {
-                query: "1706.03762".into(),
-            }))
-        );
-        assert_eq!(
-            call(&survey, "upgrade_bibliography", &json!({ "dryRun": true })).unwrap(),
-            Answer::Effect(Action::Literature(LiteratureRequest::UpgradeBibliography {
-                dry_run: true
-            }))
-        );
-        assert!(call(&survey, "search_literature", &json!({})).is_err());
-        assert!(
-            call(
-                &survey,
-                "search_literature",
-                &json!({ "query": "x", "page": "two" })
-            )
-            .is_err()
-        );
-        assert!(call(&survey, "no_such_tool", &json!({})).is_err());
-    }
-
-    #[test]
-    fn a_reveal_names_the_document_it_is_for() {
-        let dir = project();
-        let survey = survey(&dir);
-        assert_eq!(
-            call(&survey, "reveal_line", &json!({ "line": 12 })).unwrap(),
-            Answer::Effect(Action::RevealLine {
-                line: 12,
-                document: Some("chapters/intro.tex".into()),
-            })
-        );
-        assert_eq!(
-            call(
-                &survey,
-                "reveal_line",
-                &json!({ "line": 12, "path": "chapters/intro.tex" })
-            )
-            .unwrap(),
-            Answer::Effect(Action::RevealLine {
-                line: 12,
-                document: Some("chapters/intro.tex".into()),
-            })
-        );
-        assert!(
-            call(
-                &survey,
-                "reveal_line",
-                &json!({ "line": 12, "path": "main.tex" })
-            )
-            .is_err()
-        );
-        assert!(call(&survey, "reveal_line", &json!({ "line": 0 })).is_ok());
-        assert!(call(&survey, "reveal_line", &json!({ "line": -3 })).is_err());
-    }
-}
+mod rules;
+#[cfg(test)]
+pub(crate) mod tests;

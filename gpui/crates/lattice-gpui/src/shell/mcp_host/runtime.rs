@@ -1,29 +1,34 @@
 //! The host's Unix half: the listener, the queue the socket threads hand
-//! messages to, and what a call reads and changes in the window.
+//! messages to, the clients connected, and what a call reads and changes in
+//! the windows.
 
 use std::{
-    path::PathBuf,
+    collections::HashMap,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
 };
 
 use futures::{StreamExt as _, channel::mpsc};
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, AsyncApp, Context, Entity, Global, Task, WeakEntity,
-    Window,
+    AnyWindowHandle, App, AppContext as _, AsyncApp, Context, Entity, EntityId, Global, Task,
+    WeakEntity, Window,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
-#[cfg(unix)]
-use crate::mcp::server::{self, Handler, SocketServer};
+use crate::mcp::{
+    server::{self, ClientId, Handler, Observer, Presence, SocketServer},
+    session::{self, SessionFile},
+};
 
 use crate::shell::Shell;
 use crate::{
     app_log::{self, Level, NewEntry},
-    editor_panel::EditorPanel,
     mcp::{
+        annotations as annotation_list,
         protocol::{self, Step},
-        tools::{Action, Build, BuildState, Diagnostic, Document, Pdf, Selection, Survey},
+        tools::{Action, Effect},
+        world::World,
     },
 };
 
@@ -41,23 +46,50 @@ pub struct Session {
 
 struct Running {
     session: Session,
-    stopper: server::Stopper,
+    stopper: Arc<server::Stopper>,
+    /// Where the session file was written, so only this run removes it.
+    file: SessionFile,
+    data: PathBuf,
 }
 
-/// One message from a client, with the way to answer it.
-struct Job {
-    message: Value,
-    reply: std::sync::mpsc::Sender<Option<Value>>,
+/// A client connected now, as the title bar lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Client {
+    pub id: ClientId,
+    /// What it called itself in `initialize`; empty until it has.
+    pub name: String,
+}
+
+impl Client {
+    /// The name the title bar and the log use.
+    pub fn label(&self) -> String {
+        if self.name.is_empty() {
+            "MCP client".to_string()
+        } else {
+            self.name.clone()
+        }
+    }
+}
+
+/// One thing the socket threads hand the app.
+enum Inbound {
+    Message {
+        client: ClientId,
+        message: Value,
+        reply: std::sync::mpsc::Sender<Option<Value>>,
+    },
+    Presence(Presence),
 }
 
 /// The app's host, and the windows that may answer a call.
 struct Service {
-    /// The windows that may answer, newest last.
+    /// The windows that may answer, the one used last at the end.
     shells: Vec<ShellWindow>,
     /// The listener and the channel it hands messages to.
     running: Option<Running>,
-    inbox: Option<mpsc::UnboundedSender<Job>>,
+    inbox: Option<mpsc::UnboundedSender<Inbound>>,
     _consumer: Option<Task<()>>,
+    clients: Vec<Client>,
 }
 
 impl Global for Service {}
@@ -77,8 +109,10 @@ fn service_mut(cx: &mut App) -> &mut Service {
     cx.global_mut::<Service>()
 }
 
-/// Remember that this window may answer calls. Installation, so on every one.
-pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) {
+/// Remember that this window may answer calls, and follow when it is used:
+/// a call that names no project goes to the window used last.
+/// Installation, so on every one.
+pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) -> gpui::Subscription {
     let shell = ShellWindow {
         shell: cx.entity().downgrade(),
         window: window.window_handle().into(),
@@ -89,6 +123,7 @@ pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) {
             running: None,
             inbox: None,
             _consumer: None,
+            clients: Vec::new(),
         });
     }
     let service = service_mut(cx);
@@ -102,6 +137,25 @@ pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) {
         service.shells.push(shell);
     }
     sync(cx);
+    cx.observe_window_activation(window, move |_, window, cx| {
+        if window.is_window_active() {
+            used(id, cx);
+        }
+    })
+}
+
+/// This window is the one in use now: it goes last. The e2e's windows are
+/// all marked active at once (`GPUI_LAB_ASSUME_KEY`), so activation never
+/// changes there and the run calls this in its place.
+pub fn used(id: EntityId, cx: &mut App) {
+    if !cx.has_global::<Service>() {
+        return;
+    }
+    let shells = &mut service_mut(cx).shells;
+    if let Some(at) = shells.iter().position(|kept| kept.shell.entity_id() == id) {
+        let entry = shells.remove(at);
+        shells.push(entry);
+    }
 }
 
 /// Whether Settings' toggle is on.
@@ -115,6 +169,24 @@ pub fn session(cx: &App) -> Option<Session> {
         .running
         .as_ref()
         .map(|running| running.session.clone())
+}
+
+/// The clients connected now, oldest first.
+pub fn clients(cx: &App) -> Vec<Client> {
+    cx.try_global::<Service>()
+        .map(|service| service.clients.clone())
+        .unwrap_or_default()
+}
+
+/// Cut a client off. It may connect again; turning the host off is what
+/// keeps programs out.
+pub fn disconnect(id: ClientId, cx: &App) {
+    if let Some(running) = cx
+        .try_global::<Service>()
+        .and_then(|service| service.running.as_ref())
+    {
+        running.stopper.disconnect(id);
+    }
 }
 
 /// Turn the host on or off, now: the socket is bound while it is on.
@@ -140,6 +212,7 @@ pub fn sync(cx: &mut App) {
 
 fn start(cx: &mut App) {
     let data = crate::structured::resources::app_dirs().data;
+    forget_dead_sockets(&data);
     let token = server::new_token();
     let socket = match SocketServer::bind(&data, &token) {
         Ok(socket) => socket,
@@ -158,16 +231,32 @@ fn start(cx: &mut App) {
         socket: socket.socket_path().to_path_buf(),
         token,
     };
-    let stopper = socket.stopper();
-    let (inbox, mut inbox_rx) = mpsc::unbounded::<Job>();
+    let file = SessionFile {
+        socket: session.socket.clone(),
+        token: session.token.clone(),
+        pid: std::process::id(),
+    };
+    // A host whose file cannot be written still serves a client that was
+    // given its socket, so this says so and goes on.
+    if let Err(error) = session::write(&data, &file) {
+        log(
+            cx,
+            Level::Warning,
+            "MCP session file not written",
+            &format!("A client registered without a socket cannot find this session: {error}"),
+        );
+    }
+    let stopper = Arc::new(socket.stopper());
+    let (inbox, mut inbox_rx) = mpsc::unbounded::<Inbound>();
     let sender = Arc::new(Mutex::new(inbox.clone()));
-    let handler: Handler = Arc::new(move |message: &Value| {
+    let handler: Handler = Arc::new(move |client: ClientId, message: &Value| {
         let (reply, answer) = std::sync::mpsc::channel();
         let Ok(sender) = sender.lock() else {
             return None;
         };
         sender
-            .unbounded_send(Job {
+            .unbounded_send(Inbound::Message {
+                client,
                 message: message.clone(),
                 reply,
             })
@@ -181,21 +270,35 @@ fn start(cx: &mut App) {
             Err(_) => protocol::timeout(message),
         }
     });
-    std::thread::spawn(move || socket.serve(handler));
+    let presence = inbox.clone();
+    let observer: Observer = Arc::new(move |change| {
+        let _ = presence.unbounded_send(Inbound::Presence(change));
+    });
+    std::thread::spawn(move || socket.serve(handler, observer));
     let consumer = cx.spawn(async move |cx| {
         while let Some(job) = inbox_rx.next().await {
-            answer(job, cx);
+            match job {
+                Inbound::Message {
+                    client,
+                    message,
+                    reply,
+                } => answer(client, message, reply, cx),
+                Inbound::Presence(change) => cx.update(|cx| presence_changed(change, cx)),
+            }
         }
     });
     let socket_path = session.socket.display().to_string();
     let service = service_mut(cx);
-    service.running = Some(Running { session, stopper });
+    service.running = Some(Running {
+        session,
+        stopper,
+        file,
+        data,
+    });
     service.inbox = Some(inbox);
     service._consumer = Some(consumer);
     cx.on_app_quit(|cx| {
-        if let Some(running) = service_mut(cx).running.take() {
-            running.stopper.stop();
-        }
+        stop_listener(cx);
         async {}
     })
     .detach();
@@ -207,66 +310,161 @@ fn start(cx: &mut App) {
     );
 }
 
+/// The sockets a run that died left in the session folder hold no state. A
+/// session file naming a process that still runs is another app's, whose
+/// socket stays.
+fn forget_dead_sockets(data: &Path) {
+    let folder = server::session_dir(data);
+    if session::read(&session::path_in(data)).is_ok_and(|file| session::alive(file.pid)) {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(&folder) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "sock")
+        {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// Close the socket and take the session file away, with the clients.
+fn stop_listener(cx: &mut App) {
+    let service = service_mut(cx);
+    if let Some(running) = service.running.take() {
+        running.stopper.stop();
+        session::remove(&running.data, &running.file);
+    }
+    service.clients.clear();
+}
+
 fn stop(cx: &mut App) {
+    stop_listener(cx);
     {
         let service = service_mut(cx);
-        if let Some(running) = service.running.take() {
-            running.stopper.stop();
-        }
         service.inbox = None;
         service._consumer = None;
     }
+    notify_shells(cx);
     log(cx, Level::Info, "MCP host stopped", "The socket is gone.");
 }
 
+/// A client joined or left.
+fn presence_changed(change: Presence, cx: &mut App) {
+    if !cx.has_global::<Service>() {
+        return;
+    }
+    match change {
+        Presence::Joined(id) => {
+            let service = service_mut(cx);
+            if !service.clients.iter().any(|client| client.id == id) {
+                service.clients.push(Client {
+                    id,
+                    name: String::new(),
+                });
+            }
+        }
+        Presence::Left(id) => {
+            let service = service_mut(cx);
+            let Some(at) = service.clients.iter().position(|client| client.id == id) else {
+                return;
+            };
+            let client = service.clients.remove(at);
+            log(cx, Level::Info, "MCP client disconnected", &client.label());
+        }
+    }
+    notify_shells(cx);
+}
+
+/// A client said what it is called.
+fn name_client(id: ClientId, name: String, cx: &mut App) {
+    let service = service_mut(cx);
+    let Some(client) = service.clients.iter_mut().find(|client| client.id == id) else {
+        return;
+    };
+    client.name = name.clone();
+    log(cx, Level::Info, "MCP client connected", &name);
+    notify_shells(cx);
+}
+
+/// Draw every window's title bar again: its clients changed.
+fn notify_shells(cx: &mut App) {
+    let shells: Vec<ShellWindow> = service(cx).shells.clone();
+    for entry in shells {
+        if let Some(shell) = entry.shell.upgrade() {
+            shell.update(cx, |_, cx| cx.notify());
+        }
+    }
+}
+
+/// The label a client goes by in the log.
+fn label_of(client: ClientId, cx: &App) -> String {
+    service(cx)
+        .clients
+        .iter()
+        .find(|known| known.id == client)
+        .map_or_else(|| "MCP client".to_string(), Client::label)
+}
+
 /// Answer one message from a client.
-fn answer(job: Job, cx: &mut AsyncApp) {
-    let (survey, front) = survey(cx);
-    let method = job
-        .message
+fn answer(
+    client: ClientId,
+    message: Value,
+    reply: std::sync::mpsc::Sender<Option<Value>>,
+    cx: &mut AsyncApp,
+) {
+    if let Some(name) = protocol::client_name(&message) {
+        cx.update(|cx| name_client(client, name, cx));
+    }
+    let (world, windows) = gather(cx);
+    let who = cx.update(|cx| label_of(client, cx));
+    let method = message
         .get("method")
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string();
-    let name = tool_name(&job.message);
-    match protocol::handle(&survey, &job.message) {
+    let name = tool_name(&message);
+    match protocol::handle(&world, &message) {
         Step::Nothing => {
-            let _ = job.reply.send(None);
+            let _ = reply.send(None);
         }
         Step::Reply(value) => {
             if method == "tools/call" {
-                log_call(cx, &name, None, &value);
+                log_call(cx, &who, &name, None, &value);
             }
-            let _ = job.reply.send(Some(value));
+            let _ = reply.send(Some(value));
         }
         Step::Effect {
             id,
             tool,
             touched,
-            action,
+            effect: Effect { site, action },
         } => match action {
-            Action::RevealLine { line, .. } => {
-                let revealed = front.as_ref().is_some_and(|(shell, window)| {
-                    cx.update(|cx| {
-                        cx.update_window(*window, |_, window, cx| {
+            Action::Reveal { path, line } => {
+                let outcome = match windows.get(&site.window) {
+                    Some((shell, handle)) => cx.update(|cx| {
+                        cx.update_window(*handle, |_, window, cx| {
                             shell.update(cx, |shell, cx| {
-                                shell.reveal_line_in_front(line, window, cx)
+                                shell.reveal_in_window(&site.root, &path, line, window, cx)
                             })
                         })
-                        .unwrap_or(false)
-                    })
-                });
-                let value = if revealed {
-                    protocol::tool_result(&serde_json::json!({ "revealed": line }))
-                } else {
-                    protocol::tool_error("No document is open in front in Lattice.")
+                        .unwrap_or_else(|_| Err("That window is gone.".to_string()))
+                    }),
+                    None => Err("That window is gone.".to_string()),
                 };
-                log_call(cx, &tool, touched.as_deref(), &value);
-                let _ = job.reply.send(Some(protocol::response(id, value)));
+                let value = match outcome {
+                    Ok(()) => protocol::tool_result(&json!({ "revealed": path, "line": line })),
+                    Err(reason) => protocol::tool_error(&reason),
+                };
+                log_call(cx, &who, &tool, touched.as_deref(), &value);
+                let _ = reply.send(Some(protocol::response(id, value)));
             }
             action => {
-                let root = survey.root.clone();
-                let reply = job.reply;
+                let root = site.root;
                 let work = cx.background_spawn(async move { perform(&root, action) });
                 cx.spawn(async move |cx| {
                     let outcome = work.await;
@@ -274,7 +472,7 @@ fn answer(job: Job, cx: &mut AsyncApp) {
                         Ok(result) => protocol::tool_result(result),
                         Err(reason) => protocol::tool_error(reason),
                     };
-                    log_call(cx, &tool, touched.as_deref(), &value);
+                    log_call(cx, &who, &tool, touched.as_deref(), &value);
                     let _ = reply.send(Some(protocol::response(id, value)));
                 })
                 .detach();
@@ -283,47 +481,41 @@ fn answer(job: Job, cx: &mut AsyncApp) {
     }
 }
 
-/// Run an action that does not need the window, off the main thread.
-fn perform(root: &Option<PathBuf>, action: Action) -> Result<Value, String> {
-    let root = root
-        .as_deref()
-        .ok_or_else(|| "No project is open in Lattice.".to_string())?;
+/// Run an action that does not need the window, off the main thread, in the
+/// project folder the call named.
+fn perform(root: &Path, action: Action) -> Result<Value, String> {
     match action {
         Action::WriteFile { relative, content } => {
             lattice_core::project::write_text(root, &relative, &content)?;
-            Ok(serde_json::json!({ "written": relative }))
+            Ok(json!({ "written": relative }))
         }
         Action::Literature(request) => request.run_naming_bibliography(root),
+        Action::ListAnnotations { status, path } => {
+            annotation_list::listing(root, status, path.as_deref())
+        }
         // A reveal is the window's; `answer` runs it, never this.
-        Action::RevealLine { .. } => Err("A reveal is not a background action.".to_string()),
+        Action::Reveal { .. } => Err("A reveal is not a background action.".to_string()),
     }
 }
 
-/// The survey the newest window with an open project answers from, and that
-/// window, which a reveal needs.
-fn survey(cx: &mut AsyncApp) -> (Survey, Option<(Entity<Shell>, AnyWindowHandle)>) {
+/// Every window's view of its projects, and the windows themselves, which a
+/// reveal needs, from the one used least to the one used last.
+fn gather(cx: &mut AsyncApp) -> (World, HashMap<u64, (Entity<Shell>, AnyWindowHandle)>) {
     let shells: Vec<ShellWindow> = cx.update(|cx| service(cx).shells.clone());
-    for entry in shells.iter().rev() {
+    let mut windows = Vec::new();
+    let mut handles = HashMap::new();
+    for entry in shells {
         let Some(shell) = entry.shell.upgrade() else {
             continue;
         };
-        if let Some(gathered) = shell.update(cx, |shell, cx| shell.mcp_survey(cx))
-            && gathered.root.is_some()
-        {
-            return (gathered, Some((shell, entry.window)));
-        }
+        let id = entry.window.window_id().as_u64();
+        let Some(view) = shell.update(cx, |shell, cx| shell.mcp_window(id, cx)) else {
+            continue;
+        };
+        windows.push(view);
+        handles.insert(id, (shell, entry.window));
     }
-    // No project open anywhere: a call still gets an answer, one that says
-    // what is missing.
-    let newest = shells
-        .iter()
-        .rev()
-        .find_map(|entry| entry.shell.upgrade().map(|shell| (shell, entry.window)));
-    let gathered = newest
-        .as_ref()
-        .and_then(|(shell, _)| shell.update(cx, |shell, cx| shell.mcp_survey(cx)))
-        .unwrap_or_default();
-    (gathered, newest)
+    (World { windows }, handles)
 }
 
 fn tool_name(message: &Value) -> String {
@@ -335,27 +527,38 @@ fn tool_name(message: &Value) -> String {
         .to_string()
 }
 
-/// Log a call and how it ended, with the path it touched.
-fn log_call(cx: &mut AsyncApp, tool: &str, touched: Option<&str>, value: &Value) {
+/// Log a call and how it ended, with the client and the path it touched.
+/// `value` is a tool's result or the whole response that carries one.
+fn log_call(cx: &mut AsyncApp, who: &str, tool: &str, touched: Option<&str>, value: &Value) {
     if tool.is_empty() {
         return;
     }
-    let refused = value
+    let result = value.get("result").unwrap_or(value);
+    let refused = result
         .get("isError")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    // A refusal of the whole request (an unknown tool named, a malformed
+    // call) is a JSON-RPC error and has no result.
+    let refused = refused || value.get("error").is_some();
     let detail = match (touched, refused) {
-        (Some(path), false) => format!("{tool} · {path} · ok"),
-        (Some(path), true) => format!("{tool} · {path} · refused"),
-        (None, false) => format!("{tool} · ok"),
-        (None, true) => format!("{tool} · refused"),
+        (Some(path), false) => format!("{who} · {tool} · {path} · ok"),
+        (Some(path), true) => format!("{who} · {tool} · {path} · refused"),
+        (None, false) => format!("{who} · {tool} · ok"),
+        (None, true) => format!("{who} · {tool} · refused"),
     };
-    let detail = match value
+    let reason = result
         .get("content")
         .and_then(|content| content.get(0))
         .and_then(|content| content.get("text"))
         .and_then(Value::as_str)
-    {
+        .or_else(|| {
+            value
+                .get("error")
+                .and_then(|error| error.get("message"))
+                .and_then(Value::as_str)
+        });
+    let detail = match reason {
         Some(reason) if refused => format!("{detail}: {reason}"),
         _ => detail,
     };
@@ -385,131 +588,4 @@ fn log(cx: &mut App, level: Level, title: &str, detail: &str) {
             cx,
         );
     });
-}
-
-impl Shell {
-    /// What a tool may read of this window: its project, the document in
-    /// front with its caret and selection, the build and the PDF's place.
-    pub(crate) fn mcp_survey(&self, cx: &App) -> Option<Survey> {
-        let root = self
-            .project
-            .as_ref()
-            .map(|project| project.read(cx).root().to_path_buf());
-        let (document, selection) = match self.editor_in_front(cx) {
-            Some(editor) => {
-                let panel = editor.read(cx);
-                let state = crate::agent::workspace::of_editor(panel, cx);
-                let text = panel
-                    .editor()
-                    .read(cx)
-                    .buffer()
-                    .read(cx)
-                    .snapshot(cx)
-                    .text()
-                    .to_string();
-                let line = state.position["line"].as_u64().unwrap_or(1) as u32;
-                let column = state.position["column"].as_u64().unwrap_or(0) as u32;
-                let selection = (!state.selected.text.is_empty()).then(|| Selection {
-                    text: state.selected.text.clone(),
-                    length: state
-                        .selected
-                        .length
-                        .unwrap_or_else(|| state.selected.text.chars().count()),
-                    lines: state.selected.lines.unwrap_or((line, line)),
-                });
-                (
-                    Some(Document {
-                        path: state.relative,
-                        text,
-                        caret: (line, column),
-                    }),
-                    selection,
-                )
-            }
-            None => (None, None),
-        };
-        let build = {
-            let panel = self.build_panel.read(cx);
-            let state = if panel.running().is_some() {
-                BuildState::Running
-            } else {
-                match panel.outcome() {
-                    Some(outcome) if outcome.succeeded => BuildState::Succeeded,
-                    Some(_) => BuildState::Failed,
-                    None => BuildState::Idle,
-                }
-            };
-            let diagnostics = panel
-                .diagnostics()
-                .iter()
-                .map(|diagnostic| Diagnostic {
-                    file: diagnostic.file.clone(),
-                    line: diagnostic.line,
-                    severity: match crate::build::diagnostics::severity(&diagnostic.level) {
-                        crate::build::diagnostics::Severity::Error => "error",
-                        crate::build::diagnostics::Severity::Warning => "warning",
-                        crate::build::diagnostics::Severity::Info => "info",
-                    },
-                    message: diagnostic.message.clone(),
-                })
-                .collect();
-            Some(Build {
-                state,
-                root_document: panel
-                    .outcome()
-                    .and_then(|outcome| outcome.root_document.clone()),
-                diagnostics,
-            })
-        };
-        let pdf = {
-            let view = self.pdf.read(cx).live_view().read(cx);
-            let page_count = view.page_count();
-            (page_count > 0).then(|| Pdf {
-                page: (view.current_page() + 1).min(page_count),
-                page_count,
-            })
-        };
-        Some(Survey {
-            root,
-            document,
-            selection,
-            build,
-            pdf,
-        })
-    }
-
-    /// The editor of the document in front: the one the writer was last in,
-    /// else the open editor on the document in front, else the only one open.
-    /// A window nobody has clicked yet — a scripted run, or a launch whose
-    /// editor never took focus — still has one.
-    fn editor_in_front(&self, cx: &App) -> Option<Entity<EditorPanel>> {
-        if let Some(editor) = self.active_editor() {
-            return Some(editor);
-        }
-        let editors: Vec<Entity<EditorPanel>> = self
-            .editors
-            .iter()
-            .filter_map(gpui::WeakEntity::upgrade)
-            .collect();
-        let front = self.active_document(cx);
-        editors
-            .iter()
-            .find(|editor| Some(editor.read(cx).relative().to_string()) == front)
-            .cloned()
-            .or_else(|| (editors.len() == 1).then(|| editors[0].clone()))
-    }
-
-    /// Put the caret at the start of `line` in the document in front.
-    fn reveal_line_in_front(
-        &mut self,
-        line: u32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(editor) = self.editor_in_front(cx) else {
-            return false;
-        };
-        editor.update(cx, |editor, cx| editor.go_to_line(line, window, cx));
-        true
-    }
 }

@@ -1,0 +1,606 @@
+#![cfg(target_os = "macos")]
+//! An outside agent over the MCP host, with several projects open
+//! (`mcp/`, `shell/mcp_host/`), through the real socket and the real bridge:
+//!
+//! - the PDF's selection and the sheet's selected cells are readable;
+//! - with two windows, one holding two project tabs, `list_open` lists every
+//!   window, project and open document, and says which is in front;
+//! - a call that names the project in the background tab reads its
+//!   annotations, and is told the rest of it is not on screen;
+//! - a call that names no project follows the window used last;
+//! - a project that is not open is refused;
+//! - a reveal opens the file in the window that shows the project;
+//! - two clients are listed in the title bar, and Disconnect cuts off one;
+//! - a bridge registered once finds the app again after it restarts.
+//!
+//! With `LATTICE_E2E_SHOTS=DIR` the window is saved with two clients
+//! connected as `mcp-clients.png`.
+
+use std::{
+    io::{BufRead, BufReader, Write},
+    os::unix::{fs::PermissionsExt as _, net::UnixStream},
+    path::Path,
+    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use anyhow::{Context as _, Result};
+use gpui::{AppContext as _, AsyncApp, Focusable as _};
+use serde_json::{Value, json};
+
+use super::Steps;
+use crate::{
+    mcp::session,
+    native,
+    scenario::Run,
+    shell::{Shell, mcp_host},
+};
+
+const SHEET: &str = include_str!(
+    "../../../../../../src-tauri/templates/tutorial/attention-results.lattice-sheet"
+);
+
+/// One client of the host, past its handshake and `initialize`.
+struct Conn {
+    write: UnixStream,
+    read: BufReader<UnixStream>,
+    next: u64,
+}
+
+type Client = Arc<Mutex<Conn>>;
+
+impl Conn {
+    fn open(socket: &Path, token: &str, name: &str) -> Result<Self> {
+        let stream = UnixStream::connect(socket).context("connecting to the host's socket")?;
+        let read = BufReader::new(stream.try_clone()?);
+        let mut conn = Self {
+            write: stream,
+            read,
+            next: 1,
+        };
+        conn.line(&json!({ "lattice": "hello", "token": token }))?;
+        let ready: Value = serde_json::from_str(&conn.reply()?)?;
+        anyhow::ensure!(ready["lattice"] == "ready", "the host refused: {ready}");
+        conn.request(
+            "initialize",
+            json!({
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": { "name": name, "version": "1" },
+            }),
+        )?;
+        Ok(conn)
+    }
+
+    fn line(&mut self, message: &Value) -> Result<()> {
+        writeln!(self.write, "{message}")?;
+        self.write.flush()?;
+        Ok(())
+    }
+
+    fn reply(&mut self) -> Result<String> {
+        let mut line = String::new();
+        let read = self.read.read_line(&mut line)?;
+        anyhow::ensure!(read > 0, "the host closed the connection");
+        Ok(line)
+    }
+
+    fn request(&mut self, method: &str, params: Value) -> Result<Value> {
+        let id = self.next;
+        self.next += 1;
+        self.line(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }))?;
+        Ok(serde_json::from_str(&self.reply()?)?)
+    }
+
+    /// A tool call's answer: whether it was refused, and its text as JSON
+    /// when it is.
+    fn tool(&mut self, tool: &str, arguments: &Value) -> Result<(bool, Value)> {
+        let reply = self.request("tools/call", json!({ "name": tool, "arguments": arguments }))?;
+        let result = &reply["result"];
+        let text = result["content"][0]["text"].as_str().unwrap_or_default();
+        Ok((
+            result["isError"].as_bool().unwrap_or(true),
+            serde_json::from_str(text).unwrap_or_else(|_| json!(text)),
+        ))
+    }
+}
+
+/// The bridge on stdio, as a client registers it with no argument.
+struct Bridge {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+impl Bridge {
+    fn start(path: &Path) -> Result<Self> {
+        let mut child = Command::new(path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .with_context(|| format!("starting {}", path.display()))?;
+        let stdin = child.stdin.take().context("the bridge's stdin")?;
+        let stdout = BufReader::new(child.stdout.take().context("the bridge's stdout")?);
+        Ok(Self {
+            child,
+            stdin,
+            stdout,
+        })
+    }
+
+    fn ask(&mut self, id: u64, method: &str, params: Value) -> Result<Value> {
+        writeln!(
+            self.stdin,
+            "{}",
+            json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })
+        )?;
+        self.stdin.flush()?;
+        let mut line = String::new();
+        anyhow::ensure!(self.stdout.read_line(&mut line)? > 0, "the bridge ended");
+        Ok(serde_json::from_str(&line)?)
+    }
+}
+
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Run {
+    /// One tool call, run off the main thread: the host answers on it.
+    async fn mcp_tool(
+        &self,
+        cx: &mut AsyncApp,
+        client: &Client,
+        tool: &str,
+        arguments: Value,
+    ) -> (bool, Value) {
+        let client = client.clone();
+        let tool = tool.to_string();
+        let done = cx
+            .background_spawn(async move {
+                let mut conn = client.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+                conn.tool(&tool, &arguments)
+            })
+            .await;
+        done.unwrap_or_else(|error| (true, json!({ "io": format!("{error:#}") })))
+    }
+
+    async fn mcp_connect(&self, cx: &mut AsyncApp, name: &'static str) -> Result<Client> {
+        let data = crate::structured::resources::app_dirs().data;
+        let file = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
+        let conn = cx
+            .background_spawn(async move { Conn::open(&file.socket, &file.token, name) })
+            .await?;
+        Ok(Arc::new(Mutex::new(conn)))
+    }
+
+    async fn mcp_shot(&self, cx: &mut AsyncApp, name: &str) {
+        let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
+            return;
+        };
+        self.pause(cx, Duration::from_millis(300)).await;
+        let path = Path::new(&dir).join(format!("{name}.png"));
+        if let Err(error) = self.capture(cx, &path.to_string_lossy()).await {
+            log::warn!("no shot {name}: {error:#}");
+        }
+    }
+
+    async fn mcp_projects(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
+        let was_on = cx.update(|cx| crate::settings::get(cx).mcp_host);
+        cx.update(|cx| mcp_host::set_enabled(true, cx));
+        self.pause(cx, Duration::from_millis(300)).await;
+        let result = self.mcp_projects_steps(cx, steps, root).await;
+        cx.update(|cx| mcp_host::set_enabled(was_on, cx));
+        result
+    }
+
+    async fn mcp_projects_steps(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+    ) -> Result<()> {
+        let data = crate::structured::resources::app_dirs().data;
+        let file = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
+        let mode = std::fs::metadata(session::path_in(&data))?.permissions().mode() & 0o777;
+        steps.check(
+            "the host writes its session file for its owner alone",
+            mode == 0o600 && file.pid == std::process::id(),
+            json!({ "mode": format!("{mode:o}"), "pid": file.pid }),
+        );
+
+        let agent = self.mcp_connect(cx, "e2e-agent").await?;
+        let other = self.mcp_connect(cx, "e2e-other").await?;
+        let first = cx.update(|cx| self.shell.read(cx).root(cx)).context("a project")?;
+        let first_key = first.to_string_lossy().into_owned();
+
+        // The PDF's selection, with the PDF in focus.
+        self.open(cx, &root.join("main.tex"), Some(1))?;
+        self.wait_for_pdf(cx).await;
+        self.with_window(cx, |shell, window, cx| {
+            let panel = shell.read(cx).pdf().clone();
+            let view = panel.read(cx).live_view().clone();
+            view.update(cx, |view, cx| view.select((0, 0), (0, 40), cx));
+            let focus = panel.read(cx).focus_handle(cx);
+            window.focus(&focus, cx);
+        })?;
+        self.pause(cx, Duration::from_millis(600)).await;
+        let (refused, selection) = self.mcp_tool(cx, &agent, "read_selection", json!({})).await;
+        steps.check(
+            "read_selection returns the text selected in the PDF, from the PDF surface",
+            !refused
+                && selection["source"] == "pdf"
+                && selection["surface"] == "pdf"
+                && selection["text"].as_str().is_some_and(|text| !text.is_empty()),
+            json!({ "selection": selection }),
+        );
+        self.with_window(cx, |shell, _, cx| {
+            let view = shell.read(cx).pdf().read(cx).live_view().clone();
+            view.update(cx, |view, cx| view.select((0, 0), (0, 0), cx));
+        })?;
+
+        // The selected cell of a sheet in front, with its value.
+        let sheet = root.join("e2e-mcp.lattice-sheet");
+        std::fs::write(&sheet, SHEET)?;
+        if let Some((panel, island)) = self
+            .open_structured(cx, &sheet, Duration::from_secs(40))
+            .await?
+        {
+            if let Some(bounds) = cx.update(|cx| island.read(cx).bounds(cx)) {
+                let native = self.native(cx)?;
+                native::send_click(native, bounds.center())?;
+                self.pause(cx, Duration::from_millis(800)).await;
+            }
+            let (refused, selected) = self.mcp_tool(cx, &agent, "read_selection", json!({})).await;
+            let cell = &selected["sheet"];
+            let expected = expected_cell(cell["range"].as_str().unwrap_or_default());
+            steps.check(
+                "read_selection returns the cell selected in a sheet with the value the file holds there",
+                !refused
+                    && selected["kind"] == "sheet"
+                    && cell["values"][0][0] == expected
+                    && cell["sheet"].is_string(),
+                json!({ "selected": selected, "expected": expected }),
+            );
+            self.close_panel(cx, &panel).await?;
+        } else {
+            steps.check("a sheet opens for the MCP check", false, json!({}));
+        }
+        std::fs::remove_file(&sheet).ok();
+        self.open(cx, &root.join("main.tex"), Some(1))?;
+
+        // A note in the first project, read from disk once it is a background
+        // tab.
+        let notes = root.join(".research/annotations.json");
+        let kept = std::fs::read_to_string(&notes).ok();
+        std::fs::create_dir_all(root.join(".research"))?;
+        std::fs::write(
+            &notes,
+            json!({ "schemaVersion": 2, "annotations": [{
+                "id": "e2e-note", "number": 1, "path": "main.tex", "from": 0, "to": 14,
+                "quote": "\\documentclass", "prefix": "", "suffix": "", "body": "Check the class.",
+                "authorId": "a", "authorName": "Ada", "resolved": false, "replies": [],
+                "createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z",
+            }], "rounds": [] })
+            .to_string(),
+        )?;
+
+        // Two windows, one with two project tabs: the first project is the
+        // background tab of this window, the second project is in front, and
+        // a third project is alone in a window of its own, used last.
+        let second_root = root.with_file_name("mcp-second-project");
+        let third_root = root.with_file_name("mcp-third-project");
+        for dir in [&second_root, &third_root] {
+            std::fs::create_dir_all(dir)?;
+            std::fs::write(
+                dir.join("main.tex"),
+                "\\documentclass{article}\n\\begin{document}\nLine two.\n\\end{document}\n",
+            )?;
+        }
+        let second_root = second_root.canonicalize()?;
+        let third_root = third_root.canonicalize()?;
+        self.with_window(cx, {
+            let second_root = second_root.clone();
+            move |shell, window, cx| {
+                shell.update(cx, |shell, cx| shell.open_project(second_root, window, cx))
+            }
+        })?;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            shell.read(cx).root(cx).as_deref() == Some(second_root.as_path())
+        })
+        .await;
+        let _foreground = self.foreground(cx, "two windows' projects over MCP").await?;
+        let (window, shell) = cx.update(|cx| Shell::open_window(Some(third_root.clone()), cx))?;
+        let there = self.for_window(shell, window);
+        there
+            .wait_for(cx, Duration::from_secs(15), |shell, cx| {
+                shell.read(cx).root(cx).as_deref() == Some(third_root.as_path())
+            })
+            .await;
+        there.pause(cx, Duration::from_millis(600)).await;
+        let _there_foreground = there.foreground(cx, "the second window in front").await?;
+
+        let (refused, listed) = self.mcp_tool(cx, &agent, "list_open", json!({})).await;
+        let windows = listed["windows"].as_array().cloned().unwrap_or_default();
+        let projects: Vec<(String, bool, bool)> = windows
+            .iter()
+            .flat_map(|window| {
+                let front = window["lastUsed"].as_bool().unwrap_or(false);
+                window["projects"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(move |project| {
+                        (
+                            project["root"].as_str().unwrap_or_default().to_string(),
+                            project["onScreen"].as_bool().unwrap_or(false),
+                            front,
+                        )
+                    })
+            })
+            .collect();
+        let has = |path: &Path, shown: bool| {
+            projects
+                .iter()
+                .any(|(root, is_shown, _)| Path::new(root) == path && *is_shown == shown)
+        };
+        steps.check(
+            "list_open lists both windows and all three projects, the tab on screen in each window marked, and the window used last in front",
+            !refused
+                && windows.len() == 2
+                && projects.len() == 3
+                && has(&first, false)
+                && has(&second_root, true)
+                && has(&third_root, true)
+                && projects
+                    .iter()
+                    .any(|(root, _, front)| Path::new(root) == third_root && *front),
+            json!({ "listed": listed }),
+        );
+
+        let (refused, notes_listed) = self
+            .mcp_tool(cx, &agent, "list_annotations", json!({ "project": first_key }))
+            .await;
+        steps.check(
+            "a call naming the background tab's project lists its annotations",
+            !refused
+                && notes_listed["count"] == 1
+                && notes_listed["annotations"][0]["id"] == "e2e-note"
+                && notes_listed["annotations"][0]["line"] == 1,
+            json!({ "listed": notes_listed }),
+        );
+        let (refused, background) = self
+            .mcp_tool(cx, &agent, "read_selection", json!({ "project": first_key }))
+            .await;
+        steps.check(
+            "the background tab's caret and selection are refused, naming it a background tab",
+            refused && background.as_str().is_some_and(|text| text.contains("background tab")),
+            json!({ "answer": background }),
+        );
+        let (refused, unknown) = self
+            .mcp_tool(cx, &agent, "read_file", json!({ "project": "/nowhere", "path": "main.tex" }))
+            .await;
+        steps.check(
+            "a project that is not open is refused, with the open ones named",
+            refused
+                && unknown.as_str().is_some_and(|text| {
+                    text.contains("no open project") && text.contains(&*third_root.to_string_lossy())
+                }),
+            json!({ "answer": unknown }),
+        );
+
+        let (_, last) = self.mcp_tool(cx, &agent, "read_document", json!({})).await;
+        steps.check(
+            "a call with no project goes to the window used last and its project",
+            last["project"] == "mcp-third-project",
+            json!({ "answer": last }),
+        );
+        // Every window of a run counts as active (`GPUI_LAB_ASSUME_KEY`), so
+        // activating one changes nothing the host could follow; this is the
+        // call the window's activation observer makes.
+        let entity = self.shell.entity_id();
+        cx.update(|cx| mcp_host::window_used(entity, cx));
+        let (_, now) = self.mcp_tool(cx, &agent, "read_document", json!({})).await;
+        steps.check(
+            "after the first window is used, a call with no project follows it, to the tab in front there",
+            now["project"] == "mcp-second-project",
+            json!({ "answer": now }),
+        );
+
+        let (refused, revealed) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "reveal",
+                json!({ "project": second_root.to_string_lossy(), "path": "main.tex", "line": 3 }),
+            )
+            .await;
+        let (_, document) = self
+            .mcp_tool(cx, &agent, "read_document", json!({ "project": second_root.to_string_lossy() }))
+            .await;
+        steps.check(
+            "reveal opens the file at its line in the window that shows the project",
+            !refused && document["path"] == "main.tex" && document["caret"]["line"] == 3,
+            json!({ "revealed": revealed, "document": document }),
+        );
+
+        // Two clients, listed in the title bar, one cut off.
+        let names: Vec<String> =
+            cx.update(|cx| mcp_host::clients(cx).iter().map(|client| client.label()).collect());
+        self.mcp_shot(cx, "mcp-clients").await;
+        let id = cx.update(|cx| {
+            mcp_host::clients(cx)
+                .into_iter()
+                .find(|client| client.name == "e2e-other")
+                .map(|client| client.id)
+        });
+        if let Some(id) = id {
+            cx.update(|cx| mcp_host::disconnect(id, cx));
+        }
+        self.pause(cx, Duration::from_millis(500)).await;
+        let (cut, _) = self.mcp_tool(cx, &other, "list_open", json!({})).await;
+        let (refused, _) = self.mcp_tool(cx, &agent, "list_open", json!({})).await;
+        let after: Vec<String> =
+            cx.update(|cx| mcp_host::clients(cx).iter().map(|client| client.label()).collect());
+        steps.check(
+            "two clients are listed by name, and Disconnect cuts one off while the other keeps working",
+            names.contains(&"e2e-agent".to_string())
+                && names.contains(&"e2e-other".to_string())
+                && cut
+                && !refused
+                && after == ["e2e-agent"],
+            json!({ "before": names, "after": after }),
+        );
+
+        // An agent with a shell and no MCP: the bridge's `tools` and `call`.
+        let bridge = std::env::current_exe()?.with_file_name("lattice-mcp-bridge");
+        let shell_out = |cx: &mut AsyncApp, arguments: Vec<String>| {
+            let bridge = bridge.clone();
+            cx.background_spawn(async move {
+                Command::new(bridge).args(arguments).output()
+            })
+        };
+        let tools = shell_out(cx, vec!["tools".into()]).await?;
+        let read = shell_out(
+            cx,
+            vec![
+                "call".into(),
+                "read_file".into(),
+                json!({ "project": second_root.to_string_lossy(), "path": "main.tex" }).to_string(),
+            ],
+        )
+        .await?;
+        let refused = shell_out(
+            cx,
+            vec!["call".into(), "read_file".into(), r#"{"path":"../outside.txt"}"#.into()],
+        )
+        .await?;
+        let tools_text = String::from_utf8_lossy(&tools.stdout).into_owned();
+        steps.check(
+            "the bridge's tools lists every tool, call runs one and prints its answer, and a refused call exits 1 with the reason",
+            tools.status.success()
+                && tools_text.contains("list_open")
+                && tools_text.contains("reveal")
+                && tools_text.contains("project (string)")
+                && read.status.success()
+                && String::from_utf8_lossy(&read.stdout).contains("Line two.")
+                && refused.status.code() == Some(1)
+                && !refused.stderr.is_empty(),
+            json!({
+                "tools": tools_text.lines().take(6).collect::<Vec<_>>(),
+                "read": String::from_utf8_lossy(&read.stdout),
+                "refused": String::from_utf8_lossy(&refused.stderr),
+                "status": refused.status.code(),
+            }),
+        );
+
+        // A bridge registered once finds the app again after a restart.
+        let bridge = Arc::new(Mutex::new(Bridge::start(&bridge)?));
+        let ask = |cx: &mut AsyncApp, id: u64, bridge: Arc<Mutex<Bridge>>| {
+            cx.background_spawn(async move {
+                let mut bridge = bridge.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+                bridge.ask(id, "tools/call", json!({ "name": "list_open", "arguments": {} }))
+            })
+        };
+        let init = {
+            let bridge = bridge.clone();
+            cx.background_spawn(async move {
+                let mut bridge = bridge.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+                bridge.ask(
+                    1,
+                    "initialize",
+                    json!({
+                        "protocolVersion": "2024-11-05", "capabilities": {},
+                        "clientInfo": { "name": "e2e-bridge", "version": "1" },
+                    }),
+                )
+            })
+            .await
+        };
+        let before = ask(cx, 2, bridge.clone()).await;
+        let old = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
+        cx.update(|cx| mcp_host::set_enabled(false, cx));
+        self.pause(cx, Duration::from_millis(500)).await;
+        let gone = !session::path_in(&data).exists();
+        cx.update(|cx| mcp_host::set_enabled(true, cx));
+        self.pause(cx, Duration::from_millis(500)).await;
+        let new = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
+        let again = ask(cx, 3, bridge.clone()).await;
+        let listed_again = again
+            .as_ref()
+            .map(|reply| reply["result"]["isError"].as_bool() == Some(false))
+            .unwrap_or(false);
+        steps.check(
+            "a bridge started with no argument serves the app, takes the session file away when the host stops, and carries on in the new session after a restart",
+            init.is_ok()
+                && before.is_ok()
+                && gone
+                && new.token != old.token
+                && listed_again,
+            json!({ "init": format!("{init:?}"), "before": format!("{before:?}"), "again": format!("{again:?}"), "gone": gone }),
+        );
+        drop(bridge);
+
+        // Back to the run's own project in this window.
+        let notes_back = kept;
+        match notes_back {
+            Some(text) => std::fs::write(&notes, text)?,
+            None => {
+                std::fs::remove_file(&notes).ok();
+            }
+        }
+        self.with_window(cx, {
+            let second_root = second_root.clone();
+            move |shell, window, cx| {
+                shell.update(cx, |shell, cx| shell.close_project(&second_root, window, cx))
+            }
+        })?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        there.with_window(cx, |_, window, _| window.remove_window())?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        for dir in [&second_root, &third_root] {
+            std::fs::remove_dir_all(dir).ok();
+        }
+        Ok(())
+    }
+}
+
+/// What the tutorial sheet holds at the first cell of `range` (`B3:C4`), read
+/// from its file as the sheet's own format keeps it.
+fn expected_cell(range: &str) -> Value {
+    let first = range.split(':').next().unwrap_or_default();
+    let letters: String = first.chars().take_while(char::is_ascii_alphabetic).collect();
+    let digits: String = first.chars().skip(letters.len()).collect();
+    let column = letters
+        .bytes()
+        .fold(0usize, |total, letter| total * 26 + usize::from(letter - b'A') + 1)
+        - 1;
+    let row = digits.parse::<usize>().unwrap_or(1) - 1;
+    let file: Value = serde_json::from_str(SHEET).unwrap_or_default();
+    let sheet = &file["workbook"]["sheets"];
+    sheet
+        .as_object()
+        .and_then(|sheets| sheets.values().next())
+        .map(|sheet| sheet["cellData"][row.to_string()][column.to_string()]["v"].clone())
+        .unwrap_or(Value::Null)
+}
+
+/// This file's registration as the e2e module `mcp_projects` (`registry.rs`).
+pub(super) const MODULE: super::registry::Module = super::registry::Module {
+    after: super::registry::After::Terminal,
+    rank: 104,
+    needs: &[],
+    setup: false,
+    covers: &[
+        "gpui/crates/lattice-gpui/src/mcp/",
+        "gpui/crates/lattice-gpui/src/shell/mcp_host/",
+        "gpui/crates/lattice-gpui/src/titlebar/mcp_clients.rs",
+        "gpui/crates/lattice-gpui/src/bin/lattice-mcp-bridge.rs",
+    ],
+    run: |run, cx, steps, fixture| Box::pin(run.mcp_projects(cx, steps, &fixture.root)),
+};

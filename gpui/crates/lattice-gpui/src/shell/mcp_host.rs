@@ -2,8 +2,10 @@
 //! the small API Settings and the e2e use.
 //!
 //! The registry (`crate::mcp::tools`) decides what a call means; the Unix
-//! half (`runtime.rs`) gathers the [`Survey`] it is answered from and runs
-//! the action it asks for, over a socket only the writer's account can reach.
+//! half (`runtime.rs`) gathers every window's view of its projects
+//! (`survey.rs`, read as a `crate::mcp::world::World`) and runs the action a
+//! call asks for, over a socket only the writer's account can reach. Several
+//! clients may be connected at once.
 //! Windows has no Unix socket, so it compiles this part and nothing behind
 //! it, and Settings says the host is not there.
 
@@ -19,7 +21,9 @@ use crate::shell::{
 #[cfg(unix)]
 mod runtime;
 #[cfg(unix)]
-pub use runtime::{session, set_enabled};
+mod survey;
+#[cfg(unix)]
+pub use runtime::{clients, disconnect, session, set_enabled, used as window_used};
 
 // Nothing behind the part on Windows: Settings draws the note about Unix
 // sockets and its switch is disabled, so no setting reaches a listener.
@@ -34,8 +38,10 @@ pub(super) const PART: Part = Part {
 /// A window that may answer a call, remembered for the app's host.
 fn install(window: &mut Window, cx: &mut Context<Shell>) -> Box<dyn Any> {
     #[cfg(unix)]
-    runtime::register(window, cx);
+    return Box::new(runtime::register(window, cx));
     #[cfg(not(unix))]
-    let _ = (window, cx);
-    Box::new(())
+    {
+        let _ = (window, cx);
+        Box::new(())
+    }
 }

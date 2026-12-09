@@ -1,7 +1,7 @@
 //! Settings › Agent › MCP, its "Lattice tools in the terminal" section
 //! (lattice#1454; a page of its own until LATA-186): the switch a native CLI
 //! in Lattice's terminal needs, the socket this session listens on, and the
-//! one command that registers Lattice with `claude`. It sits under Synara's
+//! one command that registers Lattice with `claude`, once for good. It sits under Synara's
 //! connections, beside the servers the Agent reaches, as the other direction
 //! of the same protocol.
 //!
@@ -28,10 +28,11 @@ use crate::agent::McpHostAction;
 pub fn state(cx: &App) -> Value {
     let supported = cfg!(unix);
     let socket = current_socket(cx);
+    let on = super::get(cx).mcp_host && supported;
     json!({
         "supported": supported,
-        "on": super::get(cx).mcp_host && supported,
-        "command": socket.as_deref().map(setup_command),
+        "on": on,
+        "command": on.then(setup_command),
         "socket": socket.map(|socket| socket.display().to_string()),
     })
 }
@@ -46,8 +47,8 @@ pub fn act(dialog: &SettingsDialog, action: McpHostAction, cx: &mut Context<Sett
             }
         }
         McpHostAction::CopyCommand => {
-            if let Some(socket) = current_socket(cx) {
-                copy(setup_command(&socket), cx);
+            if super::get(cx).mcp_host && cfg!(unix) {
+                copy(setup_command(), cx);
             }
         }
         McpHostAction::OpenLog => {
@@ -83,7 +84,7 @@ fn switch(dialog: &SettingsDialog, on: bool, cx: &mut Context<SettingsDialog>) {
     let uncover = weak.clone();
     crate::confirm::ask(
         crate::confirm::Confirm::new(t!("Turn on the Lattice MCP host?"))
-            .body(t!("A program you run in Lattice’s terminal can then read this window’s project — its files, the open document, what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in the project, move your caret and change the bibliography through Lattice’s citation tools. It cannot reach another project, a figure, a slide or Overleaf. Every call is logged."))
+            .body(t!("A program you run in Lattice’s terminal can then read the projects open in Lattice — their files, annotations and open documents, and for the project on screen what you select, the build’s diagnostics and the compiled PDF’s page — and write text files in them, open a file at a line and change the bibliography through Lattice’s citation tools. It cannot reach a project that is not open, or Overleaf. Several programs can be connected at once, each listed in the title bar, and every call is logged."))
             .confirm_label(t!("Turn it on"))
             .on_confirm(move |_, cx| {
                 crate::shell::mcp_host::set_enabled(true, cx);
@@ -119,14 +120,11 @@ fn current_socket(_: &App) -> Option<std::path::PathBuf> {
     None
 }
 
-/// The command that registers Lattice with Claude Code: the bridge, then
-/// this session's socket.
-fn setup_command(socket: &std::path::Path) -> String {
-    format!(
-        "claude mcp add lattice -- {} {}",
-        quoted(&bridge_path()),
-        quoted(&socket.display().to_string()),
-    )
+/// The command that registers Lattice with Claude Code: the bridge alone.
+/// It finds the running app through the session file, so the registration
+/// outlives a restart; this session's socket is not part of it.
+fn setup_command() -> String {
+    format!("claude mcp add lattice -- {}", quoted(&bridge_path()))
 }
 
 /// The bridge beside the app's own binary, which is where the bundle puts it.

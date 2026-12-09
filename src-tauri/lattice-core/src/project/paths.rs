@@ -98,7 +98,8 @@ fn resolve_project_path(root: &Path, relative: &str, mode: Resolve) -> Result<Pa
 /// User-facing file operations never reach into `.research`.
 pub(super) fn validate_user_entry(relative: &str) -> Result<(), String> {
     let trimmed = relative.trim();
-    let first = Path::new(trimmed).components().next();
+    // `./.research/x` is `.research/x`: a leading `.` names the project folder.
+    let first = Path::new(trimmed).components().find(|part| !matches!(part, Component::CurDir));
     if trimmed.is_empty() || matches!(first, Some(Component::Normal(value)) if value == ".research")
     {
         return Err("Choose a project-relative path outside .research.".to_string());

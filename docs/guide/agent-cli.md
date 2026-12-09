@@ -10,33 +10,41 @@ The host is **off** until you turn it on. Once on, Lattice listens on a socket i
 2. Copy the **Setup command** the page shows and run it in Terminal:
 
    ```
-   claude mcp add lattice -- "/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge" "/Users/you/Library/Application Support/app.leo1oel.lattice/mcp/6f0c…e9.sock"
+   claude mcp add lattice -- "/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge"
    ```
 
-   The command names two things: the bridge, a small program that lives beside Lattice's own and only carries messages, and this session's socket. The path and the token in the socket's name are Lattice's own; the page fills both in, so copy it rather than typing it.
+   The command names one thing: the bridge, a small program that lives beside Lattice's own and only carries messages. It finds the running Lattice through a session file the host keeps in Lattice's support folder (mode `0600`), so you register it once: when Lattice quits and starts again, the bridge connects to the new session by itself.
 3. Start `claude` in Lattice's terminal (`⌃\``) and ask it to read a file, or run `/mcp` to see `lattice` connected. The tools appear as `mcp__lattice__read_file` and so on.
 
-Another MCP client takes the same two arguments — the bridge, then the socket — wherever it registers servers. The socket changes when Lattice quits: the session ends, and a client registered with a path from an earlier session has to be pointed at the new one, which **Settings › Agent › MCP** shows again under **Lattice tools in the terminal**.
+Another MCP client takes the bridge as its command, with no arguments, wherever it registers servers. A program with a shell and no MCP can run `lattice-mcp-bridge tools` to list the tools and `lattice-mcp-bridge call <tool> '{"path": "main.tex"}'` to run one; the answer is printed, and the exit status is 1 when Lattice refused the call.
+
+## Several projects
+
+Every window, and every project tab in a window, can be reached. `list_open` lists the windows, their project tabs, which window and tab is in front, each project's folder and the documents open in it, of every kind. Every other tool takes an optional `project` (a folder, or the project's name); without it, a call goes to the window you used last and the project in front there. A project that is not open is refused, and the answer names the ones that are.
+
+A project in a background tab is a name and a folder: its files, annotations and citations can be read and written, but there is no caret or selection to read, because nothing of it is on screen. `read_selection` and `read_document` say so rather than guess.
 
 ## What it can do
 
 Reading:
 
-- `read_file` — a text file of the open project.
+- `list_open` — the windows, project tabs and open documents, and which are in front.
+- `read_file` — a text file of a project.
 - `read_document` — the document in front, its path, its text and the caret.
-- `read_selection` — what you have selected, and the lines it spans.
+- `read_selection` — what you have selected: text in the editor or the PDF, the cells selected in a sheet with their values, the entry selected in a bibliography's form, and the lines it spans.
+- `list_annotations` — the annotations of a project, with their notes, status and replies, filtered by status, author or file.
 - `compile_status` — how the last build ended, with each problem's file, line, severity and message.
 - `pdf_position` — the page of the compiled PDF on screen and how many pages it has.
 - `search_literature`, `cite`, `upgrade_bibliography` — the same literature lookup and bibliography changes the Agent's panel has: a citation is resolved and verified by Lattice, and `upgrade_bibliography` replaces preprints with their published records.
 
 Writing:
 
-- `write_file` — a text file in the open project, from scratch or over what is there.
-- `reveal_line` — puts the caret on a line of the open document and scrolls it into view, so you see what the CLI is talking about.
+- `write_file` — a text file in a project, from scratch or over what is there.
+- `reveal` — opens a file of a project on screen at a line, so you see what the CLI is talking about. A project in a background tab is refused: it has no window showing it.
 
-Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide, the board or Overleaf, and no way to open another project.
+Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide, the board or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project, touches a `.bib` file or reaches `.research`.
 
-One client at a time: while a CLI is connected, a second connection is refused with a message saying so, so a stray `claude` in another terminal cannot take over the one you are using.
+Several programs can be connected at once, up to 16. Each is listed by the name it gave Lattice in a plug button in the title bar, with a **Disconnect** for each; a program you disconnect stays disconnected until it is started again. The log names the program that made each call.
 
 ## What is logged
 
