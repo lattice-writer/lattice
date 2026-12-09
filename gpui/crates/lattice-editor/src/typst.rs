@@ -143,7 +143,9 @@ pub fn let_definition<'a>(
     name: &str,
     sources: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) -> Option<(String, u32)> {
-    let pattern = format!(r"(?m)^[ \t]*#let\s+{}\b", regex::escape(name));
+    // A Typst name may hold a `-`, which `\b` takes for its end: `journal`
+    // must not find `#let journal-entry`.
+    let pattern = format!(r"(?m)^[ \t]*#let\s+{}(?:[^\w-]|$)", regex::escape(name));
     let definition = Regex::new(&pattern).ok()?;
     for (path, text) in sources {
         let Some(found) = definition.find(text) else {
@@ -408,6 +410,19 @@ mod tests {
                 [("journal.typ", journal), ("journal-style.typ", style)]
             ),
             Some(("journal-style.typ".into(), 2))
+        );
+    }
+
+    #[test]
+    fn a_name_opens_its_own_let_and_not_a_longer_name_it_starts() {
+        let style = "#let journal-entry(body) = body\n#let journal = [The journal]\n";
+        assert_eq!(
+            let_definition("journal", [("journal-style.typ", style)]),
+            Some(("journal-style.typ".into(), 2))
+        );
+        assert_eq!(
+            let_definition("journal-entry", [("journal-style.typ", style)]),
+            Some(("journal-style.typ".into(), 1))
         );
     }
 
