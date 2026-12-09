@@ -89,6 +89,9 @@ impl StructuredDocument {
     /// The cells selected in a sheet and their values, from the selection its
     /// page last reported and the text the window holds. `None` for any other
     /// document, or before the page reported a selection.
+    /// Unix only: `crate::mcp` and the MCP host that reads this are behind
+    /// Unix sockets.
+    #[cfg(unix)]
     pub fn sheet_selection(&self, cx: &gpui::App) -> Option<Value> {
         if self.kind != StructuredKind::Sheet {
             return None;
