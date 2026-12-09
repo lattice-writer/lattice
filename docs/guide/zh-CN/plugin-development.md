@@ -193,17 +193,17 @@ definePlugin({
 
 ## 7. 查看日志
 
-- **`host.log(level, message)`** 写入 Lattice 的日志 `~/Library/Logs/app.leo1oel.researchwriter/lattice.log`，每行带有 `lattice::plugins` 标记和你插件的 id。开发时可以一直跟着看：
+- **`host.log(level, message)`** 写入 Lattice 的日志文件 `~/Library/Application Support/app.leo1oel.lattice/logs/lattice.log`，每条是一行 JSON，包含时间、级别、`lattice::plugins` 标记、你插件的 id 和消息（其中的令牌或密码会被隐去）。开发时可以一直跟着看：
 
   ```sh
-  tail -f ~/Library/Logs/app.leo1oel.researchwriter/lattice.log | grep --line-buffered lattice::plugins
+  tail -f ~/Library/Application\ Support/app.leo1oel.lattice/logs/lattice.log | grep --line-buffered lattice::plugins
   ```
 
-  运行 **Hello: Say hello** 会添加一行，结尾是 `io.github.yourname.hello: greeting Ada`。**设置 › 日志 › 打开日志文件夹** 可以打开这个文件夹。
-- **`console.log` 和 stderr。** SDK 把 `console.log` 输出到 stderr，因为 stdout 用来传协议。插件没有作答就停止时，Lattice 会在命令面板里显示它 stderr 的最后部分。其他情况下 stderr 只在 `debug` 级别写入日志，所以要从终端启动 Lattice 才能看到：
+  运行 **Hello: Say hello** 会添加一行，其中有 `"plugin":"io.github.yourname.hello"` 和 `"message":"greeting Ada"`。**设置 › 日志 › 打开日志文件夹** 可以打开这个文件夹。
+- **`console.log` 和 stderr。** SDK 把 `console.log` 输出到 stderr，因为 stdout 用来传协议。插件没有作答就停止时，Lattice 会在命令面板里显示它 stderr 的最后部分。其他情况下 Lattice 只在 `debug` 级别把 stderr 打印到启动它的终端：
 
   ```sh
-  LATTICE_LOG=debug /Applications/Lattice.app/Contents/MacOS/research-writer
+  LATTICE_GPUI_LOG=debug /Applications/Lattice.app/Contents/MacOS/lattice-gpui 2>&1 | grep --line-buffered lattice::plugins
   ```
 
 - **不要自己往 stdout 打印。** stdout 上出现一行不是 JSON-RPC 的内容，这次运行就会结束，命令面板显示“插件返回了 Lattice 无法读取的内容”。

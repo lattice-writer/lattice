@@ -422,14 +422,40 @@ fn append_lines(folder: &Path, lines: &[String]) {
 /// own level among its fields, so it goes to the log file as it stands. A run
 /// with no state folder keeps nothing, as the app's own entries do.
 pub fn write_page_line(line: &str, cx: &mut App) {
+    append_line(line.to_string(), cx);
+}
+
+/// One line a plugin logged (`host.log`, docs/plugins.md), which the Tauri
+/// app's log plugin writes from lattice-core's `lattice::plugins` record.
+/// Only the file keeps it: a plugin's own lines are for its developer, not
+/// entries in Settings › Logs.
+pub fn write_plugin_line(plugin: &str, level: &str, message: &str, cx: &mut App) {
+    append_line(plugin_line(&now(), plugin, level, message), cx);
+}
+
+/// A plugin's line as one line of JSON, tagged with the target the Tauri
+/// app's log shows (`lattice::plugins`) so one `grep` finds it in either
+/// app's file, its message redacted as every entry's detail is.
+fn plugin_line(timestamp: &str, plugin: &str, level: &str, message: &str) -> String {
+    serde_json::json!({
+        "timestamp": timestamp,
+        "level": level,
+        "target": "lattice::plugins",
+        "plugin": plugin,
+        "message": redact(message),
+    })
+    .to_string()
+}
+
+fn append_line(line: String, cx: &mut App) {
     // Queued and flushed like every other line the log writes, so the append
-    // stays off the frame that handled the page's invoke and cannot interleave
-    // with a trim (`Disk::io`).
+    // stays off the frame that asked for it and cannot interleave with a
+    // trim (`Disk::io`).
     global(cx).update(cx, |log, cx| {
         let Some(disk) = &log.disk else {
             return;
         };
-        lock(&disk.lines).push(line.to_string());
+        lock(&disk.lines).push(line);
         log.flush(cx);
     });
 }
@@ -448,6 +474,32 @@ fn newest_half(bytes: &[u8]) -> &[u8] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A plugin's `host.log` line reaches the log file as one line of JSON
+    /// that `grep lattice::plugins` finds, with its id, its level and its
+    /// message, a token in it redacted (docs/guide/plugin-development.md §7).
+    #[test]
+    fn a_plugins_log_line_is_one_tagged_redacted_json_line() {
+        let line = plugin_line(
+            "2026-12-09T18:00:00.000Z",
+            "io.github.yourname.hello",
+            "warn",
+            "greeting Ada\nretrying with token=abc123",
+        );
+        assert!(!line.contains('\n'));
+        assert!(line.contains("lattice::plugins"));
+        let value: serde_json::Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "timestamp": "2026-12-09T18:00:00.000Z",
+                "level": "warn",
+                "target": "lattice::plugins",
+                "plugin": "io.github.yourname.hello",
+                "message": "greeting Ada\nretrying with token=[redacted]",
+            })
+        );
+    }
 
     #[test]
     fn credentials_are_redacted_and_paths_kept() {
