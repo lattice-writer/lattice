@@ -68,7 +68,10 @@ impl Conn {
     /// A tool call's answer: whether it was refused, and its text as JSON
     /// when it is.
     pub(super) fn tool(&mut self, tool: &str, arguments: &Value) -> Result<(bool, Value)> {
-        let reply = self.request("tools/call", json!({ "name": tool, "arguments": arguments }))?;
+        let reply = self.request(
+            "tools/call",
+            json!({ "name": tool, "arguments": arguments }),
+        )?;
         let result = &reply["result"];
         let text = result["content"][0]["text"].as_str().unwrap_or_default();
         Ok((
