@@ -29,7 +29,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { outputPaths } from "./lib/build-root.mjs";
 import { listScreenDevice, readRecording, screenInput, startRecorder } from "./ab-bench/recording.mjs";
-import { cpuPercent, pidSet, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./ab-bench/stats.mjs";
+import { appProcesses, cpuPercent, pidSet, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./ab-bench/stats.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -133,13 +133,19 @@ const KEYSTROKE = (key, modifiers) => [
   `tell application "System Events" to keystroke "${key}"${modifiers ? ` using {${modifiers}}` : ""}`,
 ];
 
+// One AppleScript, so ⌘S lands right after the edit: both apps autosave 1.2 s after
+// a change and build, and a separate later ⌘S would race that second build.
+const EDIT_AND_SAVE = [
+  "osascript", "-e", 'tell application "System Events"', "-e", 'keystroke " "', "-e", 'keystroke "s" using {command down}', "-e", "end tell",
+];
+
 /**
  * What a person does, one step at a time. `{app}`, `{project}` and `{fixture}`
  * are filled in. A step whose trigger is null is skipped and reported
  * untested: the Markdown Visual toggle has no shortcut that both apps share,
  * so a scenario file supplies it (docs/ab-benchmark.md). The compile step
- * opens main.tex and types a space first, so there is something to rebuild,
- * and ends at the last write of main.pdf rather than the first.
+ * opens main.tex, then types a space and saves in one script so there is
+ * something to rebuild, and ends at the last write of main.pdf rather than the first.
  */
 export const DEFAULT_STEPS = [
   { id: "launch", kind: "visual", trigger: ["open", "-n", "{app}"], waitSeconds: 8 },
@@ -151,11 +157,8 @@ export const DEFAULT_STEPS = [
     id: "compile",
     kind: "file",
     watch: "main.pdf",
-    prepare: [
-      { trigger: ["open", "-a", "{app}", "{project}/main.tex"], waitSeconds: 4 },
-      { trigger: KEYSTROKE(" ", ""), waitSeconds: 1 },
-    ],
-    trigger: KEYSTROKE("s", "command down"),
+    prepare: [{ trigger: ["open", "-a", "{app}", "{project}/main.tex"], waitSeconds: 4 }],
+    trigger: EDIT_AND_SAVE,
     waitSeconds: 90,
     quietSeconds: 2,
   },
@@ -167,7 +170,10 @@ const run = (words, vars) => {
   spawnSync(program, programArgs);
 };
 
-const userRows = (columns, user) => sh("ps", ["-u", user, "-o", columns]);
+const userRows = (columns, user) => sh("ps", ["-u", user, "-ww", "-o", columns]);
+
+// What the app runs: pid, a value column and the command line, for appProcesses.
+const appRows = (value, user) => userRows(`pid=,${value}=,command=`, user);
 
 // The native app keeps its state under its own identifier, beside the classic one.
 const STATE_PREFIXES = (bundleId) => [bundleId, "app.leo1oel.lattice"];
@@ -206,6 +212,19 @@ function appInfo(app) {
   return { path: app, version: plistValue(app, "CFBundleShortVersionString"), build: plistValue(app, "CFBundleVersion") };
 }
 
+/** Ends the app and what it started, and waits until none of it remains, so the next session's state reset does not race a dying app. */
+async function stopApp(app, before, user) {
+  spawnSync("pkill", ["-u", user, "-f", `${app}/Contents`]);
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const left = appProcesses(appRows("rss", user), before, app).processes;
+    if (left.length === 0) return;
+    for (const process of left) spawnSync("kill", [process.pid]);
+    if (Date.now() > deadline) throw new Error(`still running 30 s after the app was stopped: ${left.map((p) => `${p.pid} ${p.command}`).join(", ")}`);
+    await sleep(500);
+  }
+}
+
 async function session(which, app, opts, steps, tag) {
   cleanState(opts.bundleId);
   const project = path.join(opts.work, `project-${which}`);
@@ -239,18 +258,23 @@ async function session(which, app, opts, steps, tag) {
       await sleep(step.waitSeconds * 1000);
     }
   }
-  const workingMemoryMiB = totalRssMb(userRows("pid=,rss=", opts.labUser), before);
+  const owned = (value) => appProcesses(appRows(value, opts.labUser), before, app);
+  const working = owned("rss");
+  const workingMemoryMiB = totalRssMb(working.text);
   // Stopped before the idle window so its encoding does not count as the app's CPU.
   await recorder.stop();
-  const cpuBefore = userRows("pid=,time=", opts.labUser);
+  const stoppedAt = Date.now() / 1000;
+  const cpuBefore = owned("time").text;
   await sleep(60_000);
-  const cpuAfter = userRows("pid=,time=", opts.labUser);
-  const idleMemoryMiB = totalRssMb(userRows("pid=,rss=", opts.labUser), before);
-  spawnSync("pkill", ["-u", opts.labUser, "-f", `${app}/Contents`]);
+  const cpuAfter = owned("time").text;
+  const idle = owned("rss");
+  const idleMemoryMiB = totalRssMb(idle.text);
+  await stopApp(app, before, opts.labUser);
   const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
-  for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until });
+  for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt });
   if (!opts.keepRaw) rmSync(rawFile, { force: true });
-  return { which, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60, before) };
+  const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
+  return { which, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }
 
 function fixtureCommand(flags) {
@@ -272,6 +296,15 @@ function fixtureCommand(flags) {
   console.log(`fixture ready at ${dir}`);
 }
 
+function writeResults(opts, samples, complete) {
+  const result = {
+    generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), complete, macos: sh("sw_vers", ["-productVersion"]).trim(),
+    runs: opts.runs, noPurge: opts.noPurge, apps: { A: appInfo(opts.aApp), B: appInfo(opts.bApp) }, summary: summaryOf(samples), samples,
+  };
+  writeFileSync(path.join(opts.out, "results.json"), JSON.stringify(result, null, 2));
+  return result;
+}
+
 async function runCommand(flags) {
   const opts = {
     aApp: flags["a-app"], bApp: flags["b-app"], fixture: flags.fixture, out: flags.out, runs: Number(flags.runs ?? 8),
@@ -290,14 +323,11 @@ async function runCommand(flags) {
       const sample = await session(which, which === "A" ? opts.aApp : opts.bApp, opts, steps, `r${round}`);
       console.error(`round ${round}${warmup ? " (warm-up, dropped)" : ""} ${which}: ${JSON.stringify(sample.measured)}`);
       if (!warmup) samples.push({ round, ...sample });
+      // Saved after every session, so a failure later keeps what was measured.
+      writeResults(opts, samples, false);
     }
   }
-  const result = {
-    generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), macos: sh("sw_vers", ["-productVersion"]).trim(),
-    runs: opts.runs, noPurge: opts.noPurge, apps: { A: appInfo(opts.aApp), B: appInfo(opts.bApp) }, summary: summaryOf(samples), samples,
-  };
-  writeFileSync(path.join(opts.out, "results.json"), JSON.stringify(result, null, 2));
-  console.log(tableOf(result));
+  console.log(tableOf(writeResults(opts, samples, true)));
 }
 
 /* ----------------------------------------------------------------- report */

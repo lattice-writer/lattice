@@ -56,15 +56,19 @@ export function changedFraction(previous, current, threshold = 12) {
  * it then holds still for `stillSeconds` (settled). Both are measured from
  * `triggerTime`, in milliseconds, and are null when the screen does not get
  * there before `until` (the step's window: the next trigger, else a later
- * step's change would be read as this one's). Millisecond precision is bounded by the frame interval.
+ * step's change would be read as this one's). Screen capture may send frames
+ * only when the screen changes, so a window that then holds still has no later
+ * frame: it counts as settled when the window (or the recording, `recordedUntil`,
+ * the time the recorder was stopped) lasted `stillSeconds` past the last move. Millisecond precision is bounded by the frame interval.
  */
-export function visualEvents(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity } = {}) {
+export function visualEvents(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity, recordedUntil } = {}) {
   if (frames.length !== times.length) throw new Error("frames and times differ in length");
   const start = times.findIndex((time) => time >= triggerTime);
   if (start < 0) return { firstChangeMs: null, settledMs: null };
   const reference = frames[Math.max(0, start - 1)];
   let firstChange = null;
   let lastMove = null;
+  let settled = null;
   for (let i = start; i < frames.length && times[i] < until; i += 1) {
     if (firstChange === null) {
       if (changedFraction(reference, frames[i]) >= change) {
@@ -75,10 +79,15 @@ export function visualEvents(frames, times, triggerTime, { change = 0.02, stillS
     }
     if (changedFraction(frames[i - 1], frames[i]) >= 0.002) lastMove = times[i];
     else if (times[i] - lastMove >= stillSeconds) {
-      return { firstChangeMs: (firstChange - triggerTime) * 1000, settledMs: (lastMove - triggerTime) * 1000 };
+      settled = lastMove;
+      break;
     }
   }
-  return { firstChangeMs: firstChange === null ? null : (firstChange - triggerTime) * 1000, settledMs: null };
+  if (firstChange !== null && settled === null && Math.min(until, recordedUntil ?? times.at(-1)) - lastMove >= stillSeconds) settled = lastMove;
+  return {
+    firstChangeMs: firstChange === null ? null : (firstChange - triggerTime) * 1000,
+    settledMs: settled === null ? null : (settled - triggerTime) * 1000,
+  };
 }
 
 /** Pids in `ps -o pid=` output. A snapshot taken just before launch names what was already running (the desktop session, the driver, the recorder), so only what the app started counts. */
@@ -119,4 +128,31 @@ export function cpuPercent(beforeRows, afterRows, elapsedSeconds, excludePids = 
   let used = 0;
   for (const [pid, after] of read(afterRows)) if (before.has(pid)) used += Math.max(0, after - before.get(pid));
   return (used / elapsedSeconds) * 100;
+}
+
+// A process counts as the app's when it runs from the app bundle, is a WebKit
+// service (WebContent, Networking, GPU) or is a TeX tool. Agents macOS starts for the
+// account during a session, such as System Events and Spotlight's mdworker, do not.
+const APP_PROCESS = /com\.apple\.WebKit|\b(latexmk|pdflatex|xelatex|lualatex|pdftex|bibtex|biber|texlab|synctex)\b/;
+
+// The executable's name; app paths hold spaces ("Lattice B.app"), so a bundle's binary is read after Contents/MacOS/.
+function processName(command) {
+  const inBundle = command.match(/\/Contents\/MacOS\/(.+?)(?: -|$)/);
+  return inBundle ? inBundle[1] : command.split(/\s+/)[0].split("/").slice(-1)[0];
+}
+
+/**
+ * From `ps -ww -o pid=,<value>=,command=` rows, the processes started after the
+ * `before` snapshot that belong to the app at `app`. `text` is `pid value` rows
+ * for totalRssMb and cpuPercent; `processes` names what was summed.
+ */
+export function appProcesses(psRows, before, app) {
+  const processes = [];
+  for (const line of psRows.split("\n")) {
+    const match = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
+    if (!match || before.has(match[1])) continue;
+    if (!match[3].includes(app) && !APP_PROCESS.test(match[3])) continue;
+    processes.push({ pid: match[1], value: match[2], command: processName(match[3]) });
+  }
+  return { text: processes.map((p) => `${p.pid} ${p.value}`).join("\n"), processes };
 }

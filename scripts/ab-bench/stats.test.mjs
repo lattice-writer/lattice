@@ -3,7 +3,7 @@
 // range, and accepts two repeats only when their medians agree within 10%.
 // Expected values below are worked by hand.
 import { assert, test } from "vitest";
-import { cpuPercent, median, pidSet, psTimeSeconds, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./stats.mjs";
+import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./stats.mjs";
 
 test("schedule alternates which app goes first and marks only round 0 as warm-up", () => {
   const rounds = schedule(8);
@@ -94,4 +94,33 @@ test("idle CPU counts only processes present at both samples", () => {
   const after = "10 0:10.60\n20 0:05.00\n30 9:00.00\n";
   assert.strictEqual(Math.round(cpuPercent(before, after, 60)), 1);
   assert.strictEqual(cpuPercent(before, after, 60, new Set(["10"])), 0);
+});
+
+test("a screen that stops sending frames while still counts as settled once the window has lasted 0.5 s past the last move", () => {
+  const { frames, times } = recording();
+  // Capture sends frames only on change: nothing arrives after frame 37.
+  const cut = 38;
+  const trigger = 100 + 30 / 60;
+  const settled = visualEvents(frames.slice(0, cut), times.slice(0, cut), trigger, { until: trigger + 1, recordedUntil: trigger + 5 });
+  assert.ok(Math.abs(settled.settledMs - (7 / 60) * 1000) < 0.01, `settled ${settled.settledMs}`);
+  const tooShort = visualEvents(frames.slice(0, cut), times.slice(0, cut), trigger, { until: trigger + 0.3, recordedUntil: trigger + 5 });
+  assert.strictEqual(tooShort.settledMs, null);
+  const stopped = visualEvents(frames.slice(0, cut), times.slice(0, cut), trigger, { until: trigger + 1, recordedUntil: trigger + 0.2 });
+  assert.strictEqual(stopped.settledMs, null);
+});
+
+test("only processes started after the snapshot that belong to the app are the app's", () => {
+  const rows = [
+    "  10  50000 /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+    "  20  90000 /Users/lab/Lattice B.app/Contents/MacOS/lattice-gpui",
+    "  21  70000 /System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent",
+    "  22  30000 /usr/bin/perl /Library/TeX/texbin/latexmk -pdf main.tex",
+    "  23  12000 /System/Library/Frameworks/CoreServices.framework/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared -s mdworker",
+    "  24  11000 /System/Library/CoreServices/System Events.app/Contents/MacOS/System Events",
+    "  25  99000 /Users/lab/Lattice B.app/Contents/MacOS/old-helper",
+  ].join("\n");
+  const { text, processes } = appProcesses(rows, new Set(["10", "25"]), "/Users/lab/Lattice B.app");
+  assert.deepStrictEqual(processes.map((p) => p.pid), ["20", "21", "22"]);
+  assert.deepStrictEqual(processes.map((p) => p.command), ["lattice-gpui", "com.apple.WebKit.WebContent", "perl"]);
+  assert.strictEqual(totalRssMb(text), (90000 + 70000 + 30000) / 1024);
 });
