@@ -370,29 +370,11 @@ impl Run {
             .get("status/annotations")
             .and_then(|region| region.bounds);
         if let Some(counter) = counter {
-            use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, PlatformInput};
-            self.with_window(cx, move |_, window, cx| {
-                let position = counter.center();
-                window.dispatch_event(
-                    PlatformInput::MouseDown(MouseDownEvent {
-                        button: MouseButton::Left,
-                        position,
-                        modifiers: Modifiers::default(),
-                        click_count: 1,
-                        first_mouse: false,
-                    }),
-                    cx,
-                );
-                window.dispatch_event(
-                    PlatformInput::MouseUp(MouseUpEvent {
-                        button: MouseButton::Left,
-                        position,
-                        modifiers: Modifiers::default(),
-                        click_count: 1,
-                    }),
-                    cx,
-                );
-            })?;
+            let at = counter.center();
+            let native = self.native(cx)?;
+            native::send_mouse(native, native::Mouse::Moved, at)?;
+            self.pause(cx, Duration::from_millis(150)).await;
+            native::send_click(native, at)?;
         }
         self.pause(cx, Duration::from_millis(300)).await;
         let counter_local = counter.is_some() && cx.update(|cx| collab.read(cx).showing_local());
