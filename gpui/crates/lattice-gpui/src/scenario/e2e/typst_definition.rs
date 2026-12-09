@@ -15,7 +15,7 @@ use std::{ops::Range, path::Path, time::Duration};
 use anyhow::{Context as _, Result};
 use gpui::{
     AsyncApp, Capslock, Entity, Keystroke, Modifiers, ModifiersChangedEvent, MouseMoveEvent,
-    PlatformInput, Point, Pixels, point, px,
+    Pixels, PlatformInput, Point, point, px,
 };
 use lattice_editor::LatticeEditor;
 use serde_json::json;
@@ -29,8 +29,7 @@ const JOURNAL_TEXT_FILE: &str = "e2e-journal.txt";
 const STYLE: &str = "e2e-style.typ";
 const ENTRY: &str = "entries/e2e-one.typ";
 const JOURNAL_TEXT: &str = "#import \"e2e-style.typ\": journal-entry\n#show: journal-entry\n#let accent = rgb(\"#d4572a\")\n\nThe accent of every journal-entry page.\n#text(fill: accent)[Entries follow.]\n\n#include \"entries/e2e-one.typ\"\n";
-const STYLE_TEXT: &str =
-    "// The look every entry shares.\n#let journal-entry(body) = {\n  set text(fill: rgb(\"#2a6fd4\"))\n  body\n}\n";
+const STYLE_TEXT: &str = "// The look every entry shares.\n#let journal-entry(body) = {\n  set text(fill: rgb(\"#2a6fd4\"))\n  body\n}\n";
 const ENTRY_TEXT: &str = "= One\n\nThe entry the journal includes.\n";
 /// Where a name sits in code and where the same word sits in prose, with
 /// the place of a character in the name: `accent` the journal defines,
@@ -92,7 +91,7 @@ impl Run {
 
         let panel = self.open(cx, &journal, Some(1))?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
-        let swatched = self.swatch_drawn(cx, &lattice, swatch, true).await;
+        let swatched = self.typst_swatch_drawn(cx, &lattice, swatch, true).await;
         steps.check(
             "a Typst file shows a colour swatch before an rgb(\"#hex\") literal",
             swatched,
@@ -101,16 +100,17 @@ impl Run {
 
         // Holding ⌘ underlines what a click would open, and letting go
         // takes the underline away.
-        self.point_at(cx, &panel, &lattice, ENTRY, 2, true).await?;
-        let underlined = self.link_is(cx, &lattice, Some(path.clone())).await;
+        self.typst_point_at(cx, &panel, &lattice, ENTRY, 2, true)
+            .await?;
+        let underlined = self.typst_link_is(cx, &lattice, Some(path.clone())).await;
         steps.check(
             "holding ⌘ over the path an #include writes underlines that path",
             underlined,
             json!({ "link": link(cx, &lattice), "path": path }),
         );
         self.adapter_shot(cx, "typst-definition-hold").await;
-        self.hold_command(cx, false)?;
-        let released = self.link_is(cx, &lattice, None).await;
+        self.typst_hold_command(cx, false)?;
+        let released = self.typst_link_is(cx, &lattice, None).await;
         steps.check(
             "letting go of ⌘ takes the underline away",
             released,
@@ -120,16 +120,16 @@ impl Run {
         // A name a #let defines is a link in code, and the same word in
         // prose is not: the underline moves off when the pointer does.
         let (needle, nth) = LOCAL_IN_CODE;
-        self.point_at(cx, &panel, &lattice, needle, nth, true)
+        self.typst_point_at(cx, &panel, &lattice, needle, nth, true)
             .await?;
         let name = find(JOURNAL_TEXT, needle)?.end - "accent".len();
         let name = name..name + "accent".len();
-        let code = self.link_is(cx, &lattice, Some(name.clone())).await;
+        let code = self.typst_link_is(cx, &lattice, Some(name.clone())).await;
         let code_link = link(cx, &lattice);
         let (needle, nth) = LOCAL_IN_PROSE;
-        self.point_at(cx, &panel, &lattice, needle, nth, true)
+        self.typst_point_at(cx, &panel, &lattice, needle, nth, true)
             .await?;
-        let prose = self.link_is(cx, &lattice, None).await;
+        let prose = self.typst_link_is(cx, &lattice, None).await;
         steps.check(
             "holding ⌘ underlines a name a #let defines in code, and not the same word in prose",
             code && prose,
@@ -139,20 +139,20 @@ impl Run {
         // The pointer leaving the source takes the underline with it, and ⌘
         // pressed again away from the source underlines nothing.
         let (needle, nth) = LOCAL_IN_CODE;
-        self.point_at(cx, &panel, &lattice, needle, nth, true)
+        self.typst_point_at(cx, &panel, &lattice, needle, nth, true)
             .await?;
-        let before = self.link_is(cx, &lattice, Some(name.clone())).await;
-        self.move_pointer(cx, point(px(4.), px(4.)), true)?;
-        let left = self.link_is(cx, &lattice, None).await;
-        self.hold_command(cx, false)?;
-        self.hold_command(cx, true)?;
+        let before = self.typst_link_is(cx, &lattice, Some(name.clone())).await;
+        self.typst_move_pointer(cx, point(px(4.), px(4.)), true)?;
+        let left = self.typst_link_is(cx, &lattice, None).await;
+        self.typst_hold_command(cx, false)?;
+        self.typst_hold_command(cx, true)?;
         self.pause(cx, Duration::from_millis(200)).await;
         let away = link(cx, &lattice);
-        self.hold_command(cx, false)?;
+        self.typst_hold_command(cx, false)?;
         steps.check(
-            "the underline goes when the pointer leaves the source, and ⌘ pressed away from it underlines nothing",
+            "the pointer leaving the source takes the underline; ⌘ pressed off it adds none",
             before && left && away.is_empty(),
-            json!({ "before_leaving": before, "after_leaving": left, "after_pressing_again": away }),
+            json!({ "before": before, "left": left, "pressed_again": away }),
         );
 
         // F12 with the caret in the path the #include writes.
@@ -161,7 +161,7 @@ impl Run {
         let f12 = Keystroke::parse("f12").map_err(|error| anyhow::anyhow!("{error}"))?;
         self.with_window(cx, move |_, window, cx| window.dispatch_keystroke(f12, cx))?;
         self.pause(cx, Duration::from_millis(300)).await;
-        let opened = self.opens(cx, ENTRY).await;
+        let opened = self.typst_opens(cx, ENTRY).await;
         steps.check(
             "F12 on the path an #include writes in a Typst file opens that file",
             opened,
@@ -173,16 +173,18 @@ impl Run {
         let panel = self.open(cx, &journal, Some(1))?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
         self.pause(cx, Duration::from_millis(300)).await;
-        let (_, rect) = self.point_at(cx, &panel, &lattice, ENTRY, 2, true).await?;
-        let held = self.link_is(cx, &lattice, Some(path.clone())).await;
+        let (_, rect) = self
+            .typst_point_at(cx, &panel, &lattice, ENTRY, 2, true)
+            .await?;
+        let held = self.typst_link_is(cx, &lattice, Some(path.clone())).await;
         native::send_command_click(native, point(rect.left() + px(3.), rect.center().y))?;
-        let clicked = self.opens(cx, ENTRY).await;
+        let clicked = self.typst_opens(cx, ENTRY).await;
         steps.check(
             "a ⌘-click on the path an #include writes in a Typst file opens that file",
             clicked,
             json!({ "opened": active(cx) }),
         );
-        self.hold_command(cx, false)?;
+        self.typst_hold_command(cx, false)?;
         steps.check(
             "the journal keeps no underline once a ⌘-click opened the file",
             held && link(cx, &lattice).is_empty(),
@@ -224,11 +226,16 @@ impl Run {
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
         self.pause(cx, Duration::from_millis(300)).await;
         let (_, rect) = self
-            .text_point(cx, &panel, &lattice, IMPORTED_IN_PROSE.0, IMPORTED_IN_PROSE.1)
+            .text_point(
+                cx,
+                &panel,
+                &lattice,
+                IMPORTED_IN_PROSE.0,
+                IMPORTED_IN_PROSE.1,
+            )
             .await?;
-        let cursors = |cx: &mut AsyncApp| {
-            cx.update(|cx| panel.read(cx).editor().read(cx).selections.count())
-        };
+        let cursors =
+            |cx: &mut AsyncApp| cx.update(|cx| panel.read(cx).editor().read(cx).selections.count());
         let before = cursors(cx);
         native::send_command_click(native, point(rect.left() + px(3.), rect.center().y))?;
         self.pause(cx, Duration::from_millis(800)).await;
@@ -242,12 +249,16 @@ impl Run {
 
         // Renamed to a file that is not Typst, the journal loses its
         // swatch; renamed back, it has it again.
-        let gone = self.rename_journal(cx, JOURNAL, JOURNAL_TEXT_FILE).await?
-            && self.swatch_drawn(cx, &lattice, swatch, false).await;
-        let back = self.rename_journal(cx, JOURNAL_TEXT_FILE, JOURNAL).await?
-            && self.swatch_drawn(cx, &lattice, swatch, true).await;
+        let gone = self
+            .typst_rename_journal(cx, JOURNAL, JOURNAL_TEXT_FILE)
+            .await?
+            && self.typst_swatch_drawn(cx, &lattice, swatch, false).await;
+        let back = self
+            .typst_rename_journal(cx, JOURNAL_TEXT_FILE, JOURNAL)
+            .await?
+            && self.typst_swatch_drawn(cx, &lattice, swatch, true).await;
         steps.check(
-            "a file renamed from .typ loses its colour swatch, and renamed back to .typ shows it again",
+            "renamed from .typ the file loses its swatch, and renamed back it shows it again",
             gone && back,
             json!({ "gone": gone, "back": back, "inline": inline_layers(cx, &lattice) }),
         );
@@ -256,7 +267,7 @@ impl Run {
 
     /// Bring the pointer over `needle`'s `nth` character in `panel`, ⌘ held
     /// or not; where that character is on screen.
-    async fn point_at(
+    async fn typst_point_at(
         &self,
         cx: &mut AsyncApp,
         panel: &Entity<EditorPanel>,
@@ -266,12 +277,17 @@ impl Run {
         command: bool,
     ) -> Result<(usize, gpui::Bounds<Pixels>)> {
         let (offset, rect) = self.text_point(cx, panel, lattice, needle, nth).await?;
-        self.move_pointer(cx, rect.center(), command)?;
+        self.typst_move_pointer(cx, rect.center(), command)?;
         Ok((offset, rect))
     }
 
     /// The pointer coming to `position`, as GPUI hears a move.
-    fn move_pointer(&self, cx: &mut AsyncApp, position: Point<Pixels>, command: bool) -> Result<()> {
+    fn typst_move_pointer(
+        &self,
+        cx: &mut AsyncApp,
+        position: Point<Pixels>,
+        command: bool,
+    ) -> Result<()> {
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_event(
                 PlatformInput::MouseMove(MouseMoveEvent {
@@ -285,7 +301,7 @@ impl Run {
     }
 
     /// ⌘ going down or up, heard along the focused editor's path.
-    fn hold_command(&self, cx: &mut AsyncApp, command: bool) -> Result<()> {
+    fn typst_hold_command(&self, cx: &mut AsyncApp, command: bool) -> Result<()> {
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_event(
                 PlatformInput::ModifiersChanged(ModifiersChangedEvent {
@@ -298,7 +314,7 @@ impl Run {
     }
 
     /// Whether the ⌘-hold underline comes to be `expected`.
-    async fn link_is(
+    async fn typst_link_is(
         &self,
         cx: &mut AsyncApp,
         lattice: &Entity<LatticeEditor>,
@@ -314,7 +330,7 @@ impl Run {
 
     /// Whether a swatch comes to be drawn at `offset` (`shown`), or comes to
     /// be drawn nowhere.
-    async fn swatch_drawn(
+    async fn typst_swatch_drawn(
         &self,
         cx: &mut AsyncApp,
         lattice: &Entity<LatticeEditor>,
@@ -339,7 +355,7 @@ impl Run {
     }
 
     /// Whether the active editor comes to be `relative`.
-    async fn opens(&self, cx: &mut AsyncApp, relative: &'static str) -> bool {
+    async fn typst_opens(&self, cx: &mut AsyncApp, relative: &'static str) -> bool {
         self.wait_for(cx, Duration::from_secs(5), move |shell, cx| {
             shell
                 .read(cx)
@@ -351,14 +367,26 @@ impl Run {
 
     /// Rename the open journal in the file tree, as its menu does; whether
     /// the file and its tab moved to `to`.
-    async fn rename_journal(&self, cx: &mut AsyncApp, from: &str, to: &'static str) -> Result<bool> {
+    async fn typst_rename_journal(
+        &self,
+        cx: &mut AsyncApp,
+        from: &str,
+        to: &'static str,
+    ) -> Result<bool> {
         if let Some(project) = cx.update(|cx| self.shell.read(cx).project().cloned()) {
             cx.update(|cx| project.update(cx, |project, cx| project.rescan(cx)));
         }
         let listed = self
             .wait_for(cx, Duration::from_secs(5), {
                 let from = from.to_string();
-                move |shell, cx| shell.read(cx).file_tree().read(cx).row_paths(cx).contains(&from)
+                move |shell, cx| {
+                    shell
+                        .read(cx)
+                        .file_tree()
+                        .read(cx)
+                        .row_paths(cx)
+                        .contains(&from)
+                }
             })
             .await;
         anyhow::ensure!(listed, "{from} is not in the file tree");
