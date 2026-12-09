@@ -1,0 +1,61 @@
+// Screen recording for scripts/ab-bench.mjs. The recorder writes raw grey
+// frames to one file and ffmpeg's showinfo log (one absolute capture time per
+// frame) to another. Matroska and MP4 cannot hold epoch-sized timestamps
+// (a -copyts recording of them fails to reopen), so the frame times live in
+// the log, on the same wall clock as the triggers' Date.now().
+import { spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+export const FRAME_WIDTH = 320;
+export const FRAME_HEIGHT = 200;
+const FRAME_BYTES = FRAME_WIDTH * FRAME_HEIGHT;
+
+/** Index of "Capture screen N" in `ffmpeg -f avfoundation -list_devices true -i ""` output; the numbering shifts when a camera is attached. */
+export function screenDeviceIndex(listing) {
+  const match = listing.match(/\[(\d+)\]\s+Capture screen 0/);
+  if (!match) throw new Error("no 'Capture screen 0' device in the avfoundation listing; pass --screen-device");
+  return match[1];
+}
+
+export function listScreenDevice() {
+  const listing = spawnSync("ffmpeg", ["-f", "avfoundation", "-list_devices", "true", "-i", ""], { encoding: "utf8" }).stderr;
+  return screenDeviceIndex(listing);
+}
+
+/** `-copyts` keeps the capture's wall-clock start offset, which ffmpeg otherwise subtracts, so frame times stay comparable with the triggers' clock. */
+export function recorderArgs(inputArgs, rawFile) {
+  return ["-y", ...inputArgs, "-copyts", "-vf", `scale=${FRAME_WIDTH}:${FRAME_HEIGHT},format=gray,showinfo`, "-f", "rawvideo", "-fps_mode", "passthrough", rawFile];
+}
+
+export const screenInput = (device) => ["-f", "avfoundation", "-framerate", "60", "-capture_cursor", "0", "-use_wallclock_as_timestamps", "1", "-i", `${device}:none`];
+
+/** Starts ffmpeg; `stop()` rejects when ffmpeg already exited (a bad device or a missing Screen Recording grant), with its log. */
+export function startRecorder(inputArgs, rawFile, logFile, { writeLog }) {
+  const child = spawn("ffmpeg", recorderArgs(inputArgs, rawFile), { stdio: ["pipe", "ignore", "pipe"] });
+  const chunks = [];
+  child.stderr.on("data", (chunk) => chunks.push(chunk));
+  let exited = null;
+  const done = new Promise((resolve) => child.on("close", (code) => { exited = code; writeLog(Buffer.concat(chunks)); resolve(code); }));
+  return {
+    exitedEarly: () => exited !== null,
+    async stop() {
+      if (exited !== null) throw new Error(`ffmpeg exited with ${exited} before it was stopped; see ${logFile}`);
+      child.stdin.write("q");
+      await done;
+    },
+  };
+}
+
+/** Frames as views into one buffer, with each frame's capture time in seconds. */
+export function readRecording(rawFile, logFile, { wallClockNow, toleranceSeconds = 600 } = {}) {
+  const raw = readFileSync(rawFile);
+  const times = [...readFileSync(logFile, "utf8").matchAll(/pts_time:([0-9.]+)/g)].map((match) => Number(match[1]));
+  const frames = [];
+  for (let at = 0; at + FRAME_BYTES <= raw.length; at += FRAME_BYTES) frames.push(new Uint8Array(raw.buffer, raw.byteOffset + at, FRAME_BYTES));
+  if (frames.length !== times.length) throw new Error(`${frames.length} frames but ${times.length} capture times`);
+  if (frames.length === 0) throw new Error("the recording holds no frames");
+  if (wallClockNow !== undefined && Math.abs(times[0] - wallClockNow) > toleranceSeconds) {
+    throw new Error(`first frame time ${times[0]} is not near the wall clock ${wallClockNow}: the capture clock and the trigger clock differ`);
+  }
+  return { frames, times };
+}

@@ -5,25 +5,33 @@
  * would drive them. docs/ab-benchmark.md is the playbook; this header is the
  * command list.
  *
- *   node scripts/ab-bench.mjs sizes   [--a v0.16.19] [--b latest] [--a-prefix Lattice] [--b-prefix Lattice-native] [--dir DIR]
+ *   node scripts/ab-bench.mjs sizes   [--a v0.16.19] [--b latest] [--a-prefix Lattice] [--b-prefix Lattice-native]
+ *                                     [--a-local DIR] [--b-local DIR] [--dir DIR] [--out FILE]
+ *   node scripts/ab-bench.mjs fixture --dir EMPTY_DIR [--pdf-pages-from reference.pdf]
  *   node scripts/ab-bench.mjs run     --a-app PATH --b-app PATH --fixture DIR --out DIR
- *                                     [--runs 7] [--scenario FILE] [--lab-user latticetest]
- *                                     [--screen-device 1] [--no-purge] [--updates-disabled]
- *   node scripts/ab-bench.mjs schedule [--runs 7]
+ *                                     [--runs 8] [--scenario FILE] [--lab-user latticeab]
+ *                                     [--screen-device N] [--no-purge] [--updates-disabled]
+ *   node scripts/ab-bench.mjs schedule [--runs 8]
  *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check)
  *   node scripts/ab-bench.mjs table   RESULT.json [SIZES.json]      (Markdown table)
  *
- * `sizes` needs only the network and `gh`. `run` launches the two apps, so it
- * refuses to start anywhere but the isolated lab account (see preflight).
- * Both apps carry one bundle identifier, so one copy is renamed (Lattice A.app,
- * Lattice B.app) and only one runs at a time.
+ * `sizes` needs the network and `gh`, or a local folder of gpui-bundle output
+ * (the same Lattice-native_* file names) for an unreleased build.
+ * `run` launches the two apps, so it refuses to start anywhere but the
+ * isolated lab account (see preflight). Both apps carry one bundle
+ * identifier, so one copy is renamed (Lattice A.app, Lattice B.app) and only
+ * one runs at a time.
  */
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
-import { cpuPercent, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./ab-bench/stats.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { outputPaths } from "./lib/build-root.mjs";
+import { listScreenDevice, readRecording, screenInput, startRecorder } from "./ab-bench/recording.mjs";
+import { cpuPercent, pidSet, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./ab-bench/stats.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 const REPO = "lattice-writer/lattice";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -49,28 +57,32 @@ function folderBytes(dir) {
 
 // `prefix` picks the asset family: a release carries both the classic app
 // ("Lattice_<v>_aarch64...") and the native app ("Lattice-native_<v>_aarch64...").
-function sizesFor(tag, dir, prefix) {
-  const target = path.join(dir, tag, prefix);
+// `local` is a folder of gpui-bundle output, for a build that is not released yet.
+function sizesFor(tag, dir, prefix, local) {
+  const target = local ?? path.join(dir, tag, prefix);
+  if (local && !existsSync(local)) throw new Error(`${local} does not exist`);
   mkdirSync(target, { recursive: true });
   const have = (suffix) => readdirSync(target).find((name) => name.startsWith(`${prefix}_`) && name.endsWith(suffix));
-  if (!have("_aarch64.dmg") || !have("_aarch64.app.tar.gz")) {
+  if (!local && (!have("_aarch64.dmg") || !have("_aarch64.app.tar.gz"))) {
     const args = ["release", "download", tag, "-R", REPO, "--dir", target, "--clobber", "-p", `${prefix}_*_aarch64.dmg`, "-p", `${prefix}_*_aarch64.app.tar.gz`];
     sh("gh", args, { stdio: "inherit" });
   }
+  if (!have("_aarch64.dmg") || !have("_aarch64.app.tar.gz")) throw new Error(`${target} lacks ${prefix}_*_aarch64.dmg or .app.tar.gz`);
   const dmg = path.join(target, have("_aarch64.dmg"));
   const archive = path.join(target, have("_aarch64.app.tar.gz"));
-  const unpacked = path.join(target, "unpacked");
+  const unpacked = path.join(path.join(dir, tag, prefix), "unpacked");
   rmSync(unpacked, { recursive: true, force: true });
-  mkdirSync(unpacked);
+  mkdirSync(unpacked, { recursive: true });
   sh("tar", ["-xzf", archive, "-C", unpacked]);
   const app = readdirSync(unpacked).find((name) => name.endsWith(".app"));
   return {
     tag,
     prefix,
     version: sh("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", path.join(unpacked, app, "Contents/Info.plist")]).trim(),
-    installedMiB: folderBytes(path.join(unpacked, app)) / 1048576, // the unit of the 343 and 510 MB figures
+    installedMiB: folderBytes(path.join(unpacked, app)) / 1048576,
     dmgMB: statSync(dmg).size / 1e6,
     updateMB: statSync(archive).size / 1e6,
+    local: Boolean(local),
     files: { dmg: path.basename(dmg), archive: path.basename(archive) },
   };
 }
@@ -103,7 +115,7 @@ function preflight(opts) {
   if (!opts.noPurge && spawnSync("sudo", ["-n", "purge"]).status !== 0) problems.push("sudo -n purge fails; cold starts need it (or pass --no-purge and say so in the results)");
   if (spawnSync("ffmpeg", ["-version"]).status !== 0) problems.push("ffmpeg not found");
   for (const file of ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
-    if (!existsSync(path.join(opts.fixture, file))) problems.push(`fixture lacks ${file} (see docs/ab-benchmark.md)`);
+    if (!existsSync(path.join(opts.fixture, file))) problems.push(`fixture lacks ${file} (make it with: node scripts/ab-bench.mjs fixture --dir DIR)`);
   }
   const running = sh("ps", ["-axo", "comm="]);
   for (const app of [opts.aApp, opts.bApp]) if (app && running.includes(`${app}/Contents/MacOS`)) problems.push(`${app} is already running`);
@@ -115,13 +127,19 @@ function preflight(opts) {
 
 /* ---------------------------------------------------------------- driving */
 
-const KEYSTROKE = (key, modifiers) => ["osascript", "-e", `tell application "System Events" to keystroke "${key}" using {${modifiers}}`];
+const KEYSTROKE = (key, modifiers) => [
+  "osascript",
+  "-e",
+  `tell application "System Events" to keystroke "${key}"${modifiers ? ` using {${modifiers}}` : ""}`,
+];
 
 /**
  * What a person does, one step at a time. `{app}`, `{project}` and `{fixture}`
  * are filled in. A step whose trigger is null is skipped and reported
  * untested: the Markdown Visual toggle has no shortcut that both apps share,
- * so a scenario file supplies it (docs/ab-benchmark.md).
+ * so a scenario file supplies it (docs/ab-benchmark.md). The compile step
+ * opens main.tex and types a space first, so there is something to rebuild,
+ * and ends at the last write of main.pdf rather than the first.
  */
 export const DEFAULT_STEPS = [
   { id: "launch", kind: "visual", trigger: ["open", "-n", "{app}"], waitSeconds: 8 },
@@ -129,104 +147,155 @@ export const DEFAULT_STEPS = [
   { id: "markdownSource", kind: "visual", trigger: ["open", "-a", "{app}", "{project}/large.md"], waitSeconds: 8 },
   { id: "markdownVisual", kind: "visual", trigger: null, waitSeconds: 8 },
   { id: "bigPdf", kind: "visual", trigger: ["open", "-a", "{app}", "{project}/big.pdf"], waitSeconds: 8 },
-  { id: "compile", kind: "file", watch: "main.pdf", trigger: KEYSTROKE("s", "command down"), waitSeconds: 60 },
+  {
+    id: "compile",
+    kind: "file",
+    watch: "main.pdf",
+    prepare: [
+      { trigger: ["open", "-a", "{app}", "{project}/main.tex"], waitSeconds: 4 },
+      { trigger: KEYSTROKE(" ", ""), waitSeconds: 1 },
+    ],
+    trigger: KEYSTROKE("s", "command down"),
+    waitSeconds: 90,
+    quietSeconds: 2,
+  },
 ];
 
 const fill = (words, vars) => words.map((word) => word.replace(/\{(\w+)\}/g, (_, key) => vars[key]));
-
-function startRecorder(file, device) {
-  const args = ["-y", "-f", "avfoundation", "-framerate", "60", "-capture_cursor", "0", "-use_wallclock_as_timestamps", "1", "-i", `${device}:none`,
-    "-vf", "scale=320:200,format=gray", "-c:v", "ffv1", "-vsync", "passthrough", file];
-  const child = spawn("ffmpeg", args, { stdio: ["pipe", "ignore", "ignore"] });
-  return { stop: () => new Promise((resolve) => { child.on("close", resolve); child.stdin.write("q"); }) };
-}
-
-export function readRecording(file) {
-  const frames = [];
-  const raw = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-f", "rawvideo", "-pix_fmt", "gray", "-"], { maxBuffer: 1 << 30 }).stdout;
-  const size = 320 * 200;
-  for (let at = 0; at + size <= raw.length; at += size) frames.push(new Uint8Array(raw.subarray(at, at + size)));
-  const probe = JSON.parse(sh("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time", "-of", "json", file]));
-  const times = probe.frames.map((frame) => Number(frame.pts_time));
-  return { frames, times };
-}
+const run = (words, vars) => {
+  const [program, ...programArgs] = fill(words, vars);
+  spawnSync(program, programArgs);
+};
 
 const userRows = (columns, user) => sh("ps", ["-u", user, "-o", columns]);
 
+// The native app keeps its state under its own identifier, beside the classic one.
+const STATE_PREFIXES = (bundleId) => [bundleId, "app.leo1oel.lattice"];
+
 function cleanState(bundleId) {
   const lib = path.join(os.homedir(), "Library");
-  for (const sub of ["Application Support", "Caches", "WebKit", "HTTPStorages", "Saved Application State", "Logs"]) {
-    for (const entry of existsSync(path.join(lib, sub)) ? readdirSync(path.join(lib, sub)) : []) {
-      if (entry.startsWith(bundleId)) rmSync(path.join(lib, sub, entry), { recursive: true, force: true });
+  const leftovers = [];
+  for (const sub of ["Application Support", "Caches", "WebKit", "HTTPStorages", "Saved Application State", "Logs", "Preferences"]) {
+    const dir = path.join(lib, sub);
+    for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
+      if (!STATE_PREFIXES(bundleId).some((prefix) => entry.startsWith(prefix))) continue;
+      rmSync(path.join(dir, entry), { recursive: true, force: true });
+      if (existsSync(path.join(dir, entry))) leftovers.push(path.join(dir, entry));
     }
   }
-  rmSync(path.join(lib, "Preferences", `${bundleId}.plist`), { force: true });
   spawnSync("killall", ["cfprefsd"]);
+  if (leftovers.length) throw new Error(`state from an earlier session could not be removed, so this run would start warm:\n${leftovers.join("\n")}`);
 }
 
-async function session(which, app, opts, steps, out, tag) {
+/** From the keystroke to the last write of the file: the build's first write is only the start of TeX's output. */
+async function lastWrite(file, before, step) {
+  const deadline = Date.now() + step.waitSeconds * 1000;
+  while (Date.now() < deadline && statSync(file).mtimeMs === before) await sleep(20);
+  if (statSync(file).mtimeMs === before) return null;
+  let last = statSync(file).mtimeMs;
+  let quietSince = Date.now();
+  while (Date.now() < deadline && Date.now() - quietSince < step.quietSeconds * 1000) {
+    await sleep(50);
+    const now = statSync(file).mtimeMs;
+    if (now !== last) { last = now; quietSince = Date.now(); }
+  }
+  return last;
+}
+
+function appInfo(app) {
+  return { path: app, version: plistValue(app, "CFBundleShortVersionString"), build: plistValue(app, "CFBundleVersion") };
+}
+
+async function session(which, app, opts, steps, tag) {
   cleanState(opts.bundleId);
   const project = path.join(opts.work, `project-${which}`);
   rmSync(project, { recursive: true, force: true });
   cpSync(opts.fixture, project, { recursive: true });
   if (!opts.noPurge) sh("sudo", ["-n", "purge"]);
   await sleep(3000);
-  const video = path.join(out, "video", `${tag}-${which}.mkv`);
-  mkdirSync(path.dirname(video), { recursive: true });
-  const recorder = startRecorder(video, opts.screenDevice);
+  const stem = path.join(opts.out, "video", `${tag}-${which}`);
+  mkdirSync(path.dirname(stem), { recursive: true });
+  const [rawFile, logFile] = [`${stem}.gray`, `${stem}.log`];
+  const recorder = startRecorder(screenInput(opts.screenDevice), rawFile, logFile, { writeLog: (buffer) => writeFileSync(logFile, buffer) });
   await sleep(1500);
-  const marks = [];
+  if (recorder.exitedEarly()) throw new Error(`the screen recorder exited at start; see ${logFile}`);
+  // Taken after the recorder starts and before the app launches: what the app runs afterwards is new.
+  const before = pidSet(userRows("pid=", opts.labUser));
   const vars = { app, project, fixture: opts.fixture };
+  const marks = [];
   const measured = {};
   for (const step of steps) {
     if (!step.trigger) { measured[step.id] = null; continue; }
-    const pdf = step.watch ? path.join(project, step.watch) : null;
-    const before = pdf ? statSync(pdf).mtimeMs : 0;
+    for (const prep of step.prepare ?? []) { run(prep.trigger, vars); await sleep(prep.waitSeconds * 1000); }
+    const file = step.watch ? path.join(project, step.watch) : null;
+    const mtime = file ? statSync(file).mtimeMs : 0;
     const at = Date.now() / 1000;
-    const [program, ...programArgs] = fill(step.trigger, vars);
-    spawnSync(program, programArgs);
-    if (pdf) {
-      const deadline = Date.now() + step.waitSeconds * 1000;
-      while (Date.now() < deadline && statSync(pdf).mtimeMs === before) await sleep(20);
-      measured[step.id] = statSync(pdf).mtimeMs === before ? null : { ms: statSync(pdf).mtimeMs - at * 1000 };
+    run(step.trigger, vars);
+    if (file) {
+      const last = await lastWrite(file, mtime, step);
+      measured[step.id] = last === null ? null : { ms: last - at * 1000 };
     } else {
-      marks.push({ id: step.id, at });
+      marks.push({ id: step.id, at, until: at + step.waitSeconds });
       await sleep(step.waitSeconds * 1000);
     }
   }
-  const idle = userRows("pid=,rss=", opts.labUser);
+  const workingMemoryMiB = totalRssMb(userRows("pid=,rss=", opts.labUser), before);
+  // Stopped before the idle window so its encoding does not count as the app's CPU.
+  await recorder.stop();
   const cpuBefore = userRows("pid=,time=", opts.labUser);
   await sleep(60_000);
   const cpuAfter = userRows("pid=,time=", opts.labUser);
-  const working = totalRssMb(idle);
-  await recorder.stop();
-  for (const name of readdirSync(os.tmpdir()).filter((n) => n.startsWith("ab-bench-"))) rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true });
+  const idleMemoryMiB = totalRssMb(userRows("pid=,rss=", opts.labUser), before);
   spawnSync("pkill", ["-u", opts.labUser, "-f", `${app}/Contents`]);
-  const { frames, times } = readRecording(video);
-  for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at);
-  return { which, measured, memoryMB: working, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60) };
+  const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
+  for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until });
+  if (!opts.keepRaw) rmSync(rawFile, { force: true });
+  return { which, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60, before) };
+}
+
+function fixtureCommand(flags) {
+  const dir = flags.dir;
+  if (!dir) throw new Error("usage: ab-bench.mjs fixture --dir EMPTY_DIR");
+  if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir} is not empty`);
+  const generated = path.join(outputPaths(REPO_ROOT).tmp, "ab-bench-generated");
+  rmSync(generated, { recursive: true, force: true });
+  sh("node", [path.join(REPO_ROOT, "scripts/gen-perf-fixture.mjs"), generated], { stdio: "inherit" });
+  mkdirSync(dir, { recursive: true });
+  cpSync(path.join(REPO_ROOT, "src-tauri/templates/tutorial"), dir, { recursive: true });
+  // The app writes the tutorial's neurips.sty from the NeurIPS 2026 template under this name (create_tutorial).
+  const style = readFileSync(path.join(REPO_ROOT, "src-tauri/templates/neurips-2026/neurips_2026.sty"), "utf8");
+  writeFileSync(path.join(dir, "neurips.sty"), style.replace("\\ProvidesPackage{neurips_2026}", "\\ProvidesPackage{neurips}"));
+  cpSync(path.join(generated, "large.md"), path.join(dir, "large.md"));
+  cpSync(path.join(generated, "reference.pdf"), path.join(dir, "big.pdf"));
+  rmSync(generated, { recursive: true, force: true });
+  sh("latexmk", ["-pdf", "-interaction=nonstopmode", "-halt-on-error", "main.tex"], { cwd: dir, stdio: "inherit" });
+  console.log(`fixture ready at ${dir}`);
 }
 
 async function runCommand(flags) {
   const opts = {
-    aApp: flags["a-app"], bApp: flags["b-app"], fixture: flags.fixture, out: flags.out, runs: Number(flags.runs ?? 7),
-    labUser: flags["lab-user"] ?? "latticetest", screenDevice: flags["screen-device"] ?? "1",
-    noPurge: Boolean(flags["no-purge"]), updatesDisabled: Boolean(flags["updates-disabled"]),
+    aApp: flags["a-app"], bApp: flags["b-app"], fixture: flags.fixture, out: flags.out, runs: Number(flags.runs ?? 8),
+    labUser: flags["lab-user"] ?? "latticeab", screenDevice: flags["screen-device"] ?? null,
+    noPurge: Boolean(flags["no-purge"]), updatesDisabled: Boolean(flags["updates-disabled"]), keepRaw: Boolean(flags["keep-raw"]),
   };
   const rounds = schedule(opts.runs);
   preflight(opts);
+  opts.screenDevice ??= listScreenDevice();
   opts.work = path.join(opts.out, "work");
   mkdirSync(opts.work, { recursive: true });
   const steps = flags.scenario ? JSON.parse(readFileSync(flags.scenario, "utf8")) : DEFAULT_STEPS;
   const samples = [];
   for (const { round, warmup, order } of rounds) {
     for (const which of order) {
-      const sample = await session(which, which === "A" ? opts.aApp : opts.bApp, opts, steps, opts.out, `r${round}`);
+      const sample = await session(which, which === "A" ? opts.aApp : opts.bApp, opts, steps, `r${round}`);
       console.error(`round ${round}${warmup ? " (warm-up, dropped)" : ""} ${which}: ${JSON.stringify(sample.measured)}`);
       if (!warmup) samples.push({ round, ...sample });
     }
   }
-  const result = { generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), macos: sh("sw_vers", ["-productVersion"]).trim(), runs: opts.runs, noPurge: opts.noPurge, summary: summaryOf(samples), samples };
+  const result = {
+    generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), macos: sh("sw_vers", ["-productVersion"]).trim(),
+    runs: opts.runs, noPurge: opts.noPurge, apps: { A: appInfo(opts.aApp), B: appInfo(opts.bApp) }, summary: summaryOf(samples), samples,
+  };
   writeFileSync(path.join(opts.out, "results.json"), JSON.stringify(result, null, 2));
   console.log(tableOf(result));
 }
@@ -241,7 +310,8 @@ const METRICS = [
   ["markdownVisual", "Open Markdown, Visual (ms)", (s) => s.measured.markdownVisual?.settledMs],
   ["bigPdf", "Open large PDF (ms)", (s) => s.measured.bigPdf?.settledMs],
   ["compile", "Compile to PDF (ms)", (s) => s.measured.compile?.ms],
-  ["memory", "Memory, all of the user's processes (MB)", (s) => s.memoryMB],
+  ["workingMemory", "Memory after the steps, processes the app started (MiB)", (s) => s.workingMemoryMiB],
+  ["idleMemory", "Memory after 60 s idle (MiB)", (s) => s.idleMemoryMiB],
   ["idleCpu", "Idle CPU over 60 s (% of one core)", (s) => s.idleCpuPercent],
 ];
 
@@ -260,7 +330,8 @@ function summaryOf(samples) {
 const fmt = (s) => (s ? `${s.median.toFixed(s.median < 10 ? 2 : 0)} (${s.min.toFixed(s.min < 10 ? 2 : 0)}–${s.max.toFixed(s.max < 10 ? 2 : 0)}, n=${s.n})` : "not measured");
 
 function tableOf(result, sizes) {
-  const rows = ["| Metric | A: v0.16.19 median (range) | B: native median (range) |", "| --- | --- | --- |"];
+  const label = (which) => (result.apps ? `${result.apps[which].version} (${result.apps[which].build})` : which);
+  const rows = [`| Metric | A: ${label("A")} median (range) | B: ${label("B")} median (range) |`, "| --- | --- | --- |"];
   for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id].A)} | ${fmt(result.summary[id].B)} |`);
   if (sizes) {
     const [a, b] = sizes;
@@ -269,16 +340,29 @@ function tableOf(result, sizes) {
   return rows.join("\n");
 }
 
+// Fails when a metric is measured in one run but not the other, or when nothing was compared at all.
 function compareCommand(first, second) {
   const [one, two] = [first, second].map((file) => JSON.parse(readFileSync(file, "utf8")).summary);
   let ok = true;
+  let compared = 0;
   for (const [id, label] of METRICS) {
     for (const which of ["A", "B"]) {
-      if (!one[id][which] || !two[id][which]) continue;
-      const agree = repeatsAgree(one[id][which].median, two[id][which].median);
+      const [x, y] = [one[id]?.[which], two[id]?.[which]];
+      if (!x && !y) continue;
+      if (!x || !y) {
+        ok = false;
+        console.log(`FAIL ${label} ${which}: measured in only one of the two runs`);
+        continue;
+      }
+      const agree = repeatsAgree(x.median, y.median);
       ok &&= agree;
-      console.log(`${agree ? "ok  " : "FAIL"} ${label} ${which}: ${one[id][which].median.toFixed(2)} vs ${two[id][which].median.toFixed(2)}`);
+      compared += 1;
+      console.log(`${agree ? "ok  " : "FAIL"} ${label} ${which}: ${x.median.toFixed(2)} vs ${y.median.toFixed(2)}`);
     }
+  }
+  if (compared === 0) {
+    console.log("FAIL nothing was measured in both runs");
+    ok = false;
   }
   process.exit(ok ? 0 : 1);
 }
@@ -287,16 +371,17 @@ async function main() {
   const { positional, flags } = parseArgs(process.argv.slice(2));
   const [command, ...rest] = positional;
   if (command === "sizes") {
-    const dir = flags.dir ?? "/Volumes/LatticeBuild/ab-bench/downloads";
+    const dir = flags.dir ?? path.join(outputPaths(REPO_ROOT).tmp, "ab-bench-downloads");
     const sizes = [
-      [flags.a ?? "v0.16.19", flags["a-prefix"] ?? "Lattice"],
-      [flags.b ?? "latest", flags["b-prefix"] ?? "Lattice-native"],
-    ].map(([tag, prefix]) => sizesFor(resolveTag(tag), dir, prefix));
+      [flags.a ?? "v0.16.19", flags["a-prefix"] ?? "Lattice", flags["a-local"]],
+      [flags.b ?? "latest", flags["b-prefix"] ?? "Lattice-native", flags["b-local"]],
+    ].map(([tag, prefix, local]) => sizesFor(local ? "local" : resolveTag(tag), dir, prefix, local));
     const out = flags.out ?? path.join(dir, "sizes.json");
     writeFileSync(out, JSON.stringify(sizes, null, 2));
     console.log(JSON.stringify(sizes, null, 2));
   } else if (command === "run") await runCommand(flags);
-  else if (command === "schedule") console.log(schedule(Number(flags.runs ?? 7)).map((r) => `${r.round}${r.warmup ? " warm-up" : ""}: ${r.order.join(" then ")}`).join("\n"));
+  else if (command === "fixture") fixtureCommand(flags);
+  else if (command === "schedule") console.log(schedule(Number(flags.runs ?? 8)).map((r) => `${r.round}${r.warmup ? " warm-up" : ""}: ${r.order.join(" then ")}`).join("\n"));
   else if (command === "compare") compareCommand(rest[0], rest[1]);
   else if (command === "table") console.log(tableOf(JSON.parse(readFileSync(rest[0], "utf8")), rest[1] && JSON.parse(readFileSync(rest[1], "utf8"))));
   else {

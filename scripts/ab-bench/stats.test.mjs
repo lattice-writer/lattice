@@ -1,18 +1,21 @@
-// Intent: the captain's perf-ab brief asks for alternating A/B runs, a
-// discarded warm-up, at least 7 kept runs summarised by median and range, and
-// two repeats agreeing within 10%. Expected values below are worked by hand.
+// Intent: the A/B benchmark alternates which build runs first, drops a
+// warm-up round, keeps at least 7 runs per build summarised by median and
+// range, and accepts two repeats only when their medians agree within 10%.
+// Expected values below are worked by hand.
 import { assert, test } from "vitest";
-import { cpuPercent, median, psTimeSeconds, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./stats.mjs";
+import { cpuPercent, median, pidSet, psTimeSeconds, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./stats.mjs";
 
 test("schedule alternates which app goes first and marks only round 0 as warm-up", () => {
-  const rounds = schedule(7);
-  assert.strictEqual(rounds.length, 8);
-  assert.deepStrictEqual(rounds.map((r) => r.order.join("")), ["AB", "BA", "AB", "BA", "AB", "BA", "AB", "BA"]);
-  assert.deepStrictEqual(rounds.map((r) => r.warmup), [true, false, false, false, false, false, false, false]);
+  const rounds = schedule(8);
+  assert.strictEqual(rounds.length, 9);
+  assert.deepStrictEqual(rounds.map((r) => r.order.join("")), ["AB", "BA", "AB", "BA", "AB", "BA", "AB", "BA", "AB"]);
+  assert.deepStrictEqual(rounds.filter((r) => !r.warmup).map((r) => r.order[0]).sort().join(""), "AAAABBBB");
+  assert.deepStrictEqual(rounds.map((r) => r.warmup), [true, false, false, false, false, false, false, false, false]);
 });
 
-test("schedule refuses fewer than 7 kept runs", () => {
+test("schedule refuses fewer than 7 kept runs and an odd count, which would favour one app going first", () => {
   assert.throws(() => schedule(6), /at least 7/);
+  assert.throws(() => schedule(7), /even number/);
 });
 
 test("median and range of an odd and an even sample", () => {
@@ -49,14 +52,35 @@ test("visual events are measured from the trigger in milliseconds at 60 fps", ()
   assert.ok(Math.abs(settledMs - (7 / 60) * 1000) < 0.01, `settled ${settledMs}`);
 });
 
+test("a pause shorter than the still period does not settle the screen", () => {
+  const { frames, times } = recording();
+  // The window paints again 10 frames (0.17 s) after the first burst ended, before 0.5 s of stillness.
+  const second = new Uint8Array(100).fill(90);
+  for (let i = 47; i < frames.length; i += 1) frames[i] = second;
+  const { settledMs } = visualEvents(frames, times, 100 + 30 / 60);
+  assert.ok(Math.abs(settledMs - (17 / 60) * 1000) < 0.01, `settled ${settledMs}`);
+});
+
+test("pidSet reads the pids of ps rows and ignores anything else", () => {
+  assert.deepStrictEqual(pidSet("101\n  303 \nPID\n\n"), new Set(["101", "303"]));
+});
+
+test("a change after the step's window is not read as the step's", () => {
+  const { frames, times } = recording();
+  const trigger = 100;
+  assert.deepStrictEqual(visualEvents(frames, times, trigger, { until: 100 + 30 / 60 }), { firstChangeMs: null, settledMs: null });
+});
+
 test("a recording that never changes has no first change", () => {
   const frames = Array.from({ length: 30 }, () => new Uint8Array(100).fill(5));
   const times = frames.map((_, i) => i / 60);
   assert.deepStrictEqual(visualEvents(frames, times, 0.1), { firstChangeMs: null, settledMs: null });
 });
 
-test("memory sums every row of the lab user's processes, in MB", () => {
-  assert.strictEqual(totalRssMb("  101  102400\n  202  204800\n  303  102400\n"), 400);
+test("memory sums the processes started after the snapshot, in MiB", () => {
+  const rows = "  101  102400\n  202  204800\n  303  102400\n";
+  assert.strictEqual(totalRssMb(rows), 400);
+  assert.strictEqual(totalRssMb(rows, pidSet("101\n303\n")), 200);
 });
 
 test("ps time parses minutes, hours and days", () => {
@@ -69,4 +93,5 @@ test("idle CPU counts only processes present at both samples", () => {
   const before = "10 0:10.00\n20 0:05.00\n";
   const after = "10 0:10.60\n20 0:05.00\n30 9:00.00\n";
   assert.strictEqual(Math.round(cpuPercent(before, after, 60)), 1);
+  assert.strictEqual(cpuPercent(before, after, 60, new Set(["10"])), 0);
 });

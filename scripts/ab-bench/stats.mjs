@@ -1,6 +1,6 @@
 // Pure helpers for scripts/ab-bench.mjs: scheduling, summary statistics,
 // frame-sequence event detection and the repeat-agreement check. No app,
-// no process and no clock is touched here, so node --test covers all of it.
+// no process and no clock is touched here, so Vitest covers all of it.
 
 /**
  * Alternating A/B schedule: round 0 is the warm-up, and the first app of each
@@ -9,8 +9,9 @@
  * @returns {{round:number, warmup:boolean, order:("A"|"B")[]}[]}
  */
 export function schedule(keptRuns, { warmupRounds = 1 } = {}) {
-  if (!Number.isInteger(keptRuns) || keptRuns < 7) {
-    throw new Error(`need at least 7 kept runs per app, got ${keptRuns}`);
+  // An even count lets each app go first equally often.
+  if (!Number.isInteger(keptRuns) || keptRuns < 7 || keptRuns % 2 !== 0) {
+    throw new Error(`need an even number of at least 7 (so 8 or more) kept runs per app, got ${keptRuns}`);
   }
   const rounds = [];
   for (let round = 0; round < warmupRounds + keptRuns; round += 1) {
@@ -53,17 +54,18 @@ export function changedFraction(previous, current, threshold = 12) {
  * and `times[i]` its capture time in seconds. Returns when the screen first
  * differs from the frame at `triggerTime` (the first visible change) and when
  * it then holds still for `stillSeconds` (settled). Both are measured from
- * `triggerTime`, in milliseconds, and are null when the recording never gets
- * there. Millisecond precision is bounded by the frame interval.
+ * `triggerTime`, in milliseconds, and are null when the screen does not get
+ * there before `until` (the step's window: the next trigger, else a later
+ * step's change would be read as this one's). Millisecond precision is bounded by the frame interval.
  */
-export function visualEvents(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5 } = {}) {
+export function visualEvents(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity } = {}) {
   if (frames.length !== times.length) throw new Error("frames and times differ in length");
   const start = times.findIndex((time) => time >= triggerTime);
   if (start < 0) return { firstChangeMs: null, settledMs: null };
   const reference = frames[Math.max(0, start - 1)];
   let firstChange = null;
   let lastMove = null;
-  for (let i = start; i < frames.length; i += 1) {
+  for (let i = start; i < frames.length && times[i] < until; i += 1) {
     if (firstChange === null) {
       if (changedFraction(reference, frames[i]) >= change) {
         firstChange = times[i];
@@ -79,12 +81,17 @@ export function visualEvents(frames, times, triggerTime, { change = 0.02, stillS
   return { firstChangeMs: firstChange === null ? null : (firstChange - triggerTime) * 1000, settledMs: null };
 }
 
-/** Resident set of every process whose owner is the lab user, from `ps -o pid=,rss=` rows (kilobytes), in MB. */
-export function totalRssMb(psRows) {
+/** Pids in `ps -o pid=` output. A snapshot taken just before launch names what was already running (the desktop session, the driver, the recorder), so only what the app started counts. */
+export function pidSet(psRows) {
+  return new Set(psRows.split("\n").map((line) => line.trim().split(/\s+/)[0]).filter((pid) => /^\d+$/.test(pid)));
+}
+
+/** Resident set of the processes in `ps -o pid=,rss=` rows (kilobytes) that are not in `excludePids`, in MiB. */
+export function totalRssMb(psRows, excludePids = new Set()) {
   let kb = 0;
   for (const line of psRows.split("\n")) {
     const match = line.trim().match(/^(\d+)\s+(\d+)$/);
-    if (match) kb += Number(match[2]);
+    if (match && !excludePids.has(match[1])) kb += Number(match[2]);
   }
   return kb / 1024;
 }
@@ -99,12 +106,12 @@ export function psTimeSeconds(text) {
 }
 
 /** CPU percent of one core over `elapsedSeconds`, from before/after `pid time` rows; processes that exit or appear in between are ignored. */
-export function cpuPercent(beforeRows, afterRows, elapsedSeconds) {
+export function cpuPercent(beforeRows, afterRows, elapsedSeconds, excludePids = new Set()) {
   const read = (rows) => {
     const map = new Map();
     for (const line of rows.split("\n")) {
       const match = line.trim().match(/^(\d+)\s+(\S+)$/);
-      if (match) map.set(match[1], psTimeSeconds(match[2]));
+      if (match && !excludePids.has(match[1])) map.set(match[1], psTimeSeconds(match[2]));
     }
     return map;
   };

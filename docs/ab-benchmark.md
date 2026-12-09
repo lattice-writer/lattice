@@ -17,51 +17,64 @@ Use this script for numbers that cross two releases.
 | Open a project to the editor's first frame | The same recording, from the command that opens the fixture project. |
 | Open Markdown, source and Visual | The same recording, with `large.md` opened and then switched to Visual. |
 | Open a large PDF | The same recording, with `big.pdf`. |
-| Compile to PDF | From the build keystroke to the new modification time of `main.pdf`. |
-| Memory | Resident memory of every process the lab user owns (WebContent, the Node sidecar, texlab, latexmk), after the last step. |
-| Idle CPU | Cumulative CPU time of those processes over 60 s of doing nothing. |
-| Installed size, DMG, update archive | `sizes`: the published release assets, unpacked. Installed size is on disk, in MiB; the other two are decimal MB. |
+| Compile to PDF | Open `main.tex`, type a space, press `⌘S`, and time to the last write of `main.pdf` (no change for 2 s). |
+| Memory, working and idle | Resident memory of the processes the app started (WebContent, the Node sidecar, texlab, latexmk), after the last step and again after the 60 s idle window. A process snapshot taken just before launch excludes the desktop session, the driver and the recorder. |
+| Idle CPU | CPU time of those processes over 60 s of doing nothing, with the recorder already stopped. |
+| Installed size, DMG, update archive | `sizes`: the release assets (or a local folder of `gpui-bundle` output), unpacked. Installed size is on disk, in MiB; the other two are decimal MB. |
 
-Frame times come from `ffmpeg` timestamps taken from the wall clock, so the trigger time and the frames share one clock.
+Frame times are absolute capture times from ffmpeg's `showinfo` log, taken with `-copyts` from the wall clock, so they share a clock with each step's trigger.
+The recording itself is raw grey frames, because Matroska and MP4 cannot hold timestamps that large.
+`run` fails when the first frame is not near the wall clock or when the recorder exits early; its ffmpeg log sits beside the recording.
+Each step's events are read only inside that step's window.
 Millisecond precision is bounded by the frame interval, 16.7 ms at 60 fps.
 "First change" means the screen changed, not that the editor is ready, so the settled time is the better stand-in for "ready".
 
+Each session first deletes the app's state under both `app.leo1oel.researchwriter` (the shared bundle identifier) and `app.leo1oel.lattice` (where the native app keeps its settings, runtime copy and caches), and fails if any of it is still there.
+
 ## Setting up a run
 
-1. Use a Mac on power, in a separate macOS user (`latticetest` by default) that has screen-recording permission and passwordless `sudo purge`.
-   The script refuses to run as anyone else, because it resets the app's data before every run.
-2. Put two copies of the apps in that user's account: `Lattice A.app` (v0.16.19) and `Lattice B.app` (the native build).
-   Both carry one bundle identifier, which the script checks, so run one at a time.
-3. Turn updates off by going offline.
+One-time setup, which needs an administrator:
+
+1. Create a standard macOS account of its own (`latticeab` by default; not `latticetest`, which perf-lab keeps logged out).
+   Log it in at the console, because the run records that desktop.
+2. Add a sudoers line letting that account run `/usr/sbin/purge` without a password.
+3. In System Settings, Privacy & Security, grant the account Screen Recording (for ffmpeg) and Accessibility (for the `System Events` keystrokes).
+4. Copy the two apps to that account as `Lattice A.app` (v0.16.19) and `Lattice B.app` (the native build), then clear their quarantine flag: `xattr -dr com.apple.quarantine "Lattice A.app" "Lattice B.app"`.
+   Both carry one bundle identifier, which the script checks, so only one runs at a time.
+5. Go offline.
    Otherwise v0.16.19 updates itself into the native app.
    The script refuses to start while github.com is reachable unless you pass `--updates-disabled` and have blocked the update feed another way.
-4. Prepare the fixture folder with the tutorial project (compile it once so `main.pdf` exists), then add the generated files:
-   `node scripts/gen-perf-fixture.mjs <dir>` writes `large.md`, `code.md` and the TeX files, and you copy a large PDF of your own to `big.pdf`.
-5. Keep recordings and downloads on the external volume, for example `--out /Volumes/LatticeBuild/ab-bench/run1`.
+
+Then, as that account:
+
+1. Take the in-app lock so no other session runs: `scripts/inapp-lock --thread ab-bench hold 7200`, and `release` afterwards.
+2. Make the fixture in an empty folder: `node scripts/ab-bench.mjs fixture --dir ~/ab-fixture`.
+   It copies the tutorial project (`src-tauri/templates/tutorial`, with its `neurips.sty`), adds `large.md` from `scripts/gen-perf-fixture.mjs` and that generator's 200-page `reference.pdf` as `big.pdf`, and compiles `main.pdf`.
+   Every lab therefore measures the same files.
+3. Run twice, with recordings and results on an external volume:
 
 ```bash
-node scripts/ab-bench.mjs sizes --out sizes.json
 node scripts/ab-bench.mjs run --a-app "$HOME/Lattice A.app" --b-app "$HOME/Lattice B.app" \
-  --fixture ~/fixture --out /Volumes/LatticeBuild/ab-bench/run1 --updates-disabled
+  --fixture ~/ab-fixture --out /Volumes/LatticeBuild/ab-bench/run1 --updates-disabled
 node scripts/ab-bench.mjs run ... --out /Volumes/LatticeBuild/ab-bench/run2
 node scripts/ab-bench.mjs compare run1/results.json run2/results.json
 node scripts/ab-bench.mjs table run1/results.json sizes.json
 ```
 
-The run does one warm-up round and then at least 7 kept rounds, alternating which app goes first, and prints the median and the range.
-`compare` exits non-zero when any two medians of the two runs differ by more than 10%.
+The run does one warm-up round and then 8 kept rounds (an even number of at least 7, so each app goes first equally often), and prints the median and the range.
+The results record both apps' version and build.
+`compare` exits non-zero when two medians differ by more than 10%, when a metric was measured in only one run, or when nothing was compared.
 
 ## Scenario file
 
 The default steps open files with `open -a`, and build with `⌘S`.
 Two things differ between the apps and need checking on the first live run: whether `open -a <app> <folder>` opens a project in the classic app, and the shortcut that switches a Markdown file to Visual.
 The Visual step has no default and is reported as not measured until `--scenario` supplies it.
-A scenario file is a JSON array shaped like `DEFAULT_STEPS` in the script: an `id`, a `kind`, a `trigger` command with `{app}`, `{project}` and `{fixture}` filled in, and `waitSeconds`.
+A scenario file is a JSON array shaped like `DEFAULT_STEPS` in the script: an `id`, a `kind`, a `trigger` command with `{app}`, `{project}` and `{fixture}` filled in, and `waitSeconds`; a file step also has `watch`, `prepare` and `quietSeconds`.
 
-## First numbers
+## Sizes
 
-Sizes were measured by `sizes` on this commit against the published assets.
-The newest published native release, v0.20.13, stands in for the current main build.
+Measured on 2026-12-09 with `node scripts/ab-bench.mjs sizes --a v0.16.19 --b v0.20.13`, from the published release assets.
 
 | | v0.16.19 | v0.20.13 native |
 | --- | --- | --- |
@@ -69,6 +82,6 @@ The newest published native release, v0.20.13, stands in for the current main bu
 | DMG (MB) | 114.1 | 200.2 |
 | Update archive (MB) | 116.3 | 176.9 |
 
-The timed metrics have not been measured yet.
-The Mac this was written on has no isolated macOS user and no passwordless `sudo`, and the script refuses to launch an app there.
-The first timed table comes from running the commands above on the lab Mac.
+The timed metrics are not in this table yet.
+They need the lab setup above, and are added when the first two runs agree within 10%.
+A build that is not released is measured with `--b-local DIR`, `DIR` being `gpui-bundle` output with its `Lattice-native_*` files.
