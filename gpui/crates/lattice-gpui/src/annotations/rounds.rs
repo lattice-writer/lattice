@@ -220,8 +220,12 @@ impl AnnotationRounds {
                         round.outcomes.insert(id.clone(), revision.state.clone());
                     }
                     change(comment);
-                    comment.revision = Some(revision);
-                    comment.updated_at = model::now();
+                    let at = model::now();
+                    comment.revision = Some(AnnotationRevision {
+                        at: Some(at.clone()),
+                        ..revision
+                    });
+                    comment.updated_at = at;
                     true
                 },
                 cx,
@@ -483,6 +487,7 @@ impl AnnotationRounds {
             answer: None,
             error: Some(error),
             agent: None,
+            at: None,
         };
         self.record(root, id, revision, |_| {}, cx);
     }
@@ -634,6 +639,7 @@ impl AnnotationRounds {
                             answer: None,
                             error: None,
                             agent: None,
+                            at: None,
                         },
                         Some(Answer::Question(question)) => AnnotationRevision {
                             round,
@@ -645,6 +651,7 @@ impl AnnotationRounds {
                             answer: None,
                             error: None,
                             agent: None,
+                            at: None,
                         },
                         None => {
                             let error =

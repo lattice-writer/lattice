@@ -3,8 +3,10 @@
 //! 1. A call that names project P reads and changes only P's window and P's
 //!    files, whatever else is open (LATT-27: "MCP must handle several open
 //!    projects").
-//! 2. No tool writes outside the project, to any `.bib`, or to `.research`
-//!    (the cite-only bibliography rule and the project's write scope).
+//! 2. No tool writes a project file outside the project, to any `.bib`, or
+//!    under `.research`; the discussion tools change only the annotation
+//!    list, through the app's store (the cite-only bibliography rule and the
+//!    project's write scope).
 
 use std::path::PathBuf;
 
@@ -314,8 +316,9 @@ fn an_accepted_write_never_leaves_the_project_or_touches_a_bibliography_or_resea
     );
 }
 
-// LATT-27 piece 2: a note's file is only read, and never one under
-// `.research`, whatever the spelling of the path.
+// LATT-27 piece 2 and rule 2: a comment writes no file, and the file it
+// names is inside the project and never under `.research`, whatever the
+// spelling of the path.
 #[test]
 fn an_accepted_comment_is_on_a_file_inside_the_project_and_outside_research() {
     let folders = folders();

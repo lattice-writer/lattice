@@ -274,6 +274,11 @@ pub(crate) fn now() -> String {
     Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
+/// Whether an author id is an outside agent's (see `mcp::discussion::agent_id`).
+pub(crate) fn is_agent_author(id: &str) -> bool {
+    id.starts_with("mcp:")
+}
+
 /// A new note on bytes `start..end` of `text` in `path`
 /// (`createEditorComment`); `None` for an empty or blank passage.
 pub fn new_note(
@@ -487,6 +492,7 @@ mod tests {
             answer: None,
             error: None,
             agent: None,
+            at: None,
         });
         assert_eq!(Status::of(&comment), Status::Accepted);
     }

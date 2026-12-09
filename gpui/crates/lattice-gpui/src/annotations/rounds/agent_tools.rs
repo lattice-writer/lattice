@@ -63,6 +63,7 @@ impl AnnotationRounds {
                     answer: None,
                     error: None,
                     agent: agent.map(str::to_string),
+                    at: None,
                 }
             }
             ToolAnswer::Question(question) => AnnotationRevision {
@@ -75,6 +76,7 @@ impl AnnotationRounds {
                 answer: None,
                 error: None,
                 agent: agent.map(str::to_string),
+                at: None,
             },
         };
         let asked = revision.state == "asked";

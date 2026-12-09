@@ -15,7 +15,7 @@
 //! takes, where a note's passage is in its file, whose annotations an agent
 //! follows, and what counts as activity on them.
 
-use std::{collections::HashSet, ops::Range};
+use std::ops::Range;
 
 use lattice_core::project::EditorComment;
 use serde_json::{Value, json};
@@ -260,22 +260,25 @@ pub(super) fn wait_for_activity(world: &World, arguments: &Value) -> Result<Answ
             .ok_or("wait_for_activity's `timeoutSeconds` must be a whole number.")?
             .min(MAX_WAIT_SECONDS),
     };
+    let since = match arguments.get("since") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(since)) if !since.trim().is_empty() => Some(since.trim().to_string()),
+        Some(_) => {
+            return Err(
+                "wait_for_activity's `since` is the value an earlier answer returned.".into(),
+            );
+        }
+    };
     let target = world.resolve(project_arg(arguments))?;
     Ok(Answer::Effect(Effect {
         site: target.site(),
-        action: Action::WaitForActivity { seconds },
+        action: Action::WaitForActivity { seconds, since },
     }))
 }
 
 /// Why an agent may not propose on `comment`: it names a bibliography, which
-/// only cite and upgrade_bibliography change, or the note is settled.
+/// only cite and upgrade_bibliography change.
 pub fn check_proposal(comment: &EditorComment) -> Result<(), String> {
-    if comment.resolved {
-        return Err("The annotation is already resolved.".into());
-    }
-    if comment.citation.is_some() {
-        return Err("That is a citation reason, not an annotation.".into());
-    }
     if extension_is_bib(&comment.path) {
         return Err(
             "A bibliography is changed with cite and upgrade_bibliography, so a proposal on one is refused."
@@ -283,6 +286,29 @@ pub fn check_proposal(comment: &EditorComment) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// Why the agent called `name` may not ask or propose on `comment` now: a
+/// proposal or question another party made still waits for the writer, and
+/// recording over it would lose what the writer has not decided.
+pub fn check_free(comment: &EditorComment, name: &str) -> Result<(), String> {
+    match comment.revision.as_ref() {
+        Some(revision)
+            if matches!(revision.state.as_str(), "proposed" | "asked")
+                && revision.agent.as_deref() != Some(name) =>
+        {
+            let who = revision.agent.as_deref().unwrap_or("The in-app Agent");
+            Err(format!(
+                "{who} already has a {} waiting on this annotation, so it is left for the writer to settle first.",
+                if revision.state == "proposed" {
+                    "proposal"
+                } else {
+                    "question"
+                }
+            ))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn extension_is_bib(path: &str) -> bool {
@@ -294,8 +320,9 @@ fn extension_is_bib(path: &str) -> bool {
 /// One thing the writer did on an annotation the agent follows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Activity {
-    /// Stable for the thing it reports, so it is told once.
-    pub key: String,
+    /// When it happened (RFC 3339, UTC, milliseconds, so text order is time
+    /// order): what `wait_for_activity` returns later than the agent's `since`.
+    pub at: String,
     pub value: Value,
 }
 
@@ -335,7 +362,7 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
             value["body"] = json!(reply.body);
             value["createdAt"] = json!(reply.created_at);
             out.push(Activity {
-                key: format!("reply:{}", reply.id),
+                at: reply.created_at.clone(),
                 value,
             });
         }
@@ -346,7 +373,10 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
         else {
             continue;
         };
-        let key = |kind: &str| format!("{kind}:{}:{}", comment.id, revision.round);
+        let at = revision
+            .at
+            .clone()
+            .unwrap_or_else(|| comment.updated_at.clone());
         if revision.state == "asked"
             && let Some(answer) = revision
                 .answer
@@ -357,7 +387,7 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
             value["question"] = json!(revision.question);
             value["answer"] = json!(answer);
             out.push(Activity {
-                key: key("answer"),
+                at: at.clone(),
                 value,
             });
         }
@@ -365,7 +395,7 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
             let mut value = about(&revision.state);
             value["text"] = json!(revision.text);
             out.push(Activity {
-                key: key(&revision.state),
+                at: at.clone(),
                 value,
             });
         }
@@ -373,12 +403,13 @@ pub fn activity(comments: &[EditorComment], name: &str) -> Vec<Activity> {
     out
 }
 
-/// What of `all` the agent has not been told of, and `seen` with it added.
-pub fn unseen(all: Vec<Activity>, seen: &mut HashSet<String>) -> Vec<Value> {
-    all.into_iter()
-        .filter(|item| seen.insert(item.key.clone()))
-        .map(|item| item.value)
-        .collect()
+/// What of `all` happened after `since` (all of it without one), oldest
+/// first, and the time of the latest: what the agent passes back as `since`.
+pub fn after(mut all: Vec<Activity>, since: Option<&str>) -> (Vec<Value>, Option<String>) {
+    all.retain(|item| since.is_none_or(|since| item.at.as_str() > since));
+    all.sort_by(|left, right| left.at.cmp(&right.at));
+    let latest = all.last().map(|item| item.at.clone());
+    (all.into_iter().map(|item| item.value).collect(), latest)
 }
 
 #[cfg(test)]
@@ -420,6 +451,7 @@ mod tests {
             answer: answer.map(str::to_string),
             error: None,
             agent: agent.map(str::to_string),
+            at: None,
         });
     }
 
@@ -464,28 +496,82 @@ mod tests {
         let all = [mine, asked, proposed, theirs, other];
 
         let events = activity(&all, "claude-code");
-        let keys: Vec<&str> = events.iter().map(|event| event.key.as_str()).collect();
-        assert_eq!(keys, ["reply:r1", "answer:q:3", "accepted:p:3"]);
+        let kinds: Vec<(&str, &str)> = events
+            .iter()
+            .map(|event| {
+                (
+                    event.value["type"].as_str().unwrap(),
+                    event.value["annotation"].as_str().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(kinds, [("reply", "m"), ("answer", "q"), ("accepted", "p")]);
         assert_eq!(events[1].value["answer"], "The first.");
 
-        // Each is told once, whatever the connection.
-        let mut seen = HashSet::new();
-        assert_eq!(unseen(events.clone(), &mut seen).len(), 3);
-        assert!(unseen(events, &mut seen).is_empty());
         // A proposal still waiting, and a question unanswered, are not activity.
         let mut waiting = note("w", &me, "main.tex");
         revised(&mut waiting, "proposed", Some("claude-code"), None);
         assert!(activity(&[waiting], "claude-code").is_empty());
     }
 
+    // A second question on one note, in the same round, is new activity
+    // again: the cursor is a time, not the round the question belongs to.
+    #[test]
+    fn a_later_event_is_returned_after_the_since_of_an_earlier_one() {
+        let mut asked = note("q", "writer", "main.tex");
+        revised(&mut asked, "asked", Some("claude-code"), Some("First."));
+        asked.revision.as_mut().unwrap().at = Some("2026-12-09T10:00:00.000Z".into());
+        let (first, since) = after(activity(&[asked.clone()], "claude-code"), None);
+        assert_eq!(first.len(), 1);
+        assert_eq!(since.as_deref(), Some("2026-12-09T10:00:00.000Z"));
+        // Nothing more after that mark.
+        assert!(
+            after(activity(&[asked.clone()], "claude-code"), since.as_deref())
+                .0
+                .is_empty()
+        );
+        // The agent asks again in the same round, and the writer answers.
+        let revision = asked.revision.as_mut().unwrap();
+        revision.question = Some("Again?".into());
+        revision.answer = Some("Second.".into());
+        revision.at = Some("2026-12-09T10:05:00.000Z".into());
+        let (second, since) = after(activity(&[asked], "claude-code"), since.as_deref());
+        assert_eq!(second.len(), 1);
+        assert_eq!(second[0]["answer"], "Second.");
+        assert_eq!(since.as_deref(), Some("2026-12-09T10:05:00.000Z"));
+    }
+
+    // Two sessions of one client name each keep their own `since`, so one
+    // taking events does not hide them from the other.
+    #[test]
+    fn a_since_belongs_to_the_caller_not_to_the_client_name() {
+        let mut mine = note("m", &agent_id("claude-code"), "main.tex");
+        reply_by(&mut mine, "r1", "writer");
+        let all = activity(&[mine], "claude-code");
+        let (one, _) = after(all.clone(), None);
+        let (other, _) = after(all, None);
+        assert_eq!((one.len(), other.len()), (1, 1));
+    }
+
+    // Another party's waiting proposal or question is not recorded over.
+    #[test]
+    fn a_waiting_proposal_or_question_is_not_replaced_by_another_party() {
+        let mut waiting = note("w", "writer", "main.tex");
+        assert!(check_free(&waiting, "claude-code").is_ok());
+        revised(&mut waiting, "proposed", Some("codex"), None);
+        assert!(check_free(&waiting, "claude-code").is_err());
+        assert!(check_free(&waiting, "codex").is_ok());
+        revised(&mut waiting, "asked", None, None);
+        assert!(check_free(&waiting, "claude-code").is_err());
+        revised(&mut waiting, "rejected", Some("codex"), None);
+        assert!(check_free(&waiting, "claude-code").is_ok());
+    }
+
     // The cite-only rule: a proposal is never made on a bibliography.
     #[test]
-    fn a_proposal_is_refused_on_a_bibliography_and_on_a_settled_note() {
+    fn a_proposal_is_refused_on_a_bibliography() {
         assert!(check_proposal(&note("a", "w", "main.tex")).is_ok());
         assert!(check_proposal(&note("a", "w", "refs/Library.BIB")).is_err());
-        let mut done = note("a", "w", "main.tex");
-        done.resolved = true;
-        assert!(check_proposal(&done).is_err());
     }
 
     #[test]

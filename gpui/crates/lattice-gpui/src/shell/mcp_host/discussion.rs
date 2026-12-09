@@ -88,7 +88,9 @@ pub(super) async fn run(
             )
             .await
         }
-        Action::WaitForActivity { seconds } => wait(cx, &root, &agent, seconds).await,
+        Action::WaitForActivity { seconds, since } => {
+            wait(cx, &root, &agent, seconds, since.as_deref()).await
+        }
         _ => Err("That is not a discussion tool.".to_string()),
     }
 }
@@ -233,23 +235,32 @@ async fn record(
     Ok(json!({ "id": recorded.0, "number": recorded.1, "state": state }))
 }
 
-async fn wait(cx: &mut AsyncApp, root: &Path, agent: &str, seconds: u64) -> Result<Value, String> {
+async fn wait(
+    cx: &mut AsyncApp,
+    root: &Path,
+    agent: &str,
+    seconds: u64,
+    since: Option<&str>,
+) -> Result<Value, String> {
     let handle = loaded(cx, root).await?;
     let until = Instant::now() + Duration::from_secs(seconds);
     loop {
-        let events = cx.update(|cx| {
+        let (events, latest) = cx.update(|cx| {
             let all = handle
                 .read(cx)
                 .notes(root)
                 .map(|notes| discussion::activity(&notes.annotations, agent))
                 .unwrap_or_default();
-            super::runtime::take_unseen(agent, root, all, cx)
+            discussion::after(all, since)
         });
+        // `since` is what the agent passes back: the latest event it has,
+        // or the one it came with when nothing is new.
+        let since = latest.or_else(|| since.map(str::to_string));
         if !events.is_empty() {
-            return Ok(json!({ "events": events, "timedOut": false }));
+            return Ok(json!({ "events": events, "since": since, "timedOut": false }));
         }
         if Instant::now() >= until {
-            return Ok(json!({ "events": [], "timedOut": true }));
+            return Ok(json!({ "events": [], "since": since, "timedOut": true }));
         }
         cx.background_executor().timer(POLL).await;
     }
@@ -285,8 +296,12 @@ impl Shell {
                 .and_then(|store| store.read(cx).get(&shown, &id).cloned())
                 .filter(model::is_note)
                 .ok_or_else(|| format!("This project has no annotation {id}."))?;
-            discussion::check_proposal(&comment)?;
+            if rounds.is_running(&id) {
+                return Err("The in-app Agent is revising this annotation now, so it is left to finish first.".to_string());
+            }
+            discussion::check_free(&comment, &agent)?;
             if matches!(answer, ToolAnswer::Proposal { .. }) {
+                discussion::check_proposal(&comment)?;
                 // The proposal replaces the quoted passage, so the passage
                 // must still be where the note says.
                 let text = rounds

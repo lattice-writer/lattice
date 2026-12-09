@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 
 use super::Steps;
 use crate::{
-    annotations::store,
+    annotations::{AnnotationRequest, store},
     mcp::discussion::agent_id,
     scenario::Run,
     shell::mcp_host,
@@ -120,26 +120,39 @@ impl Run {
             })
         };
         self.pause(cx, Duration::from_millis(600)).await;
-        let author = cx.update(|cx| store::author(root, cx));
-        cx.update(|cx| {
-            store::store(cx).update(cx, |store, cx| {
-                store.reply(root, &id, "Yes, it sets up the next one.", &author, cx)
+        // The writer replies the way the card's Reply… does: its box opens
+        // in the panel, and the text typed there is sent.
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.on_annotation_request(&AnnotationRequest::Reply(id.clone()), window, cx)
             })
-        });
+        })?;
+        let replied = self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| {
+                panel.scripted_reply("Yes, it sets up the next one.", window, cx)
+            })
+        })?;
         let (wait_refused, heard) = waiting.await.unwrap_or((true, Value::Null));
         let first = &heard["events"][0];
+        let mut since = heard["since"].clone();
         let (_, again) = self
-            .mcp_tool(cx, &agent, "wait_for_activity", json!({ "timeoutSeconds": 1 }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "wait_for_activity",
+                json!({ "timeoutSeconds": 1, "since": since }),
+            )
             .await;
         steps.check(
-            "the writer's reply on the agent's note comes back through wait_for_activity once, and a wait with nothing new times out empty",
-            !wait_refused
+            "the writer's reply typed in the agent's note card comes back through wait_for_activity once after the since it returned, and a wait with nothing new times out empty",
+            replied
+                && !wait_refused
                 && first["type"] == "reply"
                 && first["annotation"] == id
                 && first["body"] == "Yes, it sets up the next one."
                 && again["events"].as_array().is_some_and(Vec::is_empty)
                 && again["timedOut"] == true,
-            json!({ "heard": heard, "again": again }),
+            json!({ "replied": replied, "heard": heard, "again": again }),
         );
 
         // A question: the writer answers from the panel; the in-app agent
@@ -161,8 +174,14 @@ impl Run {
         self.pause(cx, Duration::from_millis(500)).await;
         let in_app = cx.update(|cx| rounds.read(cx).is_running(&id));
         let (_, answer) = self
-            .mcp_tool(cx, &agent, "wait_for_activity", json!({ "timeoutSeconds": 10 }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "wait_for_activity",
+                json!({ "timeoutSeconds": 10, "since": since }),
+            )
             .await;
+        since = answer["since"].clone();
         let kept = cx.update(|cx| {
             store::try_store(cx)
                 .and_then(|store| store.read(cx).get(root, &id).cloned())
@@ -175,6 +194,44 @@ impl Run {
                 && answer["events"][0]["type"] == "answer"
                 && answer["events"][0]["answer"] == "Keep it, but shorter.",
             json!({ "asked": asked, "state": state, "field": field, "sent": sent, "in_app": in_app, "kept": kept, "answer": answer }),
+        );
+
+        // Try again on an outside proposal turns it down to the agent, with
+        // the guidance as the writer's reply, and leaves the in-app agent out.
+        let (refused, _) = self
+            .mcp_tool(cx, &agent, "propose", json!({ "id": id, "text": "Cut." }))
+            .await;
+        let waiting = self.wait_state(cx, root, &id, "proposed").await;
+        self.with_window(cx, |_, _, cx| {
+            rounds.update(cx, |rounds, cx| {
+                rounds.retry(&id, "Keep the original wording.", cx)
+            })
+        })?;
+        let turned_down = self.wait_state(cx, root, &id, "rejected").await;
+        let in_app = cx.update(|cx| rounds.read(cx).is_running(&id));
+        let (_, told) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "wait_for_activity",
+                json!({ "timeoutSeconds": 10, "since": since }),
+            )
+            .await;
+        since = told["since"].clone();
+        let types: Vec<&str> = told["events"]
+            .as_array()
+            .map(|events| events.iter().filter_map(|event| event["type"].as_str()).collect())
+            .unwrap_or_default();
+        steps.check(
+            "Try again on an outside agent's proposal turns it down to that agent with the guidance as a reply, and the in-app agent is not started",
+            !refused && waiting && turned_down && !in_app
+                && types.contains(&"rejected")
+                && told["events"].as_array().is_some_and(|events| {
+                    events.iter().any(|event| {
+                        event["type"] == "reply" && event["body"] == "Keep the original wording."
+                    })
+                }),
+            json!({ "waiting": waiting, "turned_down": turned_down, "in_app": in_app, "told": told }),
         );
 
         // A proposal: nothing is written until the writer accepts.
@@ -216,7 +273,12 @@ impl Run {
             })
             .await;
         let (_, told) = self
-            .mcp_tool(cx, &agent, "wait_for_activity", json!({ "timeoutSeconds": 10 }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "wait_for_activity",
+                json!({ "timeoutSeconds": 10, "since": since }),
+            )
             .await;
         steps.check(
             "an outside agent's proposal waits for the writer; accepting it writes the passage, adds a round to History and comes back through wait_for_activity",

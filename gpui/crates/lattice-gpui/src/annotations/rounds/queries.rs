@@ -22,9 +22,9 @@ pub fn revisable(comment: &EditorComment, running: &dyn Fn(&str) -> bool) -> boo
         return false;
     }
     match comment.revision.as_ref() {
-        // An outside agent's question or proposal is that agent's to follow
-        // up, not the in-app agent's.
-        Some(revision) if revision.agent.is_some() => false,
+        // An outside agent's question is answered to that agent, not to the
+        // in-app one. Its proposal, once decided, is like any other.
+        Some(revision) if revision.agent.is_some() && revision.state == "asked" => false,
         Some(revision) if revision.state == "proposed" => false,
         // A question waits for its answer.
         Some(revision) if revision.state == "asked" => revision

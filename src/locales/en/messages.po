@@ -1476,8 +1476,8 @@ msgid "A citation key cannot be empty or contain spaces, commas, braces, quotes 
 msgstr "A citation key cannot be empty or contain spaces, commas, braces, quotes or %."
 
 #: src/settings/mcp-host-section.tsx
-msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
-msgstr "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
+msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
+msgstr "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
 
 #: src/history/review-mode-extension.ts
 msgid "A co-author edited text you changed. Both versions are kept."
@@ -11432,8 +11432,8 @@ msgid "Off while Reduce transparency is on in System Settings"
 msgstr "Off while Reduce transparency is on in System Settings"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them."
-msgstr "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them."
+msgid "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them and add notes, replies, questions and proposals to their annotations under its own name."
+msgstr "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them and add notes, replies, questions and proposals to their annotations under its own name."
 
 #: src/papers/audit-messages.ts
 msgid "Official verification incomplete"

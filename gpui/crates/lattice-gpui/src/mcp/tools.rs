@@ -12,10 +12,12 @@
 //! A call reads a [`World`] — what Lattice's windows showed when the request
 //! arrived, gathered on the main thread — and answers with a value or with an
 //! [`Effect`] the app performs (a write, a reveal in a window, a bibliography
-//! request, an annotations read). Nothing here touches a window, so every
+//! request, an annotations read, a note, reply, question or proposal in the
+//! annotation list, a wait for the writer's answers). Nothing here touches a window, so every
 //! rule this registry enforces is testable without one: the project a call is
 //! for, the path scoping that keeps a tool inside that project, and the
-//! refusal to write a bibliography or the `.research` folder.
+//! refusal to write a bibliography or under the `.research` folder. The
+//! discussion tools change only the annotation list, through the app's store.
 //!
 //! Every tool takes an optional `project`, the folder or the name of an open
 //! project. Without it a call is for the project in front in the window used
@@ -80,7 +82,7 @@ pub enum Action {
     },
     /// Hold the call until the writer has done something on the annotations
     /// the calling agent follows, or `seconds` have passed.
-    WaitForActivity { seconds: u64 },
+    WaitForActivity { seconds: u64, since: Option<String> },
 }
 
 impl Action {
@@ -375,10 +377,14 @@ pub const TOOLS: &[Tool] = &[
             client follows (those it made, asked about, proposed on or \
             replied to): their replies, the answer to a question, and the \
             accept or reject of a proposal. Returns at once with what is \
-            new, else after the timeout with none; each is returned once.",
+            new, else after the timeout with none. Pass back the `since` an \
+            answer returned to get only what came after it.",
         schema: || {
             schema(
-                json!({ "timeoutSeconds": { "type": "integer", "minimum": 0, "maximum": 120, "description": "How long to wait for something new; 60 by default." } }),
+                json!({
+                    "timeoutSeconds": { "type": "integer", "minimum": 0, "maximum": 120, "description": "How long to wait for something new; 60 by default." },
+                    "since": { "type": "string", "description": "The `since` of the last answer: only later activity is returned. Without it, all of it is." }
+                }),
                 &[],
             )
         },

@@ -3,7 +3,7 @@
 //! the windows.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
@@ -18,7 +18,6 @@ use serde_json::{Value, json};
 
 use super::discussion as discussion_tools;
 use crate::mcp::{
-    discussion,
     server::{self, ClientId, Handler, Observer, Presence, SocketServer},
     session::{self, SessionFile},
 };
@@ -92,10 +91,6 @@ struct Service {
     inbox: Option<mpsc::UnboundedSender<Inbound>>,
     _consumer: Option<Task<()>>,
     clients: Vec<Client>,
-    /// What each agent, by the name it connected under, has been told of the
-    /// writer's activity in each project: a shell-only agent reconnects on
-    /// every call, so this outlives a connection.
-    told: HashMap<(String, PathBuf), HashSet<String>>,
 }
 
 impl Global for Service {}
@@ -130,7 +125,6 @@ pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) -> gpui::Su
             inbox: None,
             _consumer: None,
             clients: Vec::new(),
-            told: HashMap::new(),
         });
     }
     let service = service_mut(cx);
@@ -163,21 +157,6 @@ pub fn used(id: EntityId, cx: &mut App) {
         let entry = shells.remove(at);
         shells.push(entry);
     }
-}
-
-/// What of `all` the agent called `agent` has not been told about the
-/// project at `root`, remembered as told.
-pub(super) fn take_unseen(
-    agent: &str,
-    root: &Path,
-    all: Vec<discussion::Activity>,
-    cx: &mut App,
-) -> Vec<Value> {
-    let told = service_mut(cx)
-        .told
-        .entry((agent.to_string(), root.to_path_buf()))
-        .or_default();
-    discussion::unseen(all, told)
 }
 
 /// Whether Settings' toggle is on.

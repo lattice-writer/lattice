@@ -298,7 +298,7 @@ impl Shell {
     }
 
     /// What an editor asked about a note.
-    pub(super) fn on_annotation_request(
+    pub(crate) fn on_annotation_request(
         &mut self,
         request: &AnnotationRequest,
         window: &mut Window,
