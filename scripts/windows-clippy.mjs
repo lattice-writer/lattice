@@ -23,12 +23,15 @@
  * `$LATTICE_BUILD_ROOT/windows-target`, else `.tmp/windows-target` in this
  * checkout (about 4 GB; scripts/lib/build-root.mjs). It is never the macOS
  * build's target dir. Warm, the whole workspace takes about 2.5 minutes.
+ * Cargo runs with the system's temp folder as TMPDIR, never the build root's
+ * (scripts/lib/cargo-env.mjs).
  */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { outputPaths } from "./lib/build-root.mjs";
+import { cargoEnv } from "./lib/cargo-env.mjs";
 import { isMain } from "./lib/util.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -99,12 +102,12 @@ if (isMain(import.meta.url)) {
     {
       cwd: path.join(repo, "gpui"),
       stdio: "inherit",
-      env: {
+      env: cargoEnv({
         ...process.env,
         PATH: [shims, cargoPath()].join(path.delimiter),
         CARGO_TARGET_DIR: targetDir,
         CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "4",
-      },
+      }),
     },
   );
   process.exit(run.status ?? 1);

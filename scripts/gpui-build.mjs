@@ -25,10 +25,13 @@
  *      (scripts/lib/mirror-tree.mjs);
  *   2. fetches PDFium there (`gpui/script/fetch-pdfium`), which the binary
  *      finds next to the tree it was built in;
- *   3. runs `cargo <args>` in its gpui/, with CARGO_BUILD_JOBS=4 unless set;
- *      a `cargo test` fails as soon as one test runs past the per-test limit
- *      (300 s, `LATTICE_GPUI_TEST_TIMEOUT_SECONDS`; scripts/lib/test-timeout.mjs)
- *      rather than holding the lock while it loops;
+ *   3. runs `cargo <args>` in its gpui/, with CARGO_BUILD_JOBS=4 unless set
+ *      and the system's temp folder as TMPDIR, never a checkout's build root
+ *      (scripts/lib/cargo-env.mjs: the sccache server cargo may start keeps
+ *      it); a `cargo test` fails as soon as one test runs past the per-test
+ *      limit (300 s, `LATTICE_GPUI_TEST_TIMEOUT_SECONDS`;
+ *      scripts/lib/test-timeout.mjs) rather than holding the lock while it
+ *      loops;
  *   4. after a `cargo build` of the GPUI workspace, copies `lattice-gpui` (and
  *      the Typst helper `lattice-typst`, when it was built) back into this
  *      checkout.
@@ -75,6 +78,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, renameSync, writeFileSy
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cargoEnv } from "./lib/cargo-env.mjs";
 import { acquireGpuiLock, releaseGpuiLock } from "./lib/gpui-lock.mjs";
 import { mirrorTree } from "./lib/mirror-tree.mjs";
 import { testTimeoutSeconds, watchTestOutput } from "./lib/test-timeout.mjs";
@@ -214,7 +218,7 @@ async function main() {
     }
 
     // The shared tree's own target/, whatever this shell points Cargo at.
-    const env = { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "4" };
+    const env = cargoEnv({ ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "4" });
     delete env.CARGO_TARGET_DIR;
     delete env.CARGO_BUILD_TARGET_DIR;
     started = Date.now();
