@@ -158,6 +158,9 @@ pub enum StructuredEvent {
     SurfaceContext,
 }
 
+/// How long a hidden document page is kept before it is torn down.
+const HIBERNATE_AFTER: std::time::Duration = std::time::Duration::from_secs(300);
+
 pub struct StructuredDocument {
     kind: StructuredKind,
     island: Option<Entity<Island>>,
@@ -198,9 +201,7 @@ pub struct StructuredDocument {
     visual: markdown_host::Sent,
     /// A visual editor's type as last sent (`editor_type.rs`).
     editor_type: Value,
-    /// When the page was asked for, for the Markdown skeleton's clock, and
-    /// the width it was last drawn at.
-    opened: std::time::Instant,
+    /// The width the page skeleton was last drawn at.
     skeleton_width: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -243,7 +244,12 @@ impl StructuredDocument {
                     theme: IslandTheme::Document,
                     hibernates: true,
                 };
-                let island = cx.new(|cx| Island::new(config, window, cx));
+                let island = cx.new(|cx| {
+                    let mut island = Island::new(config, window, cx);
+                    // A page built again costs a process: keep a tab left a while ago.
+                    island.set_hibernate_after(HIBERNATE_AFTER);
+                    island
+                });
                 subscriptions.push(cx.subscribe_in(&island, window, Self::on_island));
                 subscriptions.push(cx.observe(&island, |_, _, cx| cx.notify()));
                 (Some(island), None)
@@ -282,7 +288,6 @@ impl StructuredDocument {
             visual_selection: None,
             visual: <_>::default(),
             editor_type: Value::Null,
-            opened: std::time::Instant::now(),
             skeleton_width: Default::default(),
             _subscriptions: subscriptions,
         }
@@ -421,8 +426,6 @@ impl StructuredDocument {
             }
             IslandEvent::Hibernated => {
                 self.drawn = false;
-                // Woken, it shows its skeleton on a fresh clock.
-                self.opened = std::time::Instant::now();
                 self.agent_page_gone();
                 // The page took its leases with it, without releasing them.
                 if let Some(deck) = &mut self.deck {
@@ -678,7 +681,7 @@ fn xlsx_request(payload: &Value) -> Result<(PathBuf, Vec<u8>), String> {
 }
 
 impl Render for StructuredDocument {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The interface language changed (settings redraw every window).
         if lattice_i18n::locale() != self.locale {
             self.locale = lattice_i18n::locale();
@@ -694,7 +697,10 @@ impl Render for StructuredDocument {
                     _ => None,
                 })
         });
-        let skeleton = self.kind == StructuredKind::Markdown && !self.drawn && failure.is_none();
+        let skeleton = self.kind != StructuredKind::Board
+            && !self.drawn
+            && self.island.is_some()
+            && failure.is_none();
         div()
             .id(("structured", self.kind as usize))
             .relative()
@@ -744,16 +750,15 @@ impl Render for StructuredDocument {
                         ),
                 )
             })
-            // Markdown's page is on its way ("Preparing preview…").
-            .when(skeleton, |this| {
-                this.child(skeleton::markdown_page(
-                    self.opened,
-                    self.skeleton_width.clone(),
-                    window,
-                    cx,
-                ))
-            })
             .when_some(self.island.clone(), |this, island| this.child(island))
+            // Over the island, whose same-coloured ground would cover it.
+            .when(skeleton, |this| {
+                this.child(match self.kind {
+                    StructuredKind::Sheet => skeleton::table(cx),
+                    StructuredKind::Deck => skeleton::slide(cx),
+                    _ => skeleton::markdown_page(self.skeleton_width.clone(), cx),
+                })
+            })
             .when_some(self.board(), |this, board| this.child(board.clone()))
     }
 }

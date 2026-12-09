@@ -91,7 +91,8 @@ function ToastRelay({ relay }: { relay?: (entry: AppLogEntry) => boolean }) {
  * Mount `render`'s tree in the page's root, inside the app's providers.
  * Lingui's provider renders nothing until a language is active, and the host
  * names the writer's only once the page is listening (`doc:open`), so the
- * tree starts in English and switches when the host's language arrives.
+ * tree starts in the language the host's init script names (English if it
+ * names none) and switches if `doc:open` says another.
  */
 export function mount(render: () => ReactNode, options: MountOptions = {}): void {
   installPointerFocus();
@@ -104,7 +105,10 @@ export function mount(render: () => ReactNode, options: MountOptions = {}): void
       {render()}
     </I18nProvider>,
   );
-  void activateLocale("en").then(draw);
+  // The host's init script names the app's language, so a Chinese page reads
+  // its catalog once, not English first and then Chinese after `doc:open`.
+  const first = (window as { __latticeLocale?: string }).__latticeLocale === "zh-CN" ? "zh-CN" : "en";
+  void activateLocale(first).then(draw);
   // A new language re-renders the tree under the provider.
   i18n.on("change", draw);
 }

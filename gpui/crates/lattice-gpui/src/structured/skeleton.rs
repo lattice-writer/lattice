@@ -3,14 +3,16 @@
 //! "Preparing preview…" drawn where the visual editor's column will be,
 //! a title and blocks of lines in the strong border's ink on the editor's
 //! ground, at the typeset size and its 1.7 line, until the page has drawn.
-//! It waits on the loading clock first, so a quick open shows nothing.
+//! It is up from the pane's first frame, at full strength: a pane that
+//! waits on a clock first is an empty one the moment a file opens.
+//! Sheets and decks have their own (`table`, `slide`), drawn the same way.
 
-use std::{cell::Cell, rc::Rc, time::Instant};
+use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, IntoElement, ParentElement as _, Pixels, Styled as _, Window, canvas, div, px,
+    AnyElement, App, IntoElement, ParentElement as _, Pixels, Styled as _, canvas, div, px,
 };
-use lattice_ui::{ActiveLattice as _, reveal::loading_opacity};
+use lattice_ui::ActiveLattice as _;
 
 /// A heading's width, or a paragraph's line widths (%), as `PAGE_BLOCKS`.
 const BLOCKS: &[&[f32]] = &[
@@ -35,14 +37,8 @@ const RAIL_FROM: f32 = 480.;
 const RAIL: f32 = 12. + 2. * 24.;
 
 /// The skeleton over a page `width` wide, as last measured.
-pub(super) fn markdown_page(
-    started: Instant,
-    width: Rc<Cell<Pixels>>,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
+pub(super) fn markdown_page(width: Rc<Cell<Pixels>>, cx: &mut App) -> AnyElement {
     let palette = cx.palette().clone();
-    let opacity = loading_opacity("markdown-preview-skeleton", started, window, cx);
     let ink = palette.line_strong;
     let pitch = SIZE * 1.7;
     let shown = f32::from(width.get());
@@ -58,7 +54,6 @@ pub(super) fn markdown_page(
         .pt(px(64.))
         .pl(px(start))
         .pr(px(end))
-        .opacity(opacity)
         // `.document-skeleton-column.loading-sheen`, on the editor's ground.
         .relative()
         .children(BLOCKS.iter().enumerate().map(|(ix, block)| {
@@ -119,5 +114,67 @@ pub(super) fn markdown_page(
             .size_full(),
         )
         .child(column)
+        .into_any_element()
+}
+
+/// A sheet on its way: a header row and rows of cells in the strong
+/// border's ink, on the editor's ground.
+pub(super) fn table(cx: &mut App) -> AnyElement {
+    let palette = cx.palette().clone();
+    let ink = palette.line_strong.opacity(0.5);
+    let row = |header: bool| {
+        div()
+            .h(px(28.))
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .px(px(12.))
+            .border_b_1()
+            .border_color(palette.line)
+            .children([22., 14., 18., 12., 16.].map(|share| {
+                div()
+                    .w(gpui::relative(share / 100.))
+                    .h(px(if header { 10. } else { 8. }))
+                    .rounded_full()
+                    .bg(ink)
+            }))
+    };
+    div()
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .bg(palette.editor)
+        .child(div().pt(px(8.)).children((0..24).map(|ix| row(ix == 0))))
+        .children(lattice_ui::loading::sheen(
+            "sheet-skeleton-sheen",
+            palette.editor,
+            cx,
+        ))
+        .into_any_element()
+}
+
+/// A deck on its way: a slide at 16:9 centred on the editor's ground.
+pub(super) fn slide(cx: &mut App) -> AnyElement {
+    let palette = cx.palette().clone();
+    div()
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .bg(palette.editor)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .w(gpui::relative(0.6))
+                .aspect_ratio(16. / 9.)
+                .rounded(px(6.))
+                .bg(palette.line_strong.opacity(0.35)),
+        )
+        .children(lattice_ui::loading::sheen(
+            "slides-skeleton-sheen",
+            palette.editor,
+            cx,
+        ))
         .into_any_element()
 }
