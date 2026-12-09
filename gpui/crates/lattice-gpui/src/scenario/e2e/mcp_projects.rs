@@ -269,6 +269,28 @@ impl Run {
                     && cell["sheet"].is_string(),
                 json!({ "selected": selected, "expected": expected }),
             );
+            let (refused, open) = self.mcp_tool(cx, &agent, "list_open", json!({})).await;
+            let documents = open["windows"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .flat_map(|window| window["projects"].as_array().into_iter().flatten())
+                .filter(|project| project["onScreen"] == true)
+                .flat_map(|project| project["documents"].as_array().into_iter().flatten())
+                .map(|document| {
+                    (
+                        document["path"].as_str().unwrap_or_default().to_string(),
+                        document["kind"].as_str().unwrap_or_default().to_string(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            steps.check(
+                "list_open lists the open documents of every kind with their kind, a sheet beside a LaTeX file",
+                !refused
+                    && documents.contains(&("e2e-mcp.lattice-sheet".to_string(), "sheet".to_string()))
+                    && documents.contains(&("main.tex".to_string(), "latex".to_string())),
+                json!({ "documents": documents }),
+            );
             self.close_panel(cx, &panel).await?;
         } else {
             steps.check("a sheet opens for the MCP check", false, json!({}));
@@ -433,6 +455,75 @@ impl Run {
             json!({ "revealed": revealed, "document": document }),
         );
 
+        // Writes land in the project a call names, and nowhere else. The
+        // second project is on screen in this window with main.tex open; the
+        // first is a background tab.
+        let rewritten = "\\documentclass{article}\n\\begin{document}\nWritten over MCP.\n\\end{document}\n";
+        let (refused_front, _) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "write_file",
+                json!({ "project": "mcp-second-project", "path": "main.tex", "content": rewritten }),
+            )
+            .await;
+        let (refused_back, _) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "write_file",
+                json!({ "project": first_key, "path": "chapters/over-mcp.tex", "content": "background" }),
+            )
+            .await;
+        let mut editor_text = Value::Null;
+        for _ in 0..24 {
+            self.pause(cx, Duration::from_millis(250)).await;
+            let (_, document) = self
+                .mcp_tool(cx, &agent, "read_document", json!({ "project": "mcp-second-project" }))
+                .await;
+            editor_text = document["text"].clone();
+            if editor_text == rewritten {
+                break;
+            }
+        }
+        let on_disk = |dir: &Path, name: &str| std::fs::read_to_string(dir.join(name)).ok();
+        steps.check(
+            "write_file puts the text in the named project's folder only, and the open editor takes it in",
+            !refused_front
+                && !refused_back
+                && on_disk(&second_root, "main.tex").as_deref() == Some(rewritten)
+                && editor_text == rewritten
+                && on_disk(&first, "chapters/over-mcp.tex").as_deref() == Some("background")
+                && !second_root.join("chapters/over-mcp.tex").exists()
+                && !third_root.join("chapters/over-mcp.tex").exists()
+                && on_disk(&third_root, "main.tex").is_some_and(|text| !text.contains("Written over MCP")),
+            json!({ "editor": editor_text }),
+        );
+        std::fs::remove_file(first.join("chapters/over-mcp.tex")).ok();
+        let bib_before = std::fs::read_to_string(first.join("references.bib")).ok();
+        let research_before = std::fs::read_to_string(first.join(".research/annotations.json")).ok();
+        let mut refusals = Vec::new();
+        for path in ["references.bib", ".research/annotations.json", ".RESEARCH/annotations.json", "../outside-mcp.tex"] {
+            let (refused, _) = self
+                .mcp_tool(
+                    cx,
+                    &agent,
+                    "write_file",
+                    json!({ "project": first_key, "path": path, "content": "overwritten" }),
+                )
+                .await;
+            refusals.push((path, refused));
+        }
+        self.pause(cx, Duration::from_millis(500)).await;
+        steps.check(
+            "write_file refuses a bibliography, .research in any case and a path outside the project, and changes nothing",
+            refusals.iter().all(|(_, refused)| *refused)
+                && std::fs::read_to_string(first.join("references.bib")).ok() == bib_before
+                && std::fs::read_to_string(first.join(".research/annotations.json")).ok() == research_before
+                && !first.parent().is_some_and(|parent| parent.join("outside-mcp.tex").exists()),
+            json!({ "refusals": refusals }),
+        );
+
         // Two clients, listed in the title bar, one cut off.
         let names: Vec<String> =
             cx.update(|cx| mcp_host::clients(cx).iter().map(|client| client.label()).collect());
@@ -459,9 +550,12 @@ impl Run {
                         .map(|(_, _, bounds)| bounds.center())
                 })
             });
-            self.mcp_shot(cx, "mcp-clients-menu").await;
             if let Some(row) = row {
+                // The pointer on the row takes the button's tooltip away
+                // from the menu's top edge before the picture.
                 self.pointer(cx, PointerStep::Move, row).await?;
+                self.pause(cx, Duration::from_millis(300)).await;
+                self.mcp_shot(cx, "mcp-clients-menu").await;
                 self.pointer(cx, PointerStep::Down, row).await?;
                 self.pointer(cx, PointerStep::Up, row).await?;
             }
@@ -512,7 +606,7 @@ impl Run {
                 && tools_text.contains("reveal")
                 && tools_text.contains("project (string)")
                 && read.status.success()
-                && String::from_utf8_lossy(&read.stdout).contains("Line two.")
+                && String::from_utf8_lossy(&read.stdout).contains("Written over MCP.")
                 && refused.status.code() == Some(1)
                 && !refused.stderr.is_empty(),
             json!({
