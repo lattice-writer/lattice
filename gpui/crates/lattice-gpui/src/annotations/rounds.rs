@@ -410,7 +410,11 @@ impl AnnotationRounds {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.settling = None;
+                // An outside ask settles its round at once, so a later round's
+                // save may be running; its mark is not this save's to clear.
+                if this.settling == Some(number) {
+                    this.settling = None;
+                }
                 let history = match saved {
                     Ok(history) => history,
                     Err(error) => {
