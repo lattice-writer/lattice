@@ -246,7 +246,9 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> [AnyElement; 2
             t!("Annotations"),
             t!("Annotations").to_string(),
             counts.annotations,
-            Some(Box::new(crate::shell::ShowAnnotations)),
+            // The count is of local notes, which a linked project keeps in its
+            // Local notes tab.
+            Some(Box::new(crate::shell::ShowLocalAnnotations)),
         ),
         item(
             "status-manuscript-todos",

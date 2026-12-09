@@ -55,7 +55,7 @@ impl Run {
         self.overleaf_toolbar_comment(cx, steps, mock, editor)
             .await?;
         self.overleaf_share_note(cx, steps, mock, editor).await?;
-        self.overleaf_agent_note(cx, steps, editor).await
+        self.overleaf_agent_note(cx, steps, mock, editor).await
     }
 
     /// Select `quote` in the editor, with the keyboard in it.
@@ -273,9 +273,12 @@ impl Run {
         &self,
         cx: &mut AsyncApp,
         steps: &mut Steps,
+        mock: &MockOverleaf,
         editor: &Entity<EditorPanel>,
     ) -> Result<()> {
+        let _front = self.focused(cx, "overleaf agent note steps").await?;
         let root = self.root(cx).await?;
+        let threads_before = mock.comments("main.tex").len();
         let text = self.editor_text(cx, editor);
         let start = text.find(COMMENTED).unwrap_or(0);
         let author = crate::annotations::model::Author {
@@ -349,11 +352,52 @@ impl Run {
                         })
                 })
         });
+        // Its card offers no Share to Overleaf.
+        let card = self.open_note_card(cx, editor, COMMENTED, &id).await?;
+        let no_share = card.as_ref().is_some_and(|card| card.share.is_none());
+        // The program's proposal is reviewed and accepted from the same tab.
+        let proposed = self.with_window(cx, |shell, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell
+                    .mcp_record_tool(
+                        &root,
+                        &id,
+                        crate::annotations::rounds::ToolAnswer::Proposal {
+                            text: "article".into(),
+                            reason: String::new(),
+                        },
+                        AGENT,
+                        cx,
+                    )
+                    .is_ok()
+            })
+        })?;
+        let rounds = self.with_window(cx, |shell, _, cx| shell.read(cx).annotation_rounds())?;
+        self.with_window(cx, |_, _, cx| {
+            rounds.update(cx, |rounds, cx| rounds.open_review(&id, cx))
+        })?;
+        let shown = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                editor.read(cx).reviewing_annotation() == Some(id.as_str())
+            })
+            .await;
+        let still_local = cx.update(|cx| collab.read(cx).showing_local());
+        // The writer keeps the passage: the editor's text is not touched,
+        // so nothing is owed to Overleaf.
+        self.with_window(cx, |_, _, cx| {
+            rounds.update(cx, |rounds, cx| rounds.rejected(&id, cx))
+        })?;
+        let accepted = self
+            .wait_state(cx, &root, &id, "rejected")
+            .await;
         self.adapter_shot(cx, "overleaf-local-notes").await;
+        self.with_window(cx, |_, _, cx| rounds.update(cx, |rounds, cx| rounds.close_review(cx)))?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        let untouched = mock.comments("main.tex").len() == threads_before;
         steps.check(
-            "an outside program's note in a linked project is answered from the comments view: the card's Reply… shows the Local notes tab, the reply and the answer to its question are kept on this computer",
-            local && replied && asked && field && answered && kept,
-            json!({ "local": local, "replied": replied, "asked": asked, "field": field, "answered": answered, "kept": kept }),
+            "an outside program's note in a linked project is answered and its proposal reviewed from the comments view: Reply… shows the Local notes tab, replies, answers and the decision on its proposal stay on this computer, and the card offers no Share",
+            local && replied && asked && field && answered && kept && no_share && proposed && shown && still_local && accepted && untouched,
+            json!({ "local": local, "replied": replied, "asked": asked, "field": field, "answered": answered, "kept": kept, "no_share": no_share, "proposed": proposed, "shown": shown, "still_local": still_local, "accepted": accepted, "overleaf_untouched": untouched }),
         );
         cx.update(|cx| {
             store::store(cx).update(cx, |store, cx| {

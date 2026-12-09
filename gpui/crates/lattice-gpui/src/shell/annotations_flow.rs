@@ -1,7 +1,7 @@
 //! The window's side of local annotations (`crate::annotations`): the
 //! Annotations panel in the workspace's "comments" view for a project not
 //! linked to Overleaf (a linked one's view is Overleaf's collaboration
-//! panel, `overleaf_collab`), the titlebar's Annotations button with what
+//! panel, `overleaf_collab`, whose Local notes tab shows it), the titlebar's Annotations button with what
 //! is open, the status bar's counter, the palette's Show annotations and
 //! Annotate selection, and what an editor asks about a note (its pin, its
 //! card's Resolve and Reply…).
@@ -39,7 +39,7 @@ use crate::{
     overleaf::collab::OverleafCollabPanel,
 };
 
-actions!(lattice, [ShowAnnotations]);
+actions!(lattice, [ShowAnnotations, ShowLocalAnnotations]);
 
 pub(crate) struct Annotations {
     pub(crate) panel: Entity<AnnotationsPanel>,
@@ -380,9 +380,13 @@ pub(super) const PART: Part = Part {
     install: |window, cx| Box::new(Shell::install_annotations(window, cx)),
     views: &[],
     actions: |element, cx| {
-        element.on_action(
-            cx.listener(|this, _: &ShowAnnotations, window, cx| this.open_annotations(window, cx)),
-        )
+        element
+            .on_action(cx.listener(|this, _: &ShowAnnotations, window, cx| {
+                this.open_annotations(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowLocalAnnotations, window, cx| {
+                this.open_local_annotations(window, cx)
+            }))
     },
     commands,
 };

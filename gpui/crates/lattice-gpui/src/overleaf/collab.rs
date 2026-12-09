@@ -5,9 +5,11 @@
 //! "comments" view).
 //!
 //! A segmented switch picks Comments (with the open threads' count),
-//! Suggestions (the open file's) or Chat (with what arrived unread); each
-//! shows what the bridge knows (`overleaf::bridge::review`, `chat`), and
-//! every action goes to the bridge, whose failures show above the list. Each
+//! Suggestions (the open file's), Chat (with what arrived unread) or Local
+//! notes; all but the last show what the bridge knows
+//! (`overleaf::bridge::review`, `chat`), and their actions go to the bridge,
+//! whose failures show above the list. Local notes is the Annotations panel,
+//! whose notes never go to Overleaf unless the writer shares one. Each
 //! person keeps one colour throughout (`overleaf::people`).
 
 use std::collections::HashSet;

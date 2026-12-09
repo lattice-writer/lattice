@@ -2,8 +2,9 @@
 //! `annotations.css`): the writer's notes on this project, grouped by the
 //! file and the section they sit in, each with its pin, the passage it quotes
 //! in the reading face, the note, and where and when it was made. The
-//! window's "comments" view shows it for a project not linked to Overleaf
-//! (one linked keeps its notes in Overleaf's comments instead).
+//! window's "comments" view shows it for a project not linked to Overleaf;
+//! one linked shows it in the Overleaf panel's Local notes tab, beside the
+//! Overleaf comments, where an outside program's notes are answered.
 //!
 //! A filter picks Open (with a proposal accepted in the round under review
 //! still among them), Resolved or All, and Filter annotations narrows the
