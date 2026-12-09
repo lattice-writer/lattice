@@ -88,6 +88,24 @@ impl Run {
         };
         let path = find(JOURNAL_TEXT, ENTRY)?;
         let swatch = find(JOURNAL_TEXT, "rgb(")?.start;
+        // The underline and the swatches wait on hover and on the overlay's
+        // painting, which only an active window does.
+        let _front = self.focused(cx, "typst_definition").await?;
+        // ⌘ underlines only a path the project lists, and the files written
+        // above are listed after a scan; the underline is worked out as the
+        // pointer moves, so a scan landing after the move would leave none.
+        if let Some(project) = cx.update(|cx| self.shell.read(cx).project().cloned()) {
+            cx.update(|cx| project.update(cx, |project, cx| project.rescan(cx)));
+        }
+        let listed = self
+            .wait_for(cx, Duration::from_secs(5), |shell, cx| {
+                shell.read(cx).project().is_some_and(|project| {
+                    let files = project.read(cx).files();
+                    lists(files, ENTRY) && lists(files, STYLE)
+                })
+            })
+            .await;
+        anyhow::ensure!(listed, "the project does not list the journal's files");
 
         let panel = self.open(cx, &journal, Some(1))?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
@@ -408,6 +426,12 @@ impl Run {
             })
             .await)
     }
+}
+
+fn lists(nodes: &[lattice_core::models::FileNode], path: &str) -> bool {
+    nodes
+        .iter()
+        .any(|node| node.path == path || lists(&node.children, path))
 }
 
 fn command_held(command: bool) -> Modifiers {
