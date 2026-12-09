@@ -378,14 +378,6 @@ impl Run {
         }
         self.pause(cx, Duration::from_millis(300)).await;
         let counter_local = counter.is_some() && cx.update(|cx| collab.read(cx).showing_local());
-        let mut direct_local = false;
-        if !counter_local {
-            self.with_window(cx, |_, window, cx| {
-                window.dispatch_action(Box::new(crate::shell::ShowLocalAnnotations), cx)
-            })?;
-            self.pause(cx, Duration::from_millis(300)).await;
-            direct_local = cx.update(|cx| collab.read(cx).showing_local());
-        }
         self.with_window(cx, |_, _, cx| {
             collab.update(cx, |collab, cx| collab.set_tab(CollabTab::Comments, cx))
         })?;
@@ -436,7 +428,7 @@ impl Run {
         steps.check(
             "an outside program's note in a linked project is answered and its proposal reviewed from the comments view: Reply… shows the Local notes tab, replies, answers and the decision on its proposal stay on this computer, and the card offers no Share",
             local && replied && asked && field && answered && kept && no_share && proposed && shown && still_local && counter_local && revise_local && rejected && untouched,
-            json!({ "local": local, "replied": replied, "asked": asked, "field": field, "answered": answered, "kept": kept, "no_share": no_share, "proposed": proposed, "shown": shown, "still_local": still_local, "rejected": rejected, "counter_local": counter_local, "counter_drawn": counter.is_some(), "counter_bounds": format!("{counter:?}"), "direct_local": direct_local, "revise_local": revise_local, "overleaf_untouched": untouched }),
+            json!({ "local": local, "replied": replied, "asked": asked, "field": field, "answered": answered, "kept": kept, "no_share": no_share, "proposed": proposed, "shown": shown, "still_local": still_local, "rejected": rejected, "counter_local": counter_local, "counter_drawn": counter.is_some(), "revise_local": revise_local, "overleaf_untouched": untouched }),
         );
         cx.update(|cx| {
             store::store(cx).update(cx, |store, cx| {
