@@ -5,7 +5,9 @@
 //! folder before its name. Tabs (and a lone switcher, which can go to
 //! another window) are dragged as `shell/project_tab_drag.rs` says, with
 //! the dragged tab at 55% under the grabbing hand and a 2px line where it
-//! would go.
+//! would go. A tab whose project's Agent works, waits or finished unread
+//! shows its light (`agent_light.rs`): in the folder's place, or before the
+//! current project's switcher.
 
 use std::path::PathBuf;
 
@@ -25,8 +27,9 @@ use lattice_ui::{
 };
 
 use super::{
+    agent_light::agent_light,
     controls,
-    fit::{PROJECT_GROUP_END, PROJECT_TAB_GAP, PROJECT_TAB_MAX},
+    fit::{AGENT_LIGHT_GAP, PROJECT_GROUP_END, PROJECT_TAB_GAP, PROJECT_TAB_MAX},
     project_menu::{project_menu, switcher_for},
 };
 use crate::shell::{Shell, project_tab_drag};
@@ -195,10 +198,14 @@ pub(super) fn project_group(
             let tab_weak = weak.clone();
             let close_weak = weak.clone();
             let group: gpui::SharedString = format!("project-tab-{ix}").into();
+            let light = agent_light(shell.agent_light(root, cx), ix, cx);
             let body: AnyElement = if current {
                 div()
                     .id(("project-tab-title", ix))
+                    .flex()
+                    .items_center()
                     .capture_any_mouse_down(on_press(root.clone(), true, weak.clone()))
+                    .children(light.map(|light| div().pl(px(AGENT_LIGHT_GAP)).child(light)))
                     .child(switcher_for(shell, weak.clone(), cx))
                     .into_any_element()
             } else {
@@ -229,11 +236,12 @@ pub(super) fn project_group(
                             })
                             .ok();
                     })
-                    .child(
+                    .child(light.unwrap_or_else(|| {
                         div()
                             .flex_none()
-                            .child(Icon::FOLDER.element(px(12.), palette.text_secondary)),
-                    )
+                            .child(Icon::FOLDER.element(px(12.), palette.text_secondary))
+                            .into_any_element()
+                    }))
                     .child(div().min_w_0().truncate().child(name.clone()))
                     .into_any_element()
             };

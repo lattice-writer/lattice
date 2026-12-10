@@ -2,6 +2,7 @@
 //! show, what it is told of the writer's workspace, the Git workspace's
 //! view, and what it asks of the window, as the Tauri app's App wires
 //! `useSynaraHost` (`src/app/use-agent-context.ts`, `use-tool-drawers.ts`).
+//! Each project in the window keeps its own Agent page (`projects.rs`).
 
 use gpui::{App, AppContext as _, Context, Entity, Window};
 use serde_json::Value;
@@ -9,21 +10,35 @@ use serde_json::Value;
 use super::Shell;
 use crate::agent::{AgentPanel, GitPanel, SurfaceEvent, SynaraSurface, TurnReview};
 
+mod projects;
+
+pub(crate) use projects::ask_before_quitting;
+
 /// The Agent in one window: its panel, the Git workspace's, Settings ›
 /// Providers' page, and their state.
 pub(crate) struct AgentWindow {
     pub panel: Entity<AgentPanel>,
     pub git: Entity<GitPanel>,
     pub settings: Entity<SynaraSurface>,
+    /// The Agent pages of the window's projects, the panel's included
+    /// (`projects.rs`).
+    pub(super) projects: Vec<Entity<SynaraSurface>>,
+    /// The project a notice is bringing forward, whose Agent shows once it
+    /// is in front.
+    forward: Option<std::path::PathBuf>,
     pub(super) state: AgentState,
 }
 
 impl AgentWindow {
     pub fn new(window: &mut Window, cx: &mut App) -> Self {
+        let panel = crate::agent::agent_panel(window, cx);
+        let first = panel.read(cx).surface().clone();
         Self {
-            panel: crate::agent::agent_panel(window, cx),
+            panel,
             git: crate::agent::git_panel(window, cx),
             settings: crate::agent::settings_surface(window, cx),
+            projects: vec![first],
+            forward: None,
             state: AgentState::default(),
         }
     }
@@ -78,11 +93,13 @@ impl Shell {
         self.agent.git.read(cx).surface().clone()
     }
 
-    /// The window shows the project at `root` now: the Agent's frames are
-    /// that project's, and start afresh.
+    /// The window shows the project at `root` now: the Agent panel shows
+    /// that project's own page, kept from when it was last in front or new,
+    /// and the Git workspace's and Settings' frames are that project's.
     pub(crate) fn agent_project(
         &mut self,
         root: Option<std::path::PathBuf>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.agent.state = AgentState::default();
@@ -90,6 +107,7 @@ impl Shell {
         let switched = self.agent_surface(cx).read(cx).root() != root.as_deref();
         if switched {
             panel.update(cx, |panel, cx| panel.leave_project(cx));
+            self.show_project_agent(root.as_deref(), window, cx);
         }
         let settings = self.agent.settings.clone();
         let agent_root = self.agent_folder(cx);
@@ -104,6 +122,9 @@ impl Shell {
         self.push_agent_workspace(cx);
         self.push_agent_read_folders(cx);
         self.push_agent_checkpoints(cx);
+        if switched {
+            self.agent_came_back(window, cx);
+        }
         if let Some(root) = root {
             let looked_up = root.clone();
             let remote = cx.background_spawn(async move {
@@ -228,6 +249,10 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if *surface != self.agent_surface(cx) && *surface != self.git_surface(cx) {
+            self.background_agent_event(surface, event, window, cx);
+            return;
+        }
         match event {
             SurfaceEvent::OpenPath(path) => {
                 let Some(root) = self.root(cx) else { return };
@@ -303,6 +328,8 @@ impl Shell {
                     project.update(cx, |project, cx| project.reload_read_folders(cx));
                 }
             }
+            SurfaceEvent::Light => cx.notify(),
+            SurfaceEvent::BringForward => self.bring_agent_forward(surface, window, cx),
         }
     }
 }
