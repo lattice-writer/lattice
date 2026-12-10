@@ -68,6 +68,7 @@ describe("noWindowsGate", () => {
     const gate = noWindowsGate({ headless: false, windowed: true }, on);
     expect(gate.refusal).toMatch(/ci:local --windowed: refused, this computer's no-windows switch is on/);
     expect(gate.refusal).toMatch(/Mac mini/);
+    expect(gate.refusal).toContain("pnpm ci:local there, or --headless and then --windowed in one checkout on that Mac");
   });
   it("turns a whole run into --headless and leaves --headless alone", () => {
     expect(noWindowsGate({ headless: false, windowed: false }, on)).toMatchObject({ headless: true });

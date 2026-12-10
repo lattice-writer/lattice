@@ -109,7 +109,8 @@ import { CHUNKED_BUILD, INAPP_WAIT_S, mainBaselineStage } from "./ci-local-basel
 
 export { CHUNKED_BUILD };
 import { outputPaths } from "./lib/build-root.mjs";
-import { WINDOWED, coverFor, finish, modeStages, noWindowsGate, trailerFor, windowedLeft } from "./ci-local-mode.mjs";
+import { MAC_MINI_STEP, WINDOWED, coverFor, finish, modeStages, noWindowsGate, trailerFor, windowedLeft } from "./ci-local-mode.mjs";
+import { noWindows } from "./lib/no-windows.mjs";
 import { fileDigest, readRecord, windowedAllowed, writeRecord } from "./lib/ci-local-headless.mjs";
 import { isMain } from "./lib/util.mjs";
 import { extraStages } from "./signoff.mjs";
@@ -446,13 +447,13 @@ async function main() {
     return;
   }
   if (outcome === "commit") {
-    console.log(mode === "headless" && left ? "ci:local: --headless skipped the stages that open windows and recorded nothing: commit the change first, since the record names the commit's tree" : "ci:local: commit the change and run this again for the CI-local trailer; it names the commit's tree");
+    console.log(mode === "headless" && left ? `ci:local: --headless skipped the stages that open windows and recorded nothing: commit the change first, since the record names the commit's tree${noWindows() ? `; ${MAC_MINI_STEP}` : ""}` : "ci:local: commit the change and run this again for the CI-local trailer; it names the commit's tree");
     return;
   }
   const trailer = trailerFor(end.tree, cover);
   if (outcome === "record") {
     const file = writeRecord({ tree: end.tree, head: git("rev-parse", "HEAD"), trailer, binary: await fileDigest(GPUI_BINARY), recordedAt: new Date().toISOString() });
-    console.log(`ci:local: --headless passed for tree ${end.tree} and recorded it (${file}); run pnpm ci:local --windowed on this commit, in this checkout, for the windowed stages and the CI-local trailer`);
+    console.log(`ci:local: --headless passed for tree ${end.tree} and recorded it (${file}); ${noWindows() ? MAC_MINI_STEP : "run pnpm ci:local --windowed on this commit, in this checkout, for the windowed stages and the CI-local trailer"}`);
     return;
   }
   const head = git("rev-parse", "HEAD").slice(0, 9);

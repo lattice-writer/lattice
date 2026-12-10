@@ -177,7 +177,7 @@ Before pushing, run the same tier on your Mac:
 ```bash
 pnpm ci:local          # --plan to see the stages, --base REF, --full
 pnpm ci:local --headless   # on a Mac someone is using: no stage opens a window
-pnpm ci:local --windowed   # after --headless passed: only the stages that open windows
+pnpm ci:local --windowed   # after --headless passed, same Mac and checkout: only the stages that open windows
 ```
 
 A Mac someone sits at (the captain's MacBook) carries a no-windows switch, set once per machine:
@@ -384,7 +384,7 @@ and memory on your machine. `--headless` is the heavy one: the build and the uni
 tests, as before. `--windowed` is light, about 2 cores and 3,000 MiB, and it
 takes the in-app lock and opens windows, so run it on a Mac where that is
 allowed: with the no-windows switch on, `--windowed` refuses before any stage and a
-whole `pnpm ci:local` runs as `--headless`. `pnpm ci:local` with neither option still runs every stage in one
+whole `pnpm ci:local` runs as `--headless`. On such a Mac its messages send you to the Mac mini for the windowed stages and the trailer: run `pnpm ci:local` there, or `--headless` and then `--windowed` in one checkout on that Mac, since the record and the binary hold only where they were made. `pnpm ci:local` with neither option still runs every stage in one
 command, unchanged.
 
 ### The nightly full gate on main

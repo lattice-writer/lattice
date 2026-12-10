@@ -64,9 +64,12 @@ export function finish({ mode, left, start, end }) {
  * must not turn into a full build under its light reservation; a whole run
  * becomes `--headless`.
  */
+/** What to do for the windowed stages and the trailer while the switch is on: a record and its binary hold only on the Mac and checkout that made them. */
+export const MAC_MINI_STEP = "the windowed stages and the CI-local trailer need a run on the Mac mini: pnpm ci:local there, or --headless and then --windowed in one checkout on that Mac";
+
 export function noWindowsGate({ headless, windowed }, env = process.env) {
   if (!noWindows(env)) return { headless };
-  if (windowed) return { headless, refusal: refusal("ci:local --windowed") };
+  if (windowed) return { headless, refusal: `${refusal("ci:local --windowed")}; ${MAC_MINI_STEP}` };
   if (headless) return { headless };
   return { headless: true, note: "ci:local: this computer's no-windows switch is on (scripts/lib/no-windows.mjs), so this runs as --headless: no stage opens a window, and the windowed stages go to the Mac mini" };
 }
