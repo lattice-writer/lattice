@@ -54,6 +54,6 @@ test("the warm-up names each step that ran but measured nothing the table reads"
     compile: null,
     classicOnly: null,
   };
-  assert.deepStrictEqual(unmeasuredSteps(steps, measured, "B"), ["markdownVisual", "compile"]);
-  assert.deepStrictEqual(unmeasuredSteps(steps, measured, "A"), ["markdownVisual", "compile", "classicOnly"]);
+  assert.deepStrictEqual(unmeasuredSteps(steps, measured, "B"), ["compile", "markdownVisual"]);
+  assert.deepStrictEqual(unmeasuredSteps(steps, measured, "A"), ["compile", "markdownVisual", "classicOnly"]);
 });

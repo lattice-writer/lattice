@@ -33,6 +33,23 @@ export const DEFAULT_STEPS = [
   // One launch into the project, read twice: the first change is the cold start's first window, settled is the project open.
   { id: "launch", kind: "visual", trigger: { launch: true }, waitSeconds: 20 },
   {
+    // Compile comes right after the launch, with main.tex in front. In the classic app, once a Markdown preview has
+    // been in front, neither Quick Open nor Go to line puts the keyboard back in main.tex's text; right after the
+    // launch, Go to line does. The native app's ⌘G does nothing until Quick Open has put the keyboard in an editor.
+    id: "compile",
+    kind: "file",
+    watch: "main.pdf",
+    prepare: [
+      { trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 4 },
+      { trigger: { keys: ["cmd-g", "pause", "type:1"] }, waitSeconds: 1 }, { trigger: RETURN, waitSeconds: 2 },
+    ],
+    // One script, so ⌘S lands right after the edit: both apps autosave 1.2 s after a change and build, and a
+    // separate later ⌘S would race that second build. The time runs from ⌘S to the last write of main.pdf.
+    trigger: { keys: ["type: ", "cmd-s"] },
+    waitSeconds: 90,
+    quietSeconds: 2,
+  },
+  {
     // Both apps open a Markdown file in Split (the source beside Visual) until a view is chosen, and every Markdown
     // file shares that choice. Edit is chosen on the tutorial's small notes.md first, so large.md opens as source alone.
     id: "markdownSource",
@@ -47,23 +64,7 @@ export const DEFAULT_STEPS = [
   },
   // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor.
   { id: "markdownVisual", kind: "visual", prepare: [{ trigger: palette("Preview Markdown"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 30 },
-  {
-    // Compile comes before the PDF: in the native app, ⌘P does nothing while a PDF is in front. Quick Open onto
-    // main.tex, which the launch already opened in a tab, leaves the keyboard off the text in the classic app, so ⌘G
-    // Go to line 1 puts it back in both apps before the edit.
-    id: "compile",
-    kind: "file",
-    watch: "main.pdf",
-    prepare: [
-      { trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 4 },
-      { trigger: { keys: ["cmd-g", "pause", "type:1"] }, waitSeconds: 1 }, { trigger: RETURN, waitSeconds: 2 },
-    ],
-    // One script, so ⌘S lands right after the edit: both apps autosave 1.2 s after a change and build, and a
-    // separate later ⌘S would race that second build. The time runs from ⌘S to the last write of main.pdf.
-    trigger: { keys: ["type: ", "cmd-s"] },
-    waitSeconds: 90,
-    quietSeconds: 2,
-  },
+  // Last, because the native app's ⌘P does nothing while a PDF is in front.
   { id: "bigPdf", kind: "visual", prepare: [{ trigger: quickOpen("big.pdf"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 15 },
 ];
 
