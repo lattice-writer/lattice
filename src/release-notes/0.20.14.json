@@ -1,0 +1,52 @@
+{
+  "version": "0.20.14",
+  "date": "2026-12-09",
+  "highlights": [
+    {
+      "title": {
+        "en": "Outside agents reach every open project through one lasting connection",
+        "zh": "外部智能体通过单一持久连接访问所有打开的项目"
+      },
+      "body": {
+        "en": "External tools such as claude and codex can register lattice-mcp-bridge once and keep reaching every open project across restarts, with list_open, list_annotations, reveal, read_document and read_selection covering sheet cells, PDF pages and bibliography entries. Several programs can connect at once, each listed by name in a title-bar menu with its own Disconnect button, and writes stay inside the named project without touching .bib files or .research.",
+        "zh": "claude、codex 等外部工具只需注册一次 lattice-mcp-bridge，即可在重启后持续访问所有已打开的项目；新增 list_open、list_annotations、reveal 以及覆盖表格单元格、PDF 页面和参考文献条目的 read_document 与 read_selection。多个程序可同时连接，并在标题栏菜单中各自列出名称及“断开连接”按钮；写入操作仅限指定项目内部，不会修改 .bib 文件或 .research 目录。"
+      }
+    },
+    {
+      "title": {
+        "en": "Rename any Agent panel chat from its history menu",
+        "zh": "在历史菜单中重命名智能体面板对话"
+      },
+      "body": {
+        "en": "Each row in the Agent panel's chat history menu now has a pencil button to rename that chat without opening it.",
+        "zh": "智能体面板的对话历史菜单中，每一行现在都有一个铅笔按钮，无需打开对话即可直接重命名。"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Compile engine choices in Settings survive reopening. % !TEX root and % !TEX program comments now seed a folder's settings on its first open only, so a compile engine you choose in Settings stays selected when you reopen the project without modifying your .tex files. New projects from Blank article default to pdfLaTeX.",
+      "zh": "设置中的编译引擎选择在重新打开项目后依然保留。% !TEX root 与 % !TEX program 注释现在仅在首次打开文件夹时初始化项目设置，你在设置中选定的编译引擎会在重新打开项目时继续生效，且不会改写你的 .tex 文件。从“空白文章”新建的项目默认使用 pdfLaTeX。"
+    },
+    {
+      "en": "Folder links in the Agent panel reveal and select the folder. Clicking a folder link in the Agent panel now brings the Project panel forward, expands parent folders, and selects that folder in the project tree in both the native and classic app.",
+      "zh": "智能体面板中的文件夹链接会定位并选中对应文件夹。点击智能体面板中的文件夹链接，现在会在原生版和经典版应用中将项目面板切到前台、展开上级目录，并在文件树中选中该文件夹。"
+    },
+    {
+      "en": "Update progress stays visible and relaunch after installing is retried. Update now and Restart anyway keep the update card up with download progress until installation finishes, and the relaunch helper retries a failing reopen up to three times before starting the new executable directly, writing each attempt to relaunch.log.",
+      "zh": "更新进度持续显示，安装后重启会自动重试并记录日志。“立即更新”和“仍要重启”会保持更新卡片显示下载进度直至安装完成；重启辅助脚本在重新打开失败时最多重试三次，随后直接启动新版可执行文件，并将每次尝试写入 relaunch.log。"
+    },
+    {
+      "en": "PDF text selection works from blank space, links, and two-column right columns. Dragging from blank space beside text, from a link, or near the top or equations of a two-column paper's right column now selects the nearest text instead of jumping to the page top or left column, while plain clicks still open links.",
+      "zh": "PDF 文本选择支持从空白处、链接和双栏右栏起拖。从文字旁的空白处、链接上，或双栏论文右栏顶部与公式下方拖拽时，现在会选中最近的文字而不再跳回页首或左栏；普通点击仍可正常打开链接。"
+    },
+    {
+      "en": "Show build and dist folders in the project tree, and scroll MCP terminal tools together. Folders named build and dist now appear in the file tree and project search with a thin divider under pinned folder rows, and the Lattice tools in the terminal section in Settings › Agent › MCP scrolls together with the connections list.",
+      "zh": "在项目树中显示 build 和 dist 文件夹，并让 MCP 终端工具随连接列表一起滚动。名为 build 和 dist 的文件夹现在会显示在文件树和项目搜索中，置顶文件夹行下方增加了细分隔线；“设置 › 智能体 › MCP”中的“终端中的 Lattice 工具”区域现在会随连接列表整体滚动。"
+    },
+    {
+      "en": "Refused Keychain prompts stay refused when provider usage refreshes. A refused or timed-out Keychain prompt for provider usage is not shown again until you restart the agent or Lattice, and providers switched off in settings or hidden from the picker no longer poll usage or read the Keychain.",
+      "zh": "刷新用量时不再重复弹出已拒绝的钥匙串授权提示。当提供商用量读取的钥匙串授权被拒绝或超时后，在重启智能体或 Lattice 前不会再次弹出提示；在设置中关闭或从选择器隐藏的提供商也不再轮询用量或读取钥匙串。"
+    }
+  ]
+}

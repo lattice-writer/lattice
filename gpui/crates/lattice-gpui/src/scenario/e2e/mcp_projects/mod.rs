@@ -16,11 +16,12 @@
 //! With `LATTICE_E2E_SHOTS=DIR` the window is saved with two clients
 //! connected as `mcp-clients.png`.
 
+mod clients;
+
 use std::{
-    io::{BufRead, BufReader, Write},
-    os::unix::{fs::PermissionsExt as _, net::UnixStream},
+    os::unix::fs::PermissionsExt as _,
     path::Path,
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+    process::Command,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -31,6 +32,7 @@ use lattice_i18n::t;
 use lattice_ui::components::{menu_snapshot, record_menus};
 use serde_json::{Value, json};
 
+use self::clients::{Bridge, Client, Conn};
 use super::{Steps, drops::PointerStep};
 use crate::{
     mcp::session,
@@ -40,121 +42,12 @@ use crate::{
 };
 
 const SHEET: &str = include_str!(
-    "../../../../../../src-tauri/templates/tutorial/attention-results.lattice-sheet"
+    "../../../../../../../src-tauri/templates/tutorial/attention-results.lattice-sheet"
 );
-
-/// One client of the host, past its handshake and `initialize`.
-struct Conn {
-    write: UnixStream,
-    read: BufReader<UnixStream>,
-    next: u64,
-}
-
-type Client = Arc<Mutex<Conn>>;
-
-impl Conn {
-    fn open(socket: &Path, token: &str, name: &str) -> Result<Self> {
-        let stream = UnixStream::connect(socket).context("connecting to the host's socket")?;
-        let read = BufReader::new(stream.try_clone()?);
-        let mut conn = Self {
-            write: stream,
-            read,
-            next: 1,
-        };
-        conn.line(&json!({ "lattice": "hello", "token": token }))?;
-        let ready: Value = serde_json::from_str(&conn.reply()?)?;
-        anyhow::ensure!(ready["lattice"] == "ready", "the host refused: {ready}");
-        conn.request(
-            "initialize",
-            json!({
-                "protocolVersion": "2024-11-05",
-                "capabilities": {},
-                "clientInfo": { "name": name, "version": "1" },
-            }),
-        )?;
-        Ok(conn)
-    }
-
-    fn line(&mut self, message: &Value) -> Result<()> {
-        writeln!(self.write, "{message}")?;
-        self.write.flush()?;
-        Ok(())
-    }
-
-    fn reply(&mut self) -> Result<String> {
-        let mut line = String::new();
-        let read = self.read.read_line(&mut line)?;
-        anyhow::ensure!(read > 0, "the host closed the connection");
-        Ok(line)
-    }
-
-    fn request(&mut self, method: &str, params: Value) -> Result<Value> {
-        let id = self.next;
-        self.next += 1;
-        self.line(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }))?;
-        Ok(serde_json::from_str(&self.reply()?)?)
-    }
-
-    /// A tool call's answer: whether it was refused, and its text as JSON
-    /// when it is.
-    fn tool(&mut self, tool: &str, arguments: &Value) -> Result<(bool, Value)> {
-        let reply = self.request("tools/call", json!({ "name": tool, "arguments": arguments }))?;
-        let result = &reply["result"];
-        let text = result["content"][0]["text"].as_str().unwrap_or_default();
-        Ok((
-            result["isError"].as_bool().unwrap_or(true),
-            serde_json::from_str(text).unwrap_or_else(|_| json!(text)),
-        ))
-    }
-}
-
-/// The bridge on stdio, as a client registers it with no argument.
-struct Bridge {
-    child: Child,
-    stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
-}
-
-impl Bridge {
-    fn start(path: &Path) -> Result<Self> {
-        let mut child = Command::new(path)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-            .with_context(|| format!("starting {}", path.display()))?;
-        let stdin = child.stdin.take().context("the bridge's stdin")?;
-        let stdout = BufReader::new(child.stdout.take().context("the bridge's stdout")?);
-        Ok(Self {
-            child,
-            stdin,
-            stdout,
-        })
-    }
-
-    fn ask(&mut self, id: u64, method: &str, params: Value) -> Result<Value> {
-        writeln!(
-            self.stdin,
-            "{}",
-            json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params })
-        )?;
-        self.stdin.flush()?;
-        let mut line = String::new();
-        anyhow::ensure!(self.stdout.read_line(&mut line)? > 0, "the bridge ended");
-        Ok(serde_json::from_str(&line)?)
-    }
-}
-
-impl Drop for Bridge {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
 
 impl Run {
     /// One tool call, run off the main thread: the host answers on it.
-    async fn mcp_tool(
+    pub(in crate::scenario::e2e) async fn mcp_tool(
         &self,
         cx: &mut AsyncApp,
         client: &Client,
@@ -172,7 +65,7 @@ impl Run {
         done.unwrap_or_else(|error| (true, json!({ "io": format!("{error:#}") })))
     }
 
-    async fn mcp_connect(&self, cx: &mut AsyncApp, name: &'static str) -> Result<Client> {
+    pub(in crate::scenario::e2e) async fn mcp_connect(&self, cx: &mut AsyncApp, name: &'static str) -> Result<Client> {
         let data = crate::structured::resources::app_dirs().data;
         let file = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
         let conn = cx
@@ -209,7 +102,10 @@ impl Run {
     ) -> Result<()> {
         let data = crate::structured::resources::app_dirs().data;
         let file = session::read(&session::path_in(&data)).map_err(anyhow::Error::msg)?;
-        let mode = std::fs::metadata(session::path_in(&data))?.permissions().mode() & 0o777;
+        let mode = std::fs::metadata(session::path_in(&data))?
+            .permissions()
+            .mode()
+            & 0o777;
         steps.check(
             "the host writes its session file for its owner alone",
             mode == 0o600 && file.pid == std::process::id(),
@@ -218,7 +114,9 @@ impl Run {
 
         let agent = self.mcp_connect(cx, "e2e-agent").await?;
         let other = self.mcp_connect(cx, "e2e-other").await?;
-        let first = cx.update(|cx| self.shell.read(cx).root(cx)).context("a project")?;
+        let first = cx
+            .update(|cx| self.shell.read(cx).root(cx))
+            .context("a project")?;
         let first_key = first.to_string_lossy().into_owned();
 
         // The PDF's selection, with the PDF in focus.
@@ -238,7 +136,9 @@ impl Run {
             !refused
                 && selection["source"] == "pdf"
                 && selection["surface"] == "pdf"
-                && selection["text"].as_str().is_some_and(|text| !text.is_empty()),
+                && selection["text"]
+                    .as_str()
+                    .is_some_and(|text| !text.is_empty()),
             json!({ "selection": selection }),
         );
         self.with_window(cx, |shell, _, cx| {
@@ -338,7 +238,9 @@ impl Run {
             shell.read(cx).root(cx).as_deref() == Some(second_root.as_path())
         })
         .await;
-        let _foreground = self.foreground(cx, "two windows' projects over MCP").await?;
+        let _foreground = self
+            .foreground(cx, "two windows' projects over MCP")
+            .await?;
         let (window, shell) = cx.update(|cx| Shell::open_window(Some(third_root.clone()), cx))?;
         let there = self.for_window(shell, window);
         there
@@ -388,7 +290,12 @@ impl Run {
         );
 
         let (refused, notes_listed) = self
-            .mcp_tool(cx, &agent, "list_annotations", json!({ "project": first_key }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "list_annotations",
+                json!({ "project": first_key }),
+            )
             .await;
         steps.check(
             "a call naming the background tab's project lists its annotations",
@@ -399,21 +306,35 @@ impl Run {
             json!({ "listed": notes_listed }),
         );
         let (refused, background) = self
-            .mcp_tool(cx, &agent, "read_selection", json!({ "project": first_key }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "read_selection",
+                json!({ "project": first_key }),
+            )
             .await;
         steps.check(
             "the background tab's caret and selection are refused, naming it a background tab",
-            refused && background.as_str().is_some_and(|text| text.contains("background tab")),
+            refused
+                && background
+                    .as_str()
+                    .is_some_and(|text| text.contains("background tab")),
             json!({ "answer": background }),
         );
         let (refused, unknown) = self
-            .mcp_tool(cx, &agent, "read_file", json!({ "project": "/nowhere", "path": "main.tex" }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "read_file",
+                json!({ "project": "/nowhere", "path": "main.tex" }),
+            )
             .await;
         steps.check(
             "a project that is not open is refused, with the open ones named",
             refused
                 && unknown.as_str().is_some_and(|text| {
-                    text.contains("no open project") && text.contains(&*third_root.to_string_lossy())
+                    text.contains("no open project")
+                        && text.contains(&*third_root.to_string_lossy())
                 }),
             json!({ "answer": unknown }),
         );
@@ -447,7 +368,12 @@ impl Run {
             )
             .await;
         let (_, document) = self
-            .mcp_tool(cx, &agent, "read_document", json!({ "project": second_root.to_string_lossy() }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "read_document",
+                json!({ "project": second_root.to_string_lossy() }),
+            )
             .await;
         steps.check(
             "reveal opens the file at its line in the window that shows the project",
@@ -458,7 +384,8 @@ impl Run {
         // Writes land in the project a call names, and nowhere else. The
         // second project is on screen in this window with main.tex open; the
         // first is a background tab.
-        let rewritten = "\\documentclass{article}\n\\begin{document}\nWritten over MCP.\n\\end{document}\n";
+        let rewritten =
+            "\\documentclass{article}\n\\begin{document}\nWritten over MCP.\n\\end{document}\n";
         let (refused_front, _) = self
             .mcp_tool(
                 cx,
@@ -479,7 +406,12 @@ impl Run {
         for _ in 0..24 {
             self.pause(cx, Duration::from_millis(250)).await;
             let (_, document) = self
-                .mcp_tool(cx, &agent, "read_document", json!({ "project": "mcp-second-project" }))
+                .mcp_tool(
+                    cx,
+                    &agent,
+                    "read_document",
+                    json!({ "project": "mcp-second-project" }),
+                )
                 .await;
             editor_text = document["text"].clone();
             if editor_text == rewritten {
@@ -501,9 +433,15 @@ impl Run {
         );
         std::fs::remove_file(first.join("chapters/over-mcp.tex")).ok();
         let bib_before = std::fs::read_to_string(first.join("references.bib")).ok();
-        let research_before = std::fs::read_to_string(first.join(".research/annotations.json")).ok();
+        let research_before =
+            std::fs::read_to_string(first.join(".research/annotations.json")).ok();
         let mut refusals = Vec::new();
-        for path in ["references.bib", ".research/annotations.json", ".RESEARCH/annotations.json", "../outside-mcp.tex"] {
+        for path in [
+            "references.bib",
+            ".research/annotations.json",
+            ".RESEARCH/annotations.json",
+            "../outside-mcp.tex",
+        ] {
             let (refused, _) = self
                 .mcp_tool(
                     cx,
@@ -525,8 +463,12 @@ impl Run {
         );
 
         // Two clients, listed in the title bar, one cut off.
-        let names: Vec<String> =
-            cx.update(|cx| mcp_host::clients(cx).iter().map(|client| client.label()).collect());
+        let names: Vec<String> = cx.update(|cx| {
+            mcp_host::clients(cx)
+                .iter()
+                .map(|client| client.label())
+                .collect()
+        });
         self.mcp_shot(cx, "mcp-clients").await;
         cx.update(record_menus);
         // Press the plug button, then Disconnect on the row naming e2e-other.
@@ -563,8 +505,12 @@ impl Run {
         self.pause(cx, Duration::from_millis(500)).await;
         let (cut, _) = self.mcp_tool(cx, &other, "list_open", json!({})).await;
         let (refused, _) = self.mcp_tool(cx, &agent, "list_open", json!({})).await;
-        let after: Vec<String> =
-            cx.update(|cx| mcp_host::clients(cx).iter().map(|client| client.label()).collect());
+        let after: Vec<String> = cx.update(|cx| {
+            mcp_host::clients(cx)
+                .iter()
+                .map(|client| client.label())
+                .collect()
+        });
         steps.check(
             "two clients are listed by name, and Disconnect cuts one off while the other keeps working",
             names.contains(&"e2e-agent".to_string())
@@ -579,9 +525,7 @@ impl Run {
         let bridge = std::env::current_exe()?.with_file_name("lattice-mcp-bridge");
         let shell_out = |cx: &mut AsyncApp, arguments: Vec<String>| {
             let bridge = bridge.clone();
-            cx.background_spawn(async move {
-                Command::new(bridge).args(arguments).output()
-            })
+            cx.background_spawn(async move { Command::new(bridge).args(arguments).output() })
         };
         let tools = shell_out(cx, vec!["tools".into()]).await?;
         let read = shell_out(
@@ -595,7 +539,11 @@ impl Run {
         .await?;
         let refused = shell_out(
             cx,
-            vec!["call".into(), "read_file".into(), r#"{"path":"../outside.txt"}"#.into()],
+            vec![
+                "call".into(),
+                "read_file".into(),
+                r#"{"path":"../outside.txt"}"#.into(),
+            ],
         )
         .await?;
         let tools_text = String::from_utf8_lossy(&tools.stdout).into_owned();
@@ -622,7 +570,11 @@ impl Run {
         let ask = |cx: &mut AsyncApp, id: u64, bridge: Arc<Mutex<Bridge>>| {
             cx.background_spawn(async move {
                 let mut bridge = bridge.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-                bridge.ask(id, "tools/call", json!({ "name": "list_open", "arguments": {} }))
+                bridge.ask(
+                    id,
+                    "tools/call",
+                    json!({ "name": "list_open", "arguments": {} }),
+                )
             })
         };
         let init = {
@@ -675,7 +627,9 @@ impl Run {
         self.with_window(cx, {
             let second_root = second_root.clone();
             move |shell, window, cx| {
-                shell.update(cx, |shell, cx| shell.close_project(&second_root, window, cx))
+                shell.update(cx, |shell, cx| {
+                    shell.close_project(&second_root, window, cx)
+                })
             }
         })?;
         self.pause(cx, Duration::from_millis(500)).await;
@@ -692,12 +646,14 @@ impl Run {
 /// from its file as the sheet's own format keeps it.
 fn expected_cell(range: &str) -> Value {
     let first = range.split(':').next().unwrap_or_default();
-    let letters: String = first.chars().take_while(char::is_ascii_alphabetic).collect();
+    let letters: String = first
+        .chars()
+        .take_while(char::is_ascii_alphabetic)
+        .collect();
     let digits: String = first.chars().skip(letters.len()).collect();
-    let column = letters
-        .bytes()
-        .fold(0usize, |total, letter| total * 26 + usize::from(letter - b'A') + 1)
-        - 1;
+    let column = letters.bytes().fold(0usize, |total, letter| {
+        total * 26 + usize::from(letter - b'A') + 1
+    }) - 1;
     let row = digits.parse::<usize>().unwrap_or(1) - 1;
     let file: Value = serde_json::from_str(SHEET).unwrap_or_default();
     let sheet = &file["workbook"]["sheets"];

@@ -9,6 +9,17 @@ pub(super) fn open_round(rounds: &[AnnotationRound]) -> Option<&AnnotationRound>
     rounds.last().filter(|round| round.settled_at.is_none())
 }
 
+/// The open round a new question or proposal may join: not one whose
+/// version is being saved, which records the round as it stood when the save
+/// began and marks it settled when the save ends, so anything joining it
+/// meanwhile would be settled away unrecorded.
+pub(super) fn joinable_round(
+    rounds: &[AnnotationRound],
+    settling: Option<u32>,
+) -> Option<&AnnotationRound> {
+    open_round(rounds).filter(|round| Some(round.number) != settling)
+}
+
 fn state(comment: &EditorComment) -> Option<&str> {
     comment
         .revision
@@ -22,6 +33,9 @@ pub fn revisable(comment: &EditorComment, running: &dyn Fn(&str) -> bool) -> boo
         return false;
     }
     match comment.revision.as_ref() {
+        // An outside agent's question is answered to that agent, not to the
+        // in-app one. Its proposal, once decided, is like any other.
+        Some(revision) if revision.agent.is_some() && revision.state == "asked" => false,
         Some(revision) if revision.state == "proposed" => false,
         // A question waits for its answer.
         Some(revision) if revision.state == "asked" => revision

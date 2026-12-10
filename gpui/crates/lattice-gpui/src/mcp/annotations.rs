@@ -33,7 +33,7 @@ pub fn listing(root: &Path, status: AnnotationFilter, path: Option<&str>) -> Res
     Ok(json!({ "count": notes.len(), "annotations": notes }))
 }
 
-fn state(status: Status) -> &'static str {
+pub(crate) fn state(status: Status) -> &'static str {
     match status {
         Status::Open => "open",
         Status::Proposed => "proposed",

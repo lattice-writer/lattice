@@ -219,3 +219,7 @@ msgstr "{name} 建议插入文字"
 #: lattice-gpui/src/overleaf/collab/chat.rs
 msgid "{rest} and {last}"
 msgstr "{rest} 和 {last}"
+
+#: lattice-gpui/src/overleaf/collab.rs
+msgid "Local notes"
+msgstr "本地批注"

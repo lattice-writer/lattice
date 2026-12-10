@@ -7,8 +7,6 @@
  * press that barely moves stays a click, which still opens a link.
  */
 
-/* eslint-disable lingui/no-unlocalized-strings -- DOM selectors and event names only. */
-
 import { GlyphCarets, type GlyphCaret } from "./pdf-glyph-caret";
 
 /** A press must move this far before its drag begins. */

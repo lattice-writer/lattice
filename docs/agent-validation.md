@@ -97,7 +97,7 @@ Set it to an absolute path of this checkout's own, for example `LATTICE_BUILD_RO
 | Under the root | Without it | What |
 | --- | --- | --- |
 | `windows-target/` | `.tmp/windows-target` | cargo-xwin's Windows build tree, about 4 GB; `LATTICE_WINDOWS_TARGET_DIR` still wins. It is never the macOS build's target dir. |
-| `tmp/` | `.tmp/` | The gate's stage logs (`gate-changed/`), the e2e verdicts, and the `TMPDIR` `pnpm ci:local` gives every stage: each scripted GPUI run's `lattice-scenario-<pid>` folder (about 47 MB, never removed), the e2e scratch, test fixtures and Node's compile cache. |
+| `tmp/` | `.tmp/` | The gate's stage logs (`gate-changed/`), the e2e verdicts, and the `TMPDIR` `pnpm ci:local` gives every stage: each scripted GPUI run's `lattice-scenario-<pid>` folder (about 47 MB, never removed), the e2e scratch, test fixtures and Node's compile cache. Not cargo's: `scripts/gpui-build.mjs` and `scripts/windows-clippy.mjs` run it with the system's per-user temp folder (`scripts/lib/cargo-env.mjs`), since a compile that starts the machine-wide sccache server hands it its `TMPDIR` until the server idles out, and every Rust compile on the Mac fails once that folder is deleted. |
 
 The machine-wide shared build tree and the main baseline stay at `LATTICE_GPUI_BUILD_DIR` (on the Mac mini, `~/Library/Caches/lattice-gpui-build` already links to the external disk), and the locks stay in `/tmp`.
 The copied-back `gpui/target/<profile>/lattice-gpui` (about 250 MB) stays in the checkout: the app finds the checkout's island pages, PDFium and runtimes from its binary's real path, so a binary linked in from elsewhere runs without them (the Agent, Visual and Markdown islands fail to load).

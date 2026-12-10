@@ -1,5 +1,3 @@
-/* eslint-disable lingui/no-unlocalized-strings -- DOM selectors only. */
-
 function isFirefoxEndOfContent(endOfContent: HTMLElement): boolean {
   return getComputedStyle(endOfContent).getPropertyValue("-moz-user-select") === "none";
 }

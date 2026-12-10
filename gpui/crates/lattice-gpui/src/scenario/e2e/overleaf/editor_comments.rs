@@ -22,6 +22,7 @@ use crate::{
     annotations::store,
     editor_panel::EditorPanel,
     native,
+    overleaf::collab::CollabTab,
     scenario::{Run, overleaf_mock::MockOverleaf},
 };
 
@@ -31,6 +32,8 @@ const COMMENT: &str = "Which paper?";
 /// The passage a local note is written on and shared from, and the note.
 const SHARED: &str = "written";
 const NOTE: &str = "Say where.";
+/// An outside program's note in a linked project, and the name it signs with.
+const AGENT: &str = "e2e-agent";
 
 /// Is a thread anchored on `quote` in main.tex saying `said`?
 fn anchored(mock: &MockOverleaf, quote: &str, said: &str) -> bool {
@@ -52,7 +55,8 @@ impl Run {
     ) -> Result<()> {
         self.overleaf_toolbar_comment(cx, steps, mock, editor)
             .await?;
-        self.overleaf_share_note(cx, steps, mock, editor).await
+        self.overleaf_share_note(cx, steps, mock, editor).await?;
+        self.overleaf_agent_note(cx, steps, mock, editor).await
     }
 
     /// Select `quote` in the editor, with the keyboard in it.
@@ -260,6 +264,185 @@ impl Run {
             selected && composing && share.is_some() && anchored && resolved && mock.rejected().is_empty(),
             json!({ "selected": selected, "composing": composing, "id": id, "share": share.map(|b| format!("{b:?}")), "anchored": anchored, "resolved": resolved, "comments": mock.comments("main.tex") }),
         );
+        Ok(())
+    }
+
+    /// An outside program's note stays on this computer, and a linked
+    /// project's comments view still lets the writer reply to it and answer
+    /// its question: the card's Reply… and the Local notes tab.
+    async fn overleaf_agent_note(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        mock: &MockOverleaf,
+        editor: &Entity<EditorPanel>,
+    ) -> Result<()> {
+        let _front = self.focused(cx, "overleaf agent note steps").await?;
+        let root = self.root(cx).await?;
+        let threads_before = mock.comments("main.tex").len();
+        let text = self.editor_text(cx, editor);
+        let start = text.find(COMMENTED).unwrap_or(0);
+        let author = crate::annotations::model::Author {
+            id: crate::mcp::discussion::agent_id(AGENT),
+            name: AGENT.into(),
+        };
+        let note = crate::annotations::model::new_note(
+            "main.tex",
+            &text,
+            start,
+            start + COMMENTED.len(),
+            "Which paper is meant?",
+            None,
+            &author,
+        );
+        let id = cx.update(|cx| {
+            let note = note?;
+            store::store(cx).update(cx, |store, cx| store.add(&root, note, cx))
+        });
+        let Some(id) = id else {
+            steps.check("an outside program's note in a linked project is answered from the comments view", false, json!({ "added": false }));
+            return Ok(());
+        };
+        // The card's Reply… opens the local panel's box, not Overleaf's.
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.on_annotation_request(
+                    &crate::annotations::AnnotationRequest::Reply(id.clone()),
+                    window,
+                    cx,
+                )
+            })
+        })?;
+        let panel = self.with_window(cx, |shell, _, cx| shell.read(cx).annotations_panel())?;
+        let collab = self.with_window(cx, |shell, _, cx| shell.read(cx).overleaf_collab.clone())?;
+        let local = cx.update(|cx| collab.read(cx).showing_local());
+        let replied = self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| panel.scripted_reply("The one by Knuth.", window, cx))
+        })?;
+        // A question from the program is answered in the same tab.
+        let asked = self.with_window(cx, |shell, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell
+                    .mcp_record_tool(
+                        &root,
+                        &id,
+                        crate::annotations::rounds::ToolAnswer::Question("Cut it?".into()),
+                        AGENT,
+                        cx,
+                    )
+                    .is_ok()
+            })
+        })?;
+        let field = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                panel.read(cx).answer_draft(&id, cx).is_some()
+            })
+            .await;
+        let answered = self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| panel.scripted_answer(&id, "Keep it.", window, cx))
+        })?;
+        self.pause(cx, Duration::from_millis(400)).await;
+        let kept = cx.update(|cx| {
+            store::try_store(cx)
+                .and_then(|store| store.read(cx).get(&root, &id).cloned())
+                .is_some_and(|note| {
+                    note.replies.iter().any(|reply| reply.body == "The one by Knuth.")
+                        && note.revision.as_ref().is_some_and(|revision| {
+                            revision.answer.as_deref() == Some("Keep it.")
+                                && revision.agent.as_deref() == Some(AGENT)
+                        })
+                })
+        });
+        // The status counter's action and Revise from annotations, made
+        // from Overleaf's own Comments tab, land on the Local notes tab. The
+        // answered question is not revisable, so no round starts.
+        let rounds = self.with_window(cx, |shell, _, cx| shell.read(cx).annotation_rounds())?;
+        self.with_window(cx, |_, _, cx| {
+            collab.update(cx, |collab, cx| collab.set_tab(CollabTab::Comments, cx))
+        })?;
+        // Clicked where the status bar draws it, so the counter's own action
+        // is what runs.
+        lattice_ui::parity::enable();
+        lattice_ui::parity::forget("status/annotations");
+        cx.update(|cx| cx.refresh_windows());
+        self.pause(cx, Duration::from_millis(300)).await;
+        let counter = lattice_ui::parity::regions()
+            .get("status/annotations")
+            .and_then(|region| region.bounds);
+        if let Some(counter) = counter {
+            let at = counter.center();
+            let native = self.native(cx)?;
+            native::send_mouse(native, native::Mouse::Moved, at)?;
+            self.pause(cx, Duration::from_millis(150)).await;
+            native::send_click(native, at)?;
+        }
+        self.pause(cx, Duration::from_millis(300)).await;
+        let counter_local = counter.is_some() && cx.update(|cx| collab.read(cx).showing_local());
+        self.with_window(cx, |_, _, cx| {
+            collab.update(cx, |collab, cx| collab.set_tab(CollabTab::Comments, cx))
+        })?;
+        self.with_window(cx, |_, _, cx| rounds.update(cx, |rounds, cx| rounds.revise(None, cx)))?;
+        self.pause(cx, Duration::from_millis(300)).await;
+        let revise_local = cx.update(|cx| collab.read(cx).showing_local());
+        // Its card offers no Share to Overleaf.
+        let card = self.open_note_card(cx, editor, COMMENTED, &id).await?;
+        let no_share = card.as_ref().is_some_and(|card| card.share.is_none());
+        // The program's proposal is reviewed from the same tab.
+        let proposed = self.with_window(cx, |shell, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell
+                    .mcp_record_tool(
+                        &root,
+                        &id,
+                        crate::annotations::rounds::ToolAnswer::Proposal {
+                            text: "article".into(),
+                            reason: String::new(),
+                        },
+                        AGENT,
+                        cx,
+                    )
+                    .is_ok()
+            })
+        })?;
+        self.with_window(cx, |_, _, cx| {
+            rounds.update(cx, |rounds, cx| rounds.open_review(&id, cx))
+        })?;
+        let shown = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                editor.read(cx).reviewing_annotation() == Some(id.as_str())
+            })
+            .await;
+        let still_local = cx.update(|cx| collab.read(cx).showing_local());
+        // The writer keeps the passage: the editor's text is not touched,
+        // so nothing is owed to Overleaf.
+        self.with_window(cx, |_, _, cx| {
+            rounds.update(cx, |rounds, cx| rounds.rejected(&id, cx))
+        })?;
+        let rejected = self
+            .wait_state(cx, &root, &id, "rejected")
+            .await;
+        self.adapter_shot(cx, "overleaf-local-notes").await;
+        self.with_window(cx, |_, _, cx| rounds.update(cx, |rounds, cx| rounds.close_review(cx)))?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        let untouched = mock.comments("main.tex").len() == threads_before;
+        steps.check(
+            "an outside program's note in a linked project is answered and its proposal reviewed from the comments view: Reply… shows the Local notes tab, replies, answers and the decision on its proposal stay on this computer, and the card offers no Share",
+            local && replied && asked && field && answered && kept && no_share && proposed && shown && still_local && counter_local && revise_local && rejected && untouched,
+            json!({ "local": local, "replied": replied, "asked": asked, "field": field, "answered": answered, "kept": kept, "no_share": no_share, "proposed": proposed, "shown": shown, "still_local": still_local, "rejected": rejected, "counter_local": counter_local, "counter_drawn": counter.is_some(), "revise_local": revise_local, "overleaf_untouched": untouched }),
+        );
+        cx.update(|cx| {
+            store::store(cx).update(cx, |store, cx| {
+                store.commit(
+                    &root,
+                    |notes| {
+                        notes.annotations.retain(|note| note.id != id);
+                        notes.rounds.clear();
+                        true
+                    },
+                    cx,
+                )
+            })
+        });
         Ok(())
     }
 }

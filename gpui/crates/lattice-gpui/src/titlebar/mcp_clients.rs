@@ -4,19 +4,23 @@
 //! an outside agent is reading and writing the project, and how they cut one
 //! off without turning the host off.
 
-use gpui::{AnyElement, Context, IntoElement as _, ParentElement as _, Styled as _, div, px};
-use lattice_i18n::t;
-use lattice_ui::{
-    Icon,
-    components::{IconButton, MenuAction, MenuPopover, Surface},
-};
+use gpui::{AnyElement, Context};
 
 use crate::shell::Shell;
-use lattice_ui::parity;
 
 /// The indicator, with a Disconnect item per client; `None` with no client.
 #[cfg(unix)]
 pub(super) fn mcp_clients(cx: &mut Context<Shell>) -> Option<AnyElement> {
+    // Imported here, not at the top: the Windows build has only the stub
+    // below, where they would be unused imports under `-D warnings`.
+    use gpui::{IntoElement as _, ParentElement as _, Styled as _, div, px};
+    use lattice_i18n::t;
+    use lattice_ui::{
+        Icon,
+        components::{IconButton, MenuAction, MenuPopover, Surface},
+        parity,
+    };
+
     let clients = crate::shell::mcp_host::clients(cx);
     if clients.is_empty() {
         return None;

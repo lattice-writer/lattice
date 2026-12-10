@@ -207,6 +207,7 @@ pub fn status_bar(
 /// Annotations the Annotations panel.
 fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> [AnyElement; 2] {
     let palette = cx.palette();
+    let focus = gpui::Focusable::focus_handle(panel, cx);
     let counts = crate::status_counters::counts(
         &panel.project_root(cx),
         panel.relative(),
@@ -219,7 +220,11 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> [AnyElement; 2
                 title: String,
                 count: usize,
                 open: Option<Box<dyn gpui::Action>>| {
+        let focus = focus.clone();
         StatusItem::new(id)
+            .when(id == "status-comments", |item| {
+                item.parity("status/annotations")
+            })
             .icon(icon)
             .accent_icon(count > 0)
             .when(!nouns_folded, |item| item.label(noun))
@@ -234,7 +239,12 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> [AnyElement; 2
             .tooltip(title)
             .on_click(move |_, window, cx| {
                 if let Some(open) = &open {
-                    window.dispatch_action(open.boxed_clone(), cx);
+                    // From the panel's own focus node: a press on a status
+                    // item takes no focus, and `window.dispatch_action` would
+                    // start from whatever the last frame focused, which is the
+                    // window root, where no shell handler lives, once the
+                    // focused field was dropped.
+                    focus.dispatch_action(open.as_ref(), window, cx);
                 }
             })
             .into_any_element()
@@ -246,7 +256,9 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> [AnyElement; 2
             t!("Annotations"),
             t!("Annotations").to_string(),
             counts.annotations,
-            Some(Box::new(crate::shell::ShowAnnotations)),
+            // The count is of local notes, which a linked project keeps in its
+            // Local notes tab.
+            Some(Box::new(crate::shell::ShowLocalAnnotations)),
         ),
         item(
             "status-manuscript-todos",

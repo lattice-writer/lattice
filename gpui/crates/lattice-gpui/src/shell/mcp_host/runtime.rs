@@ -16,6 +16,7 @@ use gpui::{
 };
 use serde_json::{Value, json};
 
+use super::discussion as discussion_tools;
 use crate::mcp::{
     server::{self, ClientId, Handler, Observer, Presence, SocketServer},
     session::{self, SessionFile},
@@ -463,6 +464,24 @@ fn answer(
                 log_call(cx, &who, &tool, touched.as_deref(), &value);
                 let _ = reply.send(Some(protocol::response(id, value)));
             }
+            action @ (Action::Comment { .. }
+            | Action::Reply { .. }
+            | Action::Ask { .. }
+            | Action::Propose { .. }
+            | Action::WaitForActivity { .. }) => {
+                let window = windows.get(&site.window).cloned();
+                let agent = who.clone();
+                cx.spawn(async move |cx| {
+                    let outcome = discussion_tools::run(cx, window, site, agent, action).await;
+                    let value = match &outcome {
+                        Ok(result) => protocol::tool_result(result),
+                        Err(reason) => protocol::tool_error(reason),
+                    };
+                    log_call(cx, &who, &tool, touched.as_deref(), &value);
+                    let _ = reply.send(Some(protocol::response(id, value)));
+                })
+                .detach();
+            }
             action => {
                 let root = site.root;
                 let work = cx.background_spawn(async move { perform(&root, action) });
@@ -493,8 +512,16 @@ fn perform(root: &Path, action: Action) -> Result<Value, String> {
         Action::ListAnnotations { status, path } => {
             annotation_list::listing(root, status, path.as_deref())
         }
-        // A reveal is the window's; `answer` runs it, never this.
-        Action::Reveal { .. } => Err("A reveal is not a background action.".to_string()),
+        // A reveal is the window's, and the discussion tools are the
+        // store's; `answer` runs them, never this.
+        Action::Reveal { .. }
+        | Action::Comment { .. }
+        | Action::Reply { .. }
+        | Action::Ask { .. }
+        | Action::Propose { .. }
+        | Action::WaitForActivity { .. } => {
+            Err("That call is not a background action.".to_string())
+        }
     }
 }
 

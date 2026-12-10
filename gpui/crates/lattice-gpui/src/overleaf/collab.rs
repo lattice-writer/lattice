@@ -5,9 +5,11 @@
 //! "comments" view).
 //!
 //! A segmented switch picks Comments (with the open threads' count),
-//! Suggestions (the open file's) or Chat (with what arrived unread); each
-//! shows what the bridge knows (`overleaf::bridge::review`, `chat`), and
-//! every action goes to the bridge, whose failures show above the list. Each
+//! Suggestions (the open file's), Chat (with what arrived unread) or Local
+//! notes; all but the last show what the bridge knows
+//! (`overleaf::bridge::review`, `chat`), and their actions go to the bridge,
+//! whose failures show above the list. Local notes is the Annotations panel,
+//! whose notes never go to Overleaf unless the writer shares one. Each
 //! person keeps one colour throughout (`overleaf::people`).
 
 use std::collections::HashSet;
@@ -42,6 +44,9 @@ pub enum CollabTab {
     Comments,
     Suggestions,
     Chat,
+    /// Notes kept on this computer: an outside program's notes, questions
+    /// and proposals are answered here, never in Overleaf.
+    Local,
 }
 
 /// What the panel asks of the window.
@@ -87,6 +92,8 @@ pub struct OverleafCollabPanel {
     active: Option<String>,
     scroll: ScrollHandle,
     chat: chat::ChatView,
+    /// The local Annotations panel, shown by the Local tab.
+    local: Option<Entity<crate::annotations::panel::AnnotationsPanel>>,
     _bridge: Subscription,
 }
 
@@ -106,7 +113,23 @@ impl OverleafCollabPanel {
             active: None,
             scroll: ScrollHandle::new(),
             chat: Default::default(),
+            local: None,
         }
+    }
+
+    /// The panel the Local tab shows.
+    pub fn set_local(
+        &mut self,
+        panel: Entity<crate::annotations::panel::AnnotationsPanel>,
+        cx: &mut Context<Self>,
+    ) {
+        self.local = Some(panel);
+        cx.notify();
+    }
+
+    /// The Local tab is the one showing.
+    pub fn showing_local(&self) -> bool {
+        self.tab == CollabTab::Local
     }
 
     /// Reply to `thread`: the Comments tab, with its composer open.
@@ -307,9 +330,19 @@ impl Render for OverleafCollabPanel {
                 label(t!("Chat").into(), unread),
                 self.tab == CollabTab::Chat,
                 choose(CollabTab::Chat),
+            )
+            .mode(
+                Icon::PIN,
+                t!("Local notes"),
+                self.tab == CollabTab::Local,
+                choose(CollabTab::Local),
             );
         let body = match self.tab {
             CollabTab::Chat => self.render_chat(window, cx),
+            CollabTab::Local => match self.local.clone() {
+                Some(panel) => div().flex_1().min_h_0().child(panel).into_any_element(),
+                None => div().into_any_element(),
+            },
             CollabTab::Comments => {
                 let content = self.render_comments(window, cx);
                 self.scrolled(content, cx)

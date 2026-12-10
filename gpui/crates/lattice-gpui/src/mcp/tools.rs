@@ -12,10 +12,12 @@
 //! A call reads a [`World`] — what Lattice's windows showed when the request
 //! arrived, gathered on the main thread — and answers with a value or with an
 //! [`Effect`] the app performs (a write, a reveal in a window, a bibliography
-//! request, an annotations read). Nothing here touches a window, so every
+//! request, an annotations read, a note, reply, question or proposal in the
+//! annotation list, a wait for the writer's answers). Nothing here touches a window, so every
 //! rule this registry enforces is testable without one: the project a call is
 //! for, the path scoping that keeps a tool inside that project, and the
-//! refusal to write a bibliography or the `.research` folder.
+//! refusal to write a bibliography or under the `.research` folder. The
+//! discussion tools change only the annotation list, through the app's store.
 //!
 //! Every tool takes an optional `project`, the folder or the name of an open
 //! project. Without it a call is for the project in front in the window used
@@ -29,8 +31,9 @@
 use std::path::Path;
 
 use lattice_core::agent_literature::LiteratureRequest;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
+use super::discussion;
 pub use super::world::{Build, BuildState, Site, Survey, Target, World};
 
 /// Which annotations `list_annotations` returns.
@@ -58,6 +61,28 @@ pub enum Action {
         status: AnnotationFilter,
         path: Option<String>,
     },
+    /// Leave a note, signed by the calling agent, on a passage of the project
+    /// file `path`.
+    Comment {
+        path: String,
+        place: discussion::Place,
+        note: String,
+        intent: Option<String>,
+    },
+    /// Reply on annotation `id`'s thread as the calling agent.
+    Reply { id: String, body: String },
+    /// Put the calling agent's question to the writer on annotation `id`.
+    Ask { id: String, question: String },
+    /// Put the calling agent's replacement for annotation `id`'s passage to
+    /// the writer for review.
+    Propose {
+        id: String,
+        text: String,
+        reason: String,
+    },
+    /// Hold the call until the writer has done something on the annotations
+    /// the calling agent follows, or `seconds` have passed.
+    WaitForActivity { seconds: u64, since: Option<String> },
 }
 
 impl Action {
@@ -67,7 +92,12 @@ impl Action {
             Self::WriteFile { relative, .. } => Some(relative),
             Self::Reveal { path, .. } => Some(path),
             Self::ListAnnotations { path, .. } => path.as_deref(),
-            Self::Literature(_) => None,
+            Self::Comment { path, .. } => Some(path),
+            Self::Literature(_)
+            | Self::Reply { .. }
+            | Self::Ask { .. }
+            | Self::Propose { .. }
+            | Self::WaitForActivity { .. } => None,
         }
     }
 }
@@ -160,7 +190,7 @@ pub const TOOLS: &[Tool] = &[
             PDF's page, an Open Slide deck's slide, the cells selected in a \
             sheet, the entry selected in a .bib form.",
         schema: || schema(json!({}), &[]),
-        handler: read_document,
+        handler: documents::read_document,
     },
     Tool {
         name: "read_selection",
@@ -169,7 +199,7 @@ pub const TOOLS: &[Tool] = &[
             a PDF with its page, a paper, or the cells of a sheet with their \
             values. Empty when nothing is selected.",
         schema: || schema(json!({}), &[]),
-        handler: read_selection,
+        handler: documents::read_selection,
     },
     Tool {
         name: "list_annotations",
@@ -264,6 +294,103 @@ pub const TOOLS: &[Tool] = &[
         handler: write_file,
     },
     Tool {
+        name: "comment",
+        description: "Leave a numbered note for the writer on a passage of a \
+            project file, signed with the name this client connected under. \
+            Name the passage by its text (`quote`, with `occurrence` when it \
+            repeats) or by its `line`. The writer sees a pin and a card, and \
+            answers in the card; wait_for_activity returns what they say. The \
+            note stays on this computer, also in a project linked to Overleaf. \
+            Returns the annotation's id, which reply, ask and propose take.",
+        schema: || {
+            schema(
+                json!({
+                    "path": { "type": "string", "description": "Project-relative path of the file the passage is in." },
+                    "quote": { "type": "string", "description": "The passage's text, as it is in the file." },
+                    "occurrence": { "type": "integer", "minimum": 1, "description": "Which appearance of the quote, 1-based; the first by default." },
+                    "line": { "type": "integer", "minimum": 1, "description": "1-based line of the passage, instead of quote." },
+                    "note": { "type": "string", "description": "What to tell the writer." },
+                    "intent": { "type": "string", "enum": ["rewrite", "shorten", "clarify", "cite", "fix"], "description": "What the note asks for, if anything." }
+                }),
+                &["path", "note"],
+            )
+        },
+        handler: discussion::comment,
+    },
+    Tool {
+        name: "reply",
+        description: "Reply on an annotation's thread, signed with this \
+            client's name: to answer the writer's reply, or to comment on a \
+            note of theirs. Use list_annotations for ids.",
+        schema: || {
+            schema(
+                json!({
+                    "id": { "type": "string", "description": "The annotation's id." },
+                    "body": { "type": "string", "description": "The reply." }
+                }),
+                &["id", "body"],
+            )
+        },
+        handler: discussion::reply,
+    },
+    Tool {
+        name: "ask",
+        description: "Ask the writer a question about an annotation before \
+            going on. It shows on the note as needing their answer; \
+            wait_for_activity returns the answer. Only for a project on \
+            screen.",
+        schema: || {
+            schema(
+                json!({
+                    "id": { "type": "string", "description": "The annotation's id." },
+                    "question": { "type": "string", "description": "What to ask." }
+                }),
+                &["id", "question"],
+            )
+        },
+        handler: discussion::ask,
+    },
+    Tool {
+        name: "propose",
+        description: "Offer the writer a replacement for an annotation's \
+            passage to accept or reject, when you want their opinion before \
+            the file changes. Nothing is written until they accept, and \
+            accepting is one undo step and one entry in History. An edit the \
+            writer asked for is made directly with your own file tools \
+            instead. Only for a project on screen; a bibliography is never \
+            proposed on.",
+        schema: || {
+            schema(
+                json!({
+                    "id": { "type": "string", "description": "The annotation's id." },
+                    "text": { "type": "string", "description": "The passage as it should read: it replaces the note's quoted text." },
+                    "reason": { "type": "string", "description": "Why, in a sentence." }
+                }),
+                &["id", "text"],
+            )
+        },
+        handler: discussion::propose,
+    },
+    Tool {
+        name: "wait_for_activity",
+        description: "Wait for the writer to act on the annotations this \
+            client follows (those it made, asked about, proposed on or \
+            replied to): their replies, the answer to a question, and the \
+            accept or reject of a proposal. Returns at once with what is \
+            new, else after the timeout with none. Pass back the `since` an \
+            answer returned to get only what came after it.",
+        schema: || {
+            schema(
+                json!({
+                    "timeoutSeconds": { "type": "integer", "minimum": 0, "maximum": 120, "description": "How long to wait for something new; 60 by default." },
+                    "since": { "type": "string", "description": "The `since` of the last answer: only later activity is returned. Without it, all of it is." }
+                }),
+                &[],
+            )
+        },
+        handler: discussion::wait_for_activity,
+    },
+    Tool {
         name: "reveal",
         description: "Show the writer a place in the project on screen: open the \
             file in Lattice when it is not open, put the caret at the start of \
@@ -337,19 +464,22 @@ pub fn kind_of(path: &str, is_paper: bool) -> &'static str {
 
 /// Whether a kind is edited as text in the source editor, so its buffer and
 /// caret mean something.
-fn is_text(kind: &str) -> bool {
+pub(super) fn is_text(kind: &str) -> bool {
     !matches!(kind, "sheet" | "board" | "deck" | "pdf" | "image" | "paper")
 }
 
 /// The project a call is for, and what its window shows of it when it is
 /// on screen.
-fn live<'a>(world: &'a World, arguments: &Value) -> Result<(Target<'a>, &'a Survey), String> {
+pub(super) fn live<'a>(
+    world: &'a World,
+    arguments: &Value,
+) -> Result<(Target<'a>, &'a Survey), String> {
     let target = world.resolve(project_arg(arguments))?;
     let survey = world.live(target)?;
     Ok((target, survey))
 }
 
-fn project_arg(arguments: &Value) -> Option<&str> {
+pub(super) fn project_arg(arguments: &Value) -> Option<&str> {
     arguments.get("project").and_then(Value::as_str)
 }
 
@@ -367,7 +497,11 @@ fn query_arg(arguments: &Value, tool: &str) -> Result<String, String> {
     Ok(query.to_string())
 }
 
-fn string_arg<'a>(arguments: &'a Value, key: &str, tool: &str) -> Result<&'a str, String> {
+pub(super) fn string_arg<'a>(
+    arguments: &'a Value,
+    key: &str,
+    tool: &str,
+) -> Result<&'a str, String> {
     arguments
         .get(key)
         .and_then(Value::as_str)
@@ -413,7 +547,7 @@ fn list_open(world: &World, _: &Value) -> Result<Answer, String> {
                                 })
                             })
                             .collect();
-                        entry["front"] = json!(front_file(survey));
+                        entry["front"] = json!(documents::front_file(survey));
                     }
                     entry
                 })
@@ -429,156 +563,6 @@ fn read_file(world: &World, arguments: &Value) -> Result<Answer, String> {
     let target = world.resolve(project_arg(arguments))?;
     let text = lattice_core::project::read_file(&target.project.root, path)?;
     Ok(Answer::Value(Value::String(text)))
-}
-
-/// The file in front in the project on screen.
-fn front_file(survey: &Survey) -> Option<String> {
-    survey
-        .context
-        .get("activeFile")
-        .and_then(Value::as_str)
-        .filter(|file| !file.is_empty())
-        .map(str::to_string)
-        .or_else(|| {
-            survey
-                .document
-                .as_ref()
-                .map(|document| document.path.clone())
-        })
-}
-
-/// The fields `read_document` and `read_selection` share: the project, the
-/// file in front and its kind, the surface, and what only some kinds have.
-fn front(
-    target: Target<'_>,
-    survey: &Survey,
-) -> Result<(Map<String, Value>, Option<String>), String> {
-    let path =
-        front_file(survey).ok_or_else(|| "No document is open in front in Lattice.".to_string())?;
-    let paper = survey
-        .context
-        .get("activePaper")
-        .is_some_and(|paper| !paper.is_null());
-    let kind = kind_of(&path, paper);
-    let mut out = Map::new();
-    out.insert("project".into(), json!(target.project.name));
-    out.insert("path".into(), json!(path));
-    out.insert("kind".into(), json!(kind));
-    out.insert(
-        "surface".into(),
-        survey
-            .context
-            .get("activeSurface")
-            .cloned()
-            .unwrap_or_else(|| json!("editor")),
-    );
-    if let Some(sheet) = survey.sheet.clone().filter(|_| kind == "sheet") {
-        out.insert("sheet".into(), sheet);
-    }
-    if let Some(entry) = survey.bib_entry.clone().filter(|_| kind == "bib") {
-        out.insert("bibEntry".into(), json!(entry));
-    }
-    Ok((out, Some(path)))
-}
-
-fn read_document(world: &World, arguments: &Value) -> Result<Answer, String> {
-    let (target, survey) = live(world, arguments)?;
-    let (mut out, path) = front(target, survey)?;
-    let kind = out["kind"].as_str().unwrap_or("text").to_string();
-    if let Some(document) = survey
-        .document
-        .as_ref()
-        .filter(|document| Some(&document.path) == path.as_ref() && is_text(&kind))
-    {
-        out.insert("text".into(), json!(document.text));
-        out.insert(
-            "caret".into(),
-            json!({ "line": document.caret.0, "column": document.caret.1 }),
-        );
-    }
-    if let Some(pages) = survey
-        .context
-        .get("pdfPageCount")
-        .filter(|pages| !pages.is_null())
-    {
-        out.insert(
-            "pdf".into(),
-            json!({ "page": survey.context["pdfPage"], "pageCount": pages }),
-        );
-    }
-    for (key, field) in [("presentation", "presentation"), ("paper", "activePaper")] {
-        if let Some(value) = survey.context.get(field).filter(|value| !value.is_null()) {
-            out.insert(key.into(), value.clone());
-        }
-    }
-    if let Some(view) = survey
-        .context
-        .get("paperView")
-        .filter(|_| out.contains_key("paper"))
-    {
-        out.insert("paperView".into(), view.clone());
-    }
-    Ok(Answer::Value(Value::Object(out)))
-}
-
-fn read_selection(world: &World, arguments: &Value) -> Result<Answer, String> {
-    let (target, survey) = live(world, arguments)?;
-    let (mut out, _) = front(target, survey)?;
-    let context = &survey.context;
-    // The window's shared selection names its owner; before the window has
-    // reported one, the editor's own is what there is.
-    let from_context = context
-        .get("selectionSource")
-        .and_then(Value::as_str)
-        .map(|source| {
-            (
-                source.to_string(),
-                context["selection"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .to_string(),
-                context["selectionLength"]
-                    .as_u64()
-                    .map(|length| length as usize),
-                context
-                    .get("selectionLines")
-                    .filter(|lines| !lines.is_null())
-                    .cloned(),
-            )
-        });
-    let (source, text, length, lines) = match from_context {
-        Some(found) => found,
-        None => match &survey.selection {
-            Some(selection) => (
-                "editor".to_string(),
-                selection.text.clone(),
-                Some(selection.length),
-                Some(json!({ "start": selection.lines.0, "end": selection.lines.1 })),
-            ),
-            None => (String::new(), String::new(), None, None),
-        },
-    };
-    out.insert(
-        "source".into(),
-        if source.is_empty() {
-            Value::Null
-        } else {
-            json!(source)
-        },
-    );
-    out.insert(
-        "length".into(),
-        json!(length.unwrap_or_else(|| text.chars().count())),
-    );
-    out.insert("text".into(), json!(text));
-    out.insert("lines".into(), lines.unwrap_or(Value::Null));
-    if let Some(pdf) = context
-        .get("selectionPdfDocument")
-        .filter(|pdf| !pdf.is_null())
-    {
-        out.insert("pdfDocument".into(), pdf.clone());
-    }
-    Ok(Answer::Value(Value::Object(out)))
 }
 
 fn list_annotations(world: &World, arguments: &Value) -> Result<Answer, String> {
@@ -742,6 +726,7 @@ fn reveal(world: &World, arguments: &Value) -> Result<Answer, String> {
     }))
 }
 
+mod documents;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]

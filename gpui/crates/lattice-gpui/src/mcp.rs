@@ -27,6 +27,7 @@
 //! in Synara's catalog and once here. `docs/guide/agent-cli.md` says so.
 
 pub mod annotations;
+pub mod discussion;
 pub mod protocol;
 pub mod server;
 // The bridge binary includes this file as well and is the one that reads it:

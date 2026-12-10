@@ -78,6 +78,17 @@ pub struct AnnotationRevision {
     pub answer: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// The outside agent, by the name it connected under, that made this
+    /// proposal or asked this question; absent for the in-app agent. The
+    /// writer's answer to such a question waits for that agent to read it
+    /// rather than starting the in-app agent on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    /// When this state was recorded (RFC 3339, UTC, milliseconds), so what
+    /// an outside agent has been told of the writer's decision has an order
+    /// that survives a restart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
 }
 
 /// Why one `\cite` occurrence cites a paper: the key the annotation is

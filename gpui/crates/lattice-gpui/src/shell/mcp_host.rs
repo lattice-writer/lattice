@@ -19,6 +19,8 @@ use crate::shell::{
 };
 
 #[cfg(unix)]
+mod discussion;
+#[cfg(unix)]
 mod runtime;
 #[cfg(unix)]
 mod survey;

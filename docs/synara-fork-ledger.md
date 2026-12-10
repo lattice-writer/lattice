@@ -8,9 +8,9 @@ measurements; re-run the commands rather than quoting them.
 
 ## The current pin
 
-The fork as a whole is **not** small. Measured on 2026-12-07 against upstream
+The fork as a whole is **not** small. Measured on 2026-12-09 against upstream
 main `240c05506` (the 1.7.0 release and its installer-hosting commit), the current integration changes
-**965 files, +99,550 / −8,183 lines** (7,579 of the added lines are the zh-CN catalogs,
+**965 files, +99,785 / −8,192 lines** (7,579 of the added lines are the zh-CN catalogs,
 which upstream no longer ships). It carries embedded-workspace UI, a skills manager,
 source-control and provider-health surfaces, spreadsheet and canvas tool brokers, and their
 contracts. Treat "keep it in the seam" as the goal for new work. Re-measure after each sync:
@@ -19,7 +19,7 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `f54e8898`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
+The current pin is `a99d83223`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
 Code review inbox remain available. The embedded **Pull requests** view now uses that inbox,
@@ -507,6 +507,15 @@ Neither PR's head commit is an ancestor of the pin; their squash commits are.
 - **A provider hidden from the picker stops too.** Hiding a provider with "Show X in the provider picker" stops its usage polling and its Keychain read.
   `ServerListProviderUsageInput` gains `excludeProviders`, and the web app sends the hidden set and drops hidden usage from its cache, so hidden providers leave every usage view.
   The server test reads 0 Cursor items with the provider hidden and 1 in the control, and a bounded check covers every subset of the ten provider kinds.
+
+**Follow-up pin `a99d83223`.** [Fork PR 67](https://github.com/leo1oel/synara/pull/67) on `amp/lattice-v1.6.8-sync`, landed as one commit on top of `f54e88988`.
+In the embedded Agent panel, each row of the chat history menu has a pencil beside the trash that renames that chat; before, the embed had no visible rename entry, because it hides the sidebar and tabs and shows the history menu button in place of the title.
+
+- **Entry point:** the pencil opens Synara's existing rename dialog for the clicked chat without opening it, prefilled with its title (empty for a placeholder title). Saving sends the existing thread rename for that chat; an unsent active draft stays uncreated. It is embed-only; standalone Synara's menu is unchanged.
+- **Unchanged:** the server's rule that a generated title never replaces a manual one, `/rename` in the composer and the agent's `set_task_title` tool. The title is the chat's `thread.title`, which Lattice's History drawer reads for its checkpoint rows.
+  **Known limit:** the embed posts project-history snapshots, and with them the title, only for the chat that is open, and Lattice keeps the checkpoint rows of every chat opened this session. A chat renamed from its pencil while another chat is open therefore keeps its old name in the History drawer until that chat is opened again or Lattice restarts. The menu and the server show the new name at once.
+- **Chinese copy:** the dialog's title reads 重命名对话, from the `latticeZhOverrides.json` override of `common:sidebar_renameChat`; the `lattice.json` strings are the pencil's tooltip and accessible name.
+- **Tests:** three browser tests in the fork's `ChatView.browser.tsx` cover renaming the clicked chat from the embed's history menu, the empty dialog for a placeholder title, and renaming another chat while an unsent draft is active (the draft stays uncreated).
 
 ## Synara 1.6.8 compatibility
 

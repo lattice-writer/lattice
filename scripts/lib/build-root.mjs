@@ -13,7 +13,9 @@
  *                          never the macOS build's, which Cargo would rebuild
  *                          from scratch on every switch of target
  *   <root>/tmp             logs and verdicts (.tmp/ otherwise), and the TMPDIR
- *                          `pnpm ci:local` gives its stages
+ *                          `pnpm ci:local` gives its stages, though not the
+ *                          cargo they run, which keeps the system's
+ *                          (scripts/lib/cargo-env.mjs)
  *
  * gpui/target stays in the checkout: the app finds the checkout's island
  * pages, PDFium and runtimes from its own binary's real path

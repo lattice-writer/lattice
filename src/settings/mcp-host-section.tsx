@@ -75,7 +75,7 @@ export function McpHostSection(props: {
           label={t`MCP host`}
           description={on
             ? t`On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now.`
-            : t`Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them.`}
+            : t`Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them and add notes, replies, questions and proposals to their annotations under its own name.`}
           checked={on}
           disabled={!state.supported}
           onChange={(next) => onAction({ kind: "switch", on: next })}
@@ -118,7 +118,7 @@ export function McpHostSection(props: {
           </SettingsRow>
         )}
         <InlineMessage>
-          {t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf.`}
+          {t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf.`}
         </InlineMessage>
       </SettingsGroup>
     </section>

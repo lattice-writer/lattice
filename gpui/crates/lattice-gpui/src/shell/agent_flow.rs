@@ -284,7 +284,7 @@ impl Shell {
             } => {
                 self.sync_rounds(cx);
                 let recorded = self.annotation_rounds().update(cx, |rounds, cx| {
-                    rounds.record_tool(annotation, answer.clone(), cx)
+                    rounds.record_tool(annotation, answer.clone(), None, cx)
                 });
                 surface.update(cx, |surface, cx| {
                     surface.answer(*id, recorded.map(|()| serde_json::Value::Null), cx)

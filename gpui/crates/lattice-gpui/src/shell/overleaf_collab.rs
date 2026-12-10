@@ -226,6 +226,7 @@ impl Shell {
         }
         let Some(note) = crate::annotations::store::try_store(cx)
             .and_then(|store| store.read(cx).get(&root, id).cloned())
+            .filter(|note| !crate::annotations::model::is_agent_author(&note.author_id))
         else {
             return;
         };

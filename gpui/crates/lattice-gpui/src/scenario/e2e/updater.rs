@@ -60,7 +60,10 @@ fn titles(cx: &mut AsyncApp) -> Vec<String> {
 /// `gap` apart, so a download takes long enough to watch. Gives the URL.
 fn slow_archive(body: &'static [u8], gap: Duration) -> std::io::Result<String> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
-    let url = format!("http://127.0.0.1:{}/Lattice.app.tar.gz", listener.local_addr()?.port());
+    let url = format!(
+        "http://127.0.0.1:{}/Lattice.app.tar.gz",
+        listener.local_addr()?.port()
+    );
     std::thread::spawn(move || {
         for mut stream in listener.incoming().flatten() {
             let mut request = [0; 2048];
@@ -180,7 +183,8 @@ impl Run {
             json!({ "phase": phase, "titles": shown }),
         );
         cx.update(|cx| notices::dismiss("app-update", cx));
-        self.update_card_carries_the_download(cx, steps, &scratch).await
+        self.update_card_carries_the_download(cx, steps, &scratch)
+            .await
     }
 
     /// A person's click on the offer's Update now (the LATT-46 report): the

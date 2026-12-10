@@ -84,6 +84,25 @@ impl AnnotationsPanel {
         cx.notify();
     }
 
+    /// Type `text` into the open reply box and send it, as the writer would
+    /// after a card's Reply…; whether a reply box was open.
+    pub fn scripted_reply(
+        &mut self,
+        text: &str,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(Writing::Reply { field, .. }) = self.writing.as_ref() else {
+            return false;
+        };
+        let field = field.clone();
+        field.update(cx, |field, cx| {
+            field.set_value(text.to_string(), window, cx)
+        });
+        self.send_reply(cx);
+        true
+    }
+
     pub(super) fn send_reply(&mut self, cx: &mut Context<Self>) {
         let Some(Writing::Reply { id, field, .. }) = self.writing.take() else {
             return;

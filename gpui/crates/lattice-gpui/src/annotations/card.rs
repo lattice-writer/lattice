@@ -229,7 +229,11 @@ fn meta(
                 .text_ellipsis()
                 .whitespace_nowrap()
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.text)
+                .text_color(if model::is_agent_author(&comment.author_id) {
+                    reply_color(&comment.author_id, &comment.author_name)
+                } else {
+                    palette.text
+                })
                 .child(name),
         )
         .child(
@@ -311,7 +315,9 @@ pub fn comment_card_sized(
             })
             .on_click(move |_, window, cx| on_resolve(CardEvent::Resolve(id.clone()), window, cx))
             .into_any_element();
-        let share = parts.share.then(|| {
+        // An outside agent's note stays on this computer: the writer's Overleaf
+        // account does not speak for it.
+        let share = (parts.share && !model::is_agent_author(&comment.author_id)).then(|| {
             let (id, on_share) = (comment.id.clone(), on.clone());
             div()
                 .relative()
@@ -362,6 +368,12 @@ pub fn comment_card_sized(
                                 .text_ellipsis()
                                 .whitespace_nowrap()
                                 .font_weight(FontWeight::SEMIBOLD)
+                                .when(model::is_agent_author(&reply.author_id), |name| {
+                                    name.text_color(reply_color(
+                                        &reply.author_id,
+                                        &reply.author_name,
+                                    ))
+                                })
                                 .child(model::author_display(&reply.author_name)),
                         )
                         .child(
@@ -505,6 +517,12 @@ pub fn comment_preview(comments: &[EditorComment], width: CardWidth, cx: &App) -
                                 .text_ellipsis()
                                 .whitespace_nowrap()
                                 .font_weight(FontWeight::SEMIBOLD)
+                                .when(model::is_agent_author(&reply.author_id), |name| {
+                                    name.text_color(reply_color(
+                                        &reply.author_id,
+                                        &reply.author_name,
+                                    ))
+                                })
                                 .child(model::author_display(&reply.author_name)),
                         )
                         .child(

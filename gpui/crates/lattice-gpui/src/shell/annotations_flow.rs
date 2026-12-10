@@ -1,7 +1,7 @@
 //! The window's side of local annotations (`crate::annotations`): the
 //! Annotations panel in the workspace's "comments" view for a project not
 //! linked to Overleaf (a linked one's view is Overleaf's collaboration
-//! panel, `overleaf_collab`), the titlebar's Annotations button with what
+//! panel, `overleaf_collab`, whose Local notes tab shows it), the titlebar's Annotations button with what
 //! is open, the status bar's counter, the palette's Show annotations and
 //! Annotate selection, and what an editor asks about a note (its pin, its
 //! card's Resolve and Reply…).
@@ -39,7 +39,7 @@ use crate::{
     overleaf::collab::OverleafCollabPanel,
 };
 
-actions!(lattice, [ShowAnnotations]);
+actions!(lattice, [ShowAnnotations, ShowLocalAnnotations]);
 
 pub(crate) struct Annotations {
     pub(crate) panel: Entity<AnnotationsPanel>,
@@ -84,6 +84,9 @@ impl CommentsView {
         collab: Entity<OverleafCollabPanel>,
         cx: &mut Context<Self>,
     ) {
+        collab.update(cx, |collab, cx| {
+            collab.set_local(self.annotations.clone(), cx)
+        });
         self._observe = vec![
             cx.observe(&bridge, |_, _, cx| cx.notify()),
             cx.observe(&collab, |_, _, cx| cx.notify()),
@@ -239,6 +242,16 @@ impl Shell {
         self.reveal_tool("comments", window, cx);
     }
 
+    /// Show the local Annotations panel: a linked project's Local tab, which
+    /// is where an outside program's notes are answered.
+    pub(crate) fn open_local_annotations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.overleaf.read(cx).link().is_some() {
+            self.open_overleaf_collab(Some(crate::overleaf::collab::CollabTab::Local), window, cx);
+            return;
+        }
+        self.reveal_tool("comments", window, cx);
+    }
+
     /// Open the note's file and show its passage, the panel staying beside
     /// the editor (`openComment`).
     fn open_annotation(
@@ -298,7 +311,7 @@ impl Shell {
     }
 
     /// What an editor asked about a note.
-    pub(super) fn on_annotation_request(
+    pub(crate) fn on_annotation_request(
         &mut self,
         request: &AnnotationRequest,
         window: &mut Window,
@@ -319,14 +332,14 @@ impl Shell {
                 panel.update(cx, |panel, cx| {
                     panel.set_active_note(root.clone(), Some(id.clone()), cx)
                 });
-                self.open_annotations(window, cx);
+                self.open_local_annotations(window, cx);
             }
             AnnotationRequest::Resolve(id) => {
                 let store = store::store(cx);
                 store.update(cx, |store, cx| store.set_resolved(&root, id, true, cx));
             }
             AnnotationRequest::Reply(id) => {
-                self.open_annotations(window, cx);
+                self.open_local_annotations(window, cx);
                 panel.update(cx, |panel, cx| {
                     panel.reply_to(root.clone(), id.clone(), window, cx)
                 });
@@ -367,9 +380,13 @@ pub(super) const PART: Part = Part {
     install: |window, cx| Box::new(Shell::install_annotations(window, cx)),
     views: &[],
     actions: |element, cx| {
-        element.on_action(
-            cx.listener(|this, _: &ShowAnnotations, window, cx| this.open_annotations(window, cx)),
-        )
+        element
+            .on_action(cx.listener(|this, _: &ShowAnnotations, window, cx| {
+                this.open_annotations(window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ShowLocalAnnotations, window, cx| {
+                this.open_local_annotations(window, cx)
+            }))
     },
     commands,
 };

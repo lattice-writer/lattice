@@ -113,12 +113,13 @@ pub struct AnnotationRounds {
 impl EventEmitter<RoundsEvent> for AnnotationRounds {}
 
 mod agent_tools;
+mod decisions;
 mod prompt_context;
 mod queries;
 mod review;
 
 pub use agent_tools::ToolAnswer;
-use queries::open_round;
+use queries::{joinable_round, open_round};
 pub use queries::{pending_proposals, revisable, round_progress};
 
 impl AnnotationRounds {
@@ -219,8 +220,12 @@ impl AnnotationRounds {
                         round.outcomes.insert(id.clone(), revision.state.clone());
                     }
                     change(comment);
-                    comment.revision = Some(revision);
-                    comment.updated_at = model::now();
+                    let at = model::now();
+                    comment.revision = Some(AnnotationRevision {
+                        at: Some(at.clone()),
+                        ..revision
+                    });
+                    comment.updated_at = at;
                     true
                 },
                 cx,
@@ -229,7 +234,7 @@ impl AnnotationRounds {
     }
 
     /// The open round, or a new one; `ids` join it.
-    fn join_round(root: &Path, ids: &[String], cx: &mut App) -> u32 {
+    fn join_round(root: &Path, ids: &[String], settling: Option<u32>, cx: &mut App) -> u32 {
         let mut number = 0;
         let ids = ids.to_vec();
         let store = store::store(cx);
@@ -237,7 +242,7 @@ impl AnnotationRounds {
             store.commit(
                 root,
                 |notes| {
-                    let open = open_round(&notes.rounds).map(|round| round.number);
+                    let open = joinable_round(&notes.rounds, settling).map(|round| round.number);
                     number = open
                         .unwrap_or_else(|| notes.rounds.last().map_or(0, |round| round.number) + 1);
                     if open.is_none() {
@@ -405,7 +410,11 @@ impl AnnotationRounds {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.settling = None;
+                // An outside ask settles its round at once, so a later round's
+                // save may be running; its mark is not this save's to clear.
+                if this.settling == Some(number) {
+                    this.settling = None;
+                }
                 let history = match saved {
                     Ok(history) => history,
                     Err(error) => {
@@ -481,6 +490,8 @@ impl AnnotationRounds {
             question: None,
             answer: None,
             error: Some(error),
+            agent: None,
+            at: None,
         };
         self.record(root, id, revision, |_| {}, cx);
     }
@@ -631,6 +642,8 @@ impl AnnotationRounds {
                             question: None,
                             answer: None,
                             error: None,
+                            agent: None,
+                            at: None,
                         },
                         Some(Answer::Question(question)) => AnnotationRevision {
                             round,
@@ -641,6 +654,8 @@ impl AnnotationRounds {
                             question: Some(question),
                             answer: None,
                             error: None,
+                            agent: None,
+                            at: None,
                         },
                         None => {
                             let error =
@@ -694,7 +709,7 @@ impl AnnotationRounds {
         if ids.is_empty() {
             return;
         }
-        let round = Self::join_round(&root, &ids, cx);
+        let round = Self::join_round(&root, &ids, self.settling, cx);
         let paths: Vec<String> = Self::notes(&root, cx)
             .into_iter()
             .filter(|comment| ids.contains(&comment.id))
@@ -754,119 +769,6 @@ impl AnnotationRounds {
             .into_iter()
             .filter(|comment| revisable(comment, &running))
             .count()
-    }
-
-    /// Turn down `id`'s proposal and ask again, with what the writer wants
-    /// instead.
-    pub fn retry(&mut self, id: &str, guidance: &str, cx: &mut Context<Self>) {
-        let Some(root) = self.root(cx) else {
-            return;
-        };
-        let Some(comment) = Self::find(&root, id, cx).filter(|comment| !comment.resolved) else {
-            return;
-        };
-        let rejected = comment
-            .revision
-            .filter(|revision| revision.state == "proposed")
-            .and_then(|revision| revision.text);
-        let guidance = Some(guidance.trim().to_string()).filter(|guidance| !guidance.is_empty());
-        self.start(
-            vec![id.to_string()],
-            move |_| Extra {
-                guidance: guidance.clone(),
-                rejected: rejected.clone(),
-            },
-            cx,
-        );
-    }
-
-    /// The writer's answer to the agent's question, then a revision that
-    /// reads it.
-    pub fn answer(&mut self, id: &str, text: &str, cx: &mut Context<Self>) {
-        let Some(root) = self.root(cx) else {
-            return;
-        };
-        let Some(revision) = Self::find(&root, id, cx)
-            .and_then(|comment| comment.revision)
-            .filter(|revision| revision.state == "asked")
-        else {
-            return;
-        };
-        if text.trim().is_empty() {
-            return;
-        }
-        let answered = AnnotationRevision {
-            answer: Some(text.trim().to_string()),
-            ..revision
-        };
-        self.record(&root, id, answered, |_| {}, cx);
-        self.start(vec![id.to_string()], |_| Extra::default(), cx);
-    }
-
-    /// Accept `id`'s proposal as the editor applied it, then review the next
-    /// one waiting.
-    pub fn accepted(&mut self, id: &str, applied: Accepted, cx: &mut Context<Self>) {
-        let Some(root) = self.root(cx) else {
-            return;
-        };
-        let Some(revision) = Self::find(&root, id, cx)
-            .and_then(|comment| comment.revision)
-            .filter(|revision| revision.state == "proposed")
-        else {
-            return;
-        };
-        let next = self.neighbour(Some(id), 1, cx);
-        self.record(
-            &root,
-            id,
-            AnnotationRevision {
-                state: "accepted".into(),
-                ..revision
-            },
-            move |comment| {
-                comment.from = applied.from;
-                comment.to = applied.to;
-                comment.quote = applied.quote;
-                comment.prefix = applied.prefix;
-                comment.suffix = applied.suffix;
-                comment.resolved = true;
-            },
-            cx,
-        );
-        self.decided(next, cx);
-    }
-
-    /// Keep `id`'s passage, then review the next proposal waiting.
-    pub fn rejected(&mut self, id: &str, cx: &mut Context<Self>) {
-        let Some(root) = self.root(cx) else {
-            return;
-        };
-        let Some(revision) = Self::find(&root, id, cx)
-            .and_then(|comment| comment.revision)
-            .filter(|revision| revision.state == "proposed")
-        else {
-            return;
-        };
-        let next = self.neighbour(Some(id), 1, cx);
-        self.record(
-            &root,
-            id,
-            AnnotationRevision {
-                state: "rejected".into(),
-                ..revision
-            },
-            |_| {},
-            cx,
-        );
-        self.decided(next, cx);
-    }
-
-    fn decided(&mut self, next: Option<String>, cx: &mut Context<Self>) {
-        match next {
-            Some(next) => self.open_review(&next, cx),
-            None => self.close_review(cx),
-        }
-        self.settle(cx);
     }
 }
 

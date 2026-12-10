@@ -116,7 +116,7 @@ use lattice_i18n::t;
 use lattice_ui::{ActiveLattice as _, Appearance, LatticeTheme};
 use trellis::{TrellisWorkspace, model::LayoutDocument};
 
-pub use annotations_flow::{CommentsView, ShowAnnotations};
+pub use annotations_flow::{CommentsView, ShowAnnotations, ShowLocalAnnotations};
 use build::BuildRequest;
 pub(crate) use build::current_document_blocker;
 pub use commands::{

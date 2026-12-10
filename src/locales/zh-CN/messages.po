@@ -1476,8 +1476,8 @@ msgid "A citation key cannot be empty or contain spaces, commas, braces, quotes 
 msgstr "引用名不能为空，也不能包含空格、逗号、花括号、引号或 %。"
 
 #: src/settings/mcp-host-section.tsx
-msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
-msgstr "客户端能用到 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、批注、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、在指定行打开文件; 但接触不到没有打开的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
+msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
+msgstr "客户端能用到 Lattice 自己的工具: 打开项目的文件和文档、光标和选区、批注、编译诊断、编译出的 PDF 页码, 以及由 Lattice 核实的参考文献。它能在打开的项目里写文本文件、以它自己的名字在批注里添加笔记、回复、提问和提议、在指定行打开文件; 但接触不到没有打开的项目、参考文献文件本身、图片、幻灯片或 Overleaf。"
 
 #: src/history/review-mode-extension.ts
 msgid "A co-author edited text you changed. Both versions are kept."
@@ -11432,8 +11432,8 @@ msgid "Off while Reduce transparency is on in System Settings"
 msgstr "系统已开“降低透明度”，此项暂停"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them."
-msgstr "已关闭。打开后, 你在这台电脑上运行的程序就能用到 Lattice 自己的工具, 访问 Lattice 里打开的项目: 它们的文件和文档、选区、批注、编译诊断和参考文献, 也能在其中写文件。"
+msgid "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them and add notes, replies, questions and proposals to their annotations under its own name."
+msgstr "已关闭。打开后, 你在这台电脑上运行的程序就能用到 Lattice 自己的工具, 访问 Lattice 里打开的项目: 它们的文件和文档、选区、批注、编译诊断和参考文献, 也能在其中写文件, 并以它自己的名字在批注里添加笔记、回复、提问和提议。"
 
 #: src/papers/audit-messages.ts
 msgid "Official verification incomplete"
