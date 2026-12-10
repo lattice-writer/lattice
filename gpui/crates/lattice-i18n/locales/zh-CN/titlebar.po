@@ -17,3 +17,15 @@ msgstr "没有主文档"
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "This project"
 msgstr "此项目"
+
+#: lattice-gpui/src/titlebar/agent_light.rs
+msgid "Agent working"
+msgstr "AI 助手正在工作"
+
+#: lattice-gpui/src/titlebar/agent_light.rs
+msgid "Agent waiting for your approval or answer"
+msgstr "AI 助手正在等待你的批准或回答"
+
+#: lattice-gpui/src/titlebar/agent_light.rs
+msgid "Agent finished, not yet viewed"
+msgstr "AI 助手已完成，尚未查看"

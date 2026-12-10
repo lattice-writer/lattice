@@ -33,10 +33,7 @@ use gpui::{
     Subscription, Task, Window, canvas, div, prelude::FluentBuilder as _, px,
 };
 use lattice_i18n::{Locale, t};
-use lattice_ui::{
-    ActiveLattice as _, TextRole, TextRoleStyle as _,
-    palette::{Accent, Palette},
-};
+use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _};
 use lattice_webview::{
     Bundle, FileScope, Island, IslandConfig, IslandEvent, IslandState, IslandTheme,
 };
@@ -48,7 +45,10 @@ use super::{
     runtime,
 };
 
+mod activity;
 mod annotations;
+mod appearance;
+mod away;
 mod documents;
 mod drops;
 mod events;
@@ -60,6 +60,8 @@ mod read_folders;
 mod settings_page;
 mod skeleton;
 
+pub use activity::AgentLight;
+use appearance::{appearance, font_zoom, ground};
 pub use events::{McpHostAction, SurfaceEvent, TurnReview};
 use events::{mcp_host_action, surface_event};
 
@@ -112,6 +114,9 @@ pub struct SynaraSurface {
     /// The page keeps it in its own storage, which goes with the page when
     /// it hibernates, so a page built again is told it with its project.
     thread: Option<String>,
+    /// The checkpoint history the page last reported, for the History panel
+    /// when the project comes back to the front (`away.rs`).
+    history: Option<crate::agent::checkpoints::Snapshot>,
     shown: bool,
     /// The page has drawn since it was (re)built.
     drawn: bool,
@@ -162,6 +167,15 @@ pub struct SynaraSurface {
     /// The composer's width as the page last measured it, in its own
     /// (zoomed) pixels, so a new zoom moves the panel's minimum with it.
     minimum_width: Option<f32>,
+    /// What the Agent is doing across the project's conversations, the
+    /// panel's turn, and the light they make for its tab (`activity.rs`).
+    activity: activity::ProjectActivity,
+    presence: Option<Value>,
+    light: AgentLight,
+    /// While the project is in the background of its window (`away.rs`).
+    away: Option<away::Away>,
+    /// The page's confirmations waiting for the window's dialog (`away.rs`).
+    held: away::Held<Value>,
     last_pointer: Option<Instant>,
     _subscriptions: Vec<Subscription>,
 }
@@ -238,6 +252,7 @@ impl SynaraSurface {
             root: None,
             agent_root: None,
             thread: None,
+            history: None,
             shown: false,
             drawn: false,
             opening: None,
@@ -262,6 +277,11 @@ impl SynaraSurface {
             annotations: Default::default(),
             font_zoom,
             minimum_width: None,
+            activity: Default::default(),
+            presence: None,
+            light: AgentLight::Idle,
+            away: None,
+            held: Default::default(),
             last_pointer: None,
             _subscriptions: subscriptions,
         }
@@ -315,22 +335,6 @@ impl SynaraSurface {
         }
     }
 
-    /// Settings changed: draw the page at the Agent's font size, and move
-    /// the panel's minimum with the composer it was measured from.
-    fn follow_font_size(&mut self, cx: &mut Context<Self>) {
-        let zoom = font_zoom(self.kind, cx);
-        if zoom == self.font_zoom {
-            return;
-        }
-        self.font_zoom = zoom;
-        if let Some(island) = &self.island {
-            island.update(cx, |island, cx| island.set_page_zoom(f64::from(zoom), cx));
-        }
-        if let Some(width) = self.minimum_width {
-            cx.emit(SurfaceEvent::MinimumWidth(width * zoom));
-        }
-    }
-
     /// The project the surface shows, and the folder its Agent works in when
     /// that is one above it; none takes the page off screen. Another folder
     /// for the Agent is another Synara project, so it starts afresh as
@@ -352,6 +356,7 @@ impl SynaraSurface {
         self.root = root;
         self.agent_root = agent_root;
         self.thread = None;
+        self.history = None;
         // A frame belongs to one project: another project's starts afresh
         // (the page keys its host by the project).
         self.workspace = Value::Null;
@@ -359,6 +364,7 @@ impl SynaraSurface {
         self.forget_folder_questions(cx);
         self.permission = None;
         self.deck = None;
+        self.forget_activity(cx);
         if self.kind == SurfaceKind::Agent {
             self.follow_annotations(cx);
         }
@@ -369,6 +375,12 @@ impl SynaraSurface {
 
     pub fn is_shown(&self) -> bool {
         self.shown
+    }
+
+    /// The narrowest the Agent's panel can be with the composer intact, as
+    /// the page last measured it at the Agent's font size.
+    pub fn minimum_width(&self) -> Option<f32> {
+        self.minimum_width.map(|width| width * self.font_zoom)
     }
 
     /// The panel became, or stopped being, the one displayed.
@@ -519,14 +531,6 @@ impl SynaraSurface {
         }
     }
 
-    fn push_appearance(&mut self, cx: &mut Context<Self>) {
-        let next = appearance(cx);
-        if next != self.appearance {
-            self.appearance = next.clone();
-            self.post("agent:appearance", next, cx);
-        }
-    }
-
     /// The pointer moved over the app outside the page: Synara's hover
     /// states, which WebKit leaves stuck when the pointer leaves for GPUI,
     /// let go (`lattice:host-pointer`).
@@ -590,12 +594,17 @@ impl SynaraSurface {
             ),
             "agent:notify" => self.synara_notice(payload, cx),
             "agent:permission" => self.permission_reported(payload, cx),
+            "agent:project-activity" => self.project_activity(payload, cx),
             // The Agent's checkpoints: the History panel's rows, and the
             // builds its turns' edits need (`shell/agent_checkpoints.rs`).
             "agent:history" => match super::checkpoints::parse_snapshot(payload) {
                 Some(snapshot) => {
                     self.thread = Some(snapshot.active_thread_id.clone());
-                    cx.emit(SurfaceEvent::History(snapshot))
+                    self.history = Some(snapshot.clone());
+                    // The History panel shows the front project's.
+                    if !self.is_away() {
+                        cx.emit(SurfaceEvent::History(snapshot))
+                    }
                 }
                 None => log::debug!("{}: malformed agent:history", self.kind.name()),
             },
@@ -616,7 +625,7 @@ impl SynaraSurface {
                 }
                 Some(event) => {
                     if let SurfaceEvent::Turn(presence) = &event {
-                        self.hold_page(presence.is_some(), cx);
+                        self.turn_reported(presence.clone(), cx);
                     }
                     cx.emit(event)
                 }
@@ -625,8 +634,8 @@ impl SynaraSurface {
         }
     }
 
-    /// A turn running or waiting keeps the page while hidden: its tool calls
-    /// for the window and its approvals pass through the page.
+    /// The Agent working or waiting keeps the page while hidden: its tool
+    /// calls for the window and its approvals pass through the page.
     fn hold_page(&self, held: bool, cx: &mut Context<Self>) {
         if let Some(island) = &self.island {
             island.update(cx, |island, cx| island.hold_hibernation(held, cx));
@@ -642,13 +651,7 @@ impl SynaraSurface {
         cx: &mut Context<Self>,
     ) {
         match kind {
-            "island:confirm" => {
-                let this = cx.entity().downgrade();
-                crate::structured::ask_page_confirm(&payload, cx, move |answer, cx| {
-                    this.update(cx, |this, cx| this.respond(id, Ok(answer), cx))
-                        .ok();
-                });
-            }
+            "island:confirm" => self.confirm(id, &payload, cx),
             "tauri:invoke" => self.invoke(id, payload, window, cx),
             _ => match documents::document_request(id, kind, &payload) {
                 Some(event) => cx.emit(event),
@@ -656,62 +659,6 @@ impl SynaraSurface {
             },
         }
     }
-}
-
-/// The page's ground before it draws: the Agent panel's side-panel surface, the Git
-/// workspace's tool surface (`trellis.css`'s `.trellis-agent-host`,
-/// `.trellis-tool-host`) or Settings' page (`.settings-content`), so a load
-/// never flashes another colour.
-fn ground(kind: SurfaceKind) -> fn(&Palette) -> gpui::Hsla {
-    match kind {
-        SurfaceKind::Agent => |palette| palette.agent(),
-        SurfaceKind::Git => |palette| palette.input,
-        SurfaceKind::Settings => |palette| palette.panel,
-    }
-}
-
-/// What the page needs of the appearance beyond the root element's
-/// attributes: the accent as the writer chose it (a preset's name, or the
-/// custom colour as `#rrggbb`) and the window's translucency, which the
-/// host theme snapshot carries (`agent-host-theme.ts`).
-/// The page zoom for a surface: the Agent's font size for the Agent's own
-/// page (the panel and its separate window share it), natural elsewhere.
-fn font_zoom(kind: SurfaceKind, cx: &App) -> f32 {
-    match kind {
-        SurfaceKind::Agent => {
-            lattice_settings::agent_font_zoom(crate::settings::get(cx).appearance.agent_font_size)
-        }
-        SurfaceKind::Git | SurfaceKind::Settings => 1.,
-    }
-}
-
-fn appearance(cx: &App) -> Value {
-    let palette = cx.palette();
-    let accent = match palette.accent_preset {
-        Accent::Graphite => "graphite".to_string(),
-        Accent::Blue => "blue".to_string(),
-        Accent::Purple => "purple".to_string(),
-        Accent::Pink => "pink".to_string(),
-        Accent::Orange => "orange".to_string(),
-        Accent::Green => "green".to_string(),
-        Accent::Teal => "teal".to_string(),
-        Accent::Custom(rgb) => format!("#{:06x}", rgb & 0xff_ffff),
-        // The theme's accent as the colour the page shows, or Graphite.
-        Accent::Theme => match palette.themed.as_ref().and_then(|themed| themed.accent) {
-            Some(accent) => format!("#{:06x}", accent.rgb),
-            None => "graphite".to_string(),
-        },
-    };
-    let translucency = match crate::settings::get(cx).appearance.translucency {
-        lattice_settings::Translucency::Off => "off",
-        lattice_settings::Translucency::Subtle => "subtle",
-        lattice_settings::Translucency::Strong => "strong",
-    };
-    json!({
-        "accent": accent,
-        "translucency": translucency,
-        "translucent": crate::window_material::backing(cx) == crate::window_material::Backing::Translucent,
-    })
 }
 
 impl Render for SynaraSurface {

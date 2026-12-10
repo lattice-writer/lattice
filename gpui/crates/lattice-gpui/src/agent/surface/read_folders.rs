@@ -9,7 +9,8 @@
 //! has not answered by then. The question stays up, and the answer is kept
 //! for a while, so the Agent's next call for the same folder gets it. One
 //! question is up at a time; others wait their turn, as does a question
-//! asked while another part of the app has the dialog.
+//! asked while another part of the app has the dialog, or while the
+//! project is in the background of its window (`away.rs`).
 //!
 //! This steers the Agent and is not a sandbox: on macOS the Agent can read
 //! what the writer can (`lattice_core::project::agent_read_folders`).
@@ -25,15 +26,13 @@ use lattice_core::project::{self, ReadTarget};
 use lattice_i18n::t;
 use serde_json::{Value, json};
 
-use super::{SynaraSurface, events::SurfaceEvent};
+use super::{SynaraSurface, away::DIALOG_BUSY_RETRY, events::SurfaceEvent};
 
 /// The longest the page may wait for the writer, whatever it asks for.
 const MAX_WAIT: Duration = Duration::from_secs(45);
 /// How long an answer nobody was waiting for is kept for the Agent's next
 /// call.
 const REMEMBERED: Duration = Duration::from_secs(600);
-/// How soon to look again when another question has the dialog.
-const DIALOG_BUSY_RETRY: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Decision {
@@ -222,12 +221,19 @@ impl SynaraSurface {
             .find(|question| question.folder == folder)
         {
             Some(question) => question.waiting.push(id),
-            None => questions.queue.push(Question {
-                root,
-                folder: folder.clone(),
-                reason,
-                waiting: vec![id],
-            }),
+            None => {
+                questions.queue.push(Question {
+                    root,
+                    folder: folder.clone(),
+                    reason,
+                    waiting: vec![id],
+                });
+                let question = t!(
+                    "Allow the Agent to read “{name}”?",
+                    name = folder_name(&folder)
+                );
+                self.announce_question(folder_key(&folder, cx), Some(question.to_string()), cx);
+            }
         }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
@@ -236,6 +242,7 @@ impl SynaraSurface {
         })
         .detach();
         self.ask_next_folder(cx);
+        self.relight(cx);
     }
 
     /// A call's wait ran out: it hears "pending", and the question stays.
@@ -254,7 +261,12 @@ impl SynaraSurface {
         self.respond(id, Ok(answer("pending", &folder, PENDING, None)), cx);
     }
 
-    fn ask_next_folder(&mut self, cx: &mut Context<Self>) {
+    /// Ask the first question waiting, once the project is in front and the
+    /// dialog is free.
+    pub(super) fn ask_next_folder(&mut self, cx: &mut Context<Self>) {
+        if self.is_away() {
+            return;
+        }
         let questions = &mut self.read_folders.questions;
         let Some(question) = questions.queue.first().filter(|_| !questions.showing) else {
             return;
@@ -268,6 +280,7 @@ impl SynaraSurface {
             return;
         }
         questions.showing = true;
+        crate::notices::dismiss(&folder_key(&question.folder, cx), cx);
         let name = folder_name(&question.folder);
         let mut body = question.folder.display().to_string();
         if !question.reason.is_empty() {
@@ -341,6 +354,7 @@ impl SynaraSurface {
             }
         }
         self.ask_next_folder(cx);
+        self.relight(cx);
     }
 
     fn grant_asked_folder(&mut self, question: Question, cx: &mut Context<Self>) {
@@ -403,6 +417,7 @@ impl SynaraSurface {
         let dropped = questions.queue.split_off(usize::from(questions.showing));
         self.read_folders.told = Value::Null;
         for question in dropped {
+            crate::notices::dismiss(&folder_key(&question.folder, cx), cx);
             for id in question.waiting {
                 self.respond(
                     id,
@@ -412,4 +427,30 @@ impl SynaraSurface {
             }
         }
     }
+
+    /// A question about a folder waits on the writer.
+    pub(super) fn asks_folder(&self) -> bool {
+        !self.read_folders.questions.queue.is_empty()
+    }
+
+    /// The tab is closing or moving: the notices announcing its questions go
+    /// with the page.
+    pub(super) fn forget_folder_notices(&mut self, cx: &mut Context<Self>) {
+        let keys: Vec<String> = self
+            .read_folders
+            .questions
+            .queue
+            .iter()
+            .map(|question| folder_key(&question.folder, cx))
+            .collect();
+        for key in keys {
+            crate::notices::dismiss(&key, cx);
+        }
+    }
+}
+
+/// The notice announcing the question about `folder`, asked while the
+/// project was in the background: one per surface and folder.
+fn folder_key(folder: &Path, cx: &Context<SynaraSurface>) -> String {
+    format!("synara-folder:{}:{}", cx.entity_id(), folder.display())
 }

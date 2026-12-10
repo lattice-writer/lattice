@@ -18,13 +18,18 @@
 //! The Agent panel can move into a window of its own ([`window`]), with the
 //! same page.
 //!
+//! Each project open in a window has its own Agent page, and the panel shows
+//! the front project's (`shell/agent_flow/projects.rs`): a turn keeps running
+//! in a project behind another tab.
+//!
 //! Hidden behind another tab, collapsed or closed, the Agent's page stays
-//! while a turn runs or waits (its tool calls for the window pass through
-//! the page) and for a few minutes after; then it hibernates, freeing its
-//! WebContent process, and is built again when shown. Synara's service, with
-//! its threads and terminals, keeps running either way. The page is told
-//! whether it is on screen, which keeps Synara's idle stop for a thread
-//! nobody looks at.
+//! while the Agent works or waits (its tool calls for the window pass
+//! through the page) and for a few minutes after; then it hibernates,
+//! freeing its WebContent process, and is built again when shown. A project
+//! sent to the background with its Agent idle hibernates at once. Synara's
+//! service, with its threads and terminals, keeps running either way. The
+//! page is told whether it is on screen, which keeps Synara's idle stop for
+//! a thread nobody looks at.
 
 use std::path::PathBuf;
 
@@ -53,7 +58,9 @@ pub mod text_task;
 pub mod window;
 pub mod workspace;
 
-pub use surface::{McpHostAction, SurfaceEvent, SurfaceKind, SynaraSurface, TurnReview};
+pub use surface::{
+    AgentLight, McpHostAction, SurfaceEvent, SurfaceKind, SynaraSurface, TurnReview,
+};
 
 /// The Agent's home, where its state, skills and `models.json` live: the
 /// GPUI app's own (`structured::resources::app_dirs`), never the Tauri
@@ -98,6 +105,22 @@ impl SynaraPanel {
 
     pub fn surface(&self) -> &Entity<SynaraSurface> {
         &self.surface
+    }
+
+    /// Show another project's Agent page, made for the Agent panel; the one
+    /// it showed is hidden, and its owner keeps it. Its separate window has
+    /// gone with it already ([`Self::leave_project`]).
+    pub fn show_surface(&mut self, surface: Entity<SynaraSurface>, cx: &mut Context<Self>) {
+        if self.surface == surface {
+            return;
+        }
+        self.surface
+            .update(cx, |surface, cx| surface.set_shown(false, cx));
+        self.surface = surface;
+        let shown = self.active || self.window.is_some();
+        self.surface
+            .update(cx, |surface, cx| surface.set_shown(shown, cx));
+        cx.notify();
     }
 
     pub fn kind(&self, cx: &App) -> SurfaceKind {
@@ -230,6 +253,11 @@ pub type GitPanel = SynaraPanel;
 
 pub fn agent_panel(window: &mut Window, cx: &mut App) -> Entity<AgentPanel> {
     cx.new(|cx| SynaraPanel::new(SurfaceKind::Agent, window, cx))
+}
+
+/// Another project's Agent page, for the Agent panel to show.
+pub fn agent_surface(window: &mut Window, cx: &mut App) -> Entity<SynaraSurface> {
+    cx.new(|cx| SynaraSurface::new(SurfaceKind::Agent, window, cx))
 }
 
 pub fn git_panel(window: &mut Window, cx: &mut App) -> Entity<GitPanel> {

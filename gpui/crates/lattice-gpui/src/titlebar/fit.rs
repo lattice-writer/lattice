@@ -49,6 +49,11 @@ pub(super) const TAB_SWITCHER_MAX: f32 = 220.;
 /// least 80px wide (96px the active one); tabs 2px apart; the group 6px
 /// before the Panels menu's own 6px.
 pub(super) const PROJECT_TAB_PAD: f32 = 8. + 12. + 4. + 4.;
+/// The current project's tab with its Agent lit: the 12px light 8px in,
+/// before the switcher (`agent_light.rs`); another tab's light takes its
+/// folder's place.
+pub(super) const AGENT_LIGHT_GAP: f32 = 8.;
+pub(super) const CURRENT_TAB_LIGHT: f32 = AGENT_LIGHT_GAP + super::agent_light::AGENT_LIGHT_SLOT;
 pub(super) const PROJECT_TAB_MAX: f32 = 200.;
 pub(super) const PROJECT_CLOSE: f32 = 20. + 4.;
 pub(super) const PROJECT_TAB_OUTLINE: f32 = 2.;
@@ -74,8 +79,14 @@ pub(super) fn switcher_max(window_width: f32) -> f32 {
 
 /// The project group's width from its names' widths: the switcher alone
 /// (`switcher` its name, cut at `switcher_max`), or a tab per project once
-/// there are two (`tabs`, each name and whether it is the current project).
-pub(super) fn project_group_width(switcher: f32, tabs: &[(f32, bool)], switcher_max: f32) -> f32 {
+/// there are two (`tabs`, each name and whether it is the current project),
+/// the current one wider by its Agent's light while `current_lit`.
+pub(super) fn project_group_width(
+    switcher: f32,
+    tabs: &[(f32, bool)],
+    switcher_max: f32,
+    current_lit: bool,
+) -> f32 {
     if tabs.len() < 2 {
         return (switcher + SWITCHER_CHROME).min(switcher_max) + PROJECT_GROUP_END;
     }
@@ -83,8 +94,9 @@ pub(super) fn project_group_width(switcher: f32, tabs: &[(f32, bool)], switcher_
         .iter()
         .map(|&(name, current)| {
             let (body, least) = if current {
+                let light = if current_lit { CURRENT_TAB_LIGHT } else { 0. };
                 (
-                    (name + SWITCHER_CHROME).min(TAB_SWITCHER_MAX),
+                    (name + SWITCHER_CHROME).min(TAB_SWITCHER_MAX) + light,
                     PROJECT_ACTIVE_TAB_MIN,
                 )
             } else {
@@ -143,6 +155,9 @@ pub(super) fn widths(shell: &Shell, window: &Window, cx: &gpui::App) -> Widths {
         lattice_ui::tokens::FONT_WEIGHT_SEMIBOLD,
     );
     let active = shell.root(cx);
+    let current_lit = active
+        .as_deref()
+        .is_some_and(|root| shell.agent_light(root, cx) != crate::agent::AgentLight::Idle);
     let tabs: Vec<(f32, bool)> = shell
         .projects
         .iter()
@@ -180,7 +195,7 @@ pub(super) fn widths(shell: &Shell, window: &Window, cx: &gpui::App) -> Widths {
     Widths {
         project: kept(
             hide.project,
-            project_group_width(switcher, &tabs, switcher_max(window_width)),
+            project_group_width(switcher, &tabs, switcher_max(window_width), current_lit),
         ),
         panels: kept(hide.panels, PANELS_CHROME + panels),
         panels_icon: kept(hide.panels, PANELS_ICON),
@@ -568,7 +583,7 @@ mod tests {
         assert_eq!(switcher_max(1015.), 260.);
         assert_eq!(switcher_max(800.), 200.);
         assert_eq!(
-            project_group_width(400., &[], switcher_max(720.)),
+            project_group_width(400., &[], switcher_max(720.), false),
             200. + 6.
         );
     }
@@ -645,26 +660,36 @@ mod tests {
     fn the_fold_follows_the_project_group_without_a_frame_late() {
         // ToolbarButton::switcher: 8px in, the name, 8px, a 12px chevron,
         // 8px; cut at 260px alone, then 6px before the Panels menu.
-        assert_eq!(project_group_width(100., &[(100., true)], 260.), 136. + 6.);
-        assert_eq!(project_group_width(400., &[], 260.), 260. + 6.);
+        assert_eq!(
+            project_group_width(100., &[(100., true)], 260., false),
+            136. + 6.
+        );
+        assert_eq!(project_group_width(400., &[], 260., false), 260. + 6.);
         // A second project turns the switcher into two tabs, each with its
         // 20px close button 4px from its end inside a 1px outline, 2px
         // apart; the other's name after its 12px folder (project-tabs.css).
-        let two = project_group_width(100., &[(100., true), (80., false)], 260.);
+        let two = project_group_width(100., &[(100., true), (80., false)], 260., false);
         assert_eq!(two, (136. + 24. + 2.) + 2. + (80. + 28. + 24. + 2.) + 6.);
         assert_eq!(
-            project_group_width(100., &[(100., true), (400., false)], 260.),
+            project_group_width(100., &[(100., true), (400., false)], 260., false),
             (136. + 24. + 2.) + 2. + (200. + 24. + 2.) + 6.
         );
         // A short name still makes an 80px tab (96px the active one).
         assert_eq!(
-            project_group_width(10., &[(10., true), (4., false)], 260.),
+            project_group_width(10., &[(10., true), (4., false)], 260., false),
             96. + 2. + 80. + 6.
+        );
+        // The current project's Agent lit (lattice#1090's tab state): its
+        // 12px light 8px in before the switcher widens that tab by 20px;
+        // another tab's light takes its folder's place and changes nothing.
+        assert_eq!(
+            project_group_width(100., &[(100., true), (80., false)], 260., true),
+            two + 20.
         );
         // Snug at 1015px with one project, the second one folds the search
         // field on the frame it opens.
         let one = Widths {
-            project: project_group_width(100., &[(100., true)], 260.),
+            project: project_group_width(100., &[(100., true)], 260., false),
             ..parts()
         };
         let snug = 95.
