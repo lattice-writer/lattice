@@ -69,6 +69,7 @@ import "../shared/install";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { mount, activateLocale } from "../shared/boot";
 import { host } from "../shared/host";
+import { whenDrawn } from "../shared/drawn";
 import { installEditorType, useEditorType } from "../shared/editor-type";
 import { LineIndex, SplitScroll } from "./split-scroll";
 import { UndoGrouping } from "./undo-group";
@@ -196,8 +197,6 @@ function reduce(state: State, action: Action): State {
   }
 }
 
-/** How long after its commit the editor is taken to have drawn (`shared/document.tsx`). */
-const DRAWN_DELAY_MS = 120;
 
 /** The editor's flush of an edit it is still holding (`onFlushPendingChange`). */
 let pendingFlush: (() => boolean) | null = null;
@@ -370,12 +369,8 @@ function Markdown() {
 
   useEffect(() => {
     if (!opened || !ready) return;
-    // A timer, as the structured pages' (`shared/document.tsx`): WebKit runs
-    // no frames for a page still clipped away, and the host reveals it only on
-    // this. The editor has committed by now; its first layout follows within
-    // the delay.
-    const timer = window.setTimeout(() => host().post("doc:drawn"), DRAWN_DELAY_MS);
-    return () => window.clearTimeout(timer);
+    // The editor has committed; the host reveals the page on this.
+    return whenDrawn(() => host().post("doc:drawn"));
   }, [opened, ready]);
 
   // The reader's place: kept by the owner for the session, so a woken page

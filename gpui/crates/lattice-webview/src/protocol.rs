@@ -149,7 +149,10 @@ fn normalize_relative(path: &str) -> String {
 #[derive(Clone)]
 pub struct Served {
     pub bundle: Bundle,
-    pub files: Option<FileScope>,
+    /// The project granted files come from. A page built ahead of time
+    /// (`island/spare.rs`) has none until the island that takes it sets its
+    /// own, before the page has been granted anything.
+    pub files: Rc<RefCell<Option<FileScope>>>,
     pub grants: Rc<RefCell<Grants>>,
     /// Project files served so far, for the scripted checks.
     pub log: Rc<RefCell<Vec<String>>>,
@@ -159,7 +162,7 @@ impl Served {
     pub fn new(bundle: Bundle, files: Option<FileScope>) -> Self {
         Self {
             bundle,
-            files,
+            files: Rc::new(RefCell::new(files)),
             grants: Rc::default(),
             log: Rc::default(),
         }
@@ -212,7 +215,8 @@ pub fn respond(served: &Served, request: &Request<Vec<u8>>) -> Response<Cow<'sta
             None => status(StatusCode::NOT_FOUND),
         },
         Some(Route::Asset(relative)) => {
-            let Some(files) = &served.files else {
+            let files = served.files.borrow();
+            let Some(files) = files.as_ref() else {
                 return status(StatusCode::NOT_FOUND);
             };
             if !served.grants.borrow().contains(&relative) {
