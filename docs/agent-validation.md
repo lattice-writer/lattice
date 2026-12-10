@@ -383,7 +383,8 @@ Queue the two commands separately with whatever scheduler hands out processors
 and memory on your machine. `--headless` is the heavy one: the build and the unit
 tests, as before. `--windowed` is light, about 2 cores and 3,000 MiB, and it
 takes the in-app lock and opens windows, so run it on a Mac where that is
-allowed. `pnpm ci:local` with neither option still runs every stage in one
+allowed: with the no-windows switch on, `--windowed` refuses before any stage and a
+whole `pnpm ci:local` runs as `--headless`. `pnpm ci:local` with neither option still runs every stage in one
 command, unchanged.
 
 ### The nightly full gate on main
