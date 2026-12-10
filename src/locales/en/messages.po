@@ -833,7 +833,7 @@ msgstr "{modifier}-click the reference to go there directly"
 msgid "{more} more replies"
 msgstr "{more} more replies"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "{name} (preprint)"
 msgstr "{name} (preprint)"
 
@@ -841,15 +841,15 @@ msgstr "{name} (preprint)"
 msgid "{name} (reconnecting…)"
 msgstr "{name} (reconnecting…)"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "{name} {edition}"
 msgstr "{name} {edition}"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "{name} {edition} (preprint)"
 msgstr "{name} {edition} (preprint)"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "{name} {edition} Rebuttal"
 msgstr "{name} {edition} Rebuttal"
 
@@ -1820,7 +1820,7 @@ msgstr "Acknowledgements and thanks"
 msgid "Acknowledgments"
 msgstr "Acknowledgments"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "ACM paper ({name})"
 msgstr "ACM paper ({name})"
 
@@ -3004,7 +3004,7 @@ msgstr "Black"
 msgid "Black text reads clearly"
 msgstr "Black text reads clearly"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Blank article"
 msgstr "Blank article"
 
@@ -3383,11 +3383,11 @@ msgstr "Can't find {0}. It may have been moved or renamed, or its drive is not c
 #: src/plugins/plugin-settings.tsx
 #: src/project/arxiv-export-dialog.tsx
 #: src/project/clone-repository-dialog.tsx
+#: src/project/create-project-dialog.tsx
 #: src/project/deadline-card.tsx
 #: src/project/import-conflict-dialog.tsx
 #: src/project/local-templates.tsx
 #: src/project/paper-library.tsx
-#: src/project/project-dialogs.tsx
 #: src/project/project-replace-dialog.tsx
 #: src/project/rename-dialog.tsx
 #: src/project/submission-items.tsx
@@ -3781,7 +3781,7 @@ msgstr "Checks"
 msgid "Chi"
 msgstr "Chi"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Chinese article (ctexart)"
 msgstr "Chinese article (ctexart)"
 
@@ -3797,7 +3797,7 @@ msgstr "Choose a binary project file or an HTML preview resource."
 msgid "Choose a binary project file."
 msgstr "Choose a binary project file."
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Choose a built-in template"
 msgstr "Choose a built-in template"
 
@@ -3918,7 +3918,7 @@ msgstr "Choose Ignore on a grammar suggestion to add one"
 msgid "Choose image to upload"
 msgstr "Choose image to upload"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Choose location"
 msgstr "Choose location"
 
@@ -5460,7 +5460,7 @@ msgstr "Counterexample"
 msgid "Create a presentation about"
 msgstr "Create a presentation about"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Create a research project"
 msgstr "Create a research project"
 
@@ -7912,11 +7912,11 @@ msgstr "ICML packages"
 msgid "Idea"
 msgstr "Idea"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "IEEE conference paper ({name})"
 msgstr "IEEE conference paper ({name})"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "IEEE journal article ({name})"
 msgstr "IEEE journal article ({name})"
 
@@ -13149,7 +13149,7 @@ msgstr "Project history"
 msgid "Project history content"
 msgstr "Project history content"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Project name"
 msgstr "Project name"
 
@@ -18264,6 +18264,22 @@ msgstr "This is not a native Open Slide deck."
 msgid "This is the earliest version"
 msgstr "This is the earliest version"
 
+#: src/platform/host-errors-workspace.ts
+msgid "This Lattice runs without a desktop, so it cannot open apps or folders on its computer."
+msgstr "This Lattice runs without a desktop, so it cannot open apps or folders on its computer."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This Lattice runs without a desktop, so it cannot open the Overleaf sign-in window."
+msgstr "This Lattice runs without a desktop, so it cannot open the Overleaf sign-in window."
+
+#: src/platform/host-errors-workspace.ts
+msgid "This Lattice runs without a desktop, so it cannot show a file picker on its computer."
+msgstr "This Lattice runs without a desktop, so it cannot show a file picker on its computer."
+
+#: src/platform/host-errors-workspace.ts
+msgid "This Lattice runs without a desktop, so the workspace stays in your browser."
+msgstr "This Lattice runs without a desktop, so the workspace stays in your browser."
+
 #: src/platform/host-errors-setup.ts
 msgid "This Lattice version includes BasicTeX {year}. Update Lattice to install the current BasicTeX release."
 msgstr "This Lattice version includes BasicTeX {year}. Update Lattice to install the current BasicTeX release."
@@ -18407,6 +18423,10 @@ msgstr "This project is not inside a Git repository."
 #: src/platform/host-errors-overleaf.ts
 msgid "This project is not linked to an Overleaf project."
 msgstr "This project is not linked to an Overleaf project."
+
+#: src/platform/host-errors-workspace.ts
+msgid "This project is open in another browser tab. Close that tab, then open the project here."
+msgstr "This project is open in another browser tab. Close that tab, then open the project here."
 
 #. placeholder {0}: link.projectName
 #: src/overleaf/overleaf-connect.tsx
@@ -18774,7 +18794,7 @@ msgstr "Try that again now"
 msgid "Trying again ({next} of 3)…"
 msgstr "Trying again ({next} of 3)…"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Tsinghua University thesis ({name})"
 msgstr "Tsinghua University thesis ({name})"
 
@@ -19093,7 +19113,7 @@ msgid "Untitled"
 msgstr "Untitled"
 
 #: src/app/use-project-lifecycle.ts
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Untitled research"
 msgstr "Untitled research"
 
@@ -19388,7 +19408,7 @@ msgstr "Using environment key"
 msgid "Using shared quota"
 msgstr "Using shared quota"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "USTC thesis ({name})"
 msgstr "USTC thesis ({name})"
 
@@ -19435,7 +19455,7 @@ msgstr "Vector arrow over a symbol"
 msgid "Venue"
 msgstr "Venue"
 
-#: src/project/project-dialogs.tsx
+#: src/project/create-project-dialog.tsx
 msgid "Venue template"
 msgstr "Venue template"
 

@@ -94,7 +94,7 @@ describe("welcome screen", () => {
   it("opens the project creation dialog", async () => {
     renderApp();
     fireEvent.click(await screen.findByRole("button", { name: /new project/i }));
-    expect(screen.getByRole("heading", { name: "Create a research project" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Create a research project" })).toBeInTheDocument();
     expect(screen.getByLabelText("Project name")).toHaveAttribute("placeholder", "Untitled research");
     expect(screen.getByRole("combobox", { name: "Venue template" })).toHaveTextContent("NeurIPS 2026 (preprint)");
   });
@@ -105,7 +105,7 @@ describe("welcome screen", () => {
       initial_project: null, create_project: () => { throw new Error("That folder already exists and is not empty."); },
     });
     fireEvent.click(await screen.findByRole("button", { name: /new project/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Choose location" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Choose location" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("That folder already exists and is not empty."));
     expect(screen.getByRole("heading", { name: "Create a research project" })).toBeInTheDocument();
   });

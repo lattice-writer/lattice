@@ -300,7 +300,11 @@ impl Run {
             store::store(cx).update(cx, |store, cx| store.add(&root, note, cx))
         });
         let Some(id) = id else {
-            steps.check("an outside program's note in a linked project is answered from the comments view", false, json!({ "added": false }));
+            steps.check(
+                "an outside program's note in a linked project is answered from the comments view",
+                false,
+                json!({ "added": false }),
+            );
             return Ok(());
         };
         // The card's Reply… opens the local panel's box, not Overleaf's.
@@ -317,7 +321,9 @@ impl Run {
         let collab = self.with_window(cx, |shell, _, cx| shell.read(cx).overleaf_collab.clone())?;
         let local = cx.update(|cx| collab.read(cx).showing_local());
         let replied = self.with_window(cx, |_, window, cx| {
-            panel.update(cx, |panel, cx| panel.scripted_reply("The one by Knuth.", window, cx))
+            panel.update(cx, |panel, cx| {
+                panel.scripted_reply("The one by Knuth.", window, cx)
+            })
         })?;
         // A question from the program is answered in the same tab.
         let asked = self.with_window(cx, |shell, _, cx| {
@@ -339,14 +345,18 @@ impl Run {
             })
             .await;
         let answered = self.with_window(cx, |_, window, cx| {
-            panel.update(cx, |panel, cx| panel.scripted_answer(&id, "Keep it.", window, cx))
+            panel.update(cx, |panel, cx| {
+                panel.scripted_answer(&id, "Keep it.", window, cx)
+            })
         })?;
         self.pause(cx, Duration::from_millis(400)).await;
         let kept = cx.update(|cx| {
             store::try_store(cx)
                 .and_then(|store| store.read(cx).get(&root, &id).cloned())
                 .is_some_and(|note| {
-                    note.replies.iter().any(|reply| reply.body == "The one by Knuth.")
+                    note.replies
+                        .iter()
+                        .any(|reply| reply.body == "The one by Knuth.")
                         && note.revision.as_ref().is_some_and(|revision| {
                             revision.answer.as_deref() == Some("Keep it.")
                                 && revision.agent.as_deref() == Some(AGENT)
@@ -381,7 +391,9 @@ impl Run {
         self.with_window(cx, |_, _, cx| {
             collab.update(cx, |collab, cx| collab.set_tab(CollabTab::Comments, cx))
         })?;
-        self.with_window(cx, |_, _, cx| rounds.update(cx, |rounds, cx| rounds.revise(None, cx)))?;
+        self.with_window(cx, |_, _, cx| {
+            rounds.update(cx, |rounds, cx| rounds.revise(None, cx))
+        })?;
         self.pause(cx, Duration::from_millis(300)).await;
         let revise_local = cx.update(|cx| collab.read(cx).showing_local());
         // Its card offers no Share to Overleaf.
@@ -418,11 +430,11 @@ impl Run {
         self.with_window(cx, |_, _, cx| {
             rounds.update(cx, |rounds, cx| rounds.rejected(&id, cx))
         })?;
-        let rejected = self
-            .wait_state(cx, &root, &id, "rejected")
-            .await;
+        let rejected = self.wait_state(cx, &root, &id, "rejected").await;
         self.adapter_shot(cx, "overleaf-local-notes").await;
-        self.with_window(cx, |_, _, cx| rounds.update(cx, |rounds, cx| rounds.close_review(cx)))?;
+        self.with_window(cx, |_, _, cx| {
+            rounds.update(cx, |rounds, cx| rounds.close_review(cx))
+        })?;
         self.pause(cx, Duration::from_millis(500)).await;
         let untouched = mock.comments("main.tex").len() == threads_before;
         steps.check(

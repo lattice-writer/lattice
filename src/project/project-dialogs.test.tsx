@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CreateProjectDialog } from "./project-dialogs";
+import { CreateProjectDialog } from "./create-project-dialog";
 import { RenameDialog } from "./rename-dialog";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []) }));

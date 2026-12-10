@@ -82,6 +82,10 @@ msgstr "上次同步"
 msgid "Lattice needs its live connection to Overleaf to remove {names}. Try again once it's connected."
 msgstr "移除 {names} 需要与 Overleaf 的实时连接，连接后请再试一次。"
 
+#: lattice-gpui/src/overleaf/collab.rs
+msgid "Local notes"
+msgstr "本地批注"
+
 #: lattice-gpui/src/overleaf/outcome.rs
 msgid "Not brought down, as .overleafignore asks: {files}."
 msgstr "按 .overleafignore 的设置，未下载：{files}。"
@@ -219,7 +223,3 @@ msgstr "{name} 建议插入文字"
 #: lattice-gpui/src/overleaf/collab/chat.rs
 msgid "{rest} and {last}"
 msgstr "{rest} 和 {last}"
-
-#: lattice-gpui/src/overleaf/collab.rs
-msgid "Local notes"
-msgstr "本地批注"
