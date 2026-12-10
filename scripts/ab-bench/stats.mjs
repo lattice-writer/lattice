@@ -135,10 +135,12 @@ export function cpuPercent(beforeRows, afterRows, elapsedSeconds, excludePids = 
 // account during a session, such as System Events and Spotlight's mdworker, do not.
 const APP_PROCESS = /com\.apple\.WebKit|\b(latexmk|pdflatex|xelatex|lualatex|pdftex|bibtex|biber|texlab|synctex)\b/;
 
-// The executable's name; app paths hold spaces ("Lattice B.app"), so a bundle's binary is read after Contents/MacOS/.
-function processName(command) {
-  const inBundle = command.match(/\/Contents\/MacOS\/(.+?)(?: -|$)/);
-  return inBundle ? inBundle[1] : command.split(/\s+/)[0].split("/").slice(-1)[0];
+// The executable, named by its path inside the bundle ("Contents/MacOS/lattice-gpui",
+// "Contents/Resources/synara-runtime/bin/node") so the app and its Node sidecar differ;
+// anything else by its base name. The app path may hold spaces, hence the slice.
+function processName(command, app) {
+  if (command.startsWith(`${app}/`)) return command.slice(app.length + 1).split(/\s/)[0];
+  return command.split(/\s+/)[0].split("/").slice(-1)[0];
 }
 
 /**
@@ -152,7 +154,7 @@ export function appProcesses(psRows, before, app) {
     const match = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
     if (!match || before.has(match[1])) continue;
     if (!match[3].includes(app) && !APP_PROCESS.test(match[3])) continue;
-    processes.push({ pid: match[1], value: match[2], command: processName(match[3]) });
+    processes.push({ pid: match[1], value: match[2], command: processName(match[3], app) });
   }
   return { text: processes.map((p) => `${p.pid} ${p.value}`).join("\n"), processes };
 }

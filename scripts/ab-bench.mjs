@@ -7,10 +7,10 @@
  *
  *   node scripts/ab-bench.mjs sizes   [--a v0.16.19] [--b latest] [--a-prefix Lattice] [--b-prefix Lattice-native]
  *                                     [--a-local DIR] [--b-local DIR] [--dir DIR] [--out FILE]
- *   node scripts/ab-bench.mjs fixture --dir EMPTY_DIR [--pdf-pages-from reference.pdf]
+ *   node scripts/ab-bench.mjs fixture --dir EMPTY_DIR
  *   node scripts/ab-bench.mjs run     --a-app PATH --b-app PATH --fixture DIR --out DIR
  *                                     [--runs 8] [--scenario FILE] [--lab-user latticeab]
- *                                     [--screen-device N] [--no-purge] [--updates-disabled]
+ *                                     [--screen-device N] [--no-purge] [--updates-disabled] [--keep-raw]
  *   node scripts/ab-bench.mjs schedule [--runs 8]
  *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check)
  *   node scripts/ab-bench.mjs table   RESULT.json [SIZES.json]      (Markdown table)
@@ -114,6 +114,10 @@ function preflight(opts) {
   }
   if (!opts.noPurge && spawnSync("sudo", ["-n", "purge"]).status !== 0) problems.push("sudo -n purge fails; cold starts need it (or pass --no-purge and say so in the results)");
   if (spawnSync("ffmpeg", ["-version"]).status !== 0) problems.push("ffmpeg not found");
+  // The first System Events request makes macOS ask for Automation consent now, not in the middle of a run.
+  if (spawnSync("osascript", ["-e", 'tell application "System Events" to get name of first process'], { timeout: 30_000 }).status !== 0) {
+    problems.push("System Events refused or did not answer: grant Automation, Accessibility and Screen Recording to the app that starts the run");
+  }
   for (const file of ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
     if (!existsSync(path.join(opts.fixture, file))) problems.push(`fixture lacks ${file} (make it with: node scripts/ab-bench.mjs fixture --dir DIR)`);
   }
@@ -356,6 +360,7 @@ function summaryOf(samples) {
 const fmt = (s) => (s ? `${s.median.toFixed(s.median < 10 ? 2 : 0)} (${s.min.toFixed(s.min < 10 ? 2 : 0)}–${s.max.toFixed(s.max < 10 ? 2 : 0)}, n=${s.n})` : "not measured");
 
 function tableOf(result, sizes) {
+  const partial = result.complete === true ? [] : [`**Partial run**: it stopped after ${result.samples.length} kept sessions; do not quote these numbers.`, ""];
   const label = (which) => (result.apps ? `${result.apps[which].version} (${result.apps[which].build})` : which);
   const rows = [`| Metric | A: ${label("A")} median (range) | B: ${label("B")} median (range) |`, "| --- | --- | --- |"];
   for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id].A)} | ${fmt(result.summary[id].B)} |`);
@@ -363,13 +368,20 @@ function tableOf(result, sizes) {
     const [a, b] = sizes;
     rows.push(`| Installed size (MiB on disk) | ${a.installedMiB.toFixed(0)} | ${b.installedMiB.toFixed(0)} |`, `| DMG (MB) | ${a.dmgMB.toFixed(1)} | ${b.dmgMB.toFixed(1)} |`, `| Update archive (MB) | ${a.updateMB.toFixed(1)} | ${b.updateMB.toFixed(1)} |`);
   }
-  return rows.join("\n");
+  return [...partial, ...rows].join("\n");
 }
 
 // Fails when a metric is measured in one run but not the other, or when nothing was compared at all.
 function compareCommand(first, second) {
-  const [one, two] = [first, second].map((file) => JSON.parse(readFileSync(file, "utf8")).summary);
+  const results = [first, second].map((file) => JSON.parse(readFileSync(file, "utf8")));
+  const [one, two] = results.map((result) => result.summary);
   let ok = true;
+  results.forEach((result, i) => {
+    if (result.complete !== true) {
+      ok = false;
+      console.log(`FAIL ${[first, second][i]} is not a complete run (it stopped after ${result.samples.length} sessions)`);
+    }
+  });
   let compared = 0;
   for (const [id, label] of METRICS) {
     for (const which of ["A", "B"]) {

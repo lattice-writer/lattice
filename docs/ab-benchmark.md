@@ -39,8 +39,11 @@ One-time setup, which needs an administrator:
 1. Create a standard macOS account of its own (`latticeab` by default; not `latticetest`, which perf-lab keeps logged out).
    Log it in at the console, because the run records that desktop.
 2. Add a sudoers line letting that account run `/usr/sbin/purge` without a password.
-3. In System Settings, Privacy & Security, grant the account Screen Recording (for ffmpeg) and Accessibility (for the `System Events` keystrokes).
-4. Copy the two apps to that account as `Lattice A.app` (v0.16.19) and `Lattice B.app` (the native build), then clear their quarantine flag: `xattr -dr com.apple.quarantine "Lattice A.app" "Lattice B.app"`.
+3. In System Settings, Privacy & Security, grant the app that will start the run (Terminal, or whichever terminal the captain opens in the lab session) Screen Recording (ffmpeg records the screen as its child), Accessibility and Automation of System Events (the keystrokes).
+   Permissions belong to that app, not to `ffmpeg` or `osascript`.
+   The script's preflight sends one System Events request first, so the Automation prompt appears before any timed run; accept it.
+4. The crew stages everything in a folder every account can read, `/Users/Shared/ab-bench`: `Lattice A.app` (v0.16.19) and `Lattice B.app` (the native build) unpacked from the release assets with their quarantine flag cleared (`xattr -dr com.apple.quarantine`), a checkout of this repository, the fixture and an output folder.
+   The captain does not copy anything.
    Both carry one bundle identifier, which the script checks, so only one runs at a time.
 5. Cut the lab account off from the network.
    Otherwise v0.16.19 updates itself into the native app.
@@ -48,19 +51,22 @@ One-time setup, which needs an administrator:
    The script's own check runs as the lab account, so that rule satisfies it.
    The script refuses to start while github.com is reachable from the account unless you pass `--updates-disabled` and have blocked the update feed another way.
 
-Then, as that account:
+Then the run itself.
+Starting `run` is the captain's one step, because it must happen inside the lab account's console session (the recorder and the keystrokes need that desktop, and the crew cannot enter it).
+The crew prepares the exact command; the captain pastes it into a terminal in that session.
+The crew does the rest: the fixture, `compare` and `table`.
 
 1. From the crew's own account, not the lab account (the lock file belongs to the account that first used it), take the in-app lock so no other session runs: `scripts/inapp-lock --thread ab-bench hold 7200`.
    Release it afterwards with `scripts/inapp-lock --thread ab-bench release`.
-2. Make the fixture in an empty folder: `node scripts/ab-bench.mjs fixture --dir ~/ab-fixture`.
+2. Make the fixture in an empty folder: `node scripts/ab-bench.mjs fixture --dir /Users/Shared/ab-bench/fixture`.
    It copies the tutorial project (`src-tauri/templates/tutorial`, with its `neurips.sty`), adds `large.md` from `scripts/gen-perf-fixture.mjs` and that generator's 200-page `reference.pdf` as `big.pdf`, and compiles `main.pdf`.
    Every lab therefore measures the same files.
-3. Run twice, with recordings and results on an external volume:
+3. Run twice, with recordings and results in the shared folder (copy them to the external build volume afterwards):
 
 ```bash
-node scripts/ab-bench.mjs run --a-app "$HOME/Lattice A.app" --b-app "$HOME/Lattice B.app" \
-  --fixture ~/ab-fixture --out /Volumes/LatticeBuild/ab-bench/run1
-node scripts/ab-bench.mjs run ... --out /Volumes/LatticeBuild/ab-bench/run2
+node scripts/ab-bench.mjs run --a-app "/Users/Shared/ab-bench/Lattice A.app" --b-app "/Users/Shared/ab-bench/Lattice B.app" \
+  --fixture /Users/Shared/ab-bench/fixture --out /Users/Shared/ab-bench/run1
+node scripts/ab-bench.mjs run ... --out /Users/Shared/ab-bench/run2
 node scripts/ab-bench.mjs compare run1/results.json run2/results.json
 node scripts/ab-bench.mjs table run1/results.json sizes.json
 ```
@@ -68,6 +74,7 @@ node scripts/ab-bench.mjs table run1/results.json sizes.json
 The run does one warm-up round and then 8 kept rounds (an even number of at least 7, so each app goes first equally often), and prints the median and the range.
 The results record both apps' version and build, and are saved after every session, so a failed run keeps what it measured (`"complete": false`).
 Add `--updates-disabled` only when the update feed is blocked some other way while the machine is online, and `--keep-raw` to keep the raw frame files.
+`compare` and `table` refuse or flag a results file that is not `"complete": true`.
 `compare` exits non-zero when two medians differ by more than 10%, when a metric was measured in only one run, or when nothing was compared.
 
 ## Scenario file

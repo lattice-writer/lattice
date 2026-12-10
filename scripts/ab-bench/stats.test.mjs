@@ -118,9 +118,17 @@ test("only processes started after the snapshot that belong to the app are the a
     "  23  12000 /System/Library/Frameworks/CoreServices.framework/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared -s mdworker",
     "  24  11000 /System/Library/CoreServices/System Events.app/Contents/MacOS/System Events",
     "  25  99000 /Users/lab/Lattice B.app/Contents/MacOS/old-helper",
+    "  26  80000 /Users/lab/Lattice B.app/Contents/Resources/synara-runtime/bin/node /Users/lab/Lattice B.app/Contents/Resources/synara-runtime/server.mjs",
+    "  27  20000 /Users/lab/Lattice B.app/Contents/MacOS/lattice-gpui-helper plain-argument",
   ].join("\n");
   const { text, processes } = appProcesses(rows, new Set(["10", "25"]), "/Users/lab/Lattice B.app");
-  assert.deepStrictEqual(processes.map((p) => p.pid), ["20", "21", "22"]);
-  assert.deepStrictEqual(processes.map((p) => p.command), ["lattice-gpui", "com.apple.WebKit.WebContent", "perl"]);
-  assert.strictEqual(totalRssMb(text), (90000 + 70000 + 30000) / 1024);
+  assert.deepStrictEqual(processes.map((p) => p.pid), ["20", "21", "22", "26", "27"]);
+  assert.deepStrictEqual(processes.map((p) => p.command), [
+    "Contents/MacOS/lattice-gpui",
+    "com.apple.WebKit.WebContent",
+    "perl",
+    "Contents/Resources/synara-runtime/bin/node",
+    "Contents/MacOS/lattice-gpui-helper",
+  ]);
+  assert.strictEqual(totalRssMb(text), (90000 + 70000 + 30000 + 80000 + 20000) / 1024);
 });
