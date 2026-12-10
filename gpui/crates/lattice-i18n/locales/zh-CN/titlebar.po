@@ -17,7 +17,3 @@ msgstr "没有主文档"
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "This project"
 msgstr "此项目"
-
-#: lattice-gpui/src/titlebar.rs
-msgid "{name} — not in {app} yet"
-msgstr "{name} — {app} 暂未提供"
