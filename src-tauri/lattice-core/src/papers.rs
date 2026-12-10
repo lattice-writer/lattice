@@ -13,6 +13,7 @@
 //!   searches it through `search_index`, the full-text index of its cached
 //!   text; `bibliography` runs bibcite and removes entries; `upgrade` applies
 //!   bibcite's preprint upgrades entry by entry.
+//! - `github_pdf` adds a PDF linked on GitHub, cited as its repository cites it.
 //! - `attach` makes a PDF on this Mac (a Zotero attachment) a citation's text.
 
 use reqwest::blocking::{RequestBuilder, Response};
@@ -30,6 +31,7 @@ mod bundle;
 mod citation;
 mod convert;
 mod github_citation;
+mod github_pdf;
 mod ids;
 mod import;
 mod import_pdf;

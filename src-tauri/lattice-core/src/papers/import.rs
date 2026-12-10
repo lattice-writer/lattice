@@ -108,6 +108,18 @@ pub fn import_reference(
     {
         return Ok(result);
     }
+    // A PDF in a GitHub repository is cited the way the repository cites it.
+    if let Some(pdf) = super::github_pdf::parse(query) {
+        return super::github_pdf::import_github_pdf(
+            root,
+            &bibliography,
+            &pdf,
+            &github_citation::Endpoints::public(),
+            history,
+            progress,
+            cancel,
+        );
+    }
     // A bare PDF is its own only source of metadata: its citation is read
     // from its text, so it is converted whatever `full_text` asks.
     if is_pdf_url(query) && alphaxiv::paper_id_from_url(query).is_none() {

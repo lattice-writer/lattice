@@ -20,6 +20,7 @@ Other ways in, from the same sheet:
 
 - **Enter manually**: type the fields yourself.
 - **Linked library…**: link a `.bib` exported from Zotero, Paperpile or another manager, and take in its later changes after you review them.
+- **A PDF on GitHub**: paste its link (a file page, its raw link, or a release attachment). Lattice downloads the PDF, keeps it with the paper, and uses the citation its repository gives (`CITATION.cff` or a BibTeX block in the README), written as the authors wrote it. A repository with no citation for it gets an entry written from the PDF itself. Private repositories are not supported.
 - **Zotero…**: see [below](#zotero).
 - **Also save full text (Markdown)**: keep a readable copy of each paper in the project.
 

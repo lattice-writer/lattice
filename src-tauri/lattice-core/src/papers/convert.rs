@@ -240,7 +240,7 @@ pub(super) fn pdf_text(bytes: &[u8]) -> Result<String, String> {
 
 /// Download the complete PDF for import and text extraction. Interactive
 /// viewing uses paper_pdf_proxy so it can stream without waiting for this buffer.
-fn download_pdf_bytes(url: &str) -> Result<Vec<u8>, String> {
+pub(super) fn download_pdf_bytes(url: &str) -> Result<Vec<u8>, String> {
     if !reqwest::Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https")) {
         return Err("Enter an http(s) PDF URL.".to_string());
     }
