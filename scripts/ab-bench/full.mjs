@@ -260,6 +260,9 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
   const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
   for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt, area: WINDOW_AREA });
   for (const mark of marks) {
+    // The frame before the trigger is the one the first change is compared with (visualEvents' reference).
+    const start = times.findIndex((time) => time >= mark.at);
+    if (start >= 0) saveFrame(frames[Math.max(0, start - 1)], path.join(shots, `${mark.id}-start.png`));
     for (const [moment, ms] of Object.entries({ first: measured[mark.id].firstChangeMs, settled: measured[mark.id].settledMs })) {
       if (ms === null) continue;
       // A reading is a frame's time minus the trigger's, so adding it back lands within float rounding of that frame; frames are at least 16 ms apart.

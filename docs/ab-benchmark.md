@@ -133,7 +133,7 @@ It opens from `main.tex`: opened over `large.md`'s Visual view, `big.pdf` showed
 Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
 A keyed step is timed from the wall clock read just before its last key, so `osascript`'s own start (0.7 s on the runner) is not counted.
 Each step leaves a screenshot under `shots/` in the results, and a step with preparation leaves one after each preparing action (`compile-prep1.jpg` and on, the last just before its trigger), so a reading can be checked against what was on screen and a step that went wrong shows where.
-A visual step also leaves the recorded frames its two readings were taken at (`launch-first.png` and `launch-settled.png`, 320 × 200 grey, as the recorder keeps them), so each number can be checked against the frame it names.
+A visual step also leaves the recorded frame just before its trigger and the frames its two readings were taken at (`launch-start.png`, `launch-first.png` and `launch-settled.png`, 320 × 200 grey, as the recorder keeps them), so each number can be checked against the frames it compares.
 
 The apps start as in light mode: from `/`, with only what launchd gives an app plus a proxy that refuses connections, so neither updater reaches its feed, and the run stops if either app's version or build changes.
 Each session deletes the app's state first, as in light mode.
