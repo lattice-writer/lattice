@@ -10,8 +10,10 @@ The host is **off** until you turn it on. Once on, Lattice listens on a socket i
 2. Copy the **Setup command** the page shows and run it in Terminal:
 
    ```
-   claude mcp add lattice -- "/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge"
+   claude mcp add --scope user lattice -- "/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge"
    ```
+
+   `--scope user` registers Lattice for every folder, so `claude mcp list` shows it wherever you run it.
 
    The command names one thing: the bridge, a small program that lives beside Lattice's own and only carries messages. It finds the running Lattice through a session file the host keeps in Lattice's support folder (mode `0600`), so you register it once: when Lattice quits and starts again, the bridge connects to the new session by itself.
 3. Start `claude` in Lattice's terminal (`⌃\``) and ask it to read a file, or run `/mcp` to see `lattice` connected. The tools appear as `mcp__lattice__read_file` and so on.

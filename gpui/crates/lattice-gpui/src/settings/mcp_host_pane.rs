@@ -123,8 +123,10 @@ fn current_socket(_: &App) -> Option<std::path::PathBuf> {
 /// The command that registers Lattice with Claude Code: the bridge alone.
 /// It finds the running app through the session file, so the registration
 /// outlives a restart; this session's socket is not part of it.
+/// `--scope user` is required: claude's default scope is local, which
+/// registers the server only for the folder the command ran in.
 fn setup_command() -> String {
-    format!("claude mcp add lattice -- {}", quoted(&bridge_path()))
+    format!("claude mcp add --scope user lattice -- {}", quoted(&bridge_path()))
 }
 
 /// The bridge beside the app's own binary, which is where the bundle puts it.
@@ -142,5 +144,20 @@ fn quoted(path: &str) -> String {
         format!("\"{path}\"")
     } else {
         path.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // LATT-134: a registration made in one folder must list in every folder.
+    #[test]
+    fn setup_command_registers_at_user_scope() {
+        let command = setup_command();
+        assert!(
+            command.starts_with("claude mcp add --scope user lattice -- "),
+            "{command}"
+        );
     }
 }
