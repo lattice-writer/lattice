@@ -54,8 +54,8 @@ A run that finishes with each app on its starting version shows only that no upd
 Both apps start from `/` with only what launchd gives an app (`HOME`, `USER`, a minimal `PATH`) plus the proxy, so the driver's own environment and secrets never reach them.
 Both releases run signed in to whatever the account holds.
 The classic app's sidecar starts the account's agent command-line tools with their sign-ins at launch, and macOS may show Keychain access prompts during an unattended run, so use an account whose owner agrees.
-The classic app's memory rows include those tools; the native app starts its sidecar only when the agent is used.
-The classic release documents no switch that turns the providers off, so the benchmark switches none off in either app.
+The classic app's memory rows include those tools, so its memory depends on which agent tools the account has installed; the native app starts its sidecar only when the agent is used.
+v0.16.19 and v0.20.13 have no switch that turns the providers off (the native app gets one in a later release), so the benchmark switches none off in either app.
 
 The machine must be otherwise idle.
 Other builds and test suites load the CPU and disk, and each sample stores `loadAverageAtStart` so a loaded session is visible.
