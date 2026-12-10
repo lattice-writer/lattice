@@ -10,17 +10,18 @@
  *   node scripts/ab-bench.mjs fixture --dir EMPTY_DIR
  *   node scripts/ab-bench.mjs run     --a-app PATH --b-app PATH --fixture DIR --out DIR
  *                                     [--runs 8] [--scenario FILE] [--lab-user latticeab]
- *                                     [--screen-device N] [--no-purge] [--updates-disabled] [--keep-raw]
+ *                                     [--screen-device N] [--no-purge] [--updates-disabled] [--keep-raw] [--light]
  *   node scripts/ab-bench.mjs schedule [--runs 8]
  *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check)
  *   node scripts/ab-bench.mjs table   RESULT.json [SIZES.json]      (Markdown table)
  *
  * `sizes` needs the network and `gh`, or a local folder of gpui-bundle output
  * (the same Lattice-native_* file names) for an unreleased build.
- * `run` launches the two apps, so it refuses to start anywhere but the
- * isolated lab account (see preflight). Both apps carry one bundle
- * identifier, so one copy is renamed (Lattice A.app, Lattice B.app) and only
- * one runs at a time.
+ * `run` launches the two apps. Without --light it refuses to start anywhere but the
+ * isolated lab account (see preflight) and needs screen and keystroke grants. --light
+ * runs in the current account with no grants (launch to first window from the window
+ * list, memory, idle CPU) and deletes that account's Lattice data. Both apps carry one
+ * bundle identifier, so only one runs at a time.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -125,7 +126,7 @@ function preflight(opts) {
   } catch (error) {
     problems.push(`cannot write --out ${opts.out}: ${error.message}`);
   }
-  for (const file of opts.light ? ["main.tex"] : ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
+  for (const file of opts.light ? ["main.tex", "large.md", "big.pdf"] : ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
     if (!existsSync(path.join(opts.fixture, file))) problems.push(`fixture lacks ${file} (make it with: node scripts/ab-bench.mjs fixture --dir DIR)`);
   }
   const running = sh("ps", ["-axo", "comm="]);
@@ -328,19 +329,29 @@ async function lightSession(which, app, opts) {
   const loadAverageAtStart = Number(os.loadavg()[0].toFixed(2));
   const user = os.userInfo().username;
   cleanState(opts.bundleId);
+  const project = path.join(opts.work, `project-${which}`);
+  rmSync(project, { recursive: true, force: true });
+  cpSync(opts.fixture, project, { recursive: true });
   await sleep(3000);
   const before = pidSet(userRows("pid=", user));
   const exe = path.join(app, "Contents/MacOS", plistValue(app, "CFBundleExecutable"));
   // A proxy that refuses connections keeps the updater from reaching its feed; loopback stays direct for the sidecar.
   const blackhole = "http://127.0.0.1:9";
-  const env = { ...process.env, HTTPS_PROXY: blackhole, https_proxy: blackhole, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
+  // What launchd gives an app, plus the proxy: the driver's own environment holds session secrets and a PATH that decides which tools the sidecar finds.
+  const env = { HOME: os.homedir(), USER: os.userInfo().username, LOGNAME: os.userInfo().username, TMPDIR: process.env.TMPDIR ?? "/tmp/", SHELL: "/bin/zsh", PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HTTPS_PROXY: blackhole, https_proxy: blackhole, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
   const at = Date.now() / 1000;
-  const child = spawn(exe, [], { env, stdio: "ignore", detached: true });
+  const child = spawn(exe, [], { env, stdio: "ignore", detached: true, cwd: "/" });
   child.unref();
   const found = spawnSync(opts.windowHelper, [String(child.pid), "20"], { encoding: "utf8" }).stdout.trim();
   const measured = {};
   measured.launch = found === "none" || found === "" ? null : { firstChangeMs: (Number(found) - at) * 1000, settledMs: null };
-  await sleep(8000);
+  if (measured.launch === null) throw new Error(`${which}: no window of the app appeared within 20 s of its launch`);
+  // Opening the project and both heavy files gives the working sample something to hold; `open -a` needs no grant.
+  for (const target of [project, path.join(project, "large.md"), path.join(project, "big.pdf")]) {
+    spawnSync("open", ["-a", app, target]);
+    await sleep(4000);
+  }
+  await sleep(4000);
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
@@ -418,7 +429,7 @@ async function runCommand(flags) {
       if (warmup) {
         const reading = (value) => (value && typeof value === "object" ? (value.firstChangeMs ?? value.ms ?? null) : value ?? null);
         const dead = steps.filter((step) => (step.trigger || step.light) && reading(sample.measured[step.id]) === null).map((step) => step.id);
-        if (dead.length) throw new Error(`warm-up session ${which} measured nothing for ${dead.join(", ")}: check the Accessibility and Screen Recording grants and that the display is awake`);
+        if (dead.length) throw new Error(`warm-up session ${which} measured nothing for ${dead.join(", ")}: check the Accessibility and Screen Recording grants and that the display is awake (full mode)`);
       } else samples.push({ round, ...sample });
       // An app that updated itself mid-run (the feed is cut by a proxy, not by being offline) would leave its later sessions in the wrong median.
       for (const [name, info] of Object.entries(opts.appInfo)) {

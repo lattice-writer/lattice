@@ -38,7 +38,7 @@ Each session first deletes the app's state under both `app.leo1oel.researchwrite
 It measures:
 
 - launch to the first window, timed from the window list, which needs no permission (a window of at least 300 by 200 points, owned by the app's process, on screen);
-- working and idle memory and the 60 s idle CPU.
+- working memory (with the fixture project, `large.md` and `big.pdf` opened by `open -a`, which needs no grant), idle memory 60 s later and the idle CPU over those 60 s.
 
 It does not measure cold start to settled, project open, Markdown, the large PDF or compile.
 Those need the screen and a keystroke, so they wait for a session with Screen Recording, Accessibility and Automation granted (the full mode below).
@@ -47,14 +47,16 @@ There is no `purge`, so the launch time is a warm-cache launch, and the table sa
 Each session deletes the app's state in the account (see below), so use an account whose Lattice data can be lost.
 Both apps are launched directly with `HTTPS_PROXY` pointing at a port that refuses connections (and `NO_PROXY` for loopback, which the Node sidecar uses), so the updater cannot reach its feed and v0.16.19 does not update itself into the native app.
 The run records each app's version and build at the start and stops if either changes.
-Updates on the classic app are checked once at its start, so a run that finishes with the same version proves the feed stayed cut.
+A run that finishes with each app on its starting version shows only that no update was installed.
+Both apps start from `/` with only what launchd gives an app (`HOME`, `USER`, a minimal `PATH`) plus the proxy, so the driver's own environment and secrets never reach them.
+The classic app's agent sidecar opened no provider sign-in file at start in the account used for the first numbers (checked with `lsof`), and the native app starts its sidecar only when the agent is used; if a check shows otherwise, switch every provider off in the app's settings before each session, which leaves no probe and no Keychain read.
 
 The machine must be otherwise idle.
 Other builds and test suites load the CPU and disk, and each sample stores `loadAverageAtStart` so a loaded session is visible.
-Hold other heavy work on that computer for the run's length (about 25 minutes per run).
+Hold other heavy work on that computer for the run's length (about 30 minutes per run), and take the in-app lock from the crew's account for it: `scripts/inapp-lock --thread ab-bench hold 3600`, released afterwards with `scripts/inapp-lock --thread ab-bench release`.
 
 ```bash
-node scripts/ab-bench.mjs fixture --dir ~/ab-fixture   # only main.tex is read in light mode
+node scripts/ab-bench.mjs fixture --dir ~/ab-fixture
 node scripts/ab-bench.mjs run --light --a-app "<Lattice A.app>" --b-app "<Lattice B.app>" \
   --fixture ~/ab-fixture --out /Volumes/LatticeBuild/ab-bench/run1
 node scripts/ab-bench.mjs run --light ... --out /Volumes/LatticeBuild/ab-bench/run2
@@ -64,7 +66,7 @@ node scripts/ab-bench.mjs table run1/results.json sizes.json
 
 Unpack the two releases first (`sizes` downloads and unpacks them) and clear quarantine: `xattr -dr com.apple.quarantine <app>`.
 The window helper is compiled with `swiftc` into a temporary folder.
-The run holds the display awake with `caffeinate`, fails a session when its measurement is missing, and stops after the warm-up round when the first window was never seen.
+The run holds the display awake with `caffeinate` and fails a session when no window appears within 20 s.
 
 ## Full mode: a session with screen and keystroke access
 
@@ -108,6 +110,6 @@ Measured on 2026-12-09 with `node scripts/ab-bench.mjs sizes --a v0.16.19 --b v0
 | DMG (MB) | 114.1 | 200.2 |
 | Update archive (MB) | 116.3 | 176.9 |
 
-The timed metrics are not in this table yet.
-They need the lab setup above, and are added when the first two runs agree within 10%.
+The light-mode numbers (launch to first window, memory, idle CPU) are added when two runs agree within 10%.
+The screen-based metrics need the full mode above and are not in this table yet.
 A build that is not released is measured with `--b-local DIR`, `DIR` being `gpui-bundle` output with its `Lattice-native_*` files.
