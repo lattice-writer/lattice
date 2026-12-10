@@ -111,18 +111,20 @@ Every result records its machine under `machine` in `results.json` (model, chip,
 
 ### The steps
 
-Each session starts the app into a fresh copy of the fixture project and then acts the way a person would, with keys both releases bind: `⌘P` for Quick Open, `⌘K` for the command palette and `⌘S` to save and build.
+Each session starts the app into a fresh copy of the fixture project and then acts the way a person would, with keys both releases bind: `⌘P` for Quick Open, `⌘K` for the command palette, `⌘G` for Go to line and `⌘S` to save and build.
 
 | Step | What happens | Timed from |
 | --- | --- | --- |
 | `launch` | The app starts into the project through its own launch binding: `LATTICE_PROJECT` for the classic app, the first argument for the native app. Both open `main.tex` and build it. | The launch. The first change is the first window; settled is the project open. |
 | `markdownSource` | Quick Open `notes.md`, the palette's Edit Markdown, then Quick Open `large.md`. | Return on `large.md`. |
 | `markdownVisual` | The palette's Preview Markdown, which shows `large.md` in the visual view. | Return on the command. |
+| `compile` | Quick Open `main.tex`, Go to line 1, then a space and `⌘S` in one script. | `⌘S`, to the last write of `main.pdf`. |
 | `bigPdf` | Quick Open `big.pdf`. | Return on `big.pdf`. |
-| `compile` | Quick Open `main.tex`, then a space and `⌘S` in one script. | `⌘S`, to the last write of `main.pdf`. |
 
 Both apps open a Markdown file in Split (the source beside its preview) until a view is chosen, and every Markdown file shares that choice.
 So Edit is chosen on the tutorial's small `notes.md` first, and `large.md` then opens as source alone.
+The launch already opened `main.tex`, and Quick Open onto an open tab leaves the keyboard off the text in the classic app, so Go to line puts it back before the space is typed.
+The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
 Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
 A keyed step is timed from the wall clock read just before its last key, so `osascript`'s own start (0.7 s on the runner) is not counted.
 Each step leaves a screenshot under `shots/` in the results, and a step with preparation leaves one more just before its trigger, so a reading can be checked against what was on screen.

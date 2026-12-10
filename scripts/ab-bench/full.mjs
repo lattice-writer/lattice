@@ -27,7 +27,7 @@ const TYPED = 1.5;
  * - `{ keys: [...] }`: keystrokes into the app's window, through System Events (keyScript);
  * - an array: a command, with `{app}`, `{project}` and `{fixture}` filled in;
  * - `{ A: action, B: action }`: a different action for each app (null skips the step for that app).
- * Both releases share the keys used here: ⌘P is Quick Open, ⌘K the command palette and ⌘S saves and builds.
+ * Both releases share the keys used here: ⌘P is Quick Open, ⌘K the command palette, ⌘G Go to line and ⌘S saves and builds.
  */
 export const DEFAULT_STEPS = [
   // One launch into the project, read twice: the first change is the cold start's first window, settled is the project open.
@@ -47,18 +47,24 @@ export const DEFAULT_STEPS = [
   },
   // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor.
   { id: "markdownVisual", kind: "visual", prepare: [{ trigger: palette("Preview Markdown"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 30 },
-  { id: "bigPdf", kind: "visual", prepare: [{ trigger: quickOpen("big.pdf"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 15 },
   {
+    // Compile comes before the PDF: in the native app, ⌘P does nothing while a PDF is in front. Quick Open onto
+    // main.tex, which the launch already opened in a tab, leaves the keyboard off the text in the classic app, so ⌘G
+    // Go to line 1 puts it back in both apps before the edit.
     id: "compile",
     kind: "file",
     watch: "main.pdf",
-    prepare: [{ trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 4 }],
+    prepare: [
+      { trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 4 },
+      { trigger: { keys: ["cmd-g", "pause", "type:1"] }, waitSeconds: 1 }, { trigger: RETURN, waitSeconds: 2 },
+    ],
     // One script, so ⌘S lands right after the edit: both apps autosave 1.2 s after a change and build, and a
     // separate later ⌘S would race that second build. The time runs from ⌘S to the last write of main.pdf.
     trigger: { keys: ["type: ", "cmd-s"] },
     waitSeconds: 90,
     quietSeconds: 2,
   },
+  { id: "bigPdf", kind: "visual", prepare: [{ trigger: quickOpen("big.pdf"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 15 },
 ];
 
 const KEY_CODES = { return: 36, tab: 48, space: 49, delete: 51, escape: 53 };
