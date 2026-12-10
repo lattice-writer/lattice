@@ -230,12 +230,36 @@ struct Look {
 }
 
 const LOOKS: [Look; 6] = [
-    Look { theme: ThemePreference::Light, language: InterfaceLanguage::En, width: 1280. },
-    Look { theme: ThemePreference::Dark, language: InterfaceLanguage::En, width: 1280. },
-    Look { theme: ThemePreference::Light, language: InterfaceLanguage::ZhCn, width: 1280. },
-    Look { theme: ThemePreference::Dark, language: InterfaceLanguage::ZhCn, width: 1280. },
-    Look { theme: ThemePreference::Light, language: InterfaceLanguage::En, width: 720. },
-    Look { theme: ThemePreference::Dark, language: InterfaceLanguage::ZhCn, width: 720. },
+    Look {
+        theme: ThemePreference::Light,
+        language: InterfaceLanguage::En,
+        width: 1280.,
+    },
+    Look {
+        theme: ThemePreference::Dark,
+        language: InterfaceLanguage::En,
+        width: 1280.,
+    },
+    Look {
+        theme: ThemePreference::Light,
+        language: InterfaceLanguage::ZhCn,
+        width: 1280.,
+    },
+    Look {
+        theme: ThemePreference::Dark,
+        language: InterfaceLanguage::ZhCn,
+        width: 1280.,
+    },
+    Look {
+        theme: ThemePreference::Light,
+        language: InterfaceLanguage::En,
+        width: 720.,
+    },
+    Look {
+        theme: ThemePreference::Dark,
+        language: InterfaceLanguage::ZhCn,
+        width: 720.,
+    },
 ];
 
 impl Look {
@@ -312,7 +336,10 @@ impl Run {
         self.bench_shot(cx, "webui-unset", look).await;
         self.close_palette(cx)?;
         for (state, address) in [
-            ("webui-invalid", "https://workspace.example.ts.net:8443/projects"),
+            (
+                "webui-invalid",
+                "https://workspace.example.ts.net:8443/projects",
+            ),
             ("webui-saved", "https://workspace.example.ts.net:8443"),
         ] {
             self.open_palette_now(cx)?;
@@ -365,6 +392,11 @@ impl Run {
         cx.update(crate::plugins::refresh).await;
         self.open(cx, &root.join("main.tex"), Some(1))?;
         self.pause(cx, Duration::from_millis(300)).await;
+        // The fixture's TeX update reminder would cover the corner where a
+        // plugin card's source line ends and the details sheet's buttons sit.
+        cx.update(|cx| {
+            crate::notices::dismiss(crate::build::tex_setup::reminder::REMINDER_KEY, cx)
+        });
 
         // The palette, a query, the input step, the progress row, items.
         self.open_palette_now(cx)?;
