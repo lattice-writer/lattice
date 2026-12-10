@@ -177,6 +177,7 @@ Before pushing, run the same tier on your Mac:
 ```bash
 pnpm ci:local          # --plan to see the stages, --base REF, --full
 pnpm ci:local --headless   # on a Mac someone is using: no stage opens a window
+pnpm ci:local --windowed   # after --headless passed, same Mac and checkout: only the stages that open windows
 ```
 
 A Mac someone sits at (the captain's MacBook) carries a no-windows switch, set once per machine:
@@ -348,10 +349,44 @@ tests; about 10 minutes) and prints the gate's stages again with
 `regate=<gate sha>`. Otherwise it says why not and runs the stages the diff
 picks. `--full` never takes the quick pass.
 
-The GPUI e2e, its main baseline and the WebKit benchmark open windows. On a Mac
-someone is using, run `pnpm ci:local --headless`, which skips them and prints
-no trailer, and run `pnpm ci:local` whole on a Mac that may open windows before
-pushing.
+The GPUI e2e, its main baseline and the WebKit benchmark open windows. The
+whole `pnpm ci:local` runs them after the build and the unit tests, holding its
+reservation in the machine's queue for the entire time, including the wait for the
+in-app lock. As an agent, run it as two commands instead:
+
+```bash
+pnpm ci:local --headless   # the gate, builds and unit tests; no window; no trailer
+pnpm ci:local --windowed   # only the stages that open windows; prints the trailer
+```
+
+When every `--headless` stage passes on a commit whose working tree was clean
+before and after the stages, it records that tree
+(`scripts/lib/ci-local-headless.mjs`: one file per tree in the machine's GPUI
+build directory, with the digest of the `gpui/target/release/lattice-gpui` it
+copied back). `--windowed` builds no GPUI binary and records no main baseline: it
+runs the e2e on that binary (`script/e2e` still builds the island pages with
+vite, and the WebKit benchmark its bench page). It refuses, with the reason, when
+the tree has no headless record, the working tree has uncommitted changes, the
+binary is missing or another build replaced it, the record was made for a
+different trailer (a different `--full` or `--base` that picks other stages), or
+it needs a main baseline this Mac lacks (the whole-scenario e2e with no ancestor
+baseline within 30 commits, or an e2e that fails beyond an older baseline while
+the merge base's own is missing); the whole `pnpm ci:local` records one.
+It also stops with "nothing to run" when no stage that opens a
+window is left for the change; `--headless` then prints the trailer itself.
+Record and binary live on one Mac and in one checkout, so run both steps in the
+same checkout, on the same commit. After both pass, `--windowed` prints the same
+`CI-local:` trailer a single `pnpm ci:local` prints. Any edit makes a new tree,
+so run `--headless` again.
+
+Queue the two commands separately with whatever scheduler hands out processors
+and memory on your machine. `--headless` is the heavy one: the build and the unit
+tests, as before. `--windowed` is light: one measured run peaked at about 3 cores and
+1,300 MiB (1,243 MiB), and it
+takes the in-app lock and opens windows, so run it on a Mac where that is
+allowed: with the no-windows switch on, `--windowed` refuses before any stage and a
+whole `pnpm ci:local` runs as `--headless`. On such a Mac its messages send you to the Mac mini for the windowed stages and the trailer: run `pnpm ci:local` there, or `--headless` and then `--windowed` in one checkout on that Mac, since the record and the binary hold only where they were made. `pnpm ci:local` with neither option still runs every stage in one
+command, unchanged.
 
 ### The nightly full gate on main
 

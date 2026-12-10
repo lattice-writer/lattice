@@ -86,21 +86,32 @@
  *   --plan       print the plan only
  *   --headless   skip the stages that open windows (the GPUI e2e, its main
  *                baseline and the WebKit benchmark), for a Mac someone is
- *                using; it prints no trailer, so run it whole on a Mac that
- *                may open windows before pushing
+ *                using; it prints no trailer. When every stage passes on a
+ *                clean commit it records the pass for the commit's tree and
+ *                the GPUI binary it built (scripts/lib/ci-local-headless.mjs)
+ *   --windowed   run only those windowed stages, on the binary --headless
+ *                copied back: it builds no GPUI binary and records no main
+ *                baseline (script/e2e still builds the island pages and the
+ *                WebKit benchmark its bench page), and refuses a tree with no
+ *                headless record, or a binary that is not that one. When both
+ *                steps have passed it prints the trailer a whole run prints
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
-import { FULL, RELEASE_PATHS, coveredJobs, docsGate, findGate, formatTrailer, macosNeeds, mainMergeRegate } from "./ci-local-select.mjs";
+import { RELEASE_PATHS, coveredJobs, docsGate, findGate, formatTrailer, macosNeeds, mainMergeRegate } from "./ci-local-select.mjs";
 import { JOBS, ciTier, knownFailuresInert, selectorListsEdited } from "./ci-tier.mjs";
 import { changedFiles, gateStages, runStages } from "./gate-changed.mjs";
 import { ancestorBaseline, readBaseline } from "./gpui-e2e-light.mjs";
-import { CHUNKS, CHUNKS_BUDGET_MS, baselineDir } from "./gpui-main-baseline.mjs";
+import { CHUNKED_BUILD, INAPP_WAIT_S, mainBaselineStage } from "./ci-local-baseline-stage.mjs";
+
+export { CHUNKED_BUILD };
 import { outputPaths } from "./lib/build-root.mjs";
+import { MAC_MINI_STEP, WINDOWED, coverFor, finish, modeStages, noWindowsGate, trailerFor, windowedLeft } from "./ci-local-mode.mjs";
 import { noWindows } from "./lib/no-windows.mjs";
+import { fileDigest, readRecord, windowedAllowed, writeRecord } from "./lib/ci-local-headless.mjs";
 import { isMain } from "./lib/util.mjs";
 import { extraStages } from "./signoff.mjs";
 
@@ -108,18 +119,12 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
 // scripts/inapp-lock's file, which INAPP_LOCK_FILE moves for both.
 const PERF_LOCK = process.env.INAPP_LOCK_FILE ?? "/tmp/lattice-inapp-test.lock";
-const WINDOWED = new Set(["gpui-main", "gpui-e2e", "webkit-bench"]);
-// How long a windowed stage waits for the in-app lock before it gives up.
-const INAPP_WAIT_S = 3600;
+const GPUI_BINARY = path.join(repo, "gpui", "target", "release", "lattice-gpui");
 // How far back an ancestor's main baseline may be to judge the whole e2e by
 // (localStages). A step that fails only on this Mac, fixed on main since, stays
 // excused by it; the nightly records one a day, and a merge base further back
 // records its own first.
 const OLDER_BASELINE_MAX = 30;
-// What gpui-main-baseline.mjs runs its build as under --chunks: a script with
-// it builds outside the in-app lock as an `inapp-lock build` (mainBaselineStage).
-export const CHUNKED_BUILD = '"build", "--", "node", "scripts/gpui-build.mjs"';
-
 /**
  * Runs a windowed stage under the in-app lock. Waiting for the lock to be free
  * was not enough: a hand test took it while an e2e was running and sent its
@@ -209,58 +214,6 @@ async function waitForPerfLock() {
 }
 
 /**
- * Records the merge base's GPUI e2e on this Mac (scripts/gpui-main-baseline.mjs)
- * in a scratch worktree, unless the baseline directory already holds it.
- *
- * With `verdict` (the e2e's saved verdict, LATTICE_E2E_VERDICT_OUT) it is the
- * lazy form that comes after the e2e: it runs only when that e2e failed
- * (`rescues`), records the baseline unless another run has meanwhile, and
- * passes when every new failure also fails there
- * (scripts/gpui-e2e-verdict.mjs --rejudge), which clears the e2e's failure.
- */
-function mainBaselineStage(mergeBase, verdict = null) {
-  if (!verdict && readBaseline(mergeBase)?.exact) return { name: "gpui-main", skip: `this Mac's main baseline has ${mergeBase.slice(0, 9)}` };
-  // One per run: two threads' ci:local on the same Mac shared one path, and
-  // the second's `git worktree remove` pulled the tree from under the first's
-  // baseline (spawnSync git ENOENT once its e2e had finished).
-  const worktree = path.join(baselineDir(), "..", `ci-local-main-${process.pid}`);
-  // It takes the in-app lock itself, per chunk of the e2e, so main's gate and
-  // build run without it (27-40 min holds when the whole run held it, LATA-104).
-  // A merge base whose script still builds bare under --chunks (before this
-  // change) runs whole under the lock, so no quiet holder measures beside its build.
-  const lock = `"${path.join(repo, "scripts", "inapp-lock")}" --thread "ci:local gpui-main $2" --wait ${INAPP_WAIT_S} --kind e2e --`;
-  const record = `git worktree remove --force "$1" 2>/dev/null; git worktree add --detach "$1" "$2" && (cd "$1" && if grep -qF '${CHUNKED_BUILD}' scripts/gpui-main-baseline.mjs; then node scripts/gpui-main-baseline.mjs --sha "$2" --chunks ${CHUNKS}; else ${lock} node scripts/gpui-main-baseline.mjs --sha "$2"; fi); status=$?; git worktree remove --force "$1"`;
-  // The script's own bounds (the gate's 45 min, the build's 90, the chunks'
-  // budget), so it writes its record and the worktree comes off before this kills it.
-  const timeout = (45 + 90 + 5) * 60_000 + CHUNKS_BUDGET_MS;
-  // That worktree is a checkout of its own, already in the shared build dir:
-  // under this checkout's LATTICE_BUILD_ROOT its gate would write its logs
-  // and verdicts over this checkout's (scripts/lib/build-root.mjs).
-  const env = { LATTICE_BUILD_ROOT: "" };
-  if (!verdict) {
-    return {
-      name: "gpui-main",
-      why: `the merge base's e2e on this Mac, for the baseline (${mergeBase.slice(0, 9)})`,
-      locksItself: true,
-      env,
-      command: "sh",
-      args: ["-c", `${record}; exit $status`, "sh", worktree, mergeBase],
-      timeout,
-    };
-  }
-  return {
-    name: "gpui-main",
-    why: `the e2e failed beyond the older baseline: the merge base's own (${mergeBase.slice(0, 9)}), and those failures judged against it`,
-    rescues: "gpui-e2e",
-    locksItself: true,
-    env,
-    command: "sh",
-    args: ["-c", `[ -f "$3" ] || { echo "gpui-main: the e2e saved no verdict (it did not finish), so a baseline would not settle it"; exit 1; }; [ -f "$4" ] || { ${record}; [ $status = 0 ] || exit $status; }; exec node scripts/gpui-e2e-verdict.mjs --rejudge "$3" --baseline "$4"`, "sh", worktree, mergeBase, verdict, path.join(baselineDir(), `known-failures@${mergeBase}.json`)],
-    timeout,
-  };
-}
-
-/**
  * The stages for this tier: the gate's, then signoff's, kept by the jobs they
  * stand for. The GPUI e2e is the whole scenario when `e2e` (macosNeeds in
  * scripts/ci-local-select.mjs) needs it whole; otherwise the smoke flow and
@@ -276,7 +229,7 @@ function mainBaselineStage(mergeBase, verdict = null) {
  * (mainBaselineStage's lazy form), which then judges every step only that
  * older one excused again. A Mac with no such baseline records it first.
  */
-export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, files, mergeBase).e2e) {
+export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, files, mergeBase).e2e, { recordBaseline = true } = {}) {
   const { jobs, vitestFiles } = tier;
   const stages = [];
   if (jobs["lint-build"] || (jobs.vitest && !vitestFiles.length)) stages.push(...gateStages(files));
@@ -308,7 +261,7 @@ export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, f
     const ancestor = e2eNeed.full && !readBaseline(mergeBase)?.exact ? ancestorBaseline(mergeBase) : null;
     const older = ancestor?.distance <= OLDER_BASELINE_MAX ? ancestor : null;
     const verdict = path.join(outputPaths(repo).tmp, "ci-local", "e2e-verdict.json");
-    if (e2eNeed.full && !older) stages.push(mainBaselineStage(mergeBase));
+    if (e2eNeed.full && !older) stages.push(mainBaselineStage(mergeBase, null, recordBaseline));
     const e2e = e2eNeed.full
       ? { ...stage, why: "the whole e2e scenario, failing only on steps main fails too" }
       : { ...stage, why: `the smoke flow${e2eNeed.modules.length ? ` and ${e2eNeed.modules.length} module(s) the diff picks` : ""}, failing only on steps main fails too`, args: ["--only", only] };
@@ -331,7 +284,7 @@ export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, f
       } else console.log("  gpui-e2e: no main baseline for the merge base; judging against the known failures alone");
     };
     stages.push(e2e);
-    if (older) stages.push(mainBaselineStage(mergeBase, verdict));
+    if (older) stages.push(mainBaselineStage(mergeBase, verdict, recordBaseline));
   }
   if (macosNeeds(tier, files, mergeBase).webkit) {
     stages.push({
@@ -382,18 +335,24 @@ export function docsStages(files, mergeBase) {
 
 async function main() {
   const argv = process.argv.slice(2);
-  const options = { base: "origin/main", full: false, plan: false, headless: false };
+  const options = { base: "origin/main", full: false, plan: false, headless: false, windowed: false };
   for (let index = 0; index < argv.length; index += 1) {
     if (argv[index] === "--base") options.base = argv[++index];
     else if (argv[index] === "--full") options.full = true;
     else if (argv[index] === "--plan") options.plan = true;
     else if (argv[index] === "--headless") options.headless = true;
+    else if (argv[index] === "--windowed") options.windowed = true;
     else throw new Error(`Unknown option ${argv[index]}`);
   }
-  if (!options.headless && noWindows()) {
-    options.headless = true;
-    console.log(`ci:local: this computer's no-windows switch is on (scripts/lib/no-windows.mjs), so this runs as --headless: no stage opens a window, and the windowed stages go to the Mac mini`);
+  if (options.headless && options.windowed) throw new Error("--headless and --windowed are the two halves of one run; pass one");
+  const gate = noWindowsGate(options);
+  if (gate.refusal) {
+    console.error(gate.refusal);
+    process.exitCode = 1;
+    return;
   }
+  if (gate.note) console.log(gate.note);
+  options.headless = gate.headless;
   const started = Date.now();
   // Every stage's scratch (scripted GPUI runs' folders, test fixtures, Node's
   // compile cache) follows the build root off this disk; the locks are in
@@ -406,6 +365,11 @@ async function main() {
   }
   const { mergeBase, files } = changedFiles(options.base);
   const docs = options.full ? null : docsOnlyPass(files, repo, mergeBase);
+  if (docs && options.windowed) {
+    console.log("ci:local: --windowed has nothing to run: this is a docs-only pass, which opens no window; pnpm ci:local prints its trailer");
+    process.exitCode = 1;
+    return;
+  }
   if (docs) {
     await docsOnlyMain({ docs, mergeBase, files, options, started });
     return;
@@ -445,13 +409,20 @@ async function main() {
   // installs from the lockfile first; so does this, which is quick when
   // nothing changed.
   const install = { name: "install", why: "pnpm install --frozen-lockfile, as CI's setup does", command: "pnpm", args: ["install", "--frozen-lockfile", "--prefer-offline"], timeout: 600_000 };
-  const stages = [install, ...localStages(tier, files, mergeBase, needs.e2e)]
-    .filter((stage) => !regate || !WINDOWED.has(stage.name))
-    .map((stage) => {
-      if (!WINDOWED.has(stage.name) || stage.skip) return stage;
-      if (options.headless) return { name: stage.name, skip: "opens windows; --headless" };
-      return stage.locksItself ? stage : holdingInappLock(stage);
-    });
+  const mode = options.windowed ? "windowed" : options.headless ? "headless" : "whole";
+  const startTree = { clean: !git("status", "--porcelain"), tree: git("rev-parse", "HEAD^{tree}").slice(0, 12) };
+  const cover = coverFor(tier, needs, regate);
+  const all = [install, ...localStages(tier, files, mergeBase, needs.e2e, { recordBaseline: mode !== "windowed" })].filter((stage) => !regate || !WINDOWED.has(stage.name));
+  const left = windowedLeft(all);
+  if (mode === "windowed") {
+    const refusal = await windowedRefusal({ start: startTree, trailer: trailerFor(startTree.tree, cover), all, left });
+    if (refusal) {
+      console.log(`ci:local: --windowed ${left ? "refused" : "has nothing to run"}: ${refusal}`);
+      process.exitCode = 1;
+      if (!options.plan) return;
+    }
+  }
+  const stages = modeStages(all, mode, holdingInappLock);
   if (options.plan) {
     for (const stage of stages) console.log(`  ${stage.name.padEnd(12)} ${stage.skip ? `skip (${stage.skip})` : stage.why}`);
     return;
@@ -468,25 +439,41 @@ async function main() {
     console.log("ci:local: no macOS job to cover; push without a CI-local trailer");
     return;
   }
-  if (stages.some((stage) => stage.skip === "opens windows; --headless")) {
-    console.log("ci:local: --headless skipped the stages that open windows; run it whole on a Mac that may open windows for the CI-local trailer");
+  const end = { clean: !git("status", "--porcelain"), tree: git("rev-parse", "HEAD^{tree}").slice(0, 12) };
+  const outcome = finish({ mode, left, start: startTree, end });
+  if (outcome === "moved") {
+    console.log("ci:local: the commit's tree or the working tree changed while the stages ran, so nothing names what they checked; commit first and run again");
+    process.exitCode = 1;
     return;
   }
-  if (git("status", "--porcelain")) {
-    console.log("ci:local: commit the change and run this again for the CI-local trailer; it names the commit's tree");
+  if (outcome === "commit") {
+    console.log(mode === "headless" && left ? `ci:local: --headless skipped the stages that open windows and recorded nothing: commit the change first, since the record names the commit's tree${noWindows() ? `; ${MAC_MINI_STEP}` : ""}` : "ci:local: commit the change and run this again for the CI-local trailer; it names the commit's tree");
     return;
   }
-  const tree = git("rev-parse", "HEAD^{tree}").slice(0, 12);
-  const cover = regate
-    ? { ...regate.cover, regate: regate.gate.slice(0, 9) }
-    : { rust: tier.jobs.rust, gpui: tier.jobs.gpui, e2e: needs.e2e && (needs.e2e.full ? FULL : needs.e2e.modules), webkit: needs.webkit };
+  const trailer = trailerFor(end.tree, cover);
+  if (outcome === "record") {
+    const file = writeRecord({ tree: end.tree, head: git("rev-parse", "HEAD"), trailer, binary: await fileDigest(GPUI_BINARY), recordedAt: new Date().toISOString() });
+    console.log(`ci:local: --headless passed for tree ${end.tree} and recorded it (${file}); ${noWindows() ? MAC_MINI_STEP : "run pnpm ci:local --windowed on this commit, in this checkout, for the windowed stages and the CI-local trailer"}`);
+    return;
+  }
   const head = git("rev-parse", "HEAD").slice(0, 9);
   console.log(
     regate
       ? `ci:local: local macOS gate re-certified at ${head} by the quick pass after a main merge (gate ${regate.gate.slice(0, 9)}). Add the trailer before pushing:`
       : `ci:local: local macOS gate passed at ${head}; the trailer records the stages that ran, and CI skips the macOS jobs they cover. Add it before pushing:`,
   );
-  console.log(`  git commit --amend --no-edit --trailer "${formatTrailer(tree, cover)}"`);
+  console.log(`  git commit --amend --no-edit --trailer "${trailer}"`);
+}
+
+/** Why the windowed step may not run on this tree, or null (scripts/lib/ci-local-headless.mjs). */
+async function windowedRefusal({ start, trailer, all, left }) {
+  if (!left) return "no stage that opens a window is left for this change, so pnpm ci:local --headless already prints the trailer";
+  const blocked = all.find((stage) => stage.blocked);
+  if (blocked) return blocked.blocked;
+  if (!start.clean) return "the working tree has uncommitted changes; the headless record names a commit's tree";
+  const e2e = all.some((stage) => stage.name === "gpui-e2e" && !stage.skip);
+  const check = windowedAllowed({ record: readRecord(start.tree), tree: start.tree, trailer, binary: await fileDigest(GPUI_BINARY), needsBinary: e2e });
+  return check.ok ? null : check.reason;
 }
 
 async function docsOnlyMain({ docs, mergeBase, files, options, started }) {
