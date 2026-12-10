@@ -41,13 +41,20 @@ pub fn attach_pdf_file(
         return Err("The PDF is larger than the 100 MB conversion limit.".to_string());
     }
     let bytes = fs::read(path).map_err(err)?;
+    let file_name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned());
+    let body = pdf_text(&bytes)?;
+    attach_converted_pdf(root, citation_key, &bytes, &body, file_name)
+}
+
+/// The bundle for a PDF whose text `body` the caller already converted.
+pub(super) fn attach_converted_pdf(
+    root: &Path, citation_key: &str, bytes: &[u8], body: &str, file_name: Option<String>,
+) -> Result<FetchResult, String> {
     let id = web_reference_id(&format!("citation:{}", citation_key.to_lowercase()));
     let dir = project::creation_path(root, &format!(".research/papers/{id}"))?;
-    let file_name = path.file_stem().map(|stem| stem.to_string_lossy().into_owned());
     build_in_scratch(root, |output_dir| {
-        let body = pdf_text(&bytes)?;
         let title =
-            prefixed_line(&body, "# ").or(file_name).unwrap_or_else(|| citation_key.to_string());
+            prefixed_line(body, "# ").or(file_name).unwrap_or_else(|| citation_key.to_string());
         // The caveat names the kept PDF: an agent that reaches this text by a
         // search hit or a mention, rather than through list_papers' pdfPath,
         // would otherwise go looking for "the PDF" outside the bundle.
@@ -56,10 +63,10 @@ pub fn attach_pdf_file(
             serde_json::to_string(&title).map_err(err)?,
         ));
         fs::write(output_dir.join("paper.md"), &markdown).map_err(err)?;
-        fs::write(output_dir.join(ORIGINAL_PDF), &bytes).map_err(err)?;
+        fs::write(output_dir.join(ORIGINAL_PDF), bytes).map_err(err)?;
         reset_asset_manifest(output_dir)?;
         let metadata = PaperMetadata {
-            complete: markdown_has_body(&body),
+            complete: markdown_has_body(body),
             citation_key: citation_key.to_string(),
             ..PaperMetadata::new(&id, &id, title, ANYDOC_CONVERTER, "pdf-text-layer", "", &markdown)
         };

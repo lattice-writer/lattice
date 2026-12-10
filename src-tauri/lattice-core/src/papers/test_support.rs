@@ -164,3 +164,49 @@ pub(super) fn serve_once(body: Vec<u8>) -> (String, JoinHandle<()>) {
     });
     (format!("{base}/report.PDF?download=1"), server)
 }
+
+/// A complete one-page PDF, with asymmetric title/body and enough text to
+/// distinguish successful conversion from an empty placeholder.
+#[cfg(unix)]
+pub(super) fn one_page_pdf() -> Vec<u8> {
+    let stream = format!(
+        "BT /F1 22 Tf 50 750 Td (Direct PDF Study) Tj /F1 12 Tf {} ET",
+        "0 -18 Td (Evidence from the imported report remains readable.) Tj ".repeat(8)
+    );
+    let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".to_string(),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+            format!("<< /Length {} >>\nstream\n{stream}\nendstream", stream.len()),
+        ];
+    let mut pdf = "%PDF-1.4\n".to_string();
+    let mut offsets = Vec::new();
+    for (index, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", index + 1));
+    }
+    let xref = pdf.len();
+    pdf.push_str("xref\n0 6\n0000000000 65535 f \n");
+    for offset in offsets {
+        pdf.push_str(&format!("{offset:010} 00000 n \n"));
+    }
+    pdf.push_str(&format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"));
+    pdf.into_bytes()
+}
+
+/// A local stand-in for GitHub's hosts: serves `(path, status, body)` routes
+/// to any number of requests, `404` for the rest.
+pub(super) fn serve_routes(routes: Vec<(String, u16, Vec<u8>)>) -> String {
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", server.server_addr());
+    std::thread::spawn(move || {
+        while let Ok(Some(request)) = server.recv_timeout(std::time::Duration::from_secs(5)) {
+            let path = request.url().split('?').next().unwrap_or("").to_string();
+            let route = routes.iter().find(|(route, _, _)| *route == path);
+            let (status, body) = route.map_or((404, Vec::new()), |(_, s, b)| (*s, b.clone()));
+            let _ = request.respond(tiny_http::Response::from_data(body).with_status_code(status));
+        }
+    });
+    base
+}

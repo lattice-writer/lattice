@@ -24,7 +24,7 @@ pub(super) struct Repository {
 }
 
 impl Repository {
-    fn url(&self) -> String {
+    pub(super) fn url(&self) -> String {
         format!("https://github.com/{}/{}", self.owner, self.name)
     }
 }
@@ -218,12 +218,67 @@ pub(super) fn readme_paper(readme: &str) -> Option<String> {
 
 /// The first complete entry with a title in a README.
 pub(super) fn readme_bibtex(readme: &str) -> Option<String> {
-    crate::project::bibliography_entry_spans(readme).into_iter().find_map(|(_, start, end)| {
-        let raw = readme[start..end].trim();
-        let entry = crate::project::parse_bibliography(raw).into_iter().next()?;
-        (raw.len() <= 64 * 1024 && raw.ends_with(['}', ')']) && !entry.title.trim().is_empty())
-            .then(|| raw.to_string())
-    })
+    readme_bibtex_entries(readme).into_iter().next()
+}
+
+/// Every complete entry with a title in a README, in order.
+pub(super) fn readme_bibtex_entries(readme: &str) -> Vec<String> {
+    crate::project::bibliography_entry_spans(readme)
+        .into_iter()
+        .filter_map(|(_, start, end)| {
+            let raw = readme[start..end].trim();
+            let entry = crate::project::parse_bibliography(raw).into_iter().next()?;
+            (raw.len() <= 64 * 1024 && raw.ends_with(['}', ')']) && !entry.title.trim().is_empty())
+                .then(|| raw.to_string())
+        })
+        .collect()
+}
+
+/// The hosts a PDF link's repository is read from; tests point them at a
+/// local server.
+pub(super) struct Endpoints {
+    pub(super) github: String,
+    pub(super) api: String,
+    pub(super) raw: String,
+    pub(super) media: String,
+}
+
+impl Endpoints {
+    pub(super) fn public() -> Self {
+        Self {
+            github: "https://github.com".into(),
+            api: "https://api.github.com".into(),
+            raw: "https://raw.githubusercontent.com".into(),
+            media: "https://media.githubusercontent.com/media".into(),
+        }
+    }
+}
+
+/// What a repository itself says about how to cite it.
+pub(super) struct Material {
+    pub(super) cff: Option<String>,
+    pub(super) readme: Option<String>,
+}
+
+/// The repository's `CITATION.cff` and README. A repository GitHub does not
+/// describe (the PDF itself was readable, so it is public) is read at `HEAD`.
+pub(super) fn material(repository: &Repository, endpoints: &Endpoints) -> Result<Material, String> {
+    let client = http_client(15).map_err(err)?;
+    let api = format!("{}/repos/{}/{}", endpoints.api, repository.owner, repository.name);
+    let branch = fetch_text(&client, &api, Some("application/vnd.github+json"))?
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|metadata| metadata["default_branch"].as_str().map(str::to_string))
+        .unwrap_or_else(|| "HEAD".to_string());
+    let cff = fetch_text(
+        &client,
+        &format!(
+            "{}/{}/{}/{branch}/CITATION.cff",
+            endpoints.raw, repository.owner, repository.name
+        ),
+        None,
+    )?;
+    let readme = fetch_text(&client, &format!("{api}/readme"), Some("application/vnd.github.raw"))?;
+    Ok(Material { cff, readme })
 }
 
 /// A BibTeX value with its specials escaped and inner braces balanced away.

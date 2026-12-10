@@ -69,7 +69,7 @@ mod tests {
     #[cfg(unix)]
     use crate::papers::library::list_papers;
     use crate::papers::library::read_paper;
-    use crate::papers::test_support::{serve_once, TestProject};
+    use crate::papers::test_support::{one_page_pdf, serve_once, TestProject};
     #[cfg(unix)]
     use crate::{
         commands,
@@ -85,36 +85,6 @@ mod tests {
             &|_| {},
             &AtomicBool::new(false),
         )
-    }
-
-    /// A complete one-page PDF, with asymmetric title/body and enough text to
-    /// distinguish successful conversion from an empty placeholder.
-    #[cfg(unix)]
-    fn one_page_pdf() -> Vec<u8> {
-        let stream = format!(
-            "BT /F1 22 Tf 50 750 Td (Direct PDF Study) Tj /F1 12 Tf {} ET",
-            "0 -18 Td (Evidence from the imported report remains readable.) Tj ".repeat(8)
-        );
-        let objects = [
-            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".to_string(),
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
-            format!("<< /Length {} >>\nstream\n{stream}\nendstream", stream.len()),
-        ];
-        let mut pdf = "%PDF-1.4\n".to_string();
-        let mut offsets = Vec::new();
-        for (index, object) in objects.iter().enumerate() {
-            offsets.push(pdf.len());
-            pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", index + 1));
-        }
-        let xref = pdf.len();
-        pdf.push_str("xref\n0 6\n0000000000 65535 f \n");
-        for offset in offsets {
-            pdf.push_str(&format!("{offset:010} 00000 n \n"));
-        }
-        pdf.push_str(&format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"));
-        pdf.into_bytes()
     }
 
     #[cfg(unix)]
