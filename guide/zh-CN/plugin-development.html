@@ -219,13 +219,13 @@ definePlugin({
 <p><img src="../images/zh-plugin-dev-hello.webp" alt="命令面板显示 Hello 的回答"></p>
 <h2 id="7-查看日志">7. 查看日志</h2>
 <ul>
-<li><p><strong><code>host.log(level, message)</code></strong> 写入 Lattice 的日志 <code>~/Library/Logs/app.leo1oel.researchwriter/lattice.log</code>，每行带有 <code>lattice::plugins</code> 标记和你插件的 id。开发时可以一直跟着看：</p>
-<pre><code class="language-sh">tail -f ~/Library/Logs/app.leo1oel.researchwriter/lattice.log | grep --line-buffered lattice::plugins
+<li><p><strong><code>host.log(level, message)</code></strong> 写入 Lattice 的日志文件 <code>~/Library/Application Support/app.leo1oel.lattice/logs/lattice.log</code>，每条是一行 JSON，包含时间、级别、<code>lattice::plugins</code> 标记、你插件的 id 和消息（其中的令牌或密码会被隐去）。开发时可以一直跟着看：</p>
+<pre><code class="language-sh">tail -f ~/Library/Application\ Support/app.leo1oel.lattice/logs/lattice.log | grep --line-buffered lattice::plugins
 </code></pre>
-<p>运行 <strong>Hello: Say hello</strong> 会添加一行，结尾是 <code>io.github.yourname.hello: greeting Ada</code>。<strong>设置 › 日志 › 打开日志文件夹</strong> 可以打开这个文件夹。</p>
+<p>运行 <strong>Hello: Say hello</strong> 会添加一行，其中有 <code>&quot;plugin&quot;:&quot;io.github.yourname.hello&quot;</code> 和 <code>&quot;message&quot;:&quot;greeting Ada&quot;</code>。<strong>设置 › 日志 › 打开日志文件夹</strong> 可以打开这个文件夹。</p>
 </li>
-<li><p><strong><code>console.log</code> 和 stderr。</strong> SDK 把 <code>console.log</code> 输出到 stderr，因为 stdout 用来传协议。插件没有作答就停止时，Lattice 会在命令面板里显示它 stderr 的最后部分。其他情况下 stderr 只在 <code>debug</code> 级别写入日志，所以要从终端启动 Lattice 才能看到：</p>
-<pre><code class="language-sh">LATTICE_LOG=debug /Applications/Lattice.app/Contents/MacOS/research-writer
+<li><p><strong><code>console.log</code> 和 stderr。</strong> SDK 把 <code>console.log</code> 输出到 stderr，因为 stdout 用来传协议。插件没有作答就停止时，Lattice 会在命令面板里显示它 stderr 的最后部分。其他情况下 Lattice 只在 <code>debug</code> 级别把 stderr 打印到启动它的终端：</p>
+<pre><code class="language-sh">LATTICE_GPUI_LOG=debug /Applications/Lattice.app/Contents/MacOS/lattice-gpui 2&gt;&amp;1 | grep --line-buffered lattice::plugins
 </code></pre>
 </li>
 <li><p><strong>不要自己往 stdout 打印。</strong> stdout 上出现一行不是 JSON-RPC 的内容，这次运行就会结束，命令面板显示“插件返回了 Lattice 无法读取的内容”。</p>

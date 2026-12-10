@@ -219,13 +219,13 @@ definePlugin({
 <p><img src="images/en-plugin-dev-hello.webp" alt="The command palette showing Hello's answer"></p>
 <h2 id="7-read-its-logs">7. Read its logs</h2>
 <ul>
-<li><p><strong><code>host.log(level, message)</code></strong> writes to Lattice&#39;s log, <code>~/Library/Logs/app.leo1oel.researchwriter/lattice.log</code>, as a line tagged <code>lattice::plugins</code> with your plugin&#39;s id. Follow it while you work:</p>
-<pre><code class="language-sh">tail -f ~/Library/Logs/app.leo1oel.researchwriter/lattice.log | grep --line-buffered lattice::plugins
+<li><p><strong><code>host.log(level, message)</code></strong> writes to Lattice&#39;s log file, <code>~/Library/Application Support/app.leo1oel.lattice/logs/lattice.log</code>, as one line of JSON with the time, the level, the tag <code>lattice::plugins</code>, your plugin&#39;s id and the message (a token or password in it is redacted). Follow it while you work:</p>
+<pre><code class="language-sh">tail -f ~/Library/Application\ Support/app.leo1oel.lattice/logs/lattice.log | grep --line-buffered lattice::plugins
 </code></pre>
-<p>Running <strong>Hello: Say hello</strong> adds a line ending in <code>io.github.yourname.hello: greeting Ada</code>. <strong>Settings › Logs › Open log folder</strong> opens the folder.</p>
+<p>Running <strong>Hello: Say hello</strong> adds a line with <code>&quot;plugin&quot;:&quot;io.github.yourname.hello&quot;</code> and <code>&quot;message&quot;:&quot;greeting Ada&quot;</code>. <strong>Settings › Logs › Open log folder</strong> opens the folder.</p>
 </li>
-<li><p><strong><code>console.log</code> and stderr.</strong> The SDK sends <code>console.log</code> to stderr, because stdout carries the protocol. When the plugin stops without answering, Lattice shows the end of its stderr in the palette. Otherwise stderr goes to the log only at the <code>debug</code> level, so start Lattice from Terminal to see it:</p>
-<pre><code class="language-sh">LATTICE_LOG=debug /Applications/Lattice.app/Contents/MacOS/research-writer
+<li><p><strong><code>console.log</code> and stderr.</strong> The SDK sends <code>console.log</code> to stderr, because stdout carries the protocol. When the plugin stops without answering, Lattice shows the end of its stderr in the palette. Otherwise Lattice prints stderr only at the <code>debug</code> level, to the Terminal it was started from:</p>
+<pre><code class="language-sh">LATTICE_GPUI_LOG=debug /Applications/Lattice.app/Contents/MacOS/lattice-gpui 2&gt;&amp;1 | grep --line-buffered lattice::plugins
 </code></pre>
 </li>
 <li><p><strong>Never print to stdout yourself.</strong> A line on stdout that isn&#39;t JSON-RPC ends the run, and the palette says “The plugin sent something Lattice couldn’t read”.</p>
