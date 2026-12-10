@@ -10,6 +10,11 @@ export const FRAME_WIDTH = 320;
 export const FRAME_HEIGHT = 200;
 const FRAME_BYTES = FRAME_WIDTH * FRAME_HEIGHT;
 
+// On the runner's 1024 x 768 screen, scaled to these frames, the menu bar fills rows 0 to 6 and the Dock rows 184 to 198.
+// Launching an app adds its icon to the Dock, shifting the others, and a clock digit or the menu bar's app name is not the app's
+// response either, so readings compare only the rows between them, with a margin above the Dock for its bouncing icon.
+export const WINDOW_AREA = { from: 8 * FRAME_WIDTH, to: 176 * FRAME_WIDTH };
+
 /** Index of "Capture screen N" in `ffmpeg -f avfoundation -list_devices true -i ""` output; the numbering shifts when a camera is attached. */
 export function screenDeviceIndex(listing) {
   const match = listing.match(/\[(\d+)\]\s+Capture screen 0/);

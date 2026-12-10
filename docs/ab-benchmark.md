@@ -13,7 +13,7 @@ Use this script for numbers that cross two releases.
 
 | Metric | How |
 | --- | --- |
-| Start into the project: first window, and the project open | A 60 fps screen recording of one launch into the fixture project. The time from the launch to the first frame that differs from the screen just before it (the first window), and to the first still period of 0.5 s (the project open, with `main.tex` built and shown). |
+| Start into the project: first window, and the project open | A 60 fps screen recording of one launch into the fixture project. The time from the launch to the first frame that differs from the screen just before it (the first window), and to the screen it then keeps (the project open, with `main.tex` built and shown). |
 | Open Markdown as source | The same recording, from Return in Quick Open (`⌘P`) on `large.md` to the screen settling. |
 | Switch Markdown to Visual | The same recording, from Return on the command palette's (`⌘K`) Preview Markdown with `large.md` open. |
 | Open a large PDF | The same recording, from Return in Quick Open on `big.pdf`. |
@@ -27,8 +27,11 @@ The recording itself is raw grey frames, because Matroska and MP4 cannot hold ti
 `run` fails when the first frame is not near the wall clock or when the recorder exits early; its ffmpeg log sits beside the recording.
 Each step's events are read only inside that step's window.
 Millisecond precision is bounded by the frame interval: 16.7 ms at 60 fps, and about 20 ms on the GitHub-hosted runner, whose virtual display delivers about 50 frames a second.
-When a window ends at least 0.5 s after its last change and the recorder was still running, it counts as settled even if capture sent no later frame.
+Settled is the step's end state: the first frame from which the screen looks the same as it does when the step's window ends (fewer than 0.2% of pixels differ, less than a caret or a clock digit).
+It is not the first pause, because on the runner Return closes the palette, the screen holds still for a second, and only then does the Visual view or the PDF appear.
+A reading is left empty when the end state held for less than 0.5 s before the window ended, so a screen still moving at the end never reads as settled; capture may send no frame while the screen is still, so the hold runs to the window's end while the recorder runs.
 "First change" means the screen changed, not that the editor is ready, so the settled time is the better stand-in for "ready".
+Readings compare only the screen between the menu bar and the Dock: launching an app adds its icon to the Dock and shifts the others, which is not the app's window.
 
 Each session first deletes the app's state under both `app.leo1oel.researchwriter` (the shared bundle identifier) and `app.leo1oel.lattice` (where the native app keeps its settings, runtime copy and caches), and fails if any of it is still there.
 
@@ -119,13 +122,14 @@ Each session starts the app into a fresh copy of the fixture project and then ac
 | `compile` | Quick Open `main.tex`, Go to line 1, then a space and `⌘S` in one script. | `⌘S`, to the last write of `main.pdf`. |
 | `markdownSource` | Quick Open `notes.md`, the palette's Edit Markdown, then Quick Open `large.md`. | Return on `large.md`. |
 | `markdownVisual` | The palette's Preview Markdown, which shows `large.md` in the visual view. | Return on the command. |
-| `bigPdf` | Quick Open `big.pdf`. | Return on `big.pdf`. |
+| `bigPdf` | Quick Open `main.tex`, then Quick Open `big.pdf`. | Return on `big.pdf`. |
 
 Both apps open a Markdown file in Split (the source beside its preview) until a view is chosen, and every Markdown file shares that choice.
 So Edit is chosen on the tutorial's small `notes.md` first, and `large.md` then opens as source alone.
 Compile comes right after the launch: in the classic app, once a Markdown preview has been in front, neither Quick Open nor Go to line puts the keyboard back in `main.tex`'s text, while right after the launch Go to line does.
 The native app's `⌘G` does nothing until Quick Open has put the keyboard in an editor, so the step does both.
 The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
+It opens from `main.tex`: opened over `large.md`'s Visual view, `big.pdf` showed no page in the native app within 15 s on the runner, in two runs out of two.
 Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
 A keyed step is timed from the wall clock read just before its last key, so `osascript`'s own start (0.7 s on the runner) is not counted.
 Each step leaves a screenshot under `shots/` in the results, and a step with preparation leaves one after each preparing action (`compile-prep1.jpg` and on, the last just before its trigger), so a reading can be checked against what was on screen and a step that went wrong shows where.

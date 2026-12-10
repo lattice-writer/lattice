@@ -70,6 +70,35 @@ test("a pause shorter than the still period does not settle the screen", () => {
   assert.ok(Math.abs(settledMs - (17 / 60) * 1000) < 0.01, `settled ${settledMs}`);
 });
 
+// The bug this guards: on the runner, Return closed the palette, the screen held
+// still for over 0.5 s, and only then did the Visual view or the PDF appear; the
+// first pause was read as settled, so the reading named the palette closing.
+test("settled is the screen the step ends on, not a pause before the result", () => {
+  const { frames, times } = recording();
+  // The palette closes at frame 35 (grey 120) and the result appears 1 s later, at frame 95 (grey 200).
+  for (let i = 0; i < 150; i += 1) {
+    if (i >= times.length) times.push(100 + i / 60);
+    frames[i] = new Uint8Array(100).fill(i < 35 ? 20 : i < 95 ? 120 : 200);
+  }
+  const { firstChangeMs, settledMs } = visualEvents(frames, times, 100 + 30 / 60);
+  assert.ok(Math.abs(firstChangeMs - (5 / 60) * 1000) < 0.01, `first change ${firstChangeMs}`);
+  assert.ok(Math.abs(settledMs - (65 / 60) * 1000) < 0.01, `settled ${settledMs}`);
+});
+
+// The bug this guards: launching an app adds its icon to the Dock, which shifts the
+// Dock's other icons, and that change was read as the native app's first window.
+test("a change outside the compared area is not a change", () => {
+  const { frames, times } = recording();
+  // Rows 8 and 9 of the 10 x 10 screen are the Dock: it changes at frame 32; the window, in rows 0 to 7, at frame 35.
+  for (let i = 32; i < frames.length; i += 1) {
+    frames[i] = new Uint8Array(frames[i]);
+    frames[i].fill(250, 80, 100);
+  }
+  const trigger = 100 + 30 / 60;
+  const { firstChangeMs } = visualEvents(frames, times, trigger, { area: { from: 0, to: 80 } });
+  assert.ok(Math.abs(firstChangeMs - (5 / 60) * 1000) < 0.01, `first change ${firstChangeMs}`);
+});
+
 test("pidSet reads the pids of ps rows and ignores anything else", () => {
   assert.deepStrictEqual(pidSet("101\n  303 \nPID\n\n"), new Set(["101", "303"]));
 });

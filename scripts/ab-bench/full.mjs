@@ -7,7 +7,7 @@ import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
-import { readRecording, saveFrame, screenInput, startRecorder } from "./recording.mjs";
+import { readRecording, saveFrame, screenInput, startRecorder, WINDOW_AREA } from "./recording.mjs";
 import { cpuPercent, pidSet, totalRssMb, visualEvents } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -64,8 +64,13 @@ export const DEFAULT_STEPS = [
   },
   // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor.
   { id: "markdownVisual", kind: "visual", prepare: [{ trigger: palette("Preview Markdown"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 30 },
-  // Last, because the native app's ⌘P does nothing while a PDF is in front.
-  { id: "bigPdf", kind: "visual", prepare: [{ trigger: quickOpen("big.pdf"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 15 },
+  {
+    // Last, because the native app's ⌘P does nothing while a PDF is in front. It opens from main.tex: opened over large.md's
+    // Visual view, big.pdf showed no page in the native app within 15 s on the runner, in two runs out of two.
+    id: "bigPdf", kind: "visual",
+    prepare: [{ trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 3 }, { trigger: quickOpen("big.pdf"), waitSeconds: TYPED }],
+    trigger: RETURN, waitSeconds: 15,
+  },
 ];
 
 const KEY_CODES = { return: 36, tab: 48, space: 49, delete: 51, escape: 53 };
@@ -253,7 +258,7 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
   const idleMemoryMiB = totalRssMb(idle.text);
   await stopApp(app, before, user);
   const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
-  for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt });
+  for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt, area: WINDOW_AREA });
   for (const mark of marks) {
     for (const [moment, ms] of Object.entries({ first: measured[mark.id].firstChangeMs, settled: measured[mark.id].settledMs })) {
       if (ms === null) continue;

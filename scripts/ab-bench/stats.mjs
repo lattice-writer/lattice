@@ -47,54 +47,56 @@ export function repeatsAgree(medianOne, medianTwo, tolerance = 0.1, floor = 0) {
 export const IDLE_CPU_FLOOR = (2 * 0.01 * 100) / 60 + 1e-9;
 
 /**
- * Fraction of pixels that differ by more than `threshold` between two equally
- * sized grey frames.
+ * Fraction of the pixels in `area` (a range of indexes into the frame) that
+ * differ by more than 12 grey levels between two equally sized grey frames.
  */
-function changedFraction(previous, current, threshold = 12) {
+function changedFraction(previous, current, { from = 0, to = previous.length } = {}) {
   if (previous.length !== current.length) throw new Error("frames differ in size");
   let changed = 0;
-  for (let i = 0; i < previous.length; i += 1) if (Math.abs(previous[i] - current[i]) > threshold) changed += 1;
-  return changed / previous.length;
+  for (let i = from; i < to; i += 1) if (Math.abs(previous[i] - current[i]) > 12) changed += 1;
+  return changed / (to - from);
 }
+
+/** Below this fraction two frames count as the same screen: a text caret or a clock digit changes less. */
+const SAME = 0.002;
 
 /**
  * Reads a recording as the screen would show it: `frames[i]` is a grey frame
- * and `times[i]` its capture time in seconds. Returns when the screen first
- * differs from the frame at `triggerTime` (the first visible change) and when
- * it then holds still for `stillSeconds` (settled). Both are measured from
- * `triggerTime`, in milliseconds, and are null when the screen does not get
- * there before `until` (the step's window: the next trigger, else a later
- * step's change would be read as this one's). Screen capture may send frames
- * only when the screen changes, so a window that then holds still has no later
- * frame: it counts as settled when the window (or the recording, `recordedUntil`,
- * the time the recorder was stopped) lasted `stillSeconds` past the last move. Millisecond precision is bounded by the frame interval.
+ * and `times[i]` its capture time in seconds. Only the pixels in `area` are
+ * compared. Returns when the screen first differs from the frame at
+ * `triggerTime` (the first visible change) and when it reaches the screen it
+ * shows at the end of the step's window, `until` (settled): the first frame
+ * from which every later frame in the window looks the same as the last one.
+ * Both are measured from `triggerTime`, in milliseconds.
+ *
+ * Settled is the end state, not the first pause: a palette that closes and an
+ * app that then takes a second to draw its result pause in between, and the
+ * pause is not the result. So settled is null when the end state did not hold
+ * for `stillSeconds` before the window ended (the screen was still moving),
+ * and the step's window must be long enough for the result to arrive.
+ * Screen capture may send frames only when the screen changes, so the end
+ * state's hold runs to the window's end or to `recordedUntil`, the time the
+ * recorder was stopped, whichever is earlier. Millisecond precision is bounded
+ * by the frame interval.
  */
-export function visualEvents(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity, recordedUntil } = {}) {
+export function visualEvents(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity, recordedUntil, area } = {}) {
   if (frames.length !== times.length) throw new Error("frames and times differ in length");
+  const none = { firstChangeMs: null, settledMs: null };
   const start = times.findIndex((time) => time >= triggerTime);
-  if (start < 0) return { firstChangeMs: null, settledMs: null };
+  if (start < 0) return none;
+  let end = start;
+  while (end < frames.length && times[end] < until) end += 1;
   const reference = frames[Math.max(0, start - 1)];
-  let firstChange = null;
-  let lastMove = null;
-  let settled = null;
-  for (let i = start; i < frames.length && times[i] < until; i += 1) {
-    if (firstChange === null) {
-      if (changedFraction(reference, frames[i]) >= change) {
-        firstChange = times[i];
-        lastMove = times[i];
-      }
-      continue;
-    }
-    if (changedFraction(frames[i - 1], frames[i]) >= 0.002) lastMove = times[i];
-    else if (times[i] - lastMove >= stillSeconds) {
-      settled = lastMove;
-      break;
-    }
-  }
-  if (firstChange !== null && settled === null && Math.min(until, recordedUntil ?? times.at(-1)) - lastMove >= stillSeconds) settled = lastMove;
+  let first = start;
+  while (first < end && changedFraction(reference, frames[first], area) < change) first += 1;
+  if (first === end) return none;
+  const last = frames[end - 1];
+  let settled = end - 1;
+  while (settled > first && changedFraction(frames[settled - 1], last, area) < SAME) settled -= 1;
+  const heldUntil = Math.min(until, recordedUntil ?? times[end - 1]);
   return {
-    firstChangeMs: firstChange === null ? null : (firstChange - triggerTime) * 1000,
-    settledMs: settled === null ? null : (settled - triggerTime) * 1000,
+    firstChangeMs: (times[first] - triggerTime) * 1000,
+    settledMs: heldUntil - times[settled] >= stillSeconds ? (times[settled] - triggerTime) * 1000 : null,
   };
 }
 
