@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
 import { readRecording, saveFrame, screenInput, startRecorder, WINDOW_AREA } from "./recording.mjs";
-import { cpuPercent, pidSet, totalRssMb, visualEvents } from "./stats.mjs";
+import { cpuPercent, pidSet, totalRssMb, visualEvents, visualFrames } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sh = (cmd, args, options = {}) => execFileSync(cmd, args, { encoding: "utf8", ...options });
@@ -258,16 +258,13 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
   const idleMemoryMiB = totalRssMb(idle.text);
   await stopApp(app, before, user);
   const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
-  for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt, area: WINDOW_AREA });
   for (const mark of marks) {
-    // The frame before the trigger is the one the first change is compared with (visualEvents' reference).
-    const start = times.findIndex((time) => time >= mark.at);
-    if (start >= 0) saveFrame(frames[Math.max(0, start - 1)], path.join(shots, `${mark.id}-start.png`));
-    for (const [moment, ms] of Object.entries({ first: measured[mark.id].firstChangeMs, settled: measured[mark.id].settledMs })) {
-      if (ms === null) continue;
-      // A reading is a frame's time minus the trigger's, so adding it back lands within float rounding of that frame; frames are at least 16 ms apart.
-      const index = times.findIndex((time) => time >= mark.at + ms / 1000 - 0.001);
-      saveFrame(frames[index], path.join(shots, `${mark.id}-${moment}.png`));
+    const options = { until: mark.until, recordedUntil: stoppedAt, area: WINDOW_AREA };
+    measured[mark.id] = visualEvents(frames, times, mark.at, options);
+    // By index, not by time: the capture sometimes delivers two frames under a millisecond apart.
+    const at = visualFrames(frames, times, mark.at, options);
+    for (const [name, index] of Object.entries({ start: at.reference, first: at.first, settled: at.settled })) {
+      if (index !== null) saveFrame(frames[index], path.join(shots, `${mark.id}-${name}.png`));
     }
   }
   if (!opts.keepRaw) rmSync(rawFile, { force: true });

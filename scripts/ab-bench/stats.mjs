@@ -63,11 +63,12 @@ const SAME = 0.002;
 /**
  * Reads a recording as the screen would show it: `frames[i]` is a grey frame
  * and `times[i]` its capture time in seconds. Only the pixels in `area` are
- * compared. Returns when the screen first differs from the frame at
- * `triggerTime` (the first visible change) and when it reaches the screen it
- * shows at the end of the step's window, `until` (settled): the first frame
- * from which every later frame in the window looks the same as the last one.
- * Both are measured from `triggerTime`, in milliseconds.
+ * compared. Returns, as indexes into `frames`, the reference (the last frame
+ * before `triggerTime`), the first frame that differs from it (the first
+ * visible change) and the frame at which the screen reaches what it shows at
+ * the end of the step's window, `until` (settled): the first frame from which
+ * every later frame in the window looks the same as the last one. first and
+ * settled are null when there is no such reading.
  *
  * Settled is the end state, not the first pause: a palette that closes and an
  * app that then takes a second to draw its result pause in between, and the
@@ -76,28 +77,33 @@ const SAME = 0.002;
  * and the step's window must be long enough for the result to arrive.
  * Screen capture may send frames only when the screen changes, so the end
  * state's hold runs to the window's end or to `recordedUntil`, the time the
- * recorder was stopped, whichever is earlier. Millisecond precision is bounded
- * by the frame interval.
+ * recorder was stopped, whichever is earlier.
  */
-export function visualEvents(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity, recordedUntil, area } = {}) {
+export function visualFrames(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity, recordedUntil, area } = {}) {
   if (frames.length !== times.length) throw new Error("frames and times differ in length");
-  const none = { firstChangeMs: null, settledMs: null };
   const start = times.findIndex((time) => time >= triggerTime);
-  if (start < 0) return none;
+  if (start < 0) return { reference: null, first: null, settled: null };
+  const reference = Math.max(0, start - 1);
   let end = start;
   while (end < frames.length && times[end] < until) end += 1;
-  const reference = frames[Math.max(0, start - 1)];
   let first = start;
-  while (first < end && changedFraction(reference, frames[first], area) < change) first += 1;
-  if (first === end) return none;
+  while (first < end && changedFraction(frames[reference], frames[first], area) < change) first += 1;
+  if (first === end) return { reference, first: null, settled: null };
   const last = frames[end - 1];
   let settled = end - 1;
   while (settled > first && changedFraction(frames[settled - 1], last, area) < SAME) settled -= 1;
   const heldUntil = Math.min(until, recordedUntil ?? times[end - 1]);
-  return {
-    firstChangeMs: (times[first] - triggerTime) * 1000,
-    settledMs: heldUntil - times[settled] >= stillSeconds ? (times[settled] - triggerTime) * 1000 : null,
-  };
+  return { reference, first, settled: heldUntil - times[settled] >= stillSeconds ? settled : null };
+}
+
+/**
+ * visualFrames' readings as times after `triggerTime`, in milliseconds.
+ * Millisecond precision is bounded by the frame interval.
+ */
+export function visualEvents(frames, times, triggerTime, options = {}) {
+  const { first, settled } = visualFrames(frames, times, triggerTime, options);
+  const after = (index) => (index === null ? null : (times[index] - triggerTime) * 1000);
+  return { firstChangeMs: after(first), settledMs: after(settled) };
 }
 
 /** Pids in `ps -o pid=` output. A snapshot taken just before launch names what was already running (the desktop session, the driver, the recorder), so only what the app started counts. */

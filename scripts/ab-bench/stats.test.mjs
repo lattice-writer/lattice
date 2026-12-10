@@ -3,7 +3,7 @@
 // range, and accepts two repeats only when their medians agree within 10%, or, for idle CPU, within two ticks of ps's CPU clock.
 // Expected values below are worked by hand.
 import { assert, test } from "vitest";
-import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, IDLE_CPU_FLOOR, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, webkitServicePids } from "./stats.mjs";
+import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, IDLE_CPU_FLOOR, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, visualFrames, webkitServicePids } from "./stats.mjs";
 
 test("schedule alternates which app goes first and marks only round 0 as warm-up", () => {
   const rounds = schedule(8);
@@ -97,6 +97,16 @@ test("a change outside the compared area is not a change", () => {
   const trigger = 100 + 30 / 60;
   const { firstChangeMs } = visualEvents(frames, times, trigger, { area: { from: 0, to: 80 } });
   assert.ok(Math.abs(firstChangeMs - (5 / 60) * 1000) < 0.01, `first change ${firstChangeMs}`);
+});
+
+// Full mode keeps the frames named here beside each reading. Found again by the
+// reading's time within a millisecond, the classic app's first-change picture was the
+// frame before the change: the runner's capture sometimes sends two frames under a millisecond apart.
+test("a reading's frames are the frames it compared, even under a millisecond apart", () => {
+  const { frames, times } = recording();
+  // The window's first frame arrives 0.7 ms after the last dark one.
+  times[35] = times[34] + 0.0007;
+  assert.deepStrictEqual(visualFrames(frames, times, 100 + 30 / 60), { reference: 29, first: 35, settled: 37 });
 });
 
 test("pidSet reads the pids of ps rows and ignores anything else", () => {
