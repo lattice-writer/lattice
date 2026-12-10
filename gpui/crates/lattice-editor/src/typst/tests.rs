@@ -76,6 +76,21 @@ fn a_called_import_and_an_image_are_paths_too() {
     );
 }
 
+// A review of this change found only `image` among the calls that read a
+// project file.
+#[test]
+fn a_bibliography_and_a_data_file_are_paths_too() {
+    let source = "#let runs = csv(\"data/runs.csv\")\n#let meta = json(\"meta.json\")\n#bibliography(\"refs.bib\")\n";
+    let project = ["main.typ", "data/runs.csv", "meta.json", "refs.bib"];
+    for path in ["data/runs.csv", "meta.json", "refs.bib"] {
+        assert_eq!(
+            target(source, path, "main.typ", &project),
+            Some(path.into()),
+            "{path}"
+        );
+    }
+}
+
 #[test]
 fn an_image_written_bare_inside_a_figure_is_a_path_too() {
     let source =

@@ -4,11 +4,11 @@
 //! (`lattice_editor::latex::definition`) opens where it is defined, a
 //! label's `\label` with the open file's unsaved labels among the project's,
 //! a citation key's bibliography entry, an `\input`'s file or a figure.
-//! In Typst, the path an `#include`, `#import` or `image` writes opens, and
-//! a name in code opens at the binding it reads: its `let`, parameter or
-//! loop variable, or the `let` of the file it is imported from
-//! (`lattice_editor::typst`). Anywhere else in LaTeX, TexLab is asked, when
-//! it is installed, and its answer opens.
+//! In Typst, the path an `#include`, an `#import` or a call such as `image`
+//! or `json` writes opens, and a name in code opens at the binding it reads:
+//! its `let`, parameter or loop variable, or the `let` of the file it is
+//! imported from (`lattice_editor::typst`). Anywhere else in LaTeX, TexLab
+//! is asked, when it is installed, and its answer opens.
 
 use std::path::Path;
 
@@ -67,8 +67,9 @@ impl EditorPanel {
         let relative = self.relative().to_string();
         let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
         // A Typst file has no labels or citations to look up, but the path an
-        // `#include`, `#import` or `image` writes names a file, as LaTeX's
-        // `\input` does, and a name in code opens at the binding it reads.
+        // `#include`, `#import`, `image` or data loader writes names a file,
+        // as LaTeX's `\input` does, and a name in code opens at the binding
+        // it reads.
         if lattice_core::project::is_typst_path(&relative) {
             let mut paths = Vec::new();
             project_paths(self.project.read(cx).files(), &mut paths);

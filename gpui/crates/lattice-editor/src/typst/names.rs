@@ -2,7 +2,7 @@
 //! file, in the file it is imported from, or — for a name nothing here
 //! binds — in the project's Typst files.
 
-use std::ops::Range;
+use std::{ops::Range, rc::Rc};
 
 use lattice_core::project::is_typst_path;
 
@@ -40,7 +40,8 @@ pub(super) fn name_at(
     word: Range<usize>,
     position: usize,
 ) -> Option<(Range<usize>, NameTarget)> {
-    let span = match scan.mode() {
+    let mode = scan.mode();
+    let span = match mode {
         Mode::Code => word,
         // In maths `_` and `-` are operators, and one letter is a letter.
         Mode::Math => word_span(text, position, char::is_alphabetic, char::is_alphanumeric)
@@ -71,7 +72,8 @@ pub(super) fn name_at(
         };
         return Some((span, target));
     }
-    if scan.at_pattern_item() {
+    // In maths `=>` is an arrow, not a closure's.
+    if scan.at_pattern_item(&span) || (mode == Mode::Code && scan.at_closure_parameter(&span)) {
         return Some((
             span.clone(),
             target(Some(line(span.start)), Vec::new(), true),
@@ -121,7 +123,8 @@ pub(super) fn find(
     let mut search = Search {
         project_paths,
         read,
-        seen: vec![document_path.to_string()],
+        texts: vec![(document_path.to_string(), Some(Rc::from(text)))],
+        asked: vec![(document_path.to_string(), target.name.clone())],
     };
     for (written, name) in &target.imports {
         let found = paths::resolve(written, document_path, project_paths)
@@ -150,17 +153,35 @@ pub(super) fn find(
 struct Search<'a> {
     project_paths: &'a [String],
     read: &'a mut dyn FnMut(&str) -> Option<String>,
-    seen: Vec<String>,
+    /// Each file read so far, by its path; `None` when it could not be.
+    texts: Vec<(String, Option<Rc<str>>)>,
+    /// Each file asked for a name so far, by its path and the name: an
+    /// import cycle would ask one again, but another name may be asked of a
+    /// file already read (`helper as h` and `*` from one file).
+    asked: Vec<(String, String)>,
 }
 
 impl Search<'_> {
     fn file(&mut self, path: &str, name: &str) -> Option<(String, u32)> {
-        if self.seen.iter().any(|seen| seen == path) {
+        if self
+            .asked
+            .iter()
+            .any(|(file, asked)| file == path && asked == name)
+        {
             return None;
         }
-        self.seen.push(path.to_string());
-        let text = (self.read)(path)?;
+        self.asked.push((path.to_string(), name.to_string()));
+        let text = self.text(path)?;
         self.exported(&text, path, name)
+    }
+
+    fn text(&mut self, path: &str) -> Option<Rc<str>> {
+        if let Some((_, text)) = self.texts.iter().find(|(file, _)| file == path) {
+            return text.clone();
+        }
+        let text: Option<Rc<str>> = (self.read)(path).map(Rc::from);
+        self.texts.push((path.to_string(), text.clone()));
+        text
     }
 
     /// Where the file at `path` defines what its top level ends up calling

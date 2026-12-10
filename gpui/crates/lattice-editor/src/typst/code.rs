@@ -61,6 +61,18 @@ const KEYWORDS: &[&str] = &[
     "else", "for", "in", "while", "break", "continue", "return", "import", "include", "as",
 ];
 
+/// The functions whose first argument, a string, names a project file.
+const PATH_CALLS: &[&str] = &[
+    "image",
+    "bibliography",
+    "read",
+    "json",
+    "csv",
+    "yaml",
+    "toml",
+    "xml",
+];
+
 /// The keywords that start a statement: in markup it runs to its line's end.
 const STATEMENTS: &[&str] = &["let", "set", "show", "import", "include", "return"];
 
@@ -78,8 +90,11 @@ struct Frame {
 #[derive(Clone)]
 enum Kind {
     /// The file's top level, or a content block (`block`, which `]` ends).
+    /// A `[` in its prose is text, but Typst pairs it with the next `]`
+    /// (`brackets` are open), so `[a [b] c]` is one block.
     Markup {
         block: bool,
+        brackets: usize,
     },
     /// A code block `{…}`.
     Code,
@@ -118,8 +133,9 @@ enum Top {
 #[derive(Clone, Default)]
 struct Group {
     role: Role,
-    /// The names that make an item alone, or its key before a `:`: the
-    /// names a parameter list or a pattern binds, if the group is one.
+    /// The names that make an item alone, or start it before a `:`: the
+    /// names a parameter list, a closure's or a pattern binds, if the group
+    /// is one. In a pattern the name after a key is the item (`(key: name)`).
     items: Vec<Binding>,
     /// After `(`, `,` or `..`: a name here starts an item.
     item_start: bool,
@@ -148,14 +164,17 @@ pub(crate) struct Scan<'a> {
 pub(crate) struct State {
     at: usize,
     frames: Vec<Frame>,
-    /// Every name a `let`, a `for` or an `import` bound, in order.
+    /// Every name a `let`, a lone `for` variable or an `import` binds, and
+    /// each an `import` renames with `as`, by where it is spelled. A name a
+    /// parameter list or a pattern binds is known by where it stands
+    /// (`at_pattern_item`), as the scan reaches it before its group ends.
     sites: Vec<Binding>,
     /// The role of the group a `(` at this offset opens.
     next_group: Option<(usize, Role)>,
     /// A `for` loop's variables, for the next block opened at this depth.
     loop_body: Option<(usize, Vec<Binding>)>,
-    /// Where the string an `#include`, `#import` or `image(` names a file
-    /// with starts.
+    /// Where the string an `#include`, an `#import` or a [`PATH_CALLS`]
+    /// call names a file with starts.
     path_string: Option<usize>,
     /// The last `(…)` closed, by its end, and the last name read: a `=>`
     /// right after either makes them a closure's parameters.
@@ -183,7 +202,10 @@ impl<'a> Scan<'a> {
     pub(crate) fn new(text: &'a str) -> Self {
         let state = State {
             at: 0,
-            frames: vec![Frame::new(Kind::Markup { block: false })],
+            frames: vec![Frame::new(Kind::Markup {
+                block: false,
+                brackets: 0,
+            })],
             sites: Vec::new(),
             next_group: None,
             loop_body: None,
@@ -210,18 +232,26 @@ impl<'a> Scan<'a> {
         self.inside = None;
         let until = until.min(self.text.len());
         while self.at < until {
-            if let Some((end, comment)) = self.skipped() {
-                if until < end {
+            match self.skipped() {
+                Some((end, _)) if until < end => {
                     self.inside = Some(self.at..end);
                     return;
                 }
+                skipped => self.advance(skipped),
+            }
+        }
+    }
+
+    /// Read past what `skipped` found here, or one token.
+    fn advance(&mut self, skipped: Option<(usize, bool)>) {
+        match skipped {
+            Some((end, comment)) => {
                 self.at = end;
                 if !comment {
                     self.token();
                 }
-                continue;
             }
-            self.step();
+            None => self.step(),
         }
     }
 
@@ -256,13 +286,51 @@ impl<'a> Scan<'a> {
         self.sites.iter().rev().find(|site| site.name == *name)
     }
 
-    /// Whether the scan stands where a parameter list or a pattern names
-    /// what it binds.
-    pub(crate) fn at_pattern_item(&self) -> bool {
-        matches!(
+    /// Whether `name`, where the scan stands, is what a parameter list or a
+    /// pattern binds: not a pattern's key, which only picks a value.
+    pub(crate) fn at_pattern_item(&self, name: &Range<usize>) -> bool {
+        let Kind::Group(group) = &self.frames.last().expect("the file").kind else {
+            return false;
+        };
+        let key = group.role == Role::Destructuring && self.before_colon(name.end);
+        group.role != Role::Expression && group.item_start && !key
+    }
+
+    /// Whether `name`, where the scan stands in code, is a closure's
+    /// parameter: alone before a `=>`, or starting an item of a `(…)` that
+    /// a `=>` follows. Only reading on to the group's end tells, as
+    /// `(x) + 1` and `(x) => x` start alike.
+    pub(crate) fn at_closure_parameter(&self, name: &Range<usize>) -> bool {
+        let bytes = self.text.as_bytes();
+        let arrow_at = |at: usize| {
+            bytes
+                .get(skip_spaces(bytes, at)..)
+                .is_some_and(|rest| rest.starts_with(b"=>"))
+        };
+        if arrow_at(name.end) {
+            return true;
+        }
+        let item = matches!(
             &self.frames.last().expect("the file").kind,
-            Kind::Group(group) if group.role != Role::Expression && group.item_start
-        )
+            Kind::Group(group) if group.role == Role::Expression && group.item_start
+        );
+        if !item {
+            return false;
+        }
+        let depth = self.frames.len();
+        let mut ahead = Scan::resume(self.text, self.state.clone());
+        while ahead.frames.len() >= depth && ahead.at < bytes.len() {
+            let skipped = ahead.skipped();
+            ahead.advance(skipped);
+        }
+        ahead.frames.len() < depth && arrow_at(ahead.at)
+    }
+
+    /// Whether a `:` follows `at`, past spaces.
+    fn before_colon(&self, at: usize) -> bool {
+        self.text[at..]
+            .trim_start_matches([' ', '\t'])
+            .starts_with(':')
     }
 
     /// Whether the scan stands in `(…)`, where `name:` is a key.
@@ -293,7 +361,7 @@ impl<'a> Scan<'a> {
 
     fn top(&self) -> Top {
         match &self.frames.last().expect("the file").kind {
-            Kind::Markup { block } => Top::Markup(*block),
+            Kind::Markup { block, .. } => Top::Markup(*block),
             Kind::Code => Top::Code,
             Kind::Group(_) => Top::Group,
             Kind::Statement { .. } => Top::Statement,
@@ -342,8 +410,16 @@ impl<'a> Scan<'a> {
                     self.push(Kind::Math);
                     self.at += 1;
                 }
-                b']' if block => {
-                    self.pop();
+                b'[' | b']' => {
+                    let Kind::Markup { brackets, .. } = self.top_kind() else {
+                        unreachable!("the top is markup")
+                    };
+                    match (byte, *brackets) {
+                        (b'[', _) => *brackets += 1,
+                        (_, 0) if block => self.pop(),
+                        (_, 0) => {}
+                        _ => *brackets -= 1,
+                    }
                     self.at += 1;
                 }
                 b'#' => {
@@ -420,8 +496,18 @@ impl<'a> Scan<'a> {
                     self.at += 1;
                 }
                 b':' => {
-                    self.confirm();
-                    self.token();
+                    match self.top_kind() {
+                        // A pattern's key picks a value; the name after it
+                        // is what the item binds (`(key: name)`).
+                        Kind::Group(group) if group.role == Role::Destructuring => {
+                            group.candidate = None;
+                            group.item_start = true;
+                        }
+                        _ => {
+                            self.confirm();
+                            self.token();
+                        }
+                    }
                     self.at += 1;
                 }
                 b'.' if bytes.get(self.at + 1) == Some(&b'.') => self.at += 2,
@@ -504,7 +590,7 @@ impl<'a> Scan<'a> {
             "include" => {
                 self.path_after(word.end, false);
             }
-            "image" if bytes.get(word.end) == Some(&b'(') => {
+            _ if PATH_CALLS.contains(&name) && bytes.get(word.end) == Some(&b'(') => {
                 self.path_after(word.end + 1, true);
             }
             _ => {}
@@ -607,13 +693,19 @@ impl<'a> Scan<'a> {
                 name = at..end;
                 at = skip_spaces(bytes, end);
             }
-            let binding = Binding {
-                name,
-                kind: Bound::Import {
-                    path: path.clone(),
-                    original,
-                },
+            let kind = Bound::Import {
+                path: path.clone(),
+                original: original.clone(),
             };
+            if name != original {
+                // The name `as` renames opens where it is defined too, but
+                // binds nothing here.
+                self.sites.push(Binding {
+                    name: original,
+                    kind: kind.clone(),
+                });
+            }
+            let binding = Binding { name, kind };
             self.sites.push(binding.clone());
             self.scope().names.push(binding);
             if bytes.get(at) != Some(&b',') {
@@ -671,7 +763,10 @@ impl<'a> Scan<'a> {
                     ..Group::default()
                 })
             }
-            b'[' => Kind::Markup { block: true },
+            b'[' => Kind::Markup {
+                block: true,
+                brackets: 0,
+            },
             _ => Kind::Code,
         };
         let names = match self.loop_body.take() {

@@ -44,6 +44,15 @@ fn a_content_block_in_code_is_markup_again() {
     assert_eq!(mode(source, "entry", 1), Mode::Markup);
 }
 
+// A review of this change found the block ended at the phrase's `]`;
+// Typst pairs a `[` in prose with the next `]`.
+#[test]
+fn a_bracketed_phrase_in_a_content_block_is_prose() {
+    let source = "#figure(caption: [See [1] for details], kind)\n";
+    assert_eq!(mode(source, "details", 0), Mode::Markup);
+    assert_eq!(mode(source, "kind", 0), Mode::Code);
+}
+
 #[test]
 fn a_code_block_is_code_over_its_lines() {
     let source =

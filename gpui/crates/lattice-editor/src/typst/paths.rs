@@ -1,4 +1,5 @@
-//! A path an `#include`, `#import` or `image` writes, as a project path.
+//! A path an `#include`, an `#import` or a call such as `image` or `json`
+//! writes, as a project path.
 
 use crate::latex::definition::{fold_case, normalize_project_path};
 

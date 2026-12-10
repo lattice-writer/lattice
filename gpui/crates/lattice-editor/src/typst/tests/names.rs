@@ -249,3 +249,68 @@ fn a_name_the_project_never_defines_opens_nothing() {
     let source = "#show: journal-entry\n";
     assert_eq!(opens(source, at(source, "journal-entry", 0), &[]), None);
 }
+
+// The tests below each hold a lookup a review of this change found wrong.
+
+#[test]
+fn a_let_after_a_bracketed_phrase_stays_in_its_content_block() {
+    let source = "#box[\n  Note [1].\n  #let n = 1\n  #n\n]\n#n\n";
+    assert_eq!(
+        opens(source, at(source, "#n", 0) + 1, &[]),
+        line("main.typ", 3)
+    );
+    assert_eq!(opens(source, at(source, "#n", 1) + 1, &[]), None);
+}
+
+#[test]
+fn a_closure_parameter_opens_itself() {
+    let source = "#let x = 5\n#let f = (x) => x + 1\n#let g = y => y\n#let h = (x)\n";
+    assert_eq!(
+        opens(source, at(source, "(x)", 0) + 1, &[]),
+        line("main.typ", 2)
+    );
+    assert_eq!(
+        opens(source, at(source, "x + 1", 0), &[]),
+        line("main.typ", 2)
+    );
+    assert_eq!(
+        opens(source, at(source, "y =>", 0), &[]),
+        line("main.typ", 3)
+    );
+    assert_eq!(
+        opens(source, at(source, "(x)", 1) + 1, &[]),
+        line("main.typ", 1)
+    );
+}
+
+#[test]
+fn the_name_an_import_renames_opens_in_the_file_it_is_imported_from() {
+    let files = [
+        ("a.typ", "#let name = [A]\n"),
+        ("b.typ", "#let name = [B]\n"),
+    ];
+    let source = "#import \"b.typ\": name as other\n#other\n";
+    assert_eq!(
+        opens(source, at(source, ": name", 0) + 2, &files),
+        line("b.typ", 1)
+    );
+}
+
+#[test]
+fn a_file_already_read_for_one_name_is_asked_for_another() {
+    let files = [("lib.typ", "#let helper = 1\n")];
+    let source = "#import \"lib.typ\": helper as h\n#import \"lib.typ\": *\n#h()\n";
+    let (found, read) = opens_reading(source, at(source, "#h()", 0) + 1, &files);
+    assert_eq!(found, line("lib.typ", 1));
+    assert_eq!(read, vec!["lib.typ".to_string()]);
+}
+
+#[test]
+fn a_destructuring_key_binds_the_name_after_it() {
+    let source = "#let books = (Homer: \"Iliad\")\n#let (Homer: h) = books\n#h\n";
+    assert_eq!(
+        opens(source, at(source, "#h\n", 0) + 1, &[]),
+        line("main.typ", 2)
+    );
+    assert_eq!(opens(source, at(source, "(Homer", 1) + 1, &[]), None);
+}

@@ -1,5 +1,6 @@
 //! What a ⌘-click or F12 in a Typst source opens: the file an `#include` or
-//! an `#import` names, the project file an `image` names (`paths.rs`), and
+//! an `#import` names, the project file an `image`, a `bibliography` or a
+//! data loader such as `json` names (`paths.rs`), and
 //! the binding a name in code reads: its `#let`, parameter or loop variable
 //! in this file, or the `#let` of the file it is imported from (`names.rs`;
 //! `code.rs` tells code from prose and follows the scopes); and the colour
@@ -35,7 +36,8 @@ pub enum Opens {
 
 /// What a click at a position acts on.
 enum Pointed {
-    /// The path an `#include`, `#import` or `image(` writes, by the bytes
+    /// The path an `#include`, an `#import` or a call such as `image(`
+    /// writes, by the bytes
     /// between its quotes.
     Path { span: Range<usize>, written: String },
     /// A name that reads a binding, by its bytes, and where it may be
@@ -141,7 +143,8 @@ pub fn identifier_at(text: &str, position: usize) -> Option<String> {
 }
 
 /// The bytes a ⌘-hold underlines: only where a click would open something
-/// — the path of an `#include`, `#import` or `image` the project lists, or
+/// — the path of an `#include`, an `#import` or a call such as `image` the
+/// project lists, or
 /// a name this file defines (by `let`, as a parameter or a loop variable).
 pub fn clickable_span_at(
     text: &str,

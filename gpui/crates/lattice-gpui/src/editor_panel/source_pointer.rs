@@ -1,10 +1,10 @@
 //! The source editor's pointer beyond Zed's own: a ⌘-click (Ctrl-click off
 //! macOS) on a label, citation key, `\input` or figure goes to its
 //! definition (`definition.rs`), as the Tauri app's editor's click handler
-//! does, and in a Typst file on an `#include`, `#import` or `image` path or
-//! a name a `#let` defines; anywhere else it adds a cursor, as CodeMirror's
-//! ⌘-click does (Zed's `multi_cursor_modifier` is ⌘ here), and asks TexLab
-//! where it is installed. In a Typst file, holding ⌘ underlines what a click
+//! does, and in a Typst file on an `#include`, `#import`, `image` or data
+//! file's path or a name a `#let` defines; anywhere else it adds a cursor,
+//! as CodeMirror's ⌘-click does (Zed's `multi_cursor_modifier` is ⌘ here),
+//! and asks TexLab where it is installed. In a Typst file, holding ⌘ underlines what a click
 //! there would open (`definition_link.rs`). A right-click opens the editing
 //! menu.
 //!
