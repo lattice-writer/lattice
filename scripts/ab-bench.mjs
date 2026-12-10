@@ -98,7 +98,7 @@ const plistValue = (app, key) => sh("/usr/libexec/PlistBuddy", ["-c", `Print :${
 function preflight(opts) {
   const problems = [];
   const user = os.userInfo().username;
-  if (user !== opts.labUser) problems.push(`must run as the isolated account "${opts.labUser}", not "${user}": it launches and resets the real app's data`);
+  if (user !== opts.labUser) problems.push(`must run as the isolated account "${opts.labUser}", not "${user}": it records that account's console screen, can cut only that account off from the update feed, and kills any TeX or WebKit process the account owns`);
   for (const [name, app] of [["A", opts.aApp], ["B", opts.bApp]]) {
     if (!app || !existsSync(path.join(app, "Contents/Info.plist"))) problems.push(`app ${name} is not an .app bundle: ${app}`);
   }
@@ -226,6 +226,8 @@ async function stopApp(app, before, user) {
 }
 
 async function session(which, app, opts, steps, tag) {
+  // One-minute load average before the session's own work: a session that ran beside another build shows here.
+  const loadAverageAtStart = Number(os.loadavg()[0].toFixed(2));
   cleanState(opts.bundleId);
   const project = path.join(opts.work, `project-${which}`);
   rmSync(project, { recursive: true, force: true });
@@ -274,7 +276,7 @@ async function session(which, app, opts, steps, tag) {
   for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt });
   if (!opts.keepRaw) rmSync(rawFile, { force: true });
   const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
+  return { which, loadAverageAtStart, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }
 
 function fixtureCommand(flags) {

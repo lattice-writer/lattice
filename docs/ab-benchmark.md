@@ -47,11 +47,17 @@ One-time setup, which needs an administrator:
    Both carry one bundle identifier, which the script checks, so only one runs at a time.
 5. Cut the lab account off from the network.
    Otherwise v0.16.19 updates itself into the native app.
-   On a Mac that must stay online for other work, a `pf` rule that blocks only that account does it: `block drop out quick user latticeab`.
+   On a Mac that must stay online for other work, a `pf` rule that blocks only that account does it.
+   Name TCP and UDP in the rule: pf ignores `user` for every other protocol, so a rule without `proto` would also drop everyone's ICMP and IPv6 neighbor discovery.
+   Load it into its own anchor under `com.apple/`, which this Mac's ruleset already evaluates, so the existing rules stay untouched:
+   `echo 'block drop out quick proto { tcp udp } user latticeab' | sudo pfctl -a com.apple/ab-bench -f -`, then `sudo pfctl -E` and keep the token it prints.
+   After the run, remove it with `sudo pfctl -a com.apple/ab-bench -F rules` and `sudo pfctl -X <token>`.
    The script's own check runs as the lab account, so that rule satisfies it.
    The script refuses to start while github.com is reachable from the account unless you pass `--updates-disabled` and have blocked the update feed another way.
 
 Then the run itself.
+The machine must be otherwise idle for the run's length (about an hour): other builds or test suites would load the CPU and disk and end up in the medians.
+The in-app lock keeps only other in-app passes off, so the crew asks the first mate to hold other heavy work on that computer, and each sample stores `loadAverageAtStart` so a loaded session is visible.
 Starting `run` is the captain's one step, because it must happen inside the lab account's console session (the recorder and the keystrokes need that desktop, and the crew cannot enter it).
 The crew prepares the exact command; the captain pastes it into a terminal in that session.
 The crew does the rest: the fixture, `compare` and `table`.
