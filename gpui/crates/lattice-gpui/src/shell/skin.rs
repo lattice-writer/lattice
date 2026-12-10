@@ -141,7 +141,12 @@ impl LatticeSkin {
     ) -> (Surface, lattice_ui::token_types::Srgb) {
         let surface = self.look(view_id, cx).surface;
         let color = match surface {
-            Surface::SidePanel => palette.side_panel_srgb,
+            Surface::SidePanel => match view_id {
+                "project" => palette.project_tree_srgb,
+                "papers" => palette.papers_srgb,
+                "agent" => palette.agent_srgb,
+                _ => palette.side_panel_srgb,
+            },
             Surface::Titlebar => palette.chrome_srgb,
             // The Terminal stands on the code theme's ground, as the source
             // editor does (trellis.css `[data-type="terminal"]`): a dark-only
@@ -496,8 +501,14 @@ impl Skin for LatticeSkin {
         let palette = cx.palette().clone();
         let (surface_kind, _) = self.surface(&panel.selected, &palette, cx);
         let handle = self.views.borrow().get(&panel.selected).cloned();
-        let shown = panel.header.tools != trellis::runtime::header::HeaderTools::Hidden;
-        let spare = (panel.header.tools == trellis::runtime::header::HeaderTools::Named)
+        // The interface config can hide a panel's own tools and its ⋯ menu;
+        // the layout commands stay in the palette and the Panels menu.
+        let tools_hidden = crate::interface::is_hidden("panel.tools", cx);
+        let shown =
+            panel.header.tools != trellis::runtime::header::HeaderTools::Hidden && !tools_hidden;
+        let menu_hidden = crate::interface::is_hidden("panel.menu", cx);
+        let spare = (panel.header.tools == trellis::runtime::header::HeaderTools::Named
+            && !tools_hidden)
             .then(|| self.spare(&panel.selected, cx))
             .flatten()
             .map(|spare| (spare.render)(window, cx));
@@ -558,7 +569,7 @@ impl Skin for LatticeSkin {
                     .child(tools)
                     .into_any_element()
             });
-        if accessories.is_none() && !shown {
+        if accessories.is_none() && !shown && !tools_hidden {
             // Tools hidden for room: keep the width they had for the plan.
         } else if accessories.is_none() {
             self.tools.borrow_mut().insert(panel.id.clone(), 0.);
@@ -577,7 +588,7 @@ impl Skin for LatticeSkin {
         .anchor(Anchor::TopRight);
         StripEnd {
             accessories,
-            menu: Some(button.into_any_element()),
+            menu: (!menu_hidden).then(|| button.into_any_element()),
         }
     }
 

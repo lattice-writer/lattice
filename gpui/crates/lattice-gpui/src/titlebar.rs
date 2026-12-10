@@ -37,7 +37,6 @@ use gpui::{
 };
 use gpui_kit::component::InteractiveElementExt as _;
 use lattice_i18n::t;
-use lattice_settings::TitlebarTool;
 use lattice_ui::{
     ActiveLattice as _, Icon,
     components::{IconButton, SearchField, Surface},
@@ -214,7 +213,10 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .flex_none()
         .items_start()
         .h_full()
-        .child(project_group(shell, switcher_max(width), window, cx))
+        .children(
+            (!crate::interface::is_hidden("titlebar.project", cx))
+                .then(|| project_group(shell, switcher_max(width), window, cx)),
+        )
         .child(edge_probe(
             room_cell.clone(),
             |room, left, _| room.left_start = Some(left),
@@ -240,6 +242,7 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
                 .into_any_element();
             (None, Some(folded))
         }
+        Search::Absent => (None, None),
         Search::Field { x, width } => {
             let inline = div()
                 .absolute()
@@ -270,7 +273,10 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .h_full()
         .pl(px(PANELS_START))
         .pr(px(TOOLS_LEAD / 2.))
-        .child(controls(panels_menu(shell, plan.panels_label, cx)))
+        .children(
+            (!crate::interface::is_hidden("titlebar.panels", cx))
+                .then(|| controls(panels_menu(shell, plan.panels_label, cx))),
+        )
         .when(plan.switch != Switch::Hidden, |group| {
             group.child(controls(workspace_switcher(
                 shell,
@@ -281,12 +287,26 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         })
         .child(div().flex_1())
         .children(search_folded.map(controls))
-        .children(hidden_chips::hidden_chips(shell, cx));
+        .children(
+            (!crate::interface::is_hidden("titlebar.hidden_chips", cx))
+                .then(|| hidden_chips::hidden_chips(shell, cx))
+                .flatten(),
+        );
 
-    let hidden = crate::settings::get(cx)
-        .appearance
-        .hidden_titlebar_tools
-        .clone();
+    let [
+        hide_mcp,
+        hide_review,
+        hide_annotations,
+        hide_git,
+        hide_history,
+    ] = [
+        "titlebar.mcp_clients",
+        "titlebar.review",
+        "titlebar.annotations",
+        "titlebar.git",
+        "titlebar.history",
+    ]
+    .map(|id| crate::interface::is_hidden(id, cx));
     let tools = div()
         .relative()
         .flex()
@@ -294,17 +314,17 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .items_center()
         .gap(px(2.))
         .children(parity::probe("titlebar/tools"))
-        .children(mcp_clients::mcp_clients(cx))
-        .child(shell.review_button(window, cx))
+        .children((!hide_mcp).then(|| mcp_clients::mcp_clients(cx)).flatten())
+        .children((!hide_review).then(|| shell.review_button(window, cx)))
         // A project linked to Overleaf keeps its notes in Overleaf's
         // comments, reached from the Overleaf control instead.
         .children(
-            (!hidden.contains(&TitlebarTool::Comments) && shell.overleaf.read(cx).link().is_none())
+            (!hide_annotations && shell.overleaf.read(cx).link().is_none())
                 .then(|| shell.annotations_button(cx)),
         )
         .children(shell.overleaf_tools(cx))
-        .children((!hidden.contains(&TitlebarTool::Git)).then(|| shell.git_button(cx)))
-        .children((!hidden.contains(&TitlebarTool::History)).then(|| shell.history_button(cx)))
+        .children((!hide_git).then(|| shell.git_button(cx)))
+        .children((!hide_history).then(|| shell.history_button(cx)))
         .child(edge_probe(
             room_cell,
             |room, left, _| room.tools_start = Some(left),

@@ -1,0 +1,222 @@
+#: lattice-gpui/src/interface.rs
+msgid "An edit to a settings file"
+msgstr "对设置文件的编辑"
+
+#: lattice-gpui/src/interface.rs
+msgid "Annotations count"
+msgstr "批注数量"
+
+#: lattice-gpui/src/interface.rs
+msgid "Back to my interface"
+msgstr "回到我的界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "Back to your interface"
+msgstr "已回到你的界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "Caret position"
+msgstr "光标位置"
+
+#: lattice-gpui/src/interface.rs
+msgid "Colored {name}: light {light}, dark {dark}"
+msgstr "给{name}着色：浅色 {light}，深色 {dark}"
+
+#: lattice-gpui/src/interface.rs
+msgctxt "macOS menu bar"
+msgid "Command Palette…"
+msgstr "命令面板…"
+
+#: lattice-gpui/src/interface.rs
+msgid "Connected programs"
+msgstr "已连接的程序"
+
+#: lattice-gpui/src/interface.rs
+msgid "Customize the interface…"
+msgstr "自定义界面…"
+
+#: lattice-gpui/src/interface.rs
+msgctxt "macOS menu bar"
+msgid "Default Interface for This Session"
+msgstr "本次使用默认界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "Default interface for this session"
+msgstr "本次使用默认界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "Hid {name}"
+msgstr "隐藏了{name}"
+
+#: lattice-gpui/src/interface.rs
+msgid "Hidden panels’ chips"
+msgstr "已隐藏面板的标签"
+
+#: lattice-gpui/src/interface.rs
+msgid "Interface change undone"
+msgstr "已撤销界面更改"
+
+#: lattice-gpui/src/interface.rs
+msgid "Interface reset to the default"
+msgstr "界面已恢复默认"
+
+#: lattice-gpui/src/interface.rs
+msgid "No changes yet. Hide a place or color a region and it shows here."
+msgstr "还没有更改。隐藏某个位置或给某个区域着色后，会在这里显示。"
+
+#: lattice-gpui/src/interface.rs
+msgid "No interface change to undo"
+msgstr "没有可撤销的界面更改"
+
+#: lattice-gpui/src/interface.rs
+msgid "Other"
+msgstr "其他"
+
+#: lattice-gpui/src/interface.rs
+msgid "PDF background"
+msgstr "PDF 背景"
+
+#: lattice-gpui/src/interface.rs
+msgid "Panel header tools"
+msgstr "面板标题栏工具"
+
+#: lattice-gpui/src/interface.rs
+msgid "Panel headers"
+msgstr "面板标题栏"
+
+#: lattice-gpui/src/interface.rs
+msgid "Panel menu (⋯)"
+msgstr "面板菜单（⋯）"
+
+#: lattice-gpui/src/interface.rs
+msgid "Panels menu"
+msgstr "面板菜单"
+
+#: lattice-gpui/src/interface.rs
+msgid "Places"
+msgstr "位置"
+
+#: lattice-gpui/src/interface.rs
+msgid "Project title"
+msgstr "项目标题"
+
+#: lattice-gpui/src/interface.rs
+msgid "Project tree"
+msgstr "项目树"
+
+#: lattice-gpui/src/interface.rs
+msgid "Region colors"
+msgstr "区域颜色"
+
+#: lattice-gpui/src/interface.rs
+msgctxt "macOS menu bar"
+msgid "Reset Interface"
+msgstr "重置界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "Reset all"
+msgstr "全部重置"
+
+#: lattice-gpui/src/interface.rs
+msgid "Reset interface"
+msgstr "重置界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "Search field"
+msgstr "搜索框"
+
+#: lattice-gpui/src/interface.rs
+msgid "Showed {name}"
+msgstr "显示了{name}"
+
+#: lattice-gpui/src/interface.rs
+msgid "Showing the default interface until Lattice quits"
+msgstr "在 Lattice 退出前显示默认界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "Status bar"
+msgstr "状态栏"
+
+#: lattice-gpui/src/interface.rs
+msgid "TODOs count"
+msgstr "待办数量"
+
+#: lattice-gpui/src/interface.rs
+msgid "Take back"
+msgstr "撤回"
+
+#: lattice-gpui/src/interface.rs
+msgid "Taken back"
+msgstr "已撤回"
+
+#: lattice-gpui/src/interface.rs
+msgid "The interface is already the default"
+msgstr "界面已是默认状态"
+
+#: lattice-gpui/src/interface.rs
+msgid "This session shows the default interface"
+msgstr "本次显示的是默认界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "Title bar"
+msgstr "标题栏"
+
+#: lattice-gpui/src/interface.rs
+msgid "Took the color off {name}"
+msgstr "取消了{name}的颜色"
+
+#: lattice-gpui/src/interface.rs
+msgid "Track changes button"
+msgstr "修订按钮"
+
+#: lattice-gpui/src/interface.rs
+msgid "Undo last interface change"
+msgstr "撤销上一次界面更改"
+
+#: lattice-gpui/src/interface.rs
+msgid "Workspace switcher"
+msgstr "工作区切换器"
+
+#: lattice-gpui/src/interface.rs
+msgid "You, from the menu bar"
+msgstr "你，通过菜单栏"
+
+#: lattice-gpui/src/interface.rs
+msgid "You, in Settings"
+msgstr "你，在设置中"
+
+#: lattice-gpui/src/interface.rs
+msgid "Your interface settings are unchanged and come back next time Lattice opens."
+msgstr "你的界面设置没有改变，下次打开 Lattice 时会恢复。"
+
+#: lattice-gpui/src/interface.rs
+msgid "default"
+msgstr "默认"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "hide show button title bar status bar interface"
+msgstr "隐藏 显示 按钮 标题栏 状态栏 界面"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "recolor background project tree papers agent editor"
+msgstr "重新着色 背景 项目树 文献 AI 助手 编辑器"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "undo reset revert interface"
+msgstr "撤销 重置 撤回 界面"
+
+#: lattice-gpui/src/interface.rs
+msgid "{count} d ago"
+msgstr "{count} 天前"
+
+#: lattice-gpui/src/interface.rs
+msgid "{count} h ago"
+msgstr "{count} 小时前"
+
+#: lattice-gpui/src/interface.rs
+msgid "{count} min ago"
+msgstr "{count} 分钟前"
+
+#: lattice-gpui/src/interface.rs
+msgid "{name}, an agent"
+msgstr "{name}（AI 助手）"

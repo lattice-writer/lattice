@@ -426,3 +426,9 @@ pub fn clipboard_html() -> Option<String> {
 
 /// macOS opts out of App Nap here; X11 does not throttle the window.
 pub fn begin_latency_critical_activity() {}
+
+/// Whether Shift is held at launch, which starts the default interface: the
+/// Mac build's way; this platform has the View menu item's equivalent only.
+pub fn shift_held() -> bool {
+    false
+}

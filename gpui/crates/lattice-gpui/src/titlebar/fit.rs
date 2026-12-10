@@ -114,6 +114,18 @@ pub(super) struct Widths {
     pub(super) switch_folded: f32,
     /// The hidden panels' chips, each at its natural width (0 with none).
     pub(super) chips: f32,
+    /// What the interface config leaves out of the bar.
+    pub(super) hide: Hide,
+}
+
+/// The parts of the bar the interface config hides: they take no room and
+/// no gap, so what is left folds as it would in a bar of its own width.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Hide {
+    pub(super) project: bool,
+    pub(super) panels: bool,
+    pub(super) switch: bool,
+    pub(super) search: bool,
 }
 
 pub(super) fn widths(shell: &Shell, window: &Window, cx: &gpui::App) -> Widths {
@@ -153,13 +165,29 @@ pub(super) fn widths(shell: &Shell, window: &Window, cx: &gpui::App) -> Widths {
         cx,
     ));
     let window_width = f32::from(window.viewport_size().width);
+    let hide = Hide {
+        project: crate::interface::is_hidden("titlebar.project", cx),
+        panels: crate::interface::is_hidden("titlebar.panels", cx),
+        switch: crate::interface::is_hidden("titlebar.workspaces", cx),
+        search: crate::interface::is_hidden("titlebar.search", cx),
+    };
+    let chips = if crate::interface::is_hidden("titlebar.hidden_chips", cx) {
+        0.
+    } else {
+        hidden_chips::natural_width(shell, window, cx)
+    };
+    let kept = |hidden: bool, width: f32| if hidden { 0. } else { width };
     Widths {
-        project: project_group_width(switcher, &tabs, switcher_max(window_width)),
-        panels: PANELS_CHROME + panels,
-        panels_icon: PANELS_ICON,
-        switch: unfolded_switch_width(shell, window, cx),
-        switch_folded: folded_switch_width(shell, window, cx),
-        chips: hidden_chips::natural_width(shell, window, cx),
+        project: kept(
+            hide.project,
+            project_group_width(switcher, &tabs, switcher_max(window_width)),
+        ),
+        panels: kept(hide.panels, PANELS_CHROME + panels),
+        panels_icon: kept(hide.panels, PANELS_ICON),
+        switch: kept(hide.switch, unfolded_switch_width(shell, window, cx)),
+        switch_folded: kept(hide.switch, folded_switch_width(shell, window, cx)),
+        chips,
+        hide,
     }
 }
 
@@ -175,8 +203,13 @@ pub(super) enum Switch {
 /// wide, or folded to its icon at the bar's end.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Search {
-    Field { x: f32, width: f32 },
+    Field {
+        x: f32,
+        width: f32,
+    },
     Icon,
+    /// Hidden by the interface config; the palette stays on ⌘K.
+    Absent,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -202,9 +235,19 @@ pub(super) fn plan(room: Measured, widths: Widths, window_width: f32) -> Plan {
         0.
     };
     // What the group asks for with the search field and the switch this
-    // wide (`useFolds`' demand, the chips at their natural width).
-    let need =
-        |search: f32, switch: f32| widths.panels + GROUP_GAP + switch + GROUP_GAP + search + chips;
+    // wide (`useFolds`' demand, the chips at their natural width); a part
+    // the interface config hides asks for nothing, nor does its gap.
+    let hide = widths.hide;
+    let need = |search: f32, switch: f32| {
+        let parts = [
+            (!hide.panels, widths.panels),
+            (!hide.switch, switch),
+            (!hide.search, search),
+        ];
+        let shown = parts.iter().filter(|(shown, _)| *shown);
+        let width: f32 = shown.clone().map(|(_, width)| width).sum();
+        width + GROUP_GAP * shown.count().saturating_sub(1) as f32 + chips
+    };
     let measured = room.tools_start.is_some();
     let (search_folded, mut switch) = if !measured || need(SEARCH_MIN, widths.switch) <= content {
         (false, Switch::Unfolded)
@@ -213,12 +256,22 @@ pub(super) fn plan(room: Measured, widths: Widths, window_width: f32) -> Plan {
     } else {
         (true, Switch::Folded)
     };
+    if hide.switch {
+        switch = Switch::Hidden;
+    }
     // Then the container queries' steps, each taken at its width or, with
     // names longer than they were tuned for (a long workspace's, or
     // Simplified Chinese), as soon as the search field's icon would be cut:
     // no step sheds it, the palette has no other place in the bar. The
     // chips shrink instead, so they count for neither.
-    let icon_cut = |panels: f32, switch: f32| panels + switch + GROUP_GAP + SEARCH_ICON > content;
+    let icon_cut = |panels: f32, switch: f32| {
+        let search = if hide.search {
+            0.
+        } else {
+            GROUP_GAP + SEARCH_ICON
+        };
+        panels + switch + search > content
+    };
     let mut panels_label = true;
     if measured
         && (content <= SWITCH_HIDES_AT
@@ -233,12 +286,16 @@ pub(super) fn plan(room: Measured, widths: Widths, window_width: f32) -> Plan {
     {
         panels_label = false;
     }
-    let search = if search_folded {
+    let search = if hide.search {
+        Search::Absent
+    } else if search_folded {
         Search::Icon
     } else {
         // Centred on the window, moved only as far as the room between its
         // neighbours lets it, and narrowed to that room down to its least.
-        let field_from = from + widths.panels + GROUP_GAP + widths.switch + GROUP_GAP;
+        let before = |width: f32, hidden: bool| if hidden { 0. } else { width + GROUP_GAP };
+        let field_from =
+            from + before(widths.panels, hide.panels) + before(widths.switch, hide.switch);
         let field_to = to - chips;
         let width = SEARCH_WIDTH.min((field_to - field_from).max(SEARCH_MIN));
         let wanted = (window_width - width) / 2.;
@@ -273,6 +330,7 @@ mod tests {
             switch: 150.,
             switch_folded: 100.,
             chips: 0.,
+            hide: Hide::default(),
         }
     }
 
@@ -325,6 +383,7 @@ mod tests {
                 spans.push(("search", tail + GROUP_GAP, tail + GROUP_GAP + SEARCH_ICON));
                 tail += GROUP_GAP + SEARCH_ICON;
             }
+            Search::Absent => {}
         }
         if w.chips > 0. && chips > 0. {
             spans.push(("chips", tail + GROUP_GAP, tail + GROUP_GAP + chips));
@@ -430,6 +489,7 @@ mod tests {
             switch: 360.,
             switch_folded: 150.,
             chips: 2. * 140. + 4.,
+            hide: Hide::default(),
         };
         for w in [parts(), long] {
             for width in (720..=1600).step_by(5) {
@@ -440,6 +500,65 @@ mod tests {
                 let plan = plan(room(95., tools), w, width);
                 let (spans, cut) = spans(plan, w, 95., tools);
                 assert!(apart(&spans) && !cut, "{width}px: {plan:?} {spans:?}");
+            }
+        }
+    }
+
+    /// LATT-151: a part the interface config hides takes no width and no gap,
+    /// so the rest still plan apart, inside the bar, at every width down to
+    /// the least, with each of the four parts and all of them hidden.
+    #[test]
+    fn hidden_parts_are_left_out_and_the_rest_still_fit() {
+        let all = Hide {
+            project: true,
+            panels: true,
+            switch: true,
+            search: true,
+        };
+        let one = |f: fn(&mut Hide)| {
+            let mut hide = Hide::default();
+            f(&mut hide);
+            hide
+        };
+        let hides = [
+            Hide::default(),
+            one(|h| h.project = true),
+            one(|h| h.panels = true),
+            one(|h| h.switch = true),
+            one(|h| h.search = true),
+            all,
+        ];
+        for hide in hides {
+            for width in (720..=1600).step_by(5) {
+                let width = width as f32;
+                let mut w = parts();
+                w.chips = 2. * 140. + 4.;
+                w.hide = hide;
+                let zero = |hidden: bool, width: f32| if hidden { 0. } else { width };
+                w.project = zero(hide.project, w.project);
+                w.panels = zero(hide.panels, w.panels);
+                w.panels_icon = zero(hide.panels, w.panels_icon);
+                w.switch = zero(hide.switch, w.switch);
+                w.switch_folded = zero(hide.switch, w.switch_folded);
+                let tools = width - 6. - 150.;
+                let plan = plan(room(95., tools), w, width);
+                assert_eq!(plan.search == Search::Absent, hide.search, "{width}px");
+                if hide.switch {
+                    assert_eq!(plan.switch, Switch::Hidden, "{width}px");
+                }
+                let (spans, _) = spans(plan, w, 95., tools);
+                let shown: Vec<_> = spans
+                    .iter()
+                    .copied()
+                    .filter(|(name, _, _)| match *name {
+                        "project" => !hide.project,
+                        "panels" => !hide.panels,
+                        "switch" => !hide.switch,
+                        "search" => !hide.search,
+                        _ => true,
+                    })
+                    .collect();
+                assert!(apart(&shown), "{width}px {hide:?}: {plan:?} {shown:?}");
             }
         }
     }

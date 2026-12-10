@@ -33,6 +33,7 @@ mod controls;
 mod dialog;
 mod editor_pane;
 mod environment_pane;
+mod interface_pane;
 mod literature_pane;
 pub(crate) mod localized;
 pub(crate) mod logs_export;
@@ -563,6 +564,7 @@ fn apply(before: Option<&Settings>, cx: &mut App) {
             now.appearance.tab_style,
         )
     }) {
+        crate::interface::sync_tools(cx);
         cx.refresh_windows();
     }
 }

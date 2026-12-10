@@ -22,6 +22,7 @@ use lattice_theme::{AccentChoice, Resolved, ThemeFile};
 
 use crate::{
     Appearance,
+    regions::RegionPicks,
     token_types::{ColorToken, Srgb, hex},
     tokens::*,
 };
@@ -326,6 +327,15 @@ pub struct Palette {
     pub brand_weft: Hsla,
     pub brand_warp: Hsla,
 
+    /// What the writer recolored ([`Palette::with_regions`]), kept so the
+    /// next rebuild lays it over the new theme again.
+    pub regions: RegionPicks,
+    /// The Project tree, Papers and the Agent stand on the side panel
+    /// surface unless the writer gave one its own color.
+    pub project_tree_srgb: Srgb,
+    pub papers_srgb: Srgb,
+    pub agent_srgb: Srgb,
+
     pub window_srgb: Srgb,
     pub chrome_srgb: Srgb,
     pub side_panel_srgb: Srgb,
@@ -380,6 +390,8 @@ impl Glass {
 }
 
 const WHITE: Srgb = hex(0xFFFFFF);
+
+mod region_fit;
 
 impl Palette {
     /// This palette's tint, accent, theme and window material in the other
@@ -516,6 +528,11 @@ impl Palette {
             brand_weft: paint(COLOR_BRAND_WEFT),
             brand_warp: paint(COLOR_BRAND_WARP),
 
+            regions: RegionPicks::default(),
+            project_tree_srgb: chrome,
+            papers_srgb: chrome,
+            agent_srgb: chrome,
+
             window_srgb: window,
             chrome_srgb: chrome,
             side_panel_srgb: chrome,
@@ -635,6 +652,8 @@ impl Palette {
         let side_panel = resolved.side_panel.map_or(chrome, srgb_from);
         self.side_panel = side_panel.hsla();
         self.side_panel_srgb = side_panel;
+        (self.project_tree_srgb, self.papers_srgb, self.agent_srgb) =
+            (side_panel, side_panel, side_panel);
         self.backdrop = self.window;
 
         if let Some(text) = get("text") {

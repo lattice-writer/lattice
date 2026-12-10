@@ -661,7 +661,7 @@ impl SynaraSurface {
 /// never flashes another colour.
 fn ground(kind: SurfaceKind) -> fn(&Palette) -> gpui::Hsla {
     match kind {
-        SurfaceKind::Agent => |palette| palette.side_panel,
+        SurfaceKind::Agent => |palette| palette.agent(),
         SurfaceKind::Git => |palette| palette.input,
         SurfaceKind::Settings => |palette| palette.panel,
     }

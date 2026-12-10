@@ -22,7 +22,6 @@ use gpui::{
     Styled as _, div, px,
 };
 use lattice_i18n::t;
-use lattice_settings::TitlebarTool;
 use lattice_ui::{
     ActiveLattice as _, Icon,
     components::{IconButton, MenuAction, MenuPopover, Surface},
@@ -117,8 +116,7 @@ impl Shell {
         &self,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let hidden = &crate::settings::get(cx).appearance.hidden_titlebar_tools;
-        if hidden.contains(&TitlebarTool::Overleaf) {
+        if crate::interface::is_hidden("titlebar.overleaf", cx) {
             return None;
         }
         let label = self.overleaf_sync_label(cx);

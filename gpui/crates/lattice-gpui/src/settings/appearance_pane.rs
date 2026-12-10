@@ -56,14 +56,15 @@ pub fn render(
     window: &mut Window,
     cx: &mut Context<SettingsDialog>,
 ) -> AnyElement {
-    let groups = vec![
+    let mut groups = vec![
         general(dialog, width, cx),
         fonts(dialog, width, true, cx),
         fonts(dialog, width, false, cx),
         theme(dialog, width, window, cx),
         code_theme(dialog, width, window, cx),
-        titlebar_tools(dialog, width, cx),
+        super::interface_pane::titlebar_tools(dialog, width, cx),
     ];
+    groups.extend(super::interface_pane::groups(dialog, width, cx));
     controls::page(t!("Appearance"), width, groups, cx)
 }
 
@@ -866,64 +867,4 @@ fn code_theme(
             .into_any_element(),
     ];
     controls::group(Some(t!("Code theme").into()), rows, cx)
-}
-
-fn titlebar_tools(
-    dialog: &SettingsDialog,
-    width: PageWidth,
-    cx: &mut Context<SettingsDialog>,
-) -> AnyElement {
-    let hidden = super::get(cx).appearance.hidden_titlebar_tools.clone();
-    // No switch for Open in browser: the title bar does not draw it
-    // (`titlebar.rs`). The setting stays in the model, which is the Tauri
-    // app's set.
-    let tools = [
-        (
-            TitlebarTool::Comments,
-            "titlebar-comments",
-            t!("Annotations"),
-        ),
-        (TitlebarTool::Overleaf, "titlebar-overleaf", t!("Overleaf")),
-        (
-            TitlebarTool::Git,
-            "titlebar-git",
-            t!("Git status and commit"),
-        ),
-        (
-            TitlebarTool::History,
-            "titlebar-history",
-            t!("Project history"),
-        ),
-    ];
-    let rows = tools
-        .into_iter()
-        .map(|(tool, id, label)| {
-            let shown = !hidden.contains(&tool);
-            Row::new(id, label)
-                .control(controls::switch(
-                    tool.tag(),
-                    shown,
-                    false,
-                    move |on, _, cx| {
-                        super::update_appearance(cx, |a| {
-                            a.hidden_titlebar_tools.retain(|item| *item != tool);
-                            if !on {
-                                a.hidden_titlebar_tools.push(tool);
-                            }
-                        })
-                    },
-                ))
-                .wrap(Wrap::Never)
-                .render(width, cx)
-        })
-        .collect();
-    div()
-        .relative()
-        .child(dialog.measure("titlebar-tools"))
-        .child(controls::group(
-            Some(t!("Title bar tools").into()),
-            rows,
-            cx,
-        ))
-        .into_any_element()
 }

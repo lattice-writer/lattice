@@ -20,6 +20,7 @@ What it does so far, and nothing more, one line per feature, each with its own p
 - [Getting a manuscript ready to send](docs/submission.md): the TODOs panel, references and rename, Export for arXiv…, Export figures for a journal… and the submission checklist.
 - [History](docs/history.md): keeps the project's history in its History tool panel, with versions, Compare… and the conflict resolver, and tracks the writer's changes for review (Track changes).
 - [HTML files](docs/html-preview.md): shows an HTML file in Preview, Edit and Split.
+- [Interface configuration](docs/interface.md): hides or shows any named place in the window and recolors its regions from one config file, each change listed and reversible in Settings.
 - [Languages](docs/languages.md): speaks English and Simplified Chinese from the Tauri app's own catalog.
 - [LuaLaTeX live preview](docs/live-preview.md): previews a LuaLaTeX project live with rtex.
 - [Markdown files](docs/markdown.md): opens a Markdown file in Edit, Split and Preview, with the visual editor as an island.

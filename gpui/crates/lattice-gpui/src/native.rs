@@ -799,6 +799,14 @@ fn primary_screen_height() -> f64 {
     }
 }
 
+/// Whether Shift is held now, which at launch starts the app with the
+/// default interface (`crate::interface`).
+pub fn shift_held() -> bool {
+    const SHIFT_KEY_MASK: usize = 1 << 17;
+    let flags: usize = unsafe { msg_send![class!(NSEvent), modifierFlags] };
+    flags & SHIFT_KEY_MASK != 0
+}
+
 /// The system's preferred languages, first choice first, as BCP 47 tags
 /// (`navigator.languages` in the Tauri app's web view).
 pub fn preferred_languages() -> Vec<String> {

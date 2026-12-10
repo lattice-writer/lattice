@@ -186,26 +186,36 @@ pub fn status_bar(
             .absolute()
             .size_full(),
         )
-        .child(
-            StatusItem::new("caret-position")
-                .parity("status/position")
-                .child(caret),
+        .when(
+            !crate::interface::is_hidden("status.position", cx),
+            |this| {
+                this.child(
+                    StatusItem::new("caret-position")
+                        .parity("status/position")
+                        .child(caret),
+                )
+            },
         )
-        .child(save)
+        .when(!crate::interface::is_hidden("status.save", cx), |this| {
+            this.child(save)
+        })
         .child(div().flex_1())
         .when(!folds.counters, |this| {
             this.children(counters(panel, folds.counter_labels, cx))
         })
-        .when_some(panel.words().filter(|_| !folds.words), |this, words| {
-            this.child(word_count(panel, words, !folds.word_scope, cx))
-        })
+        .when_some(
+            panel
+                .words()
+                .filter(|_| !folds.words && !crate::interface::is_hidden("status.words", cx)),
+            |this, words| this.child(word_count(panel, words, !folds.word_scope, cx)),
+        )
 }
 
 /// The two counters before the word count (`useCounters`): an icon, its
 /// noun and, when there is something open, the count in medium weight, the
 /// icon and the count in the accent. TODOs opens the TODOs tool panel,
 /// Annotations the Annotations panel.
-fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> [AnyElement; 2] {
+fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> Vec<AnyElement> {
     let palette = cx.palette();
     let focus = gpui::Focusable::focus_handle(panel, cx);
     let counts = crate::status_counters::counts(
@@ -249,26 +259,34 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> [AnyElement; 2
             })
             .into_any_element()
     };
+    let shown = |id: &str| !crate::interface::is_hidden(id, cx);
     [
-        item(
-            "status-comments",
-            Icon::MESSAGE_SQUARE_TEXT,
-            t!("Annotations"),
-            t!("Annotations").to_string(),
-            counts.annotations,
-            // The count is of local notes, which a linked project keeps in its
-            // Local notes tab.
-            Some(Box::new(crate::shell::ShowLocalAnnotations)),
-        ),
-        item(
-            "status-manuscript-todos",
-            Icon::LIST_TODO,
-            t!("TODOs"),
-            t!("Manuscript TODOs").to_string(),
-            counts.todos,
-            Some(Box::new(crate::shell::OpenTodos)),
-        ),
+        shown("status.annotations").then(|| {
+            item(
+                "status-comments",
+                Icon::MESSAGE_SQUARE_TEXT,
+                t!("Annotations"),
+                t!("Annotations").to_string(),
+                counts.annotations,
+                // The count is of local notes, which a linked project keeps in its
+                // Local notes tab.
+                Some(Box::new(crate::shell::ShowLocalAnnotations)),
+            )
+        }),
+        shown("status.todos").then(|| {
+            item(
+                "status-manuscript-todos",
+                Icon::LIST_TODO,
+                t!("TODOs"),
+                t!("Manuscript TODOs").to_string(),
+                counts.todos,
+                Some(Box::new(crate::shell::OpenTodos)),
+            )
+        }),
     ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// The selection while there is one, else the manuscript, else this file

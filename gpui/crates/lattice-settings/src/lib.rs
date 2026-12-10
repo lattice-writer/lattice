@@ -11,6 +11,7 @@
 mod accent;
 mod editor_type;
 pub mod import;
+pub mod interface;
 pub mod migrate;
 mod model;
 
