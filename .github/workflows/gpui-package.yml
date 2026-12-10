@@ -137,8 +137,14 @@ jobs:
 
       # The workspace build gpui.yml makes, without the offscreen-shots test
       # feature: the binary users run.
+      #
+      # One codegen unit makes the binary 38 MB smaller and a rebuild of
+      # lattice-gpui about 5 minutes slower, so only this build asks for it
+      # (gpui/Cargo.toml; scripts/gpui-bundle.mjs PACKAGING_PROFILE).
       - name: Build the GPUI app
         working-directory: gpui
+        env:
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
         run: cargo build --release --locked
 
       - name: Prepare pinned Synara source

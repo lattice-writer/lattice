@@ -132,6 +132,14 @@ export function archOf(name) {
  * updater key's, which the app checks it against.
  */
 export const TYPST_HELPER = "lattice-typst";
+
+/**
+ * The packaged binary is built with one codegen unit, 38 MB smaller than with
+ * 16 (docs/ab-benchmark.md, "Bundle size trials"). The checks build with 16
+ * (gpui/Cargo.toml), because one unit adds about 5 minutes to every rebuild of
+ * lattice-gpui there; gpui-package.yml sets the same variable for its build.
+ */
+export const PACKAGING_PROFILE = { CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1" };
 export function typstHelperFiles(version, arch = "aarch64") {
   const archive = `Lattice-typst_${version}_${archOf(arch).suffix}.tar.gz`;
   return { archive, signature: `${archive}.sig` };
@@ -259,7 +267,7 @@ async function main() {
   if (!binary) {
     // gpui-build.mjs builds for the host; another arch's binary comes from --binary.
     if (ARCHES[{ arm64: "aarch64", x64: "x86_64" }[process.arch]] !== arch) throw new Error(`--arch ${values.arch} on this ${process.arch} Mac needs --binary`);
-    run(process.execPath, [path.join(repo, "scripts", "gpui-build.mjs"), "--", "build", "--release", "--locked", "-p", "lattice-gpui"]);
+    run(process.execPath, [path.join(repo, "scripts", "gpui-build.mjs"), "--", "build", "--release", "--locked", "-p", "lattice-gpui"], { env: { ...process.env, ...PACKAGING_PROFILE } });
     binary = path.join(repo, "gpui", "target", "release", EXECUTABLE);
   }
   if (!existsSync(binary)) throw new Error(`no binary at ${binary}`);

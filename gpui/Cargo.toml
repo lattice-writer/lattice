@@ -216,9 +216,12 @@ notify-types = { git = "https://github.com/zed-industries/notify", rev = "d842f1
 debug = 0
 
 # Size of the app's main binary (docs/ab-benchmark.md, "Bundle size trials"):
-# `opt-level = "s"` with one codegen unit takes it from 221 MB to 183 MB (DMG
-# 202 to 184 MB), with typing, scrolling and open times in the `perf` scenario
-# no slower than the default build. Not taken: fat LTO (another 41 MB smaller,
+# `opt-level = "s"` takes it from 221 MB to 205 MB (DMG 202 to 190 MB) and a
+# single codegen unit on top to 183 MB (DMG 184 MB), with typing, scrolling
+# and open times in the `perf` scenario no slower than the default build. The
+# packaging builds ask for one unit (scripts/gpui-bundle.mjs PACKAGING_PROFILE,
+# gpui-package.yml) and these checks keep 16: one unit makes every rebuild of
+# lattice-gpui about 5 minutes slower. Not taken: fat LTO (another 41 MB smaller,
 # but its last rustc step needed 27 GiB, more than the 16 and 24 GiB Macs
 # build on, and its typing figures were worse though inside the rounds'
 # spread), `"z"` (14 MB smaller than `"s"`, about 2 ms slower per key at the
@@ -227,7 +230,6 @@ debug = 0
 [profile.release]
 debug = 0
 opt-level = "s"
-codegen-units = 1
 strip = "symbols"
 
 # The Typst helper is downloaded on first use rather than shipped in the app,
@@ -236,8 +238,9 @@ strip = "symbols"
 # compiler and PDF-export crates that `cargo tree -p lattice-typst` names and
 # `cargo tree -p lattice-gpui` does not, so the app's size is unchanged. The
 # crates the helper shares with the app (text shaping, hashing, compression)
-# stay at `"s"`; if the helper built from this profile (scripts/typst-helper-bench.mjs)
-# is still near 38 ms, it needs a profile of its own.
+# stay at `"s"`. Built from this profile the helper takes a median 21 ms
+# (scripts/typst-helper-bench.mjs), the same as a helper with every package at
+# the default level.
 [profile.release.package.lattice-typst]
 opt-level = 3
 [profile.release.package.typst]
