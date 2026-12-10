@@ -333,6 +333,17 @@ export function docsStages(files, mergeBase) {
   return { tier, stages };
 }
 
+/** What a change CI skips entirely still gets: the link check when Markdown changed. Returns how many stages failed. */
+export async function markdownOnly(files, plan, run = runStages) {
+  const stage = docLinksStage(files);
+  if (stage.skip) return 0;
+  if (plan) {
+    console.log(`  ${stage.name.padEnd(12)} ${stage.why}`);
+    return 0;
+  }
+  return run([stage]);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const options = { base: "origin/main", full: false, plan: false, headless: false, windowed: false };
@@ -385,8 +396,7 @@ async function main() {
   }
   if (!JOBS.some((job) => tier.jobs[job])) {
     console.log("ci:local: nothing CI checks changed; CI skips every job");
-    const docLinks = docLinksStage(files);
-    if (!docLinks.skip && (await runStages([docLinks]))) process.exitCode = 1;
+    if (await markdownOnly(files, options.plan)) process.exitCode = 1;
     return;
   }
   if (needs.e2e?.full) console.log(`  gpui e2e: the whole scenario (${needs.e2e.fullBecause.slice(0, 3).join(", ")})`);

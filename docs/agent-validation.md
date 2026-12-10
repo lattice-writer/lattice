@@ -226,7 +226,7 @@ that stand for them, chosen from the diff against the merge base
 
 | The branch changes | `ci:local` runs |
 | --- | --- |
-| documentation only | nothing |
+| documentation only | nothing, except the documentation link check (`scripts/check-doc-links.mjs`) whenever a Markdown file changed |
 | `src-tauri/` or web code only | the gate (lint, knip, tsc, i18n, notices, the related Vitest tests); rustfmt, clippy `-D warnings` and `cargo test` for the Tauri crates; the bundle budgets when the bundle's inputs changed, and the WebKit benchmark only when the benchmark itself changed (`touchesWebkitBench`: `scripts/perf-bench/`, `scripts/perf-bench.mjs`, `tools/perf-bench/`, `tools/mock-backend/` and the files the bench imports, not a dependency bump). No GPUI stage. |
 | `gpui/` only | GPUI fmt, release build and unit tests, clippy for the Windows target, and the e2e below. No WebKit benchmark. |
 | a release path (`RELEASE_PATHS`: release workflows, `src-tauri/tauri*.conf.json`, `Info.plist`, `Entitlements.plist`, the icons, either app's updater, `fetch-pdfium`, the bundle, packaging, signing and release scripts) | everything but the WebKit benchmark, as `--full` does, and a trailer that records it (`rust gpui e2e=full`) |
