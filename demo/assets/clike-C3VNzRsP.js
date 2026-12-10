@@ -1,0 +1,1 @@
+import{$i as e,Qi as t,Xi as n,Yi as r,Zi as i,ea as a,na as o,ta as s}from"./editor-d48ofjl0.js";i();export{r as csharp,n as dart,t as kotlin,e as objectiveC,a as objectiveCpp,s as scala,o as squirrel};

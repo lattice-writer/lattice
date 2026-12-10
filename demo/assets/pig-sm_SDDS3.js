@@ -1,0 +1,1 @@
+import{$n as e,er as t}from"./editor-d48ofjl0.js";e();export{t as pig};

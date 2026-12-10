@@ -1,0 +1,1 @@
+import{Dn as e,On as t}from"./editor-d48ofjl0.js";e();export{t as scheme};

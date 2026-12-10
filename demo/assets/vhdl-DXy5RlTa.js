@@ -1,0 +1,1 @@
+import{Mt as e,jt as t}from"./editor-d48ofjl0.js";t();export{e as vhdl};

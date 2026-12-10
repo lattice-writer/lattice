@@ -1,1 +1,0 @@
-import{$r as e,ei as t}from"./editor-CXyZQMsQ.js";t();export{e as gherkin};

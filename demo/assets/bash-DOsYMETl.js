@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{n as t,t as n}from"./shellscript-DVm8N4CT.js";function r(){return(r=e((()=>{n()})))()}r();export{t as default};

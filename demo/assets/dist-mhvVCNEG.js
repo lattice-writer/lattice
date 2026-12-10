@@ -1,0 +1,1 @@
+import{Bo as e,zo as t}from"./editor-d48ofjl0.js";t();export{e as javascript};

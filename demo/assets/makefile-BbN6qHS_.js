@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{Li as t,Ri as n}from"./shiki-stubs-BoIaHvBW.js";function r(){return(r=e((()=>{t()})))()}r();export{n as default};

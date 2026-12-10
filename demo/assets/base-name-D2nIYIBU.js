@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";function t(e){return e.slice(e.lastIndexOf(`/`)+1)}function n(){return(n=e((()=>{})))()}export{n,t};

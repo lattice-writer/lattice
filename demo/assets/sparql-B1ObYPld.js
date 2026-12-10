@@ -1,0 +1,1 @@
+import{_n as e,vn as t}from"./editor-d48ofjl0.js";e();export{t as sparql};

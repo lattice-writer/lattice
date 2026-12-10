@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{n as t,r as n}from"./utils-Dml56ff1.js";function r(e,n){return t(`ui-row`,`ui-row--${e}`,n)}function i(){return(i=e((()=>{n()})))()}export{r as n,i as t};

@@ -1,0 +1,1 @@
+import{Sn as e,xn as t}from"./editor-d48ofjl0.js";t();export{e as smalltalk};

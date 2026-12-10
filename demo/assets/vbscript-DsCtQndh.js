@@ -1,0 +1,1 @@
+import{Lt as e,Rt as t}from"./editor-d48ofjl0.js";e();export{t as vbScript};

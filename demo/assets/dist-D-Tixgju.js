@@ -1,0 +1,1 @@
+import{do as e,uo as t}from"./editor-d48ofjl0.js";t();export{e as json};

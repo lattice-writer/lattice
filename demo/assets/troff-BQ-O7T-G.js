@@ -1,0 +1,1 @@
+import{Jt as e,qt as t}from"./editor-d48ofjl0.js";t();export{e as troff};

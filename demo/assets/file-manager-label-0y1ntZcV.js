@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{t}from"./host-platform-qnP54YBu.js";function n(){return r[t()]}var r;function i(){return(i=e((()=>{r={mac:{id:`t3gf2s`},windows:{id:`Kd-d6a`},linux:{id:`H6nKok`}}})))()}export{n,i as t};

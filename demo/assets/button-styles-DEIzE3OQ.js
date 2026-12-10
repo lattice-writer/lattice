@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{n as t,r as n}from"./utils-Dml56ff1.js";function r({variant:e=`secondary`,size:n=`default`,className:r}={}){return t(`ui-button`,`ui-button--${e}`,`ui-button--${n}`,r)}function i(){return(i=e((()=>{n()})))()}export{i as n,r as t};

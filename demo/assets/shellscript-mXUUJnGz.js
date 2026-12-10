@@ -1,0 +1,1 @@
+import{n as e,t}from"./shellscript-CRrpgT5J.js";t();export{e as default};

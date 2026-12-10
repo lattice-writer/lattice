@@ -1,0 +1,1 @@
+import{gi as e,hi as t}from"./shiki-stubs-BoIaHvBW.js";e();export{t as default};

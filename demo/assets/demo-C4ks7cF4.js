@@ -1,0 +1,1 @@
+import{t as e}from"./app-ny_wlZ3g.js";await e();
