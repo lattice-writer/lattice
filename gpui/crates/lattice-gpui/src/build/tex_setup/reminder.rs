@@ -48,7 +48,7 @@ pub const SNOOZE: Duration = Duration::from_secs(3 * 24 * 60 * 60);
 /// After launch, so the check never competes with opening a project
 /// (`BACKGROUND_CHECK_DELAY_MS`).
 const CHECK_DELAY: Duration = Duration::from_secs(60);
-const REMINDER_KEY: &str = "tex-package-update-reminder";
+pub(crate) const REMINDER_KEY: &str = "tex-package-update-reminder";
 const UPDATE_KEY: &str = "tex-package-update-run";
 
 /// When the reminder last showed, and until when Later holds it

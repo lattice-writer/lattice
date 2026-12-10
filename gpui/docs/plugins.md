@@ -33,10 +33,23 @@ The pane follows `src/plugins/plugin-settings.tsx`: an introduction, then the In
 Turning a plugin on asks `Turn on <name>?` with "It will be able to:" and its permissions as a list; so does Review… for a plugin that asks for more since it was turned on.
 Off macOS plugins are listed but cannot be turned on.
 
+Installed and Browse share one search field (`settings/plugins_pane/browse.rs`, after `src/plugins/plugin-browse.tsx`).
+Browse fetches the plugin market's signed list the first time it shows, then on Refresh, and shows the last verified list when offline; a row opens a details sheet over Settings (`plugin-details.tsx`) with Install and turn on, Install only, or the update, which lists only what the update asks for beyond the current grant.
+Each card says where its plugin came from, an offered update and the kill switch's reason; Update all applies the updates that ask for nothing new.
+An error the host returns (an install, an update, a turn on) shows in the interface language through the host error catalog (`host_errors.rs`, generated from `src/platform/host-errors-plugins.ts` by `scripts/gpui-host-errors.mjs`).
+
 Plugins run on the Node the app bundles (`synara-runtime/bin/node`); a development build without it uses `LATTICE_PLUGIN_NODE`, else `node` on `PATH`, else Homebrew's.
+
+## Logs
+
+A plugin's `log` notification becomes one line of JSON in the app's log file, `logs/lattice.log` in the state folder (`app_log::write_plugin_line`): the time, the plugin's level, the target `lattice::plugins` that the Tauri app's log tags the same line with, the plugin's id and its message, redacted like every entry.
+It is not an entry in Settings › Logs.
+A plugin's stderr is logged at the `debug` level only (`LATTICE_GPUI_LOG=debug`, to the Terminal), and shown under the error when the plugin stops without an answer.
 
 ## In the e2e scenario
 
 The `plugins` module (`scenario/e2e/plugins.rs`), with a fixture plugin written into the scratch home and secrets held in memory, never the Keychain: installed from its folder and listed off; turning it on asks with its permissions; its commands in the palette, last under Plugins, and found by a query; a command that asks for text, its progress and its items; an item's Copy button closing the palette; diagnostics grouped by file and ↩ opening one at its line; a message's Markdown; the plugin's own error inline; and Add to bibliography asking in the palette with the entry and writing it only once accepted.
 `LATTICE_E2E_SHOTS` saves each state as a screenshot.
-On macOS the `plugin_shots` module (`scenario/e2e/plugin_shots.rs`) installs plugins like the Tauri bench's (`tools/perf-bench/bench-plugins.ts`) and saves each state at 1280×820 in light and dark as `<state>-<theme>-en-1280.png`, named like the Tauri renders so the two sets pair up.
+On macOS the `plugin_shots` module (`scenario/e2e/plugin_shots.rs`) installs plugins like the Tauri bench's (`tools/perf-bench/bench-plugins.ts`) and one with the Lattice-web-ui plugin's manifest and answers, and saves each state as `<state>-<theme>-<lang>-<width>.png`, 820 tall: in light and dark, English and Chinese at 1280 wide, and light English and dark Chinese at 720.
+The English 1280 shots are named like the Tauri renders, so the two sets pair up.
+Beyond the bench's states it takes the Lattice-web-ui commands (Open before an address is set, the address step, an address with a path, a saved one), a plugin that exits without an answer, an install that fails, and Browse with a listed plugin's details, which reads the live plugin market.

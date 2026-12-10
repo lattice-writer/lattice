@@ -193,17 +193,17 @@ Now **Hello: Say hello** names the file you're editing, and **Hello: Count words
 
 ## 7. Read its logs
 
-- **`host.log(level, message)`** writes to Lattice's log, `~/Library/Logs/app.leo1oel.researchwriter/lattice.log`, as a line tagged `lattice::plugins` with your plugin's id. Follow it while you work:
+- **`host.log(level, message)`** writes to Lattice's log file, `~/Library/Application Support/app.leo1oel.lattice/logs/lattice.log`, as one line of JSON with the time, the level, the tag `lattice::plugins`, your plugin's id and the message (a token or password in it is redacted). Follow it while you work:
 
   ```sh
-  tail -f ~/Library/Logs/app.leo1oel.researchwriter/lattice.log | grep --line-buffered lattice::plugins
+  tail -f ~/Library/Application\ Support/app.leo1oel.lattice/logs/lattice.log | grep --line-buffered lattice::plugins
   ```
 
-  Running **Hello: Say hello** adds a line ending in `io.github.yourname.hello: greeting Ada`. **Settings › Logs › Open log folder** opens the folder.
-- **`console.log` and stderr.** The SDK sends `console.log` to stderr, because stdout carries the protocol. When the plugin stops without answering, Lattice shows the end of its stderr in the palette. Otherwise stderr goes to the log only at the `debug` level, so start Lattice from Terminal to see it:
+  Running **Hello: Say hello** adds a line with `"plugin":"io.github.yourname.hello"` and `"message":"greeting Ada"`. **Settings › Logs › Open log folder** opens the folder.
+- **`console.log` and stderr.** The SDK sends `console.log` to stderr, because stdout carries the protocol. When the plugin stops without answering, Lattice shows the end of its stderr in the palette. Otherwise Lattice prints stderr only at the `debug` level, to the Terminal it was started from:
 
   ```sh
-  LATTICE_LOG=debug /Applications/Lattice.app/Contents/MacOS/research-writer
+  LATTICE_GPUI_LOG=debug /Applications/Lattice.app/Contents/MacOS/lattice-gpui 2>&1 | grep --line-buffered lattice::plugins
   ```
 
 - **Never print to stdout yourself.** A line on stdout that isn't JSON-RPC ends the run, and the palette says “The plugin sent something Lattice couldn’t read”.

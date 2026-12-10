@@ -15,8 +15,12 @@ export const PLUGINS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["plugins.rs", "This plugin does not declare that secret.", () => t`This plugin does not declare that secret.`],
   ["plugins/broker.rs", "Cannot read the plugin's secret: {e}", ([error]) => t`Cannot read the plugin's secret: ${error}`],
   ["plugins/broker.rs", "Cannot remove the secret: {e}", ([error]) => t`Cannot remove the secret: ${error}`],
+  ["plugins/broker.rs", "Cannot save the secret: {e}", ([error]) => t`Cannot save the secret: ${error}`],
 
   // A manifest that cannot load (plugins/manifest.rs): an install's error, or a card's
+  ["plugins/manifest.rs", "Cannot read {FILE_NAME}: {e}", ([file, error]) => t`Cannot read ${file}: ${error}`],
+  ["plugins/manifest.rs", "The plugin has no file `{relative}`.", ([file]) => t`The plugin has no file \`${file}\`.`],
+  ["plugins/manifest.rs", "This plugin has no executable for {}.", ([target]) => t`This plugin has no executable for ${target}.`],
   ["plugins/manifest.rs", "This plugin's manifest format ({}) needs a newer Lattice.", ([format]) => t`This plugin's manifest format (${format}) needs a newer Lattice.`],
   ["plugins/manifest.rs", "This plugin needs plugin API level {}; this Lattice has {API_LEVEL}.", ([needed, level]) => t`This plugin needs plugin API level ${needed}; this Lattice has ${level}.`],
   ["plugins/manifest.rs", "The plugin id must be reverse-domain, like dev.example.my-plugin.", () => t`The plugin id must be reverse-domain, like dev.example.my-plugin.`],
@@ -27,6 +31,11 @@ export const PLUGINS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["plugins/manifest.rs", "Unknown `project-read` value `{other}`.", ([value]) => t`Unknown \`project-read\` value \`${value}\`.`],
 
   // Installing (plugins/store.rs)
+  ["plugins/store.rs", "Cannot open the plugin folder: {e}", ([error]) => t`Cannot open the plugin folder: ${error}`],
+  ["plugins/store.rs", "This plugin is not installed.", () => t`This plugin is not installed.`],
+  ["plugins/store.rs", "The download failed: {e}", ([error]) => t`The download failed: ${error}`],
+  ["plugins/store.rs", "Not a zip archive: {e}", ([error]) => t`Not a zip archive: ${error}`],
+  ["plugins/store.rs", "Unsafe path in the archive: {name}", ([name]) => t`Unsafe path in the archive: ${name}`],
   ["plugins/store.rs", "Cannot read the plugin registry: {e}", ([error]) => t`Cannot read the plugin registry: ${error}`],
   ["plugins/store.rs", "A plugin with the id {} is already installed. Remove it first.", ([id]) => t`A plugin with the id ${id} is already installed. Remove it first.`],
   ["plugins/store.rs", "The SHA-256 must be 64 hexadecimal characters.", () => t`The SHA-256 must be 64 hexadecimal characters.`],
@@ -55,4 +64,6 @@ export const PLUGINS_HOST_ERRORS: readonly HostErrorEntry[] = [
   // A run's detail (plugins/results.rs, plugins/sandbox.rs), inside the palette's error line
   ["plugins/results.rs", "The plugin's result has no kind.", () => t`The plugin's result has no kind.`],
   ["plugins/sandbox.rs", "Unsupported path {}", ([path]) => t`Unsupported path ${path}`],
+  ["plugins/sandbox.rs", "Cannot create the plugin's data folder: {e}", ([error]) => t`Cannot create the plugin's data folder: ${error}`],
+  ["plugins/sandbox.rs", "Cannot resolve {}: {e}", ([path, error]) => t`Cannot resolve ${path}: ${error}`],
 ];

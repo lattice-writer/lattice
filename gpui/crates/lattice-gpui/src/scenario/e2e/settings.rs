@@ -304,22 +304,24 @@ impl Run {
 
     /// Title bar tools: turning Git off takes its button out of the title
     /// bar, so the tools begin one button further right; turning it on puts
-    /// it back.
+    /// it back. Open in browser, which this app cannot do, draws no button
+    /// even when the settings show it, as ones carried over from the Tauri
+    /// app may.
     async fn titlebar_tools(&self, cx: &mut AsyncApp, steps: &mut Steps) {
         fn start(shell: &gpui::Entity<crate::shell::Shell>, cx: &gpui::App) -> Option<f32> {
             shell.read(cx).titlebar_drag().tools_start()
         }
-        fn set_git(shown: bool, cx: &mut AsyncApp) {
+        fn set_shown(tool: TitlebarTool, shown: bool, cx: &mut AsyncApp) {
             cx.update(|cx| {
                 settings::update_appearance(cx, |a| {
-                    a.hidden_titlebar_tools
-                        .retain(|tool| *tool != TitlebarTool::Git);
+                    a.hidden_titlebar_tools.retain(|item| *item != tool);
                     if !shown {
-                        a.hidden_titlebar_tools.push(TitlebarTool::Git);
+                        a.hidden_titlebar_tools.push(tool);
                     }
                 })
             })
         }
+        let set_git = |shown, cx: &mut AsyncApp| set_shown(TitlebarTool::Git, shown, cx);
         let kept = cx.update(|cx| settings::get(cx).appearance.hidden_titlebar_tools.clone());
         set_git(true, cx);
         self.wait_for(cx, Duration::from_secs(2), |shell, cx| {
@@ -345,11 +347,29 @@ impl Run {
                     .is_some_and(|(now, was)| (now - was).abs() < 0.5)
             })
             .await;
-        cx.update(|cx| settings::update_appearance(cx, |a| a.hidden_titlebar_tools = kept));
         steps.check(
             "Settings: Title bar tools hide and show the Git button",
             hidden && back,
             json!({ "tools_start": shown, "without_git": without, "hidden": hidden, "back": back }),
+        );
+
+        set_shown(TitlebarTool::Browser, false, cx);
+        self.pause(cx, Duration::from_millis(200)).await;
+        let without_browser = cx.update(|cx| start(&self.shell, cx));
+        set_shown(TitlebarTool::Browser, true, cx);
+        let moved = self
+            .wait_for(cx, Duration::from_secs(1), |shell, cx| {
+                start(shell, cx)
+                    .zip(without_browser)
+                    .is_some_and(|(now, was)| (now - was).abs() >= 0.5)
+            })
+            .await;
+        let with_browser = cx.update(|cx| start(&self.shell, cx));
+        cx.update(|cx| settings::update_appearance(cx, |a| a.hidden_titlebar_tools = kept));
+        steps.check(
+            "Settings: Open in browser shown in the settings draws no title bar button",
+            without_browser.is_some() && !moved,
+            json!({ "tools_start_hidden": without_browser, "tools_start_shown": with_browser }),
         );
     }
 

@@ -64,6 +64,7 @@ function reply(id, result) { send({ id, result }); }
 function run(id, { command, input, context }) {
   switch (command) {
     case 'find':
+      send({ method: 'log', params: { level: 'info', message: 'searching the library for ' + input } });
       send({ method: 'progress', params: { message: 'Searching the library…' } });
       return setTimeout(() => reply(id, { kind: 'items', summary: '2 references for “' + input + '”', items: [
         { id: 'knuth', title: 'Literate Programming', subtitle: 'Knuth · 1984', detail: 'Active file: ' + (context.project.activeFile || 'none'),

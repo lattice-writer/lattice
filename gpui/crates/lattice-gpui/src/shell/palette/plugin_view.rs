@@ -40,7 +40,10 @@ impl CommandPaletteView {
     /// the danger ink beside the caption in the primary ink.
     fn inline_error(text: String, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.palette().clone();
+        // Full width so a long message wraps: the error view's column puts
+        // its children at the start, which would size this to its text.
         div()
+            .w_full()
             .flex()
             .items_start()
             .gap(px(6.))

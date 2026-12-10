@@ -55,10 +55,13 @@ default browser: `browser_host` serves the frontend on the fixed loopback
 port and bridges the tab to a hidden host WKWebView, and the workspace opens
 in a native window again when the tab returns it or closes. `lib.rs::setup`
 starts the listener; `browser_host.rs` opens with the rest of the design.
+A launch with `--browser-host` opens no desktop window and stays running for the browser entry alone.
 On a Linux machine with no desktop session, `--browser-host --headless`
 runs the same host under a virtual display such as Xvfb: its one tab opens
 every project in itself and links in its own browser, and nothing calls the
 system opener.
+`--browser-public-origin <origin>` (`browser_host/public_origin.rs`, repeatable) lets a reverse proxy serve that entry at another exact origin, and the proxy's sign-in is then the only gate in front of it.
+[Lattice-web-ui](https://github.com/lattice-writer/lattice-web-ui) runs the Linux AppImage this way behind its own gateway, so phones and other computers open a Linux machine's Lattice in a browser; its plugin adds palette commands that save and open that workspace's address.
 Only this section describes the window engine: point here rather than
 restating it.
 

@@ -488,4 +488,38 @@ impl PluginsPane {
     pub fn install_error(&self) -> Option<String> {
         self.errors.get(&Target::Install).cloned()
     }
+
+    /// Show Browse, fetching the plugin list the first time, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn show_browse(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_view(View::Browse, window, cx);
+    }
+
+    /// Show Installed, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn show_installed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_view(View::Installed, window, cx);
+    }
+
+    /// Browse's fetch has ended, with a list or without one, for a scenario.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn listing_settled(&self) -> bool {
+        !self.refreshing && (self.listing.is_some() || self.list_failure.is_some())
+    }
+
+    /// Open the details sheet of the first plugin Browse lists, for a
+    /// scenario; `false` when it lists none.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub fn open_first_details(&mut self, cx: &mut Context<Self>) -> bool {
+        let first = self
+            .listing
+            .as_ref()
+            .and_then(|listing| listing.plugins.first())
+            .map(|plugin| plugin.id.clone());
+        let Some(id) = first else {
+            return false;
+        };
+        self.open_details(id, cx);
+        true
+    }
 }
