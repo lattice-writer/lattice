@@ -46,6 +46,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { judge, knownFailures, rerun, rerunModules, settle } from "./gpui-e2e-verdict.mjs";
 import { CHUNKS, baselineDir } from "./gpui-main-baseline.mjs";
+import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 import { isMain } from "./lib/util.mjs";
 import { fakeTypstRelease } from "./typst-helper-fake-release.mjs";
 
@@ -327,6 +328,7 @@ function rerunModulesInScratch(modules, out) {
 if (isMain(import.meta.url)) {
   const [command, ...rest] = process.argv.slice(2);
   try {
+    if (command === "run" || command === "rerun") refuseWhenNoWindows("gpui-nightly");
     if (command === "run") runNightly();
     else if (command === "rerun") rerunModulesInScratch(rest[0], rest[1]);
     else if (command === "report") report({ dryRun: rest.includes("--dry-run") });

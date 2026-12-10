@@ -38,6 +38,9 @@
 # fails the run, since it would take the key window from the run in one.
 set -euo pipefail
 
+# A computer someone sits at (scripts/lib/no-windows.mjs) takes no window.
+node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/no-windows.mjs" guard gpui/script/e2e
+
 only=()
 if [ "${1:-}" = "--only" ]; then
   only=(--only "${2:?--only needs a module list}")

@@ -62,6 +62,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { readModules } from "./gpui-e2e-modules.mjs";
+import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
@@ -259,6 +260,7 @@ function isAncestor(older, newer) {
 }
 
 async function main() {
+  refuseWhenNoWindows("gpui-main-baseline");
   const options = parseArgs(process.argv.slice(2));
   const dirty = git("status", "--porcelain", "--untracked-files=normal");
   if (dirty) throw new Error(`${repo} has uncommitted or untracked files; run this in a clean checkout of main`);

@@ -22,6 +22,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { webkit } from "playwright-core";
+import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 const deck = "understanding-attention";
@@ -574,6 +575,7 @@ async function shoot(page, name) {
 }
 
 async function main() {
+  refuseWhenNoWindows("present-bar-e2e");
   await mkdir(shotsDir, { recursive: true });
   const scratch = await mkdtemp(path.join(tmpdir(), "lattice-present-bar-e2e-"));
   const workspace = path.join(scratch, "workspace");

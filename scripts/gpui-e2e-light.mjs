@@ -36,6 +36,7 @@ import { fileURLToPath } from "node:url";
 import { changedFiles, modulesFor } from "./gpui-e2e-modules.mjs";
 import { baselineDir, parseE2e } from "./gpui-main-baseline.mjs";
 import { outputPaths } from "./lib/build-root.mjs";
+import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -122,6 +123,7 @@ function runE2e(only, out) {
 }
 
 function main() {
+  refuseWhenNoWindows("gpui-e2e-light");
   const argv = process.argv.slice(2);
   const options = { base: "origin/main", only: null, build: true, out: path.join(outputPaths(repo).tmp, "gpui-e2e-light", "verdict.json") };
   for (let index = 0; index < argv.length; index += 1) {

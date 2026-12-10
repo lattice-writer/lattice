@@ -56,6 +56,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL, URLSearchParams } from "node:url";
 import { chromium, webkit } from "playwright-core";
+import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 import { launchChrome } from "./perf-bench/cdp.mjs";
 import { APP_READY } from "./perf-bench/selectors.mjs";
 import { exitOnSignals, onShutdown, once } from "./perf-bench/shutdown.mjs";
@@ -259,6 +260,7 @@ async function shoot(cell, { browser, base, options, setStep }) {
 }
 
 async function main() {
+  refuseWhenNoWindows("shoot");
   const options = parseArgs(process.argv.slice(2));
   const scenes = await loadScenes(options);
   const cells = grid(options, scenes);
