@@ -186,11 +186,15 @@ impl Run {
         let zed = cx.update(|cx| panel.read(cx).editor().clone());
         let down = zed.clone();
         self.with_window(cx, move |_, window, cx| {
-            down.update(cx, |zed, cx| zed.set_scroll_position(point(0., 3.), window, cx));
+            down.update(cx, |zed, cx| {
+                zed.set_scroll_position(point(0., 3.), window, cx)
+            });
         })?;
         let scrolled = self.typst_link_is(cx, &lattice, None).await;
         self.with_window(cx, move |_, window, cx| {
-            zed.update(cx, |zed, cx| zed.set_scroll_position(point(0., 0.), window, cx));
+            zed.update(cx, |zed, cx| {
+                zed.set_scroll_position(point(0., 0.), window, cx)
+            });
         })?;
         self.typst_hold_command(cx, false)?;
         steps.check(
