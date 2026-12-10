@@ -65,7 +65,11 @@ impl Kind {
         Ok(path)
     }
 
-    fn document(self, panel: &Entity<EditorPanel>, cx: &gpui::App) -> Option<Entity<StructuredDocument>> {
+    fn document(
+        self,
+        panel: &Entity<EditorPanel>,
+        cx: &gpui::App,
+    ) -> Option<Entity<StructuredDocument>> {
         let panel = panel.read(cx);
         match self {
             Kind::Markdown => panel.markdown_document(),
@@ -97,7 +101,9 @@ impl Run {
             let at_once = self.timed_open(cx, kind, root, index).await?;
             index += 1;
             let all = paused.iter().chain([&at_once]);
-            let ok = all.clone().all(|open| open.drawn_ms.is_some() && open.shows_document);
+            let ok = all
+                .clone()
+                .all(|open| open.drawn_ms.is_some() && open.shows_document);
             let row = |open: &Opened| {
                 json!({
                     "open_to_ready_ms": open.ready_ms,
@@ -140,7 +146,8 @@ impl Run {
         cx.update(|cx| choose_latex_view(LatexView::Source, cx));
         for index in 0..index {
             for extension in ["md", "tex"] {
-                std::fs::remove_file(root.join(format!("e2e-open-timing-{index}.{extension}"))).ok();
+                std::fs::remove_file(root.join(format!("e2e-open-timing-{index}.{extension}")))
+                    .ok();
             }
         }
         Ok(())
@@ -162,7 +169,9 @@ impl Run {
         while started.elapsed() < Duration::from_secs(20) && drawn_ms.is_none() {
             let (ready, drawn) = cx.update(|cx| {
                 let document = kind.document(&panel, cx);
-                let island = document.as_ref().and_then(|document| document.read(cx).island().cloned());
+                let island = document
+                    .as_ref()
+                    .and_then(|document| document.read(cx).island().cloned());
                 (
                     island.is_some_and(|island| island.read(cx).is_ready()),
                     document.is_some_and(|document| document.read(cx).is_drawn()),
@@ -176,7 +185,9 @@ impl Run {
                 drawn_ms = Some(elapsed);
             }
             self.pump_frame(cx);
-            cx.background_executor().timer(Duration::from_millis(5)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(5))
+                .await;
         }
         let island = cx.update(|cx| {
             kind.document(&panel, cx)
@@ -185,7 +196,8 @@ impl Run {
         let mut shows_document = false;
         let mut prewarmed = false;
         if let Some(island) = island.filter(|_| drawn_ms.is_some()) {
-            shows_document = self.island_page(cx, &island, SHOWS_DOCUMENT).await == Value::Bool(true);
+            shows_document =
+                self.island_page(cx, &island, SHOWS_DOCUMENT).await == Value::Bool(true);
             prewarmed = cx.update(|cx| island.read(cx).stats().prewarmed > 0);
         }
         self.close_panel(cx, &panel).await?;
