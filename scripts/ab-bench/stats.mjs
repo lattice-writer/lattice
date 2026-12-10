@@ -50,7 +50,7 @@ export const IDLE_CPU_FLOOR = (2 * 0.01 * 100) / 60 + 1e-9;
  * Fraction of pixels that differ by more than `threshold` between two equally
  * sized grey frames.
  */
-export function changedFraction(previous, current, threshold = 12) {
+function changedFraction(previous, current, threshold = 12) {
   if (previous.length !== current.length) throw new Error("frames differ in size");
   let changed = 0;
   for (let i = 0; i < previous.length; i += 1) if (Math.abs(previous[i] - current[i]) > threshold) changed += 1;
