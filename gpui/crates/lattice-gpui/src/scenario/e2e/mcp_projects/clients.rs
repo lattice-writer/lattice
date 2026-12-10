@@ -23,7 +23,7 @@ pub(in crate::scenario::e2e) struct Conn {
 pub(in crate::scenario::e2e) type Client = Arc<Mutex<Conn>>;
 
 impl Conn {
-    pub(super) fn open(socket: &Path, token: &str, name: &str) -> Result<Self> {
+    pub(in crate::scenario::e2e) fn open(socket: &Path, token: &str, name: &str) -> Result<Self> {
         let stream = UnixStream::connect(socket).context("connecting to the host's socket")?;
         let read = BufReader::new(stream.try_clone()?);
         let mut conn = Self {
@@ -67,7 +67,7 @@ impl Conn {
 
     /// A tool call's answer: whether it was refused, and its text as JSON
     /// when it is.
-    pub(super) fn tool(&mut self, tool: &str, arguments: &Value) -> Result<(bool, Value)> {
+    pub(in crate::scenario::e2e) fn tool(&mut self, tool: &str, arguments: &Value) -> Result<(bool, Value)> {
         let reply = self.request(
             "tools/call",
             json!({ "name": tool, "arguments": arguments }),
