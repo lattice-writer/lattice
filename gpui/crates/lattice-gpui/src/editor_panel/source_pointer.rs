@@ -5,7 +5,8 @@
 //! a name a `#let` defines; anywhere else it adds a cursor, as CodeMirror's
 //! ⌘-click does (Zed's `multi_cursor_modifier` is ⌘ here), and asks TexLab
 //! where it is installed. In a Typst file, holding ⌘ underlines what a click
-//! there would open. A right-click opens the editing menu.
+//! there would open (`definition_link.rs`). A right-click opens the editing
+//! menu.
 //!
 //! Right-click in the Tauri app is WebKit's own menu over the text: Cut,
 //! Copy and Paste, which the GPUI app draws as its own menu with Select All,
@@ -21,22 +22,15 @@ use editor::{
     actions::{Copy, Cut, Paste, SelectAll},
 };
 use gpui::{
-    Context, Div, Focusable as _, HoverListenerMode, Hsla, InteractiveElement as _, Modifiers,
+    Context, Div, Focusable as _, HoverListenerMode, InteractiveElement as _, Modifiers,
     ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
     Stateful, StatefulInteractiveElement as _, Window,
 };
-use lattice_editor::{
-    decorations::{Mark, MarkStyle, Underline},
-    spelling::Misspelling,
-};
+use lattice_editor::spelling::Misspelling;
 use lattice_i18n::tc;
-use lattice_ui::ActiveLattice as _;
 use lattice_ui::components::{ContextMenu, Menu, MenuAction};
 
 use super::{EditorPanel, definition::Definition};
-
-/// The decoration layer the ⌘-hold underline writes.
-const LINK_LAYER: &str = "definition-link";
 
 impl EditorPanel {
     /// The source's ⌘-click and right-click, on its element.
@@ -83,7 +77,7 @@ impl EditorPanel {
                 }),
             )
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
-                this.pointer = Some(event.position);
+                this.link.pointer = Some(event.position);
                 this.underline_definition(event.modifiers, window, cx);
             }))
             .on_modifiers_changed(
@@ -97,7 +91,7 @@ impl EditorPanel {
             .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
             .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
                 if !hovered {
-                    this.pointer = None;
+                    this.link.pointer = None;
                     this.underline_definition(Modifiers::default(), window, cx);
                 }
             }))
@@ -145,53 +139,6 @@ impl EditorPanel {
                     ))
                 },
             ))
-    }
-
-    /// Underline the path or name under the pointer while ⌘ is held, so the
-    /// ⌘-click's target shows before it is taken.
-    fn underline_definition(
-        &mut self,
-        modifiers: Modifiers,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let span = match (modifiers.secondary(cx), self.pointer) {
-            (true, Some(position)) if lattice_core::project::is_typst_path(self.relative()) => {
-                let offset = self
-                    .lattice
-                    .update(cx, |lattice, cx| lattice.character_at(position, window, cx));
-                let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
-                let mut paths = Vec::new();
-                super::definition::project_paths(self.project.read(cx).files(), &mut paths);
-                let relative = self.relative().to_string();
-                offset.and_then(|offset| {
-                    lattice_editor::typst::clickable_span_at(&text, offset, &relative, &paths)
-                })
-            }
-            _ => None,
-        };
-        if span == self.link_span {
-            return;
-        }
-        self.link_span = span.clone();
-        let color: Hsla = cx.palette().accent;
-        let marks = span
-            .map(|range| {
-                vec![Mark {
-                    range,
-                    style: MarkStyle {
-                        underline: Some(Underline {
-                            color,
-                            wavy: false,
-                            thickness: gpui::px(1.),
-                        }),
-                        ..MarkStyle::default()
-                    },
-                }]
-            })
-            .unwrap_or_default();
-        self.lattice
-            .update(cx, |lattice, cx| lattice.set_marks(LINK_LAYER, marks, cx));
     }
 
     /// Whether `at` is over a margin review card, pip or popover, drawn over

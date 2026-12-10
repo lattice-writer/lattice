@@ -55,6 +55,7 @@ mod citations;
 mod colour_swatches;
 mod conflict_choices;
 pub(crate) mod definition;
+mod definition_link;
 mod disk_sync;
 pub mod drops;
 mod editor_events;
@@ -167,12 +168,10 @@ pub struct EditorPanel {
     find_bar: Entity<find_bar::FindBar>,
     /// What a drag over the editor last saw (`drops.rs`).
     drop_hover: drops::SharedDropHover,
-    /// Where the pointer last stood over the source, for the ⌘-hold
-    /// underline (`source_pointer.rs`).
-    pointer: Option<gpui::Point<gpui::Pixels>>,
-    /// The bytes the underline marks now, so a move that changes nothing
-    /// writes no decoration.
-    link_span: Option<std::ops::Range<usize>>,
+    /// The ⌘-hold underline in a Typst source (`definition_link.rs`).
+    link: definition_link::DefinitionLink,
+    /// The swatches' refresh, once typing pauses (`colour_swatches.rs`).
+    _swatches: Option<Task<()>>,
     build: Entity<BuildPanel>,
     /// The strip's build chip (`editor_status::BuildChip`).
     build_chip: Entity<editor_status::BuildChip>,
@@ -355,7 +354,7 @@ impl EditorPanel {
                     this.citations_edited(cx);
                     this.review_edited(cx);
                     this.highlights_edited(cx);
-                    this.refresh_colour_swatches(cx);
+                    this.colour_swatches_edited(cx);
                     this.paint_conflicts(cx);
                 }
                 BufferEvent::DirtyChanged | BufferEvent::Saved => {
@@ -395,6 +394,12 @@ impl EditorPanel {
             ),
             cx.subscribe(&editor, |this, editor, event: &EditorEvent, cx| {
                 this.on_editor_event(editor, event, cx)
+            }),
+            // ⌘ coming up in another window is never heard here.
+            cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() {
+                    this.clear_definition_link(cx);
+                }
             }),
             cx.subscribe(&find_bar, |_, _, event, cx| match event {
                 find_bar::FindBarEvent::Closed => cx.notify(),
@@ -462,8 +467,8 @@ impl EditorPanel {
             builds_seen,
             find_bar,
             drop_hover: Default::default(),
-            pointer: None,
-            link_span: None,
+            link: Default::default(),
+            _swatches: None,
             build_chip: cx.new(|cx| editor_status::BuildChip::new(build.clone(), cx)),
             build,
             cursor: (1, 1),
