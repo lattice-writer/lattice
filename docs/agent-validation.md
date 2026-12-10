@@ -177,6 +177,7 @@ Before pushing, run the same tier on your Mac:
 ```bash
 pnpm ci:local          # --plan to see the stages, --base REF, --full
 pnpm ci:local --headless   # on a Mac someone is using: no stage opens a window
+pnpm ci:local --windowed   # after --headless passed: only the stages that open windows
 ```
 
 A Mac someone sits at (the captain's MacBook) carries a no-windows switch, set once per machine:
@@ -348,10 +349,35 @@ tests; about 10 minutes) and prints the gate's stages again with
 `regate=<gate sha>`. Otherwise it says why not and runs the stages the diff
 picks. `--full` never takes the quick pass.
 
-The GPUI e2e, its main baseline and the WebKit benchmark open windows. On a Mac
-someone is using, run `pnpm ci:local --headless`, which skips them and prints
-no trailer, and run `pnpm ci:local` whole on a Mac that may open windows before
-pushing.
+The GPUI e2e, its main baseline and the WebKit benchmark open windows. The
+whole `pnpm ci:local` runs them after the build and the unit tests, holding its
+reservation in the load line for the entire time, including the wait for the
+in-app lock. As an agent, run it as two commands instead:
+
+```bash
+pnpm ci:local --headless   # the gate, builds and unit tests; no window; no trailer
+pnpm ci:local --windowed   # only the stages that open windows; prints the trailer
+```
+
+When every `--headless` stage passes on a committed tree, it records that tree
+(`scripts/lib/ci-local-headless.mjs`: one file per tree in the machine's GPUI
+build directory, with the digest of the `gpui/target/release/lattice-gpui` it
+copied back). `--windowed` compiles nothing: it runs the e2e on that binary and
+refuses, with the reason, when the tree has no headless record, the commit has
+uncommitted changes, the binary is missing or was replaced by another build, or
+the two commands were given different options (`--full`, `--base`). Run both in
+the same checkout, on the same commit. After both pass, `--windowed` prints the
+same `CI-local:` trailer a single `pnpm ci:local` prints. Any edit makes a new
+tree, so run `--headless` again.
+
+Declare the two commands to the load line separately (`infinitary-load-axi run`).
+`--headless` is the heavy one: the build and unit tests, as before. `--windowed`
+is light: about 2 cores and 3,000 MiB. The exception is a missing main baseline,
+which builds main's binary first; read the plan (`--windowed --plan`) before
+declaring it light. `--headless` can run on a Mac nobody is using for the
+screen; `--windowed` takes the in-app lock and opens windows, so run it where
+that is allowed. `pnpm ci:local` without either option still runs every stage in
+one command, unchanged.
 
 ### The nightly full gate on main
 
