@@ -34,7 +34,12 @@ const REPLACEMENT: &str = "A second, sharper line of the introduction.";
 const AGENT: &str = "e2e-discussant";
 
 impl Run {
-    async fn mcp_discussion(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
+    async fn mcp_discussion(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+    ) -> Result<()> {
         let was_on = cx.update(|cx| crate::settings::get(cx).mcp_host);
         cx.update(|cx| mcp_host::set_enabled(true, cx));
         self.pause(cx, Duration::from_millis(300)).await;
@@ -158,7 +163,12 @@ impl Run {
         // A question: the writer answers from the panel; the in-app agent
         // is left out of it.
         let (refused, asked) = self
-            .mcp_tool(cx, &agent, "ask", json!({ "id": id, "question": "Cut it or keep it?" }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "ask",
+                json!({ "id": id, "question": "Cut it or keep it?" }),
+            )
             .await;
         let state = self.wait_state(cx, root, &id, "asked").await;
         let field = self
@@ -186,7 +196,9 @@ impl Run {
             store::try_store(cx)
                 .and_then(|store| store.read(cx).get(root, &id).cloned())
                 .and_then(|note| note.revision)
-                .is_some_and(|revision| revision.state == "asked" && revision.agent.as_deref() == Some(AGENT))
+                .is_some_and(|revision| {
+                    revision.state == "asked" && revision.agent.as_deref() == Some(AGENT)
+                })
         });
         steps.check(
             "an outside agent's question waits on the note; the writer's answer reaches the agent through wait_for_activity and does not start the in-app agent",
@@ -220,7 +232,12 @@ impl Run {
         since = told["since"].clone();
         let types: Vec<&str> = told["events"]
             .as_array()
-            .map(|events| events.iter().filter_map(|event| event["type"].as_str()).collect())
+            .map(|events| {
+                events
+                    .iter()
+                    .filter_map(|event| event["type"].as_str())
+                    .collect()
+            })
             .unwrap_or_default();
         steps.check(
             "Try again on an outside agent's proposal turns it down to that agent with the guidance as a reply, and the in-app agent is not started",
@@ -245,7 +262,9 @@ impl Run {
             .await;
         let waiting = self.wait_state(cx, root, &id, "proposed").await;
         let untouched = self.editor_text(cx, &editor) == original;
-        self.with_window(cx, |_, _, cx| rounds.update(cx, |rounds, cx| rounds.open_review(&id, cx)))?;
+        self.with_window(cx, |_, _, cx| {
+            rounds.update(cx, |rounds, cx| rounds.open_review(&id, cx))
+        })?;
         let shown = self
             .wait_for(cx, Duration::from_secs(5), |_, cx| {
                 editor.read(cx).reviewing_annotation() == Some(id.as_str())
@@ -295,7 +314,12 @@ impl Run {
         // is told everything, though the first has taken it.
         let second = self.mcp_connect(cx, AGENT).await?;
         let (_, all) = self
-            .mcp_tool(cx, &second, "wait_for_activity", json!({ "timeoutSeconds": 2 }))
+            .mcp_tool(
+                cx,
+                &second,
+                "wait_for_activity",
+                json!({ "timeoutSeconds": 2 }),
+            )
             .await;
         let (_, none) = self
             .mcp_tool(
@@ -322,7 +346,12 @@ impl Run {
             )
             .await;
         let (missing, missing_reason) = self
-            .mcp_tool(cx, &agent, "ask", json!({ "id": "not-an-annotation", "question": "?" }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "ask",
+                json!({ "id": "not-an-annotation", "question": "?" }),
+            )
             .await;
         steps.check(
             "a note under .research and a question about an annotation that is not there are refused",

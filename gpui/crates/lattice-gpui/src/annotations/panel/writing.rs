@@ -86,6 +86,7 @@ impl AnnotationsPanel {
 
     /// Type `text` into the open reply box and send it, as the writer would
     /// after a card's Reply…; whether a reply box was open.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn scripted_reply(
         &mut self,
         text: &str,

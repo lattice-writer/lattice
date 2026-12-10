@@ -128,6 +128,7 @@ impl OverleafCollabPanel {
     }
 
     /// The Local tab is the one showing.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn showing_local(&self) -> bool {
         self.tab == CollabTab::Local
     }

@@ -67,7 +67,11 @@ impl Conn {
 
     /// A tool call's answer: whether it was refused, and its text as JSON
     /// when it is.
-    pub(in crate::scenario::e2e) fn tool(&mut self, tool: &str, arguments: &Value) -> Result<(bool, Value)> {
+    pub(in crate::scenario::e2e) fn tool(
+        &mut self,
+        tool: &str,
+        arguments: &Value,
+    ) -> Result<(bool, Value)> {
         let reply = self.request(
             "tools/call",
             json!({ "name": tool, "arguments": arguments }),
