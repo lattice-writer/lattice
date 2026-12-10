@@ -59,3 +59,10 @@ export function readRecording(rawFile, logFile, { wallClockNow, toleranceSeconds
   }
   return { frames, times };
 }
+
+/** Writes one grey frame as a PNG at the recorder's size, so a reading can be checked against the frame it was taken at. */
+export function saveFrame(frame, file) {
+  const args = ["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", `${FRAME_WIDTH}x${FRAME_HEIGHT}`, "-i", "pipe:0", "-frames:v", "1", file];
+  const result = spawnSync("ffmpeg", args, { input: frame });
+  if (result.status !== 0) throw new Error(`ffmpeg exited ${result.status ?? result.signal} writing ${file}: ${result.stderr}`);
+}

@@ -7,7 +7,7 @@ import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
-import { readRecording, screenInput, startRecorder } from "./recording.mjs";
+import { readRecording, saveFrame, screenInput, startRecorder } from "./recording.mjs";
 import { cpuPercent, pidSet, totalRssMb, visualEvents } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -254,6 +254,14 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
   await stopApp(app, before, user);
   const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
   for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt });
+  for (const mark of marks) {
+    for (const [moment, ms] of Object.entries({ first: measured[mark.id].firstChangeMs, settled: measured[mark.id].settledMs })) {
+      if (ms === null) continue;
+      // A reading is a frame's time minus the trigger's, so adding it back lands within float rounding of that frame; frames are at least 16 ms apart.
+      const index = times.findIndex((time) => time >= mark.at + ms / 1000 - 0.001);
+      saveFrame(frames[index], path.join(shots, `${mark.id}-${moment}.png`));
+    }
+  }
   if (!opts.keepRaw) rmSync(rawFile, { force: true });
   const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
   return { which, loadAverageAtStart, projectOpenedBy, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
