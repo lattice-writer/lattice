@@ -22,3 +22,7 @@ msgstr "在文件管理器中显示"
 #: lattice-gpui/src/file_tree/overleaf_rows.rs
 msgid "Sync to Overleaf again"
 msgstr "重新同步到 Overleaf"
+
+#: lattice-gpui/src/file_tree/search.rs
+msgid "Search…"
+msgstr "搜索…"

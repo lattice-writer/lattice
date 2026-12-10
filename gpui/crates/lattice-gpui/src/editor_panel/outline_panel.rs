@@ -37,6 +37,7 @@ use lattice_ui::{
 };
 
 use super::outline_rail::OutlineRail;
+use lattice_i18n::t;
 
 /// The outline's width and its rows' least height.
 const PANEL_WIDTH: gpui::Pixels = px(280.);
@@ -70,7 +71,7 @@ impl OutlineRail {
             .px(px(8.))
             .text_role(TextRole::Caption, cx)
             .text_color(palette.text_secondary)
-            .child(div().flex_none().child("Outline"))
+            .child(div().flex_none().child(t!("Outline")))
             .child(
                 div()
                     .min_w_0()

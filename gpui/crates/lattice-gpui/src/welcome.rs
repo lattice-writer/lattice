@@ -27,6 +27,7 @@ pub mod new_manuscript;
 pub mod new_project;
 pub mod save_template;
 
+use lattice_i18n::t;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -174,9 +175,16 @@ fn unopened_message(unopened: &Unopened) -> String {
     let reason = unopened.reason.to_lowercase();
     let name = &unopened.project.name;
     if reason.contains("no such file") || reason.contains("not a folder") {
-        format!("Couldn’t reopen “{name}”. Its folder may have been moved or renamed")
+        t!(
+            "Couldn’t reopen “{unopenedName}”. Its folder may have been moved or renamed",
+            unopenedName = name
+        )
     } else {
-        format!("Couldn’t reopen “{name}”: {}", unopened.reason)
+        t!(
+            "Couldn’t reopen “{unopenedName}”: {unopenedReason}",
+            unopenedName = name,
+            unopenedReason = unopened.reason
+        )
     }
 }
 
@@ -509,7 +517,7 @@ impl Render for Welcome {
                                 IconButton::new("welcome-settings", Icon::SETTINGS)
                                     .frame(px(32.), px(32.))
                                     .icon_size(ICON_LARGE)
-                                    .tooltip("Settings")
+                                    .tooltip(t!("Settings"))
                                     .on_click(
                                         cx.listener(|_, _, _, cx| cx.emit(WelcomeEvent::Settings)),
                                     ),

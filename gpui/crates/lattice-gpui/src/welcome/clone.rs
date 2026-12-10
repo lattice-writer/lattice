@@ -7,6 +7,7 @@
 //! under it. git signs in as it does in a terminal and never stops to ask;
 //! Cancel stops it. lattice-core runs the clone (`git::clone`).
 
+use lattice_i18n::t;
 use std::path::{Path, PathBuf};
 
 use futures::{StreamExt as _, channel::mpsc};
@@ -427,7 +428,7 @@ impl Render for CloneDialog {
                 div()
                     .text_role(TextRole::Title, cx)
                     .text_color(palette.text)
-                    .child("Clone a Git repository"),
+                    .child(t!("Clone a Git repository")),
             )
             .child(
                 div()

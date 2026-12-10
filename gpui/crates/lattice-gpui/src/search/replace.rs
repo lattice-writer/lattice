@@ -11,6 +11,7 @@
 //! editors' unsaved edits, and runs only while it is the dialog's newest; a
 //! replace is bound to the project it was approved in.
 
+use lattice_i18n::t;
 use std::path::PathBuf;
 
 use gpui::{
@@ -75,8 +76,9 @@ impl EventEmitter<ProjectReplaceEvent> for ProjectReplace {}
 
 impl ProjectReplace {
     pub fn new(root: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let query = cx.new(|cx| InputState::new(window, cx).placeholder("Text to find"));
-        let replacement = cx.new(|cx| InputState::new(window, cx).placeholder("Replacement text"));
+        let query = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Text to find")));
+        let replacement =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t!("Replacement text")));
         let subscriptions = vec![
             cx.subscribe_in(&query, window, |this, _, event, _, cx| match event {
                 InputEvent::PressEnter { .. } => this.run_preview(cx),
@@ -319,7 +321,7 @@ impl Render for ProjectReplace {
                 .text_role(TextRole::Micro, cx)
                 .line_height(gpui::relative(1.5))
                 .text_color(palette.text_secondary)
-                .child("Replacements are recorded in project history")
+                .child(t!("Replacements are recorded in project history"))
                 .into_any_element(),
             label("Find", find_field, cx),
             label("Replace with", Field::new(&self.replacement), cx),
@@ -336,7 +338,7 @@ impl Render for ProjectReplace {
                             CheckState::Off
                         },
                     )
-                    .label("Match case")
+                    .label(t!("Match case"))
                     .on_toggle(cx.listener(|this, on: &bool, _, cx| {
                         this.match_case = *on;
                         cx.notify();
@@ -351,7 +353,7 @@ impl Render for ProjectReplace {
                             CheckState::Off
                         },
                     )
-                    .label("Regex")
+                    .label(t!("Regex"))
                     .on_toggle(cx.listener(|this, on: &bool, window, cx| {
                         this.use_regex = *on;
                         this.query.update(cx, |input, cx| {
