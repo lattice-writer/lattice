@@ -12,10 +12,12 @@
 //!
 //! Left for a page of the app's own, the island hibernates under the open
 //! dialog, and the window goes on drawing Settings. The GPUI surface the
-//! dialog draws over the page (its close button) sits in the page's view; a
-//! window that kept that surface on screen after the page went freed it
-//! with the page's view and then sent it a message, and the app crashed.
-//! Hibernation is shortened to half a second here.
+//! dialog draws over the page (its close button) sits in the page's view,
+//! which hibernation frees, so the window keeps that surface's view alive
+//! until it removes it. Freed with the page, the view still got a message,
+//! which crashed the app only when its memory had been reused: a build
+//! without the kept view can pass this step. Hibernation is shortened to
+//! half a second here.
 //!
 //! The theme, the hibernation delay and Settings are put back after.
 
