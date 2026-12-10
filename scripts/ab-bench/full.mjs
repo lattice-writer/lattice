@@ -218,12 +218,13 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
   for (const step of steps) {
     const trigger = forApp(step.trigger, which);
     if (!trigger) { measured[step.id] = null; continue; }
-    for (const prep of step.prepare ?? []) {
+    for (const [i, prep] of (step.prepare ?? []).entries()) {
       const action = forApp(prep.trigger, which);
       if (action) act(action, ctx);
       await sleep(prep.waitSeconds * 1000);
+      // Preparation is untimed, so a shot after each action costs no reading; the last is the screen right before the trigger.
+      shoot(shots, `${step.id}-prep${i + 1}`);
     }
-    if (step.prepare?.length) shoot(shots, `${step.id}-before`);
     const file = step.watch ? path.join(project, step.watch) : null;
     const mtime = file ? statSync(file).mtimeMs : 0;
     const at = act(trigger, ctx);
