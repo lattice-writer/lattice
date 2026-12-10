@@ -94,7 +94,11 @@ mod pool {
         let frame_origins = FrameOrigins::default();
         let ground = config.ground.map(|ground| ground(cx.palette()));
         let built = builder_for(&config, ground, &served, &frame_origins).and_then(|pending| {
-            let webview = WebView::build(pending.builder, window, cx)
+            // Built hidden, never hidden after: `WebView::set_visible(false)`
+            // gives the keyboard to the window's own view, taking it from
+            // the page being typed in while this one is built. The island
+            // that takes it hides it as it hides a page it builds itself.
+            let webview = WebView::build(pending.builder.with_visible(false), window, cx)
                 .context("building a page ahead of time")?;
             Ok(BuiltWebView {
                 webview,
@@ -104,12 +108,6 @@ mod pool {
         });
         match built {
             Ok(built) => {
-                if let Err(error) = built.webview.set_visible(false) {
-                    log::warn!(
-                        "{}: could not hide the page built ahead: {error}",
-                        config.name
-                    );
-                }
                 log::debug!("{}: a page built ahead", config.name);
                 cx.default_global::<Spares>().pages.push(Spare {
                     window: handle,
