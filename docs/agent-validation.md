@@ -381,7 +381,8 @@ so run `--headless` again.
 
 Queue the two commands separately with whatever scheduler hands out processors
 and memory on your machine. `--headless` is the heavy one: the build and the unit
-tests, as before. `--windowed` is light, about 2 cores and 3,000 MiB, and it
+tests, as before. `--windowed` is light: one measured run peaked at about 3 cores and
+1,300 MiB (1,243 MiB), and it
 takes the in-app lock and opens windows, so run it on a Mac where that is
 allowed: with the no-windows switch on, `--windowed` refuses before any stage and a
 whole `pnpm ci:local` runs as `--headless`. On such a Mac its messages send you to the Mac mini for the windowed stages and the trailer: run `pnpm ci:local` there, or `--headless` and then `--windowed` in one checkout on that Mac, since the record and the binary hold only where they were made. `pnpm ci:local` with neither option still runs every stage in one
