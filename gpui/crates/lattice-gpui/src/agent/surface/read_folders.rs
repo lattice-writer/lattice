@@ -295,15 +295,25 @@ impl SynaraSurface {
             crate::confirm::Confirm::new(t!("Allow the Agent to read “{name}”?", name = name))
                 .body(body)
                 .cancel_label(t!("Don’t Allow"))
+                // A click's answer runs inside the dialog's own update
+                // (`confirm.rs`), where asking the next folder, which reads
+                // and replaces the dialog's question, would panic: it runs
+                // after. A refusal comes deferred already.
                 .alternative(t!("Always Allow"), move |_, cx| {
-                    always
-                        .update(cx, |this, cx| this.folder_answered(Decision::Always, cx))
-                        .ok();
+                    let always = always.clone();
+                    cx.defer(move |cx| {
+                        always
+                            .update(cx, |this, cx| this.folder_answered(Decision::Always, cx))
+                            .ok();
+                    });
                 })
                 .confirm_label(t!("Allow Once"))
                 .on_confirm(move |_, cx| {
-                    once.update(cx, |this, cx| this.folder_answered(Decision::Once, cx))
-                        .ok();
+                    let once = once.clone();
+                    cx.defer(move |cx| {
+                        once.update(cx, |this, cx| this.folder_answered(Decision::Once, cx))
+                            .ok();
+                    });
                 })
                 .on_cancel(move |cx| {
                     denied
