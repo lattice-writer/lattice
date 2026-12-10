@@ -52,6 +52,8 @@ export const DEFAULT_STEPS = [
   {
     // Both apps open a Markdown file in Split (the source beside Visual) until a view is chosen, and every Markdown
     // file shares that choice. Edit is chosen on the tutorial's small notes.md first, so large.md opens as source alone.
+    // The native app first shows large.md unwrapped and unhighlighted; on the runner it wrapped the lines anywhere from
+    // under 1 s to over 15 s later, and the window must hold that end state for settled to read it.
     id: "markdownSource",
     kind: "visual",
     prepare: [
@@ -60,7 +62,7 @@ export const DEFAULT_STEPS = [
       { trigger: quickOpen("large.md"), waitSeconds: TYPED },
     ],
     trigger: RETURN,
-    waitSeconds: 15,
+    waitSeconds: 30,
   },
   // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor.
   { id: "markdownVisual", kind: "visual", prepare: [{ trigger: palette("Preview Markdown"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 30 },

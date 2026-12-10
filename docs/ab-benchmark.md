@@ -128,6 +128,7 @@ Each session starts the app into a fresh copy of the fixture project and then ac
 
 Both apps open a Markdown file in Split (the source beside its preview) until a view is chosen, and every Markdown file shares that choice.
 So Edit is chosen on the tutorial's small `notes.md` first, and `large.md` then opens as source alone.
+The native app first shows `large.md` with its lines unwrapped and without highlighting, then wraps and highlights them; on the runner the wrap came anywhere from under 1 s to over 15 s after Return, so the step waits 30 s and settled is that wrapped screen.
 Compile comes right after the launch: in the classic app, once a Markdown preview has been in front, neither Quick Open nor Go to line puts the keyboard back in `main.tex`'s text, while right after the launch Go to line does.
 The native app's `⌘G` does nothing until Quick Open has put the keyboard in an editor, so the step does both.
 The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
