@@ -29,8 +29,8 @@
 //! dialog, both drawn above every page.
 //!
 //! The Tauri app shows a structured document alone in its panel: no status
-//! bar, no tools in the strip, and until the editor's chunk has loaded, its
-//! empty ground (`structuredFallbacks`); this does the same.
+//! bar, no tools in the strip; this does the same. Until the page has drawn,
+//! the pane shows a skeleton over the island (`structured/skeleton.rs`).
 
 use std::{
     collections::HashMap,
@@ -159,7 +159,7 @@ pub enum StructuredEvent {
 }
 
 /// How long a hidden document page is kept before it is torn down.
-const HIBERNATE_AFTER: std::time::Duration = std::time::Duration::from_secs(300);
+const DOCUMENT_HIBERNATE_AFTER: std::time::Duration = std::time::Duration::from_secs(300);
 
 pub struct StructuredDocument {
     kind: StructuredKind,
@@ -201,8 +201,6 @@ pub struct StructuredDocument {
     visual: markdown_host::Sent,
     /// A visual editor's type as last sent (`editor_type.rs`).
     editor_type: Value,
-    /// The width the page skeleton was last drawn at.
-    skeleton_width: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -247,7 +245,8 @@ impl StructuredDocument {
                 let island = cx.new(|cx| {
                     let mut island = Island::new(config, window, cx);
                     // A page built again costs a process: keep a tab left a while ago.
-                    island.set_hibernate_after(HIBERNATE_AFTER);
+                    island.set_hibernate_after(DOCUMENT_HIBERNATE_AFTER);
+                    island.keep_recent(true);
                     island
                 });
                 subscriptions.push(cx.subscribe_in(&island, window, Self::on_island));
@@ -288,7 +287,6 @@ impl StructuredDocument {
             visual_selection: None,
             visual: <_>::default(),
             editor_type: Value::Null,
-            skeleton_width: Default::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -714,6 +712,16 @@ impl Render for StructuredDocument {
                 StructuredKind::Markdown => "markdown/surface",
                 StructuredKind::LatexVisual => "latex/surface",
             }))
+            .when_some(self.island.clone(), |this, island| this.child(island))
+            // Over the island, whose same-coloured ground would cover it.
+            .when(skeleton, |this| {
+                this.child(match self.kind {
+                    StructuredKind::Sheet => skeleton::table(cx),
+                    StructuredKind::Deck => skeleton::slide(cx),
+                    _ => skeleton::markdown_page(cx),
+                })
+            })
+            // After the island, whose ground would cover it when it has failed.
             .when_some(failure, |this, failure| {
                 this.child(
                     div()
@@ -749,15 +757,6 @@ impl Render for StructuredDocument {
                                 .child(failure),
                         ),
                 )
-            })
-            .when_some(self.island.clone(), |this, island| this.child(island))
-            // Over the island, whose same-coloured ground would cover it.
-            .when(skeleton, |this| {
-                this.child(match self.kind {
-                    StructuredKind::Sheet => skeleton::table(cx),
-                    StructuredKind::Deck => skeleton::slide(cx),
-                    _ => skeleton::markdown_page(self.skeleton_width.clone(), cx),
-                })
             })
             .when_some(self.board(), |this, board| this.child(board.clone()))
     }

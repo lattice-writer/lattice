@@ -32,6 +32,6 @@ pub use native::leave_typed_text_alone;
 pub use over::OverIsland;
 pub use protocol::{Bundle, BundleFile};
 pub use registry::{
-    check_drawn_after_frame, focused_island, set_dock_dragging, set_hibernate_after,
+    KEEP_HIDDEN, check_drawn_after_frame, focused_island, set_dock_dragging, set_hibernate_after,
 };
 pub use theme::{IslandTheme, theme_payload};

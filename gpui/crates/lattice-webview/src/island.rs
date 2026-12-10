@@ -228,6 +228,10 @@ pub struct Island {
     hibernate_after: Duration,
     /// The owner keeps the page while hidden ([`Island::hold_hibernation`]).
     hibernation_held: bool,
+    /// Counts toward the registry's few kept hidden pages ([`Island::keep_recent`]).
+    keep_recent: bool,
+    /// When the page last stopped being the shown one.
+    hidden_at: Option<std::time::Instant>,
     stats: IslandStats,
     /// Files dragged in from the Finder come to the owner instead of the
     /// page ([`Island::accept_file_drops`]).
@@ -286,6 +290,8 @@ impl Island {
             hibernation: None,
             hibernate_after: HIBERNATE_AFTER,
             hibernation_held: false,
+            keep_recent: false,
+            hidden_at: None,
             stats: IslandStats::default(),
             file_drops: false,
             page_zoom: 1.,
@@ -425,8 +431,14 @@ impl Island {
         self.active = active;
         if active {
             self.hibernation = None;
+            self.hidden_at = None;
         } else {
+            self.hidden_at = Some(std::time::Instant::now());
             self.schedule_hibernation(cx);
+            if self.keep_recent {
+                // After this update: the trim reads and updates every island.
+                App::defer(cx, Registry::trim_hidden);
+            }
         }
         self.sync_native_visibility(cx);
         cx.notify();
@@ -453,6 +465,14 @@ impl Island {
     /// The page zoom [`Island::set_page_zoom`] last set.
     pub fn page_zoom(&self) -> f64 {
         self.page_zoom
+    }
+
+    /// When a hidden, built page that counts toward the kept few was hidden.
+    pub(crate) fn kept_hidden_since(&self) -> Option<std::time::Instant> {
+        if self.active || !self.keep_recent || self.webview.is_none() || self.hibernation_held {
+            return None;
+        }
+        self.hidden_at
     }
 
     /// Let the page be seen (its first frame is ready).
@@ -497,6 +517,14 @@ impl Island {
     /// [`HIBERNATE_AFTER`]: a page that is slow to build again.
     pub fn set_hibernate_after(&mut self, after: Duration) {
         self.hibernate_after = after;
+    }
+
+    /// Only the [`KEEP_HIDDEN`] most recently hidden pages of islands with
+    /// this set stay built; the rest hibernate at once, before their timer.
+    /// A webview costs memory, and a window with many documents open would
+    /// hold one per tab for the whole hidden period.
+    pub fn keep_recent(&mut self, keep: bool) {
+        self.keep_recent = keep;
     }
 
     /// Keep the page while hidden, or let it hibernate again: the owner's

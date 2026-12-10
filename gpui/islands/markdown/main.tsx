@@ -197,7 +197,7 @@ function reduce(state: State, action: Action): State {
 }
 
 /** How long after its commit the editor is taken to have drawn (`shared/document.tsx`). */
-const DRAWN_DELAY_MS = 40;
+const DRAWN_DELAY_MS = 120;
 
 /** The editor's flush of an edit it is still holding (`onFlushPendingChange`). */
 let pendingFlush: (() => boolean) | null = null;

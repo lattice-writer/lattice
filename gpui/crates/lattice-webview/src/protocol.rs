@@ -208,19 +208,7 @@ pub fn respond(served: &Served, request: &Request<Vec<u8>>) -> Response<Cow<'sta
     let uri = request.uri().to_string();
     match route(&uri) {
         Some(Route::Bundle(path)) => match served.bundle.get(&path) {
-            Some(bytes) => {
-                let mut response = ok(bytes, mime_for(&path));
-                // A hashed file's name changes with its bytes, so a page
-                // built again (a woken island, a file opened again) reads
-                // its scripts and styles from the cache, not the bundle.
-                if is_hashed(&path) {
-                    response.headers_mut().insert(
-                        header::CACHE_CONTROL,
-                        header::HeaderValue::from_static("public, max-age=31536000, immutable"),
-                    );
-                }
-                response
-            }
+            Some(bytes) => ok(bytes, mime_for(&path)),
             None => status(StatusCode::NOT_FOUND),
         },
         Some(Route::Asset(relative)) => {
@@ -250,25 +238,6 @@ pub fn respond(served: &Served, request: &Request<Vec<u8>>) -> Response<Cow<'sta
         }
         None => status(StatusCode::NOT_FOUND),
     }
-}
-
-/// Whether a bundle path is a build output named by its content: Vite's
-/// `assets/<name>-<8 character hash>.<ext>`. The pages' entry documents are
-/// not, and stay uncached.
-fn is_hashed(path: &str) -> bool {
-    let Some(file) = path.strip_prefix("assets/") else {
-        return false;
-    };
-    let Some((stem, extension)) = file.rsplit_once('.') else {
-        return false;
-    };
-    // The hash is base64url, so it may hold a hyphen itself.
-    matches!(extension, "js" | "css" | "woff" | "woff2" | "wasm")
-        && stem.len() > 9
-        && stem.as_bytes()[stem.len() - 9] == b'-'
-        && stem.as_bytes()[stem.len() - 8..]
-            .iter()
-            .all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
 }
 
 fn ok(body: Cow<'static, [u8]>, mime: &str) -> Response<Cow<'static, [u8]>> {
@@ -324,15 +293,6 @@ pub fn mime_for(path: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_content_named_build_outputs_are_cacheable() {
-        assert!(is_hashed("assets/main-Bq3-x_9Z.js"));
-        assert!(is_hashed("assets/index-DlA2kP0z.css"));
-        assert!(!is_hashed("markdown/index.html"));
-        assert!(!is_hashed("assets/main.js"));
-        assert!(!is_hashed("assets/main-short.js"));
-    }
 
     fn request(uri: &str) -> Request<Vec<u8>> {
         Request::builder().uri(uri).body(Vec::new()).unwrap()

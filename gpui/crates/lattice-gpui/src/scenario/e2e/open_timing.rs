@@ -4,7 +4,9 @@
 //!
 //! - a Markdown file and an HTML file each draw within 20 s of being opened;
 //! - the Markdown tab shown again after another file was opened over it is
-//!   still drawn at once, on the page it had (no teardown, no skeleton).
+//!   still drawn at once, on the page it had (no teardown, no skeleton);
+//! - with five more Markdown tabs opened in a row, only the shown page and
+//!   the three most recently hidden ones stay built, and the process's memory is recorded.
 //!
 //! Each run prints the numbers in the step's detail, for the before and after
 //! of a change to how pages open.
@@ -25,6 +27,15 @@ use super::{Run, Steps};
 const NOTES: &str = "# Open timing\n\nSome **bold** text and a [link](https://example.com).\n\n| A | B |\n| - | - |\n| 1 | 2 |\n";
 const PAGE: &str = "<!doctype html><title>t</title><h1>Open timing</h1><p>Hello</p>";
 
+/// The process's `footprint` total, as the tool prints it, for the memory a
+/// step costs.
+fn footprint_total() -> serde_json::Value {
+    super::super::measure::footprint()
+        .get("footprint")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null)
+}
+
 impl Run {
     async fn open_timing(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
         let notes = root.join("e2e-open-timing.md");
@@ -34,6 +45,7 @@ impl Run {
 
         let started = Instant::now();
         let panel = self.open(cx, &notes, None)?;
+        #[cfg_attr(not(feature = "offscreen-shots"), allow(unused_variables))]
         let markdown_ink = self.first_frame_ink(cx, "markdown").await;
         let markdown_ms = self
             .time_until(cx, started, |cx| {
@@ -49,15 +61,15 @@ impl Run {
             json!({ "markdown_open_to_drawn_ms": markdown_ms }),
         );
 
+        #[cfg(feature = "offscreen-shots")]
         steps.check(
             "the first frame after opening a Markdown file shows its skeleton, not an empty pane",
-            markdown_ink.is_none_or(|ink| ink > 500),
+            markdown_ink.is_some_and(|ink| ink > 500),
             json!({ "pane_pixels_off_ground": markdown_ink }),
         );
 
         let started = Instant::now();
         let html = self.open(cx, &page, None)?;
-        let html_ink = self.first_frame_ink(cx, "html").await;
         let html_ms = self
             .time_until(cx, started, |cx| {
                 html.read(cx)
@@ -69,12 +81,6 @@ impl Run {
             "an HTML file's preview draws within 20 s of opening it",
             html_ms.is_some(),
             json!({ "html_open_to_drawn_ms": html_ms }),
-        );
-
-        steps.check(
-            "the first frame after opening an HTML file shows its skeleton, not an empty pane",
-            html_ink.is_none_or(|ink| ink > 500),
-            json!({ "pane_pixels_off_ground": html_ink }),
         );
 
         // Back to the Markdown tab.
@@ -101,6 +107,68 @@ impl Run {
             drawn_at_once && before.is_some() && before == after,
             json!({ "drawn_at_once": drawn_at_once, "back_to_tab_ms": back_ms, "hibernations_before": before, "hibernations_after": after }),
         );
+
+        // Many documents: only the newest few hidden pages stay built.
+        let mut extra = Vec::new();
+        let memory_before = footprint_total();
+        for index in 0..5 {
+            let path = root.join(format!("e2e-open-timing-{index}.md"));
+            std::fs::write(&path, NOTES)?;
+            let panel = self.open(cx, &path, None)?;
+            self.time_until(cx, Instant::now(), |cx| {
+                panel
+                    .read(cx)
+                    .markdown_document()
+                    .is_some_and(|document| document.read(cx).is_drawn())
+            })
+            .await;
+            extra.push((path, panel));
+        }
+        // The newest hide's trim runs after its update, a frame later.
+        self.pause(cx, Duration::from_millis(500)).await;
+        let states: Vec<String> = cx.update(|cx| {
+            extra
+                .iter()
+                .map(|(_, panel)| panel)
+                .map(|panel| {
+                    panel
+                        .read(cx)
+                        .markdown_document()
+                        .and_then(|document| document.read(cx).island().cloned())
+                        .map_or("none".to_string(), |island| {
+                            let island = island.read(cx);
+                            format!("{:?} hibernations={}", island.state(), island.stats().hibernations)
+                        })
+                })
+                .collect()
+        });
+        let built = states.iter().filter(|state| !state.starts_with("Hibernated")).count();
+        let memory_five = footprint_total();
+        steps.check(
+            "of five Markdown tabs opened in a row, the shown one and the three most recently hidden stay built",
+            built == 1 + lattice_webview::KEEP_HIDDEN,
+            json!({ "built_pages_of_five": built, "pages": states, "footprint_before": memory_before, "footprint_with_five_more_tabs": memory_five }),
+        );
+
+        // Done: close the tabs and leave the project as it was.
+        let editors: Vec<_> = [again, html]
+            .into_iter()
+            .chain(extra.iter().map(|(_, panel)| panel.clone()))
+            .collect();
+        for editor in editors {
+            self.with_window(cx, move |shell, _, cx| {
+                shell.update(cx, |shell, cx| {
+                    if let Some(view) = shell.view_of_editor(&editor) {
+                        shell.engine_do(cx, |engine| engine.close(&view));
+                    }
+                });
+            })?;
+        }
+        std::fs::remove_file(&notes).ok();
+        std::fs::remove_file(&page).ok();
+        for (path, _) in &extra {
+            std::fs::remove_file(path).ok();
+        }
         Ok(())
     }
 

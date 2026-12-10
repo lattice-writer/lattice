@@ -27,7 +27,7 @@ use std::{
     cell::RefCell,
     path::{Path, PathBuf},
     rc::Rc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use futures::{StreamExt as _, channel::mpsc};
@@ -44,6 +44,7 @@ use gpui_kit::{
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
     components::IconButton,
+    reveal::loading_opacity,
     scrollbar::{FluidScrollbar, MIN_THUMB, ScrollbarFeel, TRACK, TrackPress},
     shape::RADIUS_SURFACE,
 };
@@ -166,6 +167,7 @@ pub struct HtmlPreview {
     scroll: PageScroll,
     /// The page has shown its first document.
     loaded: bool,
+    opened: Instant,
     zoom_input: Entity<InputState>,
     zoom_editing: bool,
     settle: Option<Task<()>>,
@@ -202,6 +204,7 @@ impl HtmlPreview {
             let mut island = Island::new(config, window, cx);
             // A preview left a minute ago comes back as it was, not rebuilt.
             island.set_hibernate_after(Duration::from_secs(300));
+            island.keep_recent(true);
             island
         });
         let (requests, mut receiver) = mpsc::unbounded::<f32>();
@@ -242,6 +245,7 @@ impl HtmlPreview {
                 requests,
             },
             loaded: false,
+            opened: Instant::now(),
             zoom_input,
             zoom_editing: false,
             settle: None,
@@ -272,6 +276,9 @@ impl HtmlPreview {
     pub fn set_active(&mut self, active: bool, cx: &mut Context<Self>) {
         self.island
             .update(cx, |island, cx| island.set_active(active, cx));
+        if active && !self.loaded {
+            self.opened = Instant::now();
+        }
     }
 
     /// The editor's text changed: the page gets it once typing settles.
@@ -576,7 +583,7 @@ impl HtmlPreview {
     /// The HTML page skeleton (`document-skeleton.css`, `data-page="html"`):
     /// a white page, the column at the reading measure, a title and blocks
     /// of lines in 9% ink.
-    fn skeleton(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn skeleton(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         const BLOCKS: &[&[f32]] = &[
             &[58.],
             &[100., 97., 46.],
@@ -587,6 +594,9 @@ impl HtmlPreview {
             &[100., 96., 100., 93., 100., 38.],
             &[97., 100., 71.],
         ];
+        // Unlike the document panes, a preview that opens within 150 ms
+        // never shows its skeleton, so a fast page does not flash one.
+        let opacity = loading_opacity("html-preview-skeleton", self.opened, window, cx);
         let ink = gpui::hsla(0., 0., 0., 0.09);
         // The typeset size (16px) and its 1.7 line.
         let size = 16.;
@@ -597,6 +607,7 @@ impl HtmlPreview {
             .mx_auto()
             .pt(px(64.))
             .px(px(24.))
+            .opacity(opacity)
             // `.document-skeleton-column.loading-sheen`, on the white page.
             .relative()
             .children(BLOCKS.iter().enumerate().map(|(ix, block)| {
@@ -680,6 +691,11 @@ impl Render for HtmlPreview {
                 .absolute()
                 .size_full(),
             )
+            .child(self.island.clone())
+            // After the island, whose white ground would cover it.
+            .when(loading && !failed, |this| {
+                this.child(self.skeleton(window, cx))
+            })
             // No webview here (WebKitGTK under Wayland, a missing WebView2
             // runtime): say so rather than load forever.
             .when_some(failure, |this, failure| {
@@ -710,9 +726,6 @@ impl Render for HtmlPreview {
                         ),
                 )
             })
-            .child(self.island.clone())
-            // After the island, whose white ground would cover it.
-            .when(loading && !failed, |this| this.child(self.skeleton(cx)))
             // Above the page, on GPUI's overlay surface. Only the bar's track
             // and the zoom controls take the pointer there: the overlay
             // claims any point one of its hitboxes covers, so nothing in it

@@ -761,6 +761,15 @@ impl Render for SynaraSurface {
                 .absolute()
                 .size_full(),
             )
+            .when(
+                self.root.is_some() || self.opens_without_project(),
+                |this| this.children(self.island.clone()),
+            )
+            // After the island, whose ground would cover both: the panel the
+            // Agent opens on until its page has drawn, and its failure.
+            .when_some(placeholder, |this, since| {
+                this.child(skeleton::agent(since, self.width.clone(), window, cx))
+            })
             .when_some(failure, |this, failure| {
                 this.child(
                     div()
@@ -787,13 +796,5 @@ impl Render for SynaraSurface {
                         ),
                 )
             })
-            // The panel the Agent opens on, until its page has drawn.
-            .when_some(placeholder, |this, since| {
-                this.child(skeleton::agent(since, self.width.clone(), window, cx))
-            })
-            .when(
-                self.root.is_some() || self.opens_without_project(),
-                |this| this.children(self.island.clone()),
-            )
     }
 }
