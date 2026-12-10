@@ -215,13 +215,67 @@ notify-types = { git = "https://github.com/zed-industries/notify", rev = "d842f1
 [profile.dev]
 debug = 0
 
-# `opt-level = "s"` takes the main binary from 221 MB to 205 MB (DMG 202 to
-# 190 MB) with typing, scrolling and open times unchanged in the `perf`
-# scenario (docs/ab-benchmark.md). `"z"` is another 35 MB smaller but typed
-# about 1.5 ms slower per key and used about 8% more CPU doing it. Thin LTO was
-# tried and came out 1% bigger. `panic = "abort"` is not an option: the crash
-# handler and the editor hosts catch panics (crash.rs, text_selection.rs).
+# Size of the app's main binary (docs/ab-benchmark.md, "Bundle size trials"):
+# `opt-level = "s"` with one codegen unit takes it from 221 MB to 183 MB (DMG
+# 202 to 184 MB), with typing, scrolling and open times in the `perf` scenario
+# no slower than the default build. Not taken: `"z"` (another 14 MB smaller
+# than `"s"`, but 1.5 ms slower per key), thin LTO (1% bigger), fat LTO
+# (another 41 MB smaller, but about 3.5 ms slower per key and a 27 GiB final link on a
+# 24 GiB Mac), and `panic = "abort"`, because the crash handler and the editor
+# hosts catch panics (crash.rs, text_selection.rs).
 [profile.release]
 debug = 0
 opt-level = "s"
+codegen-units = 1
 strip = "symbols"
+
+# The Typst helper is downloaded on first use rather than shipped in the app,
+# and recompiles the live preview on every keystroke: at `"s"` that took a
+# median 38 ms against 29 ms at the default level. The packages only it builds
+# stay at the default level, so the app's size is unchanged. The list is the
+# compiler and PDF export crates `cargo tree -p lattice-typst` names that
+# `cargo tree -p lattice-gpui` does not.
+[profile.release.package.lattice-typst]
+opt-level = 3
+[profile.release.package.typst]
+opt-level = 3
+[profile.release.package.typst-eval]
+opt-level = 3
+[profile.release.package.typst-layout]
+opt-level = 3
+[profile.release.package.typst-library]
+opt-level = 3
+[profile.release.package.typst-realize]
+opt-level = 3
+[profile.release.package.typst-syntax]
+opt-level = 3
+[profile.release.package.typst-utils]
+opt-level = 3
+[profile.release.package.typst-pdf]
+opt-level = 3
+[profile.release.package.typst-svg]
+opt-level = 3
+[profile.release.package.typst-html]
+opt-level = 3
+[profile.release.package.typst-ide]
+opt-level = 3
+[profile.release.package.typst-kit]
+opt-level = 3
+[profile.release.package.comemo]
+opt-level = 3
+[profile.release.package.ecow]
+opt-level = 3
+[profile.release.package.thin-vec]
+opt-level = 3
+[profile.release.package.unscanny]
+opt-level = 3
+[profile.release.package.typed-arena]
+opt-level = 3
+[profile.release.package.krilla]
+opt-level = 3
+[profile.release.package.pdf-writer]
+opt-level = 3
+[profile.release.package.subsetter]
+opt-level = 3
+[profile.release.package.hypher]
+opt-level = 3

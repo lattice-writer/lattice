@@ -200,27 +200,43 @@ A build that is not released is measured with `--b-local DIR`, `DIR` being `gpui
 
 ## Bundle size trials
 
-The native binary is most of what grew since v0.16.19, so the release profile in `gpui/Cargo.toml` was tried at four settings on commit `7162d99c`.
+The native binary is most of what grew since v0.16.19, so the release profile in `gpui/Cargo.toml` was tried at several settings on commit `7162d99c` (or `2c87655ba`, the same code with one profile line).
 Each build's `lattice-gpui` replaced the one in the published v0.20.13 app, which was then repackaged the way `scripts/gpui-bundle.mjs` packs it, so the other resources are v0.20.13's and nothing was notarised.
 
 | Release profile | Main binary | Installed (MiB) | DMG (MB) | Update archive (MB) |
 | --- | --- | --- | --- | --- |
 | Default, no LTO | 221.3 MB | 511.8 | 202.3 | 177.8 |
 | Thin LTO | 223.9 MB | 514.4 | 203.4 | 178.8 |
-| `opt-level = "s"` (chosen) | 204.6 MB | 495.9 | 189.9 | 166.1 |
+| `opt-level = "s"` | 204.6 MB | 495.9 | 189.9 | 166.1 |
+| `opt-level = "s"`, `codegen-units = 1` (chosen) | 183.3 MB | | 184.1 | |
 | `opt-level = "z"` | 169.1 MB | 462.1 | 184.3 | 162.0 |
+| `s`, `codegen-units = 1`, fat LTO | 142.4 MB | | 174.4 | |
+
+Fat LTO built in 20 min and its last rustc step reached a 27.3 GiB footprint on a 24 GiB Mac, so the 16 GB Macs and the hosted runners may not link it at all.
+`codegen-units = 1` alone built in 8.5 min.
 
 Speed was checked with the app's `perf` scenario on the Mac mini (open `long.tex`, 200 wheel events, 82 keys, 10 s idle), run as `lattice-gpui <project> --scenario perf --out result.json` on a project from `scripts/gen-perf-fixture.mjs`.
-Over 3 rounds for `s` and 7 for the default and `z`, interleaved:
+Rounds were interleaved between builds; medians of 5 rounds (3 to 7 for the earlier ones):
 
-| Median | Default | `s` | `z` |
-| --- | --- | --- | --- |
-| Key to painted frame, p50 (ms) | 7.1 | 5.9 | 8.6 |
-| Key to painted frame, mean (ms) | 9.2 | 6.5 | 9.2 |
-| CPU while typing (% of one core) | 13.9 | 9.9 | 15.1 |
-| Scroll (fps), 200 wheel events | 59.55 | 59.55 | 59.55 |
-| Open `long.tex` to second frame (ms) | 82.8 | 80.6 | 82.8 |
+| Median | Default | `s` | `s` + cu1 | `s` + cu1 + fat LTO | `z` |
+| --- | --- | --- | --- | --- | --- |
+| Key to painted frame, p50 (ms) | 6.6 | 5.8 | 6.4 | 8.0 | 8.6 |
+| Key to painted frame, mean (ms) | 6.8 | 6.4 | 7.3 | 10.6 | 9.2 |
+| CPU while typing (% of one core) | 11.8 | 10.8 | 11.5 | 15.5 | 15.1 |
+| Scroll (fps) | 59.5 | 59.5 | 59.1 | 59.6 | 59.5 |
+| Open `long.tex` to second frame (ms) | 80.7 | 67.3 | 65.6 | 74.6 | 82.8 |
 
 Scrolling, opening and idle CPU did not differ.
-`z` types about 1.5 ms slower at the median and uses about 8% more CPU, so `s` is the profile.
-`panic = "abort"` was ruled out because the crash handler and the editor hosts catch panics.
+Fat LTO and `z` type slower, so the profile is `s` with one codegen unit.
+
+The Typst helper is not in the app bundle (it is downloaded on first use), but the same profile builds it, and it recompiles the live preview on every keystroke.
+`node scripts/typst-helper-bench.mjs <helper> [<helper> ...]` times a one-character recompile of a 120-page document: the helper built at `s` took a median 38 ms (range 26 to 74) against 29 ms (22 to 64) at the default level, over 40 interleaved compiles.
+The packages only the helper builds therefore stay at the default level (`[profile.release.package.*]` in `gpui/Cargo.toml`); the app's size does not change.
+
+## Levers not taken
+
+- `panic = "abort"`: the crash handler and the editor hosts catch panics (`crash.rs`, `text_selection.rs`, `editor_host.rs`, `editor_seam.rs`).
+- Dropping wasmtime and cranelift: tree-sitter's `wasm` feature pulls them in through Zed's `language` crate at the pinned commit.
+- Dropping Zed's `remote`, `rpc`, `dap`, `context_server` and `prettier`: each is a dependency of Zed's `project` or `editor` crates, which the editor needs. Removing any of them means forking those crates.
+- The PDF.js worker (1.2 MB) is what renders PDFs in the Agent's figure tools, so it stays.
+- KaTeX's `woff` and `ttf` faces (0.85 MB) are dropped from the islands build; WKWebView reads the `woff2` ones.

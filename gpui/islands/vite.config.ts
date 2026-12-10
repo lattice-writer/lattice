@@ -49,6 +49,28 @@ function webkitPolyfillsModulePlugin(): Plugin {
   };
 }
 
+/**
+ * KaTeX's stylesheet lists each face as woff2, woff and ttf. WKWebView on the
+ * macOS 14 minimum reads woff2, which the browser takes first, so the other two
+ * (about 0.85 MB) are never fetched: drop their `src` entries and the files.
+ */
+function katexWoff2OnlyPlugin(): Plugin {
+  const legacy = /,\s*url\([^)]*KaTeX_[^)]*\.(?:woff|ttf)\)\s*format\("(?:woff|truetype)"\)/g;
+  return {
+    name: "katex-woff2-only",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      for (const [name, chunk] of Object.entries(bundle)) {
+        if (chunk.type !== "asset") continue;
+        if (/KaTeX_.*\.(?:woff|ttf)$/.test(name)) delete bundle[name];
+        else if (name.endsWith(".css") && typeof chunk.source === "string") {
+          chunk.source = chunk.source.replace(legacy, "");
+        }
+      }
+    },
+  };
+}
+
 export default defineConfig({
   root: here,
   // The app's `.env` files stay where the app reads them.
@@ -73,6 +95,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     privateFontsPlugin(),
+    katexWoff2OnlyPlugin(),
   ],
   resolve: {
     alias: {
