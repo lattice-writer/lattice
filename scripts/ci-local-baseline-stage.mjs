@@ -23,8 +23,10 @@ export const CHUNKED_BUILD = '"build", "--", "node", "scripts/gpui-build.mjs"';
  * (`rescues`), records the baseline unless another run has meanwhile, and
  * passes when every new failure also fails there
  * (scripts/gpui-e2e-verdict.mjs --rejudge), which clears the e2e's failure.
+ * With `record` false (`--windowed`, which builds nothing) it never records: the
+ * eager form is `blocked`, and the lazy form fails when the baseline is missing.
  */
-export function mainBaselineStage(mergeBase, verdict = null) {
+export function mainBaselineStage(mergeBase, verdict = null, record = true) {
   if (!verdict && readBaseline(mergeBase)?.exact) return { name: "gpui-main", skip: `this Mac's main baseline has ${mergeBase.slice(0, 9)}` };
   // One per run: two threads' ci:local on the same Mac shared one path, and
   // the second's `git worktree remove` pulled the tree from under the first's
@@ -35,7 +37,7 @@ export function mainBaselineStage(mergeBase, verdict = null) {
   // A merge base whose script still builds bare under --chunks (before this
   // change) runs whole under the lock, so no quiet holder measures beside its build.
   const lock = `"${path.join(repo, "scripts", "inapp-lock")}" --thread "ci:local gpui-main $2" --wait ${INAPP_WAIT_S} --kind e2e --`;
-  const record = `git worktree remove --force "$1" 2>/dev/null; git worktree add --detach "$1" "$2" && (cd "$1" && if grep -qF '${CHUNKED_BUILD}' scripts/gpui-main-baseline.mjs; then node scripts/gpui-main-baseline.mjs --sha "$2" --chunks ${CHUNKS}; else ${lock} node scripts/gpui-main-baseline.mjs --sha "$2"; fi); status=$?; git worktree remove --force "$1"`;
+  const recordMain = `git worktree remove --force "$1" 2>/dev/null; git worktree add --detach "$1" "$2" && (cd "$1" && if grep -qF '${CHUNKED_BUILD}' scripts/gpui-main-baseline.mjs; then node scripts/gpui-main-baseline.mjs --sha "$2" --chunks ${CHUNKS}; else ${lock} node scripts/gpui-main-baseline.mjs --sha "$2"; fi); status=$?; git worktree remove --force "$1"`;
   // The script's own bounds (the gate's 45 min, the build's 90, the chunks'
   // budget), so it writes its record and the worktree comes off before this kills it.
   const timeout = (45 + 90 + 5) * 60_000 + CHUNKS_BUDGET_MS;
@@ -43,6 +45,9 @@ export function mainBaselineStage(mergeBase, verdict = null) {
   // under this checkout's LATTICE_BUILD_ROOT its gate would write its logs
   // and verdicts over this checkout's (scripts/lib/build-root.mjs).
   const env = { LATTICE_BUILD_ROOT: "" };
+  if (!verdict && !record) {
+    return { name: "gpui-main", blocked: `${mergeBase.slice(0, 9)} has no main baseline on this Mac, and --windowed builds nothing; run pnpm ci:local, which records it` };
+  }
   if (!verdict) {
     return {
       name: "gpui-main",
@@ -50,7 +55,7 @@ export function mainBaselineStage(mergeBase, verdict = null) {
       locksItself: true,
       env,
       command: "sh",
-      args: ["-c", `${record}; exit $status`, "sh", worktree, mergeBase],
+      args: ["-c", `${recordMain}; exit $status`, "sh", worktree, mergeBase],
       timeout,
     };
   }
@@ -61,7 +66,7 @@ export function mainBaselineStage(mergeBase, verdict = null) {
     locksItself: true,
     env,
     command: "sh",
-    args: ["-c", `[ -f "$3" ] || { echo "gpui-main: the e2e saved no verdict (it did not finish), so a baseline would not settle it"; exit 1; }; [ -f "$4" ] || { ${record}; [ $status = 0 ] || exit $status; }; exec node scripts/gpui-e2e-verdict.mjs --rejudge "$3" --baseline "$4"`, "sh", worktree, mergeBase, verdict, path.join(baselineDir(), `known-failures@${mergeBase}.json`)],
+    args: ["-c", `[ -f "$3" ] || { echo "gpui-main: the e2e saved no verdict (it did not finish), so a baseline would not settle it"; exit 1; }; [ -f "$4" ] || { ${record ? `${recordMain}; [ $status = 0 ] || exit $status` : `echo "gpui-main: ${mergeBase.slice(0, 9)} has no main baseline on this Mac, and --windowed builds nothing; run pnpm ci:local, which records it"; exit 1`}; }; exec node scripts/gpui-e2e-verdict.mjs --rejudge "$3" --baseline "$4"`, "sh", worktree, mergeBase, verdict, path.join(baselineDir(), `known-failures@${mergeBase}.json`)],
     timeout,
   };
 }

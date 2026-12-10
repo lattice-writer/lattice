@@ -11,12 +11,12 @@
  */
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { baselineDir } from "../gpui-main-baseline.mjs";
 
+/** Beside the main baselines, in the machine's GPUI build directory. */
 export function headlessDir(env = process.env) {
-  const root = env.LATTICE_GPUI_BUILD_DIR || (process.platform === "darwin" ? path.join(os.homedir(), "Library", "Caches", "lattice-gpui-build") : path.join(os.homedir(), ".cache", "lattice-gpui-build"));
-  return path.join(root, "ci-local-headless");
+  return path.join(path.dirname(baselineDir(env)), "ci-local-headless");
 }
 
 export function recordFile(tree, env = process.env) {

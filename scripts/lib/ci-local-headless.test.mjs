@@ -1,4 +1,4 @@
-// Intent: LATT-111 split-ci-local: --windowed runs only on a tree --headless passed, on the binary it built.
+// Intent: --windowed runs only on a tree --headless passed, on the binary it built.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
