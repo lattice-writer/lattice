@@ -95,6 +95,8 @@ Each machine:
 
 A last job writes machine 1's table to the run's summary and runs `compare` on the two machines' results, failing when they disagree by more than 10%.
 A run takes about an hour.
+GitHub's macOS arm64 runners are sometimes short: a machine that no runner takes within about 15 minutes ends cancelled, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts".
+`gh run rerun <run ID> --failed` runs that machine again, and the compare job after it.
 
 ```bash
 gh workflow run ab-bench.yml -f warmup_only=true             # one session of each app, with a screenshot of every step
