@@ -13,7 +13,7 @@ use lattice_i18n::{t, tc};
 use lattice_settings::{
     Accent as StoredAccent, AccentPreset, Choice as _, CodeTheme as StoredCodeTheme,
     CodeThemeVariant, EditorTypeGroup, INTERFACE_SCALE_STEPS, InterfaceLanguage, ProseLineWidth,
-    TabStyle, ThemePreference, Tint as StoredTint, TitlebarTool, ToastPosition, Translucency,
+    TabStyle, ThemePreference, Tint as StoredTint, ToastPosition, Translucency,
     nearest_interface_step,
 };
 use lattice_ui::{

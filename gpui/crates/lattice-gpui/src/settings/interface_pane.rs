@@ -10,6 +10,7 @@ use gpui::{
 };
 use lattice_i18n::t;
 use lattice_settings::interface::{ANCHORS, Actor, Kind, REGIONS, RegionColor};
+use lattice_settings::{Choice as _, TitlebarTool};
 use lattice_ui::{
     ActiveLattice as _, Appearance, LatticeTheme, TextRole, TextRoleStyle as _, TypeScale,
     components::Button,
