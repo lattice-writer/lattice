@@ -409,5 +409,10 @@ pub fn deactivate_app() {}
 /// The Windows runner has the machine, and its clipboard, to itself.
 pub fn release_private_pasteboard() {}
 
+/// GPUI reads no HTML from the clipboard here, so an editable figure pastes as its text.
+pub fn clipboard_html() -> Option<String> {
+    None
+}
+
 /// macOS opts out of App Nap here; Windows does not throttle the window.
 pub fn begin_latency_critical_activity() {}

@@ -753,9 +753,16 @@ impl Render for EditorPanel {
                     cx.stop_propagation();
                 }
             }))
-            // Before Zed's editor pastes: an image becomes a figure.
+            // Before Zed's editor pastes: an image becomes a figure, and a
+            // figure copied with its drawing's source is imported.
             .capture_action(cx.listener(|this, _: &editor::actions::Paste, window, cx| {
-                if this.editor().focus_handle(cx).is_focused(window) && this.pastes_image(cx) {
+                if !this.editor().focus_handle(cx).is_focused(window) {
+                    return;
+                }
+                if let Some(manifest) = this.pastes_editable_figure() {
+                    cx.emit(EditorPanelEvent::PasteEditableFigure(Box::new(manifest)));
+                    cx.stop_propagation();
+                } else if this.pastes_image(cx) {
                     cx.emit(EditorPanelEvent::PasteImage);
                     cx.stop_propagation();
                 }

@@ -34,6 +34,15 @@ impl EditorPanel {
                 .any(|entry| matches!(entry, gpui::ClipboardEntry::String(_)))
     }
 
+    /// The editable figure ⌘V pastes here: a LaTeX file, and a manifest in the
+    /// clipboard's HTML (`insert/editable_figure_paste.rs`).
+    pub fn pastes_editable_figure(&self) -> Option<lattice_core::project::FigureManifest> {
+        if !self.relative().to_ascii_lowercase().ends_with(".tex") {
+            return None;
+        }
+        crate::insert::editable_figure_paste::manifest_from_html(&crate::native::clipboard_html()?)
+    }
+
     /// The buffer as it is now, for scripted checks of what reads it.
     pub fn buffer_snapshot(&self, cx: &App) -> language::BufferSnapshot {
         self.buffer.read(cx).snapshot()
