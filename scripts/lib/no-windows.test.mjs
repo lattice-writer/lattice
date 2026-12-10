@@ -19,6 +19,11 @@ const envFor = (name, on) => {
   return env;
 };
 const run = (command, args, env) => spawnSync(command, args, { cwd: repo, env, encoding: "utf8" });
+// ci:local's default base is origin/main, which CI's test job does not have:
+// it checks out one commit with no remote (scripts/shallow-tests.mjs), and
+// ci:local then stops at `git merge-base`. HEAD resolves in every checkout,
+// and --full plans every stage whatever the diff against it.
+const ciLocalPlan = ["scripts/ci-local.mjs", "--plan", "--full", "--base", "HEAD"];
 
 describe("the switch", () => {
   it("is a file that on and off create and remove, and LATTICE_NO_WINDOWS overrides it", () => {
@@ -53,15 +58,17 @@ describe("with the switch on", () => {
   }
 
   it("runs ci:local as --headless and says why, without the windowed stages", () => {
-    const result = run("node", ["scripts/ci-local.mjs", "--plan", "--full"], env);
+    const result = run("node", ciLocalPlan, env);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("no-windows switch is on");
     expect(result.stdout).toMatch(/skip \(opens windows; --headless\)/);
   });
 
   it("leaves ci:local alone with the switch off", () => {
-    const result = run("node", ["scripts/ci-local.mjs", "--plan", "--full"], envFor("off", false));
+    const result = run("node", ciLocalPlan, envFor("off", false));
+    expect(result.status).toBe(0);
     expect(result.stdout).not.toContain("no-windows switch");
     expect(result.stdout).not.toContain("opens windows; --headless");
+    expect(result.stdout).toMatch(/^ {2}gpui-e2e +(?!skip)/m);
   });
 });
