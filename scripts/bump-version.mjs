@@ -2,7 +2,7 @@
 // Bump the app version in lockstep across package.json, tauri.conf.json, and
 // both crates' Cargo.toml (the Tauri shell and lattice-core, which reports
 // its CARGO_PKG_VERSION as Lattice's own), so every release ships one
-// coherent version number. lattice-core's entry in the GPUI preview app's
+// coherent version number. lattice-core's entry in the native Mac app's
 // lockfile (gpui/Cargo.lock) follows it.
 //
 // Usage:
@@ -30,7 +30,7 @@ const pkgPath = join(projectRoot, "package.json");
 const confPath = join(projectRoot, "src-tauri/tauri.conf.json");
 const cargoPaths = ["src-tauri/Cargo.toml", "src-tauri/lattice-core/Cargo.toml"].map((path) => join(projectRoot, path));
 const lockPath = join(projectRoot, "src-tauri/Cargo.lock");
-// The GPUI preview app builds on lattice-core too, and its CI builds with
+// The native Mac app builds on lattice-core too, and its CI builds with
 // `--locked`, so its lockfile's lattice-core entry follows the version.
 const gpuiLockPath = join(projectRoot, "gpui/Cargo.lock");
 

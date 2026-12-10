@@ -141,6 +141,15 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
     }
   });
 
+  it("checks documentation links for a Markdown-only change, which CI's tier gives no job", () => {
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    const run = (files) => localStages(ciTier(files), files, head).filter((stage) => stage.name === "doc-links" && !stage.skip);
+    expect(run(["README.md"])).toHaveLength(1);
+    expect(run(["docs/README.md", "gpui/README.md"])).toHaveLength(1);
+    expect(run(["scripts/ci-tier.mjs"])).toHaveLength(0);
+    expect(docsStages(["CONTRIBUTING.md"], head).stages.some((stage) => stage.name === "doc-links" && !stage.skip)).toBe(true);
+  });
+
   it("runs the docs-only profile without a stage that opens a window, and builds", () => {
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
     const names = (files) => docsStages(files, head).stages.filter((stage) => !stage.skip).map((stage) => stage.name);

@@ -13,7 +13,7 @@
 //! the pointer, 14% while pressed, both on the fast tier. The chosen mode
 //! does not react: choosing it changes nothing.
 //!
-//! A mode can be unavailable (the GPUI preview's Visual editor): it keeps its
+//! A mode can be unavailable (the native app's Visual editor): it keeps its
 //! place and look, answers the pointer with its tooltip only, and is never
 //! chosen.
 

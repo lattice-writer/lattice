@@ -52,6 +52,11 @@ sources = [
   "!src/locales/**/*.js",
   "tools/**",
   "scripts/**",
+  # scripts/check-doc-links.mjs, part of `pnpm lint`, reads every Markdown document.
+  "*.md",
+  "docs/**/*.md",
+  "gpui/**/*.md",
+  ".github/**/*.md",
   "knip.json",
   ".oxlintrc.json",
   "tsconfig.json",

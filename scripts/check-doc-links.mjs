@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * `node scripts/check-doc-links.mjs`: every relative link in the repository's
- * Markdown documents (README*, CONTRIBUTING, CLAUDE, docs/, gpui/, .github/)
- * must point at a file or folder that exists, and a `#fragment` into a
+ * Markdown documents (README*, CONTRIBUTING, CLAUDE, docs/, gpui/, .github/),
+ * written as Markdown links or as HTML src, href and srcset attributes, must point at a file or folder that exists, and a `#fragment` into a
  * Markdown file must name one of its headings. External links are not
  * fetched. Exits 1 and lists each broken link.
  */
@@ -11,7 +11,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOTS = ["README.md", "README.tr.md", "README.zh-CN.md", "CONTRIBUTING.md", "CLAUDE.md", "CODING_STANDARDS.md", "docs", "gpui", ".github"];
-// Generated or vendored trees: their links are upstream's, not ours.
+// Vendored trees keep upstream's links; release notes are frozen history whose links may name paths that have since moved.
 const SKIP = new Set(["node_modules", "target", "vendor", "patches", "release-notes"]);
 
 /** GitHub's heading slug: lowercase, punctuation dropped, spaces to hyphens. */
@@ -54,6 +54,8 @@ export function linkTargets(markdown) {
     const line = raw.replace(/`[^`]*`/g, "");
     for (const m of line.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) targets.push(m[1]);
     for (const m of line.matchAll(/^\[[^\]]+\]:\s*(\S+)/g)) targets.push(m[1]);
+    for (const m of line.matchAll(/\b(?:src|href)=["']([^"']+)["']/g)) targets.push(m[1]);
+    for (const m of line.matchAll(/\bsrcset=["']([^"']+)["']/g)) for (const candidate of m[1].split(",")) targets.push(candidate.trim().split(/\s+/)[0]);
   }
   return targets.filter((t) => !/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(t));
 }

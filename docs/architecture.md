@@ -1,6 +1,6 @@
 # Lattice architecture
 
-Lattice is a local-first LaTeX/Markdown writing environment for macOS. This
+Lattice is a local-first LaTeX/Markdown writing environment for Mac, Windows and Linux. This
 document describes how the pieces fit together and which invariants are
 load-bearing. It is written for a developer who has never seen the codebase.
 

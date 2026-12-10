@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { brokenLinks, headingSlugs, linkTargets } from "./check-doc-links.mjs";
 
-// Intent: the documentation-link check the 0.30 cleanup asked for, after docs moved into docs/adr/.
 describe("brokenLinks", () => {
   it("flags a link to a moved-away file and a missing heading, and accepts the rest", () => {
     const root = mkdtempSync(join(tmpdir(), "doclinks-"));
@@ -18,6 +17,7 @@ describe("brokenLinks", () => {
         "[old path](project-history-architecture.md)",
         "[bad heading](adr/0001-history.md#nope)",
         "[web](https://example.com/x.md)",
+        '<img src="images/gone.webp" alt="x" />',
         "`[code](not-a-link.md)`",
         "```",
         "[fenced](also-not.md)",
@@ -27,6 +27,7 @@ describe("brokenLinks", () => {
     expect(brokenLinks(root, ["docs"])).toEqual([
       { file: join("docs", "README.md"), target: "project-history-architecture.md", problem: "missing" },
       { file: join("docs", "README.md"), target: "adr/0001-history.md#nope", problem: "no heading #nope" },
+      { file: join("docs", "README.md"), target: "images/gone.webp", problem: "missing" },
     ]);
   });
 });
@@ -37,5 +38,9 @@ describe("headingSlugs and linkTargets", () => {
   });
   it("keeps relative targets only", () => {
     expect(linkTargets("[a](x.md) ![i](img/p.png) [w](http://h) [m](mailto:a@b)")).toEqual(["x.md", "img/p.png"]);
+  });
+  it("reads HTML src, href and srcset attributes, as the READMEs' pictures use them", () => {
+    const html = '<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/dark.webp 1x, docs/images/dark@2x.webp 2x" /><img src="docs/images/light.webp" alt="x" /></picture> <a href="docs/README.md#x">d</a> <img src="https://e.com/a.png">';
+    expect(new Set(linkTargets(html))).toEqual(new Set(["docs/images/light.webp", "docs/images/dark.webp", "docs/images/dark@2x.webp", "docs/README.md#x"]));
   });
 });

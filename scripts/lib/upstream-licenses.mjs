@@ -20,7 +20,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
-const UPSTREAM_ROOT = "third_party/upstream-licenses";
+export const UPSTREAM_ROOT = "third_party/upstream-licenses";
 
 /** Which registry a closure's packages come from; the sidecar and Open Slide runtimes are npm trees. */
 export const registryOf = (closure) => (closure === "crates" ? "crates" : "npm");

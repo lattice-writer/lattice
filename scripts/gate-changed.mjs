@@ -193,6 +193,16 @@ function excerpt(log) {
   return [...lines.slice(0, 30), `… ${lines.length - 60} lines omitted …`, ...lines.slice(-30)];
 }
 
+/**
+ * The documentation link check, for any change that touches a Markdown file.
+ * CI's tier skips docs, so `pnpm lint` alone would never see a README-only change.
+ */
+export function docLinksStage(files) {
+  return files.some((file) => file.endsWith(".md"))
+    ? { name: "doc-links", why: "relative links in the Markdown documents", command: "node", args: ["scripts/check-doc-links.mjs"], timeout: 60_000 }
+    : { name: "doc-links", skip: "no Markdown changed" };
+}
+
 /** The stages for these changed files; a skipped one carries its reason. */
 export function gateStages(files) {
   const code = files.filter((file) => /^(src|tools|scripts)\/.*\.(ts|tsx|mts|js|jsx|mjs|css|json)$/.test(file));
