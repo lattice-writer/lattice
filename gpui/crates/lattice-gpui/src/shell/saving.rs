@@ -11,8 +11,22 @@ use crate::editor_panel::EditorPanel;
 impl Shell {
     /// The window is closing: unsaved edits are saved first, and the window
     /// closes once they are, staying open (with the save's notice) when one
-    /// could not be.
+    /// could not be. While an Agent works or waits in one of its projects,
+    /// it asks first (`agent_flow/projects.rs`).
     pub(super) fn should_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.overlay_writing(cx) || self.ask_before_closing_window(window, cx) {
+            return false;
+        }
+        self.close_after_saving(window, cx)
+    }
+
+    /// [`Self::should_close`] once nothing is left to ask: true when the
+    /// window may close now, else it closes itself once its edits are saved.
+    pub(super) fn close_after_saving(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if self.overlay_writing(cx) {
             return false;
         }

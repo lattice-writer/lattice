@@ -66,7 +66,7 @@ mod latex_visual;
 mod markdown;
 mod markdown_host;
 mod page_confirm;
-pub(crate) use page_confirm::ask_page_confirm;
+pub(crate) use page_confirm::{ask_page_confirm, page_confirm};
 mod page_notice;
 pub(crate) use page_notice::show as show_page_notice;
 mod presentation;

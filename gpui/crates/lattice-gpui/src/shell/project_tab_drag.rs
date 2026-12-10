@@ -37,7 +37,7 @@ use gpui::{
 };
 use lattice_i18n::t;
 
-use super::{Shell, parts::Part, windows};
+use super::{Shell, parts::Part, terminal_flow::Leaving, windows};
 
 /// How far a press moves before it is a drag (`DRAG_THRESHOLD`, Euclidean).
 const DRAG_THRESHOLD: f32 = 5.;
@@ -339,7 +339,8 @@ impl Shell {
     }
 
     /// `root` dropped on `peer`'s window at `screen`: asked of that window,
-    /// once this one has let it go (asked and saved when it is in front).
+    /// once this one has let it go (asked and saved when it is in front,
+    /// asked while its Agent works or waits behind its tab).
     fn send_project_tab(
         &mut self,
         root: PathBuf,
@@ -369,7 +370,12 @@ impl Shell {
             }
         };
         // Asked, it goes on once agreed; else at once, in this update.
-        if active && self.confirm_leaving(go, |_| {}, window, cx) {
+        let asked = if active {
+            self.confirm_leaving(Leaving::Move, go, |_| {}, window, cx)
+        } else {
+            self.confirm_leaving_background(&root, Leaving::Move, go, window, cx)
+        };
+        if asked {
             return;
         }
         self.release_project_tab(root, handle, peer, screen, window, cx);
@@ -475,7 +481,7 @@ impl Shell {
             }
         };
         window.activate_window();
-        if self.confirm_leaving(accept, refuse, window, cx) {
+        if self.confirm_leaving(Leaving::Switch, accept, refuse, window, cx) {
             return;
         }
         self.take_project_tab(root, slot_before, source, source_window, window, cx);
@@ -557,8 +563,7 @@ impl Shell {
             return false;
         };
         if self.root(cx).as_deref() != Some(root) {
-            self.projects.remove(index);
-            cx.notify();
+            self.drop_project_tab(&self.projects[index].root.clone(), cx);
             return true;
         }
         match self.neighbour_of(root) {

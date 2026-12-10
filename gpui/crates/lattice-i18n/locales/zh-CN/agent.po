@@ -41,3 +41,11 @@ msgstr "AI 助手在单独的窗口中"
 #: lattice-gpui/src/agent/surface/read_folders.rs
 msgid "The Agent says: {reason}"
 msgstr "AI 助手的说明：{reason}"
+
+#: lattice-gpui/src/agent/surface/away.rs
+msgid "The Agent in “{project}” is waiting for you"
+msgstr "“{project}”中的 AI 助手正在等你"
+
+#: lattice-gpui/src/agent/surface/notices.rs
+msgid "{project}: {title}"
+msgstr "{project}：{title}"

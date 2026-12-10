@@ -46,6 +46,7 @@ use lattice_ui::{
     parity,
 };
 
+mod agent_light;
 mod fit;
 mod focus_bar;
 mod hidden_chips;
