@@ -5,6 +5,7 @@ use objc2::{
     class, msg_send,
     runtime::{AnyObject, Bool},
 };
+use objc2_foundation::NSString;
 
 use super::Native;
 
@@ -40,11 +41,39 @@ pub fn app_is_active() -> bool {
     }
 }
 
-/// Hand activation back to the app that had it, so this one runs in the
-/// background, its windows no longer key (`scenario/input_lock.rs`).
+/// Put this app in the background, its windows no longer key
+/// (`scenario/input_lock.rs`), by giving the front to Finder.
+///
+/// `-[NSApplication deactivate]` alone leaves the app active: on macOS 27,
+/// after the scenario's first foreground section the app read as active for
+/// every later step, while activating another app took the front from it at
+/// once and kept it there. Finder, not the app in front before the section,
+/// because that one can be another scenario run's app, which would then read
+/// as active outside a section of its own; Finder always runs. Without it,
+/// this falls back to `deactivate`.
 pub fn deactivate_app() {
     unsafe {
         let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        let active: Bool = msg_send![app, isActive];
+        if !active.as_bool() {
+            return;
+        }
+        let bundle = NSString::from_str("com.apple.finder");
+        let running: *mut AnyObject = msg_send![
+            class!(NSRunningApplication),
+            runningApplicationsWithBundleIdentifier: &*bundle
+        ];
+        let finder: *mut AnyObject = if running.is_null() {
+            std::ptr::null_mut()
+        } else {
+            msg_send![running, firstObject]
+        };
+        if !finder.is_null() {
+            let handed: Bool = msg_send![finder, activateWithOptions: 0usize];
+            if handed.as_bool() {
+                return;
+            }
+        }
         let _: () = msg_send![app, deactivate];
     }
 }

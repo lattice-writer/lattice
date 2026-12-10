@@ -23,7 +23,8 @@
 //! 2. activates the app and makes this run's window key (`bring_to_front`),
 //!    and waits until it is, so no other run's window holds the key window
 //!    while this one sends input that needs it;
-//! 3. on leaving, deactivates the app and gives the lock back.
+//! 3. on leaving, puts the app back in the background by giving Finder the
+//!    front (`native::deactivate_app`), and gives the lock back.
 //!
 //! Steps that need the app active or the window key (hover painting, focus
 //! and blur, menus and popovers that close when the window resigns key, the
@@ -46,8 +47,9 @@
 //!
 //! The run also watches for the app becoming active outside a section (a
 //! step that activates a window and is not in one): it records the step and
-//! deactivates the app again, and the e2e scenario fails a step naming them,
-//! because such a step would take the key window from a run in its section.
+//! puts the app back in the background, and the e2e scenario fails a step
+//! naming them, because such a step would take the key window from a run in
+//! its section.
 
 use std::{
     cell::{Cell, RefCell},
