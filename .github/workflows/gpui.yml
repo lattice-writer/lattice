@@ -44,7 +44,7 @@ on:
         type: string
         default: ""
       only:
-        description: Linux and Windows e2e run only these modules and the smoke flow (comma-separated, as script/e2e --only takes them)
+        description: The e2e on every platform runs only these modules and the smoke flow (comma-separated, as script/e2e --only takes them); the unit tests and parity report are skipped
         type: string
         default: ""
 
@@ -195,15 +195,22 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
         run: brew install texlab
+      # With `only` (a run on a branch's head in place of the Mac mini's
+      # windowed e2e, docs/agent-validation.md), the unit tests and the
+      # parity report are skipped, as on Windows: `pnpm ci:local --headless`
+      # has run them on the same tree.
       # --include-ignored runs the latexmk build test, which needs TeX.
-      - run: cargo test --release --locked --workspace -- --include-ignored
+      - if: inputs.only == ''
+        run: cargo test --release --locked --workspace -- --include-ignored
       # lattice-core's entry check against real latexmk builds (the native
       # app's project entry): its TeX tests run where TeX is installed, and
       # lattice-core is not a member of this workspace.
-      - run: cargo test --release --locked --manifest-path ../src-tauri/Cargo.toml -p lattice-core --lib latex::build::current
+      - if: inputs.only == ''
+        run: cargo test --release --locked --manifest-path ../src-tauri/Cargo.toml -p lattice-core --lib latex::build::current
       # gpui-webview's own tests (the vendored crate is not a workspace
       # member): the WebView2 cutouts' region arithmetic, on every platform.
-      - run: cargo test --release --locked -p gpui-webview --lib
+      - if: inputs.only == ''
+        run: cargo test --release --locked -p gpui-webview --lib
       # The scenario ends by quitting with text typed and not yet saved
       # (its result's `after_quit`); once the app has exited, the file must
       # hold that text. A PDF step that finds the window drawing no frames
@@ -226,6 +233,7 @@ jobs:
         env:
           GPUI_LAB_IGNORE_OCCLUSION: "1"
           LATTICE_E2E_FRAMELESS_SHOT: ${{ runner.temp }}/e2e-macos-frameless.png
+          E2E_ONLY: ${{ inputs.only }}
         run: |
           project="$RUNNER_TEMP/e2e-project"
           out="$RUNNER_TEMP/e2e-macos.json"
@@ -234,8 +242,19 @@ jobs:
           # makes it (scenario/e2e/typst.rs installs it from there).
           node ../scripts/typst-helper-fake-release.mjs target/release/lattice-typst "$RUNNER_TEMP/typst-release"
           export LATTICE_E2E_TYPST_RELEASE="$RUNNER_TEMP/typst-release"
+          only=()
+          # A run started by hand may name its modules (the only input), as
+          # on Linux and Windows.
+          if [ -n "$E2E_ONLY" ]; then
+            if ! [[ "$E2E_ONLY" =~ ^[a-z0-9_,]+$ ]]; then
+              echo "only takes module names separated by commas"
+              exit 1
+            fi
+            echo "The smoke flow and $E2E_ONLY, as the run asked."
+            only=(--only "$E2E_ONLY")
+          fi
           # As on Windows: the builds, cleans and notices in the job's log.
-          LATTICE_GPUI_LOG=info target/release/lattice-gpui "$project" --scenario e2e --out "$out"
+          LATTICE_GPUI_LOG=info target/release/lattice-gpui "$project" --scenario e2e --out "$out" ${only[@]+"${only[@]}"}
           cat "$out"
           # Fails on a step main passes, not on the ones main fails today
           # (scripts/gpui-e2e-known-failures.json), which it lists apart.
@@ -263,7 +282,7 @@ jobs:
       # push would wait for. run.mjs writes the report after each screen, so
       # a run cut short still leaves what it measured.
       - name: Parity report
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') && inputs.only == '' }}
         continue-on-error: true
         timeout-minutes: 35
         working-directory: .

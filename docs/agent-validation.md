@@ -388,6 +388,18 @@ allowed: with the no-windows switch on, `--windowed` refuses before any stage an
 whole `pnpm ci:local` runs as `--headless`. On such a Mac its messages send you to the Mac mini for the windowed stages and the trailer: run `pnpm ci:local` there, or `--headless` and then `--windowed` in one checkout on that Mac, since the record and the binary hold only where they were made. `pnpm ci:local` with neither option still runs every stage in one
 command, unchanged.
 
+When the Mac mini's screen line runs past about 30 minutes, you can run the windowed e2e on a GitHub macOS runner instead (up to 5 macOS jobs run at once there).
+After `pnpm ci:local --headless` passed on the pushed head, dispatch the macOS job alone with the modules your diff picks:
+
+```bash
+gh workflow run gpui.yml --ref <branch> -f platform=macos -f only=<modules, comma-separated>
+```
+
+`only` runs the smoke flow and those modules (as `script/e2e --only` takes them) and skips the unit tests and the parity report.
+A run that passes on the branch's head commit counts as that branch's e2e; together with the headless record it is the complete check, so say the run's link where the `CI-local:` trailer would go.
+Only a hand dispatch does this: pull requests and pushes still trigger nothing.
+It has no GPUI cache on main yet (the Actions cache is over its limit), so expect a cold build of about 15 minutes; add main's GPUI macOS cache only after the Actions cache has room.
+
 ### The nightly full gate on main
 
 Branch gates run the smoke flow and the modules their diff picks, and only
