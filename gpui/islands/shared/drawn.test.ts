@@ -15,9 +15,21 @@ function stubDocument() {
   });
 }
 
+/** One message's turn of the event loop, the kind of task `whenDrawn` waits for. */
+function nextMessage() {
+  return new Promise<void>((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(null);
+  });
+}
+
 /** Let queued messages and promise callbacks run. */
 async function settle() {
-  for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+  for (let turn = 0; turn < 20; turn += 1) await nextMessage();
 }
 
 describe("whenDrawn", () => {
