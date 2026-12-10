@@ -7,7 +7,7 @@ current status and open directions follow; every dated investigation is in
 
 ## How to measure
 
-Three tools, cheapest first:
+Four tools, cheapest first:
 
 - **`pnpm perf:bench`** (below) counts React and DOM work per interaction on
   the mock-backend page in headless Chrome. It is deterministic, CI gates on
@@ -19,6 +19,10 @@ Three tools, cheapest first:
   latency and memory in the real WKWebView window with native input, and
   compares two builds. Use it for numbers a pull request quotes about the real
   app, so they stay comparable across pull requests.
+- **The A/B benchmark** (`scripts/ab-bench.mjs`, [`ab-benchmark.md`](ab-benchmark.md))
+  drives two unmodified builds from outside, such as the classic v0.16.19 and
+  the native Mac app, and compares cold start, opening files, compile, memory,
+  idle CPU and sizes across releases.
 
 ### Interaction benchmark and CI gate
 
