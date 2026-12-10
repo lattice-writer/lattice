@@ -22,8 +22,8 @@
  * identifier, so one copy is renamed (Lattice A.app, Lattice B.app) and only
  * one runs at a time.
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -118,6 +118,13 @@ function preflight(opts) {
   if (spawnSync("osascript", ["-e", 'tell application "System Events" to get name of first process'], { timeout: 30_000 }).status !== 0) {
     problems.push("System Events refused or did not answer: grant Automation, Accessibility and Screen Recording to the app that starts the run");
   }
+  // Creating the folder and writing a probe now raises any volume-access prompt before the run starts.
+  try {
+    mkdirSync(opts.out, { recursive: true });
+    writeFileSync(path.join(opts.out, ".probe"), "ok");
+  } catch (error) {
+    problems.push(`cannot write --out ${opts.out}: ${error.message}`);
+  }
   for (const file of ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
     if (!existsSync(path.join(opts.fixture, file))) problems.push(`fixture lacks ${file} (make it with: node scripts/ab-bench.mjs fixture --dir DIR)`);
   }
@@ -165,7 +172,9 @@ export const DEFAULT_STEPS = [
 const fill = (words, vars) => words.map((word) => word.replace(/\{(\w+)\}/g, (_, key) => vars[key]));
 const run = (words, vars) => {
   const [program, ...programArgs] = fill(words, vars);
-  spawnSync(program, programArgs);
+  // A failed trigger (a missing Accessibility grant, a refused open) must stop the session, not read as "not measured".
+  const result = spawnSync(program, programArgs, { encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`${program} exited ${result.status ?? result.signal}: ${(result.stderr ?? "").trim()}`);
 };
 
 const userRows = (columns, user) => sh("ps", ["-u", user, "-ww", "-o", columns]);
@@ -182,7 +191,7 @@ function cleanState(bundleId) {
   for (const sub of ["Application Support", "Caches", "WebKit", "HTTPStorages", "Saved Application State", "Logs", "Preferences"]) {
     const dir = path.join(lib, sub);
     for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
-      // Exact names: other builds keep their own folders beside these (app.leo1oel.lattice.<name>).
+      // Exact names: other builds keep their own folders beside these (such as app.leo1oel.researchwriter.beta).
       const ours = (prefix) => entry === prefix || entry === `${prefix}.plist` || entry === `${prefix}.savedState`;
       if (!STATE_PREFIXES(bundleId).some(ours)) continue;
       rmSync(path.join(dir, entry), { recursive: true, force: true });
@@ -313,22 +322,32 @@ async function runCommand(flags) {
     labUser: flags["lab-user"] ?? "latticeab", screenDevice: flags["screen-device"] ?? null,
     noPurge: Boolean(flags["no-purge"]), updatesDisabled: Boolean(flags["updates-disabled"]), keepRaw: Boolean(flags["keep-raw"]),
   };
+  if (!opts.out || !opts.fixture || !opts.aApp || !opts.bApp) {
+    console.error("run needs --a-app, --b-app, --fixture and --out");
+    process.exit(2);
+  }
   const rounds = schedule(opts.runs);
   preflight(opts);
   opts.screenDevice ??= listScreenDevice();
-  opts.work = path.join(opts.out, "work");
-  mkdirSync(opts.work, { recursive: true });
+  // The project copy stays on the internal disk, so open and compile times are not read off an external drive.
+  opts.work = mkdtempSync(path.join(os.tmpdir(), "ab-bench-"));
+  // Keeps the display awake through the run; it ends with this process.
+  spawn("caffeinate", ["-d", "-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
   const steps = flags.scenario ? JSON.parse(readFileSync(flags.scenario, "utf8")) : DEFAULT_STEPS;
   const samples = [];
   for (const { round, warmup, order } of rounds) {
     for (const which of order) {
       const sample = await session(which, which === "A" ? opts.aApp : opts.bApp, opts, steps, `r${round}`);
       console.error(`round ${round}${warmup ? " (warm-up, dropped)" : ""} ${which}: ${JSON.stringify(sample.measured)}`);
-      if (!warmup) samples.push({ round, ...sample });
+      if (warmup) {
+        const dead = steps.filter((step) => step.trigger && sample.measured[step.id] == null).map((step) => step.id);
+        if (dead.length) throw new Error(`warm-up session ${which} measured nothing for ${dead.join(", ")}: check the Accessibility and Screen Recording grants and that the display is awake`);
+      } else samples.push({ round, ...sample });
       // Saved after every session, so a failure later keeps what was measured.
       writeResults(opts, samples, false);
     }
   }
+  rmSync(opts.work, { recursive: true, force: true });
   console.log(tableOf(writeResults(opts, samples, true)));
 }
 

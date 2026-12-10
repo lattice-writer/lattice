@@ -47,11 +47,11 @@ One-time setup, which needs an administrator:
    Both carry one bundle identifier, which the script checks, so only one runs at a time.
 5. Cut the lab account off from the network.
    Otherwise v0.16.19 updates itself into the native app.
-   On a Mac that must stay online for other work, a `pf` rule that blocks only that account does it.
-   Name TCP and UDP in the rule: pf ignores `user` for every other protocol, so a rule without `proto` would also drop everyone's ICMP and IPv6 neighbor discovery.
-   Load it into its own anchor under `com.apple/`, which this Mac's ruleset already evaluates, so the existing rules stay untouched:
-   `echo 'block drop out quick proto { tcp udp } user latticeab' | sudo pfctl -a com.apple/ab-bench -f -`, then `sudo pfctl -E` and keep the token it prints.
-   After the run, remove it with `sudo pfctl -a com.apple/ab-bench -F rules` and `sudo pfctl -X <token>`.
+   On a Mac that must stay online for other work, a `pf` rule that blocks only that account does it, loaded by an administrator (the crew has no sudo, so this is the captain's step beside the sudoers line).
+   The rule names `proto { tcp udp }` because pf ignores `user` for other protocols, and `on ! lo0` because both apps reach their Node sidecar over 127.0.0.1:
+   `echo 'block drop out quick on ! lo0 proto { tcp udp } user latticeab' | sudo pfctl -a com.apple/ab-bench -f -`, then `sudo pfctl -E` (keep the token it prints).
+   It goes into its own anchor under `com.apple/`, so the rest of the ruleset stays as it is; never load it with a plain `pfctl -f`, which replaces the main rules.
+   After the run, remove it with `sudo pfctl -a com.apple/ab-bench -F all` and `sudo pfctl -X <token>`.
    The script's own check runs as the lab account, so that rule satisfies it.
    The script refuses to start while github.com is reachable from the account unless you pass `--updates-disabled` and have blocked the update feed another way.
 
@@ -67,16 +67,17 @@ The crew does the rest: the fixture, `compare` and `table`.
 2. Make the fixture in an empty folder: `node scripts/ab-bench.mjs fixture --dir /Users/Shared/ab-bench/fixture`.
    It copies the tutorial project (`src-tauri/templates/tutorial`, with its `neurips.sty`), adds `large.md` from `scripts/gen-perf-fixture.mjs` and that generator's 200-page `reference.pdf` as `big.pdf`, and compiles `main.pdf`.
    Every lab therefore measures the same files.
-3. Run twice, with recordings and results in the shared folder (copy them to the external build volume afterwards):
+3. Run twice, with recordings and results on the external build volume, which ignores file ownership so the lab account can write it; the project copy for each session stays on the internal disk:
 
 ```bash
 node scripts/ab-bench.mjs run --a-app "/Users/Shared/ab-bench/Lattice A.app" --b-app "/Users/Shared/ab-bench/Lattice B.app" \
-  --fixture /Users/Shared/ab-bench/fixture --out /Users/Shared/ab-bench/run1
-node scripts/ab-bench.mjs run ... --out /Users/Shared/ab-bench/run2
+  --fixture /Users/Shared/ab-bench/fixture --out /Volumes/LatticeBuild/ab-bench/run1
+node scripts/ab-bench.mjs run ... --out /Volumes/LatticeBuild/ab-bench/run2
 node scripts/ab-bench.mjs compare run1/results.json run2/results.json
 node scripts/ab-bench.mjs table run1/results.json sizes.json
 ```
 
+`run` holds the display awake with `caffeinate`, fails a session when a trigger exits non-zero, and stops after the warm-up round when a step that has a trigger measured nothing, so a missing grant shows in minutes rather than after the whole run.
 The run does one warm-up round and then 8 kept rounds (an even number of at least 7, so each app goes first equally often), and prints the median and the range.
 The results record both apps' version and build, and are saved after every session, so a failed run keeps what it measured (`"complete": false`).
 Add `--updates-disabled` only when the update feed is blocked some other way while the machine is online, and `--keep-raw` to keep the raw frame files.
