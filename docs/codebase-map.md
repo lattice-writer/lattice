@@ -240,7 +240,7 @@ header is the place to start.
 | `lib.rs`, `main.rs` | The Tauri application shell: plugins, the window lifecycle, the child runtimes and the command table. `main.rs` only calls `run`. |
 | `ipc.rs` + `ipc/` | The Tauri command handlers, one module per area; each is a thin shell over a domain module. `ipc.rs` also adapts Tauri to the core's `host` traits (`WindowEvents`, `channel_sink`, `stream_sink`). |
 | `pdf_window.rs` | The compiled PDF's separate window: opening it where the writer last left it (on the main screen when that screen is gone), the workspace window that owns it, and reporting the writer's close and its moves to that owner. |
-| `browser_host.rs` + `browser_host/` | The loopback browser host that serves the app to a browser on a fixed local port. |
+| `browser_host.rs` + `browser_host/` | The loopback browser host that serves the app to a browser on a fixed local port. With `--browser-host --headless` on a Linux machine with no desktop, it refuses what would reach the system opener or a native panel, and its tab answers links, dialogs and pickers itself (`src/platform/browser-headless.ts`). |
 | `macos_window.rs` | macOS window chrome: backing colours, AppKit event monitors, the colour sampler, the import panel. |
 | `traffic_lights.rs` | The traffic lights' compact-toolbar geometry and their alignment with the web titlebar. |
 | `native_locale.rs` | The native surfaces (menu bar, AppKit and WebKit panels) that follow Lattice's interface language. |

@@ -254,7 +254,14 @@ export async function createAppSizeReport(workspace = process.cwd()) {
 // 718 under, and a release build can measure ~100 bytes above a local one.
 // Raised by 1.5 KB for v0.20.10: its release build measured 1,473,902
 // bytes, 75 over (release run 47108810103).
-const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 7_357;
+// Raised by 1 KB for the headless browser host (`--browser-host --headless`,
+// #1206) on a main that already measured 1,475,707 bytes locally, 344 over.
+// The tab's own link, dialog and picker answers load with the relay; what
+// stays eager is the session reply's `headless` flag, the marker the command
+// table and the canvas toolbar read, and the project lifecycle opening a
+// project in the tab that asked (1,475,707 -> 1,475,985 bytes locally),
+// leaving ~400 bytes for a release build's drift.
+const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 8_381;
 // A perf-lab build (VITE_PERF_LAB=1, scripts/perf-lab.mjs) compiles in the
 // lab's hooks (~0.3 KB eager on 2026-11-04). They never ship, so they must not
 // spend the release budget: a release at its limit would fail every lab build.

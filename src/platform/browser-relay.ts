@@ -1,4 +1,6 @@
 import { encodeBridgeValue, decodeBridgeValue, type BridgeValue } from "./browser-bridge-value";
+import { HEADLESS_COMMANDS } from "./browser-headless";
+import { markHeadlessHost } from "./headless-host";
 import {
   browserHostUrl,
   detachRuntime,
@@ -46,6 +48,9 @@ export class BrowserRelay {
   private terminal = false;
   private recovering = false;
   readonly storageReady = this.storageGate.promise;
+  // Here rather than in browser-runtime.ts so they load with this module,
+  // off the page's startup path.
+  private readonly tabCommands: typeof HEADLESS_COMMANDS | null;
 
   constructor(
     config: BrowserRuntimeConfig,
@@ -54,6 +59,8 @@ export class BrowserRelay {
     private readonly closePage: () => void = () => window.close(),
     private readonly appReachable: () => Promise<boolean> = () => localAppReachable(config.bridgePort),
   ) {
+    this.tabCommands = config.headless ? HEADLESS_COMMANDS : null;
+    if (config.headless) markHeadlessHost();
     const socketUrl = browserHostUrl("bridge", config.bridgePort);
     socketUrl.searchParams.set("token", config.token);
     socketUrl.searchParams.set("role", "browser");
@@ -81,6 +88,10 @@ export class BrowserRelay {
   }
 
   async invoke(command: string, args: unknown, options: unknown): Promise<unknown> {
+    // Answered before anything awaits: opening a link needs the click that
+    // asked for it to still count.
+    const tabCommand = this.tabCommands?.get(command);
+    if (tabCommand) return tabCommand(args as Record<string, unknown>);
     // Once the handoff is ready, send before yielding to a microtask. This is
     // what lets a beforeunload save place its write on the socket while the
     // document is still alive.

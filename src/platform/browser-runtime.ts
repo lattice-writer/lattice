@@ -34,6 +34,8 @@ export interface BrowserRuntimeConfig {
   token: string;
   bridgePort: number;
   label: string;
+  /** The host has no desktop session (`--headless`): see browser-headless.ts. */
+  headless?: boolean;
 }
 
 let runtimeError: string | null = null;
@@ -105,6 +107,11 @@ const RUNTIME_MESSAGES = {
 /* eslint-enable lingui/no-unlocalized-strings */
 
 export function runtimeMessage(message: keyof typeof RUNTIME_MESSAGES, values: Record<string, string> = {}): string {
+  return runtimeText(RUNTIME_MESSAGES[message], values);
+}
+
+/** `text` in the interface language, read as {@link runtimeMessage} reads it. */
+export function runtimeText(text: readonly [english: string, chinese: string], values: Record<string, string> = {}): string {
   let configuredLanguage: unknown;
   try {
     configuredLanguage = (JSON.parse(localStorage.getItem(APPEARANCE_KEY) ?? "{}") as {
@@ -117,7 +124,7 @@ export function runtimeMessage(message: keyof typeof RUNTIME_MESSAGES, values: R
   const chinese = configuredLanguage === "en" || configuredLanguage === "zh-CN"
     ? configuredLanguage === "zh-CN"
     : navigator.languages[0]?.toLocaleLowerCase().startsWith("zh");
-  return RUNTIME_MESSAGES[message][chinese ? 1 : 0]
+  return text[chinese ? 1 : 0]
     .replace(/\{(\w+)\}/g, (placeholder, name: string) => values[name] ?? placeholder);
 }
 
@@ -425,7 +432,7 @@ async function requestBrowserSession(
   );
   if (!config) throw new Error(runtimeMessage("entry-invalid-session"));
   persistBrowserConfig(config);
-  return config;
+  return value.headless === true ? { ...config, headless: true } : config;
 }
 
 async function initializeBrowserRuntime(): Promise<void> {

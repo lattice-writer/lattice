@@ -193,6 +193,7 @@ pub async fn import_project_files(
 pub async fn choose_import_entries(
     window: Window, title: String, prompt: String,
 ) -> Result<Option<Vec<String>>, String> {
+    crate::browser_host::dialogs::require_file_picker()?;
     crate::macos_window::choose_files_and_folders(&window, &title, &prompt).await
 }
 
@@ -229,6 +230,7 @@ pub async fn open_figure_source(
 ) -> Result<bool, String> {
     use project::FigureSourceOpening::{Ask, Open, Reveal};
     use tauri_plugin_opener::OpenerExt;
+    crate::browser_host::require_desktop()?;
     let root = current_root(&state, &window)?;
     let opener = tauri::Manager::app_handle(&window).clone();
     run_blocking("Opening the figure", move || {
