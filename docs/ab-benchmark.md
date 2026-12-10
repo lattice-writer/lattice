@@ -38,7 +38,10 @@ Each session first deletes the app's state under both `app.leo1oel.researchwrite
 It measures:
 
 - launch to the first window, timed from the window list, which needs no permission (a window of at least 300 by 200 points, owned by the app's process, on screen);
-- working memory (with the fixture project, `large.md` and `big.pdf` opened by `open -a`, which needs no grant), idle memory 60 s later and the idle CPU over those 60 s.
+- working memory with the fixture project open, idle memory 60 s later and the idle CPU over those 60 s.
+  Each release opens the project through its own launch binding, which needs no grant: the classic app reads `LATTICE_PROJECT`, the native app takes the project as its first argument (`open -a` reaches neither).
+  So the launch row times a launch into the project, and the session stops unless the app's own state or log names the project afterwards.
+  `large.md` and `big.pdf` stay with the full mode.
 
 It does not measure cold start to settled, project open, Markdown, the large PDF or compile.
 Those need the screen and a keystroke, so they wait for a session with Screen Recording, Accessibility and Automation granted (the full mode below).
@@ -66,7 +69,7 @@ node scripts/ab-bench.mjs table run1/results.json sizes.json
 
 Unpack the two releases first (`sizes` downloads and unpacks them) and clear quarantine: `xattr -dr com.apple.quarantine <app>`.
 The window helper is compiled with `swiftc` into a temporary folder.
-The run holds the display awake with `caffeinate` and fails a session when no window appears within 20 s.
+The run holds the display awake with `caffeinate` and stops the run, after stopping the app, when no window appears within 20 s or the project did not open.
 
 ## Full mode: a session with screen and keystroke access
 

@@ -30,7 +30,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { outputPaths } from "./lib/build-root.mjs";
 import { listScreenDevice, readRecording, screenInput, startRecorder } from "./ab-bench/recording.mjs";
-import { appProcesses, cpuPercent, pidSet, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, webkitServicePids } from "./ab-bench/stats.mjs";
+import { appProcesses, cpuPercent, pidSet, schedule, totalRssMb, visualEvents, webkitServicePids } from "./ab-bench/stats.mjs";
+import { compareCommand, summaryOf, tableOf } from "./ab-bench/report.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -340,18 +341,27 @@ async function lightSession(which, app, opts) {
   // What launchd gives an app, plus the proxy: the driver's own environment holds session secrets and a PATH that decides which tools the sidecar finds.
   const env = { HOME: os.homedir(), USER: os.userInfo().username, LOGNAME: os.userInfo().username, TMPDIR: process.env.TMPDIR ?? "/tmp/", SHELL: "/bin/zsh", PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HTTPS_PROXY: blackhole, https_proxy: blackhole, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
   const at = Date.now() / 1000;
-  const child = spawn(exe, [], { env, stdio: "ignore", detached: true, cwd: "/" });
+  // Each release's own launch binding, which needs no grant: the classic app opens $LATTICE_PROJECT in its first window,
+  // the native app takes the project as its first argument. `open -a` reaches neither (no file types, no open-URLs handler).
+  const child = spawn(exe, which === "A" ? [] : [project], { env: which === "A" ? { ...env, LATTICE_PROJECT: project } : env, stdio: "ignore", detached: true, cwd: "/" });
   child.unref();
+  try {
+    return await measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart });
+  } finally {
+    await stopApp(app, before, user).catch(() => {});
+  }
+}
+
+async function measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart }) {
   const found = spawnSync(opts.windowHelper, [String(child.pid), "20"], { encoding: "utf8" }).stdout.trim();
   const measured = {};
   measured.launch = found === "none" || found === "" ? null : { firstChangeMs: (Number(found) - at) * 1000, settledMs: null };
-  if (measured.launch === null) throw new Error(`${which}: no window of the app appeared within 20 s of its launch`);
-  // Opening the project and both heavy files gives the working sample something to hold; `open -a` needs no grant.
-  for (const target of [project, path.join(project, "large.md"), path.join(project, "big.pdf")]) {
-    spawnSync("open", ["-a", app, target]);
-    await sleep(4000);
-  }
-  await sleep(4000);
+  if (measured.launch === null) throw new Error(`${which}: no window of the app appeared within 20 s of its launch; the run stops`);
+  await sleep(12_000);
+  // The app's own state or log names the project once it has opened it; no process or window title shows that without a grant.
+  const stateDirs = [path.join(os.homedir(), "Library/Application Support", opts.bundleId), path.join(os.homedir(), "Library/Application Support/app.leo1oel.lattice"), path.join(os.homedir(), "Library/Logs", opts.bundleId)].filter((dir) => existsSync(dir));
+  const opened = stateDirs.some((dir) => spawnSync("grep", ["-rlF", project, dir]).status === 0);
+  if (!opened) throw new Error(`${which}: the app left no trace of opening ${project}; the run stops`);
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
@@ -360,9 +370,8 @@ async function lightSession(which, app, opts) {
   const cpuAfter = owned("time").text;
   const idle = owned("rss");
   const idleMemoryMiB = totalRssMb(idle.text);
-  await stopApp(app, before, user);
-    const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, loadAverageAtStart, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
+  const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
+  return { which, loadAverageAtStart, projectOpened: true, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }
 
 function fixtureCommand(flags) {
@@ -411,6 +420,7 @@ async function runCommand(flags) {
   if (!opts.light) opts.screenDevice ??= listScreenDevice();
   // The project copy stays on the internal disk, so open and compile times are not read off an external drive.
   opts.work = mkdtempSync(path.join(os.tmpdir(), "ab-bench-"));
+  process.on("exit", () => rmSync(opts.work, { recursive: true, force: true }));
   // Keeps the display awake through the run; it ends with this process.
   spawn("caffeinate", ["-d", "-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
   if (opts.light) {
@@ -442,82 +452,6 @@ async function runCommand(flags) {
   }
   rmSync(opts.work, { recursive: true, force: true });
   console.log(tableOf(writeResults(opts, samples, true)));
-}
-
-/* ----------------------------------------------------------------- report */
-
-const METRICS = [
-  ["launch", "Start to first window (ms; cold only after purge)", (s) => s.measured.launch?.firstChangeMs],
-  ["launchSettled", "Cold start to settled (ms)", (s) => s.measured.launch?.settledMs],
-  ["openProject", "Open project to editor first frame (ms)", (s) => s.measured.openProject?.firstChangeMs],
-  ["markdownSource", "Open Markdown, source (ms)", (s) => s.measured.markdownSource?.settledMs],
-  ["markdownVisual", "Open Markdown, Visual (ms)", (s) => s.measured.markdownVisual?.settledMs],
-  ["bigPdf", "Open large PDF (ms)", (s) => s.measured.bigPdf?.settledMs],
-  ["compile", "Compile to PDF (ms)", (s) => s.measured.compile?.ms],
-  ["workingMemory", "Memory after the steps, processes the app started (MiB)", (s) => s.workingMemoryMiB],
-  ["idleMemory", "Memory after 60 s idle (MiB)", (s) => s.idleMemoryMiB],
-  ["idleCpu", "Idle CPU over 60 s (% of one core)", (s) => s.idleCpuPercent],
-];
-
-function summaryOf(samples) {
-  const summary = {};
-  for (const [id, , pick] of METRICS) {
-    summary[id] = {};
-    for (const which of ["A", "B"]) {
-      const values = samples.filter((s) => s.which === which).map(pick).filter((v) => typeof v === "number");
-      summary[id][which] = values.length ? summarize(values) : null;
-    }
-  }
-  return summary;
-}
-
-const fmt = (s) => (s ? `${s.median.toFixed(s.median < 10 ? 2 : 0)} (${s.min.toFixed(s.min < 10 ? 2 : 0)}–${s.max.toFixed(s.max < 10 ? 2 : 0)}, n=${s.n})` : "not measured");
-
-function tableOf(result, sizes) {
-  const partial = result.complete === true ? [] : [`**Partial run**: it stopped after ${result.samples.length} kept sessions; do not quote these numbers.`, ""];
-  if (result.mode === "light") partial.push("**Light mode**: launch is timed to the first window from the window list with no purge, so it is a warm-cache launch. Memory and CPU are summed over the app's processes. Cold start to settled, project open, Markdown, PDF and compile times are not yet measured; they need a session with screen recording and keystroke access.", "");
-  const label = (which) => (result.apps ? `${result.apps[which].version} (${result.apps[which].build})` : which);
-  const rows = [`| Metric | A: ${label("A")} median (range) | B: ${label("B")} median (range) |`, "| --- | --- | --- |"];
-  for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id].A)} | ${fmt(result.summary[id].B)} |`);
-  if (sizes) {
-    const [a, b] = sizes;
-    rows.push(`| Installed size (MiB on disk) | ${a.installedMiB.toFixed(0)} | ${b.installedMiB.toFixed(0)} |`, `| DMG (MB) | ${a.dmgMB.toFixed(1)} | ${b.dmgMB.toFixed(1)} |`, `| Update archive (MB) | ${a.updateMB.toFixed(1)} | ${b.updateMB.toFixed(1)} |`);
-  }
-  return [...partial, ...rows].join("\n");
-}
-
-// Fails when a metric is measured in one run but not the other, or when nothing was compared at all.
-function compareCommand(first, second) {
-  const results = [first, second].map((file) => JSON.parse(readFileSync(file, "utf8")));
-  const [one, two] = results.map((result) => result.summary);
-  let ok = true;
-  results.forEach((result, i) => {
-    if (result.complete !== true) {
-      ok = false;
-      console.log(`FAIL ${[first, second][i]} is not a complete run (it stopped after ${result.samples.length} sessions)`);
-    }
-  });
-  let compared = 0;
-  for (const [id, label] of METRICS) {
-    for (const which of ["A", "B"]) {
-      const [x, y] = [one[id]?.[which], two[id]?.[which]];
-      if (!x && !y) continue;
-      if (!x || !y) {
-        ok = false;
-        console.log(`FAIL ${label} ${which}: measured in only one of the two runs`);
-        continue;
-      }
-      const agree = repeatsAgree(x.median, y.median);
-      ok &&= agree;
-      compared += 1;
-      console.log(`${agree ? "ok  " : "FAIL"} ${label} ${which}: ${x.median.toFixed(2)} vs ${y.median.toFixed(2)}`);
-    }
-  }
-  if (compared === 0) {
-    console.log("FAIL nothing was measured in both runs");
-    ok = false;
-  }
-  process.exit(ok ? 0 : 1);
 }
 
 async function main() {
