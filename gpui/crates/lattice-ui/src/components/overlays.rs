@@ -241,7 +241,8 @@ impl Render for LatticeTooltip {
             .child(self.label.clone())
             .when_some(self.shortcut.clone(), |this, keys| {
                 this.child(div().text_color(palette.text_secondary).child(keys))
-            });
+            })
+            .children(crate::parity::probe("tooltip"));
         enter(
             ("lattice-tooltip", cx.entity_id()).into(),
             Entrance::TOOLTIP,
