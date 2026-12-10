@@ -37,7 +37,7 @@ describe("modeStages", () => {
 });
 
 describe("the trailer", () => {
-  it("is the same string whichever mode prints it", () => {
+  it("names the stages and e2e modules a GPUI change covers", () => {
     const cover = coverFor(tier, { e2e, webkit: false }, null);
     expect(trailerFor("0123456789ab", cover)).toBe("CI-local: macos 0123456789ab gpui e2e=smoke+pdf");
   });

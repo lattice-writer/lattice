@@ -351,7 +351,7 @@ picks. `--full` never takes the quick pass.
 
 The GPUI e2e, its main baseline and the WebKit benchmark open windows. The
 whole `pnpm ci:local` runs them after the build and the unit tests, holding its
-reservation in the load line for the entire time, including the wait for the
+reservation in the machine's queue for the entire time, including the wait for the
 in-app lock. As an agent, run it as two commands instead:
 
 ```bash
@@ -369,8 +369,10 @@ vite, and the WebKit benchmark its bench page). It refuses, with the reason, whe
 the tree has no headless record, the working tree has uncommitted changes, the
 binary is missing or another build replaced it, the record was made for a
 different trailer (a different `--full` or `--base` that picks other stages), or
-the merge base has no main baseline on this Mac (the whole `pnpm ci:local`
-records one). It also stops with "nothing to run" when no stage that opens a
+it needs a main baseline this Mac lacks (the whole-scenario e2e with no ancestor
+baseline within 30 commits, or an e2e that fails beyond an older baseline while
+the merge base's own is missing); the whole `pnpm ci:local` records one.
+It also stops with "nothing to run" when no stage that opens a
 window is left for the change; `--headless` then prints the trailer itself.
 Record and binary live on one Mac and in one checkout, so run both steps in the
 same checkout, on the same commit. After both pass, `--windowed` prints the same

@@ -74,7 +74,7 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
       const parent = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
       expect(head).toMatch(/^[0-9a-f]{40}$/);
       const files = ["gpui/crates/lattice-gpui/src/main.rs"];
-      const order = () => localStages(ciTier(files), files, head, { full: true, modules: [] }).filter((stage) => ["gpui-main", "gpui-e2e"].includes(stage.name));
+      const order = (options) => localStages(ciTier(files), files, head, { full: true, modules: [] }, options).filter((stage) => ["gpui-main", "gpui-e2e"].includes(stage.name));
       expect(order().map((stage) => [stage.name, stage.rescues])).toEqual([["gpui-main", undefined], ["gpui-e2e", undefined]]);
       // Main's gate and build run outside the in-app lock; only its e2e chunks take it.
       const [main] = order();
@@ -90,9 +90,19 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
       expect(script('const buildRun = await run("node", ["scripts/gpui-build.mjs"], {}); if (arg === "--chunks") {}')).toBe(1);
       expect(main.args[1]).toContain("--kind e2e -- node scripts/gpui-main-baseline.mjs");
       spawnSync("mkdir", ["-p", path.join(dir, "main-baseline")]);
+      // --windowed builds nothing: with no baseline it is blocked and has no command, and
+      // with an older one its rescue only judges against the baseline or reports and fails.
+      const windowedOptions = { recordBaseline: false };
+      const [blocked] = order(windowedOptions);
+      expect(blocked.blocked).toMatch(/no main baseline on this Mac/);
+      expect(blocked.command).toBeUndefined();
       writeFileSync(path.join(dir, "main-baseline", `known-failures@${parent}.json`), JSON.stringify({ sha: parent, e2e: { failing: [] } }));
       expect(order().map((stage) => [stage.name, stage.rescues])).toEqual([["gpui-e2e", undefined], ["gpui-main", "gpui-e2e"]]);
       expect(order()[1].locksItself).toBe(true);
+      const rescue = order(windowedOptions)[1];
+      expect(rescue.args[1]).not.toContain("gpui-main-baseline.mjs");
+      expect(rescue.args[1]).toContain("exit 1");
+      expect(order()[1].args[1]).toContain("gpui-main-baseline.mjs");
       writeFileSync(path.join(dir, "main-baseline", `known-failures@${head}.json`), JSON.stringify({ sha: head, e2e: { failing: [] } }));
       expect(order().map((stage) => [stage.name, stage.skip ? "skip" : stage.rescues])).toEqual([["gpui-main", "skip"], ["gpui-e2e", undefined]]);
     } finally {
