@@ -215,6 +215,13 @@ notify-types = { git = "https://github.com/zed-industries/notify", rev = "d842f1
 [profile.dev]
 debug = 0
 
+# `opt-level = "s"` takes the main binary from 221 MB to 205 MB (DMG 202 to
+# 190 MB) with typing, scrolling and open times unchanged in the `perf`
+# scenario (docs/ab-benchmark.md). `"z"` is another 35 MB smaller but typed
+# about 1.5 ms slower per key and used about 8% more CPU doing it. Thin LTO was
+# tried and came out 1% bigger. `panic = "abort"` is not an option: the crash
+# handler and the editor hosts catch panics (crash.rs, text_selection.rs).
 [profile.release]
 debug = 0
+opt-level = "s"
 strip = "symbols"

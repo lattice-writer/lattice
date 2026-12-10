@@ -197,3 +197,30 @@ Measured on 2026-12-09 with `node scripts/ab-bench.mjs sizes --a v0.16.19 --b v0
 The light-mode numbers (launch to first window, memory, idle CPU) are added when two runs agree within 10%.
 The screen-based metrics come from the full mode on a GitHub-hosted runner and are not in this table yet.
 A build that is not released is measured with `--b-local DIR`, `DIR` being `gpui-bundle` output with its `Lattice-native_*` files.
+
+## Bundle size trials
+
+The native binary is most of what grew since v0.16.19, so the release profile in `gpui/Cargo.toml` was tried at four settings on commit `7162d99c`.
+Each build's `lattice-gpui` replaced the one in the published v0.20.13 app, which was then repackaged the way `scripts/gpui-bundle.mjs` packs it, so the other resources are v0.20.13's and nothing was notarised.
+
+| Release profile | Main binary | Installed (MiB) | DMG (MB) | Update archive (MB) |
+| --- | --- | --- | --- | --- |
+| Default, no LTO | 221.3 MB | 511.8 | 202.3 | 177.8 |
+| Thin LTO | 223.9 MB | 514.4 | 203.4 | 178.8 |
+| `opt-level = "s"` (chosen) | 204.6 MB | 495.9 | 189.9 | 166.1 |
+| `opt-level = "z"` | 169.1 MB | 462.1 | 184.3 | 162.0 |
+
+Speed was checked with the app's `perf` scenario on the Mac mini (open `long.tex`, 200 wheel events, 82 keys, 10 s idle), run as `lattice-gpui <project> --scenario perf --out result.json` on a project from `scripts/gen-perf-fixture.mjs`.
+Over 3 rounds for `s` and 7 for the default and `z`, interleaved:
+
+| Median | Default | `s` | `z` |
+| --- | --- | --- | --- |
+| Key to painted frame, p50 (ms) | 7.1 | 5.9 | 8.6 |
+| Key to painted frame, mean (ms) | 9.2 | 6.5 | 9.2 |
+| CPU while typing (% of one core) | 13.9 | 9.9 | 15.1 |
+| Scroll (fps), 200 wheel events | 59.55 | 59.55 | 59.55 |
+| Open `long.tex` to second frame (ms) | 82.8 | 80.6 | 82.8 |
+
+Scrolling, opening and idle CPU did not differ.
+`z` types about 1.5 ms slower at the median and uses about 8% more CPU, so `s` is the profile.
+`panic = "abort"` was ruled out because the crash handler and the editor hosts catch panics.
