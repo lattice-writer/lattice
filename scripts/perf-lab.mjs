@@ -45,6 +45,7 @@ import { connect } from "node:net";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 import { capture, isMain, projectRoot, run } from "./lib/util.mjs";
 
 const LAB_ROOT = "/Users/Shared/lattice-tests";
@@ -548,6 +549,7 @@ function parseArguments(argv) {
 }
 
 async function main() {
+  refuseWhenNoWindows("perf-lab");
   const { positional: [command, ...rest], options } = parseArguments(process.argv.slice(2));
   const usage = () => {
     console.error(readFileSync(new URL(import.meta.url), "utf8").split("*/")[0].split("Usage")[1]);

@@ -30,6 +30,8 @@ describe.skipIf(process.env.LATTICE_E2E !== "1")("perf-bench --serve --smoke --c
   const env = () => ({
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !["NODE_ENV", "VITEST", "TEST"].includes(name))),
     TMPDIR: tmp,
+    // The harness check drives headless Chrome, no window, so ci:local keeps it under the no-windows switch.
+    LATTICE_NO_WINDOWS: "0",
   });
   const leftovers = () => readdirSync(tmp).filter((name) => name.startsWith("lattice-perf-bench-"));
 

@@ -100,6 +100,7 @@ import { changedFiles, gateStages, runStages } from "./gate-changed.mjs";
 import { ancestorBaseline, readBaseline } from "./gpui-e2e-light.mjs";
 import { CHUNKS, CHUNKS_BUDGET_MS, baselineDir } from "./gpui-main-baseline.mjs";
 import { outputPaths } from "./lib/build-root.mjs";
+import { noWindows } from "./lib/no-windows.mjs";
 import { isMain } from "./lib/util.mjs";
 import { extraStages } from "./signoff.mjs";
 
@@ -388,6 +389,10 @@ async function main() {
     else if (argv[index] === "--plan") options.plan = true;
     else if (argv[index] === "--headless") options.headless = true;
     else throw new Error(`Unknown option ${argv[index]}`);
+  }
+  if (!options.headless && noWindows()) {
+    options.headless = true;
+    console.log(`ci:local: this computer's no-windows switch is on (scripts/lib/no-windows.mjs), so this runs as --headless: no stage opens a window, and the windowed stages go to the Mac mini`);
   }
   const started = Date.now();
   // Every stage's scratch (scripted GPUI runs' folders, test fixtures, Node's
