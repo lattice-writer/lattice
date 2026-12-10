@@ -89,6 +89,11 @@ impl Run {
                 .iter()
                 .any(|panel| panel.id == pdf)
         });
+        let pdf_left: Vec<String> = trellis::model::panels_of(doc.root.as_ref())
+            .iter()
+            .filter(|panel| Some(&panel.id) == pdf_panel.as_ref())
+            .flat_map(|panel| panel.views.clone())
+            .collect();
         // Every document closed, Project and Papers still there: no Empty
         // panel stands for them.
         let files: Vec<String> = doc
@@ -131,6 +136,7 @@ impl Run {
                 "empty_in_update": in_update,
                 "empty_after_frame": after_frame,
                 "pdf_gone": pdf_gone,
+                "pdf_panel_views_left": pdf_left,
                 "pdf_empty_in_update": pdf_in_update,
                 "pdf_empty_after_frame": pdf_after_frame,
             }),
