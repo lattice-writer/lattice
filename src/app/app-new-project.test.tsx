@@ -19,7 +19,7 @@ describe("welcome screen", () => {
       open_project: snapshot,
     });
     fireEvent.click(await screen.findByRole("button", { name: /new project/i }));
-    fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "New paper" } });
+    fireEvent.change(await screen.findByLabelText("Project name"), { target: { value: "New paper" } });
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Venue template" }), { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("option", { name: "ICML 2026 (preprint)" }));
     fireEvent.click(screen.getByRole("button", { name: "Choose location" }));

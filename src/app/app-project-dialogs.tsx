@@ -8,7 +8,7 @@
  */
 import { lazy, Suspense } from "react";
 import { LazyMount } from "../components/lazy-mount";
-import { CreateProjectDialog } from "../project/project-dialogs";
+import { NewProjectDialog } from "../project/project-dialogs";
 import type { ProjectVenue, RenameTarget } from "../app-types";
 import { TexDependencyInstaller } from "../build/tex-dependency-installer";
 import { TexSetupWizard } from "../build/tex-setup-wizard";
@@ -113,18 +113,17 @@ export function AppProjectDialogs({
           }}
         />
       </LazyMount>
-      {createForm.open && (
-        <CreateProjectDialog
-          currentProject
-          projectName={createForm.name}
-          setProjectName={(name) => updateCreateForm({ name })}
-          projectVenue={createForm.venue}
-          setProjectVenue={(venue) => updateCreateForm({ venue })}
-          error={createForm.error}
-          onCreate={createProject}
-          onClose={() => updateCreateForm({ open: false })}
-        />
-      )}
+      <NewProjectDialog
+        open={createForm.open}
+        currentProject
+        projectName={createForm.name}
+        setProjectName={(name) => updateCreateForm({ name })}
+        projectVenue={createForm.venue}
+        setProjectVenue={(venue) => updateCreateForm({ venue })}
+        error={createForm.error}
+        onCreate={createProject}
+        onClose={() => updateCreateForm({ open: false })}
+      />
       <LazyMount when={importConflict !== null}>
         {importConflict && <ImportConflictDialog request={importConflict} />}
       </LazyMount>

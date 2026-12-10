@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { activateAppLocale } from "../i18n";
-import { CreateProjectDialog } from "./project-dialogs";
+import { CreateProjectDialog } from "./create-project-dialog";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []) }));
 afterEach(async () => {

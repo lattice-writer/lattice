@@ -3,27 +3,23 @@ import { useLingui } from "@lingui/react/macro";
 import { Cloud, FileArchive, Folder, FolderOpen, GitBranch, Plus, Settings, Sparkles, Wrench } from "lucide-react";
 import { MorphIcon, MotionButton } from "../components/ui/motion";
 import { InfinityLoader } from "../components/ui/activity-icons";
-import { Button } from "../components/ui/button";
 import { buttonClassName } from "../components/ui/button-styles";
-import { Input } from "../components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import type { ProjectVenue } from "../app-types";
 import type { RecentProject } from "../settings/app-settings";
 import { beginWindowDrag, titleBarDoubleClick } from "../app-utils";
-import { ModalDialog } from "../components/ui/modal-dialog";
 import { mentionsAny } from "../platform/ipc-error-phrases";
 import { LatticeMark } from "../components/ui/lattice-mark";
 import { InlineMessage } from "../components/ui/inline-message";
-import { ChunkGate } from "../components/chunk-gate";
-import { chunk, lazyChunk } from "../lib/lazy-chunk";
+import { LazyMount } from "../components/lazy-mount";
 import { WelcomeLattice } from "./welcome-lattice";
 import { welcomeDeskProjects } from "./first-pages";
 import { WelcomeDesk } from "./welcome-desk";
-import { PROJECT_VENUES } from "./project-venues";
+import type { CreateProjectDialogProps } from "./create-project-dialog";
 
-// Loaded on demand: only the new-project dialog needs it, and the eager-JS budget is tight.
-const loadLocalTemplates = chunk(() => import("./local-templates"));
-const LocalTemplates = lazyChunk(loadLocalTemplates, (module) => module.LocalTemplates);
+// The new-project form loads the first time it opens. Nothing else a window
+// starts with uses a Select, so its venue picker alone would keep the Select
+// and Radix's select (about 20 KB) in the startup chunk.
+const CreateProjectDialog = lazy(() => import("./create-project-dialog").then((module) => ({ default: module.CreateProjectDialog })));
 // Only a writer with more than three recent projects sees the list under the desk.
 const WelcomeRecentList = lazy(() => import("./welcome-recent-list").then((module) => ({ default: module.WelcomeRecentList })));
 
@@ -148,83 +144,25 @@ export function Welcome(props: {
         </div>
         {props.busyLabel && <p className="busy-label"><InfinityLoader size={15} /> {props.busyLabel}</p>}
       </div>
-      {props.createOpen && (
-        <CreateProjectDialog
-          projectName={props.projectName}
-          setProjectName={props.setProjectName}
-          projectVenue={props.projectVenue}
-          setProjectVenue={props.setProjectVenue}
-          error={props.createError}
-          onCreate={props.onCreate}
-          onClose={props.onCloseCreate}
-        />
-      )}
+      <NewProjectDialog
+        open={props.createOpen}
+        projectName={props.projectName}
+        setProjectName={props.setProjectName}
+        projectVenue={props.projectVenue}
+        setProjectVenue={props.setProjectVenue}
+        error={props.createError}
+        onCreate={props.onCreate}
+        onClose={props.onCloseCreate}
+      />
     </div>
   );
 }
 
-export function CreateProjectDialog(props: {
-  currentProject?: boolean;
-  projectName: string;
-  setProjectName: (value: string) => void;
-  projectVenue: ProjectVenue;
-  setProjectVenue: (value: ProjectVenue) => void;
-  error: string | null;
-  onCreate: () => void;
-  onClose: () => void;
-}) {
-  const { t } = useLingui();
+/** The new-project form while `open`; its code loads the first time it opens. */
+export function NewProjectDialog({ open, ...props }: CreateProjectDialogProps & { open: boolean }) {
   return (
-    <ModalDialog label={t`Create a research project`} onClose={props.onClose}>
-      <div className="modal create-project-modal">
-        <h2>{t`Create a research project`}</h2>
-        <label>
-          {t`Project name`}
-          <Input autoFocus value={props.projectName} placeholder={t`Untitled research`} onChange={(event) => props.setProjectName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && props.onCreate()} />
-        </label>
-        <div className="venue-picker">
-          <span className="venue-picker-label">{t`Venue template`}</span>
-          <Select
-            value={props.projectVenue.startsWith("local:") ? "" : props.projectVenue}
-            onValueChange={(value) => props.setProjectVenue(value as ProjectVenue)}
-          >
-            <SelectTrigger aria-label={t`Venue template`}>
-              <SelectValue placeholder={t`Choose a built-in template`} />
-            </SelectTrigger>
-            <SelectContent className="venue-picker-content" position="popper" align="start">
-              <SelectItem value="blank">{t`Blank article`}</SelectItem>
-              <SelectItem value="chinese-article">{t`Chinese article (ctexart)`}</SelectItem>
-              {PROJECT_VENUES.map(({ id, label: name, edition, preprint, rebuttal }) => (
-                // The trigger shows the chosen item, so its edition and draft
-                // mode are part of the name: ICLR's and CVPR's styles have no
-                // preprint mode, a rebuttal is named apart from its paper, a
-                // thesis is named by its university, and the IEEE and ACM
-                // templates by their publisher and format.
-                <SelectItem key={id} value={id}>
-                  {id === "thuthesis" ? t`Tsinghua University thesis (${name})`
-                    : id === "ustcthesis" ? t`USTC thesis (${name})`
-                    : id === "ieee-conference" ? t`IEEE conference paper (${name})`
-                    : id === "ieee-journal" ? t`IEEE journal article (${name})`
-                    : id === "acm" ? t`ACM paper (${name})`
-                    : rebuttal ? t`${name} ${edition} Rebuttal`
-                    : edition === undefined ? t`${name} (preprint)`
-                    : preprint ? t`${name} ${edition} (preprint)` : t`${name} ${edition}`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Suspense fallback={null}>
-          <ChunkGate chunk={loadLocalTemplates}>
-            <LocalTemplates selected={props.projectVenue} onSelect={props.setProjectVenue} currentProject={props.currentProject} />
-          </ChunkGate>
-        </Suspense>
-        {props.error && <p className="field-error" role="alert">{props.error}</p>}
-        <div className="modal-actions">
-          <Button variant="ghost" onClick={props.onClose}>{t`Cancel`}</Button>
-          <MotionButton className={buttonClassName({ variant: "primary" })} onClick={props.onCreate}>{t`Choose location`}</MotionButton>
-        </div>
-      </div>
-    </ModalDialog>
+    <LazyMount when={open}>
+      <CreateProjectDialog {...props} />
+    </LazyMount>
   );
 }
