@@ -127,7 +127,7 @@ function assertOnlyLanguageWorkerLoadsTypeScript(distRoot) {
  * fallbacks are never requested. Remove a font file only when every reference to
  * it anywhere in the client is such a fallback behind a woff2 source.
  */
-function pruneFallbackFonts(clientRoot) {
+export function pruneFallbackFonts(clientRoot) {
   const assets = join(clientRoot, "assets");
   if (!existsSync(assets)) return 0;
   const texts = walkFiles(clientRoot)

@@ -23,6 +23,7 @@ import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { lingui, linguiTransformerBabelPreset } from "@lingui/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
+import { pruneFallbackFonts } from "../../scripts/lib/synara-server-prune.mjs";
 import { privateFontsPlugin } from "../../scripts/private-fonts.ts";
 import { reactCompilerSuppressionRules } from "../../scripts/react-compiler-suppressions.ts";
 
@@ -50,23 +51,17 @@ function webkitPolyfillsModulePlugin(): Plugin {
 }
 
 /**
- * KaTeX's stylesheet lists each face as woff2, woff and ttf. WKWebView on the
- * macOS 14 minimum reads woff2, which the browser takes first, so the other two
- * (about 0.85 MB) are never fetched: drop their `src` entries and the files.
+ * KaTeX's stylesheet lists each face as woff2, woff and ttf, and WKWebView on
+ * the macOS 14 minimum takes the woff2. Once the bundle is written, the files
+ * only a woff2 source's fallbacks name are removed by the same rule the Synara
+ * client's build uses.
  */
 function katexWoff2OnlyPlugin(): Plugin {
-  const legacy = /,\s*url\([^)]*KaTeX_[^)]*\.(?:woff|ttf)\)\s*format\("(?:woff|truetype)"\)/g;
   return {
     name: "katex-woff2-only",
     apply: "build",
-    generateBundle(_options, bundle) {
-      for (const [name, chunk] of Object.entries(bundle)) {
-        if (chunk.type !== "asset") continue;
-        if (/KaTeX_.*\.(?:woff|ttf)$/.test(name)) delete bundle[name];
-        else if (name.endsWith(".css") && typeof chunk.source === "string") {
-          chunk.source = chunk.source.replace(legacy, "");
-        }
-      }
+    closeBundle() {
+      pruneFallbackFonts(path.join(here, "dist"));
     },
   };
 }

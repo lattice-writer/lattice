@@ -200,7 +200,7 @@ A build that is not released is measured with `--b-local DIR`, `DIR` being `gpui
 
 ## Bundle size trials
 
-The native binary is most of what grew since v0.16.19, so the release profile in `gpui/Cargo.toml` was tried at several settings on commit `7162d99c` (or `2c87655ba`, the same code with one profile line).
+The native binary is most of what grew since v0.16.19, so the release profile in `gpui/Cargo.toml` was tried at several settings on one code state (the release at commit `7162d99c` plus a profile line).
 Each build's `lattice-gpui` replaced the one in the published v0.20.13 app, which was then repackaged the way `scripts/gpui-bundle.mjs` packs it, so the other resources are v0.20.13's and nothing was notarised.
 
 | Release profile | Main binary | Installed (MiB) | DMG (MB) | Update archive (MB) |
@@ -227,11 +227,13 @@ Rounds were interleaved between builds; medians of 5 rounds (3 to 7 for the earl
 | Open `long.tex` to second frame (ms) | 80.7 | 67.3 | 65.6 | 74.6 | 82.8 |
 
 Scrolling, opening and idle CPU did not differ.
-Fat LTO and `z` type slower, so the profile is `s` with one codegen unit.
+`z` types about 2 ms slower at the median, and fat LTO's typing figures were worse though inside the spread of the default build's own rounds (5.0 to 12.0 ms against 4.6 to 13.9 ms).
+Fat LTO is out mainly because its last rustc step needed 27 GiB; the profile is `s` with one codegen unit.
 
 The Typst helper is not in the app bundle (it is downloaded on first use), but the same profile builds it, and it recompiles the live preview on every keystroke.
 `node scripts/typst-helper-bench.mjs <helper> [<helper> ...]` times a one-character recompile of a 120-page document: the helper built at `s` took a median 38 ms (range 26 to 74) against 29 ms (22 to 64) at the default level, over 40 interleaved compiles.
-The packages only the helper builds therefore stay at the default level (`[profile.release.package.*]` in `gpui/Cargo.toml`); the app's size does not change.
+The Typst compiler and PDF-export crates only the helper builds (22 packages, listed in `[profile.release.package.*]` in `gpui/Cargo.toml`) therefore stay at the default level, and the app's size does not change.
+The crates the helper shares with the app, such as text shaping, hashing and compression, stay at `s`, so the helper built from this profile is what `typst-helper-bench` has to confirm.
 
 ## Levers not taken
 

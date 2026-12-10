@@ -218,11 +218,12 @@ debug = 0
 # Size of the app's main binary (docs/ab-benchmark.md, "Bundle size trials"):
 # `opt-level = "s"` with one codegen unit takes it from 221 MB to 183 MB (DMG
 # 202 to 184 MB), with typing, scrolling and open times in the `perf` scenario
-# no slower than the default build. Not taken: `"z"` (another 14 MB smaller
-# than `"s"`, but 1.5 ms slower per key), thin LTO (1% bigger), fat LTO
-# (another 41 MB smaller, but about 3.5 ms slower per key and a 27 GiB final link on a
-# 24 GiB Mac), and `panic = "abort"`, because the crash handler and the editor
-# hosts catch panics (crash.rs, text_selection.rs).
+# no slower than the default build. Not taken: fat LTO (another 41 MB smaller,
+# but its last rustc step needed 27 GiB, more than the 16 and 24 GiB Macs
+# build on, and its typing figures were worse though inside the rounds'
+# spread), `"z"` (14 MB smaller than `"s"`, about 2 ms slower per key at the
+# median), thin LTO (1% bigger), and `panic = "abort"`, because the crash
+# handler and the editor hosts catch panics (crash.rs, text_selection.rs).
 [profile.release]
 debug = 0
 opt-level = "s"
@@ -231,10 +232,12 @@ strip = "symbols"
 
 # The Typst helper is downloaded on first use rather than shipped in the app,
 # and recompiles the live preview on every keystroke: at `"s"` that took a
-# median 38 ms against 29 ms at the default level. The packages only it builds
-# stay at the default level, so the app's size is unchanged. The list is the
-# compiler and PDF export crates `cargo tree -p lattice-typst` names that
-# `cargo tree -p lattice-gpui` does not.
+# median 38 ms against 29 ms at the default level. These are the Typst
+# compiler and PDF-export crates that `cargo tree -p lattice-typst` names and
+# `cargo tree -p lattice-gpui` does not, so the app's size is unchanged. The
+# crates the helper shares with the app (text shaping, hashing, compression)
+# stay at `"s"`; if the helper built from this profile (scripts/typst-helper-bench.mjs)
+# is still near 38 ms, it needs a profile of its own.
 [profile.release.package.lattice-typst]
 opt-level = 3
 [profile.release.package.typst]
