@@ -98,6 +98,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, URLSearchParams } from "node:url";
 import { freePort } from "./lib/util.mjs";
+import { refuseWhenNoWindows as refuse } from "./lib/no-windows.mjs";
 import { bestOf, COUNTS, gatedCounts } from "./perf-bench/budgets.mjs";
 import { profileSummary } from "./perf-bench/cpu-profile.mjs";
 import { formatTable } from "./perf-bench/results-table.mjs";
@@ -115,16 +116,9 @@ const BUDGETS = {
   webkit: path.join(repo, "scripts/perf-bench/budgets-webkit.json"),
 };
 const PROBE = readFileSync(path.join(repo, "scripts/perf-bench/probe.js"), "utf8");
-/**
- * Clear of the app's dev ports (1420, 1437) and of the ports the real and
- * test Lattice builds listen on (18452, 18462, 18472).
- */
+// Clear of the dev ports (1420, 1437) and the real and test builds ports (18452, 18462, 18472).
 const SERVE_PORT = 18480;
-/**
- * The --serve processes running from this checkout, one pid per line, so
- * --stop ends them and nothing else: a machine-wide `pkill -f` takes down
- * other lanes' servers too.
- */
+// The --serve pids of this checkout, one per line: --stop ends only them, where a machine-wide `pkill -f` ends other lanes' too.
 const SERVE_PIDFILE = path.join(repo, ".tmp/perf-bench-serve.pid");
 /** The page's entry, relative to the repository and to a build of it alike. */
 const BENCH_PAGE = "tools/perf-bench/index.html";
@@ -715,6 +709,7 @@ async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.buildOnly) return buildOnly(options.buildOnly);
   if (options.stop) return stopServers();
+  refuse("perf-bench");
   if (options.serve) return serve(options);
   if (options.smoke) return smoke(options);
   const { scenarios, checks } = selectWork(options);

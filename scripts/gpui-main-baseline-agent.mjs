@@ -51,6 +51,7 @@ import { fileURLToPath } from "node:url";
 
 import { baselineDir } from "./gpui-main-baseline.mjs";
 import { GPUI_BUILD_LOCK_DIR } from "./lib/gpui-lock.mjs";
+import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 
 export const LABEL = "dev.lattice.gpui-main-baseline";
 const HOUR = 3_600_000;
@@ -316,6 +317,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const options = parseArgs(process.argv.slice(2));
     const commands = { install, uninstall, status, tick };
     if (!commands[options.command]) throw new Error("usage: gpui-main-baseline-agent.mjs install|uninstall|status|tick [options]");
+    if (options.command === "install" || options.command === "tick") refuseWhenNoWindows("gpui-main-baseline-agent");
     commands[options.command](options);
   } catch (error) {
     console.error(`gpui-main-baseline-agent: ${error.message}`);

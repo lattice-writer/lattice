@@ -179,6 +179,15 @@ pnpm ci:local          # --plan to see the stages, --base REF, --full
 pnpm ci:local --headless   # on a Mac someone is using: no stage opens a window
 ```
 
+A Mac someone sits at (the captain's MacBook) carries a no-windows switch, set once per machine:
+
+```bash
+pnpm dev:no-windows on      # off, status; a file in ~/.config/lattice-dev, shared by every worktree
+```
+
+While it is on, `pnpm ci:local` runs as `--headless` and says why, and `gpui/script/e2e`, `gpui-main-baseline`, `gpui-e2e-light`, `gpui-nightly`, `perf-bench`, `perf-lab`, `shoot` and `present-bar-e2e` exit at once with a pointer to the Mac mini.
+Windowed work goes there; builds, unit tests and lint still run on the MacBook.
+
 It prints which CI jobs your change needs and runs only the local stages
 that stand for them, chosen from the diff against the merge base
 (`scripts/ci-local-select.mjs` holds the rules, shared with CI):

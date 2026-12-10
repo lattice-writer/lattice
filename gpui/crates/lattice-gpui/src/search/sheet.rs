@@ -12,6 +12,7 @@ use gpui::{
     AnyElement, App, ElementId, Hsla, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
+use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
     components::{IconButton, TrapFocus as _, rise_in},
@@ -82,7 +83,7 @@ impl SheetFrame {
             .child(
                 IconButton::new(child("close"), Icon::CLOSE)
                     .frame(px(24.), px(24.))
-                    .tooltip("Close")
+                    .tooltip(t!("Close"))
                     .on_click(move |_, window, cx| close_x(window, cx)),
             );
         let card = div()

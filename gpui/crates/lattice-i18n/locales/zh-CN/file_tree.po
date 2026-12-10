@@ -11,6 +11,10 @@ msgstr "新建 Typst"
 msgid "Open a LaTeX project folder to start"
 msgstr "打开一个 LaTeX 项目文件夹即可开始"
 
+#: lattice-gpui/src/file_tree/search.rs
+msgid "Search…"
+msgstr "搜索…"
+
 #: lattice-gpui/src/file_tree/menu.rs
 msgid "Show in Explorer"
 msgstr "在资源管理器中显示"

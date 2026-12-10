@@ -30,6 +30,7 @@ use lattice_ui::{
 };
 
 use crate::{first_pages::ShownPage, recents::RecentProject};
+use lattice_i18n::t;
 
 /// The desk holds three pages, one for each of ⌘1 to ⌘3.
 pub const DESK_SIZE: usize = 3;
@@ -277,7 +278,7 @@ pub fn desk(
                 .text_role(TextRole::Caption, cx)
                 .font_weight(FONT_WEIGHT_MEDIUM)
                 .text_color(palette.text_secondary)
-                .child("Recent projects"),
+                .child(t!("Recent projects")),
         )
         .child(
             div()

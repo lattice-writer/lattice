@@ -22,6 +22,7 @@
 //! republishes the document), the island's hibernation and a switch to
 //! Source and back.
 
+use lattice_i18n::t;
 use std::{
     cell::RefCell,
     path::{Path, PathBuf},
@@ -558,7 +559,7 @@ impl HtmlPreview {
             .child(
                 IconButton::new("html-zoom-out", Icon::ZOOM_OUT)
                     .frame(px(24.), px(28.))
-                    .tooltip("Zoom out")
+                    .tooltip(t!("Zoom out"))
                     .disabled(scale <= MIN_SCALE)
                     .on_click(cx.listener(|this, _, _, cx| this.step_zoom(-1., cx))),
             )
@@ -566,7 +567,7 @@ impl HtmlPreview {
             .child(
                 IconButton::new("html-zoom-in", Icon::ZOOM_IN)
                     .frame(px(24.), px(28.))
-                    .tooltip("Zoom in")
+                    .tooltip(t!("Zoom in"))
                     .disabled(scale >= MAX_SCALE)
                     .on_click(cx.listener(|this, _, _, cx| this.step_zoom(1., cx))),
             )
@@ -702,7 +703,7 @@ impl Render for HtmlPreview {
                             div()
                                 .text_role(TextRole::Caption, cx)
                                 .text_color(palette.text)
-                                .child("The HTML preview could not start."),
+                                .child(t!("The HTML preview could not start.")),
                         )
                         .child(
                             div()

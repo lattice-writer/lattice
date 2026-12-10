@@ -26,6 +26,7 @@ use gpui::{
 };
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use lattice_core::models::FileNode;
+use lattice_i18n::t;
 use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, interaction::mix};
 
 use super::FileTreePanel;
@@ -126,7 +127,7 @@ impl FileTreePanel {
     pub(crate) fn open_search(&mut self, seed: &str, window: &mut Window, cx: &mut Context<Self>) {
         let input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("Search…")
+                .placeholder(t!("Search…"))
                 .default_value(seed.to_string())
         });
         // Focused once drawn, as the rename field is (`naming.rs`), with
