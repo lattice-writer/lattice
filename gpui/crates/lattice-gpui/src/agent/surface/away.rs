@@ -146,14 +146,20 @@ impl SynaraSurface {
         notices::dismiss(&confirm_key(id, cx), cx);
         let (answered, replaced) = (cx.entity().downgrade(), cx.entity().downgrade());
         let question = crate::structured::page_confirm(&payload, move |answer, cx| {
-            answered
-                .update(cx, |this, cx| {
-                    this.held.answered();
-                    this.respond(id, Ok(answer.clone()), cx);
-                    this.ask_held(cx);
-                    this.relight(cx);
-                })
-                .ok();
+            // A click's answer runs inside the dialog's own update
+            // (`confirm.rs`), where asking the next question, which reads
+            // and replaces the dialog's, would panic: it runs after.
+            let answered = answered.clone();
+            cx.defer(move |cx| {
+                answered
+                    .update(cx, |this, cx| {
+                        this.held.answered();
+                        this.respond(id, Ok(answer), cx);
+                        this.ask_held(cx);
+                        this.relight(cx);
+                    })
+                    .ok();
+            });
         })
         // Another question took the dialog: this one waits for it again
         // rather than count as cancelled.
