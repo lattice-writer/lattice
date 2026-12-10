@@ -426,6 +426,8 @@ impl Run {
             shell.read(cx).live_document() == Some("main.tex")
         })
         .await;
+        self.close_root_pdf_tab(cx, "figure-check.tex").await;
+        std::fs::remove_file(root.join("figure-check.pdf")).ok();
         Ok(())
     }
 }

@@ -251,11 +251,14 @@ impl Run {
                 self.pause(cx, Duration::from_millis(150)).await;
             }
         }
-        // The command registers the bridge, which finds the running Lattice
-        // itself (one lasting connection), so it names the bridge program and
-        // no longer this session's socket.
+        // The bridge finds the running Lattice itself, so the command names
+        // the bridge program and not this session's socket.
         let command = shown["command"].as_str().is_some_and(|text| {
-            text.starts_with("claude mcp add lattice -- ") && text.contains("lattice-mcp-bridge")
+            text.starts_with("claude mcp add lattice -- ")
+                && text.contains("lattice-mcp-bridge")
+                && socket
+                    .as_ref()
+                    .is_some_and(|socket| !text.contains(&socket.display().to_string()))
         });
         steps.check(
             "once the MCP host is on, its section shows the switch on, the socket and the setup command naming the bridge",
