@@ -178,7 +178,9 @@ function cleanState(bundleId) {
   for (const sub of ["Application Support", "Caches", "WebKit", "HTTPStorages", "Saved Application State", "Logs", "Preferences"]) {
     const dir = path.join(lib, sub);
     for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
-      if (!STATE_PREFIXES(bundleId).some((prefix) => entry.startsWith(prefix))) continue;
+      // Exact names: other builds keep their own folders beside these (app.leo1oel.lattice.<name>).
+      const ours = (prefix) => entry === prefix || entry === `${prefix}.plist` || entry === `${prefix}.savedState`;
+      if (!STATE_PREFIXES(bundleId).some(ours)) continue;
       rmSync(path.join(dir, entry), { recursive: true, force: true });
       if (existsSync(path.join(dir, entry))) leftovers.push(path.join(dir, entry));
     }
