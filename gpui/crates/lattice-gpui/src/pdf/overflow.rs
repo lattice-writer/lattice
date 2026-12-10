@@ -46,6 +46,9 @@ const HISTORY: f32 = 6. + 24. + 1. + 24.;
 /// counter, previous, next, clear).
 const FIELD_WITH_QUERY: f32 = 10. + 4. + 2. + 8. * 7. + 6. + (20. * 5. + 31. + 2. * 5.);
 
+/// The find field with no query: its padding, border and glyph.
+const FIELD_EMPTY: f32 = 10. + 4. + 2. + 16.;
+
 /// How far the toolbar folds: not at all, its SyncTeX and fit controls into
 /// the menu, or down to the search alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -57,9 +60,11 @@ pub enum Fold {
 
 impl PdfView {
     pub(super) fn search_fold(&self) -> Fold {
-        if self.find.query.is_empty() || self.document.is_none() {
+        if self.document.is_none() {
             return Fold::None;
         }
+        let query = !self.find.query.is_empty();
+        let field = if query { FIELD_WITH_QUERY } else { FIELD_EMPTY };
         let narrow = self.narrow();
         let width = f32::from(self.width);
         let padding = if narrow { 12. } else { 16. };
@@ -105,10 +110,10 @@ impl PdfView {
         .concat());
         let folded = row(&[zoom, &tail, &[CONTROL]].concat());
         let fits_with =
-            |right: f32| padding + left + GAP + outline + FIELD_WITH_QUERY + GAP + right <= width;
+            |right: f32| padding + left + GAP + outline + field + GAP + right <= width;
         if fits_with(unfolded) {
             Fold::None
-        } else if fits_with(folded) {
+        } else if !query || fits_with(folded) {
             Fold::Controls
         } else {
             Fold::Search

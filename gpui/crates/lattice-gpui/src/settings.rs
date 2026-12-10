@@ -490,6 +490,10 @@ fn apply(before: Option<&Settings>, cx: &mut App) {
                         // The tab strip names views by the titles the shell
                         // last handed its engine.
                         shell.titles_changed(cx);
+                        shell
+                            .build_panel()
+                            .clone()
+                            .update(cx, |build, cx| build.relocalize(cx));
                     },
                 );
             });

@@ -149,6 +149,9 @@ pub fn card(
     }
 }
 
+/// The least the bar's title row keeps: its icon, a few words and chevron.
+const TITLE_LEAST: f32 = 130.;
+
 /// `0 0 0 1px var(--border-subtle), var(--elevation-floating-shadow)`.
 fn floating(palette: &lattice_ui::Palette) -> Vec<gpui::BoxShadow> {
     let mut shadows = vec![ring(palette.line)];
@@ -172,7 +175,9 @@ fn bar(
             .id("compile-diagnostics-toggle")
             .flex()
             .flex_1()
-            .min_w_0()
+            // Short of this, the buttons wrap below: squeezed to nothing,
+            // the title vanished and the chevron drew under Fix all.
+            .min_w(px(TITLE_LEAST))
             .items_center()
             .gap(px(8.))
             .h(px(28.))
@@ -182,7 +187,15 @@ fn bar(
             .hover(move |style| style.bg(hover))
             .text_role(TextRole::Caption, cx)
             .child(icon.element(px(15.), ink))
-            .child(div().flex_1().min_w_0().truncate().child(title(last)))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .child(title(last))
+                    .children(lattice_ui::parity::probe("compile-diagnostics/title")),
+            )
             .child(
                 if expanded {
                     icons::CHEVRON_UP
@@ -225,6 +238,7 @@ fn bar(
     div()
         .flex()
         .flex_none()
+        .flex_wrap()
         .items_center()
         .gap(px(6.))
         .min_h(px(34.))
@@ -233,9 +247,17 @@ fn bar(
         .pl(px(8.))
         .pr(px(10.))
         .child(toggle)
-        .children(repair::bar_control(panel, last, build, cx))
-        .child(dock)
-        .child(close)
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(6.))
+                .ml_auto()
+                .children(repair::bar_control(panel, last, build, cx))
+                .child(dock)
+                .child(close),
+        )
         .into_any_element()
 }
 

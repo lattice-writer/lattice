@@ -75,7 +75,18 @@ pub fn popup_exit() -> std::time::Duration {
 /// does ([`Entrance::TOOLTIP`]): for a tooltip that holds more than one
 /// line, such as a status pill's explanation.
 pub fn tip_in(id: impl Into<ElementId>, from: PopFrom, content: impl IntoElement) -> AnyElement {
-    enter(id.into(), Entrance::TOOLTIP, from, content)
+    clear_of_pointer(enter(id.into(), Entrance::TOOLTIP, from, content))
+}
+
+/// Room a tooltip keeps above and below its card. GPUI places a tooltip 1px
+/// from the pointer, and the pointer rests on its own trigger, so a bare card
+/// covered the lower half of a 28px button; 20px also clears the arrow
+/// cursor. The room is part of the tooltip's size, so it holds on whichever
+/// side GPUI puts the card when the window's edge is near.
+const POINTER_CLEARANCE: f32 = 20.;
+
+fn clear_of_pointer(card: impl IntoElement) -> AnyElement {
+    div().py(px(POINTER_CLEARANCE)).child(card).into_any_element()
 }
 
 /// An entrance from a trigger's side: `from` says which edge stays put.
@@ -243,12 +254,12 @@ impl Render for LatticeTooltip {
                 this.child(div().text_color(palette.text_secondary).child(keys))
             })
             .children(crate::parity::probe("tooltip"));
-        enter(
+        clear_of_pointer(enter(
             ("lattice-tooltip", cx.entity_id()).into(),
             Entrance::TOOLTIP,
             PopFrom::Above,
             card,
-        )
+        ))
     }
 }
 

@@ -36,7 +36,7 @@ impl Run {
             lattice_ui::parity::forget("tooltip");
             let at = point(
                 switch.left() + switch.size.width * x,
-                switch.top() + switch.size.height * 0.5,
+                switch.top() + switch.size.height * 0.3,
             );
             self.hover_at(cx, at).await?;
             self.pause(cx, Duration::from_millis(1200)).await;

@@ -111,10 +111,52 @@ pub struct LastBuild {
     /// In the order the card lists them, each with its explanation.
     pub diagnostics: Vec<Diagnostic>,
     pub explained: Vec<Option<Explained>>,
+    /// The sources the explanations quote, to write them again in another
+    /// language.
+    sources: HashMap<String, String>,
     pub log: String,
     pub log_lines: Rc<[SharedString]>,
     /// The log line a failed build's log opens at.
     pub log_anchor: Option<usize>,
+}
+
+/// Each diagnostic's explanation, in the interface language of the moment.
+fn explain_all(
+    sorted: &[Diagnostic],
+    log: &str,
+    root_document: &str,
+    sources: &HashMap<String, String>,
+) -> Vec<Option<Explained>> {
+    let counts = diagnostics::summarize(sorted);
+    let table_ends_clash = sorted
+        .iter()
+        .any(|diagnostic| diagnostic.code == Some("arydshln-after-colortbl"));
+    sorted
+        .iter()
+        .enumerate()
+        .map(|(ix, diagnostic)| {
+            let same_after = sorted[ix + 1..]
+                .iter()
+                .filter(|other| {
+                    other.file == diagnostic.file
+                        && other.line == diagnostic.line
+                        && other.message == diagnostic.message
+                })
+                .count();
+            let source = diagnostic.file.as_ref().and_then(|file| sources.get(file));
+            explain::explain(
+                diagnostic,
+                ExplainOptions {
+                    log,
+                    root_document,
+                    source: source.map(String::as_str),
+                    after_error: counts.error > 0,
+                    same_after,
+                    table_ends_clash,
+                },
+            )
+        })
+        .collect()
 }
 
 /// Messages or the raw log.
@@ -408,36 +450,7 @@ impl BuildPanel {
             ..outcome
         });
         let sorted = diagnostics::sort(&result.diagnostics);
-        let counts = diagnostics::summarize(&sorted);
-        let table_ends_clash = sorted
-            .iter()
-            .any(|diagnostic| diagnostic.code == Some("arydshln-after-colortbl"));
-        let explained = sorted
-            .iter()
-            .enumerate()
-            .map(|(ix, diagnostic)| {
-                let same_after = sorted[ix + 1..]
-                    .iter()
-                    .filter(|other| {
-                        other.file == diagnostic.file
-                            && other.line == diagnostic.line
-                            && other.message == diagnostic.message
-                    })
-                    .count();
-                let source = diagnostic.file.as_ref().and_then(|file| sources.get(file));
-                explain::explain(
-                    diagnostic,
-                    ExplainOptions {
-                        log: &result.log,
-                        root_document: &result.root_document,
-                        source: source.map(String::as_str),
-                        after_error: counts.error > 0,
-                        same_after,
-                        table_ends_clash,
-                    },
-                )
-            })
-            .collect();
+        let explained = explain_all(&sorted, &result.log, &result.root_document, &sources);
         // The whole log, as the Tauri app's field holds it: a multi-pass
         // log can run to megabytes, and the list lays out only the rows in
         // view.
@@ -480,6 +493,7 @@ impl BuildPanel {
             aux_folder: result.aux_folder.clone(),
             diagnostics: sorted,
             explained,
+            sources,
             log: result.log.clone(),
             log_lines: lines
                 .iter()
@@ -492,6 +506,20 @@ impl BuildPanel {
         }
         self.scroll_log_to_anchor();
         cx.notify();
+    }
+
+    /// The interface language changed: the explanations are made of
+    /// translated sentences, so they are written again.
+    pub fn relocalize(&mut self, cx: &mut Context<Self>) {
+        if let Some(last) = &mut self.last {
+            last.explained = explain_all(
+                &last.diagnostics,
+                &last.log,
+                &last.root_document,
+                &last.sources,
+            );
+            cx.notify();
+        }
     }
 
     /// The build under way was of a project no longer open: none of it
