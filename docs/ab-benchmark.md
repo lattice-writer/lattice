@@ -52,7 +52,9 @@ Both apps are launched directly with `HTTPS_PROXY` pointing at a port that refus
 The run records each app's version and build at the start and stops if either changes.
 A run that finishes with each app on its starting version shows only that no update was installed.
 Both apps start from `/` with only what launchd gives an app (`HOME`, `USER`, a minimal `PATH`) plus the proxy, so the driver's own environment and secrets never reach them.
-The classic app's agent sidecar opened no provider sign-in file at start in the account used for the first numbers (checked with `lsof`), and the native app starts its sidecar only when the agent is used; if a check shows otherwise, switch every provider off in the app's settings before each session, which leaves no probe and no Keychain read.
+Both releases run signed in to whatever the account holds.
+The classic app's agent sidecar runs background provider probes and Keychain usage reads at start, and macOS may show Keychain access prompts on the screen during an unattended run, so allow them or run on a machine whose agent sign-ins may be used.
+The classic app has no switch that stops them; the native app has one (switch every provider off in its agent settings), which this benchmark does not use so that both apps are treated alike.
 
 The machine must be otherwise idle.
 Other builds and test suites load the CPU and disk, and each sample stores `loadAverageAtStart` so a loaded session is visible.
