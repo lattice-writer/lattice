@@ -72,7 +72,7 @@ node scripts/ab-bench.mjs table run1/results.json sizes.json
 
 Unpack the two releases first (`sizes` downloads and unpacks them) and clear quarantine: `xattr -dr com.apple.quarantine <app>`.
 The window helper is compiled with `swiftc` into a temporary folder.
-The run holds the display awake with `caffeinate` and stops the run, after stopping the app, when no window appears within 20 s or the project did not open.
+The run holds the display awake with `caffeinate` and stops the run, after stopping the app, when no window appears within 20 s, when the project did not open, or when a process of the app is still running 30 s after it was stopped.
 
 ## Full mode: a session with screen and keystroke access
 
