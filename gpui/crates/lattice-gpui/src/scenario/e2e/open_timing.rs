@@ -9,7 +9,9 @@
 //! `lattice_webview::prewarm`, is ready by then), and once right after
 //! another, before the next page is built ahead. Every open must draw within
 //! 20 s with the document on the page when it says so; the numbers go in the
-//! steps' detail. Last, the memory the window's pages built ahead hold.
+//! steps' detail. Then a page holding the keyboard must keep it while the
+//! window builds its next page ahead, and last, the memory the window's
+//! pages built ahead hold.
 
 #![cfg(target_os = "macos")]
 
@@ -126,6 +128,39 @@ impl Run {
             );
         }
 
+        // The window builds its next page ahead a moment after each open,
+        // while the page just opened may already be typed in.
+        let path = Kind::Markdown.file(root, index)?;
+        index += 1;
+        let panel = self.open(cx, &path, None)?;
+        let opened = self
+            .until_drawn(cx, Kind::Markdown, &panel, Instant::now())
+            .await;
+        let island = cx.update(|cx| {
+            Kind::Markdown
+                .document(&panel, cx)
+                .and_then(|document| document.read(cx).island().cloned())
+        });
+        let mut keyboard = (false, false);
+        if let Some(island) = island.filter(|_| opened.drawn_ms.is_some()) {
+            self.with_window(cx, |_, window, cx| {
+                island.update(cx, |island, cx| island.focus_page(window, cx))
+            })?;
+            self.pause(cx, Duration::from_millis(300)).await;
+            keyboard.0 = cx.update(|cx| island.read(cx).holds_keyboard(cx));
+            self.with_window(cx, |_, window, cx| {
+                crate::structured::prewarm_pages(window, cx)
+            })?;
+            self.pause(cx, Duration::from_millis(300)).await;
+            keyboard.1 = cx.update(|cx| island.read(cx).holds_keyboard(cx));
+        }
+        steps.check(
+            "a Markdown page holding the keyboard keeps it while the window builds its next page ahead",
+            keyboard == (true, true),
+            json!({ "holds_keyboard_before": keyboard.0, "holds_keyboard_after": keyboard.1 }),
+        );
+        self.close_panel(cx, &panel).await?;
+
         // What the pages built ahead hold: the WebKit page processes' memory
         // with them and once they are dropped.
         self.pause(cx, BETWEEN_FILES).await;
@@ -165,10 +200,33 @@ impl Run {
         let path = kind.file(root, index)?;
         let started = Instant::now();
         let panel = self.open(cx, &path, None)?;
+        let mut opened = self.until_drawn(cx, kind, &panel, started).await;
+        let island = cx.update(|cx| {
+            kind.document(&panel, cx)
+                .and_then(|document| document.read(cx).island().cloned())
+        });
+        if let Some(island) = island.filter(|_| opened.drawn_ms.is_some()) {
+            opened.shows_document =
+                self.island_page(cx, &island, SHOWS_DOCUMENT).await == Value::Bool(true);
+            opened.prewarmed = cx.update(|cx| island.read(cx).stats().prewarmed > 0);
+        }
+        self.close_panel(cx, &panel).await?;
+        Ok(opened)
+    }
+
+    /// Wait up to 20 s for `panel`'s page of `kind` to say it has drawn,
+    /// timing its ready message and drawn signal from `started`.
+    async fn until_drawn(
+        &self,
+        cx: &mut AsyncApp,
+        kind: Kind,
+        panel: &Entity<EditorPanel>,
+        started: Instant,
+    ) -> Opened {
         let (mut ready_ms, mut drawn_ms) = (None, None);
         while started.elapsed() < Duration::from_secs(20) && drawn_ms.is_none() {
             let (ready, drawn) = cx.update(|cx| {
-                let document = kind.document(&panel, cx);
+                let document = kind.document(panel, cx);
                 let island = document
                     .as_ref()
                     .and_then(|document| document.read(cx).island().cloned());
@@ -189,24 +247,12 @@ impl Run {
                 .timer(Duration::from_millis(5))
                 .await;
         }
-        let island = cx.update(|cx| {
-            kind.document(&panel, cx)
-                .and_then(|document| document.read(cx).island().cloned())
-        });
-        let mut shows_document = false;
-        let mut prewarmed = false;
-        if let Some(island) = island.filter(|_| drawn_ms.is_some()) {
-            shows_document =
-                self.island_page(cx, &island, SHOWS_DOCUMENT).await == Value::Bool(true);
-            prewarmed = cx.update(|cx| island.read(cx).stats().prewarmed > 0);
-        }
-        self.close_panel(cx, &panel).await?;
-        Ok(Opened {
+        Opened {
             ready_ms,
             drawn_ms,
-            shows_document,
-            prewarmed,
-        })
+            shows_document: false,
+            prewarmed: false,
+        }
     }
 
     /// What `script` gives in `island`'s page, or null after 5 s.
