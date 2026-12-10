@@ -233,6 +233,9 @@ impl Run {
                 .root_pdf_tabs()
                 .into_iter()
                 .map(|(document, _)| document)
+                // Only the manuscript's own tabs: a module that ran before
+                // this one may leave a root PDF tab of its own document.
+                .filter(|document| document.starts_with("chapters/Manuscript/"))
                 .collect::<Vec<_>>()
         });
         steps.check(

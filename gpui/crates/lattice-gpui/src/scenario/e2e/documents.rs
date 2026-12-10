@@ -102,8 +102,11 @@ impl Run {
         steps: &mut Steps,
         root: &Path,
     ) -> Result<()> {
-        // main.tex on screen, so chapters/intro.tex (visited earlier) leads
-        // the empty query's Recent.
+        // chapters/intro.tex visited last before main.tex comes on screen, so
+        // it leads the empty query's Recent whichever modules ran before this
+        // one and visited other files.
+        self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
+        self.pause(cx, Duration::from_millis(200)).await;
         self.open(cx, &root.join("main.tex"), Some(1))?;
         self.pause(cx, Duration::from_millis(200)).await;
         self.press(cx, 'p', true).await?;
