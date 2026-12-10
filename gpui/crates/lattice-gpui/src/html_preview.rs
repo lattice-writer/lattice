@@ -195,7 +195,7 @@ impl HtmlPreview {
             bundle: Bundle::Static(BUNDLE),
             files: files.clone(),
             // An authored page is on white whatever the theme.
-            ground: Some(gpui::white()),
+            ground: Some(|_| gpui::white()),
             reveal_on_ready: false,
             theme: lattice_webview::IslandTheme::Variables,
             hibernates: true,

@@ -50,6 +50,7 @@ const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
 pub type Context = Arc<Mutex<InstanceBufferPool>>;
 pub type Renderer = MetalRenderer;
 pub use crate::fast::backdrop::BackdropFrame;
+pub use crate::fast::present::PresentedFrame;
 
 pub fn new_renderer(
     context: self::Context,
@@ -161,6 +162,7 @@ pub struct MetalRenderer {
     headless_render_target: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
     pub(crate) fast_layers: crate::fast::layers::TileCache,
     pub(crate) fast_backdrop: crate::fast::backdrop::Backdrops,
+    pub(crate) fast_present: crate::fast::present::Presentation,
 }
 
 #[repr(C)]
@@ -451,6 +453,7 @@ impl MetalRenderer {
             headless_render_target: None,
             fast_layers: crate::fast::layers::TileCache::default(),
             fast_backdrop,
+            fast_present: Default::default(),
         })
     }
 
@@ -653,9 +656,10 @@ impl MetalRenderer {
             command_buffer.waitUntilScheduled();
             drawable.present();
         } else {
-            command_buffer.presentDrawable(ProtocolObject::from_ref(&*drawable));
+            crate::fast::present::present(self, &command_buffer, &drawable);
             command_buffer.commit();
         }
+        crate::fast::present::presented(self, &drawable);
     }
 
     pub(crate) fn render_frame(

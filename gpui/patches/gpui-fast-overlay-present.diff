@@ -1,0 +1,903 @@
+diff --git a/gpui-fast/crates/gpui_apple/src/fast/mod.rs b/gpui-fast/crates/gpui_apple/src/fast/mod.rs
+index c129ca029..a3de12731 100644
+--- a/gpui-fast/crates/gpui_apple/src/fast/mod.rs
++++ b/gpui-fast/crates/gpui_apple/src/fast/mod.rs
+@@ -21,6 +21,7 @@ pub(crate) mod font_smoothing;
+ pub(crate) mod glyph_outline;
+ pub(crate) mod layers;
+ pub(crate) mod paths;
++pub(crate) mod present;
+ pub(crate) mod rounded_clip;
+ #[cfg(feature = "font-kit")]
+ pub(crate) mod text_system;
+diff --git a/gpui-fast/crates/gpui_apple/src/fast/present.rs b/gpui-fast/crates/gpui_apple/src/fast/present.rs
+new file mode 100644
+index 000000000..788d66444
+--- /dev/null
++++ b/gpui-fast/crates/gpui_apple/src/fast/present.rs
+@@ -0,0 +1,105 @@
++//! When a renderer's frames reach the screen, so that every layer of a
++//! composed window shows its part of a frame on the same refresh.
++//!
++//! A window's own renderer draws into the drawables its `CAMetalDisplayLink`
++//! hands out, and each is shown at the link update's
++//! `targetPresentationTimestamp`, a few refreshes after the update. The
++//! renderers of the window's other GPUI surfaces (the overlay over a webview,
++//! a surface over a page) draw into their layers' `nextDrawable` and used to
++//! present it as soon as it was rendered: two refreshes before the window's
++//! own part of the same frame. Wherever content moved between the base layer
++//! and an overlay, the window showed both halves of two different frames: a
++//! dialog's dimming drawn on both layers for two refreshes when the first
++//! webview split the window, and on neither when the last one went.
++//!
++//! [`MetalRenderer::present_at`] gives an overlay renderer the time the base
++//! frame it belongs to is shown, and its drawable is presented for that time
++//! (`presentDrawable:atTime:`). [`MetalRenderer::draw_cleared`] takes a
++//! layer's content off screen with the frame that no longer draws on it, and
++//! returns the [`PresentedFrame`] its owner waits for before it removes the
++//! layer.
++
++use objc2::{msg_send, rc::Retained, runtime::ProtocolObject};
++use objc2_metal::{MTLCommandBuffer, MTLDrawable};
++use objc2_quartz_core::CAMetalDrawable;
++
++use crate::metal_renderer::MetalRenderer;
++
++/// How a renderer presents the frames it draws outside a Core Animation
++/// transaction.
++#[derive(Default)]
++pub(crate) struct Presentation {
++    /// The host time (seconds, `CACurrentMediaTime`'s clock) the next frame is
++    /// shown at; `None` presents it as soon as it is rendered.
++    at: Option<f64>,
++    /// Whether to keep the drawable of the next frame, for
++    /// [`MetalRenderer::draw_cleared`].
++    keep: bool,
++    kept: Option<Retained<ProtocolObject<dyn CAMetalDrawable>>>,
++}
++
++/// A frame a renderer presented, kept to learn when it reached the screen.
++pub struct PresentedFrame(Retained<ProtocolObject<dyn CAMetalDrawable>>);
++
++impl PresentedFrame {
++    /// Whether the frame has been shown. A frame the system skipped, or one
++    /// still waiting for its time, reads as not shown.
++    pub fn is_shown(&self) -> bool {
++        // `presentedTime` is MTLDrawable's, bound by objc2-metal only with a
++        // feature this crate does not build; 0 means not (yet) presented.
++        let drawable: &ProtocolObject<dyn MTLDrawable> = ProtocolObject::from_ref(&*self.0);
++        // SAFETY: `presentedTime` takes no arguments and returns a CFTimeInterval.
++        let presented_at: f64 = unsafe { msg_send![drawable, presentedTime] };
++        presented_at > 0.
++    }
++}
++
++impl MetalRenderer {
++    /// Show the frames drawn from now on at host time `at`, the time the
++    /// frame of the window they are part of is shown, or as soon as they are
++    /// rendered (`None`). Frames presented with a Core Animation transaction
++    /// ([`Self::set_presents_with_transaction`]) are shown with it either way.
++    pub fn present_at(&mut self, at: Option<f64>) {
++        self.fast_present.at = at;
++    }
++
++    /// Draw a transparent frame, presented as [`Self::present_at`] says, and
++    /// return it, so the caller can tell when the layer shows nothing.
++    pub fn draw_cleared(&mut self) -> Option<PresentedFrame> {
++        let mut scene = gpui::Scene::default();
++        scene.finish();
++        self.fast_present.keep = true;
++        self.draw(&scene);
++        self.fast_present.keep = false;
++        self.fast_present.kept.take().map(PresentedFrame)
++    }
++}
++
++/// `MetalRenderer::draw`'s present outside a transaction: at the time
++/// [`MetalRenderer::present_at`] set, if any.
++pub(crate) fn present(
++    renderer: &MetalRenderer,
++    command_buffer: &ProtocolObject<dyn MTLCommandBuffer>,
++    drawable: &ProtocolObject<dyn CAMetalDrawable>,
++) {
++    let drawable_ref: &ProtocolObject<dyn MTLDrawable> = ProtocolObject::from_ref(drawable);
++    match renderer.fast_present.at {
++        // `presentDrawable:atTime:` is bound by objc2-metal only with a
++        // feature this crate does not build.
++        // SAFETY: the drawable is valid and the time is a CFTimeInterval.
++        Some(at) => unsafe {
++            let _: () = msg_send![command_buffer, presentDrawable: drawable_ref, atTime: at];
++        },
++        None => command_buffer.presentDrawable(drawable_ref),
++    }
++}
++
++/// Called with every drawable `MetalRenderer::draw` presented.
++pub(crate) fn presented(
++    renderer: &mut MetalRenderer,
++    drawable: &Retained<ProtocolObject<dyn CAMetalDrawable>>,
++) {
++    if renderer.fast_present.keep {
++        renderer.fast_present.kept = Some(drawable.clone());
++    }
++}
+diff --git a/gpui-fast/crates/gpui_apple/src/metal_renderer.rs b/gpui-fast/crates/gpui_apple/src/metal_renderer.rs
+index 8603cb7e9..469d4f6af 100644
+--- a/gpui-fast/crates/gpui_apple/src/metal_renderer.rs
++++ b/gpui-fast/crates/gpui_apple/src/metal_renderer.rs
+@@ -50,6 +50,7 @@ const MAX_INSTANCE_BUFFER_SIZE: usize = 256 * 1024 * 1024;
+ pub type Context = Arc<Mutex<InstanceBufferPool>>;
+ pub type Renderer = MetalRenderer;
+ pub use crate::fast::backdrop::BackdropFrame;
++pub use crate::fast::present::PresentedFrame;
+ 
+ pub fn new_renderer(
+     context: self::Context,
+@@ -161,6 +162,7 @@ pub struct MetalRenderer {
+     headless_render_target: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
+     pub(crate) fast_layers: crate::fast::layers::TileCache,
+     pub(crate) fast_backdrop: crate::fast::backdrop::Backdrops,
++    pub(crate) fast_present: crate::fast::present::Presentation,
+ }
+ 
+ #[repr(C)]
+@@ -451,6 +453,7 @@ impl MetalRenderer {
+             headless_render_target: None,
+             fast_layers: crate::fast::layers::TileCache::default(),
+             fast_backdrop,
++            fast_present: Default::default(),
+         })
+     }
+ 
+@@ -653,9 +656,10 @@ impl MetalRenderer {
+             command_buffer.waitUntilScheduled();
+             drawable.present();
+         } else {
+-            command_buffer.presentDrawable(ProtocolObject::from_ref(&*drawable));
++            crate::fast::present::present(self, &command_buffer, &drawable);
+             command_buffer.commit();
+         }
++        crate::fast::present::presented(self, &drawable);
+     }
+ 
+     pub(crate) fn render_frame(
+diff --git a/gpui-fast/crates/gpui_macos/src/fast/composition.rs b/gpui-fast/crates/gpui_macos/src/fast/composition.rs
+index 80bee5014..710dafee5 100644
+--- a/gpui-fast/crates/gpui_macos/src/fast/composition.rs
++++ b/gpui-fast/crates/gpui_macos/src/fast/composition.rs
+@@ -39,6 +39,8 @@ use parking_lot::Mutex;
+ 
+ #[path = "composition_capture.rs"]
+ mod capture;
++#[path = "composition_retire.rs"]
++mod retire;
+ 
+ use capture::{PointerCapture, PointerOwner, PointerPhase, PointerRoute, route_pointer_event};
+ 
+@@ -87,6 +89,17 @@ pub(crate) struct MacComposition {
+     input_forwarders: FxHashSet<usize>,
+     event_result: gpui::DispatchEventResult,
+     forwarding_scroll: bool,
++    /// GPUI surfaces the composition dropped, kept on screen until the window
++    /// shows the frame that takes over what they drew (`retire`).
++    retired: retire::Retired<CompositionSurfaceId, MacGpuiSurface, renderer::PresentedFrame>,
++    /// The host time the frame being drawn is shown at, while the window's
++    /// display link draws it: the surfaces' frames are shown with it.
++    presents_at: Option<f64>,
++    /// Whether frames are presented with a Core Animation transaction now.
++    presents_with_transaction: bool,
++    /// Whether the frame being drawn mounted views, which reach the screen
++    /// only when Core Animation commits (`commit_mounted`).
++    mounted: bool,
+ }
+ 
+ impl MacComposition {
+@@ -108,6 +121,10 @@ impl MacComposition {
+                 default_prevented: false,
+             },
+             forwarding_scroll: false,
++            retired: Default::default(),
++            presents_at: None,
++            presents_with_transaction: false,
++            mounted: false,
+         }
+     }
+ }
+@@ -125,10 +142,37 @@ enum InputLayer {
+ 
+ /// A GPUI surface above the base one: an overlay view and its renderer.
+ struct MacGpuiSurface {
++    /// Owned by its superview alone, except while `held`.
+     view: NonNull<AnyObject>,
+     renderer: renderer::Renderer,
+     /// Prepared GPUI hitboxes, shared with the overlay view on the UI thread.
+     input_regions: Rc<RefCell<Vec<gpui::Hitbox>>>,
++    /// The surface's own reference to its view from when it is retired until
++    /// the view is removed, or mounted again once revived. A retired view can
++    /// outlive its superview: a surface over a page is in the page's view,
++    /// which goes with the page (an island hibernating), and without this
++    /// reference would free the view while the composition holds its pointer.
++    held: Option<HeldView>,
++}
++
++/// A strong reference to a view, given up when dropped.
++struct HeldView(NonNull<AnyObject>);
++
++impl HeldView {
++    fn new(view: NonNull<AnyObject>) -> Self {
++        unsafe {
++            let _: Id = msg_send![view.as_ptr(), retain];
++        }
++        Self(view)
++    }
++}
++
++impl Drop for HeldView {
++    fn drop(&mut self) {
++        unsafe {
++            let _: () = msg_send![self.0.as_ptr(), release];
++        }
++    }
+ }
+ 
+ /// Registers the `GPUIOverlayView` class, with the window's other classes.
+@@ -662,6 +706,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+                 .any(|sprite| gpui::is_backdrop_texture(sprite.tile.texture_id))
+     });
+     state.renderer.keep_frame_for_backdrops(backdrops_over_base);
++    let presents_at = state.fast_composition.presents_at;
+     for (layer_index, layer) in scene.layers().iter().enumerate() {
+         let surface_scene = surface_scene(layer_index);
+         if layer.surface == base_surface {
+@@ -676,6 +721,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+             surface
+                 .renderer
+                 .set_backdrop_frame(state.renderer.kept_frame(), covered);
++            surface.renderer.present_at(presents_at);
+             surface.renderer.draw(surface_scene);
+             surface.renderer.set_backdrop_frame(None, Vec::new());
+         } else {
+@@ -686,9 +732,105 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+         }
+     }
+     state.renderer.keep_frame_for_backdrops(false);
++    clear_retired(state);
+     refresh_cursor_holes(state);
+ }
+ 
++/// `PlatformWindow::draw`: the whole scene on the window's view, which takes
++/// over what the retired surfaces drew.
++pub(crate) fn draw(window_state: &Rc<Mutex<MacWindowState>>, scene: &Scene) {
++    let mut lock = window_state.lock();
++    let state = &mut *lock;
++    state.renderer.draw(scene);
++    clear_retired(state);
++}
++
++/// Draws the retired surfaces still showing what they drew transparent, in
++/// the frame the window just drew, which draws that content itself.
++fn clear_retired(state: &mut MacWindowState) {
++    let composition = &mut state.fast_composition;
++    if !composition.retired.awaits_frame() {
++        return;
++    }
++    let presents_at = composition.presents_at;
++    composition.retired.clear(retire::now(), |surface| {
++        // A view out of the window (the page it was over went, and its view
++        // with it) shows nothing already: drawing it would only take a
++        // drawable from a layer nothing shows.
++        let window: Id = unsafe { msg_send![surface.view.as_ptr(), window] };
++        if window.is_null() {
++            return None;
++        }
++        surface.renderer.present_at(presents_at);
++        surface.renderer.draw_cleared()
++    });
++}
++
++/// Before the window's display link draws a frame shown at host time
++/// `presents_at`: the surfaces' frames are shown with it. Returns whether the
++/// frame must be presented even if nothing changed, for a retired surface to
++/// be drawn transparent.
++pub(crate) fn begin_link_frame(state: &mut MacWindowState, presents_at: f64) -> bool {
++    state.fast_composition.presents_at = Some(presents_at);
++    awaits_frame(state)
++}
++
++/// Whether a retired surface waits for a frame of the window to draw it
++/// transparent.
++pub(crate) fn awaits_frame(state: &MacWindowState) -> bool {
++    state.fast_composition.retired.awaits_frame()
++}
++
++/// After a frame callback: removes the views of the retired surfaces whose
++/// transparent frame is shown. Returns whether any is still retired, for the
++/// caller to keep frames coming until it can be removed.
++pub(crate) fn end_frame(state: &mut MacWindowState) -> bool {
++    let composition = &mut state.fast_composition;
++    composition.presents_at = None;
++    for surface in composition.retired.release(retire::now()) {
++        unsafe {
++            let _: () = msg_send![surface.view.as_ptr(), removeFromSuperview];
++        }
++    }
++    !composition.retired.is_empty()
++}
++
++/// After a frame: whether it mounted views, which `commit_mounted` then
++/// commits. A frame presented with a Core Animation transaction takes the
++/// views with it and leaves nothing to commit.
++pub(crate) fn take_mounted(state: &mut MacWindowState) -> bool {
++    std::mem::take(&mut state.fast_composition.mounted)
++}
++
++/// Commits the views a frame mounted, once the frame is drawn and the window
++/// state's lock released (committing runs AppKit's display cycle, which can
++/// call back into the window's view).
++///
++/// Views join what the screen shows when Core Animation commits, at the end
++/// of the main thread's run loop pass, while the frame's drawables are shown
++/// at the display link's target time, about three refreshes after the frame
++/// was drawn. A pass that went on past that time (work queued on the main
++/// thread behind the frame, as an active window has more of) left a surface
++/// mounted in the frame off screen when its first frame was due, and the
++/// window showed the frame without it: a dialog split onto a new surface
++/// vanished for one to four frames.
++pub(crate) fn commit_mounted() {
++    unsafe {
++        let _: () = msg_send![class!(CATransaction), flush];
++    }
++}
++
++/// When the window goes: lets go of the views the composition still holds.
++/// Each holds the window state in turn (its `windowState`), so neither would
++/// ever be freed.
++pub(crate) fn window_dropped(state: &mut MacWindowState) {
++    let composition = &mut state.fast_composition;
++    composition.retired = Default::default();
++    for surface in composition.gpui_surfaces.values_mut() {
++        surface.held = None;
++    }
++}
++
+ /// The bounds of the shown native views stacked under the GPUI surface
+ /// `surface`, in window-content device pixels.
+ fn native_bounds_under(
+@@ -806,10 +948,10 @@ pub(crate) fn set_composition_order(
+         .copied()
+         .collect::<Vec<_>>();
+     for id in removed_surfaces {
+-        if let Some(surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
+-            unsafe {
+-                let _: () = msg_send![surface.view.as_ptr(), removeFromSuperview];
+-            }
++        if let Some(mut surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
++            surface.input_regions.borrow_mut().clear();
++            surface.held.get_or_insert_with(|| HeldView::new(surface.view));
++            lock.fast_composition.retired.retire(id, surface);
+         }
+     }
+ 
+@@ -825,7 +967,10 @@ pub(crate) fn set_composition_order(
+         {
+             continue;
+         }
+-        let created_surface = unsafe { create_gpui_surface(window_state, &mut lock)? };
++        let created_surface = match lock.fast_composition.retired.revive(surface.id) {
++            Some(retired) => retired,
++            None => unsafe { create_gpui_surface(window_state, &mut lock)? },
++        };
+         lock.fast_composition
+             .gpui_surfaces
+             .insert(surface.id, created_surface);
+@@ -890,6 +1035,7 @@ pub(crate) fn set_composition_order(
+             for (_, view, parent) in &view_order {
+                 let _: () = msg_send![*parent as Id, addSubview: *view as Id];
+             }
++            lock.fast_composition.mounted = true;
+             lock.fast_composition.native_views = Rc::new(
+                 view_order
+                     .iter()
+@@ -955,6 +1101,11 @@ pub(crate) fn set_composition_order(
+             let _: () = msg_send![view, setFrame: frame];
+         }
+     }
++    // Every surface the composition holds is in its parent now, a revived one
++    // remounted if its old superview went while it was retired.
++    for surface in lock.fast_composition.gpui_surfaces.values_mut() {
++        surface.held = None;
++    }
+     refresh_cursor_holes(&mut lock);
+     Ok(())
+ }
+@@ -1191,6 +1342,7 @@ unsafe fn create_gpui_surface(
+     let scale_factor = state.scale_factor();
+     renderer.update_drawable_size(state.content_size().to_device_pixels(scale_factor));
+     set_contents_scale(&renderer, scale_factor);
++    renderer.set_presents_with_transaction(state.fast_composition.presents_with_transaction);
+     unsafe {
+         let _: () = msg_send![
+             view,
+@@ -1209,6 +1361,7 @@ unsafe fn create_gpui_surface(
+         view: NonNull::new(view).context("GPUI composition view is null")?,
+         renderer,
+         input_regions,
++        held: None,
+     })
+ }
+ 
+@@ -1217,7 +1370,13 @@ unsafe fn create_gpui_surface(
+ /// for the window to draw.
+ pub(crate) fn set_presents_with_transaction(state: &mut MacWindowState, enabled: bool) {
+     state.renderer.set_presents_with_transaction(enabled);
+-    for surface in state.fast_composition.gpui_surfaces.values_mut() {
++    let composition = &mut state.fast_composition;
++    composition.presents_with_transaction = enabled;
++    for surface in composition
++        .gpui_surfaces
++        .values_mut()
++        .chain(composition.retired.surfaces_mut())
++    {
+         surface.renderer.set_presents_with_transaction(enabled);
+     }
+ }
+@@ -1229,7 +1388,12 @@ pub(crate) fn scale_factor_changed(
+     scale_factor: f32,
+     drawable_size: Size<DevicePixels>,
+ ) {
+-    for surface in state.fast_composition.gpui_surfaces.values_mut() {
++    let composition = &mut state.fast_composition;
++    for surface in composition
++        .gpui_surfaces
++        .values_mut()
++        .chain(composition.retired.surfaces_mut())
++    {
+         set_contents_scale(&surface.renderer, scale_factor);
+         surface.renderer.update_drawable_size(drawable_size);
+     }
+@@ -1237,7 +1401,12 @@ pub(crate) fn scale_factor_changed(
+ 
+ /// Follows the window's new drawable size on every GPUI surface.
+ pub(crate) fn drawable_size_changed(state: &mut MacWindowState, drawable_size: Size<DevicePixels>) {
+-    for surface in state.fast_composition.gpui_surfaces.values_mut() {
++    let composition = &mut state.fast_composition;
++    for surface in composition
++        .gpui_surfaces
++        .values_mut()
++        .chain(composition.retired.surfaces_mut())
++    {
+         surface.renderer.update_drawable_size(drawable_size);
+     }
+ }
+diff --git a/gpui-fast/crates/gpui_macos/src/fast/composition_retire.rs b/gpui-fast/crates/gpui_macos/src/fast/composition_retire.rs
+new file mode 100644
+index 000000000..7de599539
+--- /dev/null
++++ b/gpui-fast/crates/gpui_macos/src/fast/composition_retire.rs
+@@ -0,0 +1,328 @@
++//! A GPUI surface leaves the window with the frame that stops drawing it.
++//!
++//! When the composition drops a GPUI surface (the overlay, once the last
++//! native view is gone), the window's own layer takes over what the surface
++//! drew, in a frame shown a few refreshes after it is drawn (gpui_apple's
++//! `fast::present`). Removing the surface's view at once took its content off
++//! screen at the next commit, before that frame: a dialog drawn over a webview
++//! vanished for two refreshes when the webview went. A dropped surface is
++//! retired instead: its view stays where it is, taking no input, until the
++//! next frame of the window has drawn it transparent, for the same refresh as
++//! the window's own layer, and that frame has been shown. A surface the
++//! composition takes back in the meantime is revived as it is.
++
++unsafe extern "C" {
++    /// Host time in seconds, the clock of a display link's timestamps.
++    fn CACurrentMediaTime() -> f64;
++}
++
++/// The host time now, in seconds.
++pub(super) fn now() -> f64 {
++    // SAFETY: a plain clock read.
++    unsafe { CACurrentMediaTime() }
++}
++
++/// A frame a retired surface drew to show nothing.
++pub(super) trait ShownFrame {
++    /// Whether the frame has reached the screen.
++    fn is_shown(&self) -> bool;
++}
++
++impl ShownFrame for crate::renderer::PresentedFrame {
++    fn is_shown(&self) -> bool {
++        crate::renderer::PresentedFrame::is_shown(self)
++    }
++}
++
++/// How long (seconds) a retired surface waits for its transparent frame to be
++/// shown once it is drawn. The system can skip a frame, which then never reads
++/// as shown, and a window that left the screen shows none until it is back.
++const SHOWN_TIMEOUT: f64 = 0.5;
++
++/// The retired surfaces of a window, keyed by surface id `I`, each a surface
++/// `S` whose transparent frame is an `F`.
++pub(super) struct Retired<I, S, F> {
++    surfaces: Vec<RetiredSurface<I, S, F>>,
++}
++
++struct RetiredSurface<I, S, F> {
++    id: I,
++    surface: S,
++    cleared: Cleared<F>,
++}
++
++enum Cleared<F> {
++    /// The transparent frame is still to be drawn.
++    Pending,
++    /// Drawn at host time `at`; `frame` is `None` when the renderer drew
++    /// nothing.
++    Drawn { at: f64, frame: Option<F> },
++}
++
++impl<I, S, F> Default for Retired<I, S, F> {
++    fn default() -> Self {
++        Self {
++            surfaces: Vec::new(),
++        }
++    }
++}
++
++impl<I: Copy + Eq, S, F: ShownFrame> Retired<I, S, F> {
++    /// Keeps `surface`, which the composition dropped, until it shows nothing.
++    pub(super) fn retire(&mut self, id: I, surface: S) {
++        self.surfaces.push(RetiredSurface {
++            id,
++            surface,
++            cleared: Cleared::Pending,
++        });
++    }
++
++    /// Takes back the surface `id`, if it is still retired, as it is.
++    pub(super) fn revive(&mut self, id: I) -> Option<S> {
++        let index = self.surfaces.iter().position(|retired| retired.id == id)?;
++        Some(self.surfaces.remove(index).surface)
++    }
++
++    /// Whether a retired surface still waits for the window's next frame to
++    /// draw it transparent.
++    pub(super) fn awaits_frame(&self) -> bool {
++        self.surfaces
++            .iter()
++            .any(|retired| matches!(retired.cleared, Cleared::Pending))
++    }
++
++    pub(super) fn is_empty(&self) -> bool {
++        self.surfaces.is_empty()
++    }
++
++    /// Draws every retired surface that is still to show nothing transparent
++    /// with `draw`, in a frame of the window drawn at host time `now`.
++    pub(super) fn clear(&mut self, now: f64, mut draw: impl FnMut(&mut S) -> Option<F>) {
++        for retired in &mut self.surfaces {
++            if matches!(retired.cleared, Cleared::Pending) {
++                let frame = draw(&mut retired.surface);
++                retired.cleared = Cleared::Drawn { at: now, frame };
++            }
++        }
++    }
++
++    /// Lets go of the retired surfaces whose transparent frame is shown, or
++    /// was drawn [`SHOWN_TIMEOUT`] before host time `now`, for their views to
++    /// be removed.
++    pub(super) fn release(&mut self, now: f64) -> Vec<S> {
++        let mut released = Vec::new();
++        let mut index = 0;
++        while index < self.surfaces.len() {
++            let done = match &self.surfaces[index].cleared {
++                Cleared::Pending => false,
++                Cleared::Drawn { at, frame } => {
++                    frame.as_ref().is_some_and(ShownFrame::is_shown) || now - at >= SHOWN_TIMEOUT
++                }
++            };
++            if done {
++                released.push(self.surfaces.remove(index).surface);
++            } else {
++                index += 1;
++            }
++        }
++        released
++    }
++
++    pub(super) fn surfaces_mut(&mut self) -> impl Iterator<Item = &mut S> {
++        self.surfaces.iter_mut().map(|retired| &mut retired.surface)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    //! The rule these check, from the flash a dialog over a webview made when
++    //! the webview went: a GPUI surface the composition drops stays in the
++    //! window until the window has drawn it transparent and that frame has
++    //! been shown, or [`SHOWN_TIMEOUT`] has passed since it was drawn; a
++    //! surface the composition takes back before then is the same surface
++    //! and is not removed.
++
++    use std::{cell::Cell, rc::Rc};
++
++    use super::{Retired, SHOWN_TIMEOUT, ShownFrame};
++
++    /// A transparent frame, shown once the compositor reaches it, as
++    /// `presentedTime` turns non-zero.
++    struct Frame(Rc<Cell<bool>>);
++
++    impl ShownFrame for Frame {
++        fn is_shown(&self) -> bool {
++            self.0.get()
++        }
++    }
++
++    /// A refresh at 60 Hz, in seconds.
++    const REFRESH: f64 = 1. / 60.;
++
++    #[test]
++    fn a_cleared_frame_never_shown_holds_the_view_for_half_a_second() {
++        let mut retired = Retired::<u32, &str, Frame>::default();
++        retired.retire(1, "overlay");
++        let drawn_at = 1000.;
++        retired.clear(drawn_at, |_| Some(Frame(Rc::new(Cell::new(false)))));
++        assert!(retired.release(drawn_at + 0.49).is_empty());
++        assert_eq!(retired.release(drawn_at + 0.5), vec!["overlay"]);
++    }
++
++    #[test]
++    fn a_dropped_surface_waits_for_its_cleared_frame_to_be_shown() {
++        let mut retired = Retired::<u32, &str, Frame>::default();
++        retired.retire(1, "overlay");
++        // Nothing is drawn while the window is idle: the surface keeps what
++        // it drew, however long that takes.
++        assert!(retired.awaits_frame());
++        assert!(retired.release(1000. + 10.).is_empty());
++        let shown = Rc::new(Cell::new(false));
++        retired.clear(1010., |_| Some(Frame(shown.clone())));
++        assert!(!retired.awaits_frame());
++        assert!(retired.release(1010. + 2. * REFRESH).is_empty());
++        shown.set(true);
++        assert_eq!(retired.release(1010. + 3. * REFRESH), vec!["overlay"]);
++        assert!(retired.is_empty());
++    }
++
++    /// What happens to the two surfaces of a window, in any order.
++    #[derive(Clone, Copy, Debug)]
++    enum Event {
++        /// The composition drops surface `0` or `1`.
++        Drop(usize),
++        /// The composition wants surface `0` or `1`: the retired one back, or
++        /// a new one.
++        Take(usize),
++        /// The window draws a frame; the renderer gives a transparent frame
++        /// back, or draws nothing.
++        Draw { frame: bool },
++        /// The compositor shows every frame drawn so far.
++        Show,
++        /// Time passes.
++        Wait,
++    }
++
++    const EVENTS: [Event; 8] = [
++        Event::Drop(0),
++        Event::Drop(1),
++        Event::Take(0),
++        Event::Take(1),
++        Event::Draw { frame: true },
++        Event::Draw { frame: false },
++        Event::Show,
++        Event::Wait,
++    ];
++
++    /// Two waits cross [`SHOWN_TIMEOUT`], one does not.
++    const WAIT: f64 = 0.3;
++
++    /// Where a surface instance is, as the rule sees it.
++    #[derive(Clone, Copy, PartialEq, Debug)]
++    enum Place {
++        InUse,
++        /// Dropped; drawn transparent at a time, in a draw that presented a
++        /// frame (its number) or nothing.
++        Dropped {
++            drawn: Option<(f64, Option<usize>)>,
++        },
++        Removed,
++    }
++
++    /// Every order of up to six events, applied to the real bookkeeping, with
++    /// what may be removed worked out from the rule after every step, as the
++    /// window releases after every frame.
++    #[test]
++    fn every_order_of_six_events_removes_only_what_the_rule_allows() {
++        let mut cases = 0;
++        let mut orders = vec![Vec::new()];
++        while let Some(order) = orders.pop() {
++            check_order(&order);
++            cases += 1;
++            if order.len() < 6 {
++                for event in EVENTS {
++                    let mut longer = order.clone();
++                    longer.push(event);
++                    orders.push(longer);
++                }
++            }
++        }
++        // 8^0 + 8^1 + ... + 8^6 orders.
++        assert_eq!(cases, 299_593);
++    }
++
++    fn check_order(order: &[Event]) {
++        let mut retired = Retired::<usize, usize, Frame>::default();
++        // Surface instances, by number; ids 0 and 1 start in use.
++        let mut places = vec![Place::InUse, Place::InUse];
++        let mut current = [0, 1];
++        // Whether each draw's frames are shown.
++        let mut shown: Vec<Rc<Cell<bool>>> = Vec::new();
++        let mut now = 1000.;
++        for (step, event) in order.iter().enumerate() {
++            match *event {
++                Event::Drop(id) => {
++                    if places[current[id]] == Place::InUse {
++                        places[current[id]] = Place::Dropped { drawn: None };
++                        retired.retire(id, current[id]);
++                    }
++                }
++                Event::Take(id) => match places[current[id]] {
++                    Place::InUse => {}
++                    Place::Dropped { .. } => {
++                        assert_eq!(retired.revive(id), Some(current[id]), "{order:?} {step}");
++                        places[current[id]] = Place::InUse;
++                    }
++                    Place::Removed => {
++                        assert_eq!(retired.revive(id), None, "{order:?} {step}");
++                        current[id] = places.len();
++                        places.push(Place::InUse);
++                    }
++                },
++                Event::Draw { frame } => {
++                    // The frames one draw presents are shown together.
++                    let draw = shown.len();
++                    shown.push(Rc::new(Cell::new(false)));
++                    retired.clear(now, |_| frame.then(|| Frame(shown[draw].clone())));
++                    for place in &mut places {
++                        if let Place::Dropped {
++                            drawn: drawn @ None,
++                        } = place
++                        {
++                            *drawn = Some((now, frame.then_some(draw)));
++                        }
++                    }
++                }
++                Event::Show => shown.iter().for_each(|frame| frame.set(true)),
++                Event::Wait => now += WAIT,
++            }
++
++            let expected_awaits = places
++                .iter()
++                .any(|place| *place == Place::Dropped { drawn: None });
++            assert_eq!(retired.awaits_frame(), expected_awaits, "{order:?} {step}");
++
++            let mut expected = Vec::new();
++            for (instance, place) in places.iter_mut().enumerate() {
++                if let Place::Dropped {
++                    drawn: Some((at, frame)),
++                } = *place
++                    && (frame.is_some_and(|frame| shown[frame].get()) || now - at >= SHOWN_TIMEOUT)
++                {
++                    expected.push(instance);
++                    *place = Place::Removed;
++                }
++            }
++            let mut released = retired.release(now);
++            released.sort();
++            assert_eq!(released, expected, "{order:?} {step}");
++            assert_eq!(
++                retired.is_empty(),
++                !places
++                    .iter()
++                    .any(|place| matches!(place, Place::Dropped { .. })),
++                "{order:?} {step}"
++            );
++        }
++    }
++}
+diff --git a/gpui-fast/crates/gpui_macos/src/window.rs b/gpui-fast/crates/gpui_macos/src/window.rs
+index efaa3ac36..430be3ac8 100644
+--- a/gpui-fast/crates/gpui_macos/src/window.rs
++++ b/gpui-fast/crates/gpui_macos/src/window.rs
+@@ -1437,6 +1437,7 @@ impl Drop for MacWindow {
+         // the adapter here so the native view, its `CAMetalLayer` and the
+         // renderer's command queue are actually released with the window.
+         drop(this.accesskit_adapter.take());
++        crate::fast::composition::window_dropped(&mut this);
+         this.renderer.destroy();
+         let window = this.native_window;
+         let sheet_parent = this.sheet_parent.take();
+@@ -2179,8 +2180,7 @@ impl PlatformWindow for MacWindow {
+     }
+ 
+     fn draw(&self, scene: &gpui::Scene) {
+-        let mut this = self.0.lock();
+-        this.renderer.draw(scene);
++        crate::fast::composition::draw(&self.0, scene)
+     }
+ 
+     fn draw_composed(&self, scene: gpui::ComposedScene<'_>) {
+@@ -2199,7 +2199,11 @@ impl PlatformWindow for MacWindow {
+         &self,
+         fast_surfaces: &[gpui::PlatformCompositionSurface],
+     ) -> anyhow::Result<()> {
+-        crate::fast::composition::set_composition_order(&self.0, fast_surfaces)
++        let result = crate::fast::composition::set_composition_order(&self.0, fast_surfaces);
++        if crate::fast::composition::awaits_frame(&self.0.lock()) {
++            self.schedule_frame();
++        }
++        result
+     }
+ 
+     // GPUI calls this without waking the frame waker when a window only needs
+@@ -3516,6 +3520,8 @@ extern "C" fn display_layer(this: &AnyObject, _: Sel, _: *mut AnyObject) {
+         let mut lock = window_state.lock();
+         lock.request_frame_callback = Some(callback);
+         crate::fast::composition::set_presents_with_transaction(&mut lock, false);
++        // The transaction the frame presented with commits what it mounted.
++        crate::fast::composition::take_mounted(&mut lock);
+         lock.start_display_link(&window_state);
+     }
+ }
+@@ -3534,13 +3540,21 @@ extern "C" fn step(view: *mut c_void) {
+             (None, FrameRequestSource::NativeCallback),
+             |(at, source)| (Some(at), source),
+         );
++        let require_presentation = crate::fast::composition::awaits_frame(&lock);
+         drop(lock);
+         callback(RequestFrameOptions {
+             signal_at,
+             signal_source,
++            require_presentation,
+             ..Default::default()
+         });
+-        window_state.lock().request_frame_callback = Some(callback);
++        let mut lock = window_state.lock();
++        lock.request_frame_callback = Some(callback);
++        crate::fast::composition::end_frame(&mut lock);
++        if crate::fast::composition::take_mounted(&mut lock) {
++            drop(lock);
++            crate::fast::composition::commit_mounted();
++        }
+     }
+ }
+ 
+@@ -3558,11 +3572,14 @@ fn metal_frame(
+         return;
+     };
+     lock.renderer.set_frame_drawable(Some(update.drawable()));
++    let require_presentation =
++        crate::fast::composition::begin_link_frame(&mut lock, update.targetPresentationTimestamp());
+     drop(lock);
+     metal_frames.begin_frame();
+     callback(RequestFrameOptions {
+         signal_at,
+         signal_source: FrameRequestSource::NativeCallback,
++        require_presentation,
+         ..Default::default()
+     });
+     let mut lock = window_state.lock();
+@@ -3575,7 +3592,15 @@ fn metal_frame(
+             .key_wake()
+             .link_presents_at(update.targetPresentationTimestamp());
+     }
++    if crate::fast::composition::end_frame(&mut lock) {
++        metal_frames.wake();
++    }
++    let mounted = crate::fast::composition::take_mounted(&mut lock);
++    drop(lock);
+     metal_frames.end_frame(used_drawable);
++    if mounted {
++        crate::fast::composition::commit_mounted();
++    }
+ }
+ 
+ extern "C" fn valid_attributes_for_marked_text(_: &AnyObject, _: Sel) -> *mut AnyObject {

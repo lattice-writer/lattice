@@ -226,7 +226,6 @@ impl StructuredDocument {
             .is_visual_editor()
             .then(|| FileScope::new(root).ok())
             .flatten();
-        let palette = cx.palette().clone();
         let mut subscriptions = Vec::new();
         let native = kind == StructuredKind::Board;
         let (island, unavailable) = match bundle {
@@ -239,7 +238,7 @@ impl StructuredDocument {
                     files: files.clone(),
                     // The editor's ground, as the canvas lays a structured
                     // editor on it.
-                    ground: Some(palette.editor),
+                    ground: Some(|palette| palette.editor),
                     reveal_on_ready: false,
                     theme: IslandTheme::Document,
                     hibernates: true,

@@ -1437,6 +1437,7 @@ impl Drop for MacWindow {
         // the adapter here so the native view, its `CAMetalLayer` and the
         // renderer's command queue are actually released with the window.
         drop(this.accesskit_adapter.take());
+        crate::fast::composition::window_dropped(&mut this);
         this.renderer.destroy();
         let window = this.native_window;
         let sheet_parent = this.sheet_parent.take();
@@ -2179,8 +2180,7 @@ impl PlatformWindow for MacWindow {
     }
 
     fn draw(&self, scene: &gpui::Scene) {
-        let mut this = self.0.lock();
-        this.renderer.draw(scene);
+        crate::fast::composition::draw(&self.0, scene)
     }
 
     fn draw_composed(&self, scene: gpui::ComposedScene<'_>) {
@@ -2199,7 +2199,11 @@ impl PlatformWindow for MacWindow {
         &self,
         fast_surfaces: &[gpui::PlatformCompositionSurface],
     ) -> anyhow::Result<()> {
-        crate::fast::composition::set_composition_order(&self.0, fast_surfaces)
+        let result = crate::fast::composition::set_composition_order(&self.0, fast_surfaces);
+        if crate::fast::composition::awaits_frame(&self.0.lock()) {
+            self.schedule_frame();
+        }
+        result
     }
 
     // GPUI calls this without waking the frame waker when a window only needs
@@ -3516,6 +3520,8 @@ extern "C" fn display_layer(this: &AnyObject, _: Sel, _: *mut AnyObject) {
         let mut lock = window_state.lock();
         lock.request_frame_callback = Some(callback);
         crate::fast::composition::set_presents_with_transaction(&mut lock, false);
+        // The transaction the frame presented with commits what it mounted.
+        crate::fast::composition::take_mounted(&mut lock);
         lock.start_display_link(&window_state);
     }
 }
@@ -3534,13 +3540,21 @@ extern "C" fn step(view: *mut c_void) {
             (None, FrameRequestSource::NativeCallback),
             |(at, source)| (Some(at), source),
         );
+        let require_presentation = crate::fast::composition::awaits_frame(&lock);
         drop(lock);
         callback(RequestFrameOptions {
             signal_at,
             signal_source,
+            require_presentation,
             ..Default::default()
         });
-        window_state.lock().request_frame_callback = Some(callback);
+        let mut lock = window_state.lock();
+        lock.request_frame_callback = Some(callback);
+        crate::fast::composition::end_frame(&mut lock);
+        if crate::fast::composition::take_mounted(&mut lock) {
+            drop(lock);
+            crate::fast::composition::commit_mounted();
+        }
     }
 }
 
@@ -3558,11 +3572,14 @@ fn metal_frame(
         return;
     };
     lock.renderer.set_frame_drawable(Some(update.drawable()));
+    let require_presentation =
+        crate::fast::composition::begin_link_frame(&mut lock, update.targetPresentationTimestamp());
     drop(lock);
     metal_frames.begin_frame();
     callback(RequestFrameOptions {
         signal_at,
         signal_source: FrameRequestSource::NativeCallback,
+        require_presentation,
         ..Default::default()
     });
     let mut lock = window_state.lock();
@@ -3575,7 +3592,15 @@ fn metal_frame(
             .key_wake()
             .link_presents_at(update.targetPresentationTimestamp());
     }
+    if crate::fast::composition::end_frame(&mut lock) {
+        metal_frames.wake();
+    }
+    let mounted = crate::fast::composition::take_mounted(&mut lock);
+    drop(lock);
     metal_frames.end_frame(used_drawable);
+    if mounted {
+        crate::fast::composition::commit_mounted();
+    }
 }
 
 extern "C" fn valid_attributes_for_marked_text(_: &AnyObject, _: Sel) -> *mut AnyObject {

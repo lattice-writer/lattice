@@ -148,7 +148,7 @@ impl Island {
             builder = builder.with_https_scheme(true);
         }
         builder = self.take_file_drops(builder, window, cx);
-        if let Some(ground) = self.config.ground {
+        if let Some(ground) = self.ground(cx) {
             let rgba = Rgba::from(ground);
             let channel = |value: f32| (value.clamp(0., 1.) * 255.).round() as u8;
             builder = builder.with_background_color((

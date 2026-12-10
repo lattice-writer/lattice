@@ -178,7 +178,6 @@ impl SynaraSurface {
                 "The island pages are not built: run gpui/script/build-islands.".to_string()
             })
             .and_then(|dir| FileScope::new(dir).map_err(|error| format!("{error:#}")));
-        let palette = cx.palette().clone();
         let mut subscriptions = vec![
             cx.observe_global::<lattice_ui::LatticeTheme>(|this, cx| this.push_appearance(cx)),
         ];
@@ -197,7 +196,7 @@ impl SynaraSurface {
                     entry: "agent/index.html",
                     bundle: Bundle::Directory(scope),
                     files: None,
-                    ground: Some(ground(kind, &palette)),
+                    ground: Some(ground(kind)),
                     reveal_on_ready: false,
                     theme: IslandTheme::Document,
                     hibernates: true,
@@ -660,11 +659,11 @@ impl SynaraSurface {
 /// workspace's tool surface (`trellis.css`'s `.trellis-agent-host`,
 /// `.trellis-tool-host`) or Settings' page (`.settings-content`), so a load
 /// never flashes another colour.
-fn ground(kind: SurfaceKind, palette: &Palette) -> gpui::Hsla {
+fn ground(kind: SurfaceKind) -> fn(&Palette) -> gpui::Hsla {
     match kind {
-        SurfaceKind::Agent => palette.side_panel,
-        SurfaceKind::Git => palette.input,
-        SurfaceKind::Settings => palette.panel,
+        SurfaceKind::Agent => |palette| palette.side_panel,
+        SurfaceKind::Git => |palette| palette.input,
+        SurfaceKind::Settings => |palette| palette.panel,
     }
 }
 
@@ -740,7 +739,7 @@ impl Render for SynaraSurface {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(ground(self.kind, &palette))
+            .bg(ground(self.kind)(&palette))
             .children(lattice_ui::parity::probe(match self.kind {
                 SurfaceKind::Agent => "agent/surface",
                 SurfaceKind::Git => "git/surface",
