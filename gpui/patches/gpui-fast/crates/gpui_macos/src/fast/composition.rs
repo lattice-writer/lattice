@@ -950,7 +950,6 @@ pub(crate) fn set_composition_order(
     for id in removed_surfaces {
         if let Some(mut surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
             surface.input_regions.borrow_mut().clear();
-            surface.held.get_or_insert_with(|| HeldView::new(surface.view));
             lock.fast_composition.retired.retire(id, surface);
         }
     }
