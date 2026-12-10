@@ -58,15 +58,15 @@ export function finish({ mode, left, start, end }) {
   return "trailer";
 }
 
+/** What to do for the windowed stages and the trailer while the switch is on: a record and its binary hold only on the Mac and checkout that made them. */
+export const MAC_MINI_STEP = "the windowed stages and the CI-local trailer need a run on the Mac mini: pnpm ci:local there, or --headless and then --windowed in one checkout on that Mac";
+
 /**
  * What a machine's no-windows switch (scripts/lib/no-windows.mjs) does to a run:
  * `--windowed` is refused before any stage, since it exists to open windows and
  * must not turn into a full build under its light reservation; a whole run
  * becomes `--headless`.
  */
-/** What to do for the windowed stages and the trailer while the switch is on: a record and its binary hold only on the Mac and checkout that made them. */
-export const MAC_MINI_STEP = "the windowed stages and the CI-local trailer need a run on the Mac mini: pnpm ci:local there, or --headless and then --windowed in one checkout on that Mac";
-
 export function noWindowsGate({ headless, windowed }, env = process.env) {
   if (!noWindows(env)) return { headless };
   if (windowed) return { headless, refusal: `${refusal("ci:local --windowed")}; ${MAC_MINI_STEP}` };
