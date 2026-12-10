@@ -1,6 +1,6 @@
 // Intent: the A/B benchmark alternates which build runs first, drops a
 // warm-up round, keeps at least 7 runs per build summarised by median and
-// range, and accepts two repeats only when their medians agree within 10%.
+// range, and accepts two repeats only when their medians agree within 10%, or, for idle CPU, within two ticks of ps's CPU clock.
 // Expected values below are worked by hand.
 import { assert, test } from "vitest";
 import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, IDLE_CPU_FLOOR, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, webkitServicePids } from "./stats.mjs";
@@ -29,7 +29,7 @@ test("repeat check passes at 9.9% and fails at 12%", () => {
   assert.strictEqual(repeatsAgree(1000, 880), false);
 });
 
-// Captain's choice on the idle-CPU review: two runs agree when idle CPU differs by at most two 10 ms ticks over 60 s.
+// Each run's median can sit one tick off, so idle CPU agrees when it differs by at most two 10 ms ticks over 60 s.
 test("idle CPU medians one or two ticks apart agree, three ticks apart do not", () => {
   const tick = 1 / 60;
   assert.strictEqual(repeatsAgree(5 * tick, 4 * tick, 0.1, IDLE_CPU_FLOOR), true);

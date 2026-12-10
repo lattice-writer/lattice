@@ -43,7 +43,7 @@ export function repeatsAgree(medianOne, medianTwo, tolerance = 0.1, floor = 0) {
   return difference / larger <= tolerance;
 }
 
-/** ps reports CPU time in 10 ms ticks, so over the 60 s idle window one tick is 0.0167 percentage points; two ticks are the floor the captain chose. */
+/** ps reports CPU time in 10 ms ticks, so over the 60 s idle window one tick is 0.0167 percentage points; each run's median can sit one tick off, so two ticks is the resolution of a pair of runs. */
 export const IDLE_CPU_FLOOR = (2 * 0.01 * 100) / 60 + 1e-9;
 
 /**
