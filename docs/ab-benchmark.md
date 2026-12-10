@@ -45,7 +45,7 @@ It measures:
 
 It does not measure cold start to settled, project open, Markdown, the large PDF or compile.
 Those need the screen and a keystroke, so they wait for a session with Screen Recording, Accessibility and Automation granted (the full mode below).
-There is no `purge`, so the launch time is a warm-cache launch, and the table says so.
+There is no `purge`, so the launch time is a warm-cache launch, and the table says so. Each measured launch follows one unmeasured launch and stop of the same app, so the time does not depend on which app ran before it.
 
 Each session deletes the app's state in the account (see below), so use an account whose Lattice data can be lost.
 Both apps are launched directly with `HTTPS_PROXY` pointing at a port that refuses connections (and `NO_PROXY` for loopback, which the Node sidecar uses), so the updater cannot reach its feed and v0.16.19 does not update itself into the native app.

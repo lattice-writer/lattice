@@ -325,26 +325,43 @@ while Date().timeIntervalSince1970 < deadline {
 print("none")
 `;
 
-/** Without a screen grant or a second account: the time to the first window from the window list, and memory and CPU by process. */
-async function lightSession(which, app, opts) {
-  const loadAverageAtStart = Number(os.loadavg()[0].toFixed(2));
+/** One launch through each release's own binding, which needs no grant: the classic app opens $LATTICE_PROJECT in its first window,
+ * the native app takes the project as its first argument. `open -a` reaches neither (no file types, no open-URLs handler). */
+function launchLight(which, app, project) {
   const user = os.userInfo().username;
-  cleanState(opts.bundleId);
-  const project = path.join(opts.work, `project-${which}`);
-  rmSync(project, { recursive: true, force: true });
-  cpSync(opts.fixture, project, { recursive: true });
-  await sleep(3000);
-  const before = pidSet(userRows("pid=", user));
   const exe = path.join(app, "Contents/MacOS", plistValue(app, "CFBundleExecutable"));
   // A proxy that refuses connections keeps the updater from reaching its feed; loopback stays direct for the sidecar.
   const blackhole = "http://127.0.0.1:9";
   // What launchd gives an app, plus the proxy: the driver's own environment holds session secrets and a PATH that decides which tools the sidecar finds.
-  const env = { HOME: os.homedir(), USER: os.userInfo().username, LOGNAME: os.userInfo().username, TMPDIR: process.env.TMPDIR ?? "/tmp/", SHELL: "/bin/zsh", PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HTTPS_PROXY: blackhole, https_proxy: blackhole, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
-  const at = Date.now() / 1000;
-  // Each release's own launch binding, which needs no grant: the classic app opens $LATTICE_PROJECT in its first window,
-  // the native app takes the project as its first argument. `open -a` reaches neither (no file types, no open-URLs handler).
+  const env = { HOME: os.homedir(), USER: user, LOGNAME: user, TMPDIR: process.env.TMPDIR ?? "/tmp/", SHELL: "/bin/zsh", PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HTTPS_PROXY: blackhole, https_proxy: blackhole, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
   const child = spawn(exe, which === "A" ? [] : [project], { env: which === "A" ? { ...env, LATTICE_PROJECT: project } : env, stdio: "ignore", detached: true, cwd: "/" });
   child.unref();
+  return child;
+}
+
+/** Without a screen grant or a second account: the time to the first window from the window list, and memory and CPU by process. */
+async function lightSession(which, app, opts) {
+  const user = os.userInfo().username;
+  const project = path.join(opts.work, `project-${which}`);
+  // The native app's first window came 570-700 ms after a classic session but 300-500 ms after its own, so the pages
+  // and libraries the app last touched decide the time. One unmeasured launch and stop of the same app right before
+  // the measured one makes every measured launch follow the same app, whatever the schedule put before it.
+  cleanState(opts.bundleId);
+  rmSync(project, { recursive: true, force: true });
+  cpSync(opts.fixture, project, { recursive: true });
+  const primeBefore = pidSet(userRows("pid=", user));
+  const prime = launchLight(which, app, project);
+  spawnSync(opts.windowHelper, [String(prime.pid), "20"], { encoding: "utf8" });
+  await sleep(3000);
+  await stopApp(app, primeBefore, user);
+  const loadAverageAtStart = Number(os.loadavg()[0].toFixed(2));
+  cleanState(opts.bundleId);
+  rmSync(project, { recursive: true, force: true });
+  cpSync(opts.fixture, project, { recursive: true });
+  await sleep(3000);
+  const before = pidSet(userRows("pid=", user));
+  const at = Date.now() / 1000;
+  const child = launchLight(which, app, project);
   let sample;
   try {
     sample = await measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart });
