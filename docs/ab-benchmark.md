@@ -13,11 +13,11 @@ Use this script for numbers that cross two releases.
 
 | Metric | How |
 | --- | --- |
-| Cold start to first window | A 60 fps screen recording. The time from the launch command to the first frame that differs from the screen just before it, and to the first still period of 0.5 s. |
-| Open a project to the editor's first frame | The same recording, from the command that opens the fixture project. |
-| Open Markdown, source and Visual | The same recording, with `large.md` opened and then switched to Visual. |
-| Open a large PDF | The same recording, with `big.pdf`. |
-| Compile to PDF | Open `main.tex`, then type a space and press `⌘S` in one script (both apps autosave after 1.2 s, so a later `⌘S` would race a second build), and time to the last write of `main.pdf` (no change for 2 s). |
+| Start into the project: first window, and the project open | A 60 fps screen recording of one launch into the fixture project. The time from the launch to the first frame that differs from the screen just before it (the first window), and to the first still period of 0.5 s (the project open, with `main.tex` built and shown). |
+| Open Markdown as source | The same recording, from Return in Quick Open (`⌘P`) on `large.md` to the screen settling. |
+| Switch Markdown to Visual | The same recording, from Return on the command palette's (`⌘K`) Preview Markdown with `large.md` open. |
+| Open a large PDF | The same recording, from Return in Quick Open on `big.pdf`. |
+| Compile to PDF | Open `main.tex` with Quick Open, then type a space and press `⌘S` in one script (both apps autosave after 1.2 s, so a later `⌘S` would race a second build), and time to the last write of `main.pdf` (no change for 2 s). |
 | Memory, working and idle | Resident memory of the processes the app started (WebContent, the Node sidecar, texlab, latexmk), after the last step and again after the 60 s idle window. A process snapshot taken just before launch excludes everything already running. Counted are the processes that run from the app bundle, the WebKit services launchd runs for the app (read from `launchctl print pid/<app pid>`, which needs no root) and their descendants, so other apps' web views, other tasks' TeX runs and macOS agents in the same account are not. Each sample stores the names and sizes it summed. |
 | Idle CPU | CPU time of those processes over 60 s of doing nothing, with the recorder already stopped. |
 | Installed size, DMG, update archive | `sizes`: the release assets (or a local folder of `gpui-bundle` output), unpacked. Installed size is on disk, in MiB; the other two are decimal MB. |
@@ -26,7 +26,7 @@ Frame times are absolute capture times from ffmpeg's `showinfo` log, taken with 
 The recording itself is raw grey frames, because Matroska and MP4 cannot hold timestamps that large.
 `run` fails when the first frame is not near the wall clock or when the recorder exits early; its ffmpeg log sits beside the recording.
 Each step's events are read only inside that step's window.
-Millisecond precision is bounded by the frame interval, 16.7 ms at 60 fps.
+Millisecond precision is bounded by the frame interval: 16.7 ms at 60 fps, and about 20 ms on the GitHub-hosted runner, whose virtual display delivers about 50 frames a second.
 When a window ends at least 0.5 s after its last change and the recorder was still running, it counts as settled even if capture sent no later frame.
 "First change" means the screen changed, not that the editor is ready, so the settled time is the better stand-in for "ready".
 
@@ -44,7 +44,7 @@ It measures:
   `large.md` and `big.pdf` stay with the full mode.
 
 It does not measure cold start to settled, project open, Markdown, the large PDF or compile.
-Those need the screen and a keystroke, so they wait for a session with Screen Recording, Accessibility and Automation granted (the full mode below).
+Those need the screen and keystrokes, so they come from the full mode, which runs on a GitHub-hosted runner (below).
 There is no `purge`, so the launch time is a warm-cache launch, and the table says so. Each measured launch follows one unmeasured launch and stop of the same app, so the time does not depend on which app ran before it.
 
 Each session deletes the app's state in the account (see below), so use an account whose Lattice data can be lost.
@@ -74,24 +74,62 @@ Unpack the two releases first (`sizes` downloads and unpacks them) and clear qua
 The window helper is compiled with `swiftc` into a temporary folder.
 The run holds the display awake with `caffeinate` and stops the run, after stopping the app, when no window appears within 20 s, when the project did not open, or when a process of the app is still running 30 s after it was stopped.
 
-## Full mode: a session with screen and keystroke access
+## Full mode: on a GitHub-hosted macOS runner
 
-The full run adds the screen-recorded visual metrics and the compile time.
-It needs an account whose session can record the screen and type, so a person does one-time setup:
+The full mode records the screen and types into the apps, so it runs only on a GitHub-hosted macOS runner, where nothing has to ask a person, and `run` refuses to start anywhere else.
+The runner image grants `bash` and `osascript` Screen Recording, Accessibility and Automation of System Events.
+Its passwordless `sudo` lets `purge` empty the disk cache before each session, so every launch is a cold start.
+Each job is a fresh virtual machine, so no one's data is at stake.
 
-1. Create a standard macOS account of its own (`latticeab` by default) and log it in at the console, because the run records that desktop.
-2. Add a sudoers line letting that account run `/usr/sbin/purge` without a password (cold starts).
-3. Grant the app that starts the run (Terminal, for instance) Screen Recording, Accessibility and Automation of System Events in that account's Privacy & Security settings.
-   Preflight sends one System Events request first, so the Automation prompt appears before any timed run.
-4. Cut the account off from the network so v0.16.19 cannot update itself, or pass `--updates-disabled` and block the feed another way.
-   On a Mac that must stay online, a `pf` rule loaded by an administrator does it: `echo 'block drop out quick on ! lo0 proto { tcp udp } user latticeab' | sudo pfctl -a com.apple/ab-bench -f -`, then `sudo pfctl -E` (keep the token).
-   `proto { tcp udp }` is needed because pf ignores `user` for other protocols, and `on ! lo0` keeps the apps' loopback link to their sidecar.
-   Remove it afterwards: `sudo pfctl -a com.apple/ab-bench -F all` and `sudo pfctl -X <token>`.
-5. Stage the two apps, a checkout and the fixture in a folder the account can read (such as `/Users/Shared/ab-bench`), and start `run` (without `--light`) from a terminal in that account's console session, with `--out` on `/Volumes/LatticeBuild/ab-bench`.
-   The run fails a session when a trigger exits non-zero and stops after the warm-up round when a step measured nothing, so a missing grant shows in minutes.
+`.github/workflows/ab-bench.yml` runs it by hand (`workflow_dispatch`), on two machines at once.
+Each machine:
 
-The same `compare` and `table` commands apply.
-The machine must again be otherwise idle, and the in-app lock keeps only other in-app passes off it: take it from the crew's account with `scripts/inapp-lock --thread ab-bench hold 7200` and release it with `scripts/inapp-lock --thread ab-bench release`.
+1. installs ffmpeg, TexLab and a small TeX Live, and links TeX Live's `bin` folder to `/Library/TeX/texbin`, where both apps look for MacTeX (they start with launchd's `PATH`, and an app that finds no TeX covers its window with an install prompt);
+2. builds the fixture;
+3. downloads and unpacks both releases with `sizes`, or takes B from the `lattice-gpui-macos-aarch64-main` artifact of a `gpui-package.yml` or `release.yml` run (`b_run`), which is how a build that is not released yet gets measured;
+4. runs `run` with one warm-up round and 8 kept rounds;
+5. uploads `results.json`, `sizes.json`, a screenshot of every step and the recorder's logs as `ab-bench-machine-1` or `ab-bench-machine-2`.
+
+A last job writes machine 1's table to the run's summary and runs `compare` on the two machines' results, failing when they disagree by more than 10%.
+A run takes about an hour.
+
+```bash
+gh workflow run ab-bench.yml -f warmup_only=true             # one session of each app, with a screenshot of every step
+gh workflow run ab-bench.yml                                 # v0.16.19 against the newest release
+gh workflow run ab-bench.yml -f b=v0.20.14                   # against a given release
+gh workflow run ab-bench.yml -f b_run=<run ID>               # against the native app a gpui-package (flavor main) run built
+```
+
+Start with `warmup_only` after changing the steps: it stops with the names of any step that measured nothing, and its screenshots show what each step did.
+
+### The machine
+
+The runner is a virtual Mac: 3 Apple M1 cores, 7 GiB of memory, virtual graphics and a 1024 × 768 screen (the macos-15 image, as of December 2026).
+Its times are slower and noisier than a person's Mac would give.
+Both apps run on the same machine one at a time and take turns going first, so the comparison between them is fair, but the absolute numbers are the runner's.
+Every result records its machine under `machine` in `results.json` (model, chip, cores, memory, whether it is virtual, and the runner image), and `table` prints it above the numbers, so whoever quotes them can say they come from a 3-core M1 virtual runner.
+
+### The steps
+
+Each session starts the app into a fresh copy of the fixture project and then acts the way a person would, with keys both releases bind: `⌘P` for Quick Open, `⌘K` for the command palette and `⌘S` to save and build.
+
+| Step | What happens | Timed from |
+| --- | --- | --- |
+| `launch` | The app starts into the project through its own launch binding: `LATTICE_PROJECT` for the classic app, the first argument for the native app. Both open `main.tex` and build it. | The launch. The first change is the first window; settled is the project open. |
+| `markdownSource` | Quick Open `notes.md`, the palette's Edit Markdown, then Quick Open `large.md`. | Return on `large.md`. |
+| `markdownVisual` | The palette's Preview Markdown, which shows `large.md` in the visual view. | Return on the command. |
+| `bigPdf` | Quick Open `big.pdf`. | Return on `big.pdf`. |
+| `compile` | Quick Open `main.tex`, then a space and `⌘S` in one script. | `⌘S`, to the last write of `main.pdf`. |
+
+Both apps open a Markdown file in Split (the source beside its preview) until a view is chosen, and every Markdown file shares that choice.
+So Edit is chosen on the tutorial's small `notes.md` first, and `large.md` then opens as source alone.
+Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
+A keyed step is timed from the wall clock read just before its last key, so `osascript`'s own start (0.7 s on the runner) is not counted.
+Each step leaves a screenshot under `shots/` in the results, and a step with preparation leaves one more just before its trigger, so a reading can be checked against what was on screen.
+
+The apps start as in light mode: from `/`, with only what launchd gives an app plus a proxy that refuses connections, so neither updater reaches its feed, and the run stops if either app's version or build changes.
+Each session deletes the app's state first, as in light mode.
+The run fails a session when an action fails, and stops after the warm-up round, with both apps' screenshots, when a step measured nothing.
 
 The run does one warm-up round and then 8 kept rounds (an even number of at least 7, so each app goes first equally often), and prints the median and the range.
 The results record both apps' version and build, and are saved after every session, so a failed run keeps what it measured (`"complete": false`).
@@ -101,10 +139,18 @@ Add `--keep-raw` to keep the raw frame files.
 
 ## Scenario file
 
-The default steps open files with `open -a`, and build with `⌘S`.
-Two things differ between the apps and need checking on the first live run: whether `open -a <app> <folder>` opens a project in the classic app, and the shortcut that switches a Markdown file to Visual.
-The Visual step has no default and is reported as not measured until `--scenario` supplies it.
-A scenario file is a JSON array shaped like `DEFAULT_STEPS` in the script: an `id`, a `kind`, a `trigger` command with `{app}`, `{project}` and `{fixture}` filled in, and `waitSeconds`; a file step also has `watch`, `prepare` and `quietSeconds`.
+`run --scenario FILE` replaces the default steps with a JSON array shaped like `DEFAULT_STEPS` in `scripts/ab-bench/full.mjs`.
+Each step has an `id`, a `kind`, a `trigger` and `waitSeconds`, the window in which its reading is taken.
+A `visual` step is read from the recording; a `file` step is timed to the last write of its `watch` file, with no change for `quietSeconds`.
+`prepare` is an optional list of `{ "trigger": ..., "waitSeconds": ... }` actions that run before the step, untimed, each followed by its wait.
+An action is one of:
+
+- `{ "launch": true }`: the app starts into the project through its launch binding (the first step needs it);
+- `{ "keys": [...] }`: chords such as `cmd-p` or `cmd-shift-p`, the keys `return`, `tab`, `space`, `delete` and `escape`, `"type:TEXT"` to type text, and `"pause"` to wait 0.8 s for what the previous key opened;
+- a command, as an array, with `{app}`, `{project}` and `{fixture}` filled in;
+- `{ "A": action, "B": action }`: a different action in each app, where `null` skips the step in that app.
+
+The table reads the default steps' ids, so a scenario with other ids adds its readings to `results.json` only.
 
 ## Sizes
 
@@ -117,5 +163,5 @@ Measured on 2026-12-09 with `node scripts/ab-bench.mjs sizes --a v0.16.19 --b v0
 | Update archive (MB) | 116.3 | 176.9 |
 
 The light-mode numbers (launch to first window, memory, idle CPU) are added when two runs agree within 10%.
-The screen-based metrics need the full mode above and are not in this table yet.
+The screen-based metrics come from the full mode on a GitHub-hosted runner and are not in this table yet.
 A build that is not released is measured with `--b-local DIR`, `DIR` being `gpui-bundle` output with its `Lattice-native_*` files.
