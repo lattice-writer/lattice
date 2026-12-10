@@ -62,7 +62,7 @@
   // binary; it is a package script in that workspace.
   // Windows installed-app CI invokes the runner-provided PowerShell.
   // The A/B benchmark (scripts/ab-bench.mjs, docs/ab-benchmark.md) drives
-  // macOS's own osascript and caffeinate, and an ffmpeg installed outside the
-  // package manager.
-  "ignoreBinaries": ["mise", "typecheck", "pwsh.exe", "du", "osascript", "caffeinate", "ffmpeg"]
+  // macOS's own osascript, caffeinate, screencapture and sips, Xcode's swiftc,
+  // and an ffmpeg installed outside the package manager.
+  "ignoreBinaries": ["mise", "typecheck", "pwsh.exe", "du", "osascript", "caffeinate", "screencapture", "sips", "swiftc", "ffmpeg"]
 }
