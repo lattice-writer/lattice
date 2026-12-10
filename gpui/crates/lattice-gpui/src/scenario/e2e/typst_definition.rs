@@ -4,7 +4,8 @@
 //! caret in the path an `#include` writes opens that file, and a native
 //! ⌘-click on the path does too; a ⌘-click on a name in code opens the
 //! `#let` that defines it, and on the same word in prose opens nothing.
-//! Holding ⌘ underlines what a click would open (`source_pointer.rs`), and a
+//! Holding ⌘ underlines what a click would open (`definition_link.rs`), until
+//! ⌘ comes up, the pointer leaves, the text scrolls or a click opens, and a
 //! hex colour literal shows its swatch (`colour_swatches.rs`), also after a
 //! rename to another kind of file and back. The journal, its style and the
 //! entry it includes are written into the scratch project for this module and
@@ -29,6 +30,8 @@ const JOURNAL_TEXT_FILE: &str = "e2e-journal.txt";
 const STYLE: &str = "e2e-style.typ";
 const ENTRY: &str = "entries/e2e-one.typ";
 const JOURNAL_TEXT: &str = "#import \"e2e-style.typ\": journal-entry\n#show: journal-entry\n#let accent = rgb(\"#d4572a\")\n\nThe accent of every journal-entry page.\n#text(fill: accent)[Entries follow.]\n\n#include \"entries/e2e-one.typ\"\n";
+/// Blank lines after the journal's text, enough for it to scroll.
+const JOURNAL_TAIL: usize = 80;
 const STYLE_TEXT: &str = "// The look every entry shares.\n#let journal-entry(body) = {\n  set text(fill: rgb(\"#2a6fd4\"))\n  body\n}\n";
 const ENTRY_TEXT: &str = "= One\n\nThe entry the journal includes.\n";
 /// Where a name sits in code and where the same word sits in prose, with
@@ -39,7 +42,7 @@ const LOCAL_IN_CODE: (&str, usize) = ("fill: accent", 7);
 const LOCAL_IN_PROSE: (&str, usize) = ("The accent", 5);
 const IMPORTED_IN_CODE: (&str, usize) = ("#show: journal-entry", 9);
 const IMPORTED_IN_PROSE: (&str, usize) = ("every journal-entry", 8);
-/// The layers `source_pointer.rs` and `colour_swatches.rs` draw in.
+/// The layers `definition_link.rs` and `colour_swatches.rs` draw in.
 const LINK_LAYER: &str = "definition-link";
 const SWATCH_LAYER: &str = "colour-swatches";
 
@@ -51,7 +54,8 @@ impl Run {
         root: &Path,
     ) -> Result<()> {
         std::fs::create_dir_all(root.join("entries"))?;
-        std::fs::write(root.join(JOURNAL), JOURNAL_TEXT)?;
+        let tail = "\n".repeat(JOURNAL_TAIL);
+        std::fs::write(root.join(JOURNAL), format!("{JOURNAL_TEXT}{tail}"))?;
         std::fs::write(root.join(STYLE), STYLE_TEXT)?;
         std::fs::write(root.join(ENTRY), ENTRY_TEXT)?;
         // A save would build the journal as a document of its own.
@@ -173,6 +177,28 @@ impl Run {
             json!({ "before": before, "left": left, "pressed_again": away }),
         );
 
+        // A scroll under a still pointer takes the underline away, as the
+        // text it marked moves from under the pointer.
+        let (needle, nth) = LOCAL_IN_CODE;
+        self.typst_point_at(cx, &panel, &lattice, needle, nth, true)
+            .await?;
+        let shown = self.typst_link_is(cx, &lattice, Some(name.clone())).await;
+        let zed = cx.update(|cx| panel.read(cx).editor().clone());
+        let down = zed.clone();
+        self.with_window(cx, move |_, window, cx| {
+            down.update(cx, |zed, cx| zed.set_scroll_position(point(0., 3.), window, cx));
+        })?;
+        let scrolled = self.typst_link_is(cx, &lattice, None).await;
+        self.with_window(cx, move |_, window, cx| {
+            zed.update(cx, |zed, cx| zed.set_scroll_position(point(0., 0.), window, cx));
+        })?;
+        self.typst_hold_command(cx, false)?;
+        steps.check(
+            "a scroll with ⌘ held takes the underline away",
+            shown && scrolled,
+            json!({ "shown": shown, "scrolled": scrolled, "link": link(cx, &lattice) }),
+        );
+
         // F12 with the caret in the path the #include writes.
         let at = path.start + 2;
         self.select(cx, &panel, at, at)?;
@@ -202,11 +228,14 @@ impl Run {
             clicked,
             json!({ "opened": active(cx) }),
         );
+        // Read with ⌘ still down: letting it go would take any underline
+        // away.
+        let kept = link(cx, &lattice);
         self.typst_hold_command(cx, false)?;
         steps.check(
             "the journal keeps no underline once a ⌘-click opened the file",
-            held && link(cx, &lattice).is_empty(),
-            json!({ "held": held, "link": link(cx, &lattice) }),
+            held && kept.is_empty(),
+            json!({ "held": held, "link": kept }),
         );
 
         // A ⌘-click on a name in code opens the #let that defines it.
@@ -472,9 +501,8 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     needs: &[],
     setup: false,
     covers: &[
-        "gpui/crates/lattice-editor/src/typst.rs",
-        "gpui/crates/lattice-editor/src/typst/code.rs",
-        "gpui/crates/lattice-gpui/src/editor_panel/definition.rs",
+        "gpui/crates/lattice-editor/src/typst",
+        "gpui/crates/lattice-gpui/src/editor_panel/definition",
         "gpui/crates/lattice-gpui/src/editor_panel/source_pointer.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/colour_swatches.rs",
         "gpui/crates/lattice-gpui/src/editor_panel/moves.rs",
