@@ -86,7 +86,10 @@ pub fn tip_in(id: impl Into<ElementId>, from: PopFrom, content: impl IntoElement
 const POINTER_CLEARANCE: f32 = 20.;
 
 fn clear_of_pointer(card: impl IntoElement) -> AnyElement {
-    div().py(px(POINTER_CLEARANCE)).child(card).into_any_element()
+    div()
+        .py(px(POINTER_CLEARANCE))
+        .child(card)
+        .into_any_element()
 }
 
 /// An entrance from a trigger's side: `from` says which edge stays put.

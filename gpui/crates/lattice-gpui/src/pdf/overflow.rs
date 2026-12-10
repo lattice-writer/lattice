@@ -109,8 +109,7 @@ impl PdfView {
         ]
         .concat());
         let folded = row(&[zoom, &tail, &[CONTROL]].concat());
-        let fits_with =
-            |right: f32| padding + left + GAP + outline + field + GAP + right <= width;
+        let fits_with = |right: f32| padding + left + GAP + outline + field + GAP + right <= width;
         if fits_with(unfolded) {
             Fold::None
         } else if !query || fits_with(folded) {
@@ -118,6 +117,18 @@ impl PdfView {
         } else {
             Fold::Search
         }
+    }
+
+    /// Whether even the folded row lacks room for the arrows beside the
+    /// page value: the narrowest panels page by scrolling or by number.
+    pub(super) fn arrows_fold(&self) -> bool {
+        let outline = if self.outline.is_some() {
+            CONTROL + GAP
+        } else {
+            0.
+        };
+        let row = 12. + PAGE_CONTROLS + GAP + outline + FIELD_EMPTY + GAP + CONTROL;
+        self.document.is_some() && f32::from(self.width) < row
     }
 
     /// The ⋯ menu: the zoom row, then each group it stands in for.

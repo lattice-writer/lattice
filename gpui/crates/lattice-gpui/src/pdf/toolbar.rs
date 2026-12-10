@@ -12,7 +12,8 @@
 //! steps, the other fit, dark pages, history, the action, Save) into one
 //! overflow menu behind ⋯, which opens on a zoom row. Its percentage hands
 //! off to the toolbar's own zoom field, shown over the end of Find until it
-//! is left.
+//! is left. A panel too narrow even for that also folds SyncTeX and the fit
+//! into the menu, and then the page arrows go.
 
 use gpui::{
     AnyElement, App, AppContext as _, Context, Edges, Focusable as _, InteractiveElement as _,
@@ -150,6 +151,7 @@ impl PdfView {
         }
         let count = self.page_count();
         let current = self.current_page();
+        let arrows = !self.arrows_fold();
         // `.pdf-navigation-controls`: the host's start, the page controls and
         // the location history, 6px apart (`--space-3`).
         div()
@@ -164,25 +166,25 @@ impl PdfView {
                     .flex_none()
                     .items_center()
                     .gap(px(1.))
-                    .child(
+                    .children(arrows.then(|| {
                         Slot::Previous.glide(
                             strip,
                             current > 0,
                             tool("pdf-previous", Icon::CHEVRON_LEFT, t!("Previous page"))
                                 .disabled(current == 0)
                                 .on_click(cx.listener(|this, _, _, cx| this.step_page(-1, cx))),
-                        ),
-                    )
+                        )
+                    }))
                     .child(self.page_value(count, current, cx))
-                    .child(
+                    .children(arrows.then(|| {
                         Slot::Next.glide(
                             strip,
                             current + 1 < count,
                             tool("pdf-next", Icon::CHEVRON_RIGHT, t!("Next page"))
                                 .disabled(current + 1 >= count)
                                 .on_click(cx.listener(|this, _, _, cx| this.step_page(1, cx))),
-                        ),
-                    ),
+                        )
+                    })),
             )
             .when(!narrow, |this| {
                 this.child(

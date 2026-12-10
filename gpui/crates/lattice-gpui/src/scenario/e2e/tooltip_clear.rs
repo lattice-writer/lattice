@@ -44,9 +44,8 @@ impl Run {
             let tooltip = lattice_ui::parity::regions()
                 .get("tooltip")
                 .and_then(|region| region.bounds);
-            let clear = tooltip.is_some_and(|card| {
-                card.bottom() <= switch.top() || card.top() >= switch.bottom()
-            });
+            let clear = tooltip
+                .is_some_and(|card| card.bottom() <= switch.top() || card.top() >= switch.bottom());
             steps.check(
                 &format!(
                     "the pointer on the switch's {name} half brings up a tooltip that lies wholly above or below the switch"

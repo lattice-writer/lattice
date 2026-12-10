@@ -25,7 +25,12 @@ use crate::{scenario::Run, settings};
 const BROKEN: &str = "\\documentclass{article}\n\\begin{document}\nAn \\thiscommanddoesnotexist here.\n\\end{document}\n";
 
 impl Run {
-    async fn writing_narrow(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
+    async fn writing_narrow(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+    ) -> Result<()> {
         lattice_ui::parity::enable();
         let before = self.with_window(cx, |_, window, _| window.viewport_size())?;
         let path = root.join("writing-narrow.tex");
