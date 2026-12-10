@@ -109,6 +109,18 @@ impl Run {
             json!({ "titles": format!("{titles:?}"), "details": format!("{details:?}"), "dialog": dialog }),
         );
         self.projects_shot(cx, "agent-projects-notice").await;
+        // The approval notice keeps the 9 s of one with a choice
+        // (`agent/surface/notices.rs`), on a clock that runs only while a
+        // window of the app is active (`notices.rs`): where the run's window
+        // stays active, the waits and shots above outlast it. The frame sends
+        // it again under its id, which puts it back up for the answer below.
+        self.evaluate(cx, back.page, &post("agent:notify", &approval))
+            .await;
+        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
+            let stack = crate::notices::install(cx);
+            stack.read(cx).titles().iter().any(|title| *title == titled)
+        })
+        .await;
 
         // Answering the notice brings the project forward, where what waited
         // is asked one question at a time: the first confirmed, the second
