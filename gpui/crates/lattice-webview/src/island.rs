@@ -197,6 +197,7 @@ pub struct IslandStats {
 
 pub struct Island {
     config: IslandConfig,
+    ground_made: Option<Hsla>,
     served: Served,
     frame_origins: FrameOrigins,
     state: IslandState,
@@ -252,6 +253,7 @@ pub struct Island {
 
 impl Island {
     pub fn new(config: IslandConfig, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let ground_made = config.ground.map(|ground| ground(cx.palette()));
         let served = Served::new(config.bundle.clone(), config.files.clone());
         let subscriptions = vec![
             cx.observe_global::<lattice_ui::LatticeTheme>(|this, cx| {
@@ -265,6 +267,7 @@ impl Island {
         ];
         Registry::add(cx.entity().downgrade(), cx);
         Self {
+            ground_made,
             config,
             served,
             frame_origins: FrameOrigins::default(),
@@ -307,7 +310,8 @@ impl Island {
 
     /// The colour the island lays under its page, in the theme now.
     pub fn ground(&self, cx: &App) -> Option<Hsla> {
-        self.config.ground.map(|ground| ground(cx.palette()))
+        let _ = cx;
+        self.ground_made
     }
 
     pub fn is_ready(&self) -> bool {
