@@ -54,7 +54,6 @@ impl Row {
 }
 
 /// The rows for the file a tab shows: `source` is that file's real path
-/// The rows for the file a tab shows: `source` is that file's real path
 /// (a PDF's build output included), `root` the project folder its relative
 /// path is taken from. With no file yet, `missing` says why, and every row is
 /// off. `reveal` adds Show in Finder, which a PDF's tab has and a document's
@@ -180,6 +179,16 @@ pub(crate) fn copy_item(label: String, text: String) -> MenuAction {
 mod tests {
     use super::*;
 
+    // The reveal row's words on each system, spelled out rather than read
+    // from `REVEAL_LABEL`, so a row that named another system's file manager
+    // would fail here.
+    #[cfg(target_os = "macos")]
+    const REVEAL: &str = "Show in Finder";
+    #[cfg(target_os = "windows")]
+    const REVEAL: &str = "Show in Explorer";
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    const REVEAL: &str = "Show in file manager";
+
     fn labels(rows: &[Row]) -> Vec<&str> {
         rows.iter().map(|row| row.label.as_str()).collect()
     }
@@ -254,10 +263,7 @@ mod tests {
             None,
             true,
         );
-        assert_eq!(
-            labels(&rows),
-            ["Show in Finder", "Copy path", "Copy relative path"]
-        );
+        assert_eq!(labels(&rows), [REVEAL, "Copy path", "Copy relative path"]);
         assert_eq!(
             target(&rows, FileAction::ShowInFinder).as_deref(),
             Some("/p/.research/build/supplementary/supp.pdf")
@@ -271,10 +277,7 @@ mod tests {
     #[test]
     fn a_pdf_tab_before_its_first_build_says_why_it_cannot_reveal_one() {
         let rows = rows(None, Some(Path::new("/p")), Some("No PDF yet"), true);
-        assert_eq!(
-            labels(&rows),
-            ["Show in Finder", "Copy path", "Copy relative path"]
-        );
+        assert_eq!(labels(&rows), [REVEAL, "Copy path", "Copy relative path"]);
         for row in &rows {
             assert_eq!(row.target, None);
             assert_eq!(row.reason.as_deref(), Some("No PDF yet"));
