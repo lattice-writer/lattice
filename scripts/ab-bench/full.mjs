@@ -1,54 +1,149 @@
 // Full mode of scripts/ab-bench.mjs: one session of one app, screen-recorded,
 // driven step by step the way a person would, with memory and idle CPU after.
+// It types into whatever window is in front, so it runs only on a GitHub-hosted
+// runner (the ab-bench workflow), whose image grants the screen and keystrokes.
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cleanState, ownedBy, stopApp, userRows } from "./apps.mjs";
+import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
 import { readRecording, screenInput, startRecorder } from "./recording.mjs";
 import { cpuPercent, pidSet, totalRssMb, visualEvents } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sh = (cmd, args, options = {}) => execFileSync(cmd, args, { encoding: "utf8", ...options });
 
-// One AppleScript, so ⌘S lands right after the edit: both apps autosave 1.2 s after
-// a change and build, and a separate later ⌘S would race that second build.
-const EDIT_AND_SAVE = [
-  "osascript", "-e", 'tell application "System Events"', "-e", 'keystroke " "', "-e", 'keystroke "s" using {command down}', "-e", "end tell",
-];
+const quickOpen = (name) => ({ keys: ["cmd-p", "pause", `type:${name}`] });
+const palette = (command) => ({ keys: ["cmd-k", "pause", `type:${command}`] });
+const RETURN = { keys: ["return"] };
+// Long enough for the typed name or command to filter the list before Return starts the step.
+const TYPED = 1.5;
 
 /**
- * What a person does, one step at a time. `{app}`, `{project}` and `{fixture}`
- * are filled in. A step whose trigger is null is skipped and reported
- * untested: the Markdown Visual toggle has no shortcut that both apps share,
- * so a scenario file supplies it (docs/ab-benchmark.md). The compile step
- * opens main.tex, then types a space and saves in one script so there is
- * something to rebuild, and ends at the last write of main.pdf rather than the first.
+ * What a person does, one step at a time. Each step's `trigger` is one action,
+ * timed from the moment it acts; `prepare` actions run before it, untimed, each
+ * followed by its wait. An action is one of:
+ * - `{ launch: true }`: the app starts into the project through its own launch binding (launchInto);
+ * - `{ keys: [...] }`: keystrokes into the app's window, through System Events (keyScript);
+ * - an array: a command, with `{app}`, `{project}` and `{fixture}` filled in;
+ * - `{ A: action, B: action }`: a different action for each app (null skips the step for that app).
+ * Both releases share the keys used here: ⌘P is Quick Open, ⌘K the command palette and ⌘S saves and builds.
  */
 export const DEFAULT_STEPS = [
-  { id: "launch", kind: "visual", trigger: ["open", "-n", "{app}"], waitSeconds: 8 },
-  { id: "openProject", kind: "visual", trigger: ["open", "-a", "{app}", "{project}"], waitSeconds: 10 },
-  { id: "markdownSource", kind: "visual", trigger: ["open", "-a", "{app}", "{project}/large.md"], waitSeconds: 8 },
-  { id: "markdownVisual", kind: "visual", trigger: null, waitSeconds: 8 },
-  { id: "bigPdf", kind: "visual", trigger: ["open", "-a", "{app}", "{project}/big.pdf"], waitSeconds: 8 },
+  // One launch into the project, read twice: the first change is the cold start's first window, settled is the project open.
+  { id: "launch", kind: "visual", trigger: { launch: true }, waitSeconds: 20 },
+  {
+    // Both apps open a Markdown file in Split (the source beside Visual) until a view is chosen, and every Markdown
+    // file shares that choice. Edit is chosen on the tutorial's small notes.md first, so large.md opens as source alone.
+    id: "markdownSource",
+    kind: "visual",
+    prepare: [
+      { trigger: quickOpen("notes.md"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 5 },
+      { trigger: palette("Edit Markdown"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 3 },
+      { trigger: quickOpen("large.md"), waitSeconds: TYPED },
+    ],
+    trigger: RETURN,
+    waitSeconds: 15,
+  },
+  // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor.
+  { id: "markdownVisual", kind: "visual", prepare: [{ trigger: palette("Preview Markdown"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 30 },
+  { id: "bigPdf", kind: "visual", prepare: [{ trigger: quickOpen("big.pdf"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 15 },
   {
     id: "compile",
     kind: "file",
     watch: "main.pdf",
-    prepare: [{ trigger: ["open", "-a", "{app}", "{project}/main.tex"], waitSeconds: 4 }],
-    trigger: EDIT_AND_SAVE,
+    prepare: [{ trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 4 }],
+    // One script, so ⌘S lands right after the edit: both apps autosave 1.2 s after a change and build, and a
+    // separate later ⌘S would race that second build. The time runs from ⌘S to the last write of main.pdf.
+    trigger: { keys: ["type: ", "cmd-s"] },
     waitSeconds: 90,
     quietSeconds: 2,
   },
 ];
 
+const KEY_CODES = { return: 36, tab: 48, space: 49, delete: 51, escape: 53 };
+const MODIFIERS = { cmd: "command down", shift: "shift down", alt: "option down", ctrl: "control down" };
+const appleText = (text) => `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+/** One key as AppleScript: "type:TEXT" types the text, "pause" waits for what the key before opened, else a chord such as cmd-p, cmd-shift-p or return. */
+function keyLine(key) {
+  // A palette's field takes typing only once it has focus, which in the classic app is a React render after the key.
+  if (key === "pause") return "delay 0.8";
+  if (key.startsWith("type:")) return `keystroke ${appleText(key.slice(5))}`;
+  const parts = key.split("-");
+  const name = parts.pop();
+  const using = parts.map((modifier) => {
+    if (!MODIFIERS[modifier]) throw new Error(`unknown modifier "${modifier}" in key "${key}"`);
+    return MODIFIERS[modifier];
+  });
+  let press;
+  if (name in KEY_CODES) press = `key code ${KEY_CODES[name]}`;
+  else if (name.length === 1) press = `keystroke ${appleText(name)}`;
+  else throw new Error(`unknown key "${name}" in "${key}"`);
+  return using.length ? `${press} using {${using.join(", ")}}` : press;
+}
+
+/**
+ * The lines of one osascript that brings the process `pid` to the front and presses `keys` in turn. It returns the
+ * wall-clock time, in epoch seconds, just before its last key: the step starts there, so osascript's own start
+ * (a tenth of a second or more) never counts as the app's time.
+ */
+export function keyScript(pid, keys) {
+  if (!Number.isInteger(pid) || keys.length === 0) throw new Error(`keyScript needs a pid and at least one key, got ${pid} and ${JSON.stringify(keys)}`);
+  const lines = [
+    'use framework "Foundation"',
+    "use scripting additions",
+    "on wallClock()",
+    "return current application's NSDate's |date|()'s timeIntervalSince1970()",
+    "end wallClock",
+    'tell application "System Events"',
+    `set target to first process whose unix id is ${pid}`,
+    // Activation is asynchronous: a key pressed at once could still reach the app that was in front.
+    "if frontmost of target is false then",
+    "set frontmost of target to true",
+    "delay 0.5",
+    "end if",
+  ];
+  keys.forEach((key, i) => {
+    if (i === keys.length - 1) lines.push("set pressedAt to my wallClock()");
+    lines.push(keyLine(key));
+  });
+  lines.push("end tell", "return pressedAt");
+  return lines;
+}
+
+/** `action` for app `which`: the action itself, or its `A` or `B` half. */
+export function forApp(action, which) {
+  if (action && !Array.isArray(action) && ("A" in action || "B" in action)) return action[which] ?? null;
+  return action ?? null;
+}
+
 const fill = (words, vars) => words.map((word) => word.replace(/\{(\w+)\}/g, (_, key) => vars[key]));
-const run = (words, vars) => {
-  const [program, ...programArgs] = fill(words, vars);
-  // A failed trigger (a missing Accessibility grant, a refused open) must stop the session, not read as "not measured".
-  const result = spawnSync(program, programArgs, { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`${program} exited ${result.status ?? result.signal}: ${(result.stderr ?? "").trim()}`);
-};
+
+/** Does `action` and returns the epoch seconds at which it acted. A failed action stops the session rather than reading as "not measured". */
+function act(action, ctx) {
+  if (action.launch) {
+    const at = Date.now() / 1000;
+    ctx.pid = launchInto(ctx.which, ctx.app, ctx.project).pid;
+    return at;
+  }
+  if (action.keys) {
+    if (!ctx.pid) throw new Error("a keys action needs the app launched first, by a { launch: true } step");
+    const result = spawnSync("osascript", keyScript(ctx.pid, action.keys).flatMap((line) => ["-e", line]), { encoding: "utf8" });
+    if (result.status !== 0) throw new Error(`osascript exited ${result.status ?? result.signal} pressing ${action.keys.join(" ")}: ${(result.stderr ?? "").trim()}`);
+    const at = Number(result.stdout.trim());
+    if (!Number.isFinite(at)) throw new Error(`osascript returned "${result.stdout.trim()}", not the time of its last key`);
+    return at;
+  }
+  if (Array.isArray(action)) {
+    const [program, ...programArgs] = fill(action, { app: ctx.app, project: ctx.project, fixture: ctx.fixture });
+    const at = Date.now() / 1000;
+    const result = spawnSync(program, programArgs, { encoding: "utf8" });
+    if (result.status !== 0) throw new Error(`${program} exited ${result.status ?? result.signal}: ${(result.stderr ?? "").trim()}`);
+    return at;
+  }
+  throw new Error(`unknown action ${JSON.stringify(action)}`);
+}
 
 /** From the keystroke to the last write of the file: the build's first write is only the start of TeX's output. */
 async function lastWrite(file, before, step) {
@@ -65,7 +160,23 @@ async function lastWrite(file, before, step) {
   return last;
 }
 
+/** A small JPEG of the whole screen, so a person can see what each reading was of and what a prepared step was about to do. */
+function shoot(dir, name) {
+  const file = path.join(dir, `${name}.jpg`);
+  spawnSync("screencapture", ["-x", "-t", "jpg", file]);
+  spawnSync("sips", ["-Z", "1280", file], { stdio: "ignore" });
+}
+
+/** The steps whose trigger ran for `which` but that measured nothing the table reads: a visual step needs its settled time too. */
+export function unmeasuredSteps(steps, measured, which) {
+  return steps.filter((step) => forApp(step.trigger, which)).filter((step) => {
+    const value = measured[step.id];
+    return step.kind === "file" ? typeof value?.ms !== "number" : typeof value?.firstChangeMs !== "number" || typeof value?.settledMs !== "number";
+  }).map((step) => step.id);
+}
+
 export async function session(which, app, opts, steps, tag) {
+  const user = os.userInfo().username;
   // One-minute load average before the session's own work: a session that ran beside another build shows here.
   const loadAverageAtStart = Number(os.loadavg()[0].toFixed(2));
   cleanState(opts.bundleId);
@@ -75,32 +186,53 @@ export async function session(which, app, opts, steps, tag) {
   if (!opts.noPurge) sh("sudo", ["-n", "purge"]);
   await sleep(3000);
   const stem = path.join(opts.out, "video", `${tag}-${which}`);
+  const shots = path.join(opts.out, "shots", `${tag}-${which}`);
   mkdirSync(path.dirname(stem), { recursive: true });
+  mkdirSync(shots, { recursive: true });
   const [rawFile, logFile] = [`${stem}.gray`, `${stem}.log`];
   const recorder = startRecorder(screenInput(opts.screenDevice), rawFile, logFile, { writeLog: (buffer) => writeFileSync(logFile, buffer) });
   await sleep(1500);
   if (recorder.exitedEarly()) throw new Error(`the screen recorder exited at start; see ${logFile}`);
   // Taken after the recorder starts and before the app launches: what the app runs afterwards is new.
-  const before = pidSet(userRows("pid=", opts.labUser));
-  const vars = { app, project, fixture: opts.fixture };
+  const before = pidSet(userRows("pid=", user));
+  const ctx = { which, app, project, fixture: opts.fixture, pid: null };
+  try {
+    return await steer({ which, app, opts, steps, user, before, ctx, recorder, rawFile, logFile, shots, project, loadAverageAtStart });
+  } catch (error) {
+    // The session's own error is the one to report; a recorder or a process that outlives this stop is not worth hiding it.
+    await recorder.stop().catch(() => {});
+    await stopApp(app, before, user).catch(() => {});
+    throw error;
+  }
+}
+
+async function steer({ which, app, opts, steps, user, before, ctx, recorder, rawFile, logFile, shots, project, loadAverageAtStart }) {
   const marks = [];
   const measured = {};
   for (const step of steps) {
-    if (!step.trigger) { measured[step.id] = null; continue; }
-    for (const prep of step.prepare ?? []) { run(prep.trigger, vars); await sleep(prep.waitSeconds * 1000); }
+    const trigger = forApp(step.trigger, which);
+    if (!trigger) { measured[step.id] = null; continue; }
+    for (const prep of step.prepare ?? []) {
+      const action = forApp(prep.trigger, which);
+      if (action) act(action, ctx);
+      await sleep(prep.waitSeconds * 1000);
+    }
+    if (step.prepare?.length) shoot(shots, `${step.id}-before`);
     const file = step.watch ? path.join(project, step.watch) : null;
     const mtime = file ? statSync(file).mtimeMs : 0;
-    const at = Date.now() / 1000;
-    run(step.trigger, vars);
+    const at = act(trigger, ctx);
     if (file) {
       const last = await lastWrite(file, mtime, step);
       measured[step.id] = last === null ? null : { ms: last - at * 1000 };
     } else {
       marks.push({ id: step.id, at, until: at + step.waitSeconds });
-      await sleep(step.waitSeconds * 1000);
+      await sleep(Math.max(0, (at + step.waitSeconds) * 1000 - Date.now()));
     }
+    shoot(shots, step.id);
   }
-  const owned = (value) => ownedBy(app, before, opts.labUser, value);
+  const projectOpenedBy = openedTrace(opts.bundleId, project);
+  if (!projectOpenedBy) throw new Error(`${which}: the app left no trace of opening ${project}; the run stops`);
+  const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
   // Stopped before the idle window so its encoding does not count as the app's CPU.
@@ -111,10 +243,10 @@ export async function session(which, app, opts, steps, tag) {
   const cpuAfter = owned("time").text;
   const idle = owned("rss");
   const idleMemoryMiB = totalRssMb(idle.text);
-  await stopApp(app, before, opts.labUser);
+  await stopApp(app, before, user);
   const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
   for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt });
   if (!opts.keepRaw) rmSync(rawFile, { force: true });
   const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, loadAverageAtStart, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
+  return { which, loadAverageAtStart, projectOpenedBy, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }

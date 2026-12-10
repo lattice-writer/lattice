@@ -9,19 +9,20 @@
  *                                     [--a-local DIR] [--b-local DIR] [--dir DIR] [--out FILE]
  *   node scripts/ab-bench.mjs fixture --dir EMPTY_DIR
  *   node scripts/ab-bench.mjs run     --a-app PATH --b-app PATH --fixture DIR --out DIR
- *                                     [--runs 8] [--scenario FILE] [--lab-user latticeab]
- *                                     [--screen-device N] [--no-purge] [--updates-disabled] [--keep-raw] [--light]
+ *                                     [--runs 8] [--scenario FILE] [--screen-device N] [--no-purge]
+ *                                     [--keep-raw] [--warmup-only] [--light]
  *   node scripts/ab-bench.mjs schedule [--runs 8]
  *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check)
  *   node scripts/ab-bench.mjs table   RESULT.json [SIZES.json]      (Markdown table)
  *
  * `sizes` needs the network and `gh`, or a local folder of gpui-bundle output
  * (the same Lattice-native_* file names) for an unreleased build.
- * `run` launches the two apps. Without --light it refuses to start anywhere but the
- * isolated lab account (see preflight) and needs screen and keystroke grants. --light
- * runs in the current account with no grants (launch to first window from the window
- * list, memory, idle CPU) and deletes that account's Lattice data. Both apps carry one
- * bundle identifier, so only one runs at a time.
+ * `run` launches the two apps and deletes the account's Lattice data. Without --light
+ * (the full mode) it records the screen and types into the apps, so it refuses to start
+ * anywhere but a GitHub-hosted runner: .github/workflows/ab-bench.yml runs it there.
+ * --light runs in the current account with no grants (launch to first window from the
+ * window list, memory, idle CPU). Both apps carry one bundle identifier, so only one
+ * runs at a time.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -30,7 +31,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { outputPaths } from "./lib/build-root.mjs";
 import { appInfo, plistValue } from "./ab-bench/apps.mjs";
-import { DEFAULT_STEPS, session } from "./ab-bench/full.mjs";
+import { DEFAULT_STEPS, session, unmeasuredSteps } from "./ab-bench/full.mjs";
 import { buildWindowHelper, lightSession } from "./ab-bench/light.mjs";
 import { listScreenDevice } from "./ab-bench/recording.mjs";
 import { compareCommand, tableOf, summaryOf } from "./ab-bench/report.mjs";
@@ -56,8 +57,9 @@ function parseArgs(argv) {
 
 function preflight(opts) {
   const problems = [];
-  const user = os.userInfo().username;
-  if (!opts.light && user !== opts.labUser) problems.push(`must run as the isolated account "${opts.labUser}", not "${user}": it records that account's console screen, can cut only that account off from the update feed, and kills any TeX or WebKit process the account owns`);
+  if (!opts.light && !(process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted")) {
+    problems.push("the full mode runs only on a GitHub-hosted macOS runner (.github/workflows/ab-bench.yml): it types into whatever window is in front, purges the disk cache and kills any TeX or WebKit process the account owns; use --light on a Mac someone uses");
+  }
   for (const [name, app] of [["A", opts.aApp], ["B", opts.bApp]]) {
     if (!app || !existsSync(path.join(app, "Contents/Info.plist"))) problems.push(`app ${name} is not an .app bundle: ${app}`);
   }
@@ -67,15 +69,13 @@ function preflight(opts) {
     opts.bundleId = idA;
   }
   if (!/AC Power/.test(sh("pmset", ["-g", "batt"]))) problems.push("not on AC power");
-  if (!opts.updatesDisabled && !opts.light) {
-    const online = spawnSync("/usr/bin/nc", ["-z", "-G", "3", "github.com", "443"]).status === 0;
-    if (online) problems.push("network is up and --updates-disabled was not given: 0.16.19 would update itself to the native build");
-  }
   if (!opts.light && !opts.noPurge && spawnSync("sudo", ["-n", "purge"]).status !== 0) problems.push("sudo -n purge fails; cold starts need it (or pass --no-purge and say so in the results)");
   if (!opts.light && spawnSync("ffmpeg", ["-version"]).status !== 0) problems.push("ffmpeg not found");
-  // The first System Events request makes macOS ask for Automation consent now, not in the middle of a run.
+  // An app that finds no TeX covers its window with an install prompt on launch, which then takes every key the steps press.
+  if (!opts.light && !existsSync("/Library/TeX/texbin/latexmk")) problems.push("no latexmk in /Library/TeX/texbin, one of the folders both apps search for TeX; link TeX Live's bin folder there");
+  // The runner image grants osascript Automation of System Events; a refusal here means the image changed.
   if (!opts.light && spawnSync("osascript", ["-e", 'tell application "System Events" to get name of first process'], { timeout: 30_000 }).status !== 0) {
-    problems.push("System Events refused or did not answer: grant Automation, Accessibility and Screen Recording to the app that starts the run");
+    problems.push("System Events refused or did not answer: the runner image no longer grants osascript Automation and Accessibility");
   }
   // Creating the folder and writing a probe now raises any volume-access prompt before the run starts.
   try {
@@ -84,7 +84,7 @@ function preflight(opts) {
   } catch (error) {
     problems.push(`cannot write --out ${opts.out}: ${error.message}`);
   }
-  for (const file of opts.light ? ["main.tex", "large.md", "big.pdf"] : ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
+  for (const file of opts.light ? ["main.tex", "large.md", "big.pdf"] : ["main.pdf", "main.tex", "notes.md", "large.md", "big.pdf"]) {
     if (!existsSync(path.join(opts.fixture, file))) problems.push(`fixture lacks ${file} (make it with: node scripts/ab-bench.mjs fixture --dir DIR)`);
   }
   const running = sh("ps", ["-axo", "comm="]);
@@ -114,10 +114,21 @@ function fixtureCommand(flags) {
   console.log(`fixture ready at ${dir}`);
 }
 
-function writeResults(opts, samples, complete) {
+/** What the numbers were measured on: the full mode's run on a GitHub-hosted runner is a small virtual Mac, slower and noisier than a person's. */
+function machineInfo() {
+  const sysctl = (name) => spawnSync("sysctl", ["-n", name], { encoding: "utf8" }).stdout.trim();
+  const hosted = process.env.RUNNER_ENVIRONMENT === "github-hosted";
+  return {
+    model: sysctl("hw.model"), chip: sysctl("machdep.cpu.brand_string"), cores: Number(sysctl("hw.ncpu")),
+    memoryGiB: Number((Number(sysctl("hw.memsize")) / 2 ** 30).toFixed(1)), virtual: sysctl("kern.hv_vmm_present") === "1",
+    runner: hosted ? { image: process.env.ImageOS ?? null, imageVersion: process.env.ImageVersion ?? null } : null,
+  };
+}
+
+function writeResults(opts, samples, warmups, complete) {
   const result = {
-    generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), complete, macos: sh("sw_vers", ["-productVersion"]).trim(),
-    runs: opts.runs, mode: opts.light ? "light" : "full", noPurge: opts.noPurge || opts.light, apps: opts.appInfo, summary: summaryOf(samples), samples,
+    generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), complete, macos: sh("sw_vers", ["-productVersion"]).trim(), machine: opts.machine,
+    runs: opts.runs, mode: opts.light ? "light" : "full", noPurge: opts.noPurge || opts.light, apps: opts.appInfo, summary: summaryOf(samples), samples, warmup: warmups,
   };
   writeFileSync(path.join(opts.out, "results.json"), JSON.stringify(result, null, 2));
   return result;
@@ -126,11 +137,9 @@ function writeResults(opts, samples, complete) {
 async function runCommand(flags) {
   const opts = {
     aApp: flags["a-app"], bApp: flags["b-app"], fixture: flags.fixture, out: flags.out, runs: Number(flags.runs ?? 8),
-    labUser: flags["lab-user"] ?? "latticeab", screenDevice: flags["screen-device"] ?? null,
-    noPurge: Boolean(flags["no-purge"]), updatesDisabled: Boolean(flags["updates-disabled"]), keepRaw: Boolean(flags["keep-raw"]),
-    light: Boolean(flags.light),
+    screenDevice: flags["screen-device"] ?? null, noPurge: Boolean(flags["no-purge"]), keepRaw: Boolean(flags["keep-raw"]),
+    light: Boolean(flags.light), warmupOnly: Boolean(flags["warmup-only"]),
   };
-  if (opts.light) opts.labUser = os.userInfo().username;
   if (!opts.out || !opts.fixture || !opts.aApp || !opts.bApp) {
     console.error("run needs --a-app, --b-app, --fixture and --out");
     process.exit(2);
@@ -138,6 +147,7 @@ async function runCommand(flags) {
   const rounds = schedule(opts.runs);
   preflight(opts);
   opts.appInfo = { A: appInfo(opts.aApp), B: appInfo(opts.bApp) };
+  opts.machine = machineInfo();
   if (!opts.light) opts.screenDevice ??= listScreenDevice();
   // The project copy stays on the internal disk, so open and compile times are not read off an external drive.
   opts.work = mkdtempSync(path.join(os.tmpdir(), "ab-bench-"));
@@ -147,15 +157,20 @@ async function runCommand(flags) {
   if (opts.light) opts.windowHelper = buildWindowHelper(opts.work);
   const steps = opts.light ? [{ id: "launch", light: true }] : flags.scenario ? JSON.parse(readFileSync(flags.scenario, "utf8")) : DEFAULT_STEPS;
   const samples = [];
+  const warmups = [];
   for (const { round, warmup, order } of rounds) {
+    if (opts.warmupOnly && !warmup) break;
+    const unmeasured = [];
     for (const which of order) {
       const app = which === "A" ? opts.aApp : opts.bApp;
       const sample = opts.light ? await lightSession(which, app, opts) : await session(which, app, opts, steps, `r${round}`);
       console.error(`round ${round}${warmup ? " (warm-up, dropped)" : ""} ${which}: ${JSON.stringify(sample.measured)}`);
       if (warmup) {
-        const reading = (value) => (value && typeof value === "object" ? (value.firstChangeMs ?? value.ms ?? null) : value ?? null);
-        const dead = steps.filter((step) => (step.trigger || step.light) && reading(sample.measured[step.id]) === null).map((step) => step.id);
-        if (dead.length) throw new Error(`warm-up session ${which} measured nothing for ${dead.join(", ")}: check the Accessibility and Screen Recording grants and that the display is awake (full mode)`);
+        warmups.push({ round, ...sample });
+        writeResults(opts, samples, warmups, false);
+        // The light session stops by itself when it finds no window or no trace of the project.
+        const dead = opts.light ? [] : unmeasuredSteps(steps, sample.measured, which);
+        if (dead.length) unmeasured.push(`${which}: ${dead.join(", ")}`);
       } else samples.push({ round, ...sample });
       // An app that updated itself mid-run (the feed is cut by a proxy, not by being offline) would leave its later sessions in the wrong median.
       for (const [name, info] of Object.entries(opts.appInfo)) {
@@ -163,11 +178,17 @@ async function runCommand(flags) {
         if (now.version !== info.version || now.build !== info.build) throw new Error(`app ${name} changed from ${info.version} (${info.build}) to ${now.version} (${now.build}) during the run`);
       }
       // Saved after every session, so a failure later keeps what was measured.
-      writeResults(opts, samples, false);
+      writeResults(opts, samples, warmups, false);
     }
+    // After both apps' warm-up, so one failed run shows what each app's steps did.
+    if (unmeasured.length) throw new Error(`the warm-up round did not measure ${unmeasured.join("; ")} (a visual step needs a first change and a settled screen inside its window): see the screenshots under ${path.join(opts.out, "shots")}`);
   }
   rmSync(opts.work, { recursive: true, force: true });
-  console.log(tableOf(writeResults(opts, samples, true)));
+  if (opts.warmupOnly) {
+    console.log(`warm-up only: both apps measured every step once; see ${path.join(opts.out, "results.json")} and the screenshots beside it`);
+    return;
+  }
+  console.log(tableOf(writeResults(opts, samples, warmups, true)));
 }
 
 async function main() {

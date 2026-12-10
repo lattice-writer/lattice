@@ -69,7 +69,7 @@ export async function stopApp(app, before, user) {
 
 /** One launch through each release's own binding, which needs no grant: the classic app opens $LATTICE_PROJECT in its first window,
  * the native app takes the project as its first argument. `open -a` reaches neither (no file types, no open-URLs handler). */
-export function launchLight(which, app, project) {
+export function launchInto(which, app, project) {
   const user = os.userInfo().username;
   const exe = path.join(app, "Contents/MacOS", plistValue(app, "CFBundleExecutable"));
   // A proxy that refuses connections keeps the updater from reaching its feed; loopback stays direct for the sidecar.
@@ -79,4 +79,10 @@ export function launchLight(which, app, project) {
   const child = spawn(exe, which === "A" ? [] : [project], { env: which === "A" ? { ...env, LATTICE_PROJECT: project } : env, stdio: "ignore", detached: true, cwd: "/" });
   child.unref();
   return child;
+}
+
+/** The first file of the app's own state or log that names `project`, which it writes once it has opened it; no process or window title shows that without a grant. */
+export function openedTrace(bundleId, project) {
+  const stateDirs = [path.join(os.homedir(), "Library/Application Support", bundleId), path.join(os.homedir(), "Library/Application Support/app.leo1oel.lattice"), path.join(os.homedir(), "Library/Logs", bundleId)].filter((dir) => existsSync(dir));
+  return stateDirs.map((dir) => spawnSync("grep", ["-rlFm1", project, dir], { encoding: "utf8" }).stdout.split("\n")[0]).find(Boolean) ?? null;
 }

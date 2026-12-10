@@ -3,12 +3,12 @@ import { IDLE_CPU_FLOOR, repeatsAgree, summarize } from "./stats.mjs";
 
 /** The report side of ab-bench: the summary of a run's samples, its Markdown table and the 10% repeat check of two runs. */
 const METRICS = [
-  ["launch", "Start to first window (ms; cold only after purge)", (s) => s.measured.launch?.firstChangeMs],
-  ["launchSettled", "Cold start to settled (ms)", (s) => s.measured.launch?.settledMs],
-  ["openProject", "Open project to editor first frame (ms)", (s) => s.measured.openProject?.firstChangeMs],
-  ["markdownSource", "Open Markdown, source (ms)", (s) => s.measured.markdownSource?.settledMs],
-  ["markdownVisual", "Open Markdown, Visual (ms)", (s) => s.measured.markdownVisual?.settledMs],
-  ["bigPdf", "Open large PDF (ms)", (s) => s.measured.bigPdf?.settledMs],
+  // Both modes launch into the fixture project, so the launch's settled screen is the project open.
+  ["launch", "Start into the project to first window (ms; cold only after purge)", (s) => s.measured.launch?.firstChangeMs],
+  ["launchSettled", "Start into the project to settled: the project open (ms)", (s) => s.measured.launch?.settledMs],
+  ["markdownSource", "Open large.md as source, Quick Open to settled (ms)", (s) => s.measured.markdownSource?.settledMs],
+  ["markdownVisual", "Switch large.md to Visual, to settled (ms)", (s) => s.measured.markdownVisual?.settledMs],
+  ["bigPdf", "Open a 200-page PDF, Quick Open to settled (ms)", (s) => s.measured.bigPdf?.settledMs],
   ["compile", "Compile to PDF (ms)", (s) => s.measured.compile?.ms],
   ["workingMemory", "Memory after the steps (light: with the fixture project open), processes the app started (MiB)", (s) => s.workingMemoryMiB],
   ["idleMemory", "Memory after 60 s idle (MiB)", (s) => s.idleMemoryMiB],
@@ -29,9 +29,20 @@ export function summaryOf(samples) {
 
 const fmt = (s) => (s ? `${s.median.toFixed(s.median < 10 ? 2 : 0)} (${s.min.toFixed(s.min < 10 ? 2 : 0)}–${s.max.toFixed(s.max < 10 ? 2 : 0)}, n=${s.n})` : "not measured");
 
+/** The machine the numbers come from, said with them: a hosted runner is a small virtual Mac, so its times are slower and noisier than a person's Mac. */
+export function machineLine(machine) {
+  if (!machine) return null;
+  const where = machine.runner ? `a GitHub-hosted macOS runner (${[machine.runner.image, machine.runner.imageVersion].filter(Boolean).join(" ") || "image unknown"})` : `a ${machine.model}`;
+  const line = `**Machine**: ${where}: ${machine.chip}, ${machine.cores} cores, ${machine.memoryGiB} GiB`;
+  if (!machine.virtual) return `${line}.`;
+  return `${line}, a virtual machine with virtual graphics. Both apps ran on it one at a time, so the comparison is fair, but its times are slower and noisier than a person's Mac would give.`;
+}
+
 export function tableOf(result, sizes) {
   const partial = result.complete === true ? [] : [`**Partial run**: it stopped after ${result.samples.length} kept sessions; do not quote these numbers.`, ""];
-  if (result.mode === "light") partial.push("**Light mode**: launch into the fixture project is timed to the first window from the window list with no purge, so it is a warm-cache launch. Memory and CPU are summed over the app's processes; the classic app's memory includes its Node agent sidecar and any agent command-line tools that sidecar starts with the account's sign-ins, so it depends on which tools the account has. Cold start to settled, project open, Markdown, PDF and compile times are not yet measured; they need a session with screen recording and keystroke access.", "");
+  if (result.mode === "light") partial.push("**Light mode**: launch into the fixture project is timed to the first window from the window list with no purge, so it is a warm-cache launch. Memory and CPU are summed over the app's processes; the classic app's memory includes its Node agent sidecar and any agent command-line tools that sidecar starts with the account's sign-ins, so it depends on which tools the account has. The project open, Markdown, PDF and compile times need the full mode, which runs on a GitHub-hosted runner.", "");
+  const machine = machineLine(result.machine);
+  if (machine) partial.push(machine, "");
   const label = (which) => (result.apps ? `${result.apps[which].version} (${result.apps[which].build})` : which);
   const rows = [`| Metric | A: ${label("A")} median (range) | B: ${label("B")} median (range) |`, "| --- | --- | --- |"];
   for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id].A)} | ${fmt(result.summary[id].B)} |`);

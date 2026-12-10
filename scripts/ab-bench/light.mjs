@@ -2,10 +2,10 @@
 // the current account, with no screen, keystroke or sudo grant. The first
 // window is read from the window list; memory and idle CPU by process.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cleanState, launchLight, ownedBy, stopApp, userRows } from "./apps.mjs";
+import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
 import { cpuPercent, pidSet, totalRssMb } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,7 +52,7 @@ export async function lightSession(which, app, opts) {
   rmSync(project, { recursive: true, force: true });
   cpSync(opts.fixture, project, { recursive: true });
   const primeBefore = pidSet(userRows("pid=", user));
-  const prime = launchLight(which, app, project);
+  const prime = launchInto(which, app, project);
   spawnSync(opts.windowHelper, [String(prime.pid), "20"], { encoding: "utf8" });
   await sleep(3000);
   await stopApp(app, primeBefore, user);
@@ -63,7 +63,7 @@ export async function lightSession(which, app, opts) {
   await sleep(3000);
   const before = pidSet(userRows("pid=", user));
   const at = Date.now() / 1000;
-  const child = launchLight(which, app, project);
+  const child = launchInto(which, app, project);
   let sample;
   try {
     sample = await measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart });
@@ -83,9 +83,7 @@ async function measureLight(which, app, opts, { child, at, before, user, project
   measured.launch = found === "none" || found === "" ? null : { firstChangeMs: (Number(found) - at) * 1000, settledMs: null };
   if (measured.launch === null) throw new Error(`${which}: no window of the app appeared within 20 s of its launch; the run stops`);
   await sleep(12_000);
-  // The app's own state or log names the project once it has opened it; no process or window title shows that without a grant.
-  const stateDirs = [path.join(os.homedir(), "Library/Application Support", opts.bundleId), path.join(os.homedir(), "Library/Application Support/app.leo1oel.lattice"), path.join(os.homedir(), "Library/Logs", opts.bundleId)].filter((dir) => existsSync(dir));
-  const openedBy = stateDirs.map((dir) => spawnSync("grep", ["-rlFm1", project, dir], { encoding: "utf8" }).stdout.split("\n")[0]).find(Boolean);
+  const openedBy = openedTrace(opts.bundleId, project);
   if (!openedBy) throw new Error(`${which}: the app left no trace of opening ${project}; the run stops`);
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");

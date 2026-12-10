@@ -41,6 +41,8 @@ export function sizesFor(tag, dir, prefix, local) {
     updateMB: statSync(archive).size / 1e6,
     local: Boolean(local),
     files: { dmg: path.basename(dmg), archive: path.basename(archive) },
+    // The unpacked app, which `run` takes as --a-app or --b-app.
+    app: path.join(unpacked, app),
   };
 }
 
