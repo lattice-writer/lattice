@@ -122,8 +122,12 @@ pub struct IslandConfig {
     pub bundle: Bundle,
     /// The project its files come from, if it reads any.
     pub files: Option<FileScope>,
-    /// The page's ground before it draws, so a reload never flashes white.
-    pub ground: Option<Hsla>,
+    /// The page's ground before it draws, so a reload never flashes white:
+    /// read from the palette each time it is used, since an island outlives
+    /// theme changes. A colour fixed when the island is made keeps the theme
+    /// of that moment: switched to dark since, the window shows a white pane
+    /// wherever the page is loading or has just been hidden.
+    pub ground: Option<fn(&lattice_ui::Palette) -> Hsla>,
     /// Reveal the page as soon as its script reports ready, rather than when
     /// the owner calls [`Island::reveal`].
     pub reveal_on_ready: bool,
@@ -299,6 +303,11 @@ impl Island {
 
     pub fn state(&self) -> &IslandState {
         &self.state
+    }
+
+    /// The colour the island lays under its page, in the theme now.
+    pub fn ground(&self, cx: &App) -> Option<Hsla> {
+        self.config.ground.map(|ground| ground(cx.palette()))
     }
 
     pub fn is_ready(&self) -> bool {
@@ -766,7 +775,7 @@ impl Render for Island {
             .track_focus(&self.focus_handle)
             .size_full()
             .relative()
-            .when_some(self.config.ground, |this, ground| this.bg(ground))
+            .when_some(self.ground(cx), |this, ground| this.bg(ground))
             .on_mouse_down_out(cx.listener(move |this, _, _, _| {
                 if page_ready {
                     this.deliver(Outbound::event("host:outside-pointerdown", Value::Null));
