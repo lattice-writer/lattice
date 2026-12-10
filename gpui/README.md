@@ -115,7 +115,7 @@ The first build fetches Zed at the pinned revision and compiles about 1,200 crat
 | ⌘G, ⌘⇧O | Go to line, and Go to symbol (the manuscript's sections and the project's labels) |
 | ⌃L, ⌘I, ⌥⌘\\, ⌃⌥[ / ⌃⌥] | Select the line, the enclosing syntax (outside a LaTeX file), re-indent, fold or unfold everything, as CodeMirror binds them in the Tauri app |
 | Vim `:w`, `:q`, `:wq`, `:N` | Save (and build), close the tab, both, go to line N |
-| F12, ⌘-click | In a LaTeX file, Go to definition: a label's `\label`, a citation's entry, an `\input`'s file or a figure (TexLab for the rest, when installed) |
+| F12, ⌘-click | Go to definition: in a LaTeX file, a label's `\label`, a citation's entry, an `\input`'s file or a figure (TexLab for the rest, when installed); in a Typst file, the file an `#include`, `#import`, `image(…)`, `bibliography(…)` or data loader (`read`, `json`, `csv`, `yaml`, `toml` or `xml`) names, or the binding a name in code reads (its `#let`, function or closure parameter, pattern or loop variable, or the `#let` of the file it is imported from), and holding ⌘ underlines a path or a name this file defines that a click there opens |
 | Zed's default keymap | Everything else in the editor |
 
 On Windows and Linux, Ctrl stands in for ⌘, and quitting is Alt+F4 or the menu. With Vim mode on there, Vim keeps Ctrl+O, Ctrl+B, Ctrl+I, Ctrl+G, Ctrl+S, Ctrl+K and Ctrl+W in the editor, in the Vim modes where its keymap binds them.

@@ -1,9 +1,12 @@
 //! The source editor's pointer beyond Zed's own: a ⌘-click (Ctrl-click off
 //! macOS) on a label, citation key, `\input` or figure goes to its
 //! definition (`definition.rs`), as the Tauri app's editor's click handler
-//! does; anywhere else it adds a cursor, as CodeMirror's ⌘-click does (Zed's
-//! `multi_cursor_modifier` is ⌘ here), and asks TexLab where it is
-//! installed. A right-click opens the editing menu.
+//! does, and in a Typst file on an `#include`, `#import`, `image` or data
+//! file's path or a name a `#let` defines; anywhere else it adds a cursor,
+//! as CodeMirror's ⌘-click does (Zed's `multi_cursor_modifier` is ⌘ here),
+//! and asks TexLab where it is installed. In a Typst file, holding ⌘ underlines what a click
+//! there would open (`definition_link.rs`). A right-click opens the editing
+//! menu.
 //!
 //! Right-click in the Tauri app is WebKit's own menu over the text: Cut,
 //! Copy and Paste, which the GPUI app draws as its own menu with Select All,
@@ -19,8 +22,9 @@ use editor::{
     actions::{Copy, Cut, Paste, SelectAll},
 };
 use gpui::{
-    Context, Div, Focusable as _, InteractiveElement as _, MouseButton, MouseDownEvent,
-    ParentElement as _, Stateful, Window,
+    Context, Div, Focusable as _, HoverListenerMode, InteractiveElement as _, Modifiers,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, ParentElement as _,
+    Stateful, StatefulInteractiveElement as _, Window,
 };
 use lattice_editor::spelling::Misspelling;
 use lattice_i18n::tc;
@@ -57,6 +61,9 @@ impl EditorPanel {
                                 && this.go_to_definition(offset, cx) == Definition::Found
                             {
                                 cx.stop_propagation();
+                                // The file it opens takes the keyboard, so
+                                // ⌘ coming up is never heard here.
+                                this.underline_definition(Modifiers::default(), window, cx);
                             }
                         }
                         MouseButton::Right => {
@@ -69,6 +76,25 @@ impl EditorPanel {
                     }
                 }),
             )
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
+                this.link.pointer = Some(event.position);
+                this.underline_definition(event.modifiers, window, cx);
+            }))
+            .on_modifiers_changed(
+                cx.listener(|this, event: &ModifiersChangedEvent, window, cx| {
+                    this.underline_definition(event.modifiers, window, cx);
+                }),
+            )
+            // A move off the source is not one of its moves: the underline
+            // goes with the pointer, and ⌘ pressed again elsewhere marks
+            // nothing. Typing under a still pointer is no leaving.
+            .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
+            .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
+                if !hovered {
+                    this.link.pointer = None;
+                    this.underline_definition(Modifiers::default(), window, cx);
+                }
+            }))
             .children(ContextMenu::layer(
                 &menu,
                 window,

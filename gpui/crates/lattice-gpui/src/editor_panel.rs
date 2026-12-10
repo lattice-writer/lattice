@@ -29,7 +29,7 @@ use std::{
 };
 
 use anyhow::{Context as _, Result};
-use editor::{Editor, EditorEvent, SelectionEffects, scroll::Autoscroll};
+use editor::{Editor, EditorEvent};
 use futures::{channel::oneshot, future::Shared};
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
@@ -37,13 +37,12 @@ use gpui::{
     Subscription, Task, Window, div, prelude::FluentBuilder as _,
 };
 use gpui_kit::component::dock::{BasePanel, PanelEvent};
-use language::{Buffer, BufferEvent, Point};
+use language::{Buffer, BufferEvent};
 use lattice_core::project::{self as core_project, ProjectFileStat};
 use lattice_editor::{
     LatticeEditor, LatticeEditorEvent,
     latex::{self, diagnostics::TexlabDiagnostics},
 };
-use zed_actions::buffer_search::Deploy;
 
 mod annotation_review;
 mod annotations;
@@ -53,8 +52,10 @@ mod buffer_counts;
 mod card_context;
 pub(crate) mod citation_card;
 mod citations;
+mod colour_swatches;
 mod conflict_choices;
 pub(crate) mod definition;
+mod definition_link;
 mod disk_sync;
 pub mod drops;
 mod editor_events;
@@ -72,6 +73,7 @@ mod latex_visual_events;
 mod margin_review;
 mod markdown_view;
 mod moves;
+mod navigation;
 mod outline_panel;
 pub mod outline_rail;
 mod overleaf_carets;
@@ -166,6 +168,10 @@ pub struct EditorPanel {
     find_bar: Entity<find_bar::FindBar>,
     /// What a drag over the editor last saw (`drops.rs`).
     drop_hover: drops::SharedDropHover,
+    /// The ⌘-hold underline in a Typst source (`definition_link.rs`).
+    link: definition_link::DefinitionLink,
+    /// The swatches' refresh, once typing pauses (`colour_swatches.rs`).
+    _swatches: Option<Task<()>>,
     build: Entity<BuildPanel>,
     /// The strip's build chip (`editor_status::BuildChip`).
     build_chip: Entity<editor_status::BuildChip>,
@@ -348,6 +354,7 @@ impl EditorPanel {
                     this.citations_edited(cx);
                     this.review_edited(cx);
                     this.highlights_edited(cx);
+                    this.colour_swatches_edited(cx);
                     this.paint_conflicts(cx);
                 }
                 BufferEvent::DirtyChanged | BufferEvent::Saved => {
@@ -387,6 +394,12 @@ impl EditorPanel {
             ),
             cx.subscribe(&editor, |this, editor, event: &EditorEvent, cx| {
                 this.on_editor_event(editor, event, cx)
+            }),
+            // ⌘ coming up in another window is never heard here.
+            cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() {
+                    this.clear_definition_link(cx);
+                }
             }),
             cx.subscribe(&find_bar, |_, _, event, cx| match event {
                 find_bar::FindBarEvent::Closed => cx.notify(),
@@ -454,6 +467,8 @@ impl EditorPanel {
             builds_seen,
             find_bar,
             drop_hover: Default::default(),
+            link: Default::default(),
+            _swatches: None,
             build_chip: cx.new(|cx| editor_status::BuildChip::new(build.clone(), cx)),
             build,
             cursor: (1, 1),
@@ -606,44 +621,6 @@ impl EditorPanel {
     pub fn accept_written(&mut self, text: String, cx: &mut Context<Self>) {
         self.disk = DiskVersion::Unread;
         self.replace_text(normalize_breaks(&text), cx);
-    }
-
-    /// Put the cursor at the start of the 1-based `line` and scroll it to the
-    /// middle of the editor.
-    pub fn go_to_line(&mut self, line: u32, window: &mut Window, cx: &mut Context<Self>) {
-        // Markdown's Preview is its visual editor, which takes the jump, as
-        // a .tex file's Visual view does.
-        if let Some(document) = self
-            .jumps_in_preview()
-            .or_else(|| self.jumps_in_latex_visual(cx))
-        {
-            document.update(cx, |document, cx| document.reveal_line(line, cx));
-            if let Some(focus) = document.read(cx).focus_handle(cx) {
-                window.focus(&focus, cx);
-            }
-            return;
-        }
-        let point = Point::new(line.saturating_sub(1), 0);
-        self.editor.update(cx, |editor, cx| {
-            editor.change_selections(
-                SelectionEffects::scroll(Autoscroll::center()),
-                window,
-                cx,
-                |selections| selections.select_ranges([point..point]),
-            );
-        });
-        attention::flash(&self.editor, point.row, cx);
-        window.focus(&self.editor.focus_handle(cx), cx);
-    }
-
-    /// ⌘F / Ctrl+F and the strip's Find: the find bar over the source, or
-    /// the Visual page's own search panel.
-    fn deploy_search(&mut self, _: &Deploy, window: &mut Window, cx: &mut Context<Self>) {
-        if self.find_in_latex_visual("open", window, cx) {
-            return;
-        }
-        self.find_bar.update(cx, |bar, cx| bar.open(window, cx));
-        cx.notify();
     }
 }
 

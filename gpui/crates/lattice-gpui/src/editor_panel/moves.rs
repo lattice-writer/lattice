@@ -51,6 +51,9 @@ impl EditorPanel {
             self.attach_citations(&papers, cx);
         }
         self.spelling_moved(cx);
+        // Swatches show only in a Typst source, which a rename can make or
+        // unmake.
+        self.refresh_colour_swatches(cx);
         self.disk = DiskVersion::Unread;
         match latex::language_for_path(&self.path, cx) {
             Some(language) => self
