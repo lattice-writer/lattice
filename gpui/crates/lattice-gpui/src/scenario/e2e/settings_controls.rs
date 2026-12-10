@@ -358,6 +358,15 @@ const MCP_SWITCH: &str = "[data-setting=\"mcp-host\"] [role=\"switch\"]";
 
 /// What MCP's host section shows of the host.
 #[cfg(target_os = "macos")]
+const MCP_ROWS: &str = "(() => { \
+     const switchElement = document.querySelector('[data-setting=\"mcp-host\"] [role=\"switch\"]'); \
+     const command = document.querySelector('[data-setting=\"mcp-command\"] .mcp-host-command'); \
+     return JSON.stringify({ \
+       on: switchElement ? switchElement.getAttribute('aria-checked') === 'true' : null, \
+       socket: !!document.querySelector('[data-setting=\"mcp-socket\"]'), \
+       command: command ? command.textContent : null }); })()";
+
+#[cfg(target_os = "macos")]
 /// The setup command registers the bridge program with Claude Code and never
 /// the session's socket.
 fn names_bridge_not_socket(command: &str, socket: &str) -> bool {
@@ -366,7 +375,7 @@ fn names_bridge_not_socket(command: &str, socket: &str) -> bool {
         && !command.contains(socket)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::names_bridge_not_socket;
 
@@ -393,14 +402,6 @@ mod tests {
         assert!(!names_bridge_not_socket("claude mcp add lattice -- nc -U /tmp/x", SOCKET));
     }
 }
-
-const MCP_ROWS: &str = "(() => { \
-     const switchElement = document.querySelector('[data-setting=\"mcp-host\"] [role=\"switch\"]'); \
-     const command = document.querySelector('[data-setting=\"mcp-command\"] .mcp-host-command'); \
-     return JSON.stringify({ \
-       on: switchElement ? switchElement.getAttribute('aria-checked') === 'true' : null, \
-       socket: !!document.querySelector('[data-setting=\"mcp-socket\"]'), \
-       command: command ? command.textContent : null }); })()";
 
 /// This file's registration as the e2e module `settings_controls`.
 pub(super) const MODULE: super::registry::Module = super::registry::Module {
