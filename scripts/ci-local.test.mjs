@@ -162,6 +162,7 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
       expect(run.mock.calls.map(([stages]) => stages.map((stage) => stage.name))).toEqual([["doc-links"]]);
       expect(await markdownOnly(["scripts/ci-tier.mjs"], false, run)).toBe(0);
       expect(run).toHaveBeenCalledTimes(1);
+      expect(await markdownOnly(["README.md"], false, async () => 1)).toBe(1);
     } finally {
       log.mockRestore();
     }
