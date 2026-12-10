@@ -88,9 +88,17 @@ pub fn client_name(message: &Value) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
+/// Read by outside agents in `initialize`. Without it they reach for their own
+/// slide tools or write .pptx (measured on Claude Code: none used Open Slide).
+/// Each rule after the first paragraph answers a deck that failed to load or
+/// to lay out in that test: images imported from `figures/`, pages past 1080 px,
+/// an absolutely positioned footer over the body, a figure wider than its column.
+pub const INSTRUCTIONS: &str = "In a Lattice project, a presentation is a native Open Slide deck: write slides/<deck-id>/index.tsx whose default export is a non-empty Page[] (satisfies Page[]), keep notes index-aligned with the pages, and use the 1920×1080 canvas and var(--osd-*) tokens. Do not write .pptx: Lattice does not author PowerPoint files.\n\nPut images in slides/<deck-id>/assets/ and import them from there; a deck cannot load files from elsewhere in the project, such as figures/.\n\nEach page is exactly 1920×1080 px, clipped and never scrolled, so nothing is shrunk or wrapped for you. Plan the height before writing: title, body and footer must add up to less than 1080 px, with a margin of at least 60 px on every side. If a page holds more than about six short lines of text plus one figure or table, split it across more pages rather than let it overflow.\n\nLay each page out as one flex or grid container in normal flow. Do not position text absolutely: a footer or conclusion line placed with position: absolute lands on top of the body text once the body runs long. Give every column an explicit width, and size every image with an explicit width or height that fits inside its column (for example max-width: 100% and max-height: 100% with object-fit: contain). An image taller or wider than its column is clipped at the page edge and covers the neighbouring column.\n\nBefore finishing, check that the last element of each page ends above y = 1020 px and that no two blocks overlap.";
+
 fn initialize() -> Value {
     json!({
         "protocolVersion": PROTOCOL_VERSION,
+        "instructions": INSTRUCTIONS,
         "capabilities": { "tools": { "listChanged": false } },
         "serverInfo": {
             "name": super::SERVER_NAME,
@@ -185,6 +193,10 @@ mod tests {
         assert_eq!(reply["id"], 7);
         assert_eq!(reply["result"]["protocolVersion"], PROTOCOL_VERSION);
         assert_eq!(reply["result"]["serverInfo"]["name"], "lattice");
+        // LATT-143: outside agents only make Open Slide decks when told how.
+        let hint = reply["result"]["instructions"].as_str().unwrap();
+        assert_eq!(hint, INSTRUCTIONS);
+        assert!(hint.contains("slides/<deck-id>/index.tsx") && hint.contains("assets/"));
         assert_eq!(
             reply["result"]["capabilities"]["tools"]["listChanged"],
             false
