@@ -51,7 +51,7 @@ import { collectCrates, collectNestedPackageRoots, collectNpm } from "./lib/depe
 import { SEVERITY_ORDER, classifyLicense } from "./lib/license-classification.mjs";
 import { compareIds, groupTexts, packageId, rankCounts } from "./lib/license-grouping.mjs";
 import { declaredNpmLicense, isFile, makeEntry, readDirectory, readJson } from "./lib/package-notices.mjs";
-import { fetchUpstream, listUpstream, readUpstream, registryOf } from "./lib/upstream-licenses.mjs";
+import { fetchUpstream, findUnusedUpstream, listUpstream, readUpstream, registryOf } from "./lib/upstream-licenses.mjs";
 import { projectRoot } from "./lib/util.mjs";
 
 const noticesPath = join(projectRoot, "THIRD_PARTY_NOTICES.md");
@@ -657,12 +657,10 @@ if (gapCount > 0) {
 }
 
 // A recovered text outlives the version it was fetched for; once no package
-// uses it, it is only clutter. A carried-over runtime section still counts as
-// a user, since that runtime may be staged again at the same versions.
+// uses it, it is only clutter.
 const usedUpstream = new Set(all.filter((entry) => entry.upstream || entry.upstreamUnresolved).map((entry) => `${registryOf(entry.closure)}/${packageId(entry)}`));
 const carriedOver = staged.filter((runtime) => !runtime.available).map((runtime) => sliceSection(existing, runtime.begin, runtime.end) ?? "").join("\n");
-const unusedUpstream = listUpstream(projectRoot).filter((id) =>
-  !usedUpstream.has(id) && !(id.startsWith("npm/") && carriedOver.includes(`\`${id.slice(4)}\``)));
+const unusedUpstream = findUnusedUpstream(listUpstream(projectRoot), { used: usedUpstream, carriedOver, handWritten: preamble });
 if (unusedUpstream.length > 0) {
   log("");
   log(`Recovered license texts no package uses any more — delete them from licenses/upstream/ (${unusedUpstream.length}):`);

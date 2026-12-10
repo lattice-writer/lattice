@@ -76,6 +76,23 @@ export function listUpstream(projectRoot) {
   return ids.sort();
 }
 
+/**
+ * The recorded texts in `ids` (as listUpstream gives them) that nothing uses
+ * any more. `used` holds the ids of the packages scanned now. A carried-over
+ * runtime section still counts as a user, since that runtime may be staged
+ * again at the same versions. So does `handWritten`, the notices above the
+ * generated block, when it names the text's folder: it covers code no scanned
+ * closure holds, such as the GPUI app's Typst helper, whose crates are in
+ * neither src-tauri's tree nor npm's.
+ */
+export function findUnusedUpstream(ids, { used, carriedOver, handWritten }) {
+  return ids.filter((id) =>
+    !used.has(id) &&
+    !(id.startsWith("npm/") && carriedOver.includes(`\`${id.slice(4)}\``)) &&
+    // The trailing slash keeps `foo@1.0.1` from matching a folder `foo@1.0.10`.
+    !handWritten.includes(`${UPSTREAM_ROOT}/${id}/`));
+}
+
 // ---------------------------------------------------------------------------
 // Fetching
 // ---------------------------------------------------------------------------
