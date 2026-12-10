@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { repeatsAgree, summarize } from "./stats.mjs";
+import { IDLE_CPU_FLOOR, repeatsAgree, summarize } from "./stats.mjs";
 
 /** The report side of ab-bench: the summary of a run's samples, its Markdown table and the 10% repeat check of two runs. */
 export const METRICS = [
@@ -63,7 +63,7 @@ export function compareCommand(first, second) {
         console.log(`FAIL ${label} ${which}: measured in only one of the two runs`);
         continue;
       }
-      const agree = repeatsAgree(x.median, y.median);
+      const agree = repeatsAgree(x.median, y.median, 0.1, id === "idleCpu" ? IDLE_CPU_FLOOR : 0);
       ok &&= agree;
       compared += 1;
       console.log(`${agree ? "ok  " : "FAIL"} ${label} ${which}: ${x.median.toFixed(2)} vs ${y.median.toFixed(2)}`);

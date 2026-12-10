@@ -97,7 +97,7 @@ The run does one warm-up round and then 8 kept rounds (an even number of at leas
 The results record both apps' version and build, and are saved after every session, so a failed run keeps what it measured (`"complete": false`).
 Add `--keep-raw` to keep the raw frame files.
 `compare` and `table` refuse or flag a results file that is not `"complete": true`.
-`compare` exits non-zero when two medians differ by more than 10%, when a metric was measured in only one run, or when nothing was compared.
+`compare` exits non-zero when two medians differ by more than 10% (idle CPU also passes when the medians differ by at most two ticks of `ps`'s 10 ms CPU time over the 60 s window, 0.033 percentage points, the resolution of that clock), when a metric was measured in only one run, or when nothing was compared.
 
 ## Scenario file
 

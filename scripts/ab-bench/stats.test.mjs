@@ -3,7 +3,7 @@
 // range, and accepts two repeats only when their medians agree within 10%.
 // Expected values below are worked by hand.
 import { assert, test } from "vitest";
-import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, webkitServicePids } from "./stats.mjs";
+import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, IDLE_CPU_FLOOR, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, webkitServicePids } from "./stats.mjs";
 
 test("schedule alternates which app goes first and marks only round 0 as warm-up", () => {
   const rounds = schedule(8);
@@ -27,6 +27,15 @@ test("median and range of an odd and an even sample", () => {
 test("repeat check passes at 9.9% and fails at 12%", () => {
   assert.strictEqual(repeatsAgree(1000, 901), true);
   assert.strictEqual(repeatsAgree(1000, 880), false);
+});
+
+// Captain's choice on the idle-CPU review: two runs agree when idle CPU differs by at most two 10 ms ticks over 60 s.
+test("idle CPU medians one or two ticks apart agree, three ticks apart do not", () => {
+  const tick = 1 / 60;
+  assert.strictEqual(repeatsAgree(5 * tick, 4 * tick, 0.1, IDLE_CPU_FLOOR), true);
+  assert.strictEqual(repeatsAgree(6 * tick, 4 * tick, 0.1, IDLE_CPU_FLOOR), true);
+  assert.strictEqual(repeatsAgree(7 * tick, 4 * tick, 0.1, IDLE_CPU_FLOOR), false);
+  assert.strictEqual(repeatsAgree(5 * tick, 4 * tick), false);
 });
 
 // A 10x10 grey screen: dark until the trigger, a window appears 5 frames

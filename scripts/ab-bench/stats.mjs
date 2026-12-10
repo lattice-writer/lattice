@@ -31,12 +31,20 @@ export function summarize(values) {
   return { n: values.length, median: median(values), min: Math.min(...values), max: Math.max(...values) };
 }
 
-/** Two independent runs of the whole benchmark agree when their medians differ by at most `tolerance` of the larger one. */
-export function repeatsAgree(medianOne, medianTwo, tolerance = 0.1) {
+/**
+ * Two independent runs of the whole benchmark agree when their medians differ by at most `tolerance` of the larger one,
+ * or by at most the absolute `floor`, for a metric whose clock cannot resolve a 10% step.
+ */
+export function repeatsAgree(medianOne, medianTwo, tolerance = 0.1, floor = 0) {
+  const difference = Math.abs(medianOne - medianTwo);
+  if (difference <= floor) return true;
   const larger = Math.max(Math.abs(medianOne), Math.abs(medianTwo));
   if (larger === 0) return true;
-  return Math.abs(medianOne - medianTwo) / larger <= tolerance;
+  return difference / larger <= tolerance;
 }
+
+/** ps reports CPU time in 10 ms ticks, so over the 60 s idle window one tick is 0.0167 percentage points; two ticks are the floor the captain chose. */
+export const IDLE_CPU_FLOOR = (2 * 0.01 * 100) / 60 + 1e-9;
 
 /**
  * Fraction of pixels that differ by more than `threshold` between two equally
