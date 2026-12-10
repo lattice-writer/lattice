@@ -92,7 +92,13 @@ fn nothing_joins_a_round_whose_version_is_being_saved() {
         history_id: None,
     };
     let rounds = [round(1, true), round(2, false)];
-    assert_eq!(joinable_round(&rounds, None).map(|round| round.number), Some(2));
+    assert_eq!(
+        joinable_round(&rounds, None).map(|round| round.number),
+        Some(2)
+    );
     assert!(joinable_round(&rounds, Some(2)).is_none());
-    assert_eq!(joinable_round(&rounds, Some(1)).map(|round| round.number), Some(2));
+    assert_eq!(
+        joinable_round(&rounds, Some(1)).map(|round| round.number),
+        Some(2)
+    );
 }
