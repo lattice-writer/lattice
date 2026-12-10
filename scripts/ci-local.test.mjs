@@ -101,7 +101,12 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
       expect(order()[1].locksItself).toBe(true);
       const rescue = order(windowedOptions)[1];
       expect(rescue.args[1]).not.toContain("gpui-main-baseline.mjs");
-      expect(rescue.args[1]).toContain("exit 1");
+      // The saved verdict is there and the baseline is not: the rescue reports and fails.
+      const verdict = path.join(dir, "verdict.json");
+      writeFileSync(verdict, "{}");
+      const rescueRun = spawnSync("sh", ["-c", rescue.args[1], "sh", path.join(dir, "worktree"), head, verdict, path.join(dir, "no-baseline.json")], { cwd: repo, encoding: "utf8" });
+      expect(rescueRun.status).toBe(1);
+      expect(rescueRun.stdout).toContain("--windowed builds nothing");
       expect(order()[1].args[1]).toContain("gpui-main-baseline.mjs");
       writeFileSync(path.join(dir, "main-baseline", `known-failures@${head}.json`), JSON.stringify({ sha: head, e2e: { failing: [] } }));
       expect(order().map((stage) => [stage.name, stage.skip ? "skip" : stage.rescues])).toEqual([["gpui-main", "skip"], ["gpui-e2e", undefined]]);

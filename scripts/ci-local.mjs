@@ -109,9 +109,8 @@ import { CHUNKED_BUILD, INAPP_WAIT_S, mainBaselineStage } from "./ci-local-basel
 
 export { CHUNKED_BUILD };
 import { outputPaths } from "./lib/build-root.mjs";
-import { WINDOWED, coverFor, finish, modeStages, trailerFor, windowedLeft } from "./ci-local-mode.mjs";
+import { WINDOWED, coverFor, finish, modeStages, noWindowsGate, trailerFor, windowedLeft } from "./ci-local-mode.mjs";
 import { fileDigest, readRecord, windowedAllowed, writeRecord } from "./lib/ci-local-headless.mjs";
-import { noWindows, refusal } from "./lib/no-windows.mjs";
 import { isMain } from "./lib/util.mjs";
 import { extraStages } from "./signoff.mjs";
 
@@ -345,15 +344,14 @@ async function main() {
     else throw new Error(`Unknown option ${argv[index]}`);
   }
   if (options.headless && options.windowed) throw new Error("--headless and --windowed are the two halves of one run; pass one");
-  if (options.windowed && noWindows()) {
-    console.error(refusal("ci:local --windowed"));
+  const gate = noWindowsGate(options);
+  if (gate.refusal) {
+    console.error(gate.refusal);
     process.exitCode = 1;
     return;
   }
-  if (!options.headless && noWindows()) {
-    options.headless = true;
-    console.log(`ci:local: this computer's no-windows switch is on (scripts/lib/no-windows.mjs), so this runs as --headless: no stage opens a window, and the windowed stages go to the Mac mini`);
-  }
+  if (gate.note) console.log(gate.note);
+  options.headless = gate.headless;
   const started = Date.now();
   // Every stage's scratch (scripted GPUI runs' folders, test fixtures, Node's
   // compile cache) follows the build root off this disk; the locks are in

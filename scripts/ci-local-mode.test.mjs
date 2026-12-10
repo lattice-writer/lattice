@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Intent: the two steps of ci:local together run exactly what one whole run runs and print the same trailer.
 import { describe, expect, it } from "vitest";
-import { finish, modeStages, windowedLeft, coverFor, trailerFor } from "./ci-local-mode.mjs";
+import { finish, modeStages, noWindowsGate, windowedLeft, coverFor, trailerFor } from "./ci-local-mode.mjs";
 import { localStages } from "./ci-local.mjs";
 import { ciTier } from "./ci-tier.mjs";
 
@@ -59,5 +59,21 @@ describe("finish", () => {
     expect(finish({ mode: "windowed", left: true, start: clean, end: clean })).toBe("trailer");
     expect(finish({ mode: "windowed", left: true, start: clean, end: { ...clean, tree: "bbbbbbbbbbbb" } })).toBe("moved");
     expect(finish({ mode: "windowed", left: true, start: { ...clean, clean: false }, end: clean })).toBe("moved");
+  });
+});
+
+describe("noWindowsGate", () => {
+  const on = { LATTICE_NO_WINDOWS: "1" };
+  it("refuses --windowed before any stage while the switch is on", () => {
+    const gate = noWindowsGate({ headless: false, windowed: true }, on);
+    expect(gate.refusal).toMatch(/ci:local --windowed: refused, this computer's no-windows switch is on/);
+    expect(gate.refusal).toMatch(/Mac mini/);
+  });
+  it("turns a whole run into --headless and leaves --headless alone", () => {
+    expect(noWindowsGate({ headless: false, windowed: false }, on)).toMatchObject({ headless: true });
+    expect(noWindowsGate({ headless: true, windowed: false }, on).note).toBeUndefined();
+  });
+  it("changes nothing while the switch is off", () => {
+    expect(noWindowsGate({ headless: false, windowed: true }, { LATTICE_NO_WINDOWS: "0" })).toEqual({ headless: false });
   });
 });

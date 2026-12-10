@@ -10,6 +10,7 @@
  * the same tree after them.
  */
 import { FULL, formatTrailer } from "./ci-local-select.mjs";
+import { noWindows, refusal } from "./lib/no-windows.mjs";
 
 /** The stages that open windows. */
 export const WINDOWED = new Set(["gpui-main", "gpui-e2e", "webkit-bench"]);
@@ -55,4 +56,17 @@ export function finish({ mode, left, start, end }) {
   if (!end.clean) return "commit";
   if (mode === "windowed" && (!start.clean || start.tree !== end.tree)) return "moved";
   return "trailer";
+}
+
+/**
+ * What a machine's no-windows switch (scripts/lib/no-windows.mjs) does to a run:
+ * `--windowed` is refused before any stage, since it exists to open windows and
+ * must not turn into a full build under its light reservation; a whole run
+ * becomes `--headless`.
+ */
+export function noWindowsGate({ headless, windowed }, env = process.env) {
+  if (!noWindows(env)) return { headless };
+  if (windowed) return { headless, refusal: refusal("ci:local --windowed") };
+  if (headless) return { headless };
+  return { headless: true, note: "ci:local: this computer's no-windows switch is on (scripts/lib/no-windows.mjs), so this runs as --headless: no stage opens a window, and the windowed stages go to the Mac mini" };
 }
