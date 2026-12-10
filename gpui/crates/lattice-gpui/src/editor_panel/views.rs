@@ -632,7 +632,14 @@ impl EditorPanel {
                         gpui::MouseButton::Left,
                         cx.listener(|this, _, _, cx| this.end_split_drag(cx)),
                     )
-                    .child(source.flex_none().w(px(source_width)))
+                    // Unmeasured, the first frame takes the ratio of the pane
+                    // (at least the source's minimum), so the source and the
+                    // preview's skeleton are where the next frame keeps them.
+                    .child(if measured_once {
+                        source.flex_none().w(px(source_width))
+                    } else {
+                        source.flex_none().w(gpui::relative(ratio)).min_w(px(240.))
+                    })
                     // The divider: a 1px rule, a firmer one under the
                     // pointer or while dragged, with 4px to grab on each side
                     // (`.split-resizer`).

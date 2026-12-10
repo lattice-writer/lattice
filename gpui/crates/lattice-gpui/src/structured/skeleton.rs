@@ -5,7 +5,7 @@
 //! ground, at the typeset size and its 1.7 line, until the page has drawn.
 //! It is up from the pane's first frame, at full strength: a pane that
 //! waits on a clock first is an empty one the moment a file opens.
-//! A Visual `.tex` view shares it; sheets and decks have their own (`table`,
+//! A Visual `.tex` view shares it, without the lanes; sheets and decks have their own (`table`,
 //! `slide`), drawn the same way.
 
 use gpui::{AnyElement, App, IntoElement, ParentElement as _, Styled as _, div, px};
@@ -29,19 +29,31 @@ const MEASURE: f32 = 760.;
 /// The block controls' lanes either side of the text: two 20px lanes, a
 /// hairline and two 6px gaps.
 const GUTTER: f32 = 2. * 20. + 1. + 2. * 6.;
-/// The skeleton of a page: a centred column at the measure. It needs no
-/// measure of its own pane, so its first frame is the one it keeps; the
-/// heading rail's lane (narrow panes) is not drawn.
-pub(super) fn markdown_page(cx: &mut App) -> AnyElement {
+/// The heading rail's lane, which a Markdown page takes before the block
+/// controls' lanes from 480 px wide (`document-skeleton.css`): 12px and two
+/// 24px steps.
+const RAIL: f32 = 12. + 2. * 24.;
+/// The skeleton of a page at the measure, laid out with no measure of its
+/// own pane, so its first frame is the one it keeps. A Markdown page's
+/// column sits between flexible spacers that hold at least the rail and the
+/// block lanes before it and the lanes after it, which is where the loaded
+/// page puts its text from 480 px up; a Visual page (`lanes` false) centres
+/// the measure with no lanes.
+pub(super) fn markdown_page(lanes: bool, cx: &mut App) -> AnyElement {
     let palette = cx.palette().clone();
     let ink = palette.line_strong;
     let pitch = SIZE * 1.7;
+    let (before, after) = if lanes {
+        (RAIL + GUTTER, GUTTER)
+    } else {
+        (0., 0.)
+    };
+    let spacer = |min: f32| div().flex_1().flex_basis(px(0.)).min_w(px(min));
     let column = div()
-        .w_full()
-        .max_w(px(MEASURE + 2. * GUTTER))
-        .mx_auto()
-        .pt(px(64.))
-        .px(px(GUTTER))
+        .flex_basis(px(MEASURE))
+        .flex_shrink(1.)
+        .min_w(px(0.))
+        .pt(px(if lanes { 64. } else { 24. }))
         // `.document-skeleton-column.loading-sheen`, on the editor's ground.
         .relative()
         .children(BLOCKS.iter().enumerate().map(|(ix, block)| {
@@ -93,9 +105,20 @@ pub(super) fn markdown_page(cx: &mut App) -> AnyElement {
         .inset_0()
         .overflow_hidden()
         .bg(palette.editor)
+        .flex()
+        .child(spacer(before))
         .child(column)
+        .child(spacer(after))
         .into_any_element()
 }
+
+/// A new workbook's sizes (`spreadsheet-yjs.ts`): the default column width,
+/// row height and row header width; the grid fills the pane, so more columns
+/// are drawn than most panes show.
+const COLUMN: f32 = 88.;
+const ROW: f32 = 24.;
+const ROW_HEADER: f32 = 46.;
+const COLUMNS: usize = 24;
 
 /// A sheet on its way, shaped like the loaded page (Univer's simple ribbon,
 /// formula bar, column and row headers, footer) in the strong border's ink.
@@ -119,20 +142,23 @@ pub(super) fn table(cx: &mut App) -> AnyElement {
     };
     let row = || {
         div()
-            .h(px(24.))
+            .h(px(ROW))
+            .flex_none()
             .flex()
             .border_b_1()
             .border_color(palette.line)
             .child(
                 div()
-                    .w(px(40.))
+                    .w(px(ROW_HEADER))
+                    .flex_none()
                     .h_full()
                     .border_r_1()
                     .border_color(palette.line),
             )
-            .children((0..8).map(|_| {
+            .children((0..COLUMNS).map(|_| {
                 div()
-                    .w(px(96.))
+                    .w(px(COLUMN))
+                    .flex_none()
                     .h_full()
                     .border_r_1()
                     .border_color(palette.line)
@@ -149,7 +175,7 @@ pub(super) fn table(cx: &mut App) -> AnyElement {
         .child(bar(28., vec![56., 260.]))
         .child(
             div()
-                .h(px(22.))
+                .h(px(ROW))
                 .border_b_1()
                 .border_color(palette.line)
                 .bg(ink.opacity(0.4)),

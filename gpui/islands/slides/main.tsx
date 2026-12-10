@@ -47,7 +47,7 @@ type SlidesOpen = {
   active: boolean;
 };
 
-type State = { opened: SlidesOpen | null; source: string; active: boolean; locale: Locale; ready: boolean };
+type State = { opened: SlidesOpen | null; source: string; active: boolean; locale: Locale; ready: boolean; settled: boolean };
 
 type Action =
   | { type: "open"; open: SlidesOpen }
@@ -55,15 +55,16 @@ type Action =
   | { type: "active"; active: boolean }
   | { type: "editable"; editable: boolean }
   | { type: "locale"; locale: Locale }
-  | { type: "ready" };
+  | { type: "ready" }
+  | { type: "settled" };
 
-/** How long after its commit the editor is taken to have drawn. */
+/** How long after the editor's frame has loaded (or an alert shows) it is taken to have drawn. */
 const DRAWN_DELAY_MS = 120;
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
     case "open":
-      return { ...state, opened: action.open, source: action.open.source, active: action.open.active, locale: action.open.locale };
+      return { ...state, opened: action.open, source: action.open.source, active: action.open.active, locale: action.open.locale, settled: false };
     case "source":
       return { ...state, source: action.source };
     case "active":
@@ -74,6 +75,8 @@ function reduce(state: State, action: Action): State {
       return { ...state, locale: action.locale };
     case "ready":
       return { ...state, ready: true };
+    case "settled":
+      return { ...state, settled: true };
   }
 }
 
@@ -85,8 +88,8 @@ const onViewState = (viewState: OpenSlideFileViewState) => host().post("doc:view
 const onContext = (context: OpenSlideContext | null) => host().post("slides:context", context);
 
 function Slides() {
-  const [{ opened, source, active, locale, ready }, dispatch] = useReducer(reduce, {
-    opened: null, source: "", active: true, locale: "en", ready: false,
+  const [{ opened, source, active, locale, ready, settled }, dispatch] = useReducer(reduce, {
+    opened: null, source: "", active: true, locale: "en", ready: false, settled: false,
   });
   const theme = useHostTheme();
 
@@ -118,13 +121,14 @@ function Slides() {
   }, []);
 
   useEffect(() => {
-    if (!opened || !ready) return;
+    if (!opened || !ready || !settled) return;
     // A timer, not animation frames: WebKit runs no frames for a page still
-    // clipped away, and the host reveals it only on this. The editor has
-    // committed by now; its own first layout follows within the delay.
+    // clipped away, and the host reveals it only on this. Until the editor's
+    // frame has loaded the workspace shows "Starting Open Slide…", a second
+    // indicator after the host's skeleton, so the host keeps its skeleton up.
     const timer = window.setTimeout(() => host().post("doc:drawn"), DRAWN_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [opened, ready]);
+  }, [opened, ready, settled]);
 
   if (!opened || !ready) return null;
   return (
@@ -142,6 +146,7 @@ function Slides() {
         // As the app's canvas reports it (`use-document-surfaces.tsx`); the
         // toast reaches GPUI's stack through the page's toast relay.
         onError={showError}
+        onSettled={() => dispatch({ type: "settled" })}
         onAgentRequest={(request) => host().post("slides:agent-request", request)}
         initialViewState={opened.viewState ?? undefined}
         onViewState={onViewState}

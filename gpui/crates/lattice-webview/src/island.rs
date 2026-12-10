@@ -17,7 +17,9 @@
 //!   set its own, [`Island::set_hibernate_after`]), it is torn down, and
 //!   built again when shown, the owner restoring the page's state on
 //!   [`IslandEvent::Ready`] as it did the first time; an owner whose page
-//!   still works while hidden holds it ([`Island::hold_hibernation`]).
+//!   still works while hidden holds it ([`Island::hold_hibernation`]); an
+//!   owner whose pages are costly to keep ([`Island::keep_recent`]) has all
+//!   but the newest [`KEEP_HIDDEN`] hidden ones torn down at once.
 //!   Messages posted before the page listens wait for it, the latest of each
 //!   event only.
 //! - **Reveal.** Until the owner says the page has drawn what it should
@@ -538,11 +540,14 @@ impl Island {
             self.hibernation = None;
         } else if !self.active && self.webview.is_some() {
             self.schedule_hibernation(cx);
+            if self.keep_recent {
+                App::defer(cx, Registry::trim_hidden);
+            }
         }
     }
 
     /// Tear the page down now rather than after the hidden period; for the
-    /// scripted checks and for memory pressure.
+    /// scripted checks and the recency trim ([`Island::keep_recent`]).
     pub fn hibernate(&mut self, cx: &mut Context<Self>) {
         if self.active || self.webview.is_none() || !self.config.hibernates || self.hibernation_held
         {

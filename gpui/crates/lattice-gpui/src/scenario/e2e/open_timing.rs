@@ -20,20 +20,58 @@ use std::{
 
 use anyhow::Result;
 use gpui::AsyncApp;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::{Run, Steps};
 
 const NOTES: &str = "# Open timing\n\nSome **bold** text and a [link](https://example.com).\n\n| A | B |\n| - | - |\n| 1 | 2 |\n";
 const PAGE: &str = "<!doctype html><title>t</title><h1>Open timing</h1><p>Hello</p>";
 
-/// The process's `footprint` total, as the tool prints it, for the memory a
-/// step costs.
-fn footprint_total() -> serde_json::Value {
-    super::super::measure::footprint()
-        .get("footprint")
-        .cloned()
-        .unwrap_or(serde_json::Value::Null)
+/// The processes of WebKit's page engine now running (`WebContent`): where
+/// each island's page keeps its memory, outside this app's own process.
+fn content_processes() -> std::collections::HashSet<u32> {
+    let output = std::process::Command::new("/usr/bin/pgrep")
+        .args(["-f", "com.apple.WebKit.WebContent"])
+        .output();
+    output
+        .map(|output| {
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .filter_map(|line| line.trim().parse().ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The `footprint` of the content processes that started after `before`,
+/// in MB: this run's pages, as far as other apps start none meanwhile.
+fn new_content_footprint_mb(before: &std::collections::HashSet<u32>) -> Value {
+    let mut total = 0.;
+    let mut count = 0;
+    for pid in content_processes().difference(before) {
+        let Ok(output) = std::process::Command::new("/usr/bin/footprint")
+            .args(["-p", &pid.to_string()])
+            .output()
+        else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&output.stdout);
+        let reading = text.lines().find_map(|line| line.split("Footprint:").nth(1)).and_then(|rest| {
+            let mut fields = rest.split_whitespace();
+            let number: f64 = fields.next()?.parse().ok()?;
+            Some(match fields.next()? {
+                "GB" => number * 1024.,
+                "KB" => number / 1024.,
+                "B" => number / (1024. * 1024.),
+                _ => number,
+            })
+        });
+        if let Some(mb) = reading {
+            total += mb;
+            count += 1;
+        }
+    }
+    json!({ "content_processes": count, "footprint_mb": total.round() })
 }
 
 impl Run {
@@ -43,6 +81,7 @@ impl Run {
         std::fs::write(&notes, NOTES)?;
         std::fs::write(&page, PAGE)?;
 
+        let baseline = content_processes();
         let started = Instant::now();
         let panel = self.open(cx, &notes, None)?;
         #[cfg_attr(not(feature = "offscreen-shots"), allow(unused_variables))]
@@ -68,6 +107,7 @@ impl Run {
             json!({ "pane_pixels_off_ground": markdown_ink }),
         );
 
+        let memory_one = new_content_footprint_mb(&baseline);
         let started = Instant::now();
         let html = self.open(cx, &page, None)?;
         let html_ms = self
@@ -91,6 +131,8 @@ impl Run {
                 .and_then(|document| document.read(cx).island().cloned())
                 .map(|island| island.read(cx).stats().hibernations)
         };
+        // Hidden past the 20 s a page was kept before, so a revert to it fails.
+        self.pause(cx, Duration::from_secs(21)).await;
         let before = cx.update(|cx| hibernations(cx));
         let started = Instant::now();
         let again = self.open(cx, &notes, None)?;
@@ -110,7 +152,6 @@ impl Run {
 
         // Many documents: only the newest few hidden pages stay built.
         let mut extra = Vec::new();
-        let memory_before = footprint_total();
         for index in 0..5 {
             let path = root.join(format!("e2e-open-timing-{index}.md"));
             std::fs::write(&path, NOTES)?;
@@ -143,12 +184,41 @@ impl Run {
                 .collect()
         });
         let built = states.iter().filter(|state| !state.starts_with("Hibernated")).count();
-        let memory_five = footprint_total();
+        let memory_five = new_content_footprint_mb(&baseline);
         steps.check(
             "of five Markdown tabs opened in a row, the shown one and the three most recently hidden stay built",
             built == 1 + lattice_webview::KEEP_HIDDEN,
-            json!({ "built_pages_of_five": built, "pages": states, "footprint_before": memory_before, "footprint_with_five_more_tabs": memory_five }),
+            json!({ "built_pages_of_five": built, "pages": states, "content_after_one_markdown_tab": memory_one, "content_after_seven_tabs": memory_five }),
         );
+
+        // The page's first catalog is the app's language (`window.__latticeLocale`).
+        cx.update(|cx| {
+            crate::settings::update_appearance(cx, |a| {
+                a.interface_language = lattice_settings::InterfaceLanguage::ZhCn
+            })
+        });
+        let zh_path = root.join("e2e-open-timing-zh.md");
+        std::fs::write(&zh_path, NOTES)?;
+        let started = Instant::now();
+        let zh = self.open(cx, &zh_path, None)?;
+        let zh_ms = self
+            .time_until(cx, started, |cx| {
+                zh.read(cx)
+                    .markdown_document()
+                    .is_some_and(|document| document.read(cx).is_drawn())
+            })
+            .await;
+        cx.update(|cx| {
+            crate::settings::update_appearance(cx, |a| {
+                a.interface_language = lattice_settings::InterfaceLanguage::En
+            })
+        });
+        steps.check(
+            "a Markdown file opened with the Chinese interface draws within 20 s",
+            zh_ms.is_some(),
+            json!({ "zh_markdown_open_to_drawn_ms": zh_ms }),
+        );
+        extra.push((zh_path, zh));
 
         // Done: close the tabs and leave the project as it was.
         let editors: Vec<_> = [again, html]

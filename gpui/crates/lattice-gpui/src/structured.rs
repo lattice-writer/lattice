@@ -61,6 +61,7 @@ mod agent_tools;
 mod board;
 mod deck_context;
 mod editor_type;
+mod hold;
 mod latex_services;
 mod latex_visual;
 mod markdown;
@@ -193,6 +194,8 @@ pub struct StructuredDocument {
     reveals: u64,
     /// The Agent's tool calls the page has not answered (`agent_tools.rs`).
     agent_calls: agent_tools::AgentCalls,
+    /// Hidden, and waiting for the page's `doc:flushed` (`hold.rs`).
+    flush_wait: Option<gpui::Task<()>>,
     deck_context: Option<Value>,
     /// The writer may edit the deck (`editorEditable`).
     editable: bool,
@@ -282,6 +285,7 @@ impl StructuredDocument {
             files,
             reveals: 0,
             agent_calls: Default::default(),
+            flush_wait: None,
             deck_context: None,
             editable: true,
             visual_selection: None,
@@ -338,6 +342,7 @@ impl StructuredDocument {
         if !shown {
             self.post("doc:flush", Value::Null, cx);
             self.flush_board(cx);
+            self.owe_flush(cx);
         }
         self.post("doc:active", json!({ "active": shown }), cx);
         if let Some(island) = &self.island {
@@ -419,12 +424,12 @@ impl StructuredDocument {
         match event {
             IslandEvent::Ready => {
                 self.drawn = false;
-                self.agent_page_gone();
+                self.agent_page_gone(cx);
                 self.open_page(cx);
             }
             IslandEvent::Hibernated => {
                 self.drawn = false;
-                self.agent_page_gone();
+                self.agent_page_gone(cx);
                 // The page took its leases with it, without releasing them.
                 if let Some(deck) = &mut self.deck {
                     deck.release_all(cx);
@@ -457,7 +462,10 @@ impl StructuredDocument {
                     save_view_state(&self.root.join(&self.relative), state.clone(), cx);
                 }
             }
-            "doc:flushed" => cx.emit(StructuredEvent::Flushed),
+            "doc:flushed" => {
+                self.flushed(cx);
+                cx.emit(StructuredEvent::Flushed);
+            }
             "doc:drawn" => {
                 self.drawn = true;
                 if let Some(island) = &self.island {
@@ -468,7 +476,7 @@ impl StructuredDocument {
             "island:notify" => {
                 page_notice::show(payload, self.island.as_ref().map(Entity::downgrade), cx)
             }
-            "agent:tool-result" => self.agent_answered(payload),
+            "agent:tool-result" => self.agent_answered(payload, cx),
             "slides:agent-request" => cx.emit(StructuredEvent::AgentRequest(payload.clone())),
             "slides:context" => self.deck_context_changed(payload, cx),
             _ if self.kind == StructuredKind::LatexVisual
@@ -718,7 +726,8 @@ impl Render for StructuredDocument {
                 this.child(match self.kind {
                     StructuredKind::Sheet => skeleton::table(cx),
                     StructuredKind::Deck => skeleton::slide(cx),
-                    _ => skeleton::markdown_page(cx),
+                    StructuredKind::LatexVisual => skeleton::markdown_page(false, cx),
+                    _ => skeleton::markdown_page(true, cx),
                 })
             })
             // After the island, whose ground would cover it when it has failed.
