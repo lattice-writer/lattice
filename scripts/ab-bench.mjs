@@ -127,12 +127,6 @@ function preflight(opts) {
 
 /* ---------------------------------------------------------------- driving */
 
-const KEYSTROKE = (key, modifiers) => [
-  "osascript",
-  "-e",
-  `tell application "System Events" to keystroke "${key}"${modifiers ? ` using {${modifiers}}` : ""}`,
-];
-
 // One AppleScript, so ⌘S lands right after the edit: both apps autosave 1.2 s after
 // a change and build, and a separate later ⌘S would race that second build.
 const EDIT_AND_SAVE = [
