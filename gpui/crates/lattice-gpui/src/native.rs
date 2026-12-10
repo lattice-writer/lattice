@@ -23,7 +23,7 @@ pub use input_source::{
     current_input_source, restore_keyboard, select_input_method, use_ascii_keyboard,
 };
 mod pasteboard;
-pub use pasteboard::{release_private_pasteboard, use_private_pasteboard};
+pub use pasteboard::{clipboard_html, release_private_pasteboard, use_private_pasteboard};
 
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {

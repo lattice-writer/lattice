@@ -163,6 +163,9 @@ impl Shell {
                 self.active_editor = Some(editor.downgrade());
                 self.paste_image_as_figure(true, window, cx)
             }
+            EditorPanelEvent::PasteEditableFigure(manifest) => {
+                self.paste_editable_figure((**manifest).clone(), editor.downgrade(), window, cx)
+            }
             EditorPanelEvent::InsertFigures(paths, at) => {
                 // Into the editor it was dropped on, front or not.
                 self.active_editor = Some(editor.downgrade());

@@ -19,6 +19,9 @@ pub enum EditorPanelEvent {
     /// ⌘V with an image (and no text) on the clipboard, in a LaTeX or
     /// Markdown file: the window saves it as a figure and inserts it.
     PasteImage,
+    /// ⌘V with an editable figure's manifest on the clipboard, in a LaTeX
+    /// file: the window imports its files into `figures/` and inserts it.
+    PasteEditableFigure(Box<lattice_core::project::FigureManifest>),
     /// Insert the project's files as figures (a row dragged from the tree),
     /// at the start of the line holding the offset, when it is known.
     InsertFigures(Vec<String>, Option<usize>),

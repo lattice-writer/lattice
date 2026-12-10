@@ -80,44 +80,100 @@ impl Shell {
                     return;
                 };
                 let at = editor.update(cx, |editor, cx| editor.offset_under(point, window, cx));
-                let (text, caret) = editor.read(cx).text_and_caret(cx);
-                let at = at.unwrap_or(caret).min(text.len());
-                let at = (0..=at)
-                    .rev()
-                    .find(|at| text.is_char_boundary(*at))
-                    .unwrap_or(0);
-                let changes = figure_changes(
-                    &text,
-                    at,
-                    at,
-                    &figure.directory,
-                    &figure.entry,
-                    &figure.packages,
-                );
-                let (edits, caret) = changes.ordered();
-                editor.update(cx, |editor, cx| {
-                    for (ix, edit) in edits.iter().enumerate() {
-                        let end = if ix + 1 == edits.len() {
-                            caret
-                        } else {
-                            edit.from + edit.insert.len()
-                        };
-                        editor.replace_range(edit.from, edit.to, &edit.insert, end, window, cx);
-                    }
-                });
-                this.active_editor = Some(editor.downgrade());
-                window.focus(&gpui::Focusable::focus_handle(editor.read(cx), cx), cx);
-                if !changes.unplaced.is_empty() {
-                    let lines = changes.unplaced.join(" ");
-                    notices::info(
-                        t!("Figures"),
-                        t!(
-                            "Add to the main document's preamble: {lines}",
-                            lines = lines
-                        ),
-                        cx,
-                    );
+                this.put_figure(&editor, at, &figure, window, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+}
+
+impl Shell {
+    /// Put the imported `figure` into `editor` at `at` (else its caret), with
+    /// what a root document's preamble lacks, and give the editor the focus.
+    pub(super) fn put_figure(
+        &mut self,
+        editor: &gpui::Entity<EditorPanel>,
+        at: Option<usize>,
+        figure: &core_project::ImportedFigure,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (text, caret) = editor.read(cx).text_and_caret(cx);
+        let at = at.unwrap_or(caret).min(text.len());
+        let at = (0..=at)
+            .rev()
+            .find(|at| text.is_char_boundary(*at))
+            .unwrap_or(0);
+        let changes = figure_changes(
+            &text,
+            at,
+            at,
+            &figure.directory,
+            &figure.entry,
+            &figure.packages,
+        );
+        let (edits, caret) = changes.ordered();
+        editor.update(cx, |editor, cx| {
+            for (ix, edit) in edits.iter().enumerate() {
+                let end = if ix + 1 == edits.len() {
+                    caret
+                } else {
+                    edit.from + edit.insert.len()
+                };
+                editor.replace_range(edit.from, edit.to, &edit.insert, end, window, cx);
+            }
+        });
+        self.active_editor = Some(editor.downgrade());
+        window.focus(&gpui::Focusable::focus_handle(editor.read(cx), cx), cx);
+        if !changes.unplaced.is_empty() {
+            let lines = changes.unplaced.join(" ");
+            notices::info(
+                t!("Figures"),
+                t!(
+                    "Add to the main document's preamble: {lines}",
+                    lines = lines
+                ),
+                cx,
+            );
+        }
+    }
+
+    /// A figure pasted with its drawing's source file (`pasteEditableFigure`):
+    /// lattice-core writes its files into `figures/`, then its `\input` goes in
+    /// at the caret of `editor`, with what a root document's preamble lacks.
+    pub(super) fn paste_editable_figure(
+        &mut self,
+        manifest: core_project::FigureManifest,
+        editor: WeakEntity<EditorPanel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(project) = self.project.clone() else {
+            return;
+        };
+        let root = project.read(cx).root().to_path_buf();
+        let made = cx.background_spawn(async move {
+            core_project::import_editable_figure(&root, &manifest, "figures")
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let made = made.await;
+            this.update_in(cx, |this, window, cx| {
+                if let Some(project) = &this.project {
+                    project.update(cx, |project, cx| project.entries_changed(cx));
                 }
+                let figure = match made {
+                    Ok(figure) => figure,
+                    Err(error) => {
+                        notices::error(t!("Figures"), error, cx);
+                        return;
+                    }
+                };
+                // The editor may have closed meanwhile: the files stay.
+                let Some(editor) = editor.upgrade() else {
+                    return;
+                };
+                this.put_figure(&editor, None, &figure, window, cx);
             })
             .ok();
         })

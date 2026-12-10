@@ -84,3 +84,15 @@ pub fn release_private_pasteboard() {
         }
     }
 }
+
+/// The `public.html` on the general pasteboard (the private one in a scenario
+/// run), which GPUI's clipboard does not carry: an editable figure's manifest
+/// travels in it (`insert/editable_figure_paste.rs`).
+pub fn clipboard_html() -> Option<String> {
+    unsafe {
+        let board: Option<Retained<AnyObject>> = msg_send![class!(NSPasteboard), generalPasteboard];
+        let html_type = NSString::from_str("public.html");
+        let html: Option<Retained<NSString>> = msg_send![&*board?, stringForType: &*html_type];
+        html.map(|html| html.to_string())
+    }
+}

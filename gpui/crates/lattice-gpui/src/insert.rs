@@ -5,6 +5,7 @@
 //! (`shell/insert_flow.rs`).
 
 pub mod editable_figure;
+pub mod editable_figure_paste;
 pub mod figure;
 pub mod figure_dialog;
 pub mod table;
