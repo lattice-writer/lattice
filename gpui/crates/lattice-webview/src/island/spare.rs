@@ -25,16 +25,16 @@ use {super::IslandConfig, gpui::App};
 use super::{Island, build::BuiltWebView};
 
 #[cfg(target_os = "macos")]
-pub use pool::{drop_spares, prewarm};
-#[cfg(target_os = "macos")]
 pub(super) use pool::replenish;
+#[cfg(target_os = "macos")]
+pub use pool::{drop_spares, prewarm};
 
 #[cfg(target_os = "macos")]
 mod pool {
     use std::{collections::HashMap, time::Duration};
 
     use anyhow::Context as _;
-    use gpui::{AnyWindowHandle, App, AppContext as _, Hsla, Subscription, Window};
+    use gpui::{AnyWindowHandle, App, Hsla, Subscription, Window};
     use gpui_webview::WebView;
     use lattice_ui::ActiveLattice as _;
 
@@ -105,7 +105,10 @@ mod pool {
         match built {
             Ok(built) => {
                 if let Err(error) = built.webview.set_visible(false) {
-                    log::warn!("{}: could not hide the page built ahead: {error}", config.name);
+                    log::warn!(
+                        "{}: could not hide the page built ahead: {error}",
+                        config.name
+                    );
                 }
                 log::debug!("{}: a page built ahead", config.name);
                 cx.default_global::<Spares>().pages.push(Spare {
@@ -208,7 +211,8 @@ impl Island {
         spare.served.files.replace(self.config.files.clone());
         spare.served.grants.replace(self.served.grants.take());
         spare.served.log.replace(self.served.log.take());
-        if let (Ok(ours), Ok(mut theirs)) = (self.frame_origins.lock(), spare.frame_origins.lock()) {
+        if let (Ok(ours), Ok(mut theirs)) = (self.frame_origins.lock(), spare.frame_origins.lock())
+        {
             theirs.extend(ours.iter().cloned());
         }
         self.served = spare.served;
