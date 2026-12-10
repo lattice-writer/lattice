@@ -31,7 +31,7 @@ const fmt = (s) => (s ? `${s.median.toFixed(s.median < 10 ? 2 : 0)} (${s.min.toF
 
 export function tableOf(result, sizes) {
   const partial = result.complete === true ? [] : [`**Partial run**: it stopped after ${result.samples.length} kept sessions; do not quote these numbers.`, ""];
-  if (result.mode === "light") partial.push("**Light mode**: launch into the fixture project is timed to the first window from the window list with no purge, so it is a warm-cache launch. Memory and CPU are summed over the app's processes; the classic app starts the account's installed agent tools with their sign-ins, so its memory depends on which tools the account has. Cold start to settled, project open, Markdown, PDF and compile times are not yet measured; they need a session with screen recording and keystroke access.", "");
+  if (result.mode === "light") partial.push("**Light mode**: launch into the fixture project is timed to the first window from the window list with no purge, so it is a warm-cache launch. Memory and CPU are summed over the app's processes; the classic app's memory includes its Node agent sidecar and any agent command-line tools that sidecar starts with the account's sign-ins, so it depends on which tools the account has. Cold start to settled, project open, Markdown, PDF and compile times are not yet measured; they need a session with screen recording and keystroke access.", "");
   const label = (which) => (result.apps ? `${result.apps[which].version} (${result.apps[which].build})` : which);
   const rows = [`| Metric | A: ${label("A")} median (range) | B: ${label("B")} median (range) |`, "| --- | --- | --- |"];
   for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id].A)} | ${fmt(result.summary[id].B)} |`);
