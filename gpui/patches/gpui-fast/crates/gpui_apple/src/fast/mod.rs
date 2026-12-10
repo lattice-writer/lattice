@@ -21,6 +21,7 @@ pub(crate) mod font_smoothing;
 pub(crate) mod glyph_outline;
 pub(crate) mod layers;
 pub(crate) mod paths;
+pub(crate) mod present;
 pub(crate) mod rounded_clip;
 #[cfg(feature = "font-kit")]
 pub(crate) mod text_system;

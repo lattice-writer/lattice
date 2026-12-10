@@ -39,6 +39,8 @@ use parking_lot::Mutex;
 
 #[path = "composition_capture.rs"]
 mod capture;
+#[path = "composition_retire.rs"]
+mod retire;
 
 use capture::{PointerCapture, PointerOwner, PointerPhase, PointerRoute, route_pointer_event};
 
@@ -87,6 +89,14 @@ pub(crate) struct MacComposition {
     input_forwarders: FxHashSet<usize>,
     event_result: gpui::DispatchEventResult,
     forwarding_scroll: bool,
+    /// GPUI surfaces the composition dropped, kept on screen until the window
+    /// shows the frame that takes over what they drew (`retire`).
+    retired: retire::Retired<CompositionSurfaceId, MacGpuiSurface, renderer::PresentedFrame>,
+    /// The host time the frame being drawn is shown at, while the window's
+    /// display link draws it: the surfaces' frames are shown with it.
+    presents_at: Option<f64>,
+    /// Whether frames are presented with a Core Animation transaction now.
+    presents_with_transaction: bool,
 }
 
 impl MacComposition {
@@ -108,6 +118,9 @@ impl MacComposition {
                 default_prevented: false,
             },
             forwarding_scroll: false,
+            retired: Default::default(),
+            presents_at: None,
+            presents_with_transaction: false,
         }
     }
 }
@@ -662,6 +675,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
                 .any(|sprite| gpui::is_backdrop_texture(sprite.tile.texture_id))
     });
     state.renderer.keep_frame_for_backdrops(backdrops_over_base);
+    let presents_at = state.fast_composition.presents_at;
     for (layer_index, layer) in scene.layers().iter().enumerate() {
         let surface_scene = surface_scene(layer_index);
         if layer.surface == base_surface {
@@ -676,6 +690,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
             surface
                 .renderer
                 .set_backdrop_frame(state.renderer.kept_frame(), covered);
+            surface.renderer.present_at(presents_at);
             surface.renderer.draw(surface_scene);
             surface.renderer.set_backdrop_frame(None, Vec::new());
         } else {
@@ -686,7 +701,60 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
         }
     }
     state.renderer.keep_frame_for_backdrops(false);
+    clear_retired(state);
     refresh_cursor_holes(state);
+}
+
+/// `PlatformWindow::draw`: the whole scene on the window's view, which takes
+/// over what the retired surfaces drew.
+pub(crate) fn draw(window_state: &Rc<Mutex<MacWindowState>>, scene: &Scene) {
+    let mut lock = window_state.lock();
+    let state = &mut *lock;
+    state.renderer.draw(scene);
+    clear_retired(state);
+}
+
+/// Draws the retired surfaces still showing what they drew transparent, in
+/// the frame the window just drew, which draws that content itself.
+fn clear_retired(state: &mut MacWindowState) {
+    let composition = &mut state.fast_composition;
+    if !composition.retired.awaits_frame() {
+        return;
+    }
+    let presents_at = composition.presents_at;
+    composition.retired.clear(retire::now(), |surface| {
+        surface.renderer.present_at(presents_at);
+        surface.renderer.draw_cleared()
+    });
+}
+
+/// Before the window's display link draws a frame shown at host time
+/// `presents_at`: the surfaces' frames are shown with it. Returns whether the
+/// frame must be presented even if nothing changed, for a retired surface to
+/// be drawn transparent.
+pub(crate) fn begin_link_frame(state: &mut MacWindowState, presents_at: f64) -> bool {
+    state.fast_composition.presents_at = Some(presents_at);
+    awaits_frame(state)
+}
+
+/// Whether a retired surface waits for a frame of the window to draw it
+/// transparent.
+pub(crate) fn awaits_frame(state: &MacWindowState) -> bool {
+    state.fast_composition.retired.awaits_frame()
+}
+
+/// After a frame callback: removes the views of the retired surfaces whose
+/// transparent frame is shown. Returns whether any is still retired, for the
+/// caller to keep frames coming until it can be removed.
+pub(crate) fn end_frame(state: &mut MacWindowState) -> bool {
+    let composition = &mut state.fast_composition;
+    composition.presents_at = None;
+    for surface in composition.retired.release(retire::now()) {
+        unsafe {
+            let _: () = msg_send![surface.view.as_ptr(), removeFromSuperview];
+        }
+    }
+    !composition.retired.is_empty()
 }
 
 /// The bounds of the shown native views stacked under the GPUI surface
@@ -807,9 +875,8 @@ pub(crate) fn set_composition_order(
         .collect::<Vec<_>>();
     for id in removed_surfaces {
         if let Some(surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
-            unsafe {
-                let _: () = msg_send![surface.view.as_ptr(), removeFromSuperview];
-            }
+            surface.input_regions.borrow_mut().clear();
+            lock.fast_composition.retired.retire(id, surface);
         }
     }
 
@@ -825,7 +892,10 @@ pub(crate) fn set_composition_order(
         {
             continue;
         }
-        let created_surface = unsafe { create_gpui_surface(window_state, &mut lock)? };
+        let created_surface = match lock.fast_composition.retired.revive(surface.id) {
+            Some(retired) => retired,
+            None => unsafe { create_gpui_surface(window_state, &mut lock)? },
+        };
         lock.fast_composition
             .gpui_surfaces
             .insert(surface.id, created_surface);
@@ -1191,6 +1261,7 @@ unsafe fn create_gpui_surface(
     let scale_factor = state.scale_factor();
     renderer.update_drawable_size(state.content_size().to_device_pixels(scale_factor));
     set_contents_scale(&renderer, scale_factor);
+    renderer.set_presents_with_transaction(state.fast_composition.presents_with_transaction);
     unsafe {
         let _: () = msg_send![
             view,
@@ -1217,7 +1288,13 @@ unsafe fn create_gpui_surface(
 /// for the window to draw.
 pub(crate) fn set_presents_with_transaction(state: &mut MacWindowState, enabled: bool) {
     state.renderer.set_presents_with_transaction(enabled);
-    for surface in state.fast_composition.gpui_surfaces.values_mut() {
+    let composition = &mut state.fast_composition;
+    composition.presents_with_transaction = enabled;
+    for surface in composition
+        .gpui_surfaces
+        .values_mut()
+        .chain(composition.retired.surfaces_mut())
+    {
         surface.renderer.set_presents_with_transaction(enabled);
     }
 }
@@ -1229,7 +1306,12 @@ pub(crate) fn scale_factor_changed(
     scale_factor: f32,
     drawable_size: Size<DevicePixels>,
 ) {
-    for surface in state.fast_composition.gpui_surfaces.values_mut() {
+    let composition = &mut state.fast_composition;
+    for surface in composition
+        .gpui_surfaces
+        .values_mut()
+        .chain(composition.retired.surfaces_mut())
+    {
         set_contents_scale(&surface.renderer, scale_factor);
         surface.renderer.update_drawable_size(drawable_size);
     }
@@ -1237,7 +1319,12 @@ pub(crate) fn scale_factor_changed(
 
 /// Follows the window's new drawable size on every GPUI surface.
 pub(crate) fn drawable_size_changed(state: &mut MacWindowState, drawable_size: Size<DevicePixels>) {
-    for surface in state.fast_composition.gpui_surfaces.values_mut() {
+    let composition = &mut state.fast_composition;
+    for surface in composition
+        .gpui_surfaces
+        .values_mut()
+        .chain(composition.retired.surfaces_mut())
+    {
         surface.renderer.update_drawable_size(drawable_size);
     }
 }
