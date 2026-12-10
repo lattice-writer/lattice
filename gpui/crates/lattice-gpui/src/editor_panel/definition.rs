@@ -4,8 +4,9 @@
 //! (`lattice_editor::latex::definition`) opens where it is defined, a
 //! label's `\label` with the open file's unsaved labels among the project's,
 //! a citation key's bibliography entry, an `\input`'s file or a figure.
-//! In Typst, the path an `#include`, `#import` or `#image` writes opens, and
-//! a name in code opens at the `#let` that defines it
+//! In Typst, the path an `#include`, `#import` or `image` writes opens, and
+//! a name in code opens at the binding it reads: its `let`, parameter or
+//! loop variable, or the `let` of the file it is imported from
 //! (`lattice_editor::typst`). Anywhere else in LaTeX, TexLab is asked, when
 //! it is installed, and its answer opens.
 
@@ -16,6 +17,7 @@ use lattice_core::texlab::DocumentAt;
 use lattice_editor::{
     TexlabService,
     latex::definition::{DefinitionTarget, definition_target_at, graphics_roots},
+    typst,
 };
 
 use super::{EditorPanel, EditorPanelEvent};
@@ -65,39 +67,21 @@ impl EditorPanel {
         let relative = self.relative().to_string();
         let text = self.editor().read(cx).buffer().read(cx).snapshot(cx).text();
         // A Typst file has no labels or citations to look up, but the path an
-        // `#include`, `#import` or `#image` writes names a file, as LaTeX's
-        // `\input` does, and a name the project defines with `#let` opens
-        // where it is written.
+        // `#include`, `#import` or `image` writes names a file, as LaTeX's
+        // `\input` does, and a name in code opens at the binding it reads.
         if lattice_core::project::is_typst_path(&relative) {
             let mut paths = Vec::new();
             project_paths(self.project.read(cx).files(), &mut paths);
-            if let Some(path) = lattice_editor::typst::target_at(&text, offset, &relative, &paths) {
-                cx.emit(EditorPanelEvent::OpenFile { path });
-                return Definition::Found;
-            }
-            let Some(name) = lattice_editor::typst::identifier_at(&text, offset) else {
-                return Definition::None;
-            };
             let folder = self.project_root(cx);
-            let mut sources = vec![(relative.clone(), text.clone())];
-            for path in paths
-                .iter()
-                .filter(|path| **path != relative && path.ends_with(".typ"))
-            {
-                if let Ok(source) = lattice_core::project::read_file(&folder, path) {
-                    sources.push((path.clone(), source));
+            let read = |path: &str| lattice_core::project::read_file(&folder, path).ok();
+            let event = match typst::definition_at(&text, offset, &relative, &paths, read) {
+                Some(typst::Opens::File(path)) => EditorPanelEvent::OpenFile { path },
+                Some(typst::Opens::Line { path, line }) => {
+                    EditorPanelEvent::OpenLocation { path, line }
                 }
-            }
-            let found = lattice_editor::typst::let_definition(
-                &name,
-                sources
-                    .iter()
-                    .map(|(path, text)| (path.as_str(), text.as_str())),
-            );
-            let Some((path, line)) = found else {
-                return Definition::None;
+                None => return Definition::None,
             };
-            cx.emit(EditorPanelEvent::OpenLocation { path, line });
+            cx.emit(event);
             return Definition::Found;
         }
         if !lattice_editor::latex::is_tex_source(Path::new(&relative)) {

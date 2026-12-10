@@ -1,13 +1,22 @@
 //! Whether a place in a Typst source is markup, code or maths, as Typst
-//! reads it: markup at a file's top level and in a content block `[…]`;
-//! code after a `#` in markup, and inside the parentheses and braces code
-//! opens; maths between `$`s. A word of prose is no name, so a ⌘-click on
-//! one adds a cursor and a ⌘-hold leaves it plain (`super::identifier_span`).
+//! reads it, and which binding each name there reads: markup at a file's
+//! top level and in a content block `[…]`; code after a `#` in markup, and
+//! inside the parentheses and braces code opens; maths between `$`s. A word
+//! of prose is no name, so a ⌘-click on one adds a cursor and a ⌘-hold
+//! leaves it plain (`super::names`).
 //!
-//! This is a scan, not a parse: it follows only what moves between those
-//! modes (brackets, strings, comments, raw text and escapes), which is
-//! enough to say what a name is. Every byte it acts on is ASCII, so a
-//! multi-byte character is only ever stepped over.
+//! This is a scan, not a parse: it follows what moves between those modes
+//! (brackets, strings, comments, raw text and escapes) and what binds a name
+//! (`let`, a function's or closure's parameters, a `for` loop's pattern and
+//! an `import`'s list), which is enough to say what a name is and which
+//! binding it reads. A binding lasts to the end of the block that holds it
+//! (a content block, a code block or the file), a later one of the same name
+//! hiding it; parameters last to the end of their statement. Only `let`,
+//! `set`, `show`, `import`, `include` and `return` run to the end of their
+//! line in markup; `#if`, `#for` and `#while` end with their body, and
+//! `#context` with the expression after it.
+
+use std::ops::Range;
 
 /// What Typst reads the byte at an offset as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,171 +28,840 @@ pub(crate) enum Mode {
     Text,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Frame {
+/// A name a source binds, by the bytes that spell it there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Binding {
+    pub name: Range<usize>,
+    pub kind: Bound,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Bound {
+    /// Defined where it is spelled: by `let`, or as a parameter or a loop's
+    /// variable.
+    Here,
+    /// Imported from the file the string content `path` names, where it is
+    /// called `original` (an `as` renames it).
+    Import {
+        path: Range<usize>,
+        original: Range<usize>,
+    },
+    /// Every name the file `path` names defines (`: *`); `name` is the `*`.
+    Everything { path: Range<usize> },
+}
+
+/// Typst's keywords, which name nothing.
+const KEYWORDS: &[&str] = &[
+    "none", "auto", "true", "false", "not", "and", "or", "let", "set", "show", "context", "if",
+    "else", "for", "in", "while", "break", "continue", "return", "import", "include", "as",
+];
+
+/// The keywords that start a statement: in markup it runs to its line's end.
+const STATEMENTS: &[&str] = &["let", "set", "show", "import", "include", "return"];
+
+pub(crate) fn is_keyword(word: &str) -> bool {
+    KEYWORDS.contains(&word)
+}
+
+#[derive(Clone)]
+struct Frame {
+    kind: Kind,
+    /// What is bound in it so far, seen to its end.
+    names: Vec<Binding>,
+}
+
+#[derive(Clone)]
+enum Kind {
     /// The file's top level, or a content block (`block`, which `]` ends).
     Markup {
         block: bool,
     },
-    /// Inside `(…)` or `{…}` in code, which `closer` ends.
-    Group {
-        closer: u8,
+    /// A code block `{…}`.
+    Code,
+    /// `(…)` in code.
+    Group(Group),
+    /// A statement, to its line's end, a `;` or a closer it did not open;
+    /// what a `let` binds is `pending` until then.
+    Statement {
+        pending: Vec<Binding>,
     },
-    /// The expression a `#` embeds in markup or maths, at its own top level.
-    /// A statement (`#let`, `#show`, …) runs to the end of its line; any
-    /// other expression runs as far as `.name`, `(…)` and `[…]` go on with it.
+    /// What a `#` embeds that is no statement: a name with the `.field`s,
+    /// `(…)` and `[…]` that go on with it; `first` until its first token.
     Embedded {
-        statement: bool,
+        first: bool,
+    },
+    /// An `#if`, `#for` or `#while` in markup up to its body, and after it
+    /// (`body`) an `else` or the end.
+    Header {
+        body: bool,
     },
     Math,
 }
 
-/// The keywords after a `#` that start a statement running to its line's end.
-const STATEMENTS: &[&str] = &[
-    "let", "set", "show", "import", "include", "if", "for", "while", "context", "return",
-];
+/// The kind of the innermost frame, without what it holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Top {
+    Markup(bool),
+    Code,
+    Group,
+    Statement,
+    Embedded(bool),
+    Header(bool),
+    Math,
+}
 
-/// What the byte at `offset` in `text` is read as.
-pub(crate) fn mode_at(text: &str, offset: usize) -> Mode {
-    let bytes = text.as_bytes();
-    let end = offset.min(bytes.len());
-    let mut stack = vec![Frame::Markup { block: false }];
-    let mut at = 0;
-    while at < end {
-        let frame = *stack.last().expect("the top level is never popped");
-        // What no mode reads into: a comment, a string or raw text. A `//`
-        // after a `:` in markup is a link's (`https://…`), not a comment.
-        let skipped = match bytes[at] {
-            b'/' if bytes.get(at + 1) == Some(&b'/')
-                && !(matches!(frame, Frame::Markup { .. }) && at > 0 && bytes[at - 1] == b':') =>
-            {
-                Some(find(bytes, at, b"\n").unwrap_or(bytes.len()))
-            }
-            b'/' if bytes.get(at + 1) == Some(&b'*') => {
-                Some(find(bytes, at + 2, b"*/").map_or(bytes.len(), |close| close + 2))
-            }
-            b'"' if !matches!(frame, Frame::Markup { .. }) => Some(string_end(bytes, at)),
-            b'`' if frame != Frame::Math => Some(raw_end(bytes, at)),
-            _ => None,
+#[derive(Clone, Default)]
+struct Group {
+    role: Role,
+    /// The names that make an item alone, or its key before a `:`: the
+    /// names a parameter list or a pattern binds, if the group is one.
+    items: Vec<Binding>,
+    /// After `(`, `,` or `..`: a name here starts an item.
+    item_start: bool,
+    /// The name an item started with, while nothing else followed it.
+    candidate: Option<Range<usize>>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Role {
+    #[default]
+    Expression,
+    Parameters,
+    Destructuring,
+    LoopPattern,
+}
+
+/// A walk through a source from its start.
+pub(crate) struct Scan<'a> {
+    text: &'a str,
+    state: State,
+}
+
+/// Where a scan stands, without the text it reads: kept, it resumes there
+/// (`Scan::resume`).
+#[derive(Clone)]
+pub(crate) struct State {
+    at: usize,
+    frames: Vec<Frame>,
+    /// Every name a `let`, a `for` or an `import` bound, in order.
+    sites: Vec<Binding>,
+    /// The role of the group a `(` at this offset opens.
+    next_group: Option<(usize, Role)>,
+    /// A `for` loop's variables, for the next block opened at this depth.
+    loop_body: Option<(usize, Vec<Binding>)>,
+    /// Where the string an `#include`, `#import` or `image(` names a file
+    /// with starts.
+    path_string: Option<usize>,
+    /// The last `(…)` closed, by its end, and the last name read: a `=>`
+    /// right after either makes them a closure's parameters.
+    closed: Option<(usize, Vec<Binding>)>,
+    last_name: Option<Range<usize>>,
+    /// The string, comment or raw text the scan stopped in.
+    inside: Option<Range<usize>>,
+}
+
+impl std::ops::Deref for Scan<'_> {
+    type Target = State;
+
+    fn deref(&self) -> &State {
+        &self.state
+    }
+}
+
+impl std::ops::DerefMut for Scan<'_> {
+    fn deref_mut(&mut self) -> &mut State {
+        &mut self.state
+    }
+}
+
+impl<'a> Scan<'a> {
+    pub(crate) fn new(text: &'a str) -> Self {
+        let state = State {
+            at: 0,
+            frames: vec![Frame::new(Kind::Markup { block: false })],
+            sites: Vec::new(),
+            next_group: None,
+            loop_body: None,
+            path_string: None,
+            closed: None,
+            last_name: None,
+            inside: None,
         };
-        if let Some(skipped) = skipped {
-            if end < skipped {
-                return Mode::Text;
+        Self { text, state }
+    }
+
+    /// A scan of `text` that goes on from where `state` was taken.
+    pub(crate) fn resume(text: &'a str, state: State) -> Self {
+        Self { text, state }
+    }
+
+    pub(crate) fn state(&self) -> &State {
+        &self.state
+    }
+
+    /// Read on up to `until`, or into the string, comment or raw text that
+    /// holds it.
+    pub(crate) fn run(&mut self, until: usize) {
+        self.inside = None;
+        let until = until.min(self.text.len());
+        while self.at < until {
+            if let Some((end, comment)) = self.skipped() {
+                if until < end {
+                    self.inside = Some(self.at..end);
+                    return;
+                }
+                self.at = end;
+                if !comment {
+                    self.token();
+                }
+                continue;
             }
-            at = skipped;
-            continue;
+            self.step();
         }
-        let byte = bytes[at];
-        match frame {
-            Frame::Markup { block } => match byte {
-                b'\\' => at += 2,
+    }
+
+    /// Read to the end and close what is still open, as the file's end does.
+    pub(crate) fn finish(&mut self) {
+        self.run(self.text.len());
+        self.inside = None;
+        while self.frames.len() > 1 {
+            self.pop();
+        }
+    }
+
+    pub(crate) fn mode(&self) -> Mode {
+        match (self.inside.is_some(), self.top()) {
+            (true, _) => Mode::Text,
+            (_, Top::Markup(_)) => Mode::Markup,
+            (_, Top::Math) => Mode::Math,
+            _ => Mode::Code,
+        }
+    }
+
+    /// The string, comment or raw text the scan stopped in, and whether it
+    /// is the string a command names a file with.
+    pub(crate) fn inside(&self) -> Option<(Range<usize>, bool)> {
+        let inside = self.inside.clone()?;
+        let path = self.path_string == Some(inside.start);
+        Some((inside, path))
+    }
+
+    /// The binding a `let`, `for` or `import` spells at `name`.
+    pub(crate) fn binding_at(&self, name: &Range<usize>) -> Option<&Binding> {
+        self.sites.iter().rev().find(|site| site.name == *name)
+    }
+
+    /// Whether the scan stands where a parameter list or a pattern names
+    /// what it binds.
+    pub(crate) fn at_pattern_item(&self) -> bool {
+        matches!(
+            &self.frames.last().expect("the file").kind,
+            Kind::Group(group) if group.role != Role::Expression && group.item_start
+        )
+    }
+
+    /// Whether the scan stands in `(…)`, where `name:` is a key.
+    pub(crate) fn in_group(&self) -> bool {
+        self.top() == Top::Group
+    }
+
+    /// The binding `name` reads here, if any, and the `*` imports that come
+    /// before it, nearest first.
+    pub(crate) fn lookup(&self, name: &str) -> (Option<&Binding>, Vec<&Binding>) {
+        let mut everything = Vec::new();
+        for binding in self
+            .frames
+            .iter()
+            .rev()
+            .flat_map(|frame| frame.names.iter().rev())
+        {
+            match binding.kind {
+                Bound::Everything { .. } => everything.push(binding),
+                _ if self.text[binding.name.clone()] == *name => {
+                    return (Some(binding), everything);
+                }
+                _ => {}
+            }
+        }
+        (None, everything)
+    }
+
+    fn top(&self) -> Top {
+        match &self.frames.last().expect("the file").kind {
+            Kind::Markup { block } => Top::Markup(*block),
+            Kind::Code => Top::Code,
+            Kind::Group(_) => Top::Group,
+            Kind::Statement { .. } => Top::Statement,
+            Kind::Embedded { first } => Top::Embedded(*first),
+            Kind::Header { body } => Top::Header(*body),
+            Kind::Math => Top::Math,
+        }
+    }
+
+    fn top_kind(&mut self) -> &mut Kind {
+        &mut self.frames.last_mut().expect("the file").kind
+    }
+
+    /// What no mode reads into at the scan's place: a comment, a string or
+    /// raw text, as where it ends and whether it is a comment.
+    fn skipped(&self) -> Option<(usize, bool)> {
+        let bytes = self.text.as_bytes();
+        let at = self.at;
+        let top = self.top();
+        // A `//` after a `:` in markup is a link's (`https://…`).
+        let link = matches!(top, Top::Markup(_)) && at > 0 && bytes[at - 1] == b':';
+        // An expression a `#` embeds ends before a quote or a backtick,
+        // which markup reads as text and raw text.
+        let ended = matches!(top, Top::Embedded(false) | Top::Header(true));
+        match bytes[at] {
+            b'/' if bytes.get(at + 1) == Some(&b'/') && !link => {
+                Some((find(bytes, at, b"\n").unwrap_or(bytes.len()), true))
+            }
+            b'/' if bytes.get(at + 1) == Some(&b'*') => Some((block_comment_end(bytes, at), true)),
+            b'"' if !matches!(top, Top::Markup(_)) && !ended => {
+                Some((string_end(bytes, at), false))
+            }
+            b'`' if top != Top::Math && !ended => Some((raw_end(bytes, at), false)),
+            _ => None,
+        }
+    }
+
+    fn step(&mut self) {
+        let text = self.text;
+        let bytes = text.as_bytes();
+        let byte = bytes[self.at];
+        match self.top() {
+            Top::Markup(block) => match byte {
+                b'\\' => self.at += 2,
                 b'$' => {
-                    stack.push(Frame::Math);
-                    at += 1;
+                    self.push(Kind::Math);
+                    self.at += 1;
                 }
                 b']' if block => {
-                    stack.pop();
-                    at += 1;
+                    self.pop();
+                    self.at += 1;
                 }
                 b'#' => {
-                    stack.extend(embedded(bytes, at + 1));
-                    at += 1;
+                    self.at += 1;
+                    self.embed();
                 }
-                _ => at += 1,
+                _ => self.at += 1,
             },
-            Frame::Math => match byte {
-                b'\\' => at += 2,
+            Top::Math => match byte {
+                b'\\' => self.at += 2,
                 b'$' => {
-                    stack.pop();
-                    at += 1;
+                    self.pop();
+                    self.at += 1;
                 }
                 b'#' => {
-                    stack.extend(embedded(bytes, at + 1));
-                    at += 1;
+                    self.at += 1;
+                    self.embed();
                 }
-                _ => at += 1,
+                _ => self.at += 1,
             },
-            Frame::Group { closer } => {
-                if byte == closer {
-                    stack.pop();
+            Top::Embedded(first) => {
+                let after_dot = bytes[self.at - 1] == b'.';
+                if (first || after_dot) && name_end(text, self.at).is_some() {
+                    self.code(byte);
+                } else if !first && byte == b'.' && name_end(text, self.at + 1).is_some() {
+                    self.at += 1;
+                } else if matches!(byte, b'(' | b'[') || (first && byte == b'{') {
+                    self.open(byte);
                 } else {
-                    stack.extend(opened(byte));
+                    self.pop();
                 }
-                at += 1;
             }
-            Frame::Embedded { statement: true } => match byte {
+            Top::Header(true) => {
+                let at = skip_spaces(bytes, self.at);
+                if name_end(text, at) == Some(at + 4) && &text[at..at + 4] == "else" {
+                    *self.top_kind() = Kind::Header { body: false };
+                    self.at = at + 4;
+                } else {
+                    self.pop();
+                }
+            }
+            Top::Header(false) => match byte {
+                b'\n' => self.pop(),
+                b'[' | b'{' => {
+                    *self.top_kind() = Kind::Header { body: true };
+                    self.open(byte);
+                }
+                _ => self.code(byte),
+            },
+            Top::Statement => match byte {
                 b'\n' | b';' => {
-                    stack.pop();
-                    at += 1;
+                    self.pop();
+                    self.at += 1;
                 }
                 // A closer it did not open ends the statement and closes
                 // what holds it (`[#let x = 1]`).
-                b')' | b'}' | b']' => {
-                    stack.pop();
-                }
-                _ => {
-                    stack.extend(opened(byte));
-                    at += 1;
-                }
+                b')' | b'}' | b']' => self.pop(),
+                _ => self.code(byte),
             },
-            Frame::Embedded { statement: false } => match byte {
-                byte if is_name(byte) => at += 1,
-                b'.' if bytes.get(at + 1).copied().is_some_and(is_name_start) => at += 1,
-                b'(' | b'{' | b'[' => {
-                    stack.extend(opened(byte));
-                    at += 1;
+            Top::Code => match byte {
+                b'}' => {
+                    self.pop();
+                    self.at += 1;
                 }
-                // Anything else ends the expression: it is read again in
-                // what holds it.
-                _ => {
-                    stack.pop();
+                _ => self.code(byte),
+            },
+            Top::Group => match byte {
+                b')' => self.close_group(),
+                b',' => {
+                    self.confirm();
+                    if let Kind::Group(group) = self.top_kind() {
+                        group.item_start = true;
+                    }
+                    self.at += 1;
                 }
+                b':' => {
+                    self.confirm();
+                    self.token();
+                    self.at += 1;
+                }
+                b'.' if bytes.get(self.at + 1) == Some(&b'.') => self.at += 2,
+                _ => self.code(byte),
             },
         }
     }
-    match stack.last() {
-        Some(Frame::Group { .. } | Frame::Embedded { .. }) => Mode::Code,
-        Some(Frame::Math) => Mode::Math,
-        _ => Mode::Markup,
-    }
-}
 
-/// What a `#` at `after - 1` embeds: an expression when a name or a
-/// bracket follows it, else nothing (a `#` in prose).
-fn embedded(bytes: &[u8], after: usize) -> Option<Frame> {
-    match bytes.get(after).copied()? {
-        b'(' | b'{' | b'[' => Some(Frame::Embedded { statement: false }),
-        first if is_name_start(first) => {
-            let word = bytes[after..]
-                .iter()
-                .take_while(|byte| is_name(**byte))
-                .count();
-            let word = std::str::from_utf8(&bytes[after..after + word]).unwrap_or_default();
-            Some(Frame::Embedded {
-                statement: STATEMENTS.contains(&word),
-            })
+    /// One token of code.
+    fn code(&mut self, byte: u8) {
+        let text = self.text;
+        if let Some(end) = name_end(text, self.at) {
+            let word = self.at..end;
+            self.at = end;
+            self.word(word);
+            return;
         }
-        _ => None,
+        let bytes = text.as_bytes();
+        match byte {
+            b'(' | b'[' | b'{' => self.open(byte),
+            b'$' => {
+                self.token();
+                self.push(Kind::Math);
+                self.at += 1;
+            }
+            b'=' if bytes.get(self.at + 1) == Some(&b'>') => self.arrow(),
+            b' ' | b'\t' | b'\r' | b'\n' => self.at += 1,
+            // A number and its unit (`1.5em`, `50%`) hold no name.
+            b'0'..=b'9' => {
+                self.token();
+                self.at += bytes[self.at..]
+                    .iter()
+                    .take_while(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'%'))
+                    .count();
+            }
+            _ => {
+                self.token();
+                self.at += 1;
+            }
+        }
+    }
+
+    /// A name read in code: what it binds, or the file it names.
+    fn word(&mut self, word: Range<usize>) {
+        let text = self.text;
+        let bytes = text.as_bytes();
+        let field = is_field(bytes, word.start);
+        let name = &text[word.clone()];
+        if let Kind::Group(group) = self.top_kind() {
+            group.candidate =
+                (group.item_start && !field && !is_keyword(name)).then(|| word.clone());
+            group.item_start = false;
+        }
+        self.last_name = Some(word.clone());
+        if field {
+            return;
+        }
+        let statement = STATEMENTS.contains(&name);
+        match self.top() {
+            Top::Embedded(true) => match name {
+                _ if statement => {
+                    *self.top_kind() = Kind::Statement {
+                        pending: Vec::new(),
+                    }
+                }
+                "if" | "for" | "while" => *self.top_kind() = Kind::Header { body: false },
+                // What `context` takes is read as the expression itself.
+                "context" => self.at = skip_spaces(bytes, word.end),
+                _ => *self.top_kind() = Kind::Embedded { first: false },
+            },
+            Top::Code if statement => self.push(Kind::Statement {
+                pending: Vec::new(),
+            }),
+            _ => {}
+        }
+        match name {
+            "let" => self.let_binding(word.end),
+            "for" => self.loop_binding(word.end),
+            "import" => self.import(word.end),
+            "include" => {
+                self.path_after(word.end, false);
+            }
+            "image" if bytes.get(word.end) == Some(&b'(') => {
+                self.path_after(word.end + 1, true);
+            }
+            _ => {}
+        }
+    }
+
+    /// What a `let` at `after` binds: a function's name at once (its body
+    /// may call it) and its parameters to the statement's end, or a value's
+    /// name or pattern once the statement ends.
+    fn let_binding(&mut self, after: usize) {
+        let text = self.text;
+        let bytes = text.as_bytes();
+        let at = skip_spaces(bytes, after);
+        if let Some(end) = name_end(text, at) {
+            let binding = Binding {
+                name: at..end,
+                kind: Bound::Here,
+            };
+            if bytes.get(end) == Some(&b'(') {
+                self.sites.push(binding.clone());
+                self.scope().names.push(binding);
+                self.next_group = Some((end, Role::Parameters));
+            } else {
+                self.bind_at_end(binding);
+            }
+        } else if bytes.get(at) == Some(&b'(') {
+            self.next_group = Some((at, Role::Destructuring));
+        }
+    }
+
+    /// A `for` at `after`: its pattern's names, for its body.
+    fn loop_binding(&mut self, after: usize) {
+        let text = self.text;
+        let at = skip_spaces(text.as_bytes(), after);
+        let mut names = Vec::new();
+        if let Some(end) = name_end(text, at) {
+            let binding = Binding {
+                name: at..end,
+                kind: Bound::Here,
+            };
+            self.sites.push(binding.clone());
+            names.push(binding);
+        } else if text.as_bytes().get(at) == Some(&b'(') {
+            self.next_group = Some((at, Role::LoopPattern));
+        }
+        self.loop_body = Some((self.frames.len() - 1, names));
+    }
+
+    /// An `import` at `after`: the names its list binds, each from the file
+    /// its path names.
+    fn import(&mut self, after: usize) {
+        let text = self.text;
+        let bytes = text.as_bytes();
+        let Some(string) = self.path_after(after, false) else {
+            return;
+        };
+        let path = content(bytes, &string);
+        let mut at = skip_spaces(bytes, string.end);
+        if bytes.get(at) == Some(&b')') {
+            at = skip_spaces(bytes, at + 1);
+        }
+        if bytes.get(at) != Some(&b':') {
+            return;
+        }
+        at += 1;
+        let mut parens = false;
+        loop {
+            at = if parens {
+                skip_blank(bytes, at)
+            } else {
+                skip_spaces(bytes, at)
+            };
+            match bytes.get(at) {
+                Some(b'(') if !parens => {
+                    parens = true;
+                    at += 1;
+                    continue;
+                }
+                Some(b'*') => {
+                    let binding = Binding {
+                        name: at..at + 1,
+                        kind: Bound::Everything { path },
+                    };
+                    self.scope().names.push(binding);
+                    return;
+                }
+                _ => {}
+            }
+            let Some(end) = name_end(text, at) else {
+                return;
+            };
+            let original = at..end;
+            let mut name = original.clone();
+            at = skip_spaces(bytes, end);
+            if name_end(text, at) == Some(at + 2) && &text[at..at + 2] == "as" {
+                at = skip_spaces(bytes, at + 2);
+                let Some(end) = name_end(text, at) else {
+                    return;
+                };
+                name = at..end;
+                at = skip_spaces(bytes, end);
+            }
+            let binding = Binding {
+                name,
+                kind: Bound::Import {
+                    path: path.clone(),
+                    original,
+                },
+            };
+            self.sites.push(binding.clone());
+            self.scope().names.push(binding);
+            if bytes.get(at) != Some(&b',') {
+                return;
+            }
+            at += 1;
+        }
+    }
+
+    /// Note the string at `after` (past `(` when `in_call`, else past
+    /// spaces and an optional `(`) as one naming a file; the string's bytes.
+    fn path_after(&mut self, after: usize, in_call: bool) -> Option<Range<usize>> {
+        let text = self.text;
+        let bytes = text.as_bytes();
+        let at = match in_call {
+            true => skip_blank(bytes, after),
+            false => {
+                let at = skip_spaces(bytes, after);
+                match bytes.get(at) {
+                    Some(b'(') => skip_blank(bytes, at + 1),
+                    _ => at,
+                }
+            }
+        };
+        (bytes.get(at) == Some(&b'"')).then(|| {
+            self.path_string = Some(at);
+            at..string_end(bytes, at)
+        })
+    }
+
+    /// The `#` just read embeds code when a name or a bracket follows it;
+    /// else it is a `#` in prose.
+    fn embed(&mut self) {
+        let embeds = matches!(
+            self.text.as_bytes().get(self.at),
+            Some(b'(' | b'{' | b'[' | b'"')
+        ) || name_end(self.text, self.at).is_some();
+        if embeds {
+            self.push(Kind::Embedded { first: true });
+        }
+    }
+
+    fn open(&mut self, byte: u8) {
+        self.token();
+        let depth = self.frames.len() - 1;
+        let kind = match byte {
+            b'(' => {
+                let role = match self.next_group.take() {
+                    Some((at, role)) if at == self.at => role,
+                    _ => Role::Expression,
+                };
+                Kind::Group(Group {
+                    role,
+                    item_start: true,
+                    ..Group::default()
+                })
+            }
+            b'[' => Kind::Markup { block: true },
+            _ => Kind::Code,
+        };
+        let names = match self.loop_body.take() {
+            Some((at, names)) if at == depth && byte != b'(' => names,
+            waiting => {
+                self.loop_body = waiting;
+                Vec::new()
+            }
+        };
+        self.frames.push(Frame { kind, names });
+        self.at += 1;
+    }
+
+    fn close_group(&mut self) {
+        self.confirm();
+        let frame = self.frames.pop().expect("a group is open");
+        let Kind::Group(group) = frame.kind else {
+            unreachable!("close_group closes a group")
+        };
+        match group.role {
+            Role::Parameters => self
+                .frames
+                .last_mut()
+                .expect("the file")
+                .names
+                .extend(group.items),
+            Role::Destructuring => {
+                for binding in group.items {
+                    self.bind_at_end(binding);
+                }
+            }
+            Role::LoopPattern => {
+                if let Some((_, names)) = &mut self.loop_body {
+                    names.extend(group.items);
+                }
+            }
+            Role::Expression => self.closed = Some((self.at + 1, group.items)),
+        }
+        self.at += 1;
+    }
+
+    /// A `=>`: the group or name just before it is a closure's parameters,
+    /// seen to the end of what holds the closure.
+    fn arrow(&mut self) {
+        let text = self.text;
+        let bytes = text.as_bytes();
+        let mut before = self.at;
+        while before > 0 && matches!(bytes[before - 1], b' ' | b'\t') {
+            before -= 1;
+        }
+        let parameters = match (&self.closed, &self.last_name) {
+            (Some((end, items)), _) if *end == before => items.clone(),
+            (_, Some(name)) if name.end == before => vec![Binding {
+                name: name.clone(),
+                kind: Bound::Here,
+            }],
+            _ => Vec::new(),
+        };
+        self.token();
+        self.frames
+            .last_mut()
+            .expect("the file")
+            .names
+            .extend(parameters);
+        self.at += 2;
+    }
+
+    /// The name an item of the group started with stands alone so far.
+    fn confirm(&mut self) {
+        if let Kind::Group(group) = self.top_kind()
+            && let Some(name) = group.candidate.take()
+        {
+            group.items.push(Binding {
+                name,
+                kind: Bound::Here,
+            });
+        }
+    }
+
+    /// A token that is no name was read: an embedded expression is past its
+    /// first, and a group's item is no lone name.
+    fn token(&mut self) {
+        match self.top_kind() {
+            Kind::Embedded { first } => *first = false,
+            Kind::Group(group) => {
+                group.candidate = None;
+                group.item_start = false;
+            }
+            _ => {}
+        }
+    }
+
+    fn bind_at_end(&mut self, binding: Binding) {
+        self.sites.push(binding.clone());
+        match self.top_kind() {
+            Kind::Statement { pending } => pending.push(binding),
+            _ => self.scope().names.push(binding),
+        }
+    }
+
+    /// The block whose end a `let` here lasts to.
+    fn scope(&mut self) -> &mut Frame {
+        self.frames
+            .iter_mut()
+            .rev()
+            .find(|frame| matches!(frame.kind, Kind::Markup { .. } | Kind::Code))
+            .expect("the file is a scope")
+    }
+
+    fn push(&mut self, kind: Kind) {
+        self.frames.push(Frame::new(kind));
+    }
+
+    fn pop(&mut self) {
+        if self.frames.len() == 1 {
+            return;
+        }
+        let frame = self.frames.pop().expect("more than the file");
+        if let Kind::Statement { pending } = frame.kind {
+            self.scope().names.extend(pending);
+        }
+        if self
+            .loop_body
+            .as_ref()
+            .is_some_and(|(depth, _)| *depth >= self.frames.len())
+        {
+            self.loop_body = None;
+        }
     }
 }
 
-/// The frame a bracket opens in code.
-fn opened(byte: u8) -> Option<Frame> {
-    match byte {
-        b'(' => Some(Frame::Group { closer: b')' }),
-        b'{' => Some(Frame::Group { closer: b'}' }),
-        b'[' => Some(Frame::Markup { block: true }),
-        b'$' => Some(Frame::Math),
-        _ => None,
+impl Frame {
+    fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            names: Vec::new(),
+        }
     }
 }
 
-fn is_name_start(byte: u8) -> bool {
-    byte.is_ascii_alphabetic() || byte == b'_'
+/// What Typst reads the byte at `offset` in `text` as.
+#[cfg(test)]
+pub(crate) fn mode_at(text: &str, offset: usize) -> Mode {
+    let mut scan = Scan::new(text);
+    scan.run(offset);
+    scan.mode()
 }
 
-fn is_name(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-'
+/// Typst's names start with a letter or `_` and go on with letters, digits,
+/// `_` and `-` (Unicode's identifier characters, which `char`'s alphabetic
+/// and alphanumeric classes stand in for).
+pub(crate) fn is_name_start(c: char) -> bool {
+    c.is_alphabetic() || c == '_'
+}
+
+pub(crate) fn is_name_continue(c: char) -> bool {
+    c.is_alphanumeric() || c == '_' || c == '-'
+}
+
+/// Whether the name at `at` follows a lone `.`, as a field or a method
+/// does (`..` spreads what follows it).
+pub(crate) fn is_field(bytes: &[u8], at: usize) -> bool {
+    at > 0 && bytes[at - 1] == b'.' && (at < 2 || bytes[at - 2] != b'.')
+}
+
+/// Just past the name that starts at `at`, if one does.
+fn name_end(text: &str, at: usize) -> Option<usize> {
+    let rest = text.get(at..)?;
+    let mut chars = rest.char_indices();
+    let (_, first) = chars.next()?;
+    if !is_name_start(first) {
+        return None;
+    }
+    let length = chars
+        .find(|(_, c)| !is_name_continue(*c))
+        .map_or(rest.len(), |(index, _)| index);
+    Some(at + length)
+}
+
+fn skip_spaces(bytes: &[u8], at: usize) -> usize {
+    at + bytes
+        .get(at..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(|byte| matches!(byte, b' ' | b'\t'))
+        .count()
+}
+
+fn skip_blank(bytes: &[u8], at: usize) -> usize {
+    at + bytes
+        .get(at..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(|byte| byte.is_ascii_whitespace())
+        .count()
 }
 
 /// The first `needle` in `bytes` at or after `from`.
@@ -208,6 +886,35 @@ fn string_end(bytes: &[u8], at: usize) -> usize {
     bytes.len()
 }
 
+/// The bytes between a string's quotes (to the end, when it is not closed).
+pub(crate) fn content(bytes: &[u8], string: &Range<usize>) -> Range<usize> {
+    let closed = string.end > string.start + 1 && bytes[string.end - 1] == b'"';
+    string.start + 1..if closed { string.end - 1 } else { string.end }
+}
+
+/// Just past the block comment opening at `at`; Typst's nest.
+fn block_comment_end(bytes: &[u8], at: usize) -> usize {
+    let mut depth = 0;
+    let mut index = at;
+    while index + 1 < bytes.len() {
+        match (bytes[index], bytes[index + 1]) {
+            (b'/', b'*') => {
+                depth += 1;
+                index += 2;
+            }
+            (b'*', b'/') => {
+                depth -= 1;
+                index += 2;
+                if depth == 0 {
+                    return index;
+                }
+            }
+            _ => index += 1,
+        }
+    }
+    bytes.len()
+}
+
 /// Just past the raw text whose first backtick is at `at`: it ends at the
 /// next run of as many backticks as opened it (two alone are empty raw).
 fn raw_end(bytes: &[u8], at: usize) -> usize {
@@ -220,85 +927,4 @@ fn raw_end(bytes: &[u8], at: usize) -> usize {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The mode at the first character of the `nth` (from 0) `needle`.
-    fn mode(source: &str, needle: &str, nth: usize) -> Mode {
-        let at = source
-            .match_indices(needle)
-            .nth(nth)
-            .expect("the needle is in the source")
-            .0;
-        mode_at(source, at)
-    }
-
-    #[test]
-    fn prose_is_markup_and_a_name_after_a_hash_is_code() {
-        let source = "#let entry = [x]\nThe entry the journal includes.\n#entry\n";
-        assert_eq!(mode(source, "entry", 0), Mode::Code);
-        assert_eq!(mode(source, "entry", 1), Mode::Markup);
-        assert_eq!(mode(source, "entry", 2), Mode::Code);
-    }
-
-    #[test]
-    fn a_statement_runs_to_the_end_of_its_line() {
-        let source = "#show: journal-entry\njournal-entry in prose\n";
-        assert_eq!(mode(source, "journal-entry", 0), Mode::Code);
-        assert_eq!(mode(source, "journal-entry", 1), Mode::Markup);
-    }
-
-    #[test]
-    fn an_expression_runs_as_far_as_its_fields_and_arguments() {
-        let source = "#entry.title(full: true) and the title, #entry, entry\n";
-        assert_eq!(mode(source, "title", 0), Mode::Code);
-        assert_eq!(mode(source, "full", 0), Mode::Code);
-        assert_eq!(mode(source, "title", 1), Mode::Markup);
-        assert_eq!(mode(source, "entry", 1), Mode::Code);
-        assert_eq!(mode(source, "entry", 2), Mode::Markup);
-    }
-
-    #[test]
-    fn a_content_block_in_code_is_markup_again() {
-        let source = "#figure(\n  image(\"plot.png\", width: 95%),\n  caption: [A plot of the entry.],\n)\nentry\n";
-        assert_eq!(mode(source, "image", 0), Mode::Code);
-        assert_eq!(mode(source, "caption", 0), Mode::Code);
-        assert_eq!(mode(source, "entry", 0), Mode::Markup);
-        assert_eq!(mode(source, "entry", 1), Mode::Markup);
-    }
-
-    #[test]
-    fn a_code_block_is_code_over_its_lines() {
-        let source =
-            "#let journal-entry(body) = {\n  set text(size: 11pt)\n  helper(body)\n}\nhelper\n";
-        assert_eq!(mode(source, "helper", 0), Mode::Code);
-        assert_eq!(mode(source, "helper", 1), Mode::Markup);
-    }
-
-    #[test]
-    fn strings_comments_and_raw_text_hold_no_names() {
-        let source = "#let s = \"a [ helper\"\nhelper\n// #helper\n/* #helper */ `#helper` https://example.com #helper\n";
-        assert_eq!(mode(source, "helper", 0), Mode::Text);
-        assert_eq!(mode(source, "helper", 1), Mode::Markup);
-        assert_eq!(mode(source, "helper", 2), Mode::Text);
-        assert_eq!(mode(source, "helper", 3), Mode::Text);
-        assert_eq!(mode(source, "helper", 4), Mode::Text);
-        // The link's `//` starts no comment, so the `#` after it embeds.
-        assert_eq!(mode(source, "helper", 5), Mode::Code);
-    }
-
-    #[test]
-    fn maths_is_its_own_mode() {
-        let source = "$ alpha + #entry $ entry\n";
-        assert_eq!(mode(source, "alpha", 0), Mode::Math);
-        assert_eq!(mode(source, "entry", 0), Mode::Code);
-        assert_eq!(mode(source, "entry", 1), Mode::Markup);
-    }
-
-    #[test]
-    fn a_statement_in_a_content_block_ends_with_it() {
-        let source = "#box[#let y = 1] y\n";
-        assert_eq!(mode(source, "y", 0), Mode::Code);
-        assert_eq!(mode(source, "y", 1), Mode::Markup);
-    }
-}
+mod tests;
