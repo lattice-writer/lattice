@@ -874,42 +874,47 @@ fn titlebar_tools(
     cx: &mut Context<SettingsDialog>,
 ) -> AnyElement {
     let hidden = super::get(cx).appearance.hidden_titlebar_tools.clone();
+    // No switch for Open in browser: the title bar does not draw it
+    // (`titlebar.rs`). The setting stays in the model, which is the Tauri
+    // app's set.
     let tools = [
-        (TitlebarTool::Comments, t!("Annotations")),
-        (TitlebarTool::Overleaf, t!("Overleaf")),
-        (TitlebarTool::Git, t!("Git status and commit")),
-        (TitlebarTool::History, t!("Project history")),
-        (TitlebarTool::Browser, t!("Open in browser")),
+        (
+            TitlebarTool::Comments,
+            "titlebar-comments",
+            t!("Annotations"),
+        ),
+        (TitlebarTool::Overleaf, "titlebar-overleaf", t!("Overleaf")),
+        (
+            TitlebarTool::Git,
+            "titlebar-git",
+            t!("Git status and commit"),
+        ),
+        (
+            TitlebarTool::History,
+            "titlebar-history",
+            t!("Project history"),
+        ),
     ];
     let rows = tools
         .into_iter()
-        .map(|(tool, label)| {
+        .map(|(tool, id, label)| {
             let shown = !hidden.contains(&tool);
-            Row::new(
-                match tool {
-                    TitlebarTool::Comments => "titlebar-comments",
-                    TitlebarTool::Overleaf => "titlebar-overleaf",
-                    TitlebarTool::Git => "titlebar-git",
-                    TitlebarTool::History => "titlebar-history",
-                    TitlebarTool::Browser => "titlebar-browser",
-                },
-                label,
-            )
-            .control(controls::switch(
-                tool.tag(),
-                shown,
-                false,
-                move |on, _, cx| {
-                    super::update_appearance(cx, |a| {
-                        a.hidden_titlebar_tools.retain(|item| *item != tool);
-                        if !on {
-                            a.hidden_titlebar_tools.push(tool);
-                        }
-                    })
-                },
-            ))
-            .wrap(Wrap::Never)
-            .render(width, cx)
+            Row::new(id, label)
+                .control(controls::switch(
+                    tool.tag(),
+                    shown,
+                    false,
+                    move |on, _, cx| {
+                        super::update_appearance(cx, |a| {
+                            a.hidden_titlebar_tools.retain(|item| *item != tool);
+                            if !on {
+                                a.hidden_titlebar_tools.push(tool);
+                            }
+                        })
+                    },
+                ))
+                .wrap(Wrap::Never)
+                .render(width, cx)
         })
         .collect();
     div()

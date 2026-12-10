@@ -348,7 +348,10 @@ pub fn details_sheet(pane: Entity<PluginsPane>, cx: &mut gpui::App) -> Option<An
             .iter()
             .find(|plugin| plugin.id == id)?
             .clone();
-        let error = state.errors.get(&Target::Plugin(id)).cloned();
+        let error = state
+            .errors
+            .get(&Target::Plugin(id))
+            .map(|error| crate::host_errors::text(error));
         (plugin, listing, state.listed(), state.busy.is_some(), error)
     };
     let offer = model::offer(&plugin, &listing, &installed);

@@ -5,8 +5,9 @@
 //! holds the state and the host calls).
 
 use gpui::{
-    AnyElement, Context, ElementId, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, Context, ElementId, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use lattice_core::plugins::{AVAILABLE, PluginInfo, Source};
 use lattice_i18n::t;
@@ -155,7 +156,11 @@ impl PluginsPane {
                     .into_any_element()
             });
         if let Some(error) = self.errors.get(&Target::Updates) {
-            groups.push(controls::inline_message(Level::Error, error.clone(), cx));
+            groups.push(controls::inline_message(
+                Level::Error,
+                crate::host_errors::text(error),
+                cx,
+            ));
         }
         let toggle_url = {
             let this = this.clone();
@@ -233,7 +238,11 @@ impl PluginsPane {
         ));
         groups.push(controls::first_group(Some(t!("Install").into()), rows, cx));
         if let Some(error) = self.errors.get(&Target::Install) {
-            groups.push(controls::inline_message(Level::Error, error.clone(), cx));
+            groups.push(controls::inline_message(
+                Level::Error,
+                crate::host_errors::text(error),
+                cx,
+            ));
         }
         let query = self.search.read(cx).value().trim().to_string();
         match self.plugins.clone() {
@@ -292,11 +301,15 @@ impl PluginsPane {
                 },
             )
         };
-        let source = match &plugin.source {
-            Source::Url { url, .. } | Source::Registry { url, .. } => {
-                t!("From {source}", source = url)
-            }
-            Source::Folder { path } => t!("Folder {source}", source = path.display()),
+        let (source, whole_source) = match &plugin.source {
+            Source::Url { url, .. } | Source::Registry { url, .. } => (
+                t!("From {source}", source = url),
+                SharedString::from(url.clone()),
+            ),
+            Source::Folder { path } => (
+                t!("Folder {source}", source = path.display()),
+                SharedString::from(path.display().to_string()),
+            ),
         };
         let heading = div()
             .mb(px(8.))
@@ -366,9 +379,19 @@ impl PluginsPane {
                                 cx,
                             ))
                             .child(
+                                // `title={source}`: the whole path or address,
+                                // which the line cuts short.
                                 words(source, TextRole::Caption, palette.text_secondary, cx)
+                                    .id(ElementId::Name(format!("plugin-source-{id}").into()))
                                     .max_w_full()
-                                    .truncate(),
+                                    .truncate()
+                                    .tooltip(move |_, cx| -> gpui::AnyView {
+                                        lattice_ui::components::LatticeTooltip::view(
+                                            whole_source.clone(),
+                                            None,
+                                            cx,
+                                        )
+                                    }),
                             ),
                     ),
             )
@@ -583,8 +606,8 @@ impl PluginsPane {
         let errors = plugin
             .error
             .iter()
+            .chain(self.errors.get(&Target::Plugin(id.clone())))
             .map(|error| crate::host_errors::text(error))
-            .chain(self.errors.get(&Target::Plugin(id.clone())).cloned())
             .map(|error| {
                 div()
                     .mx(px(12.))

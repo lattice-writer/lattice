@@ -23,19 +23,17 @@
 //! queries). The tools never shrink. In focus mode it keeps only the
 //! window's controls, the document's name and the way out.
 //!
-//! The titlebar is the chrome under a white veil, closed by a hairline. Tools
-//! that are not in the GPUI app yet (Open in browser) are
-//! drawn so the window reads as Lattice, and say so in their tooltips;
-//! nothing pretends to work. Overleaf's is `shell::overleaf_flow`'s, and
-//! Annotations' is `shell::annotations_flow`'s, and Track changes'
-//! `shell::review_mode_flow`'s.
+//! The titlebar is the chrome under a white veil, closed by a hairline.
+//! Overleaf's tool is `shell::overleaf_flow`'s, and Annotations' is
+//! `shell::annotations_flow`'s, and Track changes' `shell::review_mode_flow`'s.
+//! The Tauri app's last tool, Open in browser, is left out: this app has no
+//! page a browser could take over, so its button could only do nothing.
 
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
     AnyElement, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    StatefulInteractiveElement as _, Styled as _, Window, WindowControlArea, canvas, div,
-    prelude::FluentBuilder as _, px,
+    Styled as _, Window, WindowControlArea, canvas, div, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::InteractiveElementExt as _;
 use lattice_i18n::t;
@@ -289,19 +287,6 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .appearance
         .hidden_titlebar_tools
         .clone();
-    let not_yet = |id: &'static str, icon: Icon, name: &str| {
-        IconButton::new(id, icon)
-            .surface(Surface::Titlebar)
-            .tooltip(t!(
-                "{name} — not in {app} yet",
-                name = name,
-                app = crate::flavor::current().name
-            ))
-    };
-    // Settings › Appearance › Title bar tools hides each of these.
-    let tool = |tool: TitlebarTool, id: &'static str, icon: Icon, name: &str| {
-        (!hidden.contains(&tool)).then(|| not_yet(id, icon, name))
-    };
     let tools = div()
         .relative()
         .flex()
@@ -320,14 +305,6 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .children(shell.overleaf_tools(cx))
         .children((!hidden.contains(&TitlebarTool::Git)).then(|| shell.git_button(cx)))
         .children((!hidden.contains(&TitlebarTool::History)).then(|| shell.history_button(cx)))
-        // Moves the workspace into a browser tab (`canvas-toolbar.tsx`,
-        // `onMoveWorkspace`), the last of the app's tools.
-        .children(tool(
-            TitlebarTool::Browser,
-            "browser",
-            Icon::GLOBE,
-            t!("Open in browser"),
-        ))
         .child(edge_probe(
             room_cell,
             |room, left, _| room.tools_start = Some(left),
@@ -388,6 +365,7 @@ fn window_buttons(
     palette: &lattice_ui::palette::Palette,
 ) -> gpui::Div {
     use crate::native;
+    use gpui::StatefulInteractiveElement as _;
     let maximized = window.is_maximized();
     let minimizable = window.is_minimizable();
     let resizable = window.is_resizable();

@@ -3453,9 +3453,21 @@ msgstr "{path} 已被修改，未能应用更改，请重试"
 msgid "Cannot apply the live update because {path} changed outside live editing."
 msgstr "{path} 在实时协作之外被修改过，无法应用这次实时更新"
 
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot create the plugin's data folder: {error}"
+msgstr "无法创建插件的数据文件夹：{error}"
+
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot open the plugin folder: {error}"
+msgstr "无法打开插件文件夹：{error}"
+
 #: src/editor/markdown/engine/chrome/review-chrome.tsx
 msgid "Cannot precisely locate this selection in Markdown source. Switch to Source view to add a comment."
 msgstr "找不到所选内容在源码中的位置，请切到源码视图再批注"
+
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot read {file}: {error}"
+msgstr "无法读取 {file}：{error}"
 
 #: src/platform/host-errors-plugins.ts
 msgid "Cannot read the plugin registry: {error}"
@@ -3473,6 +3485,10 @@ msgstr "{path} 已被修改，未能删除这条引用，请重试"
 msgid "Cannot remove the secret: {error}"
 msgstr "无法移除密钥：{error}"
 
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot resolve {path}: {error}"
+msgstr "无法解析 {path}：{error}"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Cannot restore {path} because it changed after this history entry. Review the newer changes first."
 msgstr "{path} 在这条历史记录之后又被修改过，无法恢复。请先查看较新的更改"
@@ -3480,6 +3496,10 @@ msgstr "{path} 在这条历史记录之后又被修改过，无法恢复。请�
 #: src/platform/host-errors-workspace.ts
 msgid "Cannot save {path} because it was deleted outside the editor."
 msgstr "{path} 已在编辑器外被删除，无法保存"
+
+#: src/platform/host-errors-plugins.ts
+msgid "Cannot save the secret: {error}"
+msgstr "无法保存密钥：{error}"
 
 #: src/build/tex-doctor-messages.ts
 msgid "Cannot verify fonts (kpsewhich missing). Install BasicTeX from Lattice."
@@ -11146,6 +11166,10 @@ msgstr "左上箭头"
 msgid "Not a PDF: {path}"
 msgstr "不是 PDF：{path}"
 
+#: src/platform/host-errors-plugins.ts
+msgid "Not a zip archive: {error}"
+msgstr "不是 zip 压缩包：{error}"
+
 #: src/papers/add-papers-sheet.tsx
 msgid "Not added"
 msgstr "未添加"
@@ -17095,6 +17119,10 @@ msgid "the documents area"
 msgstr "文档区"
 
 #: src/platform/host-errors-plugins.ts
+msgid "The download failed: {error}"
+msgstr "下载失败：{error}"
+
+#: src/platform/host-errors-plugins.ts
 msgid "The download failed: HTTP {status}."
 msgstr "下载失败：HTTP {status}。"
 
@@ -17579,6 +17607,10 @@ msgstr "插件未能在 2 分钟内完成。"
 #: src/plugins/plugin-text.ts
 msgid "The plugin failed."
 msgstr "插件运行失败。"
+
+#: src/platform/host-errors-plugins.ts
+msgid "The plugin has no file `{file}`."
+msgstr "插件中没有文件 `{file}`。"
 
 #: src/platform/host-errors-plugins.ts
 msgid "The plugin id must be reverse-domain, like dev.example.my-plugin."
@@ -18362,9 +18394,17 @@ msgstr "此插件没有声明该密钥。"
 msgid "This plugin has a warning: {reason}"
 msgstr "此插件有一条警告：{reason}"
 
+#: src/platform/host-errors-plugins.ts
+msgid "This plugin has no executable for {target}."
+msgstr "此插件没有适用于 {target} 的可执行文件。"
+
 #: src/plugins/plugin-text.ts
 msgid "This plugin is no longer installed."
 msgstr "此插件已不再安装。"
+
+#: src/platform/host-errors-plugins.ts
+msgid "This plugin is not installed."
+msgstr "此插件未安装。"
 
 #: src/plugins/plugin-text.ts
 msgid "This plugin is turned off. Turn it on in Settings › Plugins."
@@ -19076,6 +19116,10 @@ msgstr "未解决"
 #: src/platform/host-errors-papers.ts
 msgid "Unsafe paper asset path: {path}"
 msgstr "论文资源路径不安全：{path}"
+
+#: src/platform/host-errors-plugins.ts
+msgid "Unsafe path in the archive: {name}"
+msgstr "压缩包中有不安全的路径：{name}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Unsafe ZIP entry path."

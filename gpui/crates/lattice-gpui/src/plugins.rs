@@ -32,13 +32,13 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use futures::channel::mpsc;
+use futures::{StreamExt as _, channel::mpsc};
 use gpui::{App, AppContext as _, AsyncApp, Global, Task};
 use lattice_core::{
     host::{Closed, Resources, Sink},
     plugins::{
-        CancelToken, CommandResult, PluginCommand, PluginError, PluginHost, RunEvent, RunRequest,
-        SecretStore,
+        CancelToken, CommandResult, LogLevel, PluginCommand, PluginError, PluginHost, RunEvent,
+        RunRequest, SecretStore,
     },
 };
 
@@ -198,14 +198,32 @@ pub fn run(
 ) -> mpsc::UnboundedReceiver<Update> {
     let host = host(cx);
     let (sender, receiver) = mpsc::unbounded();
+    // The plugin's `log` lines go to the app's log file. lattice-core logs
+    // them at info, under the native app's default level, so without this
+    // they reach no file at all.
+    let (logs, mut logged) = mpsc::unbounded::<(LogLevel, String)>();
+    let plugin = request.plugin_id.clone();
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        while let Some((level, message)) = logged.next().await {
+            cx.update(|cx| {
+                crate::app_log::write_plugin_line(&plugin, level_tag(level), &message, cx)
+            });
+        }
+    })
+    .detach();
     cx.background_spawn(async move {
-        let progress = Mutex::new(sender.clone());
+        let channels = Mutex::new((sender.clone(), logs));
         let sink = move |event: RunEvent| -> Result<(), Closed> {
-            if let RunEvent::Progress { message, .. } = event {
-                let sender = progress.lock().map_err(|_| Closed)?;
-                sender
+            let channels = channels.lock().map_err(|_| Closed)?;
+            match event {
+                RunEvent::Progress { message, .. } => channels
+                    .0
                     .unbounded_send(Update::Progress(message))
-                    .map_err(|_| Closed)?;
+                    .map_err(|_| Closed)?,
+                // The palette may have closed; the line is still the log's.
+                RunEvent::Log { level, message } => {
+                    channels.1.unbounded_send((level, message)).ok();
+                }
             }
             Ok(())
         };
@@ -214,4 +232,15 @@ pub fn run(
     })
     .detach();
     receiver
+}
+
+/// A plugin's log level as its line in the log file names it, the
+/// protocol's own word.
+fn level_tag(level: LogLevel) -> &'static str {
+    match level {
+        LogLevel::Error => "error",
+        LogLevel::Warn => "warn",
+        LogLevel::Info => "info",
+        LogLevel::Debug => "debug",
+    }
 }
