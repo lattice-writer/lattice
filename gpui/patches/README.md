@@ -86,6 +86,8 @@ The vendored copies cannot run their own tests where they sit (the gpui crate's 
   A retired surface holds its own reference to its view until the view is removed or mounted again, since a surface's view is otherwise owned only by its superview: one over a page is in the page's view, which goes with the page, and is then not drawn transparent, as it is no longer in the window.
   A frame of the window is presented, even with nothing new to draw, while a retired surface waits to be drawn transparent.
   A surface created while the window presents with a Core Animation transaction (a resize, a key's frame) presents with it too.
+  Otherwise the views a frame mounts are committed to Core Animation as soon as the frame is drawn and the window's lock released (`fast::composition::commit_mounted`).
+  Core Animation committed them at the end of the main thread's run loop pass, and a pass that went on past the frame's target time (an active window has more work queued) left a newly split surface off screen when its first frame was shown, so the dialog vanished for one to four refreshes.
   With a `CVDisplayLink` pacing the window, every layer presents as soon as it is rendered, as before, and a dropped surface is still retired.
 - **`gpui-fast-overlay-bounds.diff`**: `Window::observe_overlay_bounds`, the rectangles in window space of what each presented frame draws on the overlay surface (deferred and window-level draws), reported whenever a frame changes them (`fast/overlay_bounds.rs`; `fast/composition.rs` gets only the hook in `present` and the observers' field).
   A native view the window does not compose, such as the WebView2 wry hosts in a child window, uses it to cut itself away under GPUI's overlays (`gpui-webview-windows-overlays.diff`).

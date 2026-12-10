@@ -3520,6 +3520,8 @@ extern "C" fn display_layer(this: &AnyObject, _: Sel, _: *mut AnyObject) {
         let mut lock = window_state.lock();
         lock.request_frame_callback = Some(callback);
         crate::fast::composition::set_presents_with_transaction(&mut lock, false);
+        // The transaction the frame presented with commits what it mounted.
+        crate::fast::composition::take_mounted(&mut lock);
         lock.start_display_link(&window_state);
     }
 }
@@ -3549,6 +3551,10 @@ extern "C" fn step(view: *mut c_void) {
         let mut lock = window_state.lock();
         lock.request_frame_callback = Some(callback);
         crate::fast::composition::end_frame(&mut lock);
+        if crate::fast::composition::take_mounted(&mut lock) {
+            drop(lock);
+            crate::fast::composition::commit_mounted();
+        }
     }
 }
 
@@ -3589,7 +3595,12 @@ fn metal_frame(
     if crate::fast::composition::end_frame(&mut lock) {
         metal_frames.wake();
     }
+    let mounted = crate::fast::composition::take_mounted(&mut lock);
+    drop(lock);
     metal_frames.end_frame(used_drawable);
+    if mounted {
+        crate::fast::composition::commit_mounted();
+    }
 }
 
 extern "C" fn valid_attributes_for_marked_text(_: &AnyObject, _: Sel) -> *mut AnyObject {

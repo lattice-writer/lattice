@@ -162,7 +162,7 @@ index 8603cb7e9..469d4f6af 100644
  
      pub(crate) fn render_frame(
 diff --git a/gpui-fast/crates/gpui_macos/src/fast/composition.rs b/gpui-fast/crates/gpui_macos/src/fast/composition.rs
-index 80bee5014..7a5edec67 100644
+index 80bee5014..710dafee5 100644
 --- a/gpui-fast/crates/gpui_macos/src/fast/composition.rs
 +++ b/gpui-fast/crates/gpui_macos/src/fast/composition.rs
 @@ -39,6 +39,8 @@ use parking_lot::Mutex;
@@ -174,7 +174,7 @@ index 80bee5014..7a5edec67 100644
  
  use capture::{PointerCapture, PointerOwner, PointerPhase, PointerRoute, route_pointer_event};
  
-@@ -87,6 +89,14 @@ pub(crate) struct MacComposition {
+@@ -87,6 +89,17 @@ pub(crate) struct MacComposition {
      input_forwarders: FxHashSet<usize>,
      event_result: gpui::DispatchEventResult,
      forwarding_scroll: bool,
@@ -186,20 +186,24 @@ index 80bee5014..7a5edec67 100644
 +    presents_at: Option<f64>,
 +    /// Whether frames are presented with a Core Animation transaction now.
 +    presents_with_transaction: bool,
++    /// Whether the frame being drawn mounted views, which reach the screen
++    /// only when Core Animation commits (`commit_mounted`).
++    mounted: bool,
  }
  
  impl MacComposition {
-@@ -108,6 +118,9 @@ impl MacComposition {
+@@ -108,6 +121,10 @@ impl MacComposition {
                  default_prevented: false,
              },
              forwarding_scroll: false,
 +            retired: Default::default(),
 +            presents_at: None,
 +            presents_with_transaction: false,
++            mounted: false,
          }
      }
  }
-@@ -125,10 +138,37 @@ enum InputLayer {
+@@ -125,10 +142,37 @@ enum InputLayer {
  
  /// A GPUI surface above the base one: an overlay view and its renderer.
  struct MacGpuiSurface {
@@ -237,7 +241,7 @@ index 80bee5014..7a5edec67 100644
  }
  
  /// Registers the `GPUIOverlayView` class, with the window's other classes.
-@@ -662,6 +702,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+@@ -662,6 +706,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
                  .any(|sprite| gpui::is_backdrop_texture(sprite.tile.texture_id))
      });
      state.renderer.keep_frame_for_backdrops(backdrops_over_base);
@@ -245,7 +249,7 @@ index 80bee5014..7a5edec67 100644
      for (layer_index, layer) in scene.layers().iter().enumerate() {
          let surface_scene = surface_scene(layer_index);
          if layer.surface == base_surface {
-@@ -676,6 +717,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+@@ -676,6 +721,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
              surface
                  .renderer
                  .set_backdrop_frame(state.renderer.kept_frame(), covered);
@@ -253,7 +257,7 @@ index 80bee5014..7a5edec67 100644
              surface.renderer.draw(surface_scene);
              surface.renderer.set_backdrop_frame(None, Vec::new());
          } else {
-@@ -686,9 +728,80 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+@@ -686,9 +732,105 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
          }
      }
      state.renderer.keep_frame_for_backdrops(false);
@@ -320,6 +324,31 @@ index 80bee5014..7a5edec67 100644
 +    !composition.retired.is_empty()
 +}
 +
++/// After a frame: whether it mounted views, which `commit_mounted` then
++/// commits. A frame presented with a Core Animation transaction takes the
++/// views with it and leaves nothing to commit.
++pub(crate) fn take_mounted(state: &mut MacWindowState) -> bool {
++    std::mem::take(&mut state.fast_composition.mounted)
++}
++
++/// Commits the views a frame mounted, once the frame is drawn and the window
++/// state's lock released (committing runs AppKit's display cycle, which can
++/// call back into the window's view).
++///
++/// Views join what the screen shows when Core Animation commits, at the end
++/// of the main thread's run loop pass, while the frame's drawables are shown
++/// at the display link's target time, about three refreshes after the frame
++/// was drawn. A pass that went on past that time (work queued on the main
++/// thread behind the frame, as an active window has more of) left a surface
++/// mounted in the frame off screen when its first frame was due, and the
++/// window showed the frame without it: a dialog split onto a new surface
++/// vanished for one to four frames.
++pub(crate) fn commit_mounted() {
++    unsafe {
++        let _: () = msg_send![class!(CATransaction), flush];
++    }
++}
++
 +/// When the window goes: lets go of the views the composition still holds.
 +/// Each holds the window state in turn (its `windowState`), so neither would
 +/// ever be freed.
@@ -334,7 +363,7 @@ index 80bee5014..7a5edec67 100644
  /// The bounds of the shown native views stacked under the GPUI surface
  /// `surface`, in window-content device pixels.
  fn native_bounds_under(
-@@ -806,10 +919,10 @@ pub(crate) fn set_composition_order(
+@@ -806,10 +948,10 @@ pub(crate) fn set_composition_order(
          .copied()
          .collect::<Vec<_>>();
      for id in removed_surfaces {
@@ -349,7 +378,7 @@ index 80bee5014..7a5edec67 100644
          }
      }
  
-@@ -825,7 +938,10 @@ pub(crate) fn set_composition_order(
+@@ -825,7 +967,10 @@ pub(crate) fn set_composition_order(
          {
              continue;
          }
@@ -361,7 +390,15 @@ index 80bee5014..7a5edec67 100644
          lock.fast_composition
              .gpui_surfaces
              .insert(surface.id, created_surface);
-@@ -955,6 +1071,11 @@ pub(crate) fn set_composition_order(
+@@ -890,6 +1035,7 @@ pub(crate) fn set_composition_order(
+             for (_, view, parent) in &view_order {
+                 let _: () = msg_send![*parent as Id, addSubview: *view as Id];
+             }
++            lock.fast_composition.mounted = true;
+             lock.fast_composition.native_views = Rc::new(
+                 view_order
+                     .iter()
+@@ -955,6 +1101,11 @@ pub(crate) fn set_composition_order(
              let _: () = msg_send![view, setFrame: frame];
          }
      }
@@ -373,7 +410,7 @@ index 80bee5014..7a5edec67 100644
      refresh_cursor_holes(&mut lock);
      Ok(())
  }
-@@ -1191,6 +1312,7 @@ unsafe fn create_gpui_surface(
+@@ -1191,6 +1342,7 @@ unsafe fn create_gpui_surface(
      let scale_factor = state.scale_factor();
      renderer.update_drawable_size(state.content_size().to_device_pixels(scale_factor));
      set_contents_scale(&renderer, scale_factor);
@@ -381,7 +418,7 @@ index 80bee5014..7a5edec67 100644
      unsafe {
          let _: () = msg_send![
              view,
-@@ -1209,6 +1331,7 @@ unsafe fn create_gpui_surface(
+@@ -1209,6 +1361,7 @@ unsafe fn create_gpui_surface(
          view: NonNull::new(view).context("GPUI composition view is null")?,
          renderer,
          input_regions,
@@ -389,7 +426,7 @@ index 80bee5014..7a5edec67 100644
      })
  }
  
-@@ -1217,7 +1340,13 @@ unsafe fn create_gpui_surface(
+@@ -1217,7 +1370,13 @@ unsafe fn create_gpui_surface(
  /// for the window to draw.
  pub(crate) fn set_presents_with_transaction(state: &mut MacWindowState, enabled: bool) {
      state.renderer.set_presents_with_transaction(enabled);
@@ -404,7 +441,7 @@ index 80bee5014..7a5edec67 100644
          surface.renderer.set_presents_with_transaction(enabled);
      }
  }
-@@ -1229,7 +1358,12 @@ pub(crate) fn scale_factor_changed(
+@@ -1229,7 +1388,12 @@ pub(crate) fn scale_factor_changed(
      scale_factor: f32,
      drawable_size: Size<DevicePixels>,
  ) {
@@ -418,7 +455,7 @@ index 80bee5014..7a5edec67 100644
          set_contents_scale(&surface.renderer, scale_factor);
          surface.renderer.update_drawable_size(drawable_size);
      }
-@@ -1237,7 +1371,12 @@ pub(crate) fn scale_factor_changed(
+@@ -1237,7 +1401,12 @@ pub(crate) fn scale_factor_changed(
  
  /// Follows the window's new drawable size on every GPUI surface.
  pub(crate) fn drawable_size_changed(state: &mut MacWindowState, drawable_size: Size<DevicePixels>) {
@@ -767,7 +804,7 @@ index 000000000..7de599539
 +    }
 +}
 diff --git a/gpui-fast/crates/gpui_macos/src/window.rs b/gpui-fast/crates/gpui_macos/src/window.rs
-index efaa3ac36..0e90a55d2 100644
+index efaa3ac36..430be3ac8 100644
 --- a/gpui-fast/crates/gpui_macos/src/window.rs
 +++ b/gpui-fast/crates/gpui_macos/src/window.rs
 @@ -1437,6 +1437,7 @@ impl Drop for MacWindow {
@@ -801,7 +838,16 @@ index efaa3ac36..0e90a55d2 100644
      }
  
      // GPUI calls this without waking the frame waker when a window only needs
-@@ -3534,13 +3538,17 @@ extern "C" fn step(view: *mut c_void) {
+@@ -3516,6 +3520,8 @@ extern "C" fn display_layer(this: &AnyObject, _: Sel, _: *mut AnyObject) {
+         let mut lock = window_state.lock();
+         lock.request_frame_callback = Some(callback);
+         crate::fast::composition::set_presents_with_transaction(&mut lock, false);
++        // The transaction the frame presented with commits what it mounted.
++        crate::fast::composition::take_mounted(&mut lock);
+         lock.start_display_link(&window_state);
+     }
+ }
+@@ -3534,13 +3540,21 @@ extern "C" fn step(view: *mut c_void) {
              (None, FrameRequestSource::NativeCallback),
              |(at, source)| (Some(at), source),
          );
@@ -817,10 +863,14 @@ index efaa3ac36..0e90a55d2 100644
 +        let mut lock = window_state.lock();
 +        lock.request_frame_callback = Some(callback);
 +        crate::fast::composition::end_frame(&mut lock);
++        if crate::fast::composition::take_mounted(&mut lock) {
++            drop(lock);
++            crate::fast::composition::commit_mounted();
++        }
      }
  }
  
-@@ -3558,11 +3566,14 @@ fn metal_frame(
+@@ -3558,11 +3572,14 @@ fn metal_frame(
          return;
      };
      lock.renderer.set_frame_drawable(Some(update.drawable()));
@@ -835,13 +885,19 @@ index efaa3ac36..0e90a55d2 100644
          ..Default::default()
      });
      let mut lock = window_state.lock();
-@@ -3575,6 +3586,9 @@ fn metal_frame(
+@@ -3575,7 +3592,15 @@ fn metal_frame(
              .key_wake()
              .link_presents_at(update.targetPresentationTimestamp());
      }
 +    if crate::fast::composition::end_frame(&mut lock) {
 +        metal_frames.wake();
 +    }
++    let mounted = crate::fast::composition::take_mounted(&mut lock);
++    drop(lock);
      metal_frames.end_frame(used_drawable);
++    if mounted {
++        crate::fast::composition::commit_mounted();
++    }
  }
  
+ extern "C" fn valid_attributes_for_marked_text(_: &AnyObject, _: Sel) -> *mut AnyObject {

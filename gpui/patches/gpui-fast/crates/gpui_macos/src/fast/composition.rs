@@ -97,6 +97,9 @@ pub(crate) struct MacComposition {
     presents_at: Option<f64>,
     /// Whether frames are presented with a Core Animation transaction now.
     presents_with_transaction: bool,
+    /// Whether the frame being drawn mounted views, which reach the screen
+    /// only when Core Animation commits (`commit_mounted`).
+    mounted: bool,
 }
 
 impl MacComposition {
@@ -121,6 +124,7 @@ impl MacComposition {
             retired: Default::default(),
             presents_at: None,
             presents_with_transaction: false,
+            mounted: false,
         }
     }
 }
@@ -791,6 +795,31 @@ pub(crate) fn end_frame(state: &mut MacWindowState) -> bool {
     !composition.retired.is_empty()
 }
 
+/// After a frame: whether it mounted views, which `commit_mounted` then
+/// commits. A frame presented with a Core Animation transaction takes the
+/// views with it and leaves nothing to commit.
+pub(crate) fn take_mounted(state: &mut MacWindowState) -> bool {
+    std::mem::take(&mut state.fast_composition.mounted)
+}
+
+/// Commits the views a frame mounted, once the frame is drawn and the window
+/// state's lock released (committing runs AppKit's display cycle, which can
+/// call back into the window's view).
+///
+/// Views join what the screen shows when Core Animation commits, at the end
+/// of the main thread's run loop pass, while the frame's drawables are shown
+/// at the display link's target time, about three refreshes after the frame
+/// was drawn. A pass that went on past that time (work queued on the main
+/// thread behind the frame, as an active window has more of) left a surface
+/// mounted in the frame off screen when its first frame was due, and the
+/// window showed the frame without it: a dialog split onto a new surface
+/// vanished for one to four frames.
+pub(crate) fn commit_mounted() {
+    unsafe {
+        let _: () = msg_send![class!(CATransaction), flush];
+    }
+}
+
 /// When the window goes: lets go of the views the composition still holds.
 /// Each holds the window state in turn (its `windowState`), so neither would
 /// ever be freed.
@@ -1006,6 +1035,7 @@ pub(crate) fn set_composition_order(
             for (_, view, parent) in &view_order {
                 let _: () = msg_send![*parent as Id, addSubview: *view as Id];
             }
+            lock.fast_composition.mounted = true;
             lock.fast_composition.native_views = Rc::new(
                 view_order
                     .iter()
