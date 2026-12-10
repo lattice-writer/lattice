@@ -42,9 +42,11 @@ One-time setup, which needs an administrator:
 3. In System Settings, Privacy & Security, grant the account Screen Recording (for ffmpeg) and Accessibility (for the `System Events` keystrokes).
 4. Copy the two apps to that account as `Lattice A.app` (v0.16.19) and `Lattice B.app` (the native build), then clear their quarantine flag: `xattr -dr com.apple.quarantine "Lattice A.app" "Lattice B.app"`.
    Both carry one bundle identifier, which the script checks, so only one runs at a time.
-5. Go offline.
+5. Cut the lab account off from the network.
    Otherwise v0.16.19 updates itself into the native app.
-   The script refuses to start while github.com is reachable unless you pass `--updates-disabled` and have blocked the update feed another way.
+   On a Mac that must stay online for other work, a `pf` rule that blocks only that account does it: `block drop out quick user latticeab`.
+   The script's own check runs as the lab account, so that rule satisfies it.
+   The script refuses to start while github.com is reachable from the account unless you pass `--updates-disabled` and have blocked the update feed another way.
 
 Then, as that account:
 
