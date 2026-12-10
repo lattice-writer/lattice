@@ -130,10 +130,20 @@ export function cpuPercent(beforeRows, afterRows, elapsedSeconds, excludePids = 
   return (used / elapsedSeconds) * 100;
 }
 
-// A process counts as the app's when it runs from the app bundle, is a WebKit
-// service (WebContent, Networking, GPU) or is a TeX tool. Agents macOS starts for the
-// account during a session, such as System Events and Spotlight's mdworker, do not.
-const APP_PROCESS = /com\.apple\.WebKit|\b(latexmk|pdflatex|xelatex|lualatex|pdftex|bibtex|biber|texlab|synctex)\b/;
+// A process counts as the app's when it runs from the app bundle, is one of the WebKit services
+// launchd runs for the app (they are not its children; `launchctl print pid/<app pid>` lists them),
+// or descends from either, which takes in the Node sidecar's and the TeX tools' children.
+// Other apps' web views and other tasks' TeX runs in the same account are therefore not counted.
+
+/** The pids of the WebKit services listed by `launchctl print pid/<pid>`; services not running show pid 0. */
+export function webkitServicePids(launchctlText) {
+  const pids = [];
+  for (const line of launchctlText.split("\n")) {
+    const match = line.match(/^\s+(\d+)\s+-\s+com\.apple\.WebKit\./);
+    if (match && match[1] !== "0") pids.push(match[1]);
+  }
+  return pids;
+}
 
 // The executable, named by its path inside the bundle ("Contents/MacOS/lattice-gpui",
 // "Contents/Resources/synara-runtime/bin/node") so the app and its Node sidecar differ;
@@ -144,17 +154,22 @@ function processName(command, app) {
 }
 
 /**
- * From `ps -ww -o pid=,<value>=,command=` rows, the processes started after the
- * `before` snapshot that belong to the app at `app`. `text` is `pid value` rows
- * for totalRssMb and cpuPercent; `processes` names what was summed.
+ * From `ps -ww -o pid=,ppid=,<value>=,command=` rows, the processes started after the
+ * `before` snapshot that belong to the app at `app`: those running from its bundle or in
+ * `services`, and their descendants. `text` is `pid value` rows for totalRssMb and
+ * cpuPercent; `processes` names what was summed.
  */
-export function appProcesses(psRows, before, app) {
-  const processes = [];
+export function appProcesses(psRows, before, app, services = new Set()) {
+  const rows = [];
   for (const line of psRows.split("\n")) {
-    const match = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
-    if (!match || before.has(match[1])) continue;
-    if (!match[3].includes(app) && !APP_PROCESS.test(match[3])) continue;
-    processes.push({ pid: match[1], value: match[2], command: processName(match[3], app) });
+    const match = line.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/);
+    if (match && !before.has(match[1])) rows.push({ pid: match[1], ppid: match[2], value: match[3], command: match[4] });
   }
+  const counted = new Set(rows.filter((r) => r.command.startsWith(`${app}/`) || services.has(r.pid)).map((r) => r.pid));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const r of rows) if (!counted.has(r.pid) && counted.has(r.ppid)) { counted.add(r.pid); grew = true; }
+  }
+  const processes = rows.filter((r) => counted.has(r.pid)).map((r) => ({ pid: r.pid, value: r.value, command: processName(r.command, app) }));
   return { text: processes.map((p) => `${p.pid} ${p.value}`).join("\n"), processes };
 }

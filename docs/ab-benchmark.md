@@ -18,7 +18,7 @@ Use this script for numbers that cross two releases.
 | Open Markdown, source and Visual | The same recording, with `large.md` opened and then switched to Visual. |
 | Open a large PDF | The same recording, with `big.pdf`. |
 | Compile to PDF | Open `main.tex`, then type a space and press `⌘S` in one script (both apps autosave after 1.2 s, so a later `⌘S` would race a second build), and time to the last write of `main.pdf` (no change for 2 s). |
-| Memory, working and idle | Resident memory of the processes the app started (WebContent, the Node sidecar, texlab, latexmk), after the last step and again after the 60 s idle window. A process snapshot taken just before launch excludes the desktop session, the driver and the recorder, and only processes that run from the app bundle, are WebKit services or are TeX tools count, so macOS agents such as System Events and Spotlight's indexer do not. Each sample stores the names and sizes it summed. |
+| Memory, working and idle | Resident memory of the processes the app started (WebContent, the Node sidecar, texlab, latexmk), after the last step and again after the 60 s idle window. A process snapshot taken just before launch excludes everything already running. Counted are the processes that run from the app bundle, the WebKit services launchd runs for the app (read from `launchctl print pid/<app pid>`, which needs no root) and their descendants, so other apps' web views, other tasks' TeX runs and macOS agents in the same account are not. Each sample stores the names and sizes it summed. |
 | Idle CPU | CPU time of those processes over 60 s of doing nothing, with the recorder already stopped. |
 | Installed size, DMG, update archive | `sizes`: the release assets (or a local folder of `gpui-bundle` output), unpacked. Installed size is on disk, in MiB; the other two are decimal MB. |
 
@@ -32,55 +32,62 @@ When a window ends at least 0.5 s after its last change and the recorder was sti
 
 Each session first deletes the app's state under both `app.leo1oel.researchwriter` (the shared bundle identifier) and `app.leo1oel.lattice` (where the native app keeps its settings, runtime copy and caches), and fails if any of it is still there.
 
-## Setting up a run
+## Light mode: run it in your own account
 
-One-time setup, which needs an administrator:
+`run --light` needs no second account, no screen recording, no keystrokes and no sudo, so the crew can start it itself.
+It measures:
 
-1. Create a standard macOS account of its own (`latticeab` by default; not `latticetest`, which perf-lab keeps logged out).
-   Log it in at the console, because the run records that desktop.
-2. Add a sudoers line letting that account run `/usr/sbin/purge` without a password.
-3. In System Settings, Privacy & Security, grant the app that will start the run (Terminal, or whichever terminal the captain opens in the lab session) Screen Recording (ffmpeg records the screen as its child), Accessibility and Automation of System Events (the keystrokes).
-   Permissions belong to that app, not to `ffmpeg` or `osascript`.
-   The script's preflight sends one System Events request first, so the Automation prompt appears before any timed run; accept it.
-4. The crew stages everything in a folder every account can read, `/Users/Shared/ab-bench`: `Lattice A.app` (v0.16.19) and `Lattice B.app` (the native build) unpacked from the release assets with their quarantine flag cleared (`xattr -dr com.apple.quarantine`), a checkout of this repository, the fixture and an output folder.
-   The captain does not copy anything.
-   Both carry one bundle identifier, which the script checks, so only one runs at a time.
-5. Cut the lab account off from the network.
-   Otherwise v0.16.19 updates itself into the native app.
-   On a Mac that must stay online for other work, a `pf` rule that blocks only that account does it, loaded by an administrator (the crew has no sudo, so this is the captain's step beside the sudoers line).
-   The rule names `proto { tcp udp }` because pf ignores `user` for other protocols, and `on ! lo0` because both apps reach their Node sidecar over 127.0.0.1:
-   `echo 'block drop out quick on ! lo0 proto { tcp udp } user latticeab' | sudo pfctl -a com.apple/ab-bench -f -`, then `sudo pfctl -E` (keep the token it prints).
-   It goes into its own anchor under `com.apple/`, so the rest of the ruleset stays as it is; never load it with a plain `pfctl -f`, which replaces the main rules.
-   After the run, remove it with `sudo pfctl -a com.apple/ab-bench -F all` and `sudo pfctl -X <token>`.
-   The script's own check runs as the lab account, so that rule satisfies it.
-   The script refuses to start while github.com is reachable from the account unless you pass `--updates-disabled` and have blocked the update feed another way.
+- launch to the first window, timed from the window list, which needs no permission (a window of at least 300 by 200 points, owned by the app's process, on screen);
+- working and idle memory and the 60 s idle CPU.
 
-Then the run itself.
-The machine must be otherwise idle for the run's length (about an hour): other builds or test suites would load the CPU and disk and end up in the medians.
-The in-app lock keeps only other in-app passes off, so the crew asks the first mate to hold other heavy work on that computer, and each sample stores `loadAverageAtStart` so a loaded session is visible.
-Starting `run` is the captain's one step, because it must happen inside the lab account's console session (the recorder and the keystrokes need that desktop, and the crew cannot enter it).
-The crew prepares the exact command; the captain pastes it into a terminal in that session.
-The crew does the rest: the fixture, `compare` and `table`.
+It does not measure cold start to settled, project open, Markdown, the large PDF or compile.
+Those need the screen and a keystroke, so they wait for a session with Screen Recording, Accessibility and Automation granted (the full mode below).
+There is no `purge`, so the launch time is a warm-cache launch, and the table says so.
 
-1. From the crew's own account, not the lab account (the lock file belongs to the account that first used it), take the in-app lock so no other session runs: `scripts/inapp-lock --thread ab-bench hold 7200`.
-   Release it afterwards with `scripts/inapp-lock --thread ab-bench release`.
-2. Make the fixture in an empty folder: `node scripts/ab-bench.mjs fixture --dir /Users/Shared/ab-bench/fixture`.
-   It copies the tutorial project (`src-tauri/templates/tutorial`, with its `neurips.sty`), adds `large.md` from `scripts/gen-perf-fixture.mjs` and that generator's 200-page `reference.pdf` as `big.pdf`, and compiles `main.pdf`.
-   Every lab therefore measures the same files.
-3. Run twice, with recordings and results on the external build volume, which ignores file ownership so the lab account can write it; the project copy for each session stays on the internal disk:
+Each session deletes the app's state in the account (see below), so use an account whose Lattice data can be lost.
+Both apps are launched directly with `HTTPS_PROXY` pointing at a port that refuses connections (and `NO_PROXY` for loopback, which the Node sidecar uses), so the updater cannot reach its feed and v0.16.19 does not update itself into the native app.
+The run records each app's version and build at the start and stops if either changes.
+Updates on the classic app are checked once at its start, so a run that finishes with the same version proves the feed stayed cut.
+
+The machine must be otherwise idle.
+Other builds and test suites load the CPU and disk, and each sample stores `loadAverageAtStart` so a loaded session is visible.
+Hold other heavy work on that computer for the run's length (about 25 minutes per run).
 
 ```bash
-node scripts/ab-bench.mjs run --a-app "/Users/Shared/ab-bench/Lattice A.app" --b-app "/Users/Shared/ab-bench/Lattice B.app" \
-  --fixture /Users/Shared/ab-bench/fixture --out /Volumes/LatticeBuild/ab-bench/run1
-node scripts/ab-bench.mjs run ... --out /Volumes/LatticeBuild/ab-bench/run2
+node scripts/ab-bench.mjs fixture --dir ~/ab-fixture   # only main.tex is read in light mode
+node scripts/ab-bench.mjs run --light --a-app "<Lattice A.app>" --b-app "<Lattice B.app>" \
+  --fixture ~/ab-fixture --out /Volumes/LatticeBuild/ab-bench/run1
+node scripts/ab-bench.mjs run --light ... --out /Volumes/LatticeBuild/ab-bench/run2
 node scripts/ab-bench.mjs compare run1/results.json run2/results.json
 node scripts/ab-bench.mjs table run1/results.json sizes.json
 ```
 
-`run` holds the display awake with `caffeinate`, fails a session when a trigger exits non-zero, and stops after the warm-up round when a step that has a trigger measured nothing, so a missing grant shows in minutes rather than after the whole run.
+Unpack the two releases first (`sizes` downloads and unpacks them) and clear quarantine: `xattr -dr com.apple.quarantine <app>`.
+The window helper is compiled with `swiftc` into a temporary folder.
+The run holds the display awake with `caffeinate`, fails a session when its measurement is missing, and stops after the warm-up round when the first window was never seen.
+
+## Full mode: a session with screen and keystroke access
+
+The full run adds the screen-recorded visual metrics and the compile time.
+It needs an account whose session can record the screen and type, so a person does one-time setup:
+
+1. Create a standard macOS account of its own (`latticeab` by default) and log it in at the console, because the run records that desktop.
+2. Add a sudoers line letting that account run `/usr/sbin/purge` without a password (cold starts).
+3. Grant the app that starts the run (Terminal, for instance) Screen Recording, Accessibility and Automation of System Events in that account's Privacy & Security settings.
+   Preflight sends one System Events request first, so the Automation prompt appears before any timed run.
+4. Cut the account off from the network so v0.16.19 cannot update itself, or pass `--updates-disabled` and block the feed another way.
+   On a Mac that must stay online, a `pf` rule loaded by an administrator does it: `echo 'block drop out quick on ! lo0 proto { tcp udp } user latticeab' | sudo pfctl -a com.apple/ab-bench -f -`, then `sudo pfctl -E` (keep the token).
+   `proto { tcp udp }` is needed because pf ignores `user` for other protocols, and `on ! lo0` keeps the apps' loopback link to their sidecar.
+   Remove it afterwards: `sudo pfctl -a com.apple/ab-bench -F all` and `sudo pfctl -X <token>`.
+5. Stage the two apps, a checkout and the fixture in a folder the account can read (such as `/Users/Shared/ab-bench`), and start `run` (without `--light`) from a terminal in that account's console session, with `--out` on `/Volumes/LatticeBuild/ab-bench`.
+   The run fails a session when a trigger exits non-zero and stops after the warm-up round when a step measured nothing, so a missing grant shows in minutes.
+
+The same `compare` and `table` commands apply.
+The machine must again be otherwise idle, and the in-app lock keeps only other in-app passes off it: take it from the crew's account with `scripts/inapp-lock --thread ab-bench hold 7200` and release it with `scripts/inapp-lock --thread ab-bench release`.
+
 The run does one warm-up round and then 8 kept rounds (an even number of at least 7, so each app goes first equally often), and prints the median and the range.
 The results record both apps' version and build, and are saved after every session, so a failed run keeps what it measured (`"complete": false`).
-Add `--updates-disabled` only when the update feed is blocked some other way while the machine is online, and `--keep-raw` to keep the raw frame files.
+Add `--keep-raw` to keep the raw frame files.
 `compare` and `table` refuse or flag a results file that is not `"complete": true`.
 `compare` exits non-zero when two medians differ by more than 10%, when a metric was measured in only one run, or when nothing was compared.
 

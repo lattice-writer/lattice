@@ -3,7 +3,7 @@
 // range, and accepts two repeats only when their medians agree within 10%.
 // Expected values below are worked by hand.
 import { assert, test } from "vitest";
-import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./stats.mjs";
+import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, webkitServicePids } from "./stats.mjs";
 
 test("schedule alternates which app goes first and marks only round 0 as warm-up", () => {
   const rounds = schedule(8);
@@ -109,26 +109,42 @@ test("a screen that stops sending frames while still counts as settled once the 
   assert.strictEqual(stopped.settledMs, null);
 });
 
-test("only processes started after the snapshot that belong to the app are the app's", () => {
+test("only the app's own processes, its WebKit services and their descendants are the app's", () => {
   const rows = [
-    "  10  50000 /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
-    "  20  90000 /Users/lab/Lattice B.app/Contents/MacOS/lattice-gpui",
-    "  21  70000 /System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent",
-    "  22  30000 /usr/bin/perl /Library/TeX/texbin/latexmk -pdf main.tex",
-    "  23  12000 /System/Library/Frameworks/CoreServices.framework/Frameworks/Metadata.framework/Versions/A/Support/mdworker_shared -s mdworker",
-    "  24  11000 /System/Library/CoreServices/System Events.app/Contents/MacOS/System Events",
-    "  25  99000 /Users/lab/Lattice B.app/Contents/MacOS/old-helper",
-    "  26  80000 /Users/lab/Lattice B.app/Contents/Resources/synara-runtime/bin/node /Users/lab/Lattice B.app/Contents/Resources/synara-runtime/server.mjs",
-    "  27  20000 /Users/lab/Lattice B.app/Contents/MacOS/lattice-gpui-helper plain-argument",
+    "  10     1  50000 /System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+    "  20     1  90000 /Users/lab/Lattice B.app/Contents/MacOS/lattice-gpui",
+    "  21     1  70000 /System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent",
+    "  22    20  30000 /usr/bin/perl /Library/TeX/texbin/latexmk -pdf main.tex",
+    "  23     1  12000 /System/Library/CoreServices/Metadata.framework/Support/mdworker_shared -s mdworker",
+    "  24     1  11000 /System/Library/CoreServices/System Events.app/Contents/MacOS/System Events",
+    "  25     1  99000 /Users/lab/Lattice B.app/Contents/MacOS/old-helper",
+    "  26    20  80000 /Users/lab/Lattice B.app/Contents/Resources/synara-runtime/bin/node /Users/lab/Lattice B.app/Contents/Resources/synara-runtime/server.mjs",
+    "  27    20  20000 /Users/lab/Lattice B.app/Contents/MacOS/lattice-gpui-helper plain-argument",
+    "  28     1  60000 /System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent",
+    "  29     1  40000 /usr/bin/perl /Library/TeX/texbin/latexmk -pdf other.tex",
+    "  30    22  10000 pdflatex -interaction=nonstopmode main.tex",
   ].join("\n");
-  const { text, processes } = appProcesses(rows, new Set(["10", "25"]), "/Users/lab/Lattice B.app");
-  assert.deepStrictEqual(processes.map((p) => p.pid), ["20", "21", "22", "26", "27"]);
+  const { text, processes } = appProcesses(rows, new Set(["10", "25"]), "/Users/lab/Lattice B.app", new Set(["21"]));
+  assert.deepStrictEqual(processes.map((p) => p.pid), ["20", "21", "22", "26", "27", "30"]);
   assert.deepStrictEqual(processes.map((p) => p.command), [
     "Contents/MacOS/lattice-gpui",
     "com.apple.WebKit.WebContent",
     "perl",
     "Contents/Resources/synara-runtime/bin/node",
     "Contents/MacOS/lattice-gpui-helper",
+    "pdflatex",
   ]);
-  assert.strictEqual(totalRssMb(text), (90000 + 70000 + 30000 + 80000 + 20000) / 1024);
+  assert.strictEqual(totalRssMb(text), (90000 + 70000 + 30000 + 80000 + 20000 + 10000) / 1024);
+});
+
+test("WebKit services are read from launchctl's listing, skipping ones that are not running", () => {
+  const listing = [
+    "\tservices = {",
+    "\t\t       0      - \tcom.apple.WebKit.WebContent",
+    "\t\t    4444      - \tcom.apple.WebKit.Networking.17C997FE",
+    "\t\t    4443      - \tcom.apple.WebKit.WebContent.7BC2048D",
+    "\t\t    4438      - \tcom.apple.SetStoreUpdateService",
+    "\t}",
+  ].join("\n");
+  assert.deepStrictEqual(webkitServicePids(listing), ["4444", "4443"]);
 });

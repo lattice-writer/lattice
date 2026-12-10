@@ -29,7 +29,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { outputPaths } from "./lib/build-root.mjs";
 import { listScreenDevice, readRecording, screenInput, startRecorder } from "./ab-bench/recording.mjs";
-import { appProcesses, cpuPercent, pidSet, repeatsAgree, schedule, summarize, totalRssMb, visualEvents } from "./ab-bench/stats.mjs";
+import { appProcesses, cpuPercent, pidSet, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, webkitServicePids } from "./ab-bench/stats.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -98,7 +98,7 @@ const plistValue = (app, key) => sh("/usr/libexec/PlistBuddy", ["-c", `Print :${
 function preflight(opts) {
   const problems = [];
   const user = os.userInfo().username;
-  if (user !== opts.labUser) problems.push(`must run as the isolated account "${opts.labUser}", not "${user}": it records that account's console screen, can cut only that account off from the update feed, and kills any TeX or WebKit process the account owns`);
+  if (!opts.light && user !== opts.labUser) problems.push(`must run as the isolated account "${opts.labUser}", not "${user}": it records that account's console screen, can cut only that account off from the update feed, and kills any TeX or WebKit process the account owns`);
   for (const [name, app] of [["A", opts.aApp], ["B", opts.bApp]]) {
     if (!app || !existsSync(path.join(app, "Contents/Info.plist"))) problems.push(`app ${name} is not an .app bundle: ${app}`);
   }
@@ -108,14 +108,14 @@ function preflight(opts) {
     opts.bundleId = idA;
   }
   if (!/AC Power/.test(sh("pmset", ["-g", "batt"]))) problems.push("not on AC power");
-  if (!opts.updatesDisabled) {
+  if (!opts.updatesDisabled && !opts.light) {
     const online = spawnSync("/usr/bin/nc", ["-z", "-G", "3", "github.com", "443"]).status === 0;
     if (online) problems.push("network is up and --updates-disabled was not given: 0.16.19 would update itself to the native build");
   }
-  if (!opts.noPurge && spawnSync("sudo", ["-n", "purge"]).status !== 0) problems.push("sudo -n purge fails; cold starts need it (or pass --no-purge and say so in the results)");
-  if (spawnSync("ffmpeg", ["-version"]).status !== 0) problems.push("ffmpeg not found");
+  if (!opts.light && !opts.noPurge && spawnSync("sudo", ["-n", "purge"]).status !== 0) problems.push("sudo -n purge fails; cold starts need it (or pass --no-purge and say so in the results)");
+  if (!opts.light && spawnSync("ffmpeg", ["-version"]).status !== 0) problems.push("ffmpeg not found");
   // The first System Events request makes macOS ask for Automation consent now, not in the middle of a run.
-  if (spawnSync("osascript", ["-e", 'tell application "System Events" to get name of first process'], { timeout: 30_000 }).status !== 0) {
+  if (!opts.light && spawnSync("osascript", ["-e", 'tell application "System Events" to get name of first process'], { timeout: 30_000 }).status !== 0) {
     problems.push("System Events refused or did not answer: grant Automation, Accessibility and Screen Recording to the app that starts the run");
   }
   // Creating the folder and writing a probe now raises any volume-access prompt before the run starts.
@@ -125,7 +125,7 @@ function preflight(opts) {
   } catch (error) {
     problems.push(`cannot write --out ${opts.out}: ${error.message}`);
   }
-  for (const file of ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
+  for (const file of opts.light ? ["main.tex"] : ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
     if (!existsSync(path.join(opts.fixture, file))) problems.push(`fixture lacks ${file} (make it with: node scripts/ab-bench.mjs fixture --dir DIR)`);
   }
   const running = sh("ps", ["-axo", "comm="]);
@@ -180,7 +180,20 @@ const run = (words, vars) => {
 const userRows = (columns, user) => sh("ps", ["-u", user, "-ww", "-o", columns]);
 
 // What the app runs: pid, a value column and the command line, for appProcesses.
-const appRows = (value, user) => userRows(`pid=,${value}=,command=`, user);
+const appRows = (value, user) => userRows(`pid=,ppid=,${value}=,command=`, user);
+
+/** The app's own processes plus the WebKit services launchd runs for them, which `ps` shows only as children of launchd. */
+function ownedBy(app, before, user, value) {
+  const rows = appRows(value, user);
+  const services = new Set();
+  for (const line of rows.split("\n")) {
+    const match = line.trim().match(/^(\d+)\s+\d+\s+\S+\s+(.*)$/);
+    if (!match || before.has(match[1]) || !match[2].startsWith(`${app}/Contents/MacOS/`)) continue;
+    const listing = spawnSync("launchctl", ["print", `pid/${match[1]}`], { encoding: "utf8" }).stdout ?? "";
+    for (const pid of webkitServicePids(listing)) services.add(pid);
+  }
+  return appProcesses(rows, before, app, services);
+}
 
 // The native app keeps its state under its own identifier, beside the classic one.
 const STATE_PREFIXES = (bundleId) => [bundleId, "app.leo1oel.lattice"];
@@ -188,6 +201,8 @@ const STATE_PREFIXES = (bundleId) => [bundleId, "app.leo1oel.lattice"];
 function cleanState(bundleId) {
   const lib = path.join(os.homedir(), "Library");
   const leftovers = [];
+  // Through cfprefsd, which caches preferences: deleting only the plist file would let it write the old values back.
+  for (const domain of STATE_PREFIXES(bundleId)) spawnSync("defaults", ["delete", domain]);
   for (const sub of ["Application Support", "Caches", "WebKit", "HTTPStorages", "Saved Application State", "Logs", "Preferences"]) {
     const dir = path.join(lib, sub);
     for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
@@ -198,7 +213,6 @@ function cleanState(bundleId) {
       if (existsSync(path.join(dir, entry))) leftovers.push(path.join(dir, entry));
     }
   }
-  spawnSync("killall", ["cfprefsd"]);
   if (leftovers.length) throw new Error(`state from an earlier session could not be removed, so this run would start warm:\n${leftovers.join("\n")}`);
 }
 
@@ -223,10 +237,9 @@ function appInfo(app) {
 
 /** Ends the app and what it started, and waits until none of it remains, so the next session's state reset does not race a dying app. */
 async function stopApp(app, before, user) {
-  spawnSync("pkill", ["-u", user, "-f", `${app}/Contents`]);
   const deadline = Date.now() + 30_000;
   for (;;) {
-    const left = appProcesses(appRows("rss", user), before, app).processes;
+    const left = ownedBy(app, before, user, "rss").processes;
     if (left.length === 0) return;
     for (const process of left) spawnSync("kill", [process.pid]);
     if (Date.now() > deadline) throw new Error(`still running 30 s after the app was stopped: ${left.map((p) => `${p.pid} ${p.command}`).join(", ")}`);
@@ -269,7 +282,7 @@ async function session(which, app, opts, steps, tag) {
       await sleep(step.waitSeconds * 1000);
     }
   }
-  const owned = (value) => appProcesses(appRows(value, opts.labUser), before, app);
+  const owned = (value) => ownedBy(app, before, opts.labUser, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
   // Stopped before the idle window so its encoding does not count as the app's CPU.
@@ -285,6 +298,59 @@ async function session(which, app, opts, steps, tag) {
   for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt });
   if (!opts.keepRaw) rmSync(rawFile, { force: true });
   const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
+  return { which, loadAverageAtStart, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
+}
+
+/**
+ * Window-list helper: prints the epoch seconds at which the process first has an on-screen window of
+ * normal size, or "none" at the deadline. Reading the window list needs no Screen Recording grant.
+ */
+const WINDOW_HELPER = `
+import CoreGraphics
+import Foundation
+let pid = Int32(CommandLine.arguments[1])!
+let deadline = Date().timeIntervalSince1970 + Double(CommandLine.arguments[2])!
+while Date().timeIntervalSince1970 < deadline {
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+  for w in list where (w["kCGWindowOwnerPID"] as? Int32) == pid && (w["kCGWindowLayer"] as? Int) == 0 {
+    let b = w["kCGWindowBounds"] as? [String: Double] ?? [:]
+    if (b["Width"] ?? 0) >= 300 && (b["Height"] ?? 0) >= 200 {
+      print(Date().timeIntervalSince1970); exit(0)
+    }
+  }
+  usleep(5000)
+}
+print("none")
+`;
+
+/** Without a screen grant or a second account: the time to the first window from the window list, and memory and CPU by process. */
+async function lightSession(which, app, opts) {
+  const loadAverageAtStart = Number(os.loadavg()[0].toFixed(2));
+  const user = os.userInfo().username;
+  cleanState(opts.bundleId);
+  await sleep(3000);
+  const before = pidSet(userRows("pid=", user));
+  const exe = path.join(app, "Contents/MacOS", plistValue(app, "CFBundleExecutable"));
+  // A proxy that refuses connections keeps the updater from reaching its feed; loopback stays direct for the sidecar.
+  const blackhole = "http://127.0.0.1:9";
+  const env = { ...process.env, HTTPS_PROXY: blackhole, https_proxy: blackhole, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
+  const at = Date.now() / 1000;
+  const child = spawn(exe, [], { env, stdio: "ignore", detached: true });
+  child.unref();
+  const found = spawnSync(opts.windowHelper, [String(child.pid), "20"], { encoding: "utf8" }).stdout.trim();
+  const measured = {};
+  measured.launch = found === "none" || found === "" ? null : { firstChangeMs: (Number(found) - at) * 1000, settledMs: null };
+  await sleep(8000);
+  const owned = (value) => ownedBy(app, before, user, value);
+  const working = owned("rss");
+  const workingMemoryMiB = totalRssMb(working.text);
+  const cpuBefore = owned("time").text;
+  await sleep(60_000);
+  const cpuAfter = owned("time").text;
+  const idle = owned("rss");
+  const idleMemoryMiB = totalRssMb(idle.text);
+  await stopApp(app, before, user);
+    const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
   return { which, loadAverageAtStart, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }
 
@@ -310,7 +376,7 @@ function fixtureCommand(flags) {
 function writeResults(opts, samples, complete) {
   const result = {
     generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), complete, macos: sh("sw_vers", ["-productVersion"]).trim(),
-    runs: opts.runs, noPurge: opts.noPurge, apps: { A: appInfo(opts.aApp), B: appInfo(opts.bApp) }, summary: summaryOf(samples), samples,
+    runs: opts.runs, mode: opts.light ? "light" : "full", noPurge: opts.noPurge || opts.light, apps: opts.appInfo, summary: summaryOf(samples), samples,
   };
   writeFileSync(path.join(opts.out, "results.json"), JSON.stringify(result, null, 2));
   return result;
@@ -321,28 +387,44 @@ async function runCommand(flags) {
     aApp: flags["a-app"], bApp: flags["b-app"], fixture: flags.fixture, out: flags.out, runs: Number(flags.runs ?? 8),
     labUser: flags["lab-user"] ?? "latticeab", screenDevice: flags["screen-device"] ?? null,
     noPurge: Boolean(flags["no-purge"]), updatesDisabled: Boolean(flags["updates-disabled"]), keepRaw: Boolean(flags["keep-raw"]),
+    light: Boolean(flags.light),
   };
+  if (opts.light) opts.labUser = os.userInfo().username;
   if (!opts.out || !opts.fixture || !opts.aApp || !opts.bApp) {
     console.error("run needs --a-app, --b-app, --fixture and --out");
     process.exit(2);
   }
   const rounds = schedule(opts.runs);
   preflight(opts);
-  opts.screenDevice ??= listScreenDevice();
+  opts.appInfo = { A: appInfo(opts.aApp), B: appInfo(opts.bApp) };
+  if (!opts.light) opts.screenDevice ??= listScreenDevice();
   // The project copy stays on the internal disk, so open and compile times are not read off an external drive.
   opts.work = mkdtempSync(path.join(os.tmpdir(), "ab-bench-"));
   // Keeps the display awake through the run; it ends with this process.
   spawn("caffeinate", ["-d", "-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
-  const steps = flags.scenario ? JSON.parse(readFileSync(flags.scenario, "utf8")) : DEFAULT_STEPS;
+  if (opts.light) {
+    opts.windowHelper = path.join(opts.work, "window-helper");
+    const source = path.join(opts.work, "window-helper.swift");
+    writeFileSync(source, WINDOW_HELPER);
+    sh("swiftc", ["-O", source, "-o", opts.windowHelper]);
+  }
+  const steps = opts.light ? [{ id: "launch", light: true }] : flags.scenario ? JSON.parse(readFileSync(flags.scenario, "utf8")) : DEFAULT_STEPS;
   const samples = [];
   for (const { round, warmup, order } of rounds) {
     for (const which of order) {
-      const sample = await session(which, which === "A" ? opts.aApp : opts.bApp, opts, steps, `r${round}`);
+      const app = which === "A" ? opts.aApp : opts.bApp;
+      const sample = opts.light ? await lightSession(which, app, opts) : await session(which, app, opts, steps, `r${round}`);
       console.error(`round ${round}${warmup ? " (warm-up, dropped)" : ""} ${which}: ${JSON.stringify(sample.measured)}`);
       if (warmup) {
-        const dead = steps.filter((step) => step.trigger && sample.measured[step.id] == null).map((step) => step.id);
+        const reading = (value) => (value && typeof value === "object" ? (value.firstChangeMs ?? value.ms ?? null) : value ?? null);
+        const dead = steps.filter((step) => (step.trigger || step.light) && reading(sample.measured[step.id]) === null).map((step) => step.id);
         if (dead.length) throw new Error(`warm-up session ${which} measured nothing for ${dead.join(", ")}: check the Accessibility and Screen Recording grants and that the display is awake`);
       } else samples.push({ round, ...sample });
+      // An app that updated itself mid-run (the feed is cut by a proxy, not by being offline) would leave its later sessions in the wrong median.
+      for (const [name, info] of Object.entries(opts.appInfo)) {
+        const now = appInfo(info.path);
+        if (now.version !== info.version || now.build !== info.build) throw new Error(`app ${name} changed from ${info.version} (${info.build}) to ${now.version} (${now.build}) during the run`);
+      }
       // Saved after every session, so a failure later keeps what was measured.
       writeResults(opts, samples, false);
     }
@@ -354,7 +436,7 @@ async function runCommand(flags) {
 /* ----------------------------------------------------------------- report */
 
 const METRICS = [
-  ["launch", "Cold start to first window (ms)", (s) => s.measured.launch?.firstChangeMs],
+  ["launch", "Start to first window (ms; cold only after purge)", (s) => s.measured.launch?.firstChangeMs],
   ["launchSettled", "Cold start to settled (ms)", (s) => s.measured.launch?.settledMs],
   ["openProject", "Open project to editor first frame (ms)", (s) => s.measured.openProject?.firstChangeMs],
   ["markdownSource", "Open Markdown, source (ms)", (s) => s.measured.markdownSource?.settledMs],
@@ -382,6 +464,7 @@ const fmt = (s) => (s ? `${s.median.toFixed(s.median < 10 ? 2 : 0)} (${s.min.toF
 
 function tableOf(result, sizes) {
   const partial = result.complete === true ? [] : [`**Partial run**: it stopped after ${result.samples.length} kept sessions; do not quote these numbers.`, ""];
+  if (result.mode === "light") partial.push("**Light mode**: launch is timed to the first window from the window list with no purge, so it is a warm-cache launch. Memory and CPU are summed over the app's processes. Cold start to settled, project open, Markdown, PDF and compile times are not yet measured; they need a session with screen recording and keystroke access.", "");
   const label = (which) => (result.apps ? `${result.apps[which].version} (${result.apps[which].build})` : which);
   const rows = [`| Metric | A: ${label("A")} median (range) | B: ${label("B")} median (range) |`, "| --- | --- | --- |"];
   for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id].A)} | ${fmt(result.summary[id].B)} |`);
