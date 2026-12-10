@@ -53,8 +53,9 @@ The run records each app's version and build at the start and stops if either ch
 A run that finishes with each app on its starting version shows only that no update was installed.
 Both apps start from `/` with only what launchd gives an app (`HOME`, `USER`, a minimal `PATH`) plus the proxy, so the driver's own environment and secrets never reach them.
 Both releases run signed in to whatever the account holds.
-The classic app's agent sidecar runs background provider probes and Keychain usage reads at start, and macOS may show Keychain access prompts on the screen during an unattended run, so allow them or run on a machine whose agent sign-ins may be used.
-The classic app has no switch that stops them; the native app has one (switch every provider off in its agent settings), which this benchmark does not use so that both apps are treated alike.
+The classic app's sidecar starts the account's agent command-line tools with their sign-ins at launch, and macOS may show Keychain access prompts during an unattended run, so use an account whose owner agrees.
+The classic app's memory rows include those tools; the native app starts its sidecar only when the agent is used.
+The classic release documents no switch that turns the providers off, so the benchmark switches none off in either app.
 
 The machine must be otherwise idle.
 Other builds and test suites load the CPU and disk, and each sample stores `loadAverageAtStart` so a loaded session is visible.

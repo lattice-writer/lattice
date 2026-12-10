@@ -345,11 +345,17 @@ async function lightSession(which, app, opts) {
   // the native app takes the project as its first argument. `open -a` reaches neither (no file types, no open-URLs handler).
   const child = spawn(exe, which === "A" ? [] : [project], { env: which === "A" ? { ...env, LATTICE_PROJECT: project } : env, stdio: "ignore", detached: true, cwd: "/" });
   child.unref();
+  let sample;
   try {
-    return await measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart });
-  } finally {
+    sample = await measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart });
+  } catch (error) {
+    // The measurement's own error is the one to report; a process that outlives this stop is not worth hiding it.
     await stopApp(app, before, user).catch(() => {});
+    throw error;
   }
+  // A leftover process must stop the run, or the next session starts beside it.
+  await stopApp(app, before, user);
+  return sample;
 }
 
 async function measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart }) {
@@ -360,8 +366,8 @@ async function measureLight(which, app, opts, { child, at, before, user, project
   await sleep(12_000);
   // The app's own state or log names the project once it has opened it; no process or window title shows that without a grant.
   const stateDirs = [path.join(os.homedir(), "Library/Application Support", opts.bundleId), path.join(os.homedir(), "Library/Application Support/app.leo1oel.lattice"), path.join(os.homedir(), "Library/Logs", opts.bundleId)].filter((dir) => existsSync(dir));
-  const opened = stateDirs.some((dir) => spawnSync("grep", ["-rlF", project, dir]).status === 0);
-  if (!opened) throw new Error(`${which}: the app left no trace of opening ${project}; the run stops`);
+  const openedBy = stateDirs.map((dir) => spawnSync("grep", ["-rlFm1", project, dir], { encoding: "utf8" }).stdout.split("\n")[0]).find(Boolean);
+  if (!openedBy) throw new Error(`${which}: the app left no trace of opening ${project}; the run stops`);
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
@@ -371,7 +377,7 @@ async function measureLight(which, app, opts, { child, at, before, user, project
   const idle = owned("rss");
   const idleMemoryMiB = totalRssMb(idle.text);
   const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, loadAverageAtStart, projectOpened: true, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
+  return { which, loadAverageAtStart, projectOpenedBy: openedBy, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }
 
 function fixtureCommand(flags) {
