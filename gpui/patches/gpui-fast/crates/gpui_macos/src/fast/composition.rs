@@ -138,10 +138,37 @@ enum InputLayer {
 
 /// A GPUI surface above the base one: an overlay view and its renderer.
 struct MacGpuiSurface {
+    /// Owned by its superview alone, except while `held`.
     view: NonNull<AnyObject>,
     renderer: renderer::Renderer,
     /// Prepared GPUI hitboxes, shared with the overlay view on the UI thread.
     input_regions: Rc<RefCell<Vec<gpui::Hitbox>>>,
+    /// The surface's own reference to its view from when it is retired until
+    /// the view is removed, or mounted again once revived. A retired view can
+    /// outlive its superview: a surface over a page is in the page's view,
+    /// which goes with the page (an island hibernating), and without this
+    /// reference would free the view while the composition holds its pointer.
+    held: Option<HeldView>,
+}
+
+/// A strong reference to a view, given up when dropped.
+struct HeldView(NonNull<AnyObject>);
+
+impl HeldView {
+    fn new(view: NonNull<AnyObject>) -> Self {
+        unsafe {
+            let _: Id = msg_send![view.as_ptr(), retain];
+        }
+        Self(view)
+    }
+}
+
+impl Drop for HeldView {
+    fn drop(&mut self) {
+        unsafe {
+            let _: () = msg_send![self.0.as_ptr(), release];
+        }
+    }
 }
 
 /// Registers the `GPUIOverlayView` class, with the window's other classes.
@@ -723,6 +750,13 @@ fn clear_retired(state: &mut MacWindowState) {
     }
     let presents_at = composition.presents_at;
     composition.retired.clear(retire::now(), |surface| {
+        // A view out of the window (the page it was over went, and its view
+        // with it) shows nothing already: drawing it would only take a
+        // drawable from a layer nothing shows.
+        let window: Id = unsafe { msg_send![surface.view.as_ptr(), window] };
+        if window.is_null() {
+            return None;
+        }
         surface.renderer.present_at(presents_at);
         surface.renderer.draw_cleared()
     });
@@ -755,6 +789,17 @@ pub(crate) fn end_frame(state: &mut MacWindowState) -> bool {
         }
     }
     !composition.retired.is_empty()
+}
+
+/// When the window goes: lets go of the views the composition still holds.
+/// Each holds the window state in turn (its `windowState`), so neither would
+/// ever be freed.
+pub(crate) fn window_dropped(state: &mut MacWindowState) {
+    let composition = &mut state.fast_composition;
+    composition.retired = Default::default();
+    for surface in composition.gpui_surfaces.values_mut() {
+        surface.held = None;
+    }
 }
 
 /// The bounds of the shown native views stacked under the GPUI surface
@@ -874,8 +919,9 @@ pub(crate) fn set_composition_order(
         .copied()
         .collect::<Vec<_>>();
     for id in removed_surfaces {
-        if let Some(surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
+        if let Some(mut surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
             surface.input_regions.borrow_mut().clear();
+            surface.held.get_or_insert_with(|| HeldView::new(surface.view));
             lock.fast_composition.retired.retire(id, surface);
         }
     }
@@ -1024,6 +1070,11 @@ pub(crate) fn set_composition_order(
             let frame: NSRect = msg_send![native_view, convertRect: window_frame, toView: parent];
             let _: () = msg_send![view, setFrame: frame];
         }
+    }
+    // Every surface the composition holds is in its parent now, a revived one
+    // remounted if its old superview went while it was retired.
+    for surface in lock.fast_composition.gpui_surfaces.values_mut() {
+        surface.held = None;
     }
     refresh_cursor_holes(&mut lock);
     Ok(())
@@ -1280,6 +1331,7 @@ unsafe fn create_gpui_surface(
         view: NonNull::new(view).context("GPUI composition view is null")?,
         renderer,
         input_regions,
+        held: None,
     })
 }
 

@@ -162,7 +162,7 @@ index 8603cb7e9..469d4f6af 100644
  
      pub(crate) fn render_frame(
 diff --git a/gpui-fast/crates/gpui_macos/src/fast/composition.rs b/gpui-fast/crates/gpui_macos/src/fast/composition.rs
-index 80bee5014..eb3944c59 100644
+index 80bee5014..7a5edec67 100644
 --- a/gpui-fast/crates/gpui_macos/src/fast/composition.rs
 +++ b/gpui-fast/crates/gpui_macos/src/fast/composition.rs
 @@ -39,6 +39,8 @@ use parking_lot::Mutex;
@@ -199,7 +199,45 @@ index 80bee5014..eb3944c59 100644
          }
      }
  }
-@@ -662,6 +675,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+@@ -125,10 +138,37 @@ enum InputLayer {
+ 
+ /// A GPUI surface above the base one: an overlay view and its renderer.
+ struct MacGpuiSurface {
++    /// Owned by its superview alone, except while `held`.
+     view: NonNull<AnyObject>,
+     renderer: renderer::Renderer,
+     /// Prepared GPUI hitboxes, shared with the overlay view on the UI thread.
+     input_regions: Rc<RefCell<Vec<gpui::Hitbox>>>,
++    /// The surface's own reference to its view from when it is retired until
++    /// the view is removed, or mounted again once revived. A retired view can
++    /// outlive its superview: a surface over a page is in the page's view,
++    /// which goes with the page (an island hibernating), and without this
++    /// reference would free the view while the composition holds its pointer.
++    held: Option<HeldView>,
++}
++
++/// A strong reference to a view, given up when dropped.
++struct HeldView(NonNull<AnyObject>);
++
++impl HeldView {
++    fn new(view: NonNull<AnyObject>) -> Self {
++        unsafe {
++            let _: Id = msg_send![view.as_ptr(), retain];
++        }
++        Self(view)
++    }
++}
++
++impl Drop for HeldView {
++    fn drop(&mut self) {
++        unsafe {
++            let _: () = msg_send![self.0.as_ptr(), release];
++        }
++    }
+ }
+ 
+ /// Registers the `GPUIOverlayView` class, with the window's other classes.
+@@ -662,6 +702,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
                  .any(|sprite| gpui::is_backdrop_texture(sprite.tile.texture_id))
      });
      state.renderer.keep_frame_for_backdrops(backdrops_over_base);
@@ -207,7 +245,7 @@ index 80bee5014..eb3944c59 100644
      for (layer_index, layer) in scene.layers().iter().enumerate() {
          let surface_scene = surface_scene(layer_index);
          if layer.surface == base_surface {
-@@ -676,6 +690,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+@@ -676,6 +717,7 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
              surface
                  .renderer
                  .set_backdrop_frame(state.renderer.kept_frame(), covered);
@@ -215,7 +253,7 @@ index 80bee5014..eb3944c59 100644
              surface.renderer.draw(surface_scene);
              surface.renderer.set_backdrop_frame(None, Vec::new());
          } else {
-@@ -686,9 +701,62 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
+@@ -686,9 +728,80 @@ pub(crate) fn draw_composed(window_state: &Rc<Mutex<MacWindowState>>, scene: Com
          }
      }
      state.renderer.keep_frame_for_backdrops(false);
@@ -241,6 +279,13 @@ index 80bee5014..eb3944c59 100644
 +    }
 +    let presents_at = composition.presents_at;
 +    composition.retired.clear(retire::now(), |surface| {
++        // A view out of the window (the page it was over went, and its view
++        // with it) shows nothing already: drawing it would only take a
++        // drawable from a layer nothing shows.
++        let window: Id = unsafe { msg_send![surface.view.as_ptr(), window] };
++        if window.is_null() {
++            return None;
++        }
 +        surface.renderer.present_at(presents_at);
 +        surface.renderer.draw_cleared()
 +    });
@@ -275,22 +320,36 @@ index 80bee5014..eb3944c59 100644
 +    !composition.retired.is_empty()
 +}
 +
++/// When the window goes: lets go of the views the composition still holds.
++/// Each holds the window state in turn (its `windowState`), so neither would
++/// ever be freed.
++pub(crate) fn window_dropped(state: &mut MacWindowState) {
++    let composition = &mut state.fast_composition;
++    composition.retired = Default::default();
++    for surface in composition.gpui_surfaces.values_mut() {
++        surface.held = None;
++    }
++}
++
  /// The bounds of the shown native views stacked under the GPUI surface
  /// `surface`, in window-content device pixels.
  fn native_bounds_under(
-@@ -807,9 +875,8 @@ pub(crate) fn set_composition_order(
+@@ -806,10 +919,10 @@ pub(crate) fn set_composition_order(
+         .copied()
          .collect::<Vec<_>>();
      for id in removed_surfaces {
-         if let Some(surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
+-        if let Some(surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
 -            unsafe {
 -                let _: () = msg_send![surface.view.as_ptr(), removeFromSuperview];
 -            }
++        if let Some(mut surface) = lock.fast_composition.gpui_surfaces.remove(&id) {
 +            surface.input_regions.borrow_mut().clear();
++            surface.held.get_or_insert_with(|| HeldView::new(surface.view));
 +            lock.fast_composition.retired.retire(id, surface);
          }
      }
  
-@@ -825,7 +892,10 @@ pub(crate) fn set_composition_order(
+@@ -825,7 +938,10 @@ pub(crate) fn set_composition_order(
          {
              continue;
          }
@@ -302,7 +361,19 @@ index 80bee5014..eb3944c59 100644
          lock.fast_composition
              .gpui_surfaces
              .insert(surface.id, created_surface);
-@@ -1191,6 +1261,7 @@ unsafe fn create_gpui_surface(
+@@ -955,6 +1071,11 @@ pub(crate) fn set_composition_order(
+             let _: () = msg_send![view, setFrame: frame];
+         }
+     }
++    // Every surface the composition holds is in its parent now, a revived one
++    // remounted if its old superview went while it was retired.
++    for surface in lock.fast_composition.gpui_surfaces.values_mut() {
++        surface.held = None;
++    }
+     refresh_cursor_holes(&mut lock);
+     Ok(())
+ }
+@@ -1191,6 +1312,7 @@ unsafe fn create_gpui_surface(
      let scale_factor = state.scale_factor();
      renderer.update_drawable_size(state.content_size().to_device_pixels(scale_factor));
      set_contents_scale(&renderer, scale_factor);
@@ -310,7 +381,15 @@ index 80bee5014..eb3944c59 100644
      unsafe {
          let _: () = msg_send![
              view,
-@@ -1217,7 +1288,13 @@ unsafe fn create_gpui_surface(
+@@ -1209,6 +1331,7 @@ unsafe fn create_gpui_surface(
+         view: NonNull::new(view).context("GPUI composition view is null")?,
+         renderer,
+         input_regions,
++        held: None,
+     })
+ }
+ 
+@@ -1217,7 +1340,13 @@ unsafe fn create_gpui_surface(
  /// for the window to draw.
  pub(crate) fn set_presents_with_transaction(state: &mut MacWindowState, enabled: bool) {
      state.renderer.set_presents_with_transaction(enabled);
@@ -325,7 +404,7 @@ index 80bee5014..eb3944c59 100644
          surface.renderer.set_presents_with_transaction(enabled);
      }
  }
-@@ -1229,7 +1306,12 @@ pub(crate) fn scale_factor_changed(
+@@ -1229,7 +1358,12 @@ pub(crate) fn scale_factor_changed(
      scale_factor: f32,
      drawable_size: Size<DevicePixels>,
  ) {
@@ -339,7 +418,7 @@ index 80bee5014..eb3944c59 100644
          set_contents_scale(&surface.renderer, scale_factor);
          surface.renderer.update_drawable_size(drawable_size);
      }
-@@ -1237,7 +1319,12 @@ pub(crate) fn scale_factor_changed(
+@@ -1237,7 +1371,12 @@ pub(crate) fn scale_factor_changed(
  
  /// Follows the window's new drawable size on every GPUI surface.
  pub(crate) fn drawable_size_changed(state: &mut MacWindowState, drawable_size: Size<DevicePixels>) {
@@ -688,10 +767,18 @@ index 000000000..7de599539
 +    }
 +}
 diff --git a/gpui-fast/crates/gpui_macos/src/window.rs b/gpui-fast/crates/gpui_macos/src/window.rs
-index efaa3ac36..c8345ba0f 100644
+index efaa3ac36..0e90a55d2 100644
 --- a/gpui-fast/crates/gpui_macos/src/window.rs
 +++ b/gpui-fast/crates/gpui_macos/src/window.rs
-@@ -2179,8 +2179,7 @@ impl PlatformWindow for MacWindow {
+@@ -1437,6 +1437,7 @@ impl Drop for MacWindow {
+         // the adapter here so the native view, its `CAMetalLayer` and the
+         // renderer's command queue are actually released with the window.
+         drop(this.accesskit_adapter.take());
++        crate::fast::composition::window_dropped(&mut this);
+         this.renderer.destroy();
+         let window = this.native_window;
+         let sheet_parent = this.sheet_parent.take();
+@@ -2179,8 +2180,7 @@ impl PlatformWindow for MacWindow {
      }
  
      fn draw(&self, scene: &gpui::Scene) {
@@ -701,7 +788,7 @@ index efaa3ac36..c8345ba0f 100644
      }
  
      fn draw_composed(&self, scene: gpui::ComposedScene<'_>) {
-@@ -2199,7 +2198,11 @@ impl PlatformWindow for MacWindow {
+@@ -2199,7 +2199,11 @@ impl PlatformWindow for MacWindow {
          &self,
          fast_surfaces: &[gpui::PlatformCompositionSurface],
      ) -> anyhow::Result<()> {
@@ -714,7 +801,7 @@ index efaa3ac36..c8345ba0f 100644
      }
  
      // GPUI calls this without waking the frame waker when a window only needs
-@@ -3534,13 +3537,17 @@ extern "C" fn step(view: *mut c_void) {
+@@ -3534,13 +3538,17 @@ extern "C" fn step(view: *mut c_void) {
              (None, FrameRequestSource::NativeCallback),
              |(at, source)| (Some(at), source),
          );
@@ -733,7 +820,7 @@ index efaa3ac36..c8345ba0f 100644
      }
  }
  
-@@ -3558,11 +3565,14 @@ fn metal_frame(
+@@ -3558,11 +3566,14 @@ fn metal_frame(
          return;
      };
      lock.renderer.set_frame_drawable(Some(update.drawable()));
@@ -748,7 +835,7 @@ index efaa3ac36..c8345ba0f 100644
          ..Default::default()
      });
      let mut lock = window_state.lock();
-@@ -3575,6 +3585,9 @@ fn metal_frame(
+@@ -3575,6 +3586,9 @@ fn metal_frame(
              .key_wake()
              .link_presents_at(update.targetPresentationTimestamp());
      }
