@@ -61,5 +61,8 @@
   // is knip misreading `pnpm --dir literature-worker typecheck` in ci.yml as a
   // binary; it is a package script in that workspace.
   // Windows installed-app CI invokes the runner-provided PowerShell.
-  "ignoreBinaries": ["mise", "typecheck", "pwsh.exe", "du"]
+  // The A/B benchmark (scripts/ab-bench.mjs, docs/ab-benchmark.md) drives
+  // macOS's own osascript and caffeinate, and an ffmpeg installed outside the
+  // package manager.
+  "ignoreBinaries": ["mise", "typecheck", "pwsh.exe", "du", "osascript", "caffeinate", "ffmpeg"]
 }

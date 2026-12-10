@@ -15,7 +15,7 @@ import path from "node:path";
 import { baselineDir } from "../gpui-main-baseline.mjs";
 
 /** Beside the main baselines, in the machine's GPUI build directory. */
-export function headlessDir(env = process.env) {
+function headlessDir(env = process.env) {
   return path.join(path.dirname(baselineDir(env)), "ci-local-headless");
 }
 

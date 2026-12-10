@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { IDLE_CPU_FLOOR, repeatsAgree, summarize } from "./stats.mjs";
 
 /** The report side of ab-bench: the summary of a run's samples, its Markdown table and the 10% repeat check of two runs. */
-export const METRICS = [
+const METRICS = [
   ["launch", "Start to first window (ms; cold only after purge)", (s) => s.measured.launch?.firstChangeMs],
   ["launchSettled", "Cold start to settled (ms)", (s) => s.measured.launch?.settledMs],
   ["openProject", "Open project to editor first frame (ms)", (s) => s.measured.openProject?.firstChangeMs],
