@@ -364,28 +364,29 @@ impl Render for Welcome {
             offered.iter().take(desk::DESK_SIZE).cloned().collect();
         let show_desk = !desk_projects.is_empty() && viewport.height >= px(620.);
         let listed = more_projects::listed(&offered);
-        let more_list = (show_desk && !listed.is_empty()).then(|| {
-            let open = cx.entity().downgrade();
-            let show_all = cx.entity().downgrade();
-            div().w(recents_width).child(more_projects::more_projects(
-                listed,
-                offered.len(),
-                self.now,
-                busy,
-                move |path: &Path, _, cx| {
-                    let path = path.to_path_buf();
-                    open.update(cx, |_, cx| cx.emit(WelcomeEvent::OpenRecent(path)))
-                        .ok();
-                },
-                move |_, cx| {
-                    show_all
-                        .update(cx, |_, cx| cx.emit(WelcomeEvent::ShowAllRecents))
-                        .ok();
-                },
-                window,
-                cx,
-            ))
-        });
+        let more_list = (show_desk && !listed.is_empty() && self.variant != Some(Variant::Updated))
+            .then(|| {
+                let open = cx.entity().downgrade();
+                let show_all = cx.entity().downgrade();
+                div().w(recents_width).child(more_projects::more_projects(
+                    listed,
+                    offered.len(),
+                    self.now,
+                    busy,
+                    move |path: &Path, _, cx| {
+                        let path = path.to_path_buf();
+                        open.update(cx, |_, cx| cx.emit(WelcomeEvent::OpenRecent(path)))
+                            .ok();
+                    },
+                    move |_, cx| {
+                        show_all
+                            .update(cx, |_, cx| cx.emit(WelcomeEvent::ShowAllRecents))
+                            .ok();
+                    },
+                    window,
+                    cx,
+                ))
+            });
         let weak = cx.entity().downgrade();
         let desk = show_desk.then(|| {
             desk::desk(

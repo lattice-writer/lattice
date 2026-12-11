@@ -7,7 +7,8 @@
 //!
 //! `LATTICE_PARITY_SCREEN=recents` stages 64 made-up recent projects
 //! instead (every fifth linked to Overleaf, every ninth missing): the
-//! welcome screen with its "More projects" list; `recents-finder` the
+//! welcome screen with its "More projects" list (a normal launch; the
+//! post-update welcome omits it); `recents-finder` the
 //! recent project finder over it with "pap" typed; `recents-switcher` the
 //! project in its window with the titlebar switcher's menu open, ending in
 //! "All recent projects…".
