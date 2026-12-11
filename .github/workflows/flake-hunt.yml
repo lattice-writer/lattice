@@ -21,8 +21,8 @@ name: Flake hunt
 #   (the `tex` job below); nothing else runs them.
 #
 # It runs by hand only (`gh workflow run flake-hunt.yml`), and a dispatch runs
-# every job: GitHub runs no CI outside a release (Leo, 2026-11-26), so its
-# daily and Monday schedules are off.
+# every job: its daily and Monday schedules are off, since pull requests and
+# main already run CI.
 on:
   workflow_dispatch:
 

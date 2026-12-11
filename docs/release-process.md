@@ -26,11 +26,8 @@ notes or updater metadata. Authenticode and Windows updater work remain separate
 
 ## Cut a release
 
-Before tagging, warm main's Rust caches: pushes to main run no CI on GitHub,
-so nothing else refreshes them, and the tag's `ci.yml` and `gpui.yml` jobs
-otherwise build cold. Run `gh workflow run ci.yml --ref main` (and
-`gh workflow run gpui.yml --ref main` for a release that ships the GPUI app)
-and let it finish before you push the tag.
+Every merge into main runs `ci.yml` and `gpui.yml`, which refresh the Rust
+caches the tag's jobs read, so nothing needs warming before you push the tag.
 
 Then run the full gate on main: lint, typecheck, unit tests, the full release build and the whole e2e. Run `pnpm ci:local --full` in a checkout of main on the Mac mini, which runs the e2e; the rest can run on any Mac or on GitHub.
 Fix any failure on main before you push the tag; pull requests run none of it.
@@ -350,7 +347,7 @@ Run it by hand (`gh workflow run user-guide.yml --ref <ref>`) to publish another
 ### `release-cache.yml`
 
 A separate workflow on `main` warms the prepared Synara runtime cache.
-Pushes to main run nothing on GitHub, so the weekly schedule and a manual run (`gh workflow run release-cache.yml --ref main`) warm it; after a Synara pin bump the first release builds the runtime on a miss unless someone runs it first.
+The caches `ci.yml` and `gpui.yml` save from main do not cover it, so the weekly schedule and a manual run (`gh workflow run release-cache.yml --ref main`) warm it; after a Synara pin bump the first release builds the runtime on a miss unless someone runs it first.
 
 The job builds and stages the pinned runtime without a Developer ID certificate, then saves that unsigned directory on the default branch where tag workflows can restore it.
 The native app's build re-signs the restored binaries before it packages them.

@@ -206,7 +206,7 @@ read `gh api repos/{owner}/{repo}/actions/cache/usage` after a change to a
 cache's key. When it no longer fits, say so; the choice of paying for GitHub
 Team's larger cache is the maintainer's.
 
-The main ruleset requires `macos`, `windows`, `lint-and-build` and the three
+Once it is applied (a step after this change merged), the main ruleset requires `macos`, `windows`, `lint-and-build` and the three
 `test` shards before a merge. A job skipped by the tier counts as passed, so a
 change that needs none of them still merges; a red one blocks.
 

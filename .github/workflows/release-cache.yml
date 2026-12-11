@@ -10,8 +10,8 @@ name: Release cache
 # This is a cache warmer, not a gate. It fails open — a miss only costs the
 # next release the work it was already paying.
 on:
-  # Pushes to main run nothing on GitHub (ci.yml's header), so the schedule and
-  # a manual run are what warm these caches.
+  # Pushes to main run ci.yml and gpui.yml, which save other caches, so the
+  # schedule and a manual run are what warm these.
   # Actions evicts caches untouched for 7 days. Releases are less frequent than
   # that, so refresh it on a schedule to keep releases off the cold path.
   schedule:

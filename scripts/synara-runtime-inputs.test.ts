@@ -36,9 +36,9 @@ describe("the prepared Synara runtime cache", () => {
     expectSameSet(hashedPatterns(cache!.with!.key!));
   });
 
-  // Pushes to main run nothing on GitHub (lattice#1314), so a pin bump's
-  // first release may build the runtime on a miss; the weekly run and a
-  // manual one warm it.
+  // A push to main saves no Synara runtime (ci.yml and gpui.yml save other
+  // caches), so a pin bump's first release may build the runtime on a miss;
+  // the weekly run and a manual one warm it.
   it("is rebuilt on main every week and by hand, not on a push", () => {
     const on = workflow("release-cache.yml").on as Record<string, unknown>;
     expect(Object.keys(on).sort()).toEqual(["schedule", "workflow_dispatch"]);

@@ -43,7 +43,8 @@
  * push to main, for a release tag and by dispatch; a draft pull request runs
  * nothing. A pull request is compared with its merge base with origin/main,
  * its head commit's CI-local trailer is read as below, and GPUI's Linux job
- * (`gpui-linux`) stays off it. A push to main is compared with the commit
+ * (`gpui-linux`) runs only for a tag or a dispatch, never for a pull request
+ * or a push to main. A push to main is compared with the commit
  * before it, but always builds and unit-tests Rust and GPUI on every
  * platform, ignores any trailer, and runs no e2e (`e2e` false): its runs
  * exist to save the compile caches, and the Mac mini's nightly run
@@ -328,6 +329,16 @@ export function trailerHonoured({ full, ref, mainPush = false }) {
   return !full && !mainPush && !ref.startsWith("refs/tags/");
 }
 
+/**
+ * Whether the macOS WebKit benchmark is skipped. A tag and a full run always
+ * run it; anything else skips it unless the change touches its tooling (or the
+ * trailer does not cover it). A push to main is not special here: it builds to
+ * save caches and has no business measuring the frozen classic app.
+ */
+export function webkitSkip({ full, ref, cover, covered, needsWebkit }) {
+  return trailerHonoured({ full, ref }) && (cover ? covered : !needsWebkit);
+}
+
 export const PLATFORMS = ["macos", "linux", "windows"];
 
 /** Whether the head commit or the branch's open pull request asks for every job. */
@@ -436,7 +447,7 @@ function github() {
   // The WebKit benchmark measures the classic app, frozen on macOS: a branch
   // that does not touch its tooling skips it, trailer or not (macosNeeds).
   // Tags and full runs, which honour no trailer, still run it.
-  const webkitSkipped = trailerHonoured({ full: tier.full, ref, mainPush }) && (cover ? local.webkit.covered : !macosNeeds(tier, gated).webkit);
+  const webkitSkipped = webkitSkip({ full: tier.full, ref, cover, covered: local.webkit.covered, needsWebkit: macosNeeds(tier, gated).webkit });
   const lines = [
     reason ? `Every job: ${reason}.` : `Compared with ${base.slice(0, 9)}: ${files.length} changed file(s).`,
     ...(docsRefused ? [`The head commit's docs-only trailer is not taken: ${docsRefused}.`] : []),
@@ -477,7 +488,7 @@ function github() {
     // A push to main only builds and unit-tests: the Mac mini's nightly run
     // has the whole scenario.
     e2e: !mainPush,
-    "gpui-linux": kind !== "pull" && (platform === "all" || platform === "linux"),
+    "gpui-linux": kind === "other",
     full: tier.full,
     ...Object.fromEntries(PLATFORMS.map((name) => [name, platform === "all" || platform === name])),
     "all-platforms": platform === "all",

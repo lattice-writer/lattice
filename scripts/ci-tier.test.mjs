@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { CI_CONTROL, CI_CONTROL_TESTS, GPUI_INPUTS, JOBS, ciTier, eventKind, knownFailuresInert, localMacosPass, macosE2eOnly, macosExcusesKept, trailerHonoured, wantsFull } from "./ci-tier.mjs";
+import { CI_CONTROL, CI_CONTROL_TESTS, GPUI_INPUTS, JOBS, ciTier, eventKind, knownFailuresInert, localMacosPass, macosE2eOnly, macosExcusesKept, trailerHonoured, wantsFull, webkitSkip } from "./ci-tier.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..");
 
@@ -169,7 +169,7 @@ describe("ci-tier", () => {
     const windows = outputs("windows");
     expect(JOBS.filter((job) => windows[job] === "true")).toEqual(["rust", "gpui"]);
     expect(windows).toMatchObject({ full: "true", macos: "false", linux: "false", windows: "true", "all-platforms": "false", "windows-e2e": "full", "macos-local-rust": "false", "macos-local-gpui": "false" });
-    expect(outputs("")).toMatchObject({ macos: "true", linux: "true", windows: "true", "all-platforms": "true" });
+    expect(outputs("")).toMatchObject({ macos: "true", linux: "true", windows: "true", "all-platforms": "true", "gpui-linux": "true" });
   });
 
   it("runs ci.yml and gpui.yml for ready pull requests, pushes to main, tags and dispatches", () => {
@@ -204,6 +204,13 @@ describe("ci-tier", () => {
     expect(trailerHonoured({ full: false, ref: "refs/pull/7/merge" })).toBe(true);
   });
 
+  it("skips the WebKit benchmark on a push to main that does not touch its tooling, and runs it for a tag", () => {
+    expect(webkitSkip({ full: false, ref: "refs/heads/main", cover: null, covered: false, needsWebkit: false })).toBe(true);
+    expect(webkitSkip({ full: false, ref: "refs/heads/main", cover: null, covered: false, needsWebkit: true })).toBe(false);
+    expect(webkitSkip({ full: false, ref: "refs/tags/v0.20.0", cover: null, covered: false, needsWebkit: false })).toBe(false);
+    expect(webkitSkip({ full: true, ref: "refs/pull/7/merge", cover: null, covered: false, needsWebkit: false })).toBe(false);
+  });
+
   describe("--github on workflow events", () => {
     const outputs = (event, ref, payload, extra = {}) => {
       const dir = mkdtempSync(path.join(tmpdir(), "ci-tier-"));
@@ -222,7 +229,7 @@ describe("ci-tier", () => {
       expect(draft).toMatchObject({ e2e: "false", "gpui-linux": "false", "macos-local-gpui": "false" });
     });
 
-    it("keeps GPUI's Linux job off a pull request and runs the smoke flow alone for an unchanged branch", () => {
+    it("keeps GPUI's Linux job off a pull request that changes no GPUI input", () => {
       const pull = outputs("pull_request", "refs/pull/7/merge", { pull_request: { draft: false, labels: [] } }, { INPUT_BASE: "HEAD" });
       expect(pull).toMatchObject({ "gpui-linux": "false", e2e: "true", full: "false", gpui: "false" });
     });
@@ -236,7 +243,7 @@ describe("ci-tier", () => {
     it("builds and unit-tests Rust and GPUI on a push to main without any e2e", () => {
       const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
       const main = outputs("push", "refs/heads/main", { before: head });
-      expect(main).toMatchObject({ rust: "true", gpui: "true", e2e: "false", "gpui-linux": "true", "macos-local-gpui": "false", "macos-local-rust": "false", full: "false" });
+      expect(main).toMatchObject({ rust: "true", gpui: "true", e2e: "false", "gpui-linux": "false", "macos-local-gpui": "false", "macos-local-rust": "false", full: "false" });
     });
   });
 });

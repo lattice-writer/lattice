@@ -14,9 +14,9 @@ name: GPUI
 # change needs come from scripts/ci-tier.mjs (`gpui`; the list follows). The
 # macOS job runs the smoke flow and the modules scripts/ci-local-select.mjs
 # picks for the diff, or the whole scenario for `CI: full`, the `ci:full`
-# label, a tag and a dispatch with `full`. Windows runs the smoke flow or the
-# whole scenario by scripts/windows-e2e-tier.mjs. The Linux job does not run
-# on a pull request. A push to main only builds and runs the unit tests, to
+# label, a tag and any dispatch without `only`. Windows runs the smoke flow or
+# the whole scenario by scripts/windows-e2e-tier.mjs. The Linux job runs only
+# for a tag or a dispatch, not on a pull request or a push to main. A push to main only builds and runs the unit tests, to
 # save the compile caches: the Mac mini's nightly run (nightly-e2e.yml) runs
 # the whole scenario on main. `-f platform=windows` (or linux, macos) on a
 # dispatch runs that platform's job alone, in full.
@@ -666,8 +666,8 @@ jobs:
           # Never saved: the repository's Actions cache holds 10 GB, which the
           # macOS and Windows compile caches and the Tauri release caches
           # fill, and a third multi-GB GPUI cache would evict them. Linux
-          # does not run on pull requests, so a cold build costs only a push
-          # to main, a tag or a dispatch. Saved once Linux ships.
+          # runs only for a tag or a dispatch, so a cold build costs only
+          # those. Saved once Linux ships.
           save-if: false
       - run: script/fetch-pdfium
       - run: cargo build --release --locked
@@ -797,10 +797,8 @@ jobs:
       # behave differently on Linux (the vendored GPUI crates, Linux-only
       # code, the scenario's harness), and for every tag and full run;
       # anything else runs the smoke flow alone
-      # (scripts/linux-gpui-e2e-tier.mjs). A push to main runs none (the
-      # e2e output): the Mac mini's nightly run has the whole scenario.
+      # (scripts/linux-gpui-e2e-tier.mjs).
       - name: e2e scenario
-        if: ${{ needs.changes.outputs.e2e != 'false' }}
         timeout-minutes: 110
         env:
           LINUX_E2E: ${{ needs.changes.outputs.linux-e2e }}
