@@ -171,7 +171,6 @@ pub(super) fn comment(world: &World, arguments: &Value) -> Result<Answer, String
 /// the disk says its first folder is: on a case-insensitive volume
 /// `.RESEARCH` is the same folder.
 fn names_research(root: &std::path::Path, relative: &str) -> bool {
-    use std::os::unix::fs::MetadataExt as _;
     let Some(first) = relative
         .split('/')
         .find(|piece| !piece.is_empty() && *piece != ".")
@@ -181,11 +180,25 @@ fn names_research(root: &std::path::Path, relative: &str) -> bool {
     if first.to_lowercase() == ".research" {
         return true;
     }
-    match (
-        std::fs::metadata(root.join(first)),
-        std::fs::metadata(root.join(".research")),
-    ) {
-        (Ok(named), Ok(research)) => (named.dev(), named.ino()) == (research.dev(), research.ino()),
+    same_entry(&root.join(first), &root.join(".research"))
+}
+
+#[cfg(unix)]
+fn same_entry(a: &std::path::Path, b: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    match (std::fs::metadata(a), std::fs::metadata(b)) {
+        (Ok(a), Ok(b)) => (a.dev(), a.ino()) == (b.dev(), b.ino()),
+        _ => false,
+    }
+}
+
+/// Windows' file ids are not stable in std; the final path of a handle
+/// (`canonicalize` reads it) spells each folder as the disk does, a short
+/// 8.3 name or a junction included, so two names for one folder meet there.
+#[cfg(not(unix))]
+fn same_entry(a: &std::path::Path, b: &std::path::Path) -> bool {
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
         _ => false,
     }
 }
@@ -417,7 +430,8 @@ pub fn after(mut all: Vec<Activity>, since: Option<&str>) -> (Vec<Value>, Option
     (all.into_iter().map(|item| item.value).collect(), latest)
 }
 
-#[cfg(test)]
+// With the registry's own tests (`tools.rs`): Unix-only for the same reason.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::mcp::tools::tests::{project, world};

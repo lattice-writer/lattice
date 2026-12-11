@@ -17,7 +17,9 @@ use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{keys::PageKey, protocol};
+use crate::keys::PageKey;
+#[cfg(test)]
+use crate::protocol;
 
 /// A fresh token for one webview's bridge.
 pub fn new_token() -> Result<String> {

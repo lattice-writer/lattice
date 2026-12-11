@@ -792,8 +792,12 @@ fn reveal(world: &World, arguments: &Value) -> Result<Answer, String> {
 mod documents;
 pub mod interface;
 pub mod panel;
-#[cfg(test)]
+// These drive the project tools through a world with windows, which only the
+// Unix host builds; on Windows the registry's one caller (the Agent's panel)
+// passes an empty world, so no project tool answers there. `interface` and
+// `panel` keep their own tests, which run everywhere.
+#[cfg(all(test, unix))]
 mod rules;
 mod structured;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) mod tests;

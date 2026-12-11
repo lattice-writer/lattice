@@ -13,6 +13,10 @@
 //! socket through the session file [`session`] writes, so one registration
 //! outlives a restart.
 //!
+//! The interface and panel tools are the exception: the Agent's panel runs
+//! them through this registry too (`agent/surface/interface.rs`), so the
+//! registry builds on every system and only the host is Unix-only.
+//!
 //! What a call can see is a [`world::World`]: every window, the projects in
 //! each, and for the one on screen its document, caret and selections
 //! ([`sheet`] reads a sheet's). Every tool takes an optional `project`;
@@ -26,15 +30,24 @@
 //! second copy of it, but their declarations are still written twice — once
 //! in Synara's catalog and once here. `docs/guide/agent-cli.md` says so.
 
+// The registry and what its handlers need (`tools`, `world`, `discussion`)
+// build everywhere; the rest serves only the host over the Unix socket, or
+// the agent list a Unix host registers with, so Windows builds none of it.
+#[cfg(unix)]
 pub mod agents;
+#[cfg(unix)]
 pub mod annotations;
 pub mod discussion;
+#[cfg(unix)]
 pub mod protocol;
+#[cfg(unix)]
 pub mod server;
 // The bridge binary includes this file as well and is the one that reads it:
 // the half it uses is dead code in the app, and the app's half in the bridge.
+#[cfg(unix)]
 #[allow(dead_code)]
 pub mod session;
+#[cfg(unix)]
 pub mod sheet;
 pub mod tools;
 pub mod world;
