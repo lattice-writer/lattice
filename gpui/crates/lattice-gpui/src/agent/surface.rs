@@ -176,6 +176,8 @@ pub struct SynaraSurface {
     away: Option<away::Away>,
     /// The page's confirmations waiting for the window's dialog (`away.rs`).
     held: away::Held<Value>,
+    /// The next look at the dialog while another question holds it.
+    dialog_retry: Option<Task<()>>,
     last_pointer: Option<Instant>,
     _subscriptions: Vec<Subscription>,
 }
@@ -282,6 +284,7 @@ impl SynaraSurface {
             light: AgentLight::Idle,
             away: None,
             held: Default::default(),
+            dialog_retry: None,
             last_pointer: None,
             _subscriptions: subscriptions,
         }

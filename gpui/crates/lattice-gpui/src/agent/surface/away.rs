@@ -135,12 +135,14 @@ impl SynaraSurface {
         let front = self.away.is_none();
         let free = !crate::confirm::is_pending(cx);
         let Some((id, payload)) = self.held.next(front, free) else {
+            // One timer at a time, a new one dropping the last: every
+            // confirmation and answer comes here, and each would otherwise
+            // keep its own running for as long as the dialog stays busy.
             if front && !free && self.held.waits_for_dialog() {
-                cx.spawn(async move |this, cx| {
+                self.dialog_retry = Some(cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(DIALOG_BUSY_RETRY).await;
                     this.update(cx, |this, cx| this.ask_held(cx)).ok();
-                })
-                .detach();
+                }));
             }
             return;
         };
