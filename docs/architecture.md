@@ -401,6 +401,22 @@ ships `socket.io-client 0.9.17-overleaf-5` and the wire protocol is the legacy
 Lattice emits, pinned against the Overleaf-Workshop VS Code extension. Read
 that header before changing anything under `overleaf_rt/`.
 
+A linked project can instead sync through Overleaf's **git bridge** (`sync_via` in its link state, `overleaf/link/via.rs`); only the native Mac app offers the switch so far (Settings › Overleaf › Git sync).
+Its sync runs `overleaf/git_sync.rs` → `git/bridge.rs`: fetch the branch the bridge serves (its symref, else `master`, else `main`, else the only branch) into the `overleaf-git` remote, merge it (unrelated histories allowed, so a folder first linked through the web sync merges when its files agree), and push `HEAD`.
+Lattice never commits the writer's edits: there is no post-sync or build auto-commit, and uncommitted files are reported, not sent.
+Its only commit is the merge that brings Overleaf's commits in.
+
+A merge that stops on a conflict stays open (`MERGE_HEAD`), and the result says so (`merge_open`).
+Later syncs report the still-unmerged files and change nothing else.
+The app keeps a notice up offering **Finish merge** (`git_finish_merge`) and **Cancel merge** (`git_abort_merge`) until one succeeds.
+Finish refuses while an unmerged file still has conflict markers; otherwise it stages only the unmerged files, commits with git's own merge message and syncs, which pushes the result.
+A file git cannot mark up (a figure, a PDF) keeps this computer's version.
+Cancel runs `git merge --abort`; Overleaf's commits stay fetched, so the next sync merges them again.
+
+There is no live channel and no preview.
+The web sync's `.research/` table is left untouched, so switching back resumes from it.
+The token lives in the system keychain (`overleaf_git_token.rs`) and reaches git only through the environment of the one process that needs it, scoped to the remote's URL.
+
 `overleaf` handles the non-realtime side: login/session (`overleaf/account.rs`,
 `overleaf-session.json` in app data), linking and clone (`overleaf/link.rs`),
 which folders already hold a linked copy, so Open from Overleaf reopens one
