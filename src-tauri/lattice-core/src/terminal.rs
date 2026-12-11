@@ -36,8 +36,8 @@ pub use session::Session;
 #[cfg(unix)]
 pub use launch::process_name;
 pub use launch::{
-    powershell_quote, set_location_script, shell_choices, shell_cwd, shell_launch, shell_launch_with,
-    split_args, ShellChoice, ShellLaunch, ShellPreference,
+    powershell_quote, set_location_script, shell_choices, shell_cwd, shell_launch,
+    shell_launch_with, split_args, ShellChoice, ShellLaunch, ShellPreference,
 };
 
 use std::collections::HashMap;

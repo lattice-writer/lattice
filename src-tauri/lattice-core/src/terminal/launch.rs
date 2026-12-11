@@ -177,12 +177,7 @@ pub fn shell_launch_with(preference: &ShellPreference) -> ShellLaunch {
             args.push("-l".to_string());
         }
         args.extend(split_args(&preference.custom_args));
-        ShellLaunch {
-            program,
-            args,
-            env,
-            env_remove: vec!["LATTICE_PROJECT".to_string()],
-        }
+        ShellLaunch { program, args, env, env_remove: vec!["LATTICE_PROJECT".to_string()] }
     }
     #[cfg(windows)]
     {
@@ -192,16 +187,13 @@ pub fn shell_launch_with(preference: &ShellPreference) -> ShellLaunch {
         ));
         let (program, mut args) = super::windows::chosen_shell(preference.program.as_deref())
             .unwrap_or_else(|| (super::windows::login_shell(), super::windows::powershell_args()));
-        if preference.login && program.file_name().is_some_and(|name| name.eq_ignore_ascii_case("bash.exe")) {
+        if preference.login
+            && program.file_name().is_some_and(|name| name.eq_ignore_ascii_case("bash.exe"))
+        {
             args.push("--login".to_string());
         }
         args.extend(split_args(&preference.custom_args));
-        ShellLaunch {
-            program,
-            args,
-            env,
-            env_remove: vec!["LATTICE_PROJECT".to_string()],
-        }
+        ShellLaunch { program, args, env, env_remove: vec!["LATTICE_PROJECT".to_string()] }
     }
 }
 
@@ -295,7 +287,10 @@ mod preference_tests {
 
     #[test]
     fn a_command_line_splits_into_the_arguments_a_shell_would_see() {
-        assert_eq!(split_args("  --no-config  -c 'echo hi there' "), ["--no-config", "-c", "echo hi there"]);
+        assert_eq!(
+            split_args("  --no-config  -c 'echo hi there' "),
+            ["--no-config", "-c", "echo hi there"]
+        );
         assert_eq!(split_args(r#"-e "a \"b\" c" d\ e"#), ["-e", "a \"b\" c", "d e"]);
         assert_eq!(split_args(r#"'' x"#), ["", "x"]);
         assert!(split_args("   ").is_empty());

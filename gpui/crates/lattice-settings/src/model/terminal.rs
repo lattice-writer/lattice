@@ -106,7 +106,12 @@ impl Default for TerminalSettings {
 fn text(value: Option<&Value>, limit: usize) -> String {
     value
         .and_then(Value::as_str)
-        .map(|text| text.chars().filter(|c| !c.is_control()).take(limit).collect())
+        .map(|text| {
+            text.chars()
+                .filter(|c| !c.is_control())
+                .take(limit)
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -125,15 +130,24 @@ impl TerminalSettings {
         let empty = Map::new();
         let fields = value.and_then(Value::as_object).unwrap_or(&empty);
         let field = |name: &str| fields.get(name);
-        let flag = |name: &str, fallback: bool| field(name).and_then(Value::as_bool).unwrap_or(fallback);
+        let flag =
+            |name: &str, fallback: bool| field(name).and_then(Value::as_bool).unwrap_or(fallback);
         TerminalSettings {
             scheme: choice(field("scheme"), defaults.scheme),
             mode: choice(field("mode"), defaults.mode),
             higher_contrast: flag("higherContrast", defaults.higher_contrast),
             font_family: super::normalize_font_name(field("fontFamily")),
-            font_size: number(field("fontSize"), defaults.font_size, TERMINAL_FONT_SIZE_RANGE).round(),
-            line_height: (number(field("lineHeight"), defaults.line_height, TERMINAL_LINE_HEIGHT_RANGE)
-                * 20.)
+            font_size: number(
+                field("fontSize"),
+                defaults.font_size,
+                TERMINAL_FONT_SIZE_RANGE,
+            )
+            .round(),
+            line_height: (number(
+                field("lineHeight"),
+                defaults.line_height,
+                TERMINAL_LINE_HEIGHT_RANGE,
+            ) * 20.)
                 .round()
                 / 20.,
             ligatures: flag("ligatures", defaults.ligatures),
@@ -148,7 +162,10 @@ impl TerminalSettings {
             scrollback: number(
                 field("scrollback"),
                 defaults.scrollback as f32,
-                (TERMINAL_SCROLLBACK_RANGE.0 as f32, TERMINAL_SCROLLBACK_RANGE.1 as f32),
+                (
+                    TERMINAL_SCROLLBACK_RANGE.0 as f32,
+                    TERMINAL_SCROLLBACK_RANGE.1 as f32,
+                ),
             )
             .round() as u32,
             copy_on_select: flag("copyOnSelect", defaults.copy_on_select),
@@ -158,7 +175,11 @@ impl TerminalSettings {
 
     /// The contrast ratio a program's colour is lifted to; 1 asks for none.
     pub fn minimum_contrast(&self) -> f32 {
-        if self.higher_contrast { TERMINAL_MINIMUM_CONTRAST } else { 1. }
+        if self.higher_contrast {
+            TERMINAL_MINIMUM_CONTRAST
+        } else {
+            1.
+        }
     }
 }
 

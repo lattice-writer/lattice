@@ -299,8 +299,16 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
     ]);
     if cfg!(target_os = "macos") {
         out.push(
-            Entry::row(Terminal, terminal, "terminal-option-meta", t!("Option key as Meta"))
-                .terms(format!("{terminal_words} Alt Escape ⌥ {}", t!("Emacs readline word"))),
+            Entry::row(
+                Terminal,
+                terminal,
+                "terminal-option-meta",
+                t!("Option key as Meta"),
+            )
+            .terms(format!(
+                "{terminal_words} Alt Escape ⌥ {}",
+                t!("Emacs readline word")
+            )),
         );
     }
     let agent = t!("Agent");

@@ -34,10 +34,7 @@ use gpui_kit::base::ScrollbarHandle;
 use lattice_settings::{TerminalCursor, TerminalMode, TerminalScheme};
 use lattice_ui::{
     ActiveLattice as _,
-    editor_theme::{
-        terminal::TerminalColors,
-        terminal_schemes::Scheme,
-    },
+    editor_theme::{terminal::TerminalColors, terminal_schemes::Scheme},
     scrollbar::{FluidScrollbar, ScrollbarFeel},
 };
 use terminal::{

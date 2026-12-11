@@ -18,10 +18,7 @@ use std::{collections::HashMap, path::Path, process::ExitStatus};
 use anyhow::Result;
 use gpui::{App, Task};
 use task::Shell;
-use terminal::{
-    TerminalBuilder,
-    terminal_settings::{AlternateScroll},
-};
+use terminal::{TerminalBuilder, terminal_settings::AlternateScroll};
 use util::paths::PathStyle;
 
 /// The program and arguments that run `launch`'s shell with its own
@@ -62,7 +59,10 @@ fn command(launch: &lattice_core::terminal::ShellLaunch, cwd: &Path) -> (String,
     } else {
         // cmd and Git Bash have no PowerShell prompt to clean up: they start
         // as chosen, in the folder the terminal was given.
-        (launch.program.to_string_lossy().into_owned(), launch.args.clone())
+        (
+            launch.program.to_string_lossy().into_owned(),
+            launch.args.clone(),
+        )
     }
 }
 
@@ -133,15 +133,17 @@ fn shell_preference(
 /// Where a new terminal starts: the project folder, the home folder or the
 /// folder the writer typed. A folder that is not there opens the project's,
 /// so a terminal always starts.
-fn starting_folder(settings: &lattice_settings::TerminalSettings, root: &Path) -> std::path::PathBuf {
+fn starting_folder(
+    settings: &lattice_settings::TerminalSettings,
+    root: &Path,
+) -> std::path::PathBuf {
     use lattice_settings::TerminalStart;
     let chosen = match settings.start_in {
         TerminalStart::Project => None,
         TerminalStart::Home => std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
             .map(std::path::PathBuf::from),
-        TerminalStart::Custom => {
-            (!settings.start_folder.trim().is_empty()).then(|| expand_home(settings.start_folder.trim()))
-        }
+        TerminalStart::Custom => (!settings.start_folder.trim().is_empty())
+            .then(|| expand_home(settings.start_folder.trim())),
     };
     match chosen.filter(|folder| folder.is_dir()) {
         Some(folder) => lattice_core::terminal::shell_cwd(&folder),
