@@ -107,6 +107,7 @@ impl Shell {
                 .collect(),
             projects: self.projects.len(),
             overleaf_linked: self.overleaf.read(cx).link().is_some(),
+            overleaf_collaborates: self.overleaf.read(cx).collaborates(),
             overleaf_syncing: self.overleaf.read(cx).syncing(),
             overleaf_paused: self.overleaf.read(cx).paused(),
             latex_source: self.latex_source_in_front(cx),

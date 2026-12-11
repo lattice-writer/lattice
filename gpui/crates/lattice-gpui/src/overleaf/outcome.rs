@@ -36,7 +36,9 @@ pub(crate) fn summarize_paths<S: AsRef<str>>(paths: &[S]) -> String {
 }
 
 /// The line a finished sync ends on: what moved, or why nothing did. A file
-/// held back still marked up is not synced, so it never reads as up to date.
+/// held back still marked up is not synced, so it never reads as up to date,
+/// whether this sync left it so (a git merge that stopped) or an earlier one
+/// did.
 pub fn summary(result: &OverleafSyncResult) -> String {
     let moved = moved_summary(result);
     // A co-author's files the writer's `.overleafignore` keeps from coming
@@ -73,10 +75,20 @@ fn moved_summary(result: &OverleafSyncResult) -> String {
             pushed = pushed
         );
     }
-    if result.unresolved_conflicts.is_empty() {
+    let mut waiting: Vec<&str> = result
+        .conflicts
+        .iter()
+        .map(|conflict| conflict.path.as_str())
+        .collect();
+    for path in &result.unresolved_conflicts {
+        if !waiting.contains(&path.as_str()) {
+            waiting.push(path);
+        }
+    }
+    if waiting.is_empty() {
         t!("Overleaf: already up to date.").into()
     } else {
-        let files = summarize_paths(&result.unresolved_conflicts);
+        let files = summarize_paths(&waiting);
         t!(
             "Overleaf: waiting on conflict resolution in {files}.",
             files = &files
@@ -114,6 +126,15 @@ pub fn warnings(result: &OverleafSyncResult) -> Vec<Warning> {
     let files = result.refused_incoming.join(", ");
     if !files.is_empty() {
         said.push(t!("Kept your copy of {files}. Overleaf sent these files empty or much smaller, but its history does not confirm the change. To take Overleaf's version anyway, delete the file here and sync again.", files = &files));
+    }
+    // Git sync sends commits, never loose edits, so what is not committed is
+    // still only here. Said plainly: to the writer it looks synced.
+    let files = summarize_paths(&result.uncommitted);
+    if !files.is_empty() {
+        said.push(t!(
+            "Not sent to Overleaf, because they are not committed: {files}. Commit them, then sync again.",
+            files = &files
+        ));
     }
     // Without the live channel a document goes up whole, and someone's edit
     // reached the project while one did.
@@ -317,6 +338,41 @@ mod tests {
         assert_eq!(summary(&synced), "Overleaf: pulled 1, pushed 0.");
         synced.merged = vec!["b.tex".into()];
         assert_eq!(summary(&synced), "Overleaf: pulled 1, pushed 0, merged 1.");
+    }
+
+    /// Git sync through Overleaf's git bridge: a sync that stopped on a merge
+    /// brought nothing in yet, so its line names what the merge left marked
+    /// up, with what an earlier sync held, never "up to date".
+    #[test]
+    fn a_merge_that_stopped_names_its_conflicts_rather_than_up_to_date() {
+        let mut synced = result();
+        synced.merge_open = true;
+        synced.conflicts = vec![OverleafConflict {
+            path: "main.tex".into(),
+            set_aside: String::new(),
+            markers: true,
+            kept: None,
+        }];
+        synced.unresolved_conflicts = vec!["main.tex".into(), "refs.bib".into()];
+        assert_eq!(
+            summary(&synced),
+            "Overleaf: waiting on conflict resolution in main.tex, refs.bib."
+        );
+    }
+
+    /// Git sync through Overleaf's git bridge sends commits only: what is
+    /// left uncommitted looks synced unless it is named.
+    #[test]
+    fn work_a_git_sync_left_uncommitted_is_named_as_not_sent() {
+        let mut synced = result();
+        synced.uncommitted = vec!["main.tex".into(), "refs.bib".into()];
+        let said = warnings(&synced);
+        assert_eq!(said.len(), 1);
+        assert_eq!(
+            said[0].message,
+            "Not sent to Overleaf, because they are not committed: main.tex, refs.bib. Commit them, then sync again."
+        );
+        assert_eq!(said[0].resolve, None);
     }
 
     #[test]

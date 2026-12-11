@@ -24,10 +24,13 @@ actions!(
 );
 
 impl Shell {
-    /// The comments button, for a linked project.
+    /// The comments button, for a linked project that does not sync through
+    /// git.
     pub(super) fn overleaf_collab_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let bridge = self.overleaf.read(cx);
-        bridge.link()?;
+        if !bridge.collaborates() {
+            return None;
+        }
         let threads = bridge
             .threads()
             .iter()
@@ -107,9 +110,10 @@ impl Shell {
     }
 
     /// Start a thread on the selection, in a file live with Overleaf; in a
-    /// project not linked to it, a local annotation (`annotations_flow`).
+    /// project not linked to it, or syncing through git, a local annotation
+    /// (`annotations_flow`).
     pub(crate) fn annotate_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overleaf.read(cx).link().is_none() {
+        if !self.overleaf.read(cx).collaborates() {
             return self.annotate_locally(window, cx);
         }
         if let Some(editor) = self.active_editor() {
@@ -126,7 +130,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.overleaf.read(cx).link().is_none() {
+        if !self.overleaf.read(cx).collaborates() {
             return;
         }
         let path = editor.read(cx).relative().to_string();

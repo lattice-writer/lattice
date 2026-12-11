@@ -318,9 +318,10 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .children((!hide_mcp).then(|| mcp_clients::mcp_clients(cx)).flatten())
         .children((!hide_review).then(|| shell.review_button(window, cx)))
         // A project linked to Overleaf keeps its notes in Overleaf's
-        // comments, reached from the Overleaf control instead.
+        // comments, reached from the Overleaf control instead; one that
+        // syncs through git has no channel for them, so keeps its own.
         .children(
-            (!hide_annotations && shell.overleaf.read(cx).link().is_none())
+            (!hide_annotations && !shell.overleaf.read(cx).collaborates())
                 .then(|| shell.annotations_button(cx)),
         )
         .children(shell.overleaf_tools(cx))

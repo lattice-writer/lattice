@@ -24,7 +24,7 @@ pub(super) const PART: Part = Part {
         )
     },
     commands: |context, out| {
-        if context.in_project && context.overleaf_linked {
+        if context.in_project && context.overleaf_collaborates {
             out.push(Command::new(
                 "margin-review-here",
                 t!("Review here"),

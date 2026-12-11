@@ -116,7 +116,7 @@ pub(super) fn trace_outcome(
             } else if transient {
                 t!("Couldn’t reach Overleaf").to_string()
             } else {
-                t!("{action} failed", action = t!("Sync")).to_string()
+                t!("{action} failed", action = options.action()).to_string()
             };
             trace.fail(title, error, cx);
         }
@@ -194,6 +194,7 @@ impl OverleafBridge {
             notices::show(notice, cx);
         }
         self.report_conflicts(&root, &result, cx);
+        self.report_merge(&result, cx);
         self.report_left_on_overleaf(&root, &result.left_on_overleaf, cx);
         crate::agent::host_writes::note(&root, crate::agent::host_writes::sync_writes(&result), cx);
         let incoming = outcome::incoming(&result);
@@ -209,8 +210,9 @@ impl OverleafBridge {
                 cx,
             );
         }
-        // Only a real content change becomes a version.
-        if incoming || !result.pushed.is_empty() {
+        // Only a real content change becomes a version. A project that syncs
+        // through git is committed by its writer alone.
+        if !self.git_sync() && (incoming || !result.pushed.is_empty()) {
             let version_root = root.clone();
             cx.background_spawn(async move {
                 let _ = lattice_core::git::auto_commit(
@@ -232,7 +234,10 @@ impl OverleafBridge {
     /// markers in it in the editor, where each spot carries its own choices
     /// (`reportSyncOutcome`). A later write can have settled one already, so
     /// each is read back first. A binary file names the copy it kept, with
-    /// the action that puts the other one back.
+    /// the action that puts the other one back. An open git merge has its own
+    /// notice (`report_merge`), and neither message here holds for it:
+    /// nothing goes up until the merge is finished, and a file git cannot
+    /// mark up kept this Mac's version, with nothing set aside.
     fn report_conflicts(
         &mut self,
         root: &Path,
@@ -253,10 +258,14 @@ impl OverleafBridge {
             })
             .collect();
         let message = outcome::conflict_message(&marked);
-        if !message.is_empty() {
+        if !message.is_empty() && !result.merge_open {
             notices::show(Notice::new(ToastLevel::Error, message), cx);
         }
-        for conflict in result.conflicts.iter().filter(|conflict| !conflict.markers) {
+        let set_aside = result
+            .conflicts
+            .iter()
+            .filter(|conflict| !conflict.markers && !result.merge_open);
+        for conflict in set_aside {
             let (message, label) = outcome::binary_conflict(conflict);
             let (root, set_aside, path) = (
                 root.to_path_buf(),
@@ -337,10 +346,21 @@ impl OverleafBridge {
             Notice::new(ToastLevel::Error, t!("Couldn’t reach Overleaf"))
                 .detail(t!("Your edits stay on this Mac until the next sync"))
                 .action(sync_again())
+        } else if error == lattice_core::overleaf::GIT_TOKEN_MISSING {
+            let this = this.clone();
+            Notice::new(
+                ToastLevel::Error,
+                t!("{action} failed", action = options.action()),
+            )
+            .detail(error)
+            .action(NoticeAction::new(t!("Open Settings"), move |_, cx| {
+                this.update(cx, |_, cx| cx.emit(OverleafBridgeEvent::OpenSettings))
+                    .ok();
+            }))
         } else {
             Notice::new(
                 ToastLevel::Error,
-                t!("{action} failed", action = t!("Sync")),
+                t!("{action} failed", action = options.action()),
             )
             .detail(error)
         };

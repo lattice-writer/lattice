@@ -208,8 +208,10 @@ impl Shell {
         }
         watch.watched.pass_wrote(&result.outputs);
         // Unlinked projects never get surprise versions in a repository
-        // kept by hand.
-        if !result.success || !self.overleaf.read(cx).linked() {
+        // kept by hand, nor does one that syncs through git, which its
+        // writer commits alone.
+        let overleaf = self.overleaf.read(cx);
+        if !result.success || !overleaf.linked() || overleaf.git_sync() {
             return;
         }
         let now = Instant::now();

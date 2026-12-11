@@ -109,11 +109,12 @@ impl OverleafBridge {
     }
 
     /// May the writer edit `path` here (`editorEditableForPath`)? Always,
-    /// unlinked; linked, with a role that may write, or else for a file
-    /// that is no document of the project's once Overleaf has named a role:
-    /// an unknown role fails closed.
+    /// unlinked or syncing through git, which has no channel to name a role;
+    /// linked, with a role that may write, or else for a file that is no
+    /// document of the project's once Overleaf has named a role: an unknown
+    /// role fails closed.
     pub fn may_edit(&self, path: &str) -> bool {
-        if self.link().is_none() || self.can_review() {
+        if !self.collaborates() || self.can_review() {
             return true;
         }
         self.review

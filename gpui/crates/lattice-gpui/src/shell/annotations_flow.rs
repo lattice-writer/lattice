@@ -71,7 +71,7 @@ impl CommentsView {
     fn linked(&self, cx: &App) -> bool {
         self.overleaf
             .as_ref()
-            .is_some_and(|(bridge, _)| bridge.read(cx).link().is_some())
+            .is_some_and(|(bridge, _)| bridge.read(cx).collaborates())
     }
 
     fn collab(&self, _: &App) -> Option<Entity<OverleafCollabPanel>> {
@@ -229,9 +229,9 @@ impl Shell {
     }
 
     /// Show the Annotations panel (`openPanel`): Overleaf's comments for a
-    /// linked project.
+    /// linked project that does not sync through git.
     pub(crate) fn open_annotations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overleaf.read(cx).link().is_some() {
+        if self.overleaf.read(cx).collaborates() {
             self.open_overleaf_collab(
                 Some(crate::overleaf::collab::CollabTab::Comments),
                 window,
@@ -245,7 +245,7 @@ impl Shell {
     /// Show the local Annotations panel: a linked project's Local tab, which
     /// is where an outside program's notes are answered.
     pub(crate) fn open_local_annotations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.overleaf.read(cx).link().is_some() {
+        if self.overleaf.read(cx).collaborates() {
             self.open_overleaf_collab(Some(crate::overleaf::collab::CollabTab::Local), window, cx);
             return;
         }
@@ -364,7 +364,7 @@ fn commands(context: &CommandContext, out: &mut Vec<Command>) {
             ShowAnnotations,
         ));
     }
-    if context.in_project && !context.overleaf_linked {
+    if context.in_project && !context.overleaf_collaborates {
         out.push(Command::new(
             "annotate",
             t!("Annotate selection"),

@@ -197,7 +197,9 @@ impl Shell {
                 .doc_paths()
                 .map(|(id, path)| (id.to_string(), Value::String(path.to_string())))
                 .collect();
-            serde_json::json!({ "linked": bridge.link().is_some(), "docPaths": doc_paths })
+            // Overleaf's comments ride the channel, which a project syncing
+            // through git does not open.
+            serde_json::json!({ "linked": bridge.collaborates(), "docPaths": doc_paths })
         };
         self.agent_surface(cx)
             .update(cx, |surface, cx| surface.set_overleaf(overleaf, cx));

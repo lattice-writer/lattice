@@ -40,7 +40,7 @@ impl Shell {
         let notes = store::try_store(cx)
             .and_then(|store| store.read(cx).notes(&root).cloned())
             .unwrap_or_default();
-        let linked = self.overleaf.read(cx).link().is_some();
+        let linked = self.overleaf.read(cx).collaborates();
         let rounds = self.annotation_rounds();
         let source_root = root.clone();
         let sheet = cx.new(|cx| {
