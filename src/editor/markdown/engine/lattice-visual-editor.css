@@ -29,6 +29,9 @@
      `.visual-heading-rail` in editor-workspace.css: its inset and its two
      24px columns of ticks), only while it is drawn. */
   --lx-md-rail-lane: 0px;
+  /* The list-zoom path bar's height. Declared here, not on the bar, because the find bar is its
+     sibling and stops under it. */
+  --lx-md-zoom-crumbs-height: 32px;
   position: relative;
   min-height: 100%;
   color: var(--text-primary);
@@ -360,7 +363,6 @@
 
 /* The breadcrumbs: they take the top margin the surface leaves above its text. */
 .lx-md-editor .lx-md-zoom-crumbs {
-  --lx-zoom-crumbs-height: 32px;
   position: sticky;
   top: 0;
   z-index: var(--z-editor-popover);
@@ -368,8 +370,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: var(--lx-zoom-crumbs-height);
-  margin-block-end: calc(0px - var(--lx-zoom-crumbs-height));
+  height: var(--lx-md-zoom-crumbs-height);
+  margin-block-end: calc(0px - var(--lx-md-zoom-crumbs-height));
   padding-inline: max(var(--lx-md-rail-lane) + var(--lx-md-gutter), calc((100% - var(--lx-md-measure)) / 2)) max(var(--lx-md-gutter), calc((100% - var(--lx-md-measure)) / 2));
   background: var(--editor-bg);
   color: var(--text-tertiary);
@@ -396,7 +398,7 @@
 .lx-md-editor .lx-md-zoom-separator { color: var(--text-tertiary); opacity: 0.7; }
 
 /* The find bar sits under the crumbs, not on them. */
-.lx-md-editor[data-list-zoomed] .lx-md-find { top: calc(var(--lx-md-zoom-crumbs-height, 32px) + var(--space-4)); }
+.lx-md-editor[data-list-zoomed] .lx-md-find { top: calc(var(--lx-md-zoom-crumbs-height) + var(--space-4)); }
 
 /* The search's toggle for the whole file, while zoomed. */
 .lx-md-editor .lx-md-find-scope {
