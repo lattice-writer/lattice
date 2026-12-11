@@ -10,6 +10,7 @@ import type { PresenceCursor, TrackedChangeTooltipActions } from "../../overleaf
 import type { TrackedChange } from "../../overleaf/use-overleaf-realtime";
 import type { EditorComment, NoteProgress } from "../comments/editor-comment-data";
 import type { MarkdownWorkspaceIndex } from "./markdown-workspace-index";
+import type { ListFolds } from "./engine/list-folds";
 import type { TableColumnWidths } from "./engine/table-column-widths";
 
 /** Where a jump sends the visual editor: a 1-based line of its text, or a comment's anchor. */
@@ -82,4 +83,13 @@ export type VisualMarkdownEditorProps = {
    * (table-column-widths.ts). Without it, tables size to their content.
    */
   tableColumnWidths?: TableColumnWidths;
+  /**
+   * List items folded, which the host keeps outside the file, by signature:
+   * with it, an item with nested lists folds and unfolds (a click on its
+   * bullet or number, ⌘.), the outline keys act on folded and unfolded
+   * parents, and folding sends nothing to `onChangeMarkdown`
+   * (list-folds.ts). Without it, lists are as Tiptap draws them. The native
+   * app's editor sets it.
+   */
+  listFolds?: ListFolds;
 };

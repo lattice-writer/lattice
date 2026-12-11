@@ -1,0 +1,445 @@
+/**
+ * Folding for the visual engine's lists (the native app's editor asks for it
+ * through `listFolds`, visual-editor-props.ts): an item that has nested lists
+ * folds to hide them, so a long list reads as an outline. A click on the
+ * bullet or number of such an item folds or unfolds it (with Alt, with all
+ * its descendants), a click on the thin line under an unfolded parent folds
+ * it, and the keys fold the item at the caret (⌘.) or every item (⌘⇧.).
+ * Folding hides only nested lists; continuation paragraphs stay.
+ *
+ * Folds are the host's to keep, never the document's: no attribute and no
+ * Markdown carries them, folding is no edit and sends nothing to
+ * `onChangeMarkdown`. The host keeps each file's folded items by signature
+ * (the item's first line of text, a hash of its ancestors' text, and which of
+ * the items sharing both it is), so a fold survives edits made elsewhere; one
+ * whose item no longer matches is dropped. While the file is open the folded
+ * items are positions, moved through each transaction, so typing in a folded
+ * item's own text keeps it folded; a block move carries its folds along.
+ *
+ * The caret never rests in hidden text: folding the item that holds it puts
+ * it at the end of that item's text, arrow keys step over folded subtrees,
+ * and anything else that lands it inside (find, a jump, undo, Split's sync)
+ * unfolds the items that hide it.
+ *
+ * The outline keys live here too, since an outline is what folding is for,
+ * and only run where the host asks for folds: Enter at the end of an
+ * unfolded parent starts its first child (of a folded one, a sibling after
+ * the subtree), Backspace at the start of an item with children joins it to
+ * the previous visible item and the children follow, and Tab under a folded
+ * sibling unfolds it (the caret lands inside it, which unfolds it).
+ *
+ * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
+ */
+import { t } from "@lingui/core/macro";
+import { Extension, type Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { Plugin, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
+import { CANONICAL } from "./canonical-meta";
+import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
+import {
+  INACTIVE, MAX_FOLDS, endOfText, foldedItems, hidingItems, isHidden, isItem, itemAt, listFoldsActive, listFoldsKey, mapFolded, parentsWithin,
+  resolveFolds, same, scan, signaturesOf, stillParents, textOnly, type FoldMeta, type FoldState, type ListFold, type ListFolds,
+} from "./list-fold-model";
+import { enterAtParentEnd, joinIntoPrevious } from "./outline-keys";
+
+export { foldedItems, listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
+
+/** Expanding takes longer than collapsing: the eye follows what appears. */
+const EXPAND_MS = 160;
+const COLLAPSE_MS = 120;
+
+function buildDecorations(doc: PmNode, folded: ReadonlySet<number>, hover: number | null, anim: ReadonlyMap<number, "in" | "out">): DecorationSet {
+  const decorations = scan(doc).map((parent) => {
+    const closed = folded.has(parent.pos);
+    const attributes: Record<string, string> = {
+      "data-lx-fold": closed ? "folded" : "open",
+      "data-lx-fold-n": String(parent.descendants),
+      "aria-expanded": String(!closed),
+    };
+    if (closed) attributes.class = "lx-folded";
+    const motion = anim.get(parent.pos);
+    if (motion) attributes["data-lx-fold-anim"] = motion;
+    if (hover === parent.pos) {
+      attributes["data-lx-fold-hover"] = "";
+      attributes.title = closed ? t`Expand · ${parent.descendants} items` : t`Collapse`;
+    }
+    return Decoration.node(parent.pos, parent.pos + parent.node.nodeSize, attributes);
+  });
+  return DecorationSet.create(doc, decorations);
+}
+
+/** Fold or unfold the item at `pos`, with its descendants when `deep`; the caret in what folds goes to the item's text. */
+export function toggleFold(view: EditorView, pos: number, deep = false): boolean {
+  const { state } = view;
+  const current = listFoldsKey.getState(state);
+  if (!current?.active) return false;
+  const parents = scan(state.doc);
+  const target = parents.find((parent) => parent.pos === pos);
+  if (!target) return false;
+  const folded = new Set(current.folded);
+  const closing = !folded.has(pos);
+  const affected = deep ? parentsWithin(parents, target) : [pos];
+  for (const at of affected) {
+    if (closing) folded.add(at);
+    else folded.delete(at);
+  }
+  return dispatchFolds(view, folded, [[pos, closing ? "out" : "in"]]);
+}
+
+/** Dispatch a new set of folds; a caret the folds would hide goes to the end of the text of the item that hides it. */
+function dispatchFolds(view: EditorView, folded: ReadonlySet<number>, anim: FoldMeta["anim"]): boolean {
+  const { state } = view;
+  const transaction = state.tr.setMeta(listFoldsKey, { folded: [...folded].sort((left, right) => left - right), anim } satisfies FoldMeta).setMeta("addToHistory", false);
+  const { selection } = state;
+  const hider = hidingItems(state.doc, selection.head, folded)[0];
+  if (hider !== undefined && (selection.empty || isHidden(state.doc, selection.anchor, folded))) {
+    const at = endOfText(state.doc, hider);
+    if (at !== null) transaction.setSelection(TextSelection.create(state.doc, at));
+  }
+  view.dispatch(transaction);
+  return true;
+}
+
+/** ⌘.: the item at the caret, or its parent when it has nothing nested. */
+export function toggleAtCaret(view: EditorView): boolean {
+  const { state } = view;
+  if (!listFoldsActive(state)) return false;
+  const parents = scan(state.doc);
+  const own = itemAt(state);
+  if (!own) return false;
+  const direct = parents.find((parent) => parent.pos === own.pos);
+  if (direct) return toggleFold(view, direct.pos);
+  const $pos = state.doc.resolve(own.pos);
+  for (let depth = $pos.depth; depth > 0; depth -= 1) {
+    if (isItem($pos.node(depth))) return toggleFold(view, $pos.before(depth));
+  }
+  return false;
+}
+
+/** ⌘⇧.: fold every item with children when any is open, else unfold them all. */
+export function toggleAll(view: EditorView): boolean {
+  const { state } = view;
+  const current = listFoldsKey.getState(state);
+  if (!current?.active) return false;
+  const parents = scan(state.doc);
+  if (!parents.length) return false;
+  const folded = new Set(current.folded);
+  const anyOpen = parents.some((parent) => !folded.has(parent.pos));
+  return dispatchFolds(view, new Set(anyOpen ? parents.map((parent) => parent.pos) : []), "clear");
+}
+
+/** The pointer's bullet: an item with children whose bullet or number is under it. */
+type Hit = { pos: number; kind: "bullet" | "guide" };
+
+function pseudoBox(element: Element, pseudo: "::before" | "::after"): { left: number; right: number; top: number; bottom: number } | null {
+  const style = getComputedStyle(element, pseudo);
+  const rect = element.getBoundingClientRect();
+  const left = parseFloat(style.left);
+  const top = parseFloat(style.top);
+  const width = parseFloat(style.width);
+  const height = parseFloat(style.height);
+  if (![left, top, width, height].every(Number.isFinite)) return null;
+  return { left: rect.left + left, right: rect.left + left + width, top: rect.top + top, bottom: rect.top + top + height };
+}
+
+function itemPosOf(view: EditorView, element: HTMLElement): number | null {
+  try {
+    const inside = view.posAtDOM(element, 0);
+    const $inside = view.state.doc.resolve(inside);
+    return isItem($inside.parent) ? $inside.before() : null;
+  } catch {
+    return null;
+  }
+}
+
+function hitAt(view: EditorView, event: MouseEvent): Hit | null {
+  const target = event.target instanceof HTMLElement ? event.target : null;
+  if (!target || !view.dom.contains(target)) return null;
+  const x = event.clientX;
+  const y = event.clientY;
+  const insideBox = (box: { left: number; right: number; top: number; bottom: number }) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  const asItem = (element: HTMLElement | null): HTMLElement | null => (element?.tagName === "LI" ? element : null);
+
+  // A task item has no bullet: a folded one shows a "+N" chip at the end of its row.
+  const row = asItem(target);
+  if (row?.getAttribute("data-type") === "taskItem" && row.getAttribute("data-lx-fold") === "folded") {
+    const content = row.querySelector(":scope > div");
+    const edge = content?.getBoundingClientRect().right ?? 0;
+    const measured = edge > 0;
+    if (!measured || x >= edge) {
+      const pos = itemPosOf(view, row);
+      return pos === null ? null : { pos, kind: "bullet" };
+    }
+    return null;
+  }
+
+  if (target.tagName === "UL" || target.tagName === "OL" || row) {
+    const list = row ? row.parentElement : target;
+    if (!list) return null;
+    // The guide: the thin line drawn under an unfolded parent.
+    const owner = asItem(list.parentElement) ?? asItem(list.parentElement?.parentElement ?? null);
+    if (owner && owner.getAttribute("data-lx-fold") === "open") {
+      const box = pseudoBox(list, "::before");
+      if (box && insideBox(box)) {
+        const pos = itemPosOf(view, owner);
+        if (pos !== null) return { pos, kind: "guide" };
+      }
+    }
+    // The bullet or number of an item with children, in the list margin.
+    // No layout to measure (a test's DOM): a press on an item's own box is its bullet.
+    if (row && row.getBoundingClientRect().height === 0) {
+      if (!row.hasAttribute("data-lx-fold") || row.getAttribute("data-type") === "taskItem") return null;
+      const pos = itemPosOf(view, row);
+      return pos === null ? null : { pos, kind: "bullet" };
+    }
+    const children = Array.from(list.children).filter((child): child is HTMLElement => child instanceof HTMLElement && child.tagName === "LI");
+    let low = 0;
+    let high = children.length - 1;
+    // The items run down the page, so the one at this height is found by halving.
+    while (low <= high) {
+      const middle = (low + high) >> 1;
+      const rect = children[middle]!.getBoundingClientRect();
+      if (y < rect.top) high = middle - 1;
+      else if (y > rect.bottom) low = middle + 1;
+      else {
+        const child = children[middle]!;
+        if (!child.hasAttribute("data-lx-fold") || child.getAttribute("data-type") === "taskItem") return null;
+        const box = pseudoBox(child, "::before");
+        if (box ? insideBox(box) : row === child) {
+          const pos = itemPosOf(view, child);
+          return pos === null ? null : { pos, kind: "bullet" };
+        }
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+/** Clear the finished motion so the folded subtree hides. */
+function settle(view: EditorView) {
+  if (view.isDestroyed) return;
+  const current = listFoldsKey.getState(view.state);
+  if (!current?.anim.size) return;
+  view.dispatch(view.state.tr.setMeta(listFoldsKey, { anim: "clear" } satisfies FoldMeta).setMeta("addToHistory", false));
+}
+
+function motionAllowed(view: EditorView): boolean {
+  if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  const frame = view.dom.closest<HTMLElement>(".lx-md-editor");
+  const duration = frame ? getComputedStyle(frame).getPropertyValue("--dur-med").trim() : "";
+  return !(duration && parseFloat(duration) === 0);
+}
+
+/** Run the nested lists' height and fade for the items that just began to move. */
+function animate(view: EditorView, previous: FoldState, now: FoldState) {
+  const starting = [...now.anim].filter(([pos, direction]) => previous.anim.get(pos) !== direction);
+  if (!starting.length) return;
+  const allowed = motionAllowed(view);
+  for (const [pos, direction] of starting) {
+    const element = view.nodeDOM(pos);
+    const duration = direction === "in" ? EXPAND_MS : COLLAPSE_MS;
+    const lists = element instanceof HTMLElement ? Array.from(element.querySelectorAll<HTMLElement>(":scope > :is(ul, ol), :scope > div > :is(ul, ol)")) : [];
+    if (!allowed || typeof lists[0]?.animate !== "function") {
+      queueMicrotask(() => settle(view));
+      continue;
+    }
+    for (const list of lists) {
+      const height = list.offsetHeight;
+      const frames = direction === "in"
+        ? [{ height: "0px", opacity: 0, overflow: "hidden" }, { height: `${height}px`, opacity: 1, overflow: "hidden" }]
+        : [{ height: `${height}px`, opacity: 1, overflow: "hidden" }, { height: "0px", opacity: 0, overflow: "hidden" }];
+      list.animate(frames, { duration, easing: direction === "in" ? "cubic-bezier(0.2, 0, 0, 1)" : "cubic-bezier(0.4, 0, 1, 1)" });
+    }
+    window.setTimeout(() => settle(view), duration);
+  }
+}
+
+/** The textblock before or after the caret's own that a step in `direction` would reach, and the visible one past any folded subtrees. */
+function visibleNeighbour(state: EditorState, direction: 1 | -1): { first: number; next: number } | null {
+  const folded = new Set(foldedItems(state));
+  const blocks: { start: number; end: number }[] = [];
+  state.doc.descendants((node, pos) => {
+    if (node.isTextblock) blocks.push({ start: pos + 1, end: pos + node.nodeSize - 1 });
+    return !node.isTextblock;
+  });
+  const here = blocks.findIndex((block) => state.selection.head >= block.start && state.selection.head <= block.end);
+  if (here < 0) return null;
+  const nearest = blocks[here + direction];
+  if (!nearest || !isHidden(state.doc, nearest.start, folded)) return null;
+  for (let at = here + direction; at >= 0 && at < blocks.length; at += direction) {
+    if (!isHidden(state.doc, blocks[at]!.start, folded)) return { first: direction > 0 ? blocks[at]!.start : blocks[at]!.end, next: at };
+  }
+  return null;
+}
+
+/** Arrow keys over a folded subtree: the caret goes to the next visible line, keeping its column where the view can tell. */
+function stepOver(view: EditorView, event: KeyboardEvent): boolean {
+  if (event.shiftKey || event.altKey || event.metaKey || event.ctrlKey || !view.state.selection.empty) return false;
+  const vertical = event.key === "ArrowDown" || event.key === "ArrowUp";
+  const horizontal = event.key === "ArrowRight" || event.key === "ArrowLeft";
+  if (!vertical && !horizontal) return false;
+  if (!foldedItems(view.state).length) return false;
+  const direction = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+  const edge = vertical ? (direction > 0 ? "down" : "up") : (direction > 0 ? "forward" : "backward");
+  if (!view.endOfTextblock(edge)) return false;
+  const found = visibleNeighbour(view.state, direction);
+  if (!found) return false;
+  let target = found.first;
+  if (vertical) {
+    try {
+      const from = view.coordsAtPos(view.state.selection.head);
+      const there = view.coordsAtPos(found.first);
+      const hit = view.posAtCoords({ left: from.left, top: (there.top + there.bottom) / 2 });
+      if (hit && view.state.doc.resolve(hit.pos).parent.isTextblock && !isHidden(view.state.doc, hit.pos, new Set(foldedItems(view.state)))) target = hit.pos;
+    } catch {
+      target = found.first;
+    }
+  }
+  event.preventDefault();
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, target)).scrollIntoView());
+  return true;
+}
+
+function setFrameAttribute(view: EditorView, name: string, on: boolean) {
+  view.dom.closest<HTMLElement>(".lx-md-editor")?.toggleAttribute(name, on);
+}
+
+export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | undefined }>({
+  name: "latticeListFolds",
+  priority: 950,
+  addOptions: () => ({ source: () => undefined }),
+  addKeyboardShortcuts() {
+    const gated = (run: (editor: Editor) => boolean) => ({ editor }: { editor: Editor }) =>
+      !!this.options.source() && editor.isEditable && !editor.view.composing && run(editor);
+    const fold = ({ editor }: { editor: Editor }) => !!this.options.source() && toggleAtCaret(editor.view);
+    const foldAll = ({ editor }: { editor: Editor }) => !!this.options.source() && toggleAll(editor.view);
+    return {
+      [ENGINE_SHORTCUTS.foldItem.keys[0]]: fold,
+      [ENGINE_SHORTCUTS.foldAll.keys[0]]: foldAll,
+      "Mod->": foldAll,
+      Enter: gated((editor) => enterAtParentEnd(editor)),
+      Backspace: gated((editor) => joinIntoPrevious(editor)),
+    };
+  },
+  addProseMirrorPlugins() {
+    const { source } = this.options;
+    const emitted = new WeakMap<EditorView, readonly ListFold[]>();
+    return [new Plugin<FoldState>({
+      key: listFoldsKey,
+      state: {
+        init: (_config, state) => {
+          const host = source();
+          if (!host) return INACTIVE;
+          // A document the editor was made with takes the host's folds now; an empty one waits for its text.
+          const parents = scan(state.doc);
+          const folded = resolveFolds(parents, host.folds).slice(0, MAX_FOLDS);
+          return {
+            active: true, folded, seen: parents.length ? host.folds : null, hover: null, anim: new Map(),
+            decorations: buildDecorations(state.doc, new Set(folded), null, new Map()),
+          };
+        },
+        apply: (transaction, value, previous, state) => {
+          const host = source();
+          if (!host) return INACTIVE;
+          const meta = transaction.getMeta(listFoldsKey) as FoldMeta | undefined;
+          let { folded, seen, hover, anim } = value;
+          let rebuild = !value.active || meta !== undefined;
+          if (transaction.getMeta(CANONICAL) || !value.active) {
+            // A document the host handed over: the host's folds when it sent new ones (another file),
+            // else the folds this text had, found again in the new text.
+            const wanted = value.active && seen === host.folds ? signaturesOf(scan(previous.doc), new Set(folded)) : host.folds;
+            folded = resolveFolds(scan(state.doc), wanted).slice(0, MAX_FOLDS);
+            seen = host.folds;
+            anim = new Map();
+            hover = null;
+            rebuild = true;
+          } else if (transaction.docChanged) {
+            folded = mapFolded(folded, transaction, meta?.moved);
+            if (hover !== null) hover = transaction.mapping.map(hover, 1);
+            if (anim.size) anim = new Map([...anim].map(([pos, direction]) => [transaction.mapping.map(pos, 1), direction]));
+            if (!textOnly(transaction)) {
+              folded = stillParents(state.doc, folded);
+              rebuild = true;
+            }
+          }
+          if (meta?.folded) folded = meta.folded;
+          if (meta?.anim === "clear") anim = new Map();
+          else if (meta?.anim) anim = new Map(meta.anim);
+          if (meta && "hover" in meta) hover = meta.hover ?? null;
+          if (!rebuild && !transaction.docChanged) return value;
+          const decorations = rebuild
+            ? buildDecorations(state.doc, new Set(folded), hover, anim)
+            : value.decorations.map(transaction.mapping, transaction.doc);
+          return { active: true, folded, seen, hover, anim, decorations };
+        },
+      },
+      appendTransaction(transactions, _before, state) {
+        const current = listFoldsKey.getState(state);
+        if (!current?.active || !current.folded.length) return null;
+        if (!transactions.some((transaction) => transaction.docChanged || transaction.selectionSet)) return null;
+        const { selection } = state;
+        const folded = new Set(current.folded);
+        const head = isHidden(state.doc, selection.head, folded);
+        const anchor = isHidden(state.doc, selection.anchor, folded);
+        if (!head || (!selection.empty && !anchor)) return null;
+        const hiding = new Set(hidingItems(state.doc, selection.head, folded));
+        const open = current.folded.filter((pos) => !hiding.has(pos));
+        return state.tr.setMeta(listFoldsKey, { folded: open } satisfies FoldMeta).setMeta("addToHistory", false);
+      },
+      props: {
+        decorations: (state) => listFoldsKey.getState(state)?.decorations,
+        handleKeyDown: (view, event) => (source() ? stepOver(view, event) : false),
+        handleDOMEvents: {
+          mousedown: (view, event) => {
+            if (!source() || event.button !== 0) return false;
+            const hit = hitAt(view, event);
+            if (!hit) return false;
+            event.preventDefault();
+            toggleFold(view, hit.pos, hit.kind === "bullet" && event.altKey);
+            return true;
+          },
+          mousemove: (view, event) => {
+            if (!source()) return false;
+            const hit = hitAt(view, event);
+            const pos = hit?.kind === "bullet" ? hit.pos : null;
+            setFrameAttribute(view, "data-lx-fold-hit", hit !== null);
+            if (pos !== (listFoldsKey.getState(view.state)?.hover ?? null)) {
+              view.dispatch(view.state.tr.setMeta(listFoldsKey, { hover: pos } satisfies FoldMeta).setMeta("addToHistory", false));
+            }
+            return false;
+          },
+          mouseleave: (view) => {
+            setFrameAttribute(view, "data-lx-fold-hit", false);
+            if (listFoldsKey.getState(view.state)?.hover != null) {
+              view.dispatch(view.state.tr.setMeta(listFoldsKey, { hover: null } satisfies FoldMeta).setMeta("addToHistory", false));
+            }
+            return false;
+          },
+        },
+      },
+      view: (view) => {
+        setFrameAttribute(view, "data-list-folds", !!source());
+        return {
+          update: (updated, before) => {
+            const host = source();
+            setFrameAttribute(updated, "data-list-folds", !!host);
+            const now = listFoldsKey.getState(updated.state);
+            const was = listFoldsKey.getState(before);
+            if (!host || !now?.active || now === was) return;
+            if (was) animate(updated, was, now);
+            if (now.seen !== host.folds && emitted.get(updated) !== host.folds) return;
+            const last = emitted.get(updated) ?? host.folds;
+            if (!now.folded.length && !last.length) return;
+            const signatures = signaturesOf(scan(updated.state.doc), new Set(now.folded));
+            if (same(signatures, last)) return;
+            emitted.set(updated, signatures);
+            host.onChange(signatures);
+          },
+          destroy: () => setFrameAttribute(view, "data-list-folds", false),
+        };
+      },
+    })];
+  },
+});

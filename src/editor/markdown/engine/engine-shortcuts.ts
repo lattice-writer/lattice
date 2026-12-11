@@ -26,6 +26,8 @@ export const ENGINE_SHORTCUTS = {
   codeBlock: { keys: ["Mod-Alt-c"], label: msg`Code block` },
   leaveCodeBlock: { keys: ["Mod-Enter"], label: msg`Leave a code block` },
   moveBlock: { keys: ["Mod-Shift-ArrowUp", "Mod-Shift-ArrowDown"], label: msg`Move the block up or down` },
+  foldItem: { keys: ["Mod-."], label: msg`Fold or unfold the list item` },
+  foldAll: { keys: ["Mod-Shift-."], label: msg`Fold or unfold every list item` },
   find: { keys: ["Mod-f"], label: msg`Find in document` },
   replace: { keys: ["Mod-Alt-f"], label: msg`Find and replace` },
 } satisfies Record<string, { keys: string[]; label: MessageDescriptor }>;

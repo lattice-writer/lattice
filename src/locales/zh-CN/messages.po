@@ -4440,6 +4440,10 @@ msgstr "代码主题"
 msgid "Code theme colours from Microsoft's Light+ and Dark+ and GitHub's Light and Dark Default, as Shiki packages them"
 msgstr "代码主题配色取自 Microsoft 的 Light+ 与 Dark+ 及 GitHub 的 Light 与 Dark Default，由 Shiki 打包"
 
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Collapse"
+msgstr "收起"
+
 #: src/papers/zotero-browser.tsx
 msgid "Collapse {name}"
 msgstr "收起 {name}"
@@ -6774,6 +6778,11 @@ msgstr "已导出 Excel"
 msgid "Exit focus"
 msgstr "退出专注"
 
+#. placeholder {0}: parent.descendants
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Expand · {0} items"
+msgstr "展开 · {0} 项"
+
 #: src/papers/zotero-browser.tsx
 msgid "Expand {name}"
 msgstr "展开 {name}"
@@ -7265,9 +7274,17 @@ msgstr "折叠行"
 msgid "Fold or unfold"
 msgstr "折叠/展开"
 
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Fold or unfold every list item"
+msgstr "收起或展开所有列表项"
+
 #: src/editor/editor-keymap.ts
 msgid "Fold or unfold everything"
 msgstr "全部折叠"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Fold or unfold the list item"
+msgstr "收起或展开列表项"
 
 #: src/editor/codemirror-host.tsx
 msgid "folded code"

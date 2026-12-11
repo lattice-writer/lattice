@@ -24,9 +24,9 @@
  *   source is mounted), so the two views step through one history.
  *
  * Host to page, beside the document protocol's `doc:open` (with `projectRoot`,
- * `files`, `texSources`, `split`, `papers`, and `tableWidths`: the file's saved
- * tables' column widths, `[{ index, signature, widths }]`, kept by the owner
- * and never in the file; `editorType`), `doc:source`, `doc:active`,
+ * `files`, `texSources`, `split`, `papers`, `tableWidths`: the file's saved
+ * tables' column widths, `[{ index, signature, widths }]`, and `listFolds`
+ * (`[{ text, ancestors, n }]`), both kept outside the file; `editorType`), `doc:source`, `doc:active`,
  * `doc:flush`, `doc:locale` and `doc:editor-type` (`shared/editor-type.ts`):
  *   md:split          { split }         the view is Split (source labels kept for its scroll sync)
  *   md:reveal         { id, line }      land on a 1-based line of the file
@@ -46,6 +46,7 @@
  *   md:undo, md:redo
  *   md:table-widths   { tables }        a drag or a fit changed the file's saved tables: the
  *                     whole list, which the owner keeps as it is
+ *   md:list-folds     { folds }         the file's folded list items, whole (kept like the tables')
  *   md:overleaf-accept, md:overleaf-reject   { id }   a suggestion card's Accept or Reject
  *   md:view-in-source { offset }        show the source with the caret at a UTF-16 offset
  *   md:open-path      { path }          a project link followed
@@ -82,6 +83,7 @@ import { LatticeVisualMarkdownEditor } from "../../../src/editor/markdown/engine
 import { MarkdownWorkspaceIndex } from "../../../src/editor/markdown/markdown-workspace-index";
 import type { VisualRevealTarget } from "../../../src/editor/markdown/visual-editor-props";
 import type { SavedTable, TableColumnWidths } from "../../../src/editor/markdown/engine/table-column-widths";
+import type { ListFold, ListFolds } from "../../../src/editor/markdown/engine/list-folds";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
@@ -112,6 +114,7 @@ type MarkdownOpen = {
   papers?: PaperSummary[];
   overleaf?: Partial<MarkdownOverleaf>;
   tableWidths?: SavedTable[];
+  listFolds?: ListFold[];
 };
 
 const NO_TABLES: SavedTable[] = [];
@@ -135,6 +138,7 @@ type State = {
   /** Overleaf's suggestions on the file, positioned in it. */
   overleaf: MarkdownOverleaf;
   tableWidths: SavedTable[];
+  listFolds: ListFold[];
 };
 
 /** What the owner sends of Overleaf's suggestions (`md:overleaf`, `markdown_host.rs`). */
@@ -169,6 +173,7 @@ function reduce(state: State, action: Action): State {
         papers: action.open.papers ?? [],
         overleaf: { ...NO_OVERLEAF, ...action.open.overleaf },
         tableWidths: action.open.tableWidths ?? NO_TABLES,
+        listFolds: action.open.listFolds ?? [],
       };
     case "source":
       return { ...state, source: action.source };
@@ -236,8 +241,9 @@ function Markdown() {
     papers: [],
     overleaf: NO_OVERLEAF,
     tableWidths: NO_TABLES,
+    listFolds: [],
   });
-  const { opened, source, split, ready, assetRevision, reveal, files, texSources, paper, presence, papers, overleaf, tableWidths } = state;
+  const { opened, source, split, ready, assetRevision, reveal, files, texSources, paper, presence, papers, overleaf, tableWidths, listFolds } = state;
   // Why the engine cannot show this full text as written, for its masthead
   // (`onEligibilityChange`, `paperVisualEligibilityReason`).
   const [eligibility, setEligibility] = useState<string | null>(null);
@@ -440,6 +446,11 @@ function Markdown() {
     },
   }), [tableWidths]);
 
+  const listFoldsProp = useMemo((): ListFolds => ({
+    folds: listFolds,
+    onChange: (folds) => host().post("md:list-folds", { folds }),
+  }), [listFolds]);
+
   const onUndo = useCallback(() => { host().post("md:undo"); return true; }, []);
   const onRedo = useCallback(() => { host().post("md:redo"); return true; }, []);
   const onFlushPendingChange = useCallback((flush: (() => boolean) | null) => { pendingFlush = flush; }, []);
@@ -619,6 +630,7 @@ function Markdown() {
           editable={opened.editable}
           onCaretChange={onCaretChange}
           tableColumnWidths={tableColumnWidths}
+          listFolds={listFoldsProp}
         />
       </Fragment>
     </ScrollArea>

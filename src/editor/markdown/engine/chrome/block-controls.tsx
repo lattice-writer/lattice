@@ -20,13 +20,14 @@ import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { GripVertical, Plus } from "lucide-react";
 import { moveBlockDown, moveBlockTo, moveBlockUp } from "../block-moves";
 import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
+import { listFoldsActive } from "../list-folds";
 import type { ChromeHost } from "./chrome-host";
 
 export const BlockMoveKeymap = Extension.create({
   name: "latticeBlockMoves",
   addKeyboardShortcuts: () => ({
-    [ENGINE_SHORTCUTS.moveBlock.keys[0]]: ({ editor }) => moveBlockUp(editor.state, editor.view.dispatch),
-    [ENGINE_SHORTCUTS.moveBlock.keys[1]]: ({ editor }) => moveBlockDown(editor.state, editor.view.dispatch),
+    [ENGINE_SHORTCUTS.moveBlock.keys[0]]: ({ editor }) => moveBlockUp(editor.state, editor.view.dispatch, listFoldsActive(editor.state)),
+    [ENGINE_SHORTCUTS.moveBlock.keys[1]]: ({ editor }) => moveBlockDown(editor.state, editor.view.dispatch, listFoldsActive(editor.state)),
   }),
 });
 

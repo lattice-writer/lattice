@@ -45,12 +45,12 @@ import { REVEAL_FLASH_MS, setRevealFlash } from "./reveal-flash";
 import { TableControls } from "./views/table-controls";
 import { EngineChrome, EngineFindBar, createChrome } from "./chrome/engine-chrome";
 import { watchPointerHold, type PointerHold } from "../../../lib/pointer-hold";
+import { CANONICAL } from "./canonical-meta";
 import "./lattice-visual-editor.css";
 import "./lattice-visual-blocks.css";
 import "./lattice-visual-chrome.css";
 
-/** Transactions carrying this meta replace the document from canonical text; they are never published. */
-const CANONICAL = "latticeCanonicalMarkdown";
+/** `CANONICAL` marks a document replaced from canonical text: never published. */
 
 const EMPTY_MACROS: Record<string, string> = {};
 

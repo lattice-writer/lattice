@@ -214,3 +214,87 @@
 .lx-md-editor .lx-md-surface hr.ProseMirror-selectednode { outline: 2px solid var(--control-active-border); outline-offset: var(--space-3); }
 
 .lx-md-editor .lx-md-surface .ProseMirror-gapcursor::after { border-top-color: var(--text-primary); }
+
+/*
+ * Folding lists (list-folds.ts), only where the host asks for it
+ * ([data-list-folds] on the editor's frame). An item with nested lists draws
+ * its own bullet so its hover and folded rings are concentric with it; the
+ * hit area is the 20 px ring, which list-folds.ts reads back from here.
+ */
+.lx-md-editor[data-list-folds] {
+  --lx-fold-center: 0.62em;
+  --lx-fold-hit: 20px;
+}
+.lx-md-editor[data-list-folds][data-lx-fold-hit] .lx-md-surface { cursor: pointer; }
+.lx-md-editor[data-list-folds][data-lx-fold-hit] .lx-md-surface :is(p, span, li > div) { cursor: text; }
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold] { position: relative; }
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="folded"]:not([data-lx-fold-anim]) > :is(ul, ol),
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="folded"]:not([data-lx-fold-anim]) > div > :is(ul, ol) { display: none; }
+
+/* The ring: hover shows it, a folded item keeps it. */
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold]:not([data-type="taskItem"])::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  width: var(--lx-fold-hit);
+  height: var(--lx-fold-hit);
+  border-radius: 999px;
+  top: calc((var(--lx-md-line-height) * 1em - var(--lx-fold-hit)) / 2);
+  inset-inline-start: calc(0px - var(--lx-fold-center) - var(--lx-fold-hit) / 2);
+}
+.lx-md-editor[data-list-folds] .lx-md-surface ol > li[data-lx-fold]:not([data-type="taskItem"])::before {
+  width: auto;
+  min-width: calc(var(--lx-fold-hit) + 0.6em);
+  inset-inline-start: auto;
+  inset-inline-end: calc(100% - 0.4em);
+  border-radius: 999px;
+}
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="folded"]:not([data-type="taskItem"])::before { background: var(--control-hover-surface); }
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::before { background: var(--control-hover-surface); box-shadow: 0 0 0 1px var(--line-2); }
+
+/* The bullet of a bulleted item with children: the native marker keeps its room and goes quiet. */
+.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold]::marker { color: transparent; }
+.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 999px;
+  background: var(--text-tertiary);
+  top: calc((var(--lx-md-line-height) * 1em - 0.34em) / 2);
+  inset-inline-start: calc(0px - var(--lx-fold-center) - 0.17em);
+}
+
+/* The line under an unfolded parent: a press on it folds the parent. */
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="open"] > :is(ul, ol),
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="open"] > div > :is(ul, ol) { position: relative; }
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="open"] > :is(ul, ol)::before,
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="open"] > div > :is(ul, ol)::before {
+  content: "";
+  position: absolute;
+  top: 0.1em;
+  bottom: 0.2em;
+  width: 12px;
+  inset-inline-start: calc(0px - 0.15em - var(--lx-fold-center) - 6px);
+  background: linear-gradient(var(--line-2), var(--line-2)) center / 1px 100% no-repeat;
+  opacity: 0.7;
+}
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-type="taskItem"][data-lx-fold="open"] > div > :is(ul, ol)::before { inset-inline-start: calc(0px - 1.025em - 6px); }
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="open"] > :is(ul, ol):hover::before { opacity: 1; }
+
+/* A folded task item: the checkbox still ticks it done, so its count opens it. */
+.lx-md-editor[data-list-folds] .lx-md-surface li[data-type="taskItem"][data-lx-fold="folded"]::after {
+  content: "+" attr(data-lx-fold-n);
+  align-self: flex-start;
+  margin-inline-start: 0.4em;
+  padding: 0 0.5em;
+  border-radius: 999px;
+  background: var(--control-hover-surface);
+  color: var(--text-secondary);
+  font-size: 0.78em;
+  line-height: calc(var(--lx-md-line-height) * 1.28);
+  cursor: pointer;
+  user-select: none;
+}

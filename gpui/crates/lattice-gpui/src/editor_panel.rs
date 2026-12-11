@@ -96,6 +96,8 @@ mod spelling;
 mod strip;
 mod structured_view;
 pub(crate) mod symbol_palette;
+pub(crate) mod list_folds;
+pub(crate) mod page_state;
 pub(crate) mod table_widths;
 pub mod views;
 pub(crate) mod vim_ex;
@@ -437,10 +439,12 @@ impl EditorPanel {
             cx.on_release(|_, _| {
                 place_memory::flush();
                 table_widths::flush();
+                list_folds::flush();
             }),
             cx.on_app_quit(|_, _| {
                 place_memory::flush();
                 table_widths::flush();
+                list_folds::flush();
                 async {}
             }),
         ];

@@ -4440,6 +4440,10 @@ msgstr "Code theme"
 msgid "Code theme colours from Microsoft's Light+ and Dark+ and GitHub's Light and Dark Default, as Shiki packages them"
 msgstr "Code theme colours from Microsoft's Light+ and Dark+ and GitHub's Light and Dark Default, as Shiki packages them"
 
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Collapse"
+msgstr "Collapse"
+
 #: src/papers/zotero-browser.tsx
 msgid "Collapse {name}"
 msgstr "Collapse {name}"
@@ -6774,6 +6778,11 @@ msgstr "Excel workbook exported"
 msgid "Exit focus"
 msgstr "Exit focus"
 
+#. placeholder {0}: parent.descendants
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Expand · {0} items"
+msgstr "Expand · {0} items"
+
 #: src/papers/zotero-browser.tsx
 msgid "Expand {name}"
 msgstr "Expand {name}"
@@ -7265,9 +7274,17 @@ msgstr "Fold line"
 msgid "Fold or unfold"
 msgstr "Fold or unfold"
 
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Fold or unfold every list item"
+msgstr "Fold or unfold every list item"
+
 #: src/editor/editor-keymap.ts
 msgid "Fold or unfold everything"
 msgstr "Fold or unfold everything"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Fold or unfold the list item"
+msgstr "Fold or unfold the list item"
 
 #: src/editor/codemirror-host.tsx
 msgid "folded code"
