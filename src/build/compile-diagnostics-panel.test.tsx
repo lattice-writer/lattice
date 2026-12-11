@@ -23,7 +23,12 @@ describe("batch repair controls", () => {
 
   it("announces a rejected repair in Chinese and leaves retry available", async () => {
     await activateAppLocale("zh-CN");
-    vi.mocked(invoke).mockRejectedValueOnce("The workspace already has an active writer.");
+    // Only the start is refused. The bibliography guard begins first
+    // (compile-repair-run.ts) and answers as where the sandbox keeps the .bib files.
+    vi.mocked(invoke).mockImplementation((command, args) =>
+      command === "compile_repair" && (args as { action: string }).action === "start"
+        ? Promise.reject("The workspace already has an active writer.")
+        : Promise.resolve(command === "agent_bib_guard_begin" ? false : undefined));
     function RepairPanel() {
       const repair = useCompileRepair({
         projectRoot: "/paper", build: { rootDocument: "main.tex" }, agent: { permissionMode: "auto", agentSession: null }, enabled: true,
