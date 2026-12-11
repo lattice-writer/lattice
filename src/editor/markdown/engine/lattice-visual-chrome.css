@@ -156,8 +156,8 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 }
 .lx-md-link-card-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .lx-md-link-card-open:hover { background: var(--control-hover-surface); }
-.lx-md-link-card-target { display: flex; flex: 1; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) 0; }
-.lx-md-link-card-row { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-2) 0 var(--space-5); }
+.lx-md-link-card-target { display: flex; flex: 1; align-items: center; gap: var(--space-3); min-width: 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5); }
+.lx-md-link-card-row { display: flex; align-items: center; gap: 0; padding: 0 var(--space-2) 0 0; }
 .lx-md-link-card-icon { width: 13px; height: 13px; flex: none; color: var(--text-tertiary); }
 .lx-md-link-card-url { flex: 1; min-width: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--type-body-compact-size); text-overflow: ellipsis; white-space: nowrap; }
 .lx-md-link-card-edit {
@@ -260,7 +260,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   display: flex;
   gap: var(--gap-hairline);
   transform: translateX(calc(-100% - var(--space-3)));
-  animation: lx-md-fade-in var(--motion-fast);
+  animation: lx-md-fade-in var(--motion-moderate);
 }
 .lx-md-editor .lx-md-block-controls[data-kind="item"] { transform: translateX(calc(-100% - 1.6em)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"] { flex-direction: row-reverse; transform: translateX(var(--space-3)); }
@@ -279,6 +279,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 .lx-md-editor .lx-md-block-control:hover { background: var(--control-hover-surface); color: var(--text-primary); }
+.lx-md-editor .lx-md-block-control:not(.is-grip) { width: var(--space-12); }
 .lx-md-editor .lx-md-block-control.is-grip { cursor: grab; }
 .lx-md-editor .lx-md-block-control svg { width: 15px; height: 15px; }
 
@@ -487,7 +488,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   color: var(--text-tertiary);
   cursor: pointer;
   transform: translateX(calc(-100% - 0.62em - 0.17em - 5px));
-  animation: lx-md-fade-in var(--motion-fast);
+  animation: lx-md-fade-in var(--motion-moderate);
   transition: color var(--motion-fast);
 }
 .lx-md-editor .lx-md-zoom-focus:hover { color: var(--text-primary); }
