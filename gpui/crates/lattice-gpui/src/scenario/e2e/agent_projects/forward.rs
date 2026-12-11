@@ -119,6 +119,7 @@ impl Run {
         tabs: &Tabs<'_>,
     ) -> Result<()> {
         // The first project's layout keeps its Agent hidden.
+        let first = self.tab_in_front(cx, tabs.first).await?;
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| shell.hide_view("agent", cx))
         })?;
@@ -152,14 +153,15 @@ impl Run {
         let agent = self.agent_shown(cx);
         steps.check(
             "a notice's bring-forward whose switch the writer cancelled is dropped: opening that project later from its tab leaves its Agent hidden, as its layout has it",
-            hidden
+            first
+                && hidden
                 && behind
                 && building
                 && question.as_deref().is_some_and(|title| title.starts_with("Switch away"))
                 && stayed
                 && opened
                 && !agent,
-            json!({ "hidden": hidden, "behind": behind, "building": building, "question": question, "stayed": stayed, "opened": opened, "agent": agent }),
+            json!({ "first": first, "hidden": hidden, "behind": behind, "building": building, "question": question, "stayed": stayed, "opened": opened, "agent": agent }),
         );
         Ok(())
     }
