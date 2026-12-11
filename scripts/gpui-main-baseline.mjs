@@ -47,8 +47,10 @@
  *   --sha REF    record REF instead of HEAD (fetches origin first)
  *   --out DIR    write into DIR instead of the shared baseline directory
  *   --skip-e2e   record the gate and the build only
- *   --chunks N   run the e2e as N chunks of modules (`--only`, each with the
- *                smoke flow), each under scripts/inapp-lock and letting it go
+ *   --chunks N   run the e2e as N chunks of modules (`--only`; the first with
+ *                the smoke flow, the others with `--smoke open`, which opens
+ *                and builds the project and records none of the smoke
+ *                steps again), each under scripts/inapp-lock and letting it go
  *                between chunks, so a queued gate or lab run gets the screen
  *                in between instead of waiting out the whole scenario
  *                (scripts/gpui-nightly.mjs); the chunks' results are merged
@@ -125,8 +127,8 @@ export function chunkModules(modules, count) {
 
 /**
  * One e2e result from the chunks' results: each step once, in the order it
- * first ran, failing when it failed in any chunk (the smoke flow runs in
- * every one). A chunk with no result or an `error` makes the whole an error,
+ * first ran, failing when it failed in any chunk (only the first chunk runs
+ * the smoke flow's steps; the others' results hold their modules' alone). A chunk with no result or an `error` makes the whole an error,
  * so a chunk that never ran is never read as a pass.
  */
 export function mergeChunks(results) {
@@ -201,7 +203,7 @@ async function runChunks(count, { sha, resultFile, logs }) {
       continue;
     }
     console.log(`gpui-main-baseline: e2e chunk ${index + 1}/${chunks.length}: ${chunk.join(", ")}`);
-    const chunkRun = await run(path.join(repo, "scripts", "inapp-lock"), ["--thread", label, "--wait", String(waitS), "--kind", "e2e", "--", path.join(repo, "gpui", "script", "e2e"), "--only", chunk.join(","), chunkFile], {
+    const chunkRun = await run(path.join(repo, "scripts", "inapp-lock"), ["--thread", label, "--wait", String(waitS), "--kind", "e2e", "--", path.join(repo, "gpui", "script", "e2e"), "--only", chunk.join(","), ...(index ? ["--smoke", "open"] : []), chunkFile], {
       log: path.join(logs, `e2e-${index + 1}.log`),
       timeoutMs: waitS * 1000 + CHUNK_RUN_MS,
       env: { ...process.env, LATTICE_E2E_QUIT_RESULT: quitFile },

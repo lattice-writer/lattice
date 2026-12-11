@@ -403,6 +403,7 @@ mod tests {
         };
         assert_eq!(get("TERM_PROGRAM"), Some("Lattice"));
         assert_eq!(get("TERM"), Some("xterm-256color"));
+        assert_eq!(get("COLORTERM"), Some("truecolor"));
         assert!(get("PATH").is_some_and(|path| !path.is_empty()));
         assert_eq!(launch.env_remove, ["LATTICE_PROJECT"]);
     }

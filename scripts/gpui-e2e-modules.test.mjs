@@ -28,10 +28,10 @@ describe("modulesFor", () => {
   it("reads every module the scenario registers, and only those", () => {
     // A sample, not the whole list, so a new module does not edit this test:
     // a plain file, a folder's `mod.rs`, a macOS-only one and the wrapped dock.
-    expect(MODULES).toEqual(expect.arrayContaining(["assets", "pdf", "overleaf", "islands", "dock"]));
+    expect(MODULES).toEqual(expect.arrayContaining(["assets", "pdf", "overleaf", "islands", "dock", "terminal"]));
     expect(MODULES).toEqual([...MODULES].sort());
     // The helpers beside the modules register nothing.
-    for (const helper of ["steps", "registry", "markdown_pages", "terminal", "editor_pointer"]) expect(MODULES).not.toContain(helper);
+    for (const helper of ["steps", "registry", "markdown_pages", "terminal_focus", "editor_pointer"]) expect(MODULES).not.toContain(helper);
   });
 
   it("reads a module's covers from its file", () => {
