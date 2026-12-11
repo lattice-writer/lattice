@@ -179,7 +179,7 @@ describe.skipIf(process.platform === "win32")("inapp-lock", () => {
 
     it("runs two e2e side by side and makes a third wait for one to end", async () => {
       const log = path.join(dir, "log");
-      const first = start(log, "E1", "e2e", 3);
+      const first = start(log, "E1", "e2e", 3.5);
       await begun(log, "E1");
       const second = start(log, "E2", "e2e", 3);
       await begun(log, "E2");
@@ -254,15 +254,15 @@ describe.skipIf(process.platform === "win32")("inapp-lock", () => {
     it("never frees the lock file between the first e2e's end and the second taking it", async () => {
       // Intent: an older copy of this script or a lockf taker must not start beside the running e2e.
       const log = path.join(dir, "log");
-      const first = start(log, "E1", "e2e", 1);
+      const first = start(log, "E1", "e2e", 3.5);
       await begun(log, "E1");
-      const second = start(log, "E2", "e2e", 6);
+      const second = start(log, "E2", "e2e", 8);
       await begun(log, "E2");
       // A blocked flock waiter can lose the file to a poller for one wake-up
       // (the kernel frees it before the waiter runs), so a single free reading
       // is allowed; a polling hand-over leaves it free for a second.
       const probe = `import fcntl,os,sys,time
-end=time.time()+4
+end=time.time()+6
 free=0
 while time.time()<end:
     fd=os.open(sys.argv[1],os.O_RDWR)
@@ -281,6 +281,8 @@ print('FREE' if free>2 else 'HELD')`;
         child.on("exit", () => resolve(out.trim()));
       });
       expect(await probing).toBe("HELD");
+      // Without this the second may have started after the first ended and no hand-over happened.
+      expect(lines(log).indexOf("start E2")).toBeLessThan(lines(log).indexOf("end E1"));
       expect(await Promise.all([first, second])).toEqual([0, 0]);
     });
 
