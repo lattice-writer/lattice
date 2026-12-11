@@ -4,7 +4,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 
@@ -153,6 +153,10 @@ describe("list folds in the passive view", () => {
   const outline = ["- Parent\n  - Child\n- Leaf", ...blocks(180)].join("\n\n");
   const listFolds = { folds: [], onChange: vi.fn() };
   const rect = (left: number) => ({ left, right: left + 100, top: 0, bottom: 20, width: 100, height: 20, x: left, y: 0, toJSON() {} }) as DOMRect;
+
+  // A press the passive view keeps reaches ProseMirror, which hit-tests the point; jsdom has no elementFromPoint.
+  beforeEach(() => { Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => null }); });
+  afterEach(() => { Reflect.deleteProperty(document, "elementFromPoint"); });
 
   async function itemOf(text: string) {
     await waitFor(() => expect(passive()).toHaveTextContent(text));
