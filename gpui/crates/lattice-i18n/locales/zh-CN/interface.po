@@ -150,6 +150,10 @@ msgid "Taken back"
 msgstr "已撤回"
 
 #: lattice-gpui/src/interface.rs
+msgid "The Agent"
+msgstr "Agent 面板"
+
+#: lattice-gpui/src/interface.rs
 msgid "The interface is already the default"
 msgstr "界面已是默认状态"
 
@@ -218,5 +222,5 @@ msgid "{count} min ago"
 msgstr "{count} 分钟前"
 
 #: lattice-gpui/src/interface.rs
-msgid "{name}, an agent"
-msgstr "{name}（AI 助手）"
+msgid "{name}, an outside agent"
+msgstr "{name}（外部 AI 助手）"
