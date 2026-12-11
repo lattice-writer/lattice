@@ -412,10 +412,14 @@ mod tests {
             command
         };
 
+        // The timeout has to fire after the helper has started its descendant,
+        // or there is no tree to check. That takes two launches of this test
+        // binary, which is slow on a Windows runner busy with the rest of the
+        // suite.
         let timed_out = pid_file();
         let error =
-            bibcite_output(&mut parent(&timed_out), Duration::from_millis(500)).unwrap_err();
-        assert!(error.contains("timed out after 500ms"), "{error}");
+            bibcite_output(&mut parent(&timed_out), Duration::from_millis(1500)).unwrap_err();
+        assert!(error.contains("timed out after 1.5s"), "{error}");
         assert_descendant_exits(&timed_out, "descendant survived the timeout");
 
         let cancelled = pid_file();
@@ -444,7 +448,13 @@ mod tests {
 
     /// The process whose pid is in `pid_file` must be gone within two seconds.
     fn assert_descendant_exits(pid_file: &std::path::Path, message: &str) {
-        let pid: u32 = fs::read_to_string(pid_file).unwrap().parse().unwrap();
+        let _ = fs::remove_file(partial_pid_file(pid_file));
+        let pid: u32 = fs::read_to_string(pid_file)
+            .unwrap_or_else(|error| {
+                panic!("the helper was stopped before it recorded its descendant: {error}")
+            })
+            .parse()
+            .unwrap();
         let alive = || crate::test_support::process_alive(pid);
         let deadline = Instant::now() + Duration::from_secs(2);
         while alive() && Instant::now() < deadline {
@@ -453,6 +463,11 @@ mod tests {
         let survived = alive();
         let _ = fs::remove_file(pid_file);
         assert!(!survived, "{message} (pid {pid})");
+    }
+
+    /// Where the helper writes the pid before renaming it into place.
+    fn partial_pid_file(pid_file: &std::path::Path) -> PathBuf {
+        pid_file.with_extension("partial")
     }
 
     fn bibcite_helper_command(mode: &str) -> Command {
@@ -478,8 +493,14 @@ mod tests {
             }
             Ok("parent") => {
                 let mut child = bibcite_helper_command("descendant").spawn().unwrap();
-                let pid_file = env::var_os("LATTICE_BIBCITE_TEST_PID_FILE").unwrap();
-                fs::write(pid_file, child.id().to_string()).unwrap();
+                let pid_file = PathBuf::from(env::var_os("LATTICE_BIBCITE_TEST_PID_FILE").unwrap());
+                // The test cancels as soon as the pid file exists, so the file
+                // must appear with its pid in it. `fs::write` creates it empty
+                // first, and on Windows the test saw it and stopped this process
+                // before the pid was written. A rename shows the file whole.
+                let partial = partial_pid_file(&pid_file);
+                fs::write(&partial, child.id().to_string()).unwrap();
+                fs::rename(&partial, &pid_file).unwrap();
                 std::thread::sleep(Duration::from_secs(30));
                 let _ = child.wait();
             }
