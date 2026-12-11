@@ -115,6 +115,68 @@ function agentEntry(file: FileReview, change: LibraryChange) {
   return entry ? { path: file.held.path, key: entry.key, title: change.title, bibtex: file.agent.slice(entry.from, entry.to), issues: [] } : null;
 }
 
+/**
+ * Checks each queued entry against the literature sources, two at a time,
+ * handing each outcome to `settle` while `live()` holds. Outside the sheet
+ * because React Compiler skips a whole component whose closures increment a
+ * captured variable, as the shared cursor here does
+ * (src/platform/react-compiler-guard.test.ts).
+ */
+async function checkEntries(
+  projectRoot: string,
+  queue: readonly { id: string; entry: NonNullable<ReturnType<typeof agentEntry>> }[],
+  live: () => boolean,
+  settle: (id: string, outcome: Check) => void,
+) {
+  let next = 0;
+  const worker = async () => {
+    while (live() && next < queue.length) {
+      const { id, entry } = queue[next++];
+      const outcome: Check = await invoke<AuditResult>("bibliography_audit_entry", { projectRoot, entry }).then(
+        (result): Check => ({ state: "done", result }),
+        (reason: unknown): Check => ({ state: "failed", message: toMessage(reason) }),
+      );
+      if (live()) settle(id, outcome);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+}
+
+/**
+ * Writes the ticked `rows` of `file` and releases its hold. False when the
+ * write did not land or failed (the failure shown), and the file stays held.
+ * Outside the sheet because React Compiler skips a whole component whose
+ * try/catch holds a conditional expression.
+ */
+async function settleFile(
+  projectRoot: string,
+  file: FileReview,
+  rows: readonly Row[],
+  onRewrite: (path: string, change: (current: string) => string) => Promise<boolean>,
+): Promise<boolean> {
+  const { path } = file.held;
+  try {
+    if (rows.length) {
+      const whole = rows.some((row) => row.change === null);
+      const changes = rows.flatMap((row) => row.change ? [row.change] : []);
+      const change = (current: string) => whole ? file.agent : applyLibraryChanges(current, file.agent, changes);
+      // Asked now: the file may have come or gone since the sheet read it.
+      if (await readCurrent(path, projectRoot) === null) {
+        await invoke("write_project_file", { path, content: change(""), projectRoot });
+      } else if (!await onRewrite(path, change)) {
+        // Nothing written is right only when the file already reads so.
+        const current = await readCurrent(path, projectRoot);
+        if (current === null || change(current) !== current) return false;
+      }
+    }
+    await resolveHeldBibliographies(projectRoot, [file.held.id]);
+    return true;
+  } catch (reason) {
+    showError(toMessage(reason));
+    return false;
+  }
+}
+
 export function AgentBibReviewSheet(props: {
   projectRoot: string;
   held: readonly HeldBibliography[];
@@ -153,18 +215,7 @@ export function AgentBibReviewSheet(props: {
     }));
     for (const { id } of queue) looked.current.add(id);
     dispatch({ type: "checks", checks: Object.fromEntries(queue.map(({ id }) => [id, { state: "checking" } as Check])) });
-    let next = 0;
-    const worker = async () => {
-      while (live && next < queue.length) {
-        const { id, entry } = queue[next++];
-        const outcome: Check = await invoke<AuditResult>("bibliography_audit_entry", { projectRoot, entry }).then(
-          (result): Check => ({ state: "done", result }),
-          (reason: unknown): Check => ({ state: "failed", message: toMessage(reason) }),
-        );
-        if (live) dispatch({ type: "checks", checks: { [id]: outcome } });
-      }
-    };
-    void Promise.all([worker(), worker()]);
+    void checkEntries(projectRoot, queue, () => live, (id, outcome) => dispatch({ type: "checks", checks: { [id]: outcome } }));
     return () => { live = false; };
   }, [files, projectRoot]);
 
@@ -185,30 +236,7 @@ export function AgentBibReviewSheet(props: {
     dispatch({ type: "busy", busy: true });
     let failed = false;
     for (const file of files) {
-      const { path } = file.held;
-      const mine = chosen.filter((row) => row.file === file);
-      try {
-        if (mine.length) {
-          const whole = mine.some((row) => row.change === null);
-          const changes = mine.flatMap((row) => row.change ? [row.change] : []);
-          const change = (current: string) => whole ? file.agent : applyLibraryChanges(current, file.agent, changes);
-          // Asked now: the file may have come or gone since the sheet read it.
-          if (await readCurrent(path, projectRoot) === null) {
-            await invoke("write_project_file", { path, content: change(""), projectRoot });
-          } else if (!await onRewrite(path, change)) {
-            // Nothing written is right only when the file already reads so.
-            const current = await readCurrent(path, projectRoot);
-            if (current === null || change(current) !== current) {
-              failed = true;
-              continue;
-            }
-          }
-        }
-        await resolveHeldBibliographies(projectRoot, [file.held.id]);
-      } catch (reason) {
-        failed = true;
-        showError(toMessage(reason));
-      }
+      if (!await settleFile(projectRoot, file, chosen.filter((row) => row.file === file), onRewrite)) failed = true;
     }
     dispatch({ type: "busy", busy: false });
     if (failed) return;
