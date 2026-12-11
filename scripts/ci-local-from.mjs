@@ -13,12 +13,17 @@ import { handoverAllowed, handoverDigests, installHandover, readHandover, toolch
 const git = (repo, ...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
 
 /** Writes the handover folder for a tree, under the build root; returns its path. */
-export function leaveHandover({ repo, tree, head, trailer, stages, binaryDir }) {
-  return writeHandover({
-    dir: path.join(outputPaths(repo).handover, tree),
-    from: binaryDir,
-    record: { tree: git(repo, "rev-parse", "HEAD^{tree}"), head, trailer, stages: stages.map((stage) => ({ name: stage.name, state: stage.skip ? "skipped" : "passed" })), ...toolchain(repo), recordedAt: new Date().toISOString() },
-  });
+export async function leaveHandover({ repo, tree, head, trailer, stages, binaryDir }) {
+  // The pass is already recorded; a folder that cannot be written (a full disk) must not turn it into a failure.
+  try {
+    return await writeHandover({
+      dir: path.join(outputPaths(repo).handover, tree),
+      from: binaryDir,
+      record: { tree: git(repo, "rev-parse", "HEAD^{tree}"), head, trailer, stages: stages.map((stage) => ({ name: stage.name, state: stage.skip ? "skipped" : "passed" })), ...toolchain(repo), recordedAt: new Date().toISOString() },
+    });
+  } catch (error) {
+    return `none (could not write it: ${error.message})`;
+  }
 }
 
 /**
@@ -41,7 +46,7 @@ export async function takeHandover({ repo, binary, dir, start, trailer, all, lef
   }
   const check = handoverAllowed({ record, local, digests: await handoverDigests(dir), needsBinary });
   if (!check.ok) return { refusal: check.reason };
-  if (plan) return {};
+  if (plan) return { accepted: true };
   if (needsBinary) await installHandover({ dir, record, dest: path.dirname(binary) });
   writeRecord({ tree: start.tree, head: git(repo, "rev-parse", "HEAD"), trailer, binary: await fileDigest(binary), from: path.basename(dir), recordedAt: new Date().toISOString() });
   // The binary was built where its source tree lived, and PDFium is looked

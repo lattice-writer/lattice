@@ -8,10 +8,11 @@
  * windows. The folder carries what the second Mac would otherwise rebuild:
  *
  *   record.json        what passed: the commit's tree, the CI-local trailer,
- *                      each stage, the SHA-256 of both binaries, `rustc -V` and
+ *                      each stage, the SHA-256 of the three binaries, `rustc -V` and
  *                      the target triple they were built for
- *   bin/lattice-gpui   the offscreen-shots release binaries
- *   bin/lattice-typst
+ *   bin/lattice-gpui   the offscreen-shots release binaries, all three that
+ *   bin/lattice-typst  the e2e runs from beside the app
+ *   bin/lattice-mcp-bridge
  *
  * The windowed step runs a binary it did not build, so it takes the folder
  * only for the same content and the same build: every field below must match,
@@ -19,18 +20,20 @@
  * record alone.
  */
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileDigest } from "./ci-local-headless.mjs";
 
 const HANDOVER_VERSION = 1;
-export const BINARIES = ["lattice-gpui", "lattice-typst"];
+/** The record's digest field of each binary; the e2e runs all three (lattice-mcp-bridge in its mcp_projects module). */
+const KEYS = { "lattice-gpui": "gpui", "lattice-typst": "typst", "lattice-mcp-bridge": "bridge" };
+export const BINARIES = Object.keys(KEYS);
 const HEX64 = /^[0-9a-f]{64}$/;
 const HEX40 = /^[0-9a-f]{40}$/;
 
-/** `rustc -V` and the host triple it builds for, from the checkout's pinned toolchain. */
-export function toolchain(cwd) {
-  const run = (...args) => execFileSync("rustc", args, { cwd, encoding: "utf8" });
+/** `rustc -V` and the host triple of the toolchain gpui/ builds with (gpui/rust-toolchain.toml pins it apart from the root's). */
+export function toolchain(repo) {
+  const run = (...args) => execFileSync("rustc", args, { cwd: path.join(repo, "gpui"), encoding: "utf8" });
   const verbose = run("-vV");
   const triple = /^host: (\S+)$/m.exec(verbose)?.[1];
   if (!triple) throw new Error("rustc -vV names no host triple");
@@ -60,7 +63,8 @@ function wellFormed(record) {
     typeof record.triple === "string" &&
     Array.isArray(record.stages) &&
     (record.gpui === null || HEX64.test(record.gpui ?? "")) &&
-    (record.typst === null || HEX64.test(record.typst ?? ""))
+    (record.typst === null || HEX64.test(record.typst ?? "")) &&
+    (record.bridge === null || HEX64.test(record.bridge ?? ""))
   );
 }
 
@@ -81,7 +85,7 @@ export function handoverAllowed({ record, local, digests, needsBinary }) {
   if (record.triple !== local.triple) return refuse("triple", `the binaries were built for ${record.triple}, this Mac is ${local.triple}`);
   if (needsBinary) {
     for (const name of BINARIES) {
-      const key = name === "lattice-gpui" ? "gpui" : "typst";
+      const key = KEYS[name];
       if (!record[key]) return refuse(key, `the record names no digest for ${name}`);
       if (!digests[key]) return refuse(key, `bin/${name} is missing from the folder`);
       if (record[key] !== digests[key]) return refuse(key, `bin/${name} is not the file the record vouches for (its digest differs)`);
@@ -102,19 +106,22 @@ export async function writeHandover({ dir, record, from }) {
   const digests = {};
   for (const name of BINARIES) {
     const source = path.join(from, name);
-    const key = name === "lattice-gpui" ? "gpui" : "typst";
+    const key = KEYS[name];
     if (existsSync(source)) copyFileSync(source, handoverBinary(staging, name));
     digests[key] = await fileDigest(handoverBinary(staging, name));
   }
   writeFileSync(handoverRecordFile(staging), `${JSON.stringify({ version: HANDOVER_VERSION, ...record, ...digests }, null, 2)}\n`);
   rmSync(dir, { recursive: true, force: true });
   renameSync(staging, dir);
+  // Each folder holds about 250 MB and a checkout moves on to a new tree with
+  // every commit, so only the newest stays.
+  for (const entry of readdirSync(path.dirname(dir))) if (/^[0-9a-f]{12}$/.test(entry) && path.join(path.dirname(dir), entry) !== dir) rmSync(path.join(path.dirname(dir), entry), { recursive: true, force: true });
   return dir;
 }
 
 /** The digests of the folder's binaries, null for a missing one. */
 export async function handoverDigests(dir) {
-  return { gpui: await fileDigest(handoverBinary(dir, "lattice-gpui")), typst: await fileDigest(handoverBinary(dir, "lattice-typst")) };
+  return Object.fromEntries(await Promise.all(BINARIES.map(async (name) => [KEYS[name], await fileDigest(handoverBinary(dir, name))])));
 }
 
 /**
@@ -125,7 +132,7 @@ export async function handoverDigests(dir) {
 export async function installHandover({ dir, record, dest }) {
   mkdirSync(dest, { recursive: true });
   for (const name of BINARIES) {
-    const key = name === "lattice-gpui" ? "gpui" : "typst";
+    const key = KEYS[name];
     const target = path.join(dest, name);
     const temporary = `${target}.handover-tmp`;
     copyFileSync(handoverBinary(dir, name), temporary);

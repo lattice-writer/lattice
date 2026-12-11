@@ -58,8 +58,8 @@ export function finish({ mode, left, start, end }) {
   return "trailer";
 }
 
-/** What to do for the windowed stages and the trailer while the switch is on: a record and its binary hold only on the Mac and checkout that made them. */
-export const MAC_MINI_STEP = "the windowed stages and the CI-local trailer need a run on the Mac mini: pnpm ci:local there, or --headless and then --windowed in one checkout on that Mac";
+/** What to do for the windowed stages and the trailer while the switch is on: a record and its binary hold where they were made, unless the headless pass's handover folder is taken with --from. */
+export const MAC_MINI_STEP = "the windowed stages and the CI-local trailer need a run on the Mac mini: pnpm ci:local there, or --headless and then --windowed in one checkout on that Mac, or --windowed --from <the handover folder this Mac's --headless left>";
 
 /**
  * What a machine's no-windows switch (scripts/lib/no-windows.mjs) does to a run:
