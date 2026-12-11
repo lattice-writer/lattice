@@ -74,6 +74,9 @@ jobs:
           $runtime = Get-Content scripts/synara-runtime.json -Raw | ConvertFrom-Json
           $source = Join-Path $env:RUNNER_TEMP 'lattice-synara'
           git init $source
+          # The runner's default autocrlf rewrites line endings, so the checkout
+          # would read as modified against the pinned commit.
+          git -C $source config core.autocrlf false
           git -C $source remote add origin $runtime.repository
           git -C $source fetch --depth=1 origin $runtime.revision
           git -C $source checkout --detach FETCH_HEAD

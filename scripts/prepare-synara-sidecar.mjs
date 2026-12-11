@@ -407,7 +407,7 @@ const head = git(["rev-parse", "HEAD"]);
 const dirtyStatus = git(["status", "--short"]);
 if (!allowDirty && dirtyStatus) {
   throw new Error(
-    "Synara has uncommitted changes. Commit them to the maintained fork before building a release.",
+    `Synara has uncommitted changes. Commit them to the maintained fork before building a release.\n${dirtyStatus.split("\n").slice(0, 20).join("\n")}`,
   );
 }
 if (!allowDirty && head !== runtimeConfig.revision) {
