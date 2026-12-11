@@ -191,8 +191,8 @@ pub fn refresh(cx: &mut App) -> Task<()> {
         plugins.revision += 1;
         plugins.revision
     };
-    let read =
-        cx.background_spawn(async move { (host.commands(), host.panels(), host.titlebar_buttons()) });
+    let read = cx
+        .background_spawn(async move { (host.commands(), host.panels(), host.titlebar_buttons()) });
     cx.spawn(async move |cx: &mut AsyncApp| {
         let (commands, panels, buttons) = read.await;
         cx.update(|cx| {

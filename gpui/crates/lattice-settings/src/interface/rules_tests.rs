@@ -278,9 +278,19 @@ fn the_history_survives_a_restart() {
 fn a_plugin_button_id_names_its_plugin_and_button_and_may_be_hidden() {
     let id = plugin_button_id("app.lattice.build-status", "status");
     assert_eq!(id, "titlebar.plugin:app.lattice.build-status:status");
-    assert_eq!(plugin_button_of(&id), Some(("app.lattice.build-status", "status")));
+    assert_eq!(
+        plugin_button_of(&id),
+        Some(("app.lattice.build-status", "status"))
+    );
     assert!(may_hide(&id));
-    for malformed in ["titlebar.plugin:", "titlebar.plugin:p", "titlebar.plugin::b", "titlebar.plugin:p:", "titlebar.plugin:p:b:c", "titlebar.search"] {
+    for malformed in [
+        "titlebar.plugin:",
+        "titlebar.plugin:p",
+        "titlebar.plugin::b",
+        "titlebar.plugin:p:",
+        "titlebar.plugin:p:b:c",
+        "titlebar.search",
+    ] {
         assert_eq!(plugin_button_of(malformed), None, "{malformed}");
     }
     assert!(!may_hide("titlebar.plugin:p"));

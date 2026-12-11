@@ -57,8 +57,10 @@ pub struct Sandbox {
 impl IslandConfig {
     /// The origin the page is served from.
     pub fn origin(&self) -> String {
-        self.sandbox.as_ref().map_or_else(protocol::origin, |sandbox| {
-            protocol::origin_of_host(&sandbox.host)
-        })
+        self.sandbox
+            .as_ref()
+            .map_or_else(protocol::origin, |sandbox| {
+                protocol::origin_of_host(&sandbox.host)
+            })
     }
 }

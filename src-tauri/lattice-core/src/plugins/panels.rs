@@ -226,7 +226,8 @@ impl PluginHost {
 
     /// The enabled plugin records the window may draw from.
     fn running(&self) -> impl Iterator<Item = super::Record> + '_ {
-        let records = if super::AVAILABLE { self.store().records().unwrap_or_default() } else { vec![] };
+        let records =
+            if super::AVAILABLE { self.store().records().unwrap_or_default() } else { vec![] };
         records.into_iter().filter(|r| {
             r.enabled
                 && r.granted.as_ref().is_some_and(|g| r.manifest.permissions().within(g))
@@ -241,10 +242,7 @@ impl PluginHost {
         &self, plugin_id: &str, topic: &str, data: &dyn PanelData,
     ) -> Result<Value, PanelError> {
         let topic = Topic::parse(topic).ok_or(PanelError::UnknownTopic)?;
-        let record = self
-            .running()
-            .find(|r| r.id == plugin_id)
-            .ok_or(PanelError::Unavailable)?;
+        let record = self.running().find(|r| r.id == plugin_id).ok_or(PanelError::Unavailable)?;
         let granted = record.granted.clone().unwrap_or_default();
         allowed(&record.manifest.permissions(), &granted, topic)?;
         match topic {
@@ -256,9 +254,9 @@ impl PluginHost {
                     .map_err(|e| PanelError::Failed { message: e.to_string() })
             }
             Topic::Bibliography => {
-                let project = data.project().ok_or_else(|| PanelError::Failed {
-                    message: "No project is open.".into(),
-                })?;
+                let project = data
+                    .project()
+                    .ok_or_else(|| PanelError::Failed { message: "No project is open.".into() })?;
                 let broker = Broker {
                     plugin_id: &record.id,
                     granted: &granted,

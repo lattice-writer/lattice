@@ -53,7 +53,10 @@ const BAD_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><body>
 /// allowed to connect, and one that was not leaves the count at zero.
 fn loopback() -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
     use std::io::{Read, Write};
-    use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let port = listener.local_addr().unwrap().port();
     let hits = Arc::new(AtomicUsize::new(0));
@@ -133,7 +136,9 @@ opens = "main"
     async fn open_panel(&self, cx: &mut AsyncApp, plugin: &str) -> Result<()> {
         let plugin = plugin.to_string();
         self.with_window(cx, move |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.show_plugin_panel(&plugin, "main", window, cx))
+            shell.update(cx, |shell, cx| {
+                shell.show_plugin_panel(&plugin, "main", window, cx)
+            })
         })?;
         self.pause(cx, Duration::from_millis(1500)).await;
         Ok(())
@@ -161,19 +166,39 @@ opens = "main"
         Value::Null
     }
 
-    async fn plugin_panels(&self, cx: &mut AsyncApp, steps: &mut Steps, fixture: &Fixture) -> Result<()> {
+    async fn plugin_panels(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        fixture: &Fixture,
+    ) -> Result<()> {
         let host = cx.update(crate::plugins::host);
         for id in [OK_ID, BAD_ID, DEAD_ID, NET_ID] {
             let _ = host.remove(id);
         }
         let (port, hits) = loopback();
         let page = OK_PAGE.replace("__PORT__", &port.to_string());
-        let ok = self.panel_plugin("e2e-panel-ok", &Self::manifest(OK_ID, "app-read = [\"build-status\"]"), Some(&page))?;
-        let net_permissions = format!("app-read = [\"build-status\"]\nnetwork = [\"http://127.0.0.1:{port}\"]");
-        let net = self.panel_plugin("e2e-panel-net", &Self::manifest(NET_ID, &net_permissions), Some(&page))?;
-        let bad = self.panel_plugin("e2e-panel-bad", &Self::manifest(BAD_ID, ""), Some(BAD_PAGE))?;
+        let ok = self.panel_plugin(
+            "e2e-panel-ok",
+            &Self::manifest(OK_ID, "app-read = [\"build-status\"]"),
+            Some(&page),
+        )?;
+        let net_permissions =
+            format!("app-read = [\"build-status\"]\nnetwork = [\"http://127.0.0.1:{port}\"]");
+        let net = self.panel_plugin(
+            "e2e-panel-net",
+            &Self::manifest(NET_ID, &net_permissions),
+            Some(&page),
+        )?;
+        let bad =
+            self.panel_plugin("e2e-panel-bad", &Self::manifest(BAD_ID, ""), Some(BAD_PAGE))?;
         let dead = self.panel_plugin("e2e-panel-dead", &Self::manifest(DEAD_ID, ""), None)?;
-        for (dir, id) in [(&ok, OK_ID), (&bad, BAD_ID), (&dead, DEAD_ID), (&net, NET_ID)] {
+        for (dir, id) in [
+            (&ok, OK_ID),
+            (&bad, BAD_ID),
+            (&dead, DEAD_ID),
+            (&net, NET_ID),
+        ] {
             host.install_folder(dir).map_err(anyhow::Error::msg)?;
             host.set_enabled(id, true).map_err(anyhow::Error::msg)?;
         }
@@ -182,7 +207,10 @@ opens = "main"
 
         // A project folder's own manifest adds no panel: only installed plugins do.
         let project_plugin = fixture.root.join("lattice-plugin.toml");
-        std::fs::write(&project_plugin, Self::manifest("dev.lattice.e2e-from-project", ""))?;
+        std::fs::write(
+            &project_plugin,
+            Self::manifest("dev.lattice.e2e-from-project", ""),
+        )?;
         cx.update(crate::plugins::refresh).await;
         let from_project = cx.update(|cx| {
             crate::plugins::panels(cx)
@@ -210,7 +238,9 @@ opens = "main"
         );
         if let Some(button) = button {
             self.with_window(cx, move |shell, window, cx| {
-                shell.update(cx, |shell, cx| shell.press_plugin_button(OK_ID, &button, window, cx))
+                shell.update(cx, |shell, cx| {
+                    shell.press_plugin_button(OK_ID, &button, window, cx)
+                })
             })?;
         }
         self.pause(cx, Duration::from_millis(1500)).await;
@@ -243,15 +273,28 @@ opens = "main"
 
         // Hide and restore through the same toggle the title bar uses.
         self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.toggle_plugin_panel(OK_ID, "main", window, cx))
+            shell.update(cx, |shell, cx| {
+                shell.toggle_plugin_panel(OK_ID, "main", window, cx)
+            })
         })?;
         self.pause(cx, Duration::from_millis(400)).await;
-        let hidden = cx.update(|cx| !self.shell.read(cx).view_on_screen(&crate::plugin_panel::view_id(OK_ID, "main"), cx));
+        let hidden = cx.update(|cx| {
+            !self
+                .shell
+                .read(cx)
+                .view_on_screen(&crate::plugin_panel::view_id(OK_ID, "main"), cx)
+        });
         self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.toggle_plugin_panel(OK_ID, "main", window, cx))
+            shell.update(cx, |shell, cx| {
+                shell.toggle_plugin_panel(OK_ID, "main", window, cx)
+            })
         })?;
         self.pause(cx, Duration::from_millis(600)).await;
-        let shown = cx.update(|cx| self.shell.read(cx).view_on_screen(&crate::plugin_panel::view_id(OK_ID, "main"), cx));
+        let shown = cx.update(|cx| {
+            self.shell
+                .read(cx)
+                .view_on_screen(&crate::plugin_panel::view_id(OK_ID, "main"), cx)
+        });
         steps.check(
             "a panel's button hides it and brings it back",
             hidden && shown,
@@ -266,12 +309,18 @@ opens = "main"
             .iter()
             .map(|id| {
                 self.plugin_panel_entity(cx, id)
-                    .map(|panel| cx.update(|cx| (panel.read(cx).is_failed(), panel.read(cx).is_running())))
+                    .map(|panel| {
+                        cx.update(|cx| (panel.read(cx).is_failed(), panel.read(cx).is_running()))
+                    })
                     .unwrap_or((false, false))
             })
             .collect();
         self.snapshot(cx, "plugin-panel-failed").await;
-        let alive = self.with_window(cx, |_, window, _| window.viewport_size().width > gpui::px(0.)).unwrap_or(false);
+        let alive = self
+            .with_window(cx, |_, window, _| {
+                window.viewport_size().width > gpui::px(0.)
+            })
+            .unwrap_or(false);
         steps.check(
             "a page that throws and a panel whose page is missing show a placeholder, and the window carries on",
             states[0].0 && states[1].0 && alive,
@@ -291,7 +340,10 @@ opens = "main"
         self.pause(cx, Duration::from_millis(2500)).await;
         let repaired = match self.plugin_panel_entity(cx, BAD_ID) {
             Some(panel) => match cx.update(|cx| panel.read(cx).island().cloned()) {
-                Some(island) => self.evaluate(cx, &island, "JSON.stringify(window.__r || null)").await,
+                Some(island) => {
+                    self.evaluate(cx, &island, "JSON.stringify(window.__r || null)")
+                        .await
+                }
                 None => Value::Null,
             },
             None => Value::Null,
@@ -315,7 +367,9 @@ opens = "main"
             self.pause(cx, Duration::from_millis(500)).await;
             if let Some(panel) = self.plugin_panel_entity(cx, OK_ID) {
                 if let Some(island) = cx.update(|cx| panel.read(cx).island().cloned()) {
-                    marker = self.evaluate(cx, &island, "JSON.stringify(window.__marker || null)").await;
+                    marker = self
+                        .evaluate(cx, &island, "JSON.stringify(window.__marker || null)")
+                        .await;
                     if marker == "saved" {
                         break;
                     }
@@ -332,7 +386,9 @@ opens = "main"
         let id = crate::plugin_panel::view_id(OK_ID, "main");
         let toggle = |run: &Run, cx: &mut AsyncApp| {
             run.with_window(cx, |shell, window, cx| {
-                shell.update(cx, |shell, cx| shell.toggle_plugin_panel(OK_ID, "main", window, cx))
+                shell.update(cx, |shell, cx| {
+                    shell.toggle_plugin_panel(OK_ID, "main", window, cx)
+                })
             })
         };
         toggle(self, cx)?;
@@ -362,13 +418,23 @@ opens = "main"
             cx.update(|cx| {
                 crate::plugins::buttons(cx)
                     .iter()
-                    .filter(|e| e.plugin_id == OK_ID && !crate::interface::is_hidden(&plugin_button_id(&e.plugin_id, &e.button.id), cx))
+                    .filter(|e| {
+                        e.plugin_id == OK_ID
+                            && !crate::interface::is_hidden(
+                                &plugin_button_id(&e.plugin_id, &e.button.id),
+                                cx,
+                            )
+                    })
                     .count()
             })
         };
         let before = count(cx);
         cx.update(|cx| {
-            crate::interface::edit(Actor::Settings, vec![(hide_target(&anchor), Setting::Hidden(true))], cx)
+            crate::interface::edit(
+                Actor::Settings,
+                vec![(hide_target(&anchor), Setting::Hidden(true))],
+                cx,
+            )
         });
         self.settle_titlebar(cx).await?;
         let hidden_count = count(cx);

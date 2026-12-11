@@ -81,8 +81,8 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 use anyhow::Result;
 use gpui::{
     App, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable, Hsla,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,
-    Styled as _, Subscription, Task, Window, div,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, Styled as _,
+    Subscription, Task, Window, div,
 };
 use gpui_webview::WebView;
 use lattice_ui::ActiveLattice as _;

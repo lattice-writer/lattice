@@ -162,8 +162,11 @@ fn world(bits: u8) -> World {
 fn the_host_answers_only_what_is_declared_and_granted() {
     let w = world(0);
     for granted in 0..16u8 {
-        std::fs::write(w.dir.join("lattice-plugin.toml"), plugin(&manifest_permissions(granted), ""))
-            .unwrap();
+        std::fs::write(
+            w.dir.join("lattice-plugin.toml"),
+            plugin(&manifest_permissions(granted), ""),
+        )
+        .unwrap();
         w.host.install_folder(&w.dir).unwrap();
         w.host.set_enabled("dev.lattice.panel", true).unwrap();
         for declared in 0..16u8 {
@@ -203,10 +206,21 @@ fn answers_carry_the_data_and_a_page_cannot_name_other_plugins_or_topics() {
     let w = world(0b1111);
     w.host.set_enabled("dev.lattice.panel", true).unwrap();
     let get = |plugin: &str, topic: &str| w.host.panel_read(plugin, topic, &w.data);
-    assert_eq!(get("dev.lattice.panel", "app.build-status").unwrap(), json!({ "read": "build-status" }));
-    assert_eq!(get("dev.lattice.panel", "project.context").unwrap()["project"]["mainDocument"], "main.tex");
+    assert_eq!(
+        get("dev.lattice.panel", "app.build-status").unwrap(),
+        json!({ "read": "build-status" })
+    );
+    assert_eq!(
+        get("dev.lattice.panel", "project.context").unwrap()["project"]["mainDocument"],
+        "main.tex"
+    );
     let bib = get("dev.lattice.panel", "project.bibliography").unwrap();
-    let refs = bib["files"].as_array().unwrap().iter().find(|f| f["path"] == "refs.bib").expect("refs.bib");
+    let refs = bib["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["path"] == "refs.bib")
+        .expect("refs.bib");
     assert_eq!(refs["entries"][0]["key"], "knuth84");
     assert_eq!(get("dev.lattice.panel", "secrets/get"), Err(PanelError::UnknownTopic));
     assert_eq!(get("dev.lattice.other", "app.build-status"), Err(PanelError::Unavailable));

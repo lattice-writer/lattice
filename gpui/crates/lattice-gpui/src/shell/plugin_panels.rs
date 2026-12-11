@@ -35,7 +35,11 @@ impl Shell {
             ChipState::Failed(errors) => ("failed", errors, None),
         };
         Snapshot {
-            project: if project { self.plugin_project(cx) } else { None },
+            project: if project {
+                self.plugin_project(cx)
+            } else {
+                None
+            },
             build: json!({
                 "state": state,
                 "errors": errors,

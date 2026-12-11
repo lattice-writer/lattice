@@ -395,7 +395,8 @@ fn validate_surfaces(m: &Manifest) -> Result<(), String> {
 }
 
 fn is_html(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"))
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"))
 }
 
 fn validate_permissions(p: &ManifestPermissions, api: u32) -> Result<(), String> {
@@ -583,18 +584,16 @@ mod tests {
         let with = |from: &str, to: &str| parse(&PANEL.replace(from, to)).unwrap_err();
         assert!(with("api = 2", "api = 1").contains("api = 2"));
         assert!(with("opens = \"status\"", "opens = \"nope\"").contains("a panel the plugin lacks"));
-        assert!(with("opens = \"status\"", "command = \"run\"").contains("a command the plugin lacks"));
+        assert!(
+            with("opens = \"status\"", "command = \"run\"").contains("a command the plugin lacks")
+        );
         assert!(with("opens = \"status\"", "").contains("exactly one"));
         assert!(with("\"build-status\"", "\"secrets\"").contains("Unknown `app-read`"));
         assert!(with("panel.html", "panel.js").contains(".html"));
         assert!(with("icon = \"gauge\"\n        entry", "icon = \"../x\"\n        entry")
             .contains("icon name"));
         // A plugin with neither a command nor a panel does nothing.
-        let nothing = PANEL
-            .split("[[panels]]")
-            .next()
-            .unwrap()
-            .to_string();
+        let nothing = PANEL.split("[[panels]]").next().unwrap().to_string();
         assert!(parse(&nothing).unwrap_err().contains("a command or a panel"));
     }
 

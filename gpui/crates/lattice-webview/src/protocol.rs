@@ -471,10 +471,7 @@ mod tests {
     fn a_page_under_its_own_host_has_its_own_origin_and_policy() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("panel.html"), b"<!doctype html>").unwrap();
-        let mut served = Served::new(
-            Bundle::Directory(FileScope::new(dir.path()).unwrap()),
-            None,
-        );
+        let mut served = Served::new(Bundle::Directory(FileScope::new(dir.path()).unwrap()), None);
         served.policy = Some("default-src 'none'".into());
         served.host = "p-0123".into();
         let own = url_in("p-0123", "bundle/panel.html");
@@ -488,7 +485,10 @@ mod tests {
         );
         // A policy that is not a valid header serves nothing.
         served.policy = Some("default-src 'none'\n".into());
-        assert_eq!(respond(&served, &request(&own)).status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            respond(&served, &request(&own)).status(),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
         served.policy = Some("default-src 'none'".into());
         // No project is behind it, so no asset route answers.
         let asset = respond(&served, &request(&url_in("p-0123", "asset/panel.html")));

@@ -195,7 +195,15 @@ mod tests {
         let page = protocol::url_in("p-0123", "bundle/panel.html");
         assert_eq!(parse_for(&own, &page, TOKEN, &ready), Ok(Inbound::Ready));
         // Another plugin's page, and the app's own islands, are not it.
-        assert!(parse_for(&own, &protocol::url_in("p-9999", "bundle/x.html"), TOKEN, &ready).is_err());
+        assert!(
+            parse_for(
+                &own,
+                &protocol::url_in("p-9999", "bundle/x.html"),
+                TOKEN,
+                &ready
+            )
+            .is_err()
+        );
         assert!(parse_for(&own, &protocol::url("bundle/x.html"), TOKEN, &ready).is_err());
         assert!(parse(&page, TOKEN, &ready).is_err());
     }

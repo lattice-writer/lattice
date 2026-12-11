@@ -155,7 +155,10 @@ pub fn asks_before_turning_on(plugin: &PluginInfo) -> bool {
     let permissions = &plugin.permissions;
     !plugin.commands.is_empty()
         || plugin.panels.is_empty()
-        || permissions.project_read.iter().any(|read| *read != ProjectRead::Context)
+        || permissions
+            .project_read
+            .iter()
+            .any(|read| *read != ProjectRead::Context)
         || !permissions.network_local.is_empty()
         || !permissions.network.is_empty()
         || !permissions.secrets.is_empty()
@@ -260,14 +263,19 @@ mod tests {
     fn a_panel_plugin_asks_only_for_network_bibliography_or_secrets() {
         use lattice_core::plugins::protocol::AppRead;
         let mut plugin = info("dev.example.panel");
-        plugin.panels = vec![serde_json::from_value(serde_json::json!({
-            "id": "main", "title": "Main", "entry": "panel.html", "place": "right"
-        }))
-        .unwrap()];
+        plugin.panels = vec![
+            serde_json::from_value(serde_json::json!({
+                "id": "main", "title": "Main", "entry": "panel.html", "place": "right"
+            }))
+            .unwrap(),
+        ];
         plugin.permissions.project_read = vec![ProjectRead::Context];
         plugin.permissions.app_read = vec![AppRead::BuildStatus];
         assert!(!asks_before_turning_on(&plugin));
-        plugin.permissions.project_read.push(ProjectRead::Bibliography);
+        plugin
+            .permissions
+            .project_read
+            .push(ProjectRead::Bibliography);
         assert!(asks_before_turning_on(&plugin));
         plugin.permissions.project_read.pop();
         plugin.permissions.network = vec!["https://api.example.org".into()];

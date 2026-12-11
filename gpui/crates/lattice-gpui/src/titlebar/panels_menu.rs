@@ -94,8 +94,7 @@ pub(super) fn panels_menu(
                     Icon::SQUARE_TERMINAL,
                     on_screen[4],
                     Box::new(ToggleTerminalPanel),
-                ))
-                ;
+                ));
             for (plugin, panel, title, icon, on_screen) in &plugin_panels {
                 let (weak, plugin, panel) = (weak.clone(), plugin.clone(), panel.clone());
                 menu = menu.item(

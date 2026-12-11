@@ -139,7 +139,9 @@ pub const PAGE_CLIENT: &str = r#"
 #[derive(Clone, Debug, PartialEq)]
 enum Health {
     /// Built, not yet ready.
-    Loading { since: std::time::Instant },
+    Loading {
+        since: std::time::Instant,
+    },
     Running,
     /// The page failed; the words say how.
     Failed(String),
@@ -420,8 +422,11 @@ impl PluginPanel {
         };
         if !entry.dir.join(&entry.entry).is_file() {
             self.health = Health::Failed(
-                t!("The page {entry} is not in the plugin’s folder.", entry = entry.entry)
-                    .to_string(),
+                t!(
+                    "The page {entry} is not in the plugin’s folder.",
+                    entry = entry.entry
+                )
+                .to_string(),
             );
             return;
         }
@@ -486,7 +491,11 @@ impl PluginPanel {
             .into_iter()
             .find(|entry| entry.plugin_id == plugin && entry.id == panel);
         self.install(fresh, window, cx);
-        self.stamp = self.entry.as_ref().filter(|e| e.folder).map(|e| folder_stamp(&e.dir));
+        self.stamp = self
+            .entry
+            .as_ref()
+            .filter(|e| e.folder)
+            .map(|e| folder_stamp(&e.dir));
         cx.notify();
     }
 
@@ -633,27 +642,27 @@ impl PluginPanel {
         let (plugin, panel) = (self.plugin.clone(), self.panel.clone());
         self.probe(cx);
         Some(cx.background_spawn(async move {
-                let entry = host
-                    .panels()
-                    .into_iter()
-                    .find(|entry| entry.plugin_id == plugin && entry.id == panel);
-                let stamp = entry
-                    .as_ref()
-                    .filter(|entry| entry.folder)
-                    .map(|entry| folder_stamp(&entry.dir));
-                let page_exists = entry
-                    .as_ref()
-                    .is_some_and(|entry| entry.dir.join(&entry.entry).is_file());
-                let values = topics
-                    .into_iter()
-                    .map(|topic| (topic, host.panel_read(&plugin, topic.name(), &snapshot)))
-                    .collect();
-                Look {
-                    entry,
-                    stamp,
-                    page_exists,
-                    values,
-                }
+            let entry = host
+                .panels()
+                .into_iter()
+                .find(|entry| entry.plugin_id == plugin && entry.id == panel);
+            let stamp = entry
+                .as_ref()
+                .filter(|entry| entry.folder)
+                .map(|entry| folder_stamp(&entry.dir));
+            let page_exists = entry
+                .as_ref()
+                .is_some_and(|entry| entry.dir.join(&entry.entry).is_file());
+            let values = topics
+                .into_iter()
+                .map(|topic| (topic, host.panel_read(&plugin, topic.name(), &snapshot)))
+                .collect();
+            Look {
+                entry,
+                stamp,
+                page_exists,
+                values,
+            }
         }))
     }
 
@@ -685,9 +694,10 @@ impl PluginPanel {
         }
         if let Health::Loading { since } = self.health
             && since.elapsed() > LOAD_LIMIT
-            && self.island.as_ref().is_some_and(|island| {
-                matches!(island.read(cx).state(), IslandState::Loading)
-            })
+            && self
+                .island
+                .as_ref()
+                .is_some_and(|island| matches!(island.read(cx).state(), IslandState::Loading))
         {
             self.fail(
                 t!("The page did not report that it was ready.").to_string(),
@@ -756,11 +766,7 @@ impl PluginPanel {
     fn placeholder(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let palette = cx.palette().clone();
         let (title, detail, failed) = match &self.health {
-            Health::Failed(error) => (
-                t!("This panel stopped"),
-                Some(error.clone()),
-                true,
-            ),
+            Health::Failed(error) => (t!("This panel stopped"), Some(error.clone()), true),
             _ => (t!("This panel is not available"), None, false),
         };
         let body = if failed {
@@ -795,12 +801,11 @@ impl PluginPanel {
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(
-                            Button::new("plugin-panel-reload", t!("Reload"))
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.reload(window, cx);
-                                })),
-                        )
+                        .child(Button::new("plugin-panel-reload", t!("Reload")).on_click(
+                            cx.listener(|this, _, window, cx| {
+                                this.reload(window, cx);
+                            }),
+                        ))
                         .child(
                             Button::new("plugin-panel-error", t!("Show error"))
                                 .ghost()

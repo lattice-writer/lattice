@@ -15,9 +15,11 @@ fn a_stamp_changes_when_a_file_is_edited_added_or_removed() {
     let first = folder_stamp(dir.path());
     // An edit changes only a modified time; set it, as a save later on does.
     let file = std::fs::File::options().write(true).open(&page).unwrap();
-    file.set_modified(SystemTime::now() + Duration::from_secs(5)).unwrap();
+    file.set_modified(SystemTime::now() + Duration::from_secs(5))
+        .unwrap();
     assert_ne!(first, folder_stamp(dir.path()));
-    file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000)).unwrap();
+    file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000))
+        .unwrap();
     let first = folder_stamp(dir.path());
     std::fs::write(dir.path().join("extra.css"), "x").unwrap();
     let added = folder_stamp(dir.path());

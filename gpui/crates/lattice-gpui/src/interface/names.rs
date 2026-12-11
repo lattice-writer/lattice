@@ -37,9 +37,12 @@ pub fn name_of(id: &str) -> String {
         "way.palette" => t!("Command palette").to_string(),
         "way.reset_interface" => t!("Reset interface").to_string(),
         other => match lattice_settings::interface::plugin_button_of(other) {
-            Some((plugin, button)) => {
-                t!("{plugin}: {button} button", plugin = plugin, button = button).to_string()
-            }
+            Some((plugin, button)) => t!(
+                "{plugin}: {button} button",
+                plugin = plugin,
+                button = button
+            )
+            .to_string(),
             None => other.to_string(),
         },
     }
