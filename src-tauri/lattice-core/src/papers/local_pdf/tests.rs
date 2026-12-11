@@ -1,12 +1,13 @@
 use super::*;
-use crate::papers::library::list_papers;
 use crate::papers::test_support::TestProject;
 #[cfg(unix)]
 use crate::{
     commands,
+    papers::library::list_papers,
     papers::test_support::{fake_raw_bibcite, pdf_lines, serve_routes, tool_lock, ToolOverride},
 };
 
+#[cfg(unix)]
 fn record(bibtex: &str) -> ResolvedCitation {
     let entry = project::parse_bibliography(bibtex).remove(0);
     ResolvedCitation {
@@ -35,7 +36,11 @@ fn nothing_found(_: &str) -> Result<ResolvedCitation, String> {
 /// the escapes a paste leaves; never a link.
 #[test]
 fn a_pasted_line_names_a_local_pdf_only_when_it_is_a_path_to_one() {
-    let home = std::env::var("HOME").unwrap();
+    // A file URL names a drive on Windows, and a path from `/` elsewhere.
+    #[cfg(windows)]
+    let file_url = ("file:///C:/tmp/My%20Paper.pdf", "C:\\tmp\\My Paper.pdf");
+    #[cfg(not(windows))]
+    let file_url = ("file:///tmp/My%20Paper.pdf", "/tmp/My Paper.pdf");
     for (line, expected) in [
         (
             "/Users/leonardo/Downloads/Qwen-SVG-tech-report.pdf",
@@ -43,16 +48,15 @@ fn a_pasted_line_names_a_local_pdf_only_when_it_is_a_path_to_one() {
         ),
         ("  '/tmp/My Paper.PDF' ", "/tmp/My Paper.PDF"),
         ("/tmp/My\\ Paper.pdf", "/tmp/My Paper.pdf"),
-        ("file:///tmp/My%20Paper.pdf", "/tmp/My Paper.pdf"),
+        file_url,
         ("C:\\Users\\lee\\My Paper.pdf", "C:\\Users\\lee\\My Paper.pdf"),
         ("\"D:/papers/a.PDF\"", "D:/papers/a.PDF"),
     ] {
         assert_eq!(local_pdf_path(line), Some(PathBuf::from(expected)), "{line}");
     }
-    assert_eq!(
-        local_pdf_path("~/Downloads/a.pdf"),
-        Some(PathBuf::from(format!("{home}/Downloads/a.pdf")))
-    );
+    // `~` is the home folder: `$HOME`, or the user's profile on Windows.
+    let home = crate::host_paths::home_dir().unwrap();
+    assert_eq!(local_pdf_path("~/Downloads/a.pdf"), Some(home.join("Downloads").join("a.pdf")));
     for line in [
         "https://example.com/a.pdf",
         "/tmp/notes.txt",
