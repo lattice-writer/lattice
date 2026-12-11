@@ -12,7 +12,8 @@
  *                                     [--runs 8] [--scenario FILE] [--screen-device N] [--no-purge]
  *                                     [--keep-raw] [--warmup-only] [--light]
  *   node scripts/ab-bench.mjs schedule [--runs 8]
- *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check)
+ *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check: exits 3 when
+ *                                     medians differ, 2 when the runs cannot be compared)
  *   node scripts/ab-bench.mjs table   RESULT.json [SIZES.json]      (Markdown table)
  *
  * `sizes` needs the network and `gh`, or a local folder of gpui-bundle output

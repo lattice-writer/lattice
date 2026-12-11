@@ -15,8 +15,8 @@ name: ab-bench
 # fair, and every result says which machine it came from.
 #
 # Two jobs measure the same schedule on two machines; the compare job writes
-# both machines' tables to the run's summary and checks that their medians
-# agree within 10%. warmup_only runs one job's warm-up round: one session of each app,
+# both machines' tables to the run's summary and warns where their medians
+# differ by more than 10%. warmup_only runs one job's warm-up round: one session of each app,
 # with a screenshot of every step, to check a scenario before a full run.
 on:
   workflow_dispatch:
@@ -144,8 +144,9 @@ jobs:
         with:
           pattern: ab-bench-machine-*
           path: results
-      # Both tables first, so a failed repeat check still shows what each machine measured: hosted machines of the
-      # same label have run the same steps up to twice as fast as each other.
+      # Hosted machines of the same label have run the same steps up to twice as fast as each other, so medians
+      # that differ between the two machines (compare's exit 3) are a warning beside both tables, not a failed run.
+      # A run that cannot be compared still fails.
       - name: Tables and repeat check
         run: |
           {
@@ -155,10 +156,15 @@ jobs:
               echo
             done
             echo "## Repeat check: machine 1 against machine 2"
-            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           set +e
-          node scripts/ab-bench.mjs compare results/ab-bench-machine-1/results.json results/ab-bench-machine-2/results.json | tee -a "$GITHUB_STEP_SUMMARY"
-          status=${PIPESTATUS[0]}
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/ab-bench.mjs compare results/ab-bench-machine-1/results.json results/ab-bench-machine-2/results.json > compare.txt
+          status=$?
+          set -e
+          cat compare.txt
+          { echo '```'; cat compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" = 3 ]; then
+            echo "::warning title=Repeat check::$(grep -c '^FAIL' compare.txt) of $(grep -cE '^(ok  |FAIL)' compare.txt) medians differ by more than 10% between the two machines; compare the apps within one machine's table"
+            exit 0
+          fi
           exit "$status"

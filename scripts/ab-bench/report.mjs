@@ -57,14 +57,18 @@ export function tableOf(result, sizes) {
   return [...partial, ...rows].join("\n");
 }
 
-// Fails when a metric is measured in one run but not the other, or when nothing was compared at all.
+// Exits 3 when the only failures are medians more than 10% apart, and 2 when the two runs cannot be compared: one
+// stopped early, a metric was measured in only one of them, or nothing was measured in both. Two hosted runners of
+// one label have run the same steps up to twice as fast as each other, so the workflow warns on 3 and fails on any
+// other non-zero exit, such as Node's 1 for an unreadable file.
 export function compareCommand(first, second) {
   const results = [first, second].map((file) => JSON.parse(readFileSync(file, "utf8")));
   const [one, two] = results.map((result) => result.summary);
-  let ok = true;
+  let sound = true;
+  let agreed = true;
   results.forEach((result, i) => {
     if (result.complete !== true) {
-      ok = false;
+      sound = false;
       console.log(`FAIL ${[first, second][i]} is not a complete run (it stopped after ${result.samples.length} sessions)`);
     }
   });
@@ -74,19 +78,19 @@ export function compareCommand(first, second) {
       const [x, y] = [one[id]?.[which], two[id]?.[which]];
       if (!x && !y) continue;
       if (!x || !y) {
-        ok = false;
+        sound = false;
         console.log(`FAIL ${label} ${which}: measured in only one of the two runs`);
         continue;
       }
       const agree = repeatsAgree(x.median, y.median, 0.1, id === "idleCpu" ? IDLE_CPU_FLOOR : 0);
-      ok &&= agree;
+      agreed &&= agree;
       compared += 1;
       console.log(`${agree ? "ok  " : "FAIL"} ${label} ${which}: ${x.median.toFixed(2)} vs ${y.median.toFixed(2)}`);
     }
   }
   if (compared === 0) {
     console.log("FAIL nothing was measured in both runs");
-    ok = false;
+    sound = false;
   }
-  process.exit(ok ? 0 : 1);
+  process.exit(!sound ? 2 : agreed ? 0 : 3);
 }

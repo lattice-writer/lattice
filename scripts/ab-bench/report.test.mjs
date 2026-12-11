@@ -1,6 +1,10 @@
 // Intent: a table of numbers measured on a GitHub-hosted runner says they come from a small virtual
 // Mac (3 M1 cores), so whoever quotes them can say so. The machine below is what the macos-15 runner
 // reported; the expected lines are typed by hand.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { assert, test } from "vitest";
 import { machineLine, summaryOf, tableOf } from "./report.mjs";
 
@@ -31,4 +35,41 @@ test("a reading some sessions did not give is counted against the kept sessions"
   const samples = settled.map((ms, round) => ({ round: round + 1, which: "B", measured: { bigPdf: { firstChangeMs: 67, settledMs: ms } } }));
   const table = tableOf({ complete: true, mode: "full", machine: runner, summary: summaryOf(samples) }).split("\n");
   assert.include(table, "| Open a 200-page PDF, Quick Open to settled (ms) | not measured | 548 (235–21135, n=6 of 8) |");
+});
+
+// The bug this guards: every full run of the workflow ended failed because its two hosted machines differed in speed
+// (one took 47% to 74% of the other's time), though both measured every step. Medians that differ exit 3, which the
+// workflow reports as a warning; a run that cannot be compared exits 2, which fails it.
+const CLI = path.resolve(import.meta.dirname, "..", "ab-bench.mjs");
+// Two medians from one run's machines (ms and MiB): compile differed between them, memory agreed.
+const machineOne = { compile: { A: { median: 2449.84 } }, workingMemory: { B: { median: 479.82 } } };
+const machineTwo = { compile: { A: { median: 1618.78 } }, workingMemory: { B: { median: 477.24 } } };
+
+function compare(one, two) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "ab-bench-compare-"));
+  try {
+    const files = [one, two].map((result, i) => {
+      const file = path.join(dir, `machine-${i + 1}.json`);
+      writeFileSync(file, JSON.stringify(result));
+      return file;
+    });
+    return spawnSync(process.execPath, [CLI, "compare", ...files], { encoding: "utf8" });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("two complete runs whose medians differ exit 3 and name the medians that differ", () => {
+  const run = compare({ complete: true, samples: [], summary: machineOne }, { complete: true, samples: [], summary: machineTwo });
+  assert.strictEqual(run.status, 3);
+  assert.deepStrictEqual(run.stdout.trim().split("\n"), [
+    "FAIL Compile to PDF (ms) A: 2449.84 vs 1618.78",
+    "ok   Memory after the steps (light: with the fixture project open), processes the app started (MiB) B: 479.82 vs 477.24",
+  ]);
+});
+
+test("a run that stopped early cannot be compared and exits 2", () => {
+  const run = compare({ complete: true, samples: [], summary: machineOne }, { complete: false, samples: new Array(5).fill({}), summary: machineTwo });
+  assert.strictEqual(run.status, 2);
+  assert.include(run.stdout, "is not a complete run (it stopped after 5 sessions)");
 });

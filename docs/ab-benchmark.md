@@ -31,7 +31,7 @@ Settled is the step's end state: the first frame from which the screen looks the
 It is not the first pause, because on the runner Return closes the palette, the screen holds still for a second, and only then does the Visual view or the PDF appear.
 A reading is left empty when the end state held for less than 0.5 s before the window ended, so a screen still moving at the end never reads as settled; capture may send no frame while the screen is still, so the hold runs to the window's end while the recorder runs.
 A reading is also left empty when the screenshot taken as the window ends shows another screen than the recording's last frame: 2% of the compared pixels or more, the first change's threshold, where the same screen captured both ways differs by 1% or less.
-In one run, the recordings of four native-app sessions in sixteen showed a placeholder page from 0.25 s to the end of `big.pdf`'s window, while each screenshot showed the page, 17% apart; whether the app drew the page only then or the recording missed it is not known.
+In two runs, the recordings of four and then two native-app sessions in sixteen showed a placeholder page from 0.25 s to the end of `big.pdf`'s window, while each screenshot showed the page, 17% to 18% apart; whether the app drew the page only then or the recording missed it is not known.
 Such a reading carries `endScreenDiffers: true` in `results.json`.
 The table then counts the reading against the kept sessions (`n=6 of 8`): its median leaves out the sessions without one, and those whose result came later than the window are the slowest.
 "First change" means the screen changed, not that the editor is ready, so the settled time is the better stand-in for "ready".
@@ -97,7 +97,8 @@ Each machine:
 4. runs `run` with one warm-up round and 8 kept rounds;
 5. uploads `results.json`, `sizes.json`, a screenshot of every step and the recorder's logs as `ab-bench-machine-1` or `ab-bench-machine-2`.
 
-A last job writes both machines' tables to the run's summary and runs `compare` on their results, failing when they disagree by more than 10%.
+A last job writes both machines' tables to the run's summary and runs `compare` on their results.
+Medians more than 10% apart between the two machines leave a warning on the run, because hosted machines of one label differ in speed (see below); a run that cannot be compared, such as one where only one machine gave some reading, fails.
 A run takes about 80 minutes: each machine measures for 75 to 80, then a last job compares them in under a minute.
 GitHub's macOS arm64 runners are sometimes short: a machine that no runner takes within about 15 minutes ends cancelled, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts".
 `gh run rerun <run ID> --failed` runs that machine again, and the compare job after it.
@@ -117,7 +118,7 @@ The runner is a virtual Mac: 3 Apple M1 cores, 7 GiB of memory, virtual graphics
 Its times are slower and noisier than a person's Mac would give.
 Both apps run on the same machine one at a time and take turns going first, so the comparison between them is fair, but the absolute numbers are the runner's.
 They are not even the same from one hosted machine to the next, though each reports the same model, chip, cores and memory: in one run, one machine took 43% to 73% of the other's time on each timed step and showed the native app's `large.md` wrapped at once.
-That machine ran a newer image (macOS 15.8.3), but in a later run the machine on that image was the slower one, so the image does not say which machine is faster.
+That machine ran a newer image (macOS 15.8.3), but in a later run the machine on that image was the slower one, and in another both machines ran the same image while one took 47% to 74% of the other's time, so the image does not say which machine is faster.
 So quote a time with its machine line, and compare the two apps within one machine's table rather than across machines.
 Every result records its machine under `machine` in `results.json` (model, chip, cores, memory, whether it is virtual, and the runner image), and `table` prints it above the numbers, so whoever quotes them can say they come from a 3-core M1 virtual runner.
 
@@ -142,8 +143,9 @@ Compile comes right after the launch: in the classic app, once a Markdown previe
 The native app's `⌘G` does nothing until Quick Open has put the keyboard in an editor, so the step does both.
 The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
 It opens from `main.tex`: opened over `large.md`'s Visual view, `big.pdf` showed no page in the native app within 15 s on the runner, in two runs out of two.
-From `main.tex` the native app first shows an empty tab; the page came within 1 s in 13 sessions of 16 on the runner, but after 12 s and 14 s in two and not within 15 s in one, so the step waits 30 s.
-In a later run it came within 1 s in nine sessions of sixteen and after 21 s to 24 s in three, and the other four are the placeholder sessions above.
+From `main.tex` the native app first shows an empty tab.
+In three runs of sixteen sessions on the runner, the page came within 1 s in 35 sessions of 48, after 12 s to 24 s in six, and not within 15 s in one, when the step waited 15 s; the other six are the placeholder sessions above.
+So the step waits 30 s.
 Settled reads whatever the screen ends on, so a step whose result has not arrived when its window ends reads the screen before it; the saved frames show which happened.
 Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
 A keyed step is timed from the wall clock read just before its last key, so `osascript`'s own start (0.7 s on the runner) is not counted.
@@ -159,12 +161,13 @@ The run does one warm-up round and then 8 kept rounds (an even number of at leas
 The results record both apps' version and build, and are saved after every session, so a failed run keeps what it measured (`"complete": false`).
 Add `--keep-raw` to keep the raw frame files.
 `compare` and `table` refuse or flag a results file that is not `"complete": true`.
-`compare` exits non-zero when two medians differ by more than 10% (idle CPU also passes when the medians differ by at most two ticks of `ps`'s 10 ms CPU time over the 60 s window, 0.033 percentage points, twice the clock's resolution of one tick), when a metric was measured in only one run, or when nothing was compared.
-In all three full runs of December 2026, `compare` failed on the runner.
-In the two runs whose machines were alike it failed on five and on seven of the eighteen medians: the native app's Markdown source and PDF and the classic app's idle CPU both times, and launch, the classic app's compile or the native app's idle CPU in one of them.
-When one machine was much faster it failed on every timed reading and the native app's idle CPU, while memory and the classic app's idle CPU still agreed.
+`compare` exits 3 when two medians differ by more than 10% (idle CPU also passes when the medians differ by at most two ticks of `ps`'s 10 ms CPU time over the 60 s window, 0.033 percentage points, twice the clock's resolution of one tick).
+It exits 2 when the two runs cannot be compared: one is not complete, a metric was measured in only one of them, or nothing was measured in both.
+In all four full runs of December 2026, medians differed between the runner's two machines.
+In the two runs whose machines were alike, five and seven of the eighteen medians differed: the native app's Markdown source and PDF and the classic app's idle CPU both times, and launch, the classic app's compile or the native app's idle CPU in one of them.
+In the two runs where one machine was much faster, every timed reading and the native app's idle CPU differed, while memory and the classic app's idle CPU still agreed.
 Memory agreed in every run.
-So a failed `compare` there names the readings that did not repeat between the two machines, and the machine lines above the two tables say whether the machines differed; it does not mean the run broke.
+So the workflow's warning names the readings that did not repeat between the two machines, and the machine lines above the two tables say whether the machines differed; it does not mean the run broke.
 
 ## Scenario file
 
