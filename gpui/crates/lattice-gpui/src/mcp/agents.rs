@@ -569,8 +569,10 @@ impl Agent {
         run_command(command, COMMAND_TIMEOUT)
     }
 
-    /// Register Lattice. Connecting an agent that already has it is a no-op;
-    /// one that has an older registration gets it replaced.
+    /// Register Lattice. An agent that already has it keeps its registration;
+    /// one that has an older registration gets it replaced. Either way a Codex
+    /// registration still gets the panel variable it must hand on (the one
+    /// edit a connected agent can receive).
     pub fn connect(&self, env: &Env) -> Result<(), String> {
         let status = self.status(env);
         if status == Status::Connected {
@@ -578,7 +580,7 @@ impl Agent {
             return self.pass_panel_env(env);
         }
         match self.setup {
-            Setup::Command { add, remove, state } => {
+            Setup::Command { add, remove, .. } => {
                 let program = self
                     .command
                     .and_then(|command| env.which(command))
@@ -588,7 +590,6 @@ impl Agent {
                 }
                 self.run(&program, add, env)
                     .map_err(|error| format!("{}: {error}", self.name))?;
-                let _ = state;
                 self.pass_panel_env(env)?;
             }
             Setup::File {
