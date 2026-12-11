@@ -2112,11 +2112,6 @@ pub(super) static ENTRIES: &[Entry] = &[
     },
     Entry {
         file: "papers/local_pdf.rs",
-        literal: "The PDF is larger than the 100 MB conversion limit.",
-        text: Text::Message("The PDF is larger than the 100 MB conversion limit.", &[]),
-    },
-    Entry {
-        file: "papers/local_pdf.rs",
         literal: "Choose which record this paper is.",
         text: Text::Message("Choose which record this paper is.", &[]),
     },
@@ -2134,11 +2129,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         file: "ipc/papers.rs",
         literal: "The PDF is no longer checked. Add it again.",
         text: Text::Message("The PDF is no longer checked. Add it again.", &[]),
-    },
-    Entry {
-        file: "ipc/papers.rs",
-        literal: "Choose which record this paper is.",
-        text: Text::Message("Choose which record this paper is.", &[]),
     },
     Entry {
         file: "papers/web_citation.rs",
@@ -3076,13 +3066,63 @@ pub(super) static ENTRIES: &[Entry] = &[
     },
     Entry {
         file: "plugins/manifest.rs",
-        literal: "A plugin declares between 1 and 32 commands.",
-        text: Text::Message("A plugin declares between 1 and 32 commands.", &[]),
+        literal: "A plugin with no process has no commands.",
+        text: Text::Message("A plugin with no process has no commands.", &[]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "A plugin declares at most 32 commands.",
+        text: Text::Message("A plugin declares at most 32 commands.", &[]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "A plugin declares a command or a panel.",
+        text: Text::Message("A plugin declares a command or a panel.", &[]),
     },
     Entry {
         file: "plugins/manifest.rs",
         literal: "Invalid or repeated command id `{}`.",
         text: Text::Message("Invalid or repeated command id `{id}`.", &[("id", Arg::Param(0))]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "A plugin declares at most 8 panels and 8 title bar buttons.",
+        text: Text::Message("A plugin declares at most 8 panels and 8 title bar buttons.", &[]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "Invalid or repeated panel id `{}`.",
+        text: Text::Message("Invalid or repeated panel id `{id}`.", &[("id", Arg::Param(0))]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "The panel `{}`'s entry must be an .html file.",
+        text: Text::Message("The panel `{id}`'s entry must be an .html file.", &[("id", Arg::Param(0))]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "Invalid or repeated title bar button id `{}`.",
+        text: Text::Message("Invalid or repeated title bar button id `{id}`.", &[("id", Arg::Param(0))]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "The button `{}` opens a panel the plugin lacks.",
+        text: Text::Message("The button `{id}` opens a panel the plugin lacks.", &[("id", Arg::Param(0))]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "The button `{}` runs a command the plugin lacks.",
+        text: Text::Message("The button `{id}` runs a command the plugin lacks.", &[("id", Arg::Param(0))]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "The button `{}` sets exactly one of `opens` and `command`.",
+        text: Text::Message("The button `{id}` sets exactly one of `opens` and `command`.", &[("id", Arg::Param(0))]),
+    },
+    Entry {
+        file: "plugins/manifest.rs",
+        literal: "Unknown `app-read` value `{read}`.",
+        text: Text::Message("Unknown `app-read` value `{value}`.", &[("value", Arg::Param(0))]),
     },
     Entry {
         file: "plugins/manifest.rs",
