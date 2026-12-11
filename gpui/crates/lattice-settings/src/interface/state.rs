@@ -98,6 +98,9 @@ pub struct Interface {
     /// The config file's text as last read or written; `None` for no file.
     pub raw: Option<String>,
     pub history: Vec<Entry>,
+    /// Default-hidden anchors the history shows the writer chose to show,
+    /// for a config written before `shown` existed.
+    history_shown: std::collections::BTreeSet<String>,
     next_id: u64,
 }
 
@@ -106,6 +109,9 @@ impl Interface {
     /// no regard for the map: use [`Interface::hidden`] to draw.
     fn stored_hidden(&self, id: &str) -> bool {
         self.config.hidden.contains(id)
+            || (registry::anchor(id).is_some_and(|anchor| anchor.default_hidden)
+                && !self.config.shown.contains(id)
+                && !self.history_shown.contains(id))
             || registry::anchor(id)
                 .and_then(|anchor| anchor.legacy)
                 .is_some_and(|tool| self.tools.contains(&tool))
@@ -144,7 +150,14 @@ impl Interface {
         match (target.split_once(':'), value) {
             (Some(("hide", id)), Setting::Hidden(hidden)) => {
                 let legacy = registry::anchor(id).and_then(|anchor| anchor.legacy);
+                let default_hidden =
+                    registry::anchor(id).is_some_and(|anchor| anchor.default_hidden);
                 self.config.hidden.remove(id);
+                self.config.shown.remove(id);
+                self.history_shown.remove(id);
+                if default_hidden && !*hidden {
+                    self.config.shown.insert(id.to_string());
+                }
                 match legacy {
                     Some(tool) => {
                         self.tools.retain(|item| *item != tool);
@@ -156,7 +169,7 @@ impl Interface {
                             });
                         }
                     }
-                    None if *hidden => {
+                    None if *hidden && !default_hidden => {
                         self.config.hidden.insert(id.to_string());
                     }
                     None => {}
@@ -276,7 +289,11 @@ impl Interface {
     fn non_default(&self) -> Vec<(String, Setting)> {
         let mut edits: Vec<(String, Setting)> = Vec::new();
         for id in self.config.hidden.iter() {
-            edits.push((hide_target(id), Setting::Hidden(false)));
+            let by_default = registry::anchor(id).is_some_and(|anchor| anchor.default_hidden);
+            edits.push((hide_target(id), Setting::Hidden(by_default)));
+        }
+        for id in self.config.shown.iter().chain(self.history_shown.iter()) {
+            edits.push((hide_target(id), Setting::Hidden(true)));
         }
         for tool in &self.tools {
             if let Some(anchor) = registry::anchor_of_tool(*tool) {
@@ -314,9 +331,15 @@ impl Interface {
             .hidden
             .iter()
             .chain(config.hidden.iter())
+            .chain(self.config.shown.iter())
+            .chain(config.shown.iter())
             .collect();
+        let by_default = |id: &str| registry::anchor(id).is_some_and(|a| a.default_hidden);
         for id in hide_ids {
-            let (was, now_hidden) = (self.config.hidden.contains(id), config.hidden.contains(id));
+            let was = self.config.hidden.contains(id)
+                || (by_default(id) && !self.config.shown.contains(id));
+            let now_hidden =
+                config.hidden.contains(id) || (by_default(id) && !config.shown.contains(id));
             if was != now_hidden {
                 deltas.push(Delta {
                     target: hide_target(id),
@@ -342,6 +365,7 @@ impl Interface {
             }
         }
         self.config = config;
+        self.history_shown.clear();
         self.raw = text.map(str::to_string);
         if deltas.is_empty() {
             return None;
@@ -528,6 +552,24 @@ impl Interface {
         self.next_id = self
             .next_id
             .max(self.history.iter().map(|entry| entry.id).max().unwrap_or(0));
+        // A show made before the config recorded `shown` still counts.
+        self.history_shown.clear();
+        for entry in self.history.iter().filter(|entry| !entry.reverted) {
+            for delta in &entry.deltas {
+                let Some(id) = delta.target.strip_prefix("hide:") else {
+                    continue;
+                };
+                match delta.after {
+                    Setting::Hidden(false) => {
+                        self.history_shown.insert(id.to_string());
+                    }
+                    Setting::Hidden(true) => {
+                        self.history_shown.remove(id);
+                    }
+                    Setting::Color(_) => {}
+                }
+            }
+        }
     }
 
     /// The config and history in the state directory `dir`, and why the

@@ -67,6 +67,19 @@ impl Run {
                 "zh-dark",
             ),
         ];
+        cx.update(|cx| {
+            // Hidden until shown, so the scenario shows it first and the
+            // change under test has a switcher to hide.
+            interface::edit(
+                Actor::Settings,
+                vec![(
+                    lattice_settings::interface::hide_target("titlebar.workspaces"),
+                    lattice_settings::interface::Setting::Hidden(false),
+                )],
+                cx,
+            );
+        });
+        self.settle_titlebar(cx).await?;
         let hidden_ids = ["titlebar.search", "titlebar.project", "titlebar.workspaces"];
         for (name, appearance, language, shot) in looks {
             cx.update(|cx| {
@@ -240,6 +253,18 @@ impl Run {
                 .find(|(part, _, _)| part == name)
                 .map(|(_, left, right)| right - left)
         };
+        cx.update(|cx| {
+            // Hidden until shown, so the scenario shows it first and the
+            // change under test has a switcher to hide.
+            interface::edit(
+                Actor::Settings,
+                vec![(
+                    lattice_settings::interface::hide_target("titlebar.workspaces"),
+                    lattice_settings::interface::Setting::Hidden(false),
+                )],
+                cx,
+            );
+        });
         self.settle_titlebar(cx).await?;
         let shown = self.titlebar_parts(cx);
         let map = run("interface_map", json!({}), cx).map_err(anyhow::Error::msg)?;

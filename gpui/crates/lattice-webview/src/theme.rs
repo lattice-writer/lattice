@@ -4,6 +4,7 @@ use gpui::{App, Hsla, Rgba};
 use lattice_ui::{
     ActiveLattice as _, Appearance, CodeTheme, editor_theme,
     palette::{Accent, Palette, Tint},
+    regions::Region,
 };
 use serde_json::{Value, json};
 
@@ -91,10 +92,19 @@ fn document(palette: &Palette, code_theme: CodeTheme, variant: Option<Appearance
         .iter()
         .flat_map(|themed| themed.css_variables())
         .filter(|(name, _)| name != "--accent" && !name.starts_with("--syntax-"));
+    // The Visual editors' ground follows the Editor region's color. The
+    // page's stylesheet paints `--editor-bg` itself while the writer has
+    // picked none, and the bridge drops a variable a later theme omits.
+    let editor_bg = palette
+        .regions
+        .get(Region::Editor)
+        .for_appearance(palette.appearance)
+        .map(|_| ("--editor-bg".to_owned(), css(palette.editor)));
     let vars: serde_json::Map<String, Value> = syntax
         .into_iter()
         .map(|(name, color)| (name.to_owned(), css(color)))
         .chain(themed)
+        .chain(editor_bg)
         .map(|(name, value)| (name, Value::String(value)))
         .collect();
     let code_kind = match code_kind {
@@ -182,6 +192,37 @@ mod tests {
         assert_eq!(payload["dataset"]["tint"], "graphite");
         assert_eq!(payload["vars"]["--side-panel"], "#262c37");
         assert!(payload["vars"].get("--accent").is_none());
+    }
+
+    /// The writer's Editor color reaches the Visual pages as `--editor-bg`
+    /// (the captain: the Markdown Visual editor follows the editor's color).
+    #[test]
+    fn a_document_page_gets_the_editor_regions_color_only_when_picked() {
+        use lattice_ui::regions::{Pick, RegionPicks};
+        let palette = Palette::new(Appearance::Light, Tint::Graphite, Accent::Graphite);
+        assert!(
+            document(&palette, CodeTheme::Vscode, None)["vars"]
+                .get("--editor-bg")
+                .is_none()
+        );
+        let mut picks = RegionPicks::default();
+        picks.set(
+            Region::Editor,
+            Pick {
+                light: Some(0xE3EEF9),
+                dark: None,
+            },
+        );
+        let picked = palette.with_regions(&picks);
+        let payload = document(&picked, CodeTheme::Vscode, None);
+        assert_eq!(payload["vars"]["--editor-bg"], css(picked.editor));
+        let dark =
+            Palette::new(Appearance::Dark, Tint::Graphite, Accent::Graphite).with_regions(&picks);
+        assert!(
+            document(&dark, CodeTheme::Vscode, None)["vars"]
+                .get("--editor-bg")
+                .is_none()
+        );
     }
 
     /// The Markdown island's code blocks paint with the code theme's roles,

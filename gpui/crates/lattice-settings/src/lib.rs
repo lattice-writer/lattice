@@ -109,6 +109,64 @@ pub fn read_live(path: &Path) -> Option<Settings> {
         .ok()
 }
 
+/// Add to `value` the `userSet` list: the settings the file at `path` held
+/// as the writer's choices, plus every one whose value `value` changes.
+/// Only a file already under the current defaults is compared: an older
+/// one holds values that were defaults, not choices, and a missing one is
+/// the first write.
+fn note_user_changes(path: &Path, value: &mut serde_json::Value) {
+    use serde_json::Value;
+    let Some(before) = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    else {
+        return;
+    };
+    let current = before
+        .get("defaults")
+        .and_then(Value::as_u64)
+        .is_some_and(|generation| generation >= DEFAULTS_GENERATION);
+    if !current {
+        return;
+    }
+    let mut set: std::collections::BTreeSet<String> = before
+        .get(USER_SET_KEY)
+        .and_then(Value::as_array)
+        .map(|keys| {
+            keys.iter()
+                .filter_map(|k| k.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    let (Some(old), Some(new)) = (before.as_object(), value.as_object()) else {
+        return;
+    };
+    let bookkeeping = ["version", "defaults", USER_SET_KEY];
+    for (key, now) in new
+        .iter()
+        .filter(|(key, _)| !bookkeeping.contains(&key.as_str()))
+    {
+        match (key.as_str(), old.get(key), now) {
+            ("appearance", Some(Value::Object(was)), Value::Object(is)) => {
+                for (name, now) in is {
+                    if was.get(name) != Some(now) {
+                        set.insert(format!("appearance.{name}"));
+                    }
+                }
+            }
+            (_, was, now) if was != Some(now) => {
+                set.insert(key.clone());
+            }
+            _ => {}
+        }
+    }
+    if let Some(object) = value.as_object_mut()
+        && !set.is_empty()
+    {
+        object.insert(USER_SET_KEY.into(), set.into_iter().collect());
+    }
+}
+
 /// Write the file whole beside the target, then move it over, so a crash
 /// mid-write leaves the old file. A file there that does not read (a hand
 /// edit with a typo, a newer layout) is set aside first, not overwritten.
@@ -121,7 +179,9 @@ pub fn write(path: &Path, settings: &Settings) -> anyhow::Result<()> {
         set_aside(path);
     }
     let partial = path.with_extension("json.partial");
-    let mut text = serde_json::to_string_pretty(&settings.to_value())?;
+    let mut value = settings.to_value();
+    note_user_changes(path, &mut value);
+    let mut text = serde_json::to_string_pretty(&value)?;
     text.push('\n');
     std::fs::write(&partial, text)?;
     std::fs::rename(&partial, path)?;

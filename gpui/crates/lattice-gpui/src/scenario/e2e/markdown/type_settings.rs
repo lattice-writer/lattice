@@ -170,7 +170,7 @@ impl Run {
                 && metric(&restored, "size") == metric(&before, "size")
                 && close(metric(&restored, "line"), metric(&before, "line"))
                 && close(metric(&restored, "width"), metric(&before, "width"))
-                && after.prose_line_width == ProseLineWidth::Default
+                && after.prose_line_width == ProseLineWidth::Full
                 && after.editor_font_size == 17.,
             json!({
                 "before": before,

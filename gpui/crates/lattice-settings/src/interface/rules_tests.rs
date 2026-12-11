@@ -296,3 +296,66 @@ fn a_plugin_button_id_names_its_plugin_and_button_and_may_be_hidden() {
     assert!(!may_hide("titlebar.plugin:p"));
     assert!(!may_hide("way.settings"));
 }
+
+// The captain's words: the workspace switcher and the track changes button
+// start hidden, and what a writer showed or hid themselves is theirs.
+#[test]
+fn default_hidden_places_start_hidden_and_a_show_is_kept_across_a_restart() {
+    let mut interface = Interface::default();
+    assert!(interface.hidden("titlebar.workspaces"));
+    assert!(interface.hidden("titlebar.review"));
+    assert!(!interface.hidden("titlebar.search"));
+
+    interface.apply(
+        Actor::Settings,
+        1,
+        &[(hide_target("titlebar.workspaces"), Setting::Hidden(false))],
+    );
+    assert!(!interface.hidden("titlebar.workspaces"));
+    assert!(interface.hidden("titlebar.review"));
+    let text = interface.raw.clone().unwrap();
+    assert!(text.contains("\"shown\""));
+    assert!(!text.contains("titlebar.review"));
+
+    let mut restarted = Interface::default();
+    restarted.config = InterfaceConfig::parse(&text).unwrap();
+    assert!(!restarted.hidden("titlebar.workspaces"));
+
+    interface.apply(
+        Actor::Settings,
+        2,
+        &[(hide_target("titlebar.workspaces"), Setting::Hidden(true))],
+    );
+    assert!(interface.hidden("titlebar.workspaces"));
+    interface.undo();
+    assert!(!interface.hidden("titlebar.workspaces"));
+}
+
+#[test]
+fn a_show_recorded_only_in_the_history_still_shows() {
+    let mut earlier = Interface::default();
+    earlier.apply(
+        Actor::Settings,
+        1,
+        &[(hide_target("titlebar.review"), Setting::Hidden(false))],
+    );
+    let history = earlier.history_text();
+    // A config written before `shown` existed names nothing.
+    let mut loaded = Interface::default();
+    loaded.config = InterfaceConfig::parse(r#"{"schema":1,"hidden":[],"colors":{}}"#).unwrap();
+    loaded.load_history(&history);
+    assert!(!loaded.hidden("titlebar.review"));
+    assert!(loaded.hidden("titlebar.workspaces"));
+}
+
+#[test]
+fn reset_all_puts_a_default_hidden_place_back_to_hidden() {
+    let mut interface = Interface::default();
+    interface.apply(
+        Actor::Settings,
+        1,
+        &[(hide_target("titlebar.workspaces"), Setting::Hidden(false))],
+    );
+    interface.reset_all(Actor::Menu, 2);
+    assert!(interface.hidden("titlebar.workspaces"));
+}

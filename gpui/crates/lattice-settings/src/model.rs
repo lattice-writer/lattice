@@ -109,7 +109,8 @@ choice!(
     /// The visual Markdown editor's line width: its text column's measure.
     /// `Default` keeps the editor's own 760px column; the others are a
     /// measure in characters of the reading face (`ch`), so the column
-    /// follows the font size, or the panel's whole width.
+    /// follows the font size, or the panel's whole width (the default of a
+    /// new install).
     ProseLineWidth {
         Default = "default",
         Ch60 = "60ch",
@@ -118,7 +119,7 @@ choice!(
         Ch120 = "120ch",
         Ch140 = "140ch",
         Full = "full",
-    } default Default
+    } default Full
 );
 choice!(
     /// How panel tabs draw: `Filled` marks only the selected tab;
@@ -266,13 +267,13 @@ impl Default for Appearance {
             prose_font: String::new(),
             prose_font_size: PROSE_FONT_SIZE,
             prose_line_height: PROSE_LINE_HEIGHT,
-            prose_line_width: ProseLineWidth::Default,
+            prose_line_width: ProseLineWidth::Full,
             agent_font_size: AGENT_FONT_SIZE,
             editor_keymap: EditorKeymap::Default,
             editor_spellcheck: true,
             smart_typography: false,
             typewriter_mode: false,
-            max_open_tabs: 0,
+            max_open_tabs: super::tab_limit::DEFAULT_OPEN_TAB_LIMIT,
             interface_sounds: true,
             // Clear of the PDF toolbar and the build's diagnostics card,
             // which share the top right.
@@ -560,12 +561,28 @@ pub fn live_preview_choices(value: Option<&Value>) -> std::collections::BTreeMap
 /// The version of the file's layout; a file from a newer one is set aside.
 pub const FILE_VERSION: u64 = 1;
 
+/// The defaults generation a file was written under (`defaults`): 2 is the
+/// one where the open tabs limit became 10 and the line width full. A file
+/// without it stores "no limit" and "default" only because they were then
+/// the defaults, so reading it once takes the new ones; from then on every
+/// stored value is the writer's.
+pub const DEFAULTS_GENERATION: u64 = 2;
+
+/// The settings file's key listing which settings the writer has changed
+/// since the file carried [`DEFAULTS_GENERATION`], as `appearance.<key>` or
+/// `<key>`, so a later change of a default can tell a choice from a default.
+pub const USER_SET_KEY: &str = "userSet";
+
 impl Settings {
     /// Read the GPUI app's settings file, each field on its own.
     pub fn from_value(value: &Value) -> Settings {
         let defaults = Settings::default();
         let field = |name: &str| value.get(name);
-        Settings {
+        let old_defaults = value.is_object()
+            && field("defaults")
+                .and_then(Value::as_u64)
+                .is_none_or(|generation| generation < DEFAULTS_GENERATION);
+        let mut settings = Settings {
             theme_preference: choice(field("themePreference"), defaults.theme_preference),
             appearance: field("appearance")
                 .map(|appearance| Appearance::from_value(appearance, false))
@@ -596,13 +613,24 @@ impl Settings {
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
             terminal: TerminalSettings::from_value(field("terminal")),
             run_commands: crate::run_commands::read(field("runCommands")),
+        };
+        if old_defaults {
+            let appearance = &mut settings.appearance;
+            if appearance.max_open_tabs == 0 {
+                appearance.max_open_tabs = super::tab_limit::DEFAULT_OPEN_TAB_LIMIT;
+            }
+            if appearance.prose_line_width == ProseLineWidth::Default {
+                appearance.prose_line_width = ProseLineWidth::Full;
+            }
         }
+        settings
     }
 
     pub fn to_value(&self) -> Value {
         let mut value = serde_json::to_value(self).unwrap_or(Value::Null);
         if let Some(object) = value.as_object_mut() {
             object.insert("version".into(), FILE_VERSION.into());
+            object.insert("defaults".into(), DEFAULTS_GENERATION.into());
         }
         value
     }

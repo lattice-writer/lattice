@@ -10,11 +10,13 @@ An agent drives it through four tools (below); this page covers the configuratio
 
 `lattice_settings::interface::ANCHORS` names every place by a stable id, with whether it may be hidden:
 
-- the title bar: `titlebar.project`, `.panels`, `.workspaces`, `.search`, `.hidden_chips`, `.review`, `.annotations`, `.overleaf`, `.git`, `.history`, `.mcp_clients`, and one `titlebar.plugin:<plugin>:<button>` for each button a plugin adds (hideable, and listed in Settings only while the plugin is on);
+- the title bar: `titlebar.project`, `.panels`, `.workspaces` (hidden until shown), `.search`, `.hidden_chips`, `.review` (hidden until shown), `.annotations`, `.overleaf`, `.git`, `.history`, `.mcp_clients`, and one `titlebar.plugin:<plugin>:<button>` for each button a plugin adds (hideable, and listed in Settings only while the plugin is on);
 - the status bar: `status.position`, `.save`, `.annotations`, `.todos`, `.words`;
 - panel headers: `panel.tools` (the header's tool buttons) and `panel.menu` (the ⋯ menu);
-- regions, which are colored and never hidden: `region.titlebar`, `.project_tree`, `.papers`, `.agent`, `.editor`, `.pdf_ground`;
+- regions, which are colored and never hidden: `region.titlebar`, `.project_tree`, `.papers`, `.agent`, `.editor` (named "Editor (including Visual)": its color is also the ground of the Markdown and LaTeX Visual pages, sent to them as `--editor-bg`), `.pdf_ground`;
 - ways back, never hidden: `way.settings`, `way.palette`, `way.reset_interface`.
+
+A place hidden until shown is recorded the other way round: showing it adds its id to the config's `shown` list (and a show in the change history before that list existed counts), so a config that only records hiding leaves it hidden for a writer who never touched it; Reset interface hides it again.
 
 `interface/names.rs` gives each a name in English and Chinese.
 An id the version does not know is kept in the file and shown as itself, but never hidden.
