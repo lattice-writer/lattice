@@ -242,7 +242,9 @@ impl Run {
                 && new
                     .as_array()
                     .is_some_and(|folds| folds.len() == 1 && folds[0]["text"] == "Parent")
-                && drawn.as_ref().is_some_and(|facts| facts["state"] == "folded"),
+                && drawn
+                    .as_ref()
+                    .is_some_and(|facts| facts["state"] == "folded"),
             json!({ "old": old, "new": new, "drawn": drawn }),
         );
         self.close_tab(cx, panel)?;
