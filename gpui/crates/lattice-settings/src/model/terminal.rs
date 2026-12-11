@@ -76,6 +76,9 @@ pub struct TerminalSettings {
     pub copy_on_select: bool,
     /// macOS: the Option key sends Escape-prefixed keys, as Meta does.
     pub option_as_meta: bool,
+    /// Agents (ids from `mcp/agents.rs`) whose offer to connect to Lattice,
+    /// shown when they start in the terminal, the writer turned off.
+    pub agent_offer_off: Vec<String>,
 }
 
 impl Default for TerminalSettings {
@@ -99,6 +102,7 @@ impl Default for TerminalSettings {
             scrollback: TERMINAL_SCROLLBACK,
             copy_on_select: false,
             option_as_meta: false,
+            agent_offer_off: Vec::new(),
         }
     }
 }
@@ -170,6 +174,10 @@ impl TerminalSettings {
             .round() as u32,
             copy_on_select: flag("copyOnSelect", defaults.copy_on_select),
             option_as_meta: flag("optionAsMeta", defaults.option_as_meta),
+            agent_offer_off: field("agentOfferOff")
+                .and_then(Value::as_array)
+                .map(|ids| ids.iter().filter_map(|id| id.as_str().map(str::to_owned)).collect())
+                .unwrap_or_default(),
         }
     }
 
@@ -254,6 +262,7 @@ mod tests {
             scrollback: 12_000,
             copy_on_select: true,
             option_as_meta: true,
+            agent_offer_off: vec!["claude".into()],
         };
         let stored = serde_json::to_value(&changed).unwrap();
         assert_eq!(stored["scheme"], json!("tokyo-night"));

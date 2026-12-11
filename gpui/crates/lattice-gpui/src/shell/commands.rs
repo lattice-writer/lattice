@@ -61,6 +61,7 @@ actions!(
         OpenTexDoctor,
         InstallLatexTools,
         OpenSettings,
+        ConnectAgent,
         CommandPalette,
         ShowShortcuts,
         NewWindow,

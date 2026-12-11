@@ -49,8 +49,17 @@ impl Global for Agents {}
 /// The path every agent is registered with: the link in the app's data
 /// folder, which Lattice repoints at its own bridge at each launch.
 #[cfg(unix)]
-fn bridge() -> std::path::PathBuf {
+pub(crate) fn bridge() -> std::path::PathBuf {
     agents::link_path(&crate::structured::resources::app_dirs().data)
+}
+
+/// A Connect press is the writer's consent to the host (the terminal's hint
+/// too): it turns the host on, which a connected agent needs.
+#[cfg(unix)]
+pub(crate) fn host_on_for_connect(cx: &mut App) {
+    if !super::get(cx).mcp_host {
+        crate::shell::mcp_host::set_enabled(true, cx);
+    }
 }
 
 /// The host as the section shows it (`McpHostState`): whether this build
@@ -180,12 +189,7 @@ fn change(ids: Vec<&'static str>, connect: bool, cx: &mut Context<SettingsDialog
         cx.update(|cx| {
             let (ids, errors, rows) = outcome;
             if connect && ids.len() > errors.len() {
-                // The click is the consent: it turns the host on, which is
-                // what a connected agent needs.
-                #[cfg(unix)]
-                if !super::get(cx).mcp_host {
-                    crate::shell::mcp_host::set_enabled(true, cx);
-                }
+                host_on_for_connect(cx);
             }
             let panel = cx.default_global::<Agents>();
             panel.busy.retain(|id| !ids.contains(&id.as_str()));

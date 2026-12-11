@@ -8,6 +8,14 @@ The host is **off** until you connect an agent (or turn it on yourself). Once on
 
 Open **Settings › Agent › MCP**. The section lists the agents it finds on this computer, each with a **Connect** button, and **Connect all** at the top. Pressing Connect is your consent: it registers Lattice with that agent for every folder and turns the host on. **Remove** takes it back out, and nothing else in the agent's configuration changes.
 
+You can get there from where you already are:
+
+- the plug button in the title bar (it shows once an agent is connected) has **Connect another agent…**;
+- the command palette (`⌘K`) has **Connect an agent to Lattice…**;
+- start an agent such as `claude` or `codex` in Lattice's terminal without it connected, and a line over the terminal offers to connect it: **Connect** does it, **Not now** closes the line, and **Don't show again** stops the offer for that agent. The line appears once per agent each time Lattice starts. Restart the agent after connecting, so it reads its servers again.
+
+Searching Settings for `mcp`, `connect` or an agent's name (`claude`, `codex`) opens the same list.
+
 In Lattice's terminal one command does the same for every agent found:
 
 ```

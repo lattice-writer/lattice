@@ -35,20 +35,27 @@ pub(super) fn mcp_clients(cx: &mut Context<Shell>) -> Option<AnyElement> {
             .surface(Surface::Titlebar)
             .tooltip(tooltip),
         move |menu, _, _| {
-            clients.iter().fold(
-                menu.min_w(px(200.))
-                    .label(t!("Programs connected to Lattice")),
-                |menu, client| {
-                    let id = client.id;
-                    menu.item(
-                        MenuAction::new(
-                            t!("Disconnect {name}", name = client.label()),
-                            move |_, cx| crate::shell::mcp_host::disconnect(id, cx),
+            clients
+                .iter()
+                .fold(
+                    menu.min_w(px(200.))
+                        .label(t!("Programs connected to Lattice")),
+                    |menu, client| {
+                        let id = client.id;
+                        menu.item(
+                            MenuAction::new(
+                                t!("Disconnect {name}", name = client.label()),
+                                move |_, cx| crate::shell::mcp_host::disconnect(id, cx),
+                            )
+                            .icon(Icon::PLUGS),
                         )
-                        .icon(Icon::PLUGS),
-                    )
-                },
-            )
+                    },
+                )
+                .separator()
+                .item(MenuAction::dispatch(
+                    t!("Connect another agent…"),
+                    Box::new(crate::shell::commands::ConnectAgent),
+                ))
         },
     );
     // The scenario finds the button by this region, to press it.

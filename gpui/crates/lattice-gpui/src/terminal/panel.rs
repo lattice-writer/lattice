@@ -32,6 +32,8 @@ use lattice_ui::{
     icons::ICON,
 };
 
+#[cfg(unix)]
+mod connect_hint;
 mod find;
 mod run;
 pub use run::RunRefused;
@@ -115,6 +117,9 @@ pub struct TerminalPanel {
     rename: Option<Rename>,
     /// Looks at the runs' jobs while any run is pending (`run.rs`).
     run_watch: Option<Task<()>>,
+    /// The offer to connect an agent that started in a tab (`connect_hint.rs`).
+    #[cfg(unix)]
+    offers: connect_hint::Offers,
 }
 
 impl EventEmitter<PanelEvent> for TerminalPanel {}
@@ -216,6 +221,8 @@ impl TerminalPanel {
             find: None,
             rename: None,
             run_watch: None,
+            #[cfg(unix)]
+            offers: Default::default(),
         }
     }
 
@@ -339,6 +346,8 @@ impl TerminalPanel {
             _tasks: vec![started, ended],
             _subscription: None,
         });
+        #[cfg(unix)]
+        self.watch_for_agents(cx);
         self.bring_forward(key, focus, window, cx);
     }
 
@@ -587,6 +596,10 @@ impl Render for TerminalPanel {
             .as_ref()
             .filter(|find| Some(find.key) == self.active)
             .map(|find| self.render_find(find, cx));
+        #[cfg(unix)]
+        let offer = self.render_offer(cx);
+        #[cfg(not(unix))]
+        let offer: Option<AnyElement> = None;
         let ended = self
             .active_session()
             .and_then(|session| self.render_ended(session, cx));
@@ -624,6 +637,7 @@ impl Render for TerminalPanel {
                         .children(tabs),
                 )
             })
+            .children(offer)
             .child(
                 div()
                     .relative()
