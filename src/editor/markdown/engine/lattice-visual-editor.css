@@ -4,6 +4,9 @@
  * `.lx-md-editor`, so nothing here reaches the rest of the app. Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 
+/* Zoomed, the crumbs take the top the padding leaves. */
+.markdown-preview-content:has(> .lx-md-editor[data-list-zoomed]) { padding-block-start: 0; }
+
 /* The canvas pads previews to a 760px column; this surface centers its own. */
 .markdown-preview-content:has(> .lx-md-editor) { padding-inline: 0; }
 .markdown-preview-content > .lx-md-editor { width: 100%; min-height: 100%; margin: 0 auto; }
@@ -305,9 +308,25 @@
  * drawn; the items on the way to it are dissolved so it stands at the top.
  */
 .lx-md-editor .lx-md-surface .lx-zoom-hidden { display: none; }
-.lx-md-editor .lx-md-surface .lx-zoom-path,
-.lx-md-editor .lx-md-surface li.lx-zoom-path > div { display: contents; }
-.lx-md-editor .lx-md-surface li.lx-zoom-path > label { display: none; }
+/* Real boxes, not display: contents: WebKit commits an input method's composition twice when the
+   editing host's ancestors have no render box (Pinyin "ABC" + Return gave "ABCABC"). */
+.lx-md-editor .lx-md-surface :is(ul, ol):is(:has(> li.lx-zoom-path), :has(> li.lx-zoom-root)),
+.lx-md-editor .lx-md-surface li.lx-zoom-path,
+.lx-md-editor .lx-md-surface li.lx-zoom-path > div {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lx-md-editor .lx-md-surface li.lx-zoom-path > label,
+.lx-md-editor .lx-md-surface li.lx-zoom-path > :is(p, h1, h2, h3, h4, h5, h6):first-child,
+.lx-md-editor .lx-md-surface li.lx-zoom-path > div > :is(p, h1, h2, h3, h4, h5, h6):first-child { display: none; }
+.lx-md-editor .lx-md-surface li.lx-zoom-path::before,
+.lx-md-editor .lx-md-surface li.lx-zoom-path::after,
+.lx-md-editor[data-list-folds] .lx-md-surface li.lx-zoom-path > :is(ul, ol)::before,
+.lx-md-editor[data-list-folds] .lx-md-surface li.lx-zoom-path > div > :is(ul, ol)::before,
+.lx-md-editor[data-list-folds] .lx-md-surface li.lx-zoom-root > :is(ul, ol)::before,
+.lx-md-editor[data-list-folds] .lx-md-surface li.lx-zoom-root > div > :is(ul, ol)::before { display: none; }
 .lx-md-editor .lx-md-surface li.lx-zoom-root { list-style: none; margin-inline-start: 0; padding-inline-start: 0; }
 .lx-md-editor .lx-md-surface li.lx-zoom-root::before,
 .lx-md-editor .lx-md-surface li.lx-zoom-root::after { display: none; }
@@ -333,7 +352,7 @@
   height: var(--lx-zoom-crumbs-height);
   margin-block-end: calc(0px - var(--lx-zoom-crumbs-height));
   padding-inline: max(var(--lx-md-rail-lane) + var(--lx-md-gutter), calc((100% - var(--lx-md-measure)) / 2)) max(var(--lx-md-gutter), calc((100% - var(--lx-md-measure)) / 2));
-  background: color-mix(in srgb, var(--surface-app) 88%, transparent);
+  background: var(--editor-bg);
   color: var(--text-tertiary);
   font-size: var(--type-caption-size);
   white-space: nowrap;
@@ -356,6 +375,9 @@
 .lx-md-editor button.lx-md-zoom-crumb:hover { background: var(--control-hover-surface); color: var(--text-primary); }
 .lx-md-editor .lx-md-zoom-crumb[aria-current] { flex: 0 1 auto; color: var(--text-primary); }
 .lx-md-editor .lx-md-zoom-separator { color: var(--text-tertiary); opacity: 0.7; }
+
+/* The find bar sits under the crumbs, not on them. */
+.lx-md-editor[data-list-zoomed] .lx-md-find { top: calc(var(--lx-md-zoom-crumbs-height, 32px) + var(--space-4)); }
 
 /* The search's toggle for the whole file, while zoomed. */
 .lx-md-editor .lx-md-find-scope {

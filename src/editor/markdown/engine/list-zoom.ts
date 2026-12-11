@@ -371,7 +371,12 @@ export const ListZoomExtension = Extension.create<{ source: () => ListFolds | un
             tell(current);
           } else if (now.zoomed !== null && current.state.doc !== before?.doc) {
             clearTimeout(timer);
-            timer = setTimeout(() => tell(current), NAME_AFTER);
+            const tellWhenSettled = () => {
+              // The host re-renders the page on a new name, which would cut an open composition in two.
+              if (current.composing) timer = setTimeout(tellWhenSettled, NAME_AFTER);
+              else tell(current);
+            };
+            timer = setTimeout(tellWhenSettled, NAME_AFTER);
           }
           if (was?.active && now.epoch !== was.epoch && motionAllowed(current) && typeof current.dom.animate === "function") {
             current.dom.animate([{ opacity: 0 }, { opacity: 1 }], animationTiming("moderate"));
