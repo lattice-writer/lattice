@@ -69,10 +69,13 @@ pub async fn import_reference(
     result
 }
 
+/// A PDF card's window label and probe id.
+type ProbeKey = (String, String);
+
 /// PDFs looked at and not yet added, by window and card id, oldest first.
 /// A card carries only what it shows: the file's path stays in the host.
 /// Capped, so cards the writer abandoned cannot pile up.
-static LOCAL_PDF_PROBES: LazyLock<Mutex<Vec<((String, String), papers::LocalPdfProbe)>>> =
+static LOCAL_PDF_PROBES: LazyLock<Mutex<Vec<(ProbeKey, papers::LocalPdfProbe)>>> =
     LazyLock::new(Mutex::default);
 const LOCAL_PDF_PROBES_KEPT: usize = 64;
 

@@ -1,12 +1,13 @@
 use super::*;
-use crate::papers::library::list_papers;
 use crate::papers::test_support::TestProject;
 #[cfg(unix)]
 use crate::{
     commands,
+    papers::library::list_papers,
     papers::test_support::{fake_raw_bibcite, pdf_lines, serve_routes, tool_lock, ToolOverride},
 };
 
+#[cfg(unix)]
 fn record(bibtex: &str) -> ResolvedCitation {
     let entry = project::parse_bibliography(bibtex).remove(0);
     ResolvedCitation {

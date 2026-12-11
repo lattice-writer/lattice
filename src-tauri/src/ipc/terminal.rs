@@ -62,6 +62,7 @@ pub struct TerminalStart {
 /// Start the shell Settings › Terminal chose (the login shell, by default) in
 /// the project folder or the folder it chose, `cols` × `rows`.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn terminal_open<R: Runtime>(
     state: State<'_, AppState>, webview: Webview<R>, request: Request<'_>, project_root: String,
     cols: u16, rows: u16, start: Option<TerminalStart>, on_output: Channel<InvokeResponseBody>,
