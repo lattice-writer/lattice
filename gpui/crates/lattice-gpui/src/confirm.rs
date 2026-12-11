@@ -48,6 +48,9 @@ pub struct Confirm {
     /// Another question asked over this one, when that is not to count as
     /// unanswered: a question the writer never saw go keeps waiting.
     on_replaced: Option<Dismissal>,
+    /// A line of text the writer edits in the card; the answer reads it from
+    /// the entity the caller holds, and the keyboard starts in it.
+    input: Option<Entity<gpui_kit::component::input::InputState>>,
 }
 
 impl Confirm {
@@ -63,7 +66,14 @@ impl Confirm {
             alternative: None,
             on_cancel: None,
             on_replaced: None,
+            input: None,
         }
+    }
+
+    /// Ask for a line of text in the card, under the body.
+    pub fn input(mut self, input: Entity<gpui_kit::component::input::InputState>) -> Self {
+        self.input = Some(input);
+        self
     }
 
     pub fn body(mut self, body: impl Into<SharedString>) -> Self {
@@ -151,6 +161,14 @@ pub fn install(cx: &mut App) -> Entity<ConfirmHost> {
     });
     cx.set_global(ConfirmCenter(host.clone()));
     host
+}
+
+/// Answer the open question as a click on its answer does (Return in a
+/// field the question holds).
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub fn accept_open(window: &mut Window, cx: &mut App) {
+    let host = install(cx);
+    host.update(cx, |host, cx| host.accept(window, cx));
 }
 
 /// A question is open: a caller the writer didn't prompt waits rather than
@@ -248,6 +266,14 @@ impl ConfirmHost {
             .and_then(|question| question.body.clone())
     }
 
+    /// The open question's text field, for a scenario that types into it.
+    #[cfg(target_os = "macos")]
+    pub fn question_input(&self) -> Option<Entity<gpui_kit::component::input::InputState>> {
+        self.pending
+            .as_ref()
+            .and_then(|question| question.input.clone())
+    }
+
     /// Leave the open question unanswered, as Cancel would, for a scenario.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub fn dismiss(&mut self, cx: &mut Context<Self>) {
@@ -308,6 +334,9 @@ impl Render for ConfirmHost {
         }
         if let Some(body) = &question.body {
             card = card.body(body.clone());
+        }
+        if let Some(input) = &question.input {
+            card = card.field(lattice_ui::components::Field::new(input));
         }
         if !question.list.is_empty() {
             // `.plugin-permissions`: the body's face in the primary ink,
@@ -388,7 +417,13 @@ impl Render for ConfirmHost {
                     .ok();
             },
         )
-        .initial_focus(self.focus.clone())
+        .initial_focus(
+            self.pending
+                .as_ref()
+                .and_then(|question| question.input.as_ref())
+                .map(|input| gpui::Focusable::focus_handle(input.read(cx), cx))
+                .unwrap_or_else(|| self.focus.clone()),
+        )
         .priority(PRIORITY)
         .into_any_element()
     }

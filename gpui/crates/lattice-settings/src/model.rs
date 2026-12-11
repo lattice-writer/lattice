@@ -527,6 +527,8 @@ pub struct Settings {
     pub history_diff_wrap: bool,
     /// Settings › Terminal.
     pub terminal: TerminalSettings,
+    /// The commands the writer chose for code files (`run_commands.rs`).
+    pub run_commands: crate::RunCommands,
 }
 
 impl Settings {
@@ -590,6 +592,7 @@ impl Settings {
             mcp_host: field("mcpHost") == Some(&Value::Bool(true)),
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
             terminal: TerminalSettings::from_value(field("terminal")),
+            run_commands: crate::run_commands::read(field("runCommands")),
         }
     }
 

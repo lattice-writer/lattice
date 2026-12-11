@@ -22,7 +22,7 @@ pub(crate) mod screen;
 use gpui::{KeyBinding, actions};
 
 #[cfg_attr(not(target_os = "macos"), allow(unused_imports))]
-pub use panel::{SessionState, TerminalPanel, TerminalPanelEvent};
+pub use panel::{RunRefused, SessionState, TerminalPanel, TerminalPanelEvent};
 
 actions!(
     lattice,

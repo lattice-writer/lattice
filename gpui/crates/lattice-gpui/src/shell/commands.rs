@@ -19,6 +19,7 @@ mod key_labels;
 mod keymap;
 mod presets;
 mod projects;
+mod run_file_flow;
 mod section;
 mod submission;
 
@@ -41,6 +42,9 @@ actions!(
         ReplaceInProject,
         Build,
         BuildCurrentDocument,
+        RunCurrentFile,
+        StopRun,
+        EditRunCommand,
         Save,
         ForwardSync,
         ToggleVimMode,
@@ -163,6 +167,13 @@ pub struct CommandContext {
     /// The editor in front is a `.tex` with its own \documentclass, which
     /// Build current document can build once as its root.
     pub current_document: bool,
+    /// The editor in front is a file the chip runs (`run_file`), and whether
+    /// its run is going now.
+    pub runnable_file: bool,
+    pub file_running: bool,
+    /// The file in front can have a run command kept for it: any file but
+    /// a document.
+    pub run_command_editable: bool,
     /// The editor in front is a Typst source, which its helper maps to the
     /// PDF as SyncTeX maps a LaTeX one.
     pub typst_source: bool,
@@ -297,6 +308,37 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
                     BuildCurrentDocument,
                 )
                 .keywords("compile once root supplement"),
+            );
+        }
+        if context.runnable_file {
+            if context.file_running {
+                out.push(
+                    Command::new("stop-run", t!("Stop run"), Section::Build, StopRun)
+                        .keywords("interrupt terminal kill")
+                        .not_recent(),
+                );
+            } else {
+                out.push(
+                    Command::new(
+                        "run-file",
+                        t!("Run current file"),
+                        Section::Build,
+                        RunCurrentFile,
+                    )
+                    .keywords("execute script terminal python"),
+                );
+            }
+        }
+        if context.run_command_editable {
+            out.push(
+                Command::new(
+                    "edit-run-command",
+                    t!("Edit run command…"),
+                    Section::Build,
+                    EditRunCommand,
+                )
+                .keywords("terminal script python")
+                .not_recent(),
             );
         }
         out.push(

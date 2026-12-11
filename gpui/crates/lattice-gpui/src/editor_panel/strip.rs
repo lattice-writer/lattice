@@ -16,6 +16,7 @@ use crate::{
     editor_status,
     shell::{
         Build, BuildCurrentDocument, CleanRebuild, ForwardSync, StopBuild, ToggleVimMode,
+        commands::{EditRunCommand, RunCurrentFile},
         current_document_blocker,
     },
 };
@@ -52,9 +53,19 @@ impl Panel for EditorPanel {
         if let Some(switch) = self.view_switch(window, cx) {
             return Some(switch);
         }
-        self.build_chip
-            .update(cx, |chip, cx| chip.set_icon_only(icon_only, cx));
-        let width = editor_status::build_chip_width(&self.build, icon_only, window, cx);
+        let run =
+            crate::run_file::is_runnable(&self.project_root(cx), &self.relative, cx).then(|| {
+                editor_status::RunFace {
+                    root: self.project_root(cx),
+                    relative: self.relative.clone(),
+                }
+            });
+        self.build_chip.update(cx, |chip, cx| {
+            chip.set_icon_only(icon_only, cx);
+            chip.set_run(run.clone(), cx);
+        });
+        let width =
+            editor_status::build_chip_width(&self.build, run.as_ref(), icon_only, window, cx);
         Some(
             self.build_chip
                 .clone()
@@ -118,9 +129,16 @@ impl EditorPanel {
         if let Some(reason) = blocked {
             build_current = build_current.tooltip(lattice_i18n::tr(reason));
         }
-        menu.item(
-            command(t!("Build"), Box::new(Build)).shortcut(crate::shell::BUILD_SHORTCUT_LABEL),
-        )
+        let runs = crate::run_file::is_runnable(&self.project_root(cx), &self.relative, cx);
+        menu.when(runs, |menu| {
+            menu.item(
+                command(t!("Run"), Box::new(RunCurrentFile))
+                    .shortcut(crate::run_file::SHORTCUT_LABEL),
+            )
+            .item(command(t!("Edit run command…"), Box::new(EditRunCommand)))
+            .separator()
+        })
+        .item(command(t!("Build"), Box::new(Build)).shortcut(crate::shell::BUILD_SHORTCUT_LABEL))
         .item(build_current)
         .item(command(t!("Clean rebuild"), Box::new(CleanRebuild)))
         .when(building, |menu| {

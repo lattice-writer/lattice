@@ -33,6 +33,8 @@ use lattice_ui::{
 };
 
 mod find;
+mod run;
+pub use run::RunRefused;
 mod stopping;
 mod tabs;
 
@@ -52,6 +54,9 @@ pub enum TerminalPanelEvent {
     LastExited,
     /// ⌘W in a panel with no terminal open: the panel itself closes.
     ClosePanel,
+    /// The files whose runs are going changed (the build chip's Run and
+    /// Stop).
+    RunsChanged(std::collections::BTreeSet<String>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +79,12 @@ pub struct Session {
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub shell: String,
     pub state: SessionState,
+    /// The project file this tab runs, for a tab opened by Run.
+    pub file: Option<String>,
+    /// The latest run typed into this tab.
+    run: Option<run::RunTrack>,
+    /// Waits for the prompt to type the pending run; dropping it cancels.
+    run_wait: Option<Task<()>>,
     pub screen: Option<Entity<TerminalScreen>>,
     /// The tab's place for the keyboard, once the strip shows.
     tab_focus: FocusHandle,
@@ -102,6 +113,8 @@ pub struct TerminalPanel {
     moving: bool,
     find: Option<Find>,
     rename: Option<Rename>,
+    /// Looks at the runs' jobs while any run is pending (`run.rs`).
+    run_watch: Option<Task<()>>,
 }
 
 impl EventEmitter<PanelEvent> for TerminalPanel {}
@@ -202,6 +215,7 @@ impl TerminalPanel {
             moving: false,
             find: None,
             rename: None,
+            run_watch: None,
         }
     }
 
@@ -277,6 +291,10 @@ impl TerminalPanel {
         self.start_terminal(true, window, cx);
     }
 
+    fn session_mut(&mut self, key: usize) -> Option<&mut Session> {
+        self.sessions.iter_mut().find(|session| session.key == key)
+    }
+
     fn start_terminal(&mut self, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(root) = self.root.clone() else {
             return;
@@ -313,6 +331,9 @@ impl TerminalPanel {
             name: None,
             shell,
             state: SessionState::Starting,
+            file: None,
+            run: None,
+            run_wait: None,
             screen: None,
             tab_focus: cx.focus_handle(),
             _tasks: vec![started, ended],

@@ -106,7 +106,7 @@ fn ask_stopping(
 
 /// What a terminal's foreground job is, when it is not the shell at its
 /// prompt: its command's name, or "" when it cannot be told.
-fn running_command(terminal: &terminal::Terminal) -> Option<String> {
+pub(super) fn running_command(terminal: &terminal::Terminal) -> Option<String> {
     let foreground = terminal.pid()?;
     let shell = terminal.pid_getter()?.fallback_pid();
     if foreground == shell {

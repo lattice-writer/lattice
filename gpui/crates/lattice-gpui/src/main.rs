@@ -60,6 +60,7 @@ mod plugins;
 mod project;
 mod recents;
 mod research_art;
+mod run_file;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 // Many e2e modules run on macOS only (`#![cfg(target_os = "macos")]`, see
 // `scenario/e2e/registry.rs`), so elsewhere the scenario hooks, mocks and
