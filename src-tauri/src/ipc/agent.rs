@@ -32,13 +32,6 @@ pub async fn synara_ensure_ready(
     .map_err(|error| format!("Agent startup worker failed: {error}"))?
 }
 
-/// Whether this build carries the agent's service: the Get started checklist
-/// lists its Agent step only where it does (Windows installers do not yet).
-#[tauri::command]
-pub fn synara_bundled(app: AppHandle) -> bool {
-    app.state::<SynaraRuntime>().is_bundled()
-}
-
 /// Where the bibliography turn guard keeps what it remembers (`bib_turn_guard`).
 fn bib_guard_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|error| error.to_string())

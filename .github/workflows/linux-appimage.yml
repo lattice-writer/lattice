@@ -274,6 +274,7 @@ jobs:
           - { name: ubuntu-22.04, runner: ubuntu-22.04, expect: any, bubblewrap: keep, restrict-userns: keep }
           - { name: ubuntu-24.04 without bubblewrap, runner: ubuntu-24.04, expect: bubblewrap, bubblewrap: remove, restrict-userns: keep }
           - { name: ubuntu-24.04 with AppArmor restricting user namespaces, runner: ubuntu-24.04, expect: apparmor, bubblewrap: install, restrict-userns: "1" }
+          - { name: ubuntu-24.04 with user namespaces allowed, runner: ubuntu-24.04, expect: sandbox, bubblewrap: install, restrict-userns: "0", reduced-isolation: "true" }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -286,8 +287,9 @@ jobs:
           name: lattice-appimage
           path: ${{ runner.temp }}/appimage
       # WebKitWebDriver (webkit2gtk-driver) is the driver tauri-driver runs
-      # the app under; it comes from the same Ubuntu release as the WebKitGTK
-      # the AppImage bundles. TeX Live builds the tutorial, which uses natbib,
+      # the app under; it comes from the runner's own Ubuntu release, so the
+      # ubuntu-24.04 legs drive the AppImage's older WebKitGTK with a newer
+      # driver, which their runs show works. TeX Live builds the tutorial, which uses natbib,
       # lineno, microtype and booktabs.
       - name: Install the test dependencies
         timeout-minutes: 20
@@ -307,10 +309,13 @@ jobs:
         run: |
           set -euo pipefail
           case "$BUBBLEWRAP" in
-            remove) sudo apt-get purge -y bubblewrap || true ;;
+            # Removing only the package: apt would take libwebkit2gtk-4.1-0 and
+            # webkit2gtk-driver with it, which depend on bubblewrap.
+            remove) sudo dpkg --remove --force-depends bubblewrap ;;
             install) .github/scripts/apt-install.sh bubblewrap fuse3 ;;
           esac
           ! command -v bwrap >/dev/null || [ "$BUBBLEWRAP" != remove ] || { echo "bubblewrap is still installed"; exit 1; }
+          command -v WebKitWebDriver >/dev/null || [ -x /usr/bin/WebKitWebDriver ] || { echo "WebKitWebDriver is gone"; exit 1; }
           if [ "$RESTRICT_USERNS" != keep ]; then
             sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$RESTRICT_USERNS"
           fi
@@ -321,11 +326,19 @@ jobs:
         env:
           APPIMAGE: ${{ runner.temp }}/appimage/${{ needs.build.outputs.appimage }}
           EXPECT: ${{ matrix.expect }}
+          REDUCED_ISOLATION: ${{ matrix.reduced-isolation }}
         run: |
           set -euo pipefail
           chmod +x "$APPIMAGE"
           export HOME="$RUNNER_TEMP/e2e-home"
           mkdir -p "$HOME"
+          # A kernel before Linux 6.12 cannot keep the sandbox from the host's
+          # abstract sockets, so the sandbox starts only with the writer's
+          # opt-in (guard_options.rs), which Settings writes here.
+          if [ "${REDUCED_ISOLATION:-}" = true ]; then
+            mkdir -p "$HOME/.local/share/app.leo1oel.researchwriter/agent-guard"
+            echo '{"reducedIsolation":true}' > "$HOME/.local/share/app.leo1oel.researchwriter/agent-guard/options.json"
+          fi
           export DISPLAY=:99
           dbus-run-session -- bash -c '
             set -euo pipefail
@@ -404,6 +417,8 @@ jobs:
           `--appimage-extract-and-run`.
 
           On Linux, Lattice does not update itself — download each new release
-          here — and the built-in Agent is not available yet.
+          here. The built-in Agent runs in a sandbox when bubblewrap and
+          fuse3 are installed, and otherwise without one, putting back its
+          .bib changes for you to keep or discard.
           EOF
           gh release edit "$TAG" --notes-file "$notes"

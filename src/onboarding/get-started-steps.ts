@@ -142,10 +142,9 @@ const ANOTHER_COMPUTER = msg`Start from a venue template, open a folder on this 
 
 /**
  * One row per host. The embedded agent is not supported on the experimental
- * Windows host, and neither it nor Linux installs BasicTeX: Windows has TeX
- * Live's own installer, Linux the distribution's packages. Linux lists the
- * Agent step whenever the build carries the agent (`agentBundled`): it runs
- * there with or without its sandbox.
+ * Windows host; Linux runs it with or without its sandbox. Neither installs
+ * BasicTeX: Windows has TeX Live's own installer, Linux the distribution's
+ * packages.
  */
 const HOST_STEPS: Record<HostPlatform, HostSteps> = {
   mac: { without: [], rewrite: () => undefined },
@@ -173,19 +172,16 @@ const HOST_STEPS: Record<HostPlatform, HostSteps> = {
 };
 
 /** Built once per host: the panel asks on every render, and a test may be each host in turn. */
-const stepsByHost = new Map<string, readonly GetStartedStep[]>();
+const stepsByHost = new Map<HostPlatform, readonly GetStartedStep[]>();
 
-/** `agentBundled` is false only where the build does not carry the agent (`synara_bundled`). */
-export function getStartedSteps(agentBundled = true): readonly GetStartedStep[] {
+export function getStartedSteps(): readonly GetStartedStep[] {
   const host = hostPlatform();
-  const cacheKey = `${host}:${agentBundled}`;
-  let steps = stepsByHost.get(cacheKey);
+  let steps = stepsByHost.get(host);
   if (!steps) {
     const { without, rewrite } = HOST_STEPS[host];
-    const left = agentBundled ? without : [...without, "agent" as const];
     const keys = stepKeys();
-    steps = GET_STARTED(keys).filter((step) => !left.includes(step.id)).map((step) => ({ ...step, ...rewrite(step.id, keys) }));
-    stepsByHost.set(cacheKey, steps);
+    steps = GET_STARTED(keys).filter((step) => !without.includes(step.id)).map((step) => ({ ...step, ...rewrite(step.id, keys) }));
+    stepsByHost.set(host, steps);
   }
   return steps;
 }

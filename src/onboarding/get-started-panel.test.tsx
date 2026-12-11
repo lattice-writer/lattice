@@ -11,9 +11,9 @@ import {
   GET_STARTED_KEY, markGetStartedStep, SAMPLE_MANUSCRIPT, skipGetStartedStep, watchGetStartedBuild,
 } from "./get-started-progress";
 
-const running = vi.hoisted(() => ({ agentTurns: 0, bundled: true }));
+const running = vi.hoisted(() => ({ agentTurns: 0 }));
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn(async (command: string) => (command === "restart_impact" ? { terminalCommands: 0, builds: 0, agentTurns: running.agentTurns } : command === "synara_bundled" ? running.bundled : undefined)),
+  invoke: vi.fn(async (command: string) => (command === "restart_impact" ? { terminalCommands: 0, builds: 0, agentTurns: running.agentTurns } : undefined)),
 }));
 
 const TEX = ["latexmk", "pdflatex", "synctex", "bibtex", "conference-fonts"];
@@ -305,15 +305,6 @@ it("offers Windows setup without a Mac installer or unsupported Agent step", () 
     expect(document.querySelector('[data-step="agent"]')).toBeNull();
     expect(screen.getByText("0/5")).toBeInTheDocument();
   } finally { userAgent.mockRestore(); }
-});
-
-it("drops the Agent step on Linux when the build does not carry the agent", async () => {
-  running.bundled = false;
-  const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15");
-  try {
-    renderPanel({}, doctor(["pdflatex"]));
-    await waitFor(() => expect(document.querySelector('[data-step="agent"]')).toBeNull());
-  } finally { userAgent.mockRestore(); running.bundled = true; }
 });
 
 it("names a Linux window's own keys and TeX Live from the distribution, and lists the Agent step", () => {

@@ -280,7 +280,7 @@ From the release's commit (`workflow_run.head_sha`), on GitHub's runners:
    15 s (when it dies, the app stays up with an empty window). A stand-in
    `latexmk` the app starts must run through `/usr/bin/env` with none of the
    AppImage's folders in its environment (`src-tauri/lattice-core/src/commands/appimage.rs`).
-3. **e2e** (three machines, TeX Live from apt): `tauri-driver` with
+3. **e2e** (four machines, TeX Live from apt): `tauri-driver` with
    WebKitGTK's `WebKitWebDriver` launches the AppImage itself under Xvfb, and
    `scripts/linux-e2e.mjs` checks that the first launch opens the tutorial,
    its build succeeds and the PDF draws page 1, **Build** rebuilds it, and
