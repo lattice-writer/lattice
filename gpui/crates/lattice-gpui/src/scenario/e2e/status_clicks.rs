@@ -20,7 +20,6 @@ use serde_json::json;
 use super::Steps;
 use crate::{
     annotations::{AnnotationRequest, model, store},
-    native,
     scenario::Run,
 };
 
@@ -85,7 +84,7 @@ impl Run {
         let chip = self.drawn_region(cx, "build-chip").await;
         let before = self.builds(cx);
         if let Some(chip) = chip {
-            self.native_click(cx, chip).await?;
+            self.native_click(cx, chip.center()).await?;
         }
         let started = chip.is_some()
             && self
@@ -121,7 +120,7 @@ impl Run {
         let still_left = !self.focus_in_shell(cx)?;
         let counter = self.drawn_region(cx, "status/annotations").await;
         if let Some(counter) = counter {
-            self.native_click(cx, counter).await?;
+            self.native_click(cx, counter.center()).await?;
         }
         let opened = counter.is_some()
             && self
@@ -205,17 +204,6 @@ impl Run {
         })
         .await;
         region()
-    }
-
-    /// A press of the native pointer at the middle of `bounds`, moved there
-    /// first so the element under it is hovered, as a hand's would be.
-    async fn native_click(&self, cx: &mut AsyncApp, bounds: Bounds<Pixels>) -> Result<()> {
-        let at = bounds.center();
-        let native = self.native(cx)?;
-        native::send_mouse(native, native::Mouse::Moved, at)?;
-        self.pause(cx, Duration::from_millis(150)).await;
-        native::send_click(native, at)?;
-        Ok(())
     }
 }
 

@@ -124,7 +124,7 @@ impl State {
                         .all(|after| compare_versions(version, after).is_gt())
             })
         };
-        let update = |flagged| {
+        let update = |flagged: bool| {
             flagged.then(|| Pending {
                 variant: Variant::Updated,
                 version: running.to_string(),

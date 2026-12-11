@@ -22,7 +22,7 @@ use lattice_ui::components::{MENU_INSET, MENU_OFFSET};
 use serde_json::json;
 
 use super::{super::Run, Steps};
-use crate::{native, settings};
+use crate::settings;
 
 impl Run {
     /// What the parity probes recorded under `name`, once it has drawn.
@@ -58,14 +58,6 @@ impl Run {
             let dialog = shell.read(cx).settings.clone()?;
             Some(dialog.read(cx).synara_shown(cx))
         })
-    }
-
-    /// A press and release at `at`, through the window as a hand's is.
-    async fn native_click(&self, cx: &mut AsyncApp, at: Point<Pixels>) -> Result<()> {
-        let native = self.native(cx)?;
-        native::send_mouse(native, native::Mouse::Moved, at)?;
-        self.pause(cx, Duration::from_millis(150)).await;
-        native::send_click(native, at)
     }
 
     /// The sheet's controls, whatever the steps found: the cap and the MCP
