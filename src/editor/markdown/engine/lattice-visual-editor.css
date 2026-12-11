@@ -276,8 +276,8 @@
   width: auto;
   min-width: calc(var(--lx-fold-hit) + 0.6em);
   inset-inline-start: auto;
-  /* Ends just before the item, where the number's marker ends: the capsule stays on the number and never covers the first letter. */
-  inset-inline-end: calc(100% + 0.2em);
+  /* Ends where the item begins, past the number's period and before its first letter: the capsule stays on the number and never covers the text. */
+  inset-inline-end: 100%;
 }
 /* A folded bullet, or one under the pointer, gets a 1 px line around its dot, 13 px across and unfilled; the pointer's is the lighter. */
 .lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::after,

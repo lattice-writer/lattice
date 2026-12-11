@@ -329,10 +329,10 @@ impl Run {
             .and_then(|text| serde_json::from_str(text).ok())
             .unwrap_or(Value::Null);
         steps.check(
-            "hovering a Markdown list item shows a 14 px focus icon 3 px before its bullet's fold ring, with no drag grip beside it, titled with its key",
+            "hovering a Markdown list item shows a 14 px focus icon 3 px before its bullet's fold ring, with the list's own grip to its left and not overlapping it, titled with its key",
             icon["width"].as_f64().is_some_and(|width| (width - 14.).abs() < 0.6)
                 && icon["gap"].as_f64().is_some_and(|gap| (gap - 3.).abs() < 1.5)
-                && icon["clear"].is_null()
+                && icon["clear"].as_f64().is_some_and(|clear| (2.0..10.0).contains(&clear))
                 && icon["title"].as_str().is_some_and(|title| title.contains('⌘')),
             json!({ "icon": icon }),
         );
@@ -378,6 +378,54 @@ impl Run {
         );
 
         self.zoom_shot(cx, "zoom-after").await?;
+
+        // A press on the empty page below the zoomed item's last child starts a new empty child there.
+        let before = self
+            .evaluate(
+                cx,
+                &island,
+                "document.querySelectorAll('.lx-zoom-root > ul > li').length",
+            )
+            .await;
+        let blank = self
+            .evaluate(
+                cx,
+                &island,
+                "(() => { const r = document.querySelector('.lx-md-surface').getBoundingClientRect(); \
+                 const last = document.querySelector('.lx-zoom-root').getBoundingClientRect(); \
+                 return JSON.stringify({ at: [r.left + r.width / 2, Math.min(r.bottom - 10, last.bottom + 120)] }); })()",
+            )
+            .await;
+        let blank: Value = blank
+            .as_str()
+            .and_then(|text| serde_json::from_str(text).ok())
+            .unwrap_or(Value::Null);
+        if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &blank["at"])) {
+            native::send_mouse(native, native::Mouse::Moved, point)?;
+            native::send_mouse(native, native::Mouse::Down, point)?;
+            native::send_mouse(native, native::Mouse::Up, point)?;
+        }
+        self.pause(cx, Duration::from_millis(400)).await;
+        let after = self
+            .evaluate(
+                cx,
+                &island,
+                "(() => { const items = document.querySelectorAll('.lx-zoom-root > ul > li'); const caret = getSelection().anchorNode; \
+                 const row = caret && (caret.nodeType === 1 ? caret : caret.parentElement)?.closest('li'); \
+                 return JSON.stringify({ items: items.length, last: items[items.length - 1]?.textContent ?? null, caretInLast: !!row && row === items[items.length - 1] }); })()",
+            )
+            .await;
+        let after: Value = after
+            .as_str()
+            .and_then(|text| serde_json::from_str(text).ok())
+            .unwrap_or(Value::Null);
+        steps.check(
+            "pressing the empty page below a zoomed item's last child starts a new empty child with the caret in it",
+            before.as_u64().is_some_and(|before| after["items"] == before + 1)
+                && after["last"] == ""
+                && after["caretInLast"] == true,
+            json!({ "before": before, "after": after, "at": blank["at"] }),
+        );
 
         // The tab closed and the file opened again: zoomed into the same item.
         self.close_tab(cx, panel)?;
