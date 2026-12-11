@@ -23,8 +23,6 @@ const BLOCKS: &[&[f32]] = &[
     &[100., 96., 100., 93., 100., 38.],
     &[97., 100., 71.],
 ];
-/// `--type-typeset-size`.
-const SIZE: f32 = 14.;
 /// The reading measure.
 const MEASURE: f32 = 760.;
 /// The block controls' lanes either side of the text: two 20px lanes, a
@@ -34,21 +32,47 @@ const GUTTER: f32 = 2. * 20. + 1. + 2. * 6.;
 /// controls' lanes from 480 px wide (`document-skeleton.css`): 12px and two
 /// 24px steps.
 const RAIL: f32 = 12. + 2. * 24.;
-/// One `ch` of the reading face at the typeset size, for a line width set in
-/// characters (`--prose-measure`): the page measures it from its own font.
-const CH: f32 = SIZE * 0.55;
+/// A Visual page's line-number gutter, which CodeMirror draws inside the
+/// measure before the text (`latex-visual.css` pads the scroller, not the
+/// gutter).
+const VISUAL_GUTTER: f32 = 40.;
+
+/// The prose face's size and one `ch` of it (the width of "0"), for a line
+/// width set in characters: the page converts it the same way
+/// (`editor-type.ts` `inProsePixels`). A named face is measured when the
+/// text system has it; a generic one (`ui-serif`) or none is measured in the
+/// interface face, which the page's `--reading-font` falls back to.
+fn prose_type(window: &Window, cx: &App) -> (f32, f32) {
+    let appearance = &crate::settings::get(cx).appearance;
+    let size = appearance.prose_font_size.max(1.);
+    let named = !matches!(
+        appearance.prose_font.as_str(),
+        "" | "ui-serif" | "ui-sans-serif" | "ui-monospace" | "ui-rounded" | "system-ui"
+            | "serif" | "sans-serif" | "monospace"
+    );
+    let family = if named {
+        appearance.prose_font.clone().into()
+    } else {
+        cx.lattice().fonts.ui.clone()
+    };
+    let text = window.text_system();
+    let ch = text
+        .advance(text.resolve_font(&gpui::font(family)), px(size), '0')
+        .map_or(size * 0.55, |zero| f32::from(zero.width));
+    (size, ch)
+}
 
 /// The text column's measure, from Settings > Appearance's line width: none
 /// for the panel's whole width.
-fn measure(cx: &App) -> Option<f32> {
+fn measure(ch: f32, cx: &App) -> Option<f32> {
     use lattice_settings::ProseLineWidth as W;
     match crate::settings::get(cx).appearance.prose_line_width {
         W::Default => Some(MEASURE),
-        W::Ch60 => Some(60. * CH),
-        W::Ch80 => Some(80. * CH),
-        W::Ch100 => Some(100. * CH),
-        W::Ch120 => Some(120. * CH),
-        W::Ch140 => Some(140. * CH),
+        W::Ch60 => Some(60. * ch),
+        W::Ch80 => Some(80. * ch),
+        W::Ch100 => Some(100. * ch),
+        W::Ch120 => Some(120. * ch),
+        W::Ch140 => Some(140. * ch),
         W::Full => None,
     }
 }
@@ -62,8 +86,13 @@ fn measure(cx: &App) -> Option<f32> {
 pub(super) fn markdown_page(lanes: bool, window: &mut Window, cx: &mut App) -> AnyElement {
     let width = window.use_keyed_state("document-skeleton-width", cx, |_, _| 0f32);
     let pane = *width.read(cx);
-    let measure = measure(cx);
-    let (before, after) = match (lanes, pane >= 480.) {
+    let (size, ch) = prose_type(window, cx);
+    let measure = measure(ch, cx);
+    // Before the first measurement, keep the rail's lane: a pane that
+    // narrow is the exception, and the skeleton must not jump when it is
+    // measured.
+    let measured = pane > 0.;
+    let (before, after) = match (lanes, !measured || pane >= 480.) {
         (false, _) => (0., 0.),
         (true, true) => (RAIL + GUTTER, GUTTER),
         (true, false) => (GUTTER, GUTTER),
@@ -73,10 +102,9 @@ pub(super) fn markdown_page(lanes: bool, window: &mut Window, cx: &mut App) -> A
         None => min,
     };
     let (start, end) = (inset(before), inset(after));
-    let measured = pane > 0.;
     let palette = cx.palette().clone();
     let ink = palette.line_strong;
-    let pitch = SIZE * 1.7;
+    let pitch = size * crate::settings::get(cx).appearance.prose_line_height;
     let spacer = |min: f32| {
         if measured {
             div().flex_none().w(px(min))
@@ -96,6 +124,7 @@ pub(super) fn markdown_page(lanes: bool, window: &mut Window, cx: &mut App) -> A
             }
         })
         .pt(px(if lanes { 64. } else { 24. }))
+        .when(!lanes, |column| column.pl(px(VISUAL_GUTTER)))
         // `.document-skeleton-column.loading-sheen`, on the editor's ground.
         .relative()
         .children(BLOCKS.iter().enumerate().map(|(ix, block)| {
@@ -107,24 +136,24 @@ pub(super) fn markdown_page(lanes: bool, window: &mut Window, cx: &mut App) -> A
                 } else {
                     (1.4, 1.3, 1.6)
                 };
-                let height = SIZE * em * line;
+                let height = size * em * line;
                 div()
-                    .mt(px(SIZE * em * above))
-                    .mb(px(SIZE * em * 0.45))
+                    .mt(px(size * em * above))
+                    .mb(px(size * em * 0.45))
                     .h(px(height))
                     .flex()
                     .items_center()
                     .child(
                         div()
                             .w(gpui::relative(block[0] / 100.))
-                            .h(px(height - 2. * SIZE * em * 0.3))
+                            .h(px(height - 2. * size * em * 0.3))
                             .rounded_full()
                             .bg(ink),
                     )
                     .into_any_element()
             } else {
                 div()
-                    .mb(px(SIZE * 0.85))
+                    .mb(px(size * 0.85))
                     .children(block.iter().map(|width| {
                         div().h(px(pitch)).flex().items_center().child(
                             div()
