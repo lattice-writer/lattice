@@ -1,8 +1,7 @@
 /**
  * What list-folds.ts knows of a document's list items: which have nested
  * lists, how the host names them (their signature), where the folded ones sit
- * after an edit, and what a fold hides. Clean implementation for Lattice;
- * spec: docs/visual-editor-spec.md.
+ * after an edit, and what a fold hides.
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -157,9 +156,26 @@ export function textOnly(transaction: Transaction): boolean {
   });
 }
 
-/** The positions after the transaction: each moved block's own go with it, the rest are mapped. */
+/**
+ * The positions after the transaction: each moved block's own go with it, the rest are mapped.
+ * An item the edit deleted does not fold whatever now sits at its place (its next sibling): a
+ * position mapped out of a deletion stays only where the same item (by its first line) is there.
+ */
 export function mapFolded(folded: readonly number[], transaction: Transaction, moved: Moved | undefined): number[] {
-  const out = folded.map((pos) => (moved && pos >= moved.from && pos < moved.to ? moved.insertAt + (pos - moved.from) : transaction.mapping.map(pos, 1)));
+  const out: number[] = [];
+  for (const pos of folded) {
+    if (moved && pos >= moved.from && pos < moved.to) {
+      out.push(moved.insertAt + (pos - moved.from));
+      continue;
+    }
+    const result = transaction.mapping.mapResult(pos, 1);
+    if (result.deleted) {
+      const was = transaction.before.nodeAt(pos);
+      const now = transaction.doc.nodeAt(result.pos);
+      if (!was || !now || firstLine(was) !== firstLine(now)) continue;
+    }
+    out.push(result.pos);
+  }
   return out.sort((left, right) => left - right);
 }
 

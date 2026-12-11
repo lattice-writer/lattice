@@ -254,8 +254,8 @@
 .lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::before { background: var(--control-hover-surface); box-shadow: 0 0 0 1px var(--border-subtle); }
 
 /* The bullet of a bulleted item with children: the native marker keeps its room and goes quiet. */
-.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold]::marker { color: transparent; }
-.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold]::after {
+.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold]:not([data-type="taskItem"])::marker { color: transparent; }
+.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold]:not([data-type="taskItem"])::after {
   content: "";
   position: absolute;
   pointer-events: none;

@@ -13,7 +13,7 @@ import { foldedItems, hidingItems } from "./list-fold-model";
 //     keeps every item's text (a move may reorder, never lose or duplicate).
 //  3. After any key, the selection is never inside a folded subtree.
 
-const DOC = "- a\n  - a1\n  - a2\n    - a21\n- b\n  - b1\n  - b2\n- c\n  - c1\n";
+const DOC = "- a\n  - a1\n  - a2\n    - a21\n- b\n  - b1\n  - b2\n- c\n  - c1\n\n1. o\n   1. o1\n   2. o2\n\n- [ ] t\n  - [ ] t1\n";
 const surface = () => screen.getByRole("textbox", { name: "Markdown document editor" }) as HTMLElement & { editor: Editor };
 
 type Op =
@@ -94,15 +94,22 @@ describe("list folds, over sequences of keys and presses", () => {
           <LatticeVisualMarkdownEditor text={DOC} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} listFolds={{ folds: [], onChange: () => {} }} />,
         );
         const editor = surface().editor;
+        let edits = 0;
+        editor.on("transaction", ({ transaction }) => {
+          if (transaction.docChanged) edits += 1;
+        });
         try {
           for (const op of sequence) {
             const before = blocks(editor).map((block) => block.text);
-            const sentBefore = onChange.mock.calls.length;
+            const docBefore = editor.state.doc;
+            const editsBefore = edits;
             apply(editor, op);
             const after = blocks(editor).map((block) => block.text);
             if (["press", "fold", "foldAll", "caret", "arrow"].includes(op.k)) {
+              // The document itself, not its text: a fold is no edit, so no transaction changed it and the host heard of none.
+              expect(editor.state.doc.eq(docBefore)).toBe(true);
+              expect(edits).toBe(editsBefore);
               expect(after).toEqual(before);
-              expect(onChange.mock.calls.length).toBe(sentBefore);
             } else if (op.k === "enter") {
               expect(after.filter(Boolean)).toEqual(before.filter(Boolean));
             } else if (op.k === "back") {

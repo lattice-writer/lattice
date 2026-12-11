@@ -1,12 +1,11 @@
 /**
  * The outline keys that go with folding (list-folds.ts): Enter at the end of a
- * parent, and Backspace at the start of one. Clean implementation for
- * Lattice; spec: docs/visual-editor-spec.md.
+ * parent, and Backspace at the start of one.
  */
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState } from "@tiptap/pm/state";
-import { childOffset, foldedItems, hasNestedList, isItem, isList } from "./list-fold-model";
+import { childOffset, foldedItems, hasNestedList, isItem, isList, itemAt, listFoldsKey } from "./list-fold-model";
 
 
 function emptyItem(type: NodeType): PmNode | null {
@@ -24,12 +23,27 @@ function parentAtTextEnd(state: EditorState): { item: PmNode; pos: number; depth
   return { item, pos: $from.before(depth), depth };
 }
 
+/**
+ * Enter at the start or in the middle of a folded parent: the list split hands the children to the second half,
+ * so that half is the one that stays folded (the first has none, and a fold it kept would be dropped, showing them).
+ */
+function splitFolded(editor: Editor, typeName: string): boolean {
+  if (!editor.commands.splitListItem(typeName)) return false;
+  const { state } = editor;
+  const own = itemAt(state);
+  if (!own || !hasNestedList(own.node)) return true;
+  const folded = [...foldedItems(state).filter((pos) => pos !== own.pos), own.pos].sort((left, right) => left - right);
+  editor.view.dispatch(state.tr.setMeta(listFoldsKey, { folded }).setMeta("addToHistory", false));
+  return true;
+}
+
 /** Enter at the end of a parent: its first child when unfolded, a sibling after the subtree when folded. */
 export function enterAtParentEnd(editor: Editor): boolean {
   const { state } = editor;
   const at = parentAtTextEnd(state);
-  if (!at || state.selection.$from.parentOffset !== state.selection.$from.parent.content.size) return false;
+  if (!at) return false;
   const folded = new Set(foldedItems(state)).has(at.pos);
+  if (state.selection.$from.parentOffset !== state.selection.$from.parent.content.size) return folded && splitFolded(editor, at.item.type.name);
   let transaction = state.tr;
   if (folded) {
     const sibling = emptyItem(at.item.type);

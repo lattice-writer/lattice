@@ -165,18 +165,20 @@ export function PassiveView({ model, props, reading, onActivate }: ViewProps) {
           reading={reading}
           onLink={follow}
           onPage={openPage}
+          onFold={props.listFolds ? () => onActivate(null) : null}
         />
       ))}
     </div>
   );
 }
 
-function PassiveChunkView({ chunk, labels, reading, onLink, onPage }: {
+function PassiveChunkView({ chunk, labels, reading, onLink, onPage, onFold }: {
   chunk: PassiveChunk;
   labels: boolean;
   reading: () => AnyExtension[];
   onLink: (href: string) => void;
   onPage: (target: string) => void;
+  onFold: (() => void) | null;
 }) {
   const { nearViewport, viewportRef } = useNearViewport<HTMLElement>();
   const [section, setSection] = useState<HTMLElement | null>(null);
@@ -202,21 +204,22 @@ function PassiveChunkView({ chunk, labels, reading, onLink, onPage }: {
       data-visual-chunk-first={chunk.first}
       style={nearViewport ? undefined : { minHeight: `${height}px` }}
     >
-      {nearViewport && <ChunkEditor chunk={chunk} labels={labels} reading={reading} onLink={onLink} onPage={onPage} />}
+      {nearViewport && <ChunkEditor chunk={chunk} labels={labels} reading={reading} onLink={onLink} onPage={onPage} onFold={onFold} />}
     </section>
   );
 }
 
-function ChunkEditor({ chunk, labels, reading, onLink, onPage }: {
+function ChunkEditor({ chunk, labels, reading, onLink, onPage, onFold }: {
   chunk: PassiveChunk;
   labels: boolean;
   reading: () => AnyExtension[];
   onLink: (href: string) => void;
   onPage: (target: string) => void;
+  onFold: (() => void) | null;
 }) {
-  const handlers = useRef({ onLink, onPage });
+  const handlers = useRef({ onLink, onPage, onFold });
   useLayoutEffect(() => {
-    handlers.current = { onLink, onPage };
+    handlers.current = { onLink, onPage, onFold };
   });
   const extensions = useMemo(() => [
     ...reading(),
@@ -232,6 +235,23 @@ function ChunkEditor({ chunk, labels, reading, onLink, onPage }: {
     editorProps: {
       attributes: { class: "lx-md-surface" },
       handleDOMEvents: {
+        // Folds belong to the complete editor, which keeps them for the whole document: a press on the
+        // bullet of an item with nested lists, or the fold keys, hand over to it (list-folds.ts).
+        mousedown: (_view, event) => {
+          const target = event.target as HTMLElement | null;
+          const list = target?.closest?.("li, ul, ol");
+          if (!handlers.current.onFold || !list || target !== list || event.button !== 0) return false;
+          if (list.tagName === "LI" && !list.querySelector(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol")) return false;
+          event.preventDefault();
+          handlers.current.onFold();
+          return true;
+        },
+        keydown: (_view, event) => {
+          if (!handlers.current.onFold || !(event.metaKey || event.ctrlKey) || event.altKey || (event.key !== "." && event.key !== ">")) return false;
+          event.preventDefault();
+          handlers.current.onFold();
+          return true;
+        },
         click: (_view, event) => {
           const target = event.target as HTMLElement | null;
           const wiki = target?.closest?.("[data-lattice-wiki]");

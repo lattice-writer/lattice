@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 import type { ListFold, ListFolds } from "./list-folds";
+import { joinIntoPrevious } from "./outline-keys";
 
 // Rules: the captain's "我希望列表可以收起来和展开, 我希望用类似思维导图式的写列表是丝滑且让人享受的"
 // (LATT-250's approved outline-fold part: folding, its keys, and the three outline keys that broke outlining).
@@ -77,8 +78,14 @@ describe("list folds", () => {
     const { editor, onFolds } = renderEditor(DOC);
     await waitFor(() => expect(item("c")).toBeTruthy());
     expect(item("c").hasAttribute("data-lx-fold")).toBe(false);
+    // jsdom has no elementFromPoint, which a press reads; the stub goes back as it was.
+    const original = document.elementFromPoint;
     document.elementFromPoint = () => null;
-    fireEvent.mouseDown(item("c"));
+    try {
+      fireEvent.mouseDown(item("c"));
+    } finally {
+      document.elementFromPoint = original;
+    }
     expect(onFolds).not.toHaveBeenCalled();
     expect(editor.state.doc.textContent).toContain("c");
   });
@@ -180,15 +187,46 @@ describe("list folds", () => {
     key("Backspace");
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(markdownOf(onChange)).toBe("- ab\n  - a1\n  - a2\n  - a3\n  - b1\n- c\n");
+    expect(item("ab").getAttribute("data-lx-fold")).toBe("folded");
   });
 
   it("leave Backspace to the editor for an item with no children (8b)", async () => {
-    const { editor, onChange } = renderEditor("- a\n- b\n- c\n");
+    const { editor } = renderEditor("- a\n- b\n- c\n");
     await waitFor(() => expect(item("b")).toBeTruthy());
     caret(editor, textStart(editor, "b"));
+    const before = editor.state.doc;
+    expect(joinIntoPrevious(editor)).toBe(false);
+    expect(editor.state.doc.eq(before)).toBe(true);
+  });
+
+  it("keep a fold made while writing an outline that began flat, and send it to the host (f1)", async () => {
+    const { editor, onFolds } = renderEditor("- a\n- b\n");
+    await waitFor(() => expect(item("b")).toBeTruthy());
+    caret(editor, textStart(editor, "b"));
+    key("Tab");
+    await waitFor(() => expect(item("a").hasAttribute("data-lx-fold")).toBe(true));
+    fireEvent.mouseDown(item("a"));
+    await waitFor(() => expect(onFolds).toHaveBeenLastCalledWith([{ text: "a", ancestors: ROOT, n: 0 }]));
+  });
+
+  it("not fold the next sibling of a folded item that a join deleted (f2)", async () => {
+    const { editor, onFolds } = renderEditor("- a\n  - a1\n- b\n  - b1\n- c\n  - c1\n", [{ text: "b", ancestors: ROOT, n: 0 }]);
+    await waitFor(() => expect(item("b").getAttribute("data-lx-fold")).toBe("folded"));
+    caret(editor, textStart(editor, "b"));
     key("Backspace");
-    expect(editor.state.doc.textContent).toBe("abc");
-    void onChange;
+    await waitFor(() => expect(item("a1b")).toBeTruthy());
+    expect(item("c").getAttribute("data-lx-fold")).toBe("open");
+    expect(onFolds).not.toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ text: "c" })]));
+  });
+
+  it("keep the children folded on the half of a folded parent that holds them when Enter splits it (f4)", async () => {
+    const { editor } = renderEditor("- ab\n  - x\n- c\n", [{ text: "ab", ancestors: ROOT, n: 0 }]);
+    await waitFor(() => expect(item("ab").getAttribute("data-lx-fold")).toBe("folded"));
+    caret(editor, textStart(editor, "ab") + 1);
+    key("Enter");
+    await waitFor(() => expect(item("b")).toBeTruthy());
+    expect(item("b").getAttribute("data-lx-fold")).toBe("folded");
+    expect(item("a").hasAttribute("data-lx-fold")).toBe(false);
   });
 
   it("move an item at the top of a sublist into the previous parent's children, and the bottom one into the next's (8c)", async () => {

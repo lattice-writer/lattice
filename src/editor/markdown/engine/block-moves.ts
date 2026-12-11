@@ -1,10 +1,12 @@
 /**
  * Moving blocks in the visual engine (spec R-FMT-15, R-FMT-16, R-BLK-19):
  * the block around the caret, or the selected list items, move one step up or
- * down, or to a dropped position. A list item moves among its siblings only:
- * never out of its list, never taking the whole list along at an edge, and
- * never joining two lists. A moved block keeps its bytes (the round-trip core
- * writes an unchanged node from its source) and stays selected when it was.
+ * down, or to a dropped position. A list item moves among its siblings, never
+ * taking the whole list along at an edge and never joining two lists; where
+ * the host folds lists (list-folds.ts), at the edge of a nested list it steps
+ * into the neighbouring parent's nested list, staying within its top-level
+ * list. A moved block keeps its bytes (the round-trip core writes an
+ * unchanged node from its source) and stays selected when it was.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -92,7 +94,7 @@ const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
  * neighbouring parent (the outline's own step): up, they become the last
  * children of the previous sibling of their parent; down, the first children
  * of its next sibling. A parent with no neighbour, or a top-level list, moves
- * nothing, so an item never leaves the list it started in (R-BLK-19).
+ * nothing, so an item never leaves its top-level list (R-BLK-19).
  */
 function moveToNeighbouringParent(state: EditorState, dispatch: Dispatch, group: Group, direction: -1 | 1): boolean {
   const { $from } = state.selection;

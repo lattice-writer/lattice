@@ -247,7 +247,6 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/editor_panel/list_folds.rs",
         "src/editor/markdown/engine/list-folds.ts",
-        "src/editor/markdown/engine/outline-keys.ts",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.markdown_outline(cx, steps, &fixture.root)),
 };

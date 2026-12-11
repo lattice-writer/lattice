@@ -28,13 +28,13 @@
  * the previous visible item and the children follow, and Tab under a folded
  * sibling unfolds it (the caret lands inside it, which unfolds it).
  *
- * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { t } from "@lingui/core/macro";
 import { Extension, type Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
+import { animationTiming, springExit } from "../../../components/ui/motion-values";
 import { CANONICAL } from "./canonical-meta";
 import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
 import {
@@ -45,9 +45,11 @@ import { enterAtParentEnd, joinIntoPrevious } from "./outline-keys";
 
 export { listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
 
-/** Expanding takes longer than collapsing: the eye follows what appears. */
-const EXPAND_MS = 160;
-const COLLAPSE_MS = 120;
+/** Expanding takes the design system's moderate tier, collapsing its exit duration: the eye follows what appears. */
+function motion(direction: "in" | "out"): { duration: number; easing: string } {
+  const timing = animationTiming("moderate");
+  return direction === "in" ? timing : { ...timing, duration: springExit.moderate.duration * 1000 };
+}
 
 function buildDecorations(doc: PmNode, folded: ReadonlySet<number>, hover: number | null, anim: ReadonlyMap<number, "in" | "out">): DecorationSet {
   const decorations = scan(doc).map((parent) => {
@@ -165,9 +167,12 @@ function hitAt(view: EditorView, event: MouseEvent): Hit | null {
   const row = asItem(target);
   if (row?.getAttribute("data-type") === "taskItem" && row.getAttribute("data-lx-fold") === "folded") {
     const content = row.querySelector(":scope > div");
-    const edge = content?.getBoundingClientRect().right ?? 0;
+    const box = content?.getBoundingClientRect();
+    // The chip sits past the end of the row's text: right of it in left-to-right text, left of it in right-to-left.
+    const rtl = getComputedStyle(row).direction === "rtl";
+    const edge = (rtl ? box?.left : box?.right) ?? 0;
     const measured = edge > 0;
-    if (!measured || x >= edge) {
+    if (!measured || (rtl ? x <= edge : x >= edge)) {
       const pos = itemPosOf(view, row);
       return pos === null ? null : { pos, kind: "bullet" };
     }
@@ -239,7 +244,7 @@ function animate(view: EditorView, previous: FoldState, now: FoldState) {
   const allowed = motionAllowed(view);
   for (const [pos, direction] of starting) {
     const element = view.nodeDOM(pos);
-    const duration = direction === "in" ? EXPAND_MS : COLLAPSE_MS;
+    const timing = motion(direction);
     const lists = element instanceof HTMLElement ? Array.from(element.querySelectorAll<HTMLElement>(":scope > :is(ul, ol), :scope > div > :is(ul, ol)")) : [];
     if (!allowed || typeof lists[0]?.animate !== "function") {
       queueMicrotask(() => settle(view));
@@ -250,9 +255,9 @@ function animate(view: EditorView, previous: FoldState, now: FoldState) {
       const frames = direction === "in"
         ? [{ height: "0px", opacity: 0, overflow: "hidden" }, { height: `${height}px`, opacity: 1, overflow: "hidden" }]
         : [{ height: `${height}px`, opacity: 1, overflow: "hidden" }, { height: "0px", opacity: 0, overflow: "hidden" }];
-      list.animate(frames, { duration, easing: direction === "in" ? "cubic-bezier(0.2, 0, 0, 1)" : "cubic-bezier(0.4, 0, 1, 1)" });
+      list.animate(frames, timing);
     }
-    window.setTimeout(() => settle(view), duration);
+    window.setTimeout(() => settle(view), timing.duration);
   }
 }
 
@@ -319,8 +324,10 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
       [ENGINE_SHORTCUTS.foldItem.keys[0]]: fold,
       [ENGINE_SHORTCUTS.foldAll.keys[0]]: foldAll,
       "Mod->": foldAll,
-      Enter: gated((editor) => enterAtParentEnd(editor)),
-      Backspace: gated((editor) => joinIntoPrevious(editor)),
+      // A typeahead menu (slash, wiki link, citation) takes Enter to accept its item; a task item's input rule
+      // takes the Backspace right after it to give the typed text back.
+      Enter: gated((editor) => !editor.view.dom.hasAttribute("aria-controls") && enterAtParentEnd(editor)),
+      Backspace: gated((editor) => !editor.commands.undoInputRule() && joinIntoPrevious(editor)),
     };
   },
   addProseMirrorPlugins() {
@@ -336,7 +343,7 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
           const parents = scan(state.doc);
           const folded = resolveFolds(parents, host.folds).slice(0, MAX_FOLDS);
           return {
-            active: true, folded, seen: parents.length ? host.folds : null, hover: null, anim: new Map(),
+            active: true, folded, seen: parents.length || state.doc.textContent ? host.folds : null, hover: null, anim: new Map(),
             decorations: buildDecorations(state.doc, new Set(folded), null, new Map()),
           };
         },
@@ -356,6 +363,8 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
             hover = null;
             rebuild = true;
           } else if (transaction.docChanged) {
+            // Typing into a document that never had text (a new file) is the first the host's folds can be told of.
+            if (seen === null) seen = host.folds;
             folded = mapFolded(folded, transaction, meta?.moved);
             if (hover !== null) hover = transaction.mapping.map(hover, 1);
             if (anim.size) anim = new Map([...anim].map(([pos, direction]) => [transaction.mapping.map(pos, 1), direction]));
@@ -392,6 +401,12 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
         decorations: (state) => listFoldsKey.getState(state)?.decorations,
         handleKeyDown: (view, event) => (source() ? stepOver(view, event) : false),
         handleDOMEvents: {
+          // A read-only view skips keymaps, so the fold keys are read here when nothing can be typed.
+          keydown: (view, event) => {
+            if (!source() || view.editable || !(event.metaKey || event.ctrlKey) || event.altKey || (event.key !== "." && event.key !== ">")) return false;
+            event.preventDefault();
+            return event.shiftKey || event.key === ">" ? toggleAll(view) : toggleAtCaret(view);
+          },
           mousedown: (view, event) => {
             if (!source() || event.button !== 0) return false;
             const hit = hitAt(view, event);

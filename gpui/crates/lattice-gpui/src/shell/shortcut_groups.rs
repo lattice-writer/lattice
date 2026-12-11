@@ -238,6 +238,8 @@ const MARKDOWN_ROWS: &[(&str, &[&str])] = &[
         n!("Move the block up or down"),
         &["Mod-Shift-ArrowUp", "Mod-Shift-ArrowDown"],
     ),
+    (n!("Fold or unfold the list item"), &["Mod-."]),
+    (n!("Fold or unfold every list item"), &["Mod-Shift-."]),
     (n!("Find in document"), &["Mod-f"]),
     (n!("Find and replace"), &["Mod-Alt-f"]),
 ];

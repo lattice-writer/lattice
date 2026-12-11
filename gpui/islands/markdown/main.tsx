@@ -160,7 +160,8 @@ type Action =
   | { type: "papers"; papers: PaperSummary[] }
   | { type: "overleaf"; overleaf: MarkdownOverleaf }
   | { type: "editable"; editable: boolean }
-  | { type: "table-widths"; tables: SavedTable[] };
+  | { type: "table-widths"; tables: SavedTable[] }
+  | { type: "list-folds"; folds: ListFold[] };
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
@@ -199,6 +200,8 @@ function reduce(state: State, action: Action): State {
       return state.opened ? { ...state, opened: { ...state.opened, editable: action.editable } } : state;
     case "table-widths":
       return { ...state, tableWidths: action.tables };
+    case "list-folds":
+      return { ...state, listFolds: action.folds };
   }
 }
 
@@ -448,7 +451,11 @@ function Markdown() {
 
   const listFoldsProp = useMemo((): ListFolds => ({
     folds: listFolds,
-    onChange: (folds) => host().post("md:list-folds", { folds }),
+    // Kept here too, so an editor made again for the same file starts from the folds as they are now.
+    onChange: (folds) => {
+      dispatch({ type: "list-folds", folds });
+      host().post("md:list-folds", { folds });
+    },
   }), [listFolds]);
 
   const onUndo = useCallback(() => { host().post("md:undo"); return true; }, []);

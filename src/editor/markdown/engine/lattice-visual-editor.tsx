@@ -50,8 +50,6 @@ import "./lattice-visual-editor.css";
 import "./lattice-visual-blocks.css";
 import "./lattice-visual-chrome.css";
 
-/** `CANONICAL` marks a document replaced from canonical text: never published. */
-
 const EMPTY_MACROS: Record<string, string> = {};
 
 /**
