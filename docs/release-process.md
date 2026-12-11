@@ -283,8 +283,9 @@ From the release's commit (`workflow_run.head_sha`), on GitHub's runners:
 3. **e2e** (four machines, TeX Live from apt): `tauri-driver` with
    WebKitGTK's `WebKitWebDriver` launches the AppImage itself under Xvfb, and
    `scripts/linux-e2e.mjs` checks that the first launch opens the tutorial,
-   its build succeeds and the PDF draws page 1, **Build** rebuilds it, and
-   the Agent panel shows the Agent. The machines set what the sandbox needs
+   its build succeeds and the PDF draws page 1, **Build** rebuilds it, the
+   Get started list shows the Agent step, and the Agent panel shows the
+   Agent. The machines set what the sandbox needs
    (`--expect`): `ubuntu-22.04` as the image ships (either outcome), an
    `ubuntu-24.04` with bubblewrap removed (the panel must say it is not
    installed and what to install), and an `ubuntu-24.04` with bubblewrap and

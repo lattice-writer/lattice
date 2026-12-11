@@ -45,8 +45,9 @@ import { isMain } from "./lib/util.mjs";
 const EDITOR = ".cm-editor .cm-content";
 const WELCOME_TUTORIAL = ".welcome-screen button.welcome-tutorial";
 const PDF_PAGE = ".pdfViewer .page[data-page-number=\"1\"] canvas";
-// The panel's line saying the Agent runs without its sandbox, and why.
+// The Get started list's Agent step, which Linux lists wherever the Agent runs.
 const AGENT_STEP = "[data-step=\"agent\"]";
+// The panel's line saying the Agent runs without its sandbox, and why.
 const AGENT_UNGUARDED = ".agent-guard-notice";
 // The Agent panel's frame (trellis-agent-surface.tsx), once the Agent answered in it.
 const AGENT_PANEL = ".synara-frame-shell";
