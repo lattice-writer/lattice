@@ -42,6 +42,9 @@ When you paste a DOI, arXiv ID, title, URL, GitHub PDF link or local PDF into **
 3. **Title lookup across literature indexes** — searches alphaXiv, arXiv, Crossref and OpenAlex to match the paper's exact title and authors.
 4. **Local PDF metadata fallback** — if no public record exists, writes an entry from the PDF's own title and authors, leaves unknown fields blank and marks the card **Local only · no public record** (local file paths are never written into `.bib`).
 
+A preprint's published version is merged into the entry only when its title and author list match the record that was found.
+When they differ, even only in how an author's name is written (a proceedings record listing "Dan Fu" where arXiv lists "Daniel Y. Fu"), the paper is still added as the record that was found, and **Check references** shows the published version beside it for you to compare.
+
 > [!NOTE]
 > Resolved DOIs are cached locally for 24 hours so re-citing the same paper is instant. OpenAlex and Crossref queries can fall back through Lattice's shared literature service (which receives only the query/ID, never your project files or personal API keys). For higher throughput on Semantic Scholar, add your own key in **Settings › Literature services**.
 

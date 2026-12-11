@@ -2416,11 +2416,6 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("Duplicate citation key in this file; fix it before checking or applying updates.", &[]),
     },
     Entry {
-        file: "citation_audit/check.rs",
-        literal: "A published record was found ({doi}, from {source}), but its title or authors differ from the fetched record. Compare the two before adding either; no citation was added.",
-        text: Text::Message("A published record was found ({doi}, from {source}), but its title or authors differ from the fetched record. Compare the two before adding either; no citation was added.", &[("doi", Arg::Param(0)), ("source", Arg::Param(1))]),
-    },
-    Entry {
         file: "tex_setup/package_providers.rs",
         literal: "No TeX Live package provides {missing_file}. It may be a custom project or conference-template file; sync or copy it from Overleaf into the project folder.",
         text: Text::Message("No TeX Live package provides {file}. It may be a custom project or conference-template file; sync or copy it from Overleaf into the project folder.", &[("file", Arg::Param(0))]),

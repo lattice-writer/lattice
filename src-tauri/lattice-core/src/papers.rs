@@ -172,7 +172,8 @@ pub struct ImportResult {
     pub cancelled: bool,
     /// For the Agent, in plain words: why the bibliography did not change
     /// (the work was already cited, and with what it would take to update
-    /// it), or that lookups went around an exhausted shared service.
+    /// it), that a published version found for a new entry was left out of
+    /// it, or that lookups went around an exhausted shared service.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }

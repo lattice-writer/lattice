@@ -1683,10 +1683,6 @@ msgstr "A project latexmkrc overrides this"
 msgid "A project path component is not a folder."
 msgstr "A project path component is not a folder."
 
-#: src/platform/host-errors-papers.ts
-msgid "A published record was found ({doi}, from {source}), but its title or authors differ from the fetched record. Compare the two before adding either; no citation was added."
-msgstr "A published record was found ({doi}, from {source}), but its title or authors differ from the fetched record. Compare the two before adding either; no citation was added."
-
 #: src/papers/bibliography-audit.tsx
 msgid "A published version is available."
 msgstr "A published version is available."
