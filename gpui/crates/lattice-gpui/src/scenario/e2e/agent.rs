@@ -453,7 +453,7 @@ impl Run {
 
     /// The window as composited, page included, into `LATTICE_E2E_SHOTS`
     /// when it names a folder (the look review's side-by-sides).
-    async fn agent_shot(&self, cx: &mut AsyncApp, name: &str) -> Result<()> {
+    pub(super) async fn agent_shot(&self, cx: &mut AsyncApp, name: &str) -> Result<()> {
         let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
             return Ok(());
         };

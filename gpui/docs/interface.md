@@ -50,6 +50,8 @@ Undoing the latest change restores the file's bytes exactly.
 
 `lattice-settings`'s `interface::rules_tests` generate 2000 seeded configurations and change sequences: any change then its undo restores the file byte for byte, and for every anchor and every config Settings, the command palette and Reset interface stay reachable.
 The `interface` module of the e2e scenario (`scenario/e2e/interface.rs`) hides and shows items, recolors, undoes and resets in a narrow window, in light and dark and in English and Chinese.
+`script/agent-live` (the `agent-live` scenario, `scenario/e2e/agent_live.rs`) asks the Agent panel, in Chinese and with a real model, to hide the Git and history buttons and the workspace switcher, then checks that the model hid those three and nothing else and that Undo Interface Change brings them back.
+Each run is a real turn on the allowance of the provider the account running it is signed in to, so only a person runs it, never `script/e2e` or a pipeline; it needs a staged Synara runtime and keeps the account's own `HOME`, where that sign-in lives.
 
 ## What an agent can do
 
