@@ -19,7 +19,7 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `a99d83223`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
+The current pin is `e2029598c`, the merge of upstream **2.0.0 stable** (see [its entry](#synara-200-compatibility)) into the previous pin `a99d83223`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
 Code review inbox remain available. The embedded **Pull requests** view now uses that inbox,
@@ -457,6 +457,39 @@ Three upstream behaviours are kept as they are, on the captain's call:
 The server adds migration 143 (usage analytics deleted tokens), which runs once after the pre-migration backup on a 1.5.1-era database; a Lattice that pins 1.5.1 again would meet the newer database. Upstream's macOS update and shutdown, Linux ARM64 and CI changes have no embedded surface. Its simulator control reached the embed's device dock until the current pin, which stops Lattice granting it (see [the current pin](#the-current-pin)). Pi stays at 1.4.0.
 
 The staged runtime is 175.2 MB (1.5.1: 175.0 MB); the lab bundle installs at 342.3 MiB (342.1 MiB with the 1.5.1 runtime) against the 400 MiB ceiling.
+
+## Synara 2.0.0 compatibility
+
+The pin is `e2029598c`, a merge commit on `amp/lattice-v1.6.8-sync` (fork PR [69](https://github.com/leo1oel/synara/pull/69)) with the previous pin `a99d83223` and upstream's 2.0.0 line as its parents, so `v2.0.0` is in its ancestry and the next sync does not redo these conflicts.
+The ruleset on `amp/lattice-*-sync` allows only merge commits for that reason; a squash would drop the upstream ancestry.
+The trial merge from `a99d83223` conflicted in 126 files (214 hunks) because it spans upstream 1.7.5, 1.8.0, 1.8.1 and 2.0.0.
+
+**Visible in the embed.**
+
+- Task lists show every step as a card in the chat, and subagent steps appear live.
+- Up to 20 attachments per message, with thumbnails.
+- Settings › Archived has a search box.
+- Settings › Providers gains a turn inactivity timeout row (5 to 120 minutes, the provider's default, or off), ported onto Lattice's own providers page, with its settings-search row and zh-CN.
+- Claude compacts at 400k context, expired provider logins refresh on their own, and upstream's speed-ups and provider fixes arrive.
+- The new chrome colours are mapped onto the `lattice:host-theme` roles in light and dark; zh-CN covers the new strings.
+- Claude Code and Codex sessions made in other editors still open and continue in place.
+
+**Stays out under the `lattice` profile.**
+
+- Mates, SynMate and inbox chat recaps: they need Synara Alto and add harness to the model's world, so `isServerMatesEnabled()` is false under the profile, as the design canvas is.
+- `/design`, "Continue on another computer" and the Alto upsell.
+- The secret-request tool, which stays outside Lattice's tool allowlist.
+- The find/call tool fallback (`synara_find_tools`, `synara_call_tool`): it is not advertised, following the minimal-harness direction. Reconsider only if a measurement shows a provider's tool budget hides a Lattice tool.
+
+**Kept.** The host seam and tool allowlist, the `ps` launcher, the Codex sandbox, Claude prewarm and idle caps, once-per-item Keychain reads, the embed layout, theme, shortcuts, the Providers panel, the Git views, reveal-in-file-tree for folder references, and the zh-CN catalogs.
+The Antigravity half of fork PR 68 equals upstream's own change, so the merge takes upstream's lines and keeps PR 68's Cursor parts.
+
+**Migrations.** 147 to 152 arrive and run on first start against an existing Synara database; there is no downgrade.
+
+**Staging.** Upstream bundles most server packages now: the server's `dependencies` fell from 26 to 8 (`@anthropic-ai/claude-agent-sdk`, `@xterm/headless`, `node-pty`, `open`, `typescript`, `undici`, `ws`, `yaml`). `scripts/prepare-synara-sidecar.mjs` reads that list, so it needed no change for the pin itself.
+The 2.0.0 staging has not been run in this change, and the runtime size has not been re-measured. Run `pnpm prepare:synara` and `pnpm size:report` before release and record the staged size here (1.7.0: 168.3 MB); the prune, the smoke imports, the Claude Agent SDK launcher replacement and the Pi and OpenCode lockfile check against `bun.lock` are what to read if staging fails.
+
+**Fork size.** `git diff --shortstat upstream/main HEAD` in the fork, measured 2026-12-11 against upstream `a7a44fad1` (five commits after the 2.0.0 tag): 1,050 files, +108,352 / −14,393 lines.
 
 ## Synara 1.7.0 compatibility
 
