@@ -130,16 +130,43 @@ impl SynaraRuntime {
     }
 
     /// Stop the sidecar; every window using it starts a new one, which reads
-    /// the login shell and system proxy again.
+    /// the login shell and system proxy again. It also forgets the Keychain
+    /// prompts the writer refused (lattice#1515): the sidecar keeps those
+    /// across launches, so this is the one way to be asked again.
     pub fn restart(&self) {
+        forget_refused_keychain_prompts(&self.home_dir);
         self.shutdown();
         announce(self.events.as_deref());
     }
 }
 
+/// The file the sidecar's provider-usage reads write a refused or unanswered
+/// Keychain prompt to (`providerUsage/keychainReads.ts` in the fork).
+const REFUSED_KEYCHAIN_PROMPTS: &str = "keychain-denials.json";
+
+fn forget_refused_keychain_prompts(home_dir: &std::path::Path) {
+    // A missing file is the usual case; any other failure leaves the old
+    // refusals in place, which only means no extra prompt.
+    let _ = std::fs::remove_file(home_dir.join(REFUSED_KEYCHAIN_PROMPTS));
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restart_agent_forgets_refused_keychain_prompts() {
+        let home = std::env::temp_dir().join(format!("lattice-refusals-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let file = home.join(REFUSED_KEYCHAIN_PROMPTS);
+        std::fs::write(&file, r#"{"[null,\"Cursor Safe Storage\",\"Cursor\"]":1780000000000}"#)
+            .unwrap();
+        forget_refused_keychain_prompts(&home);
+        assert!(!file.exists());
+        forget_refused_keychain_prompts(&home);
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
     use std::process::Command;
 
     fn exited() -> Option<RunningSynara> {
