@@ -101,21 +101,29 @@ export function handoverAllowed({ record, local, digests, needsBinary }) {
  */
 export async function writeHandover({ dir, record, from }) {
   const staging = `${dir}.${process.pid}`;
-  rmSync(staging, { recursive: true, force: true });
-  mkdirSync(path.join(staging, "bin"), { recursive: true });
-  const digests = {};
-  for (const name of BINARIES) {
-    const source = path.join(from, name);
-    const key = KEYS[name];
-    if (existsSync(source)) copyFileSync(source, handoverBinary(staging, name));
-    digests[key] = await fileDigest(handoverBinary(staging, name));
+  try {
+    rmSync(staging, { recursive: true, force: true });
+    mkdirSync(path.join(staging, "bin"), { recursive: true });
+    const digests = {};
+    for (const name of BINARIES) {
+      const source = path.join(from, name);
+      const key = KEYS[name];
+      if (existsSync(source)) copyFileSync(source, handoverBinary(staging, name));
+      digests[key] = await fileDigest(handoverBinary(staging, name));
+    }
+    writeFileSync(handoverRecordFile(staging), `${JSON.stringify({ version: HANDOVER_VERSION, ...record, ...digests }, null, 2)}\n`);
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(staging, dir);
+  } catch (error) {
+    // A full disk is the usual failure, and the partial copy is what fills it.
+    rmSync(staging, { recursive: true, force: true });
+    throw error;
   }
-  writeFileSync(handoverRecordFile(staging), `${JSON.stringify({ version: HANDOVER_VERSION, ...record, ...digests }, null, 2)}\n`);
-  rmSync(dir, { recursive: true, force: true });
-  renameSync(staging, dir);
   // Each folder holds about 250 MB and a checkout moves on to a new tree with
-  // every commit, so only the newest stays.
-  for (const entry of readdirSync(path.dirname(dir))) if (/^[0-9a-f]{12}$/.test(entry) && path.join(path.dirname(dir), entry) !== dir) rmSync(path.join(path.dirname(dir), entry), { recursive: true, force: true });
+  // every commit, so only the newest stays, and a staging folder an earlier
+  // killed run left (<tree>.<pid>) goes too.
+  const parent = path.dirname(dir);
+  for (const entry of readdirSync(parent)) if (/^[0-9a-f]{12}(\.\d+)?$/.test(entry) && path.join(parent, entry) !== dir) rmSync(path.join(parent, entry), { recursive: true, force: true });
   return dir;
 }
 

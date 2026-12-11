@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Intent: pnpm ci:local --windowed --from accepts another Mac's handover folder only for the same tree, a clean
 // worktree, the same trailer, rustc and target triple, and the same two binaries (the captain's brief for LATT-199 part 1).
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -143,6 +143,24 @@ describe("the folder on disk", () => {
     await writeHandover({ dir: path.join(dir, "handover", "222222222222"), from: built, record: base });
     expect(readHandover(path.join(dir, "handover", "111111111111"))).toBeNull();
     expect(readHandover(path.join(dir, "handover", "222222222222"))).not.toBeNull();
+  });
+
+  it("removes its staging folder when a copy fails, and clears one an earlier run left", async () => {
+    const built = path.join(dir, "built");
+    mkdirSync(built);
+    // A directory where the binary should be makes the copy fail, as a full disk does.
+    for (const name of BINARIES) mkdirSync(path.join(built, name));
+    const base = { tree: TREE, trailer: TRAILER, stages: [], rustc: record.rustc, triple: record.triple };
+    const target = path.join(dir, "handover", "333333333333");
+    await expect(writeHandover({ dir: target, from: built, record: base })).rejects.toThrow();
+    expect(readdirSync(path.join(dir, "handover"))).toEqual([]);
+    mkdirSync(path.join(dir, "handover", "444444444444.9999", "bin"), { recursive: true });
+    for (const name of BINARIES) {
+      rmSync(path.join(built, name), { recursive: true });
+      writeFileSync(path.join(built, name), name);
+    }
+    await writeHandover({ dir: target, from: built, record: base });
+    expect(readdirSync(path.join(dir, "handover"))).toEqual(["333333333333"]);
   });
 
   it("reads a folder with no record.json as unreadable", () => {
