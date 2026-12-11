@@ -73,6 +73,7 @@ Scenarios (`scripts/perf-bench/scenarios.mjs`):
 | `long-tex-visual-typing` | the same 24 characters into that file in LaTeX Visual mode |
 | `markdown-source-typing` | 40 characters into the 400 KB Markdown document's source |
 | `markdown-visual-typing` | 24 characters into it in the visual editor (one publication) |
+| `markdown-open` | open a note from the navigator in the visual editor and wait for its text to draw (the draw-in-time check the `open_feedback` and `open_timing` e2e modules had) |
 | `file-switch` | tab switches between `main.tex`, `large.md`, a note and a chapter |
 | `code-highlight` | switch to a document of 150 highlighted code blocks, type 20 characters in one (each after the 200 ms publication idle, so each publishes) |
 | `pdf-open` | open a 200-page PDF from the navigator |

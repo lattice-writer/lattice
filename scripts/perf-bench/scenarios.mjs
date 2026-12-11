@@ -509,6 +509,23 @@ export const SCENARIOS = [
     },
   },
   {
+    name: "markdown-open",
+    // Replaces the open_feedback and open_timing e2e modules' "draws within 20 s"
+    // checks: whether a page draws in time is speed, so it belongs where speed is
+    // gated. waitFor's 30 s timeout fails the run if the document never draws.
+    description: "Open a note from the navigator in the visual editor and let its text draw.",
+    unit: "open",
+    steps: 1,
+    async setup(driver) {
+      await driver.openFile("main.tex");
+    },
+    async run(driver) {
+      await driver.openFile("notes/note-000.md");
+      await driver.selectView("Preview");
+      await driver.rect(`${VISUAL} > p`);
+    },
+  },
+  {
     name: "code-highlight",
     // The first open also loads the visual editor's modules and grammars, and
     // when that lands varies from run to run; setup pays it, so the measured
