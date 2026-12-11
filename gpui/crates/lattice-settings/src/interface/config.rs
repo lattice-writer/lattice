@@ -43,7 +43,6 @@ pub struct InterfaceConfig {
 struct File<'a> {
     schema: u64,
     hidden: &'a BTreeSet<String>,
-    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     shown: &'a BTreeSet<String>,
     colors: BTreeMap<&'a str, StoredColor>,
     #[serde(flatten)]

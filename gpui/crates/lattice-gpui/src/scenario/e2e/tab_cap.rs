@@ -34,6 +34,7 @@ impl Run {
         let dir = root.join("tab-cap");
         // The document tabs open before this module runs, which it pins so
         // the cap only weighs its own files, and unpins after.
+        let cap_before = cx.update(|cx| settings::get(cx).appearance.max_open_tabs);
         let earlier: Vec<String> = cx.update(|cx| {
             let doc = self.shell.read(cx).document(cx);
             doc.views
@@ -52,9 +53,7 @@ impl Run {
         unpin.extend(earlier.iter().cloned());
         cx.update(|cx| {
             self.shell.update(cx, |shell, cx| {
-                settings::update_appearance(cx, |a| {
-                    a.max_open_tabs = lattice_settings::DEFAULT_OPEN_TAB_LIMIT
-                });
+                settings::update_appearance(cx, |a| a.max_open_tabs = cap_before);
                 for key in &unpin {
                     shell.pin_document(key, false, cx);
                 }
@@ -198,7 +197,7 @@ impl Run {
             }),
         );
 
-        // The cap back to the default the module found, so the module leaves none
+        // The cap back to the default, which the module's few tabs stay under, so the module leaves none
         // behind (the cleanup does the same, and unpins what it pinned).
         cx.update(|cx| {
             settings::update_appearance(cx, |a| {

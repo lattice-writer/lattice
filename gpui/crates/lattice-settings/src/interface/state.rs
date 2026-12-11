@@ -301,7 +301,8 @@ impl Interface {
         edits
     }
 
-    /// Show everything and take every color off, as one change that can be
+    /// Put the places back as the app starts (two hidden by default) and take
+    /// every color off, as one change that can be
     /// taken back.
     pub fn reset_all(&mut self, by: Actor, now: u64) -> Option<u64> {
         let edits = self.non_default();
@@ -605,7 +606,10 @@ impl Interface {
         if let Ok(text) = std::fs::read_to_string(dir.join(HISTORY_FILE)) {
             interface.load_history(&text);
         }
-        if problem.is_none() && interface.fold_history_shows() {
+        if problem.is_none()
+            && interface.raw.as_deref().is_some_and(lacks_shown_key)
+            && interface.fold_history_shows()
+        {
             if let Err(error) = interface.save_config(dir) {
                 log::warn!(
                     "could not write {}: {error}",
@@ -631,6 +635,13 @@ impl Interface {
     pub fn save_history(&self, dir: &Path) -> std::io::Result<()> {
         write_whole(&dir.join(HISTORY_FILE), &self.history_text())
     }
+}
+
+/// Whether a config's text predates the `shown` list: every config this
+/// version writes has the key, so a text without it holds no show that
+/// the writer has since taken out.
+fn lacks_shown_key(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(text).is_ok_and(|value| value.get("shown").is_none())
 }
 
 /// Beside the target, then moved over it, so a crash leaves the old file.

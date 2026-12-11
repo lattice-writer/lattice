@@ -363,6 +363,16 @@ fn a_show_recorded_only_in_the_history_moves_into_the_config_and_reset_spares_ot
     // The file says it now, so a restart needs no history.
     let (again, _) = Interface::load(&dir);
     assert!(again.config.shown.contains("titlebar.review"));
+    // A show taken out of the file while the app is closed stays out.
+    std::fs::write(
+        dir.join(CONFIG_FILE),
+        again.config.to_text().replace("\"titlebar.review\"", ""),
+    )
+    .ok();
+    let text = std::fs::read_to_string(dir.join(CONFIG_FILE)).unwrap();
+    assert!(InterfaceConfig::parse(&text).unwrap().shown.is_empty());
+    let (removed, _) = Interface::load(&dir);
+    assert!(removed.hidden("titlebar.review"));
     // Reset puts back only what is hidden by default or hidden by the writer.
     loaded.reset_all(Actor::Menu, 3);
     assert!(loaded.hidden("titlebar.review") && !loaded.hidden("status.words"));
