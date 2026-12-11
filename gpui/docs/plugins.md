@@ -5,6 +5,16 @@ One of the features [the GPUI app](../README.md) has so far.
 Runs the plugins lattice-core's plugin host installs (`src-tauri/lattice-core/src/plugins.rs`, the contract in [docs/plugins.md](../../docs/plugins.md)), as the Tauri app does over IPC (`src/plugins/`).
 The host owns installing, permissions, the sandbox and the protocol; this app lists the commands, runs one off the main thread, shows what it returns and performs its actions through the app's own paths (`plugins.rs`, `plugins/`, `shell/palette/plugin.rs`, `shell/plugin_actions.rs`, `settings/plugins_pane.rs`).
 
+## Panels and title bar buttons
+
+A level 2 plugin may add panels and title bar buttons (the contract is [docs/plugins.md](../../docs/plugins.md), "Panels and title bar buttons").
+A panel is the `plugin-panel` view kind (`plugin_panel.rs`, `shell/plugin_panels.rs`): a webview island served from the plugin's folder on an origin of its own, under the policy lattice-core builds, docked where its manifest says and saved with the layout by its view id `plugin:<plugin>:<panel>`.
+Its page reaches the app only through `window.lattice`, which the host answers by the rule `plugins::panels::allowed`.
+A crash, a hang or a missing page shows a placeholder with Reload and Show error; a plugin turned off leaves a placeholder where its panel was.
+A button is drawn in the title bar after History, is the interface anchor `titlebar.plugin:<plugin>:<button>` (hidden and listed in Settings › Interface like any place), and opens or hides its panel or starts its command.
+The panels are in the Panels menu; the palette lists only commands.
+The `plugin_panels` module (`scenario/e2e/plugin_panels.rs`) drives them on macOS.
+
 ## The palette
 
 An enabled plugin's commands are palette rows titled `<Plugin>: <Command>` with a puzzle icon and the command's description, listed under Plugins after every built-in section when the palette opens empty, and found by a query like any other row.

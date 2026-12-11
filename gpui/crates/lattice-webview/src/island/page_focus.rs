@@ -49,6 +49,13 @@ impl Island {
             if !handle.is_focused(window) {
                 window.focus(&handle, cx);
             }
+            // A sandboxed page is told no shortcuts: it hands none back.
+            if self.config.sandbox.is_some() {
+                if changed {
+                    cx.emit(IslandEvent::Focus(focused));
+                }
+                return;
+            }
             // The island is the focused node now, so the key context stack
             // is the one its keys resolve in.
             // Sent on every focus: a page built again after a hibernation

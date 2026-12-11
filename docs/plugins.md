@@ -215,9 +215,11 @@ plugin off, or an update that asks for more than was granted, refuses the next
 request at once. The rule is one function (`plugins::panels::allowed`), checked
 for every combination of declared and granted topics by a bounded test.
 
-Granting is the same one question as for commands. A panel adds no permission
-of its own: showing one asks nothing, and only `network`, `secrets`,
-`app-read` or `project-read` ask, as before (new access only).
+Turning on a plugin that runs commands asks first, as always. A plugin that
+only draws panels asks only for new access: `network`, `project-read =
+["bibliography"]` and `secrets`. A panel that reads only the project's context
+(`project-read = ["context"]`) or the app's state (`app-read`) appears as soon
+as the plugin is turned on. A panel adds no permission of its own.
 
 **Failures stay in the panel.** A page that throws while loading, never reports
 ready, is missing its entry file, or stops answering shows a placeholder with

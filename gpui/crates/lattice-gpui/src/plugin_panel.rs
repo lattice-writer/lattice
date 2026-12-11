@@ -49,7 +49,7 @@ use crate::shell::Shell;
 
 /// How often a shown panel looks at its plugin: still installed, still
 /// granted, files changed, and the data its page subscribed to.
-const TICK: Duration = Duration::from_secs(1);
+const TICK: Duration = Duration::from_secs(2);
 /// How long a page may take to report ready.
 const LOAD_LIMIT: Duration = Duration::from_secs(10);
 /// How long a page that was ready may leave a trivial script unanswered
@@ -216,6 +216,13 @@ impl BasePanel for PluginPanel {
 
     fn set_active(&mut self, active: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.shown = active;
+        // The page loads only while shown, so the load limit counts from
+        // when it is shown, not from when it was hibernated or installed.
+        if active && let Health::Loading { .. } = self.health {
+            self.health = Health::Loading {
+                since: std::time::Instant::now(),
+            };
+        }
         self.sync_island(cx);
         if active {
             self.start_ticker(window, cx);
@@ -336,14 +343,6 @@ impl PluginPanel {
         this
     }
 
-    pub fn plugin(&self) -> &str {
-        &self.plugin
-    }
-
-    pub fn panel_id(&self) -> &str {
-        &self.panel
-    }
-
     pub fn icon(&self) -> Icon {
         icon_of(self.entry.as_ref().and_then(|entry| entry.icon.as_deref()))
     }
@@ -445,9 +444,8 @@ impl PluginPanel {
 
     /// Reload and Show error's first half: build the page again.
     pub fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let entry = self.entry.clone();
         let fresh = plugin_entry(&self.plugin, &self.panel, cx);
-        self.install(fresh.or(entry), window, cx);
+        self.install(fresh, window, cx);
         self.stamp = self.entry.as_ref().filter(|e| e.folder).map(|e| folder_stamp(&e.dir));
         cx.notify();
     }
@@ -464,8 +462,9 @@ impl PluginPanel {
                 if matches!(self.health, Health::Loading { .. }) {
                     self.health = Health::Running;
                 }
-                // A rebuilt page asks for what it wants again.
-                self.subscribed.clear();
+                // Not cleared here: a page subscribes while it loads, before
+                // it is ready. A rebuilt page's subscriptions are cleared
+                // when it is torn down.
                 cx.notify();
             }
             IslandEvent::Message { kind, payload } => match kind.as_str() {
@@ -523,7 +522,7 @@ impl PluginPanel {
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string();
-        let snapshot = self.snapshot(cx);
+        let snapshot = self.snapshot(name.starts_with("project."), cx);
         let host = crate::plugins::host(cx);
         let plugin = self.plugin.clone();
         let answer = cx.background_spawn(async move { host.panel_read(&plugin, &name, &snapshot) });
@@ -545,10 +544,12 @@ impl PluginPanel {
         .detach();
     }
 
-    fn snapshot(&self, cx: &App) -> Snapshot {
+    /// `project` says whether the topics asked for read the project: its
+    /// open document's text is copied only then.
+    fn snapshot(&self, project: bool, cx: &App) -> Snapshot {
         self.shell
             .upgrade()
-            .map(|shell| shell.read(cx).panel_snapshot(cx))
+            .map(|shell| shell.read(cx).panel_snapshot(project, cx))
             .unwrap_or_default()
     }
 
@@ -578,10 +579,13 @@ impl PluginPanel {
         if !self.shown {
             return None;
         }
-        let snapshot = self.snapshot(cx);
+        let topics: Vec<Topic> = self.subscribed.keys().copied().collect();
+        let project = topics
+            .iter()
+            .any(|topic| matches!(topic, Topic::Context | Topic::Bibliography));
+        let snapshot = self.snapshot(project, cx);
         let host: Arc<PluginHost> = crate::plugins::host(cx);
         let (plugin, panel) = (self.plugin.clone(), self.panel.clone());
-        let topics: Vec<Topic> = self.subscribed.keys().copied().collect();
         self.probe(cx);
         Some(cx.background_spawn(async move {
                 let entry = host
@@ -788,11 +792,13 @@ fn topic_of(payload: &Value) -> Option<Topic> {
 }
 
 /// The panel `panel` of plugin `plugin`, if the window may show it now.
+/// Read from what the window last listed, never from the plugin store, so
+/// the main thread does no disk read.
 pub fn plugin_entry(plugin: &str, panel: &str, cx: &mut App) -> Option<PanelEntry> {
-    crate::plugins::host(cx)
-        .panels()
-        .into_iter()
+    crate::plugins::panels(cx)
+        .iter()
         .find(|entry| entry.plugin_id == plugin && entry.id == panel)
+        .cloned()
 }
 
 impl Render for PluginPanel {
@@ -828,6 +834,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let page = dir.path().join("panel.html");
         std::fs::write(&page, "one").unwrap();
+        let first = folder_stamp(dir.path());
+        // An edit changes only a modified time; set it, as a save later on does.
+        let file = std::fs::File::options().write(true).open(&page).unwrap();
+        file.set_modified(SystemTime::now() + Duration::from_secs(5)).unwrap();
+        assert_ne!(first, folder_stamp(dir.path()));
+        file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000)).unwrap();
         let first = folder_stamp(dir.path());
         std::fs::write(dir.path().join("extra.css"), "x").unwrap();
         let added = folder_stamp(dir.path());

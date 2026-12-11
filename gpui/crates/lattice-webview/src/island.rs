@@ -81,7 +81,7 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 use anyhow::Result;
 use gpui::{
     App, Bounds, Context, ElementId, Entity, EventEmitter, FocusHandle, Focusable, Hsla,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, SharedString,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render,
     Styled as _, Subscription, Task, Window, div,
 };
 use gpui_webview::WebView;
@@ -90,14 +90,13 @@ use serde_json::Value;
 
 use crate::{
     bridge::{self, Inbound, Outbound},
-    files::FileScope,
     held::hold,
     masked::{IslandShape, Masked},
     native::{insert_text, native_frame, native_page_focused, page_undo_script},
     navigation::{FrameOrigins, exact_origin},
-    protocol::{self, Bundle, Served},
+    protocol::{self, Served},
     registry::Registry,
-    theme::{IslandTheme, theme_payload},
+    theme::theme_payload,
 };
 
 mod above;
@@ -624,7 +623,9 @@ impl Island {
                 self.set_page_focused(focused, window, cx);
             }
             Inbound::Shortcut(key) => {
-                if !self.stats.relay.contains(&key.combo()) {
+                // A sandboxed page is not Lattice's: its script could post
+                // any key at any time, so it hands nothing back to the app.
+                if self.config.sandbox.is_some() || !self.stats.relay.contains(&key.combo()) {
                     self.stats.rejected += 1;
                     log::warn!("{}: dropped {}, not relayed", self.config.name, key.combo());
                     return;

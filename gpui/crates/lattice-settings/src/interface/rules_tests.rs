@@ -271,3 +271,18 @@ fn the_history_survives_a_restart() {
     assert_eq!(again.raw, None);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A plugin's title bar button is an anchor the writer may hide, named by
+/// its plugin and button; a way back is never one (docs/plugins.md, Panels).
+#[test]
+fn a_plugin_button_id_names_its_plugin_and_button_and_may_be_hidden() {
+    let id = plugin_button_id("app.lattice.build-status", "status");
+    assert_eq!(id, "titlebar.plugin:app.lattice.build-status:status");
+    assert_eq!(plugin_button_of(&id), Some(("app.lattice.build-status", "status")));
+    assert!(may_hide(&id));
+    for malformed in ["titlebar.plugin:", "titlebar.plugin:p", "titlebar.plugin::b", "titlebar.plugin:p:", "titlebar.plugin:p:b:c", "titlebar.search"] {
+        assert_eq!(plugin_button_of(malformed), None, "{malformed}");
+    }
+    assert!(!may_hide("titlebar.plugin:p"));
+    assert!(!may_hide("way.settings"));
+}

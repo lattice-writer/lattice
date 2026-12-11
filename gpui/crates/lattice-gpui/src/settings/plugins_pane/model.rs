@@ -3,7 +3,7 @@
 //! search keeps and in what order, what each listed plugin offers, and
 //! which updates Update all applies.
 
-use lattice_core::plugins::{Permissions, PluginInfo};
+use lattice_core::plugins::{Permissions, PluginInfo, ProjectRead};
 use lattice_core::registry::{BlockedEntry, IndexPlugin, PluginListing, Status};
 use unicode_normalization::UnicodeNormalization as _;
 
@@ -146,6 +146,20 @@ pub fn asks_nothing(permissions: &Permissions) -> bool {
         && permissions.secrets.is_empty()
 }
 
+/// Whether turning a plugin on asks first. A plugin that only draws panels
+/// and reads the open project's context or the app's own state (`app-read`)
+/// appears directly; network, the bibliography and secrets ask, as does any
+/// plugin that runs commands (docs/plugins.md, "Panels").
+pub fn asks_before_turning_on(plugin: &PluginInfo) -> bool {
+    let permissions = &plugin.permissions;
+    !plugin.commands.is_empty()
+        || plugin.panels.is_empty()
+        || permissions.project_read.iter().any(|read| *read != ProjectRead::Context)
+        || !permissions.network_local.is_empty()
+        || !permissions.network.is_empty()
+        || !permissions.secrets.is_empty()
+}
+
 /// Whether the list can install: verified, and not refused.
 pub fn installable(listing: &PluginListing) -> bool {
     listing.verified && !matches!(listing.status, Status::Refused { .. })
@@ -219,6 +233,8 @@ mod tests {
             granted: None,
             needs_review: false,
             commands: Vec::new(),
+            panels: Vec::new(),
+            titlebar: Vec::new(),
             secrets: Vec::new(),
             error: None,
             blocked: None,
@@ -234,6 +250,34 @@ mod tests {
             status: Status::Fresh,
             installed: Vec::new(),
         }
+    }
+
+    /// The captain's `panel_consent` answer on the LATT-138 plan: only new
+    /// access (network, the bibliography, secrets) asks before a panel's
+    /// plugin turns on.
+    #[test]
+    fn a_panel_plugin_asks_only_for_network_bibliography_or_secrets() {
+        use lattice_core::plugins::protocol::AppRead;
+        let mut plugin = info("dev.example.panel");
+        plugin.panels = vec![serde_json::from_value(serde_json::json!({
+            "id": "main", "title": "Main", "entry": "panel.html", "place": "right"
+        }))
+        .unwrap()];
+        plugin.permissions.project_read = vec![ProjectRead::Context];
+        plugin.permissions.app_read = vec![AppRead::BuildStatus];
+        assert!(!asks_before_turning_on(&plugin));
+        plugin.permissions.project_read.push(ProjectRead::Bibliography);
+        assert!(asks_before_turning_on(&plugin));
+        plugin.permissions.project_read.pop();
+        plugin.permissions.network = vec!["https://api.example.org".into()];
+        assert!(asks_before_turning_on(&plugin));
+        plugin.permissions.network.clear();
+        plugin.permissions.secrets = vec!["token".into()];
+        assert!(asks_before_turning_on(&plugin));
+        // No panel: a command plugin asks as before.
+        plugin.permissions.secrets.clear();
+        plugin.panels.clear();
+        assert!(asks_before_turning_on(&plugin));
     }
 
     #[test]

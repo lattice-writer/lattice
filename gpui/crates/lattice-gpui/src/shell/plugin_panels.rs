@@ -27,7 +27,7 @@ use crate::{
 
 impl Shell {
     /// What a panel's page may be told of the app, read now.
-    pub(crate) fn panel_snapshot(&self, cx: &App) -> Snapshot {
+    pub(crate) fn panel_snapshot(&self, project: bool, cx: &App) -> Snapshot {
         let (state, errors, took) = match self.build_panel.read(cx).chip() {
             ChipState::Idle => ("idle", 0, None),
             ChipState::Running(elapsed) => ("running", 0, Some(elapsed)),
@@ -35,7 +35,7 @@ impl Shell {
             ChipState::Failed(errors) => ("failed", errors, None),
         };
         Snapshot {
-            project: self.plugin_project(cx),
+            project: if project { self.plugin_project(cx) } else { None },
             build: json!({
                 "state": state,
                 "errors": errors,

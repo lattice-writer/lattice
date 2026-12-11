@@ -73,6 +73,7 @@ pub enum Inbound {
 }
 
 /// The URL of the frame that sent a message must be the island's own.
+#[cfg(test)]
 pub fn accepts_sender(uri: &str) -> bool {
     accepts_sender_of(&protocol::origin(), uri)
 }
@@ -85,6 +86,7 @@ pub fn accepts_sender_of(origin: &str, uri: &str) -> bool {
 
 /// Parse one IPC message, or say why it was dropped: it must come from a
 /// frame served by the island protocol and carry the webview's `token`.
+#[cfg(test)]
 pub fn parse(sender: &str, token: &str, body: &str) -> Result<Inbound, String> {
     parse_for(&protocol::origin(), sender, token, body)
 }

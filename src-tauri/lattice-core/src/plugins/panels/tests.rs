@@ -206,7 +206,8 @@ fn answers_carry_the_data_and_a_page_cannot_name_other_plugins_or_topics() {
     assert_eq!(get("dev.lattice.panel", "app.build-status").unwrap(), json!({ "read": "build-status" }));
     assert_eq!(get("dev.lattice.panel", "project.context").unwrap()["project"]["mainDocument"], "main.tex");
     let bib = get("dev.lattice.panel", "project.bibliography").unwrap();
-    assert_eq!(bib["files"][0]["entries"][0]["key"], "knuth84");
+    let refs = bib["files"].as_array().unwrap().iter().find(|f| f["path"] == "refs.bib").expect("refs.bib");
+    assert_eq!(refs["entries"][0]["key"], "knuth84");
     assert_eq!(get("dev.lattice.panel", "secrets/get"), Err(PanelError::UnknownTopic));
     assert_eq!(get("dev.lattice.other", "app.build-status"), Err(PanelError::Unavailable));
     // Turned off, it answers nothing.
@@ -239,13 +240,21 @@ fn only_enabled_plugins_show_panels_and_buttons_and_only_those_that_can_act() {
 #[test]
 fn a_manifest_in_the_project_adds_no_panel() {
     let w = world(0);
-    std::fs::write(w.data.root.join("lattice-plugin.toml"), plugin("", "")).unwrap();
+    w.host.set_enabled("dev.lattice.panel", true).unwrap();
+    let project_plugin = plugin("", "").replace("dev.lattice.panel", "dev.lattice.from-project");
+    std::fs::write(w.data.root.join("lattice-plugin.toml"), &project_plugin).unwrap();
     std::fs::write(w.data.root.join("panel.html"), "<!doctype html>").unwrap();
-    std::fs::create_dir_all(w.data.root.join(".lattice/plugins")).unwrap();
-    assert!(w.host.panels().is_empty());
-    assert!(w.host.titlebar_buttons().is_empty());
+    std::fs::create_dir_all(w.data.root.join(".lattice/plugins/from-project")).unwrap();
+    std::fs::write(
+        w.data.root.join(".lattice/plugins/from-project/lattice-plugin.toml"),
+        &project_plugin,
+    )
+    .unwrap();
+    let ids: Vec<String> = w.host.panels().into_iter().map(|p| p.plugin_id).collect();
+    assert_eq!(ids, ["dev.lattice.panel"]);
+    assert_eq!(w.host.titlebar_buttons().len(), 1);
     assert_eq!(
-        w.host.panel_read("dev.lattice.panel", "project.context", &w.data),
+        w.host.panel_read("dev.lattice.from-project", "project.context", &w.data),
         Err(PanelError::Unavailable)
     );
 }

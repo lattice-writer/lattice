@@ -400,6 +400,15 @@ impl PluginsPane {
             );
             return;
         }
+        if !model::asks_before_turning_on(plugin) {
+            self.call(
+                Target::Plugin(id.clone()),
+                move |host| host.set_enabled(&id, true).map(|_| ()),
+                window,
+                cx,
+            );
+            return;
+        }
         let pane = cx.entity().downgrade();
         confirm::ask(
             Confirm::new(t!("Turn on {name}?", name = plugin.name))

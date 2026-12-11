@@ -244,11 +244,12 @@ pub fn respond(served: &Served, request: &Request<Vec<u8>>) -> Response<Cow<'sta
         Some(Route::Bundle(path)) => match served.bundle.get(&path) {
             Some(bytes) => {
                 let mut response = ok(bytes, mime_for(&path));
-                if let Some(policy) = served
-                    .policy
-                    .as_deref()
-                    .and_then(|policy| header::HeaderValue::from_str(policy).ok())
-                {
+                if let Some(policy) = served.policy.as_deref() {
+                    // A policy that cannot be sent serves nothing: a page
+                    // never loads without the limits its plugin was given.
+                    let Ok(policy) = header::HeaderValue::from_str(policy) else {
+                        return status(StatusCode::INTERNAL_SERVER_ERROR);
+                    };
                     response
                         .headers_mut()
                         .insert(header::CONTENT_SECURITY_POLICY, policy);
@@ -485,6 +486,10 @@ mod tests {
             response.headers()[header::CONTENT_SECURITY_POLICY],
             "default-src 'none'"
         );
+        // A policy that is not a valid header serves nothing.
+        served.policy = Some("default-src 'none'\n".into());
+        assert_eq!(respond(&served, &request(&own)).status(), StatusCode::INTERNAL_SERVER_ERROR);
+        served.policy = Some("default-src 'none'".into());
         // No project is behind it, so no asset route answers.
         let asset = respond(&served, &request(&url_in("p-0123", "asset/panel.html")));
         assert_eq!(asset.status(), StatusCode::NOT_FOUND);

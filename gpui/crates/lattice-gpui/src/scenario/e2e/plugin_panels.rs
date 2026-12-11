@@ -22,24 +22,55 @@ use crate::{plugin_panel::PluginPanel, scenario::Run};
 const OK_ID: &str = "dev.lattice.e2e-panel-ok";
 const BAD_ID: &str = "dev.lattice.e2e-panel-bad";
 const DEAD_ID: &str = "dev.lattice.e2e-panel-dead";
+const NET_ID: &str = "dev.lattice.e2e-panel-net";
 
 /// A panel that asks for the build state it declared, for the project it did
 /// not declare, and for an origin it was not granted.
 const OK_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>ok</title>
 <body style="background:var(--panel)"><div id="s">waiting</div>
 <script>
-window.__r = { build: null, context: null, fetch: null, escape: null };
+window.__r = { build: null, context: null, fetch: null, own: null, escapes: [] };
 lattice.subscribe("app.build-status", (v, e) => { window.__r.build = e ? { error: e.code } : v; });
 lattice.read("project.context").then(v => { window.__r.context = { ok: true }; })
   .catch(e => { window.__r.context = { error: e.code }; });
-fetch("https://example.org/").then(() => { window.__r.fetch = "reached"; })
+fetch("http://127.0.0.1:__PORT__/").then(() => { window.__r.fetch = "reached"; })
   .catch(() => { window.__r.fetch = "blocked"; });
-fetch("../outside.txt").then(r => { window.__r.escape = r.ok ? "reached" : "refused"; })
-  .catch(() => { window.__r.escape = "refused"; });
+// The folder's own page is served (a positive control); a way out of the
+// folder is not, however the path is spelled.
+fetch("/panel/index.html").then(r => { window.__r.own = r.ok; }).catch(() => { window.__r.own = false; });
+window.__r.escapes = [];
+for (const path of ["/%2e%2e/outside.txt", "/panel/../../outside.txt", "/..%2foutside.txt"]) {
+  fetch(path).then(r => window.__r.escapes.push(r.ok ? "reached" : "refused"))
+    .catch(() => window.__r.escapes.push("refused"));
+}
 </script>"#;
 
 const BAD_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><body>
 <script>throw new Error("this page is broken");</script>"#;
+
+/// A loopback server that answers every request `200` with the header that
+/// lets a page read it, and counts the requests: a page that reads it was
+/// allowed to connect, and one that was not leaves the count at zero.
+fn loopback() -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    use std::io::{Read, Write};
+    use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+    let port = listener.local_addr().unwrap().port();
+    let hits = Arc::new(AtomicUsize::new(0));
+    let counted = hits.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut stream = stream;
+            let mut buffer = [0u8; 2048];
+            let _ = stream.read(&mut buffer);
+            counted.fetch_add(1, Ordering::SeqCst);
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+            );
+        }
+    });
+    (port, hits)
+}
 
 impl Run {
     fn panel_plugin(&self, folder: &str, manifest: &str, page: Option<&str>) -> Result<PathBuf> {
@@ -115,7 +146,12 @@ opens = "main"
                     let value = self
                         .evaluate(cx, &island, "JSON.stringify(window.__r || null)")
                         .await;
-                    if value.get("build").is_some_and(|b| !b.is_null()) {
+                    let settled = value.get("build").is_some_and(|b| !b.is_null())
+                        && value.get("context").is_some_and(|b| !b.is_null())
+                        && value.get("fetch").is_some_and(|b| !b.is_null())
+                        && value.get("own").is_some_and(|b| !b.is_null())
+                        && value["escapes"].as_array().is_some_and(|a| a.len() == 3);
+                    if settled {
                         return value;
                     }
                 }
@@ -127,13 +163,17 @@ opens = "main"
 
     async fn plugin_panels(&self, cx: &mut AsyncApp, steps: &mut Steps, fixture: &Fixture) -> Result<()> {
         let host = cx.update(crate::plugins::host);
-        for id in [OK_ID, BAD_ID, DEAD_ID] {
+        for id in [OK_ID, BAD_ID, DEAD_ID, NET_ID] {
             let _ = host.remove(id);
         }
-        let ok = self.panel_plugin("e2e-panel-ok", &Self::manifest(OK_ID, "app-read = [\"build-status\"]"), Some(OK_PAGE))?;
+        let (port, hits) = loopback();
+        let page = OK_PAGE.replace("__PORT__", &port.to_string());
+        let ok = self.panel_plugin("e2e-panel-ok", &Self::manifest(OK_ID, "app-read = [\"build-status\"]"), Some(&page))?;
+        let net_permissions = format!("app-read = [\"build-status\"]\nnetwork = [\"http://127.0.0.1:{port}\"]");
+        let net = self.panel_plugin("e2e-panel-net", &Self::manifest(NET_ID, &net_permissions), Some(&page))?;
         let bad = self.panel_plugin("e2e-panel-bad", &Self::manifest(BAD_ID, ""), Some(BAD_PAGE))?;
         let dead = self.panel_plugin("e2e-panel-dead", &Self::manifest(DEAD_ID, ""), None)?;
-        for (dir, id) in [(&ok, OK_ID), (&bad, BAD_ID), (&dead, DEAD_ID)] {
+        for (dir, id) in [(&ok, OK_ID), (&bad, BAD_ID), (&dead, DEAD_ID), (&net, NET_ID)] {
             host.install_folder(dir).map_err(anyhow::Error::msg)?;
             host.set_enabled(id, true).map_err(anyhow::Error::msg)?;
         }
@@ -176,15 +216,30 @@ opens = "main"
         self.pause(cx, Duration::from_millis(1500)).await;
         let result = self.panel_result(cx, OK_ID).await;
         let build_state = result["build"]["state"].as_str().unwrap_or("").to_string();
+        let denied_hits = hits.load(std::sync::atomic::Ordering::SeqCst);
         steps.check(
-            "the panel opens from the title bar button, reads the build state it declared, is refused the project it did not, cannot fetch an origin it was not granted or a file outside its folder",
+            "the panel opens from the title bar button and reads the build state it declared; the project it did not declare is refused; an origin it was not granted is never contacted",
             ["idle", "running", "succeeded", "failed"].contains(&build_state.as_str())
                 && result["context"]["error"] == "notDeclared"
                 && result["fetch"] == "blocked"
-                && result["escape"] != "reached",
+                && denied_hits == 0,
+            json!({ "result": result, "server_hits": denied_hits }),
+        );
+        steps.check(
+            "the panel is served its own folder and nothing outside it, however the path is spelled",
+            result["own"] == true && result["escapes"].as_array().is_some_and(|a| a.iter().all(|e| e == "refused")),
             result.clone(),
         );
         self.snapshot(cx, "plugin-panel-open").await;
+
+        // The same page in a plugin granted that loopback origin reaches it.
+        self.open_panel(cx, NET_ID).await?;
+        let granted = self.panel_result(cx, NET_ID).await;
+        steps.check(
+            "a plugin granted a loopback origin reaches it from its panel, where the one without the grant did not",
+            granted["fetch"] == "reached" && hits.load(std::sync::atomic::Ordering::SeqCst) >= 1,
+            json!({ "result": granted, "server_hits": hits.load(std::sync::atomic::Ordering::SeqCst) }),
+        );
 
         // Hide and restore through the same toggle the title bar uses.
         self.with_window(cx, |shell, window, cx| {
@@ -223,6 +278,84 @@ opens = "main"
             json!({ "throws": states[0], "missing": states[1], "window": alive }),
         );
 
+        // Reload builds a repaired page again.
+        std::fs::write(
+            bad.join("panel/index.html"),
+            r#"<!doctype html><meta charset="utf-8"><body><script>window.__r = { fixed: true };</script>"#,
+        )?;
+        if let Some(panel) = self.plugin_panel_entity(cx, BAD_ID) {
+            self.with_window(cx, move |_, window, cx| {
+                panel.update(cx, |panel, cx| panel.reload(window, cx))
+            })?;
+        }
+        self.pause(cx, Duration::from_millis(2500)).await;
+        let repaired = match self.plugin_panel_entity(cx, BAD_ID) {
+            Some(panel) => match cx.update(|cx| panel.read(cx).island().cloned()) {
+                Some(island) => self.evaluate(cx, &island, "JSON.stringify(window.__r || null)").await,
+                None => Value::Null,
+            },
+            None => Value::Null,
+        };
+        let running = self
+            .plugin_panel_entity(cx, BAD_ID)
+            .is_some_and(|panel| cx.update(|cx| panel.read(cx).is_running()));
+        steps.check(
+            "after the page is repaired, Reload replaces the placeholder with the page",
+            running && repaired["fixed"] == true,
+            json!({ "running": running, "page": repaired }),
+        );
+
+        // Saving a file of a folder install shows the panel again.
+        std::fs::write(
+            ok.join("panel/index.html"),
+            format!("{page}<script>window.__marker = \"saved\";</script>"),
+        )?;
+        let mut marker = Value::Null;
+        for _ in 0..30 {
+            self.pause(cx, Duration::from_millis(500)).await;
+            if let Some(panel) = self.plugin_panel_entity(cx, OK_ID) {
+                if let Some(island) = cx.update(|cx| panel.read(cx).island().cloned()) {
+                    marker = self.evaluate(cx, &island, "JSON.stringify(window.__marker || null)").await;
+                    if marker == "saved" {
+                        break;
+                    }
+                }
+            }
+        }
+        steps.check(
+            "saving a file of a folder-installed plugin reloads its open panel",
+            marker == "saved",
+            json!({ "marker": marker }),
+        );
+
+        // A hidden panel's page is torn down, and built again with its data when shown.
+        let id = crate::plugin_panel::view_id(OK_ID, "main");
+        let toggle = |run: &Run, cx: &mut AsyncApp| {
+            run.with_window(cx, |shell, window, cx| {
+                shell.update(cx, |shell, cx| shell.toggle_plugin_panel(OK_ID, "main", window, cx))
+            })
+        };
+        toggle(self, cx)?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        let island = self
+            .plugin_panel_entity(cx, OK_ID)
+            .and_then(|panel| cx.update(|cx| panel.read(cx).island().cloned()));
+        if let Some(island) = &island {
+            cx.update(|cx| island.update(cx, |island, cx| island.hibernate(cx)));
+        }
+        let hibernated = island
+            .as_ref()
+            .map(|island| cx.update(|cx| island.read(cx).stats().hibernations))
+            .unwrap_or(0);
+        toggle(self, cx)?;
+        let again = self.panel_result(cx, OK_ID).await;
+        let back_on_screen = cx.update(|cx| self.shell.read(cx).view_on_screen(&id, cx));
+        steps.check(
+            "a hidden panel's page is torn down, and when it is shown again it is built and reads its data",
+            hibernated >= 1 && back_on_screen && again["build"]["state"].is_string(),
+            json!({ "hibernations": hibernated, "result": again }),
+        );
+
         // The button is an anchor the interface config can hide, and Undo returns it.
         let anchor = plugin_button_id(OK_ID, "open");
         let count = |cx: &mut AsyncApp| {
@@ -248,7 +381,21 @@ opens = "main"
             json!({ "before": before, "hidden": hidden_count, "back": back }),
         );
 
-        for id in [OK_ID, BAD_ID, DEAD_ID] {
+        // A plugin turned off leaves its saved panel as a placeholder, and the view stays.
+        host.set_enabled(OK_ID, false).map_err(anyhow::Error::msg)?;
+        cx.update(crate::plugins::refresh).await;
+        self.pause(cx, Duration::from_millis(4500)).await;
+        let unavailable = self
+            .plugin_panel_entity(cx, OK_ID)
+            .is_some_and(|panel| cx.update(|cx| panel.read(cx).is_unavailable()));
+        let kept = cx.update(|cx| self.shell.read(cx).panel_of_view(&id).is_some());
+        steps.check(
+            "turning a plugin off keeps its panel in the layout as a placeholder",
+            unavailable && kept,
+            json!({ "unavailable": unavailable, "kept": kept }),
+        );
+
+        for id in [OK_ID, BAD_ID, DEAD_ID, NET_ID] {
             let _ = host.remove(id);
         }
         cx.update(crate::plugins::refresh).await;
