@@ -112,7 +112,10 @@ pub struct ListFolds(IndexMap<PathBuf, IndexMap<String, Kept>>);
 
 impl ListFolds {
     pub fn of(&self, root: &Path, file: &str) -> Option<&[SavedFold]> {
-        self.0.get(root)?.get(file).map(|kept| kept.folds.as_slice())
+        self.0
+            .get(root)?
+            .get(file)
+            .map(|kept| kept.folds.as_slice())
     }
 
     /// The item `file` is zoomed into.

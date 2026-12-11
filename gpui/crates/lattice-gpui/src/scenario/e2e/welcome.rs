@@ -41,7 +41,8 @@ impl Run {
         let root = cx
             .update(|cx| self.shell.read(cx).root(cx))
             .context("a project is open")?;
-        let state = std::env::temp_dir().join(format!("lattice-e2e-welcome-{}", std::process::id()));
+        let state =
+            std::env::temp_dir().join(format!("lattice-e2e-welcome-{}", std::process::id()));
         std::fs::remove_dir_all(&state).ok();
         // The update notice moves `last-run-version` after each decision.
         let record = |version: &str| std::fs::write(state.join("last-run-version"), version);

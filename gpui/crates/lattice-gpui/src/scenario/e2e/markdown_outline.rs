@@ -284,7 +284,11 @@ impl Run {
         let earlier = root.join("e2e-outline-renamed.md");
         let path = root.join(ZOOM_FILE);
         std::fs::write(&path, ZOOM_OUTLINE)?;
-        let first = if earlier.is_file() { Some(self.open(cx, &earlier, None)?) } else { None };
+        let first = if earlier.is_file() {
+            Some(self.open(cx, &earlier, None)?)
+        } else {
+            None
+        };
         self.pause(cx, Duration::from_millis(500)).await;
         let panel = self.open(cx, &path, None)?;
         let Some(island) = self.zoom_island(cx, &panel).await else {
@@ -318,7 +322,10 @@ impl Run {
                    title: icon.title, at: [i.left + i.width / 2, i.top + i.height / 2] }); })()",
             )
             .await;
-        let icon: Value = icon.as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or(Value::Null);
+        let icon: Value = icon
+            .as_str()
+            .and_then(|text| serde_json::from_str(text).ok())
+            .unwrap_or(Value::Null);
         steps.check(
             "hovering a Markdown list item shows a 14 px focus icon 5 px before its bullet, clear of the drag grip, titled with its key",
             icon["width"].as_f64().is_some_and(|width| (width - 14.).abs() < 0.6)
@@ -334,7 +341,10 @@ impl Run {
             native::send_mouse(native, native::Mouse::Down, point)?;
             native::send_mouse(native, native::Mouse::Up, point)?;
         }
-        self.wait_for(cx, Duration::from_secs(3), |_, _| list_folds::page_zoom(root, ZOOM_FILE).is_object()).await;
+        self.wait_for(cx, Duration::from_secs(3), |_, _| {
+            list_folds::page_zoom(root, ZOOM_FILE).is_object()
+        })
+        .await;
         let zoomed = self
             .evaluate(
                 cx,
@@ -348,7 +358,10 @@ impl Run {
                    rail: !!document.querySelector('.visual-heading-rail') && getComputedStyle(document.querySelector('.visual-heading-rail')).display !== 'none' }); })()",
             )
             .await;
-        let zoomed: Value = zoomed.as_str().and_then(|text| serde_json::from_str(text).ok()).unwrap_or(Value::Null);
+        let zoomed: Value = zoomed
+            .as_str()
+            .and_then(|text| serde_json::from_str(text).ok())
+            .unwrap_or(Value::Null);
         let saved = list_folds::page_zoom(root, ZOOM_FILE);
         let unchanged = std::fs::read_to_string(&path).is_ok_and(|text| text == ZOOM_OUTLINE);
         steps.check(
@@ -370,7 +383,12 @@ impl Run {
         let panel = self.open(cx, &path, None)?;
         let reopened = match self.zoom_island(cx, &panel).await {
             Some(island) => Some(
-                self.evaluate(cx, &island, "document.querySelector('.lx-zoom-root > p')?.textContent ?? null").await,
+                self.evaluate(
+                    cx,
+                    &island,
+                    "document.querySelector('.lx-zoom-root > p')?.textContent ?? null",
+                )
+                .await,
             ),
             None => None,
         };
@@ -398,7 +416,8 @@ impl Run {
                 let back = cx.update(|cx| self.shell.read(cx).active_editor_path(cx));
                 steps.check(
                     "⌘[ with no zoom is still the app's Back",
-                    back.as_deref().is_some_and(|name| name.ends_with("e2e-outline-renamed.md")),
+                    back.as_deref()
+                        .is_some_and(|name| name.ends_with("e2e-outline-renamed.md")),
                     json!({ "front": back }),
                 );
             }
@@ -415,7 +434,13 @@ impl Run {
             self.pause(cx, Duration::from_millis(200)).await;
             native::send_chord(native, ']', true, false, false)?;
             self.pause(cx, Duration::from_millis(500)).await;
-            let title = self.evaluate(cx, &island, "document.querySelector('.lx-zoom-root > p')?.textContent ?? null").await;
+            let title = self
+                .evaluate(
+                    cx,
+                    &island,
+                    "document.querySelector('.lx-zoom-root > p')?.textContent ?? null",
+                )
+                .await;
             steps.check(
                 "⌘] with the caret in a Markdown list item zooms into it",
                 title == "Beta" && list_folds::page_zoom(root, ZOOM_FILE)["text"] == "Beta",
@@ -469,7 +494,11 @@ impl Run {
         let started = std::time::Instant::now();
         while started.elapsed() < Duration::from_secs(10) {
             let count = self
-                .evaluate(cx, &island, "document.querySelectorAll('.lx-md-surface > ul > li').length")
+                .evaluate(
+                    cx,
+                    &island,
+                    "document.querySelectorAll('.lx-md-surface > ul > li').length",
+                )
                 .await;
             // A zoomed page keeps its top-level items in the document, so the count is the file's.
             if count == 2 {

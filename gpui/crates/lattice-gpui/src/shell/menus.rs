@@ -428,7 +428,10 @@ fn menus(front: Front, cx: &App) -> Vec<Menu> {
                 tc!("macOS menu bar", "What’s New in {name}", name = name),
                 super::WhatsNew,
             ),
-            MenuItem::action(tc!("macOS menu bar", "Replay Welcome"), super::ReplayWelcome),
+            MenuItem::action(
+                tc!("macOS menu bar", "Replay Welcome"),
+                super::ReplayWelcome,
+            ),
             MenuItem::separator(),
             MenuItem::action(
                 tc!("macOS menu bar", "Install LaTeX Tools"),

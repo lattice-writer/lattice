@@ -109,8 +109,9 @@ rm -rf node_modules && pnpm install
 `pnpm install` also installs a pre-commit hook: its `prepare` script runs
 [husky](https://typicode.github.io/husky/), which points this clone's
 `core.hooksPath` at `.husky/_`. A clone that has not run `pnpm install` has no
-hook. The hook runs lint-staged, which passes every staged file to
-[`scripts/check-file-size.mjs`](scripts/check-file-size.mjs).
+hook. The hook runs lint-staged with the tasks in
+[`lint-staged.config.mjs`](lint-staged.config.mjs), which pass every staged file
+to [`scripts/check-file-size.mjs`](scripts/check-file-size.mjs).
 
 That check keeps each source file small enough for an agent to read in one
 pass: at most **8,000 tokens**, counted as bytes / 4. Tests count too. A commit
@@ -139,6 +140,14 @@ The local `core.hooksPath` that husky sets takes precedence over a global
 `git config --global core.hooksPath`, so the check runs whether or not you have
 one. The flip side is that hooks in your global directory stop running in this
 repository.
+
+### The pre-commit GPUI rustfmt check
+
+When a commit stages Rust under `gpui/crates/` or `gpui/compat/`, `gpui/rust-toolchain.toml` or `gpui/script/fmt`, the same hook runs `gpui/script/fmt --check`, the check CI's GPUI macOS job starts with.
+It reads the whole GPUI workspace and its e2e modules in a few seconds and builds nothing.
+It reads the working tree, so an unformatted GPUI file you have not staged fails it too.
+A failure prints each file's diff; run `gpui/script/fmt`, stage the result and commit again.
+The hook only checks, because lint-staged stages every file a task changes, so a formatter could commit unstaged work from other files.
 
 ### You probably do not need to build the bundled runtimes
 

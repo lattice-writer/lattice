@@ -137,7 +137,12 @@ fn ribbon(points: &[[f32; 4]]) -> Vec<(Shape, f32)> {
         (points[ix][0] + nx * half, points[ix][1] + ny * half)
     };
     for ix in 0..points.len().saturating_sub(1) {
-        let corners = vec![edge(ix, 1.), edge(ix + 1, 1.), edge(ix + 1, -1.), edge(ix, -1.)];
+        let corners = vec![
+            edge(ix, 1.),
+            edge(ix + 1, 1.),
+            edge(ix + 1, -1.),
+            edge(ix, -1.),
+        ];
         let middle = (points[ix][0] + points[ix + 1][0]) / 2.;
         shapes.push((corners, middle));
     }

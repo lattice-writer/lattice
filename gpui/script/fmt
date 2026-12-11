@@ -14,6 +14,13 @@ case "${1:-}" in
   *) echo "usage: script/fmt [--check]" >&2; exit 2 ;;
 esac
 
-cargo fmt --all -- $check
+# Both passes run even when the first fails, so one --check names every
+# unformatted file, the e2e modules' included.
+status=0
+cargo fmt --all -- $check || status=1
 find crates/lattice-gpui/src/scenario/e2e -name '*.rs' -print0 \
-  | xargs -0 rustfmt --edition 2024 $check
+  | xargs -0 rustfmt --edition 2024 $check || status=1
+if [ "$status" -ne 0 ] && [ -n "$check" ]; then
+  echo "Run gpui/script/fmt to format them." >&2
+fi
+exit "$status"
