@@ -8581,6 +8581,11 @@ msgstr "INFO"
 msgid "Initialize version tracking"
 msgstr "Initialize version tracking"
 
+#: src/settings/theme-settings.tsx
+msgctxt "accent preset"
+msgid "Ink green"
+msgstr "Ink green"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Inline another TeX file"
 msgstr "Inline another TeX file"

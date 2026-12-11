@@ -17,8 +17,8 @@ use serde_json::{Value, json};
 use crate::{ActiveLattice as _, Appearance, Palette, fonts::Fonts, interaction::mix, tokens::*};
 
 /// The primary Button's hover and press: its slab's share over the app ground.
-const PRIMARY_HOVER_SHARE: f32 = 0.88;
-const PRIMARY_PRESSED_SHARE: f32 = 0.82;
+pub(crate) const PRIMARY_HOVER_SHARE: f32 = 0.88;
+pub(crate) const PRIMARY_PRESSED_SHARE: f32 = 0.82;
 
 /// Install the Kit theme for the current Lattice theme, in its appearance.
 pub fn apply(cx: &mut App) {

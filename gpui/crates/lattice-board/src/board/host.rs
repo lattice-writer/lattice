@@ -27,7 +27,7 @@ impl BoardView {
         v.app.current_item_stroke_variability =
             lattice_board_core::board::types::StrokeVariability::Variable;
         v.app.current_item_font_family = lattice_board_core::board::consts::font_family::NUNITO;
-        v.app.view_background_color = "#ffffff".into();
+        v.app.view_background_color = "#fafafa".into();
         v.base = board;
         v.unreadable = unreadable;
         v

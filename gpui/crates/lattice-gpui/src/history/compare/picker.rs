@@ -252,8 +252,12 @@ fn radio(
         .when(disabled, |this| this.opacity(0.25))
         .map(|this| {
             if checked {
-                this.bg(palette.accent)
-                    .child(div().size(px(6.)).rounded(RADIUS_PILL).bg(gpui::white()))
+                this.bg(palette.accent).child(
+                    div()
+                        .size(px(6.))
+                        .rounded(RADIUS_PILL)
+                        .bg(palette.accent_contrast),
+                )
             } else {
                 this.border_1()
                     .border_color(palette.line_strong)

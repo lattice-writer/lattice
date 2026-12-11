@@ -76,15 +76,15 @@ textarea {
      and chrome text roles to it). */
   --text: #242426;
   --muted: #5f5f64;
-  --accent-graphite: #303033;
+  --accent-graphite: #4e5c1d;
   --accent: var(--accent-graphite);
-  /* Graphite's soft accent: a quiet neutral wash. */
-  --neutral-soft: rgba(48, 48, 51, 0.08);
+  /* The default accent's soft wash: ink green at 8%. */
+  --neutral-soft: rgba(78, 92, 29, 0.08);
   /* The editor's current line: half that wash, so it marks the caret's line
      without banding the page. */
-  --editor-line: rgba(48, 48, 51, 0.045);
+  --editor-line: rgba(78, 92, 29, 0.045);
   --accent-soft: var(--neutral-soft);
-  --accent-contrast: #ffffff;
+  --accent-contrast: #fafafa;
   /* The keyboard focus ring, and where a dragged tab or panel lands: a
      blue, the mark's original weft, so focus never reads as the grey of a
      selected row (5.5:1 on the sheet, 5:1 on the chrome). An accent preset
@@ -187,7 +187,7 @@ textarea {
 :root, [data-tint="graphite"], [data-theme-preview="light"][data-tint-preview="graphite"] {
   --bg: #f7f7f6;
   --panel: #fafafa;
-  --panel-strong: #ffffff;
+  --panel-strong: #fafafa;
   --chrome-surface: #efeff0;
   --side-surface: #fafafa;
   --editor-bg: #fafafa;
@@ -200,9 +200,9 @@ textarea {
   --line-strong: rgba(255, 255, 255, 0.12);
   --text: #e9e9e7;
   --muted: #a0a0a7;
-  --accent-graphite: #e7e7e4;
+  --accent-graphite: #8a9c3e;
   --accent: var(--accent-graphite);
-  --neutral-soft: rgba(255, 255, 255, 0.1);
+  --neutral-soft: rgba(138, 156, 62, 0.14);
   --editor-line: rgba(255, 255, 255, 0.05);
   --accent-soft: var(--neutral-soft);
   --accent-contrast: #171718;

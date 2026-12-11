@@ -291,8 +291,6 @@ pub struct Palette {
     pub tinted_hover: Hsla,
     pub tinted_pressed: Hsla,
     pub toolbar_active: Hsla,
-    pub primary_hover: Hsla,
-    pub primary_pressed: Hsla,
 
     // States.
     pub hover: Hsla,
@@ -495,8 +493,6 @@ impl Palette {
             tinted_hover: accent_srgb.alpha(0.18),
             tinted_pressed: accent_srgb.alpha(0.24),
             toolbar_active: accent_srgb.alpha(0.14),
-            primary_hover: paint(COLOR_PRIMARY_HOVER),
-            primary_pressed: paint(COLOR_PRIMARY_PRESSED),
 
             hover: paint(COLOR_HOVER),
             pressed: paint(COLOR_PRESSED),
