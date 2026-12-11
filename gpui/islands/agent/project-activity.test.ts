@@ -23,9 +23,14 @@ const report = (fields: Record<string, unknown>) => ({
 });
 
 describe("parseProjectAgentActivity", () => {
-  it("reads the frame's own project's report", () => {
-    expect(parseProjectAgentActivity(report({ running: true, waiting: true }), ROOT)).toEqual({
+  it("reads the frame's own project's report, each state as reported", () => {
+    expect(parseProjectAgentActivity(report({ running: true }), ROOT)).toEqual({
       running: true,
+      waiting: false,
+      completedUnread: false,
+    });
+    expect(parseProjectAgentActivity(report({ waiting: true }), ROOT)).toEqual({
+      running: false,
       waiting: true,
       completedUnread: false,
     });
