@@ -9,6 +9,10 @@
 //! 330px wide or more gets the suggestions' taller rows with their
 //! descriptions, as Synara's own container query does. It waits on the
 //! loading clock first, so a page that draws at once shows nothing.
+//!
+//! Settings' Synara pages (Providers, MCP, Skills, Usage) have one of their
+//! own ([`settings`]): the page's heading and description over a column of
+//! cards, on the dialog's panel ground.
 
 use std::{cell::Cell, rc::Rc, time::Instant};
 
@@ -26,11 +30,14 @@ const SUGGESTIONS: [f32; 4] = [24., 26., 38., 66.];
 const WIDE: f32 = 330.;
 
 impl SynaraSurface {
-    /// Since when the Agent's page has been asked to open without drawing:
-    /// the skeleton stands over it meanwhile, unless the page failed.
+    /// Since when the Agent's or Settings' page has been asked to open without
+    /// drawing: the skeleton stands over it meanwhile, unless the page failed.
     pub fn awaiting_page(&self) -> Option<Instant> {
-        self.opening
-            .filter(|_| self.kind == SurfaceKind::Agent && self.root.is_some())
+        self.opening.filter(|_| match self.kind {
+            SurfaceKind::Agent => self.root.is_some(),
+            SurfaceKind::Settings => self.root.is_some() || self.opens_without_project(),
+            SurfaceKind::Git => false,
+        })
     }
 }
 
@@ -162,6 +169,72 @@ pub(super) fn agent(
                 .child(composer)
                 .child(model)
                 .children(lattice_ui::loading::sheen("agent-panel-sheen", ground, cx)),
+        )
+        .into_any_element()
+}
+
+/// How many cards [`settings`] draws.
+const SETTINGS_CARDS: usize = 4;
+
+/// Settings' Synara page while it starts: a heading and its description over
+/// a column of cards (an icon tile, two lines and a control each), on the
+/// panel ground the page is drawn on, `compact` in the dialog's narrow form.
+pub(super) fn settings(
+    started: Instant,
+    window: &mut Window,
+    compact: bool,
+    cx: &mut App,
+) -> AnyElement {
+    let palette = cx.palette().clone();
+    let opacity = loading_opacity("settings-page-skeleton", started, window, cx);
+    let (subtle, strong, ground) = (palette.line, palette.line_strong, palette.panel);
+    let inset = if compact { 16. } else { 28. };
+    let card = || {
+        div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .h(px(68.))
+            .px(px(14.))
+            .border_1()
+            .border_color(subtle)
+            .rounded(px(10.))
+            .child(div().flex_none().size(px(32.)).rounded(px(8.)).bg(subtle))
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap(px(10.))
+                    .child(bar(10., strong).w(relative(0.34)))
+                    .child(bar(8., subtle).w(relative(0.6))),
+            )
+            .child(bar(24., subtle).w(px(52.)))
+    };
+    div()
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .bg(ground)
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .pt(px(inset))
+                .px(px(inset))
+                .opacity(opacity)
+                .child(bar(16., strong).w(px(132.)))
+                .child(bar(8., subtle).w(relative(0.5)).mb(px(8.)))
+                .children((0..SETTINGS_CARDS).map(|_| card()))
+                .children(lattice_ui::loading::sheen(
+                    "settings-page-sheen",
+                    ground,
+                    cx,
+                )),
         )
         .into_any_element()
 }

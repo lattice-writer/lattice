@@ -87,12 +87,16 @@ impl SurfaceKind {
     }
 }
 
+/// The Synara page, in the islands bundle.
+const ENTRY: &str = "agent/index.html";
+
 /// The least time between two pointer reports, as the Tauri host throttles
 /// its `lattice:host-pointer` (`use-synara-host.ts`).
 const POINTER_THROTTLE: Duration = Duration::from_millis(150);
-/// How long a hidden Agent or Git workspace keeps its page before it is torn
-/// down (its WebContent process alone is ~200 MB): long enough that toggling
-/// the panel never reloads it, while a turn running or waiting holds it
+/// How long a hidden Agent, Git workspace or Settings page keeps its page
+/// before it is torn down (its WebContent process alone is ~200 MB): long
+/// enough that toggling the panel, or going from Providers to Appearance and
+/// back, never reloads it, while a turn running or waiting holds it
 /// however long (`hold_hibernation`). Synara's service, its threads and
 /// terminals live on in the runtime and the page reattaches when shown.
 const AGENT_HIBERNATE_AFTER: Duration = Duration::from_secs(180);
@@ -210,21 +214,24 @@ impl SynaraSurface {
             Ok(scope) => {
                 let config = IslandConfig {
                     name: kind.name().into(),
-                    entry: "agent/index.html".into(),
+                    entry: ENTRY.into(),
                     bundle: Bundle::Directory(scope),
                     files: None,
                     ground: Some(ground(kind)),
                     reveal_on_ready: false,
                     theme: IslandTheme::Document,
                     hibernates: true,
-                    prewarm: false,
+                    // Settings' page is built ahead while Settings is on one
+                    // of the app's own pages (`SynaraSurface::build_ahead`),
+                    // once: a spare kept after it is taken would hold a
+                    // second WebContent process.
+                    prewarm: kind == SurfaceKind::Settings,
+                    replenish: false,
                     sandbox: None,
                 };
                 let island = cx.new(|cx| {
                     let mut island = Island::new(config, window, cx);
-                    if kind != SurfaceKind::Settings {
-                        island.set_hibernate_after(AGENT_HIBERNATE_AFTER);
-                    }
+                    island.set_hibernate_after(AGENT_HIBERNATE_AFTER);
                     if kind == SurfaceKind::Agent {
                         island.accept_file_drops();
                     }
@@ -392,6 +399,15 @@ impl SynaraSurface {
             return;
         }
         self.shown = shown;
+        // Settings' page starts its loading clock when it is first asked
+        // for, not when the built page reports ready: the build and the
+        // load before that are most of the wait.
+        if shown && self.kind == SurfaceKind::Settings && !self.drawn && self.opening.is_none() {
+            self.opening = Some(Instant::now());
+        }
+        if !shown && !self.drawn {
+            self.opening = None;
+        }
         self.post("agent:visible", json!({ "visible": shown }), cx);
         self.sync_active(cx);
         cx.notify();
@@ -722,7 +738,12 @@ impl Render for SynaraSurface {
             // After the island, whose ground would cover both: the panel the
             // Agent opens on until its page has drawn, and its failure.
             .when_some(placeholder, |this, since| {
-                this.child(skeleton::agent(since, self.width.clone(), window, cx))
+                this.child(match self.kind {
+                    SurfaceKind::Settings => {
+                        skeleton::settings(since, window, self.settings_compact, cx)
+                    }
+                    _ => skeleton::agent(since, self.width.clone(), window, cx),
+                })
             })
             .when_some(failure, |this, failure| {
                 this.child(

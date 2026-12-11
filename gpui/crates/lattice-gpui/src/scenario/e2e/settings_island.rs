@@ -36,6 +36,8 @@ use super::{super::Run, Steps};
 
 const GROUND: &str =
     "Settings' AI pages lay the dark panel under their page after a switch from light";
+const AHEAD: &str = "Settings holds the window composing, builds its AI page ahead once it has stayed open, and the first click on Providers takes that page";
+const COLD: &str = "A page that must be built draws Settings' skeleton until it has drawn, and Settings keeps the page for 180 s once hidden";
 const HIBERNATE: &str = "Settings' AI page, left for another page, hibernates under the open dialog and the window goes on drawing";
 
 /// How long the page stays hidden before it hibernates, in this module.
@@ -44,6 +46,9 @@ const HIBERNATE_AFTER: Duration = Duration::from_millis(500);
 impl Run {
     pub(super) async fn settings_island(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         let appearance = cx.update(|cx| LatticeTheme::appearance(cx));
+        if let Err(error) = self.settings_island_ahead(cx, steps).await {
+            steps.check(AHEAD, false, json!({ "error": format!("{error:#}") }));
+        }
         if let Err(error) = self.settings_island_ground(cx, steps).await {
             steps.check(GROUND, false, json!({ "error": format!("{error:#}") }));
         }
@@ -63,6 +68,141 @@ impl Run {
     fn settings_synara_island(&self, cx: &App) -> Option<Entity<Island>> {
         let dialog = self.shell.read(cx).settings.clone()?;
         dialog.read(cx).synara_island(cx)
+    }
+
+    /// Settings' AI surface, as the window holds it.
+    fn settings_surface(&self, cx: &App) -> Entity<crate::agent::SynaraSurface> {
+        self.shell.read(cx).agent.settings.clone()
+    }
+
+    /// Put Settings' page back to nothing built, Settings closed.
+    async fn settings_island_cold(&self, cx: &mut AsyncApp) -> Result<()> {
+        cx.update(|cx| {
+            self.shell.update(cx, |shell, cx| shell.close_settings(cx));
+        });
+        self.pause(cx, Duration::from_millis(300)).await;
+        cx.update(|cx| {
+            if let Some(island) = self.settings_surface(cx).read(cx).island().cloned() {
+                island.update(cx, |island, cx| island.hibernate(cx));
+            }
+        });
+        self.pause(cx, Duration::from_millis(300)).await;
+        Ok(())
+    }
+
+    async fn settings_island_ahead(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
+        self.settings_island_cold(cx).await?;
+        let handle = self.with_window(cx, |_, window, _| window.window_handle())?;
+        let (keeps, built) = cx.update(|cx| {
+            let island = self.settings_surface(cx).read(cx).island().cloned();
+            (
+                island
+                    .as_ref()
+                    .map(|island| island.read(cx).hibernate_after()),
+                island.is_some_and(|island| {
+                    matches!(
+                        island.read(cx).state(),
+                        IslandState::Cold | IslandState::Hibernated
+                    )
+                }),
+            )
+        });
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.open_settings(Some(SettingsTab::Appearance), window, cx)
+            })
+        })?;
+        let anchored = cx.update(|cx| self.shell.read(cx).settings_anchor.is_some());
+        let spare_before = cx.update(|cx| has_spare(handle, cx));
+        let ahead = self
+            .wait_for(cx, Duration::from_secs(10), |_, cx| has_spare(handle, cx))
+            .await;
+        let taken_before = cx.update(|cx| {
+            self.settings_synara_island(cx)
+                .map(|island| island.read(cx).stats().prewarmed)
+        });
+        let clicked = std::time::Instant::now();
+        cx.update(|cx| {
+            if let Some(dialog) = self.shell.read(cx).settings.clone() {
+                dialog.update(cx, |dialog, cx| dialog.open_tab(SettingsTab::Agent, cx));
+            }
+        });
+        let drawn = self
+            .wait_for(cx, Duration::from_secs(20), |_, cx| {
+                self.settings_surface(cx).read(cx).is_drawn()
+            })
+            .await;
+        let first_draw_ms = clicked.elapsed().as_millis();
+        let (taken, spare_left) = cx.update(|cx| {
+            (
+                self.settings_synara_island(cx)
+                    .map(|island| island.read(cx).stats().prewarmed),
+                has_spare(handle, cx),
+            )
+        });
+        steps.check(
+            AHEAD,
+            built
+                && anchored
+                && !spare_before
+                && ahead
+                && drawn
+                && taken
+                    .zip(taken_before)
+                    .is_some_and(|(after, before)| after == before + 1)
+                && !spare_left,
+            json!({
+                "page_not_built": built,
+                "window_held_composing": anchored,
+                "spare_before_wait": spare_before,
+                "built_ahead": ahead,
+                "drawn_after_click": drawn,
+                "first_draw_ms_from_click": first_draw_ms,
+                "spares_taken": format!("{taken:?}"),
+                "spare_left_over": spare_left,
+            }),
+        );
+
+        // The same click on a page that must be built.
+        self.settings_island_cold(cx).await?;
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.open_settings(Some(SettingsTab::Appearance), window, cx)
+            })
+        })?;
+        // Before the page is built ahead.
+        cx.update(|cx| lattice_webview::drop_spares("agent/index.html", cx));
+        let clicked = std::time::Instant::now();
+        cx.update(|cx| {
+            if let Some(dialog) = self.shell.read(cx).settings.clone() {
+                dialog.update(cx, |dialog, cx| dialog.open_tab(SettingsTab::Agent, cx));
+            }
+        });
+        self.pause(cx, Duration::from_millis(40)).await;
+        let skeleton = cx.update(|cx| {
+            let surface = self.settings_surface(cx);
+            let surface = surface.read(cx);
+            (surface.awaiting_page().is_some(), surface.is_drawn())
+        });
+        let drawn = self
+            .wait_for(cx, Duration::from_secs(20), |_, cx| {
+                self.settings_surface(cx).read(cx).is_drawn()
+            })
+            .await;
+        let cold_draw_ms = clicked.elapsed().as_millis();
+        let after = cx.update(|cx| self.settings_surface(cx).read(cx).awaiting_page().is_some());
+        steps.check(
+            COLD,
+            skeleton == (true, false) && drawn && !after && keeps == Some(Duration::from_secs(180)),
+            json!({
+                "skeleton_before_draw": format!("{skeleton:?}"),
+                "drawn": drawn,
+                "skeleton_after_draw": after,
+                "cold_draw_ms_from_click": cold_draw_ms,
+                "keeps_hidden_page": format!("{keeps:?}"),
+            }),
+        );
+        Ok(())
     }
 
     async fn settings_island_ground(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
@@ -154,6 +294,13 @@ impl Run {
         );
         Ok(())
     }
+}
+
+/// Whether `window` holds the Synara page built ahead.
+fn has_spare(window: gpui::AnyWindowHandle, cx: &App) -> bool {
+    lattice_webview::spares_in(window, cx)
+        .iter()
+        .any(|entry| entry == "agent/index.html")
 }
 
 /// This file's registration as the e2e module `settings_island`

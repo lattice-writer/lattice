@@ -140,7 +140,7 @@ impl Island {
                 self.state = IslandState::Loading;
                 self.stats.builds += 1;
                 self.push_theme(cx);
-                if self.config.prewarm {
+                if self.config.prewarm && self.config.replenish {
                     super::spare::replenish(self.config.clone(), window, cx);
                 }
             }

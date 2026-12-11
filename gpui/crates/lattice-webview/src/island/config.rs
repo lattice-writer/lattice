@@ -37,6 +37,11 @@ pub struct IslandConfig {
     /// ([`prewarm`]). Only for a page whose builder holds nothing of its
     /// owner: no Finder drops.
     pub prewarm: bool,
+    /// Build the window's next spare a moment after every build of this
+    /// island, for a page opened again and again (the Visual editor). Off for
+    /// a page the owner prewarms itself at one moment ([`prewarm`]) and that
+    /// should not keep a second WebContent process after it is taken.
+    pub replenish: bool,
     /// Serve the page under an origin and policy of its own, for a page that
     /// is not Lattice's (a plugin's panel).
     pub sandbox: Option<Sandbox>,

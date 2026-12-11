@@ -10,6 +10,7 @@
 //!   documents are written by their owners through lattice-core.
 //! - [`keys`]: which of the app's shortcuts a page hands back, and how.
 
+mod anchor;
 pub mod bridge;
 #[cfg(target_os = "windows")]
 pub mod detached;
@@ -25,6 +26,7 @@ pub mod protocol;
 mod registry;
 mod theme;
 
+pub use anchor::CompositionAnchor;
 pub use files::FileScope;
 pub use island::{
     HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats, Sandbox,

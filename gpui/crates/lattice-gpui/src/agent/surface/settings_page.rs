@@ -3,7 +3,7 @@
 //! Settings' insets for it, and the places on it Settings reveals. MCP's
 //! page also holds the app's own MCP host section, under the connections.
 
-use gpui::App;
+use gpui::{App, Window};
 use serde_json::{Value, json};
 
 use super::{SurfaceKind, SynaraSurface};
@@ -61,6 +61,28 @@ impl SynaraSurface {
             self.mcp_host = state.clone();
             self.post("agent:mcp-host", state, cx);
         }
+    }
+
+    /// Build Settings' page now, hidden, while Settings is on one of the
+    /// app's own pages: the writer's first click on Providers, MCP, Skills
+    /// or Usage then takes a page that has loaded already. Nothing when the
+    /// page is built, there is no project for it, or a spare is waiting.
+    pub fn build_ahead(&self, window: &mut Window, cx: &mut App) {
+        if self.kind != SurfaceKind::Settings || self.root.is_none() || self.shown {
+            return;
+        }
+        let config = self
+            .island
+            .as_ref()
+            .and_then(|island| island.read(cx).ahead_config());
+        if let Some(config) = config {
+            lattice_webview::prewarm(config, window, cx);
+        }
+    }
+
+    /// Let go of the page built ahead, if nothing took it.
+    pub fn drop_ahead(cx: &mut App) {
+        lattice_webview::drop_spares(super::ENTRY, cx);
     }
 
     /// The page opens without a project: Settings › MCP, whose section of the

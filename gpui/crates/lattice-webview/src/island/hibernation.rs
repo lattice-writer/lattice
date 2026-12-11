@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use gpui::{App, Context};
 
-use super::{Island, IslandEvent, IslandState};
+use super::{Island, IslandConfig, IslandEvent, IslandState};
 use crate::registry::Registry;
 
 impl Island {
@@ -13,6 +13,19 @@ impl Island {
     /// [`HIBERNATE_AFTER`]: a page that is slow to build again.
     pub fn set_hibernate_after(&mut self, after: Duration) {
         self.hibernate_after = after;
+    }
+
+    /// How long this island keeps a hidden page.
+    pub fn hibernate_after(&self) -> Duration {
+        self.hibernate_after
+    }
+
+    /// What [`crate::prewarm`] builds a page ahead from, while this island
+    /// has no page and its config asks for one: its first show then takes
+    /// the page already loaded. Handed out rather than built here, since the
+    /// build needs the app while the island is being read.
+    pub fn ahead_config(&self) -> Option<IslandConfig> {
+        (self.webview.is_none() && self.config.prewarm).then(|| self.config.clone())
     }
 
     /// Only the [`KEEP_HIDDEN`] most recently hidden pages of islands with

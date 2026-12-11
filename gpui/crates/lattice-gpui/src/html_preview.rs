@@ -201,6 +201,7 @@ impl HtmlPreview {
             hibernates: true,
             prewarm: false,
             sandbox: None,
+            replenish: false,
         };
         let island = cx.new(|cx| {
             let mut island = Island::new(config, window, cx);

@@ -305,6 +305,9 @@ pub struct Shell {
     lobby: welcome_flow::Lobby,
     /// Settings, while it is open in this window.
     pub(crate) settings: Option<Entity<crate::settings::SettingsDialog>>,
+    /// The window held composing while Settings is open
+    /// (`shell/settings_flow.rs`).
+    pub(crate) settings_anchor: Option<lattice_webview::CompositionAnchor>,
     /// The projects open in this window, in tab order; the open one is
     /// `project`'s.
     pub(crate) projects: Vec<OpenProject>,
@@ -591,6 +594,7 @@ impl Shell {
             documents: Default::default(),
             lobby: Default::default(),
             settings: None,
+            settings_anchor: None,
             projects: Vec::new(),
             closed_tabs: Vec::new(),
             save_task: None,
