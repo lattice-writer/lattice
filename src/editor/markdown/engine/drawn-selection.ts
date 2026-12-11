@@ -5,8 +5,9 @@
  * first line's), and a line the range runs past is filled to the selection
  * root's edge, as is the gap between blocks (LEO-272). This layer paints one
  * band per line instead, from the first selected glyph to the last and as
- * tall as the glyphs, the same on every line of a block, and the native
- * highlight is made transparent while it shows. An empty block inside the
+ * tall as the line pitch, the same on every line of a block, so two selected
+ * lines of one block meet at their midpoint with no seam; blocks still keep
+ * their margin gap. The native highlight is made transparent while it shows. An empty block inside the
  * range gets a one-space band, so a selected blank line is still seen.
  *
  * It draws only a text (or whole-document) selection the page itself is
@@ -38,8 +39,10 @@ const centre = (box: Box) => (box.top + box.bottom) / 2;
 /**
  * The bands that paint `runs`: per text block, the runs on one visual line
  * joined into one band from its leftmost glyph to its rightmost, as tall as
- * the line's tallest run but never taller than the block's line (a run in
- * a fallback font with a taller ascent stays inside it), centred on that run.
+ * the block's line height (1.2 em when that is `normal`) and centred on the
+ * line; a line made taller by an inline formula keeps its taller box. Where
+ * two lines of a block follow each other they share one edge, the midpoint
+ * between the upper's bottom and the lower's top, so the fill is continuous.
  * Runs on one line are the ones whose middles each fall inside the other's
  * height; empty runs (a collapsed space at a wrap) paint nothing.
  */
@@ -64,16 +67,27 @@ export function selectionBands(runs: readonly SelectedRun[], metrics: (block: El
       } else lines.push({ ...box });
     }
     const type = metrics(block);
-    const limit = type && Number.isFinite(type.lineHeight) && type.lineHeight > 0 ? type.lineHeight : Infinity;
-    for (const line of lines) {
-      const height = line.bottom - line.top;
-      if (height > limit) {
+    const pitch = type && Number.isFinite(type.lineHeight) && type.lineHeight > 0 ? type.lineHeight : type ? type.fontSize * 1.2 : 0;
+    const placed: Band[] = [];
+    for (const line of lines.sort((a, b) => centre(a) - centre(b))) {
+      let { top, bottom } = line;
+      // A glyph box taller than the line pitch (an inline formula) widens its own line.
+      if (pitch > 0 && bottom - top < pitch) {
         const middle = centre(line);
-        line.top = middle - limit / 2;
-        line.bottom = middle + limit / 2;
+        top = middle - pitch / 2;
+        bottom = middle + pitch / 2;
       }
-      bands.push({ ...line, block });
+      const band = { ...line, top, bottom, block };
+      const above = placed[placed.length - 1];
+      // Only lines that stack (not table-cell neighbours) share an edge.
+      if (above && above.right > band.left && above.left < band.right) {
+        const edge = (above.bottom + band.top) / 2;
+        above.bottom = edge;
+        band.top = edge;
+      }
+      placed.push(band);
     }
+    bands.push(...placed);
   }
   return bands;
 }
@@ -156,12 +170,13 @@ function selectedRuns(range: Range, view: EditorView): SelectedRun[] {
 function blockMetrics(block: Element): BlockMetrics | null {
   const style = getComputedStyle(block);
   const fontSize = parseFloat(style.fontSize);
-  return fontSize > 0 ? { fontSize, lineHeight: parseFloat(style.lineHeight) } : null;
+  const lineHeight = parseFloat(style.lineHeight);
+  return fontSize > 0 ? { fontSize, lineHeight: Number.isFinite(lineHeight) && lineHeight > 0 ? lineHeight : fontSize * 1.2 } : null;
 }
 
 /**
  * A one-space band at the start of each empty text block the selection
- * passes through, centred on its first line and as tall as its glyphs would be.
+ * passes through, centred on its first line and as tall as its line.
  */
 function emptyBlockBands(view: EditorView, from: number, to: number): Box[] {
   const bands: Box[] = [];
@@ -180,9 +195,7 @@ function emptyBlockBands(view: EditorView, from: number, to: number): Box[] {
           const left = rect.left + parseFloat(style.paddingLeft || "0") + parseFloat(style.borderLeftWidth || "0");
           const lineTop = rect.top + parseFloat(style.paddingTop || "0") + parseFloat(style.borderTopWidth || "0");
           const line = Number.isFinite(type.lineHeight) && type.lineHeight > 0 ? type.lineHeight : type.fontSize * 1.2;
-          const height = Math.min(type.fontSize * 1.2, line);
-          const top = lineTop + (line - height) / 2;
-          bands.push({ left, right: left + type.fontSize * EMPTY_BAND_EM, top, bottom: top + height });
+          bands.push({ left, right: left + type.fontSize * EMPTY_BAND_EM, top: lineTop, bottom: lineTop + line });
         }
       }
     }
@@ -269,9 +282,11 @@ class DrawnSelectionView {
     const host = this.host.getBoundingClientRect();
     const placed = bands.map((band) => ({
       left: Math.round((band.left - host.left) * 2) / 2,
-      top: Math.round((band.top - host.top) * 2) / 2,
+      top: Math.round(band.top - host.top),
       width: Math.round((band.right - band.left) * 2) / 2,
-      height: Math.round((band.bottom - band.top) * 2) / 2,
+      // Edges are rounded before the height is taken: two bands sharing an
+      // edge then meet exactly, where multiply would darken a sub-pixel overlap.
+      height: Math.round(band.bottom - host.top) - Math.round(band.top - host.top),
     }));
     const key = placed.map((band) => `${band.left},${band.top},${band.width},${band.height}`).join(";");
     if (key === this.drawn) return;

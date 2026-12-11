@@ -129,7 +129,8 @@
 /* A selected inline formula draws its own highlight; the hidden DOM range ProseMirror keeps around it must not paint as text (WebKit painted it from the paragraph start). */
 .lx-md-editor .lx-md-surface.ProseMirror-hideselection:has(.lx-md-math.is-selected) ::selection { background: transparent; }
 /* The drawn selection (drawn-selection.ts) stands in for the native highlight
-   while it shows: one band per line, only as wide and tall as the glyphs.
+   while it shows: one band per line, only as wide as its selected text and as
+   tall as the line pitch, so lines of a block meet with no seam.
    It lies over the text, so it is blended rather than laid on: on a light
    page multiply and on a dark one screen give the tint over the bare page,
    as the native highlight did, and leave the ink as it was. */
@@ -139,7 +140,6 @@
   position: absolute;
   top: 0;
   left: 0;
-  border-radius: 2px;
   background: var(--editor-selection-surface);
   mix-blend-mode: multiply;
 }

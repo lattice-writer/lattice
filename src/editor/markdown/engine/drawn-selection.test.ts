@@ -1,8 +1,9 @@
 /**
  * The drawn selection (drawn-selection.ts): one band per line, as tall as the
- * line's glyphs on every line of a block and only as wide as its selected
+ * line pitch on every line of a block (lines meet with no seam, blocks keep their gap) and only as wide as its selected
  * text, where WebKit's highlight stretched a lower line up through the
- * leading and filled past a line's end (LEO-272).
+ * leading and filled past a line's end (LEO-272). A band is the line pitch tall,
+ * not the glyphs' height, so a block's lines join into one fill.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
@@ -25,13 +26,12 @@ describe("selectionBands", () => {
     run(paragraph, 80, 440, 156, 177),
   ];
 
-  it("gives every line of a block one band as tall as its glyphs, the first line's and the lower lines' alike", () => {
+  it("makes each band as tall as the line pitch and joins the lines of one block at their midpoint", () => {
     const bands = selectionBands(lines, metrics);
     expect(bands).toHaveLength(3);
-    expect(new Set(bands.map(height))).toEqual(new Set([21]));
-    // No band reaches into the leading above it.
-    expect(bands.map((band) => band.top)).toEqual([100, 128, 156]);
-    for (let index = 1; index < bands.length; index += 1) expect(bands[index].top).toBeGreaterThanOrEqual(bands[index - 1].bottom);
+    // Line centres 110.5, 138.5, 166.5 are 28px apart: pitch 28, so the three bands tile with no seam.
+    expect(bands.map((band) => [band.top, band.bottom])).toEqual([[96.5, 124.5], [124.5, 152.5], [152.5, 180.5]]);
+    for (let index = 1; index < bands.length; index += 1) expect(bands[index].top).toBe(bands[index - 1].bottom);
   });
 
   it("ends each band at its line's last selected glyph, never at the block's edge", () => {
@@ -39,11 +39,12 @@ describe("selectionBands", () => {
     expect(bands.map((band) => [band.left, band.right])).toEqual([[300, 640], [80, 652], [80, 440]]);
   });
 
-  it("keeps a taller fallback-font run (CJK in italic Latin) inside the block's line", () => {
-    const [band] = selectionBands([run(paragraph, 80, 200, 100, 121), run(paragraph, 200, 260, 96, 128)], metrics);
-    expect(height(band)).toBeLessThanOrEqual(28);
-    expect(band.left).toBe(80);
-    expect(band.right).toBe(260);
+  it("lets a line made taller by an inline formula keep its box and still meet its neighbours", () => {
+    const bands = selectionBands([run(paragraph, 80, 300, 100, 121), run(paragraph, 80, 300, 118, 160), run(paragraph, 80, 300, 160, 181)], metrics);
+    expect(bands).toHaveLength(3);
+    expect(height(bands[1])).toBeGreaterThanOrEqual(28);
+    expect(bands[1].top).toBe(bands[0].bottom);
+    expect(bands[2].top).toBe(bands[1].bottom);
   });
 
   it("bands each block apart, a heading at its own size, and paints nothing for an empty run at a wrap", () => {
@@ -52,7 +53,7 @@ describe("selectionBands", () => {
       run(paragraph, 400, 400, 100, 121),
       run(paragraph, 80, 300, 100, 121),
     ], metrics);
-    expect(bands.map(({ block, ...box }) => [block, box])).toEqual([[heading, { left: 80, right: 400, top: 40, bottom: 66 }], [paragraph, { left: 80, right: 300, top: 100, bottom: 121 }]]);
+    expect(bands.map(({ block, ...box }) => [block, box])).toEqual([[heading, { left: 80, right: 400, top: 38.5, bottom: 67.5 }], [paragraph, { left: 80, right: 300, top: 96.5, bottom: 124.5 }]]);
   });
 
   it("draws a block atom (a display formula) as its own box, taller than any line", () => {
