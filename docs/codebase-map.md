@@ -36,7 +36,7 @@ The app Macs run. Read [`../gpui/README.md`](../gpui/README.md) first: it lists 
 | `gpui/crates/lattice-ui/` | Shared UI, icons, fonts and the design-system exports it is generated from. |
 | `gpui/crates/trellis/` | The port of Trellis to GPUI (its own non-commercial license). |
 | `gpui/islands/` | The web pages the app embeds (`agent`, `latex`, `markdown`, `math`, `sheet`, `slides`, `shared`), built from `src/` by `gpui/script/build-islands`. A `src/` change to an editor can change an island: `pnpm signoff` lists which paths count. |
-| `gpui/patches/` | gpui-fast, gpui-component and gpui-base: upstream source plus Lattice's diffs; `gpui/script/check-patches` keeps them so. |
+| `gpui/patches/` | gpui-fast, gpui-component, gpui-base, gpui-webview and lb-wry (the Wry fork gpui-webview builds pages with): upstream source plus Lattice's diffs; `gpui/script/check-patches` keeps them so. |
 | `gpui/parity/`, `gpui/fixtures/` | The parity report and the e2e scenario's fixtures. |
 | `gpui/script/` | `fetch-pdfium`, `e2e`, `fmt`, `idle-guard`, `typing-guard`, `build-islands`, `check-patches`. |
 | `scripts/gpui-build.mjs` | Builds it in one machine-wide shared tree (use it instead of a cold `cargo build` in a new worktree). |
