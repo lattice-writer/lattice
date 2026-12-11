@@ -463,6 +463,16 @@ pub fn find(name: &str) -> Option<&'static Agent> {
         .find(|agent| agent.id == name || agent.name.to_lowercase() == name)
 }
 
+/// The agent a terminal's foreground command starts, for the one-line offer
+/// Lattice's terminal makes: a command-line agent only. An app's command
+/// (`cursor`, `kiro`, `zed`) returns at once and is not a session to offer
+/// tools to.
+pub fn for_terminal_command(command: &str) -> Option<&'static Agent> {
+    AGENTS
+        .iter()
+        .find(|agent| agent.command == Some(command) && !agent.restart && agent.id != "zed")
+}
+
 /// Whether Lattice is registered with an agent, and where it points.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {

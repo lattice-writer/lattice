@@ -364,7 +364,7 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
     #[cfg(unix)]
     out.push(
         Entry::row(Mcp, t!("MCP"), "mcp-agents", t!("Agents on this computer")).terms(
-            "connect setup add register claude codex gemini cursor zed goose agy antigravity copilot droid opencode amp qwen devin kiro cline bridge lattice-mcp-bridge",
+            "connect another other agent setup add register claude codex gemini cursor zed goose agy antigravity copilot droid opencode amp qwen devin kiro cline bridge lattice-mcp-bridge",
         ),
     );
     out.extend([

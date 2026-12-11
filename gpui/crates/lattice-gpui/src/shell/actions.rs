@@ -310,6 +310,11 @@ impl Shell {
             .on_action(cx.listener(|this, _: &OpenSettings, window, cx| {
                 this.open_settings(None, window, cx)
             }))
+            .on_action(
+                cx.listener(|this, _: &ConnectAgent, window, cx| {
+                    this.open_connect_agent(window, cx)
+                }),
+            )
             .on_action(cx.listener(|this, _: &CloseTab, window, cx| this.close_tab(window, cx)))
             .on_action(cx.listener(|this, _: &ReopenClosedTab, window, cx| {
                 this.reopen_closed_tab(window, cx)

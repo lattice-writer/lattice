@@ -57,6 +57,20 @@ impl Shell {
         cx.notify();
     }
 
+    /// Settings › Agent › MCP, at its list of agents on this computer, each
+    /// with a Connect: the title bar's plug menu and the palette bring the
+    /// writer here to connect another agent.
+    pub(crate) fn open_connect_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use lattice_settings::SettingsTab;
+        self.open_settings(Some(SettingsTab::Mcp), window, cx);
+        let entry = crate::settings::search::entries(false, None)
+            .into_iter()
+            .find(|entry| entry.id == Some("mcp-agents"));
+        if let (Some(settings), Some(entry)) = (self.settings.clone(), entry) {
+            settings.update(cx, |settings, cx| settings.open_entry(entry, cx));
+        }
+    }
+
     /// Close Settings, its Providers page off screen at once.
     pub(crate) fn close_settings(&mut self, cx: &mut Context<Self>) {
         self.settings = None;
