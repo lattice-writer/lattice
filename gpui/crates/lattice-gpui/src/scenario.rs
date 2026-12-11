@@ -269,7 +269,9 @@ impl Run {
             })
             .await;
         // A locked screen activates no app, and needs none activated: the
-        // window keeps drawing (GPUI_LAB_IGNORE_OCCLUSION, `pump_frame`).
+        // window keeps drawing (GPUI_LAB_IGNORE_OCCLUSION, `pump_frame`) and
+        // stands in as AppKit's key window (`native/key_window.rs`), so a
+        // menu's key equivalents still reach it.
         if !key {
             log::info!("the window did not become key within 1 s of being brought to the front");
             // Another app's dialog that waits for an answer, such as a

@@ -1,7 +1,8 @@
 //! The Agent in a window of its own (#1202, `agent/window.rs`): Open in
 //! separate window moves the Agent's page, as it is, into a window of its
 //! own; typing and ⌘V there reach the page and never the .tex editor in the
-//! workspace, which still takes its own keys; closing the window brings the
+//! workspace, which still takes its own keys, and ⌘V does even while macOS
+//! will not make the app active; closing the window brings the
 //! page back, still not built again, and the window opens again where it
 //! was left.
 
@@ -279,8 +280,8 @@ impl Run {
     }
 
     /// In the Agent's window, a click in the composer, typing and ⌘V reach
-    /// the page and leave the .tex editor alone; the editor, in the
-    /// workspace, then takes its own keys.
+    /// the page and leave the .tex editor alone, and ⌘V does again with the
+    /// app inactive; the editor, in the workspace, then takes its own keys.
     async fn agent_window_keys(
         &self,
         cx: &mut AsyncApp,
@@ -299,11 +300,14 @@ impl Run {
         let framed = self.evaluate(cx, island, COMPOSER).await;
         let agent_native = agent_window.update(cx, |_, window, _| native::native(window))??;
         native::bring_to_front(agent_native);
+        // AppKit's key window too: ⌘V reaches the page only as Edit › Paste,
+        // which goes to that window's first responder.
         let key = self
             .wait_for(cx, Duration::from_secs(2), |_, cx| {
                 agent_window
                     .update(cx, |_, window, _| window.is_window_active())
                     .unwrap_or(false)
+                    && agent_native.is_key_window()
             })
             .await;
         let bounds = cx
@@ -330,6 +334,31 @@ impl Run {
         self.pause(cx, Duration::from_millis(600)).await;
         let composer = self.evaluate(cx, island, COMPOSER_TEXT).await;
         let untouched = editor_text(cx) == before;
+
+        // The same ⌘V where macOS will not make the app active, as while
+        // another app's window holds the front: the Agent's window, brought
+        // to the front, stands in as AppKit's key window
+        // (`native/key_window.rs`). Without it Edit › Paste found no window
+        // to send `paste:` to, and the composer stayed as it was.
+        let refused = native::refuse_activation();
+        native::deactivate_app();
+        let deactivated = self
+            .wait_for(cx, Duration::from_secs(3), |_, _| !native::app_is_active())
+            .await;
+        native::bring_to_front(agent_native);
+        let key_window = agent_native.is_key_window();
+        cx.update(|cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(" again".into())));
+        native::send_key_equivalent(agent_native, 'v')?;
+        self.pause(cx, Duration::from_millis(600)).await;
+        let inactive = deactivated && !native::app_is_active();
+        let pasted_inactive = self.evaluate(cx, island, COMPOSER_TEXT).await;
+        drop(refused);
+        let expected = composer.as_str().map(|text| format!("{text} again"));
+        steps.check(
+            "Agent: in its own window, ⌘V still goes to the composer while macOS will not make the app active",
+            inactive && key_window && expected.is_some() && pasted_inactive.as_str() == expected.as_deref(),
+            json!({ "inactive": inactive, "key_window": key_window, "composer": pasted_inactive }),
+        );
 
         // The workspace again: its editor takes its keys.
         native::bring_to_front(self.native(cx)?);
@@ -441,6 +470,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/agent.rs",
         "gpui/crates/lattice-gpui/src/agent/window.rs",
+        "gpui/crates/lattice-gpui/src/native/key_window.rs",
         "gpui/crates/lattice-webview/src/island",
         "gpui/patches/gpui-webview",
         "gpui/patches/gpui-webview-move-window.diff",

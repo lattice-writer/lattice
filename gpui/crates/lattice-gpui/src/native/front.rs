@@ -1,13 +1,18 @@
 //! Which app and window are in front: what a scenario's foreground sections
 //! (`scenario/input_lock.rs`) and its screenshots arrange.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use objc2::{
     class, msg_send,
     runtime::{AnyObject, Bool},
 };
 use objc2_foundation::NSString;
 
-use super::Native;
+use super::{Native, key_window};
+
+/// Whether `bring_to_front` leaves the app inactive (`refuse_activation`).
+static ACTIVATION_REFUSED: AtomicBool = AtomicBool::new(false);
 
 /// Put the window above every other window without activating the app, so
 /// it draws while the keyboard stays where it is.
@@ -20,15 +25,38 @@ pub fn order_front(native: Native) {
 /// Put the window in front of everything and make it key, so macOS neither
 /// occludes it (which stops its display link) nor GPUI throttles it as an
 /// inactive window while a scenario measures it. Lattice's lab does the same
-/// for WebKit with `LATTICE_WK_NOOCC`.
+/// for WebKit with `LATTICE_WK_NOOCC`. Where macOS will not make the app
+/// active, the window stands in as AppKit's key and main window until the
+/// app goes back to the background (`native/key_window.rs`).
 pub fn bring_to_front(native: Native) {
     const FLOATING_WINDOW_LEVEL: isize = 3;
     unsafe {
         let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
-        let _: () = msg_send![app, activateIgnoringOtherApps: Bool::YES];
+        if !ACTIVATION_REFUSED.load(Ordering::Relaxed) {
+            let _: () = msg_send![app, activateIgnoringOtherApps: Bool::YES];
+        }
         let _: () = msg_send![native.window, setLevel: FLOATING_WINDOW_LEVEL];
         let _: () = msg_send![native.window, orderFrontRegardless];
         let _: () = msg_send![native.window, makeKeyWindow];
+        key_window::stand_in(Some(&*native.window));
+    }
+}
+
+/// While the returned value lives, `bring_to_front` brings its window to the
+/// front without activating the app, as macOS does while another app's
+/// window holds the front, so a scripted check can exercise the stand-in on
+/// any Mac.
+pub fn refuse_activation() -> RefusedActivation {
+    ACTIVATION_REFUSED.store(true, Ordering::Relaxed);
+    RefusedActivation(())
+}
+
+#[must_use = "activation stays refused only while it lives"]
+pub struct RefusedActivation(());
+
+impl Drop for RefusedActivation {
+    fn drop(&mut self) {
+        ACTIVATION_REFUSED.store(false, Ordering::Relaxed);
     }
 }
 
@@ -52,6 +80,7 @@ pub fn app_is_active() -> bool {
 /// as active outside a section of its own; Finder always runs. Without it,
 /// this falls back to `deactivate`.
 pub fn deactivate_app() {
+    key_window::stand_in(None);
     unsafe {
         let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
         let active: Bool = msg_send![app, isActive];

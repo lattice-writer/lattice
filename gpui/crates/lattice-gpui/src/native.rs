@@ -25,7 +25,9 @@ pub use input_source::{
 mod pasteboard;
 pub use pasteboard::{clipboard_html, release_private_pasteboard, use_private_pasteboard};
 mod front;
-pub use front::{app_is_active, bring_to_front, deactivate_app, order_front};
+pub use front::{app_is_active, bring_to_front, deactivate_app, order_front, refuse_activation};
+mod key_window;
+pub use key_window::use_stand_in_key_window;
 
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
