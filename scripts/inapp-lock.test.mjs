@@ -149,4 +149,90 @@ describe.skipIf(process.platform === "win32")("inapp-lock", () => {
     execFileSync("sleep", ["1.5"]);
     expect(lock("--thread", "B", "--wait", "1", "--", "true").status).toBe(75);
   });
+
+  // Intent: two e2e holders share the screen, quiet ones stay alone, first come first served.
+  describe("two e2e at once", () => {
+    const note = (name, seconds) => `echo start ${name} >> "$1"; sleep ${seconds}; echo end ${name} >> "$1"`;
+    const start = (log, name, kind, seconds) => {
+      const child = spawn(script, ["--thread", name, "--kind", kind, "--", "sh", "-c", note(name, seconds), "sh", log], { env });
+      return new Promise((resolve) => child.on("exit", resolve));
+    };
+    const lines = (log) => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
+    const begun = async (log, name) => {
+      const deadline = Date.now() + 20_000;
+      while (!lines(log).includes(`start ${name}`)) {
+        if (Date.now() > deadline) throw new Error(`${name} never started`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    };
+    const queuedCount = () => {
+      const queue = `${env.INAPP_LOCK_FILE}.queue`;
+      return existsSync(queue) ? readdirSync(queue).filter((name) => !name.startsWith(".")).length : 0;
+    };
+    const queuedBy = async (count) => {
+      const deadline = Date.now() + 10_000;
+      while (queuedCount() < count) {
+        if (Date.now() > deadline) throw new Error("never queued");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    };
+
+    it("runs two e2e side by side and makes a third wait for one to end", async () => {
+      const log = path.join(dir, "log");
+      const first = start(log, "E1", "e2e", 3);
+      await begun(log, "E1");
+      const second = start(log, "E2", "e2e", 3);
+      await begun(log, "E2");
+      const third = start(log, "E3", "e2e", 0.1);
+      await queuedBy(1);
+      expect(lock("status").stdout).toContain("and beside it");
+      expect(await Promise.all([first, second, third])).toEqual([0, 0, 0]);
+      const all = lines(log);
+      expect(all.indexOf("start E2")).toBeLessThan(all.indexOf("end E1"));
+      expect(all.indexOf("start E3")).toBeGreaterThan(Math.min(all.indexOf("end E1"), all.indexOf("end E2")));
+    });
+
+    it("keeps a quiet holder alone: it waits for both e2e, and an e2e queued behind it goes after it", async () => {
+      const log = path.join(dir, "log");
+      const first = start(log, "E1", "e2e", 2);
+      await begun(log, "E1");
+      const second = start(log, "E2", "e2e", 3);
+      await begun(log, "E2");
+      const quiet = start(log, "Q", "quiet", 1);
+      await queuedBy(1);
+      const behind = start(log, "E3", "e2e", 0.1);
+      await queuedBy(2);
+      expect(await Promise.all([first, second, quiet, behind])).toEqual([0, 0, 0, 0]);
+      const all = lines(log);
+      expect(all.indexOf("start Q")).toBeGreaterThan(all.indexOf("end E1"));
+      expect(all.indexOf("start Q")).toBeGreaterThan(all.indexOf("end E2"));
+      expect(all.indexOf("start E3")).toBeGreaterThan(all.indexOf("end Q"));
+    });
+
+    it("holds the lock file while only the second e2e is left, so a quiet taker still waits", async () => {
+      const log = path.join(dir, "log");
+      const first = start(log, "E1", "e2e", 1);
+      await begun(log, "E1");
+      const second = start(log, "E2", "e2e", 5);
+      await begun(log, "E2");
+      await first;
+      // The second moves onto the lock file within a second of the first's end.
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      expect(lock("status").status).toBe(1);
+      expect(lock("--thread", "Q", "--wait", "1", "--", "true").status).toBe(75);
+      expect(await second).toBe(0);
+      expect(lock("--thread", "Q", "--wait", "5", "--", "true").status).toBe(0);
+    });
+
+    it("keeps an e2e out while a quiet hold has the lock", async () => {
+      const log = path.join(dir, "log");
+      expect(lock("--thread", "Q", "hold", "30").status).toBe(0);
+      const waiting = start(log, "E1", "e2e", 0.1);
+      await queuedBy(1);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(lines(log)).toEqual([]);
+      expect(lock("--thread", "Q", "release").status).toBe(0);
+      expect(await waiting).toBe(0);
+    });
+  });
 });
