@@ -32,6 +32,9 @@ otherwise build cold. Run `gh workflow run ci.yml --ref main` (and
 `gh workflow run gpui.yml --ref main` for a release that ships the GPUI app)
 and let it finish before you push the tag.
 
+Then run the full gate on main on the Mac mini: `pnpm ci:local --full` in a checkout of main, which runs every stage and the whole e2e.
+Fix any failure on main before you push the tag; pull requests do not run it.
+
 ```bash
 node scripts/bump-version.mjs patch     # or: minor | major | 0.3.0
 ```

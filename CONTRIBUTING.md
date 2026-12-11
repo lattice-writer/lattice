@@ -244,8 +244,8 @@ stylesheet or JSON file), plus the invariant tests no import leads to. It
 builds no Rust.
 
 A pull request has no required check, local or remote. GitHub runs CI
-(`ci.yml`, `gpui.yml`) only for a release tag and by hand: `pnpm ci:local`
-on your Mac is the gate, running the tier `scripts/ci-tier.mjs` picks for
+(`ci.yml`, `gpui.yml`) only for a release tag and by hand: `pnpm ci:local --headless`
+on your Mac is the gate, running the headless stages of the tier `scripts/ci-tier.mjs` picks for
 your change (docs/agent-validation.md).
 `pnpm signoff` (`scripts/signoff.mjs`) is an optional, slower local check you
 may run when a change reaches further: the same stages, plus the bundle

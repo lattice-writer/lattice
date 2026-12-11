@@ -203,11 +203,16 @@ and tags (`--strict-flaky`), so a real regression still turns main red with the 
 that caused it. Add a flaky-tier entry only with runs that show the step both
 failing and passing on the same code.
 
-Before pushing, run the same tier on your Mac:
+A pull request's merge gate is the windowless stages only: `pnpm ci:local --headless` on the MacBook runs lint, typecheck, the unit tests and the builds they need, and no window opens.
+The windowed e2e is not a pull request's gate.
+The full release build and the whole e2e run once on main, on the Mac mini, before each release; a failure is fixed on main then.
+A task that fixes an e2e scenario still runs the scenarios it fixes, on the Mac mini.
+
+Before pushing, run the merge gate on your Mac:
 
 ```bash
-pnpm ci:local          # --plan to see the stages, --base REF, --full
-pnpm ci:local --headless   # on a Mac someone is using: no stage opens a window
+pnpm ci:local          # every stage, windowed e2e included: --plan, --base REF, --full
+pnpm ci:local --headless   # the pull request's gate on the MacBook: no stage opens a window
 pnpm ci:local --windowed   # after --headless passed, same Mac and checkout: only the stages that open windows
 ```
 
