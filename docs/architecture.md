@@ -271,9 +271,11 @@ $LATTICE_BIN literature '{"tool":"search_literature","params":{"query":"…"}}'
 The dispatcher is `enum LiteratureRequest` (`agent_literature.rs`,
 `#[serde(tag = "tool", content = "params")]`) with **7** variants:
 `search_literature`, `fetch_paper`, `list_papers`, `search_library`,
-`fetch_web_reference`, `cite`, `upgrade_bibliography`. The agent's
-`remove_reference` deletes nothing itself: the app answers it and asks the
-writer (`src/agent/agent-reference-removal.ts`).
+`fetch_web_reference`, `cite`, `upgrade_bibliography`. The pinned Synara
+offers the agent only `search_literature`, `fetch_paper`, `list_papers`,
+`search_library`, `cite` and `upgrade_bibliography`; `fetch_web_reference` and
+the agent's `remove_reference` (which deleted nothing itself: the app asked the
+writer, `src/agent/agent-reference-removal.ts`) are no longer in its catalog.
 Success prints JSON to stdout and exits 0; an error prints to stderr and exits
 1; a bad payload or missing `LATTICE_PROJECT_ROOT` exits 2.
 
