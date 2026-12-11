@@ -27,7 +27,15 @@ mod runtime;
 #[cfg(unix)]
 mod survey;
 #[cfg(unix)]
-pub use runtime::{clients, disconnect, session, set_enabled, sync, used as window_used};
+pub use runtime::{
+    clients, disconnect, last_window, session, set_enabled, sync, used as window_used,
+};
+
+/// Where an agent's panel is shown: nothing on a system with no host.
+#[cfg(not(unix))]
+pub fn last_window(_: &gpui::App) -> Option<(gpui::Entity<Shell>, gpui::AnyWindowHandle)> {
+    None
+}
 
 // Nothing behind the part on Windows: Settings draws the note about Unix
 // sockets and its switch is disabled, so no setting reaches a listener.

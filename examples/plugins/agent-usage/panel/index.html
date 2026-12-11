@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Agent usage</title>
+<style>
+  body { margin: 0; padding: 16px; font: 13px/1.5 -apple-system, system-ui, sans-serif;
+         color: var(--text); background: var(--panel); }
+  h1 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .provider { padding: 8px 0; border-top: 1px solid var(--line); }
+  .name { font-weight: 600; }
+  .detail { color: var(--muted); }
+  #empty { color: var(--muted); }
+</style>
+<h1>Agent usage</h1>
+<div id="empty">Waiting…</div>
+<div id="list"></div>
+<script>
+  const empty = document.getElementById("empty");
+  const list = document.getElementById("list");
+  // Text is set with textContent, never as HTML: provider fields are data.
+  function row(provider) {
+    const item = document.createElement("div");
+    item.className = "provider";
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = String(provider.name ?? provider.provider ?? "Provider");
+    const detail = document.createElement("div");
+    detail.className = "detail";
+    detail.textContent = Object.entries(provider)
+      .filter(([key, value]) => key !== "name" && key !== "provider" && typeof value !== "object")
+      .map(([key, value]) => `${key}: ${value}`)
+      .join(" · ");
+    item.append(name, detail);
+    return item;
+  }
+  lattice.subscribe("app.agent-usage", (usage, error) => {
+    list.replaceChildren();
+    if (error) {
+      empty.textContent = error.message;
+      return;
+    }
+    if (!usage.available || !usage.providers.length) {
+      empty.textContent = "No usage reported yet. Open the Agent panel.";
+      return;
+    }
+    empty.textContent = "";
+    list.append(...usage.providers.map(row));
+  });
+</script>

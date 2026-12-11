@@ -69,6 +69,8 @@ macro_rules! choice {
 
 mod terminal;
 pub use terminal::*;
+mod panel_consent;
+pub use panel_consent::PanelConsent;
 
 choice!(
     /// Light, dark, or the system's appearance as it changes.
@@ -481,9 +483,9 @@ pub struct Settings {
     pub theme_preference: ThemePreference,
     pub appearance: Appearance,
     pub auto_build_mode: AutoBuildMode,
-    /// Builds keep their intermediate files (`.aux`, `.log`, the SyncTeX
-    /// map, …) in the project's hidden `.research/build/` folder instead of
-    /// beside each document: lattice-core's `AuxFiles::Hidden`.
+    /// Builds keep their intermediate files (`.aux`, `.log`, SyncTeX map, …)
+    /// in the project's hidden `.research/build/` instead of beside each
+    /// document: lattice-core's `AuxFiles::Hidden`.
     pub hidden_build_files: bool,
     /// "Your name": what signs comments when no Git or Overleaf name does.
     pub author_name: String,
@@ -498,9 +500,8 @@ pub struct Settings {
     pub overleaf_sync_mode: OverleafSyncMode,
     /// Settings › Overleaf › When you delete a file here.
     pub overleaf_remote_delete: OverleafRemoteDelete,
-    /// The writer's choice of the LuaLaTeX live preview, by project folder
-    /// (`lattice.live-preview.v1`); never trimmed, so a project turned off
-    /// does not come back on once it ages out.
+    /// The LuaLaTeX live preview choice by project folder
+    /// (`lattice.live-preview.v1`); never trimmed, so one turned off stays off.
     pub live_preview: std::collections::BTreeMap<String, bool>,
     /// rtex was removed: off in every project, and no longer on by default
     /// (`lattice.live-preview-removed.v1`).
@@ -510,20 +511,17 @@ pub struct Settings {
     /// until the writer chooses, when a build that succeeded docks.
     pub build_output_docked: Option<bool>,
     /// Adding a paper also saves its full text (Markdown and overview), not
-    /// only its citation (`lattice.papers.save-full-text.v1`); off until the
-    /// writer turns it on.
+    /// only its citation (`lattice.papers.save-full-text.v1`); off until turned on.
     pub save_full_text: bool,
-    /// Settings › Editor & builds › Beta updates: the GPUI app checks its
-    /// own release channel (`crate::updater`) only while this is on; off
-    /// until the writer turns it on.
+    /// Settings › Editor & builds › Beta updates: the app checks its release
+    /// channel (`crate::updater`) only while this is on; off until turned on.
     pub app_updates: bool,
-    /// Settings › Agent › MCP, its MCP host section: the local socket a native CLI reaches
-    /// Lattice's tools over (lattice#1454); off until the writer turns it on,
-    /// and the socket exists only while the app runs with it on.
+    /// Settings › Agent › MCP host: the local socket a CLI reaches Lattice's
+    /// tools over (lattice#1454); off until turned on, and open only while the app runs.
     pub mcp_host: bool,
-    /// A source diff in History › Compare versions wraps its long lines
-    /// instead of scrolling sideways (`lattice.history.diff-wrap.v1`); off
-    /// until the writer turns it on.
+    pub agent_panel_consent: PanelConsent,
+    /// History › Compare versions wraps long source-diff lines instead of
+    /// scrolling sideways (`lattice.history.diff-wrap.v1`); off until turned on.
     pub history_diff_wrap: bool,
     /// Settings › Terminal.
     pub terminal: TerminalSettings,
@@ -590,6 +588,7 @@ impl Settings {
             save_full_text: field("saveFullText") == Some(&Value::Bool(true)),
             app_updates: field("appUpdates") == Some(&Value::Bool(true)),
             mcp_host: field("mcpHost") == Some(&Value::Bool(true)),
+            agent_panel_consent: choice(field("agentPanelConsent"), defaults.agent_panel_consent),
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
             terminal: TerminalSettings::from_value(field("terminal")),
             run_commands: crate::run_commands::read(field("runCommands")),

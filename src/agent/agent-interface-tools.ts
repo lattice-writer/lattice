@@ -18,7 +18,15 @@ import { parseToolEnvelope } from "./agent-protocol";
 const SYNARA_INTERFACE_TOOL_REQUEST = "synara:interface-tool-request";
 const LATTICE_INTERFACE_TOOL_RESULT = "lattice:interface-tool-result";
 
-const INTERFACE_TOOLS = ["interface_map", "interface_change", "interface_undo", "interface_reset"] as const;
+const INTERFACE_TOOLS = [
+  "interface_map",
+  "interface_change",
+  "interface_undo",
+  "interface_reset",
+  "panel_create",
+  "panel_update",
+  "panel_remove",
+] as const;
 type InterfaceToolName = (typeof INTERFACE_TOOLS)[number];
 
 export type AgentInterfaceToolRequest = {

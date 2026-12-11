@@ -186,7 +186,7 @@ fn every_tool_is_described_with_a_valid_schema() {
         }
     }
     let listed = listed();
-    assert_eq!(listed.len(), TOOLS.len() + interface::TOOLS.len());
+    assert_eq!(listed.len(), TOOLS.len() + interface::TOOLS.len() + panel::TOOLS.len());
     assert_eq!(listed[0]["inputSchema"]["type"], "object");
 }
 

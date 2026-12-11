@@ -31,7 +31,7 @@ use crate::{
         world::World,
     },
 };
-use crate::{interface, shell::Shell};
+use crate::{agent_panels, interface, shell::Shell};
 
 /// How long a client waits for a call before it is told Lattice did not
 /// answer: the bibliography services are the slowest thing here.
@@ -189,6 +189,19 @@ pub fn used(id: EntityId, cx: &mut App) {
         let entry = shells.remove(at);
         shells.push(entry);
     }
+}
+
+/// The window used last, with its shell: where an agent's panel is shown
+/// when the call names no window of its own.
+pub fn last_window(cx: &App) -> Option<(Entity<Shell>, AnyWindowHandle)> {
+    if !cx.has_global::<Service>() {
+        return None;
+    }
+    service(cx)
+        .shells
+        .iter()
+        .rev()
+        .find_map(|entry| Some((entry.shell.upgrade()?, entry.window)))
 }
 
 /// Whether Settings' toggle is on.
@@ -552,6 +565,25 @@ fn answer(
                 .detach();
             }
         },
+        Step::Panel { id, tool, call } => {
+            let window = windows
+                .values()
+                .last()
+                .map(|(shell, handle)| (shell.clone(), *handle));
+            cx.spawn(async move |cx| {
+                let outcome = agent_panels::run::perform(call, &who, window, cx).await;
+                let value = match outcome {
+                    Ok(reply) => match &reply.picture {
+                        Some(png) => protocol::tool_result_with_image(&reply.value, png),
+                        None => protocol::tool_result(&reply.value),
+                    },
+                    Err(reason) => protocol::tool_error(&reason),
+                };
+                log_call(cx, &who, &tool, None, &value);
+                let _ = reply.send(Some(protocol::response(id, value)));
+            })
+            .detach();
+        }
         Step::Interface { id, tool, call } => {
             let mutates = !matches!(call, InterfaceCall::Map);
             let outcome = cx.update(|cx| interface::agent::run(call, &who, cx));

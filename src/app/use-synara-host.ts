@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ProjectSnapshot } from "../app-types";
+import { isRecord } from "../app-utils";
 import { executeAgentBibliographyToolRequest, parseAgentBibliographyToolRequest } from "../agent/agent-bibliography-tools";
 import {
   executeAgentInterfaceToolRequest, parseAgentInterfaceToolRequest, type InterfaceToolHost,
@@ -88,6 +89,8 @@ type SynaraHostBridge = {
   annotationTools: () => AnnotationToolHost | null;
   /** Runs the conversation's interface tools on the window; absent where the host keeps no interface config. */
   interfaceTool?: () => InterfaceToolHost | null;
+  /** The runtime's cached provider usage, as it reports it; never a request to refresh. */
+  onUsage?: (snapshot: { providers: unknown[] }) => void;
   projectDocumentCreator: () => ((request: AgentProjectDocumentToolRequest) => Promise<string>) | null;
   onHistorySnapshot: (snapshot: NonNullable<ReturnType<typeof parseAgentProjectHistorySnapshot>>) => void;
   /** The narrowest the agent frame can be with its composer intact, in CSS px. */
@@ -427,6 +430,10 @@ export function useSynaraHost({ project, projectRef, agentVisible, bridge, appea
           () => projectRootRef.current,
           host.bridge.annotationTools(),
         ).then(postMessage);
+      },
+      "synara:usage-snapshot": (data, host) => {
+        const providers = isRecord(data) ? data.providers : null;
+        if (Array.isArray(providers)) host.bridge.onUsage?.({ providers });
       },
       "synara:interface-tool-request": (data, host) => {
         const request = parseAgentInterfaceToolRequest(data);

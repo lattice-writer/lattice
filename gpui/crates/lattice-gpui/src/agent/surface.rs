@@ -615,6 +615,7 @@ impl SynaraSurface {
                 Some(action) => cx.emit(action),
                 None => log::debug!("{}: malformed agent:mcp-host-action", self.kind.name()),
             },
+            "agent:usage" => super::usage::set(payload, cx),
             "agent:permission-mode" => {
                 if let Some(mode) = payload["mode"].as_str().and_then(PermissionMode::parse) {
                     set_permission_mode(mode, cx);

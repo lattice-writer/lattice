@@ -131,6 +131,7 @@ pub fn settings_from_items(items: &BTreeMap<String, String>) -> Settings {
         // The GPUI app's own: a native CLI reaches Lattice's tools only once
         // the writer turns the host on (lattice#1454).
         mcp_host: false,
+        agent_panel_consent: Default::default(),
         // The GPUI app's own: the Tauri app has no per-file run commands.
         run_commands: Default::default(),
     }

@@ -30,6 +30,8 @@ mod browse;
 mod model;
 mod view;
 
+pub(crate) use model::asks_before_turning_on;
+
 pub use browse::details_sheet;
 
 use super::{controls::PageWidth, dialog::SettingsDialog};

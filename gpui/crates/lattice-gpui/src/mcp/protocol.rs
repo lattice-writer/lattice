@@ -43,6 +43,13 @@ pub enum Step {
         tool: String,
         call: tools::interface::InterfaceCall,
     },
+    /// The app performs a call on the panels an agent writes and answers
+    /// under `id` once the panel has loaded.
+    Panel {
+        id: Value,
+        tool: String,
+        call: tools::panel::PanelCall,
+    },
 }
 
 /// Answer one inbound message.
@@ -102,7 +109,7 @@ pub fn client_name(message: &Value) -> Option<String> {
 /// an absolutely positioned footer over the body, a figure wider than its column.
 /// The DesignSystem and KaTeX paragraph covers what the model cannot know: with
 /// the hint but without it 0 of 3 decks used KaTeX or the Design panel, with it 3 of 3.
-pub const INSTRUCTIONS: &str = "In a Lattice project, a presentation is a native Open Slide deck: write slides/<deck-id>/index.tsx whose default export is a non-empty Page[] (satisfies Page[]), keep notes index-aligned with the pages, and use the 1920×1080 canvas and var(--osd-*) tokens. Do not write .pptx: Lattice does not author PowerPoint files.\n\nPut images in slides/<deck-id>/assets/ and import them from there; a deck cannot load files from elsewhere in the project, such as figures/.\n\nExport the deck's design as a literal `export const design: DesignSystem = { palette: { bg, text, accent }, fonts: { display, body }, typeScale: { hero, body }, radius }` from '@open-slide/core' and style with var(--osd-bg), var(--osd-text), var(--osd-accent), var(--osd-font-display), var(--osd-font-body) and var(--osd-radius), so the user can tune it in Open Slide's Design panel. Open Slide does not typeset LaTeX: render formulas with the bundled KaTeX (import katex from 'katex' and 'katex/dist/katex.min.css', then dangerouslySetInnerHTML={{ __html: katex.renderToString(String.raw`...`, { displayMode: true, throwOnError: false }) }}).\n\nEach page is exactly 1920×1080 px, clipped and never scrolled, so nothing is shrunk or wrapped for you. Plan the height before writing: title, body and footer must add up to less than 1080 px, with a margin of at least 60 px on every side. If a page holds more than about six short lines of text plus one figure or table, split it across more pages rather than let it overflow.\n\nLay each page out as one flex or grid container in normal flow. Do not position text absolutely: a footer or conclusion line placed with position: absolute lands on top of the body text once the body runs long. Give every column an explicit width, and size every image with an explicit width or height that fits inside its column (for example max-width: 100% and max-height: 100% with object-fit: contain). An image taller or wider than its column is clipped at the page edge and covers the neighbouring column.\n\nBefore finishing, check that the last element of each page ends above y = 1020 px and that no two blocks overlap.\n\nTo change Lattice's own window as the user asks (hide a button such as Git or history, remove the workspace switcher, recolor the Project tree), call interface_map for the places and their ids, then interface_change with those ids; the user takes each change back in Settings > Appearance > Interface, and interface_undo does too. Do not edit Lattice's settings files for this.";
+pub const INSTRUCTIONS: &str = "In a Lattice project, a presentation is a native Open Slide deck: write slides/<deck-id>/index.tsx whose default export is a non-empty Page[] (satisfies Page[]), keep notes index-aligned with the pages, and use the 1920×1080 canvas and var(--osd-*) tokens. Do not write .pptx: Lattice does not author PowerPoint files.\n\nPut images in slides/<deck-id>/assets/ and import them from there; a deck cannot load files from elsewhere in the project, such as figures/.\n\nExport the deck's design as a literal `export const design: DesignSystem = { palette: { bg, text, accent }, fonts: { display, body }, typeScale: { hero, body }, radius }` from '@open-slide/core' and style with var(--osd-bg), var(--osd-text), var(--osd-accent), var(--osd-font-display), var(--osd-font-body) and var(--osd-radius), so the user can tune it in Open Slide's Design panel. Open Slide does not typeset LaTeX: render formulas with the bundled KaTeX (import katex from 'katex' and 'katex/dist/katex.min.css', then dangerouslySetInnerHTML={{ __html: katex.renderToString(String.raw`...`, { displayMode: true, throwOnError: false }) }}).\n\nEach page is exactly 1920×1080 px, clipped and never scrolled, so nothing is shrunk or wrapped for you. Plan the height before writing: title, body and footer must add up to less than 1080 px, with a margin of at least 60 px on every side. If a page holds more than about six short lines of text plus one figure or table, split it across more pages rather than let it overflow.\n\nLay each page out as one flex or grid container in normal flow. Do not position text absolutely: a footer or conclusion line placed with position: absolute lands on top of the body text once the body runs long. Give every column an explicit width, and size every image with an explicit width or height that fits inside its column (for example max-width: 100% and max-height: 100% with object-fit: contain). An image taller or wider than its column is clipped at the page edge and covers the neighbouring column.\n\nBefore finishing, check that the last element of each page ends above y = 1020 px and that no two blocks overlap.\n\nTo change Lattice's own window as the user asks (hide a button such as Git or history, remove the workspace switcher, recolor the Project tree), call interface_map for the places and their ids, then interface_change with those ids; the user takes each change back in Settings > Appearance > Interface, and interface_undo does too. Do not edit Lattice's settings files for this.\n\nTo add something of the user's own to Lattice, such as a panel on the left or a title bar button, call panel_create; its reply carries a picture and the page's console errors, and panel_update fixes what they show.";
 
 pub fn initialize() -> Value {
     json!({
@@ -130,6 +137,11 @@ fn call(world: &World, id: Value, params: &Value) -> Step {
             effect,
         },
         Ok(Answer::Interface(call)) => Step::Interface {
+            id,
+            tool: name.to_string(),
+            call,
+        },
+        Ok(Answer::Panel(call)) => Step::Panel {
             id,
             tool: name.to_string(),
             call,
