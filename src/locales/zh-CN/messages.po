@@ -15814,11 +15814,11 @@ msgstr "升号"
 #: src/settings/settings-search-index.ts
 #: src/settings/terminal-settings-pane.tsx
 msgid "Shell"
-msgstr "Shell"
+msgstr "Shell 程序"
 
 #: src/settings/terminal-settings-pane.tsx
 msgid "Shell program"
-msgstr "Shell 程序"
+msgstr "Shell 程序路径"
 
 #. Search words for the Editor keymap setting, space-separated
 #: src/settings/settings-search-index.ts
