@@ -44,7 +44,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statfsSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { judge, knownFailures, rerun, rerunModules, settle } from "./gpui-e2e-verdict.mjs";
+import { judge, knownFailures, rerun, rerunModules, settle, unowned } from "./gpui-e2e-verdict.mjs";
 import { CHUNKS, baselineDir } from "./gpui-main-baseline.mjs";
 import { refuseWhenNoWindows } from "./lib/no-windows.mjs";
 import { isMain } from "./lib/util.mjs";
@@ -65,7 +65,7 @@ export function failuresOf(record, verdict, quit = null) {
   if (record.build?.status !== "ok") failures.push(`release build: ${record.build?.status ?? "not run"}`);
   else if (!verdict) failures.push(`e2e: ${record.e2e?.status ?? "not run"}${record.e2e?.reason ? ` (${record.e2e.reason})` : ""}`);
   if (verdict?.error) failures.push(`e2e did not finish: ${verdict.error}`);
-  for (const step of verdict?.fresh ?? []) failures.push(`e2e step ${step}`);
+  for (const step of verdict?.fresh ?? []) failures.push(`e2e step ${step} (no owner task)`);
   for (const step of verdict?.quarantined ?? []) failures.push(`e2e step ${step} (flaky tier, failed twice)`);
   // gpui/script/e2e checks the save on quit only when every step passed, so
   // a known failure would hide a lost save; LATTICE_E2E_QUIT_RESULT has it
@@ -260,7 +260,7 @@ function runNightly() {
       verdict = settle(verdict, existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null, { result, entries: knownFailures(), platform: "macos" });
     }
   }
-  const nightly = { sha, subject, run: runId(), finished: new Date().toISOString(), baseline: record ? path.basename(baselineFile) : null, failures: failuresOf(record, verdict, existsSync(quitFile) ? readFileSync(quitFile, "utf8").trim() : null), flaky: verdict?.flaky ?? [], fixed: verdict?.fixed ?? [] };
+  const nightly = { sha, subject, run: runId(), finished: new Date().toISOString(), baseline: record ? path.basename(baselineFile) : null, failures: failuresOf(record, verdict, existsSync(quitFile) ? readFileSync(quitFile, "utf8").trim() : null), flaky: verdict?.flaky ?? [], fixed: verdict?.fixed ?? [], unowned: verdict ? unowned(verdict.known, knownFailures(), "macos") : [] };
   const write = () => writeFileSync(recordFile(sha), `${JSON.stringify(nightly, null, 2)}\n`);
   if (record.build?.status === "ok") {
     // Recorded first, so a step that times out during the guards' half hour
@@ -276,7 +276,7 @@ function runNightly() {
   write();
   nightly.failures = [...judged, ...runVitest()];
   write();
-  const lines = [`Nightly full gate at ${sha.slice(0, 9)}: ${nightly.failures.length ? `${nightly.failures.length} failure(s)` : "green"}`, ...nightly.failures.map((failure) => `- ${failure}`), ...nightly.flaky.map((step) => `- flaky: ${step}`), ...nightly.fixed.map((step) => `- known failure that passed: ${step}`)];
+  const lines = [`Nightly full gate at ${sha.slice(0, 9)}: ${nightly.failures.length ? `${nightly.failures.length} failure(s)` : "green"}`, ...nightly.failures.map((failure) => `- ${failure}`), ...nightly.flaky.map((step) => `- flaky: ${step}`), ...nightly.fixed.map((step) => `- known failure that passed: ${step}`), ...(nightly.unowned ?? []).map((step) => `- known failure with no owner task: ${step}`)];
   console.log(lines.join("\n"));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${lines[0]}\n\n${lines.slice(1).join("\n")}\n`);
   process.exitCode = nightly.failures.length ? 1 : 0;

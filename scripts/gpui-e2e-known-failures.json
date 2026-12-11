@@ -5,7 +5,7 @@
     "A step joins only with the main run that shows it failing; take it off once it passes on main (the job notes a listed step that passed).",
     "Take a step off only after it passes in a whole-scenario run on main's sources. A run that names its modules (only=) doesn't reproduce what earlier modules leave behind: #1405, #1409 and #1410 took off steps that only= runs passed, and v0.20.3's whole tag run (46165392094) failed them again (#1415).",
     "The steps of scripts/gpui-e2e-quarantine.json are listed too, as flaky: they caused most red runs while passing on main more often than not.",
-    "followup is the issue that owns the fix: LEO-14 for macOS, LEO-15 for Windows, LEO-129 for Linux (a step on several platforms keeps its first issue and is fixed for all).",
+    "followup is the task that owns the fix, one per entry's cause and never a per-platform umbrella: scripts/gpui-e2e-verdict.test.mjs refuses LEO-14, LEO-15 and LEO-129. A step with no owner stays off this list; the nightly issue names it under its own heading. LATT-309 owns what earlier modules leave behind, LATT-311 appearance steps being cut, LATT-312 steps moving to unit tests, LATT-313 timing waits, LATT-314 clipboard and keychain. Take the entry off once its owner closes with the step passing on main.",
     "Collected from main runs macos: 44173099111, 44154544765, 44162980527; windows: 44162980527, 44213516921, and the intermittent ones of 44229692959, 44247550879, 44272220139, 44274671758, 44276458780.",
     "Also steps that failed in branch runs 44225936391 and 44226228810, whose GPUI sources equal main's: a hosted-runner flake looks like this.",
     "An entry with \"tier\": \"flaky\" passes on main more often than not and fails the hosted runners now and then for a reason outside the change: the verdict reruns it with its module, a failure on both tries is a warning on a branch and fails the job on main (--strict-flaky). Add one only with the runs that show it failing and passing on the same code; take it off once its cause is fixed. Each flaky-tier entry's followup is its own issue for the real fix.",
@@ -22,7 +22,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"window_active\":true,\"from\":93,\"to\":149,\"frames\":[{\"ms\":2.9000000953674316,\"y\":149}]} | Windows: failed in every main run (44162980527, 44213516921); observed {\"window_active\":true,\"from\":93,\"to\":149,\"frames\":[{\"ms\":4.400000095367432,\"y\":149}]} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"window_active\":true,\"from\":93,\"to\":149,\"frames\":[{\"ms\":1.2000000476837158,\"y\":93},{\"ms\":593.4000244140625,\"y\":149},{\"ms\":1233.5,\"y\":149},{\"ms\":2049.89990234375,\"y\":149}]}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "find: in a narrow window, in Chinese, the find bar's rows wrap within the panel",
@@ -31,7 +31,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"wide\":[false,[439,119]],\"narrow\":[293,153],\"editor_width\":240} | Windows: failed in every main run (44162980527, 44213516921); observed {\"wide\":[false,[439,119]],\"narrow\":[294,153],\"editor_width\":241}",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "a click on a menu item over another tree row runs the item alone: the path is copied, the menu closes, and no file opens",
@@ -39,7 +39,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"menu_on\":\"main.tex\",\"row_under_item\":\"menu-check-7.tex\",\"clipboard\":\"/Users/runner/work/_temp/e2e-project/main.tex\",\"closed\":true,\"documents\":[[[\"main.tex\",\"find-check.txt\"],\"find-check.txt\"],[[\"main.tex\"],null]],\"tree…",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "kept edits stay as they were; ⌘↵ applies the rest in one undo step that ⌘Z takes back, its replaced words folding away",
@@ -49,7 +49,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"kept\":true,\"accepted\":true,\"folds\":[],\"undone\":true,\"text\":\"\\\\section{Introduction}\\nThis paragraph introduces the document.\\nA second line of the introduction.\\nThe last line.\\n\"} | Windows: failed in every main run (44162980527, 44213516921); observed {\"kept\":false,\"accepted\":false,\"folds\":[],\"undone\":true,\"text\":\"\\\\section{Introduction}\\nThis paragraph introduces the document.\\nA second line of the introduction.\\nThe last line.\\n\"} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"kept\":false,\"accepted\":false,\"folds\":[],\"undone\":true,\"text\":\"\\\\section{Introduction}\\nThis paragraph introduces the document.\\nA second line of the introduction.\\nThe last line.\\n\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "a notice's clock holds while the stack is hovered and runs out once the pointer leaves",
@@ -57,7 +57,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"held\":true,\"collapsed\":true,\"expired\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "the pointer on the titlebar's History plays the clock's gesture, which stops once run",
@@ -66,7 +66,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"before\":0,\"playing\":0,\"ended\":0,\"after\":0} | Windows: failed in every main run (44162980527, 44213516921); observed {\"before\":0,\"playing\":0,\"ended\":0,\"after\":0}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "the pointer on Settings' Appearance row plays the faders, which stop once run",
@@ -76,7 +76,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"before\":0,\"playing\":0,\"ended\":0,\"after\":0} | Windows: failed in every main run (44162980527, 44213516921); observed {\"before\":0,\"playing\":0,\"ended\":0,\"after\":0} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"before\":0,\"playing\":1,\"ended\":1,\"after\":1}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "Enter on the import conflict dialog plays its exit, then answers Keep both",
@@ -85,7 +85,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"answered_before_exit\":true,\"drawn_mid_exit\":false,\"exit_frames\":0,\"answer_after_ms\":13,\"gone\":true} | Windows: failed in every main run (44162980527, 44213516921); observed {\"answered_before_exit\":true,\"drawn_mid_exit\":false,\"exit_frames\":0,\"answer_after_ms\":9,\"gone\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "a question put up during the import conflict dialog's exit stays up, unanswered",
@@ -94,7 +94,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"first_answered\":true,\"second_answered\":false,\"second_up\":true} | Windows: failed in every main run (44162980527, 44213516921); observed {\"first_answered\":true,\"second_answered\":false,\"second_up\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "PDF: a ⌘-double-click off a figure is the ordinary jump, landing on the clicked word",
@@ -102,7 +102,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"expected\":[4,3],\"caret\":[1,1],\"plain_same_path\":[1,1]}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: of a ⌘-double-click and a newer plain double-click, only the newer jump lands",
@@ -110,7 +110,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"older\":[4,3],\"newer\":[3,16],\"caret\":[1,1]}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: in a .bib file Reveal cursor in PDF waits, and the PDF's own window shows the same waiting and locating",
@@ -119,7 +119,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"bib\":[false,false],\"detached\":true,\"window_bib\":[false,false],\"window_tex\":[false,false],\"window_during\":[true,true],\"window_ended\":true} | Windows: failed in every main run (44162980527, 44213516921); observed {\"bib\":[true,false],\"detached\":true,\"window_bib\":[true,false],\"window_tex\":[true,false],\"window_during\":[true,true],\"window_ended\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: resting on a citation link opens its entry's card after a moment, and leaving it closes the card",
@@ -128,7 +128,7 @@
         "linux"
       ],
       "reason": "macOS: failed in 2 of 3 main runs (44173099111, 44154544765), so intermittent; observed {\"built\":true,\"shown\":true,\"link\":\"Point { x: 806.9747px, y: 192.46867px }\",\"early\":null,\"opened\":null,\"closed\":null} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"built\":true,\"shown\":true,\"link\":\"Point { x: 1080.2761px, y: 234.81546px }\",\"early\":null,\"opened\":\"knuth1984\",\"closed\":\"knuth1984\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "PDF: a citation card closes when the pointer leaves the pages from its link, and on Escape without the PDF's focus",
@@ -137,7 +137,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"left_open\":null,\"left_closed\":null,\"escape_open\":null,\"escape_closed\":null} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"left_open\":null,\"left_closed\":null,\"escape_open\":null,\"escape_closed\":null}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "a batch move that fails part-way still moves the open tab of what went first",
@@ -145,7 +145,7 @@
         "macos"
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"moved\":true,\"front\":\"dest/mv-a.tex\",\"notice\":\"the app became active outside a foreground section, after step \\\"switching projects keeps each project's open folders: B'…: the app became active outside a foreground secti…",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the drops module runs to its end",
@@ -153,7 +153,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); an earlier step of the drops module failed, which stops the module",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the pdf_compounds module runs to its end",
@@ -161,7 +161,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); an earlier step of the pdf_compounds module failed, which stops the module",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "two drawings dropped on a LaTeX editor take the usual figure path (Insert figure dialog), not the editable figure one",
@@ -170,7 +170,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"dialog\":false,\"copied\":true,\"titles\":[\"SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.\"],\"details\":[\"\"]} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"dialog\":false,\"copied\":true,\"titles\":[\"SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.\",\"short-note.tex is no longer on disk\"],\"details\":[\"\",\"It was deleted or moved outside Lattice. Your unsaved edits are still open: recreate the file, save them else…",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "⌘P lists the files visited this session first, without the one on screen",
@@ -180,7 +180,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"rows\":[\"place-check.tex\",\"chapters/intro.tex\",\"chem-check.tex\",\"finder-notes.txt\",\"cite-check.tex\",\"figure-check.tex\",\"chapters/finder-notes.txt\",\"figures-check/plot.pdf_tex\"]} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"rows\":[\"place-check.tex\",\"chapters/intro.tex\",\"chem-check.tex\",\"cite-check.tex\",\"figure-check.tex\",\"references.bib\",\"figures-check/plot.pdf_tex\",\"figures-check/plot.svg\"]} | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"rows\":[\"chapters/intro.tex\",\"chem-check.tex\",\"cite-check.tex\",\"figure-check.tex\",\"references.bib\",\"figures-check/plot.pdf_tex\",\"figures-check/plot.svg\",\"figures-check/plot.tex\"]}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: a note made in the source is drawn over its words on the PDF, its card opens on a click and Escape closes it",
@@ -188,7 +188,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"id\":\"96c9ba27-ec28-4ed4-9143-699ad2c7e163\",\"placed\":false,\"place\":\"None\",\"opened\":false,\"closed\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: two notes on one line stand their pins side by side, each pin opens its own card, a click off the pages closes it, and leaving the pages unlights the note",
@@ -197,7 +197,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"placed\":false,\"pins\":\"(None, None)\",\"beside\":false,\"opens_second\":false,\"opens_first\":false,\"off_closes\":false,\"lit\":false,\"unlit\":false} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"placed\":false,\"pins\":\"(Some(Point { x: 1040.5234px, y: 378.11176px }), None)\",\"beside\":false,\"opens_second\":false,\"opens_first\":false,\"off_closes\":false,\"lit\":false,\"unlit\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: a selection offers Annotate, its note is placed in the source by SyncTeX, and ⌘↵ saves it on those words, drawn where it was made",
@@ -207,7 +207,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"offered\":false,\"mapped\":false,\"state\":\"None\",\"saved\":false,\"closed\":true,\"drawn\":false,\"note\":null} | Windows: failed in every main run (44162980527, 44213516921); observed {\"offered\":true,\"mapped\":true,\"state\":\"Some((Some((\\\"chapters/intro.tex\\\", 3)), None))\",\"saved\":false,\"closed\":false,\"drawn\":false,\"note\":null} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"offered\":false,\"drew\":true,\"mapped\":false,\"state\":\"None\",\"saved\":false,\"closed\":true,\"drawn\":false,\"note\":null}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: a note closed with Escape leaves, and a press on the pages takes Annotate away",
@@ -216,7 +216,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"offered\":false,\"opened\":false,\"closed\":true,\"again\":false,\"withdrawn\":true} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"offered\":false,\"drew\":true,\"opened\":false,\"closed\":true,\"again\":false,\"withdrawn\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: on a narrow PDF the comment column is folded behind its count, a passage previews its note after a rest, and the opened column's card opens in place on a click and closes on Escape",
@@ -225,7 +225,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"placed\":false,\"folded\":true,\"previewed\":false,\"over\":\"None\",\"slot\":\"None\",\"opened\":false,\"closed\":true} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"placed\":false,\"folded\":true,\"previewed\":false,\"over\":\"None\",\"slot\":\"None\",\"opened\":false,\"closed\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "PDF: a docked comment card keeps its passage lit while the pointer moves on it, and a press on the column's resize grip keeps its open card open",
@@ -234,7 +234,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"docked\":false} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"docked\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "PDF: wide enough, the comment column docks beside the pages, which give it their width, its card level with the note's pin",
@@ -244,7 +244,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"docked\":false,\"layout\":\"None\",\"slot\":\"None\",\"pin\":\"None\",\"level\":false,\"beside\":false} | Windows: failed in every main run (44162980527, 44213516921); observed {\"docked\":false,\"layout\":\"None\",\"slot\":\"None\",\"pin\":\"None\",\"level\":false,\"beside\":false} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"docked\":false,\"layout\":\"None\",\"slot\":\"None\",\"pin\":\"None\",\"level\":false,\"beside\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "PDF: Export review PDF places a note on its words as a highlight, ticked, and the copy carries it as a Highlight with its id and number, with the cover note on page 1, leaving the compiled PDF as it was",
@@ -252,7 +252,7 @@
         "linux"
       ],
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"placed\":true,\"kinds\":[[\"2ff01ae2-dd75-4248-aa38-aac4db8620ef\",\"unplaced\"]],\"ticked\":[],\"closed\":false,\"failure\":null,\"annotations\":[],\"untouched\":true}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "in Split, a click moves the keyboard between the source and the page's child frame, one of them focused at a time",
@@ -260,7 +260,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run since #1196 (44733890089, 44734249294, 44759657308, 44767427945, 44781141164); passes on the Mac mini. As the click into the page above: on the hosted runner a native click never reaches the page (presses_reported 0); observed {\"rounds\":[{\"in_page\":false,\"at_page\":[true,false],\"left\":true,\"at_source\":[true,false]}],\"presses_reported\":0}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "native clicks from the Agent's child frame to the preview's, back, and to the source leave the keyboard, AppKit's and GPUI's, with what was clicked alone",
@@ -268,7 +268,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run since #1196 (44733890089, 44734249294, 44759657308, 44767427945, 44781141164); passes on the Mac mini. As the click into the page above: on the hosted runner a native click never reaches the page; observed {\"framed\":true,\"clicked\":\"agent\",\"ok\":false,\"state\":{\"source\":true,\"agent\":{\"page_focused\":false,\"gpui_focus\":false,\"appkit\":false}}}",
-      "followup": "LEO-14"
+      "followup": "LATT-233"
     },
     {
       "step": "a word typed into a cell with native keys is saved to the .lattice-sheet, which stays valid JSON",
@@ -276,7 +276,7 @@
         "macos"
       ],
       "reason": "macOS: failed twice (its module's rerun too) in 2 of 5 main runs (44759657308, 44781141164), failed once and passed on the rerun in 44733890089, passed in 44734249294 and 44767427945, so intermittent; passes on the Mac mini. The native keys never reach the cell, as a native click into a page on the hosted runner; observed {\"typed\":false,\"parses\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the sheet hidden past the delay hibernates, and is drawn again with its edit when shown",
@@ -284,7 +284,7 @@
         "macos"
       ],
       "reason": "macOS: failed twice (its module's rerun too) in 2 of 5 main runs (44759657308, 44781141164), failed once and passed on the rerun in 44733890089, passed in 44734249294 and 44767427945, so intermittent; passes on the Mac mini. It fails with the step above: with nothing typed there is no edit to keep; observed {\"hibernated\":true,\"woke\":true,\"builds\":2,\"buffer_kept\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "a rectangle drawn with native input on the board is in the .tldr after its tab closes at once",
@@ -292,7 +292,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"drew\":true,\"saved\":false,\"shapes_before\":15,\"on_board_before_close\":15,\"shapes_after\":15}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "a word typed into the visual editor with native keys is saved as exactly that word, every other byte of the file (front matter, table, maths) as it was",
@@ -300,7 +300,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"placed\":\"placed\",\"saved\":true,\"exact\":false,\"text\":\" quokka---\\ntitle: Field notes\\ntags: [gpui, markdown]\\n---\\n\\n# Attention notes\\n\\nSome **bold** text, *italic*, `code`, and a [link](https://example.com).\\n\\n![A do…",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "⌘⇧E in the Visual view asks for the environment in the window's dialog, and its Enter wraps the page's selection in it",
@@ -308,7 +308,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"handled_in_page\":true,\"dialog\":true,\"closed\":false,\"wrapped\":false,\"before_prose\":\"package{amsmath}\\n\\\\begin{document}\\n\\n\\\\section{Visual notes}\\n\\n\\nSome prose\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "⌘⌥R in the Visual view renames both delimiters of the environment at the page's caret to the name typed in the dialog, the keyboard back in the page",
@@ -316,7 +316,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"handled_in_page\":true,\"dialog\":true,\"renamed\":false,\"page_focused\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "Why cited's Remove in the Visual page takes the reason out of the project's annotations",
@@ -324,7 +324,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"reopened\":false,\"removed\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "narrowing the window from 1015px to its least with four documents in a strip: the build chip keeps its mark alone before the strip drops it, and nothing in the titlebar overlaps on the way",
@@ -334,7 +334,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[334.558837890625,703.59130859375],\"overlaps\":[],\"outside\":[]},{\"width\":1000,\"build_chip\":null,\"icon_only\":false,\"document… | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[216.8381805419922,651.3309326171875],\"overlaps\":[],\"outside\":[]},{\"width\":1000,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[213.75636291503906,641.621826171875],\"overlaps\":[],\"outside\":[]},{\"… | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015.0,\"build_chip\":[886.0,969.0],\"icon_only\":false,\"documents_panel\":[12.0,1003.0],\"overlaps\":[],\"outside\":[]},{\"width\":1000.0,\"build_chip\":[871.0,954.0],\"icon_only\":false,\"documents_panel\":[12.0,988.0],\"overlaps\":[],\"outside\":[]},{\"width\":985.0,\"build_chip\":[",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "a second root document's build shows its PDF, and main.tex keeps its last PDF in a tab of its own",
@@ -342,7 +342,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"built\":false,\"pages\":false,\"main_tab\":false,\"live\":\"main.tex\",\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "closing another document's tab keeps main.tex's root PDF tab docked",
@@ -350,7 +350,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"before\":false,\"closed\":true,\"after\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: the Outline lists the headings, and a row opens its line and marks it in the PDF",
@@ -358,7 +358,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"target\":null,\"marked\":false,\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "PDF: a comment block of wide characters before the headings hides its own heading and keeps every heading's line",
@@ -366,7 +366,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"expected\":[[\"Overview\",10],[\"Two\",14],[\"Three\",16],[\"Four\",20],[\"Five\",22],[\"Six\",24],[\"Seven\",26],[\"Eight\",28],[\"Target\",30],[\"Ten\",32],[\"Eleven\",34],[\"Twelve\",36]],\"listed\":[],\"frames\":{\"active\":false,\"visibility\":\"V…",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "PDF: Next page and a page jump move the view",
@@ -374,7 +374,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"page\":0,\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: the pages' scrollbar is the editor's (a 4px thumb 5px off the edge of a 10px track) and hides within 0.8 s once the pages rest",
@@ -383,7 +383,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"bar\":{\"shown\":false,\"thumb\":null,\"track_width\":null,\"gap_to_edge\":null,\"hidden_after_ms\":null},\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"bar\":{\"shown\":true,\"thumb\":{\"x\":1419,\"y\":130,\"width\":4,\"height\":76.08332061767578},\"track_width\":10,\"gap_to_edge\":5,\"hidden_after_ms\":3805},\"frames\":{\"active\":true,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "PDF: ⌘F / Ctrl+F and typing find the matches, Enter moves to the next, Whole word drops \"zebracorns\", Escape clears",
@@ -391,7 +391,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"found\":false,\"landed\":false,\"next\":false,\"words\":false,\"cleared\":true,\"matches\":0,\"current\":null,\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: a page number typed into the page value and Enter go there, and Escape drops a draft",
@@ -399,7 +399,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"went\":false,\"stayed\":false,\"drawing\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true,\"pdf_panel\":{\"id\":\"panel-pdf\",\"views\":[\"root-pdf:place-check.tex\",\"pdf\",\"root-pdf:figure-check.tex\",\"root-pdf:cite-check.tex\"],\"se…",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "PDF: the page value takes digits only, Escape keeps a typed zoom, and ⌘↓/⌘↑ go to the last and first page",
@@ -409,7 +409,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"digits_only\":false,\"hundred\":1,\"escape_scale\":1.5,\"zoom_kept\":true,\"pages\":1,\"last\":true,\"first\":true,\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}} | Windows: failed in every main run (44162980527, 44213516921); observed {\"digits_only\":true,\"hundred\":1,\"escape_scale\":1.5,\"zoom_kept\":true,\"pages\":12,\"last\":false,\"first\":false,\"frames\":{\"active\":true,\"visibility\":\"Visible\",\"drew\":true}} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"digits_only\":true,\"hundred\":1,\"escape_scale\":1.5,\"zoom_kept\":true,\"pages\":12,\"last\":false,\"first\":false,\"frames\":{\"active\":true,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "PDF: a click on a section link jumps to it, Back returns, and the web link is read",
@@ -418,7 +418,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"links\":0,\"followed\":false,\"back\":false,\"web\":false,\"drawing\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true,\"pdf_panel\":{\"id\":\"panel-pdf\",\"views\":[\"root-pdf:place-check.tex\",\"pdf\",\"root-pdf:figure-check.tex\",\"root-… | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"links\":1,\"followed\":false,\"back\":false,\"web\":true,\"drawing\":{\"active\":true,\"visibility\":\"Visible\",\"drew\":true,\"pdf_panel\":{\"id\":\"panel-pdf\",\"views\":[\"root-pdf:place-check.tex\",\"root-pdf:main.tex\",\"pdf\",\"root-pdf:figure-check.tex\",\"root-pdf:cite-check.tex\"],\"selected\":\"pdf\"}},\"frames\":{\"active\":tru…",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "PDF: a link to a file or to an app's own scheme is not followed",
@@ -426,7 +426,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"text_read\":true,\"page\":0,\"file_covered\":null,\"scheme_covered\":null,\"other_uris\":[],\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "the pdf module runs to its end",
@@ -434,7 +434,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); an earlier step of the pdf module failed, which stops the module",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "a second window's PDF loads and draws beside the first window's, at the window's scale factor",
@@ -442,7 +442,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"pages\":0,\"held\":[],\"first_window_pages\":1,\"density\":null,\"scale_factor\":1}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "Export for arXiv checks the built paper, its .bbl and a clean build of the pack",
@@ -450,7 +450,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"rows\":[\"Every figure is included: Ok\",\"The bibliography has no .bbl: Fail\",\"The package does not build alone: Fail\",\"No comments in the source: Ok\",\"Under arXiv’s size limit: Ok\"]}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "margin review shows the comment and the suggestion beside their lines, and a pip opens its card off its line",
@@ -458,7 +458,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"layout\":\"Some(Narrow)\",\"painted\":\"[(\\\"change:change-1\\\", Bounds { origin: Point { x: 631px, y: 94px }, size: Size { 14px × 14px } }), (\\\"comment:thread-2\\\", Bounds { origin: Point { x: 631px, y: 226px }, size: Size { 1…",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "margin review: the cards beside the last line stay beside the text and in reach",
@@ -466,7 +466,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"wide\":false,\"beside\":false,\"reached\":true,\"room\":5,\"text_right\":990.7999877929688,\"last_bottom\":440,\"view\":[86,634],\"cards\":[[\"change:change-1\",966,94,108],[\"comment:thread-2\",966,226,240],[\"comment:thread-12\",966,314,…",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "a citation card lists the key's uses here, each in its section with the page its note names",
@@ -475,7 +475,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"shown\":false,\"cites\":3,\"uses\":\"[CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(226..235), section: Some(\\\"§1 Method\\\"), page: None, reason: None }, CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(281..29… | Windows: failed in every main run (44162980527, 44213516921); observed {\"shown\":true,\"cites\":3,\"uses\":\"[CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(228..237), section: Some(\\\"§1 Method\\\"), page: None, reason: None }, CitationUse { path: \\\"main.tex\\\", line: 8, range: Some(285..294…",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the strip leaves out the title and authors while the full text's masthead is on screen",
@@ -483,7 +483,7 @@
         "macos"
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "back from Blog on the full text's top, the strip still leaves out the title and authors",
@@ -491,7 +491,7 @@
         "macos"
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"drawn\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "the PDF's selection pill offers the action to click",
@@ -499,7 +499,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"action\":\"Copy\",\"offered\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the Markdown file's visual editor is drawn for the paper's drop",
@@ -507,7 +507,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "typing in Settings' search finds a setting and Enter reveals its row",
@@ -515,7 +515,7 @@
         "macos"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random | macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"results\":[],\"tab\":\"agent\",\"revealed\":null}",
-      "followup": "LEO-14"
+      "followup": "LATT-183"
     },
     {
       "step": "a LuaLaTeX project downloads rtex, starts it and lays the document out, the pill saying each stage",
@@ -523,7 +523,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"seconds\":180.14620971679688,\"states\":[\"starting\",\"downloading\",\"running:Some(Starting)\",\"running:Some(Error)\",\"running:Some(Paused)\"],\"pills\":[\"Starting live preview…\",\"Setting up live preview… 0%\",\"Starting live previ…",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the saves module runs to its end",
@@ -532,7 +532,7 @@
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); an earlier step of the saves module failed, which stops the module | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"window not found\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the last build's .aux numbers a label for its card (sec:method: section 2, page 1)",
@@ -541,7 +541,7 @@
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"compiled\":[\"\",\"\"]} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"compiled\":null}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "with Vim on, the : line closes on Escape and when focus leaves it for the text",
@@ -549,7 +549,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"opened\":true,\"after_escape\":false,\"reopened\":true,\"after_blur\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "with Vim on, : opens Lattice's command line in the source, :w saves the file, :3 goes to line 3 and :q closes the tab",
@@ -557,7 +557,7 @@
         "macos"
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"opened\":true,\"saved\":true,\"line\":2,\"closed\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "with the caret in inline math, a card above it shows KaTeX's picture of the formula",
@@ -565,7 +565,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"first_ms\":null,\"placement\":null}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "typing in the formula updates the card's picture as it is typed, and a burst of keys ends on the last",
@@ -573,7 +573,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"keystroke_ms\":[null,null],\"burst_of_4_ms\":null}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "half-typed math keeps the last good picture, dimmed, and loses the dim once whole",
@@ -581,7 +581,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"dimmed\":false,\"whole\":false,\"typed\":\"\\\\newcommand{\\\\area}{\\\\mathcal{A}}\\n\\\\section{Math preview}\\nEnergy $E = mc^2$ is the line typed in.\\n\\nSome prose comes before the display math, so it has room above it.\\n\\\\begin{a…",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "Escape puts the card away until the caret leaves the formula; in an align it shows display math with the project's macro above the environment",
@@ -589,7 +589,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"away\":true,\"still_away\":true,\"display\":false,\"placement\":null}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "the card shows again in a formula Escape had left, and hides outside math and while the editor lacks the keyboard",
@@ -597,7 +597,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"again\":false,\"outside\":true,\"blurred\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "a native pointer resting on a lint underline opens the lint card over it",
@@ -605,7 +605,7 @@
         "macos"
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"card\":null}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "opening the tutorial shows the checklist with the sample",
@@ -613,7 +613,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the writer's own project, opened again, leaves the sample's checklist out",
@@ -621,7 +621,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"build\":{\"running\":false,\"finished\":true},\"back\":true,\"start_in_layout\":false,\"question_left_open\":true}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "no step activates the app outside a foreground section (input_lock.rs)",
@@ -629,7 +629,7 @@
         "macos"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"after_steps\":[\"the outline rail marks main.tex's sections and the text gives up its 36px\",\"the .tex editor keeps its Source / Visual switch after the layout is reinstalled\",\"find: Enter, Shift+Enter, F3, Shift+F3 and ⇧…",
-      "followup": "LEO-14"
+      "followup": "LATT-292"
     },
     {
       "step": "the editor's overlay scrollbar shows while the text scrolls, a 4px thumb 5px off the edge, and hides within 0.8 s once it rests",
@@ -638,7 +638,7 @@
         "linux"
       ],
       "reason": "macOS: failed in 2 of 3 main runs (44154544765, 44162980527), so intermittent; observed {\"at_rest\":false,\"bar\":{\"shown\":true,\"thumb\":{\"x\":450,\"y\":251.59600830078125,\"width\":4,\"height\":33.05373001098633},\"track_width\":10,\"gap_to_edge\":5,\"hidden_after_ms\":1343}} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"at_rest\":false,\"bar\":{\"shown\":true,\"thumb\":{\"x\":577,\"y\":319.2269287109375,\"width\":4,\"height\":66.51053619384766},\"track_width\":10,\"gap_to_edge\":5,\"hidden_after_ms\":1948}}",
-      "followup": "LEO-14"
+      "followup": "LATT-311"
     },
     {
       "step": "SyncTeX: a double-click in the PDF lands the caret on the clicked word of its paragraph",
@@ -647,7 +647,7 @@
         "windows"
       ],
       "reason": "macOS: failed in 2 of 3 main runs (44154544765, 44162980527), so intermittent; observed [{\"expected\":[3,16],\"word\":\"introduces\",\"caret\":[3,16]},{\"expected\":[4,3],\"word\":\"second\",\"caret\":[4,3]},{\"expected\":[5,16],\"word\":\"last\",\"caret\":[1,1]}] | Windows: failed in every main run (44162980527, 44213516921); observed [{\"expected\":[3,16],\"word\":\"introduces\",\"caret\":[1,1]},{\"expected\":[4,3],\"word\":\"second\",\"caret\":[1,1]},{\"expected\":[5,16],\"word\":\"last\",\"caret\":[1,1]}]",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "typing \\begin{itemize} in a LaTeX file writes its \\end{itemize} with the caret on its first \\item, Enter on an item starts the next, and Enter on the empty one leaves the list",
@@ -655,7 +655,7 @@
         "macos"
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44154544765), so intermittent; observed {\"closed\":\"\\\\begin{itemize}\\n\\\\item |\\n\\\\end{itemize}\",\"next\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\item |\\n\\\\end{itemize}\",\"left\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n|\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "in a LaTeX file $ writes a pair with the caret between, and \\left( grows its \\right) after the caret",
@@ -663,7 +663,7 @@
         "macos"
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44154544765), so intermittent; observed {\"paired\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n$|$\",\"sized\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n$\\\\left(|\\\\right)$\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-312"
     },
     {
       "step": "a mix of sources and figures dropped on an editor says to drop them separately",
@@ -671,7 +671,7 @@
         "macos"
       ],
       "reason": "macOS: failed in main run 44431384013 (2e39149ce) on the hosted runner, passes on the crew Macs; observed {\"notice\":\"the app became active outside a foreground section, after step \\\"a Finder source dropped on an editor is imported into th…: the app became active outside a foreground section, after step \\\"a Finder source dropped on an editor is imported into the project and opens\\\"\\nlattice_gpui::scenario::input_lock\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: a drag selects text and ⌘C / Ctrl+C copies it",
@@ -679,7 +679,7 @@
         "linux"
       ],
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"selected\":false,\"clipboard\":\"abcdefghijklmnopqrstuvwxyz0123\",\"frames\":{\"active\":true,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "LEO-129"
+      "followup": "LATT-314"
     },
     {
       "step": "⌘C with several rows selected copies each one's path and says how many",
@@ -687,7 +687,7 @@
         "macos"
       ],
       "reason": "macOS: passed in every main run but failed in branch run 44226228810, whose GPUI sources equal main's, so intermittent",
-      "followup": "LEO-14"
+      "followup": "LATT-314"
     },
     {
       "step": "PDF: Open in separate window shows the PDF in a window of its own at the same page, and Return to workspace brings it back",
@@ -695,7 +695,7 @@
         "macos"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the island's protocol serves the granted image, the document is sandboxed and its relative link disabled",
@@ -704,7 +704,7 @@
         "windows"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: Build this document on a root tab while a build runs, then Stop: the next build compiles the document in front, not that tab's",
@@ -712,7 +712,7 @@
         "macos"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "⌘, opens Settings, on the page it was left on",
@@ -720,7 +720,7 @@
         "macos"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "a missing package's Install offers its providers, installs the pick and builds (stand-in installer)",
@@ -728,7 +728,7 @@
         "macos"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "closing the focused document's tab leaves the keyboard in the window",
@@ -736,7 +736,7 @@
         "macos"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the page built again after its hibernation gets the app's shortcuts when it takes the keyboard",
@@ -745,7 +745,7 @@
         "windows"
       ],
       "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "the bar's PDF toggle shows or hides the PDF, and Exit focus leaves focus mode",
@@ -753,7 +753,7 @@
         "linux"
       ],
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"toggled\":false,\"left\":false}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "the project_tab_drag module runs to its end",
@@ -761,7 +761,7 @@
         "macos"
       ],
       "reason": "macOS: failed in main run 44408832005, the first after the step landed (passes on the crew Macs); observed {\"error\":\"window not found\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "hovering a block of the full text shows Add block below beside it, inside the pane",
@@ -769,7 +769,7 @@
         "macos"
       ],
       "reason": "macOS: failed in main run 44431384013 (2e39149ce) on the hosted runner, passes on the crew Macs; observed {\"controls\":{\"shown\":true,\"left\":66,\"right\":86,\"viewportLeft\":0,\"textLeft\":53,\"inside\":true,\"hit\":true}}",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "⌘G / Ctrl+G opens Go to line, and the line typed there with Enter is where the caret goes",
@@ -777,7 +777,7 @@
         "linux"
       ],
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"opened\":true,\"closed\":false,\"row\":0}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: a ⌘-double-click on a figure drawn in an SVG asks before opening plot.svg",
@@ -786,7 +786,7 @@
         "linux"
       ],
       "reason": "macOS: failed in main run 44454343186 on the hosted runner; observed {\"built\":true,\"shown\":true,\"found\":true,\"question\":\"Open plot.svg in its default app? An SVG file often opens in a web browser, which runs any script it holds.\",\"dismissed\":false} | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"built\":true,\"shown\":true,\"found\":true,\"question\":\"Open plot.svg in its default app? An SVG file often opens in a web browser, which runs any script it holds.\",\"dismissed\":false}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "a native click on the zoom controls over the page reaches GPUI, and the page zooms",
@@ -794,7 +794,7 @@
         "macos"
       ],
       "reason": "macOS: failed in 4 of 5 main baselines on the Mac mini's local gate (main 2e39149ce, 5c9197738, a216812a5, b3dd2c790; passed at 54bb273ac), and in both full ci:local runs of #1163 while it passed in all three islands-only runs, so intermittent in a full run; observed {\"scale\":1.0,\"page_presses\":0,\"bounds\":\"Some(Bounds { origin: Point { x: 288px, y: 86px }, size: Size { 648px × 802px } })\"}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "the PDF's Copy source link copies the PDF at the passage's page, its words as the title",
@@ -803,7 +803,7 @@
       ],
       "tier": "flaky",
       "reason": "macOS: reads the system clipboard right after the copy; failed twice (counted as new) in main runs 45155694987 (410b8da6) and 45111924272 (8b8cac9a), both after #1235, and in 45027802424, 45027668538, 44824982527; passed on the rerun in main runs 45065791327, 45027640822, on the same code",
-      "followup": "LEO-103"
+      "followup": "LATT-314"
     },
     {
       "step": "Replace in project previews the matches, rewrites them on disk and the open editor shows it",
@@ -812,7 +812,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"previewed\":null,\"disk\":\"Before lattice-token and lattice-token.\\n\"}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "Return on a question asked over Settings answers as Cancel does, as the dialog starts on Cancel",
@@ -821,7 +821,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"outcome\":\"Open\",\"still_asking\":true,\"settings_open\":true}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "a click on the answer button of a question asked over Settings answers it, and Settings stays as it was",
@@ -830,7 +830,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"at\":\"None\",\"outcome\":\"Cancelled\",\"still_asking\":false,\"settings_open\":true}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "a click on the cancel button of a question asked over Settings answers it, and Settings stays as it was",
@@ -839,7 +839,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"at\":\"Some(Point { x: 781px, y: 520px })\",\"outcome\":\"Open\",\"still_asking\":true,\"settings_open\":true}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "a word typed into a cell with native keys, an input method's arrow characters committed mid-word, is saved to the .lattice-sheet as that word alone, which stays valid JSON",
@@ -848,7 +848,7 @@
       ],
       "tier": "flaky",
       "reason": "macOS: failed twice (counted as new) in main run 45165846780 (89a502a2, after #1235); failed, then passed on its module's rerun, in main runs 45145008828 (76558961) and 45134410156 (1083710c)",
-      "followup": "LEO-108"
+      "followup": "LATT-309"
     },
     {
       "step": "New terminal opens a second tab in front; a tab renames in place, and ← → move along the tabs",
@@ -857,7 +857,7 @@
       ],
       "tier": "flaky",
       "reason": "macOS: failed twice (counted as new) in main run 45155694987 (410b8da6, after #1235), passed in the main runs before and after it (45147256024, 45165846780)",
-      "followup": "LEO-109"
+      "followup": "LATT-309"
     },
     {
       "step": "⌘Z typed in the visual editor undoes the word through the buffer: the file and the page are back as they were",
@@ -866,7 +866,7 @@
       ],
       "tier": "flaky",
       "reason": "macOS: after #1235's ⌘Z fix, failed then passed on its module's rerun in main runs 45165846780, 45155694987, 45145008828, 45134410156, 45101740670, and failed twice in #1241's attempt 2 (run 45161747682), whose GPUI code equals main's",
-      "followup": "LEO-110"
+      "followup": "LATT-25"
     },
     {
       "step": "the pdf_compounds module runs to its end",
@@ -875,7 +875,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"error\":\"No such file or directory (os error 2)\"}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "⌘-click adds a row without opening it, and ⇧-click selects the rows shown between",
@@ -883,7 +883,7 @@
         "linux"
       ],
       "reason": "Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"added\":[\"figure-check.tex\"],\"front\":\"chapters/intro.tex\",\"ranged\":[\"figure-check.tex\",\"main.tex\",\"references.bib\"],\"rows\":[\"chapters\",\"chapters/intro.tex\",\"figures\",\"figures-check\",\"cite-check.tex\",\"figure-check.tex\",\"main.tex\",\"references.bib\"]}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "a panel whose last tab closes (a split document, the PDF, the last document) goes at once, with no Empty panel drawn",
@@ -893,7 +893,7 @@
         "windows"
       ],
       "reason": "macOS: order-dependent on the Mac mini: fails when pdf runs before dock (pnpm ci:local full gate for #1368 at b57fccf45, and script/e2e --only design_calls,manuscripts,pdf,dock on both that branch and a main-equivalent tree at 7e617ea63, each observed {\"split_gone\":true,\"pdf_gone\":false}), while --only dock alone passes on both; tracked under LEO-129 | Linux: failed in branch run 45483277041 (GPUI sources as main's plus the Linux input layer); observed {\"documents_closed\":6,\"docs_empty_in_update\":[],\"docs_empty_after_frame\":[],\"split\":\"panel-3csr4kp\",\"split_gone\":true,\"empty_in_update\":[],\"empty_after_frame\":[],\"pdf_gone\":false,\"pdf_empty_in_update\":[],\"pdf_empty_after_frame\":[]} | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"documents_closed\":5,\"docs_empty_in_update\":[],\"docs_empty_after_frame\":[],\"split\":\"panel-zryshna\",\"split_gone\":true,\"empty_in_update\":[],\"empty_after_frame\":[],\"pdf_gone\":false,\"pdf_empty_in_update\":[],\"pdf_empty_after_frame\":[]}",
-      "followup": "LEO-14"
+      "followup": "LATT-309"
     },
     {
       "step": "a drag of a split's divider after a Finder drag left lights no folder of the tree and no editor",
@@ -902,7 +902,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: passed in branch run 45483277041 and failed twice (its module rerun) in branch run 45505858441, whose GPUI sources are the same; observed {\"tree_dragging\":false,\"tree_aimed\":null,\"editor_lit_before\":\"Some(Open)\",\"editor_dragging\":true,\"editor_lit\":\"None\"}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "the tab_policy module runs to its end",
@@ -911,7 +911,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: passed in branch runs 45483277041 and 45505858441 and failed twice (its module rerun) in branch run 45531114205, all on the same GPUI sources; observed {\"error\":\"gamma.md's row is laid out\"}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "opening the tutorial shows the checklist with the sample",
@@ -919,7 +919,7 @@
         "linux"
       ],
       "reason": "Linux: passed in branch runs 45483277041 and 45505858441 and failed twice (its module rerun) in branch run 45531114205, all on the same GPUI sources; observed {} | Linux: failed twice (its module rerun too) in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b), so it is listed as failing: tags and main run with --strict-flaky",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "the writer's own project, opened again, leaves the sample's checklist out",
@@ -927,7 +927,7 @@
         "linux"
       ],
       "reason": "Linux: passed in branch runs 45483277041 and 45505858441 and failed twice (its module rerun) in branch run 45531114205, all on the same GPUI sources; observed {\"build\":{\"running\":false,\"finished\":true},\"back\":true,\"start_in_layout\":false,\"question_left_open\":true} | Linux: failed twice (its module rerun too) in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b), so it is listed as failing: tags and main run with --strict-flaky",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "the tree_selection module runs to its end",
@@ -936,7 +936,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: passed in branch runs 45483277041 to 45603069391 and failed twice (its module rerun) in branch run 45631595139, on the same GPUI sources as 45603069391; observed {\"error\":\"scratch-a.tex's row is laid out\"}, the same wait for a tree row as the tab_policy module's Linux flake",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "resting on the crossed ⋯ menu row past the grace closes the Move … to submenu",
@@ -945,7 +945,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed in main run 45697918320 (881a0c9ac), where its module rerun timed out without a result, and failed twice (its module rerun) in branch run 45717317312, and passed in main runs 45713416093 and 45716281447; observed {\"panels_before\":4,\"panels_after\":5}: the pointer's path across the row reached the submenu, which opened a split",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "live mode probes Overleaf every 45 s while the channel carries documents, and not at all from a window off screen",
@@ -954,7 +954,7 @@
       ],
       "tier": "flaky",
       "reason": "macOS: counted 2 live probes in its 8 s window ({\"live\":2,\"dropped\":true,\"hidden\":0,\"settled_ms\":7001}) in Mac mini local runs of #1323's and #1325's branches and of capy/overleaf-clock-skew (main b0ad7e14a plus lattice-core clock stamps, no GPUI poll change); passed on the rerun of the same code on #1323 and #1325 and in every #1315 and #1322 run",
-      "followup": "LEO-14"
+      "followup": "LATT-313"
     },
     {
       "step": "Stop ends a build that loops, which then reports nothing but that it stopped",
@@ -963,7 +963,7 @@
       ],
       "tier": "flaky",
       "reason": "Linux: failed twice (its module rerun) in run 46057841857 at main 2afd622ac and passed in run 46062116036 on the same GPUI and lattice-core sources plus logging; observed {\"started\":true,\"stopped\":false,\"no_outcome\":true,\"cancelled\":true}, no build settled within 180 s of Stop",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "the submission module runs to its end",
@@ -971,7 +971,7 @@
         "windows"
       ],
       "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"Access is denied. (os error 5)\"}",
-      "followup": "LEO-33"
+      "followup": "LATT-309"
     },
     {
       "step": "the card_previews module runs to its end",
@@ -979,7 +979,7 @@
         "windows"
       ],
       "reason": "Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"error\":\"the text is in the file\"}",
-      "followup": "LEO-33"
+      "followup": "LATT-309"
     },
     {
       "step": "after the manuscript steps the manifest is as it was and main.tex the live PDF again, with no tab of the manuscript's left",
@@ -987,7 +987,7 @@
         "linux"
       ],
       "reason": "Linux: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"root_pdf_tabs\":[\"figure-check.tex\"]}",
-      "followup": "LEO-129"
+      "followup": "LATT-309"
     },
     {
       "step": "PDF: its own window takes it out of the panel it shares with Project, which keeps its width; Return puts it back",
@@ -995,7 +995,7 @@
         "windows"
       ],
       "reason": "Windows: failed twice (its module rerun too) in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b), after failing and then passing on its rerun in only= branch runs 46133027681 and 46138489267 (main's app sources at 09ce9db46)",
-      "followup": "LEO-15"
+      "followup": "LATT-251"
     },
     {
       "step": "Build current document saves the supplement, builds supplement.pdf once and shows it, and main.tex stays the main document",
@@ -1003,7 +1003,7 @@
         "windows"
       ],
       "reason": "Windows: failed with {\"shown\":false} in branch runs 46421744166 (only=pdf, 18e1c2cda) and 46431261317 (whole scenario, c48a2588d) on lata-88/leo15-ownwindow-autocrlf, while built, succeeded, rebuilt and saved were all true, and passed in that branch's full macOS gate. No whole Windows run on main has this step: it came in with #1426, and the last whole Windows run on main is 45854408580 (Nov 26).",
-      "followup": "LEO-177"
+      "followup": "LATT-309"
     }
   ]
 }
