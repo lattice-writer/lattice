@@ -4,7 +4,7 @@
  * for the file's quoted path; it is kept in this app's storage, by project and
  * path, and a project cannot choose one.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useReducer } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "../components/ui/button";
@@ -18,17 +18,26 @@ const PATH = "{path}";
 const DIR = "{dir}";
 /* eslint-enable lingui/no-unlocalized-strings */
 
+/** `fallback`: what the file runs with when no command is chosen, for the placeholder and Restore default. */
+type DialogState = { command: string; fallback: string | null };
+type DialogAction = { kind: "typed"; command: string } | { kind: "default-read"; fallback: string | null };
+
+function reduce(state: DialogState, action: DialogAction): DialogState {
+  switch (action.kind) {
+    case "typed": return { ...state, command: action.command };
+    case "default-read": return { ...state, fallback: action.fallback };
+  }
+}
+
 export function RunCommandDialog({ projectRoot, path, onClose }: { projectRoot: string; path: string; onClose: () => void }) {
   const { t } = useLingui();
   const stored = storedRunCommand(projectRoot, path);
-  const [command, setCommand] = useState(stored ?? "");
-  // What the file runs with when no command is chosen, for the placeholder and Restore default.
-  const [fallback, setFallback] = useState<string | null>(null);
+  const [{ command, fallback }, dispatch] = useReducer(reduce, { command: stored ?? "", fallback: null });
   useEffect(() => {
     let current = true;
     void invoke<string | null>("run_file_default_command", { projectRoot, relative: path })
       .then((template) => {
-        if (current) setFallback(template);
+        if (current) dispatch({ kind: "default-read", fallback: template });
       })
       .catch(() => {});
     return () => { current = false; };
@@ -51,7 +60,7 @@ export function RunCommandDialog({ projectRoot, path, onClose }: { projectRoot: 
             aria-label={t`Command`}
             value={command}
             placeholder={fallback ?? undefined}
-            onChange={(event) => setCommand(event.target.value)}
+            onChange={(event) => dispatch({ kind: "typed", command: event.target.value })}
             onKeyDown={(event) => {
               if (event.key === "Enter") save();
             }}

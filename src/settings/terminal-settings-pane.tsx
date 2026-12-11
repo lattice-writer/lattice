@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "../components/ui/button";
@@ -23,13 +23,15 @@ import { SelectRow, SliderRow } from "./settings-controls";
 
 type ShellList = { loginShell: string; choices: Array<{ label: string; program: string }> };
 
+const replaceShells = (_: ShellList | null, next: ShellList) => next;
+
 /* eslint-disable lingui/no-unlocalized-strings -- select values and product names */
 const LOGIN = "__login";
 const CUSTOM = "__custom";
 
 /** The shells this computer has, read from the host once the page opens. */
 function useShells(): ShellList | null {
-  const [shells, setShells] = useState<ShellList | null>(null);
+  const [shells, setShells] = useReducer(replaceShells, null);
   useEffect(() => {
     let current = true;
     void invoke<ShellList>("terminal_shell_choices")

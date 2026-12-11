@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import { Check } from "lucide-react";
 import { useLingui } from "@lingui/react/macro";
 import { Button } from "../components/ui/button";
@@ -46,6 +46,8 @@ export type McpHostAction =
 /** As `CopyButton`: the check shows this long. */
 const COPIED_MS = 1600;
 
+const setCopiedState = (_: boolean, copied: boolean) => copied;
+
 /**
  * A Copy button whose clipboard write is the app's (it owns the socket and
  * the command), so it only shows the answer: a green check and "Copied" for
@@ -53,7 +55,7 @@ const COPIED_MS = 1600;
  */
 function CopyAction(props: { onCopy: () => void }) {
   const { t } = useLingui();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useReducer(setCopiedState, false);
   const timer = useRef<number | null>(null);
   useEffect(() => () => {
     if (timer.current !== null) window.clearTimeout(timer.current);

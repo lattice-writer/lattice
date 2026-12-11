@@ -61,7 +61,6 @@ const TABLES: Record<Exclude<TerminalScheme, "follow">, Pair> = {
   },
 };
 
-/* eslint-disable lingui/no-unlocalized-strings -- xterm.js theme keys */
 const ANSI_KEYS = [
   "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
   "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite",

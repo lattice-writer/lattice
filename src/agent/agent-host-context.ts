@@ -98,9 +98,7 @@ const OVERLEAF_SYNC_CONTEXT = {
 // Where Lattice's published user documentation lives, so the in-app agent can
 // find up-to-date guidance on Lattice features without adding extra harness.
 const USER_GUIDE_CONTEXT = {
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- Agent-facing context, not shown in the interface
   url: "https://lattice-writer.github.io/lattice/guide/",
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- Agent-facing context, not shown in the interface
   zhUrl: "https://lattice-writer.github.io/lattice/guide/zh-CN/",
 } as const;
 

@@ -44,7 +44,7 @@ export type PdfCardRow = {
 };
 
 /** How the citation was found, as the card says it. */
-export function pdfFoundBy(card: Pick<LocalPdfCard, "found" | "foundValue" | "foundOrigin">): string {
+function pdfFoundBy(card: Pick<LocalPdfCard, "found" | "foundValue" | "foundOrigin">): string {
   switch (card.found) {
     case "arxiv": return t`Found by the arXiv number in the PDF`;
     case "doi": return t`Found by the DOI in the PDF`;

@@ -12,22 +12,20 @@
 import { changedFields, sharedSetting, useSharedSetting } from "../settings/shared-setting";
 import { normalizeFontName } from "../settings/editor-fonts";
 
-/* eslint-disable lingui/no-unlocalized-strings -- stored words and storage keys */
-
-export const TERMINAL_SCHEMES = ["follow", "vscode", "github", "one", "solarized", "catppuccin", "tokyo-night", "dracula", "nord", "monokai"] as const;
+const TERMINAL_SCHEMES = ["follow", "vscode", "github", "one", "solarized", "catppuccin", "tokyo-night", "dracula", "nord", "monokai"] as const;
 export type TerminalScheme = (typeof TERMINAL_SCHEMES)[number];
-export const TERMINAL_MODES = ["app", "dark", "light"] as const;
+const TERMINAL_MODES = ["app", "dark", "light"] as const;
 export type TerminalMode = (typeof TERMINAL_MODES)[number];
-export const TERMINAL_CURSORS = ["bar", "block", "underline"] as const;
+const TERMINAL_CURSORS = ["bar", "block", "underline"] as const;
 export type TerminalCursor = (typeof TERMINAL_CURSORS)[number];
-export const TERMINAL_STARTS = ["project", "home", "custom"] as const;
+const TERMINAL_STARTS = ["project", "home", "custom"] as const;
 export type TerminalStart = (typeof TERMINAL_STARTS)[number];
 
 export const TERMINAL_FONT_SIZE = 12;
 export const TERMINAL_FONT_SIZE_RANGE = [10, 24] as const;
-export const TERMINAL_LINE_HEIGHT = 1.2;
+const TERMINAL_LINE_HEIGHT = 1.2;
 export const TERMINAL_LINE_HEIGHT_RANGE = [1, 2] as const;
-export const TERMINAL_SCROLLBACK = 5000;
+const TERMINAL_SCROLLBACK = 5000;
 export const TERMINAL_SCROLLBACK_RANGE = [100, 100_000] as const;
 /** The ratio a program's colour is lifted to when higher contrast is on; 1 asks for none. */
 const MINIMUM_CONTRAST = 4.5;
@@ -130,7 +128,7 @@ export function minimumContrast(settings: TerminalSettings): number {
   return settings.higherContrast ? MINIMUM_CONTRAST : 1;
 }
 
-export const TERMINAL_SETTINGS_KEY = "lattice.terminal-settings.v1";
+const TERMINAL_SETTINGS_KEY = "lattice.terminal-settings.v1";
 
 function load(): TerminalSettings {
   try {
