@@ -14,6 +14,7 @@ mod app;
 mod app_log;
 mod asset_preview;
 mod assets;
+mod browser_panel;
 mod build;
 mod build_panel;
 mod card_previews;

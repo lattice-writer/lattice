@@ -1,0 +1,22 @@
+#: lattice-gpui/src/browser_panel/bar.rs
+msgctxt "Browser page"
+msgid "Back"
+msgstr "后退"
+
+#: lattice-gpui/src/browser_panel.rs
+#: lattice-gpui/src/titlebar/panels_menu.rs
+msgid "Browser"
+msgstr "浏览器"
+
+#: lattice-gpui/src/browser_panel/bar.rs
+msgctxt "Browser page"
+msgid "Forward"
+msgstr "前进"
+
+#: lattice-gpui/src/browser_panel/bar.rs
+msgid "Open in Default Browser"
+msgstr "在默认浏览器中打开"
+
+#: lattice-gpui/src/shell/browser_flow.rs
+msgid "Show or hide the Browser"
+msgstr "显示或隐藏浏览器"
