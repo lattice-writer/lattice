@@ -1,17 +1,19 @@
 //! The desktop window that shows Lattice's own page.
 
-use crate::{open_slide_presenter, saved_downloads, title_bar, traffic_lights, macos_window};
-#[cfg(windows)]
-use crate::window_placement;
 #[cfg(all(feature = "perf-lab", target_os = "macos"))]
 use crate::perf_lab;
+#[cfg(windows)]
+use crate::window_placement;
+use crate::{macos_window, open_slide_presenter, saved_downloads, title_bar, traffic_lights};
 use tauri::{AppHandle, WebviewWindow, WebviewWindowBuilder};
 
 /// A desktop workspace window: the launch window (`center`) or a project
 /// window, which the window-state plugin places. The main window in
 /// tauri.conf.json has `create: false` so it gets this same constrained popup
 /// policy.
-pub(crate) fn workspace_window(app: &AppHandle, label: &str, center: bool) -> tauri::Result<WebviewWindow> {
+pub(crate) fn workspace_window(
+    app: &AppHandle, label: &str, center: bool,
+) -> tauri::Result<WebviewWindow> {
     let builder = WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::default())
         .title(app.package_info().name.as_str())
         .inner_size(1440.0, 900.0)

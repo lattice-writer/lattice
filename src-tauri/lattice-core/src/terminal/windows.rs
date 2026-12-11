@@ -209,7 +209,20 @@ impl Session {
             let _ = read_thread.join();
             let _ = output.send(StreamBody::Json(serde_json::json!({"exit": status}).to_string()));
         });
-        Ok(Self { window, root, name, program: shell, pid, job, master, input, killer, stop, unread, exit })
+        Ok(Self {
+            window,
+            root,
+            name,
+            program: shell,
+            pid,
+            job,
+            master,
+            input,
+            killer,
+            stop,
+            unread,
+            exit,
+        })
     }
 
     pub(crate) fn window(&self) -> &str {

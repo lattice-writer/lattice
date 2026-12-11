@@ -255,7 +255,10 @@ mod tests {
         bad.access.network = vec!["not a url".into()];
         assert!(checked_manifest(&bad).is_err());
         bad.access.network = vec!["http://example.org".into()];
-        assert!(checked_manifest(&bad).is_err(), "plain http is for localhost only");
+        assert!(
+            checked_manifest(&bad).is_err(),
+            "plain http is for localhost only"
+        );
         bad.access.network = vec!["https://api.example.org".into()];
         assert!(checked_manifest(&bad).is_ok());
     }
@@ -291,13 +294,30 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(std::fs::read_to_string(folder.join(ENTRY)).unwrap(), "<p>hi</p>");
-        assert_eq!(std::fs::read_to_string(folder.join("lib/app.js")).unwrap(), "1");
+        assert_eq!(
+            std::fs::read_to_string(folder.join(ENTRY)).unwrap(),
+            "<p>hi</p>"
+        );
+        assert_eq!(
+            std::fs::read_to_string(folder.join("lib/app.js")).unwrap(),
+            "1"
+        );
         assert!(manifest::read(&folder).is_ok());
         let mut remove = BTreeMap::new();
         remove.insert("lib/app.js".to_string(), None);
-        write(&folder, &text, &Files { html: None, extra: remove }).unwrap();
+        write(
+            &folder,
+            &text,
+            &Files {
+                html: None,
+                extra: remove,
+            },
+        )
+        .unwrap();
         assert!(!folder.join("lib/app.js").exists());
-        assert!(folder.join(ENTRY).is_file(), "an update without html keeps the page");
+        assert!(
+            folder.join(ENTRY).is_file(),
+            "an update without html keeps the page"
+        );
     }
 }

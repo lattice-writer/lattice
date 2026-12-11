@@ -249,7 +249,9 @@ impl PluginsPane {
                 (PanelConsent::Never, t!("Never").into()),
             ],
             crate::settings::get(cx).agent_panel_consent,
-            |consent, _, cx| crate::settings::update(cx, |settings| settings.agent_panel_consent = consent),
+            |consent, _, cx| {
+                crate::settings::update(cx, |settings| settings.agent_panel_consent = consent)
+            },
         );
         groups.push(controls::first_group(
             None,

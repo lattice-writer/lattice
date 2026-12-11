@@ -30,7 +30,9 @@ pub fn set(payload: &Value, cx: &mut App) {
         .take(PROVIDERS)
         .cloned()
         .collect();
-    cx.set_global(Last(Some(json!({ "available": true, "providers": providers }))));
+    cx.set_global(Last(Some(
+        json!({ "available": true, "providers": providers }),
+    )));
 }
 
 /// What `app.agent-usage` answers: the last snapshot, or `available: false`

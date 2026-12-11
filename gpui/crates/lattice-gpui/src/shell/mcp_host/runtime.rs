@@ -22,6 +22,7 @@ use crate::mcp::{
     session::{self, SessionFile},
 };
 
+use crate::{agent_panels, interface, shell::Shell};
 use crate::{
     app_log::{self, Level, NewEntry},
     mcp::{
@@ -31,7 +32,6 @@ use crate::{
         world::World,
     },
 };
-use crate::{agent_panels, interface, shell::Shell};
 
 /// How long a client waits for a call before it is told Lattice did not
 /// answer: the bibliography services are the slowest thing here.

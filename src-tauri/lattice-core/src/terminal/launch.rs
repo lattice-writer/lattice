@@ -220,8 +220,8 @@ impl StartIn {
 /// the one the writer typed (`~` is the home folder). A folder that is not
 /// there opens the project's, so a terminal always starts.
 pub fn start_folder(root: &Path, start: StartIn, custom: &str) -> PathBuf {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .map(PathBuf::from);
+    let home =
+        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
     let custom = custom.trim();
     let chosen = match start {
         StartIn::Project => None,

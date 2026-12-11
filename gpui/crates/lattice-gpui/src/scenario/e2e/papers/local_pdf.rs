@@ -66,7 +66,9 @@ fn github() -> Result<String> {
             let request = String::from_utf8_lossy(&buffer[..read]).to_string();
             let path = request.split_whitespace().nth(1).unwrap_or("");
             let (status, body) = match path.split('?').next().unwrap_or("") {
-                "/repos/e2e-lab/offline-vector" => ("200 OK", r#"{"default_branch":"main"}"#.to_string()),
+                "/repos/e2e-lab/offline-vector" => {
+                    ("200 OK", r#"{"default_branch":"main"}"#.to_string())
+                }
                 "/repos/e2e-lab/offline-vector/readme" => ("200 OK", readme.clone()),
                 _ => ("404 Not Found", String::new()),
             };
@@ -120,9 +122,11 @@ impl Run {
         })?;
         let found = self
             .wait_for(cx, Duration::from_secs(15), |_, cx| {
-                sheet.read(cx).row_states(cx).first().is_some_and(|(title, state)| {
-                    title == TITLE && matches!(state, RowState::New)
-                })
+                sheet
+                    .read(cx)
+                    .row_states(cx)
+                    .first()
+                    .is_some_and(|(title, state)| title == TITLE && matches!(state, RowState::New))
             })
             .await;
         let unwritten = std::fs::read_to_string(&bibliography)? == original
@@ -158,7 +162,10 @@ impl Run {
             .wait_for(cx, Duration::from_secs(30), |_, cx| {
                 let batch = &papers.read(cx).batch;
                 !batch.running
-                    && batch.items.iter().any(|item| item.state == ItemState::Added)
+                    && batch
+                        .items
+                        .iter()
+                        .any(|item| item.state == ItemState::Added)
             })
             .await;
         let written = std::fs::read_to_string(&bibliography).unwrap_or_default();
@@ -171,7 +178,10 @@ impl Run {
             .flatten()
             .flatten()
             .any(|dir| {
-                std::fs::read(dir.path().join("original.pdf")).ok().as_deref() == Some(&pdf()[..])
+                std::fs::read(dir.path().join("original.pdf"))
+                    .ok()
+                    .as_deref()
+                    == Some(&pdf()[..])
             });
         steps.check(
             "adding a PDF names the repository's entry in the bibliography, keeps the file as original.pdf, and writes no local path",

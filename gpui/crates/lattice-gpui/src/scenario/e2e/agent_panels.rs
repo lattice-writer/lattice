@@ -42,7 +42,12 @@ const FIXED_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>usage</t
 
 impl Run {
     /// A panel tool call as the MCP host and the Agent panel make it.
-    async fn panel_call(&self, cx: &mut AsyncApp, tool: &str, args: Value) -> Result<Value, String> {
+    async fn panel_call(
+        &self,
+        cx: &mut AsyncApp,
+        tool: &str,
+        args: Value,
+    ) -> Result<Value, String> {
         let call = match tools::call(&World::default(), tool, &args)? {
             Answer::Panel(call) => call,
             _ => return Err("not a panel call".into()),
@@ -56,7 +61,10 @@ impl Run {
             ) {
                 use base64::Engine as _;
                 if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(png) {
-                    let _ = std::fs::write(std::path::Path::new(&dir).join(format!("{tool}.png")), bytes);
+                    let _ = std::fs::write(
+                        std::path::Path::new(&dir).join(format!("{tool}.png")),
+                        bytes,
+                    );
                 }
             }
             value
@@ -75,7 +83,9 @@ impl Run {
         for plugin in [&usage_plugin, &net_plugin] {
             let _ = host.remove(plugin);
         }
-        cx.update(|cx| crate::settings::update(cx, |s| s.agent_panel_consent = PanelConsent::NewAccess));
+        cx.update(|cx| {
+            crate::settings::update(cx, |s| s.agent_panel_consent = PanelConsent::NewAccess)
+        });
 
         // 1. The ask from the goal: a usage panel on the left. It needs only
         // app data, so it runs without asking, and the reply carries the page's
@@ -117,7 +127,11 @@ impl Run {
 
         // 2. An update with a fixed page: the console is the new page's.
         let fixed = self
-            .panel_call(cx, "panel_update", json!({ "id": USAGE, "html": FIXED_PAGE }))
+            .panel_call(
+                cx,
+                "panel_update",
+                json!({ "id": USAGE, "html": FIXED_PAGE }),
+            )
             .await
             .unwrap_or_else(|error| json!({ "error": error }));
         steps.check(
@@ -163,10 +177,18 @@ impl Run {
 
         // 5. panel_remove takes both away and refuses what is not an agent's.
         let refused = self
-            .panel_call(cx, "panel_remove", json!({ "id": "app.lattice.build-status" }))
+            .panel_call(
+                cx,
+                "panel_remove",
+                json!({ "id": "app.lattice.build-status" }),
+            )
             .await;
-        let removed = self.panel_call(cx, "panel_remove", json!({ "id": USAGE })).await;
-        let _ = self.panel_call(cx, "panel_remove", json!({ "id": NET })).await;
+        let removed = self
+            .panel_call(cx, "panel_remove", json!({ "id": USAGE }))
+            .await;
+        let _ = self
+            .panel_call(cx, "panel_remove", json!({ "id": NET }))
+            .await;
         cx.update(crate::plugins::refresh).await;
         let gone = cx.update(|cx| {
             !crate::plugins::panels(cx)
@@ -191,7 +213,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/agent_panels",
         "gpui/crates/lattice-gpui/src/mcp/tools/panel.rs",
-        "gpui/crates/lattice-gpui/src/plugin_panel.rs",
+        "gpui/crates/lattice-gpui/src/plugin_panel",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.agent_panels(cx, steps, fixture)),
 };

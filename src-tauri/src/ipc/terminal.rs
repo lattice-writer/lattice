@@ -11,9 +11,7 @@ use super::{pinned_root, run_blocking};
 use crate::app_state::AppState;
 use crate::terminal::Session;
 use lattice_core::run_file;
-use lattice_core::terminal::{
-    shell_launch_with, start_folder, ShellPreference, StartIn,
-};
+use lattice_core::terminal::{shell_launch_with, start_folder, ShellPreference, StartIn};
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, InvokeResponseBody, Request};
 use tauri::{Manager, Runtime, State, Webview, Window};
@@ -85,7 +83,15 @@ pub async fn terminal_open<R: Runtime>(
                 StartIn::from_word(start.start_in.as_deref().unwrap_or_default()),
                 start.start_folder.as_deref().unwrap_or_default(),
             );
-            Session::spawn_with(&launch, label, root, &cwd, cols, rows, super::stream_sink(on_output))
+            Session::spawn_with(
+                &launch,
+                label,
+                root,
+                &cwd,
+                cols,
+                rows,
+                super::stream_sink(on_output),
+            )
         }
     })
     .await?;
@@ -141,19 +147,22 @@ pub async fn terminal_run_line<R: Runtime>(
 ) -> Result<String, String> {
     let window = caller_window(&webview, &request)?;
     check_relative(&relative)?;
-    let (root, shell) = state
-        .terminals
-        .with(window.label(), id, |session| (session.root().to_path_buf(), session.program().to_path_buf()))?;
+    let (root, shell) = state.terminals.with(window.label(), id, |session| {
+        (session.root().to_path_buf(), session.program().to_path_buf())
+    })?;
     run_blocking("Run command", move || {
         let template = run_file::resolve_template(&root, &relative, command.as_deref(), &shell)
             .ok_or_else(|| "This file has no command to run.".to_string())?;
         let family = run_file::shell_family(&shell);
         // The shell is somewhere unknown by now: always go to the project first.
-        run_file::typed_line(&template, &relative, family, &root, None).map_err(|error| match error {
+        run_file::typed_line(&template, &relative, family, &root, None).map_err(|error| match error
+        {
             run_file::LineError::ControlCharacter => {
                 "This file's name holds a control character the terminal cannot type.".to_string()
             }
-            run_file::LineError::Newline => "A command is one line; it holds a line break.".to_string(),
+            run_file::LineError::Newline => {
+                "A command is one line; it holds a line break.".to_string()
+            }
         })
     })
     .await

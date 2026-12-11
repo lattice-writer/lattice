@@ -148,7 +148,11 @@ impl Run {
     pub(in crate::scenario) async fn close_root_pdf_tab(&self, cx: &mut AsyncApp, document: &str) {
         cx.update(|cx| {
             self.shell.update(cx, |shell, cx| {
-                if shell.root_pdf_tabs().iter().any(|(open, _)| open == document) {
+                if shell
+                    .root_pdf_tabs()
+                    .iter()
+                    .any(|(open, _)| open == document)
+                {
                     let view = crate::shell::views::root_pdf_id(document);
                     shell
                         .workspace()

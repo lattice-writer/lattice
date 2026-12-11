@@ -84,7 +84,10 @@ pub fn push(plugin: &str, panel: &str, level: &str, text: &str, cx: &mut App) {
 }
 
 pub fn read(plugin: &str, panel: &str, cx: &mut App) -> State {
-    panels(cx).get(&key(plugin, panel)).cloned().unwrap_or_default()
+    panels(cx)
+        .get(&key(plugin, panel))
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// The panel is gone: nothing of it is kept.

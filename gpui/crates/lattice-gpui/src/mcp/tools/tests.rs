@@ -186,7 +186,10 @@ fn every_tool_is_described_with_a_valid_schema() {
         }
     }
     let listed = listed();
-    assert_eq!(listed.len(), TOOLS.len() + interface::TOOLS.len() + panel::TOOLS.len());
+    assert_eq!(
+        listed.len(),
+        TOOLS.len() + interface::TOOLS.len() + panel::TOOLS.len()
+    );
     assert_eq!(listed[0]["inputSchema"]["type"], "object");
 }
 
@@ -689,8 +692,15 @@ fn a_board_or_table_is_made_and_changed_only_inside_the_project_on_screen() {
     std::fs::write(dir.path().join("idea.excalidraw"), "{}").unwrap();
     let world = world(&dir);
     assert_eq!(
-        effect(call(&world, "create_document", &json!({ "path": "figs/new.excalidraw" })).unwrap())
-            .action,
+        effect(
+            call(
+                &world,
+                "create_document",
+                &json!({ "path": "figs/new.excalidraw" })
+            )
+            .unwrap()
+        )
+        .action,
         Action::CreateDocument {
             path: "figs/new.excalidraw".into()
         }
@@ -702,7 +712,10 @@ fn a_board_or_table_is_made_and_changed_only_inside_the_project_on_screen() {
         json!({ "path": "../out.lattice-sheet" }),
         json!({ "path": ".research/x.lattice-sheet" }),
     ] {
-        assert!(call(&world, "create_document", &refused).is_err(), "{refused}");
+        assert!(
+            call(&world, "create_document", &refused).is_err(),
+            "{refused}"
+        );
     }
     let edit = |path: &str, action: &str| {
         call(

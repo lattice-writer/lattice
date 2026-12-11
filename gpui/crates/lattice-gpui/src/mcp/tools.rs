@@ -790,10 +790,10 @@ fn reveal(world: &World, arguments: &Value) -> Result<Answer, String> {
 }
 
 mod documents;
-mod structured;
 pub mod interface;
 pub mod panel;
 #[cfg(test)]
 mod rules;
+mod structured;
 #[cfg(test)]
 pub(crate) mod tests;

@@ -372,7 +372,11 @@ impl PapersPanel {
             let incomplete = authors.is_none() || year.is_none();
             Some(model::byline_of([
                 t!("Local only · no public record"),
-                if incomplete { t!("Incomplete details") } else { "" },
+                if incomplete {
+                    t!("Incomplete details")
+                } else {
+                    ""
+                },
             ]))
         } else if authors.is_none() && year.is_none() {
             model::source_label(paper)

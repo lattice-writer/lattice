@@ -87,8 +87,13 @@ impl Shell {
                 let opening = self.open_structured(root.to_path_buf(), path, expires, window, cx);
                 cx.spawn(async move |_, cx| {
                     let document = opening.await?;
-                    let answer = document.update(cx, |document, cx| document.agent_tool(request, cx));
-                    unwrap(&answer.await.map_err(|_| "The document closed.".to_string())??)
+                    let answer =
+                        document.update(cx, |document, cx| document.agent_tool(request, cx));
+                    unwrap(
+                        &answer
+                            .await
+                            .map_err(|_| "The document closed.".to_string())??,
+                    )
                 })
             }
             _ => Task::ready(Err("That call is not a document call.".into())),
@@ -103,7 +108,10 @@ mod tests {
     #[test]
     fn a_failed_envelope_gives_the_panels_own_message() {
         let envelope = json!({ "ok": false, "error": { "code": "canvas_tool_failed", "message": "Canvas shape ids must be unique." } });
-        assert_eq!(unwrap(&envelope), Err("Canvas shape ids must be unique.".into()));
+        assert_eq!(
+            unwrap(&envelope),
+            Err("Canvas shape ids must be unique.".into())
+        );
         let envelope = json!({ "ok": true, "result": { "shapes": [] } });
         assert_eq!(unwrap(&envelope), Ok(json!({ "shapes": [] })));
     }

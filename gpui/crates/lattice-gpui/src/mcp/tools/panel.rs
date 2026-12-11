@@ -293,13 +293,21 @@ fn files_of(arguments: &Value) -> Result<BTreeMap<String, Option<String>>, Strin
                 ));
             }
             Value::String(text) => files.insert(path, Some(text.clone())),
-            _ => return Err(format!("{path}: give the file's text, or null to remove it.")),
+            _ => {
+                return Err(format!(
+                    "{path}: give the file's text, or null to remove it."
+                ));
+            }
         };
     }
     Ok(files)
 }
 
-fn list_of(arguments: &Value, key: &str, allowed: Option<&[&str]>) -> Result<Option<Vec<String>>, String> {
+fn list_of(
+    arguments: &Value,
+    key: &str,
+    allowed: Option<&[&str]>,
+) -> Result<Option<Vec<String>>, String> {
     let Some(value) = arguments.get(key).filter(|value| !value.is_null()) else {
         return Ok(None);
     };
@@ -398,7 +406,10 @@ fn remove(_: &World, arguments: &Value) -> Result<Answer, String> {
 mod tests {
     use super::*;
 
-    fn call(tool: fn(&World, &Value) -> Result<Answer, String>, args: Value) -> Result<PanelCall, String> {
+    fn call(
+        tool: fn(&World, &Value) -> Result<Answer, String>,
+        args: Value,
+    ) -> Result<PanelCall, String> {
         match tool(&World::default(), &args)? {
             Answer::Panel(call) => Ok(call),
             other => panic!("expected a panel call, got {other:?}"),
@@ -418,7 +429,9 @@ mod tests {
             }),
         )
         .unwrap();
-        let PanelCall::Create(panel) = call else { panic!() };
+        let PanelCall::Create(panel) = call else {
+            panic!()
+        };
         assert_eq!(panel.place, "left");
         assert_eq!(panel.access.app_read, ["agent-usage"]);
         assert!(panel.access.network.is_empty() && panel.access.secrets.is_empty());

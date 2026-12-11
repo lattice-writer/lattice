@@ -176,7 +176,11 @@ impl TerminalSettings {
             option_as_meta: flag("optionAsMeta", defaults.option_as_meta),
             agent_offer_off: field("agentOfferOff")
                 .and_then(Value::as_array)
-                .map(|ids| ids.iter().filter_map(|id| id.as_str().map(str::to_owned)).collect())
+                .map(|ids| {
+                    ids.iter()
+                        .filter_map(|id| id.as_str().map(str::to_owned))
+                        .collect()
+                })
                 .unwrap_or_default(),
         }
     }
