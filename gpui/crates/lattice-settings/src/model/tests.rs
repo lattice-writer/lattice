@@ -15,8 +15,7 @@ fn an_empty_store_is_the_tauri_apps_defaults() {
     let smart = Appearance::from_value(&serde_json::json!({ "smartTypography": true }), false);
     assert!(smart.smart_typography);
     assert!(!appearance.typewriter_mode);
-    let typewriter =
-        Appearance::from_value(&serde_json::json!({ "typewriterMode": true }), false);
+    let typewriter = Appearance::from_value(&serde_json::json!({ "typewriterMode": true }), false);
     assert!(typewriter.typewriter_mode);
 }
 
