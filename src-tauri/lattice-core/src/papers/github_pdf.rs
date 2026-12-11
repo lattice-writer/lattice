@@ -253,13 +253,12 @@ pub(super) fn import_github_pdf(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::papers::library::list_papers;
-    use crate::papers::test_support::TestProject;
     #[cfg(unix)]
     use crate::{
         commands,
+        papers::library::list_papers,
         papers::test_support::{
-            fake_raw_bibcite, one_page_pdf, serve_routes, tool_lock, ToolOverride,
+            fake_raw_bibcite, one_page_pdf, serve_routes, tool_lock, TestProject, ToolOverride,
         },
     };
 
@@ -335,6 +334,7 @@ mod tests {
     const QWEN_TITLE: &str =
         "Qwen-SVG: Unified Vision-Language-Audio Generation via Pure Code Representation";
 
+    #[cfg(unix)]
     fn readme() -> String {
         format!(
             "# Qwen-SVG\n\n```bibtex\n@misc{{QwenSVG,\n  title = {{{QWEN_TITLE}}},\n  author = {{Zhang, Ada and Li, Bo}},\n  year = {{2026}},\n  month = dec\n}}\n```\n"
