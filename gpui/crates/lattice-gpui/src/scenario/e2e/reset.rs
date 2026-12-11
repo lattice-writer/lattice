@@ -12,8 +12,10 @@
 //! What it compares and restores: the window's size, the settings (the
 //! interface language, the theme preference, Vim and the rest), the drawn
 //! palette's light or dark, which project the window shows, which views the
-//! layout places and which of them holds the keyboard, the windows, and the
-//! files and folders of the scratch project.
+//! layout places and, when the stage began with one, which of them holds the
+//! keyboard (the engine cannot clear its record, so a stage that began with
+//! none compares nothing there), the windows, and the files and folders of
+//! the scratch project.
 //! What it leaves alone: the project's `.research/` folder (the app's
 //! in-memory library does not follow its files, so rewriting them would make
 //! the two disagree), the arrangement of the panels beyond which views are
