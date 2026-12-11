@@ -6,40 +6,45 @@
 
 <h1>Lattice</h1>
 
-macOS için yerel öncelikli bir LaTeX çalışma alanı; makaleleriniz, ortak yazarlarınız ve bir yapay zeka ajanı aynı pencerede
+macOS için yerel öncelikli, yerel LaTeX ve Typst çalışma alanı; makaleleriniz, ortak yazarlarınız ve bir yapay zeka ajanı aynı pencerede
 
-[İndir](https://github.com/lattice-writer/lattice/releases/latest)&emsp;[Tarayıcıda deneyin](https://lattice-writer.github.io/lattice/demo/)&emsp;[Web sitesi](https://lattice-writer.github.io/lattice/)&emsp;[Filmi izleyin](https://lattice-writer.github.io/lattice/#film)&emsp;[Sürüm notları](https://github.com/lattice-writer/lattice/releases)&emsp;[Geliştirici belgeleri](docs/README.md)&emsp;[Sorunlar](https://github.com/lattice-writer/lattice/issues)&emsp;[English](README.md)&emsp;[中文](README.zh-CN.md)
+[İndir](https://github.com/lattice-writer/lattice/releases/latest)&emsp;[Tarayıcıda deneyin](https://lattice-writer.github.io/lattice/demo/)&emsp;[Kullanım kılavuzu](docs/guide/README.md)&emsp;[Web sitesi](https://lattice-writer.github.io/lattice/)&emsp;[Filmi izleyin](https://lattice-writer.github.io/lattice/#film)&emsp;[Sürüm notları](https://github.com/lattice-writer/lattice/releases)&emsp;[Geliştirici belgeleri](docs/README.md)&emsp;[Sorunlar](https://github.com/lattice-writer/lattice/issues)&emsp;[English](README.md)&emsp;[中文](README.zh-CN.md)
 
 [![Release](https://img.shields.io/github/v/release/lattice-writer/lattice?style=flat-square&label=release&color=556324)](https://github.com/lattice-writer/lattice/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/lattice-writer/lattice/ci.yml?branch=main&style=flat-square&label=checks)](https://github.com/lattice-writer/lattice/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-556324?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0%20%2F%20GPL--3.0-556324?style=flat-square)](#lisans)
 
 </div>
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp" />
-    <img src="docs/images/hero-light.webp" alt="Bir LaTeX makalesi açıkken Lattice: solda Project tree ve Papers kütüphanesi, ortada kaynak kod, sağda derlenmiş PDF" width="900" />
+    <img src="docs/images/hero-light.webp" alt="Bir LaTeX makalesi açıkken Lattice: solda Project tree ve Papers kütüphanesi, ortada main.tex kaynak kodu, sağda derlenmiş PDF" width="900" />
   </picture>
 </p>
 
 ## Neden Lattice
 
-Bir makale tek bir `.tex` dosyasından ibaret değildir: kontrol ettiğiniz PDF, atıf yaptığınız makaleler, ortak yazarlarınızın bıraktığı yorumlar ve artık sizinle birlikte düzenleme yapan bir ajandır.
-Lattice bunların hepsini tek bir yerel Mac penceresinde bir arada tutar.
+Bir makale tek bir `.tex` dosyasından ibaret değildir: kontrol ettiğiniz PDF, atıf yaptığınız makaleler, ortak yazarlarınızın bıraktığı yorumlar, sonuçlarınızın arkasındaki kod ile şekiller ve sizinle birlikte düzenleme yapan bir ajandır.
+Lattice bunların hepsini GPUI ve Zed düzenleyicisi üzerine kurulu tek bir yerel Mac uygulamasında bir arada tutar.
 Projeniz diskte sıradan bir klasör olarak kalır; böylece çevrimdışı çalışır, başka herhangi bir düzenleyicide açılır ve Git ile uyumludur; Overleaf makalenizin yaşadığı yer değil, yalnızca bir eşitleme hedefidir.
 
 ## Yazın
 
-Yazarken tamamlama ve tanılama, çift yönlü SyncTeX atlamaları ve kendi TeX Live kurulumunuzla tek tıkla derleme ile kaynak kod ve PDF yan yana (veya ikinci bir ekran için PDF ayrı bir pencerede).
+Yazarken tamamlama ve tanılama, çift yönlü SyncTeX atlamaları ve kendi TeX Live kurulumunuzla tek tıkla derleme ile kaynak kod ve PDF yan yana durur (veya ikinci bir ekran için PDF ayrı bir pencerede açılır).
+LuaLaTeX projelerinde **LuaLaTeX canlı önizleme**, tam TeX derlemesini beklemeden yazdığınız paragrafı `rtex` aracılığıyla anlar içinde PDF üzerine çizer.
 Bir `.tex` sekmesini **Source** görünümünden **Visual** görünümüne geçirerek başlıkları, vurguları, denklemleri, listeleri ve şekilleri aynı düzenleyici içinde yerinde çizilmiş hâliyle okuyup düzenleyin.
+Lattice ayrıca tek seferlik yaklaşık 22 MB'lık Typst desteği indirerek ve hiç TeX kurulumu gerektirmeden, yazarken derlenen canlı önizleme, tanılama ve Typst Universe paketleriyle [Typst](docs/guide/typst.md) (`.typ`) belgeleri yazıp derler.
+
 Bir anahat şeridi bölümlerinizi takip eder, `\cite` anahtarları üzerine gelindiğinde referansını gösterir ve anlamları tanımlı altı vurgulayıcı hâlâ üzerinde çalışılması gereken yerleri işaretler.
-Bir NeurIPS, ICML, ICLR, ACL, CVPR ya da AAAI şablonuyla ya da iki tez sınıfından biriyle başlayın; **Export for arXiv** kendi başına derlenen tek bir ZIP oluşturur.
-Herhangi bir paneli istediğiniz yere sabitleyin, Yazma, Okuma ve Kaynakça düzenlerini saklayın veya kendi çalışma alanlarınızı kaydedin.
+NeurIPS, ICML, ICLR, ACL, CVPR (rebuttal dâhil), AAAI, IEEE, ACM, Tsinghua ya da USTC tez veya Blank Typst şablonuyla yeni bir proje başlatın; ya da analiz betikleriniz, verileriniz ve makaleleriniz aynı çalışma alanını ve Ajan bağlamını paylaşsın diye mevcut bir kod deposunun içine **New manuscript from template…** ile makale ekleyin.
+**Export for arXiv** kendi başına derlenen tek bir ZIP oluşturur.
+Yerleşik **Terminal** panelini (`⌃\``) açarak proje klasöründe oturum kabuğunuzu çalıştırın, kaydırma geçmişinde arama yapın veya kod dosyalarını `⌘R` ile çalıştırın.
+Herhangi bir paneli istediğiniz yere sabitleyin, Yazma, Okuma ve Kaynakça düzenleri arasında geçiş yapın veya kendi çalışma alanlarınızı kaydedin.
 
 ## Gözden Geçirin
 
-<img src="docs/images/review.webp" alt="2. turda üç öneri içeren Annotations paneli; ajanın özetin açılış cümlesini yeniden yazımı main.tex içinde Accept, Reject ve Retry seçenekleriyle satır içi açık" width="900" />
+<img src="docs/images/review.webp" alt="2. turda üç öneri içeren Annotations paneli; ajanın özetin açılış cümlesini yeniden yazımı main.tex içinde Accept, Reject ve Try again seçenekleriyle satır içi açık" width="900" />
 
 Her düzenleme için bir gerekçeyle birlikte yerinde **Proofread** (Yazım Denetimi) veya **Polish** (İyileştirme) yapmak üzere metin seçin.
 Kaynak koda veya PDF'e notlar ekleyin, ardından notlarınızdan turlar hâlinde düzeltme yapın: ajan her biri için bir düzenleme önerir ve siz bunu yerinde kabul eder veya reddedersiniz.
@@ -53,20 +58,20 @@ Ya da Settings › Agent › Model endpoint bölümünden kendi OpenAI veya Anth
 Lattice kendi içinde bir model veya yapay zeka aboneliğiyle gelmez.
 Ajan projenizi ve makalelerinizi okur, derleme hatalarını düzeltir ve dosyaları düzenler; her değişiklik inceleyebileceğiniz veya geri alabileceğiniz bir diff olarak gösterilir.
 Ayrıca Zotero veya Heptabase gibi bu CLI'a eklediğiniz MCP sunucularını da kullanabilir: bkz. [Zotero, Heptabase ve Agent paneli](docs/zotero-and-notes.md).
+Ters yönde, Settings › Agent › MCP bölümünde tek bir tıklama Mac'inizdeki herhangi bir harici ajanı (örneğin Claude Code, Codex veya Cursor) MCP üzerinden Lattice'in kendi araçlarına bağlar: bkz. [Lattice araçlarıyla bir CLI](docs/guide/agent-cli.md).
 
 ## Araştırın
 
-<img src="docs/images/papers.webp" alt="Solda dokuz makale bulunan Papers kütüphanesi, ortada okunabilir bir sayfa olarak açık Mamba: Linear-Time Sequence Modeling with Selective State Spaces makalesi ve sağda derlenmiş taslak" width="900" />
+<img src="docs/images/papers.webp" alt="Solda Papers kütüphanesi, ortada okunabilir bir sayfa olarak açık Attention Is All You Need makalesi ve sağda derlenmiş taslak PDF" width="900" />
 
-<sub>Gösterilen makale: Albert Gu ve Tri Dao, “Mamba: Linear-Time Sequence Modeling with Selective State Spaces”, arXiv:2312.00752, CC BY 4.0.</sub>
-
-arXiv kimliği, DOI, başlık, bağlantı veya BibTeX ile ya da doğrudan Zotero kütüphanenizden makale ekleyin; her birini taslağınızın yanında bir blog yazısı, makale veya PDF olarak okuyun.
+arXiv kimliği, DOI, başlık, bağlantı, BibTeX veya yerel PDF ile ya da doğrudan Zotero kütüphanenizden makale ekleyin; her birini taslağınızın yanında bir blog yazısı, makale veya PDF olarak okuyun.
 Üzerine gelindiğinde referansı görerek tek adımda atıf yapın.
-Kütüphane atıf yaptıklarınıza göre sıralar, filtreler ve gruplar; **Check references** kaynakçanızı Crossref üzerinden denetler ve her bulguyu bir klavye kuyruğunda gösterir.
+Kütüphane atıf yaptıklarınıza göre sıralar, filtreler ve gruplar.
+**Check references**, kaynakçanızdaki tüm veya seçili girdileri yayımlanmış kayıtlarıyla karşılaştırır (önce Semantic Scholar, yanıtlayamadıkları için diğer kaynaklar), bulguları gereken işleme göre gruplar (To fix, To review, Incomplete, Not checked, Kept, Verified), düzeltmeleri tek tek veya **Apply all** ile uygular ve raporu çalıştırmalar arasında saklar.
 
 ## Overleaf ile İş Birliği Yapın
 
-<img src="docs/images/collab.webp" alt="Overleaf yorum vurguları ve bir ortak yazarın canlı imleciyle main.tex; yanında demo ortak yazarlardan üç konu içeren Overleaf panelinin Comments sekmesi ile Suggestions ve Chat sekmeleri" width="900" />
+<img src="docs/images/collab.webp" alt="Overleaf yorum vurguları ve bir ortak yazarın canlı imleciyle main.tex; yanında Overleaf panelinin Comments sekmesi" width="900" />
 
 Canlı çevrimiçi durum, sohbet, yorumlar ve izlenen değişikliklerle çift yönlü Overleaf eşitlemesi.
 Ortak yazarlarınız Overleaf'te kalır ve düzenlemeleri yazdıkları anda gelir; başka kimsenin Lattice kullanması gerekmez.
@@ -74,15 +79,15 @@ Yorumlar kişi başına tek bir renkle konuşma düzeninde okunur ve kenar boşl
 
 ## Her Format
 
-<img src="docs/images/formats.webp" alt="Biçimlendirilmiş bir Markdown belgesi olarak gösterilen notes.md'nin yanında düzenleyicide açık attention-map.tldr beyaz tahtası; Project tree aynı projenin HTML sayfasını, elektronik tablosunu ve slaytlarını listeler" width="900" />
+<img src="docs/images/formats.webp" alt="notes.md biçimlendirilmiş bir Markdown belgesi olarak açık, yanında derlenmiş PDF; Project tree aynı projenin .excalidraw beyaz tahtasını, HTML sayfasını, elektronik tablosunu ve slaytlarını listeler" width="900" />
 
-Bloklar hâlinde düzenlenen Markdown notları, Excalidraw beyaz tahtaları, etkileşimli HTML sayfaları ve formüllü elektronik tablolar makaleyle aynı projede yer alır.
+Bloklar hâlinde düzenlenen Markdown notları, Excalidraw beyaz tahtaları (`.excalidraw`), etkileşimli HTML sayfaları ve formüllü elektronik tablolar makaleyle aynı projede yer alır.
 Slaytlar [Open Slide](https://github.com/open-slide/open-slide) altyapısını kullanan React sunumlarıdır: bunları düzenleyin, üzerlerine yorum yapın, ajanın revize etmesini sağlayın ve Lattice içinden sunum yapın.
 **Import files…** Mac'inizdeki diğer her şeyi içeri aktarır.
 
 ## Geçmiş
 
-<img src="docs/images/history.webp" alt="History paneli: ajanın özeti yeniden yazımı Restore this file seçeneğiyle diff'ine genişletilmiş; ardından bir atıf, kendi düzenlemeniz ve ortak yazarların kaydettiği sürümler, sağda ise derlenmiş PDF" width="900" />
+<img src="docs/images/history.webp" alt="History paneli: ajanın main.tex düzenlemesi Restore this file seçeneğiyle diff'ine genişletilmiş; yanında daha önceki düzenlemeler ve sağda derlenmiş PDF" width="900" />
 
 Kaydedilen sürümler, sizin veya ajanın yaptığı her düzenleme ve Overleaf geçmişi için tek bir zaman çizelgesi.
 Herhangi bir kaydı açarak diff'ini görün ve bir dosyayı geri yükleyin ya da herhangi iki sürümü **Compare…** ile karşılaştırıp değişikliklerin işaretlendiği PDF'i (TeX Live'ınızdaki `latexdiff` aracılığıyla) dışa aktarın.
@@ -91,50 +96,67 @@ Proje bir depo olduğunda Git paneli değişiklikleri ve pull request'leri göst
 
 ## Kurulum
 
-Lattice, Apple silicon veya Intel işlemcili macOS 14 ve üzeri Mac'lerde çalışır ve kendi [MacTeX](https://tug.org/mactex/) veya TeX Live kurulumunuzla derler.
-Henüz TeX kurulu değil mi? Lattice sizin için BasicTeX kurmayı teklif eder: bu Getting Started kontrol listesinin ilk adımıdır ve TeX bulamayan bir derleme de bunu önerir.
+Lattice'in yerel Mac uygulaması Apple silicon veya Intel işlemcili macOS 14 ve üzeri Mac'lerde çalışır ve LaTeX'i kendi [MacTeX](https://tug.org/mactex/) veya TeX Live kurulumunuzla derler (Typst için TeX gerekmez).
+Henüz TeX kurulu değil mi? Lattice sizin için BasicTeX kurmayı teklif eder: bu Get started kontrol listesinin ilk adımıdır ve TeX bulamayan bir derleme de bunu önerir.
 
-1. [Son sürümden](https://github.com/lattice-writer/lattice/releases/latest) `.dmg` dosyasını indirin ve Lattice'i Uygulamalar klasörüne sürükleyin.
-   Intel işlemcili bir Mac'te `_x64.dmg` ile biten dosyayı indirin (Apple menüsü → Bu Mac Hakkında penceresi Apple silicon'da **Çip**, Intel'de **İşlemci** gösterir).
-   Veya Homebrew ile kurun: `brew install --cask lattice`. Uygulama kendini günceller, bu nedenle Homebrew yükseltmeleri uygulamaya bırakır.
+1. [Son sürümden](https://github.com/lattice-writer/lattice/releases/latest) `.dmg` dosyasını indirin ve Lattice'i Uygulamalar klasörüne sürükleyin: Apple silicon için `Lattice-native_<version>_aarch64.dmg`, Intel Mac'ler için `Lattice-native_<version>_x64.dmg` (Apple menüsü → Bu Mac Hakkında penceresi Apple silicon'da **Çip**, Intel'de **İşlemci** gösterir).
+   Veya Homebrew ile kurun: `brew install --cask lattice`.
+   Uygulama kendini günceller, bu nedenle Homebrew yükseltmeleri uygulamaya bırakır.
 2. Bir klasör açın, bir şablondan başlayın veya bir Overleaf projesi bağlayın.
-   Proje menüsündeki **Guided tutorial**, Getting Started listesinin (PDF derlemekten ajanın bir paragrafı revize etmesine izin vermeye kadar altı adımlı kontrol listesi) yanında örnek bir makale açar.
+   Proje menüsündeki **Guided tutorial**, Get started listesinin (PDF derlemekten ajanın bir paragrafı revize etmesine izin vermeye kadar altı adımlı kontrol listesi) yanında örnek bir makale açar.
 
-Resmi derlemeler imzalıdır, Apple tarafından onaylanmıştır (notarized) ve kendilerini günceller.
+Resmi Mac derlemeleri imzalıdır, Apple tarafından onaylanmıştır (notarized) ve kendilerini günceller.
 
-**Linux (deneysel).** Linux kontrollerinden geçen sürümler, Ubuntu 22.04 veya üzeri, Fedora 45 ve benzeri dağıtımlar için x86_64 `.AppImage` dosyası da içerir.
+**Linux (deneysel, klasik uygulama).** Linux derlemeleri klasik Tauri uygulamasını çalıştırır.
+Linux kontrollerinden geçen sürümler, Ubuntu 22.04 veya üzeri, Fedora 45 ve benzeri dağıtımlar için x86_64 `.AppImage` (`Lattice_*.AppImage`) dosyası içerir.
 Çalıştırılabilir yapın (`chmod +x Lattice_*.AppImage`) ve çalıştırın; dağıtımınızın paketlerindeki TeX Live ile derler.
-Linux'ta Lattice yeni sürümleri kontrol eder ve GitHub Releases'a bağlantı verir ancak kendini güncellemez; her yeni sürümü kendiniz indirmelisiniz. Yerleşik Ajan, dağıtımınızdan `bubblewrap` ve FUSE (`fuse3`), bubblewrap'in korumalı alan başlatmasına izin veren bir sistem ve Linux 6.12 veya üzeri gerektirir; bunlardan biri eksikse Ajan kapalı kalır ve paneli hangisinin eksik olduğunu bildirir. Daha eski bir çekirdekte bir ayar, azaltılmış yalıtımla yine de çalıştırır (Settings › Agent › Environment).
+Linux'ta Lattice yeni sürümleri kontrol eder ve GitHub Releases'a bağlantı verir ancak kendini güncellemez; her yeni sürümü kendiniz indirmelisiniz.
+Yerleşik Ajan, dağıtımınızdan `bubblewrap` ve FUSE (`fuse3`), bubblewrap'in korumalı alan başlatmasına izin veren bir sistem (ayrıcalıksız kullanıcı ad alanları) ve Linux 6.12 veya üzeri gerektirir; bunlardan biri eksikse Ajan kapalı kalır ve paneli hangisinin eksik olduğunu bildirir.
+Daha eski bir çekirdekte bir ayar, azaltılmış yalıtımla yine de çalıştırır (Settings › Agent › Environment).
 
-Windows (deneysel). Windows kontrollerinden geçen sürümler, SHA-256 sağlama toplamı ve kurulum talimatlarıyla birlikte imzasız x64 `windows-x64-experimental-setup.exe` dosyasını da içerir. SmartScreen bilinmeyen yayıncı hakkında uyarı verebilir. Ajan ve otomatik güncellemeler kullanılamaz; Lattice kurulum iletişim kutusundan sizin için TeX Live kurabilir veya kendiniz kurabilirsiniz. Gereksinimler ve sınırlamalar için [Windows kılavuzuna](docs/windows.md) bakın.
+**Windows (deneysel, klasik uygulama).** Windows derlemeleri klasik Tauri uygulamasını çalıştırır.
+Windows kontrollerinden geçen sürümler, SHA-256 sağlama toplamı ve kurulum talimatlarıyla birlikte imzasız x64 `windows-x64-experimental-setup.exe` dosyasını içerir.
+SmartScreen bilinmeyen yayıncı hakkında uyarı verebilir.
+Yerleşik Ajan ve otomatik güncellemeler kullanılamaz; Lattice kurulum iletişim kutusundan sizin için TeX Live kurabilir veya kendiniz kurabilirsiniz.
+Gereksinimler ve sınırlamalar için [Windows kılavuzuna](docs/windows.md) bakın.
 
 ## Katkıda Bulunma
 
-Kaynaktan derlemek için [CONTRIBUTING.md](CONTRIBUTING.md) ve [mimari belgelerine](docs/README.md) bakın.
+Kaynaktan derlemek için [CONTRIBUTING.md](CONTRIBUTING.md), yerel Mac uygulaması için [gpui/README.md](gpui/README.md) ve [geliştirici belgelerine](docs/README.md) bakın.
 Hata bildirimleri ve pull request'ler memnuniyetle karşılanır; büyük bir yeniden düzenlemeden önce lütfen bir [sorun kaydı](https://github.com/lattice-writer/lattice/issues) açın.
 
 ## Teşekkürler
 
-Lattice birçok açık kaynak projenin üzerinde yükselmektedir. Başlıcaları:
+Lattice birçok açık kaynak projenin üzerinde yükselmektedir.
+Başlıcaları:
 
-- [Open Knowledge](https://github.com/inkeep/open-knowledge) (inkeep/open-knowledge) — Inkeep tarafından geliştirilen ve Lattice'in önceki görsel Markdown düzenleyicisinin özgün temelini oluşturan proje. Lattice o zamandan beri kendi motoruna geçti ancak düzenleyici oradan başladı ve kendilerine minnettarız.
-- [Trellis](https://github.com/DanFessler/trellis) — Dan Fessler tarafından geliştirilen, Lattice çalışma alanının sabitlenebilir panel düzeni. Uses Trellis by DanFessler - github.com/DanFessler/trellis.
+- [Zed](https://github.com/zed-industries/zed) — düzenleyici, arama, Vim modu ve terminal crate'leri yerel Mac uygulamasına güç verir.
+- [GPUI](https://www.gpui.rs/) ([gpui-fast](https://github.com/longbridge/gpui-fast) ve GPUI Kit ile birlikte) — yerel Mac uygulamasının arkasındaki GPU hızlandırmalı arayüz çatısı.
+- [PDFium](https://pdfium.googlesource.com/pdfium/) — yerel Mac uygulamasındaki PDF işleme motoru.
+- [Typst](https://github.com/typst/typst) — `.typ` belgeleri için dizgi sistemi.
+- [Univer](https://github.com/dream-num/univer) — elektronik tablo motoru.
+- [Open Knowledge](https://github.com/inkeep/open-knowledge) (`inkeep/open-knowledge`) — Inkeep tarafından geliştirilen ve Lattice'in önceki görsel Markdown düzenleyicisinin özgün temelini oluşturan proje.
+  Lattice o zamandan beri kendi motoruna geçti ancak düzenleyici oradan başladı ve kendilerine minnettarız.
+- [Trellis](https://github.com/DanFessler/trellis) — Dan Fessler tarafından geliştirilen, Lattice çalışma alanının sabitlenebilir panel düzeni.
+  Uses Trellis by DanFessler - github.com/DanFessler/trellis.
 - [Synara](https://github.com/Emanuele-web04/synara) — T3 Tools Inc. ve Emanuele Di Pietro tarafından geliştirilen, Lattice'in yapay zeka asistanının arkasındaki ajan çalışma zamanı.
 - [Open Slide](https://github.com/open-slide/open-slide) — sunumlara güç veren proje.
-- [Tiptap](https://github.com/ueberdosis/tiptap) ve [CodeMirror](https://codemirror.net/) — zengin metin ve kaynak kod düzenleyicileri.
-- [PDF.js](https://github.com/mozilla/pdf.js) — PDF görüntüleyici.
 - [Excalidraw](https://github.com/excalidraw/excalidraw) — beyaz tahta.
-- [Tauri](https://github.com/tauri-apps/tauri) — masaüstü kabuğu.
+- [Tiptap](https://github.com/ueberdosis/tiptap) ve [CodeMirror](https://codemirror.net/) — görsel Markdown düzenleyici ve klasik uygulamanın kaynak kod düzenleyicisi.
+- [PDF.js](https://github.com/mozilla/pdf.js) — klasik uygulamadaki PDF görüntüleyici.
+- [Tauri](https://github.com/tauri-apps/tauri) — klasik Windows ve Linux derlemelerinin masaüstü kabuğu.
 
 ## Lisans
 
-Lattice [Apache License 2.0](LICENSE) altında lisanslanmıştır (ayrıca bkz. [NOTICE](NOTICE)); T3 Tools Inc. ve Emanuele Di Pietro tarafından geliştirilen MIT lisanslı [Synara](https://github.com/Emanuele-web04/synara) ajan çalışma zamanını içerir.
+Depodaki `gpui/` dışındaki kısım (paylaşılan `lattice-core` arka ucu ve klasik Tauri uygulaması dâhil) [Apache License 2.0](LICENSE) altında lisanslanmıştır (ayrıca bkz. [NOTICE](NOTICE)); T3 Tools Inc. ve Emanuele Di Pietro tarafından geliştirilen MIT lisanslı [Synara](https://github.com/Emanuele-web04/synara) ajan çalışma zamanını içerir.
 0.1.341 dahil ve öncesi sürümler GPL-3.0-or-later lisanslıydı ve bu koşullar altında kullanılabilir olmaya devam etmektedir.
 Bileşen lisansları için [üçüncü taraf bildirimlerine](THIRD_PARTY_NOTICES.md) ve çalışma zamanı ayrıntıları için [Synara entegrasyon notlarına](docs/synara-runtime.md) bakın.
 
-[`gpui/`](gpui/) içindeki GPUI önizleme uygulaması, Zed'in GPL-3.0-or-later düzenleyici crate'lerini bağladığı için GPL-3.0-or-later ([`gpui/LICENSE`](gpui/LICENSE)) altında ayrı bir programdır; [kendi README'sinde](gpui/README.md#license) listelendiği gibi birkaç parçası Apache-2.0 lisanslıdır.
+[`gpui/`](gpui/) içindeki yerel Mac uygulaması, Zed'in GPL-3.0-or-later crate'lerini bağladığı için **GPL-3.0-or-later** ([`gpui/LICENSE`](gpui/LICENSE)) altında lisanslanmıştır; [`gpui/README.md`](gpui/README.md#license) dosyasında listelendiği gibi `gpui/compat/` ve `gpui/patches/` Apache-2.0 olarak kalır.
 `gpui/` dışındaki her şey Apache-2.0 olarak kalır.
 
-Bir bileşenin kendi koşulları vardır: çalışma alanının panel düzeni `@danfessler/trellis` (`@danfessler/trellis-react` ile birlikte), ticari bir katmana sahip kendi ticari olmayan lisansı altındadır; bkz. [lisansı](public/licenses/trellis-LICENSE.md), [ticari olmayan koşullar](public/licenses/trellis-LICENSE-NONCOMMERCIAL.md) ve [ticari koşullar](public/licenses/trellis-LICENSE-COMMERCIAL.md). Bu koşullar Lattice'i kullanan herkes için geçerlidir: ücretsiz katman yalnızca ticari olmayan kullanımı kapsar; dolayısıyla bir şirkette veya kâr amacı güden bir kuruluşta kullanım için yazarından bir Trellis lisansı alınması gerekir. Uses Trellis by DanFessler - github.com/DanFessler/trellis.
+Çalışma alanının sabitlenebilir panel düzeni Trellis (klasik uygulamada `@danfessler/trellis` ve `@danfessler/trellis-react`, yerel uygulamada ise [`gpui/crates/trellis/`](gpui/crates/trellis/README.md) içindeki Rust/GPUI portu), ticari veya kâr amacı güden kullanım için ayrı bir ticari katmana sahip **Trellis Public License v1.0 (Non-Commercial)** altındadır: bkz. [`public/licenses/trellis-LICENSE.md`](public/licenses/trellis-LICENSE.md), [`public/licenses/trellis-LICENSE-NONCOMMERCIAL.md`](public/licenses/trellis-LICENSE-NONCOMMERCIAL.md), [`public/licenses/trellis-LICENSE-COMMERCIAL.md`](public/licenses/trellis-LICENSE-COMMERCIAL.md) ve `gpui/crates/trellis/` içindeki ilgili dosyalar.
+Birleşik yerel uygulamanın tüm lisans olguları için [`gpui/README.md`](gpui/README.md#trellis-and-the-gpui-app) dosyasına bakın.
+Uses Trellis by DanFessler - github.com/DanFessler/trellis.
 
 > Hukuki ve lisans koşullarında İngilizce [README](README.md) ve depo içindeki `LICENSE` dosyaları esas alınır.

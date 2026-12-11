@@ -44,6 +44,8 @@ mod parity_submission;
 mod parity_welcome;
 #[cfg(target_os = "macos")]
 mod pdf_shots;
+#[cfg(target_os = "macos")]
+mod readme_shots;
 mod shell_steps;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod shot;
@@ -149,6 +151,8 @@ pub fn start(shell: Entity<Shell>, window: AnyWindowHandle, args: ScenarioArgs, 
             "parity" => run.parity(cx).await,
             #[cfg(target_os = "macos")]
             "pdf-shots" => run.pdf_shots(cx).await,
+            #[cfg(target_os = "macos")]
+            "readme-shots" => run.readme_shots(cx).await,
             other => Err(anyhow!("unknown scenario {other} on this platform")),
         };
         drop(whole_run);

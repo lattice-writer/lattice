@@ -36,6 +36,6 @@
 
 **Can I go back to the classic app on my Mac?** No. Since 0.20.0 every Mac runs the native app; the classic app's data stays on your Mac, untouched. See [The native Lattice](getting-started.md#the-native-lattice).
 
-**I use Windows or Linux.** Those builds are experimental and still run the classic app, which has no Agent. Most of this guide applies, but labels and menus differ in places.
+**I use Windows or Linux.** Those builds are experimental and still run the classic app. Windows has no built-in Agent; on Linux the built-in Agent needs `bubblewrap`, FUSE (`fuse3`), unprivileged user namespaces and Linux 6.12 or later (or reduced isolation in Settings › Agent › Environment). Most of this guide applies, but labels and menus differ in places.
 
 **Does Lattice work offline?** Yes, except for what needs the network: Overleaf sync, the Agent with a hosted model, looking up papers, the plugin and theme markets, and first-time downloads such as Typst support and Typst packages. On a Mac, when the website can't be reached, **Help › User Guide** opens the copy of this guide that comes with Lattice.
