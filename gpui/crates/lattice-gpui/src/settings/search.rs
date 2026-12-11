@@ -357,8 +357,11 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
         // name tools, not interface text.
         Entry::row(Mcp, t!("MCP"), "mcp-host", t!("MCP host")).terms(format!(
             "{} claude codex CLI terminal socket bridge local",
-            t!("Lattice tools in the terminal")
+            t!("Use your agents with Lattice")
         )),
+        Entry::row(Mcp, t!("MCP"), "mcp-agents", t!("Agents on this computer")).terms(
+            "connect setup add register claude codex gemini cursor zed goose agy antigravity copilot droid opencode amp qwen devin kiro cline bridge lattice-mcp-bridge",
+        ),
         Entry::page(Api, t!("Skills"), agent),
         Entry::page(Usage, t!("Usage & limits"), agent)
             .terms(t!("quota credits rate limit refresh")),

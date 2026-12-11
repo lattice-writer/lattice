@@ -183,6 +183,15 @@ pub fn start(
     }
     #[cfg(not(unix))]
     env.extend(launch.env.iter().cloned());
+    // `lattice-mcp-bridge setup` typed in this terminal needs no path: the
+    // link every agent registration names sits in this folder.
+    #[cfg(unix)]
+    if let Some(path) = crate::mcp::agents::with_bin_on_path(
+        &crate::structured::resources::app_dirs().data,
+        std::env::var_os("PATH"),
+    ) {
+        env.insert("PATH".into(), path);
+    }
     let task = TerminalBuilder::new(
         Some(cwd),
         terminal::TerminalMode::interactive_with_completion(exited),

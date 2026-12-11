@@ -274,7 +274,7 @@ impl SettingsDialog {
         subscriptions.push(cx.subscribe(
             &providers,
             |this, _, action: &crate::agent::McpHostAction, cx| {
-                super::mcp_host_pane::act(this, *action, cx)
+                super::mcp_host_pane::act(this, action.clone(), cx)
             },
         ));
         // An edit from outside (the file, another window) moves the sliders.

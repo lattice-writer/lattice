@@ -191,6 +191,11 @@ msgstr "{0} 个文件"
 msgid "{0} fixes to review"
 msgstr "{0} 处修改待审"
 
+#. placeholder {0}: agents.length
+#: src/settings/mcp-host-section.tsx
+msgid "{0} found."
+msgstr "找到 {0} 个。"
+
 #. placeholder {0}: counts.incomplete
 #: src/papers/bibliography-audit.tsx
 msgid "{0} inconclusive"
@@ -1503,6 +1508,10 @@ msgstr "评论不能为空，不需要可以直接删除"
 msgid "a compile"
 msgstr "1 次编译"
 
+#: src/settings/mcp-host-section.tsx
+msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
+msgstr "连上的 agent 能读 Lattice 里打开的项目：文件、批注、选区和编译诊断，也能在项目里写文件、添加批注。它在所有文件夹里都能用，Lattice 重启后也依然有效。"
+
 #: src/platform/host-errors-workspace.ts
 msgid "A copy must keep a text file's extension, such as .tex or .txt."
 msgstr "副本须保留文本文件的扩展名，如 .tex 或 .txt"
@@ -2166,6 +2175,10 @@ msgstr "AI 助手版本 {build}"
 msgid "Agent: {0}"
 msgstr "AI 助手：{0}"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Agents on this computer"
+msgstr "本机的 agent"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Aleph"
 msgstr "阿列夫"
@@ -2462,6 +2475,10 @@ msgstr "批注与高亮"
 #: src/settings/settings-dialog.tsx
 msgid "Anonymous"
 msgstr "匿名"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Another agent"
+msgstr "其他 agent"
 
 #: src/build/compile-repair-run.ts
 msgid "Another compile repair is already starting for this project. Wait for it to finish before trying Fix all again."
@@ -4714,9 +4731,17 @@ msgstr "冲突"
 msgid "Congruent"
 msgstr "全等"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Connect"
+msgstr "连接"
+
 #: src/onboarding/get-started-panel.tsx
 msgid "Connect a model endpoint"
 msgstr "连接模型接口"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Connect all"
+msgstr "全部连接"
 
 #: src/plugins/plugin-text.ts
 msgid "Connect to localhost:{port}"
@@ -4735,6 +4760,15 @@ msgstr "已登录：{0}"
 #: src/settings/literature-settings.tsx
 msgid "Connected without a key"
 msgstr "已连接（无需密钥）"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Connected."
+msgstr "已连接。"
+
+#. placeholder {0}: agent.name
+#: src/settings/mcp-host-section.tsx
+msgid "Connected. Restart {0} for it to take effect."
+msgstr "已连接。重启 {0} 后生效。"
 
 #: src/settings/model-endpoint-probe.ts
 msgid "Connected. The agent can use this model. Testing doesn’t save anything."
@@ -7162,6 +7196,7 @@ msgid "Fit page to width"
 msgstr "适合宽度"
 
 #: src/editor/comments/use-intent-labels.ts
+#: src/settings/mcp-host-section.tsx
 msgid "Fix"
 msgstr "修正"
 
@@ -7518,6 +7553,10 @@ msgstr "GitHub 下载服务器暂时不可用（{code}）。请重试，或从�
 #: src/platform/host-errors-setup.ts
 msgid "Give between 1 and {count} models."
 msgstr "请填写 1 到 {count} 个模型。"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Give it this as its MCP server command, with no arguments."
+msgstr "把它填进该 agent 的 MCP 服务器命令，不带参数。"
 
 #: src/platform/host-errors-project.ts
 msgid "Give the checked date as a day."
@@ -8144,6 +8183,10 @@ msgstr "在 Lattice 里，Open Slide 在论文旁边编辑和放映这套幻灯�
 #: src/web-demo/desktop-only.tsx
 msgid "In Lattice, this panel shows the project's Git changes and pull requests, and what each Agent turn changed."
 msgstr "在 Lattice 里，这个面板显示项目的 Git 更改和 PR，以及 AI 助手每一轮改了什么。"
+
+#: src/settings/mcp-host-section.tsx
+msgid "In Lattice’s terminal, lattice-mcp-bridge setup does the same for every agent found."
+msgstr "在 Lattice 的终端里运行 lattice-mcp-bridge setup，可以一次连接本机找到的所有 agent。"
 
 #: src/papers/literature-discovery-panel.tsx
 #: src/papers/zotero-browser.tsx
@@ -9280,10 +9323,6 @@ msgstr "Lattice 会像终端一样在 PATH 里找到它并运行。装在别处�
 msgid "Lattice theme"
 msgstr "Lattice 主题"
 
-#: src/settings/mcp-host-section.tsx
-msgid "Lattice tools in the terminal"
-msgstr "终端里的 Lattice 工具"
-
 #: src/app/native-app-dialog.tsx
 msgid "Lattice tries again the next time it starts."
 msgstr "下次启动时 Lattice 会再试一次。"
@@ -9431,10 +9470,6 @@ msgstr "小于或等于"
 #: src/settings/settings-search-index.ts
 msgid "Let the agent use your SSH agent"
 msgstr "允许 AI 助手使用你的 SSH 代理（ssh-agent）"
-
-#: src/settings/mcp-host-section.tsx
-msgid "Lets claude or codex in Lattice’s terminal use Lattice’s own tools."
-msgstr "让 Lattice 终端里的 claude / codex 使用 Lattice 的工具。"
 
 #: src/plugins/plugin-settings.tsx
 msgid "Licence: {license}"
@@ -9881,6 +9916,10 @@ msgstr "跨行断开的长公式"
 msgid "Long quotation"
 msgstr "长引文"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Look again"
+msgstr "重新查找"
+
 #: src/project/paper-library.tsx
 msgid "Look up and add"
 msgstr "查找并添加"
@@ -9903,6 +9942,10 @@ msgstr "正在 Overleaf 上查找这个链接…"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "Looking up…"
+msgstr "正在查找…"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Looking…"
 msgstr "正在查找…"
 
 #: src/editor/latex/latex-shortcuts.ts
@@ -11162,6 +11205,10 @@ msgstr "无"
 msgid "None found"
 msgstr "未找到"
 
+#: src/settings/mcp-host-section.tsx
+msgid "None of the agents Lattice knows were found."
+msgstr "没有找到 Lattice 支持的 agent。"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "North-east arrow"
 msgstr "右上箭头"
@@ -11227,6 +11274,15 @@ msgstr "未连接 Overleaf，请在 设置 → Overleaf 中连接"
 #: src/platform/host-errors-overleaf.ts
 msgid "Not connected to Overleaf's live editing channel."
 msgstr "未连接 Overleaf 实时协作通道"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Not connected."
+msgstr "未连接。"
+
+#. placeholder {0}: agent.name
+#: src/settings/mcp-host-section.tsx
+msgid "Not connected. {0} needs a restart after connecting."
+msgstr "未连接。连接后需要重启 {0}。"
 
 #: src/project/paper-inspector.tsx
 #: src/project/paper-library.tsx
@@ -11468,8 +11524,8 @@ msgid "Off while Reduce transparency is on in System Settings"
 msgstr "系统已开“降低透明度”，此项暂停"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them and add notes, replies, questions and proposals to their annotations under its own name."
-msgstr "已关闭。打开后, 你在这台电脑上运行的程序就能用到 Lattice 自己的工具, 访问 Lattice 里打开的项目: 它们的文件和文档、选区、批注、编译诊断和参考文献, 也能在其中写文件, 并以它自己的名字在批注里添加笔记、回复、提问和提议。"
+msgid "Off. Connecting an agent turns it on; until then Lattice listens for no one."
+msgstr "已关闭。连接 agent 时会自动打开；在此之前 Lattice 不接受任何连接。"
 
 #: src/papers/audit-messages.ts
 msgid "Official verification incomplete"
@@ -11515,8 +11571,8 @@ msgid "On this Mac"
 msgstr "这台 Mac"
 
 #: src/settings/mcp-host-section.tsx
-msgid "On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now."
-msgstr "已打开。注册了桥接程序的程序在 Lattice 运行时可以访问 Lattice 里打开的项目; 关掉宿主就立刻关闭它。"
+msgid "On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once."
+msgstr "已打开。Lattice 运行时，连上的 agent 可以访问打开的项目。关掉后所有 agent 立刻断开。"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "One record matches"
@@ -13667,8 +13723,8 @@ msgid "Regex"
 msgstr "高级匹配"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command."
-msgstr "把 Lattice 注册到 Claude Code, 只需一次: 桥接程序会自己找到正在运行的 Lattice, Lattice 重启后仍然有效。其他 MCP 客户端只需把桥接程序作为命令。"
+msgid "Registered with a path that no longer leads to this Lattice. Fix registers it again."
+msgstr "登记的路径已不再指向这个 Lattice。点「修复」重新登记。"
 
 #: src/editor/latex/search-panel.ts
 #: src/project/project-replace-dialog.tsx
@@ -13738,6 +13794,7 @@ msgstr "重新载入面板"
 #: src/plugins/plugin-settings.tsx
 #: src/project/deadline-card.tsx
 #: src/project/submission-items.tsx
+#: src/settings/mcp-host-section.tsx
 #: src/settings/theme-file-actions.tsx
 msgid "Remove"
 msgstr "移除"
@@ -15406,10 +15463,6 @@ msgstr "设置分区"
 msgctxt "macOS menu bar"
 msgid "Settings…"
 msgstr "设置…"
-
-#: src/settings/mcp-host-section.tsx
-msgid "Setup command"
-msgstr "配置命令"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "Several matches"
@@ -19451,6 +19504,10 @@ msgstr "使用这条记录"
 msgid "Use valid CSV or TSV with at most 20 rows and 20 columns."
 msgstr "请使用有效的 CSV 或 TSV，最多支持 20 行、20 列。"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Use your agents with Lattice"
+msgstr "让你的 agent 使用 Lattice"
+
 #: src/settings/model-endpoint-settings.tsx
 msgid "Use your own OpenAI- or Anthropic-compatible API with an address, a key and model names. The agent runs it through Pi, with no command-line tool to install."
 msgstr "填写地址、密钥和模型名称，使用你自己的兼容 OpenAI 或 Anthropic 的 API。AI 助手通过 Pi 运行它，无需安装命令行工具。"
@@ -19907,6 +19964,7 @@ msgstr "离线工作中"
 #: src/papers/paper-import-progress.ts
 #: src/project/local-templates.tsx
 #: src/project/paper-library.tsx
+#: src/settings/mcp-host-section.tsx
 msgid "Working…"
 msgstr "正在处理…"
 

@@ -2,7 +2,7 @@
 //! select opens its list where it is drawn, takes the pointer's choice and
 //! leaves Settings open, and the MCP host switch, which MCP's page draws in
 //! Synara's island under the connections, flips where it is drawn, asks
-//! first, shows the socket and its setup command, and takes the host down
+//! first, shows the socket and the bridge path, and takes the host down
 //! again with its socket. The switch's steps read the island's page, which
 //! only the macOS scenario does.
 //!
@@ -236,7 +236,7 @@ impl Run {
         );
 
         // The page hears the host is on: the switch reads on, and the
-        // socket's and the setup command's rows are drawn under it.
+        // socket's row and the bridge path an unlisted agent takes are drawn under it.
         let island = cx.update(|cx| {
             let dialog = self.shell.read(cx).settings.clone()?;
             dialog.read(cx).synara_island(cx)
@@ -251,23 +251,13 @@ impl Run {
                 self.pause(cx, Duration::from_millis(150)).await;
             }
         }
-        // The setup command registers the bridge beside the app, which finds
-        // whichever session is running through the session file, so it names
-        // that bridge and never this session's socket. A writer runs the
-        // command as copied, so the bridge it names has to be there.
-        let bridge = std::env::current_exe()?.with_file_name("lattice-mcp-bridge");
-        let names_bridge = shown["command"]
+        let bridge = shown["bridge"]
             .as_str()
-            .is_some_and(|text| text.contains(&bridge.display().to_string()));
-        let bridge_exists = bridge.exists();
+            .is_some_and(|text| text.ends_with("/bin/lattice-mcp-bridge"));
         steps.check(
-            "once the MCP host is on, its section shows the switch on, the socket and the setup command naming the bridge beside the app",
-            shown["on"] == true && shown["socket"] == true && names_bridge && bridge_exists,
-            json!({
-                "section": shown,
-                "bridge": bridge.display().to_string(),
-                "bridge_exists": bridge_exists,
-            }),
+            "once the MCP host is on, its section shows the switch on, the socket and the bridge path any other agent takes",
+            shown["on"] == true && shown["socket"] == true && bridge,
+            json!({ "section": shown, "socket": socket.map(|socket| socket.display().to_string()) }),
         );
 
         // Off again, from the switch, and the socket goes with it.
@@ -366,11 +356,11 @@ const MCP_SWITCH: &str = "[data-setting=\"mcp-host\"] [role=\"switch\"]";
 #[cfg(target_os = "macos")]
 const MCP_ROWS: &str = "(() => { \
      const switchElement = document.querySelector('[data-setting=\"mcp-host\"] [role=\"switch\"]'); \
-     const command = document.querySelector('[data-setting=\"mcp-command\"] .mcp-host-command'); \
+     const bridge = document.querySelector('[data-setting=\"mcp-other-agent\"] .mcp-host-command'); \
      return JSON.stringify({ \
        on: switchElement ? switchElement.getAttribute('aria-checked') === 'true' : null, \
        socket: !!document.querySelector('[data-setting=\"mcp-socket\"]'), \
-       command: command ? command.textContent : null }); })()";
+       bridge: bridge ? bridge.textContent : null }); })()";
 
 /// This file's registration as the e2e module `settings_controls`.
 pub(super) const MODULE: super::registry::Module = super::registry::Module {

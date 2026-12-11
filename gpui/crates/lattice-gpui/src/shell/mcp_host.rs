@@ -27,7 +27,7 @@ mod runtime;
 #[cfg(unix)]
 mod survey;
 #[cfg(unix)]
-pub use runtime::{clients, disconnect, session, set_enabled, used as window_used};
+pub use runtime::{clients, disconnect, session, set_enabled, sync, used as window_used};
 
 // Nothing behind the part on Windows: Settings draws the note about Unix
 // sockets and its switch is disabled, so no setting reaches a listener.

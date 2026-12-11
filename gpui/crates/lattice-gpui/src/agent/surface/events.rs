@@ -58,14 +58,22 @@ pub enum SurfaceEvent {
 /// settings page draws that section (`mcp-host-section.tsx`, under Synara's
 /// connections), so this is an event of its own, which the Settings dialog
 /// hears and the Agent panel's owner never does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum McpHostAction {
     /// The switch, to the state it was pressed towards.
     Switch(bool),
     /// Copy this session's socket.
     CopySocket,
-    /// Copy the command that registers Lattice with Claude Code.
-    CopyCommand,
+    /// Connect the agent with this id (`mcp/agents.rs`).
+    Connect(String),
+    /// Take Lattice out of the agent with this id.
+    Remove(String),
+    /// Connect every agent found on this computer.
+    ConnectAll,
+    /// Copy the path an agent that is not in the list takes as its command.
+    CopyBridge,
+    /// Look for agents again.
+    Rescan,
     /// Show the log's folder.
     OpenLog,
 }
@@ -125,9 +133,13 @@ pub(super) fn mcp_host_action(payload: &Value) -> Option<McpHostAction> {
         "switch" => McpHostAction::Switch(payload.get("on")?.as_bool()?),
         "copy" => match text("what")? {
             "socket" => McpHostAction::CopySocket,
-            "command" => McpHostAction::CopyCommand,
+            "bridge" => McpHostAction::CopyBridge,
             _ => return None,
         },
+        "connect" => McpHostAction::Connect(text("agent")?.to_string()),
+        "remove" => McpHostAction::Remove(text("agent")?.to_string()),
+        "connect-all" => McpHostAction::ConnectAll,
+        "rescan" => McpHostAction::Rescan,
         "open-log" => McpHostAction::OpenLog,
         _ => return None,
     })
@@ -194,9 +206,22 @@ mod tests {
             Some(McpHostAction::CopySocket)
         );
         assert_eq!(
-            action(json!({ "kind": "copy", "what": "command" })),
-            Some(McpHostAction::CopyCommand)
+            action(json!({ "kind": "copy", "what": "bridge" })),
+            Some(McpHostAction::CopyBridge)
         );
+        assert_eq!(
+            action(json!({ "kind": "connect", "agent": "codex" })),
+            Some(McpHostAction::Connect("codex".to_string()))
+        );
+        assert_eq!(
+            action(json!({ "kind": "remove", "agent": "claude" })),
+            Some(McpHostAction::Remove("claude".to_string()))
+        );
+        assert_eq!(
+            action(json!({ "kind": "connect-all" })),
+            Some(McpHostAction::ConnectAll)
+        );
+        assert_eq!(action(json!({ "kind": "connect" })), None);
         assert_eq!(
             action(json!({ "kind": "open-log" })),
             Some(McpHostAction::OpenLog)

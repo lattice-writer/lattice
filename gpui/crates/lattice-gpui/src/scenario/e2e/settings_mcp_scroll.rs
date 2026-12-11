@@ -1,5 +1,5 @@
 //! Settings › MCP scrolls as one page: Synara's connections and the app's
-//! own "Lattice tools in the terminal" section under them share the Settings
+//! own "Use your agents with Lattice" section under them share the Settings
 //! page's one scroll area, so the section moves with the connections rather
 //! than standing pinned under them and covering them. Drawn natively beside
 //! the page, the section once sat fixed in its lower half, and the

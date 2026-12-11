@@ -1,9 +1,9 @@
 //! Settings › Agent › MCP, its "Lattice tools in the terminal" section
-//! (lattice#1454; a page of its own until LATA-186): the switch a native CLI
-//! in Lattice's terminal needs, the socket this session listens on, and the
-//! one command that registers Lattice with `claude`, once for good. It sits under Synara's
-//! connections, beside the servers the Agent reaches, as the other direction
-//! of the same protocol.
+//! (lattice#1454; a page of its own until LATA-186): the agents found on this
+//! computer with a Connect and a Remove each, Connect all, and the host
+//! switch and the socket under them. It sits under Synara's connections,
+//! beside the servers the Agent reaches, as the other direction of the same
+//! protocol.
 //!
 //! The connections are Synara's page, which scrolls inside its island, so
 //! the section is drawn in that page under them (`mcp-host-section.tsx`)
@@ -11,45 +11,183 @@
 //! stand pinned under it. The app keeps what the section shows and does:
 //! [`state`] is what the page is told, [`act`] answers its presses.
 //!
-//! Off until the writer turns it on, and the socket exists only while the app
-//! runs with it on. Turning it on asks first, in the app's own confirm, with
-//! the write scope in plain words: a client reads the open project and writes
-//! files in it, and nothing beyond that.
+//! Which agents there are, and how each is connected, is `mcp/agents.rs`,
+//! the code `lattice-mcp-bridge setup` runs too. A Connect press is the
+//! writer's consent to the host: it turns the host on without asking again
+//! (the panel says what a connected agent can do). The host stays off until
+//! then, and the switch under the list still asks before it turns it on.
 
-use gpui::{App, ClipboardItem, Context};
+use std::collections::HashMap;
+
+use gpui::{App, ClipboardItem, Context, Global};
 use serde_json::{Value, json};
 
 use super::dialog::SettingsDialog;
 use crate::agent::McpHostAction;
+use crate::mcp::agents::{self, Env, Row, Status};
+
+/// What the panel knows of the agents: the last scan, what is being
+/// connected now and what failed.
+#[derive(Default)]
+struct Agents {
+    rows: Option<Vec<Row>>,
+    scanning: bool,
+    busy: Vec<String>,
+    errors: HashMap<String, String>,
+}
+
+impl Global for Agents {}
+
+/// The path every agent is registered with: the link in the app's data
+/// folder, which Lattice repoints at its own bridge at each launch.
+fn bridge() -> std::path::PathBuf {
+    agents::link_path(&crate::structured::resources::app_dirs().data)
+}
 
 /// The host as the section shows it (`McpHostState`): whether this build
-/// can open a socket, whether the host is on, and this session's socket and
-/// setup command while it listens.
+/// can open a socket, whether the host is on, this session's socket while it
+/// listens, and the agents found.
 pub fn state(cx: &App) -> Value {
     let supported = cfg!(unix);
     let socket = current_socket(cx);
     let on = super::get(cx).mcp_host && supported;
+    let panel = cx.try_global::<Agents>();
+    let rows = panel.and_then(|panel| panel.rows.as_ref());
     json!({
         "supported": supported,
         "on": on,
-        "command": on.then(setup_command),
         "socket": socket.map(|socket| socket.display().to_string()),
+        "bridge": bridge().display().to_string(),
+        "agents": rows.map(|rows| rows.iter().filter(|row| row.found).map(|row| json!({
+            "id": row.id,
+            "name": row.name,
+            "status": match &row.status {
+                Status::Connected => "connected",
+                Status::NotConnected => "not-connected",
+                Status::Elsewhere(_) => "elsewhere",
+            },
+            "restart": row.restart,
+            "busy": panel.is_some_and(|panel| panel.busy.iter().any(|id| id == row.id)),
+            "error": panel.and_then(|panel| panel.errors.get(row.id)),
+        })).collect::<Vec<_>>()),
     })
+}
+
+/// Look for agents the first time the page is drawn, and again after Rescan.
+pub fn ensure_scanned(cx: &mut Context<SettingsDialog>) {
+    if !cfg!(unix) {
+        return;
+    }
+    let panel = cx.default_global::<Agents>();
+    if panel.rows.is_none() && !panel.scanning {
+        scan(cx);
+    }
+}
+
+fn scan(cx: &mut Context<SettingsDialog>) {
+    cx.default_global::<Agents>().scanning = true;
+    cx.spawn(async move |this, cx| {
+        let rows = cx
+            .background_executor()
+            .spawn(async { agents::rows(&Env::current(bridge())) })
+            .await;
+        this.update(cx, |_, cx| {
+            let panel = cx.default_global::<Agents>();
+            panel.rows = Some(rows);
+            panel.scanning = false;
+            cx.notify();
+        })
+        .ok();
+    })
+    .detach();
+}
+
+/// Connect or remove these agents, off the main thread (an agent's own
+/// command can take seconds), then look again and report what failed.
+fn change(ids: Vec<&'static str>, connect: bool, cx: &mut Context<SettingsDialog>) {
+    {
+        let panel = cx.default_global::<Agents>();
+        for id in &ids {
+            panel.busy.push((*id).to_string());
+            panel.errors.remove(*id);
+        }
+    }
+    cx.notify();
+    cx.spawn(async move |this, cx| {
+        let outcome = cx
+            .background_executor()
+            .spawn(async move {
+                let env = Env::current(bridge());
+                let mut errors = Vec::new();
+                for id in &ids {
+                    let Some(agent) = agents::find(id) else { continue };
+                    let result = if connect && !env.bridge.exists() {
+                        Err("Lattice's bridge program isn't in place yet. Restart Lattice and try again.".to_string())
+                    } else if connect {
+                        agent.connect(&env)
+                    } else {
+                        agent.remove(&env)
+                    };
+                    if let Err(error) = result {
+                        errors.push(((*id).to_string(), error));
+                    }
+                }
+                (ids, errors, agents::rows(&env))
+            })
+            .await;
+        this.update(cx, |_, cx| {
+            let (ids, errors, rows) = outcome;
+            if connect && ids.len() > errors.len() {
+                // The click is the consent: it turns the host on, which is
+                // what a connected agent needs.
+                #[cfg(unix)]
+                if !super::get(cx).mcp_host {
+                    crate::shell::mcp_host::set_enabled(true, cx);
+                }
+            }
+            let panel = cx.default_global::<Agents>();
+            panel.busy.retain(|id| !ids.contains(&id.as_str()));
+            panel.errors.extend(errors);
+            panel.rows = Some(rows);
+            cx.notify();
+        })
+        .ok();
+    })
+    .detach();
 }
 
 /// A press in the section.
 pub fn act(dialog: &SettingsDialog, action: McpHostAction, cx: &mut Context<SettingsDialog>) {
-    match action {
+    match action.clone() {
         McpHostAction::Switch(on) => switch(dialog, on, cx),
         McpHostAction::CopySocket => {
             if let Some(socket) = current_socket(cx) {
                 copy(socket.display().to_string(), cx);
             }
         }
-        McpHostAction::CopyCommand => {
-            if super::get(cx).mcp_host && cfg!(unix) {
-                copy(setup_command(), cx);
+        McpHostAction::Connect(id) | McpHostAction::Remove(id) => {
+            let connect = matches!(action, McpHostAction::Connect(_));
+            if let Some(agent) = agents::find(&id) {
+                change(vec![agent.id], connect, cx);
             }
+        }
+        McpHostAction::ConnectAll => {
+            let ids: Vec<&'static str> = cx
+                .default_global::<Agents>()
+                .rows
+                .iter()
+                .flatten()
+                .filter(|row| row.found && row.status != Status::Connected)
+                .map(|row| row.id)
+                .collect();
+            if !ids.is_empty() {
+                change(ids, true, cx);
+            }
+        }
+        McpHostAction::CopyBridge => copy(bridge().display().to_string(), cx),
+        McpHostAction::Rescan => {
+            cx.default_global::<Agents>().rows = None;
+            ensure_scanned(cx);
         }
         McpHostAction::OpenLog => {
             if let Some(folder) = crate::app_log::global(cx).read(cx).log_folder() {
@@ -118,49 +256,4 @@ fn current_socket(cx: &App) -> Option<std::path::PathBuf> {
 #[cfg(not(unix))]
 fn current_socket(_: &App) -> Option<std::path::PathBuf> {
     None
-}
-
-/// The command that registers Lattice with Claude Code: the bridge alone.
-/// It finds the running app through the session file, so the registration
-/// outlives a restart; this session's socket is not part of it.
-/// `--scope user` is required: claude's default scope is local, which
-/// registers the server only for the folder the command ran in.
-fn setup_command() -> String {
-    format!(
-        "claude mcp add --scope user lattice -- {}",
-        quoted(&bridge_path())
-    )
-}
-
-/// The bridge beside the app's own binary, which is where the bundle puts it.
-fn bridge_path() -> String {
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join("lattice-mcp-bridge")))
-        .map(|path| path.display().to_string())
-        .unwrap_or_else(|| "lattice-mcp-bridge".to_string())
-}
-
-/// A path as a shell needs it: quoted when it holds a space.
-fn quoted(path: &str) -> String {
-    if path.contains(' ') {
-        format!("\"{path}\"")
-    } else {
-        path.to_string()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // LATT-134: a registration made in one folder must list in every folder.
-    #[test]
-    fn setup_command_registers_at_user_scope() {
-        let command = setup_command();
-        assert!(
-            command.starts_with("claude mcp add --scope user lattice -- "),
-            "{command}"
-        );
-    }
 }

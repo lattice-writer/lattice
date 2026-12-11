@@ -191,6 +191,11 @@ msgstr "{0} files"
 msgid "{0} fixes to review"
 msgstr "{0} fixes to review"
 
+#. placeholder {0}: agents.length
+#: src/settings/mcp-host-section.tsx
+msgid "{0} found."
+msgstr "{0} found."
+
 #. placeholder {0}: counts.incomplete
 #: src/papers/bibliography-audit.tsx
 msgid "{0} inconclusive"
@@ -1503,6 +1508,10 @@ msgstr "A comment cannot be empty. Delete it instead."
 msgid "a compile"
 msgstr "a compile"
 
+#: src/settings/mcp-host-section.tsx
+msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
+msgstr "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
+
 #: src/platform/host-errors-workspace.ts
 msgid "A copy must keep a text file's extension, such as .tex or .txt."
 msgstr "A copy must keep a text file's extension, such as .tex or .txt."
@@ -2166,6 +2175,10 @@ msgstr "Agent version {build}"
 msgid "Agent: {0}"
 msgstr "Agent: {0}"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Agents on this computer"
+msgstr "Agents on this computer"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Aleph"
 msgstr "Aleph"
@@ -2462,6 +2475,10 @@ msgstr "Annotations and highlights"
 #: src/settings/settings-dialog.tsx
 msgid "Anonymous"
 msgstr "Anonymous"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Another agent"
+msgstr "Another agent"
 
 #: src/build/compile-repair-run.ts
 msgid "Another compile repair is already starting for this project. Wait for it to finish before trying Fix all again."
@@ -4714,9 +4731,17 @@ msgstr "Conflicts"
 msgid "Congruent"
 msgstr "Congruent"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Connect"
+msgstr "Connect"
+
 #: src/onboarding/get-started-panel.tsx
 msgid "Connect a model endpoint"
 msgstr "Connect a model endpoint"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Connect all"
+msgstr "Connect all"
 
 #: src/plugins/plugin-text.ts
 msgid "Connect to localhost:{port}"
@@ -4735,6 +4760,15 @@ msgstr "Connected as {0}"
 #: src/settings/literature-settings.tsx
 msgid "Connected without a key"
 msgstr "Connected without a key"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Connected."
+msgstr "Connected."
+
+#. placeholder {0}: agent.name
+#: src/settings/mcp-host-section.tsx
+msgid "Connected. Restart {0} for it to take effect."
+msgstr "Connected. Restart {0} for it to take effect."
 
 #: src/settings/model-endpoint-probe.ts
 msgid "Connected. The agent can use this model. Testing doesn’t save anything."
@@ -7162,6 +7196,7 @@ msgid "Fit page to width"
 msgstr "Fit page to width"
 
 #: src/editor/comments/use-intent-labels.ts
+#: src/settings/mcp-host-section.tsx
 msgid "Fix"
 msgstr "Fix"
 
@@ -7518,6 +7553,10 @@ msgstr "GitHub’s download server was unavailable ({code}). Try again, or downl
 #: src/platform/host-errors-setup.ts
 msgid "Give between 1 and {count} models."
 msgstr "Give between 1 and {count} models."
+
+#: src/settings/mcp-host-section.tsx
+msgid "Give it this as its MCP server command, with no arguments."
+msgstr "Give it this as its MCP server command, with no arguments."
 
 #: src/platform/host-errors-project.ts
 msgid "Give the checked date as a day."
@@ -8144,6 +8183,10 @@ msgstr "In Lattice, Open Slide edits and presents this deck beside the paper."
 #: src/web-demo/desktop-only.tsx
 msgid "In Lattice, this panel shows the project's Git changes and pull requests, and what each Agent turn changed."
 msgstr "In Lattice, this panel shows the project's Git changes and pull requests, and what each Agent turn changed."
+
+#: src/settings/mcp-host-section.tsx
+msgid "In Lattice’s terminal, lattice-mcp-bridge setup does the same for every agent found."
+msgstr "In Lattice’s terminal, lattice-mcp-bridge setup does the same for every agent found."
 
 #: src/papers/literature-discovery-panel.tsx
 #: src/papers/zotero-browser.tsx
@@ -9280,10 +9323,6 @@ msgstr "Lattice runs the one it finds on your PATH, the way Terminal does. Insta
 msgid "Lattice theme"
 msgstr "Lattice theme"
 
-#: src/settings/mcp-host-section.tsx
-msgid "Lattice tools in the terminal"
-msgstr "Lattice tools in the terminal"
-
 #: src/app/native-app-dialog.tsx
 msgid "Lattice tries again the next time it starts."
 msgstr "Lattice tries again the next time it starts."
@@ -9431,10 +9470,6 @@ msgstr "Less than or equal"
 #: src/settings/settings-search-index.ts
 msgid "Let the agent use your SSH agent"
 msgstr "Let the agent use your SSH agent"
-
-#: src/settings/mcp-host-section.tsx
-msgid "Lets claude or codex in Lattice’s terminal use Lattice’s own tools."
-msgstr "Lets claude or codex in Lattice’s terminal use Lattice’s own tools."
 
 #: src/plugins/plugin-settings.tsx
 msgid "Licence: {license}"
@@ -9881,6 +9916,10 @@ msgstr "Long equation broken across lines"
 msgid "Long quotation"
 msgstr "Long quotation"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Look again"
+msgstr "Look again"
+
 #: src/project/paper-library.tsx
 msgid "Look up and add"
 msgstr "Look up and add"
@@ -9904,6 +9943,10 @@ msgstr "Looking up this link on Overleaf…"
 #: src/papers/add-papers-sheet.tsx
 msgid "Looking up…"
 msgstr "Looking up…"
+
+#: src/settings/mcp-host-section.tsx
+msgid "Looking…"
+msgstr "Looking…"
 
 #: src/editor/latex/latex-shortcuts.ts
 msgid "lower case"
@@ -11162,6 +11205,10 @@ msgstr "None"
 msgid "None found"
 msgstr "None found"
 
+#: src/settings/mcp-host-section.tsx
+msgid "None of the agents Lattice knows were found."
+msgstr "None of the agents Lattice knows were found."
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "North-east arrow"
 msgstr "North-east arrow"
@@ -11227,6 +11274,15 @@ msgstr "Not connected to Overleaf. Connect in Settings → Overleaf."
 #: src/platform/host-errors-overleaf.ts
 msgid "Not connected to Overleaf's live editing channel."
 msgstr "Not connected to Overleaf's live editing channel."
+
+#: src/settings/mcp-host-section.tsx
+msgid "Not connected."
+msgstr "Not connected."
+
+#. placeholder {0}: agent.name
+#: src/settings/mcp-host-section.tsx
+msgid "Not connected. {0} needs a restart after connecting."
+msgstr "Not connected. {0} needs a restart after connecting."
 
 #: src/project/paper-inspector.tsx
 #: src/project/paper-library.tsx
@@ -11468,8 +11524,8 @@ msgid "Off while Reduce transparency is on in System Settings"
 msgstr "Off while Reduce transparency is on in System Settings"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them and add notes, replies, questions and proposals to their annotations under its own name."
-msgstr "Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them and add notes, replies, questions and proposals to their annotations under its own name."
+msgid "Off. Connecting an agent turns it on; until then Lattice listens for no one."
+msgstr "Off. Connecting an agent turns it on; until then Lattice listens for no one."
 
 #: src/papers/audit-messages.ts
 msgid "Official verification incomplete"
@@ -11515,8 +11571,8 @@ msgid "On this Mac"
 msgstr "On this Mac"
 
 #: src/settings/mcp-host-section.tsx
-msgid "On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now."
-msgstr "On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now."
+msgid "On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once."
+msgstr "On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once."
 
 #: src/papers/add-papers-sheet.tsx
 msgid "One record matches"
@@ -13667,8 +13723,8 @@ msgid "Regex"
 msgstr "Regex"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command."
-msgstr "Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command."
+msgid "Registered with a path that no longer leads to this Lattice. Fix registers it again."
+msgstr "Registered with a path that no longer leads to this Lattice. Fix registers it again."
 
 #: src/editor/latex/search-panel.ts
 #: src/project/project-replace-dialog.tsx
@@ -13738,6 +13794,7 @@ msgstr "Reload panel"
 #: src/plugins/plugin-settings.tsx
 #: src/project/deadline-card.tsx
 #: src/project/submission-items.tsx
+#: src/settings/mcp-host-section.tsx
 #: src/settings/theme-file-actions.tsx
 msgid "Remove"
 msgstr "Remove"
@@ -15406,10 +15463,6 @@ msgstr "Settings sections"
 msgctxt "macOS menu bar"
 msgid "Settings…"
 msgstr "Settings…"
-
-#: src/settings/mcp-host-section.tsx
-msgid "Setup command"
-msgstr "Setup command"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "Several matches"
@@ -19451,6 +19504,10 @@ msgstr "Use this record"
 msgid "Use valid CSV or TSV with at most 20 rows and 20 columns."
 msgstr "Use valid CSV or TSV with at most 20 rows and 20 columns."
 
+#: src/settings/mcp-host-section.tsx
+msgid "Use your agents with Lattice"
+msgstr "Use your agents with Lattice"
+
 #: src/settings/model-endpoint-settings.tsx
 msgid "Use your own OpenAI- or Anthropic-compatible API with an address, a key and model names. The agent runs it through Pi, with no command-line tool to install."
 msgstr "Use your own OpenAI- or Anthropic-compatible API with an address, a key and model names. The agent runs it through Pi, with no command-line tool to install."
@@ -19907,6 +19964,7 @@ msgstr "Working offline"
 #: src/papers/paper-import-progress.ts
 #: src/project/local-templates.tsx
 #: src/project/paper-library.tsx
+#: src/settings/mcp-host-section.tsx
 msgid "Working…"
 msgstr "Working…"
 
