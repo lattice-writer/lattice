@@ -3,17 +3,24 @@
 //! A module used to start from whatever the modules before it left: a
 //! window narrowed by one, a language set by another, a PDF tab and a
 //! scratch `.tex` file a third built. [`Baseline`] is the state the smoke
-//! flow is in when a stage's modules begin. The registry restores it before
-//! each module and checks it, so a module's result depends on the module and
-//! the app alone, and a start that cannot be restored is the harness's
-//! failure (`harness: ...` step), not the module's.
+//! flow is in when a stage's modules begin. The registry compares the app
+//! with it before each module, restores what differs and checks again, so a
+//! module's result depends less on the modules before it, and a start that
+//! cannot be restored is the harness's failure (`harness: ...` step), not the
+//! module's.
 //!
-//! It covers what a module can change and a later one can see: the window's
-//! size, the settings (the interface language, the theme preference, Vim and
-//! the rest), the drawn palette's light or dark, the layout (the open tabs
-//! and panels), the windows, and every file of the scratch project.
-//! In-memory state with no setting behind it (a find bar's query, a sheet
-//! left open) is not covered.
+//! What it compares and restores: the window's size, the settings (the
+//! interface language, the theme preference, Vim and the rest), the drawn
+//! palette's light or dark, which project the window shows, which views the
+//! layout places and which of them holds the keyboard, the windows, and the
+//! files and folders of the scratch project.
+//! What it leaves alone: the project's `.research/` folder (the app's
+//! in-memory library does not follow its files, so rewriting them would make
+//! the two disagree), the arrangement of the panels beyond which views are
+//! placed, anything outside the project (the workspaces file, recent
+//! projects, installed plugins), and in-memory state with no setting behind
+//! it (a find bar's query, a sheet left open, an Agent page's lifetime). A
+//! module that changes one of those still cleans up after itself.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -49,6 +56,9 @@ impl Tree {
         };
         for entry in entries.flatten() {
             let relative = relative.join(entry.file_name());
+            if relative == Path::new(".research") {
+                continue;
+            }
             // A link is the app's or the module's own, never followed.
             match entry.file_type() {
                 Ok(kind) if kind.is_dir() => {
@@ -96,7 +106,11 @@ impl Tree {
     /// written again where they differ.
     pub(super) fn restore(&self, root: &Path) {
         let now = Tree::read(root);
-        for path in now.files.keys().filter(|path| !self.files.contains_key(*path)) {
+        for path in now
+            .files
+            .keys()
+            .filter(|path| !self.files.contains_key(*path))
+        {
             std::fs::remove_file(root.join(path)).ok();
         }
         // Deepest first, so a folder goes after what it held.
@@ -122,6 +136,8 @@ pub(in crate::scenario) struct Baseline {
     size: (f32, f32),
     settings: Settings,
     appearance: Appearance,
+    /// The project the window shows.
+    shown: Option<PathBuf>,
     document: LayoutDocument,
     /// The view holding the keyboard, which the next module's shortcuts and
     /// typing reach.
@@ -161,6 +177,7 @@ impl Baseline {
             size,
             settings: crate::settings::get(cx).clone(),
             appearance: LatticeTheme::appearance(cx),
+            shown: run.shell.read(cx).root(cx),
             document: run.shell.read(cx).document(cx),
             focused: run
                 .shell
@@ -170,7 +187,11 @@ impl Baseline {
                 .engine()
                 .focused_view()
                 .map(str::to_string),
-            windows: cx.windows().iter().map(|window| window.window_id()).collect(),
+            windows: cx
+                .windows()
+                .iter()
+                .map(|window| window.window_id())
+                .collect(),
             tree: Tree::read(root),
         }))
     }
@@ -202,22 +223,59 @@ impl Baseline {
 }
 
 impl Run {
-    /// Put the app back to `baseline`, then say what still differs (nothing
-    /// when the start is the baseline). A step may be mid-flight in the
-    /// settings or layout only for as long as the pauses below.
+    /// Say what differs from `baseline`, put that back, and say what still
+    /// differs (nothing when the start is the baseline). Nothing is waited
+    /// for when nothing differs.
     pub(in crate::scenario) async fn restore_baseline(
         &self,
         cx: &mut AsyncApp,
         baseline: &Baseline,
     ) -> Vec<String> {
+        let mut left = self.baseline_differences(cx, baseline);
+        if left.is_empty() {
+            return left;
+        }
+        self.apply_baseline(cx, baseline).await;
+        // The file watch, a reloading editor and a project opening take a
+        // moment.
+        for _ in 0..20 {
+            left = self.baseline_differences(cx, baseline);
+            if left.is_empty() {
+                break;
+            }
+            self.pause(cx, Duration::from_millis(300)).await;
+            baseline.tree.restore(&baseline.root);
+        }
+        left
+    }
+
+    async fn apply_baseline(&self, cx: &mut AsyncApp, baseline: &Baseline) {
         // Windows a module opened go first: their shells write what they hold.
         cx.update(|cx| {
             for handle in cx.windows() {
                 if !baseline.windows.contains(&handle.window_id()) {
-                    handle.update(cx, |_, window, _| window.remove_window()).ok();
+                    handle
+                        .update(cx, |_, window, _| window.remove_window())
+                        .ok();
                 }
             }
         });
+        // A module that stopped between opening another project and coming
+        // back leaves the window on it.
+        if let Some(shown) = baseline.shown.clone() {
+            let away = cx.update(|cx| !same_project(self.shell.read(cx).root(cx), &shown));
+            if away {
+                self.with_window(cx, move |shell, window, cx| {
+                    shell.update(cx, |shell, cx| shell.open_project(shown, window, cx))
+                })
+                .ok();
+                self.wait_for(cx, Duration::from_secs(30), |shell, cx| {
+                    same_project(shell.read(cx).root(cx), &baseline.shown.clone().unwrap())
+                        && !shell.read(cx).building()
+                })
+                .await;
+            }
+        }
         let (width, height) = baseline.size;
         if let Err(error) = self.resize_to(cx, width, height).await {
             log::warn!("e2e reset: the window would not resize: {error:#}");
@@ -243,20 +301,7 @@ impl Run {
             })
             .ok();
         }
-        self.pause(cx, Duration::from_millis(300)).await;
         self.park_pointer(cx).ok();
-
-        let mut left = self.baseline_differences(cx, baseline);
-        // The file watch and a reloading editor take a moment.
-        for _ in 0..10 {
-            if left.is_empty() {
-                break;
-            }
-            self.pause(cx, Duration::from_millis(300)).await;
-            baseline.tree.restore(&baseline.root);
-            left = self.baseline_differences(cx, baseline);
-        }
-        left
     }
 
     fn baseline_differences(&self, cx: &mut AsyncApp, baseline: &Baseline) -> Vec<String> {
@@ -270,7 +315,10 @@ impl Run {
         if size.is_none_or(|(w, h)| {
             (w - baseline.size.0).abs() > 1. || (h - baseline.size.1).abs() > 1.
         }) {
-            left.push(format!("window size {size:?}, baseline {:?}", baseline.size));
+            left.push(format!(
+                "window size {size:?}, baseline {:?}",
+                baseline.size
+            ));
         }
         cx.update(|cx| {
             if crate::settings::get(cx) != &baseline.settings {
@@ -279,7 +327,16 @@ impl Run {
             if LatticeTheme::appearance(cx) != baseline.appearance {
                 left.push("light/dark differs".into());
             }
-            let now = self.shell.read(cx).document(cx);
+            let shell = self.shell.read(cx);
+            if let Some(shown) = &baseline.shown
+                && !same_project(shell.root(cx), shown)
+            {
+                left.push(format!(
+                    "the window shows {:?}, baseline {shown:?}",
+                    shell.root(cx)
+                ));
+            }
+            let now = shell.document(cx);
             if Baseline::views(&now) != Baseline::views(&baseline.document) {
                 left.push(format!(
                     "open views {:?}, baseline {:?}",
@@ -287,8 +344,18 @@ impl Run {
                     Baseline::describe(&baseline.document)
                 ));
             }
-            let windows: BTreeSet<WindowId> =
-                cx.windows().iter().map(|window| window.window_id()).collect();
+            let focused = shell.workspace().read(cx).engine().focused_view();
+            if focused != baseline.focused.as_deref() {
+                left.push(format!(
+                    "keyboard in {focused:?}, baseline {:?}",
+                    baseline.focused
+                ));
+            }
+            let windows: BTreeSet<WindowId> = cx
+                .windows()
+                .iter()
+                .map(|window| window.window_id())
+                .collect();
             if windows != baseline.windows {
                 left.push(format!(
                     "{} windows, baseline {}",
@@ -300,6 +367,12 @@ impl Run {
         left.extend(baseline.tree.differences(&Tree::read(&baseline.root)));
         left
     }
+}
+
+/// Whether the window shows `shown`, by the folder it names.
+fn same_project(now: Option<PathBuf>, shown: &Path) -> bool {
+    let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    now.is_some_and(|now| canonical(&now) == canonical(shown))
 }
 
 #[cfg(test)]
@@ -326,6 +399,10 @@ mod tests {
         std::fs::create_dir_all(root.join("papers/inner")).unwrap();
         std::fs::write(root.join("papers/inner/a.bib"), "@misc{a}").unwrap();
         std::fs::write(root.join("figure-check.pdf"), b"%PDF").unwrap();
+        // The app's library does not follow these files, so the restore
+        // leaves them be.
+        std::fs::create_dir_all(root.join(".research")).unwrap();
+        std::fs::write(root.join(".research/library.json"), "{}").unwrap();
 
         let dirty = base.differences(&Tree::read(root));
         assert_eq!(
@@ -347,18 +424,6 @@ mod tests {
             "Hello.\n"
         );
         assert!(!root.join("papers").exists());
-    }
-
-    // The check's intent: a start that is not the baseline is reported, so
-    // the step fails as the harness's rather than the module's.
-    #[test]
-    fn a_changed_file_is_a_difference() {
-        let dir = project();
-        let base = Tree::read(dir.path());
-        std::fs::write(dir.path().join("main.tex"), "other").unwrap();
-        assert_eq!(
-            base.differences(&Tree::read(dir.path())),
-            vec!["changed file main.tex"]
-        );
+        assert!(root.join(".research/library.json").exists());
     }
 }

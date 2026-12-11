@@ -8,8 +8,8 @@
 //! `e2e.rs` nor a list beside it.
 //!
 //! Every module starts from the state the smoke flow is in as its stage
-//! begins, restored and checked before it (`reset.rs`): no module relies on
-//! what another leaves behind, and none cleans up after itself.
+//! begins, restored and checked before it for what `reset.rs` covers; what it
+//! leaves alone (its header lists it) a module still cleans up itself.
 //!
 //! A module says where it runs: after which part of the smoke flow
 //! ([`After`]), and its place among that stage's modules (`rank`, low first;

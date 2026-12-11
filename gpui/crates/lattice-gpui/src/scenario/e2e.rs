@@ -380,6 +380,7 @@ impl Run {
         fixture: &Fixture,
     ) -> Result<()> {
         let mut baseline = None;
+        let mut last = None;
         for registered in registry::ordered() {
             let Some(module) = registered.module.filter(|module| module.after == after) else {
                 continue;
@@ -388,6 +389,7 @@ impl Run {
                 continue;
             }
             steps.set_module(Some(registered.name));
+            last = Some(registered.name);
             let baseline = match &baseline {
                 Some(baseline) => baseline,
                 None => baseline.insert(reset::Baseline::capture(self, cx, &fixture.root).await?),
@@ -423,11 +425,15 @@ impl Run {
         if let Some(baseline) = &baseline {
             let wrong = self.restore_baseline(cx, baseline).await;
             if !wrong.is_empty() {
+                // Under the stage's last module, so a rerun of that module
+                // can settle it (scripts/gpui-e2e-verdict.mjs).
+                steps.set_module(last);
                 steps.check(
-                    "harness: the smoke flow's state is restored after the stage's modules",
+                    &format!("harness: the smoke flow's state is restored after the {after:?} stage's modules"),
                     false,
                     json!({ "differences": wrong }),
                 );
+                steps.set_module(None);
             }
         }
         Ok(())
