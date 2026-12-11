@@ -20,14 +20,18 @@ export function summaryOf(samples) {
   for (const [id, , pick] of METRICS) {
     summary[id] = {};
     for (const which of ["A", "B"]) {
-      const values = samples.filter((s) => s.which === which).map(pick).filter((v) => typeof v === "number");
-      summary[id][which] = values.length ? summarize(values) : null;
+      const sessions = samples.filter((s) => s.which === which);
+      const values = sessions.map(pick).filter((v) => typeof v === "number");
+      // of: the kept sessions, so a reading that some sessions did not give (a screen still changing when its window
+      // ended) is seen to be missing from the median, which then leaves out the slowest sessions.
+      summary[id][which] = values.length ? { ...summarize(values), of: sessions.length } : null;
     }
   }
   return summary;
 }
 
-const fmt = (s) => (s ? `${s.median.toFixed(s.median < 10 ? 2 : 0)} (${s.min.toFixed(s.min < 10 ? 2 : 0)}–${s.max.toFixed(s.max < 10 ? 2 : 0)}, n=${s.n})` : "not measured");
+const count = (s) => (s.of > s.n ? `n=${s.n} of ${s.of}` : `n=${s.n}`);
+const fmt = (s) => (s ? `${s.median.toFixed(s.median < 10 ? 2 : 0)} (${s.min.toFixed(s.min < 10 ? 2 : 0)}–${s.max.toFixed(s.max < 10 ? 2 : 0)}, ${count(s)})` : "not measured");
 
 /** The machine the numbers come from, said with them: a hosted runner is a small virtual Mac, so its times are slower and noisier than a person's Mac. */
 export function machineLine(machine) {

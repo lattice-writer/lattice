@@ -22,3 +22,13 @@ test("the table says which machine it came from before its first row", () => {
   assert.strictEqual(table[0], machineLine(runner));
   assert.match(table[2], /^\| Metric \|/);
 });
+
+// The bug this guards: on the runner the native app's big.pdf page came after more than 30 s in two sessions of
+// eight, those sessions gave no settled reading, and the table's n=6 did not say that two slower sessions were left out.
+test("a reading some sessions did not give is counted against the kept sessions", () => {
+  // The native app's settled readings for big.pdf on one runner, in ms; null where the page did not settle in time.
+  const settled = [null, 545, 638, 550, 21135, null, 489, 235];
+  const samples = settled.map((ms, round) => ({ round: round + 1, which: "B", measured: { bigPdf: { firstChangeMs: 67, settledMs: ms } } }));
+  const table = tableOf({ complete: true, mode: "full", machine: runner, summary: summaryOf(samples) }).split("\n");
+  assert.include(table, "| Open a 200-page PDF, Quick Open to settled (ms) | not measured | 548 (235–21135, n=6 of 8) |");
+});

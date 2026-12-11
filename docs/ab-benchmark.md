@@ -30,6 +30,7 @@ Millisecond precision is bounded by the frame interval: 16.7 ms at 60 fps, and a
 Settled is the step's end state: the first frame from which the screen looks the same as it does when the step's window ends (fewer than 0.2% of pixels differ, less than a caret or a clock digit).
 It is not the first pause, because on the runner Return closes the palette, the screen holds still for a second, and only then does the Visual view or the PDF appear.
 A reading is left empty when the end state held for less than 0.5 s before the window ended, so a screen still moving at the end never reads as settled; capture may send no frame while the screen is still, so the hold runs to the window's end while the recorder runs.
+The table then counts the reading against the kept sessions (`n=6 of 8`): its median leaves out sessions whose result came later than the window, which are the slowest ones.
 "First change" means the screen changed, not that the editor is ready, so the settled time is the better stand-in for "ready".
 Readings compare only the screen between the menu bar and the Dock: launching an app adds its icon to the Dock and shifts the others, which is not the app's window.
 
