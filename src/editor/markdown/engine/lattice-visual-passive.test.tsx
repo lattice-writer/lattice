@@ -149,6 +149,42 @@ describe("the passive view (R-PERF-1–4)", () => {
   });
 });
 
+describe("list folds in the passive view", () => {
+  const outline = ["- Parent\n  - Child\n- Leaf", ...blocks(180)].join("\n\n");
+  const listFolds = { folds: [], onChange: vi.fn() };
+  const rect = (left: number) => ({ left, right: left + 100, top: 0, bottom: 20, width: 100, height: 20, x: left, y: 0, toJSON() {} }) as DOMRect;
+
+  async function itemOf(text: string) {
+    await waitFor(() => expect(passive()).toHaveTextContent(text));
+    const found = Array.from(passive()!.querySelectorAll("li")).find((li) => li.querySelector(":scope > p")?.textContent === text) as HTMLElement;
+    // jsdom has no layout: the item's first child starts at x = 50.
+    for (const child of Array.from(found.children)) child.getBoundingClientRect = () => rect(50);
+    return found;
+  }
+
+  it("opens the complete editor on a press left of the text of an item with nested lists", async () => {
+    renderEditor({ text: outline, listFolds });
+    const parent = await itemOf("Parent");
+    fireEvent.mouseDown(parent, { button: 0, clientX: 40 });
+    expect(await screen.findByRole("textbox", { name: "Markdown document editor" })).toBeInTheDocument();
+    expect(passive()).toBeNull();
+  });
+
+  it("stays passive for a press on the item's text", async () => {
+    renderEditor({ text: outline, listFolds });
+    const parent = await itemOf("Parent");
+    fireEvent.mouseDown(parent, { button: 0, clientX: 80 });
+    expect(passive()).not.toBeNull();
+  });
+
+  it("stays passive for a press on the bullet of a leaf item", async () => {
+    renderEditor({ text: outline, listFolds });
+    const leaf = await itemOf("Leaf");
+    fireEvent.mouseDown(leaf, { button: 0, clientX: 40 });
+    expect(passive()).not.toBeNull();
+  });
+});
+
 describe("generated paper Contents in the passive view (R-BLK-14)", () => {
   it("stays hidden when its heading and its list fall in different chunks", async () => {
     renderEditor({

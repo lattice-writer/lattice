@@ -3,6 +3,7 @@ import { getExtensionField, resolveExtensions, type AnyExtension } from "@tiptap
 import { BlockMoveKeymap } from "./chrome/block-controls";
 import { EngineKeymap } from "./engine-keymap";
 import { engineSchemaExtensions } from "./engine-schema";
+import { ListFoldsExtension } from "./list-folds";
 import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
 
 /** Every key the extensions bind, read from their keyboard shortcuts without an editor. */
@@ -19,7 +20,7 @@ function boundKeys(extensions: AnyExtension[]): Set<string> {
 
 describe("the visual Markdown editor's listed keys", () => {
   it("are the keys its extensions bind", () => {
-    const bound = boundKeys([...engineSchemaExtensions(), EngineKeymap, BlockMoveKeymap]);
+    const bound = boundKeys([...engineSchemaExtensions(), EngineKeymap, BlockMoveKeymap, ListFoldsExtension]);
     // Links take their key from the table in the chrome; find is the chrome's own key handler.
     const chromeOwned = new Set(["link", "find", "replace"]);
     for (const [id, { keys }] of Object.entries(ENGINE_SHORTCUTS)) {

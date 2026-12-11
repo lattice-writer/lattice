@@ -1,15 +1,18 @@
 /**
  * Moving blocks in the visual engine (spec R-FMT-15, R-FMT-16, R-BLK-19):
  * the block around the caret, or the selected list items, move one step up or
- * down, or to a dropped position. A list item moves among its siblings only:
- * never out of its list, never taking the whole list along at an edge, and
- * never joining two lists. A moved block keeps its bytes (the round-trip core
- * writes an unchanged node from its source) and stays selected when it was.
+ * down, or to a dropped position. A list item moves among its siblings, never
+ * taking the whole list along at an edge and never joining two lists; where
+ * the host folds lists (list-folds.ts), at the edge of a nested list it steps
+ * into the neighbouring parent's nested list, staying within its top-level
+ * list. A moved block keeps its bytes (the round-trip core writes an
+ * unchanged node from its source) and stays selected when it was.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { Node as PmNode, ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { listFoldsKey, type FoldMeta } from "./list-folds";
 
 type Dispatch = ((transaction: Transaction) => void) | undefined;
 
@@ -67,6 +70,8 @@ function moveChildren(state: EditorState, group: Group, target: number, selectMo
   const transaction = state.tr.delete(from, to);
   const insertAt = target > last ? parentStart + offsetOf(parent, target) - (to - from) : parentStart + offsetOf(parent, target);
   transaction.insert(insertAt, moved);
+  // A moved item keeps its fold (list-folds.ts).
+  transaction.setMeta(listFoldsKey, { moved: { from, to, insertAt } } satisfies FoldMeta);
   const selection = state.selection;
   if (selectMoved && first === last) {
     transaction.setSelection(NodeSelection.create(transaction.doc, insertAt));
@@ -82,20 +87,73 @@ function moveChildren(state: EditorState, group: Group, target: number, selectMo
   return transaction.scrollIntoView();
 }
 
-/** Move the current block (or the selected list items) one step up or down. */
-function moveBlock(state: EditorState, dispatch: Dispatch, direction: -1 | 1): boolean {
+const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
+
+/**
+ * Past the edge of a nested list, the items move to the same depth in the
+ * neighbouring parent (the outline's own step): up, they become the last
+ * children of the previous sibling of their parent; down, the first children
+ * of its next sibling. A parent with no neighbour, or a top-level list, moves
+ * nothing, so an item never leaves its top-level list (R-BLK-19).
+ */
+function moveToNeighbouringParent(state: EditorState, dispatch: Dispatch, group: Group, direction: -1 | 1): boolean {
+  const { $from } = state.selection;
+  const { parent: list, parentStart, first, last, depth } = group;
+  if (!LISTS.has(list.type.name) || depth < 2 || !LIST_ITEMS.has($from.node(depth - 1).type.name)) return false;
+  if (direction < 0 ? first !== 0 : last !== list.childCount - 1) return false;
+  const outer = $from.node(depth - 2);
+  const neighbourIndex = $from.index(depth - 2) + direction;
+  if (neighbourIndex < 0 || neighbourIndex >= outer.childCount) return false;
+  const neighbour = outer.child(neighbourIndex);
+  if (!LIST_ITEMS.has(neighbour.type.name)) return false;
+  const neighbourPos = $from.start(depth - 2) + offsetOf(outer, neighbourIndex);
+  let nested: { pos: number; node: PmNode } | null = null;
+  neighbour.forEach((child, offset) => {
+    if (!LISTS.has(child.type.name)) return;
+    if (direction > 0 ? !nested : true) nested = { pos: neighbourPos + 1 + offset, node: child };
+  });
+  const from = parentStart + offsetOf(list, first);
+  const to = parentStart + offsetOf(list, last + 1);
+  const moved = list.slice(from - parentStart, to - parentStart).content;
+  const transaction = state.tr;
+  const whole = first === 0 && last === list.childCount - 1;
+  if (whole) transaction.delete(parentStart - 1, parentStart + list.content.size + 1);
+  else transaction.delete(from, to);
+  const target = nested as { pos: number; node: PmNode } | null;
+  const insertOriginal = target ? (direction < 0 ? target.pos + target.node.nodeSize - 1 : target.pos + 1) : neighbourPos + neighbour.nodeSize - 1;
+  const insertAt = transaction.mapping.map(insertOriginal, direction < 0 ? -1 : 1);
+  const wrapped = !target;
+  transaction.insert(insertAt, wrapped ? list.type.create(list.attrs, moved) : moved);
+  const start = insertAt + (wrapped ? 1 : 0);
+  const shift = start - from;
+  const selection = state.selection;
+  const inside = (position: number) => position >= from && position <= to;
+  if (selection instanceof NodeSelection) {
+    transaction.setSelection(NodeSelection.create(transaction.doc, selection.from + shift));
+  } else {
+    const anchor = inside(selection.anchor) ? selection.anchor + shift : transaction.mapping.map(selection.anchor);
+    const head = inside(selection.head) ? selection.head + shift : transaction.mapping.map(selection.head);
+    transaction.setSelection(TextSelection.create(transaction.doc, anchor, head));
+  }
+  transaction.setMeta(listFoldsKey, { moved: { from, to, insertAt: start } } satisfies FoldMeta);
+  dispatch?.(transaction.scrollIntoView());
+  return true;
+}
+
+/** Move the current block (or the selected list items) one step up or down; `outline` lets list items cross into the neighbouring parent. */
+function moveBlock(state: EditorState, dispatch: Dispatch, direction: -1 | 1, outline: boolean): boolean {
   const group = selectedGroup(state);
   if (!group) return false;
   const target = direction < 0 ? group.first - 1 : group.last + 2;
-  if (target < 0 || target > group.parent.childCount) return false;
+  if (target < 0 || target > group.parent.childCount) return outline && moveToNeighbouringParent(state, dispatch, group, direction);
   const transaction = moveChildren(state, group, target);
   if (!transaction) return false;
   dispatch?.(transaction);
   return true;
 }
 
-export const moveBlockUp = (state: EditorState, dispatch: Dispatch) => moveBlock(state, dispatch, -1);
-export const moveBlockDown = (state: EditorState, dispatch: Dispatch) => moveBlock(state, dispatch, 1);
+export const moveBlockUp = (state: EditorState, dispatch: Dispatch, outline = false) => moveBlock(state, dispatch, -1, outline);
+export const moveBlockDown = (state: EditorState, dispatch: Dispatch, outline = false) => moveBlock(state, dispatch, 1, outline);
 
 /**
  * Move the block (or list item) at `position` so it sits before the sibling at

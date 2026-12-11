@@ -247,6 +247,11 @@ impl EditorPanel {
             |file| (file == from).then(|| to.clone()),
             cx,
         );
+        crate::editor_panel::list_folds::paths_moved(
+            &root,
+            |file| (file == from).then(|| to.clone()),
+            cx,
+        );
     }
 }
 

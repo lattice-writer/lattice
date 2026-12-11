@@ -65,7 +65,8 @@ export function shortcutGroups(commands: readonly AppCommand[], i18n: I18n): Sho
   });
   const editorRows = editorShortcuts().map(({ label, keys }) => ({ label: i18n._(label), combos: keys.map(keysOf) }));
   const latexRows = Object.values(LATEX_SHORTCUTS).map(({ label, key }) => ({ label: i18n._(label), combos: [keysOf(key)] }));
-  const markdownRows = Object.values(ENGINE_SHORTCUTS).map(({ label, keys }) => ({ label: i18n._(label), combos: keys.map(keysOf) }));
+  // The fold keys are the native editor's; the classic app's editor has no folds.
+  const markdownRows = Object.entries(ENGINE_SHORTCUTS).filter(([id]) => id !== "foldItem" && id !== "foldAll").map(([, shortcut]) => shortcut).map(({ label, keys }) => ({ label: i18n._(label), combos: keys.map(keysOf) }));
   const referenceRows = Object.values(REFERENCE_CHECK_SHORTCUTS).map(({ label, key }) => ({ label: i18n._(label), combos: [keysOf(key)] }));
   for (const [id, entries] of [["panels", panelRows], ["editor", editorRows], ["latex", latexRows], ["markdown", markdownRows], ["references", referenceRows]] as const) {
     groups.push({ id, title: i18n._(GROUP_TITLES[id]), rows: mergedRows(entries) });

@@ -70,6 +70,7 @@ pub(crate) mod latex_input;
 mod latex_view;
 mod latex_visual_citations;
 mod latex_visual_events;
+pub(crate) mod list_folds;
 mod margin_review;
 mod markdown_view;
 mod moves;
@@ -79,6 +80,7 @@ pub mod outline_rail;
 mod overleaf_carets;
 mod overleaf_review;
 mod overleaf_text;
+pub(crate) mod page_state;
 mod panel_actions;
 pub mod paper_text;
 mod papers;
@@ -437,10 +439,12 @@ impl EditorPanel {
             cx.on_release(|_, _| {
                 place_memory::flush();
                 table_widths::flush();
+                list_folds::flush();
             }),
             cx.on_app_quit(|_, _| {
                 place_memory::flush();
                 table_widths::flush();
+                list_folds::flush();
                 async {}
             }),
         ];

@@ -4,7 +4,8 @@ import { msg } from "@lingui/core/macro";
 /* eslint-disable lingui/no-unlocalized-strings -- ProseMirror key names */
 
 /**
- * The visual Markdown editor's keys, as the shortcut sheet lists them. The
+ * The visual Markdown editor's keys, as the shortcut sheet lists them (the classic app's sheet leaves out
+ * the fold keys, since the classic app does not fold). The
  * engine's own keymaps (links, block moves, leaving a code block) bind theirs
  * from here; the formatting keys are TipTap's, and engine-shortcuts.test
  * checks this table against what the engine's extensions bind. Find is the
@@ -26,6 +27,8 @@ export const ENGINE_SHORTCUTS = {
   codeBlock: { keys: ["Mod-Alt-c"], label: msg`Code block` },
   leaveCodeBlock: { keys: ["Mod-Enter"], label: msg`Leave a code block` },
   moveBlock: { keys: ["Mod-Shift-ArrowUp", "Mod-Shift-ArrowDown"], label: msg`Move the block up or down` },
+  foldItem: { keys: ["Mod-."], label: msg`Fold or unfold the list item` },
+  foldAll: { keys: ["Mod-Shift-."], label: msg`Fold or unfold every list item` },
   find: { keys: ["Mod-f"], label: msg`Find in document` },
   replace: { keys: ["Mod-Alt-f"], label: msg`Find and replace` },
 } satisfies Record<string, { keys: string[]; label: MessageDescriptor }>;
