@@ -1,26 +1,62 @@
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "A panel that only reads the project’s context or the app’s own data turns on at once unless you choose to be asked."
+msgstr "只读取项目上下文或应用自身数据的面板会直接启用，除非你选择先询问。"
+
 #: lattice-gpui/src/shell/plugin_actions.rs
 msgid "Already cited here"
 msgstr "此处已引用"
+
+#: lattice-gpui/src/agent_panels/run.rs
+msgid "An agent wrote this panel for you. It will be able to:"
+msgstr "Agent 为你编写了这个面板。它将可以："
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "Ask before turning on a panel an agent wrote"
+msgstr "启用 Agent 编写的面板前先询问"
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "Every new panel"
+msgstr "每个新面板"
 
 #: lattice-gpui/src/settings/plugins_pane.rs
 msgid "Install plugin"
 msgstr "安装插件"
 
+#: lattice-gpui/src/plugin_panel.rs
+msgid "Its plugin is off, removed or waiting for you to review what it asks for."
+msgstr "它的插件已关闭、已移除，或正等你审阅它请求的权限。"
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "Never"
+msgstr "从不"
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "Only for network, bibliography or secrets"
+msgstr "仅涉及网络、参考文献或密钥时"
+
 #: lattice-gpui/src/shell/plugin_actions.rs
 msgid "Open a LaTeX file to insert a citation"
 msgstr "请先打开一个 LaTeX 文件再插入引用"
 
+#: lattice-gpui/src/plugins/text.rs
+msgid "Read the Agent’s usage and limits"
+msgstr "读取 Agent 的用量与限额"
+
+#: lattice-gpui/src/plugins/text.rs
+msgid "Read whether the project’s build is running or failed"
+msgstr "读取项目的构建是否正在运行或已失败"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "Reload"
+msgstr "重新加载"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "Show error"
+msgstr "显示错误"
+
 #: lattice-gpui/src/plugins/actions.rs
 msgid "The bibliography can’t be read, so nothing was changed."
 msgstr "无法读取参考文献，因此未做任何更改。"
-
-#: lattice-gpui/src/plugin_panel.rs
-msgid "The page {entry} is not in the plugin’s folder."
-msgstr "插件文件夹里没有页面 {entry}。"
-
-#: lattice-gpui/src/plugin_panel.rs
-msgid "The plugin’s page is missing."
-msgstr "找不到插件的页面。"
 
 #: lattice-gpui/src/plugin_panel.rs
 msgid "The page did not report that it was ready."
@@ -31,73 +67,29 @@ msgid "The page stopped responding."
 msgstr "页面停止了响应。"
 
 #: lattice-gpui/src/plugin_panel.rs
-msgid "This panel stopped"
-msgstr "此面板已停止"
+msgid "The page {entry} is not in the plugin’s folder."
+msgstr "插件文件夹里没有页面 {entry}。"
 
 #: lattice-gpui/src/plugin_panel.rs
-msgid "This panel is not available"
-msgstr "此面板不可用"
+msgid "The plugin’s page is missing."
+msgstr "找不到插件的页面。"
 
 #: lattice-gpui/src/plugin_panel.rs
 msgid "The rest of Lattice is unaffected. Reload runs the page again."
 msgstr "Lattice 的其余部分不受影响。重新加载会再次运行该页面。"
 
 #: lattice-gpui/src/plugin_panel.rs
-msgid "Its plugin is off, removed or waiting for you to review what it asks for."
-msgstr "它的插件已关闭、已移除，或正等你审阅它请求的权限。"
+msgid "This panel is not available"
+msgstr "此面板不可用"
 
 #: lattice-gpui/src/plugin_panel.rs
-msgid "Reload"
-msgstr "重新加载"
-
-#: lattice-gpui/src/plugin_panel.rs
-msgid "Show error"
-msgstr "显示错误"
-
-#: lattice-gpui/src/shell/plugin_panels.rs
-msgid "This plugin’s panel is not available"
-msgstr "此插件的面板不可用"
+msgid "This panel stopped"
+msgstr "此面板已停止"
 
 #: lattice-gpui/src/shell/plugin_panels.rs
 msgid "This plugin’s command is not available"
 msgstr "此插件的命令不可用"
 
-#: lattice-gpui/src/plugins/text.rs
-msgid "Read whether the project’s build is running or failed"
-msgstr "读取项目的构建是否正在运行或已失败"
-
-#: lattice-gpui/src/plugins/text.rs
-msgid "Read the Agent’s usage and limits"
-msgstr "读取 Agent 的用量与限额"
-
-#: lattice-gpui/src/settings/plugins_pane/view.rs
-msgid "Ask before turning on a panel an agent wrote"
-msgstr "开启 Agent 编写的面板前先询问"
-
-#: lattice-gpui/src/settings/plugins_pane/view.rs
-msgid "A panel that only reads the project’s context or the app’s own data turns on at once unless you choose to be asked."
-msgstr "只读取项目上下文或应用自身数据的面板会直接开启，除非你选择先询问。"
-
-#: lattice-gpui/src/settings/plugins_pane/view.rs
-msgid "Only for network, bibliography or secrets"
-msgstr "仅涉及网络、参考文献或密钥时"
-
-#: lattice-gpui/src/settings/plugins_pane/view.rs
-msgid "Every new panel"
-msgstr "每个新面板"
-
-#: lattice-gpui/src/agent_panels/run.rs
-msgid "Turn on {name}?"
-msgstr "开启 {name}？"
-
-#: lattice-gpui/src/agent_panels/run.rs
-msgid "An agent wrote this panel for you. It will be able to:"
-msgstr "Agent 为你编写了这个面板。它将可以："
-
-#: lattice-gpui/src/settings/plugins_pane/view.rs
-msgid "Never"
-msgstr "从不"
-
-#: lattice-gpui/src/agent_panels/run.rs
-msgid "Turn on"
-msgstr "开启"
+#: lattice-gpui/src/shell/plugin_panels.rs
+msgid "This plugin’s panel is not available"
+msgstr "此插件的面板不可用"
