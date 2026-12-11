@@ -18,11 +18,12 @@ import { useLingui } from "@lingui/react/macro";
 import { Extension, type Editor } from "@tiptap/core";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
 import { Focus, GripVertical, Plus } from "lucide-react";
-import { moveBlockDown, moveBlockTo, moveBlockUp } from "../block-moves";
+import { moveBlockDown, moveBlockUp } from "../block-moves";
 import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
 import { listFoldsActive } from "../list-folds";
 import { zoomTo, zoomedPos } from "../list-zoom";
 import type { ChromeHost } from "./chrome-host";
+import { beginItemDrag, isItemDragging } from "./item-drag";
 
 export const BlockMoveKeymap = Extension.create({
   name: "latticeBlockMoves",
@@ -102,6 +103,9 @@ function targetAt(editor: Editor, x: number, y: number): Target | null {
   const resolved = resolveTopLevel(editor, editor.view.posAtDOM(block, 0));
   if (resolved == null) return null;
   const list = block.matches("ul, ol") ? block : null;
+  // Zoomed into a list item (list-zoom.ts): its title is the heading of the page and needs no grip or plus,
+  // and the whole list around it is hidden, so the empty margin beside it points at nothing.
+  const zoomed = zoomedPos(editor.state);
   if (list) {
     const items = [...list.querySelectorAll<HTMLElement>(":scope li")].filter((item) => {
       const rect = item.getBoundingClientRect();
@@ -114,8 +118,9 @@ function targetAt(editor: Editor, x: number, y: number): Target | null {
     if (item && itemRect && (isRtl(item) ? x <= itemRect.right + 4 : x >= itemRect.left - 4)) {
       const inside = editor.view.posAtDOM(item, 0);
       const itemPosition = editor.state.doc.resolve(inside).before();
-      return { element: item, position: itemPosition, kind: "item" };
+      return itemPosition === zoomed ? null : { element: item, position: itemPosition, kind: "item" };
     }
+    if (zoomed !== null) return null;
     return { element: list, position: resolved, kind: "list", listKind: editor.state.doc.nodeAt(resolved)?.type.name };
   }
   return { element: block, position: resolved, kind: "block" };
@@ -198,18 +203,15 @@ function controlsTop(editor: Editor, target: Target, origin: DOMRect): number {
   return rect.top - origin.top + Math.max(0, (firstLine - CONTROLS_HEIGHT) / 2);
 }
 
-type Drag = { target: Target; startY: number; ghost: HTMLElement | null; line: HTMLElement; drop: { position: number; after: boolean } | null };
-
 export function BlockControls({ editor, layer, host }: { editor: Editor; layer: HTMLElement | null; host: ChromeHost }) {
   const { t } = useLingui();
   const [target, setTarget] = useState<Target | null>(null);
-  const drag = useRef<Drag | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     if (!layer) return;
     const onMove = (event: MouseEvent) => {
-      if (drag.current || !editor.isEditable) return;
+      if (isItemDragging(editor.view) || !editor.isEditable) return;
       const over = event.target as Element | null;
       if (over?.closest?.(".lx-md-block-controls")) return;
       clearTimeout(hideTimer.current);
@@ -227,7 +229,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
       });
     };
     const onLeave = () => {
-      if (drag.current) return;
+      if (isItemDragging(editor.view)) return;
       hideTimer.current = setTimeout(() => setTarget(null), 200);
     };
     layer.addEventListener("mousemove", onMove);
@@ -242,7 +244,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
   // A document change can move or remove the hovered block; look again at the next pointer move.
   useEffect(() => {
     const reset = ({ transaction }: { transaction: { docChanged: boolean } }) => {
-      if (transaction.docChanged && !drag.current) setTarget(null);
+      if (transaction.docChanged && !isItemDragging(editor.view)) setTarget(null);
     };
     editor.on("transaction", reset);
     return () => {
@@ -266,35 +268,9 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
   const startDrag = (event: ReactPointerEvent) => {
     if (event.button !== 0) return;
     event.preventDefault();
-    const line = document.createElement("div");
-    line.className = "lx-md-drop-line";
-    line.hidden = true;
-    document.body.append(line);
-    drag.current = { target, startY: event.clientY, ghost: null, line, drop: null };
-    const move = (moveEvent: PointerEvent) => {
-      const current = drag.current;
-      if (!current) return;
-      if (!current.ghost && Math.abs(moveEvent.clientY - current.startY) < 4) return;
-      current.ghost ??= createGhost(current.target.element);
-      current.ghost.style.transform = `translate(${moveEvent.clientX + 12}px, ${moveEvent.clientY - 8}px)`;
-      current.drop = dropAt(editor, current.target, moveEvent.clientY, current.line);
-    };
-    const end = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", end);
-      const current = drag.current;
-      drag.current = null;
-      current?.line.remove();
-      current?.ghost?.remove();
-      if (!current?.ghost) {
-        select();
-        return;
-      }
-      if (current.drop) moveBlockTo(editor.state, editor.view.dispatch, current.target.position, current.drop.position, current.drop.after);
-      editor.view.focus();
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
+    beginItemDrag(editor.view, target, event, (dragged) => {
+      if (!dragged) select();
+    });
   };
 
   const gripLabel = target.kind === "item" ? t`Select list item`
@@ -305,6 +281,9 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
   const listKind = target.kind !== "item" ? undefined
     : target.element.getAttribute("data-type") === "taskItem" ? "task"
       : target.element.parentElement?.tagName === "OL" ? "ordered" : "bullet";
+  // A bulleted or numbered item is moved by its bullet or number (list-folds.ts), so it has no grip of its own;
+  // a task item's checkbox ticks it, so its grip stays.
+  const movedByBullet = target.kind === "item" && listKind !== "task" && !!host.props().listFolds;
   return (
     <>
     {focusable && (
@@ -326,7 +305,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         <Focus aria-hidden="true" />
       </button>
     )}
-    <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-list={focusable ? listKind : undefined} data-direction={rtl ? "rtl" : undefined} style={{ top, left }} contentEditable={false}>
+    {!movedByBullet && <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-list={focusable ? listKind : undefined} data-direction={rtl ? "rtl" : undefined} style={{ top, left }} contentEditable={false}>
       {target.kind !== "item" && (
         <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below`} onMouseDown={(event) => event.preventDefault()} onClick={() => addBlockBelow(editor, target.position, host.props().onRequestViewportLock)}>
           <Plus aria-hidden="true" />
@@ -335,88 +314,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
       <button type="button" className="lx-md-block-control is-grip" aria-label={gripLabel} title={gripLabel} onPointerDown={startDrag} onClick={(event) => event.preventDefault()}>
         <GripVertical aria-hidden="true" />
       </button>
-    </div>
+    </div>}
     </>
   );
-}
-
-/** A floating copy of the dragged block, set in the block's own type. */
-function createGhost(element: HTMLElement): HTMLElement {
-  const rect = element.getBoundingClientRect();
-  const ghost = element.cloneNode(true) as HTMLElement;
-  const style = getComputedStyle(element);
-  ghost.classList.add("lx-md-drag-ghost");
-  ghost.removeAttribute("id");
-  ghost.style.width = `${rect.width}px`;
-  ghost.style.color = style.color;
-  // Every text block keeps the metrics it has in place (a list item's
-  // paragraphs, a heading's size), whatever the scope outside the surface says.
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- a DOM selector
-  const TEXT = "p, h1, h2, h3, h4, h5, h6, li, pre, code";
-  const sources = [element, ...element.querySelectorAll<HTMLElement>(TEXT)];
-  const copies = [ghost, ...ghost.querySelectorAll<HTMLElement>(TEXT)];
-  sources.forEach((source, index) => {
-    const copy = copies[index];
-    if (!copy) return;
-    const computed = source === element ? style : getComputedStyle(source);
-    copy.style.fontSize = computed.fontSize;
-    copy.style.lineHeight = computed.lineHeight;
-    copy.style.fontFamily = computed.fontFamily;
-    copy.style.fontWeight = computed.fontWeight;
-  });
-  // Wrap it in the editor's scopes so the block keeps its look outside the surface.
-  const scope = document.createElement("div");
-  scope.className = "lx-md-editor lx-md-drag-scope";
-  const surface = document.createElement("div");
-  surface.className = "lx-md-surface";
-  surface.append(ghost);
-  scope.append(surface);
-  document.body.append(scope);
-  return scope;
-}
-
-/**
- * The nearest drop boundary to `y` among the dragged block's siblings: other
- * top-level blocks, or the items of its own list and the gap at the list's
- * end. Draws the drop line there.
- */
-function dropAt(editor: Editor, target: Target, y: number, line: HTMLElement): { position: number; after: boolean } | null {
-  const { doc } = editor.state;
-  const $at = doc.resolve(target.position);
-  const parent = $at.parent;
-  const parentStart = $at.start();
-  const candidates: { position: number; element: HTMLElement }[] = [];
-  let offset = parentStart;
-  parent.forEach((child) => {
-    const element = editor.view.nodeDOM(offset) as HTMLElement | null;
-    if (element) candidates.push({ position: offset, element });
-    offset += child.nodeSize;
-  });
-  let best: { position: number; after: boolean; edge: number } | null = null;
-  const withinList = target.kind === "item";
-  const listRect = withinList ? (editor.view.nodeDOM($at.before()) as HTMLElement | null)?.getBoundingClientRect() : null;
-  // A list item drops within its list and the small gap at its end, not into the following prose.
-  if (listRect && (y < listRect.top - 8 || y > listRect.bottom + 12)) {
-    line.hidden = true;
-    return null;
-  }
-  for (const candidate of candidates) {
-    const rect = candidate.element.getBoundingClientRect();
-    for (const [edge, after] of [[rect.top, false], [rect.bottom, true]] as const) {
-      const distance = Math.abs(edge - y);
-      if (!best || distance < Math.abs(best.edge - y)) best = { position: candidate.position, after, edge };
-    }
-  }
-  if (!best) {
-    line.hidden = true;
-    return null;
-  }
-  const surfaceRect = editor.view.dom.getBoundingClientRect();
-  const left = listRect ? listRect.left : surfaceRect.left + parseFloat(getComputedStyle(editor.view.dom).paddingLeft || "0");
-  const right = listRect ? listRect.right : surfaceRect.right - parseFloat(getComputedStyle(editor.view.dom).paddingRight || "0");
-  line.hidden = false;
-  line.style.top = `${best.edge - 1}px`;
-  line.style.left = `${left}px`;
-  line.style.width = `${Math.max(0, right - left)}px`;
-  return { position: best.position, after: best.after };
 }

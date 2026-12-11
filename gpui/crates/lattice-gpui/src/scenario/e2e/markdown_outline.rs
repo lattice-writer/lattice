@@ -16,8 +16,8 @@
 //! and zooming into an item (`list-zoom.ts`, kept in the same store), on a
 //! second scratch file opened after another so there is a place to go back to:
 //!
-//! - hovering an item shows the focus icon 5 px before its bullet, clear of
-//!   the drag grip, and pressing it zooms into the item: its text becomes the
+//! - hovering an item shows the focus icon 3 px before the fold ring of its
+//!   bullet (no drag grip: the bullet drags the item), and pressing it zooms into the item: its text becomes the
 //!   title under breadcrumbs, the rest of the file is not drawn, the file's
 //!   bytes stay as they were and the zoom is kept for the file;
 //! - ⌘[ while zoomed zooms out and is the page's, ⌘[ with no zoom goes back
@@ -111,6 +111,8 @@ impl Run {
             native::send_mouse(native, native::Mouse::Moved, point)?;
             self.pause(cx, Duration::from_millis(100)).await;
             native::send_mouse(native, native::Mouse::Down, point)?;
+            // The fold happens on release: a bullet also drags its item.
+            self.pause(cx, Duration::from_millis(50)).await;
             native::send_mouse(native, native::Mouse::Up, point)?;
         }
         self.wait_for(cx, Duration::from_secs(3), |_, _| {
@@ -303,7 +305,7 @@ impl Run {
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         self.zoom_shot(cx, "zoom-before").await?;
 
-        // Hover the first item's text: the focus icon appears before its bullet and clear of the grip.
+        // Hover the first item's text: the focus icon appears 3 px before its bullet's fold ring.
         let facts = self.item_state(cx, &island, 0).await;
         if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &facts["text"])) {
             native::send_mouse(native, native::Mouse::Moved, point)?;
@@ -317,8 +319,8 @@ impl Run {
                  const item = document.querySelectorAll('.lx-md-surface > ul > li')[0]; const size = parseFloat(getComputedStyle(item).fontSize); \
                  const i = icon.querySelector('svg').getBoundingClientRect(); const r = item.getBoundingClientRect(); \
                  const grip = document.querySelector('.lx-md-block-control.is-grip')?.querySelector('svg')?.getBoundingClientRect(); \
-                 const dotLeft = r.left - 0.62 * size - 0.17 * size; \
-                 return JSON.stringify({ width: i.width, gap: dotLeft - i.right, clear: grip ? i.left - grip.right : null, \
+                 const ringLeft = r.left - 0.62 * size - 7.5; \
+                 return JSON.stringify({ width: i.width, gap: ringLeft - i.right, clear: grip ? i.left - grip.right : null, \
                    title: icon.title, at: [i.left + i.width / 2, i.top + i.height / 2] }); })()",
             )
             .await;
@@ -327,10 +329,10 @@ impl Run {
             .and_then(|text| serde_json::from_str(text).ok())
             .unwrap_or(Value::Null);
         steps.check(
-            "hovering a Markdown list item shows a 14 px focus icon 5 px before its bullet, clear of the drag grip, titled with its key",
+            "hovering a Markdown list item shows a 14 px focus icon 3 px before its bullet's fold ring, with no drag grip beside it, titled with its key",
             icon["width"].as_f64().is_some_and(|width| (width - 14.).abs() < 0.6)
-                && icon["gap"].as_f64().is_some_and(|gap| (gap - 5.).abs() < 1.5)
-                && icon["clear"].as_f64().is_none_or(|clear| clear >= 0.)
+                && icon["gap"].as_f64().is_some_and(|gap| (gap - 3.).abs() < 1.5)
+                && icon["clear"].is_null()
                 && icon["title"].as_str().is_some_and(|title| title.contains('⌘')),
             json!({ "icon": icon }),
         );

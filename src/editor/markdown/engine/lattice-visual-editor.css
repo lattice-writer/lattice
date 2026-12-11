@@ -189,7 +189,7 @@
 /* Lists */
 .lx-md-editor .lx-md-surface :is(ul, ol) { margin: 0 0 var(--lx-md-flow); padding-inline-start: 1.45em; }
 .lx-md-editor .lx-md-surface li { margin: 0.2em 0; padding-inline-start: 0.15em; }
-.lx-md-editor .lx-md-surface li > :is(ul, ol) { margin: 0.2em 0 0; }
+.lx-md-editor .lx-md-surface li > :is(ul, ol) { margin: 0.2em 0 0; padding-inline-start: 1.85em; }
 .lx-md-editor .lx-md-surface li p { margin-bottom: 0.2em; }
 .lx-md-editor .lx-md-surface li p:last-child { margin-bottom: 0; }
 .lx-md-editor .lx-md-surface li::marker { color: var(--text-tertiary); }
@@ -221,23 +221,44 @@
 .lx-md-editor .lx-md-surface .ProseMirror-gapcursor::after { border-top-color: var(--text-primary); }
 
 /*
- * Folding lists (list-folds.ts), only where the host asks for it
- * ([data-list-folds] on the editor's frame). An item with nested lists draws
- * its own bullet so its hover and folded rings are concentric with it; the
- * hit area is the 20 px ring, which list-folds.ts reads back from here.
+ * The bullet of every bulleted item, at every depth: the same solid 0.34em dot
+ * (the native marker draws a ring at the second depth and a square from the
+ * third on, and keeps only its room). The dot sits --lx-fold-center before the
+ * item, concentric with the fold ring below.
  */
-.lx-md-editor[data-list-folds] {
-  --lx-fold-center: 0.62em;
-  --lx-fold-hit: 20px;
+.lx-md-editor { --lx-fold-center: 0.62em; }
+.lx-md-editor .lx-md-surface li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root) { position: relative; }
+.lx-md-editor .lx-md-surface ul:not([data-type="taskList"]) > li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::marker { color: transparent; }
+.lx-md-editor .lx-md-surface ul:not([data-type="taskList"]) > li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 999px;
+  background: var(--text-tertiary);
+  top: calc((var(--lx-md-line-height) * 1em - 0.34em) / 2);
+  inset-inline-start: calc(0px - var(--lx-fold-center) - 0.17em);
 }
+
+/*
+ * Folding lists (list-folds.ts), only where the host asks for it
+ * ([data-list-folds] on the editor's frame). Every item's bullet or number is
+ * its handle: the 20 px box around it is where a press lands (list-folds.ts
+ * reads it back from here) and stays transparent. A folded item, or one under
+ * the pointer, draws a ring on its bullet: 15 px across with a 1 px border,
+ * the way Dynalist rings a collapsed bullet. A number gets a capsule instead.
+ */
+.lx-md-editor[data-list-folds] { --lx-fold-hit: 20px; }
 .lx-md-editor[data-list-folds][data-lx-fold-hit] .lx-md-surface { cursor: pointer; }
+.lx-md-editor[data-list-folds][data-lx-fold-hit="bullet"] .lx-md-surface { cursor: grab; }
+.lx-md-editor[data-list-folds][data-lx-item-dragging] .lx-md-surface { cursor: grabbing; }
 .lx-md-editor[data-list-folds][data-lx-fold-hit] .lx-md-surface :is(p, span, li > div) { cursor: text; }
-.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold] { position: relative; }
+.lx-md-editor[data-list-folds][data-lx-item-dragging] .lx-md-surface :is(p, span, li > div) { cursor: grabbing; }
 .lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="folded"]:not([data-lx-fold-anim]) > :is(ul, ol),
 .lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="folded"]:not([data-lx-fold-anim]) > div > :is(ul, ol) { display: none; }
 
-/* The ring: hover shows it, a folded item keeps it. */
-.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold]:not([data-type="taskItem"])::before {
+.lx-md-editor[data-list-folds] .lx-md-surface li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::before {
   content: "";
   position: absolute;
   box-sizing: border-box;
@@ -248,28 +269,22 @@
   top: calc((var(--lx-md-line-height) * 1em - var(--lx-fold-hit)) / 2);
   inset-inline-start: calc(0px - var(--lx-fold-center) - var(--lx-fold-hit) / 2);
 }
-.lx-md-editor[data-list-folds] .lx-md-surface ol > li[data-lx-fold]:not([data-type="taskItem"])::before {
+.lx-md-editor[data-list-folds] .lx-md-surface ol > li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::before {
   width: auto;
   min-width: calc(var(--lx-fold-hit) + 0.6em);
   inset-inline-start: auto;
   inset-inline-end: calc(100% - 0.4em);
-  border-radius: 999px;
 }
-.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="folded"]:not([data-type="taskItem"])::before { background: var(--control-hover-surface); }
-.lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::before { background: var(--control-hover-surface); box-shadow: 0 0 0 1px var(--border-subtle); }
-
-/* The bullet of a bulleted item with children: the native marker keeps its room and goes quiet. */
-.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold]:not([data-type="taskItem"])::marker { color: transparent; }
-.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold]:not([data-type="taskItem"])::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  width: 0.34em;
-  height: 0.34em;
-  border-radius: 999px;
-  background: var(--text-tertiary);
-  top: calc((var(--lx-md-line-height) * 1em - 0.34em) / 2);
-  inset-inline-start: calc(0px - var(--lx-fold-center) - 0.17em);
+.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold="folded"]:not([data-type="taskItem"])::after,
+.lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::after {
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--text-tertiary) 20%, var(--editor-bg)),
+    0 0 0 6px color-mix(in srgb, var(--text-tertiary) 40%, var(--editor-bg));
+}
+.lx-md-editor[data-list-folds] .lx-md-surface ol > li[data-lx-fold="folded"]:not([data-type="taskItem"])::before,
+.lx-md-editor[data-list-folds] .lx-md-surface ol > li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::before {
+  background: color-mix(in srgb, var(--text-tertiary) 20%, var(--editor-bg));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-tertiary) 40%, var(--editor-bg));
 }
 
 /* The line under an unfolded parent: a press on it folds the parent. */
@@ -331,7 +346,9 @@
 .lx-md-editor[data-list-folds] .lx-md-surface li.lx-zoom-root > div > :is(ul, ol)::before { display: none; }
 .lx-md-editor .lx-md-surface li.lx-zoom-root { list-style: none; margin-inline-start: 0; padding-inline-start: 0; }
 .lx-md-editor .lx-md-surface li.lx-zoom-root::before,
-.lx-md-editor .lx-md-surface li.lx-zoom-root::after { display: none; }
+.lx-md-editor .lx-md-surface li.lx-zoom-root::after,
+.lx-md-editor .lx-md-surface li.lx-zoom-path::before,
+.lx-md-editor .lx-md-surface li.lx-zoom-path::after { display: none; }
 .lx-md-editor .lx-md-surface .lx-zoom-title {
   margin-block: 0 0.4em;
   font-size: 1.75em;

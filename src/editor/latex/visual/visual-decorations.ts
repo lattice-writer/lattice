@@ -104,7 +104,8 @@ export function revealedConstructs(
   });
 }
 
-const BULLETS = ["•", "◦", "▪", "‣"];
+// Every depth gets the same solid dot, as in the Markdown editor.
+const BULLETS = ["•", "•", "•", "•"];
 function enumeration(index: number, depth: number): string {
   const level = (depth - 1) % 4;
   if (level === 0) return `${index}.`;
