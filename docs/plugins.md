@@ -232,7 +232,8 @@ on. Each is an anchor in the interface map
 (`titlebar.plugin:<plugin>:<button>`), so Settings › Appearance lists it and
 the writer can hide it; the change is in the history and can be undone. A
 button whose panel or command does not exist is not drawn. A panel is always
-also in the Panels menu, so hiding its button never makes it unreachable.
+also in the Panels menu and has a "Show or hide" row in the command palette,
+so hiding its button or the Panels menu never makes it unreachable.
 
 Nothing in a project folder can add a panel or a button: the host lists the
 installed plugins' only.

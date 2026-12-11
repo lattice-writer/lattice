@@ -176,6 +176,13 @@ pub fn panels(cx: &mut App) -> Arc<Vec<PanelEntry>> {
     cx.global::<Plugins>().panels.clone()
 }
 
+/// [`panels`] for a reader that holds only `&App`: none before the host is
+/// first read.
+pub fn panels_read(cx: &App) -> Arc<Vec<PanelEntry>> {
+    cx.try_global::<Plugins>()
+        .map_or_else(Default::default, |plugins| plugins.panels.clone())
+}
+
 /// The title bar buttons the window may draw, as last read.
 pub fn buttons(cx: &mut App) -> Arc<Vec<ButtonEntry>> {
     host(cx);

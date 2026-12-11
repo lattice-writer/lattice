@@ -95,6 +95,16 @@ impl Shell {
                     )
                 })
                 .collect(),
+            plugin_panels: crate::plugins::panels_read(cx)
+                .iter()
+                .map(|entry| {
+                    (
+                        entry.plugin_id.clone(),
+                        entry.id.clone(),
+                        entry.title.clone().into(),
+                    )
+                })
+                .collect(),
             projects: self.projects.len(),
             overleaf_linked: self.overleaf.read(cx).link().is_some(),
             overleaf_syncing: self.overleaf.read(cx).syncing(),
@@ -416,6 +426,9 @@ impl Shell {
             }))
             .on_action(cx.listener(|this, _: &ResetInterfaceSize, _, cx| {
                 this.zoom_interface(crate::interface_zoom::Change::Reset, cx)
+            }))
+            .on_action(cx.listener(|this, action: &TogglePluginPanel, window, cx| {
+                this.toggle_plugin_panel(&action.plugin, &action.panel, window, cx)
             }))
             .on_action(cx.listener(|this, action: &SwitchWorkspace, window, cx| {
                 this.switch_workspace(&action.id, window, cx)
