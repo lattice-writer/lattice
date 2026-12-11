@@ -45,8 +45,8 @@
  * its head commit's CI-local trailer is read as below, and GPUI's Linux job
  * (`gpui-linux`) runs only for a tag or a dispatch, never for a pull request
  * or a push to main. A push to main is compared with the commit
- * before it, but always builds and unit-tests Rust and GPUI on every
- * platform, ignores any trailer, and runs no e2e (`e2e` false): its runs
+ * before it, but always builds and unit-tests Rust on every platform and
+ * GPUI on macOS and Windows, ignores any trailer, and runs no e2e (`e2e` false): its runs
  * exist to save the compile caches, and the Mac mini's nightly run
  * (nightly-e2e.yml) runs the whole scenario on main. It runs every job
  * (full) for a tag, a dispatch on main or with `full`, a dispatch whose
@@ -362,8 +362,8 @@ function pullRequestLabels(branch) {
 /**
  * What a workflow event asks of the tier, from the event name, the ref and the
  * pull request's draft flag: `draft` runs nothing, `main` is a push to main
- * (every build and unit test, no e2e), `pull` is a ready pull request (GPUI's
- * Linux job stays off it), anything else is a tag or a dispatch.
+ * (every build and unit test, no e2e), `pull` is a ready pull request;
+ * GPUI's Linux job stays off both, and anything else is a tag or a dispatch.
  */
 export function eventKind({ event, ref, draft = false }) {
   if (event === "pull_request") return draft ? "draft" : "pull";
@@ -468,9 +468,8 @@ function github() {
       ? [
           "",
           `GPUI Windows e2e: ${windows.e2e === "full" ? "the whole scenario" : "the smoke flow"} (${windows.why.join("; ")}).`,
-          `GPUI Linux e2e: ${linux.e2e === "full" ? "the whole scenario" : "the smoke flow"} (${linux.why.join("; ")}).`,
+          ...(kind === "other" ? [`GPUI Linux e2e: ${linux.e2e === "full" ? "the whole scenario" : "the smoke flow"} (${linux.why.join("; ")}).`] : ["GPUI Linux job: not run on a pull request or a push to main."]),
           `GPUI macOS e2e: ${mainPush ? "none, a push to main builds and unit-tests only" : macosOnly === "" ? "the whole scenario" : `the smoke flow${macosOnly === "smoke" ? " alone" : ` and ${macosOnly}`}`}.`,
-          ...(kind === "pull" ? ["GPUI Linux job: not run on a pull request."] : []),
         ]
       : []),
   ];

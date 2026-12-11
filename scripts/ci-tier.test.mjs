@@ -243,7 +243,7 @@ describe("ci-tier", () => {
     it("builds and unit-tests Rust and GPUI on a push to main without any e2e", () => {
       const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
       const main = outputs("push", "refs/heads/main", { before: head });
-      expect(main).toMatchObject({ rust: "true", gpui: "true", e2e: "false", "gpui-linux": "false", "macos-local-gpui": "false", "macos-local-rust": "false", full: "false" });
+      expect(main).toMatchObject({ rust: "true", gpui: "true", e2e: "false", "gpui-linux": "false", "macos-local-webkit": "true", "macos-local-gpui": "false", "macos-local-rust": "false", full: "false" });
     });
   });
 });

@@ -254,7 +254,7 @@ builds no Rust.
 
 GitHub runs CI (`ci.yml`, `gpui.yml`) for every pull request that is ready
 for review (a draft runs nothing), for every push to main and for a release
-tag; the main ruleset is set to require its `macos`, `windows`, `lint-and-build` and
+tag; the main ruleset requires its `macos`, `windows`, `lint-and-build` and
 `test` checks. Iterate on the pull request's checks and the GPUI screenshots
 they keep. Before merging, the maintainer runs `pnpm ci:local --windowed` on
 the Mac mini once, running the tier `scripts/ci-tier.mjs` picks for your
