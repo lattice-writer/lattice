@@ -124,7 +124,10 @@ impl Row {
         match self.state {
             RowState::New => self.import_input.clone(),
             RowState::Resolving
-                if !matches!(self.reference.kind, ReferenceKind::Title | ReferenceKind::Pdf) =>
+                if !matches!(
+                    self.reference.kind,
+                    ReferenceKind::Title | ReferenceKind::Pdf
+                ) =>
             {
                 Some(self.reference.input.clone())
             }

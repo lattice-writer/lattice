@@ -470,7 +470,12 @@ impl Run {
         // the second project is the one on screen.
         let on_screen = "mcp-second-project";
         let (made_sheet, _) = self
-            .mcp_tool(cx, &agent, "create_document", json!({ "project": on_screen, "path": "made.lattice-sheet" }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "create_document",
+                json!({ "project": on_screen, "path": "made.lattice-sheet" }),
+            )
             .await;
         let (set_failed, _) = self
             .mcp_tool(
@@ -490,7 +495,12 @@ impl Run {
             )
             .await;
         let (made_board, _) = self
-            .mcp_tool(cx, &agent, "create_document", json!({ "project": on_screen, "path": "made.excalidraw" }))
+            .mcp_tool(
+                cx,
+                &agent,
+                "create_document",
+                json!({ "project": on_screen, "path": "made.excalidraw" }),
+            )
             .await;
         let (shape_failed, _) = self
             .mcp_tool(

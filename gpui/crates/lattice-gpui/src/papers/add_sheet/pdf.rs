@@ -44,7 +44,11 @@ fn byline(probe: &LocalPdfProbe) -> String {
         who.as_str(),
         probe.year.as_str(),
         found_by(probe).as_str(),
-        if missing { t!("Incomplete details") } else { "" },
+        if missing {
+            t!("Incomplete details")
+        } else {
+            ""
+        },
         if probe.local_only() && probe.lookup_error.is_some() {
             t!("The paper services could not be reached")
         } else {
@@ -148,15 +152,22 @@ impl AddPapers {
             let Ok(Ok(Some(paths))) = picked.await else {
                 return;
             };
-            this.update_in(cx, |this, window, cx| this.add_pdf_paths(&paths, window, cx))
-                .ok();
+            this.update_in(cx, |this, window, cx| {
+                this.add_pdf_paths(&paths, window, cx)
+            })
+            .ok();
         })
         .detach();
     }
 
     /// Put the PDFs among `paths` in the box, one line each, to be looked at
     /// as a paste is; says so when none of them is a PDF.
-    pub fn add_pdf_paths(&mut self, paths: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
+    pub fn add_pdf_paths(
+        &mut self,
+        paths: &[PathBuf],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let pdfs: Vec<String> = paths
             .iter()
             .filter(|path| is_pdf(path))

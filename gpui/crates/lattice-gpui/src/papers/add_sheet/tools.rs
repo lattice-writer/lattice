@@ -2,7 +2,10 @@
 //! library, Zotero, and the switch for whether the batch saves full text;
 //! and the drawing that stands in for the list before anything is pasted.
 
-use gpui::{AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, div, px};
+use gpui::{
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _,
+    div, px,
+};
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, Icon,

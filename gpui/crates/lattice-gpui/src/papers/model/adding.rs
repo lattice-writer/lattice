@@ -358,7 +358,10 @@ pub fn parse_pasted_references(text: &str) -> Vec<PastedReference> {
 fn card_label(kind: ReferenceKind, line: &str) -> String {
     match kind {
         ReferenceKind::Pdf => core_papers::local_pdf_path(line)
-            .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()))
+            .and_then(|path| {
+                path.file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+            })
             .unwrap_or_else(|| line.to_string()),
         _ => line.to_string(),
     }

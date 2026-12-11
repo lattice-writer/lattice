@@ -147,15 +147,12 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
                     // call that acts is sent to its window and folder, and a
                     // live read answers from that project's own window, or is
                     // refused for a background tab.
-                    for tool in TOOLS
-                        .iter()
-                        .filter(|tool| {
-                            !matches!(
-                                tool.name,
-                                "list_open" | "read_file" | "create_document" | "edit_document"
-                            )
-                        })
-                    {
+                    for tool in TOOLS.iter().filter(|tool| {
+                        !matches!(
+                            tool.name,
+                            "list_open" | "read_file" | "create_document" | "edit_document"
+                        )
+                    }) {
                         let args = json!({
                             "project": asked, "path": "main.tex", "content": "x",
                             "line": 1, "query": "q", "note": "n", "id": "i", "body": "b",
