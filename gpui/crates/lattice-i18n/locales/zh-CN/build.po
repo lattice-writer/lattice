@@ -60,10 +60,6 @@ msgstr "Ctrl+S，按住 Shift 点击则从头编译"
 msgid "Downloading Typst support…"
 msgstr "正在下载 Typst 支持…"
 
-#: lattice-gpui/src/editor_status.rs
-msgid "Edit run command…"
-msgstr "编辑运行命令…"
-
 #: lattice-gpui/src/typst.rs
 msgid "Lattice compiles Typst with a component it downloads once. Until then, Typst files open with highlighting only. Settings › Editor & builds can remove it."
 msgstr "Lattice 通过一个只需下载一次的组件编译 Typst。在此之前，Typst 文件只有语法高亮。可在“设置 › 编辑编译”中移除它。"
@@ -93,20 +89,8 @@ msgid "Remove Typst support?"
 msgstr "移除 Typst 支持？"
 
 #: lattice-gpui/src/shell/commands/run_file_flow.rs
-msgid "Restore default"
-msgstr "恢复默认"
-
-#: lattice-gpui/src/editor_status.rs
-msgid "Run"
-msgstr "运行"
-
-#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "Run command for {file}"
 msgstr "{file} 的运行命令"
-
-#: lattice-gpui/src/shell/commands.rs
-msgid "Run current file"
-msgstr "运行当前文件"
 
 #: lattice-gpui/src/editor_status.rs
 msgid "Run {file}"
@@ -115,10 +99,6 @@ msgstr "运行 {file}"
 #: lattice-gpui/src/editor_status.rs
 msgid "Running {file}"
 msgstr "正在运行 {file}"
-
-#: lattice-gpui/src/shell/commands.rs
-msgid "Stop run"
-msgstr "停止运行"
 
 #: lattice-gpui/src/typst.rs
 msgid "The downloaded Typst support doesn’t match this version of Lattice."

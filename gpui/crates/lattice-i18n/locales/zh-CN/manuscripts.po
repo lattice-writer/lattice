@@ -22,10 +22,6 @@ msgstr "创建稿件"
 msgid "Create project"
 msgstr "创建项目"
 
-#: lattice-gpui/src/welcome/new_manuscript.rs
-msgid "Folder"
-msgstr "文件夹"
-
 #: lattice-gpui/src/welcome/new_project.rs
 msgid "In {folder}"
 msgstr "位于 {folder}"
