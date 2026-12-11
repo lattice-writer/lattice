@@ -17,6 +17,9 @@
 use gpui::{App, AppContext, Global, Menu, MenuItem, OsAction, SystemMenuType, actions};
 use lattice_i18n::tc;
 
+// Public to the crate for the `agent_projects` e2e's quit step, since
+// `agent_flow` is private to the shell.
+pub(crate) use super::agent_flow::ask_before_quitting;
 use super::{commands::*, windows};
 
 actions!(
@@ -151,7 +154,7 @@ fn show_about(cx: &mut App) {
 
 pub fn install(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| {
-        if !windows::any_overlay_writing(cx) {
+        if !windows::any_overlay_writing(cx) && !ask_before_quitting(cx) {
             cx.quit();
         }
     });

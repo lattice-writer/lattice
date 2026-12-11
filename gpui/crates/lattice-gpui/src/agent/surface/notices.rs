@@ -1,12 +1,16 @@
 //! Synara's notifications on the app's stack (`synara-notifications.ts`'s
 //! parsed message, as the Tauri host's `useSynaraNotificationBridge` shows
-//! them), with their buttons answering the frame.
+//! them), with their buttons answering the frame. A project in the
+//! background of its window (`away.rs`) is named in its notifications'
+//! titles, with a Show button where Synara gave none, and their buttons
+//! bring it forward first, as do those of one shown before it went there.
 
 use gpui::Context;
+use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 use serde_json::{Value, json};
 
-use super::SynaraSurface;
+use super::{SurfaceEvent, SynaraSurface, away::bring_forward_action};
 use crate::notices::{self, Notice, NoticeAction};
 
 impl SynaraSurface {
@@ -23,7 +27,7 @@ impl SynaraSurface {
                 .map(str::to_string)
         };
         let Some(id) = text("id") else { return };
-        let key = format!("synara:{}:{id}", self.kind.name());
+        let key = format!("{}{id}", self.notice_prefix(cx));
         if text("operation").as_deref() == Some("dismiss") {
             // Only a running one follows Synara's close; a finished one keeps
             // the app's own display time (as the Tauri host does).
@@ -33,6 +37,12 @@ impl SynaraSurface {
             return;
         }
         let level = text("level").unwrap_or_default();
+        let away = self.away.as_ref().map(|away| away.name.clone());
+        let title = text("title").unwrap_or_default();
+        let title = match &away {
+            Some(project) => t!("{project}: {title}", project = project, title = title).to_string(),
+            None => title,
+        };
         let mut notice = Notice::new(
             match level.as_str() {
                 "error" => ToastLevel::Error,
@@ -40,7 +50,7 @@ impl SynaraSurface {
                 "success" => ToastLevel::Success,
                 _ => ToastLevel::Info,
             },
-            text("title").unwrap_or_default(),
+            title,
         )
         .key(key);
         if let Some(detail) = text("detail") {
@@ -70,15 +80,23 @@ impl SynaraSurface {
             })
             .ok();
         });
+        let mut answered = false;
         for (label, action) in [
             (text("primaryActionLabel"), "primary"),
             (text("secondaryActionLabel"), "secondary"),
         ] {
             let Some(label) = label else { continue };
+            answered = true;
             let this = cx.entity().downgrade();
             let id = id.clone();
             notice = notice.action(NoticeAction::new(label, move |_, cx| {
                 this.update(cx, |this, cx| {
+                    // Asked when pressed: a notification shown while the
+                    // project was in front stays up after it goes behind
+                    // another tab, and what its button opens is in the page.
+                    if this.is_away() {
+                        cx.emit(SurfaceEvent::BringForward);
+                    }
                     this.post(
                         "agent:notify-action",
                         json!({ "id": id, "action": action }),
@@ -88,6 +106,21 @@ impl SynaraSurface {
                 .ok();
             }));
         }
+        if away.is_some() && !answered {
+            notice = notice.action(bring_forward_action(t!("Show"), cx));
+        }
         notices::show(notice, cx);
+    }
+
+    /// The tab is closing or moving: its notifications go with the page,
+    /// as their buttons answer it and a running one would never end.
+    pub(super) fn forget_notices(&mut self, cx: &mut Context<Self>) {
+        notices::dismiss_prefixed(&self.notice_prefix(cx), cx);
+    }
+
+    /// What the keys of the surface's notifications start with: each
+    /// project's page numbers its own.
+    fn notice_prefix(&self, cx: &Context<Self>) -> String {
+        format!("synara:{}:{}:", self.kind.name(), cx.entity_id())
     }
 }

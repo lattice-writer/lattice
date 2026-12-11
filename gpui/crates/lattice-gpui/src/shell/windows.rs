@@ -22,7 +22,7 @@ use gpui::{
 };
 use lattice_i18n::t;
 
-use super::Shell;
+use super::{Shell, terminal_flow::Leaving};
 use crate::window_place::{display_named, display_of, reaches};
 
 #[derive(Default)]
@@ -499,7 +499,7 @@ impl Shell {
                 .update(cx, |shell, cx| shell.open_in_new_window_now(window, cx))
                 .ok();
         };
-        if self.projects.len() > 1 && self.confirm_leaving(go, |_| {}, window, cx) {
+        if self.projects.len() > 1 && self.confirm_leaving(Leaving::Move, go, |_| {}, window, cx) {
             return;
         }
         self.open_in_new_window_now(window, cx);
@@ -613,6 +613,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.drop_agent_forward();
         if self.overlay_writing(cx) {
             return;
         }
@@ -686,7 +687,7 @@ impl Shell {
                     }
                     this.set_project(project, window, cx);
                     if let Some(closing) = closing {
-                        this.projects.retain(|p| p.root != closing);
+                        this.drop_project_tab(&closing, cx);
                     }
                 })
                 .ok();
@@ -725,8 +726,16 @@ impl Shell {
             }
             return;
         }
-        self.projects.retain(|p| p.root != *root);
-        cx.notify();
+        let shell = cx.entity().downgrade();
+        let gone = root.clone();
+        let close = move |_: &mut Window, cx: &mut App| {
+            shell
+                .update(cx, |shell, cx| shell.drop_project_tab(&gone, cx))
+                .ok();
+        };
+        if !self.confirm_leaving_background(root, Leaving::Close, close, window, cx) {
+            self.drop_project_tab(root, cx);
+        }
     }
 
     /// `root` given a window of its own, out of this one.
@@ -741,9 +750,19 @@ impl Shell {
         }
         if self.root(cx).as_ref() == Some(&root) {
             self.open_in_new_window(window, cx);
-        } else {
-            self.projects.retain(|p| p.root != root);
-            cx.notify();
+            return;
+        }
+        let shell = cx.entity().downgrade();
+        let gone = root.clone();
+        let go = move |window: &mut Window, cx: &mut App| {
+            let place = place_of(window, cx);
+            shell
+                .update(cx, |shell, cx| shell.drop_project_tab(&gone, cx))
+                .ok();
+            new_window(Some(gone.clone()), Some(place), cx);
+        };
+        if !self.confirm_leaving_background(&root, Leaving::Move, go, window, cx) {
+            self.drop_project_tab(&root, cx);
             new_window(Some(root), Some(place_of(window, cx)), cx);
         }
     }

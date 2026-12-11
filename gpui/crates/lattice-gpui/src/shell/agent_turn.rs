@@ -1,11 +1,13 @@
 //! The Agent panel's turn in the window, as the Tauri app follows it
 //! (`src/agent/agent-turn-activity.ts`, `use-synara-host.ts`): the page
 //! relays the turn's presence, which the window keeps while the turn runs or
-//! waits on the writer, so a switch to another project asks before it
-//! interrupts "the agent's turn" (`leave-project.ts`), and every open Open
-//! Slide deck lights up for the decks the turn names. A turn starting is
-//! the writer really asking the Agent something: Get started's "Ask the
-//! agent" step is done.
+//! waits on the writer, so every open Open Slide deck lights up for the
+//! decks the turn names. A turn starting is the writer really asking the
+//! Agent something: Get started's "Ask the agent" step is done.
+//!
+//! The turn is the front project's: switching projects leaves it running on
+//! its own page behind its tab (`agent_flow/projects.rs`), and the window
+//! takes up the turn of the project that comes to the front.
 
 use gpui::{Context, EntityId};
 use serde_json::Value;

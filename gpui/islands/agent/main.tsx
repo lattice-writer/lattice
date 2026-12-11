@@ -62,6 +62,7 @@
  *                                            for the project, as `useAgentCheckpoints` keeps it)
  *   agent:git-view    { view }               a Git view tab chosen
  *   agent:turn        { presence }           the panel's turn while it runs or waits, or null
+ *   agent:project-activity { running, waiting, completedUnread }  for the project tab's light
  *   agent:turn-started                       a turn started in the panel's project
  *   agent:permission  { mode, autoModeAvailable }  the frame's permission mode (mode null
  *                                            while there is no runtime), for the header's picker
@@ -109,6 +110,7 @@ import { agentDeckPresence, parseAgentTurnActivity, subscribeAgentDeckPresence }
 import { noteHostFileWrites } from "../../../src/agent/agent-host-writes";
 import { agentFolderView, fromAgentFolder, toAgentFolder } from "../../../src/agent/agent-folder-view";
 import { useAgentFileDrops } from "./drops";
+import { parseProjectAgentActivity } from "./project-activity";
 import { SYNARA_POPUP_OPEN, LATTICE_OUTSIDE_POINTER_DOWN } from "../../../src/agent/synara-popup-dismissal";
 import type { AgentGitWorkspaceView } from "../../../src/agent/synara-runtime";
 import { isSynaraPermissionMode, persistSynaraThread, type AgentTurnReview } from "../../../src/app/app-synara-embed";
@@ -423,6 +425,8 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
       if (activity?.state === "running" && activity.workspaceRoot === frameRoot) {
         bridgeHost.post("agent:turn-started");
       }
+      const projectActivity = parseProjectAgentActivity(event.data, frameRoot);
+      if (projectActivity) bridgeHost.post("agent:project-activity", projectActivity);
     };
     window.addEventListener("message", onMessage);
     return () => {

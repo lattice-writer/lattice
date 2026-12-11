@@ -7,11 +7,66 @@
 
 use std::path::PathBuf;
 
-use gpui::{AppContext as _, Context, Entity, Window};
+use gpui::{AppContext as _, Context, Entity, SharedString, Window};
 use lattice_i18n::{join_list, t};
 
 use super::Shell;
-use crate::terminal::{TerminalPanel, TerminalPanelEvent};
+use crate::{
+    confirm::Confirm,
+    terminal::{TerminalPanel, TerminalPanelEvent},
+};
+
+/// How a project leaves the front of its window, which decides what the
+/// question before it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Leaving {
+    /// Another project comes to the front: the shells and the build end,
+    /// while the Agent's turn runs on behind the project's tab
+    /// (`agent_flow/projects.rs`).
+    Switch,
+    /// The project's tab closes: its Agent page goes too.
+    Close,
+    /// The project moves to another window: its Agent page here goes too.
+    Move,
+}
+
+/// The question before a project leaves, naming what still runs there.
+pub(crate) fn leave_question(leaving: Leaving, name: &str, running: &[String]) -> Confirm {
+    let list = join_list(running);
+    let (title, body, confirm): (SharedString, SharedString, SharedString) = match leaving {
+        Leaving::Switch => (
+            t!("Switch away from “{name}”?", name = name).into(),
+            t!(
+                "Switching interrupts what is still running there: {list}.",
+                list = list
+            )
+            .into(),
+            t!("Switch project").into(),
+        ),
+        Leaving::Close => (
+            t!("Close “{name}”?", name = name).into(),
+            t!(
+                "Closing interrupts what is still running there: {list}.",
+                list = list
+            )
+            .into(),
+            t!("Close project").into(),
+        ),
+        Leaving::Move => (
+            t!("Move “{name}” to another window?", name = name).into(),
+            t!(
+                "Moving interrupts what is still running there: {list}.",
+                list = list
+            )
+            .into(),
+            t!("Move project").into(),
+        ),
+    };
+    Confirm::new(title)
+        .body(body)
+        .confirm_label(confirm)
+        .destructive()
+}
 
 impl Shell {
     /// The window's Terminal panel, heard from as its shells end.
@@ -118,7 +173,8 @@ impl Shell {
     /// A switch to another project in this window ends the terminals'
     /// shells, so while a command runs in one it asks first, naming it and
     /// the build when one is under way (`confirmLeavingProject`); agreed, it
-    /// goes on to `root`. True when it asked.
+    /// goes on to `root`. True when it asked. Closing the project shown
+    /// (`closing`) asks about its Agent's turn too.
     pub(super) fn ask_before_leaving(
         &mut self,
         root: PathBuf,
@@ -127,7 +183,13 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> bool {
         let shell = cx.entity().downgrade();
+        let leaving = if closing.is_some() && closing == self.root(cx) {
+            Leaving::Close
+        } else {
+            Leaving::Switch
+        };
         self.confirm_leaving(
+            leaving,
             move |window, cx| {
                 let (root, closing) = (root.clone(), closing.clone());
                 shell
@@ -140,13 +202,15 @@ impl Shell {
         )
     }
 
-    /// While a build, a terminal command or the agent's turn runs here, ask
-    /// before the shown project goes (`confirmLeavingProject`): `then` runs
-    /// once agreed, in `window` whichever window the answer came from,
-    /// `cancelled` when not. False, and nothing asked, when nothing runs:
-    /// the caller goes on itself.
+    /// While a build or a terminal command runs here, or, when the project
+    /// closes or moves, its Agent works or waits, ask before the shown
+    /// project goes (`confirmLeavingProject`): `then` runs once agreed, in
+    /// `window` whichever window the answer came from, `cancelled` when not.
+    /// False, and nothing asked, when nothing runs: the caller goes on
+    /// itself.
     pub(crate) fn confirm_leaving(
         &mut self,
+        leaving: Leaving,
         then: impl Fn(&mut Window, &mut gpui::App) + 'static,
         cancelled: impl FnOnce(&mut gpui::App) + 'static,
         window: &Window,
@@ -167,30 +231,16 @@ impl Shell {
                 running.push(item);
             }
         }
-        if self.agent_turn_running() {
+        if leaving != Leaving::Switch && self.agent_surface(cx).read(cx).light().busy() {
             running.push(t!("the agent’s turn").to_string());
         }
         if running.is_empty() {
             return false;
         }
         let name = self.project_name(cx);
-        let asking = window.window_handle();
-        let then = move |window: &mut Window, cx: &mut gpui::App| {
-            if window.window_handle().window_id() == asking.window_id() {
-                then(window, cx);
-            } else {
-                asking.update(cx, |_, window, cx| then(window, cx)).ok();
-            }
-        };
         crate::confirm::ask(
-            crate::confirm::Confirm::new(t!("Switch away from “{name}”?", name = name))
-                .body(t!(
-                    "Switching interrupts what is still running there: {list}.",
-                    list = join_list(&running)
-                ))
-                .confirm_label(t!("Switch project"))
-                .destructive()
-                .on_confirm(then)
+            leave_question(leaving, &name, &running)
+                .on_confirm(in_window(window, then))
                 .on_cancel(cancelled),
             cx,
         );
@@ -231,5 +281,20 @@ impl Shell {
             let handle = gpui::Focusable::focus_handle(terminal.read(cx), cx);
             handle.focus(window, cx);
         });
+    }
+}
+
+/// `then`, run in `window` whichever window the answer came from.
+pub(crate) fn in_window(
+    window: &Window,
+    then: impl Fn(&mut Window, &mut gpui::App) + 'static,
+) -> impl Fn(&mut Window, &mut gpui::App) + 'static {
+    let asking = window.window_handle();
+    move |window: &mut Window, cx: &mut gpui::App| {
+        if window.window_handle().window_id() == asking.window_id() {
+            then(window, cx);
+        } else {
+            asking.update(cx, |_, window, cx| then(window, cx)).ok();
+        }
     }
 }

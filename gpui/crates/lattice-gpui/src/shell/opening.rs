@@ -105,7 +105,7 @@ impl Shell {
         crate::papers::audit::stop_others(cx.entity_id(), &root, cx);
         self.history
             .update(cx, |history, cx| history.set_project(project.clone(), cx));
-        self.agent_project(Some(root.clone()), cx);
+        self.agent_project(Some(root.clone()), window, cx);
         self.tools_project_opened(&project, &root, window, cx);
         let terminal_moved = self.terminal_follows(root.clone(), cx);
         self._project_git = Some(cx.subscribe(&project, |this, _, event, cx| match event {
@@ -167,6 +167,7 @@ impl Shell {
             cx.update(crate::structured::prewarm_pages).ok();
         })
         .detach();
+        self.agent_forward(window, cx);
         cx.notify();
     }
 }

@@ -1,3 +1,15 @@
+#: lattice-gpui/src/titlebar/agent_light.rs
+msgid "Agent finished, not yet viewed"
+msgstr "AI 助手已完成，尚未查看"
+
+#: lattice-gpui/src/titlebar/agent_light.rs
+msgid "Agent waiting for your approval or answer"
+msgstr "AI 助手正在等待你的批准或回答"
+
+#: lattice-gpui/src/titlebar/agent_light.rs
+msgid "Agent working"
+msgstr "AI 助手正在工作"
+
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "Agent works in {path}"
 msgstr "AI 助手工作于 {path}"

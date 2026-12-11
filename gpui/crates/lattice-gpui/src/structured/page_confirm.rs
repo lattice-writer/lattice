@@ -11,6 +11,15 @@ pub(crate) fn ask_page_confirm(
     cx: &mut App,
     answer: impl Fn(Value, &mut App) + 'static,
 ) {
+    crate::confirm::ask(page_confirm(payload, answer), cx);
+}
+
+/// The question [`ask_page_confirm`] asks, for a caller that asks it
+/// itself.
+pub(crate) fn page_confirm(
+    payload: &Value,
+    answer: impl Fn(Value, &mut App) + 'static,
+) -> crate::confirm::Confirm {
     let text = |key: &str| {
         payload
             .get(key)
@@ -38,8 +47,7 @@ pub(crate) fn ask_page_confirm(
     }
     let answer = std::rc::Rc::new(answer);
     let cancelled = answer.clone();
-    question = question
+    question
         .on_confirm(move |_, cx| answer(json!("confirm"), cx))
-        .on_cancel(move |cx| cancelled(json!("cancel"), cx));
-    crate::confirm::ask(question, cx);
+        .on_cancel(move |cx| cancelled(json!("cancel"), cx))
 }

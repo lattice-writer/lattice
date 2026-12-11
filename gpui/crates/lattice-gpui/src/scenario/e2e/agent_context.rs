@@ -12,7 +12,6 @@
 //!   Project tree takes the keyboard;
 //! - an Open Slide deck in front is the active file, without a caret, and
 //!   its page hears the turn's presence and its end;
-//! - switching project mid-turn asks first and keeps the project;
 //! - an editor's save is reported to the Agent as Lattice's own write.
 
 #![cfg(target_os = "macos")]
@@ -310,43 +309,13 @@ impl Run {
         );
         self.island_shot(cx, "agent-turn-deck").await?;
 
-        // Switching project mid-turn asks first, and stays put.
+        // Another project, for the switch below.
         let other = root.with_file_name("agent-other-project");
         std::fs::create_dir_all(&other)?;
         std::fs::write(
             other.join("main.tex"),
             "\\documentclass{article}\\begin{document}x\\end{document}\n",
         )?;
-        let before = cx.update(|cx| self.shell.read(cx).root(cx));
-        self.with_window(cx, |shell, window, cx| {
-            let other = other.clone();
-            shell.update(cx, |shell, cx| shell.open_project(other, window, cx));
-        })?;
-        self.pause(cx, Duration::from_millis(300)).await;
-        let (asked, question, after) = cx.update(|cx| {
-            let host = crate::confirm::install(cx);
-            (
-                crate::confirm::is_pending(cx),
-                host.read(cx).question().map(|title| title.to_string()),
-                self.shell.read(cx).root(cx),
-            )
-        });
-        // Answer it away without switching.
-        self.with_window(cx, |_, window, cx| {
-            crate::confirm::ask(
-                crate::confirm::Confirm::new("e2e").on_confirm(|_, _| {}),
-                cx,
-            );
-            crate::confirm::install(cx).update(cx, |host, cx| host.accept(window, cx));
-        })?;
-        steps.check(
-            "switching project during the Agent's turn asks before interrupting it, and the project stays until answered",
-            asked
-                && question.as_deref().is_some_and(|title| title.starts_with("Switch away"))
-                && before.is_some()
-                && after == before,
-            json!({ "asked": asked, "question": question, "before": before, "after": after }),
-        );
 
         cx.update(|cx| surface.update(cx, |_, cx| cx.emit(SurfaceEvent::Turn(None))));
         self.pause(cx, Duration::from_millis(100)).await;
@@ -381,8 +350,9 @@ impl Run {
             self.close_panel(cx, panel).await?;
         }
 
-        // A build running alone, with no turn and no terminal command, also
-        // asks before the switch interrupts it (`confirmLeavingProject`).
+        // A build running alone, with no turn and no terminal command, asks
+        // before the switch interrupts it (`confirmLeavingProject`); a turn
+        // alone asks nothing (`agent_projects/mod.rs`).
         let before = cx.update(|cx| self.shell.read(cx).root(cx));
         let (alone, settled) = self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| {

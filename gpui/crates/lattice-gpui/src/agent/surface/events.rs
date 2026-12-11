@@ -52,6 +52,12 @@ pub enum SurfaceEvent {
     /// The writer let the Agent read another folder outside the project
     /// (\`read_folders.rs\`): the project reads its list again.
     ReadFoldersChanged,
+    /// The Agent's light for its project's tab changed
+    /// ([`SynaraSurface::light`]).
+    Light,
+    /// One of the project's notices was answered: bring the project forward,
+    /// with the Agent shown.
+    BringForward,
 }
 
 /// What a press in Settings › MCP's host section asks of the app. Only the
