@@ -335,6 +335,11 @@ As with Proofread, nothing is written by the agent: `src/canvas/annotation-revie
 A conversation can answer an annotation too, through two host tools Lattice already handles as `synara:annotations-tool-request` / `lattice:annotations-tool-result` (`parseAgentAnnotationsToolRequest`): `propose_annotation_edit {annotation, edits: [{find, replace}], reason}` (each `find` occurs exactly once in the annotated passage) and `ask_about_annotation {annotation, question}`, where `annotation` is the pin number `read_editor_comments` now reports (`number`, `intent`, `status`, `question`, `pdfPage`).
 The pinned runtime does not declare these tools yet; until a Synara pin adds them beside `read_editor_comments` (a native Lattice tool relayed through the shared host-tools poll, in `LATTICE_NATIVE_TOOL_NAMES`), proposals come only from the panel's revision rounds.
 
+**Interface tools** (native Mac app only) let the conversation change Lattice's own window: `interface_map`, `interface_change`, `interface_undo` and `interface_reset`, the same four tools the MCP host lists to an outside agent (`gpui/crates/lattice-gpui/src/mcp/tools/interface.rs`), so one validation and one history serve both.
+Lattice's side is in place: the runtime relays a call as `synara:interface-tool-request` `{type, version: 1, id, expiresAt, tool, args}`, `src/agent/agent-interface-tools.ts` hands it to the window's `interface_tool` command (`agent/surface/interface.rs`), which applies it as the actor `Agent`, and the page answers `lattice:interface-tool-result` `{type, version: 1, id, ok, result | error: {code, message}}`; a host without an interface config answers `interface_unavailable`.
+The pinned runtime does not declare the tools yet. A Synara pin has to add the four names to `LATTICE_NATIVE_TOOL_NAMES` and their declarations (built only for a host that offers them), relayed through the shared host-tools poll beside `read_editor_comments`; the bridge the Agent panel launches (`lattice-mcp-bridge`) keeps offering no tools, so they are never declared twice.
+The `customize-lattice` skill (`src-tauri/src/embedded_skills/customize-lattice/`) is bundled for the panel; an outside agent gets the same pointer in the MCP `initialize` instructions.
+
 ## Offline quality evaluation
 
 Run `pnpm eval:agent` to replay the checked-in schema-version-1 research fixtures, or pass one or

@@ -71,6 +71,7 @@
 import "../shared/install";
 // Ahead of the host's own message listener (`documents.ts`).
 import { createProjectDocument, setDocumentToolTarget } from "./documents";
+import { invoke } from "@tauri-apps/api/core";
 import { NOT_LINKED, overleafState, useAgentAnnotations, useAgentPaperLibrary, type OverleafState } from "./library";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { msg } from "@lingui/core/macro";
@@ -259,6 +260,8 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
     flushVisualMarkdown: noop,
     agentCommentsOptions: () => annotationsRef.current.commentsOptions(),
     annotationTools: () => annotationsRef.current.annotationTools(),
+    // The interface config is the window's (`agent/surface/interface.rs`).
+    interfaceTool: () => (tool: string, args: Record<string, unknown>) => invoke<unknown>("interface_tool", { tool, args }),
     projectDocumentCreator: () => createProjectDocument,
     onHistorySnapshot: (snapshot: { activeThreadId: string }) => {
       // The panel reopens on the thread its checkpoints are of.

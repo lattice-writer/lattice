@@ -78,7 +78,10 @@ pub fn actor_label(by: &Actor) -> String {
         Actor::Settings => t!("You, in Settings").to_string(),
         Actor::Menu => t!("You, from the menu bar").to_string(),
         Actor::File => t!("An edit to a settings file").to_string(),
-        Actor::Agent(name) => t!("{name}, an agent", name = name).to_string(),
+        // The Agent's panel answers to the name Agent (`agent/surface/interface.rs`);
+        // an outside agent is the name its program gave when it connected.
+        Actor::Agent(name) if name == "Agent" => t!("The Agent").to_string(),
+        Actor::Agent(name) => t!("{name}, an outside agent", name = name).to_string(),
     }
 }
 

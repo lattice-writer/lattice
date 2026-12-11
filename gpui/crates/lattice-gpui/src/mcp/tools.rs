@@ -126,6 +126,9 @@ pub struct Effect {
 pub enum Answer {
     Value(Value),
     Effect(Effect),
+    /// A call on the interface config, which belongs to the app and not to
+    /// a project: the app performs it on its main thread.
+    Interface(interface::InterfaceCall),
 }
 
 /// One tool, as both surfaces describe it.
@@ -461,13 +464,17 @@ pub const TOOLS: &[Tool] = &[
 
 /// The tool named `name`, when this registry has one.
 pub fn tool(name: &str) -> Option<&'static Tool> {
-    TOOLS.iter().find(|tool| tool.name == name)
+    TOOLS
+        .iter()
+        .chain(interface::TOOLS)
+        .find(|tool| tool.name == name)
 }
 
 /// Every tool as `tools/list` answers it.
 pub fn listed() -> Vec<Value> {
     TOOLS
         .iter()
+        .chain(interface::TOOLS)
         .map(|tool| {
             json!({
                 "name": tool.name,
@@ -779,6 +786,7 @@ fn reveal(world: &World, arguments: &Value) -> Result<Answer, String> {
 
 mod documents;
 mod structured;
+pub mod interface;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]

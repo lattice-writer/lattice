@@ -4,7 +4,7 @@ One of the features [the GPUI app](../README.md) has so far.
 
 A writer-level configuration hides or shows any named place in the window and recolors its regions, in every window at once, and every change is visible and reversible in Settings › Appearance.
 It has no Tauri counterpart.
-It is the layer an agent can later drive; this page covers only the configuration.
+An agent drives it through four tools (below); this page covers the configuration first.
 
 ## The interface map
 
@@ -50,3 +50,11 @@ Undoing the latest change restores the file's bytes exactly.
 
 `lattice-settings`'s `interface::rules_tests` generate 2000 seeded configurations and change sequences: any change then its undo restores the file byte for byte, and for every anchor and every config Settings, the command palette and Reset interface stay reachable.
 The `interface` module of the e2e scenario (`scenario/e2e/interface.rs`) hides and shows items, recolors, undoes and resets in a narrow window, in light and dark and in English and Chinese.
+
+## What an agent can do
+
+`interface_map`, `interface_change`, `interface_undo` and `interface_reset` change this config as the writer asks, at once and in every window.
+An outside agent (Claude Code, Codex) reaches them over the MCP host; Lattice's own Agent panel reaches the same four through the runtime's host tools (`docs/synara-runtime.md`, "Interface tools").
+Both go through `mcp/tools/interface.rs`, which refuses a whole call that names an id outside the map, a way back (`way.*`) to hide, a region to hide, or a color that is not `#rrggbb`; `interface/agent.rs` then applies it as one history entry under the agent's name (`Agent` for the panel, the name an outside program connected under).
+A change answers with what it did and, on macOS where the window can be captured, a PNG of the whole window; the writer sees each change in Settings › Appearance › Changes with a Take back.
+The `customize-lattice` skill tells the panel's agent which tool to call; an outside agent is told in the MCP `initialize` instructions.

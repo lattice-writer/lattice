@@ -52,6 +52,7 @@ mod annotations;
 mod documents;
 mod drops;
 mod events;
+mod interface;
 mod invoke;
 mod notices;
 pub mod permission;
