@@ -1627,8 +1627,20 @@ msgid "A pending Overleaf move also changes its name."
 msgstr "A pending Overleaf move also changes its name."
 
 #: src/platform/host-errors-plugins.ts
-msgid "A plugin declares between 1 and 32 commands."
-msgstr "A plugin declares between 1 and 32 commands."
+msgid "A plugin declares a command or a panel."
+msgstr "A plugin declares a command or a panel."
+
+#: src/platform/host-errors-plugins.ts
+msgid "A plugin declares at most 32 commands."
+msgstr "A plugin declares at most 32 commands."
+
+#: src/platform/host-errors-plugins.ts
+msgid "A plugin declares at most 8 panels and 8 title bar buttons."
+msgstr "A plugin declares at most 8 panels and 8 title bar buttons."
+
+#: src/platform/host-errors-plugins.ts
+msgid "A plugin with no process has no commands."
+msgstr "A plugin with no process has no commands."
 
 #: src/platform/host-errors-plugins.ts
 msgid "A plugin with the id {id} is already installed. Remove it first."
@@ -8738,6 +8750,14 @@ msgstr "Invalid missing TeX dependency name."
 #: src/platform/host-errors-plugins.ts
 msgid "Invalid or repeated command id `{id}`."
 msgstr "Invalid or repeated command id `{id}`."
+
+#: src/platform/host-errors-plugins.ts
+msgid "Invalid or repeated panel id `{id}`."
+msgstr "Invalid or repeated panel id `{id}`."
+
+#: src/platform/host-errors-plugins.ts
+msgid "Invalid or repeated title bar button id `{id}`."
+msgstr "Invalid or repeated title bar button id `{id}`."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Invalid Overleaf host: {error}"
@@ -17147,6 +17167,18 @@ msgstr "The bundled {0} is missing at {path}."
 msgid "The bundled Agent service did not report a valid local address."
 msgstr "The bundled Agent service did not report a valid local address."
 
+#: src/platform/host-errors-plugins.ts
+msgid "The button `{id}` opens a panel the plugin lacks."
+msgstr "The button `{id}` opens a panel the plugin lacks."
+
+#: src/platform/host-errors-plugins.ts
+msgid "The button `{id}` runs a command the plugin lacks."
+msgstr "The button `{id}` runs a command the plugin lacks."
+
+#: src/platform/host-errors-plugins.ts
+msgid "The button `{id}` sets exactly one of `opens` and `command`."
+msgstr "The button `{id}` sets exactly one of `opens` and `command`."
+
 #: src/platform/host-errors-papers.ts
 msgid "The cached paper markdown does not match its metadata."
 msgstr "The cached paper markdown does not match its metadata."
@@ -17671,6 +17703,10 @@ msgstr "The page has no readable citation metadata; it may require JavaScript."
 #: src/platform/host-errors-papers.ts
 msgid "The page yielded almost no content (it may require sign-in or block scraping)."
 msgstr "The page yielded almost no content (it may require sign-in or block scraping)."
+
+#: src/platform/host-errors-plugins.ts
+msgid "The panel `{id}`'s entry must be an .html file."
+msgstr "The panel `{id}`'s entry must be an .html file."
 
 #: src/platform/host-errors-workspace.ts
 msgid "The paper changed after it was checked. Check it again, then export."
@@ -19214,6 +19250,10 @@ msgstr "Union of a family of sets"
 #: src/telemetry/app-log.tsx
 msgid "Unknown"
 msgstr "Unknown"
+
+#: src/platform/host-errors-plugins.ts
+msgid "Unknown `app-read` value `{value}`."
+msgstr "Unknown `app-read` value `{value}`."
 
 #: src/platform/host-errors-plugins.ts
 msgid "Unknown `project-read` value `{value}`."

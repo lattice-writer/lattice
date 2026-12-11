@@ -27,11 +27,11 @@ describe("minimumWindowWidth", () => {
   });
 
   it("matches the native window configuration", () => {
-    // tauri.conf.json and the multi-window builder in lib.rs carry the same
+    // tauri.conf.json and the multi-window builder in desktop_window.rs carry the same
     // titlebar floor, which every window keeps until its layout reports more.
     const config = JSON.parse(readFileSync("src-tauri/tauri.conf.json", "utf8"));
     expect(config.app.windows[0].minWidth).toBe(APP_WINDOW_MIN_WIDTH);
-    expect(readFileSync("src-tauri/src/lib.rs", "utf8"))
+    expect(readFileSync("src-tauri/src/desktop_window.rs", "utf8"))
       .toContain(`min_inner_size(${APP_WINDOW_MIN_WIDTH}.0, ${APP_WINDOW_MIN_HEIGHT}.0)`);
   });
 });

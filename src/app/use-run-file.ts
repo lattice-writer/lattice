@@ -23,12 +23,17 @@ type RunFileInputs = {
 export function useRunFile({ project, documents, trellis, compileAndShowPdf }: RunFileInputs) {
   const root = project?.root ?? "";
   const [commands] = useRunCommands();
-  const front = documents.paper || documents.asset ? "" : documents.file;
+  // Read out, not called as `documents.save()`: a method call keys the React
+  // Compiler's memo on the whole `documents` object, which is new on every
+  // keystroke, so `buildOrRun` changed with it and re-rendered the PDF viewer
+  // that takes it as Build.
+  const { file, save } = documents;
+  const front = documents.paper || documents.asset ? "" : file;
 
   const runFile = async (path: string) => {
     if (!root || !isRunnable(root, path)) return;
     // The file runs as saved, so what is in the editor goes to disk first.
-    if (path === documents.file && !(await documents.save())) return;
+    if (path === file && !(await save())) return;
     const command = storedRunCommand(root, path);
     const terminals = await loadTerminalPanel();
     await terminals.runFileInTerminal(trellis, path, command);

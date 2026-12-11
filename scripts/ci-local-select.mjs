@@ -132,6 +132,9 @@ const MODULE_COVERS = readModules();
 // modules the islands are built from can reach.
 const ISLAND_MODULES = [...MODULE_COVERS].filter(([, covers]) => covers.some((prefix) => prefix.startsWith("gpui/islands/") || prefix.startsWith("gpui/crates/lattice-webview/"))).map(([name]) => name);
 const AGENT_MODULES = [...new Set([...ISLAND_MODULES, ...[...MODULE_COVERS.keys()].filter((name) => name.startsWith("agent"))])];
+// The modules whose covers name the island pages' build config, which
+// gpui/script/build-islands runs and nothing else.
+const ISLAND_CONFIG_MODULES = [...MODULE_COVERS].filter(([, covers]) => covers.some((prefix) => "gpui/islands/vite.config.ts".startsWith(prefix))).map(([name]) => name);
 
 /**
  * The one table from crates and paths to e2e modules: a list of modules
@@ -226,9 +229,7 @@ export const E2E_TABLE = [
   // Crates one part of the scenario exercises.
   [/^gpui\/crates\/lattice-board(-core)?\//, ["drawing_drop", "structured"]],
   [/^gpui\/crates\/lattice-webview\//, ISLAND_MODULES],
-  // The script that builds the island pages: it runs gpui/islands/vite.config.ts
-  // and nothing else, so it takes the modules that config's covers pick.
-  [/^gpui\/script\/build-islands$/, ["islands", "markdown", "structured"]],
+  [/^gpui\/script\/build-islands$/, ISLAND_CONFIG_MODULES],
   // The Tauri app's modules the webview islands are built from
   // (gpui/islands/vite.config.ts; GPUI_INPUTS in ci-tier.mjs lists them).
   [/^src\/agent\//, AGENT_MODULES],

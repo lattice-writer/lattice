@@ -139,6 +139,7 @@ const UNTRANSLATED: Record<string, string> = {
   "ipc/build.rs: The PDF was not sent as binary data.": "the interface always sends the PDF's bytes",
   "ipc/live_preview.rs: Unknown live preview file kind {other:?}.": "the interface sends one of the known kinds",
   "ipc/project_tab_drag.rs: Project tab drop is covered by another window.": "the drag controller treats an ambiguous native hit as a cancelled drop",
+  "ipc/terminal.rs: That file is not in the project.": "the Run button and its command dialog send the open file's own project path",
   "live_preview/session.rs: Live preview does not accept the command {command:?}.": "the interface sends one of the known commands",
   "app_state/overleaf_realtime.rs: Invalid Overleaf checkpoint version.": "the interface sends Overleaf's own version back",
   "synara/task_relay.rs: Invalid agent task action.": "the agent panel sends one of the known actions",
@@ -148,6 +149,7 @@ const UNTRANSLATED: Record<string, string> = {
   "paper_pdf_proxy.rs: PDF request failed: {}": "the GPUI reader logs it and shows its own translated message",
   "paper_pdf_proxy.rs: PDF is larger than 100 MB": "the GPUI reader logs it and shows its own translated message",
   "paper_pdf_proxy.rs: The response is not a PDF": "the GPUI reader logs it and shows its own translated message",
+  "plugins/manifest.rs: This plugin runs no process.": "a plugin with no process declares no commands, so a run stops at its unknown command first",
 };
 
 /** The attribute of test-only code, including fixtures a shell's tests share (`test-support`). */

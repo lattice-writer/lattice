@@ -36,7 +36,7 @@ type Session = TerminalSession<XtermScreen>;
 
 
 /** Hand every screen the colours and font the panel's cascade resolves to, now and on each appearance change. */
-function useAppearance(panel: RefObject<HTMLDivElement | null>, sessions: readonly Session[]) {
+function useAppearance(panelRef: RefObject<HTMLDivElement | null>, sessions: readonly Session[]) {
   const themed = useRef(new WeakSet<XtermScreen>());
   const [revision, setRevision] = useState(0);
   const [settings] = useTerminalSettings();
@@ -51,7 +51,7 @@ function useAppearance(panel: RefObject<HTMLDivElement | null>, sessions: readon
     return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => {
-    const element = panel.current;
+    const element = panelRef.current;
     if (!element) return;
     if (lastSettings.current !== settings) {
       lastSettings.current = settings;
@@ -81,7 +81,7 @@ function useAppearance(panel: RefObject<HTMLDivElement | null>, sessions: readon
       screen.setBehavior(settings);
       themed.current.add(screen);
     }
-  }, [panel, sessions, revision, settings]);
+  }, [panelRef, sessions, revision, settings]);
 }
 
 export function TerminalTab({ session, selected, label }: { session: Session; selected: boolean; label: string }) {

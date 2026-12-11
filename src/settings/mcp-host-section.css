@@ -40,7 +40,7 @@
 
 /* The Copy action's "Copied" state: the labels stack so the wider one sizes
    the button, and the check takes the copy mark's place in the success ink. */
-.mcp-host-copy { display: inline-flex; align-items: center; gap: 4px; }
+.mcp-host-copy { display: inline-flex; align-items: center; gap: var(--space-2); }
 .mcp-host-copy-mark { display: inline-flex; width: 13px; }
 .mcp-host-copy-mark:empty { width: 0; }
 .mcp-host-copy-mark svg { color: var(--status-success); }
