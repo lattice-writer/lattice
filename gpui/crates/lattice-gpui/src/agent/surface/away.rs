@@ -73,12 +73,13 @@ impl SynaraSurface {
     }
 
     /// The tab is closing or moving: the notices announcing what waited go
-    /// with the page.
+    /// with the page, and so do its own.
     pub fn forget_away(&mut self, cx: &mut Context<Self>) {
         for id in self.held.drain() {
             notices::dismiss(&confirm_key(id, cx), cx);
         }
         self.forget_folder_notices(cx);
+        self.forget_notices(cx);
     }
 
     /// A question the page asked waits on the writer: in the dialog, or for

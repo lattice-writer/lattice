@@ -411,6 +411,16 @@ pub fn is_running(key: &str, cx: &App) -> bool {
 /// Take down the notice showing under `key`, if any: its owner retracts it,
 /// so its `on_dismiss` does not run.
 pub fn dismiss(key: &str, cx: &mut App) {
+    dismiss_where(|shown| shown == key, cx);
+}
+
+/// [`dismiss`] every notice whose key starts with `prefix`: an owner going
+/// away takes down all it showed.
+pub fn dismiss_prefixed(prefix: &str, cx: &mut App) {
+    dismiss_where(|shown| shown.starts_with(prefix), cx);
+}
+
+fn dismiss_where(matches: impl Fn(&str) -> bool, cx: &mut App) {
     let Some(center) = cx.try_global::<NoticeCenter>() else {
         return;
     };
@@ -419,7 +429,7 @@ pub fn dismiss(key: &str, cx: &mut App) {
         let ids: Vec<usize> = stack
             .shown
             .iter()
-            .filter(|shown| &*shown.key == key)
+            .filter(|shown| matches(&shown.key))
             .map(|shown| shown.id)
             .collect();
         for id in ids {
