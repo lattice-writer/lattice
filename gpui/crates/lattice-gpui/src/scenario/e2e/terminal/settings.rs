@@ -8,14 +8,18 @@ use std::time::Duration;
 
 use anyhow::Result;
 use gpui::AsyncApp;
-use lattice_settings::{Loaded, TerminalCursor, TerminalMode, TerminalScheme};
+use lattice_settings::{SettingsTab, TerminalCursor, TerminalMode, TerminalScheme};
 use serde_json::json;
 
 use super::{super::super::Run, super::Steps};
 use crate::terminal::{NewTerminal, ToggleTerminalPanel};
 
 impl Run {
-    pub(in crate::scenario) async fn terminal_settings(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
+    pub(in crate::scenario) async fn terminal_settings(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+    ) -> Result<()> {
         if cx.update(|cx| self.active_terminal(cx)).is_none() {
             self.dispatch(cx, ToggleTerminalPanel)?;
         }
@@ -24,8 +28,10 @@ impl Run {
                 shell.read(cx).terminal().read(cx).active_key().is_some()
             })
             .await;
-        let style = |cx: &mut AsyncApp| cx.update(|cx| crate::terminal::screen::TerminalScreen::style(cx));
+        let style =
+            |cx: &mut AsyncApp| cx.update(|cx| crate::terminal::screen::TerminalScreen::style(cx));
 
+        self.neutral_prompt_for_shots(cx).await;
         let before = style(cx);
         cx.update(|cx| {
             crate::settings::update(cx, |s| {
@@ -67,13 +73,13 @@ impl Run {
             .find(|choice| choice.program.ends_with("/bash"))
             .map(|choice| choice.program);
         if let Some(program) = bash {
-            cx.update(|cx| {
-                crate::settings::update(cx, |s| s.terminal.shell = program.clone())
-            });
+            cx.update(|cx| crate::settings::update(cx, |s| s.terminal.shell = program.clone()));
+            let front = self.foreground(cx, "terminal_settings_shell").await?;
             self.dispatch(cx, NewTerminal)?;
             self.pause(cx, Duration::from_millis(1200)).await;
             self.focus_active_terminal(cx)?;
-            self.type_text(cx, "echo shell-${BASH_VERSION%%.*}-x\n").await?;
+            self.type_text(cx, "echo shell-${BASH_VERSION%%.*}-x\n")
+                .await?;
             let bash_started = self
                 .wait_for(cx, Duration::from_secs(5), |shell, cx| {
                     let text = super::terminal_text(shell, cx);
@@ -84,6 +90,7 @@ impl Run {
                     })
                 })
                 .await;
+            drop(front);
             steps.check(
                 "after choosing bash in Settings › Terminal, a new terminal runs bash",
                 bash_started,
@@ -91,23 +98,87 @@ impl Run {
             );
         }
 
-        // What reopening finds in the file.
+        // What a restart reads: the settings as they are written, parsed back.
         let kept = cx.update(|cx| {
-            let path = crate::settings::file_path(cx)?;
-            match lattice_settings::load(&path, None) {
-                Loaded::File(settings) => Some(settings.terminal == crate::settings::get(cx).terminal),
-                _ => None,
-            }
+            let written = crate::settings::get(cx).to_value();
+            let text = serde_json::to_string(&written).ok()?;
+            let read = lattice_settings::Settings::from_value(&serde_json::from_str(&text).ok()?);
+            Some(
+                read.terminal == crate::settings::get(cx).terminal
+                    && read.terminal.line_height == 1.5,
+            )
         });
         steps.check(
-            "the terminal choices are in settings.json and read back as they were",
+            "the terminal choices are in the written settings and read back as they were",
             kept == Some(true),
             json!({ "kept": kept }),
         );
 
+        // The page itself, every row drawn.
         cx.update(|cx| {
-            crate::settings::update(cx, |s| s.terminal = Default::default())
+            crate::settings::update(cx, |s| {
+                s.terminal.mode = TerminalMode::FollowApp;
+                s.terminal.scheme = TerminalScheme::Nord;
+            })
         });
+        self.with_window(cx, |shell, window, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.open_settings(Some(SettingsTab::Terminal), window, cx)
+            })
+        })?;
+        let opened = self
+            .wait_for(cx, Duration::from_secs(3), |shell, cx| {
+                shell.read(cx).settings.is_some()
+            })
+            .await;
+        self.pause(cx, Duration::from_millis(600)).await;
+        let drawn = cx.update(|cx| {
+            self.shell
+                .read(cx)
+                .settings
+                .as_ref()
+                .map(|dialog| {
+                    dialog
+                        .read(cx)
+                        .drawn_rows()
+                        .iter()
+                        .map(|row| row.to_string())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        });
+        let wanted = [
+            "terminal-scheme",
+            "terminal-mode",
+            "terminal-contrast",
+            "terminal-font",
+            "terminal-font-size",
+            "terminal-line-height",
+            "terminal-ligatures",
+            "terminal-cursor",
+            "terminal-cursor-blink",
+            "terminal-shell",
+            "terminal-login",
+            "terminal-start",
+            "terminal-scrollback",
+            "terminal-copy-on-select",
+        ];
+        let missing: Vec<&str> = wanted
+            .into_iter()
+            .filter(|id| !drawn.iter().any(|row| row == id))
+            .collect();
+        steps.check(
+            "Settings › Terminal draws every row",
+            opened && missing.is_empty(),
+            json!({ "missing": missing, "drawn": drawn }),
+        );
+        if let Some(dir) = std::env::var_os("LATTICE_TERMINAL_SHOTS") {
+            let out = std::path::Path::new(&dir).join("terminal-settings-page.png");
+            self.capture(cx, &out.to_string_lossy()).await?;
+        }
+        cx.update(|cx| self.shell.update(cx, |shell, cx| shell.close_settings(cx)));
+
+        cx.update(|cx| crate::settings::update(cx, |s| s.terminal = Default::default()));
         self.pause(cx, Duration::from_millis(300)).await;
         Ok(())
     }

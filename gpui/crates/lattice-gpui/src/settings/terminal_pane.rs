@@ -5,16 +5,16 @@
 //! (`terminal/launch.rs`), which the rows that hold them say.
 
 use gpui::{
-    AnyElement, App, Context, ElementId, Entity, AppContext as _, Focusable as _, ParentElement as _,
-    SharedString, Styled as _, Subscription, Window, div,
+    AnyElement, App, AppContext as _, Context, ElementId, Entity, Focusable as _,
+    ParentElement as _, SharedString, Styled as _, Subscription, Window, div,
 };
 use gpui_kit::base::slider::{SliderEvent, SliderState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use lattice_i18n::t;
 use lattice_settings::{
     TERMINAL_FONT_SIZE_RANGE, TERMINAL_LINE_HEIGHT_RANGE, TERMINAL_SCROLLBACK, TerminalCursor,
     TerminalMode, TerminalScheme, TerminalSettings, TerminalStart,
 };
-use gpui_kit::component::input::{InputEvent, InputState};
 use lattice_ui::components::{Field, Slider};
 
 use super::{
@@ -81,7 +81,9 @@ fn monospace_faces(installed: Vec<String>) -> Vec<String> {
         .filter(|name| !name.starts_with('.'))
         .filter(|name| {
             let lower = name.to_lowercase();
-            KNOWN_MONOSPACE.iter().any(|known| known.eq_ignore_ascii_case(name))
+            KNOWN_MONOSPACE
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(name))
                 || lower.contains("mono")
                 || lower.contains(" code")
                 || lower.ends_with("code")
@@ -110,22 +112,33 @@ impl TerminalFields {
             })
         };
         let fonts = monospace_faces(cx.text_system().all_font_names());
-        let font_other =
-            !settings.font_family.is_empty() && !fonts.contains(&settings.font_family);
+        let font_other = !settings.font_family.is_empty() && !fonts.contains(&settings.font_family);
         let (size_min, size_max) = TERMINAL_FONT_SIZE_RANGE;
         let (line_min, line_max) = TERMINAL_LINE_HEIGHT_RANGE;
         Self {
             font_size: slider(size_min, size_max, 1., settings.font_size, cx),
             line_height: slider(line_min, line_max, 0.05, settings.line_height, cx),
             font_name: input(
-                if font_other { &settings.font_family } else { "" },
+                if font_other {
+                    &settings.font_family
+                } else {
+                    ""
+                },
                 "JetBrains Mono",
                 window,
                 cx,
             ),
             shell_path: input(
-                if settings.shell_custom { &settings.shell } else { "" },
-                if cfg!(windows) { r"C:\Tools\nu.exe" } else { "/opt/homebrew/bin/nu" },
+                if settings.shell_custom {
+                    &settings.shell
+                } else {
+                    ""
+                },
+                if cfg!(windows) {
+                    r"C:\Tools\nu.exe"
+                } else {
+                    "/opt/homebrew/bin/nu"
+                },
                 window,
                 cx,
             ),
@@ -180,7 +193,11 @@ impl TerminalFields {
                 },
                 cx,
             ),
-            on_text(&self.shell_path, |t, path| t.shell = path.trim().to_string(), cx),
+            on_text(
+                &self.shell_path,
+                |t, path| t.shell = path.trim().to_string(),
+                cx,
+            ),
             on_text(&self.shell_args, |t, args| t.shell_args = args, cx),
             on_text(&self.start_folder, |t, folder| t.start_folder = folder, cx),
         ]
@@ -232,7 +249,10 @@ fn appearance(
     let scheme = controls::select(
         "terminal-scheme",
         vec![
-            (TerminalScheme::FollowCodeTheme, t!("Follow code theme").into()),
+            (
+                TerminalScheme::FollowCodeTheme,
+                t!("Follow code theme").into(),
+            ),
             (TerminalScheme::Vscode, "VS Code".into()),
             (TerminalScheme::Github, "GitHub".into()),
             (TerminalScheme::One, "One".into()),
@@ -256,9 +276,12 @@ fn appearance(
         settings.mode,
         |mode, _, cx| super::update(cx, |s| s.terminal.mode = mode),
     );
-    let contrast = controls::switch("terminal-contrast", settings.higher_contrast, false, |on, _, cx| {
-        super::update(cx, |s| s.terminal.higher_contrast = on)
-    });
+    let contrast = controls::switch(
+        "terminal-contrast",
+        settings.higher_contrast,
+        false,
+        |on, _, cx| super::update(cx, |s| s.terminal.higher_contrast = on),
+    );
     let rows = vec![
         row(
             dialog,
@@ -322,26 +345,31 @@ fn font(
     let name_field = dialog.fields.terminal.font_name.clone();
     let this = cx.entity();
     let pick_faces = faces.clone();
-    let face = controls::select("terminal-font", options, chosen, move |choice, window, cx| {
-        let other = choice == other_index;
-        let typed = name_field.read(cx).value().trim().to_string();
-        this.update(cx, |dialog, cx| {
-            dialog.fields.terminal.font_other = other;
-            cx.notify();
-        });
-        if other {
-            name_field.update(cx, |input, cx| input.focus(window, cx));
-        }
-        let family = match choice {
-            0 => String::new(),
-            _ if other => typed,
-            ix => pick_faces[ix - 1].clone(),
-        };
-        if other && family.is_empty() {
-            return;
-        }
-        super::update(cx, |s| s.terminal.font_family = family);
-    });
+    let face = controls::select(
+        "terminal-font",
+        options,
+        chosen,
+        move |choice, window, cx| {
+            let other = choice == other_index;
+            let typed = name_field.read(cx).value().trim().to_string();
+            this.update(cx, |dialog, cx| {
+                dialog.fields.terminal.font_other = other;
+                cx.notify();
+            });
+            if other {
+                name_field.update(cx, |input, cx| input.focus(window, cx));
+            }
+            let family = match choice {
+                0 => String::new(),
+                _ if other => typed,
+                ix => pick_faces[ix - 1].clone(),
+            };
+            if other && family.is_empty() {
+                return;
+            }
+            super::update(cx, |s| s.terminal.font_family = family);
+        },
+    );
     let mut rows = vec![row(
         dialog,
         Row::new("terminal-font", t!("Font"))
@@ -389,13 +417,19 @@ fn font(
         width,
         cx,
     ));
-    let ligatures = controls::switch("terminal-ligatures", settings.ligatures, false, |on, _, cx| {
-        super::update(cx, |s| s.terminal.ligatures = on)
-    });
+    let ligatures = controls::switch(
+        "terminal-ligatures",
+        settings.ligatures,
+        false,
+        |on, _, cx| super::update(cx, |s| s.terminal.ligatures = on),
+    );
     rows.push(row(
         dialog,
         Row::new("terminal-ligatures", t!("Ligatures"))
-            .description(t!("Joins sequences such as -> and != into one glyph in fonts that have them."), cx)
+            .description(
+                t!("Joins sequences such as -> and != into one glyph in fonts that have them."),
+                cx,
+            )
             .control(ligatures)
             .wrap(Wrap::Never),
         width,
@@ -420,9 +454,12 @@ fn cursor(
         settings.cursor,
         |shape, _, cx| super::update(cx, |s| s.terminal.cursor = shape),
     );
-    let blink = controls::switch("terminal-cursor-blink", settings.cursor_blink, false, |on, _, cx| {
-        super::update(cx, |s| s.terminal.cursor_blink = on)
-    });
+    let blink = controls::switch(
+        "terminal-cursor-blink",
+        settings.cursor_blink,
+        false,
+        |on, _, cx| super::update(cx, |s| s.terminal.cursor_blink = on),
+    );
     let rows = vec![
         row(
             dialog,
@@ -461,7 +498,9 @@ fn shell(
             .map(|(ix, shell)| (ix + 1, SharedString::from(shell.label.clone()))),
     );
     options.push((custom_index, t!("Custom…").into()));
-    let listed = shells.iter().position(|shell| shell.program == settings.shell);
+    let listed = shells
+        .iter()
+        .position(|shell| shell.program == settings.shell);
     let custom = settings.shell_custom || (!settings.shell.is_empty() && listed.is_none());
     let chosen = if custom {
         custom_index
@@ -470,25 +509,30 @@ fn shell(
     };
     let path_field = dialog.fields.terminal.shell_path.clone();
     let pick_shells = shells.clone();
-    let program = controls::select("terminal-shell", options, chosen, move |choice, window, cx| {
-        if choice == custom_index {
-            let typed = path_field.read(cx).value().trim().to_string();
-            path_field.update(cx, |input, cx| input.focus(window, cx));
-            super::update(cx, |s| {
-                s.terminal.shell_custom = true;
-                s.terminal.shell = typed;
-            });
-        } else {
-            let program = match choice {
-                0 => String::new(),
-                ix => pick_shells[ix - 1].program.clone(),
-            };
-            super::update(cx, |s| {
-                s.terminal.shell_custom = false;
-                s.terminal.shell = program;
-            });
-        }
-    });
+    let program = controls::select(
+        "terminal-shell",
+        options,
+        chosen,
+        move |choice, window, cx| {
+            if choice == custom_index {
+                let typed = path_field.read(cx).value().trim().to_string();
+                path_field.update(cx, |input, cx| input.focus(window, cx));
+                super::update(cx, |s| {
+                    s.terminal.shell_custom = true;
+                    s.terminal.shell = typed;
+                });
+            } else {
+                let program = match choice {
+                    0 => String::new(),
+                    ix => pick_shells[ix - 1].program.clone(),
+                };
+                super::update(cx, |s| {
+                    s.terminal.shell_custom = false;
+                    s.terminal.shell = program;
+                });
+            }
+        },
+    );
     let mut rows = vec![row(
         dialog,
         Row::new("terminal-shell", t!("Shell"))
@@ -513,15 +557,21 @@ fn shell(
         rows.push(row(
             dialog,
             Row::new("terminal-shell-args", t!("Shell arguments"))
-                .description(t!("Written as a command line; quotes keep an argument together."), cx)
+                .description(
+                    t!("Written as a command line; quotes keep an argument together."),
+                    cx,
+                )
                 .control(div().w(controls::CONTROL_WIDTH).child(Field::new(&args))),
             width,
             cx,
         ));
     }
-    let login = controls::switch("terminal-login", settings.login_shell, false, |on, _, cx| {
-        super::update(cx, |s| s.terminal.login_shell = on)
-    });
+    let login = controls::switch(
+        "terminal-login",
+        settings.login_shell,
+        false,
+        |on, _, cx| super::update(cx, |s| s.terminal.login_shell = on),
+    );
     rows.push(row(
         dialog,
         Row::new("terminal-login", t!("Start as a login shell"))
@@ -557,7 +607,10 @@ fn shell(
         rows.push(row(
             dialog,
             Row::new("terminal-start-folder", t!("Folder"))
-                .description(t!("A folder that is not there opens the project folder."), cx)
+                .description(
+                    t!("A folder that is not there opens the project folder."),
+                    cx,
+                )
                 .control(div().w(controls::CONTROL_WIDTH).child(Field::new(&folder))),
             width,
             cx,
@@ -593,14 +646,20 @@ fn behaviour(
         settings.scrollback,
         |lines, _, cx| super::update(cx, |s| s.terminal.scrollback = lines),
     );
-    let copy = controls::switch("terminal-copy-on-select", settings.copy_on_select, false, |on, _, cx| {
-        super::update(cx, |s| s.terminal.copy_on_select = on)
-    });
+    let copy = controls::switch(
+        "terminal-copy-on-select",
+        settings.copy_on_select,
+        false,
+        |on, _, cx| super::update(cx, |s| s.terminal.copy_on_select = on),
+    );
     let mut rows = vec![
         row(
             dialog,
             Row::new("terminal-scrollback", t!("Scrollback"))
-                .description(t!("Lines kept above the screen. Applies to new terminals."), cx)
+                .description(
+                    t!("Lines kept above the screen. Applies to new terminals."),
+                    cx,
+                )
                 .control(scrollback),
             width,
             cx,
@@ -616,9 +675,12 @@ fn behaviour(
         ),
     ];
     if cfg!(target_os = "macos") {
-        let meta = controls::switch("terminal-option-meta", settings.option_as_meta, false, |on, _, cx| {
-            super::update(cx, |s| s.terminal.option_as_meta = on)
-        });
+        let meta = controls::switch(
+            "terminal-option-meta",
+            settings.option_as_meta,
+            false,
+            |on, _, cx| super::update(cx, |s| s.terminal.option_as_meta = on),
+        );
         rows.push(row(
             dialog,
             Row::new("terminal-option-meta", t!("Option key as Meta"))
