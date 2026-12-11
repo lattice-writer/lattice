@@ -29,6 +29,8 @@ use gpui::{
 };
 use lattice_ui::{ActiveLattice as _, Icon, components::Segmented};
 
+use lattice_settings::Choice as _;
+
 use super::EditorPanel;
 use crate::{
     html_preview::{self, HtmlPreview, HtmlPreviewEvent},
@@ -92,11 +94,31 @@ struct RememberedViews(HashMap<PathBuf, DocumentView>);
 
 impl gpui::Global for RememberedViews {}
 
-/// The view Markdown files were last shown in, this session: one for all of
-/// them, Split until one is chosen (`documentModeRef`).
-struct MarkdownView(DocumentView);
+impl DocumentView {
+    /// The view a settings choice names: Markdown's and `.bib`'s are stored
+    /// as the same three tags.
+    pub(super) fn from_tag(tag: &str) -> DocumentView {
+        match tag {
+            "source" => DocumentView::Source,
+            "preview" => DocumentView::Preview,
+            _ => DocumentView::Split,
+        }
+    }
 
-impl gpui::Global for MarkdownView {}
+    pub(super) fn tag(self) -> &'static str {
+        match self {
+            DocumentView::Source => "source",
+            DocumentView::Split => "split",
+            DocumentView::Preview => "preview",
+        }
+    }
+}
+
+/// The view Markdown files open in: one for all of them, Split until one is
+/// chosen (`documentModeRef`), kept in settings so it outlasts the session.
+pub(super) fn remembered_markdown_view(cx: &App) -> DocumentView {
+    DocumentView::from_tag(crate::settings::get(cx).markdown_view.tag())
+}
 
 fn remembered(path: &std::path::Path, cx: &App) -> DocumentView {
     // A paper's text opens to be read, whatever view another Markdown file
@@ -108,9 +130,7 @@ fn remembered(path: &std::path::Path, cx: &App) -> DocumentView {
         return super::bib_view::remembered_bib_view(cx);
     }
     if !is_html(path) {
-        return cx
-            .try_global::<MarkdownView>()
-            .map_or(DocumentView::Split, |view| view.0);
+        return remembered_markdown_view(cx);
     }
     cx.try_global::<RememberedViews>()
         .and_then(|views| views.0.get(path).copied())
@@ -129,7 +149,10 @@ fn remember(path: &std::path::Path, view: DocumentView, cx: &mut App) {
             .0
             .insert(path.to_path_buf(), view);
     } else {
-        cx.set_global(MarkdownView(view));
+        let choice = lattice_settings::MarkdownView::from_tag(view.tag()).unwrap_or_default();
+        if crate::settings::get(cx).markdown_view != choice {
+            crate::settings::update(cx, |settings| settings.markdown_view = choice);
+        }
     }
 }
 

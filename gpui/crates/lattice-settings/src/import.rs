@@ -103,6 +103,8 @@ pub fn settings_from_items(items: &BTreeMap<String, String>) -> Settings {
         latex_view: item("lattice.latex-view.v1")
             .and_then(LatexView::from_tag)
             .unwrap_or(defaults.latex_view),
+        markdown_view: defaults.markdown_view,
+        bib_view: defaults.bib_view,
         // Stored as the bare choice (`overleaf-sync-settings.ts`).
         overleaf_sync_mode: item("lattice.overleaf.sync-mode.v1")
             .and_then(OverleafSyncMode::from_tag)
