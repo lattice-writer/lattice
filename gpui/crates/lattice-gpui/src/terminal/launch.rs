@@ -25,6 +25,18 @@ use util::paths::PathStyle;
 /// environment, whatever Zed's terminal adds to the one it is given.
 #[cfg(unix)]
 fn command(launch: &lattice_core::terminal::ShellLaunch, _cwd: &Path) -> (String, Vec<String>) {
+    command_with_bin(launch, &crate::structured::resources::app_dirs().data)
+}
+
+/// `command`, with the folder holding the bridge link on the shell's `PATH`:
+/// `lattice-mcp-bridge setup` typed in this terminal needs no path. It goes
+/// into `launch.env`'s `PATH`, because `env` applies those arguments after
+/// the environment Zed's terminal is given and so replaces any `PATH` there.
+#[cfg(unix)]
+fn command_with_bin(
+    launch: &lattice_core::terminal::ShellLaunch,
+    data: &Path,
+) -> (String, Vec<String>) {
     let mut args = Vec::new();
     let mut unset = |name: &str| {
         args.push("-u".to_string());
@@ -40,12 +52,14 @@ fn command(launch: &lattice_core::terminal::ShellLaunch, _cwd: &Path) -> (String
     if std::env::var_os("LANG").is_none() {
         unset("LANG");
     }
-    args.extend(
-        launch
-            .env
-            .iter()
-            .map(|(key, value)| format!("{key}={value}")),
-    );
+    args.extend(launch.env.iter().map(|(key, value)| {
+        let value = if key == "PATH" {
+            crate::mcp::agents::with_bin_on_path(data, Some(value.into())).unwrap_or(value.clone())
+        } else {
+            value.clone()
+        };
+        format!("{key}={value}")
+    }));
     args.push(launch.program.to_string_lossy().into_owned());
     args.extend(launch.args.iter().cloned());
     ("/usr/bin/env".to_string(), args)
@@ -183,15 +197,6 @@ pub fn start(
     }
     #[cfg(not(unix))]
     env.extend(launch.env.iter().cloned());
-    // `lattice-mcp-bridge setup` typed in this terminal needs no path: the
-    // link every agent registration names sits in this folder.
-    #[cfg(unix)]
-    if let Some(path) = crate::mcp::agents::with_bin_on_path(
-        &crate::structured::resources::app_dirs().data,
-        std::env::var_os("PATH"),
-    ) {
-        env.insert("PATH".into(), path);
-    }
     let task = TerminalBuilder::new(
         Some(cwd),
         terminal::TerminalMode::interactive_with_completion(exited),
@@ -270,6 +275,22 @@ mod tests {
         assert!(
             joined.ends_with("TERM_PROGRAM=Lattice /bin/zsh -l"),
             "{joined}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_shells_path_carries_the_folder_with_the_bridge_link() {
+        let launch = lattice_core::terminal::ShellLaunch {
+            program: "/bin/zsh".into(),
+            args: vec!["-l".into()],
+            env: vec![("PATH".into(), "/usr/bin:/bin".into())],
+            env_remove: vec![],
+        };
+        let (_, args) = command_with_bin(&launch, Path::new("/data/Lattice"));
+        assert!(
+            args.contains(&"PATH=/data/Lattice/bin:/usr/bin:/bin".to_string()),
+            "{args:?}"
         );
     }
 }
