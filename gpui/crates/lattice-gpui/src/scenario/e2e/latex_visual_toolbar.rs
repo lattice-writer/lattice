@@ -108,6 +108,8 @@ impl Run {
         let native = self.native(cx)?;
         let mut toolbar = Value::Null;
         let mut island_bounds = None;
+        let mut caret_in_page = false;
+        let mut keyboard_after = false;
         // A click into the page activates the app, and the page's toolbar
         // shows only while the page holds focus: the selection, the wait and
         // the shots run in the foreground.
@@ -117,6 +119,22 @@ impl Run {
             island_bounds = bounds;
             let found = self.page(&island, cx, SELECT).await;
             if let Some(at) = bounds.and_then(|bounds| word_point(bounds, &found["at"])) {
+                // The caret is in the page before the double click, as after
+                // typing there, so the press gives WebKit no focus change to
+                // take the keyboard back with. Another page in the window
+                // (the right pane's) took it from this one on the second
+                // press, which AppKit does not give back, and the toolbar
+                // never showed (`gpui/patches/gpui-webview-press-outside.diff`).
+                native::send_click(native, at)?;
+                caret_in_page = self
+                    .wait_for(cx, Duration::from_secs(3), |_, cx| {
+                        island.read(cx).page_focused()
+                    })
+                    .await;
+                // The page hears the click after AppKit has delivered it: its
+                // caret is placed before the double click comes, as a
+                // writer's comes well after the click that put it there.
+                self.pause(cx, Duration::from_millis(600)).await;
                 native::send_mouse(native, native::Mouse::Moved, at)?;
                 self.pause(cx, Duration::from_millis(120)).await;
                 native::send_double_click(native, at)?;
@@ -129,6 +147,7 @@ impl Run {
                 }
                 self.pause(cx, Duration::from_millis(250)).await;
             }
+            keyboard_after = cx.update(|cx| island.read(cx).page_focused());
         }
         let visual_rect = island_bounds
             .zip(page_rect(&toolbar["rect"]))
@@ -139,12 +158,15 @@ impl Run {
         steps.check(
             "a word selected in the drawn page shows the selection toolbar, with the formats it can take",
             drawn
+                && caret_in_page
                 && toolbar["shown"] == true
                 && toolbar["buttons"]
                     .as_array()
                     .is_some_and(|buttons| buttons.len() == 5),
             json!({
                 "drawn": drawn,
+                "caret_in_page": caret_in_page,
+                "keyboard_after": keyboard_after,
                 "toolbar": toolbar,
                 "island": island_bounds.map(rect_json),
                 "window_rect": visual_rect.map(rect_json),
@@ -295,6 +317,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/structured/latex_visual.rs",
         "gpui/islands/latex",
+        "gpui/patches/gpui-webview",
         "src/editor/latex/visual/",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.latex_visual_toolbar(cx, steps, &fixture.root)),
