@@ -251,15 +251,23 @@ impl Run {
                 self.pause(cx, Duration::from_millis(150)).await;
             }
         }
-        let command = socket.as_ref().is_some_and(|socket| {
-            shown["command"]
-                .as_str()
-                .is_some_and(|text| text.contains(&socket.display().to_string()))
-        });
+        // The setup command registers the bridge beside the app, which finds
+        // whichever session is running through the session file, so it names
+        // that bridge and never this session's socket. A writer runs the
+        // command as copied, so the bridge it names has to be there.
+        let bridge = std::env::current_exe()?.with_file_name("lattice-mcp-bridge");
+        let names_bridge = shown["command"]
+            .as_str()
+            .is_some_and(|text| text.contains(&bridge.display().to_string()));
+        let bridge_exists = bridge.exists();
         steps.check(
-            "once the MCP host is on, its section shows the switch on, the socket and the setup command naming it",
-            shown["on"] == true && shown["socket"] == true && command,
-            json!({ "section": shown, "socket": socket.map(|socket| socket.display().to_string()) }),
+            "once the MCP host is on, its section shows the switch on, the socket and the setup command naming the bridge beside the app",
+            shown["on"] == true && shown["socket"] == true && names_bridge && bridge_exists,
+            json!({
+                "section": shown,
+                "bridge": bridge.display().to_string(),
+                "bridge_exists": bridge_exists,
+            }),
         );
 
         // Off again, from the switch, and the socket goes with it.
