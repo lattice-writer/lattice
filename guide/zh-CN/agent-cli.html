@@ -72,8 +72,9 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li><p>打开 <strong>设置 › AI 助手 › MCP</strong>, 在连接列表下面的 <strong>终端里的 Lattice 工具</strong> 一节里打开 <strong>MCP 宿主</strong> 开关。Lattice 会先告诉你客户端能做什么; 每次调用都会写进日志, 同一节可以打开日志。</p>
 </li>
 <li><p>复制页面上的 <strong>配置命令</strong>, 在终端里运行:</p>
-<pre><code>claude mcp add lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot;
+<pre><code>claude mcp add --scope user lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot;
 </code></pre>
+<p><code>--scope user</code> 让 Lattice 对所有文件夹生效, 在任何文件夹运行 <code>claude mcp list</code> 都能看到它。</p>
 <p>命令里只有一个东西: 桥接程序, 就在 Lattice 自己的程序旁边, 只负责转发消息。它通过宿主写在 Lattice 支持目录里的会话文件(权限 <code>0600</code>)找到正在运行的 Lattice, 所以只需注册一次: Lattice 退出再启动后, 桥接程序会自动连上新的会话。</p>
 </li>
 <li><p>在 Lattice 的终端里(<code>⌃`</code>)启动 <code>claude</code>, 让它读一个文件, 或者输入 <code>/mcp</code> 看 <code>lattice</code> 是否已连接。工具会显示为 <code>mcp__lattice__read_file</code> 等。</p>

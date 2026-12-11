@@ -72,8 +72,9 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li><p>Open <strong>Settings › Agent › MCP</strong>, and under the connections, in <strong>Lattice tools in the terminal</strong>, turn <strong>MCP host</strong> on. Lattice tells you what a client may do before it does; every call is written to its log, which the same section opens.</p>
 </li>
 <li><p>Copy the <strong>Setup command</strong> the page shows and run it in Terminal:</p>
-<pre><code>claude mcp add lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot;
+<pre><code>claude mcp add --scope user lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot;
 </code></pre>
+<p><code>--scope user</code> registers Lattice for every folder, so <code>claude mcp list</code> shows it wherever you run it.</p>
 <p>The command names one thing: the bridge, a small program that lives beside Lattice&#39;s own and only carries messages. It finds the running Lattice through a session file the host keeps in Lattice&#39;s support folder (mode <code>0600</code>), so you register it once: when Lattice quits and starts again, the bridge connects to the new session by itself.</p>
 </li>
 <li><p>Start <code>claude</code> in Lattice&#39;s terminal (<code>⌃\``) and ask it to read a file, or run </code>/mcp<code>to see</code>lattice<code>connected. The tools appear as</code>mcp__lattice__read_file` and so on.</p>
