@@ -187,3 +187,19 @@ fn live_preview_is_on_unless_turned_off_or_removed() {
     settings.live_preview.insert("/b".into(), true);
     assert!(settings.live_preview_enabled("/b"));
 }
+
+/// Settings › Agent › Display › Open links in (`gpui/docs/browser.md`): the
+/// default browser, as before, until the writer chooses the Browser panel,
+/// and the choice is kept in the settings file.
+#[test]
+fn links_open_in_the_default_browser_until_the_panel_is_chosen() {
+    assert_eq!(
+        Settings::from_value(&Value::Null).link_destination,
+        LinkDestination::External
+    );
+    let panel = Settings::from_value(&json!({ "linkDestination": "panel" }));
+    assert_eq!(panel.link_destination, LinkDestination::Panel);
+    assert_eq!(panel.to_value()["linkDestination"], json!("panel"));
+    let unknown = Settings::from_value(&json!({ "linkDestination": "new-tab" }));
+    assert_eq!(unknown.link_destination, LinkDestination::External);
+}

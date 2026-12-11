@@ -69,6 +69,8 @@ macro_rules! choice {
 
 mod terminal;
 pub use terminal::*;
+mod links;
+pub use links::LinkDestination;
 mod panel_consent;
 pub use panel_consent::PanelConsent;
 
@@ -520,6 +522,7 @@ pub struct Settings {
     /// tools over (lattice#1454); off until turned on, and open only while the app runs.
     pub mcp_host: bool,
     pub agent_panel_consent: PanelConsent,
+    pub link_destination: LinkDestination,
     /// History › Compare versions wraps long source-diff lines instead of
     /// scrolling sideways (`lattice.history.diff-wrap.v1`); off until turned on.
     pub history_diff_wrap: bool,
@@ -589,6 +592,7 @@ impl Settings {
             app_updates: field("appUpdates") == Some(&Value::Bool(true)),
             mcp_host: field("mcpHost") == Some(&Value::Bool(true)),
             agent_panel_consent: choice(field("agentPanelConsent"), defaults.agent_panel_consent),
+            link_destination: choice(field("linkDestination"), defaults.link_destination),
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
             terminal: TerminalSettings::from_value(field("terminal")),
             run_commands: crate::run_commands::read(field("runCommands")),
