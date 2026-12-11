@@ -69,3 +69,35 @@ msgstr "读取项目的构建是否正在运行或已失败"
 #: lattice-gpui/src/plugins/text.rs
 msgid "Read the Agent’s usage and limits"
 msgstr "读取 Agent 的用量与限额"
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "Ask before turning on a panel an agent wrote"
+msgstr "开启 Agent 编写的面板前先询问"
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "A panel that only reads the project’s context or the app’s own data turns on at once unless you choose to be asked."
+msgstr "只读取项目上下文或应用自身数据的面板会直接开启，除非你选择先询问。"
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "Only for network, bibliography or secrets"
+msgstr "仅涉及网络、参考文献或密钥时"
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "Every new panel"
+msgstr "每个新面板"
+
+#: lattice-gpui/src/agent_panels/run.rs
+msgid "Turn on {name}?"
+msgstr "开启 {name}？"
+
+#: lattice-gpui/src/agent_panels/run.rs
+msgid "An agent wrote this panel for you. It will be able to:"
+msgstr "Agent 为你编写了这个面板。它将可以："
+
+#: lattice-gpui/src/settings/plugins_pane/view.rs
+msgid "Never"
+msgstr "从不"
+
+#: lattice-gpui/src/agent_panels/run.rs
+msgid "Turn on"
+msgstr "开启"

@@ -30,3 +30,18 @@ Color the Project tree warm in the light theme and dark brown in the dark theme:
 Bring a button back: `interface_change {"show": ["titlebar.git"]}`.
 
 Names differ from what the writer says: "workspace area" and "工作区" are `titlebar.workspaces`; "the symbols at the top right" are the `titlebar.*` buttons. When it is unclear which the writer means, hide nothing and ask.
+
+# Add a panel the writer asked for
+
+When the writer wants something of their own in Lattice, such as a panel on the left or a button at the top right, write it as a panel with `panel_create`. The writer sees it at once and can remove it with `panel_remove`.
+
+`panel_create {"id", "title", "place", "html", ...}` writes one page, `html`, shown in a sandboxed web view. `place` is `left`, `right` or `bottom`. Add `"button": true` for a title bar button that opens it. `panel_update` changes only the fields you name (and `files` adds or deletes extra files such as `app.js`); `panel_remove` takes it away.
+
+The page reads Lattice through `window.lattice`, and only what you declared in the call:
+
+- `lattice.read("app.build-status")` and `lattice.subscribe(topic, (value, error) => ...)`; `subscribe` calls back now and on every change.
+- Topics, with the field that declares each: `project.context` (`project_read: ["context"]`), `project.bibliography` (`project_read: ["bibliography"]`), `app.build-status` (`app_read: ["build-status"]`), `app.agent-usage` (`app_read: ["agent-usage"]`, the usage the Agent already cached; it never refreshes anything).
+- `network` lists the https origins the page may fetch; `secrets` names the secrets it may use. Ask for these only when the writer's request needs them: Lattice then asks the writer before the panel runs.
+- Theme colors are CSS variables: `var(--panel)`, `var(--text)`, `var(--muted)`, `var(--line)`, `var(--accent)`, `var(--success)`, `var(--danger)`. Use them so the panel follows light and dark. Set text with `textContent`, not `innerHTML`.
+
+The reply carries a picture of the window and the page's `console` lines (errors included). Read both: if the console has an error or the picture is wrong, call `panel_update` with a fixed `html` and check again before telling the writer it works.

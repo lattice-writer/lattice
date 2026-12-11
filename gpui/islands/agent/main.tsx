@@ -264,6 +264,7 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
     annotationTools: () => annotationsRef.current.annotationTools(),
     // The interface config is the window's (`agent/surface/interface.rs`).
     interfaceTool: () => (tool: string, args: Record<string, unknown>) => invoke<unknown>("interface_tool", { tool, args }),
+    onUsage: (snapshot: { providers: unknown[] }) => host().post("agent:usage", snapshot),
     projectDocumentCreator: () => createProjectDocument,
     onHistorySnapshot: (snapshot: { activeThreadId: string }) => {
       // The panel reopens on the thread its checkpoints are of.

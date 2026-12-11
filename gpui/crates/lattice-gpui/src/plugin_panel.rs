@@ -45,7 +45,7 @@ use lattice_webview::{
 };
 use serde_json::{Value, json};
 
-use crate::shell::Shell;
+use crate::{agent_panels::console, shell::Shell};
 
 /// How often a shown panel looks at its plugin: still installed, still
 /// granted, files changed, and the data its page subscribed to.
@@ -84,6 +84,21 @@ pub const PAGE_CLIENT: &str = r#"
     out.code = code;
     return out;
   };
+  const text = (value) => {
+    if (value instanceof Error) return value.stack || value.message;
+    if (typeof value === "string") return value;
+    try { return JSON.stringify(value); } catch (_) { return String(value); }
+  };
+  for (const level of ["log", "info", "warn", "error"]) {
+    const original = console[level].bind(console);
+    console[level] = (...args) => {
+      original(...args);
+      try { host.post("panel:log", { level, message: args.map(text).join(" ") }); } catch (_) {}
+    };
+  }
+  window.addEventListener("unhandledrejection", (event) => {
+    host.post("panel:log", { level: "error", message: "Unhandled rejection: " + text(event.reason) });
+  });
   const listeners = new Map();
   host.on("lattice:topic", (update) => {
     for (const listener of [...(listeners.get(update.topic) || [])]) {
@@ -124,7 +139,7 @@ pub const PAGE_CLIENT: &str = r#"
     }),
   });
   window.addEventListener("error", (event) => {
-    host.post(loaded ? "panel:log" : "panel:error", { message: String(event.message || "error") });
+    host.post(loaded ? "panel:log" : "panel:error", { level: "error", message: String(event.message || "error") });
   });
   const ready = () => {
     loaded = true;
@@ -410,6 +425,7 @@ impl PluginPanel {
     /// Show `entry`'s page in a new island (or none, when the plugin has no
     /// such panel now).
     fn install(&mut self, entry: Option<PanelEntry>, window: &mut Window, cx: &mut Context<Self>) {
+        console::begin(&self.plugin, &self.panel, cx);
         self.island = None;
         self._island_events = None;
         self.subscribed.clear();
@@ -477,6 +493,7 @@ impl PluginPanel {
             return;
         }
         log::warn!("plugin panel {}/{}: {message}", self.plugin, self.panel);
+        console::push(&self.plugin, &self.panel, "error", &message, cx);
         self.health = Health::Failed(message);
         self.show_error = false;
         self.sync_island(cx);
@@ -525,6 +542,11 @@ impl PluginPanel {
                         .unwrap_or("The page raised an error while loading.")
                         .to_string();
                     self.fail(message, cx);
+                }
+                "panel:log" => {
+                    let level = payload.get("level").and_then(Value::as_str).unwrap_or("error");
+                    let message = payload.get("message").and_then(Value::as_str).unwrap_or("");
+                    console::push(&self.plugin, &self.panel, level, message, cx);
                 }
                 "lattice:unsubscribe" => {
                     if let Some(topic) = topic_of(payload) {
@@ -855,6 +877,13 @@ pub fn plugin_entry(plugin: &str, panel: &str, cx: &mut App) -> Option<PanelEntr
 impl Render for PluginPanel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = cx.palette().clone();
+        let (health, error) = match &self.health {
+            Health::Loading { .. } => ("loading", None),
+            Health::Running => ("running", None),
+            Health::Failed(message) => ("failed", Some(message.as_str())),
+            Health::Unavailable => ("unavailable", None),
+        };
+        console::set_health(&self.plugin, &self.panel, health, error, cx);
         let live = matches!(self.health, Health::Loading { .. } | Health::Running);
         let page = self.island.clone().filter(|_| live);
         div()

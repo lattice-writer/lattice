@@ -11,6 +11,7 @@ use gpui::{
 };
 use lattice_core::plugins::{AVAILABLE, PluginInfo, Source};
 use lattice_i18n::t;
+use lattice_settings::PanelConsent;
 use lattice_ui::{
     ActiveLattice as _, TextRole, TextRoleStyle as _, TypeScale,
     components::{Button, Field, Segmented},
@@ -237,6 +238,33 @@ impl PluginsPane {
             cx,
         ));
         groups.push(controls::first_group(Some(t!("Install").into()), rows, cx));
+        let consent = controls::select(
+            "agent-panel-consent",
+            vec![
+                (
+                    PanelConsent::NewAccess,
+                    t!("Only for network, bibliography or secrets").into(),
+                ),
+                (PanelConsent::Always, t!("Every new panel").into()),
+                (PanelConsent::Never, t!("Never").into()),
+            ],
+            crate::settings::get(cx).agent_panel_consent,
+            |consent, _, cx| crate::settings::update(cx, |settings| settings.agent_panel_consent = consent),
+        );
+        groups.push(controls::first_group(
+            None,
+            vec![marks.row(
+                Row::new("agent-panel-consent", t!("Ask before turning on a panel an agent wrote"))
+                    .description(
+                        t!("A panel that only reads the project’s context or the app’s own data turns on at once unless you choose to be asked."),
+                        cx,
+                    )
+                    .control(consent),
+                width,
+                cx,
+            )],
+            cx,
+        ));
         if let Some(error) = self.errors.get(&Target::Install) {
             groups.push(controls::inline_message(
                 Level::Error,

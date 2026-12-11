@@ -1,0 +1,21 @@
+# A reference panel plugin: shows the usage the Agent's runtime has already
+# cached for each provider. It has no process and reaches no network.
+schema = 1
+id = "app.lattice.agent-usage"
+name = "Agent usage"
+version = "0.1.0"
+api = 2
+license = "MIT"
+description = "A panel that shows the Agent's provider usage."
+repository = "https://github.com/lattice-writer/lattice/tree/main/examples/plugins/agent-usage"
+runtime = "none"
+
+[permissions]
+app-read = ["agent-usage"]
+
+[[panels]]
+id = "usage"
+title = "Agent usage"
+icon = "gauge"
+entry = "panel/index.html"
+place = "left"

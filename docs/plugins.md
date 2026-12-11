@@ -206,7 +206,7 @@ What a page can reach is bounded by the policy Lattice sets, not by its code:
 | `project.context` | `project-read = ["context"]` | As `context`: name, main document, active file, bibliography paths, selection, cursor |
 | `project.bibliography` | `project-read = ["bibliography"]` | The parsed `.bib` entries |
 | `app.build-status` | `app-read = ["build-status"]` | `{ state: "idle" \| "running" \| "succeeded" \| "failed", errors, durationMs }` |
-| `app.agent-usage` | `app-read = ["agent-usage"]` | `{ available: false }` until Lattice has a usage feed of its own to read |
+| `app.agent-usage` | `app-read = ["agent-usage"]` | `{ available: true, providers: [...] }`: the usage the Agent's runtime has already cached, as the Agent page last reported it (`agent:usage`); `{ available: false }` before any report. Reading it never refreshes anything |
 
 **The rule:** a panel's request succeeds exactly when its manifest declares
 that data and the writer granted it. Both must hold; either missing refuses it
@@ -237,6 +237,20 @@ so hiding its button or the Panels menu never makes it unreachable.
 
 Nothing in a project folder can add a panel or a button: the host lists the
 installed plugins' only.
+
+**Panels an agent writes.** The MCP tools `panel_create`, `panel_update` and
+`panel_remove` (also relayed from the Agent panel as interface tools) write a
+panel plugin into `<app data>/plugins/dev/<id>/`, install it as a folder
+plugin with the id `dev.lattice-agent.<id>`, turn it on, reload it and answer
+with a picture of the window and the page's console lines
+(`agent_panels/`). The agent supplies fields, never the manifest, and
+lattice-core reads the manifest it makes before anything is written. Whether
+the new panel asks first is Settings › Plugins › "Ask before turning on a panel
+an agent wrote" (`agentPanelConsent`): `new-access` (default) asks only when
+the panel needs network, bibliography or secrets, `always` asks for every new
+panel, `never` asks for none. A panel the writer turned off stays off. Only
+plugins with that id prefix can be changed or removed by these tools.
+`examples/plugins/agent-usage` is the reference panel for `app.agent-usage`.
 
 ### Runtimes
 

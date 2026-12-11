@@ -202,6 +202,9 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
                             Answer::Interface(call) => {
                                 panic!("{} answered an interface call: {call:?}", tool.name)
                             }
+                            Answer::Panel(call) => {
+                                panic!("{} answered a panel call: {call:?}", tool.name)
+                            }
                         }
                     }
                 }

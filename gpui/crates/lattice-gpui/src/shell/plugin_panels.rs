@@ -45,10 +45,9 @@ impl Shell {
                 "errors": errors,
                 "durationMs": took.map(|took| took.as_millis() as u64),
             }),
-            // Lattice has no usage feed of its own to read yet: the Agent's
-            // usage lives in the Synara page. A panel is told so rather than
-            // shown a number made up.
-            usage: json!({ "available": false }),
+            // What the Agent page last reported from the runtime's own cache;
+            // nothing asks the runtime to refresh it.
+            usage: crate::agent::usage::read(cx),
         }
     }
 
@@ -97,6 +96,13 @@ impl Shell {
         params.insert("panel".into(), panel.into());
         let id = view_id(plugin, panel);
         self.show_view_as(&id, &home, Some((VIEW_KIND, params)), true, window, cx);
+    }
+
+    /// Take panel `panel` of `plugin` out of the layout, as its plugin is
+    /// removed: no hidden view is left to bring back as a placeholder.
+    pub(crate) fn close_plugin_panel(&mut self, plugin: &str, panel: &str, cx: &mut Context<Self>) {
+        let id = view_id(plugin, panel);
+        self.engine_do(cx, |engine| engine.close(&id));
     }
 
     /// The Panels menu's and the title bar's toggle: hide a panel on screen,
