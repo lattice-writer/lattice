@@ -207,9 +207,9 @@ read `gh api repos/{owner}/{repo}/actions/cache/usage` after a change to a
 cache's key. When it no longer fits, say so; the choice of paying for GitHub
 Team's larger cache is the maintainer's.
 
-The main ruleset requires `macos`, `windows`, `lint-and-build` and the three
-`test` shards before a merge. A job skipped by the tier counts as passed, so a
-change that needs none of them still merges; a red one blocks.
+None of these checks is required for a merge: a red one shows on the pull
+request and does not stop it, and the pre-release run on main catches what
+slips through. A job skipped by the tier shows as skipped.
 
 The GPUI e2e jobs fail only on a step that passes on main. The steps main
 fails on the hosted runners are in `scripts/gpui-e2e-known-failures.json`, each

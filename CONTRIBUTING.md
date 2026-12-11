@@ -254,9 +254,9 @@ builds no Rust.
 
 GitHub runs CI (`ci.yml`, `gpui.yml`) for every pull request that is ready
 for review (a draft runs nothing), for every push to main and for a release
-tag; the main ruleset requires its `macos`, `windows`, `lint-and-build` and
-`test` checks. Iterate on the pull request's checks and the GPUI screenshots
-they keep. Nothing runs locally before a merge; the pre-release run on main
+tag. None of its checks is required: a red one shows on the pull request but
+does not stop the merge. Iterate on the pull request's checks and the GPUI
+screenshots they keep. Nothing runs locally before a merge; the pre-release run on main
 is the Mac mini's last windowed check (docs/agent-validation.md).
 `pnpm signoff` (`scripts/signoff.mjs`) is an optional, slower local check you
 may run when a change reaches further: the same stages, plus the bundle
