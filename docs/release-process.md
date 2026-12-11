@@ -289,9 +289,11 @@ From the release's commit (`workflow_run.head_sha`), on GitHub's runners:
    `ubuntu-24.04` with bubblewrap removed (the panel must say it is not
    installed and what to install), and an `ubuntu-24.04` with bubblewrap and
    `kernel.apparmor_restrict_unprivileged_userns=1` (the panel must name the
-   AppArmor setting). A failure uploads a screenshot and the page text as
+   AppArmor setting), and an `ubuntu-24.04` with bubblewrap and the
+   restriction off (reduced isolation saved in the fresh home, for a kernel
+   before Linux 6.12), where the Agent must start inside its sandbox. A failure uploads a screenshot and the page text as
    `linux-e2e-evidence-<runner>-<expect>`.
-4. **attach**, only after all three: `gh release upload --clobber` of the one
+4. **attach**, only after all four: `gh release upload --clobber` of the one
    `Lattice_<version>_amd64.AppImage` (a re-run replaces it; the job fails if
    the release then holds anything but exactly one AppImage), then appends an
    "Install (Linux, experimental)" section to the release notes once.
@@ -366,7 +368,7 @@ From the release's commit, on GitHub's runners:
    `latest-native.json` listing `darwin-x86_64` and `darwin-x86_64-app`, and
    checks every Mach-O file in the app, and the helper, for x86_64. Its
    artifact is `lattice-gpui-macos-x86_64-main`.
-4. **attach**, only after all three: `check-native-feed.mjs --arch x86_64`
+4. **attach**, only after all four: `check-native-feed.mjs --arch x86_64`
    (and `--typst --arch x86_64`) checks the native files and their
    signatures, `check-font-leaks.mjs assets` the files to upload; it stops if
    `latest.json` or `latest-native.json` already lists a `darwin-x86_64`

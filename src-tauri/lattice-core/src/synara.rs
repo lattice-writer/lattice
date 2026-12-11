@@ -13,7 +13,6 @@
 //! skill (`preferences`).
 
 mod bibliography_guard;
-mod bundled;
 mod environment;
 mod guard_options;
 mod live_turns;
