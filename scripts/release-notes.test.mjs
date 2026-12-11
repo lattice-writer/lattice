@@ -21,6 +21,7 @@ describe("release notes from a lead", () => {
         { title: "Synara 1.0.5 in the Agent panel", body: "" },
       ],
       fixes: ["The .bib list draws its first rows again."],
+      welcome: false,
     });
   });
 
