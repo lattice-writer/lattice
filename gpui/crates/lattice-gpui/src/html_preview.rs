@@ -191,7 +191,7 @@ impl HtmlPreview {
             .ok();
         let config = IslandConfig {
             name: "html-preview".into(),
-            entry: "html-preview/index.html",
+            entry: "html-preview/index.html".into(),
             bundle: Bundle::Static(BUNDLE),
             files: files.clone(),
             // An authored page is on white whatever the theme.
@@ -200,6 +200,7 @@ impl HtmlPreview {
             theme: lattice_webview::IslandTheme::Variables,
             hibernates: true,
             prewarm: false,
+            sandbox: None,
         };
         let island = cx.new(|cx| {
             let mut island = Island::new(config, window, cx);

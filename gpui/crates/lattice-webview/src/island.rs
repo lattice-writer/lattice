@@ -102,6 +102,7 @@ use crate::{
 
 mod above;
 mod build;
+mod config;
 mod file_drops;
 mod hibernation;
 mod page_focus;
@@ -111,6 +112,7 @@ mod windows;
 pub use spare::{drop_spares, prewarm, spares_in};
 
 use above::Above;
+pub use config::{IslandConfig, Sandbox};
 use windows::activation;
 pub(crate) use windows::update_in_home;
 
@@ -121,37 +123,6 @@ pub const HIBERNATE_AFTER: Duration = Duration::from_secs(20);
 const DRAWN_POLL: Duration = Duration::from_millis(250);
 /// What an e2e run adds to every subframe of an island page (`frame_probe.js`).
 pub const FRAME_PROBE: &str = include_str!("island/frame_probe.js");
-
-/// What an island is.
-#[derive(Clone)]
-pub struct IslandConfig {
-    /// Its name, for logs and the scripted checks: `html-preview`.
-    pub name: SharedString,
-    /// The page, as a path in its bundle: `html-preview/index.html`.
-    pub entry: &'static str,
-    pub bundle: Bundle,
-    /// The project its files come from, if it reads any.
-    pub files: Option<FileScope>,
-    /// The page's ground before it draws, so a reload never flashes white:
-    /// read from the palette each time it is used, since an island outlives
-    /// theme changes. A colour fixed when the island is made keeps the theme
-    /// of that moment: switched to dark since, the window shows a white pane
-    /// wherever the page is loading or has just been hidden.
-    pub ground: Option<fn(&lattice_ui::Palette) -> Hsla>,
-    /// Reveal the page as soon as its script reports ready, rather than when
-    /// the owner calls [`Island::reveal`].
-    pub reveal_on_ready: bool,
-    /// How the page takes the host's theme.
-    pub theme: IslandTheme,
-    /// Whether the page is torn down after it has been hidden a while
-    /// ([`HIBERNATE_AFTER`], or the owner's [`Island::set_hibernate_after`]).
-    pub hibernates: bool,
-    /// Keep one page of this entry built ahead of time in each window an
-    /// island of it is built in, for the next one there to take
-    /// ([`prewarm`]). Only for a page whose builder holds nothing of its
-    /// owner: no Finder drops.
-    pub prewarm: bool,
-}
 
 /// Where the island is in its life.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -273,7 +244,11 @@ pub struct Island {
 
 impl Island {
     pub fn new(config: IslandConfig, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let served = Served::new(config.bundle.clone(), config.files.clone());
+        let mut served = Served::new(config.bundle.clone(), config.files.clone());
+        if let Some(sandbox) = &config.sandbox {
+            served.host = sandbox.host.clone();
+            served.policy = Some(sandbox.policy.clone());
+        }
         let subscriptions = vec![
             cx.observe_global::<lattice_ui::LatticeTheme>(|this, cx| {
                 this.push_theme(cx);
@@ -604,7 +579,7 @@ impl Island {
     }
 
     fn receive(&mut self, sender: &str, body: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let message = match bridge::parse(sender, &self.token, body) {
+        let message = match bridge::parse_for(&self.config.origin(), sender, &self.token, body) {
             Ok(message) => message,
             Err(reason) => {
                 self.stats.rejected += 1;

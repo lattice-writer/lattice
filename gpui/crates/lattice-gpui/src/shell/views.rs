@@ -107,6 +107,10 @@ pub fn engine_options() -> trellis::Options {
     types.insert(ROOT_PDF.into(), kind(false, min(220., 160.)));
     types.insert("file".into(), kind(false, min(180., 140.)));
     types.insert("slot".into(), kind(false, min(180., 140.)));
+    types.insert(
+        crate::plugin_panel::VIEW_KIND.into(),
+        kind(false, min(180., 120.)),
+    );
     types.insert("build".into(), kind(true, min(200., 160.)));
     // A terminal needs a few columns and a couple of lines to be of use
     // (`terminal-view-type.tsx`).
@@ -247,6 +251,7 @@ impl Shell {
                     .root_pdf_panel(&param(view, "document"), window, cx)
                     .map(panel_handle),
                 "slot" => Some(panel_handle(cx.new(EmptySlotPanel::new))),
+                crate::plugin_panel::VIEW_KIND => Some(self.plugin_panel_for(view, window, cx)),
                 _ => None,
             };
             match panel {

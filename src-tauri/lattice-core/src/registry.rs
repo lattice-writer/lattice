@@ -674,6 +674,7 @@ fn beyond(asks: &Permissions, held: &Permissions) -> Permissions {
             .collect(),
         network: asks.network.iter().filter(|o| !held.network.contains(o)).cloned().collect(),
         secrets: asks.secrets.iter().filter(|s| !held.secrets.contains(s)).cloned().collect(),
+        app_read: asks.app_read.iter().filter(|r| !held.app_read.contains(r)).copied().collect(),
     }
 }
 

@@ -661,6 +661,22 @@ impl Shell {
         cx.notify();
     }
 
+    /// The palette with `command` chosen, as a plugin's title bar button
+    /// starts it.
+    pub(crate) fn open_plugin_command(
+        &mut self,
+        command: lattice_core::plugins::PluginCommand,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.palette.is_none() {
+            self.open_palette(window, cx);
+        }
+        if let Some(view) = self.palette.clone() {
+            view.update(cx, |view, cx| view.choose_plugin(command, window, cx));
+        }
+    }
+
     pub(crate) fn shortcuts_view(&self) -> Option<Entity<super::shortcut_sheet::ShortcutSheet>> {
         self.shortcuts.clone()
     }

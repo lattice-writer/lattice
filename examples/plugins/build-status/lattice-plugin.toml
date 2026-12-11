@@ -1,0 +1,27 @@
+# A reference panel plugin: shows whether the project's build is running or
+# failed, in a docked panel and a title bar button. It has no process.
+schema = 1
+id = "app.lattice.build-status"
+name = "Build status"
+version = "0.1.0"
+api = 2
+license = "MIT"
+description = "A panel and a title bar button that show the project's build state."
+repository = "https://github.com/lattice-writer/lattice/tree/main/examples/plugins/build-status"
+runtime = "none"
+
+[permissions]
+app-read = ["build-status"]
+
+[[panels]]
+id = "status"
+title = "Build status"
+icon = "gauge"
+entry = "panel/index.html"
+place = "right"
+
+[[titlebar]]
+id = "status"
+icon = "gauge"
+tooltip = "Build status"
+opens = "status"

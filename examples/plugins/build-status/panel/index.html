@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Build status</title>
+<style>
+  body { margin: 0; padding: 16px; font: 13px/1.5 -apple-system, system-ui, sans-serif;
+         color: var(--text); background: var(--panel); }
+  h1 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  #state { font-size: 20px; font-weight: 600; }
+  #state[data-state="succeeded"] { color: var(--success); }
+  #state[data-state="failed"] { color: var(--danger); }
+  #detail { margin-top: 4px; color: var(--muted); }
+</style>
+<h1>Build</h1>
+<div id="state" data-state="idle">Waiting…</div>
+<div id="detail"></div>
+<script>
+  const words = { idle: "Not built yet", running: "Building…", succeeded: "Built", failed: "Failed" };
+  const state = document.getElementById("state");
+  const detail = document.getElementById("detail");
+  // `lattice.subscribe` calls back now and whenever the build changes; an
+  // error says which of the manifest or the writer's grant was missing.
+  lattice.subscribe("app.build-status", (status, error) => {
+    if (error) {
+      state.dataset.state = "idle";
+      state.textContent = "No access";
+      detail.textContent = error.message;
+      return;
+    }
+    state.dataset.state = status.state;
+    state.textContent = words[status.state] ?? status.state;
+    detail.textContent =
+      status.state === "failed"
+        ? `${status.errors} error${status.errors === 1 ? "" : "s"}`
+        : status.durationMs != null
+          ? `${(status.durationMs / 1000).toFixed(1)} s`
+          : "";
+  });
+</script>

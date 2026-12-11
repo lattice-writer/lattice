@@ -74,15 +74,24 @@ pub enum Inbound {
 
 /// The URL of the frame that sent a message must be the island's own.
 pub fn accepts_sender(uri: &str) -> bool {
-    let origin = protocol::origin();
-    uri.strip_prefix(&origin)
+    accepts_sender_of(&protocol::origin(), uri)
+}
+
+/// The same for an island served under the origin `origin`.
+pub fn accepts_sender_of(origin: &str, uri: &str) -> bool {
+    uri.strip_prefix(origin)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }
 
 /// Parse one IPC message, or say why it was dropped: it must come from a
 /// frame served by the island protocol and carry the webview's `token`.
 pub fn parse(sender: &str, token: &str, body: &str) -> Result<Inbound, String> {
-    if !accepts_sender(sender) {
+    parse_for(&protocol::origin(), sender, token, body)
+}
+
+/// [`parse`] for an island served under the origin `origin`.
+pub fn parse_for(origin: &str, sender: &str, token: &str, body: &str) -> Result<Inbound, String> {
+    if !accepts_sender_of(origin, sender) {
         return Err(format!("a message from {sender:?}, not the island's page"));
     }
     let mut message: Value =
@@ -175,6 +184,18 @@ mod tests {
         let ready = signed(json!({ "kind": "ready" }));
         assert!(parse("about:srcdoc", TOKEN, &ready).is_err());
         assert_eq!(parse(&page, TOKEN, &ready), Ok(Inbound::Ready));
+    }
+
+    #[test]
+    fn an_island_under_its_own_origin_hears_only_its_own_pages() {
+        let own = protocol::origin_of_host("p-0123");
+        let ready = signed(json!({ "kind": "ready" }));
+        let page = protocol::url_in("p-0123", "bundle/panel.html");
+        assert_eq!(parse_for(&own, &page, TOKEN, &ready), Ok(Inbound::Ready));
+        // Another plugin's page, and the app's own islands, are not it.
+        assert!(parse_for(&own, &protocol::url_in("p-9999", "bundle/x.html"), TOKEN, &ready).is_err());
+        assert!(parse_for(&own, &protocol::url("bundle/x.html"), TOKEN, &ready).is_err());
+        assert!(parse(&page, TOKEN, &ready).is_err());
     }
 
     #[test]

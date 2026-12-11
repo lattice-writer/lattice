@@ -198,8 +198,8 @@ impl Run {
         let without = web_content_memory();
         steps.check(
             "choosing the source view for Markdown and for .tex files lets the window's pages built ahead go",
-            built_ahead.contains(&"markdown/index.html")
-                && built_ahead.contains(&"latex/index.html")
+            built_ahead.iter().any(|entry| entry == "markdown/index.html")
+                && built_ahead.iter().any(|entry| entry == "latex/index.html")
                 && left.is_empty(),
             json!({
                 "built_ahead": built_ahead,

@@ -108,10 +108,28 @@ pub fn anchor(id: &str) -> Option<&'static Anchor> {
     ANCHORS.iter().find(|anchor| anchor.id == id)
 }
 
+/// What the id of a plugin's title bar button starts with
+/// (`titlebar.plugin:<plugin>:<button>`): the plugin's own buttons are named
+/// places too, though the map cannot list them ahead of time.
+pub const PLUGIN_BUTTON_PREFIX: &str = "titlebar.plugin:";
+
+/// The id of `button` of plugin `plugin`.
+pub fn plugin_button_id(plugin: &str, button: &str) -> String {
+    format!("{PLUGIN_BUTTON_PREFIX}{plugin}:{button}")
+}
+
+/// The plugin and button an anchor id names, if it is a plugin's button.
+pub fn plugin_button_of(id: &str) -> Option<(&str, &str)> {
+    let (plugin, button) = id.strip_prefix(PLUGIN_BUTTON_PREFIX)?.split_once(':')?;
+    (!plugin.is_empty() && !button.is_empty() && !button.contains(':')).then_some((plugin, button))
+}
+
 /// Whether `id` may be hidden. An id the map does not know may not: a
-/// config from a newer version names places this one cannot hide.
+/// config from a newer version names places this one cannot hide. A plugin's
+/// button may: it is drawn only while its plugin is on, and a hidden one
+/// comes back with the change's undo.
 pub fn may_hide(id: &str) -> bool {
-    anchor(id).is_some_and(|anchor| anchor.may_hide)
+    plugin_button_of(id).is_some() || anchor(id).is_some_and(|anchor| anchor.may_hide)
 }
 
 pub fn is_region(name: &str) -> bool {

@@ -39,6 +39,7 @@ use lattice_core::{
     plugins::{
         CancelToken, CommandResult, LogLevel, PluginCommand, PluginError, PluginHost, RunEvent,
         RunRequest, SecretStore,
+        panels::{ButtonEntry, PanelEntry},
     },
 };
 
@@ -49,6 +50,11 @@ use crate::structured::resources;
 struct Plugins {
     host: Arc<PluginHost>,
     commands: Arc<Vec<PluginCommand>>,
+    /// The panels and title bar buttons the window may show, read with the
+    /// commands: the title bar and the menus draw from here every frame, and
+    /// the host reads its store from disk.
+    panels: Arc<Vec<PanelEntry>>,
+    buttons: Arc<Vec<ButtonEntry>>,
     /// Bumped by every refresh, so a slow read never overwrites a newer one.
     revision: u64,
 }
@@ -149,6 +155,8 @@ pub fn host(cx: &mut App) -> Arc<PluginHost> {
     cx.set_global(Plugins {
         host: host.clone(),
         commands: Arc::default(),
+        panels: Arc::default(),
+        buttons: Arc::default(),
         revision: 0,
     });
     refresh(cx).detach();
@@ -162,6 +170,18 @@ pub fn commands(cx: &mut App) -> Arc<Vec<PluginCommand>> {
     cx.global::<Plugins>().commands.clone()
 }
 
+/// The panels the window may show, as last read.
+pub fn panels(cx: &mut App) -> Arc<Vec<PanelEntry>> {
+    host(cx);
+    cx.global::<Plugins>().panels.clone()
+}
+
+/// The title bar buttons the window may draw, as last read.
+pub fn buttons(cx: &mut App) -> Arc<Vec<ButtonEntry>> {
+    host(cx);
+    cx.global::<Plugins>().buttons.clone()
+}
+
 /// Read the palette's rows again, off the main thread; a palette opened
 /// after it lands lists them.
 pub fn refresh(cx: &mut App) -> Task<()> {
@@ -171,14 +191,19 @@ pub fn refresh(cx: &mut App) -> Task<()> {
         plugins.revision += 1;
         plugins.revision
     };
-    let read = cx.background_spawn(async move { host.commands() });
+    let read =
+        cx.background_spawn(async move { (host.commands(), host.panels(), host.titlebar_buttons()) });
     cx.spawn(async move |cx: &mut AsyncApp| {
-        let commands = read.await;
+        let (commands, panels, buttons) = read.await;
         cx.update(|cx| {
             let plugins = cx.global_mut::<Plugins>();
             if plugins.revision == revision {
                 plugins.commands = Arc::new(commands);
+                plugins.panels = Arc::new(panels);
+                plugins.buttons = Arc::new(buttons);
             }
+            // The title bar and the menus draw from what was read.
+            cx.refresh_windows();
         });
     })
 }

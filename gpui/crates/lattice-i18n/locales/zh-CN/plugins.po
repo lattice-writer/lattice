@@ -13,3 +13,59 @@ msgstr "请先打开一个 LaTeX 文件再插入引用"
 #: lattice-gpui/src/plugins/actions.rs
 msgid "The bibliography can’t be read, so nothing was changed."
 msgstr "无法读取参考文献，因此未做任何更改。"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "The page {entry} is not in the plugin’s folder."
+msgstr "插件文件夹里没有页面 {entry}。"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "The plugin’s page is missing."
+msgstr "找不到插件的页面。"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "The page did not report that it was ready."
+msgstr "页面没有报告它已就绪。"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "The page stopped responding."
+msgstr "页面停止了响应。"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "This panel stopped"
+msgstr "此面板已停止"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "This panel is not available"
+msgstr "此面板不可用"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "The rest of Lattice is unaffected. Reload runs the page again."
+msgstr "Lattice 的其余部分不受影响。重新加载会再次运行该页面。"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "Its plugin is off, removed or waiting for you to review what it asks for."
+msgstr "它的插件已关闭、已移除，或正等你审阅它请求的权限。"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "Reload"
+msgstr "重新加载"
+
+#: lattice-gpui/src/plugin_panel.rs
+msgid "Show error"
+msgstr "显示错误"
+
+#: lattice-gpui/src/shell/plugin_panels.rs
+msgid "This plugin’s panel is not available"
+msgstr "此插件的面板不可用"
+
+#: lattice-gpui/src/shell/plugin_panels.rs
+msgid "This plugin’s command is not available"
+msgstr "此插件的命令不可用"
+
+#: lattice-gpui/src/plugins/text.rs
+msgid "Read whether the project’s build is running or failed"
+msgstr "读取项目的构建是否正在运行或已失败"
+
+#: lattice-gpui/src/plugins/text.rs
+msgid "Read the Agent’s usage and limits"
+msgstr "读取 Agent 的用量与限额"

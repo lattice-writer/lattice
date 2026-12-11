@@ -224,3 +224,7 @@ msgstr "{count} 分钟前"
 #: lattice-gpui/src/interface.rs
 msgid "{name}, an outside agent"
 msgstr "{name}（外部 AI 助手）"
+
+#: lattice-gpui/src/interface/names.rs
+msgid "{plugin}: {button} button"
+msgstr "{plugin}：{button} 按钮"

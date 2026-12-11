@@ -39,16 +39,28 @@ const HOST: &str = "island";
 
 /// The origin pages served by this protocol have.
 pub fn origin() -> String {
+    origin_of_host(HOST)
+}
+
+/// The origin of the pages served under `host`: a webview's pages share the
+/// origin of its host, so a page served under a host of its own (a plugin's
+/// panel) shares nothing with the islands' pages or another plugin's.
+pub fn origin_of_host(host: &str) -> String {
     if cfg!(target_os = "windows") {
-        format!("https://{SCHEME}.{HOST}")
+        format!("https://{SCHEME}.{host}")
     } else {
-        format!("{SCHEME}://{HOST}")
+        format!("{SCHEME}://{host}")
     }
 }
 
 /// The URL of `path` (relative, no leading slash) under the protocol.
 pub fn url(path: &str) -> String {
-    format!("{}/{}", origin(), path.trim_start_matches('/'))
+    url_in(HOST, path)
+}
+
+/// The URL of `path` under `host`.
+pub fn url_in(host: &str, path: &str) -> String {
+    format!("{}/{}", origin_of_host(host), path.trim_start_matches('/'))
 }
 
 /// The URL a granted project file is served at.
@@ -148,6 +160,11 @@ fn normalize_relative(path: &str) -> String {
 /// What one webview's protocol handler serves from, shared with its island.
 #[derive(Clone)]
 pub struct Served {
+    /// The host its URLs are under; a request to another host is refused.
+    pub host: String,
+    /// The Content-Security-Policy every bundle response carries, for a page
+    /// that is not Lattice's own (a plugin's panel).
+    pub policy: Option<String>,
     pub bundle: Bundle,
     /// The project granted files come from. A page built ahead of time
     /// (`island/spare.rs`) has none until the island that takes it sets its
@@ -161,6 +178,8 @@ pub struct Served {
 impl Served {
     pub fn new(bundle: Bundle, files: Option<FileScope>) -> Self {
         Self {
+            host: HOST.into(),
+            policy: None,
             bundle,
             files: Rc::new(RefCell::new(files)),
             grants: Rc::default(),
@@ -206,12 +225,36 @@ fn route(uri: &str) -> Option<Route> {
     }
 }
 
+/// The host a request URI is under (`island`, `p-0123`).
+fn host_of(uri: &str) -> Option<&str> {
+    let rest = uri
+        .strip_prefix(&format!("{SCHEME}://"))
+        .or_else(|| uri.strip_prefix(&format!("https://{SCHEME}.")))
+        .or_else(|| uri.strip_prefix(&format!("http://{SCHEME}.")))?;
+    rest.split(['/', '?', '#']).next()
+}
+
 /// The response to one request on the protocol.
 pub fn respond(served: &Served, request: &Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
     let uri = request.uri().to_string();
+    if host_of(&uri).is_some_and(|host| host != served.host) {
+        return status(StatusCode::NOT_FOUND);
+    }
     match route(&uri) {
         Some(Route::Bundle(path)) => match served.bundle.get(&path) {
-            Some(bytes) => ok(bytes, mime_for(&path)),
+            Some(bytes) => {
+                let mut response = ok(bytes, mime_for(&path));
+                if let Some(policy) = served
+                    .policy
+                    .as_deref()
+                    .and_then(|policy| header::HeaderValue::from_str(policy).ok())
+                {
+                    response
+                        .headers_mut()
+                        .insert(header::CONTENT_SECURITY_POLICY, policy);
+                }
+                response
+            }
             None => status(StatusCode::NOT_FOUND),
         },
         Some(Route::Asset(relative)) => {
@@ -421,6 +464,37 @@ mod tests {
         assert_ne!(response.status(), StatusCode::OK);
         let response = respond(&served, &request(&url("asset/../outside.txt")));
         assert_ne!(response.status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn a_page_under_its_own_host_has_its_own_origin_and_policy() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("panel.html"), b"<!doctype html>").unwrap();
+        let mut served = Served::new(
+            Bundle::Directory(FileScope::new(dir.path()).unwrap()),
+            None,
+        );
+        served.policy = Some("default-src 'none'".into());
+        served.host = "p-0123".into();
+        let own = url_in("p-0123", "bundle/panel.html");
+        assert_ne!(origin_of_host("p-0123"), origin());
+        assert!(own.starts_with(&origin_of_host("p-0123")));
+        let response = respond(&served, &request(&own));
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CONTENT_SECURITY_POLICY],
+            "default-src 'none'"
+        );
+        // No project is behind it, so no asset route answers.
+        let asset = respond(&served, &request(&url_in("p-0123", "asset/panel.html")));
+        assert_eq!(asset.status(), StatusCode::NOT_FOUND);
+        // The host is part of the address: this page's files are not
+        // served to a request that names the islands' host or another's.
+        assert_eq!(respond(&served, &request(&own)).status(), StatusCode::OK);
+        for other in ["island", "p-9999"] {
+            let response = respond(&served, &request(&url_in(other, "bundle/panel.html")));
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{other}");
+        }
     }
 
     #[test]
