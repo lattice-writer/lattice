@@ -613,6 +613,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.drop_agent_forward();
         if self.overlay_writing(cx) {
             return;
         }

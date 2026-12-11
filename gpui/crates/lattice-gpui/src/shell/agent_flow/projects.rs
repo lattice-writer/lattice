@@ -203,8 +203,19 @@ impl Shell {
         if !self.projects.iter().any(|open| open.root == root) {
             return;
         }
-        self.agent.forward = Some(root.clone());
-        self.switch_project(root, window, cx);
+        self.switch_project(root.clone(), window, cx);
+        // Set once the switch is asked for, as asking for one drops the
+        // last ([`Self::drop_agent_forward`]); the project comes in front
+        // later, once the one shown is left.
+        self.agent.forward = Some(root);
+    }
+
+    /// Another switch is asked for: a notice's bring-forward still waiting
+    /// is dropped, as the switch it asked for never came (its question was
+    /// cancelled, or a sheet still writing held the project), and would
+    /// otherwise show the Agent whenever the writer next opens that project.
+    pub(in crate::shell) fn drop_agent_forward(&mut self) {
+        self.agent.forward = None;
     }
 
     /// The project a notice brought forward is in front: show its Agent.
