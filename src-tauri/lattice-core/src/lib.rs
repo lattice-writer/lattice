@@ -77,6 +77,7 @@ pub mod runtime;
 mod sidecar;
 #[cfg(feature = "spellcheck")]
 pub mod spelling;
+pub mod stand_in_keychain;
 pub mod synara;
 pub mod terminal;
 #[cfg(any(test, feature = "test-support"))]

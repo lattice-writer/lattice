@@ -118,6 +118,19 @@ fn main() {
     // the app ends (`crash.rs`).
     crash::install(shell::workspaces::state_dir(scripted));
 
+    // The secrets the app itself saves in a scenario run (`keyring` entries)
+    // go to an in-memory store (`lattice-core`'s `stand_in_keychain`): they
+    // work with no Security call, and stay off the login keychain when the run
+    // uses the account's own HOME. The Agent runtime starts this binary in
+    // helper modes, which return above before `--scenario` is read, and runs
+    // its own `security` probes; both use the keychain the run's HOME names.
+    // A run reaches them only when a runtime is staged (`structured/resources.rs`
+    // `agent_bundle`). Before the first keychain entry is made.
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    if scenario.is_some() {
+        lattice_core::stand_in_keychain::install();
+    }
+
     // A scenario run copies and pastes on a pasteboard of its own, so runs
     // side by side (`scenario/input_lock.rs`) cannot read each other's copies.
     // Before GPUI starts: it keeps the pasteboard it finds then. Its window in

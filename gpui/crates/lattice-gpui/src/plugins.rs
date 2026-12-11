@@ -27,7 +27,6 @@ pub mod text;
 mod tests;
 
 use std::{
-    collections::HashMap,
     path::PathBuf,
     sync::{Arc, Mutex},
 };
@@ -38,7 +37,7 @@ use lattice_core::{
     host::{Closed, Resources, Sink},
     plugins::{
         CancelToken, CommandResult, LogLevel, PluginCommand, PluginError, PluginHost, RunEvent,
-        RunRequest, SecretStore,
+        RunRequest,
         panels::{ButtonEntry, PanelEntry},
     },
 };
@@ -60,28 +59,6 @@ struct Plugins {
 }
 
 impl Global for Plugins {}
-
-/// Secrets a scripted run saves, kept in memory so a scenario never
-/// touches the writer's Keychain.
-#[derive(Default)]
-struct MemorySecrets(Mutex<HashMap<(String, String), String>>);
-
-impl SecretStore for MemorySecrets {
-    fn get(&self, plugin: &str, name: &str) -> Result<Option<String>, String> {
-        let saved = self.0.lock().map_err(|error| error.to_string())?;
-        Ok(saved.get(&(plugin.to_string(), name.to_string())).cloned())
-    }
-
-    fn set(&self, plugin: &str, name: &str, value: Option<&str>) -> Result<(), String> {
-        let mut saved = self.0.lock().map_err(|error| error.to_string())?;
-        let key = (plugin.to_string(), name.to_string());
-        match value {
-            Some(value) => saved.insert(key, value.to_string()),
-            None => saved.remove(&key),
-        };
-        Ok(())
-    }
-}
 
 /// A Node for `runtime = "node"` plugins when the bundled one is missing,
 /// as it is in a checkout without the Synara runtime: `LATTICE_PLUGIN_NODE`,
@@ -117,29 +94,26 @@ fn development_node() -> Option<(PathBuf, Vec<PathBuf>)> {
 }
 
 /// The host: plugins under the app's data folder, secrets in the Keychain
-/// (in memory for a scripted run), Node from the bundled runtime.
-fn make_host(scripted: bool) -> PluginHost {
+/// (in memory for a scripted run: `stand_in_keychain`), Node from the bundled
+/// runtime.
+fn make_host() -> PluginHost {
     let bundle_dir = resources::agent_bundle();
     let dirs = resources::app_dirs();
     let bundled = bundle_dir.join("synara-runtime/bin/node");
-    if bundled.is_file() && !scripted {
+    if bundled.is_file() {
         return PluginHost::new(&Resources {
             bundle_dir,
             app_data_dir: dirs.data,
             app_cache_dir: dirs.cache,
         });
     }
-    let secrets: Box<dyn SecretStore> = if scripted {
-        Box::new(MemorySecrets::default())
-    } else {
-        Box::new(lattice_core::plugins::KeyringSecrets)
-    };
-    let (node, reads) = if bundled.is_file() {
-        (bundled, Vec::new())
-    } else {
-        development_node().unwrap_or((bundled, Vec::new()))
-    };
-    PluginHost::with(dirs.data.join("plugins"), node, reads, secrets)
+    let (node, reads) = development_node().unwrap_or((bundled, Vec::new()));
+    PluginHost::with(
+        dirs.data.join("plugins"),
+        node,
+        reads,
+        Box::new(lattice_core::plugins::KeyringSecrets),
+    )
 }
 
 /// The process's host, made on first use.
@@ -147,7 +121,7 @@ pub fn host(cx: &mut App) -> Arc<PluginHost> {
     if let Some(plugins) = cx.try_global::<Plugins>() {
         return plugins.host.clone();
     }
-    let mut host = make_host(crate::settings::scripted(cx));
+    let mut host = make_host();
     // The plugin market's list and its block list, from the registry the
     // theme marketplace reads (the same signed files and cache).
     host.set_registry(Arc::new(crate::settings::registry()));
