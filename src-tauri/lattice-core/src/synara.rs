@@ -73,6 +73,9 @@ const SIDECAR_LOG_DIR: &str = "lattice-logs";
 /// time and CPU (LATA-40). Smaller semi-spaces save little more, and
 /// --optimize-for-size cost ~70% more CPU to start.
 const SIDECAR_V8_FLAGS: [&str; 1] = ["--max-semi-space-size=8"];
+/// The fork declares `interface_map` and its siblings only where this is
+/// `true` (`latticeInterfaceTools.ts`).
+const INTERFACE_TOOLS_OFFERED: &str = "LATTICE_INTERFACE_TOOLS_ENABLED";
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -125,6 +128,8 @@ pub struct SynaraRuntime {
     /// Another Synara home whose threads the service adds to its own at each
     /// start (`with_thread_import`).
     thread_import_from: Option<PathBuf>,
+    /// Whether the fork declares its interface tools (`with_interface_tools`).
+    interface_tools: bool,
     /// Shared with the system proxy watcher (`restart`).
     running: Arc<Mutex<Option<RunningSynara>>>,
     /// Where restarts and environment changes are announced. None only in tests.
@@ -164,6 +169,7 @@ impl SynaraRuntime {
             version,
             revision,
             thread_import_from: None,
+            interface_tools: false,
             running: Arc::default(),
             events: Some(events),
             shell_prefetch,
@@ -181,6 +187,26 @@ impl SynaraRuntime {
     pub fn with_thread_import(mut self, home: Option<PathBuf>) -> Self {
         self.thread_import_from = home;
         self
+    }
+
+    /// Have the fork declare its interface tools (`interface_map`,
+    /// `interface_change`, `interface_undo`, `interface_reset`). Only a host
+    /// that keeps an interface config can answer them, which is the native
+    /// app alone; the classic app, the Mac build included, answers
+    /// `interface_unavailable`, so its model is never shown them.
+    pub fn with_interface_tools(mut self) -> Self {
+        self.interface_tools = true;
+        self
+    }
+
+    /// After the shell's variables: only `with_interface_tools` decides, never
+    /// a value the login shell or Lattice's own launch exported.
+    fn offer_interface_tools(&self, command: &mut std::process::Command) {
+        if self.interface_tools {
+            command.env(INTERFACE_TOOLS_OFFERED, "true");
+        } else {
+            command.env_remove(INTERFACE_TOOLS_OFFERED);
+        }
     }
 
     fn ready_info(
@@ -364,6 +390,7 @@ impl SynaraRuntime {
             command.env("SYNARA_DESKTOP_PARENT_PID", std::process::id().to_string());
         }
         environment.apply(&mut command);
+        self.offer_interface_tools(&mut command);
         // After the shell's variables, so Lattice's Pi configuration wins.
         crate::model_endpoint::configure_sidecar(&mut command, &self.home_dir, &executable);
         #[cfg(target_os = "linux")]
@@ -553,6 +580,24 @@ mod tests {
             task_relay_request(&runtime, TEXT_TASK_ROUTE, "start", None, serde_json::Value::Null)
                 .unwrap_err();
         assert_eq!(error, bibliography_guard::MISSING);
+    }
+
+    // The interface tools are the native app's alone: the classic app keeps no
+    // interface config, so its sidecar must never declare them.
+    #[test]
+    fn only_the_native_app_offers_the_interface_tools() {
+        let launch = |runtime: &SynaraRuntime| {
+            let mut command = std::process::Command::new("node");
+            // As if the login shell or Lattice's own launch exported it.
+            command.env("LATTICE_INTERFACE_TOOLS_ENABLED", "true");
+            runtime.offer_interface_tools(&mut command);
+            command
+                .get_envs()
+                .find(|(name, _)| *name == "LATTICE_INTERFACE_TOOLS_ENABLED")
+                .and_then(|(_, value)| value.map(|value| value.to_owned()))
+        };
+        assert_eq!(launch(&SynaraRuntime::default()), None);
+        assert_eq!(launch(&SynaraRuntime::default().with_interface_tools()), Some("true".into()));
     }
 
     #[test]
