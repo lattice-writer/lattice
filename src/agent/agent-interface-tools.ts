@@ -19,7 +19,7 @@ const SYNARA_INTERFACE_TOOL_REQUEST = "synara:interface-tool-request";
 const LATTICE_INTERFACE_TOOL_RESULT = "lattice:interface-tool-result";
 
 const INTERFACE_TOOLS = ["interface_map", "interface_change", "interface_undo", "interface_reset"] as const;
-export type InterfaceToolName = (typeof INTERFACE_TOOLS)[number];
+type InterfaceToolName = (typeof INTERFACE_TOOLS)[number];
 
 export type AgentInterfaceToolRequest = {
   type: typeof SYNARA_INTERFACE_TOOL_REQUEST;

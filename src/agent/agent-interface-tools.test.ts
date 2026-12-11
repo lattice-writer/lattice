@@ -1,4 +1,3 @@
-/* eslint-disable lingui/no-unlocalized-strings -- protocol fixtures */
 import { describe, expect, it, vi } from "vitest";
 import { executeAgentInterfaceToolRequest, parseAgentInterfaceToolRequest } from "./agent-interface-tools";
 

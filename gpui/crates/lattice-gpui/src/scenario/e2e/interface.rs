@@ -242,13 +242,14 @@ impl Run {
         };
         self.settle_titlebar(cx).await?;
         let shown = self.titlebar_parts(cx);
-        let map = run("interface_map", json!({}), cx)?;
+        let map = run("interface_map", json!({}), cx).map_err(anyhow::Error::msg)?;
         let refused = run("interface_change", json!({ "hide": ["way.settings"] }), cx);
         let changed = run(
             "interface_change",
             json!({ "hide": ["titlebar.git", "titlebar.history", "titlebar.workspaces"] }),
             cx,
-        )?;
+        )
+        .map_err(anyhow::Error::msg)?;
         self.settle_titlebar(cx).await?;
         let hidden = self.titlebar_parts(cx);
         let by = cx.update(|cx| {
@@ -268,7 +269,7 @@ impl Run {
                 && by.as_deref() == Some("claude-code, an outside agent"),
             json!({ "shown": shown, "hidden": hidden, "by": by, "answer": changed }),
         );
-        let undone = run("interface_undo", json!({}), cx)?;
+        let undone = run("interface_undo", json!({}), cx).map_err(anyhow::Error::msg)?;
         self.settle_titlebar(cx).await?;
         let back = self.titlebar_parts(cx);
         steps.check(
