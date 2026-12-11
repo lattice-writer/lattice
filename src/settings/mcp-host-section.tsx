@@ -191,7 +191,7 @@ export function McpHostSection(props: {
               <span className="mcp-host-command">{state.bridge}</span>
             </>}
           >
-            <Button size="compact" onClick={() => onAction({ kind: "copy", what: "bridge" })}>{t`Copy`}</Button>
+            <CopyAction onCopy={() => onAction({ kind: "copy", what: "bridge" })} />
             <Button size="compact" onClick={() => onAction({ kind: "copy", what: "entry" })}>{t`Copy as JSON`}</Button>
           </SettingsRow>
         )}
@@ -219,38 +219,6 @@ export function McpHostSection(props: {
             <CopyAction onCopy={() => onAction({ kind: "copy", what: "socket" })} />
           </SettingsRow>
         )}
-<<<<<<< HEAD
-        {state.command && (
-          <SettingsRow
-            data-setting="mcp-command"
-            label={t`Setup command`}
-            description={<span className="mcp-host-command">{state.command}</span>}
-          >
-            <CopyAction onCopy={() => onAction({ kind: "copy", what: "command" })} />
-          </SettingsRow>
-        )}
-        {state.command && (
-          <InlineMessage className="mcp-host-joined">
-            {t`Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command.`}
-          </InlineMessage>
-        )}
-||||||| parent of 4b5524bf6 (feat(gpui): connect the agents on this computer to Lattice in one click)
-        {state.command && (
-          <SettingsRow
-            data-setting="mcp-command"
-            label={t`Setup command`}
-            description={<span className="mcp-host-command">{state.command}</span>}
-          >
-            <Button size="compact" onClick={() => onAction({ kind: "copy", what: "command" })}>{t`Copy`}</Button>
-          </SettingsRow>
-        )}
-        {state.command && (
-          <InlineMessage className="mcp-host-joined">
-            {t`Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command.`}
-          </InlineMessage>
-        )}
-=======
->>>>>>> 4b5524bf6 (feat(gpui): connect the agents on this computer to Lattice in one click)
         {state.socket && (
           <SettingsRow
             data-setting="mcp-log"
