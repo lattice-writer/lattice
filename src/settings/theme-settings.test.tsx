@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -111,4 +111,20 @@ it("says in the Palette row when the chosen theme was turned off by the registry
   renderGroup({ theme: mine.id });
   expect(await screen.findByText("Mine was turned off: Phishes.")).toBeInTheDocument();
   expect((await palette()).getByRole("radio", { name: "Mine" })).toBeChecked();
+});
+
+// The bench page and the website's demo answer a command they do not know
+// with null, themes_fit_accent among them; Settings crashed there on opening.
+it("shows a custom accent as picked when the host answers its fitting with nothing", async () => {
+  const fittings: ((answer: null) => void)[] = [];
+  vi.mocked(invoke).mockImplementation((command) => command === "themes_fit_accent"
+    ? new Promise((resolve) => fittings.push(resolve))
+    : Promise.resolve(command === "themes_list" ? themes : null));
+  renderGroup({ accent: "#c0392b" });
+  fireEvent.click(screen.getByRole("button", { name: "Custom accent color" }));
+  await waitFor(() => expect(invoke).toHaveBeenCalledWith("themes_fit_accent", { color: "#C0392B", appearance: "light" }));
+  await act(async () => fittings.forEach((answer) => answer(null)));
+  expect(screen.getByText("Custom #C0392B")).toBeInTheDocument();
+  expect(screen.getByText("Custom accent")).toBeInTheDocument();
+  expect(screen.queryByText("In use")).toBeNull();
 });
