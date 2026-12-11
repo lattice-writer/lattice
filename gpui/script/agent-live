@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# The Agent panel with a real model (crates/lattice-gpui/src/scenario/e2e/agent_live.rs):
+# the `agent-live` scenario against the release build, on a scratch copy of
+# fixtures/e2e. Asked in Chinese, the panel hides the title bar's Git and
+# history buttons and the workspace switcher, and Undo Interface Change
+# brings them back.
+#
+# Usage: script/agent-live [result.json]
+#   LATTICE_E2E_SHOTS=DIR saves the window, page included, at each look.
+#
+# Each run is a real turn on the allowance of the provider the account
+# running it is signed in to, and its answer can differ from run to run, so
+# neither script/e2e nor any pipeline runs it. Unlike script/e2e it keeps the
+# account's own HOME: the provider's sign-in lives there (its command-line
+# tool's config, and the login keychain it reads), and the Agent's runtime
+# keeps this run's conversation in the app's data folder under it. Settings
+# and the interface config stay in memory, as in every scripted run.
+#
+# Needs the release build (node scripts/gpui-build.mjs) and a staged Synara
+# runtime (node scripts/prepare-synara-sidecar.mjs, or LATTICE_GPUI_RESOURCES
+# naming a folder that holds one), both from the repository root. A window
+# opens for a few minutes: run it under scripts/inapp-lock, as any windowed run.
+set -euo pipefail
+
+node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/no-windows.mjs" guard gpui/script/agent-live
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+app="$root/target/release/lattice-gpui"
+[ -x "$app" ] || { echo "agent-live: $app is missing; build the release binary first (node scripts/gpui-build.mjs)" >&2; exit 1; }
+"$root/script/build-islands"
+
+scratch="$(mktemp -d -t lattice-gpui-agent-live)"
+trap 'rm -rf "$scratch"' EXIT
+out="${1:-$scratch/agent-live.json}"
+cp -R "$root/fixtures/e2e" "$scratch/project"
+# The lab switches as script/e2e sets them: the page keeps running its
+# timers, through which the tool calls pass, while the window is covered.
+LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
+GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 PATH="$PATH:/Library/TeX/texbin" \
+  "$app" "$scratch/project" --scenario agent-live --out "$out"
+cat "$out"
+jq -e '.passed == true' "$out" >/dev/null || { echo "agent-live: failed" >&2; exit 1; }
+echo "agent-live: passed"

@@ -283,7 +283,7 @@ impl Run {
     }
 
     /// The title bar's parts as last drawn, left to right.
-    fn titlebar_parts(&self, _cx: &mut AsyncApp) -> Vec<(String, f32, f32)> {
+    pub(super) fn titlebar_parts(&self, _cx: &mut AsyncApp) -> Vec<(String, f32, f32)> {
         let mut parts: Vec<(String, f32, f32)> = lattice_ui::parity::regions()
             .iter()
             .filter(|(name, _)| name.starts_with("titlebar/"))

@@ -128,6 +128,8 @@ pub fn start(shell: Entity<Shell>, window: AnyWindowHandle, args: ScenarioArgs, 
             #[cfg(target_os = "macos")]
             "islands" => run.islands(cx).await,
             #[cfg(target_os = "macos")]
+            "agent-live" => run.agent_live(cx).await,
+            #[cfg(target_os = "macos")]
             "overleaf" => run.overleaf_alone(cx).await,
             #[cfg(target_os = "macos")]
             "perf" => run.perf(cx).await,
