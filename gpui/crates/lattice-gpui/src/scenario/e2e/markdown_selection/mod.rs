@@ -1,6 +1,7 @@
 //! The visual editor's text selection as drawn (`drawn-selection.ts`, LEO-272),
 //! on a scratch `e2e-selection.md` with an italic paragraph that wraps, a
-//! heading, a list, a quote and a CJK paragraph, on a light and a dark page:
+//! heading, a list, a quote, a CJK paragraph, a code block and a table, on a
+//! light and a dark page:
 //!
 //! - a selection on a paragraph's first line, and one from its first line to
 //!   the end of its last ("perception?"), draw one band per line, each as
@@ -10,7 +11,17 @@
 //!   nothing past that line's last glyph (no fill to the column's edge or
 //!   across the gap between blocks);
 //! - the whole document selected bands every heading, item, quote, CJK and
-//!   code line the same way, and paints nothing over a code block's header.
+//!   code line the same way, and paints nothing over a code block's header;
+//! - pressing a block's own grip (the real `.lx-md-block-control.is-grip`
+//!   button, hovered then clicked with native mouse events, as a person
+//!   would) selects the whole block as one box outset 4px past its own
+//!   border box, with no text highlight inside it, for a paragraph, a whole
+//!   numbered list (hovered left of its items, where the list itself, not
+//!   one of them, takes the grip), a code block and a table (its header
+//!   included); the toolbar over it offers only what the whole block can
+//!   take;
+//! - the table row and column handles' icon sits centred in its button, on
+//!   both axes, in both themes.
 //!
 //! Each band is judged against the selected glyphs measured one character at
 //! a time, apart from how the layer groups them. With `LATTICE_E2E_SHOTS`
@@ -29,6 +40,8 @@ use serde_json::{Value, json};
 use super::{Run, Steps};
 use crate::editor_panel::DocumentView;
 
+mod grip;
+
 const FILE: &str = "e2e-selection.md";
 
 const NOTES: &str = "# Selection
@@ -37,8 +50,8 @@ const NOTES: &str = "# Selection
 
 ## A heading long enough to wrap onto a second line in a narrow column of the visual editor
 
-- A list item long enough to wrap onto a second line in the visual editor's column, with a few more words to be sure.
-- A second item.
+1. A list item long enough to wrap onto a second line in the visual editor's column, with a few more words to be sure.
+2. A second item.
 
 > A quote long enough to wrap onto a second line in the visual editor's column, so that its lower line is checked as well.
 
@@ -54,116 +67,6 @@ def perceive(image):
 | SVG | Vector |
 | Canvas | Raster |
 ";
-
-/// Select the block at `tag` (`p`, `li`, `table`) that holds text `needle`, as
-/// a NodeSelection of its nearest ancestor of that node type, exactly as the
-/// grip's own click does (`block-controls.tsx`'s `select`):
-/// `editor.view.dispatch(tr.setSelection(NodeSelection.create(doc, pos)))`.
-fn select_block_node(tag: &str, type_name: &str, needle: &str) -> String {
-    format!(
-        "(() => {{ const surface = document.querySelector('.lx-md-surface'); const editor = surface?.editor; if (!editor) return 'no editor'; \
-         const block = [...surface.querySelectorAll({tag:?})].find((el) => el.textContent.includes({needle:?})); if (!block) return 'missing'; \
-         block.scrollIntoView({{ block: 'center' }}); \
-         const pos = editor.view.posAtDOM(block, 0); const resolved = editor.state.doc.resolve(pos); \
-         let target = null; \
-         for (let d = resolved.depth; d >= 0; d -= 1) {{ if (resolved.node(d).type.name === {type_name:?}) {{ target = resolved.before(d); break; }} }} \
-         if (target == null) return 'no ' + {type_name:?} + ' ancestor'; \
-         editor.view.focus(); \
-         return editor.commands.setNodeSelection(target) ? 'selected' : 'failed'; }})()"
-    )
-}
-
-/// What the page shows once a block is NodeSelected: no text highlight drawn
-/// inside it, the selection box (outset `NODE_OUTSET` past the block's own
-/// border box), whether a table's box reaches its header, and the toolbar's
-/// button labels (R-CHR-2 extended to NodeSelection).
-const MEASURE_NODE: &str = "(() => { const surface = document.querySelector('.lx-md-surface'); \
-    const box = document.querySelector('.lx-md-selection-node'); \
-    const rect = box && !box.hidden ? box.getBoundingClientRect() : null; \
-    const selected = surface?.querySelector('.ProseMirror-selectednode'); \
-    const block = selected ? selected.getBoundingClientRect() : null; \
-    const toolbar = document.querySelector('[role=toolbar]'); \
-    const labels = toolbar ? [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')) : null; \
-    const header = surface?.querySelector('th'); \
-    return JSON.stringify({ drawnNode: surface?.hasAttribute('data-drawn-node'), drawnSelection: surface?.hasAttribute('data-drawn-selection'), \
-      box: rect ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } : null, \
-      block: block ? { left: block.left, right: block.right, top: block.top, bottom: block.bottom } : null, \
-      headerTop: header ? header.getBoundingClientRect().top : null, toolbarLabels: labels }); })()";
-
-/// What is wrong with a NodeSelection's drawing and toolbar: the box must be
-/// shown, outset `NODE_OUTSET` (4px) past the selected block's own rect on
-/// every side (a list item's box may start further left, over its bullet,
-/// so only an outset of at least 4px is checked there), no text highlight
-/// drawn, and, for a table, the box must reach its header.
-fn node_faults(page: &Value, expects_header: bool, allow_wider_left: bool) -> Vec<String> {
-    let mut faults = Vec::new();
-    if page["drawnNode"] != true {
-        faults.push("no block selection drawn (data-drawn-node missing)".into());
-    }
-    if page["drawnSelection"] == true {
-        faults.push("the text-selection layer is also drawn over a NodeSelection".into());
-    }
-    let (Some(box_), Some(block)) = (page["box"].as_object(), page["block"].as_object()) else {
-        faults.push("no selection box or no selected block found".into());
-        return faults;
-    };
-    let gap = |side: &str, box_v: f64, block_v: f64, grows: bool| {
-        let diff = if grows {
-            box_v - block_v
-        } else {
-            block_v - box_v
-        };
-        if diff < 3.5 || (!allow_wider_left && diff > 4.5) {
-            Some(format!(
-                "{side} outset is {diff:.1}px, expected about 4px (box {box_v:.1}, block {block_v:.1})"
-            ))
-        } else {
-            None
-        }
-    };
-    for fault in [
-        gap(
-            "left",
-            num(&json!(box_), "left"),
-            num(&json!(block), "left"),
-            false,
-        ),
-        gap(
-            "top",
-            num(&json!(box_), "top"),
-            num(&json!(block), "top"),
-            false,
-        ),
-        gap(
-            "right",
-            num(&json!(box_), "right"),
-            num(&json!(block), "right"),
-            true,
-        ),
-        gap(
-            "bottom",
-            num(&json!(box_), "bottom"),
-            num(&json!(block), "bottom"),
-            true,
-        ),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        faults.push(fault);
-    }
-    if expects_header {
-        match page["headerTop"].as_f64() {
-            Some(header_top) if header_top + 0.5 >= num(&json!(box_), "top") => {}
-            Some(header_top) => faults.push(format!(
-                "the table's box does not reach its header (box top {:.1}, header top {header_top:.1})",
-                num(&json!(box_), "top")
-            )),
-            None => faults.push("no table header found".into()),
-        }
-    }
-    faults
-}
 
 /// Select from `start`'s `start_at`th character to `end`'s `end_at`th, each
 /// looked up in the surface's text, through the focused editor, and bring
@@ -311,91 +214,6 @@ fn faults(page: &Value) -> Vec<String> {
     faults
 }
 
-/// One case for selecting a whole block by its grip (LATT-378's block-select
-/// follow-up): its step, shot name, the DOM tag and ProseMirror node type
-/// name to select the nearest ancestor of, a needle to find it by, whether
-/// its box must reach a table header, whether its box may be wider than
-/// 4px past the block's own left edge (a list item's, over its bullet), and
-/// the toolbar's expected button labels.
-struct NodeCase {
-    name: &'static str,
-    shot: &'static str,
-    tag: &'static str,
-    type_name: &'static str,
-    needle: &'static str,
-    expects_header: bool,
-    allow_wider_left: bool,
-    toolbar_labels: &'static [&'static str],
-}
-
-const NODE_CASES: [NodeCase; 3] = [
-    NodeCase {
-        name: "selecting a paragraph by its grip draws one box around it, 4px past its own edges, with no text highlight, and the toolbar offers the block type and text styles but no link, footnote or math",
-        shot: "node-paragraph",
-        tag: "p",
-        type_name: "paragraph",
-        needle: "sharpen",
-        expects_header: false,
-        allow_wider_left: false,
-        toolbar_labels: &[
-            "Block type",
-            "Bold",
-            "Italic",
-            "Underline",
-            "Strikethrough",
-            "Inline code",
-            "Highlight",
-            "View in source Markdown",
-        ],
-    },
-    NodeCase {
-        name: "selecting a list item by its grip draws one box reaching its own left edge over the bullet (never narrower), with no text highlight",
-        shot: "node-list-item",
-        tag: "li",
-        type_name: "listItem",
-        needle: "second item",
-        expects_header: false,
-        allow_wider_left: true,
-        toolbar_labels: &[
-            "Block type",
-            "Bold",
-            "Italic",
-            "Underline",
-            "Strikethrough",
-            "Inline code",
-            "Highlight",
-            "View in source Markdown",
-        ],
-    },
-    NodeCase {
-        name: "selecting a table by its grip draws one box around the whole table, its header included, with no text highlight, and the toolbar offers only what a table can take",
-        shot: "node-table",
-        tag: "td, th",
-        type_name: "table",
-        needle: "Vector",
-        expects_header: true,
-        allow_wider_left: false,
-        toolbar_labels: &["View in source Markdown"],
-    },
-];
-
-/// What is wrong with the toolbar's shown buttons against `expected`, in order.
-fn toolbar_faults(page: &Value, expected: &[&str]) -> Vec<String> {
-    let shown: Vec<String> = page["toolbarLabels"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|value| value.as_str().unwrap_or_default().to_string())
-        .collect();
-    let expected: Vec<String> = expected.iter().map(|value| value.to_string()).collect();
-    if shown == expected {
-        Vec::new()
-    } else {
-        vec![format!("toolbar shows {shown:?}, expected {expected:?}")]
-    }
-}
-
 /// One case: its step, its shots' name, and what it selects (`select`).
 struct Case {
     name: &'static str,
@@ -496,27 +314,8 @@ impl Run {
             steps.check(case.name, passed, Value::Object(detail));
         }
 
-        for case in &NODE_CASES {
-            let mut detail = serde_json::Map::new();
-            let mut passed = true;
-            for (appearance, label) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
-                cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
-                self.pause(cx, Duration::from_millis(300)).await;
-                let script = select_block_node(case.tag, case.type_name, case.needle);
-                let selected = self.evaluate(cx, &island, &script).await;
-                let page = self.node_selection_settled(cx, &island).await;
-                let found = node_faults(&page, case.expects_header, case.allow_wider_left);
-                let toolbar_found = toolbar_faults(&page, &case.toolbar_labels);
-                passed &= found.is_empty() && toolbar_found.is_empty();
-                detail.insert(
-                    label.into(),
-                    json!({ "selected": selected, "faults": found, "toolbarFaults": toolbar_found, "page": page }),
-                );
-                self.composited_shot(cx, &format!("markdown-selection-{}-{label}", case.shot))
-                    .await?;
-            }
-            steps.check(case.name, passed, Value::Object(detail));
-        }
+        self.markdown_selection_grip(cx, steps, &island).await?;
+
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
         Ok(())
     }
@@ -529,12 +328,6 @@ impl Run {
         theme: &str,
     ) -> Value {
         self.measure_settled(cx, island, MEASURE, Some(theme)).await
-    }
-
-    /// The node-selection measurement, read until two reads alike (no theme
-    /// field to check, so the shown box's geometry is what settles it).
-    async fn node_selection_settled(&self, cx: &mut AsyncApp, island: &Entity<Island>) -> Value {
-        self.measure_settled(cx, island, MEASURE_NODE, None).await
     }
 
     async fn measure_settled(

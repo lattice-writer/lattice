@@ -21,7 +21,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { createPortal } from "react-dom";
 import { useLingui } from "@lingui/react/macro";
 import type { Editor } from "@tiptap/core";
-import { AllSelection } from "@tiptap/pm/state";
+import { AllSelection, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { TrackedChange } from "../../../../overleaf/use-overleaf-realtime";
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { Button } from "../../../../components/ui/button";
@@ -213,6 +213,21 @@ export function requestComment(host: ChromeHost) {
   host.ask({ kind: "comment" });
 }
 
+/**
+ * The selection's text range: a node selection (a block picked by its grip)
+ * has no text position of its own at its edges, below the top level least of
+ * all (a task item's, between its siblings, where the source map has no
+ * place), so its first and last text positions inside the block are used
+ * instead. A range or All selection keeps its own `from`/`to`.
+ */
+export function selectionTextRange(editor: Editor): { from: number; to: number } {
+  const { selection, doc } = editor.state;
+  if (!(selection instanceof NodeSelection)) return { from: selection.from, to: selection.to };
+  const from = TextSelection.near(doc.resolve(Math.min(selection.from + 1, doc.content.size)), 1).from;
+  const to = TextSelection.near(doc.resolve(Math.max(selection.to - 1, 0)), -1).to;
+  return { from: Math.min(from, to), to: Math.max(from, to) };
+}
+
 type Draft = { quote: string; whole: boolean };
 
 /** Where the draft range sits in the Markdown, or why it cannot be placed. */
@@ -259,7 +274,7 @@ export function CommentComposer({ editor, host }: { editor: Editor; host: Chrome
     host.clear();
     const { selection } = editor.state;
     const whole = selection instanceof AllSelection;
-    editor.view.dispatch(setCommentDraft(editor.state.tr, { from: whole ? 0 : selection.from, to: whole ? editor.state.doc.content.size : selection.to }));
+    editor.view.dispatch(setCommentDraft(editor.state.tr, whole ? { from: 0, to: editor.state.doc.content.size } : selectionTextRange(editor)));
     const anchored = anchorDraft(editor, host, null);
     const kept = keptRef.current;
     const restore = !("error" in anchored) && kept?.from === anchored.from && kept.to === anchored.to;

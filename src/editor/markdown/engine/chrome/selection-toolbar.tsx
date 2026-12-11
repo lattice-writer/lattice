@@ -6,6 +6,12 @@
  * become a link, a footnote, or an inline formula, be commented on, or be
  * shown in the Markdown source. A read-only document offers only Comment.
  *
+ * A whole block selected by its grip (a NodeSelection) shows the same
+ * toolbar, reduced to what applies to the whole block: no link, footnote or
+ * inline-math conversion, and for a block that is not text (code, a table,
+ * a formula) no block type or text style either. The block type and text
+ * styles act on the block's whole text, not only its first child.
+ *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { useLayoutEffect, useState } from "react";
@@ -20,7 +26,7 @@ import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { MarkdownBlockType } from "../../markdown-source-format";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import { requestLinkEditor } from "./link-chrome";
-import { requestComment } from "./review-chrome";
+import { requestComment, selectionTextRange } from "./review-chrome";
 import { insertFootnote } from "./slash-items";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
 import { BlockTypeMenu, ToolbarButton, ToolbarDivider } from "./selection-toolbar-parts";
@@ -94,32 +100,26 @@ function takesTextStyle(node: ProseNode): boolean {
   return TEXT_CONTAINERS.has(node.type.name) || (node.isTextblock && !node.type.spec.code);
 }
 
-/** Every text run of the block carries `mark` (false for a block with no text). */
-function wholeBlockHasMark(editor: Editor, markName: string): boolean {
-  const { from, to } = editor.state.selection;
-  const type = editor.schema.marks[markName];
-  if (!type) return false;
-  let text = false;
-  let all = true;
-  editor.state.doc.nodesBetween(from, to, (node) => {
-    if (node.isText) {
-      text = true;
-      if (!type.isInSet(node.marks)) all = false;
-    }
-  });
-  return text && all;
-}
-
-/** Put a text style on all of the selected block's text, or take it off where all of it has it. */
-function toggleBlockMark(editor: Editor, markName: string) {
-  const { from, to } = editor.state.selection;
-  const type = editor.schema.marks[markName];
-  if (!type) return;
-  const transaction = editor.state.tr;
-  if (wholeBlockHasMark(editor, markName)) transaction.removeMark(from, to, type);
-  else transaction.addMark(from, to, type.create());
-  editor.view.dispatch(transaction);
-  editor.view.focus();
+/**
+ * Run `command` over the whole of a selected block's text, as a text-range
+ * selection already does for a list spanning several items (Tiptap's
+ * `toggleList`/`setNode` find the parent list from the selection's own
+ * start, which for a node selection sits outside the list, so they fall
+ * back to `clearNodes` and act only on the block's first child); then
+ * select the same top-level block again.
+ */
+function applyToWholeBlock(editor: Editor, command: (editor: Editor) => void) {
+  const { selection, doc } = editor.state;
+  if (!(selection instanceof NodeSelection)) {
+    command(editor);
+    return;
+  }
+  const { from } = selection;
+  const range = selectionTextRange(editor);
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, range.from, range.to)));
+  command(editor);
+  // `from` still marks the block's own start: nothing before it changed size.
+  if (editor.state.doc.nodeAt(from)) editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, from)));
 }
 
 function selectionShows(editor: Editor, host: ChromeHost): boolean {
@@ -144,7 +144,7 @@ function selectionShows(editor: Editor, host: ChromeHost): boolean {
 function viewInSource(editor: Editor, host: ChromeHost) {
   const map = host.sourceMap(true);
   if (!map) return;
-  const { from } = editor.state.selection;
+  const { from } = selectionTextRange(editor);
   // Where the selection start has no exact place (inside syntax), its block's start.
   const offset = map.positionToOffset(from) ?? map.blockRange(editor.state.doc.resolve(from).index(0))?.from;
   if (offset != null) host.props().onViewInSource?.(offset);
@@ -157,7 +157,7 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
-      marks: TOOLBAR_MARKS.map(({ mark }) => (selectedBlock(current) ? wholeBlockHasMark(current, mark) : current.isActive(mark))),
+      marks: TOOLBAR_MARKS.map(({ mark }) => current.isActive(mark)),
       scope: selectedBlock(current) ? (takesTextStyle(selectedBlock(current)!) ? "text" : "other") : "range",
       block: TOOLBAR_BLOCK_TYPES.find((type) => BLOCK_COMMANDS[type.id].active(current))?.id ?? "text",
       link: current.isActive("link"),
@@ -193,10 +193,10 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
       options={{ placement: "top", offset: 8, flip: true }}
       data-side="top"
     >
-      {styled && <><BlockTypeMenu active={state.block} container={layer} onSelect={(type) => BLOCK_COMMANDS[type].apply(editor)} />
+      {styled && <><BlockTypeMenu active={state.block} container={layer} onSelect={(type) => applyToWholeBlock(editor, BLOCK_COMMANDS[type].apply)} />
       <ToolbarDivider />
       {TOOLBAR_MARKS.map(({ mark, label, icon: Icon }, index) => (
-        <ToolbarButton key={mark} label={i18n._(label)} pressed={state.marks[index]} onPress={() => (scope === "text" ? toggleBlockMark(editor, mark) : editor.chain().focus().toggleMark(mark).run())}>
+        <ToolbarButton key={mark} label={i18n._(label)} pressed={state.marks[index]} onPress={() => editor.chain().focus().toggleMark(mark).run()}>
           <Icon aria-hidden="true" />
         </ToolbarButton>
       ))}

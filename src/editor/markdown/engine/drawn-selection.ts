@@ -36,7 +36,7 @@ const EMPTY_BAND_EM = 0.3;
 /** The elements a line of text belongs to. */
 const TEXT_BLOCKS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "td", "th", "li", "dt", "dd", "figcaption", "summary"].join();
 
-/** How far a selected block's box reaches past its border box, and its corner radius, in px. */
+/** How far a selected block's box reaches past its border box on every side, in px. */
 export const NODE_OUTSET = 4;
 
 /** `box` grown by `by` on every side. */

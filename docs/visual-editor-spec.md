@@ -200,7 +200,7 @@ rule in `.oxlintrc.json` keep Open Knowledge code from coming back.
 | Publication (R-PUB) | R-PUB-1–18, 21 and 22; the host-level R-PUB-19–20 are unchanged host code | — |
 | Blocks (R-BLK) | Paragraphs, headings, lists and task lists, quotes, thematic breaks; Callout and Accordion with their properties (R-BLK-1, 2); images with alignment, resizing and zoom (R-BLK-3); display math (R-BLK-4); Mermaid previews (R-BLK-5); footnotes (R-BLK-6); code blocks with their chrome (R-BLK-7); tables with handles, merge and split, and row and column drag reorder (R-BLK-11); headings with slug ids and the section rail (R-BLK-13); the generated paper Contents hidden in reading mode (R-BLK-14); paper figures (R-BLK-15); unknown components as source (R-BLK-16); task-list input rules, mixed task lists and list movement (R-BLK-19) | — |
 | Inline (R-INL) | Marks including highlight and underline, links (opened on a click, R-INL-3; typed `[text](url)`), inline math with its formula field and `$…$` input rule (R-INL-2), images, footnote references, hard and soft breaks, raw inline source; wiki links and citation chips with their suggestions, drops and editors (R-INL-6, 7) | — |
-| Chrome (R-CHR) | Accessible textbox surface; slash menu (R-CHR-1, §12); selection toolbar with Comment and View in source, and Comment alone when read-only (R-CHR-2); find and replace (R-CHR-3); link editor and hover (R-CHR-4); block controls and drag, with the host holding the view around an added block (R-CHR-5); native selection hidden only for a node selection (R-CHR-6); emoji (R-CHR-7) | — |
+| Chrome (R-CHR) | Accessible textbox surface; slash menu (R-CHR-1, §12); selection toolbar with Comment and View in source, and Comment alone when read-only, reduced to what a whole selected block can take (R-CHR-2); find and replace (R-CHR-3); link editor and hover (R-CHR-4); block controls and drag, with the host holding the view around an added block (R-CHR-5); native selection hidden only for a node selection, drawn as a 4px-outset box around a selected block, a table's grip selecting it whole (R-CHR-6); emoji (R-CHR-7) | — |
 | Source mapping (R-SRC) | The caret in Markdown coordinates (R-SRC-1); collaborators' carets, omitted where they have no exact place, and table coordinates (R-SRC-2–4); comments anchored in Markdown offsets, their composer, highlights and thread cards, also read-only (R-SRC-5–7, 9); tracked changes with Accept and Reject (R-SRC-8); frontmatter offsets stay the host's (R-SRC-10); block source labels and View in source (R-SRC-11); the selection as Markdown (R-SRC-12); mapping scoped to one block (R-SRC-13) | — |
 | Performance (R-PERF) | Per-keystroke plugin work limited to the blocks an edit touched; the passive view of a large read-only document, with links, paper fragments, immediate formulas and deferred images (R-PERF-1–6); a long document drawn only near the viewport, with selection, IME, find and jumps working on the whole document (R-PERF-3); images read near the viewport through the project image host (R-PERF-7); formulas drawn at once in the complete editor (R-PERF-8); no remounts (R-PERF-9); publication within the sync policy (R-PERF-10) | — |
 
@@ -1673,8 +1673,14 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1699,1710,172
   separators and a check on the active entry.
 - The toolbar hides on blur.
 - In a read-only document only "Comment" is offered.
+- A whole block selected by its grip (R-CHR-5) shows the same toolbar, reduced to what applies to
+  the whole block: a text block (a paragraph, heading, quote or list and its items) offers the
+  block-type selector, every text style, Comment and View in source, never a link, footnote or
+  inline-math conversion; a block that is not text (code, a table, a formula) offers only Comment
+  and View in source, and nothing when neither applies. Choosing a block type or a text style acts
+  on the whole block's text, and the selection stays the block.
 
-Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1602 "shows an accessible contextual toolbar for a text selection"`, `:1639`, `:1660 "offers all Markdown heading levels in the contextual block menu"`, `:842`.
+Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1602 "shows an accessible contextual toolbar for a text selection"`, `:1639`, `:1660 "offers all Markdown heading levels in the contextual block menu"`, `:842`; `src/editor/markdown/engine/block-select.test.tsx`.
 
 **R-CHR-3: Find and replace.**
 - Cmd-F opens a local "Find in document" search. Cmd-Shift-F is not intercepted, because it
@@ -1714,8 +1720,12 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1151,1205,1263,1285,1299,1322,1372,321`.
 
 **R-CHR-6: Native selection.** Native selection highlighting is hidden only for a whole-node
-selection, not for text ranges that contain rich blocks.
-Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:247 "hides native selection only for a NodeSelection, not ranges containing selected NodeViews"`.
+selection, not for text ranges that contain rich blocks. A whole-node (block) selection draws no
+text highlight inside the block; instead it draws one box around the block's own border box,
+outset 4px on every side with a 4px corner radius (a list's box reaching left over its items'
+bullets or numbers, never narrower). A table's grip selects the whole table, header included
+(`allowTableNodeSelection`); dragging across its cells still yields a cell selection.
+Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:247 "hides native selection only for a NodeSelection, not ranges containing selected NodeViews"`; `src/editor/markdown/engine/block-select.test.tsx`, `src/editor/markdown/engine/drawn-selection.ts`.
 
 **R-CHR-7: Emoji.** "Emoji" in the slash menu removes the query and opens a searchable emoji
 picker; picking inserts Unicode (R-FMT-19).

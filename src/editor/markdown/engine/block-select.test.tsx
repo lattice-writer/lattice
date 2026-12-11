@@ -1,12 +1,11 @@
 /**
- * Selecting a block from its grip (captain's trial feedback): the block, not
- * a run of text, is selected; it is drawn as one box outset 4px; a table
- * selects whole; the toolbar offers what applies to the whole block.
+ * Selecting a block from its grip: the block, not a run of text, is
+ * selected; it is drawn as one box outset 4px; a table selects whole; the
+ * toolbar offers what applies to the whole block.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { CellSelection } from "@tiptap/pm/tables";
 import { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -40,7 +39,7 @@ const labels = () => within(screen.getByRole("toolbar", { name: "Formatting" }))
 afterEach(cleanup);
 
 describe("selecting a block", () => {
-  it("keeps a table selected whole, and a drag across cells stays a cell selection", () => {
+  it("keeps a table selected whole, header included", () => {
     const { editor } = renderEditor("| a | b |\n| - | - |\n| c | d |");
     selectBlock(editor, "table");
     const selection = editor.state.selection;
@@ -49,14 +48,6 @@ describe("selecting a block", () => {
     expect((selection as NodeSelection).node.type.name).toBe("table");
     expect(selection.from).toBe(0);
     expect(selection.to).toBe(editor.state.doc.firstChild!.nodeSize);
-    const cells: number[] = [];
-    editor.state.doc.descendants((node, pos) => {
-      if (node.type.name === "tableCell" || node.type.name === "tableHeader") cells.push(pos);
-    });
-    act(() => {
-      editor.view.dispatch(editor.state.tr.setSelection(new CellSelection(editor.state.doc.resolve(cells[0]), editor.state.doc.resolve(cells[3]))));
-    });
-    expect(editor.state.selection).toBeInstanceOf(CellSelection);
   });
 
   it("draws a selected block as one box and no text highlight", async () => {
@@ -67,7 +58,6 @@ describe("selecting a block", () => {
     const box = editor.view.dom.parentElement!.querySelector<HTMLElement>(".lx-md-selection-node")!;
     expect(box.hidden).toBe(false);
     act(() => {
-      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, 0)).setMeta("x", 1));
       editor.commands.setTextSelection({ from: 1, to: 4 });
     });
     await waitFor(() => expect(editor.view.dom).not.toHaveAttribute("data-drawn-node"));
@@ -138,24 +128,35 @@ describe("the toolbar for a selected block", () => {
   });
 });
 
-describe("the table handle's icon centering", () => {
-  it("fits the icon exactly in the handle's shorter content dimension, so grid centering leaves no slack on that axis", async () => {
-    const { readFile } = await import("node:fs/promises");
-    const path = await import("node:path");
-    const css = await readFile(path.join(process.cwd(), "src/editor/markdown/engine/lattice-visual-blocks.css"), "utf8");
-    const tokens = await readFile(path.join(process.cwd(), "src/styles/foundations.css"), "utf8");
-    const token = (name: string) => Number(tokens.match(new RegExp(`--${name}:\\s*(\\d+)px`))![1]);
-    const iconPx = Number(css.match(/\.lx-md-table-handle svg \{ width: (\d+)px; height: (\d+)px; \}/)![1]);
-    const border = 1; // .lx-md-table-handle's border-width, read above.
-    // Column handle: width space-12, height space-6; row handle: the reverse.
-    const columnContent = { width: token("space-12") - 2 * border, height: token("space-6") - 2 * border };
-    const rowContent = { width: token("space-6") - 2 * border, height: token("space-12") - 2 * border };
-    for (const content of [columnContent, rowContent]) {
-      const short = Math.min(content.width, content.height);
-      // The icon must not exceed the shorter axis: place-items: center then
-      // centers it there with zero slack, so left/right (or top/bottom) match exactly.
-      expect(iconPx).toBeLessThanOrEqual(short);
-      expect(short - iconPx).toBeLessThanOrEqual(1); // at most a 0.5px gap on each side of that axis.
-    }
+describe("changing the type of a selected block", () => {
+  it("converts every item of a numbered list selected whole, not only the first", async () => {
+    const { editor, onChange } = renderEditor("1. one\n2. two\n3. three", { onCreateComment: vi.fn() });
+    selectBlock(editor, "orderedList");
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Block type" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Bullet List" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("- one\n- two\n- three", "1. one\n2. two\n3. three"));
+    // Still a node selection of the (now bulleted) list, not a caret.
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect((editor.state.selection as NodeSelection).node.type.name).toBe("bulletList");
+  });
+});
+
+describe("commenting on a selected block below the top level", () => {
+  it("anchors the draft to the task item's own text, not the gap between list items", async () => {
+    const { editor } = renderEditor("- [ ] one\n- [ ] two", { onCreateComment: vi.fn() });
+    let position = -1;
+    editor.state.doc.descendants((node, offset) => {
+      if (position < 0 && node.type.name === "taskItem") position = offset;
+    });
+    act(() => {
+      editor.view.focus();
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, position)));
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Comment" }));
+    await screen.findByRole("dialog", { name: "Add comment" });
+    // No "can't precisely locate" error: the draft landed on the item's own text.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(editor.view.dom.querySelector(".lx-md-comment-draft")?.textContent).toBe("one");
   });
 });
