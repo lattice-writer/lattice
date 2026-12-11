@@ -466,6 +466,65 @@ impl Run {
             json!({ "refusals": refusals }),
         );
 
+        // An outside agent makes a table and a board as the Agent panel does:
+        // the second project is the one on screen.
+        let on_screen = "mcp-second-project";
+        let (made_sheet, _) = self
+            .mcp_tool(cx, &agent, "create_document", json!({ "project": on_screen, "path": "made.lattice-sheet" }))
+            .await;
+        let (set_failed, _) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "edit_document",
+                json!({ "project": on_screen, "path": "made.lattice-sheet", "action": "batch_update",
+                    "args": { "operations": [{ "type": "set_values", "range": "A1:B2", "values": [["k", "v"], ["x", 2]] }] } }),
+            )
+            .await;
+        let (read_failed, read) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "edit_document",
+                json!({ "project": on_screen, "path": "made.lattice-sheet", "action": "read", "args": { "range": "A1:B2" } }),
+            )
+            .await;
+        let (made_board, _) = self
+            .mcp_tool(cx, &agent, "create_document", json!({ "project": on_screen, "path": "made.excalidraw" }))
+            .await;
+        let (shape_failed, _) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "edit_document",
+                json!({ "project": on_screen, "path": "made.excalidraw", "action": "create",
+                    "args": { "shapes": [{ "type": "rectangle", "x": 0, "y": 0, "width": 120, "height": 60, "text": "idea" }] } }),
+            )
+            .await;
+        let (list_failed, listed) = self
+            .mcp_tool(
+                cx,
+                &agent,
+                "edit_document",
+                json!({ "project": on_screen, "path": "made.excalidraw", "action": "list" }),
+            )
+            .await;
+        let text_of = |value: &Value| value.to_string();
+        steps.check(
+            "create_document and edit_document make a table and a board in the project on screen, and read back what was put in",
+            !made_sheet
+                && !set_failed
+                && !read_failed
+                && text_of(&read).contains("x")
+                && !made_board
+                && !shape_failed
+                && !list_failed
+                && text_of(&listed).contains("idea")
+                && second_root.join("made.lattice-sheet").is_file()
+                && second_root.join("made.excalidraw").is_file(),
+            json!({ "read": read, "listed": listed }),
+        );
+
         // Two clients, listed in the title bar, one cut off.
         let names: Vec<String> = cx.update(|cx| {
             mcp_host::clients(cx)

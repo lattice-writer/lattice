@@ -10,7 +10,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use gpui::{AppContext as _, Context, Task, Window};
+use gpui::{Context, Task, Window};
 use serde_json::{Value, json};
 
 use crate::{mcp::tools::Action, shell::Shell};
