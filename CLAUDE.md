@@ -1,9 +1,11 @@
 # CLAUDE.md
 
-Lattice — a local-first LaTeX writing app for macOS. Tauri 2 (Rust) shell +
-React 19 / TypeScript / Vite 8 frontend, with a bundled AI-agent sidecar
-(Synara) and Overleaf sync. Every build renders in the native WKWebView
-window; see `docs/architecture.md` §1.
+Lattice — a local-first LaTeX writing app. Macs run the native app in `gpui/`
+(GPUI, with web "islands" built from `src/`); Windows and Linux run the
+classic app: Tauri 2 (Rust) shell + React 19 / TypeScript / Vite 8 frontend,
+rendered in the system web view. Both share `src-tauri/lattice-core` and a
+bundled AI-agent sidecar (Synara), with Overleaf sync; see
+`docs/architecture.md` §1.
 
 ## Where to read
 
@@ -11,6 +13,7 @@ window; see `docs/architecture.md` §1.
 - Finding the owner of a feature or cross-surface symptom, or placing a new file: `docs/codebase-map.md`.
 - Startup imports or UI tokens: read `docs/architecture.md` (§4, §5) and `docs/design-system.md`; `pnpm build` and the token tests enforce the mechanical budgets.
 - Screenshots, QA or measuring in the app: `docs/driving-the-app.md`.
+- Working on the native Mac app (`gpui/`): `gpui/README.md`, then its page under `gpui/docs/`; build it with `node scripts/gpui-build.mjs`, never plain `cargo build` in a fresh worktree.
 
 ## Commands and bootstrap
 
@@ -23,7 +26,7 @@ node scripts/bump-version.mjs patch   # release: rewrites the version in package
                                       # pushing the tag yourself is what triggers CI to publish.
 ```
 
-Only `pnpm tauri dev` / `pnpm tauri build` need the Synara source.
+Only `pnpm tauri dev` / `pnpm tauri build` (the classic app) and the native app's bundle need the Synara source.
 Everything else — including `cargo test` and `cargo clippy` — only needs a resource stub for the bundled Synara runtime:
 
 ```bash

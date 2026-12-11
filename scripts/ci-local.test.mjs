@@ -3,8 +3,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { CHUNKED_BUILD, docsStages, holderRunsE2e, holdingInappLock, localStages } from "./ci-local.mjs";
+import { describe, expect, it, vi } from "vitest";
+import { CHUNKED_BUILD, docsStages, holderRunsE2e, holdingInappLock, localStages, markdownOnly } from "./ci-local.mjs";
 import { CHUNKS } from "./gpui-main-baseline.mjs";
 import { ciTier } from "./ci-tier.mjs";
 import { gateStages, runStages } from "./gate-changed.mjs";
@@ -138,6 +138,33 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
       const stages = fmt(files);
       expect(stages, files.join(", ")).toHaveLength(1);
       expect(stages[0].skip, files.join(", ")).toBeUndefined();
+    }
+  });
+
+  it("checks documentation links for a Markdown-only change, which CI's tier gives no job", () => {
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    const run = (files) => localStages(ciTier(files), files, head).filter((stage) => stage.name === "doc-links" && !stage.skip);
+    expect(run(["README.md"])).toHaveLength(1);
+    expect(run(["docs/README.md", "gpui/README.md"])).toHaveLength(1);
+    expect(run(["scripts/ci-tier.mjs"])).toHaveLength(0);
+    expect(docsStages(["CONTRIBUTING.md"], head).stages.some((stage) => stage.name === "doc-links" && !stage.skip)).toBe(true);
+  });
+
+  it("lists the link check under --plan, and runs it otherwise, when CI skips every job", async () => {
+    const lines = [];
+    const log = vi.spyOn(console, "log").mockImplementation((line) => lines.push(String(line)));
+    const run = vi.fn(async () => 0);
+    try {
+      expect(await markdownOnly(["README.md"], true, run)).toBe(0);
+      expect(run).not.toHaveBeenCalled();
+      expect(lines.some((line) => line.startsWith("  doc-links") && line.includes("relative links"))).toBe(true);
+      expect(await markdownOnly(["README.md"], false, run)).toBe(0);
+      expect(run.mock.calls.map(([stages]) => stages.map((stage) => stage.name))).toEqual([["doc-links"]]);
+      expect(await markdownOnly(["scripts/ci-tier.mjs"], false, run)).toBe(0);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(await markdownOnly(["README.md"], false, async () => 1)).toBe(1);
+    } finally {
+      log.mockRestore();
     }
   });
 

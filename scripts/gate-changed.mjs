@@ -95,7 +95,7 @@ const ANIMATED_ICON_INPUTS = /^(src\/animated-icons\/.*|src\/styles\/app-shell\.
 const SYMBOL_GLYPH_INPUTS = /^(package\.json|pnpm-lock\.yaml|scripts\/gpui-symbol-glyphs\.mjs|gpui\/crates\/lattice-editor\/src\/latex\/(vocabulary|symbol_glyphs)\.rs)$/;
 // The inputs mise.toml's `notices` task lists: the closures are read from the
 // installed trees, so the lockfiles and manifests are what moves them.
-const NOTICE_INPUTS = /^(package\.json|pnpm-lock\.yaml|src-tauri\/(lattice-core\/)?Cargo\.(toml|lock)|scripts\/generate-notices\.mjs|scripts\/lib\/(util|package-notices|license-classification|license-grouping|dependency-closures|upstream-licenses)\.mjs|(public\/)?licenses\/.*|THIRD_PARTY_NOTICES\.md)$/;
+const NOTICE_INPUTS = /^(package\.json|pnpm-lock\.yaml|src-tauri\/(lattice-core\/)?Cargo\.(toml|lock)|scripts\/generate-notices\.mjs|scripts\/lib\/(util|package-notices|license-classification|license-grouping|dependency-closures|upstream-licenses)\.mjs|(public\/licenses|third_party\/upstream-licenses)\/.*|THIRD_PARTY_NOTICES\.md)$/;
 const PERF_EVIDENCE_INPUTS = /^(docs\/performance(\.md|-data\/.*)|scripts\/check-perf-evidence\.mjs)$/;
 // What `gpui/script/fmt --check` reads: the GPUI workspace's Rust, the
 // toolchain whose rustfmt formats it, and the script itself. gpui/ is a Cargo
@@ -191,6 +191,16 @@ function excerpt(log) {
     .map((line) => (line.length > 400 ? `${line.slice(0, 400)}…` : line));
   if (lines.length <= 60) return lines;
   return [...lines.slice(0, 30), `… ${lines.length - 60} lines omitted …`, ...lines.slice(-30)];
+}
+
+/**
+ * The documentation link check, for any change that touches a Markdown file.
+ * CI's tier skips docs, so `pnpm lint` alone would never see a README-only change.
+ */
+export function docLinksStage(files) {
+  return files.some((file) => file.endsWith(".md"))
+    ? { name: "doc-links", why: "relative links in the Markdown documents", command: "node", args: ["scripts/check-doc-links.mjs"], timeout: 60_000 }
+    : { name: "doc-links", skip: "no Markdown changed" };
 }
 
 /** The stages for these changed files; a skipped one carries its reason. */

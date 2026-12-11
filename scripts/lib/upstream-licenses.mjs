@@ -9,7 +9,7 @@
  * from.
  *
  * `pnpm notices --fetch-upstream` fetches those files once and writes them
- * under `licenses/upstream/<registry>/<name>@<version>/`, together with a
+ * under `third_party/upstream-licenses/<registry>/<name>@<version>/`, together with a
  * `source.json` recording where each came from. From then on the generator
  * reads them off disk like any other notice, so `--check` stays offline and
  * gives the same answer on every machine. Nothing here invents a text: a file
@@ -20,12 +20,12 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
-const UPSTREAM_ROOT = "licenses/upstream";
+export const UPSTREAM_ROOT = "third_party/upstream-licenses";
 
 /** Which registry a closure's packages come from; the sidecar and Open Slide runtimes are npm trees. */
 export const registryOf = (closure) => (closure === "crates" ? "crates" : "npm");
 
-/** `licenses/upstream/npm/@scope/name@1.0.0`, `licenses/upstream/crates/ndk-sys@0.6.0+11769913`. */
+/** `third_party/upstream-licenses/npm/@scope/name@1.0.0`, `third_party/upstream-licenses/crates/ndk-sys@0.6.0+11769913`. */
 const upstreamDir = (registry, name, version) => posix.join(UPSTREAM_ROOT, registry, `${name}@${version}`);
 
 /**

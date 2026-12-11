@@ -22,7 +22,7 @@
  * the text for it would hide exactly the thing this script exists to surface.
  * Where the published artifact omits a text that its Git repository has,
  * `--fetch-upstream` copies the verbatim file from the commit the package was
- * published from into licenses/upstream/ (scripts/lib/upstream-licenses.mjs),
+ * published from into UPSTREAM_ROOT (lib/upstream-licenses.mjs),
  * and every later run reads it from there.
  *
  * Usage:
@@ -51,7 +51,7 @@ import { collectCrates, collectNestedPackageRoots, collectNpm } from "./lib/depe
 import { SEVERITY_ORDER, classifyLicense } from "./lib/license-classification.mjs";
 import { compareIds, groupTexts, packageId, rankCounts } from "./lib/license-grouping.mjs";
 import { declaredNpmLicense, isFile, makeEntry, readDirectory, readJson } from "./lib/package-notices.mjs";
-import { fetchUpstream, findUnusedUpstream, listUpstream, readUpstream, registryOf } from "./lib/upstream-licenses.mjs";
+import { UPSTREAM_ROOT, fetchUpstream, findUnusedUpstream, listUpstream, readUpstream, registryOf } from "./lib/upstream-licenses.mjs";
 import { projectRoot } from "./lib/util.mjs";
 
 const noticesPath = join(projectRoot, "THIRD_PARTY_NOTICES.md");
@@ -317,7 +317,7 @@ function renderRecovered(all, { heading = "##", scope = "npm and crates" } = {})
       "text — usually a crate in a workspace whose LICENSE sits at the repository",
       "root, which `cargo package` does not include. The verbatim file was taken",
       "from the package's Git repository at the commit it was published from and",
-      `is kept in \`licenses/upstream/\`; it is reproduced in the license texts`,
+      `is kept in \`${UPSTREAM_ROOT}/\`; it is reproduced in the license texts`,
       "below like any other notice. An entry marked *default branch* was taken",
       "from the repository's current default branch instead, because no commit or",
       "tag identifies the release or the release commit had no license file; the",
@@ -663,7 +663,7 @@ const carriedOver = staged.filter((runtime) => !runtime.available).map((runtime)
 const unusedUpstream = findUnusedUpstream(listUpstream(projectRoot), { used: usedUpstream, carriedOver, handWritten: preamble });
 if (unusedUpstream.length > 0) {
   log("");
-  log(`Recovered license texts no package uses any more — delete them from licenses/upstream/ (${unusedUpstream.length}):`);
+  log(`Recovered license texts no package uses anymore — delete them from ${UPSTREAM_ROOT}/ (${unusedUpstream.length}):`);
   for (const id of unusedUpstream) log(`  ${id}`);
 }
 

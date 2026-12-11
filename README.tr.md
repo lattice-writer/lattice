@@ -106,7 +106,7 @@ Resmi derlemeler imzalıdır, Apple tarafından onaylanmıştır (notarized) ve 
 Çalıştırılabilir yapın (`chmod +x Lattice_*.AppImage`) ve çalıştırın; dağıtımınızın paketlerindeki TeX Live ile derler.
 Linux'ta Lattice yeni sürümleri kontrol eder ve GitHub Releases'a bağlantı verir ancak kendini güncellemez; her yeni sürümü kendiniz indirmelisiniz. Yerleşik Ajan, dağıtımınızdan `bubblewrap` ve FUSE (`fuse3`), bubblewrap'in korumalı alan başlatmasına izin veren bir sistem ve Linux 6.12 veya üzeri gerektirir; bunlardan biri eksikse Ajan kapalı kalır ve paneli hangisinin eksik olduğunu bildirir. Daha eski bir çekirdekte bir ayar, azaltılmış yalıtımla yine de çalıştırır (Settings › Agent › Environment).
 
-Windows (deneysel). Windows kontrollerinden geçen sürümler, SHA-256 sağlama toplamı ve kurulum talimatlarıyla birlikte imzasız x64 `windows-x64-experimental-setup.exe` dosyasını da içerir. SmartScreen bilinmeyen yayıncı hakkında uyarı verebilir. Ajan ve otomatik güncellemeler kullanılamaz; Lattice kurulum iletişim kutusundan sizin için TeX Live kurabilir veya kendiniz kurabilirsiniz. Gereksinimler ve sınırlamalar için [Windows kılavuzuna](docs/windows-host.md) bakın.
+Windows (deneysel). Windows kontrollerinden geçen sürümler, SHA-256 sağlama toplamı ve kurulum talimatlarıyla birlikte imzasız x64 `windows-x64-experimental-setup.exe` dosyasını da içerir. SmartScreen bilinmeyen yayıncı hakkında uyarı verebilir. Ajan ve otomatik güncellemeler kullanılamaz; Lattice kurulum iletişim kutusundan sizin için TeX Live kurabilir veya kendiniz kurabilirsiniz. Gereksinimler ve sınırlamalar için [Windows kılavuzuna](docs/windows.md) bakın.
 
 ## Katkıda Bulunma
 

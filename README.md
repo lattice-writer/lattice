@@ -111,7 +111,7 @@ unsigned x64 `windows-x64-experimental-setup.exe`, with a SHA-256 checksum and
 setup instructions. SmartScreen may warn about the unknown publisher. The Agent
 and automatic updates are unavailable; Lattice can install TeX Live for you from
 its setup dialog, or you can install it yourself. See the
-[Windows guide](docs/windows-host.md) for requirements and limitations.
+[Windows guide](docs/windows.md) for requirements and limitations.
 
 ## Contributing
 

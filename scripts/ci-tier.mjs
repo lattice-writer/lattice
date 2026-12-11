@@ -113,7 +113,7 @@ export const CODE_THEME_INPUTS = /^(design-system\/code-themes\.(json|mjs)|src\/
 // `pnpm notices:check` verifies it and the GPUI app compiles it in. Nested
 // Markdown elsewhere (the skills under src-tauri/, public/licenses/) ships.
 const DOCS = /^(docs\/|gpui\/docs\/|\.github\/ISSUE_TEMPLATE\/|\.github\/[^/]+\.md$|(?!THIRD_PARTY_NOTICES\.md$)[^/]+\.md$|LICENSE$|NOTICE$)/;
-const NOTICE_INPUTS = /^(package\.json|pnpm-lock\.yaml|src-tauri\/(lattice-core\/)?Cargo\.(toml|lock)|scripts\/generate-notices\.mjs|scripts\/lib\/.*\.mjs|(public\/)?licenses\/.*|THIRD_PARTY_NOTICES\.md)$/;
+const NOTICE_INPUTS = /^(package\.json|pnpm-lock\.yaml|src-tauri\/(lattice-core\/)?Cargo\.(toml|lock)|scripts\/generate-notices\.mjs|scripts\/lib\/.*\.mjs|(public\/licenses|third_party\/upstream-licenses)\/.*|THIRD_PARTY_NOTICES\.md)$/;
 const PERF_EVIDENCE_INPUTS = /^(docs\/performance(\.md|-history\.md|-data\/.*)|scripts\/check-perf-evidence\.mjs)$/;
 const PERF_BENCH_INPUTS = /^(scripts\/perf-bench(\.mjs|\/)|tools\/(mock-backend|perf-bench)\/|\.github\/actions\/bench-page\/)/;
 const RESEARCH_ENV_INPUTS = /^(research-env\/|src-tauri\/templates\/)/;

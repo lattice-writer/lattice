@@ -1,16 +1,17 @@
-# Lattice on GPUI (preview)
+# Lattice native app (GPUI)
 
-A native GPUI version of Lattice's LaTeX writing flow, growing beside the Tauri app in this repository.
-The Tauri app in `../src` and `../src-tauri` keeps shipping; nothing here is built, tested or released with it, and `gpui/` is its own Cargo workspace.
+The native Lattice for Mac: the app every Mac runs since 0.20.0, built on GPUI and Zed's editor.
+Windows and Linux run the classic Tauri app in `../src` and `../src-tauri`, which this app shares its backend with; `gpui/` is its own Cargo workspace, and `../src` is also where the web "islands" it embeds (Agent page, spreadsheets, slides, the visual Markdown editor) are built from (`gpui/islands/`, `script/build-islands`).
+Releases build and ship it through `release.yml` and `macos-intel.yml`.
 
 Its backend is the Tauri app's own: `lattice-core` (`../src-tauri/lattice-core`), the crate both apps share.
 What it does so far, and nothing more, one line per feature, each with its own page under [`docs/`](docs/):
 
 - [Agent](docs/agent.md): runs the Agent as the Tauri app embeds it, with its Git workspace and its document tools.
 - [Annotations](docs/annotations.md): keeps the writer's notes on passages of the sources, marked and pinned in the editor and listed in the Annotations panel.
-- [App updater](docs/updater.md): updates the app as the Tauri app does, from the GPUI app's own release channel, once Settings › Editor & builds › Beta updates is on (off by default).
+- [App updater](docs/updater.md): updates Lattice from the native feed, `latest-native.json`, with Settings › Editor & builds › Check for updates; Lattice Beta follows its own channel once Beta updates is on (off by default).
 - [App's log and Help](docs/app-log-and-help.md): the app's log, Settings › Logs, Report a problem and What's new.
-- [Boards, spreadsheets and decks](docs/structured-documents.md): opens boards, spreadsheets and Open Slide decks in the Tauri app's own editors.
+- [Boards, spreadsheets and decks](docs/structured-documents.md): opens boards in the native whiteboard, and spreadsheets and Open Slide decks in the Tauri app's own editors.
 - [Builds](docs/builds.md): builds with lattice-core's latexmk build, explains its errors and offers their fixes.
 - [Commands, windows and project tabs](docs/commands.md): every command from the palette, the keymap, the shortcut sheet and the menu bar; projects in new windows or as tabs.
 - [Figures and tables](docs/figures-and-tables.md): the table generator, managed tables, and figures dropped from the tree or Finder, or pasted from the clipboard.
@@ -59,7 +60,7 @@ The window's panels are laid out with it, so the GPUI app as built includes Trel
 - The rest of the GPUI app: GPL-3.0-or-later.
 - Lattice is free software, distributed without charge and for non-commercial use.
 - Anyone who redistributes the GPUI app, or builds on `crates/trellis`, must also respect Trellis's non-commercial terms: keep its license files and the attribution "Uses Trellis by DanFessler - github.com/DanFessler/trellis", and use it commercially only under a Trellis commercial license from its author.
-- GPL-3.0 forbids imposing further restrictions on a distributed work (sections 7 and 10), so Trellis's non-commercial terms conflict with it for a distributed GPUI binary that combines the two; the maintainer intends to ask Trellis's author for a GPL-compatible grant before any public release of the GPUI app.
+- GPL-3.0 forbids imposing further restrictions on a distributed work (sections 7 and 10), so Trellis's non-commercial terms conflict with it for a distributed GPUI binary that combines the two; the native app now ships to Macs, and this repository records no GPL-compatible grant from Trellis's author; the maintainer is to confirm or request one.
 
 These are the facts of how the code is licensed, not legal advice; the license texts themselves are what apply.
 
@@ -126,12 +127,12 @@ On every platform, Vim's normal and visual modes keep ⌃M as their next-line st
 
 ## Packaging
 
-`node ../scripts/gpui-bundle.mjs` builds `Lattice Beta.app` (identifier `app.leo1oel.lattice-beta`, so it installs beside Lattice.app), or with `--flavor main` `Lattice.app` under the Tauri app's identifier (what release.yml ships to Apple silicon Macs from 0.19.0, [docs/updater.md](docs/updater.md)), into `target/bundle/`: the release binary without `offscreen-shots`, PDFium in `Contents/Frameworks`, and in `Contents/Resources` the island pages, the Synara and Open Slide runtimes staged as the Tauri build stages them (`SYNARA_SOURCE_DIR` names the pinned Synara checkout), the bundled skills and the icon.
+`node ../scripts/gpui-bundle.mjs` builds `Lattice Beta.app` (identifier `app.leo1oel.lattice-beta`, so it installs beside Lattice.app), or with `--flavor main` `Lattice.app` under the Tauri app's identifier (what release.yml ships to every Mac from 0.20.0, [docs/updater.md](docs/updater.md)), into `target/bundle/`: the release binary without `offscreen-shots`, PDFium in `Contents/Frameworks`, and in `Contents/Resources` the island pages, the Synara and Open Slide runtimes staged as the Tauri build stages them (`SYNARA_SOURCE_DIR` names the pinned Synara checkout), the bundled skills and the icon.
 It signs with the Developer ID in `APPLE_SIGNING_IDENTITY` (ad hoc without one), notarizes with the App Store Connect key release.yml uses when `APPLE_API_KEY`, `APPLE_API_ISSUER` and `APPLE_API_KEY_PATH` are set, and writes a `.dmg`, a `.zip` and the updater's archive, signed for the GPUI channel with `TAURI_SIGNING_PRIVATE_KEY` ([App updater](docs/updater.md)).
 `../.github/workflows/gpui-package.yml` (Actions › GPUI package › Run workflow) does the same with the release secrets and keeps the files as the run's artifact; it publishes nothing.
-It keeps its data in the GPUI app's own folders (`~/Library/Application Support/lattice-gpui`, `~/Library/Caches/lattice-gpui`), apart from Lattice.app's.
+Lattice.app keeps its data in `~/Library/Application Support/app.leo1oel.lattice` (and the same name under Caches); Lattice Beta keeps its own in `lattice-gpui` beside it.
 The Tauri app's local Beta flavor is named Lattice Tauri Beta (`../docs/release-process.md`), so the two install side by side.
-Only Apple silicon macOS is packaged so far.
+Apple silicon and Intel Macs are both packaged (`release.yml`, `macos-intel.yml`); Windows and Linux run the classic app.
 
 ## CI
 
@@ -181,7 +182,7 @@ crates/lattice-webview
                       theme, focus and shortcut forwarding, overlays and panel
                       drags), the page bridge, the local asset protocol and the
                       file bridge
-islands/              the board, spreadsheet, Open Slide, Markdown and Agent
+islands/              the spreadsheet, Open Slide, Markdown and Agent
                       pages and the editor cards' math page, built from ../src
                       by script/build-islands into islands/dist
 crates/lattice-ui     Lattice's look: design tokens generated from
@@ -241,22 +242,22 @@ Every string the app shows goes through `lattice-i18n`'s `t!`, keyed by its Engl
 
 ### Webview islands
 
-The surfaces that stay web content (the Agent, boards, sheets, slide decks, the visual Markdown editor, the HTML preview) were iframes of the Tauri app; here each is an island, `lattice_webview::Island`, in its panel: a WKWebView (WebView2, WebKitGTK) that gpui-webview places between GPUI's base content and its overlay surface, so menus, popovers, tooltips, the palette, dialogs and toasts, all drawn deferred, stay above the page.
+The surfaces that stay web content (the Agent, sheets, slide decks, the visual Markdown editor, the HTML preview) were iframes of the Tauri app; here each is an island, `lattice_webview::Island`, in its panel: a WKWebView (WebView2, WebKitGTK) that gpui-webview places between GPUI's base content and its overlay surface, so menus, popovers, tooltips, the palette, dialogs and toasts, all drawn deferred, stay above the page.
 The HTML preview is the first (`src/html_preview.rs`, its page in `assets/islands/html-preview/`); the host gives every island the rest:
 
 - Lifecycle: nothing is built until the island is first shown; hidden for 20 s (the Tauri app's `HIBERNATE_AFTER_MS`) it is torn down and built again when shown, the owner restoring the page's state when it reports ready; what is posted before then waits, the latest of each event only. An island whose config says it does not hibernate (the Agent's, `IslandConfig::hibernates`) keeps its page while hidden. The owner says when it is shown, since a native view does not hide by not being painted; an island also hides itself while it is missing from the window's last frame (another panel maximized over it), checked after every layout change and every 250 ms while shown.
 - Reveal: until the owner says the page has drawn, it is laid out at its size but clipped away, so the GPUI placeholder (the HTML page skeleton) shows and the first visible frame is a loaded one.
 - The bridge (`assets/bridge.js`, injected into the main frame): events and requests both ways, the page's focus and presses, the theme as the Tauri app's CSS variables, and the app's shortcuts typed in the page. Only the island's own page may speak: each webview gets a random token that only its main frame's bootstrap holds and sends with every message, and a message without it, or from a frame not served by the island protocol, is dropped, as is a shortcut the host did not relay to the page. No frame navigates anywhere but the island's bundle, and a project file is served with `Content-Security-Policy: sandbox`, so an authored page cannot load one as a document of the island's.
-- The local asset protocol: a page and its scripts are served under `lattice://island/bundle/…` (`https://lattice.island/…` on Windows), compiled into the binary (the HTML preview's) or from a built directory on disk (the pages below), and a project file only once the host grants it, at `…/asset/<path>`; nothing outside the bundle's directory or the project, through `..`, an absolute path or a symlink, whatever was granted. The file bridge reads the granted files by the same rule (`files:read-text`). No island writes through the bridge: a board's or sheet's text is its panel's, saved through lattice-core's editor transaction like any document, and a deck's saves are mutations its owner applies through lattice-core, refused outside what Open Slide mirrors (`slides/`, `assets/`, `themes/`, `open-slide.config.ts`).
+- The local asset protocol: a page and its scripts are served under `lattice://island/bundle/…` (`https://lattice.island/…` on Windows), compiled into the binary (the HTML preview's) or from a built directory on disk (the pages below), and a project file only once the host grants it, at `…/asset/<path>`; nothing outside the bundle's directory or the project, through `..`, an absolute path or a symlink, whatever was granted. The file bridge reads the granted files by the same rule (`files:read-text`). No island writes through the bridge: a sheet's text is its panel's, saved through lattice-core's editor transaction like any document, and a deck's saves are mutations its owner applies through lattice-core, refused outside what Open Slide mirrors (`slides/`, `assets/`, `themes/`, `open-slide.config.ts`).
 - Theme: a page written for the GPUI app gets the palette as the Tauri app's CSS variables; a page built from the Tauri app's modules gets the root attributes the app sets (`data-theme`, `data-tint`, `data-accent`, and a custom accent's `--accent`), so its own stylesheets resolve every token as they do there (`IslandTheme`). The ground laid under a page that has not drawn yet, or has just been hidden (`IslandConfig::ground`), is read from the palette each time it is drawn, since an island outlives theme changes.
 - Frames from elsewhere: only an origin the owner allows (`Island::allow_frame_origin`) may load in a page's frames.
-- Focus: a click in the page moves GPUI's focus to the island (AppKit's first responder decides whether the page has the keyboard), so the key context is the island's; the page then hands back only the app's own shortcuts it did not handle itself (from the keymap, evaluated in that context, never the editing keys and never while an input method composes; a key the page took, Markdown's ⌘B or a board's ⌘], stays the page's, as in the Tauri app) and the host dispatches them after the current update, with AppKit's first responder back in GPUI's view when the keys moved GPUI's focus elsewhere (the Phase 0 spike's fix).
+- Focus: a click in the page moves GPUI's focus to the island (AppKit's first responder decides whether the page has the keyboard), so the key context is the island's; the page then hands back only the app's own shortcuts it did not handle itself (from the keymap, evaluated in that context, never the editing keys and never while an input method composes; a key the page took, Markdown's ⌘B, stays the page's, as in the Tauri app) and the host dispatches them after the current update, with AppKit's first responder back in GPUI's view when the keys moved GPUI's focus elsewhere (the Phase 0 spike's fix).
 - Overlays: anything drawn over a page must be deferred, and must not cover the page with a hitbox, since the overlay surface takes every point one of its hitboxes covers; GPUI's presses outside the page reach it as `host:outside-pointerdown`. While a panel is dragged every island steps aside, so the drop targets under it work. The Trellis workspace's floating panels (and, above them, its drop slot and a dragged panel) are drawn deferred too, so one floating over a docked island is above the page; an island floating in a panel is hosted on the overlay surface itself, so a menu or toast that overlaps it is under its page.
   On Windows, gpui-webview 0.9.1 does not compose WebView2 yet, so a GPUI overlay over a page (the preview's zoom controls, a menu, a toast) is under it until the plan's snapshot-and-hide is in; the island checks run on macOS.
 
 ### Boards, spreadsheets and decks
 
-`islands/` is a small Vite package (`islands/vite.config.ts`) that builds the island pages from the Tauri app's modules in `../src` with the app's own toolchain (React Compiler, Lingui, Tailwind, the private faces): the board (`src/editor/board/board-editor.tsx`), the spreadsheet (`src/editor/spreadsheet/spreadsheet-editor.tsx`) and the Open Slide workspace (`src/editor/presentation/open-slide-workspace.tsx`), each as it is, beside the visual Markdown editor's and the Agent's (above) and a `.tex` file's Visual view (`islands/latex/`, [Source editor](docs/editor.md)).
+`islands/` is a small Vite package (`islands/vite.config.ts`) that builds the island pages from the Tauri app's modules in `../src` with the app's own toolchain (React Compiler, Lingui, Tailwind, the private faces): the spreadsheet (`src/editor/spreadsheet/spreadsheet-editor.tsx`) and the Open Slide workspace (`src/editor/presentation/open-slide-workspace.tsx`), each as it is, beside the visual Markdown editor's and the Agent's (above) and a `.tex` file's Visual view (`islands/latex/`, [Source editor](docs/editor.md)).
 The math page (`islands/math/`) is never shown: the source editor's cards load it into a WKWebView no window holds and draw WebKit's snapshot of each equation KaTeX sets there (`crates/lattice-gpui/src/card_previews/math_page.rs`).
 `script/build-islands` (from the root's `node_modules`) writes them to `islands/dist`, which the app finds beside the checkout it runs from, in `Contents/Resources/islands`, or at `LATTICE_GPUI_ISLANDS_DIR` (`structured/resources.rs`); `script/e2e` and CI build them first.
 A page loads the app's stylesheets and faces, and stands in for Tauri's internals (`islands/shared/tauri-internals.ts`), so every `invoke` the modules make is a request to its owner over the bridge, which answers the few each kind needs (`save_xlsx` and the save panel for a sheet; the Open Slide lease, refresh and reads for a deck) and refuses the rest. The app's toasts and confirmations the modules raise are GPUI's, above the page.

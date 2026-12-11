@@ -1,6 +1,6 @@
 name: GPUI
 
-# The GPUI preview app in gpui/ is a Cargo workspace of its own, built from
+# The native Mac app in gpui/ is a Cargo workspace of its own, built from
 # Zed's crates (about 1,200 of them), and nothing in the Tauri app depends on
 # it. Its builds take 30-60 minutes a run. Like ci.yml it runs on GitHub only
 # for a release tag (every job) and by hand: pull requests and pushes run

@@ -1,6 +1,6 @@
 # Lattice architecture
 
-Lattice is a local-first LaTeX/Markdown writing environment for macOS. This
+Lattice is a local-first LaTeX/Markdown writing environment for Mac, Windows and Linux. This
 document describes how the pieces fit together and which invariants are
 load-bearing. It is written for a developer who has never seen the codebase.
 
@@ -20,8 +20,23 @@ for the named symbol. Where a claim could not be verified from code it is marked
 
 ## 1. Processes and windows
 
-A running packaged Lattice is a Tauri host that draws the workspace in a
-WKWebView window, and the Synara sidecar:
+Lattice ships two apps. **On every Mac (Apple silicon and Intel) the app a
+person runs is the native one**, the GPUI app in `gpui/`: it draws the
+window itself, boards included, and uses a web view only for "islands" (the
+Agent page, spreadsheets, slides, the visual Markdown editor), whose pages are built from
+`src/` by `gpui/islands/` and bundled into `Lattice.app`. It runs on the
+same backend crate as the classic app (`src-tauri/lattice-core`). **On
+Windows and Linux the app is the classic Tauri one** described in the rest of
+this section. Everything below, `src/` and `src-tauri/` included, is that
+classic app; `src/` is also the source of the native app's islands, and
+`lattice-core` is shared. The native app has its own pages under
+[`../gpui/docs/`](../gpui/docs/) and its README, [`../gpui/README.md`](../gpui/README.md);
+the native packaging and updater are in
+[`release-process.md`](release-process.md).
+
+A running packaged classic Lattice is a Tauri host that draws the workspace in a
+WKWebView (macOS), WebView2 (Windows) or WebKitGTK (Linux) window, and the
+Synara sidecar:
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -49,7 +64,7 @@ WKWebView window, and the Synara sidecar:
  same executable, headless run_cli() path
 ```
 
-Every build renders in this WKWebView window; Lattice bundles no browser
+Every classic build renders in this web view window; Lattice bundles no browser
 engine of its own. "Open in browser" hands a window's workspace to the
 default browser: `browser_host` serves the frontend on the fixed loopback
 port and bridges the tab to a hidden host WKWebView, and the workspace opens

@@ -103,7 +103,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { RELEASE_PATHS, coveredJobs, docsGate, findGate, formatTrailer, macosNeeds, mainMergeRegate } from "./ci-local-select.mjs";
 import { JOBS, ciTier, knownFailuresInert, selectorListsEdited } from "./ci-tier.mjs";
-import { changedFiles, gateStages, oncePerName, runStages } from "./gate-changed.mjs";
+import { changedFiles, docLinksStage, gateStages, oncePerName, runStages } from "./gate-changed.mjs";
 import { ancestorBaseline, readBaseline } from "./gpui-e2e-light.mjs";
 import { CHUNKED_BUILD, INAPP_WAIT_S, mainBaselineStage } from "./ci-local-baseline-stage.mjs";
 
@@ -231,7 +231,7 @@ async function waitForPerfLock() {
  */
 export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, files, mergeBase).e2e, { recordBaseline = true } = {}) {
   const { jobs, vitestFiles } = tier;
-  const stages = [];
+  const stages = [docLinksStage(files)];
   if (jobs["lint-build"] || (jobs.vitest && !vitestFiles.length)) stages.push(...gateStages(files));
   else if (vitestFiles.length) {
     stages.push({ name: "vitest", why: `${vitestFiles.length} test(s) that read the changed files`, command: "pnpm", args: ["exec", "vitest", "run", ...vitestFiles], timeout: 900_000 });
@@ -333,6 +333,17 @@ export function docsStages(files, mergeBase) {
   return { tier, stages };
 }
 
+/** What a change CI skips entirely still gets: the link check when Markdown changed. Returns how many stages failed. */
+export async function markdownOnly(files, plan, run = runStages) {
+  const stage = docLinksStage(files);
+  if (stage.skip) return 0;
+  if (plan) {
+    console.log(`  ${stage.name.padEnd(12)} ${stage.why}`);
+    return 0;
+  }
+  return run([stage]);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const options = { base: "origin/main", full: false, plan: false, headless: false, windowed: false };
@@ -385,6 +396,7 @@ async function main() {
   }
   if (!JOBS.some((job) => tier.jobs[job])) {
     console.log("ci:local: nothing CI checks changed; CI skips every job");
+    if (await markdownOnly(files, options.plan)) process.exitCode = 1;
     return;
   }
   if (needs.e2e?.full) console.log(`  gpui e2e: the whole scenario (${needs.e2e.fullBecause.slice(0, 3).join(", ")})`);
