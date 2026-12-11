@@ -127,7 +127,7 @@ export async function executeAgentSpreadsheetToolRequest(
         ?? registrations.at(-1)?.document
         ?? await documentResolver?.(path)
         ?? null;
-      if (!document) throw toolError(`Spreadsheet not found: ${path}`, "spreadsheet_not_found");
+      if (!document) throw toolError(`Spreadsheet not found: ${path}. If it does not exist yet, create it first with create_project_document (a .lattice-sheet file), then retry.`, "spreadsheet_not_found");
       const args = withoutRoutingFields(request.args);
       let result: unknown;
       if (request.action === "read") {
