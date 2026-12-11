@@ -7438,8 +7438,6 @@ dependencies = [
 [[package]]
 name = "lb-wry"
 version = "0.53.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9cfe72bff8acf9af0d6d276569be5b9cb3f313f9882761ada5a50d3044214d4"
 dependencies = [
  "base64 0.22.1",
  "block2 0.6.2",

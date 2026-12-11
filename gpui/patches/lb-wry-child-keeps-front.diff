@@ -1,0 +1,29 @@
+diff --git a/lb-wry/src/wkwebview/mod.rs b/lb-wry/src/wkwebview/mod.rs
+--- a/lb-wry/src/wkwebview/mod.rs
++++ b/lb-wry/src/wkwebview/mod.rs
+@@ -655,12 +655,19 @@ r#"Object.defineProperty(window, 'ipc', {
+         }
+ 
+         // make sure the window is always on top when we create a new webview
+-        let app = NSApplication::sharedApplication(mtm);
+-        if os_major_version >= 14 {
+-          NSApplication::activate(&app);
+-        } else {
+-          #[allow(deprecated)]
+-          NSApplication::activateIgnoringOtherApps(&app, true);
++        //
++        // Only a webview that becomes its window's content: a child page
++        // joins a window its app already shows, and building one, as an app
++        // does ahead of time or in the background, must not bring the app in
++        // front of the one the person is using.
++        if !is_child {
++          let app = NSApplication::sharedApplication(mtm);
++          if os_major_version >= 14 {
++            NSApplication::activate(&app);
++          } else {
++            #[allow(deprecated)]
++            NSApplication::activateIgnoringOtherApps(&app, true);
++          }
+         }
+       }
+ 

@@ -1,6 +1,6 @@
 # Patched upstream crates
 
-Six crates the app builds on are vendored here, each with Lattice's changes, and swapped in through the workspace manifest's `[patch]` tables.
+Seven crates the app builds on are vendored here, each with Lattice's changes, and swapped in through the workspace manifest's `[patch]` tables.
 Each is upstream's source at an exact pin plus the diffs in this directory, nothing else; `script/check-patches` rebuilds them from upstream and fails on any difference (CI runs it), and `script/check-patches --write` rebuilds them after a diff is edited or a pin moves.
 
 | Crate | Upstream | Pin | License | Diffs |
@@ -11,8 +11,9 @@ Each is upstream's source at an exact pin plus the diffs in this directory, noth
 | `gpui-component` | [crates.io `gpui-component`](https://crates.io/crates/gpui-component) (GPUI Kit's components) | 0.9.1, crate SHA-256 `e155c4914bd809d966660610d596f7b57c5cd38979ca2c132215057a91f23f03` | Apache-2.0 | `gpui-component-overlays.diff`, `gpui-component-lattice-hooks.diff` |
 | `gpui-base` | [crates.io `gpui-base`](https://crates.io/crates/gpui-base) (GPUI Kit's foundation, which `gpui-component` builds on) | 0.9.1, crate SHA-256 `f3e9ae5237737cfd110d0ff513fcd9c20f97d98ebabd0a73164068177f0aca4f` | Apache-2.0 | `gpui-base-popover-exit.diff`, `gpui-base-max-length.diff`, `gpui-base-empty-folder.diff` |
 | `gpui-webview` | [crates.io `gpui-webview`](https://crates.io/crates/gpui-webview) (GPUI Kit's webview: the islands' native page) | 0.9.1, crate SHA-256 `6b355bcda56e128a7c2e27257653a6441ab792dcfbdae49c63ce329c846f4b5d` | Apache-2.0 | `gpui-webview-interface-zoom.diff`, `gpui-webview-move-window.diff`, `gpui-webview-windows-overlays.diff`, `gpui-webview-linux-quit.diff`, `gpui-webview-linux-close.diff`, `gpui-webview-surface-id.diff`, `gpui-webview-press-outside.diff` |
+| `lb-wry` | [crates.io `lb-wry`](https://crates.io/crates/lb-wry) (the Wry fork gpui-webview builds each page with) | 0.53.3, crate SHA-256 `d9cfe72bff8acf9af0d6d276569be5b9cb3f313f9882761ada5a50d3044214d4` | Apache-2.0 OR MIT | `lb-wry-child-keeps-front.diff` |
 
-What is copied: each crate's sources, manifest, build script, README and license (a copy of the repository's, which upstream links), without examples, benches and docs, and for the crates.io crates without their packaging files (`Cargo.lock`, `Cargo.toml.orig`); `gpui-base` keeps the tests and benches its manifest names.
+What is copied: each crate's sources, manifest, build script, README and license (a copy of the repository's, which upstream links), without examples, benches and docs, and for the crates.io crates without their packaging files (`Cargo.lock`, `Cargo.toml.orig`); `gpui-base` keeps the tests and benches its manifest names, and `lb-wry` the examples its manifest names.
 The vendored copies cannot run their own tests where they sit (the gpui crate's tests read examples and fonts that are not copied), so the tests the diffs add run in a gpui-fast checkout at the pin with the diffs applied: the `gpui-patches` workflow does that on every change to this directory, and the command is under "Moving a pin" below. The whole gpui test suite passed against these diffs when they were written (852 tests).
 
 ## The diffs
@@ -135,6 +136,12 @@ The vendored copies cannot run their own tests where they sit (the gpui crate's 
   A page now gives the keyboard back only while it holds it (`WebView::blur_on_press_outside`).
   This is macOS with `gpui-fast` only; elsewhere the crate behaves as upstream.
   The `latex_visual_toolbar` e2e module checks it.
+- **`lb-wry-child-keeps-front.diff`**: building a page inside a window no longer asks macOS to activate the app.
+  Wry activated the app after building every page, to bring a window it had just filled to the front, and every Lattice page is a child of a window already open (gpui-webview's `WebView::build`).
+  So a page built while Lattice was in the background, such as the spare page built a few seconds after an island opens (`lattice-webview`'s `island/spare.rs`), could bring Lattice in front of the app the person had moved to, and in the e2e scenario it brought a run's app to the front outside its foreground sections, where it could take the key window from another run's section.
+  macOS honours such a request only sometimes, so it showed up as an occasional failure of the scenario's "no step activates the app outside a foreground section" check.
+  A webview that becomes its window's whole content still activates the app, as upstream.
+  `lattice-webview`'s `page_build_keeps_front` test builds a page in a window and counts the activation requests.
 - **`gpui-component-lattice-hooks.diff`**: two seams for Lattice's design system, each inert until the app uses it.
   - *A host-drawn menu highlight*: with a `GlobalMenuHighlight` installed, a `PopupMenu`'s rows draw no hover or selection fill of their own; the menu records each row's bounds, section (rows between two separators or labels) and whether it can be highlighted as it is laid out, and hands them with its highlighted item to the host's `MenuHighlight::paint`, behind the rows.
     Lattice draws the fluid hover there (`lattice_ui::fluid_hover::KitMenuGlide`): one fill gliding between rows, as the Tauri app's menus have it.

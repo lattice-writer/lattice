@@ -49,7 +49,7 @@ What is not yet ported is [`docs/not-yet.md`](docs/not-yet.md), one line per ite
 ## License
 
 This directory is GPL-3.0-or-later ([`LICENSE`](LICENSE)), because the app links Zed's GPL-3.0-or-later crates (editor, search, Vim, terminal, workspace).
-`compat/` is Apache-2.0 ([`LICENSE-APACHE`](LICENSE-APACHE)), and the upstream crates in `patches/` keep their Apache-2.0 license, with Lattice's diffs under it.
+`compat/` is Apache-2.0 ([`LICENSE-APACHE`](LICENSE-APACHE)), and the upstream crates in `patches/` keep their licenses (Apache-2.0, and the Wry fork Apache-2.0 or MIT), with Lattice's diffs under them.
 The interface sounds (`crates/lattice-gpui/src/sounds.rs`) port two of Cuelume's sound recipes and its audio graph, which are MIT ([`crates/lattice-gpui/LICENSE-CUELUME`](crates/lattice-gpui/LICENSE-CUELUME)).
 `crates/trellis` is a port of Trellis by Dan Fessler ([github.com/DanFessler/trellis](https://github.com/DanFessler/trellis)), version 0.2.0, to Rust and GPUI, with the behaviour of Lattice's patch to it.
 It is under the Trellis Public License v1.0 (Non-Commercial), not the GPL and not Apache-2.0; its license files are in [`crates/trellis/`](crates/trellis/README.md) ([`LICENSE.md`](crates/trellis/LICENSE.md), [`LICENSE-NONCOMMERCIAL.md`](crates/trellis/LICENSE-NONCOMMERCIAL.md), [`LICENSE-COMMERCIAL.md`](crates/trellis/LICENSE-COMMERCIAL.md)), and every ported file names the Trellis file it came from.
@@ -201,7 +201,8 @@ compat/               shims that leave one GPUI (gpui-pre, gpui-fast) and one
                       SQLite (sqlite) in the graph
 patches/              upstream crates with Lattice's diffs: gpui-fast's GPUI and
                       macOS platform, GPUI Kit's components, foundation and
-                      webview (patches/README.md)
+                      webview, and the Wry fork that webview builds pages
+                      with (patches/README.md)
 fixtures/e2e          the project the e2e scenario runs on (copy it first)
 ```
 
@@ -220,7 +221,7 @@ gpui-fast `bbf6dead71bb5dbfd3c3592f7a3d0137d5cf81aa` tracks Zed commit `d2a4fb6d
 GPUI Kit 0.9.1 and gpui-webview 0.9.1 run on gpui-fast through their `gpui-fast` feature (gpui-webview checks that the two agree). That feature asks for the crates.io `gpui-fast*` 0.1.14 packages, and GPUI Kit still names the `gpui-pre` 0.3.12 snapshot besides, so Cargo would build three GPUIs; the shims in `compat/` carry those names and versions and re-export the workspace's GPUI, and `[patch.crates-io]` swaps them in.
 `Cargo.lock` was seeded from Zed's own lockfile at that commit, and Zed's `[patch.crates-io]` entries are repeated in the workspace manifest because a dependency's patches do not apply.
 
-GPUI itself, gpui-fast's macOS platform and GPUI Kit's components, foundation and webview are the copies in `patches/`, upstream at those pins plus Lattice's diffs, each listed with its reason in `patches/README.md`, which also has the provenance. `script/check-patches` rebuilds them from upstream and fails on any difference.
+GPUI itself, gpui-fast's macOS platform, GPUI Kit's components, foundation and webview, and the Wry fork that webview builds its pages with are the copies in `patches/`, upstream at those pins plus Lattice's diffs, each listed with its reason in `patches/README.md`, which also has the provenance. `script/check-patches` rebuilds them from upstream and fails on any difference.
 
 ### Lattice's look
 

@@ -21,6 +21,9 @@ GPUI_BASE_SHA256=f3e9ae5237737cfd110d0ff513fcd9c20f97d98ebabd0a73164068177f0aca4
 # GPUI Kit's webview (the islands' native page), the same way.
 GPUI_WEBVIEW_VERSION=0.9.1
 GPUI_WEBVIEW_SHA256=6b355bcda56e128a7c2e27257653a6441ab792dcfbdae49c63ce329c846f4b5d
+# The Wry fork gpui-webview builds its pages with, the same way.
+LB_WRY_VERSION=0.53.3
+LB_WRY_SHA256=d9cfe72bff8acf9af0d6d276569be5b9cb3f313f9882761ada5a50d3044214d4
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 patches="$root/patches"
@@ -67,6 +70,16 @@ if [ "$actual" != "$GPUI_WEBVIEW_SHA256" ]; then
 fi
 tar -xzf "$work/gpui-webview.crate" -C "$work"
 
+# lb-wry from crates.io, the same way.
+curl -fsSL -o "$work/lb-wry.crate" \
+  "https://static.crates.io/crates/lb-wry/lb-wry-$LB_WRY_VERSION.crate"
+actual="$(sha256 "$work/lb-wry.crate")"
+if [ "$actual" != "$LB_WRY_SHA256" ]; then
+  echo "lb-wry $LB_WRY_VERSION: checksum $actual, expected $LB_WRY_SHA256" >&2
+  exit 1
+fi
+tar -xzf "$work/lb-wry.crate" -C "$work"
+
 # What is vendored of each, before any diff: the crates' sources without
 # their examples, benches and docs (upstream's own tests are not run here),
 # and crates.io's packaging files left out.
@@ -83,7 +96,7 @@ for crate in gpui gpui_apple gpui_macos; do
   rm "$out/gpui-fast/crates/$crate/LICENSE-APACHE"
   cp "$src/LICENSE-APACHE" "$out/gpui-fast/crates/$crate/LICENSE-APACHE"
 done
-for crate in gpui-component:$GPUI_COMPONENT_VERSION gpui-base:$GPUI_BASE_VERSION gpui-webview:$GPUI_WEBVIEW_VERSION; do
+for crate in gpui-component:$GPUI_COMPONENT_VERSION gpui-base:$GPUI_BASE_VERSION gpui-webview:$GPUI_WEBVIEW_VERSION lb-wry:$LB_WRY_VERSION; do
   name="${crate%%:*}"
   cp -R "$work/$name-${crate#*:}" "$out/$name"
   rm -f "$out/$name/Cargo.lock" "$out/$name/Cargo.toml.orig" \
@@ -92,23 +105,23 @@ done
 
 # The diffs, in order.
 for diff in gpui-fast-vendoring gpui-fast-lab-occlusion gpui-fast-motion-and-type gpui-fast-overlay-first-mouse gpui-fast-interface-zoom gpui-fast-lab-assume-key gpui-fast-file-drop-modality gpui-fast-active-drag-type gpui-fast-backdrop-blur gpui-fast-font-smoothing gpui-fast-deferred-draw-splice gpui-fast-glyph-outline gpui-fast-element-opacity gpui-fast-single-scene-insert gpui-fast-lazy-journal gpui-fast-ime-bindings gpui-fast-native-cursor gpui-fast-held-keys gpui-fast-overlay-bounds gpui-fast-key-present gpui-fast-overlay-present gpui-fast-composition-keeps-keyboard \
-  gpui-component-overlays gpui-component-lattice-hooks gpui-base-popover-exit gpui-base-max-length gpui-base-empty-folder gpui-webview-interface-zoom gpui-webview-move-window gpui-webview-windows-overlays gpui-webview-linux-quit gpui-webview-linux-close gpui-webview-surface-id gpui-webview-press-outside; do
+  gpui-component-overlays gpui-component-lattice-hooks gpui-base-popover-exit gpui-base-max-length gpui-base-empty-folder gpui-webview-interface-zoom gpui-webview-move-window gpui-webview-windows-overlays gpui-webview-linux-quit gpui-webview-linux-close gpui-webview-surface-id gpui-webview-press-outside lb-wry-child-keeps-front; do
   git -C "$out" apply --whitespace=nowarn "$patches/$diff.diff"
 done
 
 if [ "${1:-}" = "--write" ]; then
-  rm -rf "$patches/gpui-fast" "$patches/gpui-component" "$patches/gpui-base" "$patches/gpui-webview"
-  cp -R "$out/gpui-fast" "$out/gpui-component" "$out/gpui-base" "$out/gpui-webview" "$patches/"
-  echo "patches/ rebuilt from gpui-fast $GPUI_FAST_REV, gpui-component $GPUI_COMPONENT_VERSION, gpui-base $GPUI_BASE_VERSION and gpui-webview $GPUI_WEBVIEW_VERSION"
+  rm -rf "$patches/gpui-fast" "$patches/gpui-component" "$patches/gpui-base" "$patches/gpui-webview" "$patches/lb-wry"
+  cp -R "$out/gpui-fast" "$out/gpui-component" "$out/gpui-base" "$out/gpui-webview" "$out/lb-wry" "$patches/"
+  echo "patches/ rebuilt from gpui-fast $GPUI_FAST_REV, gpui-component $GPUI_COMPONENT_VERSION, gpui-base $GPUI_BASE_VERSION, gpui-webview $GPUI_WEBVIEW_VERSION and lb-wry $LB_WRY_VERSION"
   exit 0
 fi
 
 status=0
-for dir in gpui-fast gpui-component gpui-base gpui-webview; do
+for dir in gpui-fast gpui-component gpui-base gpui-webview lb-wry; do
   diff -r -x target -x Cargo.lock "$out/$dir" "$patches/$dir" || status=1
 done
 if [ "$status" -ne 0 ]; then
   echo "patches/ is not upstream plus its diffs; see patches/README.md" >&2
   exit 1
 fi
-echo "patches/ is gpui-fast $GPUI_FAST_REV, gpui-component $GPUI_COMPONENT_VERSION, gpui-base $GPUI_BASE_VERSION and gpui-webview $GPUI_WEBVIEW_VERSION plus its diffs"
+echo "patches/ is gpui-fast $GPUI_FAST_REV, gpui-component $GPUI_COMPONENT_VERSION, gpui-base $GPUI_BASE_VERSION, gpui-webview $GPUI_WEBVIEW_VERSION and lb-wry $LB_WRY_VERSION plus its diffs"

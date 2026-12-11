@@ -65,4 +65,5 @@ design-system/paper-export.json linguist-generated
 gpui/patches/gpui-fast/** linguist-vendored
 gpui/patches/gpui-component/** linguist-vendored
 gpui/patches/gpui-base/** linguist-vendored
+gpui/patches/lb-wry/** linguist-vendored
 third_party/upstream-licenses/** linguist-vendored
