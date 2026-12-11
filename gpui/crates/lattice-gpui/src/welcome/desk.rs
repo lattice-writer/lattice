@@ -30,42 +30,83 @@ use lattice_ui::{
 };
 
 use crate::{first_pages::ShownPage, recents::RecentProject};
-use lattice_i18n::t;
+use lattice_i18n::{Locale, t};
 
 /// The desk holds three pages, one for each of ⌘1 to ⌘3.
 pub const DESK_SIZE: usize = 3;
 const GAP: f32 = 16.;
 
 /// "yesterday", "3 days ago", "last month": how long before `now` (ms) a
-/// moment was, as `Intl.RelativeTimeFormat` says it in English with
-/// `numeric: "auto"`.
+/// moment was, in the interface language (`age` in
+/// `src/project/recent-project-labels.ts`).
 pub fn age(then: u64, now: u64) -> String {
     let seconds = now.saturating_sub(then) as f64 / 1000.;
     if seconds < 60. {
-        return "just now".into();
+        return t!("just now").into();
     }
     let days = seconds / 86_400.;
-    let (value, unit) = if seconds < 3600. {
-        ((seconds / 60.).round(), "minute")
+    // Each unit takes over at its first whole one, so the rounded count is
+    // never 0: no "today" or "this week".
+    let (count, unit) = if seconds < 3600. {
+        (seconds / 60., Unit::Minute)
     } else if days < 1. {
-        ((seconds / 3600.).round(), "hour")
+        (seconds / 3600., Unit::Hour)
     } else if days < 7. {
-        (days.round(), "day")
+        (days, Unit::Day)
     } else if days < 30. {
-        ((days / 7.).round(), "week")
+        (days / 7., Unit::Week)
     } else if days < 365. {
-        ((days / 30.).round(), "month")
+        (days / 30., Unit::Month)
     } else {
-        ((days / 365.).round(), "year")
+        (days / 365., Unit::Year)
     };
-    let value = value as u64;
-    match (value, unit) {
-        (0, "day") => "today".into(),
-        (1, "day") => "yesterday".into(),
-        (0, unit) => format!("this {unit}"),
-        (1, "minute" | "hour") => format!("1 {unit} ago"),
-        (1, unit) => format!("last {unit}"),
-        (value, unit) => format!("{value} {unit}s ago"),
+    ago(count.round() as u64, unit, lattice_i18n::locale())
+}
+
+#[derive(Clone, Copy)]
+enum Unit {
+    Minute,
+    Hour,
+    Day,
+    Week,
+    Month,
+    Year,
+}
+
+/// `count` units ago, as the Tauri app's desk says it in `locale`:
+/// `Intl.RelativeTimeFormat` with `numeric: "auto"`. There the words are
+/// the locale's own data, not catalog messages, so they are written out here.
+fn ago(count: u64, unit: Unit, locale: Locale) -> String {
+    match locale {
+        Locale::En => {
+            let name = match unit {
+                Unit::Minute => "minute",
+                Unit::Hour => "hour",
+                Unit::Day => "day",
+                Unit::Week => "week",
+                Unit::Month => "month",
+                Unit::Year => "year",
+            };
+            match (count, unit) {
+                (1, Unit::Day) => "yesterday".into(),
+                (1, Unit::Minute | Unit::Hour) => format!("1 {name} ago"),
+                (1, _) => format!("last {name}"),
+                (count, _) => format!("{count} {name}s ago"),
+            }
+        }
+        Locale::ZhCn => match (count, unit) {
+            (1, Unit::Day) => "昨天".into(),
+            (2, Unit::Day) => "前天".into(),
+            (1, Unit::Week) => "上周".into(),
+            (1, Unit::Month) => "上个月".into(),
+            (1, Unit::Year) => "去年".into(),
+            (count, Unit::Minute) => format!("{count}分钟前"),
+            (count, Unit::Hour) => format!("{count}小时前"),
+            (count, Unit::Day) => format!("{count}天前"),
+            (count, Unit::Week) => format!("{count}周前"),
+            (count, Unit::Month) => format!("{count}个月前"),
+            (count, Unit::Year) => format!("{count}年前"),
+        },
     }
 }
 
@@ -91,8 +132,8 @@ pub fn parent_folder_label(path: &Path) -> String {
 /// when it was last opened, else where it lives.
 fn when(project: &RecentProject, page: Option<&ShownPage>, now: u64) -> String {
     match (page.and_then(|page| page.edited_at), project.opened_at) {
-        (Some(edited), _) => format!("Edited {}", age(edited, now)),
-        (None, Some(opened)) => format!("Opened {}", age(opened, now)),
+        (Some(edited), _) => t!("Edited {edited}", edited = age(edited, now)),
+        (None, Some(opened)) => t!("Opened {opened}", opened = age(opened, now)),
         (None, None) => parent_folder_label(&project.path),
     }
 }
@@ -308,6 +349,24 @@ mod tests {
         assert_eq!(age(now - 8 * DAY, now), "last week");
         assert_eq!(age(now - 40 * DAY, now), "last month");
         assert_eq!(age(now - 800 * DAY, now), "2 years ago");
+    }
+
+    /// In the Chinese interface the desk says what the Tauri app's does,
+    /// `new Intl.RelativeTimeFormat("zh-CN", { numeric: "auto" })`.
+    #[test]
+    fn ages_read_in_chinese_as_the_tauri_app_says_them() {
+        let zh = |count, unit| ago(count, unit, Locale::ZhCn);
+        assert_eq!(zh(5, Unit::Minute), "5分钟前");
+        assert_eq!(zh(12, Unit::Hour), "12小时前");
+        assert_eq!(zh(1, Unit::Day), "昨天");
+        assert_eq!(zh(2, Unit::Day), "前天");
+        assert_eq!(zh(3, Unit::Day), "3天前");
+        assert_eq!(zh(1, Unit::Week), "上周");
+        assert_eq!(zh(2, Unit::Week), "2周前");
+        assert_eq!(zh(1, Unit::Month), "上个月");
+        assert_eq!(zh(2, Unit::Month), "2个月前");
+        assert_eq!(zh(1, Unit::Year), "去年");
+        assert_eq!(zh(2, Unit::Year), "2年前");
     }
 
     #[test]
