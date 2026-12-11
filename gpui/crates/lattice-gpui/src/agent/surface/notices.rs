@@ -27,8 +27,7 @@ impl SynaraSurface {
                 .map(str::to_string)
         };
         let Some(id) = text("id") else { return };
-        // Each project's page numbers its own notifications.
-        let key = format!("synara:{}:{}:{id}", self.kind.name(), cx.entity_id());
+        let key = format!("{}{id}", self.notice_prefix(cx));
         if text("operation").as_deref() == Some("dismiss") {
             // Only a running one follows Synara's close; a finished one keeps
             // the app's own display time (as the Tauri host does).
@@ -109,5 +108,17 @@ impl SynaraSurface {
             notice = notice.action(bring_forward_action(t!("Show"), cx));
         }
         notices::show(notice, cx);
+    }
+
+    /// The tab is closing or moving: its notifications go with the page,
+    /// as their buttons answer it and a running one would never end.
+    pub(super) fn forget_notices(&mut self, cx: &mut Context<Self>) {
+        notices::dismiss_prefixed(&self.notice_prefix(cx), cx);
+    }
+
+    /// What the keys of the surface's notifications start with: each
+    /// project's page numbers its own.
+    fn notice_prefix(&self, cx: &Context<Self>) -> String {
+        format!("synara:{}:{}:", self.kind.name(), cx.entity_id())
     }
 }
