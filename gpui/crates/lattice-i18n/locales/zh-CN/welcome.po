@@ -14,19 +14,19 @@ msgstr "第一次用 Lattice？"
 msgid "Import ZIP…"
 msgstr "导入 ZIP…"
 
-#: lattice-gpui/src/shell/commands/projects.rs
-msgid "Replay welcome"
-msgstr "重放欢迎页"
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Install LaTeX Tools"
+msgstr "安装 LaTeX"
 
 #: lattice-gpui/src/shell/menus.rs
 msgctxt "macOS menu bar"
 msgid "Replay Welcome"
 msgstr "重放欢迎页"
 
-#: lattice-gpui/src/shell/menus.rs
-msgctxt "macOS menu bar"
-msgid "Install LaTeX Tools"
-msgstr "安装 LaTeX"
+#: lattice-gpui/src/shell/commands/projects.rs
+msgid "Replay welcome"
+msgstr "重放欢迎页"
 
 #: lattice-gpui/src/welcome.rs
 msgid "Take the guided tutorial"
