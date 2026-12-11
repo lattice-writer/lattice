@@ -120,6 +120,14 @@ pub struct OverleafSyncResult {
     /// looks, so their absence here is explained.
     #[serde(default)]
     pub not_pulled: Vec<String>,
+    /// Git sync only: files with changes that are not committed, so did not
+    /// go up. The writer commits their own work; a sync never does.
+    #[serde(default)]
+    pub uncommitted: Vec<String>,
+    /// Git sync only: a merge with Overleaf is open, waiting on the writer to
+    /// resolve `conflicts` and finish it, or to cancel it.
+    #[serde(default)]
+    pub merge_open: bool,
 }
 
 /// Of the files this sync holds marked up, those `state` (the last sync's)

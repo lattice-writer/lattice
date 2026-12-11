@@ -27,6 +27,11 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+mod via;
+
+use via::GIT_SYNC_NO_LIVE;
+pub use via::{set_sync_via, sync_via, SyncVia};
+
 pub(super) const STATE_DIR: &str = ".research";
 pub(super) const STATE_FILE: &str = "overleaf.json";
 pub(super) const PAUSED: &str =
@@ -41,6 +46,8 @@ pub struct OverleafLink {
     pub last_sync: Option<String>,
     /// Linked, but not syncing until it is resumed.
     pub paused: bool,
+    /// How the project's files travel to and from Overleaf.
+    pub sync_via: SyncVia,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -134,6 +141,11 @@ pub(super) struct SyncState {
     /// have changed there while it was left out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ignore_rules: Option<String>,
+    /// How this project's files travel. Only [`SyncVia::Git`] changes anything
+    /// stored here: the table above is the REST sync's, left as it was so
+    /// switching back resumes from the last common ancestor.
+    #[serde(default, skip_serializing_if = "SyncVia::is_rest")]
+    pub sync_via: SyncVia,
 }
 
 /// Why the agreed table differs from Overleaf's copy at a path (see
@@ -230,8 +242,8 @@ impl SyncState {
     }
 
     fn link(self) -> OverleafLink {
-        let SyncState { project_id, project_name, host, last_sync, paused, .. } = self;
-        OverleafLink { project_id, project_name, host, last_sync, paused }
+        let SyncState { project_id, project_name, host, last_sync, paused, sync_via, .. } = self;
+        OverleafLink { project_id, project_name, host, last_sync, paused, sync_via }
     }
 
     /// The root folder id uploads need, once realtime has supplied it.
@@ -347,6 +359,9 @@ pub fn realtime_config(
     let state = load_state(root)?;
     if state.paused {
         return Err(PAUSED.to_string());
+    }
+    if state.sync_via == SyncVia::Git {
+        return Err(GIT_SYNC_NO_LIVE.to_string());
     }
     let host = sync_host(&state, &session)?;
     let user_id = ensure_user_id(config_dir, &mut session);
