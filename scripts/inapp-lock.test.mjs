@@ -273,7 +273,7 @@ while time.time()<end:
         pass
     os.close(fd)
     time.sleep(0.05)
-print('FREE' if free>2 else 'HELD')`;
+print('FREE' if free>1 else 'HELD')`;
       const probing = new Promise((resolve) => {
         const child = spawn("python3", ["-c", probe, env.INAPP_LOCK_FILE], { stdio: ["ignore", "pipe", "ignore"] });
         let out = "";
