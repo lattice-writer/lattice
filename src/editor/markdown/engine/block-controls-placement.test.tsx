@@ -127,5 +127,18 @@ describe("block controls placement (R-CHR-5)", () => {
       expect(screen.getByRole("button", { name: "Select bulleted list" }).parentElement!.dataset.clear).toBeUndefined();
       expect(list).toBeTruthy();
     });
+
+    it("keeps a task item's own grip beside the list's controls and the focus icon", async () => {
+      renderEditor("- [ ] one\n- [ ] two", folds);
+      const list = surface().querySelector("ul")!;
+      const [one, two] = [...list.querySelectorAll("li")] as HTMLElement[];
+      setRect(list, new DOMRect(100, 100, 400, 60));
+      setRect(one!, new DOMRect(120, 100, 380, 28));
+      setRect(two!, new DOMRect(120, 132, 380, 28));
+      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 140 });
+      expect(await screen.findByRole("button", { name: "Select task list" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Select list item" }).parentElement!.style.top).toBe("132px");
+      expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("132px");
+    });
   });
 });

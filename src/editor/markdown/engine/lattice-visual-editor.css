@@ -253,6 +253,8 @@
  * the way Dynalist rings a collapsed bullet. A number gets a capsule instead.
  */
 .lx-md-editor[data-list-folds] { --lx-fold-hit: 20px; }
+/* The controls of a list's first row stand left of the focus icon too, which a window narrow enough to need the gutter would cut off: 16px more. */
+.lx-md-editor[data-list-folds] { --lx-md-gutter: calc(var(--space-10) + var(--space-12) + var(--gap-hairline) + 2 * var(--space-3) + var(--space-8)); }
 .lx-md-editor[data-list-folds][data-lx-fold-hit] .lx-md-surface { cursor: pointer; }
 .lx-md-editor[data-list-folds][data-lx-fold-hit="bullet"] .lx-md-surface { cursor: grab; }
 .lx-md-editor[data-list-folds][data-lx-item-dragging] .lx-md-surface { cursor: grabbing; }

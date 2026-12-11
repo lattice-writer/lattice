@@ -511,6 +511,8 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 0.83em - 27.5px)); }
 .lx-md-editor .lx-md-block-controls[data-clear="ordered"] { transform: translateX(calc(-100% - 0.45em - 17px)); }
 .lx-md-editor .lx-md-block-controls[data-clear="task"] { transform: translateX(calc(-100% - 2.4em - 23px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="task-focus"] { transform: translateX(calc(-100% - 0.16em - 17px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="task-focus"] { transform: translateX(calc(0.16em + 17px)); }
 .lx-md-editor .lx-md-block-controls[data-clear="grip"] { transform: translateX(calc(-100% - 0.15em - 23px)); }
 .lx-md-editor .lx-md-block-controls[data-clear="grip-task"] { transform: translateX(calc(-100% - 1.4em - 23px)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="grip"] { transform: translateX(calc(0.15em + 23px)); }

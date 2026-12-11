@@ -104,7 +104,7 @@ function topLevelAt(surface: HTMLElement, y: number): HTMLElement | null {
 }
 
 const rowKind = (item: HTMLElement): Row["kind"] =>
-  item.getAttribute("data-type") === "taskItem" ? "task" : item.parentElement?.tagName === "OL" ? "ordered" : "bullet";
+  item.getAttribute("data-type") === "taskItem" || item.hasAttribute("data-checked") ? "task" : item.parentElement?.tagName === "OL" ? "ordered" : "bullet";
 
 /** The innermost item whose box holds height `y`, else the item nearest to it (the margin between two rows belongs to one of them). */
 function rowAt(list: HTMLElement, y: number): HTMLElement | null {
@@ -172,6 +172,11 @@ function firstLineOf(editor: Editor, target: Target): { top: number; height: num
   const caret = editor.view.coordsAtPos(start.from);
   return caret.bottom > caret.top ? { top: caret.top, height: caret.bottom - caret.top } : null;
 }
+
+/** The plus and grip side by side (`.lx-md-block-control`, lattice-visual-chrome.css): 24px, the hairline between, 20px. */
+const CONTROLS_WIDTH = 45;
+/** The room a task item's own grip, its 3px and the plus and grip take left of its list, beyond 2.4em (lattice-visual-chrome.css). */
+const TASK_GRIP_ROOM = 20 + 3 + CONTROLS_WIDTH;
 
 /** The controls' height (`.lx-md-block-control`, lattice-visual-chrome.css): the band they centre on. */
 const CONTROLS_HEIGHT = 24;
@@ -300,10 +305,14 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
   const focusable = !!row && !!host.props().listFolds?.onZoom && editor.isEditable && zoomedPos(editor.state) !== row.position;
   // A bulleted or numbered item is moved by its bullet or number (list-folds.ts), so it has no grip of its own;
   // a task item's checkbox ticks it, so its grip stays, and so does every item's where the host keeps no folds.
-  const rowGrip = !!row && (row.kind === "task" || !host.props().listFolds);
   // On the first item's row the icon or grip stands where the list's controls would, so they step left of it.
   const firstRow = target.kind === "list" && !!row && row.element === target.element.firstElementChild;
-  const clear = !firstRow || !row ? undefined : focusable ? row.kind : rowGrip ? (row.kind === "task" ? "grip-task" : "grip") : undefined;
+  // A first task row in a window too narrow for the grip, the icon and the list's controls side by side gives the grip up:
+  // the list's own is beside it, and none of the three is cut off at the window's edge.
+  const fontSize = parseFloat(getComputedStyle(target.element).fontSize) || 16;
+  const crowded = firstRow && focusable && row?.kind === "task" && (rtl ? origin.right - target.element.getBoundingClientRect().right : target.element.getBoundingClientRect().left - origin.left) < 2.4 * fontSize + TASK_GRIP_ROOM;
+  const rowGrip = !!row && !crowded && (row.kind === "task" || !host.props().listFolds);
+  const clear = !firstRow || !row ? undefined : crowded ? "task-focus" : focusable ? row.kind : rowGrip ? (row.kind === "task" ? "grip-task" : "grip") : undefined;
   return (
     <>
     {focusable && row && rowPlace && (
