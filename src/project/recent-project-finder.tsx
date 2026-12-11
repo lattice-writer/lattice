@@ -1,7 +1,7 @@
 /**
  * The recent-project finder: every recent project the app keeps (a hundred),
- * searched by name and folder on quick open's card. The title's switcher,
- * File ▸ Open Recent and the welcome screen list only the newest few and end
+ * searched by name and folder on quick open's card. The title's switcher
+ * the welcome screen and the switcher list only the newest few and end
  * in a way here, so an older project is a search away rather than a second
  * download from Overleaf. Each row says when the folder is linked to
  * Overleaf, and when it was not there at the last look.

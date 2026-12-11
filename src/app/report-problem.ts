@@ -1,4 +1,4 @@
-// Help ▸ Report a Problem… (and the palette's "Report a problem"): save the
+// The palette's "Report a problem": save the
 // log export Settings › Logs › Export makes by default — redacted, operation
 // metadata and counts only — show it in the file manager, and open a new bug report
 // with the Lattice and operating system versions filled in.

@@ -6169,6 +6169,10 @@ msgstr "Download Lattice for Mac to write your own, from a venue template or an 
 msgid "Download Lattice to try the Agent, which runs on your Mac with Claude Code or Codex."
 msgstr "Download Lattice to try the Agent, which runs on your Mac with Claude Code or Codex."
 
+#: src/settings/settings-dialog.tsx
+msgid "Download new versions from GitHub Releases."
+msgstr "Download new versions from GitHub Releases."
+
 #: src/project/paper-inspector.tsx
 msgid "Download paper"
 msgstr "Download paper"

@@ -6169,6 +6169,10 @@ msgstr "下载 Mac 版 Lattice，用会议模板或 Overleaf 项目写你自己�
 msgid "Download Lattice to try the Agent, which runs on your Mac with Claude Code or Codex."
 msgstr "下载 Lattice 就能试 AI 助手，它在你的 Mac 上通过 Claude Code 或 Codex 运行。"
 
+#: src/settings/settings-dialog.tsx
+msgid "Download new versions from GitHub Releases."
+msgstr "请到 GitHub 发布页下载新版本。"
+
 #: src/project/paper-inspector.tsx
 msgid "Download paper"
 msgstr "下载论文"

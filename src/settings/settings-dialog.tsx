@@ -1,4 +1,4 @@
-import { isWindowsHost } from "../platform/host-platform";
+import { hostPlatform, type HostPlatform } from "../platform/host-platform";
 import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -375,6 +375,11 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
   setProjectWordDraft: (draft: string) => void;
 }) {
   const { t } = useLingui();
+  const versionDescription: Record<HostPlatform, string> = {
+    mac: t`Download new versions from GitHub Releases.`,
+    windows: t`Automatic updates aren’t available in this experimental Windows build.`,
+    linux: t`Lattice on Linux doesn’t update itself. Download new versions from GitHub Releases.`,
+  };
   const projectSpellingWords = props.project?.manifest.spellingWords ?? [];
   const addProjectSpellingWord = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -515,10 +520,11 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
         )}
       </SettingsGroup>
       <SettingsGroup title={t`App updates`}>
+        {/* A Mac is only a browser here (the website demo, a phone): the Mac desktop runs the native app. */}
         <SettingsRow
           data-setting="version"
           label={t`Version`}
-          description={isWindowsHost() ? t`Automatic updates aren’t available in this experimental Windows build.` : t`Lattice on Linux doesn’t update itself. Download new versions from GitHub Releases.`}
+          description={versionDescription[hostPlatform()]}
         >
           <Button variant="ghost" size="compact" onClick={() => void openUrl(LATEST_RELEASE_URL)}>
             {t`GitHub Releases`} <ExternalLink size={12} />

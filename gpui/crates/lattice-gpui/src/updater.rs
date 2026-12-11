@@ -1,5 +1,4 @@
-//! The app updater, as the Tauri app's (`src/telemetry/app-updater.tsx`):
-//! a check at launch and every six hours, an offer ("New version {version}",
+//! The app updater: a check at launch and every six hours, an offer ("New version {version}",
 //! Update now), the download with its progress, the install, and the restart
 //! into it; Lattice ▸ Check for Updates… checks at once and says when nothing
 //! is new. A restart that would stop a build asks first ("Restart Lattice
@@ -173,7 +172,7 @@ pub fn menu_item(cx: &App) -> Option<MenuItem> {
 gpui::actions!(lattice, [CheckForUpdates]);
 
 /// The newer release the updater knows of, for Report a problem and a
-/// failure's hint (`getKnownUpdate`).
+/// failure's hint.
 pub fn known_update(cx: &App) -> Option<String> {
     match &global(cx)?.read(cx).phase {
         Phase::Available(release) => Some(release.version.clone()),

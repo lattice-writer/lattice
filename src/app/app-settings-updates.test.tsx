@@ -38,15 +38,16 @@ it("on Linux, says Lattice updates by hand and links to the releases instead of 
   expect(openUrl).toHaveBeenCalledWith("https://github.com/lattice-writer/lattice/releases/latest");
 });
 
-it.each([["macOS", MACOS], ["Android", ANDROID]])("on %s, offers the update mode and Check for updates", async (_, userAgent) => {
+it.each([["macOS", MACOS], ["Android", ANDROID]])("on %s, a browser tab with no updater, points at the releases", async (_, userAgent) => {
   await openAppUpdates(userAgent);
-  expect(screen.getByRole("button", { name: "Check for updates" })).toBeInTheDocument();
-  expect(screen.getByText("Automatic updates")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "GitHub Releases" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Automatic updates")).not.toBeInTheDocument();
+  expect(screen.getByText("Download new versions from GitHub Releases.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "GitHub Releases" }));
+  expect(openUrl).toHaveBeenCalledWith("https://github.com/lattice-writer/lattice/releases/latest");
 });
 
-
-it("on Windows, links to official releases without enabling the macOS updater", async () => {
+it("on Windows, links to official releases without an updater", async () => {
   await openAppUpdates("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36");
   expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "GitHub Releases" }));

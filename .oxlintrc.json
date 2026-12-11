@@ -609,7 +609,6 @@
         "src/settings/theme-settings.tsx",
         "src/settings/use-appearance.ts",
         "src/telemetry/app-log.tsx",
-        "src/telemetry/app-updater.tsx",
         "src/telemetry/root-error-boundary.tsx",
         "src/telemetry/toast-stack.tsx",
         "src/terminal/terminal-panel.tsx",

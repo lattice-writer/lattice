@@ -2,7 +2,7 @@
 
 One of the features [the GPUI app](../README.md) has so far.
 
-Updates the app as the Tauri app's updater does (`src/telemetry/app-updater.tsx`). The GPUI binary ships as two apps (`crates/lattice-gpui/src/flavor.rs`, read from the bundle's identifier), and each updates from its own feed:
+Updates the app. The GPUI binary ships as two apps (`crates/lattice-gpui/src/flavor.rs`, read from the bundle's identifier), and each updates from its own feed:
 
 - **Lattice**, the native app (`app.leo1oel.researchwriter`, the Tauri app's identity, from 0.20.0 Lattice on every Mac) follows the native feed, `latest-native.json`, always, as the Tauri app follows its own. Settings › Editor & builds shows the Version row with Check for updates.
 - **Lattice Beta** (`app.leo1oel.lattice-beta`, beside the Tauri app) follows its own channel and ships off: it does nothing until the writer turns on Settings › Editor & builds › Beta updates (`appUpdates` in the settings file, off by default). Until then the updater checks nothing, Lattice ▸ Check for Updates… is not in the menu, the Version row links to GitHub Releases, and Report a problem files the report at once. A binary outside a bundle (a build tree, the e2e) is Lattice Beta.

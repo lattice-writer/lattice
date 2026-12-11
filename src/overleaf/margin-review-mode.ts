@@ -1,26 +1,21 @@
 /**
- * Margin review's switch (View → Margin review): Auto, Markers only or Off,
+ * Margin review's switch: Auto, Markers only or Off,
  * kept per window, so one window can read with cards beside the text while
  * another keeps full-width text.
  *
  * A plain store rather than React state: App reads it to offer the palette
- * commands without a hook of its own, the View menu shows it while a
- * window has margin review on screen, and the margin layer itself
+ * commands without a hook of its own, and the margin layer itself
  * (overleaf-margin-review.tsx, loaded with a linked Overleaf project) is the
  * only component that subscribes. Each window keeps its choice under its own
  * label, which the next window to take that label inherits.
  */
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { listenInThisWindow } from "../app/window-events";
-import { disposeWhenSettled } from "../app/effect-helpers";
 
 export type MarginReviewMode = "auto" | "markers" | "off";
 
 const MARGIN_REVIEW_MODES: readonly MarginReviewMode[] = ["auto", "markers", "off"];
 
 const STORAGE_KEY = "lattice.margin-review.v1";
-/** What a View menu choice sends to the window it was chosen in. */
-const MENU_EVENT = "margin-review-mode";
 
 function windowLabel(): string {
   try {
@@ -72,17 +67,13 @@ export function subscribeMarginReview(listener: () => void): () => void {
 }
 
 /**
- * A margin layer is on screen: offer the switch in the View menu and take
- * the menu's choices in this window, until the returned function runs.
+ * A margin layer is on screen, until the returned function runs: the
+ * palette offers the mode switch while one is.
  */
 export function registerMarginReviewLayer(): () => void {
   state.layers += 1;
   if (state.layers === 1) notify();
-  const stopMenu = disposeWhenSettled(listenInThisWindow<string>(MENU_EVENT, ({ payload }) => {
-    if ((MARGIN_REVIEW_MODES as readonly string[]).includes(payload)) setMarginReviewMode(payload as MarginReviewMode);
-  }));
   return () => {
-    stopMenu();
     state.layers -= 1;
     if (state.layers === 0) notify();
   };
