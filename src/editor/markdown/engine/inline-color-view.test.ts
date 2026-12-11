@@ -11,6 +11,7 @@ const DARK_GROUNDS = ["#1f1f22", "#1d1b18", "#191c1a", "#181c1f", "#1c1a1f"];
 const PIXELS: Record<string, number[]> = {
   blue: [0, 0, 255, 255], yellow: [255, 255, 0, 255], navy: [0, 0, 128, 255],
   "oklch(30% 0.1 260)": [24, 41, 84, 255], "rgb(0 0 255 / 0.3)": [0, 0, 255, 77], transparent: [0, 0, 0, 0],
+  "#0a7f5a": [10, 127, 90, 255], goldenrod: [218, 165, 32, 255], gold: [255, 215, 0, 255],
 };
 
 const normalized = (color: string) => {
@@ -42,9 +43,13 @@ describe("text colours on the editor ground", () => {
     expect(shownColor("blue", "light")).toBe("blue");
   });
 
+  // #0a7f5a on dark, goldenrod and gold on light fit within a few hundredths
+  // of 4.5:1 before rounding, so they read under it unless the fit judges the
+  // bytes it paints.
   it.each([
     ["yellow", "light", LIGHT_GROUNDS], ["navy", "dark", DARK_GROUNDS], ["oklch(30% 0.1 260)", "dark", DARK_GROUNDS],
-    ["rgb(0 0 255 / 0.3)", "light", LIGHT_GROUNDS],
+    ["rgb(0 0 255 / 0.3)", "light", LIGHT_GROUNDS], ["#0a7f5a", "dark", DARK_GROUNDS], ["goldenrod", "light", LIGHT_GROUNDS],
+    ["gold", "light", LIGHT_GROUNDS],
   ] as const)("refits %s on a %s ground to 4.5:1 on every tint", (color, kind, grounds) => {
     const shown = shownColor(color, kind);
     expect(shown).toMatch(/^#[0-9a-f]{6}$/);

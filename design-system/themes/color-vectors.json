@@ -4,7 +4,7 @@
     {
       "color": "#ffe066",
       "contrast": 1.249181,
-      "fitted": "#a38805",
+      "fitted": "#a38806",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -56,7 +56,7 @@
     {
       "color": "#9ccfd8",
       "contrast": 1.631711,
-      "fitted": "#61929b",
+      "fitted": "#61929a",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -82,7 +82,7 @@
     {
       "color": "#eb6f92",
       "contrast": 2.786138,
-      "fitted": "#dc6185",
+      "fitted": "#db6185",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -132,9 +132,48 @@
       "ratio": 3.0
     },
     {
+      "color": "#0a7f5a",
+      "contrast": 4.794582,
+      "fitted": "#0a7f5a",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 2.144019,
+      "fitted": "#af8311",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 1.34379,
+      "fitted": "#a2880d",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 3.0
+    },
+    {
       "color": "#ffe066",
       "contrast": 1.249181,
-      "fitted": "#816c03",
+      "fitted": "#816b02",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -186,7 +225,7 @@
     {
       "color": "#9ccfd8",
       "contrast": 1.631711,
-      "fitted": "#44757d",
+      "fitted": "#44747d",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -225,7 +264,7 @@
     {
       "color": "#6e6a86",
       "contrast": 4.944744,
-      "fitted": "#6e6a86",
+      "fitted": "#6d6985",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -251,7 +290,46 @@
     {
       "color": "#616e88",
       "contrast": 4.914182,
-      "fitted": "#606d87",
+      "fitted": "#616d87",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 4.794582,
+      "fitted": "#037c58",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#daa520",
+      "contrast": 2.144019,
+      "fitted": "#8b670b",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 1.34379,
+      "fitted": "#806b08",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -264,7 +342,7 @@
     {
       "color": "#ffe066",
       "contrast": 1.249181,
-      "fitted": "#4c3f04",
+      "fitted": "#4d3f04",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -316,7 +394,7 @@
     {
       "color": "#9ccfd8",
       "contrast": 1.631711,
-      "fitted": "#13474e",
+      "fitted": "#13464e",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -329,7 +407,7 @@
     {
       "color": "#31748f",
       "contrast": 4.998148,
-      "fitted": "#05465c",
+      "fitted": "#04455b",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -342,7 +420,7 @@
     {
       "color": "#eb6f92",
       "contrast": 2.786138,
-      "fitted": "#83023c",
+      "fitted": "#82023c",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -368,7 +446,7 @@
     {
       "color": "#a3be8c",
       "contrast": 1.953085,
-      "fitted": "#304719",
+      "fitted": "#304619",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -382,6 +460,45 @@
       "color": "#616e88",
       "contrast": 4.914182,
       "fitted": "#354058",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 4.794582,
+      "fitted": "#034933",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 2.144019,
+      "fitted": "#523d08",
+      "grounds": "light sheets",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#efeff0",
+        "#ffffff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 1.34379,
+      "fitted": "#4c3f07",
       "grounds": "light sheets",
       "kind": "light",
       "on": [
@@ -407,7 +524,7 @@
     {
       "color": "#806000",
       "contrast": 2.811269,
-      "fitted": "#8a6914",
+      "fitted": "#8a6a14",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -433,7 +550,7 @@
     {
       "color": "#2f5fc0",
       "contrast": 2.754838,
-      "fitted": "#396acc",
+      "fitted": "#396bcd",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -511,7 +628,46 @@
     {
       "color": "#616e88",
       "contrast": 3.20519,
-      "fitted": "#616e88",
+      "fitted": "#616f89",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 3.285143,
+      "fitted": "#0a7f5a",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.34643,
+      "fitted": "#daa520",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.721238,
+      "fitted": "#ffd700",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -537,7 +693,7 @@
     {
       "color": "#806000",
       "contrast": 2.811269,
-      "fitted": "#a88739",
+      "fitted": "#a88738",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -550,7 +706,7 @@
     {
       "color": "#10204a",
       "contrast": 1.039272,
-      "fitted": "#748bbe",
+      "fitted": "#748cbe",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -563,7 +719,7 @@
     {
       "color": "#2f5fc0",
       "contrast": 2.754838,
-      "fitted": "#5589ee",
+      "fitted": "#5589ed",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -589,7 +745,7 @@
     {
       "color": "#31748f",
       "contrast": 3.151344,
-      "fitted": "#5293b0",
+      "fitted": "#5294b0",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -615,7 +771,7 @@
     {
       "color": "#6e6a86",
       "contrast": 3.18538,
-      "fitted": "#8c88a5",
+      "fitted": "#8c88a6",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -652,6 +808,45 @@
       "ratio": 4.5
     },
     {
+      "color": "#0a7f5a",
+      "contrast": 3.285143,
+      "fitted": "#389c76",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.34643,
+      "fitted": "#daa520",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.721238,
+      "fitted": "#ffd700",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 4.5
+    },
+    {
       "color": "#ffe066",
       "contrast": 12.608969,
       "fitted": "#ffe066",
@@ -667,7 +862,7 @@
     {
       "color": "#806000",
       "contrast": 2.811269,
-      "fitted": "#e5c275",
+      "fitted": "#e5c375",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -706,7 +901,7 @@
     {
       "color": "#9ccfd8",
       "contrast": 9.652987,
-      "fitted": "#9ccfd8",
+      "fitted": "#9cd0d9",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -719,7 +914,7 @@
     {
       "color": "#31748f",
       "contrast": 3.151344,
-      "fitted": "#8dd0ee",
+      "fitted": "#8dd0ed",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -745,7 +940,7 @@
     {
       "color": "#6e6a86",
       "contrast": 3.18538,
-      "fitted": "#c7c3e2",
+      "fitted": "#c8c3e3",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -758,7 +953,7 @@
     {
       "color": "#a3be8c",
       "contrast": 8.06462,
-      "fitted": "#b4cf9d",
+      "fitted": "#b4d09d",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -771,7 +966,46 @@
     {
       "color": "#616e88",
       "contrast": 3.20519,
-      "fitted": "#b9c7e4",
+      "fitted": "#b9c8e5",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 3.285143,
+      "fitted": "#79dab0",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.34643,
+      "fitted": "#f4bf45",
+      "grounds": "dark sheets",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#131315",
+        "#252528"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.721238,
+      "fitted": "#ffd700",
       "grounds": "dark sheets",
       "kind": "dark",
       "on": [
@@ -796,7 +1030,7 @@
     {
       "color": "#806000",
       "contrast": 2.81987,
-      "fitted": "#846409",
+      "fitted": "#85640a",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -808,7 +1042,7 @@
     {
       "color": "#10204a",
       "contrast": 1.042452,
-      "fitted": "#536899",
+      "fitted": "#536999",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -902,6 +1136,42 @@
       "ratio": 3.0
     },
     {
+      "color": "#0a7f5a",
+      "contrast": 3.295193,
+      "fitted": "#0a7f5a",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.368905,
+      "fitted": "#daa520",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.757097,
+      "fitted": "#ffd700",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 3.0
+    },
+    {
       "color": "#ffe066",
       "contrast": 12.647544,
       "fitted": "#ffe066",
@@ -916,7 +1186,7 @@
     {
       "color": "#806000",
       "contrast": 2.81987,
-      "fitted": "#a28132",
+      "fitted": "#a38133",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -928,7 +1198,7 @@
     {
       "color": "#10204a",
       "contrast": 1.042452,
-      "fitted": "#6f85b8",
+      "fitted": "#6f86b8",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -940,7 +1210,7 @@
     {
       "color": "#2f5fc0",
       "contrast": 2.763266,
-      "fitted": "#5083e7",
+      "fitted": "#4f83e7",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -964,7 +1234,7 @@
     {
       "color": "#31748f",
       "contrast": 3.160986,
-      "fitted": "#4c8eaa",
+      "fitted": "#4c8ea9",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -988,7 +1258,7 @@
     {
       "color": "#6e6a86",
       "contrast": 3.195125,
-      "fitted": "#86829f",
+      "fitted": "#8782a0",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1012,7 +1282,43 @@
     {
       "color": "#616e88",
       "contrast": 3.214996,
-      "fitted": "#7886a1",
+      "fitted": "#7986a1",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 3.295193,
+      "fitted": "#319770",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.368905,
+      "fitted": "#daa520",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.757097,
+      "fitted": "#ffd700",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1036,7 +1342,7 @@
     {
       "color": "#806000",
       "contrast": 2.81987,
-      "fitted": "#debb6e",
+      "fitted": "#debc6f",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1060,7 +1366,7 @@
     {
       "color": "#2f5fc0",
       "contrast": 2.763266,
-      "fitted": "#9ec0ff",
+      "fitted": "#9fc1ff",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1084,7 +1390,7 @@
     {
       "color": "#31748f",
       "contrast": 3.160986,
-      "fitted": "#86c8e6",
+      "fitted": "#86c9e6",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1096,7 +1402,7 @@
     {
       "color": "#eb6f92",
       "contrast": 5.6706,
-      "fitted": "#ffa7bc",
+      "fitted": "#ffa7bb",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1108,7 +1414,7 @@
     {
       "color": "#6e6a86",
       "contrast": 3.195125,
-      "fitted": "#c0bcdb",
+      "fitted": "#c1bcdb",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1120,7 +1426,7 @@
     {
       "color": "#a3be8c",
       "contrast": 8.089292,
-      "fitted": "#adc896",
+      "fitted": "#adc895",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1132,7 +1438,43 @@
     {
       "color": "#616e88",
       "contrast": 3.214996,
-      "fitted": "#b1c0dd",
+      "fitted": "#b2c0dd",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 3.295193,
+      "fitted": "#71d2a8",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.368905,
+      "fitted": "#edb83c",
+      "grounds": "rose pine",
+      "kind": "dark",
+      "on": [
+        "#1f1d2e",
+        "#191724"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.757097,
+      "fitted": "#ffd700",
       "grounds": "rose pine",
       "kind": "dark",
       "on": [
@@ -1155,7 +1497,7 @@
     {
       "color": "#806000",
       "contrast": 2.649486,
-      "fitted": "#896812",
+      "fitted": "#896912",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1177,7 +1519,7 @@
     {
       "color": "#2f5fc0",
       "contrast": 2.596303,
-      "fitted": "#3869cb",
+      "fitted": "#396acb",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1252,6 +1594,39 @@
       "ratio": 3.0
     },
     {
+      "color": "#0a7f5a",
+      "contrast": 3.096089,
+      "fitted": "#0a7f5a",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 6.923658,
+      "fitted": "#daa520",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.046704,
+      "fitted": "#ffd700",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 3.0
+    },
+    {
       "color": "#ffe066",
       "contrast": 11.883349,
       "fitted": "#ffe066",
@@ -1265,7 +1640,7 @@
     {
       "color": "#806000",
       "contrast": 2.649486,
-      "fitted": "#a78638",
+      "fitted": "#a78637",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1287,7 +1662,7 @@
     {
       "color": "#2f5fc0",
       "contrast": 2.596303,
-      "fitted": "#5488ed",
+      "fitted": "#5488ec",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1309,7 +1684,7 @@
     {
       "color": "#31748f",
       "contrast": 2.969991,
-      "fitted": "#5192ae",
+      "fitted": "#5193af",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1362,6 +1737,39 @@
       "ratio": 4.5
     },
     {
+      "color": "#0a7f5a",
+      "contrast": 3.096089,
+      "fitted": "#379b74",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#daa520",
+      "contrast": 6.923658,
+      "fitted": "#daa520",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.046704,
+      "fitted": "#ffd700",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 4.5
+    },
+    {
       "color": "#ffe066",
       "contrast": 11.883349,
       "fitted": "#ffe066",
@@ -1375,7 +1783,7 @@
     {
       "color": "#806000",
       "contrast": 2.649486,
-      "fitted": "#e4c174",
+      "fitted": "#e4c275",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1397,7 +1805,7 @@
     {
       "color": "#2f5fc0",
       "contrast": 2.596303,
-      "fitted": "#a8c6ff",
+      "fitted": "#a8c7ff",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1419,7 +1827,7 @@
     {
       "color": "#31748f",
       "contrast": 2.969991,
-      "fitted": "#8cceec",
+      "fitted": "#8ccfec",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1452,7 +1860,7 @@
     {
       "color": "#a3be8c",
       "contrast": 7.600517,
-      "fitted": "#b2ce9b",
+      "fitted": "#b3ce9b",
       "grounds": "paper ink",
       "kind": "dark",
       "on": [
@@ -1468,6 +1876,1209 @@
       "kind": "dark",
       "on": [
         "#242426"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 3.096089,
+      "fitted": "#77d8ae",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 6.923658,
+      "fitted": "#f3be43",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.046704,
+      "fitted": "#ffd700",
+      "grounds": "paper ink",
+      "kind": "dark",
+      "on": [
+        "#242426"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#ffe066",
+      "contrast": 1.249181,
+      "fitted": "#aa8f03",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#806000",
+      "contrast": 5.602768,
+      "fitted": "#806000",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#10204a",
+      "contrast": 15.15569,
+      "fitted": "#10204a",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#2f5fc0",
+      "contrast": 5.717536,
+      "fitted": "#2f5fc0",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#9ccfd8",
+      "contrast": 1.631711,
+      "fitted": "#6798a1",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#31748f",
+      "contrast": 4.998148,
+      "fitted": "#31748f",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#eb6f92",
+      "contrast": 2.786138,
+      "fitted": "#e3688c",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#6e6a86",
+      "contrast": 4.944744,
+      "fitted": "#6e6a86",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#a3be8c",
+      "contrast": 1.953085,
+      "fitted": "#7f9868",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#616e88",
+      "contrast": 4.914182,
+      "fitted": "#616e88",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 4.794582,
+      "fitted": "#0a7f5a",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 2.144019,
+      "fitted": "#b8890f",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 1.34379,
+      "fitted": "#aa8f0d",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#ffe066",
+      "contrast": 1.249181,
+      "fitted": "#887100",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#806000",
+      "contrast": 5.602768,
+      "fitted": "#806000",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#10204a",
+      "contrast": 15.15569,
+      "fitted": "#10204a",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#2f5fc0",
+      "contrast": 5.717536,
+      "fitted": "#2f5fc0",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#9ccfd8",
+      "contrast": 1.631711,
+      "fitted": "#4a7a83",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#31748f",
+      "contrast": 4.998148,
+      "fitted": "#31748f",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#eb6f92",
+      "contrast": 2.786138,
+      "fitted": "#c0496e",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#6e6a86",
+      "contrast": 4.944744,
+      "fitted": "#6e6a86",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#a3be8c",
+      "contrast": 1.953085,
+      "fitted": "#627a4c",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#616e88",
+      "contrast": 4.914182,
+      "fitted": "#616e88",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 4.794582,
+      "fitted": "#0a7f5a",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#daa520",
+      "contrast": 2.144019,
+      "fitted": "#926d09",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 1.34379,
+      "fitted": "#877106",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#ffe066",
+      "contrast": 1.249181,
+      "fitted": "#534403",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#806000",
+      "contrast": 5.602768,
+      "fitted": "#594203",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#10204a",
+      "contrast": 15.15569,
+      "fitted": "#10204a",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#2f5fc0",
+      "contrast": 5.717536,
+      "fitted": "#113e9d",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#9ccfd8",
+      "contrast": 1.631711,
+      "fitted": "#1a4c54",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#31748f",
+      "contrast": 4.998148,
+      "fitted": "#024b63",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#eb6f92",
+      "contrast": 2.786138,
+      "fitted": "#890f41",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#6e6a86",
+      "contrast": 4.944744,
+      "fitted": "#47425c",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#a3be8c",
+      "contrast": 1.953085,
+      "fitted": "#364c1f",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#616e88",
+      "contrast": 4.914182,
+      "fitted": "#3a455e",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 4.794582,
+      "fitted": "#035038",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 2.144019,
+      "fitted": "#594207",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 1.34379,
+      "fitted": "#524506",
+      "grounds": "light editors",
+      "kind": "light",
+      "on": [
+        "#fafafa",
+        "#fcf9f4",
+        "#f6fbf6",
+        "#f4faff",
+        "#faf8ff"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#ffe066",
+      "contrast": 12.608969,
+      "fitted": "#ffe066",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#806000",
+      "contrast": 2.811269,
+      "fitted": "#85650a",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#10204a",
+      "contrast": 1.039272,
+      "fitted": "#536999",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#2f5fc0",
+      "contrast": 2.754838,
+      "fitted": "#3465c7",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#9ccfd8",
+      "contrast": 9.652987,
+      "fitted": "#9ccfd8",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#31748f",
+      "contrast": 3.151344,
+      "fitted": "#31748f",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#eb6f92",
+      "contrast": 5.653304,
+      "fitted": "#eb6f92",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#6e6a86",
+      "contrast": 3.18538,
+      "fitted": "#6e6a86",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#a3be8c",
+      "contrast": 8.06462,
+      "fitted": "#a3be8c",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#616e88",
+      "contrast": 3.20519,
+      "fitted": "#616e88",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 3.285143,
+      "fitted": "#0a7f5a",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.34643,
+      "fitted": "#daa520",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.721238,
+      "fitted": "#ffd700",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 3.0
+    },
+    {
+      "color": "#ffe066",
+      "contrast": 12.608969,
+      "fitted": "#ffe066",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#806000",
+      "contrast": 2.811269,
+      "fitted": "#a38233",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#10204a",
+      "contrast": 1.039272,
+      "fitted": "#6f86b8",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#2f5fc0",
+      "contrast": 2.754838,
+      "fitted": "#5083e8",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#9ccfd8",
+      "contrast": 9.652987,
+      "fitted": "#9ccfd8",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#31748f",
+      "contrast": 3.151344,
+      "fitted": "#4c8ea9",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#eb6f92",
+      "contrast": 5.653304,
+      "fitted": "#eb6f92",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#6e6a86",
+      "contrast": 3.18538,
+      "fitted": "#8783a0",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#a3be8c",
+      "contrast": 8.06462,
+      "fitted": "#a3be8c",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#616e88",
+      "contrast": 3.20519,
+      "fitted": "#7987a1",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 3.285143,
+      "fitted": "#319770",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.34643,
+      "fitted": "#daa520",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.721238,
+      "fitted": "#ffd700",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 4.5
+    },
+    {
+      "color": "#ffe066",
+      "contrast": 12.608969,
+      "fitted": "#ffe066",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#806000",
+      "contrast": 2.811269,
+      "fitted": "#debc6f",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#10204a",
+      "contrast": 1.039272,
+      "fitted": "#a7c0f5",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#2f5fc0",
+      "contrast": 2.754838,
+      "fitted": "#9fc1ff",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#9ccfd8",
+      "contrast": 9.652987,
+      "fitted": "#9ccfd8",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#31748f",
+      "contrast": 3.151344,
+      "fitted": "#86c9e6",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#eb6f92",
+      "contrast": 5.653304,
+      "fitted": "#ffa7bb",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#6e6a86",
+      "contrast": 3.18538,
+      "fitted": "#c1bddc",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#a3be8c",
+      "contrast": 8.06462,
+      "fitted": "#adc996",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#616e88",
+      "contrast": 3.20519,
+      "fitted": "#b2c1dd",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#0a7f5a",
+      "contrast": 3.285143,
+      "fitted": "#72d2a8",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#daa520",
+      "contrast": 7.34643,
+      "fitted": "#edb83c",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
+      ],
+      "ratio": 9.0
+    },
+    {
+      "color": "#ffd700",
+      "contrast": 11.721238,
+      "fitted": "#ffd700",
+      "grounds": "dark editors",
+      "kind": "dark",
+      "on": [
+        "#1f1f22",
+        "#1d1b18",
+        "#191c1a",
+        "#181c1f",
+        "#1c1a1f"
       ],
       "ratio": 9.0
     }

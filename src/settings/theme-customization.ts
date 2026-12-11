@@ -118,20 +118,23 @@ function fitLightness(hex: string, fits: (value: number) => boolean, ground: The
   const rgb = parseHex(hex);
   if (fits(luminance(rgb))) return formatHex(rgb);
   const [, chroma, hue] = toOklch(rgb);
+  // The color at a lightness as it is written, a byte per channel. The fit is
+  // judged on those bytes, not the exact color: rounding can move the contrast
+  // by a few hundredths, enough to land a fit just under its ratio.
   const at = (lightness: number) => {
     for (let reduced = chroma; reduced >= 0; reduced -= 0.005) {
       const candidate = fromOklch(lightness, reduced, hue);
-      if (candidate) return candidate;
+      if (candidate) return formatHex(candidate);
     }
-    return fromOklch(lightness, 0, hue)!;
+    return formatHex(fromOklch(lightness, 0, hue)!);
   };
   // Light grounds darken toward black, dark grounds lighten toward white; the
   // first lightness that fits is the closest one, to 0.001 in OKLCH.
   let [inside, outside] = ground === "light" ? [0, toOklch(rgb)[0]] : [1, toOklch(rgb)[0]];
   for (let step = 0; step < 14; step += 1) {
     const middle = (inside + outside) / 2;
-    if (fits(luminance(at(middle)))) inside = middle;
+    if (fits(luminance(parseHex(at(middle))))) inside = middle;
     else outside = middle;
   }
-  return formatHex(at(inside));
+  return at(inside);
 }

@@ -165,15 +165,18 @@ fn fit_lightness(rgb: u32, fits: impl Fn(f64) -> bool, ground: Appearance) -> u3
         return format(color);
     }
     let [start, chroma, hue] = to_oklch(color);
+    // The colour at a lightness as it is written, a byte per channel. The fit
+    // is judged on those bytes, not the exact colour: rounding can move the
+    // contrast by a few hundredths, enough to land a fit just under its ratio.
     let at = |lightness: f64| {
         let mut reduced = chroma;
         while reduced >= 0. {
             if let Some(candidate) = from_oklch(lightness, reduced, hue) {
-                return candidate;
+                return format(candidate);
             }
             reduced -= 0.005;
         }
-        from_oklch(lightness, 0., hue).unwrap_or([lightness; 3])
+        format(from_oklch(lightness, 0., hue).unwrap_or([lightness; 3]))
     };
     // Light grounds darken toward black, dark ones lighten toward white; the
     // first lightness that fits is the closest, to 0.001 in OKLCH.
@@ -183,13 +186,13 @@ fn fit_lightness(rgb: u32, fits: impl Fn(f64) -> bool, ground: Appearance) -> u3
     };
     for _ in 0..14 {
         let middle = (inside + outside) / 2.;
-        if fits(luminance(at(middle))) {
+        if fits(luminance(parse(at(middle)))) {
             inside = middle;
         } else {
             outside = middle;
         }
     }
-    format(at(inside))
+    at(inside)
 }
 
 #[cfg(test)]
@@ -223,6 +226,65 @@ mod tests {
         let [r, g, b] = [fixed >> 16, (fixed >> 8) & 0xff, fixed & 0xff];
         assert!(r > b && g > b, "{fixed:06X} is no longer a yellow");
         assert_eq!(fit_contrast(0xfff1a6, &[INK], 9., Appearance::Dark), 0xfff1a6);
+    }
+
+    /// The editor surfaces of every tint, light and dark (`EDITOR_GROUNDS` in
+    /// `src/settings/code-themes.ts`): author text colours and code-theme
+    /// tokens are fitted on all of them at once.
+    const LIGHT_EDITORS: [u32; 5] = [0xfafafa, 0xfcf9f4, 0xf6fbf6, 0xf4faff, 0xfaf8ff];
+    const DARK_EDITORS: [u32; 5] = [0x1f1f22, 0x1d1b18, 0x191c1a, 0x181c1f, 0x1c1a1f];
+
+    fn worst_contrast(rgb: u32, grounds: &[u32]) -> f64 {
+        grounds.iter().map(|ground| contrast_ratio(rgb, *ground)).fold(f64::INFINITY, f64::min)
+    }
+
+    /// A fitted colour is used as written, a byte per channel, so the fit
+    /// holds for those bytes. Each of these fits within a few hundredths of
+    /// 4.5:1 before rounding, so its bytes read under the ratio unless the fit
+    /// judges them: Markdown text in #0a7f5a on the dark editor, and goldenrod
+    /// and gold on the light tints.
+    #[test]
+    fn a_fitted_colour_reads_at_the_ratio_as_written() {
+        for (colour, grounds, kind) in [
+            (0x0a7f5a, DARK_EDITORS, Appearance::Dark),
+            (0xdaa520, LIGHT_EDITORS, Appearance::Light),
+            (0xffd700, LIGHT_EDITORS, Appearance::Light),
+        ] {
+            assert!(worst_contrast(colour, &grounds) < 4.5, "{colour:06x} needs no fit");
+            let fitted = fit_contrast(colour, &grounds, 4.5, kind);
+            let ratio = worst_contrast(fitted, &grounds);
+            assert!(ratio >= 4.5, "{colour:06x} was fitted to {fitted:06x}, at {ratio:.4}:1");
+        }
+    }
+
+    /// Bounded check of the same rule: every colour whose channels are
+    /// multiples of 0x11 (4,096 colours), on the editor surfaces at the
+    /// ratios the app fits to: 3:1 for line numbers and the caret, 4.5:1 for
+    /// text, the accent floor, and 9:1 for a highlight's suggested fix.
+    #[test]
+    fn every_fitted_colour_on_a_lattice_reads_at_its_ratio() {
+        let mut misses = Vec::new();
+        for (grounds, kind) in
+            [(LIGHT_EDITORS, Appearance::Light), (DARK_EDITORS, Appearance::Dark)]
+        {
+            for ratio in [3., 4.5, ACCENT_FLOOR, 9.] {
+                for rgb in 0..0x1000u32 {
+                    let colour = (0..3).fold(0, |packed, at| {
+                        packed | (((rgb >> (4 * at)) & 0xf) * 0x11) << (8 * at)
+                    });
+                    let fitted = fit_contrast(colour, &grounds, ratio, kind);
+                    if worst_contrast(fitted, &grounds) < ratio {
+                        misses.push(format!("{colour:06x} at {ratio}:1 -> {fitted:06x}"));
+                    }
+                }
+            }
+        }
+        assert!(
+            misses.is_empty(),
+            "{} fitted colours read under their ratio: {:?}",
+            misses.len(),
+            &misses[..misses.len().min(8)]
+        );
     }
 
     #[test]
@@ -261,12 +323,17 @@ mod tests {
             0x6e6a86,
             0xa3be8c,
             0x616e88,
+            0x0a7f5a,
+            0xdaa520,
+            0xffd700,
         ];
-        let grounds: [(&str, Vec<u32>, Appearance); 4] = [
+        let grounds: [(&str, Vec<u32>, Appearance); 6] = [
             ("light sheets", vec![0xfafafa, 0xefeff0, 0xffffff], Appearance::Light),
             ("dark sheets", vec![0x1f1f22, 0x131315, 0x252528], Appearance::Dark),
             ("rose pine", vec![0x1f1d2e, 0x191724], Appearance::Dark),
             ("paper ink", vec![0x242426], Appearance::Dark),
+            ("light editors", LIGHT_EDITORS.to_vec(), Appearance::Light),
+            ("dark editors", DARK_EDITORS.to_vec(), Appearance::Dark),
         ];
         let hex = |rgb: u32| format!("#{rgb:06x}");
         let mut cases = Vec::new();
