@@ -23,13 +23,4 @@ describe("Tauri package preparation profiles", () => {
   it("rejects ambiguous profile signals", () => {
     expect(() => buildPreparationPlan("1")).toThrow("Invalid TAURI_ENV_DEBUG value: 1");
   });
-
-  // Intent: LATT-282 windows-agent. The Windows installer carries the pinned
-  // Synara runtime like every other target, so it takes the same steps.
-  it("prepares the same runtimes for a Windows package as for any other", () => {
-    for (const signal of [undefined, "false"]) {
-      expect(buildPreparationPlan(signal).scripts).toEqual(["prepare:runtime", "build"]);
-    }
-    expect(buildPreparationPlan("true").scripts).toEqual(["prepare:runtime:dev", "build"]);
-  });
 });

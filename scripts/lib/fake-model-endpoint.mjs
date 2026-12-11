@@ -1,8 +1,9 @@
 // A scripted OpenAI-compatible chat endpoint on loopback, for CI checks of the
 // bundled Agent: no account, no network, no real model. The Agent reaches it as
 // a writer's own model endpoint (Settings > Agent, Pi). Its one script: the
-// first request is answered with a call of Pi's `write` tool for `file`, and
-// the request after that tool's result with a closing sentence. It proves
+// first request is answered with one call of Pi's `write` tool per scripted
+// file, and the request after their results with a closing sentence. A request
+// without the scripted key is refused, as a hosted endpoint would. It proves
 // the host and the service run a whole turn, never that a model follows
 // instructions.
 import { createServer } from "node:http";
@@ -16,15 +17,15 @@ const chunk = (delta, finishReason = null) => ({
 });
 
 /** The streamed answer to one request, as the server-sent events OpenAI's SDK reads. */
-export function scriptedAnswer(messages, { file, content }) {
+export function scriptedAnswer(messages, { writes }) {
   const afterTool = messages.some((message) => message.role === "tool");
   const chunks = afterTool
     ? [chunk({ role: "assistant", content: FAKE_REPLY }), chunk({}, "stop")]
     : [
       chunk({
         role: "assistant",
-        tool_calls: [{ index: 0, id: "call_e2e_write", type: "function",
-          function: { name: "write", arguments: JSON.stringify({ path: file, content }) } }],
+        tool_calls: writes.map(({ file, content }, index) => ({ index, id: `call_e2e_write_${index}`, type: "function",
+          function: { name: "write", arguments: JSON.stringify({ path: file, content }) } })),
       }),
       chunk({}, "tool_calls"),
     ];
@@ -46,6 +47,12 @@ export async function startFakeModelEndpoint(script) {
     let body = "";
     request.on("data", (bytes) => { body += bytes; });
     request.on("end", () => {
+      if (script.apiKey && request.headers.authorization !== `Bearer ${script.apiKey}`) {
+        requests.push({ path: url.pathname, unauthorized: true });
+        response.writeHead(401, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: { message: "Incorrect API key provided." } }));
+        return;
+      }
       if (request.method !== "POST" || !url.pathname.endsWith("/chat/completions")) {
         requests.push({ path: url.pathname, ignored: true });
         response.writeHead(404, { "content-type": "application/json" });

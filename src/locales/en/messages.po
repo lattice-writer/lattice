@@ -17094,11 +17094,6 @@ msgstr "the build"
 msgid "The built-in agent did not become ready within {seconds} seconds."
 msgstr "The built-in agent did not become ready within {seconds} seconds."
 
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
-msgstr "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
-
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
 msgstr "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
@@ -18322,6 +18317,11 @@ msgstr "This browser workspace is no longer active."
 #: src/agent/synara-unsupported-notice.tsx
 msgid "This build of Lattice does not include the Agent’s service."
 msgstr "This build of Lattice does not include the Agent’s service."
+
+#: src/build/compile-repair-messages.ts
+#: src/platform/host-errors-setup.ts
+msgid "This build of Lattice does not include the built-in agent's service."
+msgstr "This build of Lattice does not include the built-in agent's service."
 
 #: src/platform/host-errors-project.ts
 msgid "This byte range cannot be read."
