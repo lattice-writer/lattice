@@ -58,7 +58,7 @@ Surfaces, two inks, one accent, four statuses.
 - Status colours mean success, warning, danger and info. They are never substitutes for the accent.
 - Never put a fixed light-theme hex in a reusable component; take the semantic token so dark follows.
 - **[Lattice]** Tints (Paper, Sage, Mist, Dusk) move only the neutral surfaces to one hue: chrome takes the full tint, panels 70%. Text and lines stay neutral.
-- **[Lattice]** The mark’s weft (olive) and warp (sage) are identity: the logo and one accent stroke of an illustration, never a control.
+- **[Lattice]** The mark’s weft (olive) is the default accent: the logo, and the fill of the primary Button, switches, sliders and checkboxes. Its warp (sage) is identity only: the logo and one accent stroke of an illustration.
 
 ### Typography
 
@@ -111,7 +111,7 @@ Six roles, each a size with its own leading. Take both.
 
 ### Which component
 
-- Button: primary is the one answer of a dialog (at most one dark slab per dialog); tinted leads everywhere else; secondary is the default; ghost dismisses; danger confirms what destroys.
+- Button: primary is the one answer of a dialog (at most one accent slab per dialog); tinted leads everywhere else; secondary is the default; ghost dismisses; danger confirms what destroys.
 - Checkbox for an immediate choice inside a form; Switch for a persistent setting that applies on its own.
 - Select for a value from a list; SegmentedControl for two to four mutually exclusive views; tabs for sections.
 - Every notification is a toast. A reversible action happens at once and its toast offers Undo; confirm only what cannot be undone.
@@ -157,7 +157,7 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 | `--color-chrome` | `#EFEFF0` | `#131315` | Ground: the titlebar's gutters and the Settings sidebar |
 | `--color-titlebar` | `#F6F6F7` | `#1B1B1D` | Titlebar: the shell under a white veil, closed by a hairline |
 | `--color-panel` | `#FAFAFA` | `#1A1A1C` | The sheet: docked panels and cards |
-| `--color-raised` | `#FFFFFF` | `#252528` | The lift: menus, popovers, toasts, dialogs, Settings cards |
+| `--color-raised` | `#FAFAFA` | `#252528` | The lift: menus, popovers, toasts, dialogs, Settings cards |
 | `--color-input` | `#FAFAFA` | `#1F1F22` | Fields, selects and search |
 | `--color-editor` | `#FAFAFA` | `#1F1F22` | Source editor and tool panels (Git, History, Overleaf) |
 | `--color-pdf-ground` | `#EFEFF0` | `#29292A` | Behind a PDF page |
@@ -165,22 +165,22 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 | `--color-text-secondary` | `#5F5F64` | `#A0A0A7` | Secondary ink; 5.5:1 on the chrome |
 | `--color-line` | `rgb(28 28 31 / 9%)` | `rgb(255 255 255 / 7.5%)` | Hairline: dividers, card edges, segmented track |
 | `--color-line-strong` | `rgb(28 28 31 / 14%)` | `rgb(255 255 255 / 12%)` | Stronger line: secondary Button edge, switch off track |
-| `--color-accent` | `#303033` | `#E7E7E4` | Interaction accent (Graphite = neutral); checkbox and switch on |
+| `--color-accent` | `#4E5C1D` | `#8A9C3E` | Interaction accent (the default, ink green); checkbox and switch on |
 | `--color-focus` | `#3B5BD6` | `#7F97FF` | Keyboard focus ring (blue under Graphite; the accent under a preset) |
 | `--color-hover` | `rgb(36 36 38 / 5%)` | `rgb(233 233 231 / 5%)` | Control hover, 5% of the ink |
 | `--color-pressed` | `rgb(36 36 38 / 8%)` | `rgb(233 233 231 / 8%)` | Control press, 8% of the ink |
 | `--color-chrome-hover` | `rgb(36 36 38 / 6%)` | `rgb(233 233 231 / 6%)` | Hover on the darker chrome, 6% of the ink |
 | `--color-row-selected` | `rgb(36 36 38 / 8%)` | `rgb(233 233 231 / 8%)` | Selected row, 8% of the ink, with medium weight |
 | `--color-selection` | `rgb(61 122 242 / 16%)` | `rgb(61 122 242 / 19%)` | Text selection in the editor |
-| `--color-current-line` | `rgb(48 48 51 / 4.3%)` | `rgb(255 255 255 / 5%)` | Editor current line, neutral under every accent |
+| `--color-current-line` | `rgb(78 92 29 / 4.3%)` | `rgb(255 255 255 / 5%)` | Editor current line, neutral under every accent |
 | `--color-danger` | `#BC413E` | `#EE7772` | Danger status |
 | `--color-success` | `#2C785C` | `#66BD99` | Success status |
 | `--color-warning` | `#8D6400` | `#D7A62B` | Warning status |
 | `--color-info` | `#6488C5` | `#8FABD8` | Info status |
 | `--color-annotation` | `#9A5C00` | `#F2B65E` | Open local note |
-| `--color-brand-weft` | `#4E5C1D` | `#8A9C3E` | Mark weft thread; identity only, never a control |
-| `--color-brand-warp` | `#909E42` | `#C5CE80` | Mark warp thread; identity only, never a control |
-| `--color-toolbar-active` | `rgb(48 48 51 / 14%)` | `rgb(231 231 228 / 14%)` | Toolbar icon that is on, accent 14% |
+| `--color-brand-weft` | `#4E5C1D` | `#8A9C3E` | Mark weft thread; the default accent and the logo |
+| `--color-brand-warp` | `#909E42` | `#C5CE80` | Mark warp thread; identity only |
+| `--color-toolbar-active` | `rgb(78 92 29 / 14%)` | `rgb(138 156 62 / 14%)` | Toolbar icon that is on, accent 14% |
 | `--color-field-border` | `#E0E0E1` | `#37373A` | Field, select and search border at rest: ink 12% over the input surface |
 | `--color-field-border-hover` | `#C7C7C7` | `#4F4F51` | Field border on hover and focus: ink 24% over the input surface |
 | `--color-control-hover-border` | `rgb(45 45 48 / 51.9%)` | `rgb(234 234 232 / 50.8%)` | Checkbox border on hover |
@@ -199,8 +199,8 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 | `--color-nav-text-strong` | `#404042` | `#CBCBCA` | Selected row and typed filter in the navigator, a step under the primary ink |
 | `--color-settings-control-hover` | `#F4F4F4` | `#2F2F32` | Settings control hover, ink 5% over the lift |
 | `--color-line-number` | `#8A8A8E` | `#7C7C82` | Editor gutter line numbers |
-| `--color-primary-hover` | `#3D3D3F` | `#D0D0CE` | Primary Button hover: ink 88% over the app ground |
-| `--color-primary-pressed` | `#4A4A4B` | `#C3C3C2` | Primary Button press: ink 82% over the app ground |
+| `--color-primary-hover` | `#626F37` | `#7C8C39` | Primary Button hover: accent 88% over the app ground |
+| `--color-primary-pressed` | `#6C7844` | `#758437` | Primary Button press: accent 82% over the app ground |
 | `--color-tab-selected` | `#E5E5E5` | `#2F2F30` | Selected panel tab: ink 10% laid opaque on the panel |
 | `--color-ring` | `rgb(0 0 0 / 5%)` | `rgb(255 255 255 / 10%)` | Edge ring of every raised and floating surface |
 | `--color-pdf-page` | `#F9F9FA` |  | A compiled PDF page; paper-coloured in both themes |
@@ -212,8 +212,8 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--color-accent-soft` | `rgb(48 48 51 / 8%)` | `rgb(255 255 255 / 10%)` | Accent wash: menu and picker highlight, compact selected chip |
-| `--color-accent-contrast` | `#FFFFFF` | `#171718` | Ink on a filled accent |
+| `--color-accent-soft` | `rgb(78 92 29 / 8%)` | `rgb(138 156 62 / 14%)` | Accent wash: menu and picker highlight, compact selected chip |
+| `--color-accent-contrast` | `#FAFAFA` | `#171718` | Ink on a filled accent |
 | `--color-accent-blue` | `#096ACB` | `#4D8FE0` | Accent preset blue; its wash is 10% and it is also the focus ring |
 | `--color-accent-purple` | `#884FBE` | `#A679D5` | Accent preset purple; its wash is 10% and it is also the focus ring |
 | `--color-accent-pink` | `#B83B76` | `#D56B97` | Accent preset pink; its wash is 10% and it is also the focus ring |
@@ -225,9 +225,9 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--color-tinted` | `rgb(48 48 51 / 12%)` | `rgb(231 231 228 / 12%)` | Tinted Button rest, accent 12% |
-| `--color-tinted-hover` | `rgb(48 48 51 / 18%)` | `rgb(231 231 228 / 18%)` | Tinted Button hover, accent 18% |
-| `--color-tinted-pressed` | `rgb(48 48 51 / 24%)` | `rgb(231 231 228 / 24%)` | Tinted Button press, accent 24% |
+| `--color-tinted` | `rgb(78 92 29 / 12%)` | `rgb(138 156 62 / 12%)` | Tinted Button rest, accent 12% |
+| `--color-tinted-hover` | `rgb(78 92 29 / 18%)` | `rgb(138 156 62 / 18%)` | Tinted Button hover, accent 18% |
+| `--color-tinted-pressed` | `rgb(78 92 29 / 24%)` | `rgb(138 156 62 / 24%)` | Tinted Button press, accent 24% |
 | `--color-tint-paper-window` | `#FBF6EF` | `#191713` | Tint paper: window |
 | `--color-tint-paper-chrome` | `#F3EEE7` | `#171410` | Tint paper: chrome |
 | `--color-tint-paper-panel` | `#FEFAF5` | `#1D1B18` | Tint paper: panel |

@@ -29,7 +29,7 @@ pub const COLOR_PANEL: ColorToken = ColorToken::new(hex(0xFAFAFA), hex(0x1A1A1C)
 /// The lift: menus, popovers, toasts, dialogs, Settings cards
 ///
 /// App: `--surface-panel-raised`.
-pub const COLOR_RAISED: ColorToken = ColorToken::new(hex(0xFFFFFF), hex(0x252528));
+pub const COLOR_RAISED: ColorToken = ColorToken::new(hex(0xFAFAFA), hex(0x252528));
 /// Fields, selects and search
 ///
 /// App: `--surface-input`.
@@ -58,18 +58,18 @@ pub const COLOR_LINE: ColorToken = ColorToken::new(rgba8(28, 28, 31, 0.09), rgba
 ///
 /// App: `--border-strong`.
 pub const COLOR_LINE_STRONG: ColorToken = ColorToken::new(rgba8(28, 28, 31, 0.14), rgba8(255, 255, 255, 0.12));
-/// Interaction accent (Graphite = neutral); checkbox and switch on
+/// Interaction accent (the default, ink green); checkbox and switch on
 ///
 /// App: `--accent`.
-pub const COLOR_ACCENT: ColorToken = ColorToken::new(hex(0x303033), hex(0xE7E7E4));
+pub const COLOR_ACCENT: ColorToken = ColorToken::new(hex(0x4E5C1D), hex(0x8A9C3E));
 /// Accent wash: menu and picker highlight, compact selected chip
 ///
 /// App: `--accent-soft`.
-pub const COLOR_ACCENT_SOFT: ColorToken = ColorToken::new(rgba8(48, 48, 51, 0.08), rgba8(255, 255, 255, 0.1));
+pub const COLOR_ACCENT_SOFT: ColorToken = ColorToken::new(rgba8(78, 92, 29, 0.08), rgba8(138, 156, 62, 0.14));
 /// Ink on a filled accent
 ///
 /// App: `--accent-contrast`.
-pub const COLOR_ACCENT_CONTRAST: ColorToken = ColorToken::new(hex(0xFFFFFF), hex(0x171718));
+pub const COLOR_ACCENT_CONTRAST: ColorToken = ColorToken::new(hex(0xFAFAFA), hex(0x171718));
 /// Keyboard focus ring (blue under Graphite; the accent under a preset)
 ///
 /// App: `--focus`.
@@ -85,7 +85,7 @@ pub const COLOR_PRESSED: ColorToken = ColorToken::new(rgba8(36, 36, 38, 0.08), r
 /// Tinted Button rest, accent 12%
 ///
 /// App: `--control-tinted-surface`.
-pub const COLOR_TINTED: ColorToken = ColorToken::new(rgba8(48, 48, 51, 0.12), rgba8(231, 231, 228, 0.12));
+pub const COLOR_TINTED: ColorToken = ColorToken::new(rgba8(78, 92, 29, 0.12), rgba8(138, 156, 62, 0.12));
 /// Hover on the darker chrome, 6% of the ink
 ///
 /// App: `--chrome-hover-surface`.
@@ -101,7 +101,7 @@ pub const COLOR_SELECTION: ColorToken = ColorToken::new(rgba8(61, 122, 242, 0.16
 /// Editor current line, neutral under every accent
 ///
 /// App: `--editor-active-line-surface`.
-pub const COLOR_CURRENT_LINE: ColorToken = ColorToken::new(rgba8(48, 48, 51, 0.043), rgba8(255, 255, 255, 0.05));
+pub const COLOR_CURRENT_LINE: ColorToken = ColorToken::new(rgba8(78, 92, 29, 0.043), rgba8(255, 255, 255, 0.05));
 /// Danger status
 ///
 /// App: `--status-danger`.
@@ -122,26 +122,26 @@ pub const COLOR_INFO: ColorToken = ColorToken::new(hex(0x6488C5), hex(0x8FABD8))
 ///
 /// App: `--annotation`.
 pub const COLOR_ANNOTATION: ColorToken = ColorToken::new(hex(0x9A5C00), hex(0xF2B65E));
-/// Mark weft thread; identity only, never a control
+/// Mark weft thread; the default accent and the logo
 ///
 /// App: `--brand-weft`.
 pub const COLOR_BRAND_WEFT: ColorToken = ColorToken::new(hex(0x4E5C1D), hex(0x8A9C3E));
-/// Mark warp thread; identity only, never a control
+/// Mark warp thread; identity only
 ///
 /// App: `--brand-warp`.
 pub const COLOR_BRAND_WARP: ColorToken = ColorToken::new(hex(0x909E42), hex(0xC5CE80));
 /// Tinted Button hover, accent 18%
 ///
 /// App: `--control-tinted-hover-surface`.
-pub const COLOR_TINTED_HOVER: ColorToken = ColorToken::new(rgba8(48, 48, 51, 0.18), rgba8(231, 231, 228, 0.18));
+pub const COLOR_TINTED_HOVER: ColorToken = ColorToken::new(rgba8(78, 92, 29, 0.18), rgba8(138, 156, 62, 0.18));
 /// Tinted Button press, accent 24%
 ///
 /// App: `--control-tinted-pressed-surface`.
-pub const COLOR_TINTED_PRESSED: ColorToken = ColorToken::new(rgba8(48, 48, 51, 0.24), rgba8(231, 231, 228, 0.24));
+pub const COLOR_TINTED_PRESSED: ColorToken = ColorToken::new(rgba8(78, 92, 29, 0.24), rgba8(138, 156, 62, 0.24));
 /// Toolbar icon that is on, accent 14%
 ///
 /// App: `--toolbar-active-surface`.
-pub const COLOR_TOOLBAR_ACTIVE: ColorToken = ColorToken::new(rgba8(48, 48, 51, 0.14), rgba8(231, 231, 228, 0.14));
+pub const COLOR_TOOLBAR_ACTIVE: ColorToken = ColorToken::new(rgba8(78, 92, 29, 0.14), rgba8(138, 156, 62, 0.14));
 /// Field, select and search border at rest: ink 12% over the input surface
 ///
 /// App: `--field-control-border-color`.
@@ -214,14 +214,14 @@ pub const COLOR_SETTINGS_CONTROL_HOVER: ColorToken = ColorToken::new(hex(0xF4F4F
 ///
 /// App: `--lattice-code-line-number`.
 pub const COLOR_LINE_NUMBER: ColorToken = ColorToken::new(hex(0x8A8A8E), hex(0x7C7C82));
-/// Primary Button hover: ink 88% over the app ground
+/// Primary Button hover: accent 88% over the app ground
 ///
-/// App: `color-mix(in srgb, var(--text-primary) 88%, var(--surface-app))`.
-pub const COLOR_PRIMARY_HOVER: ColorToken = ColorToken::new(hex(0x3D3D3F), hex(0xD0D0CE));
-/// Primary Button press: ink 82% over the app ground
+/// App: `color-mix(in srgb, var(--accent) 88%, var(--surface-app))`.
+pub const COLOR_PRIMARY_HOVER: ColorToken = ColorToken::new(hex(0x626F37), hex(0x7C8C39));
+/// Primary Button press: accent 82% over the app ground
 ///
-/// App: `color-mix(in srgb, var(--text-primary) 82%, var(--surface-app))`.
-pub const COLOR_PRIMARY_PRESSED: ColorToken = ColorToken::new(hex(0x4A4A4B), hex(0xC3C3C2));
+/// App: `color-mix(in srgb, var(--accent) 82%, var(--surface-app))`.
+pub const COLOR_PRIMARY_PRESSED: ColorToken = ColorToken::new(hex(0x6C7844), hex(0x758437));
 /// Selected panel tab: ink 10% laid opaque on the panel
 ///
 /// App: `color-mix(in srgb, var(--text-primary) 10%, var(--surface-panel))`.

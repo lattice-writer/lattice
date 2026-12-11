@@ -29,6 +29,7 @@ use crate::{
     components::focus_ring,
     icons::{ICON, ICON_LARGE},
     interaction::{mix, tab_stop, track_pointer, use_interaction},
+    kit::{PRIMARY_HOVER_SHARE, PRIMARY_PRESSED_SHARE},
 };
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -70,12 +71,12 @@ impl ButtonVariant {
         let none = transparent_black();
         match self {
             ButtonVariant::Primary => Look {
-                rest: p.text,
-                hover: p.primary_hover,
-                pressed: p.primary_pressed,
+                rest: p.accent,
+                hover: mix(p.window, p.accent, PRIMARY_HOVER_SHARE),
+                pressed: mix(p.window, p.accent, PRIMARY_PRESSED_SHARE),
                 border: none,
-                ink: p.window,
-                hover_ink: p.window,
+                ink: p.accent_contrast,
+                hover_ink: p.accent_contrast,
             },
             ButtonVariant::Tinted => Look {
                 rest: p.tinted,

@@ -480,7 +480,7 @@ fn tint_name(tint: StoredTint) -> &'static str {
 
 fn accent_name(accent: AccentPreset) -> &'static str {
     match accent {
-        AccentPreset::Graphite => t!("Graphite"),
+        AccentPreset::Graphite => tc!("accent preset", "Ink green"),
         AccentPreset::Blue => t!("Blue"),
         AccentPreset::Purple => t!("Purple"),
         AccentPreset::Pink => t!("Pink"),

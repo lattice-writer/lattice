@@ -57,7 +57,7 @@ export function ThemeSettingsGroup(props: ThemeSettingsProps) {
     dusk: t`Dusk`,
   };
   const accentNames: Record<AccentPreset, string> = {
-    graphite: t`Graphite`,
+    graphite: t({ message: "Ink green", context: "accent preset" }),
     blue: t`Blue`,
     purple: t`Purple`,
     pink: t`Pink`,

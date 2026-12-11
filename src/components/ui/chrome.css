@@ -53,13 +53,13 @@
 }
 
 .ui-icon-button[data-tone="primary"] {
-  background: var(--text-primary);
-  color: var(--surface-app);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
 .ui-icon-button[data-tone="primary"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text-primary) 88%, var(--surface-app));
-  color: var(--surface-app);
+  background: color-mix(in srgb, var(--accent) 88%, var(--surface-app));
+  color: var(--accent-contrast);
 }
 
 .ui-button {
@@ -105,8 +105,8 @@
 }
 
 .ui-button--primary {
-  background: var(--text-primary);
-  color: var(--surface-app);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 
 .ui-button--secondary {
@@ -120,7 +120,7 @@
 }
 
 /* The lead action of a surface that is not a dialog's answer (a toast's Undo,
-   a popover's Done, a card's Accept): it leads its row without the dark slab
+   a popover's Done, a card's Accept): it leads its row without the accent slab
    the primary fill paints, which is kept for the one answer of a dialog. */
 .ui-button--tinted {
   background: var(--control-tinted-surface);
@@ -135,7 +135,7 @@
 }
 
 .ui-button--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--text-primary) 88%, var(--surface-app));
+  background: color-mix(in srgb, var(--accent) 88%, var(--surface-app));
 }
 
 .ui-button--secondary:hover:not(:disabled),
@@ -160,7 +160,7 @@
 }
 
 .ui-button--primary:active:not(:disabled) {
-  background: color-mix(in srgb, var(--text-primary) 82%, var(--surface-app));
+  background: color-mix(in srgb, var(--accent) 82%, var(--surface-app));
 }
 
 .ui-button--secondary:active:not(:disabled),

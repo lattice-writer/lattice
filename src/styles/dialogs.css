@@ -779,8 +779,8 @@ button.checklist-row:hover { background: var(--control-hover-surface); }
   background: var(--settings-control-hover-surface);
 }
 .settings-section .ui-button--primary {
-  background: var(--text-primary);
-  color: var(--surface-app);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 /* Slider rows keep the control column's right edge, so the track gets a fixed
    width and the readout a tabular column of its own. */

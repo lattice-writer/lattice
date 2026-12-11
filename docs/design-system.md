@@ -31,7 +31,8 @@ lands in the Paper file and in the app, through the review loop in
   titles only: the welcome title, dialog and Settings page titles, a
   workspace with every panel closed, the error page, and the verdicts that
   open the submission and Get started checklists and the Build button's card.
-- The product accent is neutral by default (Graphite). Settings → Appearance
+- The product accent is the mark's ink green by default (the `graphite` preset,
+  stored under that name; `#4E5C1D` light, `#8A9C3E` dark). Settings → Appearance
   offers six accent presets and a custom color; each reads at 4.6:1 as text on
   every surface of every tint, and a custom pick is fitted to that floor.
   Status colors communicate success, warning, and danger; they are not
@@ -288,7 +289,7 @@ slab and fade to `--control-disabled-opacity`.
   (`#EFEFF0`, dark `#131315`), which the side panels share; the panels, the editor and the fields share one
   sheet (`#FAFAFA`; in dark the panels `#1A1A1C`, and the editors, the tool
   panels (Git, History, Overleaf) and the fields `#1F1F22`); menus, popovers,
-  toasts and dialogs stand on the lift (`--surface-elevated`: white, dark
+  toasts and dialogs stand on the lift (`--surface-elevated`: `#FAFAFA`, dark
   `#252528`, about 6% above the sheet), so in dark a menu reads off the sheet
   by its fill and a quiet 10% ring rather than a bright edge. The other tints
   keep their own surfaces.
@@ -683,8 +684,9 @@ all take it.
   that holds a whole tool without being a sheet (a review, a conflict, the
   Overleaf project browser) adds `modal-large` and stays centred, as sheets
   and Settings do.
-- **One dark slab per dialog at most.** The `primary` Button, filled with the
-  text colour, is the one answer of a dialog or sheet (Save, Create, Apply and
+- **One accent slab per dialog at most.** The `primary` Button, filled with the
+  accent (and its contrast ink; hover and press mix it 88% and 82% over the app
+  ground), never with black, is the one answer of a dialog or sheet (Save, Create, Apply and
   sync) or the single way out of a whole page (Restart). Every other lead
   action, in a toast, popover, card, panel or row, and a chosen option among
   several, is the `tinted` Button: the accent's wash under neutral text, so

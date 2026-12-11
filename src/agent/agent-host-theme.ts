@@ -98,9 +98,12 @@ export function readAgentHostTheme(input: {
   probe.remove();
   // A theme (docs/themes.md) stands on Graphite and may bring its own
   // accent; the agent knows neither, so it gets what the page shows: the
-  // tint in effect, and "Theme default" as the color it resolved to.
+  // tint in effect, and "Theme default" as the color it resolved to. The
+  // default accent goes the same way: Synara keeps its own neutral primary
+  // fill (its black Button) for the name "graphite", and the default accent
+  // is the ink green now, so its filled controls need the color itself.
   const tint = (document.documentElement.dataset.tint ?? input.tint) as ThemeTint;
-  const accent = input.accent === "theme" ? themeAccent(colors.accent) : input.accent;
+  const accent = input.accent === "theme" || input.accent === "graphite" ? themeAccent(colors.accent) : input.accent;
   return { type: LATTICE_HOST_THEME, version: 1, ...input, tint, accent, colors };
 }
 

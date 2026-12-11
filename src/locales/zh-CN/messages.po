@@ -8581,6 +8581,11 @@ msgstr "信息"
 msgid "Initialize version tracking"
 msgstr "开启版本记录"
 
+#: src/settings/theme-settings.tsx
+msgctxt "accent preset"
+msgid "Ink green"
+msgstr "墨绿"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Inline another TeX file"
 msgstr "就地嵌入另一个 TeX 文件"

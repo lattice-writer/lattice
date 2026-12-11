@@ -195,7 +195,7 @@ impl HtmlPreview {
             bundle: Bundle::Static(BUNDLE),
             files: files.clone(),
             // An authored page is on white whatever the theme.
-            ground: Some(|_| gpui::white()),
+            ground: Some(|_| gpui::rgb(0xFAFAFA).into()),
             reveal_on_ready: false,
             theme: lattice_webview::IslandTheme::Variables,
             hibernates: true,
@@ -654,14 +654,14 @@ impl HtmlPreview {
             }))
             .children(lattice_ui::loading::sheen(
                 "html-preview-sheen",
-                gpui::white(),
+                gpui::rgb(0xFAFAFA).into(),
                 cx,
             ));
         div()
             .absolute()
             .inset_0()
             .overflow_hidden()
-            .bg(gpui::white())
+            .bg(gpui::rgb(0xFAFAFA))
             .child(column)
             .into_any_element()
     }
@@ -683,7 +683,7 @@ impl Render for HtmlPreview {
             .relative()
             .size_full()
             .overflow_hidden()
-            .bg(gpui::white())
+            .bg(gpui::rgb(0xFAFAFA))
             .children(lattice_ui::parity::probe("html/preview"))
             // The island's bounds are the scrollbar's viewport.
             .child(

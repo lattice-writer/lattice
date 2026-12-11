@@ -142,7 +142,7 @@ pub(super) fn view(
         .py(SPACING_4)
         .px(SPACING_5)
         .rounded(px(6.))
-        .bg(rgb(0xFFFFFF))
+        .bg(rgb(0xFAFAFA))
         .border_1()
         .border_color(gpui::Hsla::from(ink).opacity(0.1))
         .text_role(TextRole::Typeset, cx)
