@@ -94,7 +94,7 @@ Each machine:
 5. uploads `results.json`, `sizes.json`, a screenshot of every step and the recorder's logs as `ab-bench-machine-1` or `ab-bench-machine-2`.
 
 A last job writes machine 1's table to the run's summary and runs `compare` on the two machines' results, failing when they disagree by more than 10%.
-A run takes about an hour.
+A run takes about 70 minutes.
 GitHub's macOS arm64 runners are sometimes short: a machine that no runner takes within about 15 minutes ends cancelled, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts".
 `gh run rerun <run ID> --failed` runs that machine again, and the compare job after it.
 
@@ -133,6 +133,8 @@ Compile comes right after the launch: in the classic app, once a Markdown previe
 The native app's `⌘G` does nothing until Quick Open has put the keyboard in an editor, so the step does both.
 The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
 It opens from `main.tex`: opened over `large.md`'s Visual view, `big.pdf` showed no page in the native app within 15 s on the runner, in two runs out of two.
+From `main.tex` the native app first shows an empty tab; the page came within 1 s in 13 sessions of 16 on the runner, but after 12 s and 14 s in two and not within 15 s in one, so the step waits 30 s.
+Settled reads whatever the screen ends on, so a step whose result has not arrived when its window ends reads the screen before it; the saved frames show which happened.
 Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
 A keyed step is timed from the wall clock read just before its last key, so `osascript`'s own start (0.7 s on the runner) is not counted.
 Each step leaves a screenshot under `shots/` in the results, and a step with preparation leaves one after each preparing action (`compile-prep1.jpg` and on, the last just before its trigger), so a reading can be checked against what was on screen and a step that went wrong shows where.
@@ -147,6 +149,8 @@ The results record both apps' version and build, and are saved after every sessi
 Add `--keep-raw` to keep the raw frame files.
 `compare` and `table` refuse or flag a results file that is not `"complete": true`.
 `compare` exits non-zero when two medians differ by more than 10% (idle CPU also passes when the medians differ by at most two ticks of `ps`'s 10 ms CPU time over the 60 s window, 0.033 percentage points, twice the clock's resolution of one tick), when a metric was measured in only one run, or when nothing was compared.
+On the runner, one run's two machines differed by more than 10% on five of the eighteen medians: the native app's Markdown source and PDF, the classic app's compile, and both apps' idle CPU.
+So a failed `compare` there names the readings that did not repeat between the two machines; it does not mean the run broke.
 
 ## Scenario file
 

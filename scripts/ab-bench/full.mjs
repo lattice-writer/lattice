@@ -68,10 +68,12 @@ export const DEFAULT_STEPS = [
   { id: "markdownVisual", kind: "visual", prepare: [{ trigger: palette("Preview Markdown"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 30 },
   {
     // Last, because the native app's ⌘P does nothing while a PDF is in front. It opens from main.tex: opened over large.md's
-    // Visual view, big.pdf showed no page in the native app within 15 s on the runner, in two runs out of two.
+    // Visual view, big.pdf showed no page in the native app within 15 s on the runner, in two runs out of two. From main.tex
+    // the native app shows an empty tab first; the page came within 1 s in 13 sessions of 16, but after 12 s and 14 s in two
+    // and not within 15 s in one, and the window must hold the page for settled to read it.
     id: "bigPdf", kind: "visual",
     prepare: [{ trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 3 }, { trigger: quickOpen("big.pdf"), waitSeconds: TYPED }],
-    trigger: RETURN, waitSeconds: 15,
+    trigger: RETURN, waitSeconds: 30,
   },
 ];
 
