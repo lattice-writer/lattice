@@ -472,7 +472,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 
 /* --- Focus icon of a list item (list-zoom.ts) ------------------------------------- */
 
-/* The icon is 14 px and sits 5 px before the item's bullet, which is drawn 0.62em before the item (lattice-visual-editor.css, --lx-fold-center); the item's grip steps back to make room. */
+/* The icon is 14 px and sits 3 px before the item's fold ring (15 px across, centred --lx-fold-center before the item), which leaves the same 3 px to the guide line of the list above. Its offsets are in the body's font size, so they follow it as the bullet does. */
 .lx-md-editor .lx-md-zoom-focus {
   position: absolute;
   z-index: var(--z-editor-overlay);
@@ -487,17 +487,18 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   background: none;
   color: var(--text-tertiary);
   cursor: pointer;
-  transform: translateX(calc(-100% - 0.62em - 0.17em - 5px));
+  font-size: var(--lx-md-font-size);
+  transform: translateX(calc(-100% - var(--lx-fold-center) - 7.5px - 3px));
   animation: lx-md-fade-in var(--motion-moderate);
   transition: color var(--motion-fast);
 }
 .lx-md-editor .lx-md-zoom-focus:hover { color: var(--text-primary); }
 .lx-md-editor .lx-md-zoom-focus svg { width: 14px; height: 14px; }
 .lx-md-editor .lx-md-zoom-focus[data-list="ordered"] { transform: translateX(calc(-100% - 1.9em)); }
-.lx-md-editor .lx-md-zoom-focus[data-list="task"] { transform: translateX(calc(-100% - 5px)); }
-.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"] { transform: translateX(calc(0.62em + 0.17em + 5px)); }
+.lx-md-editor .lx-md-zoom-focus[data-list="task"] { transform: translateX(calc(-100% - 0.36em)); }
+.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"] { transform: translateX(calc(var(--lx-fold-center) + 7.5px + 3px)); }
 .lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="ordered"] { transform: translateX(1.9em); }
-.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="task"] { transform: translateX(5px); }
+.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="task"] { transform: translateX(0.36em); }
 .lx-md-editor .lx-md-block-controls[data-kind="item"][data-list] { transform: translateX(calc(-100% - 2.6em)); }
 .lx-md-editor .lx-md-block-controls[data-kind="item"][data-list="ordered"] { transform: translateX(calc(-100% - 3.1em)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"][data-list] { transform: translateX(2.6em); }

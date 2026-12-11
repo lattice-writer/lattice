@@ -40,6 +40,11 @@ function caret(editor: Editor, pos: number) {
   });
 }
 const key = (name: string, extra: Record<string, unknown> = {}) => act(() => { fireEvent.keyDown(surface(), { key: name, ...extra }); });
+// A bullet press is a click only once the pointer is released where it went down (it drags the item otherwise).
+const press = (element: Element) => {
+  fireEvent.mouseDown(element);
+  fireEvent.pointerUp(window);
+};
 const item = (text: string) => Array.from(surface().querySelectorAll("li")).find((li) => li.querySelector(":scope > p")?.textContent === text) as HTMLElement;
 const markdownOf = (onChange: ReturnType<typeof vi.fn>) => String(onChange.mock.lastCall?.[0]);
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 700)); });
@@ -63,15 +68,29 @@ describe("list folds", () => {
     await waitFor(() => expect(item("a")).toBeTruthy());
     expect(item("a").getAttribute("data-lx-fold")).toBe("open");
     expect(item("a").getAttribute("data-lx-fold-n")).toBe("3");
-    fireEvent.mouseDown(item("a"));
+    press(item("a"));
     await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("folded"));
     expect(item("a").getAttribute("aria-expanded")).toBe("false");
     expect(onFolds).toHaveBeenLastCalledWith([{ text: "a", ancestors: ROOT, n: 0 }]);
     await settle();
     expect(onChange).not.toHaveBeenCalled();
-    fireEvent.mouseDown(item("a"));
+    press(item("a"));
     await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("open"));
     expect(onFolds).toHaveBeenLastCalledWith([]);
+  });
+
+  it("drag an item by its bullet without folding it, and never select it", async () => {
+    const { editor, onFolds } = renderEditor(DOC);
+    await waitFor(() => expect(item("a")).toBeTruthy());
+    const before = editor.state.selection.toJSON();
+    fireEvent.mouseDown(item("a"), { clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(window, { clientX: 10, clientY: 60 });
+    fireEvent.pointerUp(window, { clientX: 10, clientY: 60 });
+    await settle();
+    expect(item("a").getAttribute("data-lx-fold")).toBe("open");
+    expect(onFolds).not.toHaveBeenCalled();
+    expect(editor.state.selection.toJSON()).toEqual(before);
+    expect(document.querySelector(".lx-md-drag-ghost, .lx-md-drop-line")).toBeNull();
   });
 
   it("ignore a press on the bullet of an item with nothing nested", async () => {
@@ -82,7 +101,7 @@ describe("list folds", () => {
     const original = document.elementFromPoint;
     document.elementFromPoint = () => null;
     try {
-      fireEvent.mouseDown(item("c"));
+      press(item("c"));
     } finally {
       document.elementFromPoint = original;
     }
@@ -108,7 +127,7 @@ describe("list folds", () => {
     const { editor } = renderEditor(DOC);
     await waitFor(() => expect(item("a")).toBeTruthy());
     caret(editor, textEnd(editor, "a2"));
-    fireEvent.mouseDown(item("a"));
+    press(item("a"));
     await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("folded"));
     expect(editor.state.selection.head).toBe(textEnd(editor, "a"));
   });
@@ -135,7 +154,7 @@ describe("list folds", () => {
     const { onFolds } = renderEditor(DOC, [{ text: "b", ancestors: ROOT, n: 0 }, { text: "gone", ancestors: ROOT, n: 0 }, { text: "b", ancestors: ROOT, n: 1 }]);
     await waitFor(() => expect(item("b").getAttribute("data-lx-fold")).toBe("folded"));
     expect(item("a").getAttribute("data-lx-fold")).toBe("open");
-    fireEvent.mouseDown(item("a"));
+    press(item("a"));
     await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("folded"));
     expect(onFolds).toHaveBeenLastCalledWith([{ text: "a", ancestors: ROOT, n: 0 }, { text: "b", ancestors: ROOT, n: 0 }]);
   });
@@ -224,7 +243,7 @@ describe("list folds", () => {
     caret(editor, textStart(editor, "b"));
     key("Tab");
     await waitFor(() => expect(item("a").hasAttribute("data-lx-fold")).toBe(true));
-    fireEvent.mouseDown(item("a"));
+    press(item("a"));
     await waitFor(() => expect(onFolds).toHaveBeenLastCalledWith([{ text: "a", ancestors: ROOT, n: 0 }]));
   });
 

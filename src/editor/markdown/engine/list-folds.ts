@@ -3,7 +3,9 @@
  * through `listFolds`, visual-editor-props.ts): an item that has nested lists
  * folds to hide them, so a long list reads as an outline. A click on the
  * bullet or number of such an item folds or unfolds it (with Alt, with all
- * its descendants), a click on the thin line under an unfolded parent folds
+ * its descendants). The bullet or number of any item is also its handle: a
+ * drag from it moves the item (chrome/item-drag.ts), a click on a leaf's does
+ * nothing, and none selects the item. A click on the thin line under an unfolded parent folds
  * it, and the keys fold the item at the caret (⌘.) or every item (⌘⇧.).
  * Folding hides only nested lists; continuation paragraphs stay.
  *
@@ -41,6 +43,7 @@ import {
   INACTIVE, MAX_FOLDS, endOfText, foldedItems, hidingItems, isHidden, isItem, itemAt, listFoldsActive, listFoldsKey, mapFolded, parentsWithin,
   resolveFolds, same, scan, signaturesOf, stillParents, textOnly, type FoldMeta, type FoldState, type ListFold, type ListFolds,
 } from "./list-fold-model";
+import { beginItemDrag } from "./chrome/item-drag";
 import { enterAtParentEnd, joinIntoPrevious } from "./outline-keys";
 
 export { listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
@@ -131,8 +134,11 @@ function toggleAll(view: EditorView): boolean {
   return dispatchFolds(view, new Set(anyOpen ? parents.map((parent) => parent.pos) : []), "clear");
 }
 
-/** The pointer's bullet: an item with children whose bullet or number is under it. */
-type Hit = { pos: number; kind: "bullet" | "guide" };
+/**
+ * What the pointer is on: the bullet or number of an item (`parent` when it has nested lists to fold), the "+N"
+ * chip of a folded task item, or the guide line under an unfolded parent.
+ */
+type Hit = { pos: number; kind: "bullet" | "chip" | "guide"; parent: boolean };
 
 function pseudoBox(element: Element, pseudo: "::before" | "::after"): { left: number; right: number; top: number; bottom: number } | null {
   const style = getComputedStyle(element, pseudo);
@@ -155,6 +161,11 @@ function itemPosOf(view: EditorView, element: HTMLElement): number | null {
   }
 }
 
+/** Items with a bullet or number of their own: not a task item (its checkbox ticks it), not the zoomed title or the items dissolved on the way to it. */
+function hasBullet(item: HTMLElement): boolean {
+  return item.getAttribute("data-type") !== "taskItem" && !item.classList.contains("lx-zoom-root") && !item.classList.contains("lx-zoom-path");
+}
+
 function hitAt(view: EditorView, event: MouseEvent): Hit | null {
   const target = event.target instanceof HTMLElement ? event.target : null;
   if (!target || !view.dom.contains(target)) return null;
@@ -162,6 +173,13 @@ function hitAt(view: EditorView, event: MouseEvent): Hit | null {
   const y = event.clientY;
   const insideBox = (box: { left: number; right: number; top: number; bottom: number }) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   const asItem = (element: HTMLElement | null): HTMLElement | null => (element?.tagName === "LI" ? element : null);
+  /** A bullet hit on `item`, or null where a press there does nothing: a leaf's bullet only drags, so a read-only page has none. */
+  const bulletOf = (item: HTMLElement): Hit | null => {
+    const parent = item.hasAttribute("data-lx-fold");
+    if (!parent && !view.editable) return null;
+    const pos = itemPosOf(view, item);
+    return pos === null ? null : { pos, kind: "bullet", parent };
+  };
 
   // A task item has no bullet: a folded one shows a "+N" chip at the end of its row.
   const row = asItem(target);
@@ -174,7 +192,7 @@ function hitAt(view: EditorView, event: MouseEvent): Hit | null {
     const measured = edge > 0;
     if (!measured || (rtl ? x <= edge : x >= edge)) {
       const pos = itemPosOf(view, row);
-      return pos === null ? null : { pos, kind: "bullet" };
+      return pos === null ? null : { pos, kind: "chip", parent: true };
     }
     return null;
   }
@@ -188,16 +206,12 @@ function hitAt(view: EditorView, event: MouseEvent): Hit | null {
       const box = pseudoBox(list, "::before");
       if (box && insideBox(box)) {
         const pos = itemPosOf(view, owner);
-        if (pos !== null) return { pos, kind: "guide" };
+        if (pos !== null) return { pos, kind: "guide", parent: true };
       }
     }
-    // The bullet or number of an item with children, in the list margin.
+    // The bullet or number of an item, in the list margin.
     // No layout to measure (a test's DOM): a press on an item's own box is its bullet.
-    if (row && row.getBoundingClientRect().height === 0) {
-      if (!row.hasAttribute("data-lx-fold") || row.getAttribute("data-type") === "taskItem") return null;
-      const pos = itemPosOf(view, row);
-      return pos === null ? null : { pos, kind: "bullet" };
-    }
+    if (row && row.getBoundingClientRect().height === 0) return hasBullet(row) ? bulletOf(row) : null;
     const children = Array.from(list.children).filter((child): child is HTMLElement => child instanceof HTMLElement && child.tagName === "LI");
     let low = 0;
     let high = children.length - 1;
@@ -209,13 +223,9 @@ function hitAt(view: EditorView, event: MouseEvent): Hit | null {
       else if (y > rect.bottom) low = middle + 1;
       else {
         const child = children[middle]!;
-        if (!child.hasAttribute("data-lx-fold") || child.getAttribute("data-type") === "taskItem") return null;
+        if (!hasBullet(child)) return null;
         const box = pseudoBox(child, "::before");
-        if (box ? insideBox(box) : row === child) {
-          const pos = itemPosOf(view, child);
-          return pos === null ? null : { pos, kind: "bullet" };
-        }
-        return null;
+        return (box ? insideBox(box) : row === child) ? bulletOf(child) : null;
       }
     }
   }
@@ -237,6 +247,13 @@ export function motionAllowed(view: EditorView): boolean {
   return !(duration && parseFloat(duration) === 0);
 }
 
+/**
+ * Clips the list to its own height (and a margin on the sides, where the guide line is drawn) without making it a
+ * block formatting context, which overflow: hidden does: the first item's top margin would then stop collapsing
+ * through the list at the first frame and the text below would jump.
+ */
+const CLIP = "inset(0 -3em)";
+
 /** Run the nested lists' height and fade for the items that just began to move. */
 function animate(view: EditorView, previous: FoldState, now: FoldState) {
   const starting = [...now.anim].filter(([pos, direction]) => previous.anim.get(pos) !== direction);
@@ -253,8 +270,8 @@ function animate(view: EditorView, previous: FoldState, now: FoldState) {
     for (const list of lists) {
       const height = list.offsetHeight;
       const frames = direction === "in"
-        ? [{ height: "0px", opacity: 0, overflow: "hidden" }, { height: `${height}px`, opacity: 1, overflow: "hidden" }]
-        : [{ height: `${height}px`, opacity: 1, overflow: "hidden" }, { height: "0px", opacity: 0, overflow: "hidden" }];
+        ? [{ height: "0px", opacity: 0, clipPath: CLIP }, { height: `${height}px`, opacity: 1, clipPath: CLIP }]
+        : [{ height: `${height}px`, opacity: 1, clipPath: CLIP }, { height: "0px", opacity: 0, clipPath: CLIP }];
       list.animate(frames, timing);
     }
     window.setTimeout(() => settle(view), timing.duration);
@@ -309,6 +326,13 @@ function stepOver(view: EditorView, event: KeyboardEvent): boolean {
 
 function setFrameAttribute(view: EditorView, name: string, on: boolean) {
   view.dom.closest<HTMLElement>(".lx-md-editor")?.toggleAttribute(name, on);
+}
+
+function setFrameValue(view: EditorView, name: string, value: string | null) {
+  const frame = view.dom.closest<HTMLElement>(".lx-md-editor");
+  if (!frame) return;
+  if (value === null) frame.removeAttribute(name);
+  else if (frame.getAttribute(name) !== value) frame.setAttribute(name, value);
 }
 
 export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | undefined }>({
@@ -406,21 +430,36 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
             const hit = hitAt(view, event);
             if (!hit) return false;
             event.preventDefault();
-            toggleFold(view, hit.pos, hit.kind === "bullet" && event.altKey);
+            if (hit.kind !== "bullet") {
+              toggleFold(view, hit.pos);
+              return true;
+            }
+            // A bullet drags its item; pressed and released where it was, it folds one with nested lists (with
+            // Alt, with all its descendants) and does nothing for a leaf. It never selects the item.
+            const element = view.nodeDOM(hit.pos);
+            if (!(element instanceof HTMLElement) || !view.editable) {
+              if (hit.parent) toggleFold(view, hit.pos, event.altKey);
+              return true;
+            }
+            const deep = event.altKey;
+            beginItemDrag(view, { element, position: hit.pos, kind: "item" }, event, (dragged) => {
+              if (!dragged && hit.parent && !view.isDestroyed) toggleFold(view, hit.pos, deep);
+            });
             return true;
           },
           mousemove: (view, event) => {
             if (!source()) return false;
             const hit = hitAt(view, event);
-            const pos = hit?.kind === "bullet" ? hit.pos : null;
-            setFrameAttribute(view, "data-lx-fold-hit", hit !== null);
+            const pos = hit?.kind === "bullet" && hit.parent ? hit.pos : null;
+            // The cursor: a hand for a bullet that drags its item, a pointer for what only presses.
+            setFrameValue(view, "data-lx-fold-hit", hit === null ? null : hit.kind === "bullet" && view.editable ? "bullet" : "press");
             if (pos !== (listFoldsKey.getState(view.state)?.hover ?? null)) {
               view.dispatch(view.state.tr.setMeta(listFoldsKey, { hover: pos } satisfies FoldMeta).setMeta("addToHistory", false));
             }
             return false;
           },
           mouseleave: (view) => {
-            setFrameAttribute(view, "data-lx-fold-hit", false);
+            setFrameValue(view, "data-lx-fold-hit", null);
             if (listFoldsKey.getState(view.state)?.hover != null) {
               view.dispatch(view.state.tr.setMeta(listFoldsKey, { hover: null } satisfies FoldMeta).setMeta("addToHistory", false));
             }
