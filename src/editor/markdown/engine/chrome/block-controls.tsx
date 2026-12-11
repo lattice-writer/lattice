@@ -309,6 +309,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
     <>
     {focusable && (
       <button
+        key={`focus:${target.kind}:${target.position}`}
         type="button"
         className="lx-md-zoom-focus"
         data-list={listKind}
@@ -325,7 +326,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         <Focus aria-hidden="true" />
       </button>
     )}
-    <div className="lx-md-block-controls" data-kind={target.kind} data-list={focusable ? listKind : undefined} data-direction={rtl ? "rtl" : undefined} style={{ top, left }} contentEditable={false}>
+    <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-list={focusable ? listKind : undefined} data-direction={rtl ? "rtl" : undefined} style={{ top, left }} contentEditable={false}>
       {target.kind !== "item" && (
         <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below`} onMouseDown={(event) => event.preventDefault()} onClick={() => addBlockBelow(editor, target.position, host.props().onRequestViewportLock)}>
           <Plus aria-hidden="true" />

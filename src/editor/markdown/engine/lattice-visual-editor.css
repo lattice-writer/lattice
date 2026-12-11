@@ -21,7 +21,7 @@
      between them, their gap to the text, and as much again clear of whatever
      lies beyond, a panel's edge or the heading rail. After it, the same lane,
      where right-to-left blocks draw their controls. */
-  --lx-md-gutter: calc(2 * var(--space-10) + var(--gap-hairline) + 2 * var(--space-3));
+  --lx-md-gutter: calc(var(--space-10) + var(--space-12) + var(--gap-hairline) + 2 * var(--space-3));
   /* Beyond the controls, the heading rail's (document-heading-rail.tsx,
      `.visual-heading-rail` in editor-workspace.css: its inset and its two
      24px columns of ticks), only while it is drawn. */
@@ -172,6 +172,8 @@
   transition: text-decoration-color var(--motion-fast);
 }
 .lx-md-editor .lx-md-surface a:hover { text-decoration-color: currentColor; }
+.lx-md-editor .lx-md-surface a[href],
+.lx-md-editor .lx-md-surface a[href] * { cursor: pointer; }
 
 .lx-md-editor .lx-md-surface code {
   padding: 0.12em 0.36em;
