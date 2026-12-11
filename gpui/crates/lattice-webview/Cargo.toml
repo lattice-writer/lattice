@@ -38,3 +38,9 @@ raw-window-handle = "0.6"
 [dev-dependencies]
 lattice-theme.workspace = true
 tempfile = "3"
+
+# AppKit makes windows and WebKit its views only on the main thread, which a
+# test without the harness runs on.
+[[test]]
+name = "page_build_keeps_front"
+harness = false
