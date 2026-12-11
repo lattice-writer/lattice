@@ -67,9 +67,10 @@ impl NativeWebViewSurface {
         self.left.set(true);
     }
 
-    /// A page holding the keyboard leaves its window with nothing to type
-    /// into but the window itself: GPUI's view there takes it back first.
-    fn give_back_keyboard(&self, webview: &wry::WebView) {
+    /// GPUI's view takes the keyboard, if the page holds it: a page holding
+    /// it leaves its window with nothing to type into but the window itself,
+    /// and a press outside the page takes it from this page only.
+    pub(super) fn give_back_keyboard(&self, webview: &wry::WebView) {
         let view = webview.webview();
         if let Some(window) = view.window()
             && window.firstResponder().is_some_and(|responder| {

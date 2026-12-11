@@ -315,6 +315,21 @@ impl WebView {
         self.webview.focus_parent()
     }
 
+    /// A press outside the page: the keyboard goes to GPUI's view only if this page holds it.
+    /// With GPUI Fast's window composition on macOS, a press in another page runs through
+    /// GPUI's handlers before AppKit delivers it there, so an unconditional hand-back took the
+    /// keyboard from the page being pressed: after a double click in it, GPUI's view held the
+    /// keyboard, as AppKit did not make the page first responder again for the second press.
+    /// Without that composition the keyboard goes back as upstream gives it.
+    fn blur_on_press_outside(&self) {
+        #[cfg(all(feature = "gpui-fast", target_os = "macos"))]
+        if let Some(surface) = &self.composition {
+            surface.give_back_keyboard(&self.webview);
+            return;
+        }
+        let _ = self.focus_parent();
+    }
+
     /// Set visibility and report native errors without discarding the loaded page.
     pub fn set_visible(&self, visible: bool) -> wry::Result<()> {
         // A focus error must not leave a closing native view covering the window.
@@ -595,7 +610,7 @@ impl Element for WebViewElement {
                     && let Some(parent) = parent.upgrade()
                 {
                     // Click white space to blur the input focus
-                    let _ = parent.read(cx).focus_parent();
+                    parent.read(cx).blur_on_press_outside();
                 }
             });
         });
