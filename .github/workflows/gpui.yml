@@ -208,7 +208,8 @@ jobs:
       # xcolor and ulem are loaded by lattice-editor's highlight tests
       # (scheme-basic has neither); ctex, xecjk, fontspec and xetex are for
       # its ctex test, which also needs the Songti SC font macOS ships, and
-      # l3experimental (l3draw.sty) and accsupp (accsupp.sty), which ctex loads.
+      # l3experimental (l3draw.sty) and accsupp (accsupp.sty), which xecjk's
+      # xeCJKfntef loads and tlmgr does not install with ctex or xecjk.
       - name: Install TeX Live
         uses: TeX-Live/setup-texlive-action@v4
         with:
