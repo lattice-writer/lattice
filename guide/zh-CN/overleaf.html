@@ -1,84 +1,209 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-copy="复制" data-copied="已复制">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Overleaf 同步 · Lattice 使用指南</title>
 <link rel="alternate" hreflang="en" href="../overleaf.html">
+<script>try{const t=localStorage.getItem("lattice-guide-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch{}</script>
 <style>
-:root { color-scheme: light dark; --text: #1f2328; --muted: #59636e; --line: #d8dbd2; --surface: #f4f5f0; --accent: #556324; --background: #fff; --mark: #e7ecc9; }
-@media (prefers-color-scheme: dark) { :root { --text: #e6e6e3; --muted: #9a9a95; --line: #3a3a37; --surface: #252523; --accent: #b5c47a; --background: #181817; --mark: #3d4423; } }
+:root {
+  color-scheme: light dark;
+  --text: #1c201e;
+  --muted: #58605b;
+  --line: #dfe2d8;
+  --line-strong: #c9cec0;
+  --surface: #f4f5f0;
+  --surface-hover: #eaede3;
+  --accent: #556324;
+  --accent-soft: #eef2de;
+  --background: #ffffff;
+  --background-glass: rgb(255 255 255 / 0.88);
+  --mark: #e7ecc9;
+  --note-bg: #f3f7fb; --note-border: #3b76b8; --note-fg: #245185;
+  --tip-bg: #f1f5e6; --tip-border: #556324; --tip-fg: #3e4a18;
+  --important-bg: #f6f2fb; --important-border: #7a52b3; --important-fg: #58358a;
+  --warn-bg: #fdf6e3; --warn-border: #b57a00; --warn-fg: #7a5200;
+  --caution-bg: #fdf1f0; --caution-border: #c24135; --caution-fg: #8c271e;
+  --d-bg: #fafaf7; --d-card: #ffffff; --d-surface: #f2f3ee; --d-line: #d8dbd2;
+  --d-text: #1f2328; --d-muted: #59636e; --d-accent: #556324; --d-accent-soft: #eef2de;
+  --d-warn: #9a6700; --d-warn-soft: #fdf4dc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --text: #e7e7e2;
+    --muted: #9b9d94;
+    --line: #2f312c;
+    --line-strong: #43463f;
+    --surface: #222320;
+    --surface-hover: #2b2d28;
+    --accent: #b5c47a;
+    --accent-soft: #2b321b;
+    --background: #161715;
+    --background-glass: rgb(22 23 21 / 0.88);
+    --mark: #3d4423;
+    --note-bg: #1a2430; --note-border: #6ba5e7; --note-fg: #9cc4f2;
+    --tip-bg: #222918; --tip-border: #b5c47a; --tip-fg: #cedc98;
+    --important-bg: #251e30; --important-border: #b28ee6; --important-fg: #cbb1f0;
+    --warn-bg: #2d2412; --warn-border: #e3b341; --warn-fg: #f0ca6a;
+    --caution-bg: #301b1a; --caution-border: #e67c73; --caution-fg: #f2a29b;
+    --d-bg: #1c1d1a; --d-card: #242522; --d-surface: #2c2d28; --d-line: #3b3d37;
+    --d-text: #e7e7e2; --d-muted: #9b9d94; --d-accent: #b5c47a; --d-accent-soft: #2b321b;
+    --d-warn: #e3b341; --d-warn-soft: #382c12;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #e7e7e2;
+  --muted: #9b9d94;
+  --line: #2f312c;
+  --line-strong: #43463f;
+  --surface: #222320;
+  --surface-hover: #2b2d28;
+  --accent: #b5c47a;
+  --accent-soft: #2b321b;
+  --background: #161715;
+  --background-glass: rgb(22 23 21 / 0.88);
+  --mark: #3d4423;
+  --note-bg: #1a2430; --note-border: #6ba5e7; --note-fg: #9cc4f2;
+  --tip-bg: #222918; --tip-border: #b5c47a; --tip-fg: #cedc98;
+  --important-bg: #251e30; --important-border: #b28ee6; --important-fg: #cbb1f0;
+  --warn-bg: #2d2412; --warn-border: #e3b341; --warn-fg: #f0ca6a;
+  --caution-bg: #301b1a; --caution-border: #e67c73; --caution-fg: #f2a29b;
+  --d-bg: #1c1d1a; --d-card: #242522; --d-surface: #2c2d28; --d-line: #3b3d37;
+  --d-text: #e7e7e2; --d-muted: #9b9d94; --d-accent: #b5c47a; --d-accent-soft: #2b321b;
+  --d-warn: #e3b341; --d-warn-soft: #382c12;
+}
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
-header { position: sticky; top: 0; z-index: 2; display: flex; gap: 20px; align-items: center; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--background); }
+body { margin: 0; background: var(--background); color: var(--text); font: 15.5px/1.68 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+header { position: sticky; top: 0; z-index: 10; display: flex; gap: 18px; align-items: center; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--background-glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 header a { color: var(--text); text-decoration: none; }
-header .home { font-weight: 650; white-space: nowrap; }
-header .language { margin-left: auto; color: var(--muted); white-space: nowrap; }
-.search { position: relative; flex: 0 1 360px; }
-.search input { width: 100%; font: inherit; font-size: 14px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); }
-.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-#results { position: absolute; top: calc(100% + 6px); left: 0; width: min(560px, 90vw); max-height: 70vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--background); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.14); }
-#results a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+header .home { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; white-space: nowrap; letter-spacing: -0.01em; }
+.brand-mark { flex: none; }
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.icon-btn:hover { background: var(--surface-hover); color: var(--text); border-color: var(--line-strong); }
+.icon-moon { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .icon-sun { display: none; } :root:not([data-theme="light"]) .icon-moon { display: block; } }
+:root[data-theme="dark"] .icon-sun { display: none; }
+:root[data-theme="dark"] .icon-moon { display: block; }
+header .language { padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 13.5px; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+header .language:hover { background: var(--surface-hover); color: var(--text); }
+.search { position: relative; flex: 0 1 380px; }
+.search input { width: 100%; font: inherit; font-size: 14px; padding: 6px 46px 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+.search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-hint { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--background); pointer-events: none; }
+#results { position: absolute; top: calc(100% + 8px); left: 0; width: min(560px, 90vw); max-height: 70vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--background); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 36px rgb(0 0 0 / 0.14); }
+#results a { display: block; padding: 8px 11px; border-radius: 7px; color: var(--text); text-decoration: none; }
 #results a:hover, #results a[aria-selected] { background: var(--surface); }
 #results strong { display: block; font-size: 14px; }
 #results span { display: block; font-size: 13px; color: var(--muted); line-height: 1.45; }
-#results mark { background: var(--mark); color: inherit; border-radius: 2px; }
-#results .empty { padding: 8px 10px; color: var(--muted); font-size: 14px; }
-.layout { display: grid; grid-template-columns: 230px minmax(0, 800px); gap: 44px; padding: 28px; }
-nav { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; }
-nav h2 { margin: 18px 0 4px; padding: 0 10px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+#results mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+#results .empty { padding: 10px 12px; color: var(--muted); font-size: 14px; }
+.layout { max-width: 1340px; margin: 0 auto; display: grid; grid-template-columns: 236px minmax(0, 760px) 216px; gap: 40px; padding: 28px 28px 64px; }
+nav { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 6px; }
+nav h2 { margin: 20px 0 5px; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 nav h2:first-child { margin-top: 0; }
 nav ol { list-style: none; margin: 0; padding: 0; }
-nav a { display: block; padding: 3px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
-nav a:hover { color: var(--text); }
-nav a[aria-current] { background: var(--surface); color: var(--text); font-weight: 600; }
-main h1 { font-size: 30px; line-height: 1.25; margin: 0 0 18px; }
-main h2 { font-size: 21px; margin: 36px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); scroll-margin-top: 64px; }
-main h3 { font-size: 17px; margin: 26px 0 8px; scroll-margin-top: 64px; }
-main a { color: var(--accent); }
-main img { max-width: 100%; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
-main code, main kbd { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border-radius: 4px; padding: 1px 5px; }
-main pre { background: var(--surface); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
-main pre code { padding: 0; }
-main table { border-collapse: collapse; margin: 12px 0; }
-main th, main td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; vertical-align: top; }
-main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(--accent); color: var(--muted); }
-.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
-.pager a { display: flex; flex-direction: column; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+nav a { display: block; padding: 4px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; font-size: 14px; line-height: 1.45; transition: background 0.12s, color 0.12s; }
+nav a:hover { color: var(--text); background: var(--surface); }
+nav a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.toc { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; font-size: 13px; border-left: 1px solid var(--line); padding-left: 14px; }
+.toc-empty { border-left: none; }
+.toc-title { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 2px 0; }
+.toc li.toc-h3 { padding-left: 12px; }
+.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; line-height: 1.4; transition: color 0.12s; }
+.toc a:hover, .toc a[aria-current] { color: var(--accent); font-weight: 550; }
+main { min-width: 0; }
+main h1 { font-size: 32px; line-height: 1.22; letter-spacing: -0.02em; margin: 0 0 16px; }
+main h2 { font-size: 21px; line-height: 1.3; letter-spacing: -0.015em; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); scroll-margin-top: 72px; }
+main h3 { font-size: 16.5px; line-height: 1.35; margin: 28px 0 8px; scroll-margin-top: 72px; }
+main h2 .anchor, main h3 .anchor { margin-left: 8px; color: var(--muted); text-decoration: none; opacity: 0; font-weight: 400; transition: opacity 0.12s; }
+main h2:hover .anchor, main h3:hover .anchor, main .anchor:focus { opacity: 0.7; }
+main p { margin: 0 0 14px; }
+main ul, main ol { margin: 0 0 16px; padding-left: 22px; }
+main li { margin: 5px 0; }
+main a { color: var(--accent); text-underline-offset: 3px; }
+main img { max-width: 100%; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; box-shadow: 0 4px 18px rgb(0 0 0 / 0.05); }
+main figure.diagram { margin: 20px 0 24px; padding: 0; }
+main figure.diagram svg { display: block; width: 100%; height: auto; border-radius: 14px; }
+main figure.diagram figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center; }
+main code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+main kbd { font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--text); }
+main pre { position: relative; background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; border-radius: 10px; overflow-x: auto; margin: 14px 0 18px; }
+main pre code { padding: 0; border: none; background: transparent; font-size: 13.5px; line-height: 1.55; }
+.copy-btn { position: absolute; top: 8px; right: 8px; font: 500 12px -apple-system, BlinkMacSystemFont, sans-serif; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--background); color: var(--muted); cursor: pointer; opacity: 0.85; transition: opacity 0.15s, color 0.15s, border-color 0.15s; }
+.copy-btn:hover, .copy-btn[data-copied] { opacity: 1; color: var(--accent); border-color: var(--accent); }
+main table { width: 100%; border-collapse: collapse; margin: 16px 0 20px; font-size: 14.5px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+main th { background: var(--surface); font-weight: 600; color: var(--text); }
+main th, main td { border-bottom: 1px solid var(--line); padding: 9px 13px; text-align: left; vertical-align: top; }
+main tr:last-child td { border-bottom: none; }
+main blockquote { margin: 16px 0; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; color: var(--muted); }
+main blockquote p:last-child { margin-bottom: 0; }
+.callout { margin: 18px 0; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); border-left-width: 4px; }
+.callout-title { display: flex; align-items: center; gap: 7px; font-weight: 650; font-size: 13.5px; margin-bottom: 6px; }
+.callout-body p:last-child, .callout-body ul:last-child { margin-bottom: 0; }
+.callout-note { background: var(--note-bg); border-left-color: var(--note-border); }
+.callout-note .callout-title { color: var(--note-fg); }
+.callout-tip { background: var(--tip-bg); border-left-color: var(--tip-border); }
+.callout-tip .callout-title { color: var(--tip-fg); }
+.callout-important { background: var(--important-bg); border-left-color: var(--important-border); }
+.callout-important .callout-title { color: var(--important-fg); }
+.callout-warning { background: var(--warn-bg); border-left-color: var(--warn-border); }
+.callout-warning .callout-title { color: var(--warn-fg); }
+.callout-caution { background: var(--caution-bg); border-left-color: var(--caution-border); }
+.callout-caution .callout-title { color: var(--caution-fg); }
+main.home-page ul { list-style: none; padding-left: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+main.home-page ul li { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); transition: border-color 0.15s, background 0.15s; font-size: 14.5px; line-height: 1.5; }
+main.home-page ul li:hover { border-color: var(--accent); background: var(--background); }
+main.home-page ul li a:first-child { font-weight: 650; text-decoration: none; }
+main.home-page ul li a:first-child:hover { text-decoration: underline; }
+.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; background: var(--surface); min-width: 160px; transition: border-color 0.15s, background 0.15s; }
+.pager a:hover { border-color: var(--accent); background: var(--background); }
 .pager a[rel="next"] { margin-left: auto; text-align: right; }
 .pager small { color: var(--muted); font-size: 12px; }
-@media (max-width: 860px) { header { flex-wrap: wrap; padding: 10px 16px; } .search { order: 3; flex-basis: 100%; } .layout { grid-template-columns: 1fr; gap: 20px; padding: 16px; } nav { position: static; max-height: none; } }
+.pager span { color: var(--text); font-weight: 600; font-size: 14.5px; }
+@media (max-width: 1180px) { .layout { grid-template-columns: 226px minmax(0, 760px); gap: 32px; } .toc { display: none; } }
+@media (max-width: 860px) { header { flex-wrap: wrap; padding: 10px 16px; } .search { order: 3; flex-basis: 100%; } .layout { grid-template-columns: 1fr; gap: 20px; padding: 16px 16px 48px; } nav { position: static; max-height: none; border-bottom: 1px solid var(--line); padding-bottom: 14px; } }
 </style>
 <script src="search-index.js" defer></script>
 <script src="../search.js" defer></script>
 </head>
 <body>
 <header>
-<a class="home" href="index.html">Lattice 使用指南</a>
+<a class="home" href="index.html"><svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/><path d="M8.5 7.2v9.6h7" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15.5" cy="8.5" r="1.5" fill="var(--accent)"/></svg><span>Lattice 使用指南</span></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="搜索指南" aria-label="搜索指南" autocomplete="off" spellcheck="false" data-empty="没有匹配的页面。">
+<kbd class="search-hint" aria-hidden="true">⌘K</kbd>
 <ol id="results" hidden></ol>
 </div>
+<div class="header-actions">
+<button type="button" id="theme-toggle" class="icon-btn" aria-label="切换浅色或深色主题" title="切换浅色或深色主题"><svg class="icon-sun" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="icon-moon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
 <a class="language" href="../overleaf.html" hreflang="en" lang="en">English</a>
+</div>
 </header>
 <div class="layout">
-<nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf</h2><ol><li><a href="overleaf.html" aria-current="page">Overleaf 同步</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
+<nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf 与远程访问</h2><ol><li><a href="overleaf.html" aria-current="page">Overleaf 同步</a></li><li><a href="web-ui.html">Web UI 与远程访问</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
 <main>
 <h1 id="overleaf-同步">Overleaf 同步</h1>
 <p>Lattice 与 Overleaf 双向同步。合作者照常在 Overleaf 上写，不需要安装 Lattice；他们的修改、评论、聊天和修订会实时出现在 Lattice 里。</p>
-<h2 id="连接">连接</h2>
+<h2 id="连接">连接<a class="anchor" href="#连接" aria-hidden="true">#</a></h2>
 <p>打开 <strong>设置 › Overleaf</strong>，点 <strong>连接 Overleaf</strong>。登录在 Overleaf 自己的页面上完成，Lattice 不会接触你的密码。连接后，这一页会显示 <strong>已登录：</strong> 你的账号，并有 <strong>退出登录</strong>。</p>
 <p><img src="../images/zh-overleaf-settings.webp" alt="设置 › Overleaf：连接 Overleaf、同步方式和删除规则"></p>
-<h2 id="打开-overleaf-项目">打开 Overleaf 项目</h2>
+<h2 id="打开-overleaf-项目">打开 Overleaf 项目<a class="anchor" href="#打开-overleaf-项目" aria-hidden="true">#</a></h2>
 <ol>
 <li>在项目菜单或 <strong>文件</strong> 菜单中选择 <strong>从 Overleaf 打开</strong>，或者点标题栏的云朵按钮（<strong>打开 Overleaf 项目</strong>）。</li>
 <li>搜索你的项目，或者粘贴项目链接。别人邀请你的项目也会列出来；请先在 Overleaf 上接受邀请。<strong>显示已归档</strong> 会把已归档的项目也列出来。</li>
 <li>在 <strong>下载到</strong> 中用 <strong>选择…</strong> 指定本地副本的位置（默认是 <code>Documents/Overleaf Projects</code>），然后点 <strong>打开</strong>，或者 <strong>在此窗口中打开</strong>，作为当前窗口的一个标签打开。</li>
 </ol>
 <p>Lattice 把项目下载到一个普通文件夹，并保持关联。本地已经有关联副本的项目会注明它的位置，打开时直接同步那个副本，不再重新下载。如果下载位置已经有文件、又没有关联到 Overleaf，Lattice 会先问你：<strong>关联此文件夹</strong> 把它们关联起来，不同的文件并排保留，什么也不覆盖；<strong>下载新副本</strong> 则重新下载一份。</p>
-<h2 id="把本地项目放到-overleaf">把本地项目放到 Overleaf</h2>
+<h2 id="把本地项目放到-overleaf">把本地项目放到 Overleaf<a class="anchor" href="#把本地项目放到-overleaf" aria-hidden="true">#</a></h2>
 <p>打开项目后，选择 <strong>从 Overleaf 打开</strong>，在同一个对话框里选 <strong>上传到 Overleaf</strong>，填好名称，点 <strong>上传关联</strong> 并确认。文件夹留在原处，并关联到新的 Overleaf 项目。</p>
-<h2 id="同步规则">同步规则</h2>
+<h2 id="同步规则">同步规则<a class="anchor" href="#同步规则" aria-hidden="true">#</a></h2>
 <p>在 <strong>设置 › Overleaf</strong> 中设置：</p>
 <ul>
 <li><strong>同步方式</strong>：<strong>实时同步</strong> 在输入时就收发修改；<strong>手动</strong> 只在你点 <strong>立即同步</strong>（在状态栏里）时同步：它会先打开 <strong>查看改动</strong>，列出将要改变的文件和每个文件的差异，点 <strong>应用</strong> 才会应用。Overleaf 上有新内容时，会显示 <strong>Overleaf 有新内容</strong>。</li>
@@ -92,15 +217,168 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <p>图片等二进制文件两边都改过时，保留较新的那份，另一份另存起来。提示会说明留下的是谁的版本，可以用 <strong>用我的</strong> 或 <strong>用 Overleaf 的</strong> 换回来。</p>
 <p>项目里每个主文档编译出的 PDF 都不会同步。源码中作为图片引用的 PDF 照常同步。</p>
 <p>Overleaf 不接受某些文件名，例如含反斜杠或星号，或以空格开头或结尾的文件名。这样的文件留在本机，其他文件照常同步，并有一条提示说明是哪个文件、违反了哪条规则。重命名后即可同步。把含有这类文件名的项目上传到 Overleaf 时，会先请你重命名。</p>
-<h2 id="不同步到-overleaf-的文件">不同步到 Overleaf 的文件</h2>
-<p>项目根目录下的 <code>.overleafignore</code> 文件列出只留在本机、永不同步的文件和文件夹。它的写法与 <code>.gitignore</code> 相同：<code>/notes.md</code> 表示一个文件，<code>drafts/</code> 表示任意位置的同名文件夹，<code>*.log</code> 表示所有以此结尾的文件，前面加 <code>!</code> 则把文件重新纳入同步。这个文件本身也不会同步。</p>
-<p>不想手写规则时，在文件树里右键点文件或文件夹，选 <strong>不同步到 Overleaf</strong>。Lattice 会把对应的一行写进 <code>.overleafignore</code>，这一行显示一朵划掉的云。在同一行选 <strong>重新同步到 Overleaf</strong> 会把这行规则删掉。</p>
-<p>排除文件绝不会删除它，两边都不会，与 <strong>在这里删除文件时</strong> 的设置无关。本机的副本保留；如果 Overleaf 上已经有这个文件，Overleaf 上的也保留，下次同步会提示 <strong>Overleaf 上仍保留一份</strong>。这条提示里有 <strong>从 Overleaf 移除</strong>：只有自上次同步以来没人在 Overleaf 上改过它时，才会删掉 Overleaf 上的副本；合作者改过的副本会保留，并有提示说明。合作者在 Overleaf 上新增或修改、但被你的规则匹配的文件不会下载，同步摘要会列出它们。删掉规则后，下次同步会以你们上次一致的版本为基准合并两边的修改。</p>
-<p>如果被排除的文件是主文档编译所需的，例如 <code>\input</code> 的章节、图片或参考文献，会有一条提示说明 Overleaf 编译时会找不到它。排除论文的一份副本（例如带有自己 <code>main.tex</code> 的 arXiv 上传文件夹）不会触发提示。</p>
-<h2 id="评论修订建议和聊天">评论、修订建议和聊天</h2>
+<h2 id="不同步到-overleaf-的文件overleafignore">不同步到 Overleaf 的文件（<code>.overleafignore</code>）<a class="anchor" href="#不同步到-overleaf-的文件overleafignore" aria-hidden="true">#</a></h2>
+<p>项目根目录下的 <code>.overleafignore</code> 文件列出只留在本机、永不同步到 Overleaf 的文件和文件夹。它采用标准的 <code>.gitignore</code> 规则语法，且 <code>.overleafignore</code> 本身也不会同步。</p>
+<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" width="100%" role="img" aria-labelledby="oi-title oi-desc">
+  <title id="oi-title">How .overleafignore filters Overleaf sync</title>
+  <desc id="oi-desc">Local project files pass through .overleafignore rules before syncing with Overleaf. Normal files sync both ways, ignored files stay local without deleting copies on either side, and excluding a build input triggers a warning.</desc>
+  <style>
+    .bg { fill: var(--d-bg, #fafaf7); stroke: var(--d-line, #d8dbd2); }
+    .card { fill: var(--d-card, #ffffff); stroke: var(--d-line, #d8dbd2); }
+    .gate { fill: var(--d-accent-soft, #eef2de); stroke: var(--d-accent, #556324); }
+    .pill-ok { fill: var(--d-accent-soft, #eef2de); stroke: var(--d-accent, #556324); }
+    .pill-skip { fill: var(--d-surface, #f2f3ee); stroke: var(--d-line, #c9cdc2); }
+    .pill-warn { fill: var(--d-warn-soft, #fdf4dc); stroke: var(--d-warn, #b27700); }
+    .t-head { font: 600 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-text, #1f2328); }
+    .t-sub { font: 500 10.5px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-muted, #59636e); }
+    .t-mono { font: 500 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--d-text, #1f2328); }
+    .t-accent { font: 600 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-accent, #556324); }
+    .t-warn { font: 600 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-warn, #9a6700); }
+    .flow-sync { fill: none; stroke: var(--d-accent, #556324); stroke-width: 2; stroke-dasharray: 6 6; animation: dash-flow 2.4s linear infinite; }
+    .flow-stop { fill: none; stroke: var(--d-muted, #8c959f); stroke-width: 1.75; stroke-dasharray: 3 4; }
+    .pulse-dot { fill: var(--d-accent, #556324); animation: pulse 2.4s ease-in-out infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: var(--d-bg, #1c1c1a); stroke: var(--d-line, #3a3a37); }
+      .card { fill: var(--d-card, #242421); stroke: var(--d-line, #3a3a37); }
+      .gate { fill: var(--d-accent-soft, #2c331b); stroke: var(--d-accent, #b5c47a); }
+      .pill-ok { fill: var(--d-accent-soft, #2c331b); stroke: var(--d-accent, #b5c47a); }
+      .pill-skip { fill: var(--d-surface, #2a2a27); stroke: var(--d-line, #454540); }
+      .pill-warn { fill: var(--d-warn-soft, #382c12); stroke: var(--d-warn, #e3b341); }
+      .t-head, .t-mono { fill: var(--d-text, #e6e6e3); }
+      .t-sub { fill: var(--d-muted, #9a9a95); }
+      .t-accent { fill: var(--d-accent, #b5c47a); }
+      .t-warn { fill: var(--d-warn, #e3b341); }
+      .flow-sync { stroke: var(--d-accent, #b5c47a); }
+      .pulse-dot { fill: var(--d-accent, #b5c47a); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-sync, .pulse-dot { animation: none; }
+    }
+  </style>
+
+  <rect class="bg" x="1" y="1" width="758" height="318" rx="14" stroke-width="1"/>
+
+  <!-- Left: Local Mac Folder -->
+  <rect class="card" x="24" y="26" width="210" height="222" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="40" y="50">Local project folder</text>
+  <text class="t-sub" x="40" y="67">Always stays on your Mac</text>
+
+  <rect class="pill-ok" x="38" y="84" width="182" height="34" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="50" y="105">main.tex, figures/</text>
+  <text class="t-accent" x="184" y="105">sync</text>
+
+  <rect class="pill-skip" x="38" y="130" width="182" height="38" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="50" y="148">notes.md, drafts/</text>
+  <text class="t-sub" x="50" y="162">Ignored · crossed-cloud mark</text>
+
+  <rect class="pill-warn" x="38" y="180" width="182" height="46" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="50" y="199">chap1.tex (\input)</text>
+  <text class="t-warn" x="50" y="216">Build-input warning</text>
+
+  <!-- Center: .overleafignore Gate -->
+  <rect class="gate" x="284" y="58" width="192" height="156" rx="12" stroke-width="1.5"/>
+  <text class="t-mono" x="380" y="84" text-anchor="middle" font-weight="700">.overleafignore</text>
+  <text class="t-sub" x="380" y="102" text-anchor="middle">Gitignore rules at project root</text>
+  <line x1="302" y1="114" x2="458" y2="114" stroke="var(--d-line, #c9cdc2)" stroke-width="1"/>
+  <text class="t-mono" x="304" y="135">/notes.md</text>
+  <text class="t-mono" x="304" y="154">drafts/</text>
+  <text class="t-mono" x="304" y="173">*.log</text>
+  <text class="t-mono" x="304" y="192">!drafts/final.tex</text>
+
+  <!-- Right: Overleaf Project -->
+  <rect class="card" x="526" y="26" width="210" height="222" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="542" y="50">Overleaf project</text>
+  <text class="t-sub" x="542" y="67">What co-authors see</text>
+
+  <rect class="pill-ok" x="540" y="84" width="182" height="34" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="552" y="105">main.tex, figures/</text>
+  <text class="t-accent" x="688" y="105">live</text>
+
+  <rect class="pill-skip" x="540" y="130" width="182" height="44" rx="7" stroke-width="1"/>
+  <text class="t-sub" x="550" y="149">Existing copy stays untouched</text>
+  <text class="t-sub" x="550" y="165">Optional: Remove from Overleaf</text>
+
+  <rect class="pill-skip" x="540" y="186" width="182" height="40" rx="7" stroke-width="1"/>
+  <text class="t-sub" x="550" y="203">Co-author file matching rule?</text>
+  <text class="t-sub" x="550" y="219">Not downloaded · named in log</text>
+
+  <!-- Arrows -->
+  <path class="flow-sync" d="M 234 101 L 284 101"/>
+  <path class="flow-sync" d="M 476 101 L 526 101"/>
+  <circle class="pulse-dot" cx="259" cy="101" r="3.5"/>
+  <circle class="pulse-dot" cx="501" cy="101" r="3.5"/>
+
+  <path class="flow-stop" d="M 234 149 L 284 149"/>
+  <line x1="274" y1="142" x2="282" y2="156" stroke="var(--d-muted, #8c959f)" stroke-width="2"/>
+  <line x1="282" y1="142" x2="274" y2="156" stroke="var(--d-muted, #8c959f)" stroke-width="2"/>
+
+  <!-- Bottom note strip -->
+  <rect class="card" x="24" y="264" width="712" height="36" rx="8" stroke-width="1"/>
+  <text class="t-sub" x="380" y="286" text-anchor="middle">Excluding a file never deletes it on either side. Remove the rule later to merge both sides' edits cleanly.</text>
+</svg><figcaption>.overleafignore 如何过滤 Overleaf 同步</figcaption></figure>
+<h3 id="快捷方式直接在文件树右键">快捷方式：直接在文件树右键<a class="anchor" href="#快捷方式直接在文件树右键" aria-hidden="true">#</a></h3>
+<p>不想手写规则时，在文件树里右键点文件或文件夹，选 <strong>不同步到 Overleaf</strong>。Lattice 会把对应的一行写进 <code>.overleafignore</code>，这一行会显示一朵划掉的云。在同一行右键选 <strong>重新同步到 Overleaf</strong> 即可移除这条规则。</p>
+<h3 id="规则语法速查">规则语法速查<a class="anchor" href="#规则语法速查" aria-hidden="true">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>规则写法</th>
+<th>留在本机不同步的内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/notes.md</code></td>
+<td>仅项目根目录下的 <code>notes.md</code></td>
+</tr>
+<tr>
+<td><code>drafts/</code></td>
+<td>任意位置名为 <code>drafts</code> 的文件夹及其全部内容</td>
+</tr>
+<tr>
+<td><code>*.log</code></td>
+<td>项目中所有以 <code>.log</code> 结尾的文件</td>
+</tr>
+<tr>
+<td><code>figures/raw/**</code></td>
+<td><code>figures/raw/</code> 目录下的所有嵌套文件</td>
+</tr>
+<tr>
+<td><code>!drafts/final.tex</code></td>
+<td>将前面规则排除的某个文件重新纳入同步</td>
+</tr>
+<tr>
+<td><code># 注释</code></td>
+<td>注释行（忽略）</td>
+</tr>
+</tbody></table>
+<p>放在论文根目录的 <code>.overleafignore</code> 示例：</p>
+<pre data-lang="gitignore"><code># 个人笔记与本地草稿
+/notes.md
+drafts/
+
+# 不需要同步到 Overleaf 的原始数据与脚本
+data/raw/
+scripts/
+
+# 虽然排除了 drafts/，但仍同步其中某一份文件
+!drafts/appendix-proof.tex</code></pre>
+<h3 id="同步时的具体行为">同步时的具体行为<a class="anchor" href="#同步时的具体行为" aria-hidden="true">#</a></h3>
+<ul>
+<li><strong>绝不自动删除</strong>：排除文件绝不会删除它，两边都不会，与 <strong>在这里删除文件时</strong> 的设置无关。本机副本保留；如果 Overleaf 上已经有副本，Overleaf 上也会保留，下次同步会提示 <strong>Overleaf 上仍保留一份</strong>。</li>
+<li><strong>按需从 Overleaf 清理</strong>：这条提示里提供 <strong>从 Overleaf 移除</strong>，只有自上次同步以来没人在 Overleaf 上改过它时才会删除；合作者改过的副本会原样保留并给出提示。</li>
+<li><strong>合作者新增的匹配文件</strong>：合作者在 Overleaf 上新增或修改、但被你的规则匹配的文件不会下载到本地，同步摘要会列出它们。</li>
+<li><strong>日后重新纳入同步</strong>：删掉规则（或选 <strong>重新同步到 Overleaf</strong>）后，下次同步会以你们上次一致的版本为基准合并两边的修改。</li>
+</ul>
+<div class="callout callout-warning" role="note"><div class="callout-title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2.2 14 13H2L8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.2v3.2M8 11.3h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>注意</span></div><div class="callout-body"><p>如果 <code>.overleafignore</code> 排除了主文档编译所需的文件（例如 <code>\input</code> 的章节、图片或 <code>.bib</code> 参考文献），Lattice 会提醒你 Overleaf 编译时会找不到它。排除论文的独立副本（例如带有自己 <code>main.tex</code> 的 arXiv 上传文件夹）不会触发提醒。</p>
+</div></div>
+<div class="callout callout-tip" role="note"><div class="callout-title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2a4.3 4.3 0 0 0-2.6 7.7c.5.4.8 1 .9 1.6h3.4c.1-.6.4-1.2.9-1.6A4.3 4.3 0 0 0 8 2Zm-1.5 11.3h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>提示</span></div><div class="callout-body"><p>不必手动把 <code>.research/</code> 或主文档编译出的 PDF 写进 <code>.overleafignore</code>——Lattice 已经自动将它们留在本地。</p>
+</div></div>
+<h2 id="评论修订建议和聊天">评论、修订建议和聊天<a class="anchor" href="#评论修订建议和聊天" aria-hidden="true">#</a></h2>
 <p>Overleaf 上的评论和修订建议显示在源码边栏，以及 Overleaf 面板的评论、修订、聊天和本地批注(保存在这台电脑上的批注, 例如外部程序留下的)中。对关联了 Overleaf 的项目，<strong>视图 › 页边审阅</strong> 设置边栏显示多少内容：<strong>自动</strong>、<strong>仅标记</strong> 或 <strong>关</strong>。</p>
 <p>要给合作者留评论，在源码中选中一段文字，在旁边的工具栏里选 <strong>评论到 Overleaf</strong>。评论写在这段文字旁边的小框里，写的时候原句一直看得见；按 <code>⌘↵</code> 发送后，光标回到原处，可以接着写。评论会挂在 Overleaf 上的这段文字上。剪切或删除一段带评论的文字后，评论会像在 Overleaf 上一样失去位置：边栏不再标出它，评论面板中显示为 <strong>（原文已被删除）</strong>。撤销，或在原处粘贴回同样的文字，评论就会重新挂回这段文字上。同一个工具栏里的 <strong>批注</strong> 只保存你自己能看到的笔记。已保存的笔记卡片上有 <strong>分享到 Overleaf</strong>，会把这条笔记作为 Overleaf 评论发到对应的段落上。笔记和回复的文字可以选中，并用 <code>⌘C</code> 复制。</p>
-<h2 id="通过-git-同步">通过 git 同步</h2>
+<h2 id="通过-git-同步">通过 git 同步<a class="anchor" href="#通过-git-同步" aria-hidden="true">#</a></h2>
 <p>如果你的 Overleaf 套餐包含 git 集成，关联的项目也可以改用 Overleaf 的 git 桥同步。这时 Lattice 同步的是项目自己的 git 仓库，你的提交和历史会一起到达 Overleaf。</p>
 <ol>
 <li>在 Overleaf 的 <strong>Account Settings › Git integration</strong> 中创建一个 git 令牌。</li>
@@ -113,8 +391,9 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li><strong>取消合并</strong>：先确认，然后让项目回到这次同步之前的样子，已解决的标记处会被丢弃。Overleaf 上的更改仍然保留，下次同步时会再次合并进来。</li>
 </ul>
 <p>之后想再找到标记处，点 <strong>同步 Overleaf</strong>，它会打开该文件并定位到第一个仍带标记的地方。</p>
-<footer class="pager"><a rel="prev" href="agent-cli.html"><small>上一页</small>让命令行工具用上 Lattice 的工具</a><a rel="next" href="settings-and-shortcuts.html"><small>下一页</small>设置与快捷键</a></footer>
+<footer class="pager"><a rel="prev" href="agent-cli.html"><small>上一页</small><span>让命令行工具用上 Lattice 的工具</span></a><a rel="next" href="web-ui.html"><small>下一页</small><span>Web UI 与远程访问</span></a></footer>
 </main>
+<aside class="toc" aria-label="本页目录"><div class="toc-title">本页目录</div><ol><li class="toc-h2"><a href="#连接">连接</a></li><li class="toc-h2"><a href="#打开-overleaf-项目">打开 Overleaf 项目</a></li><li class="toc-h2"><a href="#把本地项目放到-overleaf">把本地项目放到 Overleaf</a></li><li class="toc-h2"><a href="#同步规则">同步规则</a></li><li class="toc-h2"><a href="#不同步到-overleaf-的文件overleafignore">不同步到 Overleaf 的文件（.overleafignore）</a></li><li class="toc-h3"><a href="#快捷方式直接在文件树右键">快捷方式：直接在文件树右键</a></li><li class="toc-h3"><a href="#规则语法速查">规则语法速查</a></li><li class="toc-h3"><a href="#同步时的具体行为">同步时的具体行为</a></li><li class="toc-h2"><a href="#评论修订建议和聊天">评论、修订建议和聊天</a></li><li class="toc-h2"><a href="#通过-git-同步">通过 git 同步</a></li></ol></aside>
 </div>
 </body>
 </html>

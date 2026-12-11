@@ -1,73 +1,198 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-copy="复制" data-copied="已复制">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>发布插件 · Lattice 使用指南</title>
 <link rel="alternate" hreflang="en" href="../plugin-publishing.html">
+<script>try{const t=localStorage.getItem("lattice-guide-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch{}</script>
 <style>
-:root { color-scheme: light dark; --text: #1f2328; --muted: #59636e; --line: #d8dbd2; --surface: #f4f5f0; --accent: #556324; --background: #fff; --mark: #e7ecc9; }
-@media (prefers-color-scheme: dark) { :root { --text: #e6e6e3; --muted: #9a9a95; --line: #3a3a37; --surface: #252523; --accent: #b5c47a; --background: #181817; --mark: #3d4423; } }
+:root {
+  color-scheme: light dark;
+  --text: #1c201e;
+  --muted: #58605b;
+  --line: #dfe2d8;
+  --line-strong: #c9cec0;
+  --surface: #f4f5f0;
+  --surface-hover: #eaede3;
+  --accent: #556324;
+  --accent-soft: #eef2de;
+  --background: #ffffff;
+  --background-glass: rgb(255 255 255 / 0.88);
+  --mark: #e7ecc9;
+  --note-bg: #f3f7fb; --note-border: #3b76b8; --note-fg: #245185;
+  --tip-bg: #f1f5e6; --tip-border: #556324; --tip-fg: #3e4a18;
+  --important-bg: #f6f2fb; --important-border: #7a52b3; --important-fg: #58358a;
+  --warn-bg: #fdf6e3; --warn-border: #b57a00; --warn-fg: #7a5200;
+  --caution-bg: #fdf1f0; --caution-border: #c24135; --caution-fg: #8c271e;
+  --d-bg: #fafaf7; --d-card: #ffffff; --d-surface: #f2f3ee; --d-line: #d8dbd2;
+  --d-text: #1f2328; --d-muted: #59636e; --d-accent: #556324; --d-accent-soft: #eef2de;
+  --d-warn: #9a6700; --d-warn-soft: #fdf4dc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --text: #e7e7e2;
+    --muted: #9b9d94;
+    --line: #2f312c;
+    --line-strong: #43463f;
+    --surface: #222320;
+    --surface-hover: #2b2d28;
+    --accent: #b5c47a;
+    --accent-soft: #2b321b;
+    --background: #161715;
+    --background-glass: rgb(22 23 21 / 0.88);
+    --mark: #3d4423;
+    --note-bg: #1a2430; --note-border: #6ba5e7; --note-fg: #9cc4f2;
+    --tip-bg: #222918; --tip-border: #b5c47a; --tip-fg: #cedc98;
+    --important-bg: #251e30; --important-border: #b28ee6; --important-fg: #cbb1f0;
+    --warn-bg: #2d2412; --warn-border: #e3b341; --warn-fg: #f0ca6a;
+    --caution-bg: #301b1a; --caution-border: #e67c73; --caution-fg: #f2a29b;
+    --d-bg: #1c1d1a; --d-card: #242522; --d-surface: #2c2d28; --d-line: #3b3d37;
+    --d-text: #e7e7e2; --d-muted: #9b9d94; --d-accent: #b5c47a; --d-accent-soft: #2b321b;
+    --d-warn: #e3b341; --d-warn-soft: #382c12;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #e7e7e2;
+  --muted: #9b9d94;
+  --line: #2f312c;
+  --line-strong: #43463f;
+  --surface: #222320;
+  --surface-hover: #2b2d28;
+  --accent: #b5c47a;
+  --accent-soft: #2b321b;
+  --background: #161715;
+  --background-glass: rgb(22 23 21 / 0.88);
+  --mark: #3d4423;
+  --note-bg: #1a2430; --note-border: #6ba5e7; --note-fg: #9cc4f2;
+  --tip-bg: #222918; --tip-border: #b5c47a; --tip-fg: #cedc98;
+  --important-bg: #251e30; --important-border: #b28ee6; --important-fg: #cbb1f0;
+  --warn-bg: #2d2412; --warn-border: #e3b341; --warn-fg: #f0ca6a;
+  --caution-bg: #301b1a; --caution-border: #e67c73; --caution-fg: #f2a29b;
+  --d-bg: #1c1d1a; --d-card: #242522; --d-surface: #2c2d28; --d-line: #3b3d37;
+  --d-text: #e7e7e2; --d-muted: #9b9d94; --d-accent: #b5c47a; --d-accent-soft: #2b321b;
+  --d-warn: #e3b341; --d-warn-soft: #382c12;
+}
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
-header { position: sticky; top: 0; z-index: 2; display: flex; gap: 20px; align-items: center; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--background); }
+body { margin: 0; background: var(--background); color: var(--text); font: 15.5px/1.68 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+header { position: sticky; top: 0; z-index: 10; display: flex; gap: 18px; align-items: center; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--background-glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 header a { color: var(--text); text-decoration: none; }
-header .home { font-weight: 650; white-space: nowrap; }
-header .language { margin-left: auto; color: var(--muted); white-space: nowrap; }
-.search { position: relative; flex: 0 1 360px; }
-.search input { width: 100%; font: inherit; font-size: 14px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); }
-.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-#results { position: absolute; top: calc(100% + 6px); left: 0; width: min(560px, 90vw); max-height: 70vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--background); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.14); }
-#results a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+header .home { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; white-space: nowrap; letter-spacing: -0.01em; }
+.brand-mark { flex: none; }
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.icon-btn:hover { background: var(--surface-hover); color: var(--text); border-color: var(--line-strong); }
+.icon-moon { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .icon-sun { display: none; } :root:not([data-theme="light"]) .icon-moon { display: block; } }
+:root[data-theme="dark"] .icon-sun { display: none; }
+:root[data-theme="dark"] .icon-moon { display: block; }
+header .language { padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 13.5px; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+header .language:hover { background: var(--surface-hover); color: var(--text); }
+.search { position: relative; flex: 0 1 380px; }
+.search input { width: 100%; font: inherit; font-size: 14px; padding: 6px 46px 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+.search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-hint { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--background); pointer-events: none; }
+#results { position: absolute; top: calc(100% + 8px); left: 0; width: min(560px, 90vw); max-height: 70vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--background); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 36px rgb(0 0 0 / 0.14); }
+#results a { display: block; padding: 8px 11px; border-radius: 7px; color: var(--text); text-decoration: none; }
 #results a:hover, #results a[aria-selected] { background: var(--surface); }
 #results strong { display: block; font-size: 14px; }
 #results span { display: block; font-size: 13px; color: var(--muted); line-height: 1.45; }
-#results mark { background: var(--mark); color: inherit; border-radius: 2px; }
-#results .empty { padding: 8px 10px; color: var(--muted); font-size: 14px; }
-.layout { display: grid; grid-template-columns: 230px minmax(0, 800px); gap: 44px; padding: 28px; }
-nav { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; }
-nav h2 { margin: 18px 0 4px; padding: 0 10px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+#results mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+#results .empty { padding: 10px 12px; color: var(--muted); font-size: 14px; }
+.layout { max-width: 1340px; margin: 0 auto; display: grid; grid-template-columns: 236px minmax(0, 760px) 216px; gap: 40px; padding: 28px 28px 64px; }
+nav { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 6px; }
+nav h2 { margin: 20px 0 5px; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 nav h2:first-child { margin-top: 0; }
 nav ol { list-style: none; margin: 0; padding: 0; }
-nav a { display: block; padding: 3px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
-nav a:hover { color: var(--text); }
-nav a[aria-current] { background: var(--surface); color: var(--text); font-weight: 600; }
-main h1 { font-size: 30px; line-height: 1.25; margin: 0 0 18px; }
-main h2 { font-size: 21px; margin: 36px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); scroll-margin-top: 64px; }
-main h3 { font-size: 17px; margin: 26px 0 8px; scroll-margin-top: 64px; }
-main a { color: var(--accent); }
-main img { max-width: 100%; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
-main code, main kbd { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border-radius: 4px; padding: 1px 5px; }
-main pre { background: var(--surface); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
-main pre code { padding: 0; }
-main table { border-collapse: collapse; margin: 12px 0; }
-main th, main td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; vertical-align: top; }
-main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(--accent); color: var(--muted); }
-.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
-.pager a { display: flex; flex-direction: column; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+nav a { display: block; padding: 4px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; font-size: 14px; line-height: 1.45; transition: background 0.12s, color 0.12s; }
+nav a:hover { color: var(--text); background: var(--surface); }
+nav a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.toc { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; font-size: 13px; border-left: 1px solid var(--line); padding-left: 14px; }
+.toc-empty { border-left: none; }
+.toc-title { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 2px 0; }
+.toc li.toc-h3 { padding-left: 12px; }
+.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; line-height: 1.4; transition: color 0.12s; }
+.toc a:hover, .toc a[aria-current] { color: var(--accent); font-weight: 550; }
+main { min-width: 0; }
+main h1 { font-size: 32px; line-height: 1.22; letter-spacing: -0.02em; margin: 0 0 16px; }
+main h2 { font-size: 21px; line-height: 1.3; letter-spacing: -0.015em; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); scroll-margin-top: 72px; }
+main h3 { font-size: 16.5px; line-height: 1.35; margin: 28px 0 8px; scroll-margin-top: 72px; }
+main h2 .anchor, main h3 .anchor { margin-left: 8px; color: var(--muted); text-decoration: none; opacity: 0; font-weight: 400; transition: opacity 0.12s; }
+main h2:hover .anchor, main h3:hover .anchor, main .anchor:focus { opacity: 0.7; }
+main p { margin: 0 0 14px; }
+main ul, main ol { margin: 0 0 16px; padding-left: 22px; }
+main li { margin: 5px 0; }
+main a { color: var(--accent); text-underline-offset: 3px; }
+main img { max-width: 100%; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; box-shadow: 0 4px 18px rgb(0 0 0 / 0.05); }
+main figure.diagram { margin: 20px 0 24px; padding: 0; }
+main figure.diagram svg { display: block; width: 100%; height: auto; border-radius: 14px; }
+main figure.diagram figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center; }
+main code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+main kbd { font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--text); }
+main pre { position: relative; background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; border-radius: 10px; overflow-x: auto; margin: 14px 0 18px; }
+main pre code { padding: 0; border: none; background: transparent; font-size: 13.5px; line-height: 1.55; }
+.copy-btn { position: absolute; top: 8px; right: 8px; font: 500 12px -apple-system, BlinkMacSystemFont, sans-serif; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--background); color: var(--muted); cursor: pointer; opacity: 0.85; transition: opacity 0.15s, color 0.15s, border-color 0.15s; }
+.copy-btn:hover, .copy-btn[data-copied] { opacity: 1; color: var(--accent); border-color: var(--accent); }
+main table { width: 100%; border-collapse: collapse; margin: 16px 0 20px; font-size: 14.5px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+main th { background: var(--surface); font-weight: 600; color: var(--text); }
+main th, main td { border-bottom: 1px solid var(--line); padding: 9px 13px; text-align: left; vertical-align: top; }
+main tr:last-child td { border-bottom: none; }
+main blockquote { margin: 16px 0; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; color: var(--muted); }
+main blockquote p:last-child { margin-bottom: 0; }
+.callout { margin: 18px 0; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); border-left-width: 4px; }
+.callout-title { display: flex; align-items: center; gap: 7px; font-weight: 650; font-size: 13.5px; margin-bottom: 6px; }
+.callout-body p:last-child, .callout-body ul:last-child { margin-bottom: 0; }
+.callout-note { background: var(--note-bg); border-left-color: var(--note-border); }
+.callout-note .callout-title { color: var(--note-fg); }
+.callout-tip { background: var(--tip-bg); border-left-color: var(--tip-border); }
+.callout-tip .callout-title { color: var(--tip-fg); }
+.callout-important { background: var(--important-bg); border-left-color: var(--important-border); }
+.callout-important .callout-title { color: var(--important-fg); }
+.callout-warning { background: var(--warn-bg); border-left-color: var(--warn-border); }
+.callout-warning .callout-title { color: var(--warn-fg); }
+.callout-caution { background: var(--caution-bg); border-left-color: var(--caution-border); }
+.callout-caution .callout-title { color: var(--caution-fg); }
+main.home-page ul { list-style: none; padding-left: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+main.home-page ul li { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); transition: border-color 0.15s, background 0.15s; font-size: 14.5px; line-height: 1.5; }
+main.home-page ul li:hover { border-color: var(--accent); background: var(--background); }
+main.home-page ul li a:first-child { font-weight: 650; text-decoration: none; }
+main.home-page ul li a:first-child:hover { text-decoration: underline; }
+.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; background: var(--surface); min-width: 160px; transition: border-color 0.15s, background 0.15s; }
+.pager a:hover { border-color: var(--accent); background: var(--background); }
 .pager a[rel="next"] { margin-left: auto; text-align: right; }
 .pager small { color: var(--muted); font-size: 12px; }
-@media (max-width: 860px) { header { flex-wrap: wrap; padding: 10px 16px; } .search { order: 3; flex-basis: 100%; } .layout { grid-template-columns: 1fr; gap: 20px; padding: 16px; } nav { position: static; max-height: none; } }
+.pager span { color: var(--text); font-weight: 600; font-size: 14.5px; }
+@media (max-width: 1180px) { .layout { grid-template-columns: 226px minmax(0, 760px); gap: 32px; } .toc { display: none; } }
+@media (max-width: 860px) { header { flex-wrap: wrap; padding: 10px 16px; } .search { order: 3; flex-basis: 100%; } .layout { grid-template-columns: 1fr; gap: 20px; padding: 16px 16px 48px; } nav { position: static; max-height: none; border-bottom: 1px solid var(--line); padding-bottom: 14px; } }
 </style>
 <script src="search-index.js" defer></script>
 <script src="../search.js" defer></script>
 </head>
 <body>
 <header>
-<a class="home" href="index.html">Lattice 使用指南</a>
+<a class="home" href="index.html"><svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/><path d="M8.5 7.2v9.6h7" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15.5" cy="8.5" r="1.5" fill="var(--accent)"/></svg><span>Lattice 使用指南</span></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="搜索指南" aria-label="搜索指南" autocomplete="off" spellcheck="false" data-empty="没有匹配的页面。">
+<kbd class="search-hint" aria-hidden="true">⌘K</kbd>
 <ol id="results" hidden></ol>
 </div>
+<div class="header-actions">
+<button type="button" id="theme-toggle" class="icon-btn" aria-label="切换浅色或深色主题" title="切换浅色或深色主题"><svg class="icon-sun" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="icon-moon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
 <a class="language" href="../plugin-publishing.html" hreflang="en" lang="en">English</a>
+</div>
 </header>
 <div class="layout">
-<nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf</h2><ol><li><a href="overleaf.html">Overleaf 同步</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html" aria-current="page">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
+<nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf 与远程访问</h2><ol><li><a href="overleaf.html">Overleaf 同步</a></li><li><a href="web-ui.html">Web UI 与远程访问</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html" aria-current="page">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
 <main>
 <h1 id="发布插件">发布插件</h1>
 <p><strong>设置 › 插件 › 浏览</strong> 中的插件市场列出的是 Lattice 注册表里的插件。注册表是一个 GitHub 仓库，每个插件是其中一个小条目，通过 pull request 添加。条目钉住你源码仓库的一个标签，以及你的插件文件夹在这个标签下打包后的 SHA-256。注册表从不接受你自己打好的 zip：它的 CI 自己打包你标签下的文件夹，只有哈希一致时才发布这个 zip，所以审核者读过的源码和用户装到的内容逐字节相同。</p>
 <p>本页把 <a href="plugin-development.html">第一个插件</a> 里的 Hello 插件上架到市场。主题走同一个注册表，见 <a href="theme-development.html">制作主题</a>。</p>
-<h2 id="注册表地址">注册表地址</h2>
+<h2 id="注册表地址">注册表地址<a class="anchor" href="#注册表地址" aria-hidden="true">#</a></h2>
 <p>本指南中只有这张表和 <a href="#6-%E7%AD%BE%E5%90%8D">签名</a> 一节里的命令写了注册表的地址，所以注册表迁到 lattice-writer GitHub 组织时，要改的就是这些。</p>
 <table>
 <thead>
@@ -105,7 +230,7 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <td><a href="https://github.com/lattice-writer/lattice-plugins/blob/main/keys/primary.pub">keys/primary.pub</a></td>
 </tr>
 </tbody></table>
-<h2 id="发布之前">发布之前</h2>
+<h2 id="发布之前">发布之前<a class="anchor" href="#发布之前" aria-hidden="true">#</a></h2>
 <p>下面这些由注册表自动检查，其余由审核者阅读：</p>
 <ul>
 <li>插件是 <code>node</code> 插件，脚本是可读的源码：不能是压缩或生成的代码（不能有超过 1,000 个字符的行），不能用 <code>eval</code>、<code>new Function</code> 或 <code>vm</code>，不能下载并运行远程代码。依赖要以可读源码的形式放在插件文件夹里。</li>
@@ -115,38 +240,34 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li>你已经在 Lattice 里通过从文件夹安装运行过它的每个命令。</li>
 </ul>
 <p>给 Hello 加上 <code>README.md</code>：</p>
-<pre><code class="language-markdown"># Hello
+<pre data-lang="markdown"><code># Hello
 
 A Lattice plugin that greets you and counts the words you selected.
 
 ## What it reads
 
-- `project-read = [&quot;context&quot;]`: the project&#39;s name, the active file and the selected text, to put them in its answers.
+- `project-read = [&quot;context&quot;]`: the project's name, the active file and the selected text, to put them in its answers.
 
-It makes no network connections and sends nothing off your Mac.
-</code></pre>
+It makes no network connections and sends nothing off your Mac.</code></pre>
 <p>再加一个 <code>LICENSE</code>，写上 MIT 许可证全文和你的名字。</p>
-<h2 id="1-给源码打标签">1. 给源码打标签</h2>
+<h2 id="1-给源码打标签">1. 给源码打标签<a class="anchor" href="#1-给源码打标签" aria-hidden="true">#</a></h2>
 <p>把插件文件夹推到一个公开的 GitHub 仓库（这里是 <code>https://github.com/yourname/lattice-hello</code>，插件在仓库根目录），然后给要上架的提交打标签：</p>
-<pre><code class="language-sh">git tag v0.1.0
-git push origin v0.1.0
-</code></pre>
+<pre data-lang="sh"><code>git tag v0.1.0
+git push origin v0.1.0</code></pre>
 <p>插件也可以放在大仓库的某个子文件夹里，条目的 <code>path</code> 指向那个文件夹即可。</p>
-<h2 id="2-打包并计算哈希">2. 打包并计算哈希</h2>
+<h2 id="2-打包并计算哈希">2. 打包并计算哈希<a class="anchor" href="#2-打包并计算哈希" aria-hidden="true">#</a></h2>
 <p>用 Lattice 的打包脚本打包该标签的一份干净检出：</p>
-<pre><code class="language-sh">curl -fsSLO https://raw.githubusercontent.com/lattice-writer/lattice/main/plugin-sdk/scripts/pack-plugin.mjs
+<pre data-lang="sh"><code>curl -fsSLO https://raw.githubusercontent.com/lattice-writer/lattice/main/plugin-sdk/scripts/pack-plugin.mjs
 git clone --quiet --depth 1 --branch v0.1.0 https://github.com/yourname/lattice-hello release
-node pack-plugin.mjs release dist/hello-0.1.0.zip
-</code></pre>
+node pack-plugin.mjs release dist/hello-0.1.0.zip</code></pre>
 <p>它打印 zip 的路径和 SHA-256：</p>
-<pre><code class="language-text">/Users/you/dist/hello-0.1.0.zip
-sha256 c6d59e1c411f807169880145090894fb684ecdf624f13351a97f60e48399db87
-</code></pre>
+<pre data-lang="text"><code>/Users/you/dist/hello-0.1.0.zip
+sha256 c6d59e1c411f807169880145090894fb684ecdf624f13351a97f60e48399db87</code></pre>
 <p>打包是可复现的：同样的文件在任何 Mac 或 CI 机器上都得到同样的字节，与文件时间戳、所有者或磁盘列出文件的顺序无关。它收录文件夹下的普通文件，按路径排序，跳过测试（<code>*.test.mjs</code>）和所有名字以点开头的文件或文件夹（所以 <code>.git</code> 不会进去），每个文件都不压缩、直接存储（stored），时间固定为 1980-01-01，权限为 0644，可执行文件为 0755。之所以存储而不压缩，是因为不同 zlib 版本压缩出的字节不同，压缩后的 zip 在你的 Mac 和注册表 CI 上会得到不同的哈希。<code>unzip -v dist/hello-0.1.0.zip</code> 会把每个条目列为 <code>Stored</code>。</p>
 <p>要打包干净的克隆，而不是你的工作文件夹。CI 打包的正是 git 在该标签下记录的内容，所以文件夹里一个未跟踪的文件，或者 git 没有记录的可执行权限，都会让哈希和 CI 对不上。打包两次应得到同样的哈希；如果不同，说明文件夹里有东西在变。</p>
-<h2 id="3-添加条目">3. 添加条目</h2>
+<h2 id="3-添加条目">3. 添加条目<a class="anchor" href="#3-添加条目" aria-hidden="true">#</a></h2>
 <p>Fork 注册表（<a href="#%E6%B3%A8%E5%86%8C%E8%A1%A8%E5%9C%B0%E5%9D%80">地址</a>），在你的 fork 里添加 <code>plugins/&lt;id&gt;/entry.json</code>，这里是 <code>plugins/io.github.yourname.hello/entry.json</code>：</p>
-<pre><code class="language-json">{
+<pre data-lang="json"><code>{
   &quot;id&quot;: &quot;io.github.yourname.hello&quot;,
   &quot;version&quot;: &quot;0.1.0&quot;,
   &quot;repository&quot;: &quot;https://github.com/yourname/lattice-hello&quot;,
@@ -156,8 +277,7 @@ sha256 c6d59e1c411f807169880145090894fb684ecdf624f13351a97f60e48399db87
   &quot;sha256&quot;: &quot;c6d59e1c411f807169880145090894fb684ecdf624f13351a97f60e48399db87&quot;,
   &quot;author&quot;: &quot;Your Name&quot;,
   &quot;categories&quot;: [&quot;writing&quot;]
-}
-</code></pre>
+}</code></pre>
 <ul>
 <li><code>id</code> 和 <code>version</code> 与清单一致，文件夹名等于 <code>id</code>。</li>
 <li><code>commit</code> 是在你的仓库里运行 <code>git rev-parse &quot;v0.1.0^{commit}&quot;</code> 打印的值。</li>
@@ -166,16 +286,14 @@ sha256 c6d59e1c411f807169880145090894fb684ecdf624f13351a97f60e48399db87
 <li><code>categories</code> 最多四个小写单词，例如 <code>citations</code>、<code>bibliography</code> 或 <code>writing</code>。</li>
 </ul>
 <p>开 pull request 之前，先运行和 CI 相同的检查。在你 fork 的检出里，确认 <code>main</code> 是最新的，并使用 Node 22 或更高版本：</p>
-<pre><code class="language-sh">npm ci
-node scripts/validate.mjs --base origin/main
-</code></pre>
+<pre data-lang="sh"><code>npm ci
+node scripts/validate.mjs --base origin/main</code></pre>
 <p>对新插件，它打印：</p>
-<pre><code class="language-text">ok   plugins/io.github.yourname.hello/entry.json
+<pre data-lang="text"><code>ok   plugins/io.github.yourname.hello/entry.json
      note: asks for: {&quot;projectRead&quot;:[&quot;context&quot;],&quot;networkLocal&quot;:[],&quot;network&quot;:[],&quot;secrets&quot;:[]}
-     note: new plugin: needs a human review per REVIEW.md (first submission)
-</code></pre>
+     note: new plugin: needs a human review per REVIEW.md (first submission)</code></pre>
 <p>哈希不对时会失败，提示 <code>sha256 mismatch: the entry says …, the pack of . at &lt;commit&gt; is …</code>。然后开 pull request，一个 pull request 只放一个条目，并填写其中的检查清单。</p>
-<h2 id="4-ci-检查什么">4. CI 检查什么</h2>
+<h2 id="4-ci-检查什么">4. CI 检查什么<a class="anchor" href="#4-ci-检查什么" aria-hidden="true">#</a></h2>
 <p>每个 pull request 上，注册表的 <code>validate.mjs</code> 只拉取你的标签，要求它指向 <code>commit</code>，并从 git 对象库里读取该提交下的文件夹。然后它：</p>
 <ul>
 <li>拒绝符号链接和子模块，并遵守 Lattice 的上限：10,000 个文件、解压后 200 MiB、zip 50 MiB；</li>
@@ -185,7 +303,7 @@ node scripts/validate.mjs --base origin/main
 <li>对更新，检查 <code>version</code> 是否升高，打印新版本比已发布版本多申请的权限，并标出仓库或运行时的变化；</li>
 <li>检查 <code>blocked.json</code> 格式是否正确。</li>
 </ul>
-<h2 id="5-人工审核">5. 人工审核</h2>
+<h2 id="5-人工审核">5. 人工审核<a class="anchor" href="#5-人工审核" aria-hidden="true">#</a></h2>
 <p>CI 做机械的那一半；另一半由维护者（目前是 Leo）按 <a href="https://github.com/lattice-writer/lattice-plugins/blob/main/REVIEW.md">REVIEW.md</a> 审核，并把结论写在 pull request 里。每次首次提交、以及改变仓库或所有者、扩大权限或改变运行时的更新，都要人工审核。其他更新在 CI 通过并经过 24 小时冷静期后合并，期间任何维护者都可以叫停。</p>
 <p>审核者阅读你钉住的提交下的源码，并会问：</p>
 <ol>
@@ -196,17 +314,16 @@ node scripts/validate.mjs --base origin/main
 <li>源码是否可读，没有下载并运行远程代码，没有未以可读源码形式附带的依赖？</li>
 <li>它是否以误导人的方式重复了内置功能？</li>
 </ol>
-<h2 id="6-签名">6. 签名</h2>
+<h2 id="6-签名">6. 签名<a class="anchor" href="#6-签名" aria-hidden="true">#</a></h2>
 <p>你不需要签任何东西。pull request 合并后，注册表的发布工作流会打包每个条目，生成 <code>index.json</code> 和 <code>blocked.json</code>，用注册表的 minisign 密钥给两者签名，再连同 zip 一起发布到 GitHub Pages。签名任务只在 <code>main</code> 上运行，每次都要等 Leo 批准，私钥只作为该任务受保护环境的密钥存在。</p>
 <p>Lattice 用内置在应用里的公钥验证这两个签名，拒绝比上次验证过的更旧的索引，并在安装前核对每个 zip 的 SHA-256 和清单是否与索引一致。所以无论是被攻破的下载服务器，还是拿到你 GitHub 账号的人，都改不了用户装到的内容。你也可以自己验证已发布的索引：</p>
-<pre><code class="language-sh">curl -fsSLO https://lattice-writer.github.io/lattice-plugins/index.json
+<pre data-lang="sh"><code>curl -fsSLO https://lattice-writer.github.io/lattice-plugins/index.json
 curl -fsSLO https://lattice-writer.github.io/lattice-plugins/index.json.minisig
 curl -fsSLO https://raw.githubusercontent.com/lattice-writer/lattice-plugins/main/keys/primary.pub
-minisign -V -p primary.pub -m index.json
-</code></pre>
+minisign -V -p primary.pub -m index.json</code></pre>
 <p>它会打印 <code>Signature and comment signature verified</code>，以及类似 <code>lattice-plugins file:index.json serial:2</code> 的可信注释。（用 <code>brew install minisign</code> 安装 minisign。）</p>
 <p>下一次发布后，你的插件就会出现在 <strong>浏览</strong> 中，安装后标为 <strong>已审核</strong>。</p>
-<h2 id="更新与权限变化">更新与权限变化</h2>
+<h2 id="更新与权限变化">更新与权限变化<a class="anchor" href="#更新与权限变化" aria-hidden="true">#</a></h2>
 <p>发布新版本：</p>
 <ol>
 <li>在 <code>lattice-plugin.toml</code> 里升高 <code>version</code>，提交，并给这个提交打标签（<code>v0.2.0</code>）。</li>
@@ -214,20 +331,19 @@ minisign -V -p primary.pub -m index.json
 <li>在你的条目里修改 <code>version</code>、<code>tag</code>、<code>commit</code> 和 <code>sha256</code>，然后开 pull request。</li>
 </ol>
 <p>版本只能升高，仓库也应保持不变：换仓库需要人工审核。更新申请了更多权限时，CI 会准确列出新增的部分，例如：</p>
-<pre><code class="language-text">ok   plugins/io.github.yourname.hello/entry.json
+<pre data-lang="text"><code>ok   plugins/io.github.yourname.hello/entry.json
      note: asks for: {&quot;projectRead&quot;:[&quot;context&quot;],&quot;networkLocal&quot;:[],&quot;network&quot;:[&quot;https://api.crossref.org&quot;],&quot;secrets&quot;:[]}
      note: new network: https://api.crossref.org
-     note: permissions grew: needs a human review
-</code></pre>
+     note: permissions grew: needs a human review</code></pre>
 <p>用户在 <strong>设置 › 插件</strong> 中看到的是：</p>
 <ul>
 <li>不申请新权限的更新由 <strong>全部更新</strong> 应用，插件保持开启。</li>
 <li>申请了更多权限的更新单独留在自己的卡片上，只列出新增的部分，用户可以选择 <strong>允许并更新</strong>，或保留现有版本。</li>
 </ul>
 <p>所以尽量保持权限稳定；确实需要新权限时，在 README 和 pull request 里说明原因。开发时从文件夹安装的插件也一样：新的权限会让插件停止运行，直到你选择 <strong>查看…</strong> 并重新开启。</p>
-<h2 id="紧急停用开关">紧急停用开关</h2>
+<h2 id="紧急停用开关">紧急停用开关<a class="anchor" href="#紧急停用开关" aria-hidden="true">#</a></h2>
 <p>如果某个已发布的版本被发现有害或有严重问题，注册表可以在所有 Mac 上把它停用。<a href="https://github.com/lattice-writer/lattice-plugins/blob/main/blocked.json">blocked.json</a> 列出被停用的版本，和索引一起签名发布：</p>
-<pre><code class="language-json">[
+<pre data-lang="json"><code>[
   {
     &quot;id&quot;: &quot;io.github.yourname.hello&quot;,
     &quot;versions&quot;: &quot;&lt;=0.1.0&quot;,
@@ -235,8 +351,7 @@ minisign -V -p primary.pub -m index.json
     &quot;reason&quot;: &quot;Crashes on projects without a main document; update to 0.1.1.&quot;,
     &quot;url&quot;: &quot;https://github.com/yourname/lattice-hello/issues/1&quot;
   }
-]
-</code></pre>
+]</code></pre>
 <ul>
 <li><code>versions</code> 是一个 semver 范围，<code>&quot;*&quot;</code> 表示所有版本。</li>
 <li><code>&quot;disable&quot;</code> 关闭已安装的副本，拒绝安装这些版本，并在插件卡片上显示原因，<strong>了解更多</strong> 链接到 <code>url</code>。<code>&quot;warn&quot;</code> 让插件继续工作，把原因显示为警告。</li>
@@ -244,8 +359,9 @@ minisign -V -p primary.pub -m index.json
 <li>从 <code>plugins/</code> 中删除条目只会阻止新的安装。已安装的副本会继续工作，除非也被停用。</li>
 </ul>
 <p>要撤回你自己的某个版本，开一个 pull request 往 <code>blocked.json</code> 里加一项，同时发布修复后的版本；任何人发现有害插件，都可以用同样的方式开 issue 或 pull request。它在下一次签名发布时生效。</p>
-<footer class="pager"><a rel="prev" href="plugin-reference.html"><small>上一页</small>插件清单与 API</a><a rel="next" href="theme-development.html"><small>下一页</small>制作主题</a></footer>
+<footer class="pager"><a rel="prev" href="plugin-reference.html"><small>上一页</small><span>插件清单与 API</span></a><a rel="next" href="theme-development.html"><small>下一页</small><span>制作主题</span></a></footer>
 </main>
+<aside class="toc" aria-label="本页目录"><div class="toc-title">本页目录</div><ol><li class="toc-h2"><a href="#注册表地址">注册表地址</a></li><li class="toc-h2"><a href="#发布之前">发布之前</a></li><li class="toc-h2"><a href="#1-给源码打标签">1. 给源码打标签</a></li><li class="toc-h2"><a href="#2-打包并计算哈希">2. 打包并计算哈希</a></li><li class="toc-h2"><a href="#3-添加条目">3. 添加条目</a></li><li class="toc-h2"><a href="#4-ci-检查什么">4. CI 检查什么</a></li><li class="toc-h2"><a href="#5-人工审核">5. 人工审核</a></li><li class="toc-h2"><a href="#6-签名">6. 签名</a></li><li class="toc-h2"><a href="#更新与权限变化">更新与权限变化</a></li><li class="toc-h2"><a href="#紧急停用开关">紧急停用开关</a></li></ol></aside>
 </div>
 </body>
 </html>

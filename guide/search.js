@@ -78,33 +78,76 @@
     }
     list.hidden = false;
   };
-  input.addEventListener("input", show);
-  input.addEventListener("focus", () => input.value && show());
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      select(active + 1);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      select(active - 1);
-    } else if (event.key === "Enter") {
-      const target = list.querySelectorAll("a")[Math.max(active, 0)];
-      if (target) location.href = target.href;
-    } else if (event.key === "Escape") {
-      input.value = "";
-      show();
-      input.blur();
-    }
-  });
-  document.addEventListener("keydown", (event) => {
-    const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "");
-    if ((event.key === "/" && !typing) || (event.key === "k" && (event.metaKey || event.ctrlKey))) {
-      event.preventDefault();
-      input.focus();
-      input.select();
-    }
-  });
-  document.addEventListener("click", (event) => {
-    if (!event.target.closest(".search")) list.hidden = true;
-  });
+  if (input && list) {
+    input.addEventListener("input", show);
+    input.addEventListener("focus", () => input.value && show());
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        select(active + 1);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        select(active - 1);
+      } else if (event.key === "Enter") {
+        const target = list.querySelectorAll("a")[Math.max(active, 0)];
+        if (target) location.href = target.href;
+      } else if (event.key === "Escape") {
+        input.value = "";
+        show();
+        input.blur();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "");
+      if ((event.key === "/" && !typing) || (event.key === "k" && (event.metaKey || event.ctrlKey))) {
+        event.preventDefault();
+        input.focus();
+        input.select();
+      }
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".search")) list.hidden = true;
+    });
+  }
+  const toggle = document.getElementById("theme-toggle");
+  if (toggle) {
+    toggle.addEventListener("click", () => {
+      const root = document.documentElement;
+      const prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
+      const current = root.dataset.theme || (prefersDark ? "dark" : "light");
+      const next = current === "dark" ? "light" : "dark";
+      root.dataset.theme = next;
+      try { localStorage.setItem("lattice-guide-theme", next); } catch {}
+    });
+  }
+  const copyLabel = document.documentElement.dataset.copy || "Copy";
+  const copiedLabel = document.documentElement.dataset.copied || "Copied";
+  for (const pre of document.querySelectorAll("main pre")) {
+    const code = pre.querySelector("code");
+    if (!code) continue;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy-btn";
+    btn.textContent = copyLabel;
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent || "");
+        btn.textContent = copiedLabel;
+        btn.dataset.copied = "true";
+        setTimeout(() => { btn.textContent = copyLabel; delete btn.dataset.copied; }, 1600);
+      } catch {}
+    });
+    pre.append(btn);
+  }
+  const tocLinks = [...document.querySelectorAll(".toc a")];
+  if (tocLinks.length && "IntersectionObserver" in window) {
+    const byId = new Map(tocLinks.map((a) => [a.getAttribute("href")?.slice(1), a]));
+    const headings = [...byId.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+    const setActive = (id) => tocLinks.forEach((a) => a.toggleAttribute("aria-current", a.getAttribute("href") === "#" + id));
+    if (headings[0]) setActive(headings[0].id);
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) if (entry.isIntersecting) setActive(entry.target.id);
+    }, { rootMargin: "-72px 0px -70% 0px", threshold: 0 });
+    headings.forEach((h) => observer.observe(h));
+  }
 })();

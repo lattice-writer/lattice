@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="100%" role="img" aria-labelledby="wu-title wu-desc">
+  <title id="wu-title">How Lattice Web UI serves a headless Linux instance to your browser</title>
+  <desc id="wu-desc">On a Linux server, Lattice AppImage runs with --browser-host --headless under Xvfb, keeping TeX and files on the server. Lattice-web-ui acts as the authenticated HTTPS gateway using --browser-public-origin, and any browser or Mac companion plugin connects to it.</desc>
+  <style>
+    .bg { fill: var(--d-bg, #fafaf7); stroke: var(--d-line, #d8dbd2); }
+    .card { fill: var(--d-card, #ffffff); stroke: var(--d-line, #d8dbd2); }
+    .gate { fill: var(--d-accent-soft, #eef2de); stroke: var(--d-accent, #556324); }
+    .chip { fill: var(--d-surface, #f2f3ee); stroke: var(--d-line, #d0d4c8); }
+    .t-head { font: 600 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-text, #1f2328); }
+    .t-sub { font: 500 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-muted, #59636e); }
+    .t-mono { font: 500 10.8px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--d-text, #1f2328); }
+    .t-accent { font: 600 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-accent, #556324); }
+    .flow { fill: none; stroke: var(--d-accent, #556324); stroke-width: 2; stroke-dasharray: 5 5; animation: wu-flow 2.2s linear infinite; }
+    @keyframes wu-flow { to { stroke-dashoffset: -20; } }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: var(--d-bg, #1c1c1a); stroke: var(--d-line, #3a3a37); }
+      .card { fill: var(--d-card, #242421); stroke: var(--d-line, #3a3a37); }
+      .gate { fill: var(--d-accent-soft, #2c331b); stroke: var(--d-accent, #b5c47a); }
+      .chip { fill: var(--d-surface, #2c2c28); stroke: var(--d-line, #454540); }
+      .t-head, .t-mono { fill: var(--d-text, #e6e6e3); }
+      .t-sub { fill: var(--d-muted, #9a9a95); }
+      .t-accent { fill: var(--d-accent, #b5c47a); }
+      .flow { stroke: var(--d-accent, #b5c47a); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow { animation: none; }
+    }
+  </style>
+
+  <rect class="bg" x="1" y="1" width="758" height="298" rx="14" stroke-width="1"/>
+
+  <!-- Left: Linux Host -->
+  <rect class="card" x="22" y="24" width="234" height="206" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="36" y="48">Linux server / workstation</text>
+  <text class="t-sub" x="36" y="65">No desktop session required</text>
+
+  <rect class="chip" x="36" y="78" width="206" height="44" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="46" y="96">xvfb-run Lattice.AppImage</text>
+  <text class="t-mono" x="46" y="112">--browser-host --headless</text>
+
+  <rect class="chip" x="36" y="132" width="206" height="38" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="46" y="149">Local files, TeX Live &amp; Git</text>
+  <text class="t-sub" x="46" y="163">Compiles directly on the server</text>
+
+  <rect class="chip" x="36" y="180" width="206" height="36" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="46" y="202">127.0.0.1 loopback bridge</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <path class="flow" d="M 256 127 L 292 127"/>
+
+  <!-- Center: Gateway -->
+  <rect class="gate" x="292" y="48" width="176" height="158" rx="12" stroke-width="1.5"/>
+  <text class="t-head" x="380" y="74" text-anchor="middle">Lattice-web-ui</text>
+  <text class="t-sub" x="380" y="91" text-anchor="middle">Reverse proxy &amp; gateway</text>
+
+  <rect class="card" x="306" y="106" width="148" height="34" rx="6" stroke-width="1"/>
+  <text class="t-sub" x="380" y="121" text-anchor="middle">HTTPS + sign-in gate</text>
+  <text class="t-sub" x="380" y="134" text-anchor="middle">Sole entry point</text>
+
+  <rect class="card" x="306" y="150" width="148" height="40" rx="6" stroke-width="1"/>
+  <text class="t-mono" x="380" y="167" text-anchor="middle">--browser-public-</text>
+  <text class="t-mono" x="380" y="181" text-anchor="middle">origin https://…</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <path class="flow" d="M 468 127 L 504 127"/>
+
+  <!-- Right: Clients -->
+  <rect class="card" x="504" y="24" width="234" height="206" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="518" y="48">Any browser or Mac</text>
+  <text class="t-sub" x="518" y="65">Edit &amp; compile from anywhere</text>
+
+  <rect class="chip" x="518" y="78" width="206" height="58" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="528" y="97">Phone, tablet or laptop</text>
+  <text class="t-sub" x="528" y="113">Single-tab workspace: projects,</text>
+  <text class="t-sub" x="528" y="127">links &amp; dialogs stay in the tab</text>
+
+  <rect class="chip" x="518" y="148" width="206" height="66" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="528" y="167">Mac Lattice plugin</text>
+  <text class="t-mono" x="528" y="184">Lattice-web-ui: Open…</text>
+  <text class="t-sub" x="528" y="201">Saves &amp; opens your server URL</text>
+
+  <!-- Bottom note -->
+  <rect class="card" x="22" y="246" width="716" height="34" rx="8" stroke-width="1"/>
+  <text class="t-sub" x="380" y="267" text-anchor="middle">Also works locally on macOS via Open in browser, handing the active workspace to your default browser and back.</text>
+</svg>

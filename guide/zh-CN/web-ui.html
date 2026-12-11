@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-CN" data-copy="复制" data-copied="已复制">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web UI 与远程访问 · Lattice 使用指南</title>
+<link rel="alternate" hreflang="en" href="../web-ui.html">
+<script>try{const t=localStorage.getItem("lattice-guide-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch{}</script>
+<style>
+:root {
+  color-scheme: light dark;
+  --text: #1c201e;
+  --muted: #58605b;
+  --line: #dfe2d8;
+  --line-strong: #c9cec0;
+  --surface: #f4f5f0;
+  --surface-hover: #eaede3;
+  --accent: #556324;
+  --accent-soft: #eef2de;
+  --background: #ffffff;
+  --background-glass: rgb(255 255 255 / 0.88);
+  --mark: #e7ecc9;
+  --note-bg: #f3f7fb; --note-border: #3b76b8; --note-fg: #245185;
+  --tip-bg: #f1f5e6; --tip-border: #556324; --tip-fg: #3e4a18;
+  --important-bg: #f6f2fb; --important-border: #7a52b3; --important-fg: #58358a;
+  --warn-bg: #fdf6e3; --warn-border: #b57a00; --warn-fg: #7a5200;
+  --caution-bg: #fdf1f0; --caution-border: #c24135; --caution-fg: #8c271e;
+  --d-bg: #fafaf7; --d-card: #ffffff; --d-surface: #f2f3ee; --d-line: #d8dbd2;
+  --d-text: #1f2328; --d-muted: #59636e; --d-accent: #556324; --d-accent-soft: #eef2de;
+  --d-warn: #9a6700; --d-warn-soft: #fdf4dc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --text: #e7e7e2;
+    --muted: #9b9d94;
+    --line: #2f312c;
+    --line-strong: #43463f;
+    --surface: #222320;
+    --surface-hover: #2b2d28;
+    --accent: #b5c47a;
+    --accent-soft: #2b321b;
+    --background: #161715;
+    --background-glass: rgb(22 23 21 / 0.88);
+    --mark: #3d4423;
+    --note-bg: #1a2430; --note-border: #6ba5e7; --note-fg: #9cc4f2;
+    --tip-bg: #222918; --tip-border: #b5c47a; --tip-fg: #cedc98;
+    --important-bg: #251e30; --important-border: #b28ee6; --important-fg: #cbb1f0;
+    --warn-bg: #2d2412; --warn-border: #e3b341; --warn-fg: #f0ca6a;
+    --caution-bg: #301b1a; --caution-border: #e67c73; --caution-fg: #f2a29b;
+    --d-bg: #1c1d1a; --d-card: #242522; --d-surface: #2c2d28; --d-line: #3b3d37;
+    --d-text: #e7e7e2; --d-muted: #9b9d94; --d-accent: #b5c47a; --d-accent-soft: #2b321b;
+    --d-warn: #e3b341; --d-warn-soft: #382c12;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #e7e7e2;
+  --muted: #9b9d94;
+  --line: #2f312c;
+  --line-strong: #43463f;
+  --surface: #222320;
+  --surface-hover: #2b2d28;
+  --accent: #b5c47a;
+  --accent-soft: #2b321b;
+  --background: #161715;
+  --background-glass: rgb(22 23 21 / 0.88);
+  --mark: #3d4423;
+  --note-bg: #1a2430; --note-border: #6ba5e7; --note-fg: #9cc4f2;
+  --tip-bg: #222918; --tip-border: #b5c47a; --tip-fg: #cedc98;
+  --important-bg: #251e30; --important-border: #b28ee6; --important-fg: #cbb1f0;
+  --warn-bg: #2d2412; --warn-border: #e3b341; --warn-fg: #f0ca6a;
+  --caution-bg: #301b1a; --caution-border: #e67c73; --caution-fg: #f2a29b;
+  --d-bg: #1c1d1a; --d-card: #242522; --d-surface: #2c2d28; --d-line: #3b3d37;
+  --d-text: #e7e7e2; --d-muted: #9b9d94; --d-accent: #b5c47a; --d-accent-soft: #2b321b;
+  --d-warn: #e3b341; --d-warn-soft: #382c12;
+}
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--text); font: 15.5px/1.68 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+header { position: sticky; top: 0; z-index: 10; display: flex; gap: 18px; align-items: center; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--background-glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+header a { color: var(--text); text-decoration: none; }
+header .home { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; white-space: nowrap; letter-spacing: -0.01em; }
+.brand-mark { flex: none; }
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.icon-btn:hover { background: var(--surface-hover); color: var(--text); border-color: var(--line-strong); }
+.icon-moon { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .icon-sun { display: none; } :root:not([data-theme="light"]) .icon-moon { display: block; } }
+:root[data-theme="dark"] .icon-sun { display: none; }
+:root[data-theme="dark"] .icon-moon { display: block; }
+header .language { padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 13.5px; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+header .language:hover { background: var(--surface-hover); color: var(--text); }
+.search { position: relative; flex: 0 1 380px; }
+.search input { width: 100%; font: inherit; font-size: 14px; padding: 6px 46px 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+.search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-hint { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--background); pointer-events: none; }
+#results { position: absolute; top: calc(100% + 8px); left: 0; width: min(560px, 90vw); max-height: 70vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--background); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 36px rgb(0 0 0 / 0.14); }
+#results a { display: block; padding: 8px 11px; border-radius: 7px; color: var(--text); text-decoration: none; }
+#results a:hover, #results a[aria-selected] { background: var(--surface); }
+#results strong { display: block; font-size: 14px; }
+#results span { display: block; font-size: 13px; color: var(--muted); line-height: 1.45; }
+#results mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+#results .empty { padding: 10px 12px; color: var(--muted); font-size: 14px; }
+.layout { max-width: 1340px; margin: 0 auto; display: grid; grid-template-columns: 236px minmax(0, 760px) 216px; gap: 40px; padding: 28px 28px 64px; }
+nav { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 6px; }
+nav h2 { margin: 20px 0 5px; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+nav h2:first-child { margin-top: 0; }
+nav ol { list-style: none; margin: 0; padding: 0; }
+nav a { display: block; padding: 4px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; font-size: 14px; line-height: 1.45; transition: background 0.12s, color 0.12s; }
+nav a:hover { color: var(--text); background: var(--surface); }
+nav a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.toc { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; font-size: 13px; border-left: 1px solid var(--line); padding-left: 14px; }
+.toc-empty { border-left: none; }
+.toc-title { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 2px 0; }
+.toc li.toc-h3 { padding-left: 12px; }
+.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; line-height: 1.4; transition: color 0.12s; }
+.toc a:hover, .toc a[aria-current] { color: var(--accent); font-weight: 550; }
+main { min-width: 0; }
+main h1 { font-size: 32px; line-height: 1.22; letter-spacing: -0.02em; margin: 0 0 16px; }
+main h2 { font-size: 21px; line-height: 1.3; letter-spacing: -0.015em; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); scroll-margin-top: 72px; }
+main h3 { font-size: 16.5px; line-height: 1.35; margin: 28px 0 8px; scroll-margin-top: 72px; }
+main h2 .anchor, main h3 .anchor { margin-left: 8px; color: var(--muted); text-decoration: none; opacity: 0; font-weight: 400; transition: opacity 0.12s; }
+main h2:hover .anchor, main h3:hover .anchor, main .anchor:focus { opacity: 0.7; }
+main p { margin: 0 0 14px; }
+main ul, main ol { margin: 0 0 16px; padding-left: 22px; }
+main li { margin: 5px 0; }
+main a { color: var(--accent); text-underline-offset: 3px; }
+main img { max-width: 100%; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; box-shadow: 0 4px 18px rgb(0 0 0 / 0.05); }
+main figure.diagram { margin: 20px 0 24px; padding: 0; }
+main figure.diagram svg { display: block; width: 100%; height: auto; border-radius: 14px; }
+main figure.diagram figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center; }
+main code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+main kbd { font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--text); }
+main pre { position: relative; background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; border-radius: 10px; overflow-x: auto; margin: 14px 0 18px; }
+main pre code { padding: 0; border: none; background: transparent; font-size: 13.5px; line-height: 1.55; }
+.copy-btn { position: absolute; top: 8px; right: 8px; font: 500 12px -apple-system, BlinkMacSystemFont, sans-serif; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--background); color: var(--muted); cursor: pointer; opacity: 0.85; transition: opacity 0.15s, color 0.15s, border-color 0.15s; }
+.copy-btn:hover, .copy-btn[data-copied] { opacity: 1; color: var(--accent); border-color: var(--accent); }
+main table { width: 100%; border-collapse: collapse; margin: 16px 0 20px; font-size: 14.5px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+main th { background: var(--surface); font-weight: 600; color: var(--text); }
+main th, main td { border-bottom: 1px solid var(--line); padding: 9px 13px; text-align: left; vertical-align: top; }
+main tr:last-child td { border-bottom: none; }
+main blockquote { margin: 16px 0; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; color: var(--muted); }
+main blockquote p:last-child { margin-bottom: 0; }
+.callout { margin: 18px 0; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); border-left-width: 4px; }
+.callout-title { display: flex; align-items: center; gap: 7px; font-weight: 650; font-size: 13.5px; margin-bottom: 6px; }
+.callout-body p:last-child, .callout-body ul:last-child { margin-bottom: 0; }
+.callout-note { background: var(--note-bg); border-left-color: var(--note-border); }
+.callout-note .callout-title { color: var(--note-fg); }
+.callout-tip { background: var(--tip-bg); border-left-color: var(--tip-border); }
+.callout-tip .callout-title { color: var(--tip-fg); }
+.callout-important { background: var(--important-bg); border-left-color: var(--important-border); }
+.callout-important .callout-title { color: var(--important-fg); }
+.callout-warning { background: var(--warn-bg); border-left-color: var(--warn-border); }
+.callout-warning .callout-title { color: var(--warn-fg); }
+.callout-caution { background: var(--caution-bg); border-left-color: var(--caution-border); }
+.callout-caution .callout-title { color: var(--caution-fg); }
+main.home-page ul { list-style: none; padding-left: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+main.home-page ul li { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); transition: border-color 0.15s, background 0.15s; font-size: 14.5px; line-height: 1.5; }
+main.home-page ul li:hover { border-color: var(--accent); background: var(--background); }
+main.home-page ul li a:first-child { font-weight: 650; text-decoration: none; }
+main.home-page ul li a:first-child:hover { text-decoration: underline; }
+.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; background: var(--surface); min-width: 160px; transition: border-color 0.15s, background 0.15s; }
+.pager a:hover { border-color: var(--accent); background: var(--background); }
+.pager a[rel="next"] { margin-left: auto; text-align: right; }
+.pager small { color: var(--muted); font-size: 12px; }
+.pager span { color: var(--text); font-weight: 600; font-size: 14.5px; }
+@media (max-width: 1180px) { .layout { grid-template-columns: 226px minmax(0, 760px); gap: 32px; } .toc { display: none; } }
+@media (max-width: 860px) { header { flex-wrap: wrap; padding: 10px 16px; } .search { order: 3; flex-basis: 100%; } .layout { grid-template-columns: 1fr; gap: 20px; padding: 16px 16px 48px; } nav { position: static; max-height: none; border-bottom: 1px solid var(--line); padding-bottom: 14px; } }
+</style>
+<script src="search-index.js" defer></script>
+<script src="../search.js" defer></script>
+</head>
+<body>
+<header>
+<a class="home" href="index.html"><svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/><path d="M8.5 7.2v9.6h7" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15.5" cy="8.5" r="1.5" fill="var(--accent)"/></svg><span>Lattice 使用指南</span></a>
+<div class="search" role="search">
+<input type="search" id="search" placeholder="搜索指南" aria-label="搜索指南" autocomplete="off" spellcheck="false" data-empty="没有匹配的页面。">
+<kbd class="search-hint" aria-hidden="true">⌘K</kbd>
+<ol id="results" hidden></ol>
+</div>
+<div class="header-actions">
+<button type="button" id="theme-toggle" class="icon-btn" aria-label="切换浅色或深色主题" title="切换浅色或深色主题"><svg class="icon-sun" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="icon-moon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
+<a class="language" href="../web-ui.html" hreflang="en" lang="en">English</a>
+</div>
+</header>
+<div class="layout">
+<nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf 与远程访问</h2><ol><li><a href="overleaf.html">Overleaf 同步</a></li><li><a href="web-ui.html" aria-current="page">Web UI 与远程访问</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
+<main>
+<h1 id="web-ui-与远程访问">Web UI 与远程访问</h1>
+<p>Lattice 可以把完整的工作区提供给浏览器使用——既可以在本机浏览器中打开，也可以在无桌面的 Linux 服务器上配合 <a href="https://github.com/lattice-writer/lattice-web-ui">Lattice-web-ui</a> 运行，让你用笔记本、平板或手机随时编辑和编译论文。</p>
+<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="100%" role="img" aria-labelledby="wu-title wu-desc">
+  <title id="wu-title">How Lattice Web UI serves a headless Linux instance to your browser</title>
+  <desc id="wu-desc">On a Linux server, Lattice AppImage runs with --browser-host --headless under Xvfb, keeping TeX and files on the server. Lattice-web-ui acts as the authenticated HTTPS gateway using --browser-public-origin, and any browser or Mac companion plugin connects to it.</desc>
+  <style>
+    .bg { fill: var(--d-bg, #fafaf7); stroke: var(--d-line, #d8dbd2); }
+    .card { fill: var(--d-card, #ffffff); stroke: var(--d-line, #d8dbd2); }
+    .gate { fill: var(--d-accent-soft, #eef2de); stroke: var(--d-accent, #556324); }
+    .chip { fill: var(--d-surface, #f2f3ee); stroke: var(--d-line, #d0d4c8); }
+    .t-head { font: 600 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-text, #1f2328); }
+    .t-sub { font: 500 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-muted, #59636e); }
+    .t-mono { font: 500 10.8px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--d-text, #1f2328); }
+    .t-accent { font: 600 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-accent, #556324); }
+    .flow { fill: none; stroke: var(--d-accent, #556324); stroke-width: 2; stroke-dasharray: 5 5; animation: wu-flow 2.2s linear infinite; }
+    @keyframes wu-flow { to { stroke-dashoffset: -20; } }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: var(--d-bg, #1c1c1a); stroke: var(--d-line, #3a3a37); }
+      .card { fill: var(--d-card, #242421); stroke: var(--d-line, #3a3a37); }
+      .gate { fill: var(--d-accent-soft, #2c331b); stroke: var(--d-accent, #b5c47a); }
+      .chip { fill: var(--d-surface, #2c2c28); stroke: var(--d-line, #454540); }
+      .t-head, .t-mono { fill: var(--d-text, #e6e6e3); }
+      .t-sub { fill: var(--d-muted, #9a9a95); }
+      .t-accent { fill: var(--d-accent, #b5c47a); }
+      .flow { stroke: var(--d-accent, #b5c47a); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow { animation: none; }
+    }
+  </style>
+
+  <rect class="bg" x="1" y="1" width="758" height="298" rx="14" stroke-width="1"/>
+
+  <!-- Left: Linux Host -->
+  <rect class="card" x="22" y="24" width="234" height="206" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="36" y="48">Linux server / workstation</text>
+  <text class="t-sub" x="36" y="65">No desktop session required</text>
+
+  <rect class="chip" x="36" y="78" width="206" height="44" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="46" y="96">xvfb-run Lattice.AppImage</text>
+  <text class="t-mono" x="46" y="112">--browser-host --headless</text>
+
+  <rect class="chip" x="36" y="132" width="206" height="38" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="46" y="149">Local files, TeX Live &amp; Git</text>
+  <text class="t-sub" x="46" y="163">Compiles directly on the server</text>
+
+  <rect class="chip" x="36" y="180" width="206" height="36" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="46" y="202">127.0.0.1 loopback bridge</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <path class="flow" d="M 256 127 L 292 127"/>
+
+  <!-- Center: Gateway -->
+  <rect class="gate" x="292" y="48" width="176" height="158" rx="12" stroke-width="1.5"/>
+  <text class="t-head" x="380" y="74" text-anchor="middle">Lattice-web-ui</text>
+  <text class="t-sub" x="380" y="91" text-anchor="middle">Reverse proxy &amp; gateway</text>
+
+  <rect class="card" x="306" y="106" width="148" height="34" rx="6" stroke-width="1"/>
+  <text class="t-sub" x="380" y="121" text-anchor="middle">HTTPS + sign-in gate</text>
+  <text class="t-sub" x="380" y="134" text-anchor="middle">Sole entry point</text>
+
+  <rect class="card" x="306" y="150" width="148" height="40" rx="6" stroke-width="1"/>
+  <text class="t-mono" x="380" y="167" text-anchor="middle">--browser-public-</text>
+  <text class="t-mono" x="380" y="181" text-anchor="middle">origin https://…</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <path class="flow" d="M 468 127 L 504 127"/>
+
+  <!-- Right: Clients -->
+  <rect class="card" x="504" y="24" width="234" height="206" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="518" y="48">Any browser or Mac</text>
+  <text class="t-sub" x="518" y="65">Edit &amp; compile from anywhere</text>
+
+  <rect class="chip" x="518" y="78" width="206" height="58" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="528" y="97">Phone, tablet or laptop</text>
+  <text class="t-sub" x="528" y="113">Single-tab workspace: projects,</text>
+  <text class="t-sub" x="528" y="127">links &amp; dialogs stay in the tab</text>
+
+  <rect class="chip" x="518" y="148" width="206" height="66" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="528" y="167">Mac Lattice plugin</text>
+  <text class="t-mono" x="528" y="184">Lattice-web-ui: Open…</text>
+  <text class="t-sub" x="528" y="201">Saves &amp; opens your server URL</text>
+
+  <!-- Bottom note -->
+  <rect class="card" x="22" y="246" width="716" height="34" rx="8" stroke-width="1"/>
+  <text class="t-sub" x="380" y="267" text-anchor="middle">Also works locally on macOS via Open in browser, handing the active workspace to your default browser and back.</text>
+</svg><figcaption>Lattice Web UI 如何将无头 Linux 实例提供给浏览器访问</figcaption></figure>
+<h2 id="在-linux-服务器上运行-lattice">在 Linux 服务器上运行 Lattice<a class="anchor" href="#在-linux-服务器上运行-lattice" aria-hidden="true">#</a></h2>
+<p>在没有桌面环境的 Linux 工作站或服务器上，Lattice AppImage 可以以无头模式运行在反向代理或 <a href="https://github.com/lattice-writer/lattice-web-ui">Lattice-web-ui</a> 后面。论文文件、TeX Live 和 Git 历史都留在服务器上，浏览器通过 HTTPS 连接。</p>
+<ol>
+<li>在虚拟显示环境（<code>Xvfb</code>）下使用 <code>--browser-host --headless</code> 启动 Lattice：</li>
+</ol>
+<pre data-lang="bash"><code>xvfb-run -a ./Lattice_*.AppImage --browser-host --headless</code></pre>
+<ol start="2">
+<li>如果反向代理或网关通过公网域名提供访问，加上 <code>--browser-public-origin</code>（可重复指定）让 Lattice 接受该来源的请求：</li>
+</ol>
+<pre data-lang="bash"><code>xvfb-run -a ./Lattice_*.AppImage \
+  --browser-host --headless \
+  --browser-public-origin https://lattice.example.com</code></pre>
+<ol start="3">
+<li>在回环端口前放置带身份验证的网关（例如 <a href="https://github.com/lattice-writer/lattice-web-ui">Lattice-web-ui</a>），确保只有你自己能访问。</li>
+</ol>
+<div class="callout callout-important" role="note"><div class="callout-title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2.2 14 13H2L8 2.2Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.2v3.2M8 11.3h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>重要</span></div><div class="callout-body"><p>指定 <code>--browser-public-origin</code> 后，反向代理或网关的登录认证就是 Lattice 前唯一的屏障。切勿在没有身份验证的情况下将回环端口直接暴露到公网。</p>
+</div></div>
+<div class="callout callout-note" role="note"><div class="callout-title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2v4M8 4.8h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><span>说明</span></div><div class="callout-body"><p>如果在没有显示器的环境下直接运行 <code>--browser-host --headless</code>，Lattice 会明确提示在 <code>Xvfb</code> 下启动并立即退出，不会卡住。</p>
+</div></div>
+<h2 id="在-mac-上用-lattice-web-ui-插件一键打开">在 Mac 上用 Lattice-web-ui 插件一键打开<a class="anchor" href="#在-mac-上用-lattice-web-ui-插件一键打开" aria-hidden="true">#</a></h2>
+<p>如果你既在远程 Linux 服务器上运行 Lattice，又在 Mac 上使用 Lattice，可以在 <strong>设置 › 插件 › 浏览</strong> 中安装 <strong>Lattice-web-ui</strong> 插件。它会在命令面板（<code>⌘K</code>）里增加两条命令：</p>
+<ul>
+<li><strong>Lattice-web-ui: Set workspace address…</strong> — 保存远程服务器地址（支持带路径前缀）。</li>
+<li><strong>Lattice-web-ui: Open workspace</strong> — 直接在浏览器中打开保存好的远程工作区。</li>
+</ul>
+<h2 id="在本机浏览器中打开">在本机浏览器中打开<a class="anchor" href="#在本机浏览器中打开" aria-hidden="true">#</a></h2>
+<p>在经典桌面版里，<strong>在浏览器中打开</strong> 会通过本机回环桥（<code>127.0.0.1</code>）把当前工作区交给默认浏览器。当你交回工作区或关闭标签页时，桌面窗口会无缝接回。单独使用 <code>--browser-host</code>（不加 <code>--headless</code>）启动时，Lattice 不会打开桌面窗口，只为浏览器提供入口。</p>
+<h2 id="无头模式的行为说明">无头模式的行为说明<a class="anchor" href="#无头模式的行为说明" aria-hidden="true">#</a></h2>
+<p>无头模式面向单个浏览器标签页设计，不依赖多个桌面窗口：</p>
+<table>
+<thead>
+<tr>
+<th>功能</th>
+<th><code>--browser-host --headless</code> 下的行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>打开项目</strong></td>
+<td>所有项目都在同一个浏览器标签页中打开（<strong>在此窗口打开</strong>）。</td>
+</tr>
+<tr>
+<td><strong>链接与弹窗</strong></td>
+<td>外部链接直接在浏览器中打开；确认框和提示框渲染在标签页内。</td>
+</tr>
+<tr>
+<td><strong>编译与 Git</strong></td>
+<td>直接在 Linux 服务器上运行，使用服务器本机的 TeX Live 和 Git。</td>
+</tr>
+<tr>
+<td><strong>仅限桌面的系统弹窗</strong></td>
+<td>系统文件夹选择器、<strong>导入文件…</strong>、<strong>在文件管理器中显示</strong> 以及 Overleaf 的原生登录窗口会给出清晰提示并拒绝，而不会弹到隐藏的虚拟屏幕上。</td>
+</tr>
+</tbody></table>
+<div class="callout callout-tip" role="note"><div class="callout-title"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 2a4.3 4.3 0 0 0-2.6 7.7c.5.4.8 1 .9 1.6h3.4c.1-.6.4-1.2.9-1.6A4.3 4.3 0 0 0 8 2Zm-1.5 11.3h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>提示</span></div><div class="callout-body"><p>在无头 Linux 服务器上，可以通过路径直接打开项目，或在终端中用 Git 克隆项目。如果无法使用原生登录窗口，也可以通过 <a href="overleaf.html#%E9%80%9A%E8%BF%87-git-%E5%90%8C%E6%AD%A5">Overleaf 的 Git 桥接</a> 同步项目。</p>
+</div></div>
+<footer class="pager"><a rel="prev" href="overleaf.html"><small>上一页</small><span>Overleaf 同步</span></a><a rel="next" href="settings-and-shortcuts.html"><small>下一页</small><span>设置与快捷键</span></a></footer>
+</main>
+<aside class="toc" aria-label="本页目录"><div class="toc-title">本页目录</div><ol><li class="toc-h2"><a href="#在-linux-服务器上运行-lattice">在 Linux 服务器上运行 Lattice</a></li><li class="toc-h2"><a href="#在-mac-上用-lattice-web-ui-插件一键打开">在 Mac 上用 Lattice-web-ui 插件一键打开</a></li><li class="toc-h2"><a href="#在本机浏览器中打开">在本机浏览器中打开</a></li><li class="toc-h2"><a href="#无头模式的行为说明">无头模式的行为说明</a></li></ol></aside>
+</div>
+</body>
+</html>

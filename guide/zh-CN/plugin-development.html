@@ -1,68 +1,193 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-copy="复制" data-copied="已复制">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第一个插件 · Lattice 使用指南</title>
 <link rel="alternate" hreflang="en" href="../plugin-development.html">
+<script>try{const t=localStorage.getItem("lattice-guide-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t;}catch{}</script>
 <style>
-:root { color-scheme: light dark; --text: #1f2328; --muted: #59636e; --line: #d8dbd2; --surface: #f4f5f0; --accent: #556324; --background: #fff; --mark: #e7ecc9; }
-@media (prefers-color-scheme: dark) { :root { --text: #e6e6e3; --muted: #9a9a95; --line: #3a3a37; --surface: #252523; --accent: #b5c47a; --background: #181817; --mark: #3d4423; } }
+:root {
+  color-scheme: light dark;
+  --text: #1c201e;
+  --muted: #58605b;
+  --line: #dfe2d8;
+  --line-strong: #c9cec0;
+  --surface: #f4f5f0;
+  --surface-hover: #eaede3;
+  --accent: #556324;
+  --accent-soft: #eef2de;
+  --background: #ffffff;
+  --background-glass: rgb(255 255 255 / 0.88);
+  --mark: #e7ecc9;
+  --note-bg: #f3f7fb; --note-border: #3b76b8; --note-fg: #245185;
+  --tip-bg: #f1f5e6; --tip-border: #556324; --tip-fg: #3e4a18;
+  --important-bg: #f6f2fb; --important-border: #7a52b3; --important-fg: #58358a;
+  --warn-bg: #fdf6e3; --warn-border: #b57a00; --warn-fg: #7a5200;
+  --caution-bg: #fdf1f0; --caution-border: #c24135; --caution-fg: #8c271e;
+  --d-bg: #fafaf7; --d-card: #ffffff; --d-surface: #f2f3ee; --d-line: #d8dbd2;
+  --d-text: #1f2328; --d-muted: #59636e; --d-accent: #556324; --d-accent-soft: #eef2de;
+  --d-warn: #9a6700; --d-warn-soft: #fdf4dc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --text: #e7e7e2;
+    --muted: #9b9d94;
+    --line: #2f312c;
+    --line-strong: #43463f;
+    --surface: #222320;
+    --surface-hover: #2b2d28;
+    --accent: #b5c47a;
+    --accent-soft: #2b321b;
+    --background: #161715;
+    --background-glass: rgb(22 23 21 / 0.88);
+    --mark: #3d4423;
+    --note-bg: #1a2430; --note-border: #6ba5e7; --note-fg: #9cc4f2;
+    --tip-bg: #222918; --tip-border: #b5c47a; --tip-fg: #cedc98;
+    --important-bg: #251e30; --important-border: #b28ee6; --important-fg: #cbb1f0;
+    --warn-bg: #2d2412; --warn-border: #e3b341; --warn-fg: #f0ca6a;
+    --caution-bg: #301b1a; --caution-border: #e67c73; --caution-fg: #f2a29b;
+    --d-bg: #1c1d1a; --d-card: #242522; --d-surface: #2c2d28; --d-line: #3b3d37;
+    --d-text: #e7e7e2; --d-muted: #9b9d94; --d-accent: #b5c47a; --d-accent-soft: #2b321b;
+    --d-warn: #e3b341; --d-warn-soft: #382c12;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #e7e7e2;
+  --muted: #9b9d94;
+  --line: #2f312c;
+  --line-strong: #43463f;
+  --surface: #222320;
+  --surface-hover: #2b2d28;
+  --accent: #b5c47a;
+  --accent-soft: #2b321b;
+  --background: #161715;
+  --background-glass: rgb(22 23 21 / 0.88);
+  --mark: #3d4423;
+  --note-bg: #1a2430; --note-border: #6ba5e7; --note-fg: #9cc4f2;
+  --tip-bg: #222918; --tip-border: #b5c47a; --tip-fg: #cedc98;
+  --important-bg: #251e30; --important-border: #b28ee6; --important-fg: #cbb1f0;
+  --warn-bg: #2d2412; --warn-border: #e3b341; --warn-fg: #f0ca6a;
+  --caution-bg: #301b1a; --caution-border: #e67c73; --caution-fg: #f2a29b;
+  --d-bg: #1c1d1a; --d-card: #242522; --d-surface: #2c2d28; --d-line: #3b3d37;
+  --d-text: #e7e7e2; --d-muted: #9b9d94; --d-accent: #b5c47a; --d-accent-soft: #2b321b;
+  --d-warn: #e3b341; --d-warn-soft: #382c12;
+}
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.65 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
-header { position: sticky; top: 0; z-index: 2; display: flex; gap: 20px; align-items: center; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--background); }
+body { margin: 0; background: var(--background); color: var(--text); font: 15.5px/1.68 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+header { position: sticky; top: 0; z-index: 10; display: flex; gap: 18px; align-items: center; padding: 10px 28px; border-bottom: 1px solid var(--line); background: var(--background-glass); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 header a { color: var(--text); text-decoration: none; }
-header .home { font-weight: 650; white-space: nowrap; }
-header .language { margin-left: auto; color: var(--muted); white-space: nowrap; }
-.search { position: relative; flex: 0 1 360px; }
-.search input { width: 100%; font: inherit; font-size: 14px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); }
-.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-#results { position: absolute; top: calc(100% + 6px); left: 0; width: min(560px, 90vw); max-height: 70vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--background); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.14); }
-#results a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
+header .home { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; font-size: 15px; white-space: nowrap; letter-spacing: -0.01em; }
+.brand-mark { flex: none; }
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s; }
+.icon-btn:hover { background: var(--surface-hover); color: var(--text); border-color: var(--line-strong); }
+.icon-moon { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .icon-sun { display: none; } :root:not([data-theme="light"]) .icon-moon { display: block; } }
+:root[data-theme="dark"] .icon-sun { display: none; }
+:root[data-theme="dark"] .icon-moon { display: block; }
+header .language { padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 13.5px; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+header .language:hover { background: var(--surface-hover); color: var(--text); }
+.search { position: relative; flex: 0 1 380px; }
+.search input { width: 100%; font: inherit; font-size: 14px; padding: 6px 46px 6px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s; }
+.search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-hint { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); padding: 1px 5px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--background); pointer-events: none; }
+#results { position: absolute; top: calc(100% + 8px); left: 0; width: min(560px, 90vw); max-height: 70vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--background); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 36px rgb(0 0 0 / 0.14); }
+#results a { display: block; padding: 8px 11px; border-radius: 7px; color: var(--text); text-decoration: none; }
 #results a:hover, #results a[aria-selected] { background: var(--surface); }
 #results strong { display: block; font-size: 14px; }
 #results span { display: block; font-size: 13px; color: var(--muted); line-height: 1.45; }
-#results mark { background: var(--mark); color: inherit; border-radius: 2px; }
-#results .empty { padding: 8px 10px; color: var(--muted); font-size: 14px; }
-.layout { display: grid; grid-template-columns: 230px minmax(0, 800px); gap: 44px; padding: 28px; }
-nav { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; }
-nav h2 { margin: 18px 0 4px; padding: 0 10px; font-size: 12px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+#results mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 2px; }
+#results .empty { padding: 10px 12px; color: var(--muted); font-size: 14px; }
+.layout { max-width: 1340px; margin: 0 auto; display: grid; grid-template-columns: 236px minmax(0, 760px) 216px; gap: 40px; padding: 28px 28px 64px; }
+nav { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; padding-right: 6px; }
+nav h2 { margin: 20px 0 5px; padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 nav h2:first-child { margin-top: 0; }
 nav ol { list-style: none; margin: 0; padding: 0; }
-nav a { display: block; padding: 3px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 15px; }
-nav a:hover { color: var(--text); }
-nav a[aria-current] { background: var(--surface); color: var(--text); font-weight: 600; }
-main h1 { font-size: 30px; line-height: 1.25; margin: 0 0 18px; }
-main h2 { font-size: 21px; margin: 36px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); scroll-margin-top: 64px; }
-main h3 { font-size: 17px; margin: 26px 0 8px; scroll-margin-top: 64px; }
-main a { color: var(--accent); }
-main img { max-width: 100%; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
-main code, main kbd { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border-radius: 4px; padding: 1px 5px; }
-main pre { background: var(--surface); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
-main pre code { padding: 0; }
-main table { border-collapse: collapse; margin: 12px 0; }
-main th, main td { border: 1px solid var(--line); padding: 6px 12px; text-align: left; vertical-align: top; }
-main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(--accent); color: var(--muted); }
-.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); }
-.pager a { display: flex; flex-direction: column; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+nav a { display: block; padding: 4px 10px; border-radius: 7px; color: var(--muted); text-decoration: none; font-size: 14px; line-height: 1.45; transition: background 0.12s, color 0.12s; }
+nav a:hover { color: var(--text); background: var(--surface); }
+nav a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.toc { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto; font-size: 13px; border-left: 1px solid var(--line); padding-left: 14px; }
+.toc-empty { border-left: none; }
+.toc-title { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: 2px 0; }
+.toc li.toc-h3 { padding-left: 12px; }
+.toc a { display: block; padding: 3px 0; color: var(--muted); text-decoration: none; line-height: 1.4; transition: color 0.12s; }
+.toc a:hover, .toc a[aria-current] { color: var(--accent); font-weight: 550; }
+main { min-width: 0; }
+main h1 { font-size: 32px; line-height: 1.22; letter-spacing: -0.02em; margin: 0 0 16px; }
+main h2 { font-size: 21px; line-height: 1.3; letter-spacing: -0.015em; margin: 40px 0 12px; padding-top: 16px; border-top: 1px solid var(--line); scroll-margin-top: 72px; }
+main h3 { font-size: 16.5px; line-height: 1.35; margin: 28px 0 8px; scroll-margin-top: 72px; }
+main h2 .anchor, main h3 .anchor { margin-left: 8px; color: var(--muted); text-decoration: none; opacity: 0; font-weight: 400; transition: opacity 0.12s; }
+main h2:hover .anchor, main h3:hover .anchor, main .anchor:focus { opacity: 0.7; }
+main p { margin: 0 0 14px; }
+main ul, main ol { margin: 0 0 16px; padding-left: 22px; }
+main li { margin: 5px 0; }
+main a { color: var(--accent); text-underline-offset: 3px; }
+main img { max-width: 100%; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; box-shadow: 0 4px 18px rgb(0 0 0 / 0.05); }
+main figure.diagram { margin: 20px 0 24px; padding: 0; }
+main figure.diagram svg { display: block; width: 100%; height: auto; border-radius: 14px; }
+main figure.diagram figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center; }
+main code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+main kbd { font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--text); }
+main pre { position: relative; background: var(--surface); border: 1px solid var(--line); padding: 14px 16px; border-radius: 10px; overflow-x: auto; margin: 14px 0 18px; }
+main pre code { padding: 0; border: none; background: transparent; font-size: 13.5px; line-height: 1.55; }
+.copy-btn { position: absolute; top: 8px; right: 8px; font: 500 12px -apple-system, BlinkMacSystemFont, sans-serif; padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--background); color: var(--muted); cursor: pointer; opacity: 0.85; transition: opacity 0.15s, color 0.15s, border-color 0.15s; }
+.copy-btn:hover, .copy-btn[data-copied] { opacity: 1; color: var(--accent); border-color: var(--accent); }
+main table { width: 100%; border-collapse: collapse; margin: 16px 0 20px; font-size: 14.5px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+main th { background: var(--surface); font-weight: 600; color: var(--text); }
+main th, main td { border-bottom: 1px solid var(--line); padding: 9px 13px; text-align: left; vertical-align: top; }
+main tr:last-child td { border-bottom: none; }
+main blockquote { margin: 16px 0; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; color: var(--muted); }
+main blockquote p:last-child { margin-bottom: 0; }
+.callout { margin: 18px 0; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--line); border-left-width: 4px; }
+.callout-title { display: flex; align-items: center; gap: 7px; font-weight: 650; font-size: 13.5px; margin-bottom: 6px; }
+.callout-body p:last-child, .callout-body ul:last-child { margin-bottom: 0; }
+.callout-note { background: var(--note-bg); border-left-color: var(--note-border); }
+.callout-note .callout-title { color: var(--note-fg); }
+.callout-tip { background: var(--tip-bg); border-left-color: var(--tip-border); }
+.callout-tip .callout-title { color: var(--tip-fg); }
+.callout-important { background: var(--important-bg); border-left-color: var(--important-border); }
+.callout-important .callout-title { color: var(--important-fg); }
+.callout-warning { background: var(--warn-bg); border-left-color: var(--warn-border); }
+.callout-warning .callout-title { color: var(--warn-fg); }
+.callout-caution { background: var(--caution-bg); border-left-color: var(--caution-border); }
+.callout-caution .callout-title { color: var(--caution-fg); }
+main.home-page ul { list-style: none; padding-left: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+main.home-page ul li { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); transition: border-color 0.15s, background 0.15s; font-size: 14.5px; line-height: 1.5; }
+main.home-page ul li:hover { border-color: var(--accent); background: var(--background); }
+main.home-page ul li a:first-child { font-weight: 650; text-decoration: none; }
+main.home-page ul li a:first-child:hover { text-decoration: underline; }
+.pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 52px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; background: var(--surface); min-width: 160px; transition: border-color 0.15s, background 0.15s; }
+.pager a:hover { border-color: var(--accent); background: var(--background); }
 .pager a[rel="next"] { margin-left: auto; text-align: right; }
 .pager small { color: var(--muted); font-size: 12px; }
-@media (max-width: 860px) { header { flex-wrap: wrap; padding: 10px 16px; } .search { order: 3; flex-basis: 100%; } .layout { grid-template-columns: 1fr; gap: 20px; padding: 16px; } nav { position: static; max-height: none; } }
+.pager span { color: var(--text); font-weight: 600; font-size: 14.5px; }
+@media (max-width: 1180px) { .layout { grid-template-columns: 226px minmax(0, 760px); gap: 32px; } .toc { display: none; } }
+@media (max-width: 860px) { header { flex-wrap: wrap; padding: 10px 16px; } .search { order: 3; flex-basis: 100%; } .layout { grid-template-columns: 1fr; gap: 20px; padding: 16px 16px 48px; } nav { position: static; max-height: none; border-bottom: 1px solid var(--line); padding-bottom: 14px; } }
 </style>
 <script src="search-index.js" defer></script>
 <script src="../search.js" defer></script>
 </head>
 <body>
 <header>
-<a class="home" href="index.html">Lattice 使用指南</a>
+<a class="home" href="index.html"><svg class="brand-mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/><path d="M8.5 7.2v9.6h7" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15.5" cy="8.5" r="1.5" fill="var(--accent)"/></svg><span>Lattice 使用指南</span></a>
 <div class="search" role="search">
 <input type="search" id="search" placeholder="搜索指南" aria-label="搜索指南" autocomplete="off" spellcheck="false" data-empty="没有匹配的页面。">
+<kbd class="search-hint" aria-hidden="true">⌘K</kbd>
 <ol id="results" hidden></ol>
 </div>
+<div class="header-actions">
+<button type="button" id="theme-toggle" class="icon-btn" aria-label="切换浅色或深色主题" title="切换浅色或深色主题"><svg class="icon-sun" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="icon-moon" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M13.2 9.8A5.6 5.6 0 0 1 6.2 2.8a5.6 5.6 0 1 0 7 7Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>
 <a class="language" href="../plugin-development.html" hreflang="en" lang="en">English</a>
+</div>
 </header>
 <div class="layout">
-<nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf</h2><ol><li><a href="overleaf.html">Overleaf 同步</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html" aria-current="page">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
+<nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf 与远程访问</h2><ol><li><a href="overleaf.html">Overleaf 同步</a></li><li><a href="web-ui.html">Web UI 与远程访问</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html" aria-current="page">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
 <main>
 <h1 id="第一个插件">第一个插件</h1>
 <p>插件会往命令面板（<code>⌘K</code>）里添加命令。一个插件就是一个文件夹，里面有清单文件 <code>lattice-plugin.toml</code> 和一个 Node 脚本。运行它的某个命令时，Lattice 在沙盒中启动这个脚本，通过 stdin 把命令发给它，再把它的回答显示出来：一条消息、一个可供选择的列表，或者文件里的问题。插件从不自己绘制界面，也不自己写文件；它请 Lattice 去做，由用户确认。</p>
@@ -72,14 +197,13 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li>一台装有 Lattice 0.18 或更高版本的 Mac。插件目前只在 macOS 上运行，Lattice 用自带的 Node 运行插件，所以安装你插件的人不需要再装任何东西；</li>
 <li>终端里有 Node 22 或更高版本（<code>node --version</code>），用来在 Lattice 之外试运行插件和打包。</li>
 </ul>
-<h2 id="1-新建文件夹">1. 新建文件夹</h2>
-<pre><code class="language-sh">mkdir hello &amp;&amp; cd hello
-curl -fsSLO https://raw.githubusercontent.com/lattice-writer/lattice/main/plugin-sdk/lattice-plugin.mjs
-</code></pre>
+<h2 id="1-新建文件夹">1. 新建文件夹<a class="anchor" href="#1-新建文件夹" aria-hidden="true">#</a></h2>
+<pre data-lang="sh"><code>mkdir hello &amp;&amp; cd hello
+curl -fsSLO https://raw.githubusercontent.com/lattice-writer/lattice/main/plugin-sdk/lattice-plugin.mjs</code></pre>
 <p><code>lattice-plugin.mjs</code> 就是 SDK：一个 MIT 许可、没有依赖的文件，替你处理通信协议。它要放在你的文件夹里，因为插件只能读取自己的文件夹。它的 TypeScript 类型在 <a href="https://github.com/lattice-writer/lattice/tree/main/plugin-sdk">plugin-sdk</a> 里（<code>index.d.ts</code> 和 <code>api.d.ts</code>）。</p>
-<h2 id="2-编写清单文件">2. 编写清单文件</h2>
+<h2 id="2-编写清单文件">2. 编写清单文件<a class="anchor" href="#2-编写清单文件" aria-hidden="true">#</a></h2>
 <p>新建 <code>lattice-plugin.toml</code>：</p>
-<pre><code class="language-toml">schema = 1
+<pre data-lang="toml"><code>schema = 1
 id = &quot;io.github.yourname.hello&quot;
 name = &quot;Hello&quot;
 version = &quot;0.1.0&quot;
@@ -93,16 +217,15 @@ main = &quot;main.mjs&quot;
 id = &quot;greet&quot;
 title = &quot;Say hello&quot;
 description = &quot;Greets you by name.&quot;
-input = { kind = &quot;text&quot;, placeholder = &quot;Your name&quot; }
-</code></pre>
+input = { kind = &quot;text&quot;, placeholder = &quot;Your name&quot; }</code></pre>
 <ul>
 <li><code>id</code> 是插件永久的身份：反向域名、全小写，用你自己拥有的名字，例如 <code>io.github.&lt;你的 GitHub 用户名&gt;.&lt;插件名&gt;</code>。<code>app.lattice.*</code> 留给 Lattice 自己的插件。</li>
 <li><code>api = 1</code> 是插件需要的最低插件 API 级别。Lattice 0.18 支持级别 1。</li>
 <li>每个 <code>[[commands]]</code> 在命令面板里显示为“Hello: <title>”。<code>input = { kind = &quot;text&quot; }</code> 表示运行命令前先让用户输入一段文字。</li>
 </ul>
-<h2 id="3-编写命令">3. 编写命令</h2>
+<h2 id="3-编写命令">3. 编写命令<a class="anchor" href="#3-编写命令" aria-hidden="true">#</a></h2>
 <p>新建 <code>main.mjs</code>：</p>
-<pre><code class="language-js">import { definePlugin, PluginError } from &quot;./lattice-plugin.mjs&quot;;
+<pre data-lang="js"><code>import { definePlugin, PluginError } from &quot;./lattice-plugin.mjs&quot;;
 
 definePlugin({
   commands: {
@@ -116,23 +239,20 @@ definePlugin({
       };
     },
   },
-});
-</code></pre>
+});</code></pre>
 <p><code>commands</code> 下的每个键是清单里的一个命令 id。处理函数会收到 <code>{ input, context, host, signal }</code>，返回一个结果。抛出 <code>PluginError</code> 则把它的消息显示给用户。</p>
-<h2 id="4-在终端里试运行">4. 在终端里试运行</h2>
+<h2 id="4-在终端里试运行">4. 在终端里试运行<a class="anchor" href="#4-在终端里试运行" aria-hidden="true">#</a></h2>
 <p>Lattice 和插件之间用 JSON-RPC 通信，每行一条 JSON 消息。你可以自己扮演 Lattice：</p>
-<pre><code class="language-sh">(
-  echo &#39;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,&quot;params&quot;:{&quot;hostApiLevel&quot;:1,&quot;hostApiCompat&quot;:1}}&#39;
-  echo &#39;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;method&quot;:&quot;command/run&quot;,&quot;params&quot;:{&quot;command&quot;:&quot;greet&quot;,&quot;input&quot;:&quot;Ada&quot;,&quot;context&quot;:{&quot;project&quot;:{&quot;name&quot;:&quot;thesis&quot;}}}}&#39;
+<pre data-lang="sh"><code>(
+  echo '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,&quot;params&quot;:{&quot;hostApiLevel&quot;:1,&quot;hostApiCompat&quot;:1}}'
+  echo '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;method&quot;:&quot;command/run&quot;,&quot;params&quot;:{&quot;command&quot;:&quot;greet&quot;,&quot;input&quot;:&quot;Ada&quot;,&quot;context&quot;:{&quot;project&quot;:{&quot;name&quot;:&quot;thesis&quot;}}}}'
   sleep 1
-) | node main.mjs
-</code></pre>
+) | node main.mjs</code></pre>
 <p>插件回答这两条消息：</p>
-<pre><code class="language-text">{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;result&quot;:{&quot;apiLevel&quot;:1}}
-{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;result&quot;:{&quot;kind&quot;:&quot;message&quot;,&quot;summary&quot;:&quot;Hello, Ada&quot;,&quot;markdown&quot;:&quot;Hello, **Ada**! This is *thesis*.&quot;}}
-</code></pre>
+<pre data-lang="text"><code>{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;result&quot;:{&quot;apiLevel&quot;:1}}
+{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;result&quot;:{&quot;kind&quot;:&quot;message&quot;,&quot;summary&quot;:&quot;Hello, Ada&quot;,&quot;markdown&quot;:&quot;Hello, **Ada**! This is *thesis*.&quot;}}</code></pre>
 <p>如果把 <code>&quot;input&quot;</code> 改成 <code>&quot;&quot;</code>，它会改为回答 <code>{&quot;code&quot;:-32000,&quot;message&quot;:&quot;Type your name first.&quot;}</code>。<code>sleep 1</code> 让 stdin 在插件回答期间保持打开：stdin 一关闭 SDK 就退出，因为 Lattice 正是这样结束一次运行的。</p>
-<h2 id="5-从文件夹安装">5. 从文件夹安装</h2>
+<h2 id="5-从文件夹安装">5. 从文件夹安装<a class="anchor" href="#5-从文件夹安装" aria-hidden="true">#</a></h2>
 <ol>
 <li>打开 <strong>设置 › 插件</strong>，在 <strong>从文件夹安装…</strong> 旁边选择 <strong>选择文件夹…</strong>，选中 <code>hello</code> 文件夹。</li>
 <li>Hello 出现在 <strong>已安装</strong> 中，标为 <strong>开发者</strong>，处于关闭状态。把它开启：Lattice 会问“启用 Hello？”，并列出它将能够做的事，这里是“除项目名称外无其他访问权限”。选择 <strong>启用</strong>。</li>
@@ -140,9 +260,9 @@ definePlugin({
 </ol>
 <p><img src="../images/zh-plugin-dev-installed.webp" alt="设置 › 插件：从文件夹安装的 Hello，标为“开发者”"></p>
 <p>Lattice 直接运行这个文件夹，并且每次运行都会重新读取，所以保存 <code>main.mjs</code> 或清单文件后，再运行一次命令即可。</p>
-<h2 id="6-读取项目">6. 读取项目</h2>
+<h2 id="6-读取项目">6. 读取项目<a class="anchor" href="#6-读取项目" aria-hidden="true">#</a></h2>
 <p>没有任何权限时，插件只能知道项目的名称。要读取更多内容，插件要在清单里申请，用户开启它时同意。把 <code>lattice-plugin.toml</code> 换成下面这一版，它加上了 <code>[permissions]</code> 表和第二个命令：</p>
-<pre><code class="language-toml">schema = 1
+<pre data-lang="toml"><code>schema = 1
 id = &quot;io.github.yourname.hello&quot;
 name = &quot;Hello&quot;
 version = &quot;0.1.0&quot;
@@ -163,10 +283,9 @@ input = { kind = &quot;text&quot;, placeholder = &quot;Your name&quot; }
 
 [[commands]]
 id = &quot;count&quot;
-title = &quot;Count words in the selection&quot;
-</code></pre>
+title = &quot;Count words in the selection&quot;</code></pre>
 <p><code>project-read = [&quot;context&quot;]</code> 让插件拿到主文档、当前文件、参考文献路径、选区（最多 12,000 个字符）和光标位置。再把 <code>main.mjs</code> 换成下面这一版，用上它们：</p>
-<pre><code class="language-js">import { definePlugin, PluginError } from &quot;./lattice-plugin.mjs&quot;;
+<pre data-lang="js"><code>import { definePlugin, PluginError } from &quot;./lattice-plugin.mjs&quot;;
 
 definePlugin({
   commands: {
@@ -203,42 +322,39 @@ definePlugin({
       };
     },
   },
-});
-</code></pre>
+});</code></pre>
 <p><code>count</code> 返回的是一个列表而不是消息。每个条目带有操作（action），即 Lattice 替插件执行的动作：按回车执行第一个，这里是复制字数。</p>
 <p>带上选区试运行 <code>count</code>：</p>
-<pre><code class="language-sh">(
-  echo &#39;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,&quot;params&quot;:{&quot;hostApiLevel&quot;:1,&quot;hostApiCompat&quot;:1}}&#39;
-  echo &#39;{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;method&quot;:&quot;command/run&quot;,&quot;params&quot;:{&quot;command&quot;:&quot;count&quot;,&quot;context&quot;:{&quot;project&quot;:{&quot;name&quot;:&quot;thesis&quot;},&quot;selection&quot;:{&quot;file&quot;:&quot;main.tex&quot;,&quot;text&quot;:&quot;Attention is all you need&quot;,&quot;from&quot;:{&quot;line&quot;:12,&quot;column&quot;:1},&quot;to&quot;:{&quot;line&quot;:12,&quot;column&quot;:26}}}}}&#39;
+<pre data-lang="sh"><code>(
+  echo '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:1,&quot;method&quot;:&quot;initialize&quot;,&quot;params&quot;:{&quot;hostApiLevel&quot;:1,&quot;hostApiCompat&quot;:1}}'
+  echo '{&quot;jsonrpc&quot;:&quot;2.0&quot;,&quot;id&quot;:2,&quot;method&quot;:&quot;command/run&quot;,&quot;params&quot;:{&quot;command&quot;:&quot;count&quot;,&quot;context&quot;:{&quot;project&quot;:{&quot;name&quot;:&quot;thesis&quot;},&quot;selection&quot;:{&quot;file&quot;:&quot;main.tex&quot;,&quot;text&quot;:&quot;Attention is all you need&quot;,&quot;from&quot;:{&quot;line&quot;:12,&quot;column&quot;:1},&quot;to&quot;:{&quot;line&quot;:12,&quot;column&quot;:26}}}}}'
   sleep 1
-) | node main.mjs
-</code></pre>
+) | node main.mjs</code></pre>
 <p>回到 Lattice，再运行一次 <strong>Hello: Say hello</strong>。它不会运行：插件现在申请的权限超出了你允许的范围，所以命令面板提示“此插件请求了新的权限。请在“设置 › 插件”中查看。”选择 <strong>打开设置</strong>。Hello 的卡片显示 <strong>请求了新的权限</strong>；选择 <strong>查看…</strong>，核对列表，再选择 <strong>启用</strong>。所有已安装的插件都是这样，所以插件不可能在用户不知情的情况下获得访问权限。</p>
 <p><img src="../images/zh-plugin-dev-review.webp" alt="清单改动后，Hello 的卡片请求新的权限"></p>
 <p>现在 <strong>Hello: Say hello</strong> 会说出你正在编辑的文件，<strong>Hello: Count words in the selection</strong> 会统计你选中的字数；按回车复制这个数字。</p>
 <p><img src="../images/zh-plugin-dev-hello.webp" alt="命令面板显示 Hello 的回答"></p>
-<h2 id="7-查看日志">7. 查看日志</h2>
+<h2 id="7-查看日志">7. 查看日志<a class="anchor" href="#7-查看日志" aria-hidden="true">#</a></h2>
 <ul>
 <li><p><strong><code>host.log(level, message)</code></strong> 写入 Lattice 的日志文件 <code>~/Library/Application Support/app.leo1oel.lattice/logs/lattice.log</code>，每条是一行 JSON，包含时间、级别、<code>lattice::plugins</code> 标记、你插件的 id 和消息（其中的令牌或密码会被隐去）。开发时可以一直跟着看：</p>
-<pre><code class="language-sh">tail -f ~/Library/Application\ Support/app.leo1oel.lattice/logs/lattice.log | grep --line-buffered lattice::plugins
-</code></pre>
+<pre data-lang="sh"><code>tail -f ~/Library/Application\ Support/app.leo1oel.lattice/logs/lattice.log | grep --line-buffered lattice::plugins</code></pre>
 <p>运行 <strong>Hello: Say hello</strong> 会添加一行，其中有 <code>&quot;plugin&quot;:&quot;io.github.yourname.hello&quot;</code> 和 <code>&quot;message&quot;:&quot;greeting Ada&quot;</code>。<strong>设置 › 日志 › 打开日志文件夹</strong> 可以打开这个文件夹。</p>
 </li>
 <li><p><strong><code>console.log</code> 和 stderr。</strong> SDK 把 <code>console.log</code> 输出到 stderr，因为 stdout 用来传协议。插件没有作答就停止时，Lattice 会在命令面板里显示它 stderr 的最后部分。其他情况下 Lattice 只在 <code>debug</code> 级别把 stderr 打印到启动它的终端：</p>
-<pre><code class="language-sh">LATTICE_GPUI_LOG=debug /Applications/Lattice.app/Contents/MacOS/lattice-gpui 2&gt;&amp;1 | grep --line-buffered lattice::plugins
-</code></pre>
+<pre data-lang="sh"><code>LATTICE_GPUI_LOG=debug /Applications/Lattice.app/Contents/MacOS/lattice-gpui 2&gt;&amp;1 | grep --line-buffered lattice::plugins</code></pre>
 </li>
 <li><p><strong>不要自己往 stdout 打印。</strong> stdout 上出现一行不是 JSON-RPC 的内容，这次运行就会结束，命令面板显示“插件返回了 Lattice 无法读取的内容”。</p>
 </li>
 </ul>
-<h2 id="接下来">接下来</h2>
+<h2 id="接下来">接下来<a class="anchor" href="#接下来" aria-hidden="true">#</a></h2>
 <ul>
 <li><a href="plugin-reference.html">插件清单与 API</a>：所有权限、Lattice 调用、结果和操作。</li>
 <li><a href="plugin-publishing.html">发布插件</a>：打包 Hello，上架插件市场，发布更新。</li>
 <li>两个可以照抄的真实插件：<a href="https://github.com/lattice-writer/lattice/tree/main/examples/plugins/bib-check">bib-check</a>（检查 <code>.bib</code> 文件的问题）和 <a href="https://github.com/lattice-writer/lattice/tree/main/examples/plugins/zotero-search">zotero-search</a>（搜索 Zotero 并插入引用）。</li>
 </ul>
-<footer class="pager"><a rel="prev" href="troubleshooting.html"><small>上一页</small>常见问题与排错</a><a rel="next" href="plugin-reference.html"><small>下一页</small>插件清单与 API</a></footer>
+<footer class="pager"><a rel="prev" href="troubleshooting.html"><small>上一页</small><span>常见问题与排错</span></a><a rel="next" href="plugin-reference.html"><small>下一页</small><span>插件清单与 API</span></a></footer>
 </main>
+<aside class="toc" aria-label="本页目录"><div class="toc-title">本页目录</div><ol><li class="toc-h2"><a href="#1-新建文件夹">1. 新建文件夹</a></li><li class="toc-h2"><a href="#2-编写清单文件">2. 编写清单文件</a></li><li class="toc-h2"><a href="#3-编写命令">3. 编写命令</a></li><li class="toc-h2"><a href="#4-在终端里试运行">4. 在终端里试运行</a></li><li class="toc-h2"><a href="#5-从文件夹安装">5. 从文件夹安装</a></li><li class="toc-h2"><a href="#6-读取项目">6. 读取项目</a></li><li class="toc-h2"><a href="#7-查看日志">7. 查看日志</a></li><li class="toc-h2"><a href="#接下来">接下来</a></li></ol></aside>
 </div>
 </body>
 </html>
