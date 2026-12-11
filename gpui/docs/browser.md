@@ -8,10 +8,10 @@ The idea and its first design came from a contribution to the Tauri app (lattice
 
 ## Where a link goes
 
-The Agent's page asks the window to open a web link in two ways, and both end in `AgentSurface::open_link` (`agent/surface/invoke.rs`):
+The Agent's page asks the window to open a web link in two ways, and both end in `SynaraSurface::open_link` (`agent/surface/invoke.rs`):
 
 - Synara's own links post `synara:open-external` to the host (`src/app/use-synara-host.ts`), with `destination` set to `external` or `panel` when the writer picked one from the link's Open link in menu.
-  Synara draws that menu, and sends a plain click on a link to the host with no destination, only for a host whose frame address carries `browserPanel=1`, which the Agent island asks for on macOS (`agent:open`'s `browserPanel`, `synaraEmbedUrl`'s `browserPanel`).
+  Synara draws that menu, and sends a plain click on a link to the host with no destination, only for a host whose frame address carries `browserPanel=1`, which the Agent island asks for on macOS for the Agent panel and the Git workspace, never Synara's settings page (`agent:open`'s `browserPanel`, `synaraEmbedUrl`'s `browserPanel`).
   The shared host hands the link to the island's bridge (`openLink`, posted as `agent:open-link`, read by `agent/surface/events.rs`); the Tauri app gives its host no `openLink`, so it opens the link in the system browser as before.
 - The host's other links (`openUrl`, which the Tauri app's opener plugin serves) arrive as the island's `plugin:opener|open_url` request, with no destination of their own.
 
@@ -38,12 +38,12 @@ The bar is drawn with the design system's tokens (`lattice_ui`'s icon buttons, t
 ## Its website data
 
 On macOS the panel's pages keep their cookies, local storage and caches in a WebKit website data store of their own, named by an identifier (`WKWebsiteDataStore dataStoreForIdentifier:`, macOS 14, the native app's minimum).
-Lattice and Lattice Beta each have a fixed identifier (`browser_panel/store.rs`), so every window's panel shares one sign-in, and nothing is shared with any other web view: every island built from Lattice's own pages (the Agent, the HTML preview, boards, sheets, decks, Markdown and plugins' panels) runs in a store that keeps nothing (`with_incognito`), and the Overleaf sign-in keeps its own.
+Lattice and Lattice Beta each have a fixed identifier (`browser_panel/store.rs`), so every window's panel shares one sign-in, and nothing is shared with any other web view: every island built from Lattice's own pages (the Agent, the HTML preview, boards, sheets, decks, Markdown and plugins' panels) and the Overleaf sign-in window run in a store that keeps nothing (`with_incognito`).
 WebKit keeps the store in the app's own WebKit folder, `~/Library/WebKit/<bundle identifier>/WebsiteDataStore/<identifier>`, and it outlives quitting, relaunching and updating the app.
 
 A scripted run (`--scenario`) uses an identifier derived from its `HOME`, so a run never reads or writes a writer's store, and a relaunch with the same `HOME` finds what the first launch kept.
 
-Settings › Agent › Display › Clear website data empties the store: WebKit removes every kind of website data from it (`removeDataOfTypes:modifiedSince:`, through the same `dataStoreForIdentifier:`), whether a page has it open or not, and each panel showing a page loads it again, signed out (`clear_web_data`, `lattice-webview/src/island/web.rs`).
+Settings › Agent › Display › Links › Website data has Clear Website Data, which empties the store: WebKit removes every kind of website data from it (`removeDataOfTypes:modifiedSince:`, through the same `dataStoreForIdentifier:`), whether a page has it open or not, and each panel showing a page loads it again, signed out (`clear_web_data`, `lattice-webview/src/island/web.rs`).
 
 ## Outside pages
 
@@ -71,7 +71,16 @@ The island kind itself builds on every platform but keeps nothing there.
 
 ## In the e2e scenario
 
-The `browser` module (`scenario/e2e/browser.rs`, macOS) serves its pages from an HTTP server of its own on `127.0.0.1`, started and stopped by the module, and puts a stand-in in the system's place for links, downloads and the Finder (`opener::stand_in`).
-It checks that Settings offers Open links in with the default browser chosen and that Settings search finds it; that, with the panel chosen, an Agent link opens in a Browser panel docked right of the editor and left of the PDF, kept in the saved layout, and a second link reuses it; that a link the writer sends to the default browser, a `mailto:` link and a download reach the stand-in; that a popup loads in the same panel; that the page has no bridge; that the bar's Back, Forward and Reload move the page; that closing and reopening the panel keep its address; that the command palette drawn over the page takes the pointer there (AppKit's own hit test); and that the test site's sign-in cookie is set.
-Then `script/e2e` launches the app again with the same `HOME` (the `browser-relaunch` scenario), which finds the page still signed in, clears the store from Settings, checks the page is signed out, and deletes the store.
-Its screenshots go to `LATTICE_E2E_SHOTS`: `browser-setting.png`, `browser-docked.png`, `browser-palette-over.png` and, after the relaunch, `browser-signed-in.png`.
+The `browser` module (`scenario/e2e/browser/`, macOS) serves its pages from a test site of its own on `127.0.0.1` (`site.rs`), started and stopped by the module, and puts a stand-in in the system's place for what the panel hands on (`opener::stand_in`).
+A scratch run has no Synara runtime, so the Agent's page posts `agent:open-link` itself, as its bridge's `openLink` does.
+The module checks that:
+
+- Settings › Agent › Display offers Open links in, with the default browser chosen, and Website data, and Settings search reveals the choice;
+- with the panel chosen, an Agent link opens in a Browser panel docked right of the editor and left of the PDF, kept in the layout the window saves, and a second link (the host's `openUrl`) loads in the same panel;
+- a link sent to the default browser by its own menu goes there, and one sent to the panel loads there whatever the setting, and the test site sees the sign-in cookie it set;
+- the page has no bridge, message handler or IPC, and the bar's Back, Forward and Reload move it;
+- a `mailto:` link and a download reach the stand-in, and a popup loads in the same panel with no window opened;
+- the command palette opened over the page takes the pointer there (AppKit's own hit test, `native::hits_web_page`), its Show or hide the Browser hides the panel, the toggle shows it again on its page, and the bar's Close hides it in its place.
+
+Then, when the run checked the panel, `script/e2e` launches the app again with the same `HOME` (the `browser-relaunch` scenario, `relaunch.rs`), which finds the page still signed in to the test site, finds Clear Website Data through Settings search and checks it signs the page out, and deletes the run's store.
+With `LATTICE_E2E_SHOTS` set, it saves the window as the screen shows it, pages included: `browser-setting.png`, `browser-docked.png`, `browser-palette-over.png` and, after the relaunch, `browser-signed-in.png`.

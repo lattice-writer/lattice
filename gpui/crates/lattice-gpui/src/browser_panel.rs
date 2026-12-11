@@ -103,8 +103,9 @@ impl BrowserPanel {
     }
 }
 
-/// Settings › Agent › Display › Clear website data: empty the panel's store,
-/// so every window's panel loads its page again signed out, and say so.
+/// Settings › Agent › Display › Website data's Clear Website Data: empty
+/// the panel's store, so every window's panel loads its page again signed
+/// out, and say so.
 #[cfg(target_os = "macos")]
 pub fn clear_website_data(cx: &mut App) {
     lattice_webview::clear_web_data(store::identifier(cx), cx, |cleared, cx| {
