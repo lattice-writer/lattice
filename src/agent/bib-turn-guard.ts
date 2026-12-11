@@ -3,8 +3,9 @@
 // remembers each bibliography when a turn starts and, when the turn ends,
 // puts back what the Agent changed on its own. Those changes wait here for
 // the writer's review (agent-bib-review-sheet.tsx). The Rust side decides
-// whether a project is guarded at all: `begin` answers false where the sandbox
-// keeps the bibliographies, and nothing here runs then.
+// whether a project is guarded at all (`begin` answers false where the sandbox
+// keeps the bibliographies) and whether a turn is still running (`end` answers
+// null while the agent service names one).
 import { invoke } from "@tauri-apps/api/core";
 import { useSyncExternalStore } from "react";
 import { msg } from "@lingui/core/macro";
@@ -13,86 +14,104 @@ import { showError } from "../app/notify";
 import { i18n } from "../i18n";
 
 /** One bibliography the Agent changed by its own route: before, and as it left it. `null` is no file. */
-export type HeldBibliography = { path: string; baseline: string | null; agent: string | null };
-
-export type BibReview = { root: string; held: HeldBibliography[] };
+export type HeldBibliography = { id: string; path: string; baseline: string | null; agent: string | null };
 
 type Guarded = {
-  /** Threads with a live turn in the project. The guard ends when the last one does. */
-  running: Set<string>;
-  /** Whether `begin` found the project guarded; an unguarded one is left alone. */
-  guarded: boolean;
-  /** The call in flight that settles the guard, which a sync of the checkpoint waits for. */
+  /** `unguarded`: this turn needs no guard, or none could be made. */
+  phase: "idle" | "open" | "unguarded";
+  /** An end is on its way, so a turn reported running now must begin after it. */
+  closing: boolean;
   settling: Promise<unknown>;
+  recheck?: number;
 };
 
+// A thread the panel stops showing reports no end, so a guard the service
+// still names a turn for is asked about again.
+export const BIB_RECHECK_MS = 5_000;
+
 const projects = new Map<string, Guarded>();
-let review: BibReview | null = null;
+const reviews = new Map<string, HeldBibliography[]>();
 const listeners = new Set<() => void>();
 
-function publish(next: BibReview | null) {
-  review = next;
+/** Put what the project has waiting in front of the writer; nothing waiting closes the review. */
+export function showBibReview(root: string, held: HeldBibliography[]) {
+  if (held.length) reviews.set(root, held);
+  else reviews.delete(root);
   for (const listener of listeners) listener();
 }
 
-/** The review waiting for the writer, if any. */
-export function useBibReview(): BibReview | null {
+export function closeBibReview(root: string) {
+  showBibReview(root, []);
+}
+
+/** The review waiting for the writer of the project at `root`, if any. */
+export function useBibReview(root: string | null): HeldBibliography[] | null {
   return useSyncExternalStore(
     (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    () => review,
+    () => (root && reviews.get(root)) || null,
     () => null,
   );
 }
 
-export function closeBibReview() {
-  publish(null);
+/** Whether a guarded turn is open on the project, whose bibliographies are not yet put back. */
+export function bibTurnOpen(root: string): boolean {
+  return projects.get(root)?.phase === "open";
 }
 
-/** Put a review in front of the writer: `held` is what the project still has waiting. */
-export function showBibReview(root: string, held: HeldBibliography[]) {
-  publish(held.length ? { root, held } : null);
-}
-
-/** A turn of `threadId` started in the project at `root`: guard it if it needs guarding. */
-export function beginBibTurn(root: string, threadId: string): Promise<unknown> {
+/** A turn is running in the project at `root`: guard it if it needs guarding. */
+export function beginBibTurn(root: string): Promise<unknown> {
   let project = projects.get(root);
   if (!project) {
-    project = { running: new Set(), guarded: true, settling: Promise.resolve() };
+    project = { phase: "idle", closing: false, settling: Promise.resolve() };
     projects.set(root, project);
   }
   const state = project;
-  if (state.running.has(threadId)) return state.settling;
-  const first = state.running.size === 0;
-  state.running.add(threadId);
-  if (!first) return state.settling;
+  if (state.phase !== "idle" && !state.closing) return state.settling;
+  state.phase = "open";
+  state.closing = false;
   state.settling = state.settling.then(() => invoke<boolean>("agent_bib_guard_begin", { projectRoot: root })).then(
-    (guarded) => { state.guarded = guarded; },
-    () => {
-      // Unguarded for this turn is worse than a turn that cannot start; the
-      // end still settles whatever a half-begun turn left in its journal.
-      state.guarded = true;
+    (guarded) => { if (!guarded) state.phase = "unguarded"; },
+    (reason: unknown) => {
+      state.phase = "unguarded";
+      showError(i18n._(msg`Lattice will not review this turn's bibliography changes, because it could not record the files first: ${toMessage(reason)}`));
     },
   );
   return state.settling;
 }
 
 /**
- * The turn of `threadId` ended. When it was the project's last live turn,
+ * A turn of the project at `root` may have ended. Once no turn of it is live,
  * put back what the Agent changed itself and open the review for it.
  */
-export function endBibTurn(root: string, threadId: string): Promise<unknown> {
+export function endBibTurn(root: string): Promise<unknown> {
   const project = projects.get(root);
-  if (!project?.running.delete(threadId)) return project?.settling ?? Promise.resolve();
-  if (project.running.size > 0) return project.settling;
+  if (!project || project.phase === "idle" || project.closing) return project?.settling ?? Promise.resolve();
+  window.clearTimeout(project.recheck);
+  project.closing = true;
   project.settling = project.settling.then(async () => {
-    if (!project.guarded) return;
-    const held = await invoke<HeldBibliography[]>("agent_bib_guard_end", { projectRoot: root });
-    showBibReview(root, held);
+    const held = project.phase === "unguarded"
+      ? []
+      : await invoke<HeldBibliography[] | null>("agent_bib_guard_end", { projectRoot: root });
+    // A turn that started meanwhile has its own begin queued behind this.
+    const superseded = !project.closing;
+    project.closing = false;
+    if (held === null) {
+      project.recheck = window.setTimeout(() => void endBibTurn(root), BIB_RECHECK_MS);
+      return;
+    }
+    if (!superseded) project.phase = "idle";
+    if (held.length) showBibReview(root, held);
   }).catch((reason: unknown) => {
+    project.closing = false;
     // The writer has to know a bibliography may still hold the Agent's text.
     showError(i18n._(msg`Lattice could not check this turn's bibliography changes: ${toMessage(reason)}`));
   });
   return project.settling;
+}
+
+/** The panel reported a thread idle: check every project still guarded. */
+export function settleBibTurns() {
+  for (const root of projects.keys()) void endBibTurn(root);
 }
 
 /** What the project's earlier turns left held, for when the project opens. */
@@ -101,24 +120,7 @@ export async function loadHeldBibliographies(root: string): Promise<void> {
   if (held.length) showBibReview(root, held);
 }
 
-/** The writer accepted or discarded the change to `path`. */
-export async function resolveHeldBibliography(root: string, path: string): Promise<HeldBibliography[]> {
-  const held = await invoke<HeldBibliography[]>("agent_bib_guard_resolve", { projectRoot: root, path });
-  showBibReview(root, held);
-  return held;
-}
-
-/**
- * The paths of a checkpoint that may enter the sync queue. A turn still
- * running has not been put back yet, and a turn just ended waits for its
- * put-back: a bibliography the Agent changed on its own never syncs as it
- * left it.
- */
-export async function pathsToSync(root: string, paths: readonly string[]): Promise<string[]> {
-  const project = projects.get(root);
-  if (!project) return [...paths];
-  await project.settling;
-  const heldPaths = new Set((review?.root === root ? review.held : []).map((item) => item.path));
-  const open = project.guarded && project.running.size > 0;
-  return paths.filter((path) => !(open && /\.bib$/i.test(path)) && !heldPaths.has(path));
+/** The writer accepted or discarded the changes `ids`. */
+export async function resolveHeldBibliographies(root: string, ids: string[]): Promise<void> {
+  showBibReview(root, await invoke<HeldBibliography[]>("agent_bib_guard_resolve", { projectRoot: root, ids }));
 }

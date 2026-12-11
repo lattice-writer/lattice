@@ -15,6 +15,7 @@
 mod bibliography_guard;
 mod environment;
 mod guard_options;
+mod live_turns;
 mod preferences;
 #[cfg(target_os = "macos")]
 mod proxy;
@@ -233,6 +234,28 @@ impl SynaraRuntime {
         }
     }
 
+    /// The agent where this build cannot run it: off, and why.
+    fn unsupported_info(&self, message: &str) -> SynaraRuntimeInfo {
+        SynaraRuntimeInfo {
+            state: "unsupported".to_string(),
+            origin: None,
+            auth_token: None,
+            message: Some(message.to_string()),
+            startup_ms: None,
+            version: self.version.clone(),
+            revision: self.revision.clone(),
+            guard: "review",
+            guard_reason: None,
+        }
+    }
+
+    /// A platform with no sandbox whose installer does not carry the service
+    /// (Windows today) keeps the agent off rather than failing to start it.
+    fn off_unbundled(&self, platform_has_sandbox: bool) -> Option<SynaraRuntimeInfo> {
+        (!platform_has_sandbox && !self.server_entry.is_file())
+            .then(|| self.unsupported_info(bibliography_guard::NOT_BUNDLED))
+    }
+
     /// [`Self::ensure_ready`] for work on the project at `workspace`. Where
     /// the sandbox does not cover its folder (`bibliography_guard::unguarded`)
     /// the project's bibliographies are kept by review, though the service
@@ -253,9 +276,18 @@ impl SynaraRuntime {
     /// (`bib_turn_guard`). A development origin is outside every guard by
     /// design and is not reviewed.
     pub fn reviews_bibliographies(&self, workspace: &Path) -> bool {
-        self.external_origin.is_none()
-            && (bibliography_guard::guard(&self.home_dir) != Guard::Sandbox
-                || bibliography_guard::unguarded(workspace, &self.home_dir).is_some())
+        if self.external_origin.is_some() {
+            return false;
+        }
+        // A running service keeps the guard it started with, whatever has
+        // been installed or opted into since.
+        let started = (self.running.lock().ok())
+            .and_then(|running| running.as_ref().map(|running| running.info.guard));
+        let sandboxed = started.map_or_else(
+            || bibliography_guard::guard(&self.home_dir) == Guard::Sandbox,
+            |guard| guard == Guard::Sandbox.name(),
+        );
+        !sandboxed || bibliography_guard::unguarded(workspace, &self.home_dir).is_some()
     }
 
     pub fn ensure_ready(&self) -> Result<SynaraRuntimeInfo, String> {
@@ -273,6 +305,11 @@ impl SynaraRuntime {
             // The managed child exited; start a new one.
             *running = None;
             reason = "restart_after_exit";
+        }
+        if let Some(off) =
+            self.off_unbundled(cfg!(any(target_os = "macos", target_os = "linux")))
+        {
+            return Ok(off);
         }
         // Asked before each start, not once: on Linux what was missing can
         // have been installed since, or the writer can have opted in to run
@@ -580,9 +617,40 @@ mod tests {
         runtime.home_dir = root.join("synara");
         assert_eq!(bibliography_guard::guard(&runtime.home_dir), Guard::Review(bibliography_guard::MISSING));
         assert!(runtime.reviews_bibliographies(&root));
-        // It gets as far as looking for the bundled runtime, which the test has not staged.
-        let error = runtime.ensure_ready().unwrap_err();
-        assert!(error.starts_with("The bundled"), "{error}");
+    }
+
+    /// Intent: LATT-282 agent-fallback; until the Windows installer carries
+    /// the service, the agent there stays off as before.
+    #[test]
+    fn a_platform_without_sandbox_or_service_stays_off() {
+        let root = TempDir::new("synara-unbundled");
+        let mut runtime = SynaraRuntime::default();
+        runtime.server_entry = root.join("server/dist/index.mjs");
+        let off = runtime.off_unbundled(false).unwrap();
+        assert_eq!(off.state, "unsupported");
+        assert!(off.origin.is_none() && off.auth_token.is_none());
+        assert!(runtime.off_unbundled(true).is_none());
+        root.write("server.mjs", "");
+        runtime.server_entry = root.join("server.mjs");
+        assert!(runtime.off_unbundled(false).is_none());
+    }
+
+    /// Intent: LATT-282 agent-fallback. A service started without the sandbox
+    /// has its turns reviewed even once the system could start one.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_running_service_is_reviewed_by_the_guard_it_started_with() {
+        let root = TempDir::new("synara-started-guard");
+        let mut runtime = SynaraRuntime::default();
+        runtime.home_dir = root.join("synara");
+        assert!(!runtime.reviews_bibliographies(&root));
+        *runtime.running.lock().unwrap() = Some(RunningSynara {
+            child: std::process::Command::new("sleep").arg("30").spawn().unwrap(),
+            info: runtime.ready_info("http://127.0.0.1:1", None, 0, Guard::Review("why")),
+            environment: environment::AgentEnvironment::default(),
+        });
+        assert!(runtime.reviews_bibliographies(&root));
+        runtime.running.lock().unwrap().as_mut().unwrap().child.kill().unwrap();
     }
 
     /// Intent: LATT-282 agent-fallback; macOS keeps its Seatbelt sandbox.

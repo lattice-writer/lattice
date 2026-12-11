@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { bibTurnOpen } from "../agent/bib-turn-guard";
 import type { AssetPreview } from "../app-types";
 import { noteLandedText } from "../editor/landed-text";
 import { useLatestRef } from "../hooks/use-latest-ref";
@@ -80,6 +81,9 @@ export function useDocumentDiskSync(
         return;
       }
       if (sameDiskVersion(stat, diskVersionRef.current)) return;
+      // A guarded turn's .bib is put back when it ends: the editor takes what
+      // is left then, never the Agent's text on the way.
+      if (/\.bib$/i.test(file) && bibTurnOpen(project.root)) return;
       const content = await invoke<string>("read_project_file", { path: file });
       if (!readIsCurrent() || savedRef.current !== saved) return;
       diskVersionRef.current = stat;

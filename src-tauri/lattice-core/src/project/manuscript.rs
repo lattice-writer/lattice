@@ -104,7 +104,9 @@ pub fn add_manuscript(
                 }
             })?;
         written.push(path);
-        file.write_all(body).map_err(err).map_err(ManuscriptError::Failed)
+        file.write_all(body).map_err(err).map_err(ManuscriptError::Failed)?;
+        crate::bib_turn_guard::note_write(root, relative);
+        Ok(())
     });
     if let Err(error) = result {
         for path in &written {

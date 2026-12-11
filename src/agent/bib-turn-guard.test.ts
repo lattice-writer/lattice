@@ -1,64 +1,109 @@
+import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { beginBibTurn, closeBibReview, endBibTurn, pathsToSync } from "./bib-turn-guard";
+import {
+  BIB_RECHECK_MS, beginBibTurn, bibTurnOpen, closeBibReview, endBibTurn, settleBibTurns, useBibReview,
+} from "./bib-turn-guard";
 
 const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 const notify = vi.hoisted(() => ({ showError: vi.fn() }));
 vi.mock("../app/notify", () => notify);
 
-// LATT-282 agent-fallback: a turn's .bib changes are put back when its last live turn ends,
-// and a checkpoint reaches the sync queue only after that.
-const HELD = [{ path: "refs.bib", baseline: "@misc{a,}\n", agent: "@misc{forged,}\n" }];
+// LATT-282 agent-fallback: a turn's .bib changes are put back when it ends. LATT-296 review
+// answer: on each idle report Lattice asks the agent service whether a turn is still live,
+// and ends the guard only when none is.
+const HELD = [{ id: "1", path: "refs.bib", baseline: "@misc{a,}\n", agent: "@misc{forged,}\n" }];
 let root = 0;
 const project = () => `/project-${root++}`;
 const calls = (name: string) => tauri.invoke.mock.calls.filter(([command]) => command === name);
+const review = (path: string) => renderHook(() => useBibReview(path)).result.current;
+
+/** `ends` answers `agent_bib_guard_end` in order: null is a turn still live. */
+function backend(ends: Array<typeof HELD | null> = [HELD], guarded = true) {
+  tauri.invoke.mockImplementation(async (command: string) => {
+    if (command === "agent_bib_guard_begin") return guarded;
+    if (command === "agent_bib_guard_end") return ends.length > 1 ? ends.shift() : ends[0];
+    return [];
+  });
+}
 
 beforeEach(() => {
+  vi.useFakeTimers();
   tauri.invoke.mockReset();
-  tauri.invoke.mockImplementation(async (command: string) => command === "agent_bib_guard_begin" ? true : command === "agent_bib_guard_end" ? HELD : []);
   notify.showError.mockReset();
 });
-afterEach(closeBibReview);
+afterEach(async () => {
+  backend([[]]);
+  await vi.runAllTimersAsync();
+  for (let index = 0; index < root; index += 1) {
+    await endBibTurn(`/project-${index}`);
+    closeBibReview(`/project-${index}`);
+  }
+  vi.useRealTimers();
+});
 
 describe("the bibliography turn guard", () => {
-  it("begins once per project and ends only when its last turn does", async () => {
+  it("keeps guarding while the service names a live turn, and asks again on its own", async () => {
+    backend([null, HELD]);
     const path = project();
-    await beginBibTurn(path, "thread-1");
-    await beginBibTurn(path, "thread-1");
-    await beginBibTurn(path, "thread-2");
+    await beginBibTurn(path);
+    await beginBibTurn(path);
     expect(calls("agent_bib_guard_begin")).toHaveLength(1);
-    await endBibTurn(path, "thread-1");
-    expect(calls("agent_bib_guard_end")).toHaveLength(0);
-    await endBibTurn(path, "thread-2");
-    expect(calls("agent_bib_guard_end")).toEqual([["agent_bib_guard_end", { projectRoot: path }]]);
+    // The writer switched threads: the panel says idle, the other thread still runs.
+    await endBibTurn(path);
+    expect(bibTurnOpen(path)).toBe(true);
+    expect(review(path)).toBeNull();
+    await vi.advanceTimersByTimeAsync(BIB_RECHECK_MS);
+    expect(calls("agent_bib_guard_end")).toHaveLength(2);
+    expect(bibTurnOpen(path)).toBe(false);
+    expect(review(path)).toEqual(HELD);
   });
 
-  it("keeps .bib files out of the sync queue while the turn runs, and held ones after it", async () => {
+  it("checks every guarded project on an idle report, each review kept to its project", async () => {
+    backend();
+    const left = project();
+    const open = project();
+    await beginBibTurn(left);
+    settleBibTurns();
+    await endBibTurn(left);
+    expect(review(left)).toEqual(HELD);
+    expect(review(open)).toBeNull();
+  });
+
+  it("guards again when a turn starts while the last one is being ended", async () => {
+    backend();
     const path = project();
-    await beginBibTurn(path, "t");
-    expect(await pathsToSync(path, ["main.tex", "refs.bib", "Other.BIB"])).toEqual(["main.tex"]);
-    await endBibTurn(path, "t");
-    // refs.bib is held for review; a bibliography nothing changed on its own may sync.
-    expect(await pathsToSync(path, ["main.tex", "refs.bib", "other.bib"])).toEqual(["main.tex", "other.bib"]);
+    await beginBibTurn(path);
+    const ending = endBibTurn(path);
+    const next = beginBibTurn(path);
+    await Promise.all([ending, next]);
+    expect(tauri.invoke.mock.calls.map(([command]) => command))
+      .toEqual(["agent_bib_guard_begin", "agent_bib_guard_end", "agent_bib_guard_begin"]);
+    expect(bibTurnOpen(path)).toBe(true);
   });
 
   it("leaves a project the sandbox already guards alone", async () => {
-    tauri.invoke.mockImplementation(async (command: string) => command === "agent_bib_guard_begin" ? false : []);
+    backend([HELD], false);
     const path = project();
-    await beginBibTurn(path, "t");
-    expect(await pathsToSync(path, ["refs.bib"])).toEqual(["refs.bib"]);
-    await endBibTurn(path, "t");
+    await beginBibTurn(path);
+    expect(bibTurnOpen(path)).toBe(false);
+    await endBibTurn(path);
     expect(calls("agent_bib_guard_end")).toHaveLength(0);
   });
 
-  it("says so when the put-back fails", async () => {
+  it("says so when the files cannot be recorded or put back", async () => {
+    tauri.invoke.mockRejectedValueOnce(new Error("journal full"));
+    const path = project();
+    await beginBibTurn(path);
+    expect(notify.showError).toHaveBeenLastCalledWith(expect.stringMatching(/will not review.*journal full/));
+    await endBibTurn(path);
+
     tauri.invoke.mockImplementation(async (command: string) => {
       if (command === "agent_bib_guard_end") throw new Error("read-only folder");
       return true;
     });
-    const path = project();
-    await beginBibTurn(path, "t");
-    await endBibTurn(path, "t");
-    expect(notify.showError).toHaveBeenCalledWith(expect.stringContaining("read-only folder"));
+    await beginBibTurn(path);
+    await endBibTurn(path);
+    expect(notify.showError).toHaveBeenLastCalledWith(expect.stringContaining("read-only folder"));
   });
 });

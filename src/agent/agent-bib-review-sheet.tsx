@@ -12,6 +12,7 @@ import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { Check, ShieldCheck } from "lucide-react";
 import { toMessage } from "../app-utils";
+import { useLatestRef } from "../hooks/use-latest-ref";
 import { showError, showNotice } from "../app/notify";
 import { Button } from "../components/ui/button";
 import { Checkbox } from "../components/ui/checkbox";
@@ -25,7 +26,7 @@ import {
   applyLibraryChanges, compareLibrary, ENTRY_TYPE_FIELD, type LibraryChange, type LibraryChangeKind,
 } from "../papers/linked-library";
 import type { SymbolOccurrence } from "../project/references-panel";
-import { resolveHeldBibliography, type HeldBibliography } from "./bib-turn-guard";
+import { resolveHeldBibliographies, type HeldBibliography } from "./bib-turn-guard";
 import "../papers/add-papers-sheet.css";
 import "../papers/linked-library-sheet.css";
 import "./agent-bib-review-sheet.css";
@@ -58,7 +59,12 @@ type Action =
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
-    case "read": return { ...state, files: action.files };
+    // A later turn's changes join the list; nothing already shown moves or leaves.
+    case "read": {
+      const files = state.files ?? [];
+      const known = new Set(files.map((file) => file.held.id));
+      return { ...state, files: [...files, ...action.files.filter((file) => !known.has(file.held.id))] };
+    }
     case "tick": {
       const selected = new Set(state.selected);
       if (action.on) selected.add(action.id);
@@ -73,9 +79,7 @@ function reduce(state: State, action: Action): State {
 type Check = { state: "checking" } | { state: "done"; result: AuditResult } | { state: "failed"; message: string };
 
 const fileName = (path: string) => path.split("/").pop() || path;
-const rowId = (path: string, change: LibraryChange) => `${path}\u0000${change.id}`;
-// eslint-disable-next-line lingui/no-unlocalized-strings -- a key, never shown
-const wholeId = (path: string) => `${path}\u0000file`;
+const rowId = (held: HeldBibliography, change: LibraryChange) => `${held.id}\u0000${change.id}`;
 const checked = (change: LibraryChange) => change.kind !== "removed";
 
 // A file the Agent created is not there once put back.
@@ -113,14 +117,11 @@ export function AgentBibReviewSheet(props: {
 }) {
   const { t } = useLingui();
   const { projectRoot, onRewrite, onClose } = props;
-  // What was held when the sheet opened: keeping a file resolves it, which
-  // publishes a shorter list that must not reload the sheet under the writer.
-  const [{ held, state }, dispatch] = useReducer(
-    (current: { held: readonly HeldBibliography[]; state: State }, action: Action) => ({ ...current, state: reduce(current.state, action) }),
-    props.held,
-    (initial) => ({ held: initial, state: { files: null, selected: new Set<string>(), checks: {}, busy: false } as State }),
+  const { held } = props;
+  const heldRef = useLatestRef(held);
+  const [{ files, selected, checks, busy }, dispatch] = useReducer(
+    reduce, { files: null, selected: new Set<string>(), checks: {}, busy: false } as State,
   );
-  const { files, selected, checks, busy } = state;
 
   useEffect(() => {
     let live = true;
@@ -139,7 +140,7 @@ export function AgentBibReviewSheet(props: {
     if (!files) return;
     let live = true;
     const queue = files.flatMap((file) => (file.changes ?? []).filter(checked).flatMap((change) => {
-      const id = rowId(file.held.path, change);
+      const id = rowId(file.held, change);
       const entry = looked.current.has(id) ? null : agentEntry(file, change);
       return entry ? [{ id, entry }] : [];
     }));
@@ -161,8 +162,8 @@ export function AgentBibReviewSheet(props: {
   }, [files, projectRoot]);
 
   const rows = useMemo(() => (files ?? []).flatMap((file): Row[] => file.changes === null
-    ? [{ id: wholeId(file.held.path), file, change: null }]
-    : file.changes.map((change) => ({ id: rowId(file.held.path, change), file, change }))), [files]);
+    ? [{ id: file.held.id, file, change: null }]
+    : file.changes.map((change) => ({ id: rowId(file.held, change), file, change }))), [files]);
   const chosen = rows.filter((row) => selected.has(row.id) && !(row.change?.kind === "removed" && row.change.cited));
   const toggle = (id: string, on: boolean) => dispatch({ type: "tick", id, on });
 
@@ -184,13 +185,19 @@ export function AgentBibReviewSheet(props: {
           const whole = mine.some((row) => row.change === null);
           const changes = mine.flatMap((row) => row.change ? [row.change] : []);
           const change = (current: string) => whole ? file.agent : applyLibraryChanges(current, file.agent, changes);
-          if (!file.exists) {
+          // Asked now: the file may have come or gone since the sheet read it.
+          if (await readCurrent(path, projectRoot) === null) {
             await invoke("write_project_file", { path, content: change(""), projectRoot });
-          } else {
-            await onRewrite(path, change);
+          } else if (!await onRewrite(path, change)) {
+            // Nothing written is right only when the file already reads so.
+            const current = await readCurrent(path, projectRoot);
+            if (current === null || change(current) !== current) {
+              failed = true;
+              continue;
+            }
           }
         }
-        await resolveHeldBibliography(projectRoot, path);
+        await resolveHeldBibliographies(projectRoot, [file.held.id]);
       } catch (reason) {
         failed = true;
         showError(toMessage(reason));
@@ -199,7 +206,8 @@ export function AgentBibReviewSheet(props: {
     dispatch({ type: "busy", busy: false });
     if (failed) return;
     showNotice(chosen.length ? t`Kept the ticked bibliography changes. Undo them from History.` : t`Discarded the agent's bibliography changes.`);
-    onClose();
+    // A turn that ended meanwhile added changes the writer has not seen.
+    if (heldRef.current.every((item) => files.some((file) => file.held.id === item.id))) onClose();
   };
 
   const action = chosen.length === 0 ? t`Discard all` : chosen.length === 1 ? t`Keep 1 change` : t`Keep ${chosen.length} changes`;

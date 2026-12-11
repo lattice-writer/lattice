@@ -4,6 +4,7 @@
 use super::*;
 
 pub fn apply(root: &Path, path: &str, key: &str, before: &str, after: &str) -> Result<(), String> {
+    crate::bib_turn_guard::settle(root, Some(path))?;
     let sources = audit_sources(root)?;
     let whole = registered_source(&sources, path)?;
     let (start, end) = entry_span(whole, key)?.ok_or("The bibliography entry no longer exists.")?;

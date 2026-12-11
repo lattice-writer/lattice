@@ -134,7 +134,7 @@ export function AgentEnvironmentSettings(props: { runtime: SynaraRuntimeInfo }) 
           </SettingsRow>
         ))}
       </SettingsGroup>
-      <AgentGuardSettings />
+      <AgentGuardSettings runtime={props.runtime} />
     </div>
   );
 }

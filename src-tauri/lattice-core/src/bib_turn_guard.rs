@@ -4,102 +4,151 @@
 //! FUSE or user namespaces, or a project in a folder the sandbox leaves open).
 //!
 //! The rule, per project: when a turn ends, every `.bib` holds what it held
-//! when the turn began, plus what Lattice itself wrote since (the typed
-//! bibliography tools and the editor, which reach disk through
-//! `ProjectDir`), plus the entries the writer then accepts in review. A
-//! change the agent made by any other route is put back and kept as a
-//! [`HeldChange`] until the writer accepts or discards it.
+//! when the turn began, plus what Lattice itself wrote since, plus the
+//! entries the writer then accepts in review. Any other change is put back
+//! and kept as a [`HeldChange`] until the writer accepts or discards it.
+//!
+//! Lattice's own writes are the ones that reach [`note_write`] or
+//! [`note_move`]: every `ProjectDir` mutation, and the few writers that go to
+//! disk without it. A Lattice write that starts from the file's current text
+//! calls [`settle`] first, or the agent's direct edit would ride along and
+//! become the baseline.
 //!
 //! This is an after-the-fact check, not a block: during the turn a build
-//! reads the agent's text, and a Lattice write that read an agent-edited
-//! file first carries that edit with it as its own.
+//! reads the agent's text. Overleaf's sync leaves bibliographies alone
+//! meanwhile ([`guarding`]).
 //!
-//! The turn's starting contents are kept in Lattice's data folder, so a
-//! turn cut short by a crash is settled at the next start rather than
-//! leaving the agent's text in the file.
+//! The turn's starting contents are kept in Lattice's data folder, so a turn
+//! cut short by a crash is settled when the project next opens ([`pending`]).
 
 use crate::project_fs::ProjectDir;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-/// Bibliographies are small; a project folder with more files than this is
-/// not a writing project the agent should be loose in.
+/// Bibliographies are small; past this many, the rest are not read, and so
+/// neither put back nor deleted.
 const MAX_BIBLIOGRAPHIES: usize = 2_000;
 const FOLDER: &str = "agent-bib-guard";
 
 /// One bibliography the agent changed by a route Lattice does not own, as it
 /// stood before (`baseline`) and as the agent left it (`agent`). `None` is
-/// no file there.
+/// no file there. A file changed in two turns is held twice.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HeldChange {
+    /// Of the path and both texts, so the same change is held once.
+    pub id: String,
     pub path: String,
     pub baseline: Option<String>,
     pub agent: Option<String>,
 }
 
-/// What each bibliography held, by project-relative path; `None` is none.
-type Contents = BTreeMap<String, Option<Vec<u8>>>;
+/// The bibliographies at one moment, by project-relative path.
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct Snapshot {
+    /// What each held, base64 in the journal; `None` is no file.
+    files: BTreeMap<String, Option<String>>,
+    /// There, but not read: never put back, never deleted.
+    unknown: BTreeSet<String>,
+    /// Left by a put-back that failed: only `files` are still to be put back,
+    /// and a file not listed is not the turn's.
+    partial: bool,
+}
+
+impl Snapshot {
+    fn set(&mut self, path: String, read: std::io::Result<Vec<u8>>) {
+        match read {
+            Ok(bytes) => {
+                self.unknown.remove(&path);
+                self.files.insert(path, Some(STANDARD.encode(bytes)));
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                self.unknown.remove(&path);
+                self.files.insert(path, None);
+            }
+            Err(_) => {
+                self.files.remove(&path);
+                self.unknown.insert(path);
+            }
+        }
+    }
+
+    fn bytes(&self, path: &str) -> Option<Vec<u8>> {
+        self.files.get(path)?.as_ref().and_then(|text| STANDARD.decode(text).ok())
+    }
+}
 
 struct Turn {
-    baseline: Contents,
-    journal: PathBuf,
+    baseline: Snapshot,
+    data_dir: PathBuf,
 }
 
 static TURNS: Mutex<BTreeMap<PathBuf, Turn>> = Mutex::new(BTreeMap::new());
 /// Lets every `ProjectDir` write skip the lock while no turn is guarded.
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+/// One begin, end, put-back or resolve at a time. Taken before `TURNS`, which
+/// is never held across a write: a put-back's own writes reach `note_write`.
+static LIFECYCLE: Mutex<()> = Mutex::new(());
 
-fn turns() -> std::sync::MutexGuard<'static, BTreeMap<PathBuf, Turn>> {
+fn turns() -> MutexGuard<'static, BTreeMap<PathBuf, Turn>> {
     TURNS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-pub fn is_bibliography(relative: &str) -> bool {
-    relative.len() > 4 && relative.get(relative.len() - 4..).is_some_and(|tail| tail.eq_ignore_ascii_case(".bib"))
+fn lifecycle() -> MutexGuard<'static, ()> {
+    LIFECYCLE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The project's bibliographies as they are now. Hidden folders hold
+pub fn is_bibliography(relative: &str) -> bool {
+    relative.len() > 4
+        && relative.get(relative.len() - 4..).is_some_and(|tail| tail.eq_ignore_ascii_case(".bib"))
+}
+
+/// Add the bibliographies under `folder` to `found`. Hidden folders hold
 /// Lattice's own copies (Overleaf's sync base) and are not the project's.
-fn scan(root: &Path) -> Result<Contents, String> {
-    fn visit(root: &Path, folder: &Path, found: &mut Contents) -> Result<(), String> {
-        let entries = match fs::read_dir(folder) {
-            Ok(entries) => entries,
-            // A subfolder that vanished or cannot be read holds nothing to guard.
-            Err(_) if folder != root => return Ok(()),
-            Err(error) => return Err(error.to_string()),
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let Ok(kind) = entry.file_type() else { continue };
-            if kind.is_symlink() || name.starts_with('.') {
-                continue;
+fn visit(root: &Path, folder: &Path, found: &mut Snapshot) -> Result<(), String> {
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        // A subfolder that vanished or cannot be read holds nothing to guard.
+        Err(_) if folder != root => return Ok(()),
+        Err(error) => return Err(error.to_string()),
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Ok(kind) = entry.file_type() else { continue };
+        if kind.is_symlink() || name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        if kind.is_dir() {
+            if name != "node_modules" {
+                visit(root, &path, found)?;
             }
-            let path = entry.path();
-            if kind.is_dir() {
-                if name != "node_modules" {
-                    visit(root, &path, found)?;
-                }
-            } else if is_bibliography(&name) && found.len() < MAX_BIBLIOGRAPHIES {
-                let relative = path
-                    .strip_prefix(root)
-                    .map_err(|error| error.to_string())?
-                    .components()
-                    .map(|part| part.as_os_str().to_string_lossy().into_owned())
-                    .collect::<Vec<_>>()
-                    .join("/");
-                if let Ok(bytes) = fs::read(&path) {
-                    found.insert(relative, Some(bytes));
-                }
+        } else if is_bibliography(&name) {
+            let relative = path
+                .strip_prefix(root)
+                .map_err(|error| error.to_string())?
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            if found.files.len() < MAX_BIBLIOGRAPHIES {
+                found.set(relative, fs::read(&path));
+            } else {
+                found.unknown.insert(relative);
             }
         }
-        Ok(())
     }
-    let mut found = Contents::new();
+    Ok(())
+}
+
+fn scan(root: &Path) -> Result<Snapshot, String> {
+    let mut found = Snapshot::default();
     visit(root, root, &mut found)?;
     Ok(found)
 }
@@ -125,49 +174,12 @@ fn write_whole(path: &Path, bytes: &[u8]) -> Result<(), String> {
     fs::rename(&temporary, path).map_err(|error| error.to_string())
 }
 
-fn save_journal(journal: &Path, baseline: &Contents) -> Result<(), String> {
-    let encoded: BTreeMap<&String, Option<String>> = baseline
-        .iter()
-        .map(|(path, bytes)| (path, bytes.as_ref().map(|bytes| STANDARD.encode(bytes))))
-        .collect();
-    write_whole(journal, &serde_json::to_vec(&encoded).map_err(|error| error.to_string())?)
+fn save_journal(journal: &Path, baseline: &Snapshot) -> Result<(), String> {
+    write_whole(journal, &serde_json::to_vec(baseline).map_err(|error| error.to_string())?)
 }
 
-fn load_journal(journal: &Path) -> Option<Contents> {
-    let text = fs::read_to_string(journal).ok()?;
-    let encoded: BTreeMap<String, Option<String>> = serde_json::from_str(&text).ok()?;
-    encoded
-        .into_iter()
-        .map(|(path, bytes)| match bytes {
-            None => Some((path, None)),
-            Some(bytes) => Some((path, Some(STANDARD.decode(bytes).ok()?))),
-        })
-        .collect()
-}
-
-fn text(bytes: Option<&Vec<u8>>) -> Option<String> {
-    bytes.map(|bytes| String::from_utf8_lossy(bytes).into_owned())
-}
-
-/// Put every bibliography that differs from `baseline` back, and report each
-/// one that did.
-fn restore(root: &Path, baseline: &Contents) -> Result<Vec<HeldChange>, String> {
-    let now = scan(root)?;
-    let project = ProjectDir::open(root)?;
-    let mut held = Vec::new();
-    for path in baseline.keys().chain(now.keys()).collect::<std::collections::BTreeSet<_>>() {
-        let was = baseline.get(path).cloned().flatten();
-        let is = now.get(path).cloned().flatten();
-        if was == is {
-            continue;
-        }
-        match &was {
-            Some(bytes) => project.atomic_write(path, bytes)?,
-            None => project.remove(path)?,
-        }
-        held.push(HeldChange { path: path.clone(), baseline: text(was.as_ref()), agent: text(is.as_ref()) });
-    }
-    Ok(held)
+fn load_journal(journal: &Path) -> Option<Snapshot> {
+    serde_json::from_str(&fs::read_to_string(journal).ok()?).ok()
 }
 
 fn read_held(data_dir: &Path, root: &Path) -> Vec<HeldChange> {
@@ -186,46 +198,117 @@ fn write_held(data_dir: &Path, root: &Path, held: &[HeldChange]) -> Result<(), S
     write_whole(&path, &serde_json::to_vec(held).map_err(|error| error.to_string())?)
 }
 
-/// What the writer has yet to accept or discard in `root`.
-pub fn pending(data_dir: &Path, root: &Path) -> Result<Vec<HeldChange>, String> {
-    let root = root.canonicalize().map_err(crate::util::err)?;
-    Ok(read_held(data_dir, &root))
+fn held_change(path: &str, baseline: Option<Vec<u8>>, agent: Option<Vec<u8>>) -> HeldChange {
+    let text = |bytes: Option<Vec<u8>>| {
+        bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    };
+    let (baseline, agent) = (text(baseline), text(agent));
+    let id = crate::util::sha256_hex(
+        serde_json::json!([path, baseline, agent]).to_string().as_bytes(),
+    );
+    HeldChange { id, path: path.to_string(), baseline, agent }
 }
 
-/// Keep `changes`, replacing what was held for the same file: the text put
-/// back is what the file held before, so an older entry's baseline stands.
-fn hold(data_dir: &Path, root: &Path, changes: Vec<HeldChange>) -> Result<(), String> {
-    if changes.is_empty() {
-        return Ok(());
-    }
-    let mut held = read_held(data_dir, root);
-    for change in changes {
-        match held.iter_mut().find(|existing| existing.path == change.path) {
-            Some(existing) => existing.agent = change.agent,
-            None => held.push(change),
+/// Put every bibliography that differs from `baseline` back (only `only`,
+/// when given), keeping what was there for review first. A file that cannot
+/// be written does not stop the rest: its baseline is returned, to retry.
+fn put_back(
+    data_dir: &Path, root: &Path, baseline: &Snapshot, only: Option<&str>,
+) -> Result<Option<(Snapshot, String)>, String> {
+    let now = scan(root)?;
+    let created = now.files.keys().filter(|_| !baseline.partial);
+    let paths: BTreeSet<&String> = baseline.files.keys().chain(created).collect();
+    let mut changes = Vec::new();
+    for path in paths {
+        if only.is_some_and(|only| only != path.as_str())
+            || baseline.unknown.contains(path)
+            || now.unknown.contains(path)
+        {
+            continue;
+        }
+        let was = baseline.bytes(path);
+        let is = now.bytes(path);
+        if was != is {
+            changes.push((path.clone(), was, is));
         }
     }
-    write_held(data_dir, root, &held)
+    if changes.is_empty() {
+        return Ok(None);
+    }
+    let mut held = read_held(data_dir, root);
+    for (path, was, is) in &changes {
+        let change = held_change(path, was.clone(), is.clone());
+        if !held.iter().any(|existing| existing.id == change.id) {
+            held.push(change);
+        }
+    }
+    write_held(data_dir, root, &held)?;
+    let project = ProjectDir::open(root)?;
+    let mut left = Snapshot { partial: true, ..Snapshot::default() };
+    let mut failures = Vec::new();
+    for (path, was, _) in changes {
+        let written = match &was {
+            Some(bytes) => project.atomic_write(&path, bytes),
+            None => project.remove(&path),
+        };
+        if let Err(error) = written {
+            failures.push(format!("{path}: {error}"));
+            left.files.insert(path, was.map(|bytes| STANDARD.encode(bytes)));
+        }
+    }
+    Ok((!failures.is_empty()).then(|| (left, failures.join("; "))))
+}
+
+/// Put the whole turn back and drop its journal, or keep in the journal what
+/// could not be written.
+fn finish(data_dir: &Path, root: &Path, baseline: &Snapshot) -> Result<(), String> {
+    let journal = journal_path(data_dir, root);
+    match put_back(data_dir, root, baseline, None)? {
+        None => {
+            let _ = fs::remove_file(journal);
+            Ok(())
+        }
+        Some((left, error)) => {
+            save_journal(&journal, &left)?;
+            Err(format!("Could not put back {error}"))
+        }
+    }
+}
+
+/// Settle a turn whose process ended before it did.
+fn recover(data_dir: &Path, root: &Path) -> Result<(), String> {
+    if turns().contains_key(root) {
+        return Ok(());
+    }
+    match load_journal(&journal_path(data_dir, root)) {
+        Some(left) => finish(data_dir, root, &left),
+        None => Ok(()),
+    }
+}
+
+/// What the writer has yet to accept or discard in `root`, after settling
+/// whatever a crash or a quit left of its last turn.
+pub fn pending(data_dir: &Path, root: &Path) -> Result<Vec<HeldChange>, String> {
+    let root = root.canonicalize().map_err(crate::util::err)?;
+    let _one = lifecycle();
+    recover(data_dir, &root)?;
+    Ok(read_held(data_dir, &root))
 }
 
 /// Start guarding `root` for a turn: remember each bibliography's content.
 /// A turn already guarded stays as it is, so a panel reporting `running`
-/// again does not move the baseline. A turn a crash left behind is settled
-/// first.
+/// again does not move the baseline.
 pub fn begin(data_dir: &Path, root: &Path) -> Result<(), String> {
     let root = root.canonicalize().map_err(crate::util::err)?;
+    let _one = lifecycle();
     if turns().contains_key(&root) {
         return Ok(());
     }
-    let journal = journal_path(data_dir, &root);
-    if let Some(left) = load_journal(&journal) {
-        hold(data_dir, &root, restore(&root, &left)?)?;
-    }
+    recover(data_dir, &root)?;
     let baseline = scan(&root)?;
-    save_journal(&journal, &baseline)?;
-    if turns().insert(root, Turn { baseline, journal }).is_none() {
-        ACTIVE.fetch_add(1, Ordering::SeqCst);
-    }
+    save_journal(&journal_path(data_dir, &root), &baseline)?;
+    turns().insert(root, Turn { baseline, data_dir: data_dir.to_path_buf() });
+    ACTIVE.fetch_add(1, Ordering::SeqCst);
     Ok(())
 }
 
@@ -233,41 +316,125 @@ pub fn begin(data_dir: &Path, root: &Path) -> Result<(), String> {
 /// review, and return everything held for `root`.
 pub fn end(data_dir: &Path, root: &Path) -> Result<Vec<HeldChange>, String> {
     let root = root.canonicalize().map_err(crate::util::err)?;
-    let turn = turns().remove(&root);
-    if let Some(turn) = turn {
+    let _one = lifecycle();
+    let baseline = turns().get(&root).map(|turn| turn.baseline.clone());
+    if let Some(baseline) = baseline {
+        // Still guarded while putting back, so a sync meanwhile keeps away.
+        let finished = finish(data_dir, &root, &baseline);
+        turns().remove(&root);
         ACTIVE.fetch_sub(1, Ordering::SeqCst);
-        hold(data_dir, &root, restore(&root, &turn.baseline)?)?;
-        let _ = fs::remove_file(turn.journal);
+        finished?;
     }
     Ok(read_held(data_dir, &root))
 }
 
-/// The writer dealt with `path`: it is no longer held.
-pub fn resolve(data_dir: &Path, root: &Path, path: &str) -> Result<Vec<HeldChange>, String> {
+/// The writer dealt with the changes `ids`: they are no longer held.
+pub fn resolve(data_dir: &Path, root: &Path, ids: &[String]) -> Result<Vec<HeldChange>, String> {
     let root = root.canonicalize().map_err(crate::util::err)?;
+    let _one = lifecycle();
     let mut held = read_held(data_dir, &root);
-    held.retain(|change| change.path != path);
+    held.retain(|change| !ids.contains(&change.id));
     write_held(data_dir, &root, &held)?;
     Ok(held)
 }
 
-/// Lattice wrote, created, moved or removed `relative` under `root` itself:
-/// its content now is the turn's baseline for that file. Called by every
-/// `ProjectDir` mutation, and by a sync's deletion of a local file, after it succeeded.
-pub fn note_write(root: &Path, relative: &str) {
-    if ACTIVE.load(Ordering::SeqCst) == 0 || !is_bibliography(relative) {
+/// Whether a turn is guarding `root` now.
+pub fn guarding(root: &Path) -> bool {
+    ACTIVE.load(Ordering::SeqCst) != 0
+        && root.canonicalize().is_ok_and(|root| turns().contains_key(&root))
+}
+
+/// Call before Lattice reads a bibliography to write it back changed (or
+/// before it sends them all somewhere, with `relative` `None`): during a
+/// guarded turn the agent's direct changes are put back and held first.
+pub fn settle(root: &Path, relative: Option<&str>) -> Result<(), String> {
+    if ACTIVE.load(Ordering::SeqCst) == 0 || relative.is_some_and(|path| !is_bibliography(path)) {
+        return Ok(());
+    }
+    let root = root.canonicalize().map_err(crate::util::err)?;
+    let _one = lifecycle();
+    let turn = turns().get(&root).map(|turn| (turn.baseline.clone(), turn.data_dir.clone()));
+    let Some((baseline, data_dir)) = turn else { return Ok(()) };
+    match put_back(&data_dir, &root, &baseline, relative)? {
+        None => Ok(()),
+        Some((_, error)) => Err(format!("Could not put back {error}")),
+    }
+}
+
+/// Change the baseline of the turn guarding `root`, if one is.
+fn record(root: &Path, change: impl FnOnce(&Path, &mut Snapshot)) {
+    if ACTIVE.load(Ordering::SeqCst) == 0 {
         return;
     }
-    // A caller that did not go through `ProjectDir` (Overleaf's deletion of a
-    // file the project dropped) holds the root as the project opened it.
+    // A caller that did not go through `ProjectDir` holds the root as the
+    // project opened it.
     let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let mut turns = turns();
     let Some(turn) = turns.get_mut(&root) else { return };
-    // The file as Lattice left it; read under the lock so two notes for one
-    // file settle in the order they were taken.
-    let bytes = fs::read(root.join(relative)).ok();
-    turn.baseline.insert(relative.to_string(), bytes);
-    let _ = save_journal(&turn.journal, &turn.baseline);
+    change(&root, &mut turn.baseline);
+    let _ = save_journal(&journal_path(&turn.data_dir, &root), &turn.baseline);
+}
+
+fn under(path: &str, folder: &str) -> bool {
+    path.strip_prefix(folder).is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// Lattice wrote, created or removed `relative` under `root` itself, a file
+/// or a folder: what is there now is the turn's baseline. Called after the
+/// write succeeded.
+pub fn note_write(root: &Path, relative: &str) {
+    record(root, |root, baseline| {
+        // Read under the lock, so two notes for one file settle in order.
+        if is_bibliography(relative) {
+            baseline.set(relative.to_string(), fs::read(root.join(relative)));
+        }
+        let inside: Vec<String> = (baseline.files.keys().chain(&baseline.unknown))
+            .filter(|path| under(path, relative))
+            .cloned()
+            .collect();
+        for path in inside {
+            let read = fs::read(root.join(&path));
+            baseline.set(path, read);
+        }
+    });
+}
+
+/// Lattice renamed `from` to `to`, a file or a folder. The baseline moves
+/// with it rather than being read again, so a direct edit the agent had made
+/// to a moved bibliography is still put back, where the file now is.
+pub fn note_move(root: &Path, from: &str, to: &str) {
+    record(root, |root, baseline| {
+        let moved = |path: &str| {
+            if path == from {
+                Some(to.to_string())
+            } else {
+                under(path, from).then(|| format!("{to}{}", &path[from.len()..]))
+            }
+        };
+        let files: Vec<_> = (baseline.files.iter())
+            // A source with nothing agreed (the agent made it) takes nothing
+            // away from what the destination held.
+            .filter(|(_, was)| was.is_some())
+            .filter_map(|(path, was)| Some((path.clone(), moved(path)?, was.clone())))
+            .collect();
+        for (path, new, was) in files {
+            baseline.files.insert(path, None);
+            if is_bibliography(&new) {
+                baseline.files.insert(new, was);
+            }
+        }
+        let unknown: Vec<_> = (baseline.unknown.iter())
+            .filter_map(|path| Some((path.clone(), moved(path)?)))
+            .collect();
+        for (path, new) in unknown {
+            baseline.unknown.remove(&path);
+            baseline.unknown.insert(new);
+        }
+        // A file that only now became a bibliography is the writer's own.
+        if !is_bibliography(from) && is_bibliography(to) && root.join(to).is_file() {
+            baseline.set(to.to_string(), fs::read(root.join(to)));
+        }
+    });
 }
 
 #[cfg(test)]

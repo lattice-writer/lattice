@@ -37,6 +37,15 @@ fn bib_guard_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|error| error.to_string())
 }
 
+/// A turn a quit or crash cut short is put back before anything is sent to
+/// a sync, whether or not the window has asked yet.
+pub(super) async fn settle_cut_off_turn(app: &AppHandle, root: PathBuf) -> Result<(), String> {
+    let data_dir = bib_guard_dir(app)?;
+    run_blocking("The bibliography guard", move || bib_turn_guard::pending(&data_dir, &root))
+        .await
+        .map(|_| ())
+}
+
 /// A turn is starting in the project: when the agent runs without the
 /// sandbox that refuses `.bib` writes, remember what each bibliography
 /// holds. `false` is a project whose bibliographies the sandbox keeps, where
@@ -56,15 +65,37 @@ pub async fn agent_bib_guard_begin(
     .await
 }
 
-/// The turn ended: put back what the agent changed in the bibliographies on
-/// its own, and answer everything now held for the writer's review.
+/// A turn on the project reported idle. Once the agent service names no live
+/// turn on it, put back what the agent changed in the bibliographies on its
+/// own and answer everything now held for the writer's review; `None` while a
+/// turn still runs.
 #[tauri::command(rename_all = "camelCase")]
 pub async fn agent_bib_guard_end(
     app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String,
-) -> Result<Vec<HeldChange>, String> {
-    let root = scoped_root(&state, &window, &project_root)?;
+) -> Result<Option<Vec<HeldChange>>, String> {
+    // A turn can outlive the writer's switch to another project, so a root
+    // with an open guard is accepted: only a pinned `begin` opens one.
+    let root = PathBuf::from(&project_root);
+    let root = if bib_turn_guard::guarding(&root) {
+        root
+    } else {
+        scoped_root(&state, &window, &project_root)?
+    };
     let data_dir = bib_guard_dir(&app)?;
-    run_blocking("The bibliography guard", move || bib_turn_guard::end(&data_dir, &root)).await
+    run_blocking("The bibliography guard", move || {
+        // A service that cannot be asked ends the guard: putting back early
+        // loses nothing, and the next running report guards again.
+        if bib_turn_guard::guarding(&root)
+            && app.state::<SynaraRuntime>().has_live_turn(&root).unwrap_or_else(|error| {
+                eprintln!("{error}");
+                false
+            })
+        {
+            return Ok(None);
+        }
+        bib_turn_guard::end(&data_dir, &root).map(Some)
+    })
+    .await
 }
 
 /// What is held for the project's writer, from an earlier turn included.
@@ -77,14 +108,14 @@ pub async fn agent_bib_guard_pending(
     run_blocking("The bibliography guard", move || bib_turn_guard::pending(&data_dir, &root)).await
 }
 
-/// The writer accepted or discarded the agent's change to `path`.
+/// The writer accepted or discarded the agent's changes `ids`.
 #[tauri::command(rename_all = "camelCase")]
 pub async fn agent_bib_guard_resolve(
-    app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String, path: String,
+    app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String, ids: Vec<String>,
 ) -> Result<Vec<HeldChange>, String> {
     let root = scoped_root(&state, &window, &project_root)?;
     let data_dir = bib_guard_dir(&app)?;
-    run_blocking("The bibliography guard", move || bib_turn_guard::resolve(&data_dir, &root, &path))
+    run_blocking("The bibliography guard", move || bib_turn_guard::resolve(&data_dir, &root, &ids))
         .await
 }
 

@@ -7,7 +7,7 @@
  * dialogs.
  */
 import { lazy, Suspense, useEffect } from "react";
-import { closeBibReview, loadHeldBibliographies, useBibReview } from "../agent/bib-turn-guard";
+import { closeBibReview, endBibTurn, loadHeldBibliographies, useBibReview } from "../agent/bib-turn-guard";
 import { LazyMount } from "../components/lazy-mount";
 import { NewProjectDialog } from "../project/project-dialogs";
 import type { ProjectVenue, RenameTarget } from "../app-types";
@@ -57,11 +57,15 @@ export function AppProjectDialogs({
   importConflict: ImportConflictRequest | null;
 }) {
   const { bibEntry, setLiteratureOpen, addSheet, linkedLibrary } = references;
-  const bibReview = useBibReview();
-  // Changes an earlier session's turn left held for review.
+  const bibRoot = references.projectRoot;
+  const bibReview = useBibReview(bibRoot);
+  // Changes an earlier session's turn left held for review. Leaving the
+  // project checks its turn, whose end the panel may never report.
   useEffect(() => {
-    if (references.projectRoot) void loadHeldBibliographies(references.projectRoot).catch(() => {});
-  }, [references.projectRoot]);
+    if (!bibRoot) return;
+    void loadHeldBibliographies(bibRoot).catch(() => {});
+    return () => { void endBibTurn(bibRoot); };
+  }, [bibRoot]);
   return (
     <>
       <LazyMount when={addSheet.open}>
@@ -94,13 +98,14 @@ export function AppProjectDialogs({
           onClose={references.closeLinkedLibrary}
         />
       </LazyMount>
-      <LazyMount when={bibReview !== null && bibReview.root === references.projectRoot}>
-        {bibReview && (
+      <LazyMount when={bibReview !== null}>
+        {bibRoot && bibReview && (
           <AgentBibReviewSheet
-            projectRoot={bibReview.root}
-            held={bibReview.held}
+            key={bibRoot}
+            projectRoot={bibRoot}
+            held={bibReview}
             onRewrite={references.rewriteBibliography}
-            onClose={closeBibReview}
+            onClose={() => closeBibReview(bibRoot)}
           />
         )}
       </LazyMount>

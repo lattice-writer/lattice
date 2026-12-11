@@ -5,6 +5,7 @@
  */
 import { msg } from "@lingui/core/macro";
 import { invoke } from "@tauri-apps/api/core";
+import { beginBibTurn, endBibTurn } from "../agent/bib-turn-guard";
 import { toMessage } from "../app-utils";
 import { i18n } from "../i18n";
 import type { CompileDiagnostic } from "./compile-diagnostics";
@@ -34,6 +35,9 @@ export async function runCompileRepair({
     if (!(await save())) throw new Error(i18n._(msg`Save the project before repairing.`));
     if (!owns()) return;
     if (operation.cancelRequested) throw new Error(i18n._(msg`Repair cancelled.`));
+    // The repair's turn is not the panel's, which therefore reports nothing
+    // for the bibliography guard.
+    await beginBibTurn(operation.root);
     const result = await invoke<{ threadId: string; runtimeSession?: string | null }>("compile_repair", {
       action: "start", projectRoot: operation.root,
       rootDocument: rootDocument ?? null,
@@ -75,6 +79,8 @@ export async function runCompileRepair({
       if (progress.status === "completed") {
         operation.taskDone = true;
         setState({ status: "compiling", threadId });
+        // The recompile reads the bibliographies as the guard leaves them.
+        await endBibTurn(operation.root);
         await onComplete()();
         if (owns()) setState({ status: "completed", threadId });
         return;
@@ -92,5 +98,8 @@ export async function runCompileRepair({
         ? i18n._(msg`Another compile repair is already starting for this project. Wait for it to finish before trying Fix all again.`)
         : String(error);
     if (owns()) setState({ status: "failed", threadId: operation.threadId, message });
+  } finally {
+    // A repair left running keeps its guard: the end asks the service first.
+    void endBibTurn(operation.root);
   }
 }

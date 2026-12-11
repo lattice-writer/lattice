@@ -1,4 +1,3 @@
-import { pathsToSync } from "../agent/bib-turn-guard";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -150,13 +149,9 @@ export function useAgentCheckpoints({ project, projectRef, autoBuildModeRef, com
     // Undo clears a turn's diff, so Synara omits it from the next history
     // snapshot. It is disk work too, even when no new entry arrives.
     const restoredEntries = removedEntries.filter(touchesBuild);
-    const externalPaths = [...new Set(
+    onExternalEdits.current([...new Set(
       [...buildEntries, ...restoredEntries].flatMap((entry) => entry.files.map((file) => file.path)).filter(isBuildInputPath),
-    )];
-    // A bibliography the Agent changed without the sandbox is put back at
-    // the end of its turn; it enters the sync queue only after that.
-    if (root) void pathsToSync(root, externalPaths).then((paths) => { if (projectRef.current?.root === root) onExternalEdits.current(paths); });
-    else onExternalEdits.current(externalPaths);
+    )]);
     const restored = restoredEntries.length > 0;
     if (!restored && (!buildEntries.length || autoBuildModeRef.current !== "automatic")) return;
     for (const entry of buildEntries) {

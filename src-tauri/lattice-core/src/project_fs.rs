@@ -80,15 +80,8 @@ impl ProjectDir {
     }
 
     pub fn atomic_write(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
-        self.write_file(relative, bytes).inspect(|()| self.record(&[relative]))
-    }
-
-    /// Lattice's own write is the bibliography turn guard's new baseline
-    /// for that file (`bib_turn_guard`).
-    fn record(&self, relatives: &[&str]) {
-        for relative in relatives {
-            crate::bib_turn_guard::note_write(&self.path, relative);
-        }
+        self.write_file(relative, bytes)
+            .inspect(|()| crate::bib_turn_guard::note_write(&self.path, relative))
     }
 
     fn write_file(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
@@ -138,13 +131,13 @@ impl ProjectDir {
 
     pub fn rename(&self, source: &str, destination: &str) -> Result<(), String> {
         self.rename_into(source, destination, false)
-            .inspect(|()| self.record(&[source, destination]))
+            .inspect(|()| crate::bib_turn_guard::note_move(&self.path, source, destination))
     }
 
     /// [`rename`](Self::rename), creating the folders `destination` needs.
     pub fn move_file(&self, source: &str, destination: &str) -> Result<(), String> {
         self.rename_into(source, destination, true)
-            .inspect(|()| self.record(&[source, destination]))
+            .inspect(|()| crate::bib_turn_guard::note_move(&self.path, source, destination))
     }
 
     fn rename_into(&self, source: &str, destination: &str, create: bool) -> Result<(), String> {
@@ -222,7 +215,7 @@ impl ProjectDir {
     pub fn remove(&self, relative: &str) -> Result<(), String> {
         let (parent, name) = self.open_parent(relative, false)?;
         remove_entry(&parent, &name)?;
-        self.record(&[relative]);
+        crate::bib_turn_guard::note_write(&self.path, relative);
         Ok(())
     }
 

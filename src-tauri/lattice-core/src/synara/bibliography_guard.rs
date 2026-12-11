@@ -67,6 +67,11 @@ pub(super) const MISSING: &str = "This platform has no sandbox for the built-in 
      puts back any change it makes to a bibliography (.bib) file at the end of each turn, and \
      asks you before keeping one.";
 
+/// The `unsupported` state's message where there is neither a sandbox nor a
+/// bundled service to run without one: English for logs and copied reports.
+pub(super) const NOT_BUNDLED: &str = "The built-in agent is off on this platform until Lattice \
+     can keep it from editing bibliography (.bib) files directly.";
+
 /// Why this system cannot keep the sidecar from writing `.bib` files itself,
 /// if it cannot. Without the sandbox the agent could write unverified
 /// references straight into a bibliography, so it runs under review. `home_dir` is
@@ -180,15 +185,22 @@ mod launch_tests {
         assert!(sees_lattice(Guard::Review("why")));
     }
 
+    /// Intent: LATT-282 agent-fallback; macOS keeps its Seatbelt launch.
     #[cfg(target_os = "macos")]
     #[test]
     fn on_macos_the_sandbox_launch_is_seatbelt() {
+        use std::os::unix::fs::PermissionsExt;
         let home = crate::test_support::TempDir::new("guard-launch");
-        let exe = std::env::current_exe().unwrap();
-        let command = command(Guard::Sandbox, Path::new("/opt/lattice/node"), &home, &exe);
-        if let Ok(command) = command {
-            assert_eq!(command.get_program(), "/usr/bin/sandbox-exec");
-        }
+        // The launch first checks the app's own process inspector, which a
+        // test binary is not: this stands in with the line it prints.
+        let app = home.join("app");
+        std::fs::write(&app, "#!/bin/sh\necho \"$3 lattice-process:\"\n").unwrap();
+        std::fs::set_permissions(&app, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let node = Path::new("/opt/lattice/node");
+        let command = command(Guard::Sandbox, node, &home, &app).unwrap();
+        assert_eq!(command.get_program(), "/usr/bin/sandbox-exec");
+        let args: Vec<_> = command.get_args().collect();
+        assert_eq!(args, ["-p", BIBLIOGRAPHY_SANDBOX_PROFILE, "/opt/lattice/node"]);
     }
 }
 

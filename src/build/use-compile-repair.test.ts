@@ -4,6 +4,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCompileRepair } from "./use-compile-repair";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+const guard = vi.hoisted(() => ({ beginBibTurn: vi.fn(async () => {}), endBibTurn: vi.fn(async () => {}) }));
+vi.mock("../agent/bib-turn-guard", () => guard);
 const diagnostic = { level: "warning", message: "Undefined reference: fig:example", file: "chapters/results.tex", line: 17 };
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -37,7 +39,7 @@ function mockRepair(actions: Record<string, () => unknown>) {
 const startCalls = () => vi.mocked(invoke).mock.calls.filter(([, args]) => (args as { action: string }).action === "start");
 
 describe("user-triggered compile repair", () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.mocked(invoke).mockReset(); });
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(invoke).mockReset(); guard.beginBibTurn.mockClear(); guard.endBibTurn.mockClear(); });
   afterEach(() => { vi.useRealTimers(); });
 
   const WRITER_CONFLICT = "Repair has not started because another Agent task in this project is running or waiting for your response. Open Agent to finish or stop that task, then try Fix all again.";
@@ -90,9 +92,15 @@ describe("user-triggered compile repair", () => {
       action: "start", projectRoot: "/paper", rootDocument: "main.tex",
       diagnostics: [diagnostic, error], runtimeMode: "full-access",
     });
+    // LATT-296: the panel never reports a repair's turn, so the repair guards the
+    // bibliographies itself, from before it starts to before the recompile reads them.
+    expect(guard.beginBibTurn).toHaveBeenCalledWith("/paper");
+    expect(guard.beginBibTurn.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(invoke).mock.invocationCallOrder[0]);
+    expect(guard.endBibTurn).not.toHaveBeenCalled();
     status = "completed";
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); await work; });
     expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(guard.endBibTurn.mock.invocationCallOrder[0]).toBeLessThan(onComplete.mock.invocationCallOrder[0]);
     expect(result.current.state?.status).toBe("completed");
     expect(result.current.busy).toBe(false);
   });

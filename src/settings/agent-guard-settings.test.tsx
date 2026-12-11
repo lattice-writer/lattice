@@ -40,6 +40,23 @@ describe("AgentGuardSettings", () => {
     expect(render(<AgentGuardSettings />).container).toBeEmptyDOMElement();
   });
 
+  // LATT-282 plan, part 1: the settings name how the agent runs, and why.
+  it("says why the agent runs without its sandbox, with or without options to change", async () => {
+    const runtime = {
+      state: "ready", origin: null, authToken: null, message: null, startupMs: null, version: null, revision: null,
+      guard: "review", guardReason: "FUSE is not available.",
+    } as const;
+    respond(report({ applies: false }));
+    const { unmount } = render(<AgentGuardSettings runtime={runtime} />);
+    expect(await screen.findByText("FUSE is not available.")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    unmount();
+    respond(report());
+    render(<AgentGuardSettings runtime={runtime} />);
+    await screen.findByText("Let the agent use your SSH agent");
+    expect(screen.getByText("FUSE is not available.")).toBeTruthy();
+  });
+
   it("offers the SSH agent, off, and saves it with the other option as it was", async () => {
     respond(report());
     render(<AgentGuardSettings />);

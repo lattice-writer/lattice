@@ -617,6 +617,8 @@ pub fn publish_project(
         return Err("This project is already linked to an Overleaf project.".to_string());
     }
     let project_name = sanitize_project_name(requested_name)?;
+    // Everything here goes up, so a guarded turn's direct edits go back first.
+    crate::bib_turn_guard::settle(root, None)?;
     let LocalFiles { files, oversized, rejected } = read_local_files(root)?;
     if !oversized.is_empty() {
         return Err(format!("These files are too large for Overleaf: {}.", oversized.join(", ")));

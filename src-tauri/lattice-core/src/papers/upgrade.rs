@@ -70,6 +70,9 @@ pub fn upgrade_bibliography(
 ) -> Result<UpgradeResult, String> {
     let bibliography = project::citation_bibliography(root)?.path;
     let path = project::safe_path(root, &bibliography)?;
+    if !dry_run {
+        crate::bib_turn_guard::settle(root, Some(&bibliography))?;
+    }
     let before = fs::read_to_string(&path).unwrap_or_default();
     let candidates = batch::candidates(&before);
     let budget = deadline.map(|deadline| deadline.checked_sub(COMMIT_MARGIN).unwrap_or(deadline));
@@ -78,6 +81,7 @@ pub fn upgrade_bibliography(
     if !dry_run {
         // The file may have changed during the lookups: apply each upgrade to
         // the entry as it is now, and only if it is still the text checked.
+        crate::bib_turn_guard::settle(root, Some(&bibliography))?;
         let current = fs::read_to_string(&path).unwrap_or_default();
         let mut after = current.clone();
         for (candidate, outcome) in candidates.iter().zip(outcomes.iter_mut()) {
@@ -94,6 +98,7 @@ pub fn upgrade_bibliography(
         if after != current {
             validate_bibliography_upgrade(&current, &after)?;
             fs::write(project::safe_path(root, &bibliography)?, &after).map_err(err)?;
+            crate::bib_turn_guard::note_write(root, &bibliography);
             changed = true;
         }
     }

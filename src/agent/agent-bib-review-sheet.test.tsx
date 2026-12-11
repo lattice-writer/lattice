@@ -11,7 +11,7 @@ vi.mock("../app/notify", () => notify);
 // back and offered to the writer entry by entry, each with its reference check.
 const BASE = "@article{a,\n  title = {Alpha},\n  year = {2017},\n}\n\n@article{b,\n  title = {Beta},\n  year = {2018},\n}\n";
 const AGENT = "@article{a,\n  title = {Alpha},\n  year = {2019},\n}\n\n@article{b,\n  title = {Beta},\n  year = {2018},\n}\n\n@article{forged,\n  title = {A Paper Nobody Wrote},\n  year = {2024},\n}\n";
-const HELD = [{ path: "references.bib", baseline: BASE, agent: AGENT }];
+const HELD = [{ id: "turn-1", path: "references.bib", baseline: BASE, agent: AGENT }];
 
 function backend() {
   tauri.invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
@@ -72,7 +72,7 @@ describe("AgentBibReviewSheet", () => {
     const written = onRewrite.mock.calls[0][1](BASE);
     expect(written).toContain("year = {2019}");
     expect(written).not.toContain("forged");
-    expect(tauri.invoke).toHaveBeenCalledWith("agent_bib_guard_resolve", { projectRoot: "/p", path: "references.bib" });
+    expect(tauri.invoke).toHaveBeenCalledWith("agent_bib_guard_resolve", { projectRoot: "/p", ids: ["turn-1"] });
   });
 
   it("discards every change when none is ticked", async () => {
@@ -82,7 +82,21 @@ describe("AgentBibReviewSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Discard all" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onRewrite).not.toHaveBeenCalled();
-    expect(tauri.invoke).toHaveBeenCalledWith("agent_bib_guard_resolve", { projectRoot: "/p", path: "references.bib" });
+    expect(tauri.invoke).toHaveBeenCalledWith("agent_bib_guard_resolve", { projectRoot: "/p", ids: ["turn-1"] });
+  });
+
+  it("adds what a later turn changed while the sheet is open, and stays open for it", async () => {
+    backend();
+    const onClose = vi.fn();
+    const sheet = (held: typeof HELD) => <AgentBibReviewSheet projectRoot="/p" held={held} onRewrite={async () => true} onClose={onClose} />;
+    const view = render(sheet(HELD));
+    await screen.findByText("A Paper Nobody Wrote");
+    fireEvent.click(box("Alpha"));
+    const later = { id: "turn-2", path: "references.bib", baseline: BASE, agent: BASE.replace("Beta", "Beta Retitled") };
+    view.rerender(sheet([...HELD, later]));
+    await screen.findByText("Beta Retitled");
+    expect(box("Alpha").checked).toBe(true);
+    expect(screen.getByText("1 of 3 selected")).toBeTruthy();
   });
 
   it("leaves the file held when its write fails", async () => {

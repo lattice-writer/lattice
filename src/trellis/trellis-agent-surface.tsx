@@ -1,13 +1,16 @@
 /**
- * The agent panel's content under Trellis: just the Synara frame. Trellis never
+ * The agent panel's content under Trellis: the Synara frame, under a line
+ * saying so where the agent runs without its sandbox. Trellis never
  * reparents view content, so the iframe (and its running session) survives
  * docking, floating, hiding and zooming. It is never hibernated.
  */
 import { useLayoutEffect, useMemo } from "react";
 import { useLingui } from "@lingui/react/macro";
+import { ShieldOff } from "lucide-react";
 import { AgentVisualDialog } from "../agent/agent-visual-dialog";
 import { SynaraLoadingSurface } from "../agent/synara-loading-surface";
 import { synaraEmbedUrl } from "../app/app-synara-embed";
+import { hostErrorText } from "../platform/host-error-text";
 import type { SynaraHost } from "../app/use-synara-host";
 import type { AppLocale, Theme } from "../settings/app-settings";
 
@@ -32,13 +35,18 @@ function TrellisAgentSurface({ synara, projectRoot, theme, appLocale, dropActive
   // A new src (or a new or removed iframe) is a document still loading; the
   // host holds what it sends until that document says embed-ready.
   const loading = frameMounted && src !== undefined;
+  const unsandboxed = frameReady && runtime.guard === "review";
   useLayoutEffect(() => {
     if (!loading) return;
     frameLoading();
     return frameLoading;
   }, [frameAttempt, frameLoading, loading, src]);
   return (
-    <div className={`synara-frame-shell ${dropActive ? "agent-drop-active" : ""}`} data-tour="agent-panel" data-ready={frameReady || undefined}>
+    <div className={`synara-frame-shell ${dropActive ? "agent-drop-active" : ""}`} data-tour="agent-panel" data-ready={frameReady || undefined} data-unsandboxed={unsandboxed || undefined}>
+      {unsandboxed && <details className="agent-guard-notice">
+        <summary><ShieldOff size={13} aria-hidden="true" /><span>{t`Running without the sandbox: .bib changes are reviewed after each turn`}</span></summary>
+        {runtime.guardReason && <p>{hostErrorText(runtime.guardReason)}</p>}
+      </details>}
       {frameMounted && origin && <iframe
         key={`${projectRoot}\0${frameAttempt}`}
         ref={frameRef}

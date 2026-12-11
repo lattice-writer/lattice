@@ -49,6 +49,8 @@ mod web_citation;
 
 pub use agent_library::list_library;
 pub use attach::attach_pdf_file;
+#[cfg(test)]
+pub(crate) use bibliography::commit_merged;
 pub(crate) use bibliography::ScratchBibliography;
 pub use bibliography::{remove_reference, CitationRemovalMode, HistoryMode, RemoveResult};
 pub use bundle::{fetch_paper, fetch_web_reference, FetchResult};

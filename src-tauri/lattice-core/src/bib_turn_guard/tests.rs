@@ -1,13 +1,16 @@
 //! Intent: LATT-282 agent-fallback, protection "review". After an unsandboxed
-//! turn every `.bib` holds its starting content, plus Lattice's own writes,
-//! plus the entries the writer accepts; whatever else the agent did is put
-//! back and held.
+//! turn every `.bib` holds its starting content plus Lattice's own writes;
+//! whatever else the agent did is put back and held until the writer settles
+//! it.
 
 use super::*;
+use crate::papers::{commit_merged, HistoryMode};
 use crate::test_support::TempDir;
 
 const A: &str = "@article{a,\n  title = {Original A},\n}\n";
 const B: &str = "@book{b,\n  title = {Original B},\n}\n";
+const FORGED: &str = "@misc{forged,}\n";
+const CITED: &str = "@misc{cited,}\n";
 
 struct Fixture {
     root: TempDir,
@@ -19,193 +22,317 @@ impl Fixture {
         let root = TempDir::new("bib-turn-root");
         root.write("main.tex", "\\bibliography{refs}");
         root.write("refs.bib", A);
-        fs::create_dir_all(root.join("sub")).unwrap();
         root.write("sub/more.bib", B);
         Self { root, data: TempDir::new("bib-turn-data") }
+    }
+
+    fn begin(&self) {
+        begin(&self.data, &self.root).unwrap();
+    }
+
+    fn end(&self) -> Vec<HeldChange> {
+        end(&self.data, &self.root).unwrap()
     }
 
     fn read(&self, relative: &str) -> Option<String> {
         fs::read_to_string(self.root.join(relative)).ok()
     }
 
-    /// Lattice's own route to disk, which records the write.
-    fn lattice_write(&self, relative: &str, text: &str) {
-        ProjectDir::open(&self.root).unwrap().atomic_write(relative, text.as_bytes()).unwrap();
+    /// The agent's own route to disk, which Lattice does not see.
+    fn agent(&self, relative: &str, text: &str) {
+        self.root.write(relative, text);
+    }
+
+    fn project(&self) -> ProjectDir {
+        ProjectDir::open(&self.root).unwrap()
+    }
+
+    /// The agent's typed Cite tool: read, splice, write.
+    fn cite(&self, relative: &str, entry: &str) {
+        let merge = |before: &str| Ok((format!("{before}{entry}"), "key".to_string(), false));
+        commit_merged(&self.root, relative, HistoryMode::Defer, &merge).unwrap();
+    }
+
+    /// The process died: its memory is gone, its journal is not.
+    fn crash(&self) {
+        let root = self.root.canonicalize().unwrap();
+        assert!(turns().remove(&root).is_some());
+        ACTIVE.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
-#[test]
-fn a_direct_write_creation_and_deletion_are_put_back_and_held() {
-    let project = Fixture::new();
-    begin(&project.data, &project.root).unwrap();
-    fs::write(project.root.join("refs.bib"), "@misc{forged,}\n").unwrap();
-    fs::remove_file(project.root.join("sub/more.bib")).unwrap();
-    fs::write(project.root.join("new.bib"), "@misc{fresh,}\n").unwrap();
-    // Not a bibliography, and a hidden folder's copy is Lattice's own.
-    fs::write(project.root.join("notes.txt"), "kept").unwrap();
-    fs::create_dir_all(project.root.join(".research/base")).unwrap();
-    fs::write(project.root.join(".research/base/refs.bib"), "sync copy").unwrap();
+fn texts(held: &[HeldChange]) -> Vec<(&str, Option<&str>, Option<&str>)> {
+    let mut texts: Vec<_> = (held.iter())
+        .map(|change| {
+            (change.path.as_str(), change.baseline.as_deref(), change.agent.as_deref())
+        })
+        .collect();
+    texts.sort();
+    texts
+}
 
-    let held = end(&project.data, &project.root).unwrap();
+#[test]
+fn a_direct_write_creation_and_deletion_are_put_back_and_held_until_resolved() {
+    let project = Fixture::new();
+    project.begin();
+    project.agent("refs.bib", FORGED);
+    fs::remove_file(project.root.join("sub/more.bib")).unwrap();
+    project.agent("new.bib", CITED);
+    // Not a bibliography, and a hidden folder's copy is Lattice's own.
+    project.agent("notes.txt", "kept");
+    project.agent(".research/base/refs.bib", "sync copy");
+
+    let held = project.end();
 
     assert_eq!(project.read("refs.bib").as_deref(), Some(A));
     assert_eq!(project.read("sub/more.bib").as_deref(), Some(B));
     assert_eq!(project.read("new.bib"), None);
     assert_eq!(project.read("notes.txt").as_deref(), Some("kept"));
     assert_eq!(project.read(".research/base/refs.bib").as_deref(), Some("sync copy"));
-    let by_path = |path: &str| held.iter().find(|change| change.path == path).unwrap().clone();
-    assert_eq!(held.len(), 3);
     assert_eq!(
-        by_path("refs.bib"),
-        HeldChange {
-            path: "refs.bib".into(),
-            baseline: Some(A.into()),
-            agent: Some("@misc{forged,}\n".into())
-        }
+        texts(&held),
+        [
+            ("new.bib", None, Some(CITED)),
+            ("refs.bib", Some(A), Some(FORGED)),
+            ("sub/more.bib", Some(B), None),
+        ]
     );
-    assert_eq!(by_path("sub/more.bib").agent, None);
-    assert_eq!(by_path("new.bib").baseline, None);
     // Held across a restart until the writer settles it.
     assert_eq!(pending(&project.data, &project.root).unwrap().len(), 3);
-    let rest = resolve(&project.data, &project.root, "refs.bib").unwrap();
+    let refs = held.iter().find(|change| change.path == "refs.bib").unwrap();
+    let rest = resolve(&project.data, &project.root, std::slice::from_ref(&refs.id)).unwrap();
     assert_eq!(rest.len(), 2);
 }
 
 #[test]
-fn lattices_own_writes_stay_and_become_the_baseline() {
+fn a_typed_citation_stays_and_the_direct_edit_before_it_is_held() {
     let project = Fixture::new();
-    begin(&project.data, &project.root).unwrap();
-    let cited = format!("{A}\n@misc{{cited,}}\n");
-    project.lattice_write("refs.bib", &cited);
-    ProjectDir::open(&project.root).unwrap().remove("sub/more.bib").unwrap();
-    project.lattice_write("added.bib", "@misc{added,}\n");
-    // The agent then overwrites what Lattice wrote.
-    fs::write(project.root.join("refs.bib"), "@misc{forged,}\n").unwrap();
+    project.begin();
+    project.agent("refs.bib", FORGED);
+    project.cite("refs.bib", CITED);
 
-    let held = end(&project.data, &project.root).unwrap();
+    let held = project.end();
 
-    assert_eq!(project.read("refs.bib"), Some(cited.clone()));
-    assert_eq!(project.read("sub/more.bib"), None);
-    assert_eq!(project.read("added.bib").as_deref(), Some("@misc{added,}\n"));
-    assert_eq!(held.iter().map(|change| change.path.as_str()).collect::<Vec<_>>(), ["refs.bib"]);
-    assert_eq!(held[0].baseline, Some(cited));
+    assert_eq!(project.read("refs.bib"), Some(format!("{A}{CITED}")));
+    assert_eq!(texts(&held), [("refs.bib", Some(A), Some(FORGED))]);
 }
 
-/// Overleaf's sync deletes a local file without `ProjectDir` and reports it with
-/// `note_write`, under the root as the project opened it (not canonical).
 #[test]
-fn a_deletion_a_sync_reports_is_not_put_back() {
+fn an_editor_save_over_a_direct_edit_keeps_the_writers_text_only() {
     let project = Fixture::new();
-    begin(&project.data, &project.root).unwrap();
-    fs::remove_file(project.root.join("sub/more.bib")).unwrap();
-    fs::write(project.root.join("refs.bib"), "@misc{forged,}\n").unwrap();
-    note_write(&project.root.join("sub/.."), "sub/more.bib");
+    project.begin();
+    project.agent("refs.bib", &format!("{A}{FORGED}"));
+    let typed = A.replace("Original A", "Typed A");
+    crate::project::apply_editor_transaction(
+        &project.root,
+        "refs.bib".into(),
+        typed.clone(),
+        Some(A.into()),
+        None,
+    )
+    .unwrap();
 
-    let held = end(&project.data, &project.root).unwrap();
+    let held = project.end();
 
+    assert_eq!(project.read("refs.bib"), Some(typed));
+    assert_eq!(held[0].agent, Some(format!("{A}{FORGED}")));
+}
+
+#[test]
+fn lattices_folder_moves_and_deletions_are_not_undone() {
+    let project = Fixture::new();
+    project.agent("old/deep/kept.bib", A);
+    project.begin();
+    // The agent edits a file Lattice then moves with its folder.
+    project.agent("old/deep/kept.bib", FORGED);
+    project.project().rename("old", "new").unwrap();
+    project.project().remove("sub").unwrap();
+
+    let held = project.end();
+
+    assert_eq!(project.read("new/deep/kept.bib").as_deref(), Some(A));
+    assert_eq!(project.read("old/deep/kept.bib"), None);
     assert_eq!(project.read("sub/more.bib"), None);
-    assert_eq!(held.iter().map(|change| change.path.as_str()).collect::<Vec<_>>(), ["refs.bib"]);
+    assert_eq!(texts(&held), [("new/deep/kept.bib", Some(A), Some(FORGED))]);
 }
 
 #[test]
 fn a_second_begin_keeps_the_first_baseline() {
     let project = Fixture::new();
-    begin(&project.data, &project.root).unwrap();
-    fs::write(project.root.join("refs.bib"), "@misc{forged,}\n").unwrap();
-    begin(&project.data, &project.root).unwrap();
-    end(&project.data, &project.root).unwrap();
+    project.begin();
+    project.agent("refs.bib", FORGED);
+    project.begin();
+    project.end();
     assert_eq!(project.read("refs.bib").as_deref(), Some(A));
 }
 
 #[test]
-fn a_turn_a_crash_left_behind_is_settled_at_the_next_begin() {
+fn a_turn_a_crash_left_behind_is_settled_when_the_project_next_opens() {
     let project = Fixture::new();
-    begin(&project.data, &project.root).unwrap();
-    fs::write(project.root.join("refs.bib"), "@misc{forged,}\n").unwrap();
-    // The process died: its memory is gone, its journal is not.
-    let root = project.root.canonicalize().unwrap();
-    assert!(turns().remove(&root).is_some());
-    ACTIVE.fetch_sub(1, Ordering::SeqCst);
+    project.begin();
+    project.agent("refs.bib", FORGED);
+    project.crash();
 
-    begin(&project.data, &project.root).unwrap();
+    let held = pending(&project.data, &project.root).unwrap();
 
     assert_eq!(project.read("refs.bib").as_deref(), Some(A));
-    assert_eq!(pending(&project.data, &project.root).unwrap()[0].path, "refs.bib");
-    end(&project.data, &project.root).unwrap();
+    assert_eq!(texts(&held), [("refs.bib", Some(A), Some(FORGED))]);
+    // What the writer does from then on is theirs.
+    project.agent("refs.bib", CITED);
+    assert_eq!(pending(&project.data, &project.root).unwrap(), held);
+    assert_eq!(project.read("refs.bib").as_deref(), Some(CITED));
 }
 
 #[test]
-fn an_unchanged_turn_holds_nothing_and_a_guarded_project_is_the_only_one_watched() {
+fn a_file_changed_in_two_turns_is_held_twice() {
+    let project = Fixture::new();
+    for agent in [FORGED, CITED] {
+        project.begin();
+        project.agent("refs.bib", agent);
+        project.end();
+    }
+    assert_eq!(
+        texts(&pending(&project.data, &project.root).unwrap()),
+        [("refs.bib", Some(A), Some(CITED)), ("refs.bib", Some(A), Some(FORGED))]
+    );
+}
+
+/// A file locked while the turn began (Zotero's export, antivirus) is not
+/// one the turn created.
+#[cfg(unix)]
+#[test]
+fn a_bibliography_that_could_not_be_read_is_never_deleted_or_rewritten() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Fixture::new();
+    let locked = project.root.join("refs.bib");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    project.begin();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o644)).unwrap();
+
+    assert!(project.end().is_empty());
+
+    assert_eq!(project.read("refs.bib").as_deref(), Some(A));
+}
+
+/// One file that cannot be written does not lose the rest.
+#[cfg(unix)]
+#[test]
+fn a_failed_put_back_holds_every_change_and_retries_only_what_is_left() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Fixture::new();
+    project.begin();
+    project.agent("refs.bib", FORGED);
+    project.agent("sub/more.bib", FORGED);
+    let folder = project.root.join("sub");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).unwrap();
+
+    assert!(end(&project.data, &project.root).is_err());
+
+    assert_eq!(project.read("refs.bib").as_deref(), Some(A));
+    assert_eq!(read_held(&project.data, &project.root.canonicalize().unwrap()).len(), 2);
+    // The writer's own later edit to the file already put back stays.
+    project.agent("refs.bib", CITED);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(pending(&project.data, &project.root).unwrap().len(), 2);
+    assert_eq!(project.read("sub/more.bib").as_deref(), Some(B));
+    assert_eq!(project.read("refs.bib").as_deref(), Some(CITED));
+}
+
+#[test]
+fn only_the_guarded_project_is_watched() {
     let project = Fixture::new();
     let other = Fixture::new();
-    begin(&project.data, &project.root).unwrap();
-    // A write in a project that is not guarded is not recorded anywhere.
-    other.lattice_write("refs.bib", "@misc{x,}\n");
-    assert!(end(&project.data, &project.root).unwrap().is_empty());
-    assert_eq!(other.read("refs.bib").as_deref(), Some("@misc{x,}\n"));
+    project.begin();
+    assert!(guarding(&project.root) && !guarding(&other.root));
+    other.cite("refs.bib", CITED);
+    assert!(project.end().is_empty());
+    assert!(!guarding(&project.root));
+    assert_eq!(other.read("refs.bib"), Some(format!("{A}{CITED}")));
 }
 
 /// The rule, over generated turns: afterwards each `.bib` is its starting
-/// content with Lattice's writes applied, plus accepted entries, and it is
-/// held exactly where the agent's last word differs from that. The seed is
-/// fixed, so the cases are the same on every run.
+/// content with Lattice's own changes applied, and every direct change the
+/// agent made that was still there when Lattice next built on the file, or
+/// when the turn ended, is held. The seed is fixed, so the cases are the
+/// same on every run.
 #[test]
-fn property_each_bibliography_ends_as_start_plus_lattice_plus_accepted() {
+fn property_each_bibliography_ends_as_start_plus_lattices_own_changes() {
     const FILES: [&str; 3] = ["refs.bib", "sub/more.bib", "extra.bib"];
+    type Texts = BTreeMap<&'static str, Option<String>>;
+    type Held = BTreeSet<(String, Option<String>, Option<String>)>;
+    fn hold(held: &mut Held, file: &str, base: &Texts, disk: &Texts) {
+        if base[file] != disk[file] {
+            held.insert((file.to_string(), base[file].clone(), disk[file].clone()));
+        }
+    }
     let mut state: u64 = 0x5EED_0282;
     let mut next = move |bound: u64| {
         state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         (state >> 33) % bound
     };
-    for case in 0..120 {
+    for case in 0..200 {
         let project = Fixture::new();
-        let mut expected: BTreeMap<&str, Option<String>> =
-            FILES.iter().map(|file| (*file, project.read(file))).collect();
-        begin(&project.data, &project.root).unwrap();
-        for step in 0..(1 + next(10)) {
+        // What Lattice may leave, and what is there.
+        let mut base: Texts = FILES.iter().map(|file| (*file, project.read(file))).collect();
+        let mut disk = base.clone();
+        let mut held = Held::new();
+        project.begin();
+        for step in 0..(1 + next(12)) {
             let file = FILES[next(3) as usize];
             let text = format!("@misc{{case{case}step{step},}}\n");
-            match next(4) {
-                0 => fs::write(project.root.join(file), &text).unwrap(),
+            match next(6) {
+                0 => {
+                    project.agent(file, &text);
+                    disk.insert(file, Some(text));
+                }
                 1 => {
                     let _ = fs::remove_file(project.root.join(file));
+                    disk.insert(file, None);
                 }
                 2 => {
-                    project.lattice_write(file, &text);
-                    expected.insert(file, Some(text));
+                    project.project().atomic_write(file, text.as_bytes()).unwrap();
+                    base.insert(file, Some(text.clone()));
+                    disk.insert(file, Some(text));
+                }
+                3 => {
+                    if disk[file].is_some() {
+                        project.project().remove(file).unwrap();
+                        base.insert(file, None);
+                        disk.insert(file, None);
+                    }
+                }
+                4 => {
+                    project.cite(file, &text);
+                    hold(&mut held, file, &base, &disk);
+                    let cited = format!("{}{text}", base[file].clone().unwrap_or_default());
+                    base.insert(file, Some(cited.clone()));
+                    disk.insert(file, Some(cited));
                 }
                 _ => {
-                    if project.read(file).is_some() {
-                        ProjectDir::open(&project.root).unwrap().remove(file).unwrap();
-                        expected.insert(file, None);
+                    let to = FILES[next(3) as usize];
+                    if disk[file].is_some() && disk[to].is_none() {
+                        project.project().move_file(file, to).unwrap();
+                        let moved = disk.insert(file, None).flatten();
+                        disk.insert(to, moved);
+                        if let Some(was) = base.insert(file, None).flatten() {
+                            base.insert(to, Some(was));
+                        }
                     }
                 }
             }
         }
-        // What the agent last left, for the files that end up differing.
-        let agent_last: BTreeMap<&str, Option<String>> =
-            FILES.iter().map(|file| (*file, project.read(file))).collect();
-        let held = end(&project.data, &project.root).unwrap();
         for file in FILES {
-            assert_eq!(project.read(file), expected[file], "case {case}: {file} after the turn");
-            let held_change = held.iter().find(|change| change.path == file);
-            assert_eq!(
-                held_change.is_some(),
-                agent_last[file] != expected[file],
-                "case {case}: {file} held"
-            );
-            if let Some(change) = held_change {
-                assert_eq!(change.agent, agent_last[file], "case {case}: {file} agent text");
-                assert_eq!(change.baseline, expected[file], "case {case}: {file} baseline");
-                // The writer accepts every second one.
-                if case % 2 == 0 {
-                    match &change.agent {
-                        Some(text) => project.lattice_write(file, text),
-                        None => ProjectDir::open(&project.root).unwrap().remove(file).unwrap(),
-                    }
-                    assert_eq!(project.read(file), agent_last[file], "case {case}: {file} accepted");
-                }
-            }
+            hold(&mut held, file, &base, &disk);
         }
+
+        let kept = project.end();
+
+        for file in FILES {
+            assert_eq!(project.read(file), base[file], "case {case}: {file} after the turn");
+        }
+        let kept: Held = (kept.into_iter())
+            .map(|change| (change.path, change.baseline, change.agent))
+            .collect();
+        assert_eq!(kept, held, "case {case}: held for review");
     }
 }

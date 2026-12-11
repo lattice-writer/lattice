@@ -5,6 +5,7 @@ import { InlineMessage } from "../components/ui/inline-message";
 import { SettingsGroup } from "../components/ui/settings-row";
 import { SwitchField } from "../components/ui/switch-field";
 import { toMessage } from "../app-utils";
+import type { SynaraRuntimeInfo } from "../agent/synara-runtime";
 
 /** The writer's two opt-ins for the Linux sandbox (`synara/guard_options.rs`). */
 type GuardOptions = {
@@ -16,7 +17,7 @@ type GuardOptions = {
 type GuardOptionsReport = GuardOptions & {
   /** Only the Linux sandbox reads the options; elsewhere there is nothing to show. */
   applies: boolean;
-  /** This system cannot keep the sandbox from abstract sockets, so the agent is off until reduced isolation is on. */
+  /** This system cannot keep the sandbox from abstract sockets, so the agent runs without it until reduced isolation is on. */
   needsReducedIsolation: boolean;
 };
 
@@ -39,13 +40,13 @@ function reduce(state: State, action: Action): State {
 }
 
 /**
- * Settings › Agent › Environment › Sandbox, on Linux: what the agent's
- * sandbox (`synara/bibliography_guard/linux.rs`) gives up when the writer
- * asks. Both are off until they turn them on, and the next agent start reads
- * them; Lattice starts the agent again by itself only when none was running,
- * as when its panel says it is off for want of the first one.
+ * Settings › Agent › Environment › Sandbox: that the agent runs without its
+ * sandbox and why, wherever it does, and on Linux what the sandbox
+ * (`synara/bibliography_guard/linux.rs`) gives up when the writer asks. Both
+ * switches are off until they turn them on, and the next agent start reads
+ * them.
  */
-export function AgentGuardSettings() {
+export function AgentGuardSettings({ runtime }: { runtime?: SynaraRuntimeInfo }) {
   const { t } = useLingui();
   const [{ report, error }, dispatch] = useReducer(reduce, { report: null, error: null });
   // A save answered after a later one started must not put the older state back.
@@ -61,7 +62,15 @@ export function AgentGuardSettings() {
     return () => { disposed = true; };
   }, []);
 
-  if (!report?.applies) return null;
+  const unsandboxed = runtime?.state === "ready" && runtime.guard === "review";
+  const notice = unsandboxed && (
+    <InlineMessage level="warning">
+      {runtime.guardReason ?? t`Running without the sandbox: .bib changes are reviewed after each turn`}
+    </InlineMessage>
+  );
+  if (!report?.applies) {
+    return notice ? <SettingsGroup title={t`Sandbox`} data-setting="agent-sandbox">{notice}</SettingsGroup> : null;
+  }
 
   const save = (change: Partial<GuardOptions>) => {
     const options: GuardOptions = { reducedIsolation: report.reducedIsolation, forwardSshAgent: report.forwardSshAgent, ...change };
@@ -76,6 +85,7 @@ export function AgentGuardSettings() {
 
   return (
     <SettingsGroup title={t`Sandbox`} data-setting="agent-sandbox">
+      {notice}
       {error && <InlineMessage level="error">{error}</InlineMessage>}
       {/* Where the kernel has the scope there is nothing to give up, unless the switch was left on. */}
       {(report.needsReducedIsolation || report.reducedIsolation) && (
@@ -83,7 +93,7 @@ export function AgentGuardSettings() {
           data-setting="agent-reduced-isolation"
           label={t`Run the agent with reduced isolation`}
           description={report.needsReducedIsolation
-            ? t`This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs anyway and can reach them, so it could escape its sandbox and edit .bib files directly.`
+            ? t`This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs in its sandbox anyway and can reach them, so it could escape its sandbox and edit .bib files directly.`
             : t`This system keeps the agent away from abstract sockets by itself now, so this changes nothing here. You can turn it off.`}
           checked={report.reducedIsolation}
           onChange={(reducedIsolation) => save({ reducedIsolation })}
