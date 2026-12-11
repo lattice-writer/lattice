@@ -184,6 +184,9 @@ The Agent needs a provider: Claude Code or Codex installed on `PATH`, or a
 model endpoint set in Settings › Agent (Pi, installed on first use from npm).
 A saved API key reaches Pi through a helper command quoted for both Git Bash and
 `cmd.exe`; the installed-app check saves one that its fake endpoint requires.
+Pi looks for Git Bash only under Program Files, then takes the first `bash.exe` on `PATH`,
+which with WSL enabled is the WSL launcher, so a saved API key needs Git for Windows
+installed for all users on such a PC.
 
 ### Gates before a download is published
 
