@@ -26,8 +26,9 @@ commands:
   # minutes a run here for little new signal. Pull requests run no CI; the
   # optional `pnpm signoff` covers the Rust and GPUI stages for whoever wants
   # them. `pnpm gate:changed` runs lint
-  # with the warning cap, knip, typecheck, i18n, notices and rustfmt when their
-  # inputs changed, and `vitest related` plus the invariant tests, against the
+  # with the warning cap, knip, typecheck, i18n, notices, and rustfmt for the
+  # Tauri crates and for the GPUI workspace when their inputs changed, and
+  # `vitest related` plus the invariant tests, against the
   # merge base with origin/main. The fetch keeps that base current so the
   # scope is the branch's own diff; offline it falls back to the local ref.
   # cargo test stays with the optional `pnpm signoff` and release CI: a Tauri

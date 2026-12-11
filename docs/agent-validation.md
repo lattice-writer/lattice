@@ -20,7 +20,8 @@ typecheck, the i18n catalogs, and, when their inputs changed, `perf:evidence`,
 `notices:check`, the GPUI host error catalog
 (`scripts/gpui-host-errors.mjs --check`), the GPUI animated icons
 (`scripts/gpui-animated-icons.mjs --check`), the GPUI symbol palette glyphs
-(`scripts/gpui-symbol-glyphs.mjs --check`) and `cargo fmt --check`; then the tests within two imports
+(`scripts/gpui-symbol-glyphs.mjs --check`), `cargo fmt --check` for the Tauri crates (a `.rs` file under `src-tauri/`)
+and `gpui/script/fmt --check` for the GPUI workspace and its e2e modules (a `.rs` file under `gpui/`); then the tests within two imports
 of your changed sources (their own tests and their importers' tests,
 `scripts/lib/import-graph.mjs`; every test counts as importing the vitest
 setup file; a test three or more imports away, such as a suite that mounts the
