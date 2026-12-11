@@ -19,10 +19,9 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import "@xterm/xterm/css/xterm.css";
 import type { TerminalScreen } from "./terminal-sessions";
 import { TERMINAL_TOGGLE_KEY } from "./terminal-layout";
+import { minimumContrast, terminalSettingsStore, type TerminalSettings } from "./terminal-settings";
 
 /* eslint-disable lingui/no-unlocalized-strings -- xterm.js options and escape sequences */
-
-const SCROLLBACK_LINES = 5000;
 
 export type XtermScreen = TerminalScreen & {
   /** Put the screen in `container`, starting xterm.js the first time. */
@@ -32,7 +31,9 @@ export type XtermScreen = TerminalScreen & {
   focus: () => void;
   /** Draw on the GPU while shown, and release the context while not. */
   setShown: (shown: boolean) => void;
-  setAppearance: (appearance: { theme: ITheme; fontFamily: string; fontSize: number }) => void;
+  setAppearance: (appearance: { theme: ITheme; fontFamily: string; fontSize: number; lineHeight: number }) => void;
+  /** Settings › Terminal's behaviour: cursor, scrollback, contrast, Option as Meta, copy on select, ligatures. */
+  setBehavior: (settings: TerminalSettings) => void;
   /** Highlight `query`; `incremental` keeps the match in front while it still matches (typing). */
   find: (query: string, direction: "next" | "previous", options: { incremental: boolean }) => void;
   clearFind: () => void;
@@ -51,18 +52,27 @@ function isWindowKey(event: KeyboardEvent): boolean {
 export function createXtermScreen(): XtermScreen {
   const element = document.createElement("div");
   element.className = "terminal-screen";
+  const chosen = terminalSettingsStore.get();
   const term = new Terminal({
     allowProposedApi: true,
-    cursorBlink: true,
-    cursorStyle: "bar",
-    scrollback: SCROLLBACK_LINES,
+    cursorBlink: chosen.cursorBlink,
+    cursorStyle: chosen.cursor,
+    scrollback: chosen.scrollback,
     // ANSI colours a program picks are lifted to 4.5:1 on the ground, so a
     // yellow warning stays readable on the light theme.
-    minimumContrastRatio: 4.5,
+    minimumContrastRatio: minimumContrast(chosen),
+    macOptionIsMeta: chosen.optionAsMeta,
     macOptionClickForcesSelection: true,
     rightClickSelectsWord: true,
-    fontSize: 12,
-    lineHeight: 1.2,
+    fontSize: chosen.fontSize,
+    lineHeight: chosen.lineHeight,
+  });
+  let copyOnSelect = chosen.copyOnSelect;
+  // Ligatures need the DOM renderer: the GPU one draws a cell at a time.
+  let ligatures = chosen.ligatures;
+  element.dataset.ligatures = ligatures ? "on" : "off";
+  term.onSelectionChange(() => {
+    if (copyOnSelect && term.hasSelection()) void navigator.clipboard.writeText(term.getSelection()).catch(() => {});
   });
   const fitAddon = new FitAddon();
   const search = new SearchAddon({ highlightLimit: 1000 });
@@ -143,7 +153,7 @@ export function createXtermScreen(): XtermScreen {
         releaseGpu();
         return;
       }
-      if (!opened || webgl || webglFailed) return;
+      if (!opened || webgl || webglFailed || ligatures) return;
       try {
         const addon = new WebglAddon();
         addon.onContextLoss(() => {
@@ -163,8 +173,22 @@ export function createXtermScreen(): XtermScreen {
       term.options.theme = appearance.theme;
       term.options.fontFamily = appearance.fontFamily;
       term.options.fontSize = appearance.fontSize;
+      term.options.lineHeight = appearance.lineHeight;
       // The atlas holds glyphs in the old colours.
       webgl?.clearTextureAtlas();
+    },
+    setBehavior: (settings) => {
+      term.options.cursorStyle = settings.cursor;
+      term.options.cursorBlink = settings.cursorBlink;
+      term.options.scrollback = settings.scrollback;
+      term.options.minimumContrastRatio = minimumContrast(settings);
+      term.options.macOptionIsMeta = settings.optionAsMeta;
+      copyOnSelect = settings.copyOnSelect;
+      if (ligatures !== settings.ligatures) {
+        ligatures = settings.ligatures;
+        element.dataset.ligatures = ligatures ? "on" : "off";
+        if (ligatures) releaseGpu();
+      }
     },
     find: (query, direction, { incremental }) => {
       if (!query) {

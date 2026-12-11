@@ -70,7 +70,8 @@ import { AppProjectSearchDialogs, AppSearchDialogs, type SearchDialog } from "./
 import { AppTitlebar } from "./app/app-titlebar";
 import { useInterfaceZoom } from "./app/use-interface-zoom";
 import { useWhatsNew } from "./app/use-whats-new";
-import { TrellisController, TrellisControllerContext, useTrellisUi } from "./trellis/trellis-controller";
+import { TrellisController, TrellisControllerContext } from "./trellis/trellis-controller";
+import { useAppTrellisFlags } from "./trellis/use-app-trellis-flags";
 import { TrellisTitlebar } from "./trellis/trellis-titlebar";
 import type { OpenSlideContext } from "./editor/presentation/open-slide-bridge";
 import { ChunkGate } from "./components/chunk-gate";
@@ -106,6 +107,7 @@ import {
 // setError / setWarning / setNotice are the toast shims; they
 // live beside the hooks extracted out of this file so both can use them.
 import { showError, showingErrors } from "./app/notify";
+import { useRunFile } from "./app/use-run-file";
 import "./App.css";
 
 const PaperDropBridge = lazy(() => import("./papers/paper-drop-bridge"));
@@ -127,15 +129,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
   const { t } = useLingui();
   // The Trellis workspace arranges every panel; App owns what is in them.
   const [trellis] = useState(() => new TrellisController());
-  // Only the fields App reads: the rest of the workspace state (ready, other
-  // panels' presence, hidden panels…) changes during the layout restore and
-  // must not re-render App. One subscription, not one per field, because each
-  // is two hooks on every App render; the snapshot is a string so an
-  // unchanged answer does not re-render.
-  const trellisFlags = useTrellisUi(trellis, (ui) => (
-    [ui.present.agent, ui.visible.agent, ui.pdfLive, ui.editorHibernated, ui.dirty, ui.focus, ui.focusPdf].map((flag) => (flag ? "1" : "0")).join("")
-  ));
-  const [agentPresent, agentVisible, pdfLive, editorHibernated, workspaceDirty, focusMode, focusPdf] = [...trellisFlags].map((flag) => flag === "1");
+  const { agentPresent, agentVisible, pdfLive, editorHibernated, workspaceDirty, focusMode, focusPdf } = useAppTrellisFlags(trellis);
   const browserHosted = isBrowserHosted();
   const projectState = useProjectState();
   const {
@@ -683,8 +677,9 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     else void runOverleafSync();
   };
   const saveSlot = useSaveSlot(documents, overleaf, syncOverleaf);
+  const runFile = useRunFile({ project, documents, trellis, compileAndShowPdf });
   const commandTable = useCommandTable({
-    project, papers, documents, trellis, layout: { focusMode, focusPdf, workspaceDirty }, buildPipeline, compileAndShowPdf,
+    project, papers, documents, trellis, layout: { focusMode, focusPdf, workspaceDirty }, buildPipeline, compileAndShowPdf, runFile,
     syncTex, agentContext, tools, tree, referenceImport, projectSearch, editorComments, lifecycle, overleaf, syncOverleaf,
     todoCount: todoHits.length, updateCanvasRequest, setSearchDialog, setTableGeneratorOpen, setArxivExportOpen,
     checkReferences, requestNewEntry, settingsOpen: settingsWindow.open, openSettings, whatsNew, browserHosted,
@@ -699,7 +694,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
   // workspace reads App through this bridge (at event time) and the store below.
   useTrellisBridge({
     trellis, project, projectRef, papers, documents, lastBuild: buildOutcome, building, buildPipeline,
-    synara, tools, referenceImport, referenceImages, projectSearch, compile, compileAndShowPdf, revealSourceInPdf,
+    synara, tools, referenceImport, referenceImages, projectSearch, compile, compileAndShowPdf, runFile, revealSourceInPdf,
     openSettings, setSearchDialog, setProjectSearchOpen, setBibliographyAuditRoot, setBibliographyAuditOpen,
     requestNewEntry, reportPdfSelection: (text, place) => agentContext.reportSelection("pdf", text, place),
     shortcut: (id) => commandShortcutText(commands, id),
@@ -731,7 +726,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     comments: { store: editorComments, author: { id: editorCommentAuthorId, name: authorName } },
     openSlide: { applyMutation: applyOpenSlideMutation, setContext: setOpenSlideContext },
     build: {
-      pipeline: buildPipeline, compileAndShowPdf, openCompileDiagnostic, repair: compileRepair, repairWritable,
+      pipeline: buildPipeline, compileAndShowPdf: runFile.buildOrRun, openCompileDiagnostic, repair: compileRepair, repairWritable,
       errorFix: buildErrorFix, shortcut: commandShortcutText(commands, "build") ?? undefined,
     },
     pdfPage: { setCount: setPdfPageCount, setNumber: setPdfPageNumber },

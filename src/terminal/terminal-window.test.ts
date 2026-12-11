@@ -15,6 +15,7 @@ vi.mock("./terminal-backend", () => ({
     resize: async () => {},
     ack: async () => {},
     runningCommand: async () => null,
+    runLine: async () => "",
     close: async () => {},
   } satisfies TerminalBackend,
 }));

@@ -37,7 +37,7 @@ pub use session::Session;
 pub use launch::process_name;
 pub use launch::{
     powershell_quote, set_location_script, shell_choices, shell_cwd, shell_launch,
-    shell_launch_with, split_args, ShellChoice, ShellLaunch, ShellPreference,
+    shell_launch_with, split_args, start_folder, ShellChoice, ShellLaunch, ShellPreference, StartIn,
 };
 
 use std::collections::HashMap;

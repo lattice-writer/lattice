@@ -63,7 +63,7 @@ describe("settings search", () => {
     ["评论署名", ["author-name"]],
     ["可添加", ["project-dictionary"]],
     ["英式", ["grammar-dialect"]],
-    ["行高", ["source-line-height", "prose-line-height"]],
+    ["行高", ["source-line-height", "prose-line-height", "terminal-line-height"]],
   ])("finds %j in Chinese", async (query, ids) => {
     await act(() => activateAppLocale("zh-CN"));
     expect(search(query)).toEqual(ids);

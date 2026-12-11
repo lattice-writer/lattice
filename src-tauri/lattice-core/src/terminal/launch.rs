@@ -197,6 +197,46 @@ pub fn shell_launch_with(preference: &ShellPreference) -> ShellLaunch {
     }
 }
 
+/// Where Settings › Terminal starts a new terminal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartIn {
+    Project,
+    Home,
+    Custom,
+}
+
+impl StartIn {
+    /// The stored word (`project`, `home`, `custom`); anything else is the project.
+    pub fn from_word(word: &str) -> Self {
+        match word {
+            "home" => StartIn::Home,
+            "custom" => StartIn::Custom,
+            _ => StartIn::Project,
+        }
+    }
+}
+
+/// The folder a new terminal starts in: the project's, the home folder, or
+/// the one the writer typed (`~` is the home folder). A folder that is not
+/// there opens the project's, so a terminal always starts.
+pub fn start_folder(root: &Path, start: StartIn, custom: &str) -> PathBuf {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(PathBuf::from);
+    let custom = custom.trim();
+    let chosen = match start {
+        StartIn::Project => None,
+        StartIn::Home => home,
+        StartIn::Custom if custom.is_empty() => None,
+        StartIn::Custom => match (custom.strip_prefix('~'), home) {
+            (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
+                Some(home.join(rest.trim_start_matches(['/', '\\'])))
+            }
+            _ => Some(PathBuf::from(custom)),
+        },
+    };
+    shell_cwd(&chosen.filter(|folder| folder.is_dir()).unwrap_or_else(|| root.to_path_buf()))
+}
+
 /// The project folder as a shell can start in it. The root is canonicalized,
 /// which on Windows spells it `\\?\C:\…` (or `\\?\UNC\…`); PowerShell (and
 /// conda's hook) does not accept that as a starting directory and falls back

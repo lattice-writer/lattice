@@ -57,6 +57,9 @@ import type { ToolDrawers } from "./use-tool-drawers";
 import type { useWhatsNew } from "./use-whats-new";
 import { detachPdf, dockPdf, pdfWindowOpen, pdfWindowsAvailable } from "./pdf-window-state";
 import { pluginPaletteHost } from "./plugin-palette-host";
+import type { useRunFile } from "./use-run-file";
+import { runningFiles } from "../terminal/run-state";
+import { isDocumentPath } from "../terminal/run-file";
 
 const loadFormatDocument = () => import("./format-document");
 const loadReportProblem = () => import("./report-problem");
@@ -81,6 +84,7 @@ export type CommandTableDeps = {
   layout: { focusMode: boolean; focusPdf: boolean; workspaceDirty: boolean };
   buildPipeline: Pick<ReturnType<typeof useBuildPipeline>, "building" | "cleanAndRebuild" | "cleanProject" | "abortBuild" | "cycleDiagnostic">;
   compileAndShowPdf: Compile;
+  runFile: ReturnType<typeof useRunFile>;
   syncTex: Pick<ReturnType<typeof useSyncTexNavigation>, "canForwardSync" | "revealSourceInPdf">;
   agentContext: Pick<ReturnType<typeof useAgentContext>, "selectionSource" | "selection" | "selectionLines" | "editorPositionRef">;
   tools: Pick<ToolDrawers, "open">;
@@ -118,7 +122,7 @@ export type CommandTableDeps = {
 };
 
 export function useCommandTable({
-  project, papers, documents, trellis, layout: { focusMode, focusPdf, workspaceDirty }, buildPipeline, compileAndShowPdf,
+  project, papers, documents, trellis, layout: { focusMode, focusPdf, workspaceDirty }, buildPipeline, compileAndShowPdf, runFile,
   syncTex, agentContext, tools, tree, referenceImport, projectSearch, editorComments, lifecycle, overleaf, syncOverleaf,
   todoCount, updateCanvasRequest, setSearchDialog, setTableGeneratorOpen, setArxivExportOpen, checkReferences,
   requestNewEntry, settingsOpen, openSettings, whatsNew, browserHosted, theme, interfaceZoom, knownAuthorName,
@@ -192,11 +196,15 @@ export function useCommandTable({
   const revisableAnnotations = editorComments.comments.filter((annotation) => revisable(annotation, NO_RUNNING_REVISIONS)).length;
   const commands: AppCommand[] = [
     // ⌘S reaches it through Save, which builds what it saved.
-    { id: "build", when: inProject, label: t`Build project`, shortcut: commandCombo(saveCommand) ?? undefined, group: "build", run: () => void compileAndShowPdf(false, true) },
+    { id: "build", when: inProject, label: t`Build project`, shortcut: commandCombo(saveCommand) ?? undefined, group: "build", run: () => void runFile.buildOrRun(false, true) },
     saveCommand,
     { id: "rebuild", when: inProject, label: t`Clean rebuild`, keywords: "latexmk", group: "build", recent: false, run: () => void cleanAndRebuild() },
     { id: "clean", when: inProject, label: t`Clean aux files`, group: "build", recent: false, run: () => void cleanProject() },
     // Only ever wanted while a build runs, so never worth remembering.
+    // The file in front is a code file: Run types its command into a terminal tab.
+    { id: "run-file", when: inProject && runFile.runnableFile !== null, label: t`Run current file`, group: "build", run: () => void runFile.runFile(runFile.runnableFile!) },
+    { id: "stop-run", when: inProject && runFile.runnableFile !== null && runningFiles.get().includes(runFile.runnableFile), label: t`Stop run`, group: "build", recent: false, run: () => runFile.stopRun(runFile.runnableFile!) },
+    { id: "edit-run-command", when: inProject && Boolean(activeFile) && !activePaper && !activeAsset && !isDocumentPath(activeFile), label: t`Edit run command…`, group: "build", recent: false, run: () => runFile.editCommand(activeFile) },
     { id: "stop-build", when: building, label: t`Stop build`, group: "build", recent: false, run: () => void abortBuild() },
     { id: "sync-pdf", when: latexSource && syncTex.canForwardSync, label: t`Jump to PDF`, group: "navigate", ...REVEAL_IN_PDF_KEY, run: () => void revealSourceInPdf() },
     // The PDF in a window of its own, for a second screen, and back (pdf-window-state.ts).

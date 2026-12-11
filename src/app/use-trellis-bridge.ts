@@ -39,6 +39,8 @@ export type TrellisBridgeApp = {
   projectSearch: Pick<ReturnType<typeof useProjectSearch>, "openFind">;
   compile: (force?: boolean, sound?: boolean) => Promise<void>;
   compileAndShowPdf: (force?: boolean, sound?: boolean) => Promise<void>;
+  /** The Run button's actions for a code file (use-run-file.ts). */
+  runFile: { runFile: (path: string) => Promise<void>; stopRun: (path: string) => void; editCommand: (path: string) => void };
   revealSourceInPdf: () => Promise<void>;
   openSettings: (tab?: SettingsTab) => void;
   setSearchDialog: Dispatch<SetStateAction<SearchDialog | null>>;
@@ -58,7 +60,7 @@ export function useTrellisBridge(app: TrellisBridgeApp) {
   const { t, i18n } = useLingui();
   const {
     trellis, project, projectRef, papers, documents, lastBuild, building, buildPipeline,
-    synara, tools, referenceImport, referenceImages, projectSearch, compile, compileAndShowPdf, revealSourceInPdf,
+    synara, tools, referenceImport, referenceImages, projectSearch, compile, compileAndShowPdf, runFile, revealSourceInPdf,
     openSettings, setSearchDialog, setProjectSearchOpen, setBibliographyAuditRoot, setBibliographyAuditOpen,
     requestNewEntry, reportPdfSelection, shortcut,
   } = app;
@@ -163,6 +165,9 @@ export function useTrellisBridge(app: TrellisBridgeApp) {
       },
       pdfInWindow: () => pdfInWindow(trellis),
       stopBuild: () => void buildPipeline.abortBuild(),
+      run: (key) => void runFile.runFile(key),
+      stopRun: (key) => runFile.stopRun(key),
+      editRunCommand: (key) => runFile.editCommand(key),
       nextBuildProblem: () => buildPipeline.cycleDiagnostic(1),
       setViewMode: (mode) => documents.chooseMode(mode),
       setPaperView: (view) => documents.choosePaperView(view),

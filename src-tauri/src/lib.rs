@@ -15,6 +15,7 @@ mod app_terminate;
 #[path = "app_terminate_stub.rs"]
 mod app_terminate;
 mod browser_host;
+mod desktop_window;
 mod ipc;
 #[cfg(any(target_os = "linux", test))]
 mod linux_release_notice;
@@ -67,7 +68,8 @@ use lattice_core::{
 
 // Also the label Tauri gives the window declared in tauri.conf.json.
 use app_state::{AppState, MAIN_WINDOW_LABEL};
-use tauri::{AppHandle, Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, Runtime};
+pub(crate) use desktop_window::workspace_window;
 pub(crate) use window_labels::is_workspace_window;
 use window_labels::window_state_tracks;
 
@@ -77,35 +79,6 @@ use window_labels::window_state_tracks;
 /// anywhere.
 fn keeps_running_without_windows(browser_resident: bool) -> bool {
     cfg!(target_os = "macos") || browser_resident
-}
-
-/// A desktop workspace window: the launch window (`center`) or a project
-/// window, which the window-state plugin places. The main window in
-/// tauri.conf.json has `create: false` so it gets this same constrained popup
-/// policy.
-fn workspace_window(app: &AppHandle, label: &str, center: bool) -> tauri::Result<WebviewWindow> {
-    let builder = WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::default())
-        .title(app.package_info().name.as_str())
-        .inner_size(1440.0, 900.0)
-        .min_inner_size(640.0, 680.0)
-        .background_color(tauri::window::Color(0xF7, 0xF7, 0xF6, 0xFF))
-        .on_new_window(|url, _| {
-            if open_slide_presenter::is_presenter_url(&url) {
-                tauri::webview::NewWindowResponse::Allow
-            } else {
-                tauri::webview::NewWindowResponse::Deny
-            }
-        });
-    let builder = saved_downloads::report_saved(if center { builder.center() } else { builder });
-    let window = title_bar::overlay(builder).build()?;
-    #[cfg(windows)]
-    window_placement::keep_reachable(&window);
-    traffic_lights::install_traffic_light_alignment(&window);
-    macos_window::apply_window_material(&window, &macos_window::WindowMaterial::at_launch());
-    macos_window::render_at_display_refresh_rate(&window);
-    #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-    perf_lab::tune_wkwebview(&window);
-    Ok(window)
 }
 
 pub(crate) fn show_desktop_window(app: &AppHandle) -> Result<(), String> {
@@ -641,6 +614,9 @@ pub fn run() {
             ipc::presentation::presentation_refresh_native_workspace,
             ipc::terminal::terminal_open,
             ipc::terminal::terminal_write,
+            ipc::terminal::terminal_run_line,
+            ipc::terminal::terminal_shell_choices,
+            ipc::terminal::run_file_default_command,
             ipc::terminal::terminal_resize,
             ipc::terminal::terminal_ack,
             ipc::terminal::terminal_running_command,

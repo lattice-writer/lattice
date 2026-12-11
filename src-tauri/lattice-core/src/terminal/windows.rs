@@ -84,6 +84,7 @@ pub struct Session {
     window: String,
     root: PathBuf,
     name: String,
+    program: PathBuf,
     pub(super) pid: Option<u32>,
     job: Arc<crate::platform_windows::ProcessJob>,
     master: Arc<Mutex<Option<Box<dyn MasterPty + Send>>>>,
@@ -108,18 +109,34 @@ impl Session {
     pub fn spawn(
         window: String, root: PathBuf, cols: u16, rows: u16, output: Arc<dyn Sink<StreamBody>>,
     ) -> Result<Self, String> {
+        let launch = super::shell_launch();
+        let cwd = super::shell_cwd(&root);
+        Self::spawn_with(&launch, window, root, &cwd, cols, rows, output)
+    }
+
+    /// Start the shell Settings › Terminal chose (`launch`) in `cwd`.
+    pub fn spawn_with(
+        launch: &super::ShellLaunch, window: String, root: PathBuf, cwd: &Path, cols: u16,
+        rows: u16, output: Arc<dyn Sink<StreamBody>>,
+    ) -> Result<Self, String> {
         let pair =
             native_pty_system().openpty(size(cols, rows)).map_err(|error| error.to_string())?;
-        let shell = login_shell();
-        let name = shell.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let shell = launch.program.clone();
+        let name = launch.name();
         let mut command = CommandBuilder::new(&shell);
-        // Windows PowerShell 5.1 treats `[`/`]` in its inherited working
-        // directory as wildcards and falls back to its own folder, so an
-        // Overleaf project named "[EMNLP] …" would open in System32. Start in
-        // the folder, then move there literally.
-        let cwd = super::shell_cwd(&root);
-        command.args(["-NoLogo", "-NoExit", "-Command", &super::set_location_script(&cwd)]);
-        command.cwd(&cwd);
+        let powershell = {
+            let lower = name.to_ascii_lowercase();
+            lower.starts_with("powershell") || lower.starts_with("pwsh")
+        };
+        command.args(&launch.args);
+        if powershell {
+            // Windows PowerShell 5.1 treats `[`/`]` in its inherited working
+            // directory as wildcards and falls back to its own folder, so an
+            // Overleaf project named "[EMNLP] …" would open in System32. Start
+            // in the folder, then move there literally.
+            command.args(["-Command", &super::set_location_script(cwd)]);
+        }
+        command.cwd(cwd);
         command.env("PATH", crate::commands::child_path());
         command.env("TERM", "xterm-256color");
         command.env("COLORTERM", "truecolor");
@@ -192,17 +209,21 @@ impl Session {
             let _ = read_thread.join();
             let _ = output.send(StreamBody::Json(serde_json::json!({"exit": status}).to_string()));
         });
-        Ok(Self { window, root, name, pid, job, master, input, killer, stop, unread, exit })
+        Ok(Self { window, root, name, program: shell, pid, job, master, input, killer, stop, unread, exit })
     }
 
     pub(crate) fn window(&self) -> &str {
         &self.window
     }
-    pub(crate) fn root(&self) -> &Path {
+    pub fn root(&self) -> &Path {
         &self.root
     }
     pub fn name(&self) -> &str {
         &self.name
+    }
+    /// The shell's program, which decides how a typed command is quoted.
+    pub fn program(&self) -> &Path {
+        &self.program
     }
     pub fn write(&self, bytes: Vec<u8>) -> Result<(), String> {
         self.input.send(bytes).map_err(|_| "This terminal has closed.".into())

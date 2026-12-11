@@ -5,6 +5,7 @@
 import { lazy, memo } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { LazyMount } from "../components/lazy-mount";
+import { RunCommandDialogHost } from "../terminal/run-command-dialog-host";
 import { CommandPalette } from "./command-palette";
 import { paletteLeading } from "./command-palette-leading";
 import { paletteEntries } from "./use-app-commands";
@@ -45,6 +46,7 @@ export const AppCommandOverlays = memo(function AppCommandOverlays({ commands, o
       <LazyMount when={overlay.shortcuts}>
         <ShortcutSheet commands={commands} onClose={overlay.close} />
       </LazyMount>
+      <RunCommandDialogHost />
     </>
   );
 }, (previous, next) => closed(previous) && closed(next));

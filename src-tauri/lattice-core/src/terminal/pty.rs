@@ -108,8 +108,11 @@ fn open(cols: u16, rows: u16) -> io::Result<(OwnedFd, OwnedFd)> {
     Ok((master, slave))
 }
 
-/// Start `shell` as a login shell in `cwd` on a new pseudo-terminal.
-pub(super) fn spawn_shell(shell: &Path, cwd: &Path, cols: u16, rows: u16) -> io::Result<Shell> {
+/// Start `shell` with `args` in `cwd` on a new pseudo-terminal. `-l` makes
+/// it a login shell, which a terminal app's default is.
+pub(super) fn spawn_shell(
+    shell: &Path, args: &[String], cwd: &Path, cols: u16, rows: u16,
+) -> io::Result<Shell> {
     let (cols, rows) = bounded(cols, rows);
     let (master, slave) = open(cols, rows)?;
     let name =
@@ -118,7 +121,7 @@ pub(super) fn spawn_shell(shell: &Path, cwd: &Path, cols: u16, rows: u16) -> io:
     // `-l`, as every terminal app starts it: the login profile sets the
     // writer's own PATH (Homebrew, TeX, pyenv), which a GUI launch lacks.
     command
-        .arg("-l")
+        .args(args)
         .current_dir(cwd)
         .stdin(Stdio::from(slave.try_clone()?))
         .stdout(Stdio::from(slave.try_clone()?))

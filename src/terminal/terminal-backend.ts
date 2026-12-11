@@ -5,6 +5,7 @@
  */
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { TerminalBackend } from "./terminal-sessions";
+import { terminalSettingsStore, terminalStartRequest } from "./terminal-settings";
 
 /** A paste goes over in pieces: the host takes at most 256 KB of typing per request. */
 const WRITE_CHARS = 32 * 1024;
@@ -38,7 +39,9 @@ export const tauriTerminalBackend: TerminalBackend = {
       else if (Array.isArray(message)) onOutput(Uint8Array.from(message as number[]));
       else if (isExit(message)) onExit(typeof message.exit === "number" ? message.exit : null);
     };
-    return invoke<{ id: number; shell: string }>("terminal_open", { projectRoot, cols, rows, onOutput: channel });
+    return invoke<{ id: number; shell: string }>("terminal_open", {
+      projectRoot, cols, rows, start: terminalStartRequest(terminalSettingsStore.get()), onOutput: channel,
+    });
   },
   // Each terminal's writes go one after another, so a long paste's pieces
   // and the keys typed after it reach the shell in order.
@@ -55,6 +58,7 @@ export const tauriTerminalBackend: TerminalBackend = {
   },
   resize: (id, cols, rows) => invoke("terminal_resize", { id, cols, rows }),
   ack: (id, bytes) => invoke("terminal_ack", { id, bytes }),
+  runLine: (id, relative, command) => invoke<string>("terminal_run_line", { id, relative, command }),
   runningCommand: (id) => invoke<string | null>("terminal_running_command", { id }),
   close: (id) => invoke("terminal_close", { id }),
 };

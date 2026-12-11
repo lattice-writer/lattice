@@ -10,7 +10,11 @@ pub(crate) use caller::local_origins;
 use super::{pinned_root, run_blocking};
 use crate::app_state::AppState;
 use crate::terminal::Session;
-use serde::Serialize;
+use lattice_core::run_file;
+use lattice_core::terminal::{
+    shell_launch_with, start_folder, ShellPreference, StartIn,
+};
+use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, InvokeResponseBody, Request};
 use tauri::{Manager, Runtime, State, Webview, Window};
 
@@ -40,18 +44,49 @@ pub struct OpenedTerminal {
     shell: String,
 }
 
-/// Start a login shell in the window's project folder, `cols` × `rows`.
+/// What Settings › Terminal chose for a new terminal: its shell and where it
+/// starts. Every field may be left out, which gives the login shell in the
+/// project folder.
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalStart {
+    /// A shell's path (or, on Windows, one of its names), else the login shell.
+    shell: Option<String>,
+    /// A typed shell's arguments as a command line.
+    shell_args: Option<String>,
+    /// Start the shell as a login shell; on by default.
+    login: Option<bool>,
+    /// `project`, `home` or `custom`.
+    start_in: Option<String>,
+    start_folder: Option<String>,
+}
+
+/// Start the shell Settings › Terminal chose (the login shell, by default) in
+/// the project folder or the folder it chose, `cols` × `rows`.
 #[tauri::command]
 pub async fn terminal_open<R: Runtime>(
     state: State<'_, AppState>, webview: Webview<R>, request: Request<'_>, project_root: String,
-    cols: u16, rows: u16, on_output: Channel<InvokeResponseBody>,
+    cols: u16, rows: u16, start: Option<TerminalStart>, on_output: Channel<InvokeResponseBody>,
 ) -> Result<OpenedTerminal, String> {
     let window = caller_window(&webview, &request)?;
     let root = pinned_root(&state, &window, &project_root, "the terminal could start")?;
     let label = window.label().to_string();
+    let start = start.unwrap_or_default();
     let session = run_blocking("Terminal start", {
         let root = root.clone();
-        move || Session::spawn(label, root, cols, rows, super::stream_sink(on_output))
+        move || {
+            let launch = shell_launch_with(&ShellPreference {
+                program: start.shell.filter(|shell| !shell.is_empty()),
+                custom_args: start.shell_args.unwrap_or_default(),
+                login: start.login.unwrap_or(true),
+            });
+            let cwd = start_folder(
+                &root,
+                StartIn::from_word(start.start_in.as_deref().unwrap_or_default()),
+                start.start_folder.as_deref().unwrap_or_default(),
+            );
+            Session::spawn_with(&launch, label, root, &cwd, cols, rows, super::stream_sink(on_output))
+        }
     })
     .await?;
     let shell = session.name().to_string();
@@ -63,6 +98,93 @@ pub async fn terminal_open<R: Runtime>(
         return Err("The project changed before the terminal could start.".into());
     }
     Ok(OpenedTerminal { id, shell })
+}
+
+/// The shells Settings › Terminal lists beside the login shell.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellChoices {
+    /// The login shell's name ("zsh"), which a terminal starts when none is chosen.
+    login_shell: String,
+    choices: Vec<ShellChoiceItem>,
+}
+
+#[derive(Serialize)]
+pub struct ShellChoiceItem {
+    label: String,
+    /// What Settings keeps for it: an absolute path, or on Windows a shell's name.
+    program: String,
+}
+
+#[tauri::command]
+pub async fn terminal_shell_choices() -> Result<ShellChoices, String> {
+    run_blocking("Shell list", || {
+        Ok(ShellChoices {
+            login_shell: lattice_core::terminal::shell_launch().name(),
+            choices: lattice_core::terminal::shell_choices()
+                .into_iter()
+                .map(|choice| ShellChoiceItem { label: choice.label, program: choice.program })
+                .collect(),
+        })
+    })
+    .await
+}
+
+/// The line that runs the project file `relative` in terminal `id`, quoted
+/// for that terminal's shell and ended by Return: the writer's own command
+/// (`command`, kept in this app's settings, never read from the project) or
+/// the default for the file. The page types it; nothing is run here.
+#[tauri::command]
+pub async fn terminal_run_line<R: Runtime>(
+    state: State<'_, AppState>, webview: Webview<R>, request: Request<'_>, id: u32,
+    relative: String, command: Option<String>,
+) -> Result<String, String> {
+    let window = caller_window(&webview, &request)?;
+    check_relative(&relative)?;
+    let (root, shell) = state
+        .terminals
+        .with(window.label(), id, |session| (session.root().to_path_buf(), session.program().to_path_buf()))?;
+    run_blocking("Run command", move || {
+        let template = run_file::resolve_template(&root, &relative, command.as_deref(), &shell)
+            .ok_or_else(|| "This file has no command to run.".to_string())?;
+        let family = run_file::shell_family(&shell);
+        // The shell is somewhere unknown by now: always go to the project first.
+        run_file::typed_line(&template, &relative, family, &root, None).map_err(|error| match error {
+            run_file::LineError::ControlCharacter => {
+                "This file's name holds a control character the terminal cannot type.".to_string()
+            }
+            run_file::LineError::Newline => "A command is one line; it holds a line break.".to_string(),
+        })
+    })
+    .await
+}
+
+/// The command `relative` runs with when its writer chose none, as the
+/// default template (`{file}` stands for its quoted path), or null.
+#[tauri::command]
+pub async fn run_file_default_command<R: Runtime>(
+    state: State<'_, AppState>, window: Window<R>, project_root: String, relative: String,
+) -> Result<Option<String>, String> {
+    check_relative(&relative)?;
+    let root = pinned_root(&state, &window, &project_root, "the command could be read")?;
+    let shell = lattice_core::terminal::shell_launch().program;
+    run_blocking("Run command", move || {
+        Ok(run_file::resolve_template(&root, &relative, None, &shell))
+    })
+    .await
+}
+
+/// A project-relative path: no folder above the project, none from outside.
+fn check_relative(relative: &str) -> Result<(), String> {
+    let escapes = relative.is_empty()
+        || relative.starts_with(['/', '\\'])
+        || relative.split(['/', '\\']).any(|part| part == "..")
+        || relative.contains(':') && cfg!(windows);
+    if escapes {
+        Err("That file is not in the project.".into())
+    } else {
+        Ok(())
+    }
 }
 
 #[tauri::command]

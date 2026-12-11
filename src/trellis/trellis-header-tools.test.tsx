@@ -31,6 +31,7 @@ const DOCUMENTS: Array<{ name: string; key: string; kind: TrellisTabKind; tools:
   { name: "HTML", key: "site/index.html", kind: "file", tools: "views" },
   { name: "Paper", key: ".research/papers/1706.03762v7/paper.md", kind: "paper", tools: "paper" },
   { name: "BibTeX", key: "references.bib", kind: "file", tools: "views" },
+  { name: "Python", key: "scripts/analyze.py", kind: "file", tools: "run" },
   { name: "plain text", key: "README.txt", kind: "file", tools: null },
   { name: "board", key: "sketch.excalidraw", kind: "file", tools: null },
   { name: "spreadsheet", key: "data/results.csv", kind: "file", tools: null },
@@ -83,7 +84,7 @@ describe("document panel header tools", () => {
       unmount();
       return result;
     });
-    const expected = document.tools ? { build: ["switch:2", "build"], views: ["switch:3"], paper: ["switch:2", "switch:3"] }[document.tools] : [];
+    const expected = document.tools ? { build: ["switch:2", "build"], run: ["build"], views: ["switch:3"], paper: ["switch:2", "switch:3"] }[document.tools] : [];
     for (const result of footprints) expect(result).toEqual(expected);
   });
 

@@ -57,6 +57,7 @@ pub struct Session {
     root: PathBuf,
     shell: u32,
     name: String,
+    program: PathBuf,
     master: Arc<OwnedFd>,
     input: mpsc::Sender<Vec<u8>>,
     stop: Arc<AtomicBool>,
@@ -81,11 +82,31 @@ impl Session {
         Self::spawn_shell(&pty::login_shell(), window, root, cols, rows, output)
     }
 
+    /// Start the shell Settings › Terminal chose (`launch`) in `cwd`, which
+    /// is `root` when the writer chose nothing else. `root` still names the
+    /// project the terminal belongs to.
+    pub fn spawn_with(
+        launch: &super::ShellLaunch, window: String, root: PathBuf, cwd: &Path, cols: u16,
+        rows: u16, output: Arc<dyn Sink<StreamBody>>,
+    ) -> Result<Self, String> {
+        Self::spawn_in(&launch.program, &launch.args, window, root, cwd, cols, rows, output)
+    }
+
     pub(super) fn spawn_shell(
         shell: &Path, window: String, root: PathBuf, cols: u16, rows: u16,
         output: Arc<dyn Sink<StreamBody>>,
     ) -> Result<Self, String> {
-        let Shell { master, mut child, name } = pty::spawn_shell(shell, &root, cols, rows)
+        let cwd = root.clone();
+        Self::spawn_in(shell, &["-l".to_string()], window, root, &cwd, cols, rows, output)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn spawn_in(
+        shell: &Path, args: &[String], window: String, root: PathBuf, cwd: &Path, cols: u16,
+        rows: u16, output: Arc<dyn Sink<StreamBody>>,
+    ) -> Result<Self, String> {
+        let program = shell.to_path_buf();
+        let Shell { master, mut child, name } = pty::spawn_shell(shell, args, cwd, cols, rows)
             .map_err(|error| format!("Could not start a shell: {error}"))?;
         let shell = child.id();
         let master = Arc::new(master);
@@ -114,21 +135,26 @@ impl Session {
                 (Arc::clone(&master), Arc::clone(&stop), Arc::clone(&unread), Arc::clone(&exit));
             std::thread::spawn(move || forward_output(&master, &*output, &stop, &unread, &exit));
         }
-        log::info!(target: "lattice::terminal", "Started {name} (pid {shell}) in {}", crate::host_paths::log_path(&root));
-        Ok(Self { window, root, shell, name, master, input, stop, unread, exit })
+        log::info!(target: "lattice::terminal", "Started {name} (pid {shell}) in {}", crate::host_paths::log_path(cwd));
+        Ok(Self { window, root, shell, name, program, master, input, stop, unread, exit })
     }
 
     pub(crate) fn window(&self) -> &str {
         &self.window
     }
 
-    pub(crate) fn root(&self) -> &Path {
+    pub fn root(&self) -> &Path {
         &self.root
     }
 
     /// The shell's name ("zsh").
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The shell's program, which decides how a typed command is quoted.
+    pub fn program(&self) -> &Path {
+        &self.program
     }
 
     /// Type `bytes` into the terminal, after whatever was typed before.

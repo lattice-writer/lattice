@@ -13,7 +13,6 @@ import { createContext, useContext, useSyncExternalStore } from "react";
 import type { MenuEntry, Placement, WorkspaceHandle } from "@danfessler/trellis";
 import type { AssetPreview, FileViewState } from "../app-types";
 import type { AgentPdfDocumentPlace } from "../agent/agent-host-context";
-import { isBibFilePath, isHtmlFilePath } from "../app-utils";
 import type { BuildOutcome, BuildProgressStore } from "../app/use-build-pipeline";
 import type { LayoutPreset } from "./trellis-layout";
 import { WorkspaceLibrary } from "./trellis-workspaces";
@@ -63,16 +62,7 @@ export type TrellisSingleton = "project" | "papers" | "agent" | "pdf" | "termina
 /** What a file panel holds: a project text/structured file, an asset preview or a Paper. */
 export type TrellisTabKind = "file" | "asset" | "paper";
 
-export type DocumentTools = "build" | "views" | "paper" | null;
-
-/** Which tools a document panel's header carries for one document. */
-export function documentTools(kind: TrellisTabKind, key: string): DocumentTools {
-  if (kind === "paper") return "paper";
-  if (kind !== "file") return null;
-  const lower = key.toLocaleLowerCase();
-  if (lower.endsWith(".tex")) return "build";
-  return lower.endsWith(".md") || isHtmlFilePath(key) || isBibFilePath(key) ? "views" : null;
-}
+export { documentTools, type DocumentTools } from "./trellis-document-tools";
 
 /** Edit, Split or Preview for a Markdown, HTML or BibTeX document. */
 export type TrellisViewMode = "source" | "split" | "pdf";
@@ -114,6 +104,12 @@ export type TrellisBridge = {
   /** Whether the project's PDF is in its own window, where builds show (src/app/pdf-window-state.ts). */
   pdfInWindow: () => boolean;
   stopBuild: () => void;
+  /** Run a code file in a terminal tab of its own (the Run button), saving it first. */
+  run: (key: string) => void;
+  /** Interrupt a file's run (⌃C into its terminal). */
+  stopRun: (key: string) => void;
+  /** Open the dialog that sets the command `key` runs with. */
+  editRunCommand: (key: string) => void;
   /** Open the last build's next problem in its source, as F8 does. */
   nextBuildProblem: () => void;
   /** Switch the active document between Edit, Split and Preview. */
