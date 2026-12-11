@@ -172,11 +172,10 @@ pub fn init(scripted: bool, cx: &mut App) {
     crate::typst::init(scripted, cx);
     crate::updater::register_actions(cx);
     crate::get_started::progress::install(state.clone(), cx);
-    crate::help::whats_new::announce_update(
-        state.clone(),
-        carried_from_tauri && crate::flavor::current().native_lattice,
-        cx,
-    );
+    // Decided before the notice below moves `last-run-version`.
+    let replaced_classic = carried_from_tauri && crate::flavor::current().native_lattice;
+    crate::welcome::plan::install(state.clone(), replaced_classic, scripted, cx);
+    crate::help::whats_new::announce_update(state.clone(), replaced_classic, cx);
     // Windows open where the last one was left.
     crate::shell::windows::init_placements((!scripted).then(|| state.clone()).flatten(), cx);
     // A Mac app outlives its windows until ⌘Q, and the Dock icon opens one

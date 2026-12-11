@@ -1,7 +1,8 @@
 //! A window without a project, and the ways into one
 //! (`src/app/use-project-lifecycle.ts`): the welcome screen, a launch that
-//! reopens the project used last (or, on a first launch with nothing to
-//! reopen, the guided tutorial), New project, the tutorial and Import ZIP.
+//! reopens the project used last (or shows the welcome screen when there is
+//! none, or the launch owes the welcome writing, `welcome::plan`), New
+//! project, the tutorial and Import ZIP.
 //!
 //! A launch reopens the newest recent project; when it cannot, the welcome
 //! screen says why, and lists the others. Every project a window shows goes
@@ -12,7 +13,7 @@ use std::path::PathBuf;
 use gpui::{AppContext as _, Context, Entity, Focusable as _, PathPromptOptions, Window};
 use lattice_i18n::t;
 
-use super::{InstallLatexTools, Shell, windows};
+use super::{Shell, windows};
 use crate::{
     notices,
     recents::RecentProjects,
@@ -40,9 +41,18 @@ pub(crate) struct Lobby {
 }
 
 impl Shell {
-    /// A launch without a project named: reopen the one used last, else the
-    /// tutorial on a first launch, else the welcome screen.
+    /// A launch without a project named: the welcome page when this launch
+    /// owes it (a new install, or the first launch after an update that
+    /// welcomes the writer, in this one window and with no project reopened),
+    /// else the project used last, else the welcome screen.
     pub fn launch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(owing) = crate::welcome::plan::take(cx) {
+            self.show_welcome(None, window, cx);
+            if let Some(welcome) = self.lobby.welcome.clone() {
+                welcome.update(cx, |welcome, cx| welcome.owe(owing, cx));
+            }
+            return;
+        }
         match RecentProjects::list(cx).first().cloned() {
             Some(last) => {
                 // The empty Main window while it opens, rather than the
@@ -79,7 +89,7 @@ impl Shell {
                     .ok();
                 }));
             }
-            None => self.open_tutorial(window, cx),
+            None => self.show_welcome(None, window, cx),
         }
     }
 
@@ -137,9 +147,7 @@ impl Shell {
             WelcomeEvent::OpenRecent(path) => self.reveal_project(path.clone(), false, window, cx),
             WelcomeEvent::ShowAllRecents => self.open_recent_finder(window, cx),
             WelcomeEvent::ImportZip => self.import_zip(window, cx),
-            WelcomeEvent::InstallLatexTools => {
-                self.install_latex_tools(&InstallLatexTools, window, cx)
-            }
+            WelcomeEvent::WhatsNew => self.open_whats_new(window, cx),
             WelcomeEvent::CloneRepository => self.open_clone(window, cx),
             WelcomeEvent::Settings => self.open_settings(None, window, cx),
         }

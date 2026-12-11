@@ -6,7 +6,7 @@ use gpui::{App, Context, InteractiveElement as _, Stateful, Window};
 use trellis::runtime::engine::ViewPlacement;
 use trellis::runtime::keymap::Command as Trellis;
 
-use super::help_flow::{ReportProblem, WhatsNew};
+use super::help_flow::{ReplayWelcome, ReportProblem, WhatsNew};
 use super::history_flow::{OpenHistory, ResolveConflicts};
 use super::overleaf_flow::{
     OpenOnOverleaf, OpenOverleafProject, PauseOverleafSync, ResumeOverleafSync, SyncOverleaf,
@@ -220,6 +220,9 @@ impl Shell {
             )
             .on_action(
                 cx.listener(|this, _: &WhatsNew, window, cx| this.open_whats_new(window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &ReplayWelcome, window, cx| this.replay_welcome(window, cx)),
             )
             .on_action(
                 cx.listener(|this, _: &ReportProblem, window, cx| this.report_problem(window, cx)),

@@ -1,17 +1,20 @@
-//! The welcome screen: what a window shows with no project open, as the
-//! Tauri app draws it (`Welcome` in `src/project/project-dialogs.tsx`,
-//! `.welcome-*` in `src/styles/dialogs.css`).
+//! The welcome screen, the home page a window shows with no project open:
+//! over the lattice field, a 520px column centred in the window. "Lattice"
+//! is written in pointed-pen lettering about 400px wide (`lettering`) in the
+//! ocean gradient, once, over about three seconds on one eased clock; then
+//! the lede, the two ways in (New project, a menu of Blank project, Guided
+//! tutorial, Clone Git repository… and Import ZIP…, and Open folder) and the
+//! projects to go back to fade in (why the last one could not reopen, then
+//! the desk of up to three, `desk`, and under it the next twenty in a compact
+//! list, `more_projects`). A click or a key skips the writing; with Reduce
+//! Motion the page is simply finished. Every visit to the page writes it
+//! again.
 //!
-//! Over the lattice field (`field`), a 520px column centred in the window:
-//! the mark weaving itself in a 50px frame, "Lattice" in the display serif
-//! (36 to 48px with the window), then New project, Open folder and Guided
-//! tutorial; the projects to go back to (why the last one could not reopen,
-//! then the desk of up to three, `desk`, and under it the next twenty in
-//! a compact list, `more_projects`); and quieter, the other ways in:
-//! Clone repository, Import ZIP, Install LaTeX tools. Its 48px top strip
-//! drags the window and holds Settings at the right. The column rises 6px
-//! into place on the slow tier, the actions, the desk and the other ways in
-//! 60 ms after the title. A window shorter than 620px drops the desk.
+//! A new install adds under the buttons "First time? Take the guided
+//! tutorial"; the first launch after an update adds the "Updated to Lattice"
+//! chip that opens What's new (`plan` decides which, and that a version shows
+//! it once). Its 48px top strip drags the window and holds Settings at the
+//! right. A window shorter than 620px drops the desk.
 //!
 //! ⌘1 to ⌘3 open the desk's projects, as in the app.
 
@@ -21,16 +24,18 @@ mod desk;
 pub(crate) use desk::{age, parent_folder_label};
 mod field;
 pub mod local_templates;
-mod mark;
+pub mod lettering;
 mod more_projects;
 pub mod new_manuscript;
 pub mod new_project;
+pub mod plan;
 pub mod save_template;
 
 use lattice_i18n::t;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 use gpui::{
@@ -42,7 +47,7 @@ use gpui::{
 use gpui_kit::component::InteractiveElementExt as _;
 use lattice_ui::{
     ActiveLattice as _, Icon, Motion, TextRole, TextRoleStyle as _,
-    components::{Button, IconButton},
+    components::{Button, IconButton, MenuAction, MenuPopover},
     icons::ICON_LARGE,
     parity,
     tokens::FONT_WEIGHT_REGULAR,
@@ -54,7 +59,7 @@ use crate::{
     shell::commands::{SwitchWorkspace1, SwitchWorkspace2, SwitchWorkspace3},
 };
 use field::LatticeField;
-use mark::LatticeMark;
+use plan::{Owing, Variant};
 
 /// What the welcome screen asks the window to do.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,7 +72,8 @@ pub enum WelcomeEvent {
     ShowAllRecents,
     CloneRepository,
     ImportZip,
-    InstallLatexTools,
+    /// The "Updated to Lattice" chip: What's new.
+    WhatsNew,
     Settings,
 }
 
@@ -81,7 +87,19 @@ pub struct Unopened {
 pub struct Welcome {
     focus: FocusHandle,
     field: Entity<LatticeField>,
-    mark: Entity<LatticeMark>,
+    /// Which page: set when the launch owes a welcome (`plan`); none on
+    /// later visits.
+    variant: Option<Variant>,
+    /// The welcome this page owes the writer, recorded seen once it has
+    /// written through and the writer leaves.
+    owing: Option<Owing>,
+    /// When the pen began, while it is still writing; none once finished.
+    writing: Option<Instant>,
+    /// Whether the lettering has finished (written through or skipped).
+    written: bool,
+    /// Bumped by each replay, so the fades of the page start over.
+    generation: u32,
+    _clock: Task<()>,
     unopened: Option<Unopened>,
     /// What the window is doing meanwhile ("Creating project…").
     busy: Option<String>,
@@ -115,16 +133,72 @@ impl Welcome {
             })
             .ok();
         });
-        Self {
+        let mut welcome = Self {
             pages: None,
             _pages_task: pages_task,
             focus: cx.focus_handle(),
             field: cx.new(LatticeField::new),
-            mark: cx.new(|cx| LatticeMark::new(34., cx)),
+            variant: None,
+            owing: None,
+            writing: None,
+            written: false,
+            generation: 0,
+            _clock: Task::ready(()),
             unopened,
             busy: None,
             now: now_ms(),
+        };
+        welcome.write(cx);
+        welcome
+    }
+
+    /// The page this launch owes, with the state folder that records it
+    /// seen.
+    pub fn owe(&mut self, owing: Owing, cx: &mut Context<Self>) {
+        self.variant = Some(owing.variant);
+        self.owing = Some(owing);
+        cx.notify();
+    }
+
+    /// Write the word from the start (nothing but the word, finished, with
+    /// Reduce Motion).
+    pub fn write(&mut self, cx: &mut Context<Self>) {
+        self.generation += 1;
+        if cx.reduce_motion() {
+            self.writing = None;
+            self.written = true;
+            self._clock = Task::ready(());
+            cx.notify();
+            return;
         }
+        self.writing = Some(Instant::now());
+        self.written = false;
+        self._clock = cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_secs_f32(lettering::WRITE_SECS))
+                .await;
+            this.update(cx, |this, cx| this.finish(cx)).ok();
+        });
+        cx.notify();
+    }
+
+    /// The pen is done: the lede, buttons and projects fade in.
+    fn finish(&mut self, cx: &mut Context<Self>) {
+        if self.writing.take().is_some() {
+            self.written = true;
+            self._clock = Task::ready(());
+            cx.notify();
+        }
+    }
+
+    /// Whether the pen is still writing.
+    pub fn is_writing(&self) -> bool {
+        self.writing.is_some()
+    }
+
+    /// Which page this is, for a scenario.
+    pub fn variant(&self) -> Option<Variant> {
+        self.variant
     }
 
     pub fn set_busy(&mut self, busy: Option<String>, cx: &mut Context<Self>) {
@@ -216,42 +290,56 @@ fn rise(
         .into_any_element()
 }
 
-/// One of the quieter ways in: 28px, caption, secondary ink, the hairline
-/// wash under the pointer.
-fn more_action(
-    slot: usize,
-    id: &'static str,
-    icon: Icon,
-    label: &'static str,
-    cx: &mut Context<Welcome>,
-    event: WelcomeEvent,
-) -> impl IntoElement {
-    let palette = cx.palette().clone();
-    let (hover_ink, hover_wash) = (palette.text, palette.line);
-    div()
-        .id(id)
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .h(px(28.))
-        .px(px(10.))
-        .rounded(px(6.))
-        .text_role(TextRole::Caption, cx)
-        // A button's own `line-height: normal`, not the caption's 16px.
-        .line_height(px(15.))
-        .font_weight(FONT_WEIGHT_REGULAR)
-        .text_color(palette.text_secondary)
-        .whitespace_nowrap()
-        .cursor_pointer()
-        .hover(move |style| style.bg(hover_wash).text_color(hover_ink))
-        .on_click(cx.listener(move |_, _, _, cx| cx.emit(event.clone())))
-        .child(icon.element(px(15.), palette.text_secondary))
-        .child(
-            div()
+impl Drop for Welcome {
+    /// Leaving the page after the pen has written through is what makes the
+    /// welcome seen (`plan`); leaving earlier owes it again next launch.
+    fn drop(&mut self) {
+        if let Some(owing) = self.owing.take().filter(|_| self.written) {
+            if let Some(folder) = &owing.state_dir {
+                plan::mark_seen(folder, &owing.version);
+            }
+        }
+    }
+}
+
+impl Welcome {
+    /// Part of the page that follows the writing: not there (but holding its
+    /// room, and never catching a click) while the pen writes, then fading
+    /// in `delay_ms` late.
+    fn reveal(
+        &self,
+        name: &'static str,
+        delay_ms: f32,
+        content: impl IntoElement,
+        writing: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if writing {
+            // The cover catches the click that skips the writing, so a
+            // button not yet shown is not pressed.
+            return div()
                 .relative()
-                .children(parity::text_probe("welcome/more", slot, label))
-                .child(label),
-        )
+                .child(div().opacity(0.).child(content))
+                .child(
+                    div()
+                        .id(ElementId::named_usize(name, 0))
+                        .absolute()
+                        .size_full()
+                        .occlude()
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| this.skip(cx)),
+                        ),
+                )
+                .into_any_element();
+        }
+        rise(ElementId::named_usize(name, self.generation as usize), delay_ms, content, cx)
+    }
+
+    /// A click or a key while the pen writes: it is done.
+    fn skip(&mut self, cx: &mut Context<Self>) {
+        self.finish(cx);
+    }
 }
 
 impl Focusable for Welcome {
@@ -267,7 +355,6 @@ impl Render for Welcome {
         let busy = self.busy.is_some();
         let column = px(520.).min(viewport.width - px(48.));
         let recents_width = px(720.).min(viewport.width - px(64.));
-        let title_size = (f32::from(viewport.width) * 0.044).clamp(36., 48.);
         let offered = self.offered_projects(cx);
         let desk_projects: Vec<RecentProject> =
             offered.iter().take(desk::DESK_SIZE).cloned().collect();
@@ -338,6 +425,28 @@ impl Render for Welcome {
                 )
         });
         let has_recents = unopened.is_some() || desk.is_some();
+        let writing = self.writing.is_some();
+        let generation = self.generation;
+        let weak_menu = cx.entity().downgrade();
+        let menu_item = |label: String, icon: Icon, event: WelcomeEvent| {
+            let weak = weak_menu.clone();
+            MenuAction::new(label, move |_, cx| {
+                weak.update(cx, |_, cx| cx.emit(event.clone())).ok();
+            })
+            .icon(icon)
+        };
+        let new_project_items = [
+            menu_item(t!("Blank project"), Icon::FILE_PLUS, WelcomeEvent::NewProject),
+            menu_item(t!("Guided tutorial"), Icon::SPARKLES, WelcomeEvent::Tutorial),
+            menu_item(
+                t!("Clone Git repository…"),
+                Icon::GIT_BRANCH,
+                WelcomeEvent::CloneRepository,
+            ),
+            menu_item(t!("Import ZIP…"), Icon::FILE_ARCHIVE, WelcomeEvent::ImportZip),
+        ];
+        // The same quiet look for both ways in: the raised, hairline-edged
+        // secondary button, never the black primary.
         let actions = div()
             .relative()
             .children(parity::probe("welcome/actions"))
@@ -346,57 +455,86 @@ impl Render for Welcome {
             .flex_wrap()
             .justify_center()
             .gap(px(8.))
-            .child(
-                Button::new("welcome-new-project", "New project")
-                    .primary()
+            .child(MenuPopover::new(
+                "welcome-new-project",
+                Button::new("welcome-new-project-button", t!("New project"))
                     .icon(Icon::PLUS)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(WelcomeEvent::NewProject))),
-            )
+                    .trailing_icon(Icon::CHEVRON_DOWN)
+                    .disabled(busy),
+                move |menu, _, _| {
+                    new_project_items
+                        .iter()
+                        .cloned()
+                        .fold(menu.min_w(px(220.)), |menu, item| menu.item(item))
+                },
+            ))
             .child(
-                Button::new("welcome-open-folder", "Open folder")
+                Button::new("welcome-open-folder", t!("Open folder"))
                     .icon(Icon::FOLDER)
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(WelcomeEvent::OpenFolder))),
-            )
-            .child(
-                Button::new("welcome-tutorial", "Guided tutorial")
-                    .ghost()
-                    .icon(Icon::SPARKLES)
-                    .disabled(busy)
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(WelcomeEvent::Tutorial))),
             );
-        let more = div()
-            .relative()
-            .children(parity::probe("welcome/more"))
-            .mt(px(16.))
-            .flex()
-            .flex_wrap()
-            .justify_center()
-            .items_center()
-            .gap(px(4.))
-            .child(more_action(
-                0,
-                "welcome-clone",
-                Icon::GIT_BRANCH,
-                "Clone repository",
-                cx,
-                WelcomeEvent::CloneRepository,
-            ))
-            .child(more_action(
-                1,
-                "welcome-import-zip",
-                Icon::FILE_ARCHIVE,
-                "Import ZIP",
-                cx,
-                WelcomeEvent::ImportZip,
-            ))
-            .child(more_action(
-                2,
-                "welcome-install-tex",
-                Icon::WRENCH,
-                "Install LaTeX tools",
-                cx,
-                WelcomeEvent::InstallLatexTools,
-            ));
+        let lede = div()
+            .mt(px(14.))
+            .text_role(TextRole::Body, cx)
+            .text_color(palette.text_secondary)
+            .child(t!("Write your papers on your own machine, with the PDF beside you."));
+        let extra = match self.variant {
+            Some(Variant::NewUser) => Some(
+                div()
+                    .id("welcome-first-time")
+                    .mt(px(18.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_role(TextRole::Caption, cx)
+                    .text_color(palette.text_secondary)
+                    .child(t!("First time?"))
+                    .child(
+                        div()
+                            .id("welcome-tutorial-link")
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .cursor_pointer()
+                            .text_color(palette.text)
+                            .border_b_1()
+                            .border_color(palette.line_strong)
+                            .hover(move |style| style.border_color(palette.text))
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(WelcomeEvent::Tutorial)))
+                            .child(t!("Take the guided tutorial"))
+                            .child(Icon::ARROW_RIGHT.element(px(13.), palette.text)),
+                    )
+                    .into_any_element(),
+            ),
+            Some(Variant::Updated) => Some(
+                div()
+                    .id("welcome-updated")
+                    .mt(px(18.))
+                    .h(px(28.))
+                    .px(px(12.))
+                    .rounded(lattice_ui::tokens::RADIUS_PILL)
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .bg(palette.raised)
+                    .border_1()
+                    .border_color(palette.line_strong)
+                    .text_role(TextRole::Caption, cx)
+                    .text_color(palette.text)
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(palette.hover))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(WelcomeEvent::WhatsNew)))
+                    .child(Icon::SPARKLES.element(px(14.), palette.text_secondary))
+                    .child(t!(
+                        "Updated to Lattice {running}",
+                        running = crate::help::whats_new::short_version()
+                    ))
+                    .child(div().text_color(palette.text_secondary).child("·"))
+                    .child(t!("See what’s new"))
+                    .into_any_element(),
+            ),
+            None => None,
+        };
         let content = div()
             .relative()
             .w(column)
@@ -407,45 +545,19 @@ impl Render for Welcome {
             .items_center()
             .justify_center()
             .pb(px(20.))
-            .child(rise(
-                "welcome-mark-in",
-                0.,
+            .child(
                 div()
-                    .relative()
-                    .children(parity::probe("welcome/mark"))
-                    .size(px(50.))
-                    .rounded(px(14.))
-                    // A plate resting on the ground (surfaces.css `.brand-mark`).
-                    .bg(palette.raised)
-                    .shadow(lattice_ui::Elevation::Raised.shadows(&palette))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(self.mark.clone()),
-                cx,
-            ))
-            .child(rise(
-                "welcome-title-in",
-                0.,
-                div()
-                    .mt(px(20.))
-                    .font_family(cx.lattice().fonts.display.clone())
-                    .text_size(px(title_size))
-                    .line_height(relative(1.08))
-                    .font_weight(FONT_WEIGHT_REGULAR)
-                    .letter_spacing(relative(-0.02))
-                    .text_color(palette.text)
                     .relative()
                     .children(parity::probe("welcome/title"))
-                    .children(parity::text_probe("welcome/title", 0, "Lattice"))
-                    .child("Lattice"),
-                cx,
-            ))
-            .child(rise("welcome-actions-in", 60., actions, cx))
+                    .child(lettering::lettering(self.writing, palette.appearance)),
+            )
+            .child(self.reveal("welcome-lede-in", 0., lede, writing, cx))
+            .child(self.reveal("welcome-actions-in", 60., actions, writing, cx))
+            .children(extra.map(|extra| self.reveal("welcome-extra-in", 90., extra, writing, cx)))
             .when(has_recents, |this| {
-                this.child(rise(
+                this.child(self.reveal(
                     "welcome-recents-in",
-                    60.,
+                    120.,
                     div()
                         .w(recents_width)
                         .mt(px(32.))
@@ -456,10 +568,10 @@ impl Render for Welcome {
                         .children(unopened.map(|message| div().w_full().child(message)))
                         .children(desk)
                         .children(more_list),
+                    writing,
                     cx,
                 ))
             })
-            .child(rise("welcome-more-in", 60., more, cx))
             .children(self.busy.clone().map(|busy| {
                 div()
                     .mt(px(16.))
@@ -489,9 +601,13 @@ impl Render for Welcome {
             .on_action(cx.listener(|this, _: &SwitchWorkspace1, _, cx| this.open_at(0, cx)))
             .on_action(cx.listener(|this, _: &SwitchWorkspace2, _, cx| this.open_at(1, cx)))
             .on_action(cx.listener(|this, _: &SwitchWorkspace3, _, cx| this.open_at(2, cx)))
+            .on_key_down(cx.listener(|this, _, _, cx| this.skip(cx)))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _, window, cx| this.focus.focus(window, cx)),
+                cx.listener(|this, _, window, cx| {
+                    this.focus.focus(window, cx);
+                    this.skip(cx);
+                }),
             )
             .child(self.field.clone())
             .child(content)
