@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLATFORMS, TIERS, judge, knownFailures, rejudge, rerunModules, settle } from "./gpui-e2e-verdict.mjs";
+import { PLATFORMS, TIERS, UMBRELLAS, judge, knownFailures, rejudge, rerunModules, settle, unowned } from "./gpui-e2e-verdict.mjs";
 
 // Step names and modules as a main run of the e2e scenario records them.
 const OPENS = "the project opens through lattice-core, adopted with main.tex as its main document";
@@ -278,10 +278,20 @@ describe("gpui-e2e-verdict", () => {
       expect(entry.platforms.every((platform) => PLATFORMS.includes(platform)), entry.step).toBe(true);
       expect(entry.reason.trim(), entry.step).not.toBe("");
       expect(entry.followup, entry.step).toMatch(/^[A-Z]+-\d+$/);
+      expect(UMBRELLAS, `${entry.step} hangs on a per-platform umbrella issue`).not.toContain(entry.followup);
       expect(TIERS, entry.step).toContain(entry.tier ?? "failing");
     }
     // A step may have one entry per platform (known on one, flaky on the other), never two for one platform.
     const pairs = list.flatMap((entry) => entry.platforms.map((platform) => `${platform} ${entry.step}`));
     expect(new Set(pairs).size).toBe(pairs.length);
+  });
+
+  it("names the known steps whose owner is an umbrella or missing", () => {
+    const entries = [
+      { step: "a", platforms: ["macos"], followup: "LEO-14" },
+      { step: "b", platforms: ["macos"], followup: "LATT-309" },
+      { step: "c", platforms: ["macos"] },
+    ];
+    expect(unowned(["a", "b", "c"], entries, "macos")).toEqual(["a", "c"]);
   });
 });

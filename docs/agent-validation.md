@@ -184,10 +184,12 @@ dispatch on main before a release saves the tag's jobs a cold build.
 
 The GPUI e2e jobs fail only on a step that passes on main. The steps main
 fails on the hosted runners are in `scripts/gpui-e2e-known-failures.json`, each
-with its platforms, the failure seen on main and the issue that owns it; the
+with its platforms, the failure seen on main and the task that owns it (one task per cause, never a per-platform umbrella issue; the nightly issue lists any known failure with no owner task and every new failure as owner-less); the
 job lists them apart (`scripts/gpui-e2e-verdict.mjs`) and notes a listed step
 that passed. Add a step there only with the main run that shows it failing,
 and take it off once it passes on main.
+
+A new e2e module or step covers behavior only the running app shows: no light/dark duplicates of a step, no pixel-only checks (sizes, offsets, colors that a unit or snapshot test sees), and no timing checks (hover delays, animation lengths, "within N seconds"; the perf bench owns those). A step without a pause that a condition could replace waits on the condition. A step that fails on main gets an owning task in the known-failures file the same day.
 
 Any other step that fails has its module run once more on a fresh fixture,
 and a step that passes there is a flaky warning. A module that stopped part

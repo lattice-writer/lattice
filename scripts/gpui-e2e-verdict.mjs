@@ -71,6 +71,15 @@ export function knownFailures(file = path.join(repo, "scripts", "gpui-e2e-known-
 
 export const TIERS = ["failing", "flaky"];
 
+/** The per-platform issues that once stood as every macOS, Windows and Linux entry's owner; a task of one cause owns an entry, never one of these. */
+export const UMBRELLAS = ["LEO-14", "LEO-15", "LEO-129"];
+
+/** The known `steps` with no owning task on `platform`: no followup, or an umbrella one. */
+export function unowned(steps, entries, platform) {
+  const owner = new Map(entries.filter((entry) => entry.platforms.includes(platform)).map((entry) => [entry.step, entry.followup]));
+  return steps.filter((step) => !owner.get(step) || UMBRELLAS.includes(owner.get(step)));
+}
+
 const passes = (verdict) => !verdict.error && verdict.total > 0 && verdict.fresh.length === 0 && (!verdict.strict || verdict.quarantined.length === 0);
 
 /**
