@@ -10,8 +10,9 @@
 //! another, before the next page is built ahead. Every open must draw within
 //! 20 s with the document on the page when it says so; the numbers go in the
 //! steps' detail. Then a page holding the keyboard must keep it while the
-//! window builds its next page ahead, and last, the memory the window's
-//! pages built ahead hold.
+//! window builds its next page ahead, and last, choosing the source view for
+//! Markdown and for `.tex` files must let the window's pages built ahead go,
+//! with the memory they held.
 
 #![cfg(target_os = "macos")]
 
@@ -26,11 +27,11 @@ use serde_json::{Value, json};
 
 use super::Steps;
 use crate::{
-    editor_panel::{EditorPanel, choose_latex_view},
+    editor_panel::{DocumentView, EditorPanel, choose_latex_view},
     scenario::Run,
     structured::StructuredDocument,
 };
-use lattice_settings::LatexView;
+use lattice_settings::{LatexView, MarkdownView};
 
 const NOTES: &str = "# Open timing\n\nSome **bold** text, a [link](https://example.com) and $x^2$.\n\n| A | B |\n| - | - |\n| 1 | 2 |\n";
 const CHAPTER: &str = "\\section{Open timing}\n\nSome \\textbf{bold} text and $x^2$.\n";
@@ -91,7 +92,20 @@ struct Opened {
 
 impl Run {
     async fn open_timing(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
-        cx.update(|cx| choose_latex_view(LatexView::Visual, cx));
+        // Markdown in Split, as it opens until another view is chosen, and
+        // `.tex` files in Visual; both put back at the end.
+        let was = cx.update(|cx| {
+            let settings = crate::settings::get(cx);
+            (settings.latex_view, settings.markdown_view)
+        });
+        cx.update(|cx| {
+            choose_latex_view(LatexView::Visual, cx);
+            if was.1 != MarkdownView::Split {
+                crate::settings::update(cx, |settings| {
+                    settings.markdown_view = MarkdownView::Split
+                });
+            }
+        });
         let mut index = 0;
         for kind in [Kind::Markdown, Kind::LatexVisual] {
             let mut paused = Vec::new();
@@ -159,26 +173,47 @@ impl Run {
             keyboard == (true, true),
             json!({ "holds_keyboard_before": keyboard.0, "holds_keyboard_after": keyboard.1 }),
         );
-        self.close_panel(cx, &panel).await?;
 
-        // What the pages built ahead hold: the WebKit page processes' memory
-        // with them and once they are dropped.
+        // Choosing the source view for Markdown files (from this file's
+        // strip) and for `.tex` files lets the pages built ahead for them
+        // go, and with them the WebKit page processes' memory.
         self.pause(cx, BETWEEN_FILES).await;
+        let built_ahead = self.with_window(cx, |_, window, cx| {
+            lattice_webview::spares_in(window.window_handle(), cx)
+        })?;
         let with_pages = web_content_memory();
-        cx.update(|cx| {
-            for entry in ["markdown/index.html", "latex/index.html"] {
-                lattice_webview::drop_spares(entry, cx);
-            }
-        });
+        {
+            let panel = panel.clone();
+            self.with_window(cx, move |_, window, cx| {
+                panel.update(cx, |panel, cx| {
+                    panel.set_document_view(DocumentView::Source, window, cx)
+                })
+            })?;
+        }
+        cx.update(|cx| choose_latex_view(LatexView::Source, cx));
         self.pause(cx, Duration::from_secs(2)).await;
+        let left = self.with_window(cx, |_, window, cx| {
+            lattice_webview::spares_in(window.window_handle(), cx)
+        })?;
         let without = web_content_memory();
         steps.check(
-            "the memory of the window's pages built ahead is recorded",
-            true,
-            json!({ "web_content_with_pages_built_ahead": with_pages, "web_content_without": without }),
+            "choosing the source view for Markdown and for .tex files lets the window's pages built ahead go",
+            built_ahead.contains(&"markdown/index.html")
+                && built_ahead.contains(&"latex/index.html")
+                && left.is_empty(),
+            json!({
+                "built_ahead": built_ahead,
+                "after_choosing_source": left,
+                "web_content_with_pages_built_ahead": with_pages,
+                "web_content_without": without,
+            }),
         );
+        self.close_panel(cx, &panel).await?;
 
-        cx.update(|cx| choose_latex_view(LatexView::Source, cx));
+        cx.update(|cx| {
+            choose_latex_view(was.0, cx);
+            crate::settings::update(cx, |settings| settings.markdown_view = was.1);
+        });
         for index in 0..index {
             for extension in ["md", "tex"] {
                 std::fs::remove_file(root.join(format!("e2e-open-timing-{index}.{extension}")))

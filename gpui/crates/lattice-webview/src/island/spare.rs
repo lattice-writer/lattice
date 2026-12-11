@@ -27,7 +27,7 @@ use super::{Island, build::BuiltWebView};
 #[cfg(target_os = "macos")]
 pub(super) use pool::replenish;
 #[cfg(target_os = "macos")]
-pub use pool::{drop_spares, prewarm};
+pub use pool::{drop_spares, prewarm, spares_in};
 
 #[cfg(target_os = "macos")]
 mod pool {
@@ -130,6 +130,20 @@ mod pool {
         *spares.generations.entry(entry).or_default() += 1;
     }
 
+    /// The entries `window` keeps a page built ahead for.
+    pub fn spares_in(window: AnyWindowHandle, cx: &App) -> Vec<&'static str> {
+        cx.try_global::<Spares>()
+            .map(|spares| {
+                spares
+                    .pages
+                    .iter()
+                    .filter(|spare| spare.window == window)
+                    .map(|spare| spare.config.entry)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// The spare for an island of `config` in `window`, taken out of the
     /// pool. One built under another ground (the theme changed since) would
     /// show that colour until it draws, so it is dropped instead.
@@ -188,6 +202,11 @@ pub fn prewarm(_: IslandConfig, _: &mut Window, _: &mut App) {}
 
 #[cfg(not(target_os = "macos"))]
 pub fn drop_spares(_: &'static str, _: &mut App) {}
+
+#[cfg(not(target_os = "macos"))]
+pub fn spares_in(_: gpui::AnyWindowHandle, _: &App) -> Vec<&'static str> {
+    Vec::new()
+}
 
 #[cfg(not(target_os = "macos"))]
 pub(super) fn replenish(_: IslandConfig, _: &mut Window, _: &mut App) {}

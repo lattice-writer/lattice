@@ -105,7 +105,7 @@ mod page_focus;
 mod spare;
 mod windows;
 
-pub use spare::{drop_spares, prewarm};
+pub use spare::{drop_spares, prewarm, spares_in};
 
 use above::Above;
 use windows::activation;
