@@ -103,7 +103,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { RELEASE_PATHS, coveredJobs, docsGate, findGate, formatTrailer, macosNeeds, mainMergeRegate } from "./ci-local-select.mjs";
 import { JOBS, ciTier, knownFailuresInert, selectorListsEdited } from "./ci-tier.mjs";
-import { changedFiles, gateStages, runStages } from "./gate-changed.mjs";
+import { changedFiles, gateStages, oncePerName, runStages } from "./gate-changed.mjs";
 import { ancestorBaseline, readBaseline } from "./gpui-e2e-light.mjs";
 import { CHUNKED_BUILD, INAPP_WAIT_S, mainBaselineStage } from "./ci-local-baseline-stage.mjs";
 
@@ -295,7 +295,7 @@ export function localStages(tier, files, mergeBase, e2eNeed = macosNeeds(tier, f
       timeout: 2_400_000,
     });
   }
-  return stages;
+  return oncePerName(stages);
 }
 
 /**

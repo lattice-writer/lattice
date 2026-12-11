@@ -14,7 +14,11 @@
  *   perf       `pnpm perf:evidence`, when docs/performance* changed
  *   notices    `pnpm notices:check`, when a lockfile, manifest or the notices
  *              themselves changed
- *   rustfmt    `cargo fmt --check`, when a .rs file changed; it builds nothing
+ *   rustfmt    `cargo fmt --check` over the Tauri crates, when a .rs file
+ *              under src-tauri/ changed; it builds nothing
+ *   gpui-fmt   `gpui/script/fmt --check` over the GPUI workspace and its e2e
+ *              modules, when a .rs file under gpui/ (or the toolchain or
+ *              script that formats them) changed; it builds nothing either
  *   vitest     the tests within two imports of the changed sources (their own
  *              tests and their importers', scripts/lib/import-graph.mjs; the
  *              suites further out, those that mount the whole app among them,
@@ -93,6 +97,14 @@ const SYMBOL_GLYPH_INPUTS = /^(package\.json|pnpm-lock\.yaml|scripts\/gpui-symbo
 // installed trees, so the lockfiles and manifests are what moves them.
 const NOTICE_INPUTS = /^(package\.json|pnpm-lock\.yaml|src-tauri\/(lattice-core\/)?Cargo\.(toml|lock)|scripts\/generate-notices\.mjs|scripts\/lib\/(util|package-notices|license-classification|license-grouping|dependency-closures|upstream-licenses)\.mjs|(public\/)?licenses\/.*|THIRD_PARTY_NOTICES\.md)$/;
 const PERF_EVIDENCE_INPUTS = /^(docs\/performance(\.md|-data\/.*)|scripts\/check-perf-evidence\.mjs)$/;
+// What `gpui/script/fmt --check` reads: the GPUI workspace's Rust, the
+// toolchain whose rustfmt formats it, and the script itself. gpui/ is a Cargo
+// workspace of its own that the Tauri crates' `cargo fmt` never reaches, and
+// `pnpm ci:local` and gpui.yml fail on an unformatted line there.
+const GPUI_FMT_INPUTS = /^gpui\/(.*\.rs|rust-toolchain\.toml|script\/fmt)$/;
+
+/** signoff.mjs runs this same check among its GPUI stages, on its own trigger. */
+export const GPUI_FMT = { name: "gpui-fmt", command: "script/fmt", args: ["--check"], cwd: "gpui", timeout: 120_000 };
 
 /**
  * Files outside src-tauri/ that the Rust crate compiles in through
@@ -185,8 +197,8 @@ function excerpt(log) {
 export function gateStages(files) {
   const code = files.filter((file) => /^(src|tools|scripts)\/.*\.(ts|tsx|mts|js|jsx|mjs|css|json)$/.test(file));
   const sources = files.filter((file) => /^src\/.*\.tsx?$/.test(file) || file.startsWith("src/locales/"));
-  // gpui/ is a Cargo workspace of its own, checked by `pnpm signoff`.
   const rust = files.filter((file) => file.startsWith("src-tauri/") && file.endsWith(".rs"));
+  const gpuiFmt = files.filter((file) => GPUI_FMT_INPUTS.test(file));
   // The changed sources' own tests and their importers' (scripts/lib/import-graph.mjs);
   // a stylesheet, a JSON file or a deleted file keeps vitest related's whole closure.
   const near = code.length ? nearTests(code, importers(repo)) : { tests: [], unknown: [] };
@@ -231,7 +243,10 @@ export function gateStages(files) {
           args: ["fmt", "--manifest-path", "src-tauri/Cargo.toml", "--all", "--", "--check"],
           timeout: 120_000,
         }
-      : { name: "rustfmt", skip: "no .rs file changed" },
+      : { name: "rustfmt", skip: "no .rs file under src-tauri/ changed" },
+    gpuiFmt.length
+      ? { ...GPUI_FMT, why: `GPUI workspace and e2e modules, ${gpuiFmt.length} changed file(s) under gpui/` }
+      : { name: "gpui-fmt", skip: "no .rs file under gpui/ changed" },
     {
       name: "vitest",
       why: `${near.tests.length} test(s) within two imports of ${code.length - near.unknown.length} changed source(s)${near.unknown.length ? `, those related to ${near.unknown.length} other changed file(s)` : ""}, plus ${invariantTests().length} invariant tests`,
@@ -244,6 +259,21 @@ export function gateStages(files) {
       ? { name: "shallow", why: `${scriptsTests.length} scripts test(s) in a one-commit copy with no origin/main, as CI's test job`, command: "node", args: ["scripts/shallow-tests.mjs", ...scriptsTests], timeout: 600_000 }
       : { name: "shallow", skip: "no scripts test near the change" },
   ];
+}
+
+/**
+ * One stage per name, for a list that joins the gate's stages to signoff's
+ * (signoff.mjs, ci-local.mjs): both check the GPUI workspace's formatting, on
+ * different triggers. The first stage of a name that runs is kept where it
+ * stands; a name no stage runs keeps its first skip line.
+ */
+export function oncePerName(stages) {
+  const kept = new Map();
+  stages.forEach((stage, index) => {
+    const first = kept.get(stage.name);
+    if (first === undefined || (stages[first].skip && !stage.skip)) kept.set(stage.name, index);
+  });
+  return stages.filter((stage, index) => kept.get(stage.name) === index);
 }
 
 /**

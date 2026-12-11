@@ -128,6 +128,19 @@ describe.skipIf(process.platform === "win32")("ci:local", () => {
     expect(shallow(["src/components/ui/popup-motion.ts"]).skip).toBeTruthy();
   });
 
+  it("checks the GPUI workspace's formatting once when both the gate and the GPUI stages would", () => {
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    const fmt = (files) => localStages(ciTier(files), files, head, { full: false, modules: [], why: {}, fullBecause: [] }).filter((stage) => stage.name === "gpui-fmt");
+    const rust = "gpui/crates/lattice-gpui/src/settings/mcp_host_pane.rs";
+    // GPUI Rust with web code (the gate's and the GPUI stages' both), GPUI Rust
+    // alone (the GPUI stages'), and a web file the GPUI app builds an island from.
+    for (const files of [[rust, "src/app/notify.ts"], [rust], ["src/app/notify.ts"]]) {
+      const stages = fmt(files);
+      expect(stages, files.join(", ")).toHaveLength(1);
+      expect(stages[0].skip, files.join(", ")).toBeUndefined();
+    }
+  });
+
   it("runs the docs-only profile without a stage that opens a window, and builds", () => {
     const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
     const names = (files) => docsStages(files, head).stages.filter((stage) => !stage.skip).map((stage) => stage.name);
