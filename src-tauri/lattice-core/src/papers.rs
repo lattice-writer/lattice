@@ -14,6 +14,7 @@
 //!   text; `bibliography` runs bibcite and removes entries; `upgrade` applies
 //!   bibcite's preprint upgrades entry by entry.
 //! - `github_pdf` adds a PDF linked on GitHub, cited as its repository cites it.
+//! - `local_pdf` adds a PDF file from this Mac, found a citation in four steps.
 //! - `attach` makes a PDF on this Mac (a Zotero attachment) a citation's text.
 
 use reqwest::blocking::{RequestBuilder, Response};
@@ -36,6 +37,7 @@ mod ids;
 mod import;
 mod import_pdf;
 mod library;
+mod local_pdf;
 mod library_search;
 mod markdown;
 mod reference_search;
@@ -58,6 +60,9 @@ pub use import::{import_reference, FullText};
 pub use library::{
     list_bibliography_downloads, list_papers, read_paper, read_paper_blog_local,
     refresh_citation_health,
+};
+pub use local_pdf::{
+    add_local_pdf, inspect_local_pdf, local_pdf_path, LocalPdfFound, LocalPdfProbe,
 };
 pub use library_search::{refresh_search_index, search_library, search_library_text};
 pub use search_index::{LineHit, PaperTextMatch};
@@ -199,6 +204,10 @@ pub struct PaperSummary {
     /// `.research/papers/<arxiv_id>/original.pdf`, for the reader to show.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub has_local_pdf: bool,
+    /// The PDF was added from a file on this Mac and no public record of the
+    /// paper was found (`papers/local_pdf.rs`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub local_only: bool,
     /// Converter-owned files needed to render figures in the paper reader.
     #[serde(default)]
     pub asset_paths: Vec<String>,

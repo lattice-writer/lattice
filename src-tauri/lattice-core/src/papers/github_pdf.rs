@@ -13,7 +13,7 @@
 //! the raw link or the repository replaces one bundle and adds no entry.
 
 use super::attach::attach_converted_pdf;
-use super::bibliography::{commit_merged, HistoryMode};
+use super::bibliography::{commit_merged, HistoryMode, Merged};
 use super::citation::normalized_paper_title;
 use super::convert::{download_pdf_bytes, pdf_text};
 use super::github_citation::{self, cff_bibtex, readme_bibtex_entries, Endpoints, Repository};
@@ -111,7 +111,7 @@ impl GithubPdf {
 
 /// Whether two titles name the same paper: equal, or one reads as the other's
 /// beginning once the PDF's first heading is only part of the title.
-fn same_title(left: &str, right: &str) -> bool {
+pub(super) fn same_title(left: &str, right: &str) -> bool {
     let (left, right) = (normalized_paper_title(left), normalized_paper_title(right));
     if left.is_empty() || right.is_empty() {
         return false;
@@ -145,6 +145,48 @@ pub(super) fn pick_citation(
         return Some((raw, "CITATION.cff"));
     }
     entries.into_iter().next().map(|raw| (raw, "README"))
+}
+
+/// Commit the repository's entry `raw`. The authors' entry may carry no url
+/// to recognise it by, so the paper already cited (through the repository
+/// link, this link before, or the PDF itself) is found by its title.
+pub(super) fn commit_by_title(
+    root: &Path, bibliography: &str, history: HistoryMode, raw: &str,
+) -> Result<Merged, String> {
+    let wanted = project::parse_bibliography(raw).first().map(|entry| entry.title.clone());
+    commit_merged(root, bibliography, history, &|base| {
+        let existing = wanted.as_deref().and_then(|wanted| {
+            project::parse_bibliography(base)
+                .into_iter()
+                .find(|entry| same_title(&entry.title, wanted))
+        });
+        match existing {
+            Some(entry) => Ok((base.to_string(), entry.key, true)),
+            None => merge_supplied_bibtex(base, raw),
+        }
+    })
+}
+
+/// The repository's citation whose title is the PDF's: the `CITATION.cff`
+/// entry, else a README entry. Unlike `pick_citation`, a citation of
+/// something else (the repository, another paper) is never taken.
+pub(super) fn pick_titled_citation(
+    title: &str, cff: Option<&str>, readme: Option<&str>, repository: &Repository,
+) -> Option<(String, &'static str)> {
+    let titled = |raw: &str| {
+        project::parse_bibliography(raw)
+            .first()
+            .is_some_and(|entry| same_title(&entry.title, title))
+    };
+    if let Some(raw) = cff.and_then(|cff| cff_bibtex(cff, repository)).filter(|raw| titled(raw)) {
+        return Some((raw, "CITATION.cff"));
+    }
+    readme
+        .map(readme_bibtex_entries)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|raw| titled(raw))
+        .map(|raw| (raw, "README"))
 }
 
 fn not_found() -> String {
@@ -212,21 +254,7 @@ pub(super) fn import_github_pdf(
     if cancel.load(Ordering::Acquire) {
         return Ok(cancelled(&title));
     }
-    let wanted = project::parse_bibliography(&raw).first().map(|entry| entry.title.clone());
-    // The authors' entry may carry no url to recognise it by, so the paper
-    // already cited (through the repository link, or this link before) is
-    // found by its title.
-    let merged = commit_merged(root, bibliography, history, &|base| {
-        let existing = wanted.as_deref().and_then(|wanted| {
-            project::parse_bibliography(base)
-                .into_iter()
-                .find(|entry| same_title(&entry.title, wanted))
-        });
-        match existing {
-            Some(entry) => Ok((base.to_string(), entry.key, true)),
-            None => merge_supplied_bibtex(base, &raw),
-        }
-    })?;
+    let merged = commit_by_title(root, bibliography, history, &raw)?;
     let entry_title = project::parse_bibliography(&merged.after)
         .into_iter()
         .find(|entry| entry.key.eq_ignore_ascii_case(&merged.key))

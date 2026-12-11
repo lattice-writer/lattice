@@ -861,6 +861,10 @@ msgstr "{name} {version} is blocked: {reason}"
 msgid "{name} can't be read. {reason}"
 msgstr "{name} can't be read. {reason}"
 
+#: src/platform/host-errors-papers.ts
+msgid "{name} changed after it was checked. Add it again."
+msgstr "{name} changed after it was checked. Add it again."
+
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "{name} copy"
 msgstr "{name} copy"
@@ -4001,6 +4005,10 @@ msgstr "Choose where to save the visual."
 #: src/platform/host-errors-papers.ts
 msgid "Choose whether to keep or remove manuscript citations."
 msgstr "Choose whether to keep or remove manuscript citations."
+
+#: src/platform/host-errors-papers.ts
+msgid "Choose which record this paper is."
+msgstr "Choose which record this paper is."
 
 #: src/papers/linked-library-sheet.tsx
 msgid "Choose your library's .bib file"
@@ -11166,6 +11174,10 @@ msgstr "North-west arrow"
 msgid "Not a PDF: {path}"
 msgstr "Not a PDF: {path}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Not a PDF."
+msgstr "Not a PDF."
+
 #: src/platform/host-errors-plugins.ts
 msgid "Not a zip archive: {error}"
 msgstr "Not a zip archive: {error}"
@@ -17012,6 +17024,10 @@ msgstr "The citation contains conflicting arXiv identifiers."
 #: src/platform/host-errors-papers.ts
 msgid "The citation DOI conflicts with its DOI URL."
 msgstr "The citation DOI conflicts with its DOI URL."
+
+#: src/platform/host-errors-papers.ts
+msgid "The citation would carry a local path ({trace}), so nothing was added."
+msgstr "The citation would carry a local path ({trace}), so nothing was added."
 
 #: src/platform/host-errors-project.ts
 msgid "The clipboard data is not a valid image."

@@ -199,6 +199,7 @@ impl HtmlPreview {
             reveal_on_ready: false,
             theme: lattice_webview::IslandTheme::Variables,
             hibernates: true,
+            prewarm: false,
         };
         let island = cx.new(|cx| {
             let mut island = Island::new(config, window, cx);

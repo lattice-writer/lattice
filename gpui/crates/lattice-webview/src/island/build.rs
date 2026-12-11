@@ -5,33 +5,33 @@
 
 use anyhow::{Context as _, Result};
 use futures::{StreamExt as _, channel::mpsc};
-use gpui::{AppContext as _, Context, Rgba, Window};
+use gpui::{AppContext as _, Context, Hsla, Rgba, Window};
 use gpui_webview::WebView;
 
-use super::{DRAWN_POLL, Island, IslandState, update_in_home};
+use super::{DRAWN_POLL, Island, IslandConfig, IslandState, update_in_home};
 use crate::{
     bridge,
     native::{
         keep_drawing_when_occluded, lab_frame_probe, lab_ignore_occlusion, leave_typed_text_alone,
         refuse_keyboard_while_hidden, watch_keyboard,
     },
-    navigation::{navigable, origin_of},
-    protocol,
+    navigation::{FrameOrigins, navigable, origin_of},
+    protocol::{self, Served},
 };
 
 /// A webview's builder, before the webview is built, with what the island
 /// keeps of it once it is.
-struct PendingWebView {
-    builder: wry::WebViewBuilder<'static>,
-    inbox: Inbox,
-    token: String,
+pub(super) struct PendingWebView {
+    pub(super) builder: wry::WebViewBuilder<'static>,
+    pub(super) inbox: Inbox,
+    pub(super) token: String,
 }
 
 /// A built webview, with what the island keeps of its builder.
-struct BuiltWebView {
-    webview: WebView,
-    inbox: Inbox,
-    token: String,
+pub(super) struct BuiltWebView {
+    pub(super) webview: WebView,
+    pub(super) inbox: Inbox,
+    pub(super) token: String,
 }
 
 /// What the page's bridge sends: the sending frame's URL and the body.
@@ -42,6 +42,10 @@ impl Island {
         self.building = false;
         if !self.active || self.webview.is_some() {
             return;
+        }
+        // A page built ahead of time in this window, already listening.
+        if let Some(built) = self.take_spare(window, cx) {
+            return self.finish_build(Ok(built), window, cx);
         }
         let pending = match self.webview_builder(window, cx) {
             Ok(pending) => pending,
@@ -109,75 +113,14 @@ impl Island {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<PendingWebView> {
-        let (sender, inbox) = mpsc::unbounded::<(String, String)>();
-        let served = self.served.clone();
-        let frame_origins = self.frame_origins.clone();
-        let token = bridge::new_token()?;
-        leave_typed_text_alone();
-        let mut builder = wry::WebViewBuilder::new()
-            .with_url(protocol::url(&format!("bundle/{}", self.config.entry)))
-            .with_custom_protocol(protocol::SCHEME.into(), move |_, request| {
-                protocol::respond(&served, &request)
-            })
-            .with_initialization_script_for_main_only(bridge::script(&token), true)
-            // The page's first catalog is the app's language, not English
-            // with the right one read after `doc:open` (`shared/boot.tsx`).
-            .with_initialization_script_for_main_only(
-                format!(
-                    "window.__latticeLocale = {:?};",
-                    lattice_i18n::locale().tag()
-                ),
-                true,
-            )
-            .with_ipc_handler(move |request| {
-                let sender_uri = request.uri().to_string();
-                sender
-                    .unbounded_send((sender_uri, request.into_body()))
-                    .ok();
-            })
-            // The page never leaves the island; its links go through the
-            // bridge to the system browser. No frame loads a project file as
-            // a document either: one would have an island URL.
-            .with_navigation_handler(move |url| {
-                navigable(&url)
-                    || frame_origins
-                        .lock()
-                        .is_ok_and(|origins| origins.contains(&origin_of(&url)))
-            })
-            .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
-            .with_incognito(true)
-            .with_accept_first_mouse(true)
-            .with_hotkeys_zoom(false)
-            .with_back_forward_navigation_gestures(false)
-            .with_devtools(cfg!(debug_assertions));
-        // A secure context, as `protocol::origin` says.
-        #[cfg(target_os = "windows")]
-        {
-            use wry::WebViewBuilderExtWindows as _;
-            builder = builder.with_https_scheme(true);
-        }
-        builder = self.take_file_drops(builder, window, cx);
-        if let Some(ground) = self.ground(cx) {
-            let rgba = Rgba::from(ground);
-            let channel = |value: f32| (value.clamp(0., 1.) * 255.).round() as u8;
-            builder = builder.with_background_color((
-                channel(rgba.r),
-                channel(rgba.g),
-                channel(rgba.b),
-                channel(rgba.a),
-            ));
-        }
-        if lab_frame_probe() {
-            builder = builder.with_initialization_script_for_main_only(super::FRAME_PROBE, false);
-        }
-        if lab_ignore_occlusion() {
-            builder = builder.with_background_throttling(wry::BackgroundThrottlingPolicy::Disabled);
-        }
-        Ok(PendingWebView {
-            builder,
-            inbox,
-            token,
-        })
+        let mut pending = builder_for(
+            &self.config,
+            self.ground(cx),
+            &self.served,
+            &self.frame_origins,
+        )?;
+        pending.builder = self.take_file_drops(pending.builder, window, cx);
+        Ok(pending)
     }
 
     /// Take the built webview (or the failure to build it) into the island.
@@ -197,6 +140,9 @@ impl Island {
                 self.state = IslandState::Loading;
                 self.stats.builds += 1;
                 self.push_theme(cx);
+                if self.config.prewarm {
+                    super::spare::replenish(self.config.clone(), window, cx);
+                }
             }
             Err(error) => {
                 log::error!("{}: {error:#}", self.config.name);
@@ -270,4 +216,90 @@ impl Island {
             }
         }));
     }
+}
+
+/// The webview builder for `config`'s page on `ground` (its ground in the
+/// theme now), its protocol serving `served` and its frames allowed
+/// `frame_origins`: what an island builds, and a page built ahead of time
+/// for one (`spare.rs`), which has no owner to hand Finder drops to.
+pub(super) fn builder_for(
+    config: &IslandConfig,
+    ground: Option<Hsla>,
+    served: &Served,
+    frame_origins: &FrameOrigins,
+) -> Result<PendingWebView> {
+    let (sender, inbox) = mpsc::unbounded::<(String, String)>();
+    let served = served.clone();
+    let frame_origins = frame_origins.clone();
+    let token = bridge::new_token()?;
+    leave_typed_text_alone();
+    let mut builder = wry::WebViewBuilder::new()
+        .with_url(protocol::url(&format!("bundle/{}", config.entry)))
+        .with_custom_protocol(protocol::SCHEME.into(), move |_, request| {
+            protocol::respond(&served, &request)
+        })
+        .with_initialization_script_for_main_only(bridge::script(&token), true)
+        // The page's first catalog is the app's language, not English
+        // with the right one read after `doc:open` (`shared/boot.tsx`).
+        .with_initialization_script_for_main_only(
+            format!(
+                "window.__latticeLocale = {:?};",
+                lattice_i18n::locale().tag()
+            ),
+            true,
+        )
+        .with_ipc_handler(move |request| {
+            let sender_uri = request.uri().to_string();
+            sender
+                .unbounded_send((sender_uri, request.into_body()))
+                .ok();
+        })
+        // The page never leaves the island; its links go through the
+        // bridge to the system browser. No frame loads a project file as
+        // a document either: one would have an island URL.
+        .with_navigation_handler(move |url| {
+            navigable(&url)
+                || frame_origins
+                    .lock()
+                    .is_ok_and(|origins| origins.contains(&origin_of(&url)))
+        })
+        .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
+        .with_incognito(true)
+        .with_accept_first_mouse(true)
+        .with_hotkeys_zoom(false)
+        .with_back_forward_navigation_gestures(false)
+        .with_devtools(cfg!(debug_assertions));
+    // A secure context, as `protocol::origin` says.
+    #[cfg(target_os = "windows")]
+    {
+        use wry::WebViewBuilderExtWindows as _;
+        builder = builder.with_https_scheme(true);
+    }
+    if let Some(ground) = ground {
+        let rgba = Rgba::from(ground);
+        let channel = |value: f32| (value.clamp(0., 1.) * 255.).round() as u8;
+        builder = builder.with_background_color((
+            channel(rgba.r),
+            channel(rgba.g),
+            channel(rgba.b),
+            channel(rgba.a),
+        ));
+    }
+    if lab_frame_probe() {
+        builder = builder.with_initialization_script_for_main_only(super::FRAME_PROBE, false);
+    }
+    // A page built ahead of time (`spare.rs`) waits hidden, maybe for
+    // minutes, and is still hidden while it draws the document it is given:
+    // WebKit's default for an inactive view (`WKInactiveSchedulingPolicySuspend`)
+    // would suspend its process meanwhile, or throttle it under `Throttle`,
+    // and the page would answer late. An idle page costs no processor time
+    // unthrottled, and the lab's runs then time what a writer gets.
+    if lab_ignore_occlusion() || (cfg!(target_os = "macos") && config.prewarm) {
+        builder = builder.with_background_throttling(wry::BackgroundThrottlingPolicy::Disabled);
+    }
+    Ok(PendingWebView {
+        builder,
+        inbox,
+        token,
+    })
 }

@@ -186,7 +186,7 @@ fn every_tool_is_described_with_a_valid_schema() {
         }
     }
     let listed = listed();
-    assert_eq!(listed.len(), TOOLS.len());
+    assert_eq!(listed.len(), TOOLS.len() + interface::TOOLS.len());
     assert_eq!(listed[0]["inputSchema"]["type"], "object");
 }
 
@@ -677,4 +677,57 @@ fn a_reveal_names_a_real_file_and_a_line() {
     assert!(call(&world, "reveal", &json!({ "path": "main.tex", "line": 0 })).is_ok());
     assert!(call(&world, "reveal", &json!({ "path": "main.tex", "line": -3 })).is_err());
     assert!(call(&world, "reveal", &json!({ "line": 3 })).is_err());
+}
+
+// The captain's ask (LATT-173): an outside agent makes native tables and
+// boards as the Agent panel does. The call is only checked here; the window
+// runs it through the panel's own code.
+#[test]
+fn a_board_or_table_is_made_and_changed_only_inside_the_project_on_screen() {
+    let dir = project();
+    std::fs::write(dir.path().join("results.lattice-sheet"), "{}").unwrap();
+    std::fs::write(dir.path().join("idea.excalidraw"), "{}").unwrap();
+    let world = world(&dir);
+    assert_eq!(
+        effect(call(&world, "create_document", &json!({ "path": "figs/new.excalidraw" })).unwrap())
+            .action,
+        Action::CreateDocument {
+            path: "figs/new.excalidraw".into()
+        }
+    );
+    for refused in [
+        json!({ "path": "main.tex" }),
+        json!({ "path": "results.csv" }),
+        json!({ "path": "results.lattice-sheet" }),
+        json!({ "path": "../out.lattice-sheet" }),
+        json!({ "path": ".research/x.lattice-sheet" }),
+    ] {
+        assert!(call(&world, "create_document", &refused).is_err(), "{refused}");
+    }
+    let edit = |path: &str, action: &str| {
+        call(
+            &world,
+            "edit_document",
+            &json!({ "path": path, "action": action, "args": { "range": "A1" } }),
+        )
+    };
+    assert_eq!(
+        effect(edit("results.lattice-sheet", "read").unwrap()).action,
+        Action::DocumentTool {
+            path: "results.lattice-sheet".into(),
+            action: "read".into(),
+            args: json!({ "range": "A1" })
+        }
+    );
+    assert!(edit("idea.excalidraw", "list").is_ok());
+    // A board takes the canvas actions and a table the range actions.
+    assert!(edit("idea.excalidraw", "read").is_err());
+    assert!(edit("results.lattice-sheet", "create").is_err());
+    // A file that is not there is made with create_document first.
+    assert!(
+        edit("gone.lattice-sheet", "read")
+            .unwrap_err()
+            .contains("create_document")
+    );
+    assert!(edit("main.tex", "read").is_err());
 }

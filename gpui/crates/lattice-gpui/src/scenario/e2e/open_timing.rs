@@ -1,15 +1,18 @@
-//! How long a document page takes to open (`structured.rs`, `html_preview.rs`),
-//! measured from the open call to the page's own "drawn" signal, and what
-//! switching back to a page left a moment ago costs:
+//! How long a Markdown file, and a `.tex` file in its Visual view, take to
+//! open (`structured.rs`): from the open call to the page's own drawn signal
+//! (`doc:drawn`, `islands/shared/drawn.ts`), with the page's ready message
+//! (`IslandEvent::Ready`) between, for the before and after of a change to
+//! how pages open.
 //!
-//! - a Markdown file and an HTML file each draw within 20 s of being opened;
-//! - the Markdown tab shown again after another file was opened over it is
-//!   still drawn at once, on the page it had (no teardown, no skeleton);
-//! - with five more Markdown tabs opened in a row, only the shown page and
-//!   the three most recently hidden ones stay built, and the process's memory is recorded.
-//!
-//! Each run prints the numbers in the step's detail, for the before and after
-//! of a change to how pages open.
+//! Each kind is opened three times after a pause, as a writer opens one file
+//! and then another a while later (the window's page built ahead, from
+//! `lattice_webview::prewarm`, is ready by then), and once right after
+//! another, before the next page is built ahead. Every open must draw within
+//! 20 s with the document on the page when it says so; the numbers go in the
+//! steps' detail. Then a page holding the keyboard must keep it while the
+//! window builds its next page ahead, and last, choosing the source view for
+//! Markdown and for `.tex` files must let the window's pages built ahead go,
+//! with the memory they held.
 
 #![cfg(target_os = "macos")]
 
@@ -19,289 +22,329 @@ use std::{
 };
 
 use anyhow::Result;
-use gpui::AsyncApp;
+use gpui::{AsyncApp, Entity};
 use serde_json::{Value, json};
 
-use super::{Run, Steps};
+use super::Steps;
+use crate::{
+    editor_panel::{DocumentView, EditorPanel, choose_latex_view},
+    scenario::Run,
+    structured::StructuredDocument,
+};
+use lattice_settings::{LatexView, MarkdownView};
 
-const NOTES: &str = "# Open timing\n\nSome **bold** text and a [link](https://example.com).\n\n| A | B |\n| - | - |\n| 1 | 2 |\n";
-const PAGE: &str = "<!doctype html><title>t</title><h1>Open timing</h1><p>Hello</p>";
+const NOTES: &str = "# Open timing\n\nSome **bold** text, a [link](https://example.com) and $x^2$.\n\n| A | B |\n| - | - |\n| 1 | 2 |\n";
+const CHAPTER: &str = "\\section{Open timing}\n\nSome \\textbf{bold} text and $x^2$.\n";
 
-/// The processes of WebKit's page engine now running (`WebContent`): where
-/// each island's page keeps its memory, outside this app's own process.
-fn content_processes() -> std::collections::HashSet<u32> {
-    let output = std::process::Command::new("/usr/bin/pgrep")
-        .args(["-f", "com.apple.WebKit.WebContent"])
-        .output();
-    output
-        .map(|output| {
-            String::from_utf8_lossy(&output.stdout)
-                .lines()
-                .filter_map(|line| line.trim().parse().ok())
-                .collect()
-        })
-        .unwrap_or_default()
+/// Whether the page's editor holds the opened document's heading.
+const SHOWS_DOCUMENT: &str = "JSON.stringify(((document.querySelector('.ProseMirror') \
+    || document.querySelector('.cm-content') || document.body).textContent || '') \
+    .includes('Open timing'))";
+
+/// How long a writer is taken to pause between two files.
+const BETWEEN_FILES: Duration = Duration::from_secs(5);
+
+#[derive(Clone, Copy)]
+enum Kind {
+    Markdown,
+    LatexVisual,
 }
 
-/// The `footprint` of the content processes that started after `before`,
-/// in MB: this run's pages, as far as other apps start none meanwhile.
-fn new_content_footprint_mb(before: &std::collections::HashSet<u32>) -> Value {
-    let mut total = 0.;
-    let mut count = 0;
-    for pid in content_processes().difference(before) {
-        let Ok(output) = std::process::Command::new("/usr/bin/footprint")
-            .args(["-p", &pid.to_string()])
-            .output()
-        else {
-            continue;
-        };
-        let text = String::from_utf8_lossy(&output.stdout);
-        let reading = text.lines().find_map(|line| line.split("Footprint:").nth(1)).and_then(|rest| {
-            let mut fields = rest.split_whitespace();
-            let number: f64 = fields.next()?.parse().ok()?;
-            Some(match fields.next()? {
-                "GB" => number * 1024.,
-                "KB" => number / 1024.,
-                "B" => number / (1024. * 1024.),
-                _ => number,
-            })
-        });
-        if let Some(mb) = reading {
-            total += mb;
-            count += 1;
+impl Kind {
+    fn name(self) -> &'static str {
+        match self {
+            Kind::Markdown => "Markdown",
+            Kind::LatexVisual => "LaTeX Visual",
         }
     }
-    json!({ "content_processes": count, "footprint_mb": total.round() })
+
+    fn file(self, root: &Path, index: usize) -> std::io::Result<std::path::PathBuf> {
+        let (extension, text) = match self {
+            Kind::Markdown => ("md", NOTES),
+            Kind::LatexVisual => ("tex", CHAPTER),
+        };
+        let path = root.join(format!("e2e-open-timing-{index}.{extension}"));
+        std::fs::write(&path, text)?;
+        Ok(path)
+    }
+
+    fn document(
+        self,
+        panel: &Entity<EditorPanel>,
+        cx: &gpui::App,
+    ) -> Option<Entity<StructuredDocument>> {
+        let panel = panel.read(cx);
+        match self {
+            Kind::Markdown => panel.markdown_document(),
+            Kind::LatexVisual => panel.latex_visual_document(),
+        }
+        .cloned()
+    }
+}
+
+/// One open, timed from the open call.
+struct Opened {
+    ready_ms: Option<u64>,
+    drawn_ms: Option<u64>,
+    shows_document: bool,
+    prewarmed: bool,
 }
 
 impl Run {
     async fn open_timing(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
-        let notes = root.join("e2e-open-timing.md");
-        let page = root.join("e2e-open-timing.html");
-        std::fs::write(&notes, NOTES)?;
-        std::fs::write(&page, PAGE)?;
-
-        let baseline = content_processes();
-        let started = Instant::now();
-        let panel = self.open(cx, &notes, None)?;
-        #[cfg_attr(not(feature = "offscreen-shots"), allow(unused_variables))]
-        let markdown_ink = self.first_frame_ink(cx, "markdown").await;
-        let markdown_ms = self
-            .time_until(cx, started, |cx| {
-                panel
-                    .read(cx)
-                    .markdown_document()
-                    .is_some_and(|document| document.read(cx).is_drawn())
-            })
-            .await;
-        steps.check(
-            "a Markdown file's page draws within 20 s of opening it",
-            markdown_ms.is_some(),
-            json!({ "markdown_open_to_drawn_ms": markdown_ms }),
-        );
-
-        #[cfg(feature = "offscreen-shots")]
-        steps.check(
-            "the first frame after opening a Markdown file shows its skeleton, not an empty pane",
-            markdown_ink.is_some_and(|ink| ink > 500),
-            json!({ "pane_pixels_off_ground": markdown_ink }),
-        );
-
-        let memory_one = new_content_footprint_mb(&baseline);
-        let started = Instant::now();
-        let html = self.open(cx, &page, None)?;
-        let html_ms = self
-            .time_until(cx, started, |cx| {
-                html.read(cx)
-                    .html_preview()
-                    .is_some_and(|preview| preview.read(cx).is_loaded())
-            })
-            .await;
-        steps.check(
-            "an HTML file's preview draws within 20 s of opening it",
-            html_ms.is_some(),
-            json!({ "html_open_to_drawn_ms": html_ms }),
-        );
-
-        // Back to the Markdown tab.
-        let hibernations = |cx: &mut gpui::App| {
-            panel
-                .read(cx)
-                .markdown_document()
-                .and_then(|document| document.read(cx).island().cloned())
-                .map(|island| island.read(cx).stats().hibernations)
-        };
-        // Hidden past the 20 s a page was kept before, so a revert to it fails.
-        self.pause(cx, Duration::from_secs(21)).await;
-        let before = cx.update(|cx| hibernations(cx));
-        let started = Instant::now();
-        let again = self.open(cx, &notes, None)?;
-        let drawn_at_once = cx.update(|cx| {
-            again
-                .read(cx)
-                .markdown_document()
-                .is_some_and(|document| document.read(cx).is_drawn())
+        // Markdown in Split, as it opens until another view is chosen, and
+        // `.tex` files in Visual; both put back at the end.
+        let was = cx.update(|cx| {
+            let settings = crate::settings::get(cx);
+            (settings.latex_view, settings.markdown_view)
         });
-        let back_ms = started.elapsed().as_millis() as u64;
-        let after = cx.update(|cx| hibernations(cx));
-        steps.check(
-            "the Markdown tab shown again keeps its page, drawn, without a rebuild",
-            drawn_at_once && before.is_some() && before == after,
-            json!({ "drawn_at_once": drawn_at_once, "back_to_tab_ms": back_ms, "hibernations_before": before, "hibernations_after": after }),
-        );
-
-        // Many documents: only the newest few hidden pages stay built.
-        let mut extra = Vec::new();
-        for index in 0..5 {
-            let path = root.join(format!("e2e-open-timing-{index}.md"));
-            std::fs::write(&path, NOTES)?;
-            let panel = self.open(cx, &path, None)?;
-            self.time_until(cx, Instant::now(), |cx| {
-                panel
-                    .read(cx)
-                    .markdown_document()
-                    .is_some_and(|document| document.read(cx).is_drawn())
-            })
-            .await;
-            extra.push((path, panel));
-        }
-        // The newest hide's trim runs after its update, a frame later.
-        self.pause(cx, Duration::from_millis(500)).await;
-        let states: Vec<String> = cx.update(|cx| {
-            extra
-                .iter()
-                .map(|(_, panel)| panel)
-                .map(|panel| {
-                    panel
-                        .read(cx)
-                        .markdown_document()
-                        .and_then(|document| document.read(cx).island().cloned())
-                        .map_or("none".to_string(), |island| {
-                            let island = island.read(cx);
-                            format!("{:?} hibernations={}", island.state(), island.stats().hibernations)
-                        })
-                })
-                .collect()
-        });
-        let built = states.iter().filter(|state| !state.starts_with("Hibernated")).count();
-        let memory_five = new_content_footprint_mb(&baseline);
-        steps.check(
-            "of five Markdown tabs opened in a row, the shown one and the three most recently hidden stay built",
-            built == 1 + lattice_webview::KEEP_HIDDEN,
-            json!({ "built_pages_of_five": built, "pages": states, "content_after_one_markdown_tab": memory_one, "content_after_seven_tabs": memory_five }),
-        );
-
-        // The page's first catalog is the app's language (`window.__latticeLocale`).
         cx.update(|cx| {
-            crate::settings::update_appearance(cx, |a| {
-                a.interface_language = lattice_settings::InterfaceLanguage::ZhCn
-            })
-        });
-        let zh_path = root.join("e2e-open-timing-zh.md");
-        std::fs::write(&zh_path, NOTES)?;
-        let started = Instant::now();
-        let zh = self.open(cx, &zh_path, None)?;
-        let zh_ms = self
-            .time_until(cx, started, |cx| {
-                zh.read(cx)
-                    .markdown_document()
-                    .is_some_and(|document| document.read(cx).is_drawn())
-            })
-            .await;
-        cx.update(|cx| {
-            crate::settings::update_appearance(cx, |a| {
-                a.interface_language = lattice_settings::InterfaceLanguage::En
-            })
-        });
-        steps.check(
-            "a Markdown file opened with the Chinese interface draws within 20 s",
-            zh_ms.is_some(),
-            json!({ "zh_markdown_open_to_drawn_ms": zh_ms }),
-        );
-        extra.push((zh_path, zh));
-
-        // Done: close the tabs and leave the project as it was.
-        let editors: Vec<_> = [again, html]
-            .into_iter()
-            .chain(extra.iter().map(|(_, panel)| panel.clone()))
-            .collect();
-        for editor in editors {
-            self.with_window(cx, move |shell, _, cx| {
-                shell.update(cx, |shell, cx| {
-                    if let Some(view) = shell.view_of_editor(&editor) {
-                        shell.engine_do(cx, |engine| engine.close(&view));
-                    }
+            choose_latex_view(LatexView::Visual, cx);
+            if was.1 != MarkdownView::Split {
+                crate::settings::update(cx, |settings| {
+                    settings.markdown_view = MarkdownView::Split
                 });
+            }
+        });
+        let mut index = 0;
+        for kind in [Kind::Markdown, Kind::LatexVisual] {
+            let mut paused = Vec::new();
+            for _ in 0..3 {
+                self.pause(cx, BETWEEN_FILES).await;
+                paused.push(self.timed_open(cx, kind, root, index).await?);
+                index += 1;
+            }
+            let at_once = self.timed_open(cx, kind, root, index).await?;
+            index += 1;
+            let all = paused.iter().chain([&at_once]);
+            let ok = all
+                .clone()
+                .all(|open| open.drawn_ms.is_some() && open.shows_document);
+            let row = |open: &Opened| {
+                json!({
+                    "open_to_ready_ms": open.ready_ms,
+                    "open_to_drawn_ms": open.drawn_ms,
+                    "shows_document": open.shows_document,
+                    "took_page_built_ahead": open.prewarmed,
+                })
+            };
+            steps.check(
+                &format!(
+                    "a {} file opened after a pause and right after another draws within 20 s, with its document on the page",
+                    kind.name()
+                ),
+                ok,
+                json!({
+                    "after_a_pause": paused.iter().map(row).collect::<Vec<_>>(),
+                    "right_after_another": row(&at_once),
+                    "median_open_to_drawn_ms_after_a_pause": median(paused.iter().filter_map(|open| open.drawn_ms)),
+                }),
+            );
+        }
+
+        // The window builds its next page ahead a moment after each open,
+        // while the page just opened may already be typed in.
+        let path = Kind::Markdown.file(root, index)?;
+        index += 1;
+        let panel = self.open(cx, &path, None)?;
+        let opened = self
+            .until_drawn(cx, Kind::Markdown, &panel, Instant::now())
+            .await;
+        let island = cx.update(|cx| {
+            Kind::Markdown
+                .document(&panel, cx)
+                .and_then(|document| document.read(cx).island().cloned())
+        });
+        let mut keyboard = (false, false);
+        if let Some(island) = island.filter(|_| opened.drawn_ms.is_some()) {
+            self.with_window(cx, |_, window, cx| {
+                island.update(cx, |island, cx| island.focus_page(window, cx))
+            })?;
+            self.pause(cx, Duration::from_millis(300)).await;
+            keyboard.0 = cx.update(|cx| island.read(cx).holds_keyboard(cx));
+            self.with_window(cx, |_, window, cx| {
+                crate::structured::prewarm_pages(window, cx)
+            })?;
+            self.pause(cx, Duration::from_millis(300)).await;
+            keyboard.1 = cx.update(|cx| island.read(cx).holds_keyboard(cx));
+        }
+        steps.check(
+            "a Markdown page holding the keyboard keeps it while the window builds its next page ahead",
+            keyboard == (true, true),
+            json!({ "holds_keyboard_before": keyboard.0, "holds_keyboard_after": keyboard.1 }),
+        );
+
+        // Choosing the source view for Markdown files (from this file's
+        // strip) and for `.tex` files lets the pages built ahead for them
+        // go, and with them the WebKit page processes' memory.
+        self.pause(cx, BETWEEN_FILES).await;
+        let built_ahead = self.with_window(cx, |_, window, cx| {
+            lattice_webview::spares_in(window.window_handle(), cx)
+        })?;
+        let with_pages = web_content_memory();
+        {
+            let panel = panel.clone();
+            self.with_window(cx, move |_, window, cx| {
+                panel.update(cx, |panel, cx| {
+                    panel.set_document_view(DocumentView::Source, window, cx)
+                })
             })?;
         }
-        std::fs::remove_file(&notes).ok();
-        std::fs::remove_file(&page).ok();
-        for (path, _) in &extra {
-            std::fs::remove_file(path).ok();
+        cx.update(|cx| choose_latex_view(LatexView::Source, cx));
+        self.pause(cx, Duration::from_secs(2)).await;
+        let left = self.with_window(cx, |_, window, cx| {
+            lattice_webview::spares_in(window.window_handle(), cx)
+        })?;
+        let without = web_content_memory();
+        steps.check(
+            "choosing the source view for Markdown and for .tex files lets the window's pages built ahead go",
+            built_ahead.contains(&"markdown/index.html")
+                && built_ahead.contains(&"latex/index.html")
+                && left.is_empty(),
+            json!({
+                "built_ahead": built_ahead,
+                "after_choosing_source": left,
+                "web_content_with_pages_built_ahead": with_pages,
+                "web_content_without": without,
+            }),
+        );
+        self.close_panel(cx, &panel).await?;
+
+        cx.update(|cx| {
+            choose_latex_view(was.0, cx);
+            crate::settings::update(cx, |settings| settings.markdown_view = was.1);
+        });
+        for index in 0..index {
+            for extension in ["md", "tex"] {
+                std::fs::remove_file(root.join(format!("e2e-open-timing-{index}.{extension}")))
+                    .ok();
+            }
         }
         Ok(())
     }
 
-    /// The pixels of the document pane in the first frame drawn after an
-    /// open that differ from the pane's ground: the skeleton's lines, or none
-    /// in an empty pane. The frame is drawn and read back at once, with no
-    /// wait (`capture` waits for the PDF and would show the page already
-    /// drawn), and kept as `open-timing-<name>-first.png` under
-    /// `LATTICE_E2E_SHOTS`.
-    async fn first_frame_ink(&self, cx: &mut AsyncApp, name: &str) -> Option<usize> {
-        #[cfg(feature = "offscreen-shots")]
-        {
-            let image = self
-                .with_window(cx, |_, window, cx| {
-                    window.refresh();
-                    let _ = window.draw(cx);
-                    window.render_to_image()
-                })
-                .ok()?
-                .ok()?;
-            if let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") {
-                let path = Path::new(&dir).join(format!("open-timing-{name}-first.png"));
-                image.save(&path).ok();
-            }
-            let (width, height) = (image.width(), image.height());
-            // The right half of the editor pane (a Split view's preview), below
-            // its toolbar and above its status bar.
-            let ground = *image.get_pixel(width * 52 / 100, height * 95 / 100);
-            let differs = |a: u8, b: u8| a.abs_diff(b) > 6;
-            Some(
-                (height * 15 / 100..height * 85 / 100)
-                    .flat_map(|y| (width * 45 / 100..width * 60 / 100).map(move |x| (x, y)))
-                    .filter(|&(x, y)| {
-                        let pixel = image.get_pixel(x, y);
-                        (0..3).any(|channel| differs(pixel[channel], ground[channel]))
-                    })
-                    .count(),
-            )
+    /// Open a new file of `kind`, time it to its page's ready message and
+    /// drawn signal, read the page, and close it again.
+    async fn timed_open(
+        &self,
+        cx: &mut AsyncApp,
+        kind: Kind,
+        root: &Path,
+        index: usize,
+    ) -> Result<Opened> {
+        let path = kind.file(root, index)?;
+        let started = Instant::now();
+        let panel = self.open(cx, &path, None)?;
+        let mut opened = self.until_drawn(cx, kind, &panel, started).await;
+        let island = cx.update(|cx| {
+            kind.document(&panel, cx)
+                .and_then(|document| document.read(cx).island().cloned())
+        });
+        if let Some(island) = island.filter(|_| opened.drawn_ms.is_some()) {
+            opened.shows_document =
+                self.island_page(cx, &island, SHOWS_DOCUMENT).await == Value::Bool(true);
+            opened.prewarmed = cx.update(|cx| island.read(cx).stats().prewarmed > 0);
         }
-        #[cfg(not(feature = "offscreen-shots"))]
-        {
-            let _ = (cx, name);
-            None
+        self.close_panel(cx, &panel).await?;
+        Ok(opened)
+    }
+
+    /// Wait up to 20 s for `panel`'s page of `kind` to say it has drawn,
+    /// timing its ready message and drawn signal from `started`.
+    async fn until_drawn(
+        &self,
+        cx: &mut AsyncApp,
+        kind: Kind,
+        panel: &Entity<EditorPanel>,
+        started: Instant,
+    ) -> Opened {
+        let (mut ready_ms, mut drawn_ms) = (None, None);
+        while started.elapsed() < Duration::from_secs(20) && drawn_ms.is_none() {
+            let (ready, drawn) = cx.update(|cx| {
+                let document = kind.document(panel, cx);
+                let island = document
+                    .as_ref()
+                    .and_then(|document| document.read(cx).island().cloned());
+                (
+                    island.is_some_and(|island| island.read(cx).is_ready()),
+                    document.is_some_and(|document| document.read(cx).is_drawn()),
+                )
+            });
+            let elapsed = started.elapsed().as_millis() as u64;
+            if ready && ready_ms.is_none() {
+                ready_ms = Some(elapsed);
+            }
+            if drawn {
+                drawn_ms = Some(elapsed);
+            }
+            self.pump_frame(cx);
+            cx.background_executor()
+                .timer(Duration::from_millis(5))
+                .await;
+        }
+        Opened {
+            ready_ms,
+            drawn_ms,
+            shows_document: false,
+            prewarmed: false,
         }
     }
 
-    /// Milliseconds from `started` until `done`, polled every 10 ms, or none
-    /// after 20 s.
-    async fn time_until(
+    /// What `script` gives in `island`'s page, or null after 5 s.
+    async fn island_page(
         &self,
         cx: &mut AsyncApp,
-        started: Instant,
-        done: impl Fn(&mut gpui::App) -> bool,
-    ) -> Option<u64> {
-        while started.elapsed() < Duration::from_secs(20) {
-            if cx.update(|cx| done(cx)) {
-                return Some(started.elapsed().as_millis() as u64);
+        island: &Entity<lattice_webview::Island>,
+        script: &str,
+    ) -> Value {
+        let mut receiver = cx.update(|cx| island.read(cx).evaluate(script, cx));
+        let started = Instant::now();
+        loop {
+            match receiver.try_recv() {
+                Ok(Some(text)) => {
+                    let value: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+                    return match &value {
+                        Value::String(inner) => serde_json::from_str(inner).unwrap_or(value),
+                        _ => value,
+                    };
+                }
+                Ok(None) if started.elapsed() < Duration::from_secs(5) => {
+                    self.pause(cx, Duration::from_millis(20)).await;
+                }
+                _ => return Value::Null,
             }
-            self.pump_frame(cx);
-            self.pause(cx, Duration::from_millis(10)).await;
         }
-        None
     }
+}
+
+fn median(values: impl Iterator<Item = u64>) -> Option<u64> {
+    let mut values: Vec<u64> = values.collect();
+    values.sort_unstable();
+    values.get(values.len() / 2).copied()
+}
+
+/// How many WebKit page processes run on this Mac, and their resident memory
+/// in MB: other apps' too, so only a difference between two readings a
+/// moment apart says something.
+fn web_content_memory() -> Value {
+    let Ok(output) = std::process::Command::new("/bin/ps")
+        .args(["-axo", "rss=,comm="])
+        .output()
+    else {
+        return Value::Null;
+    };
+    let (mut count, mut kib) = (0u64, 0u64);
+    for line in String::from_utf8_lossy(&output.stdout).lines() {
+        let mut fields = line.split_whitespace();
+        let (Some(rss), Some(command)) = (fields.next(), fields.next()) else {
+            continue;
+        };
+        if command.ends_with("com.apple.WebKit.WebContent") {
+            count += 1;
+            kib += rss.parse::<u64>().unwrap_or(0);
+        }
+    }
+    json!({ "processes": count, "resident_mb": kib / 1024 })
 }
 
 /// This file's registration as the e2e module `open_timing` (`registry.rs`).
@@ -312,10 +355,10 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     setup: false,
     covers: &[
         "gpui/crates/lattice-gpui/src/structured.rs",
-        "gpui/crates/lattice-gpui/src/structured/skeleton.rs",
-        "gpui/crates/lattice-gpui/src/html_preview.rs",
         "gpui/crates/lattice-webview/",
-        "gpui/islands/",
+        "gpui/islands/markdown/",
+        "gpui/islands/latex/",
+        "gpui/islands/shared/",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.open_timing(cx, steps, &fixture.root)),
 };

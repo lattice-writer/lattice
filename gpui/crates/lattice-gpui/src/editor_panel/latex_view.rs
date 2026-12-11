@@ -69,6 +69,11 @@ pub fn choose_latex_view(view: LatexView, cx: &mut gpui::App) {
     if chosen_latex_view(cx) != view {
         crate::settings::update(cx, |settings| settings.latex_view = view);
     }
+    // A Visual page built ahead would stand idle; choosing Visual again
+    // builds one after the next `.tex` file opens in it (`prewarm`).
+    if view == LatexView::Source {
+        crate::structured::drop_latex_pages(cx);
+    }
 }
 
 impl EditorPanel {

@@ -22,16 +22,16 @@ use crate::mcp::{
     session::{self, SessionFile},
 };
 
-use crate::shell::Shell;
 use crate::{
     app_log::{self, Level, NewEntry},
     mcp::{
         annotations as annotation_list,
         protocol::{self, Step},
-        tools::{Action, Effect},
+        tools::{Action, Effect, interface::InterfaceCall},
         world::World,
     },
 };
+use crate::{interface, shell::Shell};
 
 /// How long a client waits for a call before it is told Lattice did not
 /// answer: the bibliography services are the slowest thing here.
@@ -464,6 +464,29 @@ fn answer(
                 log_call(cx, &who, &tool, touched.as_deref(), &value);
                 let _ = reply.send(Some(protocol::response(id, value)));
             }
+            action @ (Action::CreateDocument { .. } | Action::DocumentTool { .. }) => {
+                let work = match windows.get(&site.window) {
+                    Some((shell, handle)) => cx.update(|cx| {
+                        cx.update_window(*handle, |_, window, cx| {
+                            shell.update(cx, |shell, cx| {
+                                shell.mcp_document(&site.root, action, window, cx)
+                            })
+                        })
+                        .unwrap_or_else(|_| Task::ready(Err("That window is gone.".to_string())))
+                    }),
+                    None => Task::ready(Err("That window is gone.".to_string())),
+                };
+                cx.spawn(async move |cx| {
+                    let outcome = work.await;
+                    let value = match &outcome {
+                        Ok(result) => protocol::tool_result(result),
+                        Err(reason) => protocol::tool_error(reason),
+                    };
+                    log_call(cx, &who, &tool, touched.as_deref(), &value);
+                    let _ = reply.send(Some(protocol::response(id, value)));
+                })
+                .detach();
+            }
             action @ (Action::Comment { .. }
             | Action::Reply { .. }
             | Action::Ask { .. }
@@ -497,6 +520,32 @@ fn answer(
                 .detach();
             }
         },
+        Step::Interface { id, tool, call } => {
+            let mutates = !matches!(call, InterfaceCall::Map);
+            let outcome = cx.update(|cx| interface::agent::run(call, &who, cx));
+            let handle = windows.values().last().map(|(_, handle)| *handle);
+            cx.spawn(async move |cx| {
+                let value = match (&outcome, mutates, handle) {
+                    (Ok(result), true, Some(handle)) => {
+                        // The picture is a check for the agent; a window that
+                        // cannot be captured says so beside the change.
+                        let mut result = result.clone();
+                        match interface::capture::window_png(handle, cx).await {
+                            Ok(png) => protocol::tool_result_with_image(&result, &png),
+                            Err(reason) => {
+                                result["picture"] = json!(format!("not captured: {reason}"));
+                                protocol::tool_result(&result)
+                            }
+                        }
+                    }
+                    (Ok(result), _, _) => protocol::tool_result(result),
+                    (Err(reason), _, _) => protocol::tool_error(reason),
+                };
+                log_call(cx, &who, &tool, None, &value);
+                let _ = reply.send(Some(protocol::response(id, value)));
+            })
+            .detach();
+        }
     }
 }
 
@@ -515,6 +564,8 @@ fn perform(root: &Path, action: Action) -> Result<Value, String> {
         // A reveal is the window's, and the discussion tools are the
         // store's; `answer` runs them, never this.
         Action::Reveal { .. }
+        | Action::CreateDocument { .. }
+        | Action::DocumentTool { .. }
         | Action::Comment { .. }
         | Action::Reply { .. }
         | Action::Ask { .. }

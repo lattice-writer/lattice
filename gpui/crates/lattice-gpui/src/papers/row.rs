@@ -361,7 +361,14 @@ impl PapersPanel {
             .map(str::to_string);
         // A row names its paper by title, authors and year alone; where it
         // came from stands in only when the entry records neither.
-        let source = if authors.is_none() && year.is_none() {
+        let source = if paper.local_only {
+            // A PDF file no public record was found for, added to read.
+            let incomplete = authors.is_none() || year.is_none();
+            Some(model::byline_of([
+                t!("Local only · no public record"),
+                if incomplete { t!("Incomplete details") } else { "" },
+            ]))
+        } else if authors.is_none() && year.is_none() {
             model::source_label(paper)
         } else {
             None

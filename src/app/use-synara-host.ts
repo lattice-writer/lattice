@@ -4,6 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ProjectSnapshot } from "../app-types";
 import { executeAgentBibliographyToolRequest, parseAgentBibliographyToolRequest } from "../agent/agent-bibliography-tools";
+import {
+  executeAgentInterfaceToolRequest, parseAgentInterfaceToolRequest, type InterfaceToolHost,
+} from "../agent/agent-interface-tools";
 import { executeAgentCanvasToolRequest, parseAgentCanvasToolRequest } from "../agent/agent-canvas-tools";
 import {
   executeAgentAnnotationsToolRequest, parseAgentAnnotationsToolRequest, type AnnotationToolHost,
@@ -83,6 +86,8 @@ type SynaraHostBridge = {
   agentCommentsOptions: () => BuildAgentCommentsOptions | null;
   /** Where the conversation's annotation tools record a proposal or question; null without a project. */
   annotationTools: () => AnnotationToolHost | null;
+  /** Runs the conversation's interface tools on the window; absent where the host keeps no interface config. */
+  interfaceTool?: () => InterfaceToolHost | null;
   projectDocumentCreator: () => ((request: AgentProjectDocumentToolRequest) => Promise<string>) | null;
   onHistorySnapshot: (snapshot: NonNullable<ReturnType<typeof parseAgentProjectHistorySnapshot>>) => void;
   /** The narrowest the agent frame can be with its composer intact, in CSS px. */
@@ -422,6 +427,11 @@ export function useSynaraHost({ project, projectRef, agentVisible, bridge, appea
           () => projectRootRef.current,
           host.bridge.annotationTools(),
         ).then(postMessage);
+      },
+      "synara:interface-tool-request": (data, host) => {
+        const request = parseAgentInterfaceToolRequest(data);
+        if (!request) return;
+        void executeAgentInterfaceToolRequest(request, host.bridge.interfaceTool?.() ?? null).then(postMessage);
       },
       [SYNARA_COMPOSER_PROMPT_RESULT]: (data) => {
         const error = parseAgentComposerPromptResult(data)?.error;

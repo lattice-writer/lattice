@@ -213,6 +213,72 @@ impl Run {
             settings::update_appearance(cx, |a| a.interface_language = InterfaceLanguage::En);
         });
         self.pause(cx, Duration::from_millis(200)).await;
+        self.interface_by_agent(cx, steps).await
+    }
+
+    /// LATT-152: what an agent's tool call does to the window. The call is
+    /// the one the MCP host and the Agent's panel both make: asked to hide
+    /// the Git and history buttons and remove the workspace switcher, it
+    /// does both as one change signed by the agent, refuses a way back, and
+    /// `interface_undo` brings both back.
+    async fn interface_by_agent(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
+        use crate::mcp::{
+            tools::{self, Answer},
+            world::World,
+        };
+        let run = |tool: &str, args: serde_json::Value, cx: &mut AsyncApp| {
+            let answer = tools::call(&World::default(), tool, &args);
+            cx.update(|cx| match answer {
+                Ok(Answer::Interface(call)) => interface::agent::run(call, "claude-code", cx),
+                Ok(_) => Err("not an interface call".to_string()),
+                Err(error) => Err(error),
+            })
+        };
+        let width = |parts: &[(String, f32, f32)], name: &str| {
+            parts
+                .iter()
+                .find(|(part, _, _)| part == name)
+                .map(|(_, left, right)| right - left)
+        };
+        self.settle_titlebar(cx).await?;
+        let shown = self.titlebar_parts(cx);
+        let map = run("interface_map", json!({}), cx).map_err(anyhow::Error::msg)?;
+        let refused = run("interface_change", json!({ "hide": ["way.settings"] }), cx);
+        let changed = run(
+            "interface_change",
+            json!({ "hide": ["titlebar.git", "titlebar.history", "titlebar.workspaces"] }),
+            cx,
+        )
+        .map_err(anyhow::Error::msg)?;
+        self.settle_titlebar(cx).await?;
+        let hidden = self.titlebar_parts(cx);
+        let by = cx.update(|cx| {
+            interface::model(cx)
+                .history
+                .last()
+                .map(|entry| interface::actor_label(&entry.by))
+        });
+        steps.check(
+            "an agent's interface_change hides the Git and history buttons and the workspace switcher in one change signed by the agent, and refuses to hide Settings",
+            width(&shown, "titlebar/workspace").is_some()
+                && width(&hidden, "titlebar/workspace").is_none()
+                && width(&hidden, "titlebar/tools") < width(&shown, "titlebar/tools")
+                && changed["changed"] == true
+                && refused.is_err()
+                && map["places"].as_array().is_some_and(|places| places.len() > 10)
+                && by.as_deref() == Some("claude-code, an outside agent"),
+            json!({ "shown": shown, "hidden": hidden, "by": by, "answer": changed }),
+        );
+        let undone = run("interface_undo", json!({}), cx).map_err(anyhow::Error::msg)?;
+        self.settle_titlebar(cx).await?;
+        let back = self.titlebar_parts(cx);
+        steps.check(
+            "interface_undo brings the buttons and the workspace switcher back",
+            undone["changed"] == true
+                && width(&back, "titlebar/workspace").is_some()
+                && width(&back, "titlebar/tools") == width(&shown, "titlebar/tools"),
+            json!({ "back": back, "answer": undone }),
+        );
         Ok(())
     }
 

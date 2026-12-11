@@ -26,7 +26,10 @@ mod registry;
 mod theme;
 
 pub use files::FileScope;
-pub use island::{HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats};
+pub use island::{
+    HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats, drop_spares,
+    prewarm, spares_in,
+};
 pub use masked::IslandShape;
 pub use native::leave_typed_text_alone;
 pub use over::OverIsland;

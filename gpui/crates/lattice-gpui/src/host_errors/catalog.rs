@@ -2031,6 +2031,41 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The PDF is not on this Mac: {path}", &[("path", Arg::Param(0))]),
     },
     Entry {
+        file: "papers/local_pdf.rs",
+        literal: "Not a PDF.",
+        text: Text::Message("Not a PDF.", &[]),
+    },
+    Entry {
+        file: "papers/local_pdf.rs",
+        literal: "Not a PDF: {file_name}",
+        text: Text::Message("Not a PDF: {path}", &[("path", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/local_pdf.rs",
+        literal: "The PDF is not on this Mac: {file_name}",
+        text: Text::Message("The PDF is not on this Mac: {path}", &[("path", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/local_pdf.rs",
+        literal: "The PDF is larger than the 100 MB conversion limit.",
+        text: Text::Message("The PDF is larger than the 100 MB conversion limit.", &[]),
+    },
+    Entry {
+        file: "papers/local_pdf.rs",
+        literal: "Choose which record this paper is.",
+        text: Text::Message("Choose which record this paper is.", &[]),
+    },
+    Entry {
+        file: "papers/local_pdf.rs",
+        literal: "{} changed after it was checked. Add it again.",
+        text: Text::Message("{name} changed after it was checked. Add it again.", &[("name", Arg::Param(0))]),
+    },
+    Entry {
+        file: "papers/local_pdf.rs",
+        literal: "The citation would carry a local path ({trace}), so nothing was added.",
+        text: Text::Message("The citation would carry a local path ({trace}), so nothing was added.", &[("trace", Arg::Param(0))]),
+    },
+    Entry {
         file: "papers/web_citation.rs",
         literal: "The page has no readable citation metadata; it may require JavaScript.",
         text: Text::Message("The page has no readable citation metadata; it may require JavaScript.", &[]),

@@ -42,6 +42,7 @@ Reading:
 Writing:
 
 - `write_file` — a text file in a project, from scratch or over what is there.
+- `create_document`, `edit_document` — a native table (`.lattice-sheet`) or board (`.excalidraw`) in the project: `create_document` makes and opens it, `edit_document` reads or changes it with the Agent's panel's own board and table actions. The project must be on screen, as for `reveal`.
 - `reveal` — opens a file of a project on screen at a line, so you see what the CLI is talking about. A project in a background tab is refused: it has no window showing it.
 
 Talking with you in the annotations:
@@ -54,7 +55,15 @@ Talking with you in the annotations:
 
 These change only your annotation list, never a project file. They stay on your Mac, also in a project linked to Overleaf: nothing is posted there, and you reply to and answer them in the **Local notes** tab of the Overleaf panel. `ask` and `propose` need the project to be on screen, because the revision round that records them belongs to its window; `comment` and `reply` also work for a project in a background tab. A proposal on a `.bib` file is refused, and your answer to a program's question goes to that program, not to Lattice's own Agent.
 
-Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide, the board or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project or touches a `.bib` file. No tool writes under `.research`; the note tools change only the annotation list, which Lattice itself keeps there.
+Changing Lattice's own window:
+
+- `interface_map` — every place of the window that can be hidden, with its id, name and whether it is hidden or protected, the regions' light and dark colors, and the latest changes with who made them.
+- `interface_change` — hides places, shows them again and recolors regions, as one change that applies at once to every window. A protected place (Settings, the command palette, **Reset Interface**) or an id outside the map refuses the whole call. The answer says what changed and carries a picture of the window when it can be captured, so the program can check its work.
+- `interface_undo`, `interface_reset` — take back the latest change, or show everything and remove every color.
+
+The same four tools are the Agent's own, so you can also ask the panel in plain words ("hide the Git and history buttons", "去掉工作区"). Each change is listed in **Settings › Appearance › Changes** under the name of the Agent or of the program that made it, with a **Take back**. These tools exist in the native Mac app only.
+
+Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project or touches a `.bib` file. No tool writes under `.research`; the note tools change only the annotation list, which Lattice itself keeps there.
 
 Several programs can be connected at once, up to 16. Each is listed by the name it gave Lattice in a plug button in the title bar, with a **Disconnect** for each; a program you disconnect stays disconnected until it is started again. The log names the program that made each call.
 
@@ -64,4 +73,4 @@ Every call goes into Lattice's log (**Settings › Logs**, or **Open log** in th
 
 ## Where Lattice's own tools differ from the Agent's
 
-The Agent's panel gets its tools from Synara, and Synara declares them in its own source, which Lattice ships as a pinned build. This host declares its tools in Lattice, so the two catalogs are written twice: the bibliography tools run the same code (Lattice resolves and verifies every citation either way), but a tool added to one list is not automatically in the other. A native CLI gets the writing surface above; the panel keeps the canvas, slide, figure and Overleaf tools it had.
+The Agent's panel gets its tools from Synara, and Synara declares them in its own source, which Lattice ships as a pinned build. This host declares its tools in Lattice, so the two catalogs are written twice: the bibliography tools run the same code (Lattice resolves and verifies every citation either way), but a tool added to one list is not automatically in the other. A native CLI gets the writing surface above; the panel keeps the slide, figure and Overleaf tools it had; the board and table tools are the panel's own code behind `create_document` and `edit_document`.

@@ -390,6 +390,17 @@ impl AddPapers {
     }
 }
 
+/// PDFs dropped from Finder on the sheet's box or list go in as lines.
+fn drop_pdfs(
+    this: &mut AddPapers,
+    paths: &gpui::ExternalPaths,
+    window: &mut Window,
+    cx: &mut Context<AddPapers>,
+) {
+    cx.stop_propagation();
+    this.add_pdf_paths(paths.paths(), window, cx);
+}
+
 /// A row's state with Try again after it (`RetryButton`).
 fn retry(said: AnyElement, id: String, again: impl Fn(&mut gpui::App) + 'static) -> AnyElement {
     div()
@@ -473,6 +484,7 @@ impl AddPapers {
     fn paste_box(&self, rows: usize, cx: &mut Context<Self>) -> AnyElement {
         use gpui_kit::component::input::{Enter, Paste};
         div()
+            .on_drop(cx.listener(drop_pdfs))
             .capture_action(cx.listener(|this, _: &Paste, _, cx| {
                 this.pasted = true;
                 cx.spawn(async move |this, cx| this.update(cx, |this, _| this.pasted = false).ok())
@@ -535,6 +547,7 @@ impl Render for AddPapers {
                         candidates: Vec::new(),
                         import_input: None,
                         error: None,
+                        pdf: None,
                     };
                     (row, Some(item.clone()))
                 })
@@ -566,6 +579,7 @@ impl Render for AddPapers {
             }
             let mut list = div()
                 .id("add-papers-rows")
+                .on_drop(cx.listener(drop_pdfs))
                 .flex()
                 .flex_col()
                 .min_h_0()

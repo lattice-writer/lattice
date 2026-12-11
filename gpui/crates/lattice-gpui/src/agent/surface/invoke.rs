@@ -77,6 +77,8 @@ impl SynaraSurface {
             // The project's annotations, through the window's store
             // (`annotations.rs`).
             "list_annotations" => self.list_annotations(id, cx),
+            // The conversation's interface tools (`interface.rs`).
+            "interface_tool" => self.interface_tool(id, &args, cx),
             "record_annotation_tool" => self.record_annotation_tool(id, &args, cx),
             // The bytes of the Finder drop that just happened (`drops.rs`).
             "read_agent_composer_files" => self.read_dropped(id, cx),

@@ -30,6 +30,7 @@ use gpui::{
 };
 use objc2::{
     class, msg_send,
+    rc::Retained,
     runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel},
     sel,
 };
@@ -915,6 +916,40 @@ pub(crate) fn create_native_surface(
     }
 }
 
+/// The first responder of `view`'s window when it is a view, with that
+/// window. Mounting the composition's views again takes them out of the
+/// window first, and AppKit then makes the window its own first responder: a
+/// webview being typed in lost the keyboard whenever another surface came or
+/// went, such as a page built ahead in the same window.
+unsafe fn first_responder_view(view: Id) -> Option<(Id, Retained<AnyObject>)> {
+    unsafe {
+        let window: Id = msg_send![view, window];
+        if window.is_null() {
+            return None;
+        }
+        let responder: Id = msg_send![window, firstResponder];
+        let responder = Retained::retain(responder)?;
+        let is_view: Bool = msg_send![&*responder, isKindOfClass: class!(NSView)];
+        is_view.as_bool().then_some((window, responder))
+    }
+}
+
+/// Make `responder` `window`'s first responder again, when it is back in
+/// that window and something else holds the keyboard. A view whose surface
+/// left the composition stays out of the window and is left as it is.
+unsafe fn give_back_first_responder(window: Id, responder: &AnyObject) {
+    unsafe {
+        let current: Id = msg_send![window, firstResponder];
+        if ptr::eq(current.cast_const(), responder) {
+            return;
+        }
+        let in_window: Id = msg_send![responder, window];
+        if in_window == window {
+            let _: Bool = msg_send![window, makeFirstResponder: responder];
+        }
+    }
+}
+
 /// `PlatformWindow::set_composition_order`: creates and removes the views of
 /// GPUI surfaces, then puts every surface's view under its parent's, in
 /// order, at its bounds.
@@ -1029,11 +1064,15 @@ pub(crate) fn set_composition_order(
             actual_parent as usize != *parent
         });
         if lock.fast_composition.view_order != view_order || parents_changed {
+            let responder = first_responder_view(native_view);
             for (_, view, _) in &view_order {
                 let _: () = msg_send![*view as Id, removeFromSuperview];
             }
             for (_, view, parent) in &view_order {
                 let _: () = msg_send![*parent as Id, addSubview: *view as Id];
+            }
+            if let Some((window, responder)) = responder {
+                give_back_first_responder(window, &responder);
             }
             lock.fast_composition.mounted = true;
             lock.fast_composition.native_views = Rc::new(

@@ -2,12 +2,17 @@
 //! recorded, its edits saved), then the opened one is shown in the tree, the
 //! window's tabs, its layout and its PDF.
 
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Duration};
 
 use gpui::{Context, Entity, Window};
 
 use super::{OpenProject, Shell, views, windows};
 use crate::project::Project;
+
+/// How long after a project opens its window builds the visual editors'
+/// pages ahead (`structured::prewarm_pages`): past the project's own first
+/// drawing, before a writer opens a file of it.
+const PREWARM_PAGES_AFTER: Duration = Duration::from_secs(2);
 
 impl Shell {
     /// Open a project folder with lattice-core, as the Tauri app opens it,
@@ -157,6 +162,11 @@ impl Shell {
         self.pdf
             .update(cx, |panel, cx| panel.show_project(root, pdf, window, cx));
         self.watch_builds(&project, window, cx);
+        cx.spawn_in(window, async move |_, cx| {
+            cx.background_executor().timer(PREWARM_PAGES_AFTER).await;
+            cx.update(crate::structured::prewarm_pages).ok();
+        })
+        .detach();
         cx.notify();
     }
 }

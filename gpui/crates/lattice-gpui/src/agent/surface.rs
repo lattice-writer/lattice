@@ -52,6 +52,7 @@ mod annotations;
 mod documents;
 mod drops;
 mod events;
+mod interface;
 mod invoke;
 mod notices;
 pub mod permission;
@@ -200,6 +201,7 @@ impl SynaraSurface {
                     reveal_on_ready: false,
                     theme: IslandTheme::Document,
                     hibernates: true,
+                    prewarm: false,
                 };
                 let island = cx.new(|cx| {
                     let mut island = Island::new(config, window, cx);

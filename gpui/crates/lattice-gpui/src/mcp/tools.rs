@@ -80,6 +80,17 @@ pub enum Action {
         text: String,
         reason: String,
     },
+    /// Create the board or spreadsheet `path` (project-relative, checked),
+    /// as the Agent's panel does, and open it in the window.
+    CreateDocument { path: String },
+    /// Run the Agent panel's canvas (`list`, `create`, `update`, `delete`)
+    /// or spreadsheet (`read`, `batch_update`) tool on the board or sheet
+    /// `path`, opened in the window first. `args` are that tool's own.
+    DocumentTool {
+        path: String,
+        action: String,
+        args: Value,
+    },
     /// Hold the call until the writer has done something on the annotations
     /// the calling agent follows, or `seconds` have passed.
     WaitForActivity { seconds: u64, since: Option<String> },
@@ -93,6 +104,7 @@ impl Action {
             Self::Reveal { path, .. } => Some(path),
             Self::ListAnnotations { path, .. } => path.as_deref(),
             Self::Comment { path, .. } => Some(path),
+            Self::CreateDocument { path } | Self::DocumentTool { path, .. } => Some(path),
             Self::Literature(_)
             | Self::Reply { .. }
             | Self::Ask { .. }
@@ -114,6 +126,9 @@ pub struct Effect {
 pub enum Answer {
     Value(Value),
     Effect(Effect),
+    /// A call on the interface config, which belongs to the app and not to
+    /// a project: the app performs it on its main thread.
+    Interface(interface::InterfaceCall),
 }
 
 /// One tool, as both surfaces describe it.
@@ -155,9 +170,11 @@ fn schema(properties: Value, required: &[&str]) -> Value {
     schema
 }
 
-/// Every tool. No canvas, slides, figure preview or Overleaf tool is here: a
-/// native CLI gets the context only Lattice has, and nothing that could
-/// change a figure or a shared project behind the writer's back.
+/// Every tool. No slides, figure preview or Overleaf tool is here: a native
+/// CLI gets the context only Lattice has, and nothing that could change a
+/// figure or a shared project behind the writer's back. The board and table
+/// tools are the Agent panel's own, reached through `create_document` and
+/// `edit_document`.
 pub const TOOLS: &[Tool] = &[
     Tool {
         name: "list_open",
@@ -391,6 +408,43 @@ pub const TOOLS: &[Tool] = &[
         handler: discussion::wait_for_activity,
     },
     Tool {
+        name: "create_document",
+        description: "Create a native Lattice board (.excalidraw) or table \
+            (.lattice-sheet) in the project and open it in the window. Use \
+            these, not CSV, HTML or drawing files, when the writer wants a \
+            table or a board. Then fill it with edit_document.",
+        schema: || {
+            schema(
+                json!({ "path": { "type": "string", "description": "New project-relative path ending in .excalidraw or .lattice-sheet." } }),
+                &["path"],
+            )
+        },
+        handler: structured::create_document,
+    },
+    Tool {
+        name: "edit_document",
+        description: "Read or change a board or table of the project, opening \
+            it in the window. Board actions: list, create, update, delete, on \
+            args.shapes (type rectangle, ellipse, diamond, text, note, arrow, \
+            frame; x, y, width, height, text) or args.ids (shape:<id>). \
+            Table actions: read (args.range as A1, sheet, include) and \
+            batch_update (args.operations: set_values and set_formulas with \
+            range and a matrix, clear, format_range, insert_rows, \
+            delete_rows, insert_columns, delete_columns, add_sheet, \
+            rename_sheet, delete_sheet). Errors say what to fix.",
+        schema: || {
+            schema(
+                json!({
+                    "path": { "type": "string", "description": "Project-relative path of the .excalidraw or .lattice-sheet." },
+                    "action": { "type": "string", "enum": ["list", "create", "update", "delete", "read", "batch_update"] },
+                    "args": { "type": "object", "description": "The action's arguments." }
+                }),
+                &["path", "action"],
+            )
+        },
+        handler: structured::edit_document,
+    },
+    Tool {
         name: "reveal",
         description: "Show the writer a place in the project on screen: open the \
             file in Lattice when it is not open, put the caret at the start of \
@@ -410,13 +464,17 @@ pub const TOOLS: &[Tool] = &[
 
 /// The tool named `name`, when this registry has one.
 pub fn tool(name: &str) -> Option<&'static Tool> {
-    TOOLS.iter().find(|tool| tool.name == name)
+    TOOLS
+        .iter()
+        .chain(interface::TOOLS)
+        .find(|tool| tool.name == name)
 }
 
 /// Every tool as `tools/list` answers it.
 pub fn listed() -> Vec<Value> {
     TOOLS
         .iter()
+        .chain(interface::TOOLS)
         .map(|tool| {
             json!({
                 "name": tool.name,
@@ -727,6 +785,8 @@ fn reveal(world: &World, arguments: &Value) -> Result<Answer, String> {
 }
 
 mod documents;
+mod structured;
+pub mod interface;
 #[cfg(test)]
 mod rules;
 #[cfg(test)]
