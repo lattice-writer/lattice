@@ -280,14 +280,20 @@ From the release's commit (`workflow_run.head_sha`), on GitHub's runners:
    15 s (when it dies, the app stays up with an empty window). A stand-in
    `latexmk` the app starts must run through `/usr/bin/env` with none of the
    AppImage's folders in its environment (`src-tauri/lattice-core/src/commands/appimage.rs`).
-3. **e2e** (`ubuntu-22.04`, TeX Live from apt): `tauri-driver` with
+3. **e2e** (four machines, TeX Live from apt): `tauri-driver` with
    WebKitGTK's `WebKitWebDriver` launches the AppImage itself under Xvfb, and
    `scripts/linux-e2e.mjs` checks that the first launch opens the tutorial,
-   its build succeeds and the PDF draws page 1, **Build** rebuilds it, and
-   the Agent panel shows the Agent, started inside its `.bib` guard, or says
-   which of bubblewrap, FUSE, user namespaces and a kernel that scopes
-   abstract sockets (Linux 6.12) the runner lacks. A failure
-   uploads a screenshot and the page text as `linux-e2e-evidence`.
+   its build succeeds and the PDF draws page 1, **Build** rebuilds it, the
+   Get started list shows the Agent step, and the Agent panel shows the
+   Agent. The machines set what the sandbox needs
+   (`--expect`): `ubuntu-22.04` as the image ships (either outcome), an
+   `ubuntu-24.04` with bubblewrap removed (the panel must say it is not
+   installed and what to install), and an `ubuntu-24.04` with bubblewrap and
+   `kernel.apparmor_restrict_unprivileged_userns=1` (the panel must name the
+   AppArmor setting), and an `ubuntu-24.04` with bubblewrap and the
+   restriction off (reduced isolation saved in the fresh home, for a kernel
+   before Linux 6.12), where the Agent must start inside its sandbox. A failure uploads a screenshot and the page text as
+   `linux-e2e-evidence-<runner>-<expect>`.
 4. **attach**, only after all three: `gh release upload --clobber` of the one
    `Lattice_<version>_amd64.AppImage` (a re-run replaces it; the job fails if
    the release then holds anything but exactly one AppImage), then appends an

@@ -28,8 +28,9 @@ apt_opts=(
 
 shopt -s nullglob
 for list in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-  # ubuntu-24.04 keeps the Ubuntu archive itself in sources.list.d.
-  if grep -Eq '(archive|security|ports)\.ubuntu\.com' "$list"; then continue; fi
+  # ubuntu-24.04 keeps the Ubuntu archive itself in sources.list.d, and its
+  # newer images name it only through the mirror list (apt-mirrors.txt).
+  if grep -Eq '(archive|security|ports)\.ubuntu\.com|apt-mirrors\.txt' "$list"; then continue; fi
   echo "Disabling third-party apt source $list"
   sudo mv "$list" "$list.disabled"
 done

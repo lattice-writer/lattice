@@ -142,8 +142,9 @@ const ANOTHER_COMPUTER = msg`Start from a venue template, open a folder on this 
 
 /**
  * One row per host. The embedded agent is not supported on the experimental
- * Windows host or on Linux, and neither installs BasicTeX: Windows has TeX
- * Live's own installer, Linux the distribution's packages.
+ * Windows host; Linux runs it with or without its sandbox. Neither installs
+ * BasicTeX: Windows has TeX Live's own installer, Linux the distribution's
+ * packages.
  */
 const HOST_STEPS: Record<HostPlatform, HostSteps> = {
   mac: { without: [], rewrite: () => undefined },
@@ -159,7 +160,7 @@ const HOST_STEPS: Record<HostPlatform, HostSteps> = {
     },
   },
   linux: {
-    without: ["agent"],
+    without: [],
     rewrite: (id) => {
       switch (id) {
         case "latex": return { why: msg`Lattice builds your PDF with the TeX Live on this computer. Install it from your distribution’s packages, then choose Recheck.` };

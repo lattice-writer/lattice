@@ -249,8 +249,7 @@ impl SynaraRuntime {
         }
     }
 
-    /// A platform with no sandbox whose installer does not carry the service
-    /// (Windows today) keeps the agent off rather than failing to start it.
+    /// Where there is no sandbox and no service (Windows today) the agent is off.
     fn off_unbundled(&self, platform_has_sandbox: bool) -> Option<SynaraRuntimeInfo> {
         (!platform_has_sandbox && !self.server_entry.is_file())
             .then(|| self.unsupported_info(bibliography_guard::NOT_BUNDLED))

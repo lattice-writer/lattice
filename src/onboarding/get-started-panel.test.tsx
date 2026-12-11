@@ -307,7 +307,7 @@ it("offers Windows setup without a Mac installer or unsupported Agent step", () 
   } finally { userAgent.mockRestore(); }
 });
 
-it("names a Linux window's own keys, TeX Live from the distribution, and no Agent step", () => {
+it("names a Linux window's own keys and TeX Live from the distribution, and lists the Agent step", () => {
   // Every sentence of the checklist as this host reads it: a step's reason shows only while it is the open one.
   const sentences = () => getStartedSteps().flatMap((step) => [i18n._(step.why), ...(step.hint ? [i18n._(step.hint)] : [])]);
   const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15");
@@ -320,8 +320,9 @@ it("names a Linux window's own keys, TeX Live from the distribution, and no Agen
     fireEvent.click(within(step("latex")).getByRole("button", { name: "Recheck" }));
     expect(texSetup.runDoctor).toHaveBeenCalledWith({ reportFailure: true });
     expect(texSetup.openWizard).not.toHaveBeenCalled();
-    expect(document.querySelector('[data-step="agent"]')).toBeNull();
-    expect(screen.getByText("0/5")).toBeInTheDocument();
+    // LATT-282 linux-agent: the Agent runs on Linux with or without its sandbox.
+    expect(document.querySelector('[data-step="agent"]')).not.toBeNull();
+    expect(screen.getByText("1/6")).toBeInTheDocument();
     const linux = sentences().join("\n");
     expect(linux).toContain("press Ctrl+S to see the PDF beside it update");
     expect(linux).toContain("Edit the title, then press Ctrl+S");
