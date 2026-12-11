@@ -14,7 +14,7 @@ Run only what directly proves your change:
 - a new or changed script, invoked once on a real input;
 - for UI work, the mock-backend page in [`driving-the-app.md`](driving-the-app.md).
 
-Before pushing any change to `src/`, run `pnpm gate:changed` once (2–5 min;
+A pull request merges with no local check: nothing runs before the merge. Everything runs once on main before a release (see below). To see what a change breaks before you push, `pnpm gate:changed` is quick (2–5 min;
 the App suites run for any change reachable from `App.tsx`): lint, knip,
 typecheck, the i18n catalogs, and, when their inputs changed, `perf:evidence`,
 `notices:check`, the GPUI host error catalog
@@ -203,11 +203,16 @@ and tags (`--strict-flaky`), so a real regression still turns main red with the 
 that caused it. Add a flaky-tier entry only with runs that show the step both
 failing and passing on the same code.
 
-Before pushing, run the same tier on your Mac:
+A pull request merges with no local check: no lint, typecheck, unit test, build or e2e runs before it merges.
+Before each release, everything runs once on main: lint, typecheck, the unit tests, the full release build and the whole e2e, which runs on the Mac mini.
+A failure is fixed on main then.
+A task that fixes an e2e scenario still runs the scenarios it fixes, on the Mac mini.
+
+To run the pre-release gate on a Mac, in a checkout of main:
 
 ```bash
-pnpm ci:local          # --plan to see the stages, --base REF, --full
-pnpm ci:local --headless   # on a Mac someone is using: no stage opens a window
+pnpm ci:local          # every stage, windowed e2e included: --plan, --base REF, --full
+pnpm ci:local --headless   # everything but the windowed stages: no stage opens a window
 pnpm ci:local --windowed   # after --headless passed, same Mac and checkout: only the stages that open windows
 ```
 

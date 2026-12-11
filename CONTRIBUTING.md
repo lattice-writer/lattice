@@ -230,7 +230,7 @@ the frontend. If you add a new one, add it there in the same commit.
 
 ## Verify your change
 
-Run a focused test while iterating, then `pnpm gate:changed` before pushing:
+Run a focused test while iterating; a pull request merges with no local check, and the whole gate runs on main before a release:
 
 ```bash
 pnpm vitest run src/path/to/file.test.ts
@@ -243,10 +243,8 @@ and of the files that import it (two import steps; `vitest related` for a
 stylesheet or JSON file), plus the invariant tests no import leads to. It
 builds no Rust.
 
-A pull request has no required check, local or remote. GitHub runs CI
-(`ci.yml`, `gpui.yml`) only for a release tag and by hand: `pnpm ci:local`
-on your Mac is the gate, running the tier `scripts/ci-tier.mjs` picks for
-your change (docs/agent-validation.md).
+A pull request has no required check, local or remote, and nothing runs before it merges. GitHub runs CI
+(`ci.yml`, `gpui.yml`) only for a release tag and by hand. Before a release, `pnpm ci:local` on a Mac, in a checkout of main, is the gate; `scripts/ci-tier.mjs` picks its stages (docs/agent-validation.md).
 `pnpm signoff` (`scripts/signoff.mjs`) is an optional, slower local check you
 may run when a change reaches further: the same stages, plus the bundle
 budgets, clippy and the tests of the changed Rust crates, and the GPUI app
