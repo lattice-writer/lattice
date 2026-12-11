@@ -43,7 +43,7 @@ import {
 } from "./list-fold-model";
 import { enterAtParentEnd, joinIntoPrevious } from "./outline-keys";
 
-export { foldedItems, listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
+export { listFoldsActive, listFoldsKey, type FoldMeta, type ListFold, type ListFolds };
 
 /** Expanding takes longer than collapsing: the eye follows what appears. */
 const EXPAND_MS = 160;
@@ -70,7 +70,7 @@ function buildDecorations(doc: PmNode, folded: ReadonlySet<number>, hover: numbe
 }
 
 /** Fold or unfold the item at `pos`, with its descendants when `deep`; the caret in what folds goes to the item's text. */
-export function toggleFold(view: EditorView, pos: number, deep = false): boolean {
+function toggleFold(view: EditorView, pos: number, deep = false): boolean {
   const { state } = view;
   const current = listFoldsKey.getState(state);
   if (!current?.active) return false;
@@ -102,7 +102,7 @@ function dispatchFolds(view: EditorView, folded: ReadonlySet<number>, anim: Fold
 }
 
 /** ⌘.: the item at the caret, or its parent when it has nothing nested. */
-export function toggleAtCaret(view: EditorView): boolean {
+function toggleAtCaret(view: EditorView): boolean {
   const { state } = view;
   if (!listFoldsActive(state)) return false;
   const parents = scan(state.doc);
@@ -118,7 +118,7 @@ export function toggleAtCaret(view: EditorView): boolean {
 }
 
 /** ⌘⇧.: fold every item with children when any is open, else unfold them all. */
-export function toggleAll(view: EditorView): boolean {
+function toggleAll(view: EditorView): boolean {
   const { state } = view;
   const current = listFoldsKey.getState(state);
   if (!current?.active) return false;

@@ -234,7 +234,6 @@ pub fn flush() {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -253,7 +252,10 @@ mod tests {
         let mut all = ListFolds::default();
         let list = vec![fold("Plan", 0), fold("Plan", 1)];
         assert!(all.set(root, "notes.md", list.clone()));
-        assert!(!all.set(root, "notes.md", list.clone()), "the same list changes nothing");
+        assert!(
+            !all.set(root, "notes.md", list.clone()),
+            "the same list changes nothing"
+        );
         assert_eq!(all.of(root, "notes.md"), Some(list.as_slice()));
         let json = serde_json::to_string(&all).unwrap();
         assert_eq!(serde_json::from_str::<ListFolds>(&json).unwrap(), all);
@@ -296,7 +298,11 @@ mod tests {
         assert!(all.of(root, "0.md").is_some(), "touched again, kept");
         assert_eq!(all.of(root, "1.md"), None);
         for project in 0..MAX_ROOTS {
-            all.set(&PathBuf::from(format!("/r{project}")), "a.md", vec![fold("a", 0)]);
+            all.set(
+                &PathBuf::from(format!("/r{project}")),
+                "a.md",
+                vec![fold("a", 0)],
+            );
         }
         assert_eq!(all.of(root, "0.md"), None, "the oldest project went");
     }
@@ -309,7 +315,8 @@ mod tests {
         all.set(root, "notes/a.md", moved.clone());
         all.set(root, "parts/notes/a.md", vec![fold("Old", 0)]);
         assert!(all.remap(root, |file| {
-            file.strip_prefix("notes/").map(|rest| format!("parts/notes/{rest}"))
+            file.strip_prefix("notes/")
+                .map(|rest| format!("parts/notes/{rest}"))
         }));
         assert_eq!(all.of(root, "parts/notes/a.md"), Some(moved.as_slice()));
         assert_eq!(all.of(root, "notes/a.md"), None);
@@ -322,7 +329,10 @@ mod tests {
         all.set(Path::new("/here"), "kept.md", vec![fold("a", 0)]);
         all.set(Path::new("/here"), "gone.md", vec![fold("a", 0)]);
         all.set(Path::new("/unmounted"), "a.md", vec![fold("a", 0)]);
-        assert!(all.prune(|root| root == Path::new("/here"), |_, file| file == "kept.md"));
+        assert!(all.prune(
+            |root| root == Path::new("/here"),
+            |_, file| file == "kept.md"
+        ));
         assert_eq!(all.of(Path::new("/here"), "gone.md"), None);
         assert!(all.of(Path::new("/unmounted"), "a.md").is_some());
     }

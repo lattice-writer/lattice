@@ -409,7 +409,7 @@ impl StructuredDocument {
         payload["files"] = session.files.clone();
         payload["texSources"] = json!(session.tex_sources);
         payload["papers"] = session.papers.clone();
-        crate::editor_panel::page_state::fill_open(&mut payload, &self.root, &self.relative);
+        crate::editor_panel::page_state::fill_open(payload, &self.root, &self.relative);
         payload["paper"] = session
             .paper
             .as_ref()

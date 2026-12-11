@@ -20,16 +20,13 @@ export type ListFolds = {
 };
 
 /** The most characters of an item's first line a signature keeps. */
-export const MAX_TEXT = 200;
+const MAX_TEXT = 200;
 /** The most folds a file keeps (the host keeps no more). */
 export const MAX_FOLDS = 2000;
-/** Expanding takes longer than collapsing: the eye follows what appears. */
-export const EXPAND_MS = 160;
-export const COLLAPSE_MS = 120;
-export const SEPARATOR = "\u001f";
+const SEPARATOR = "\u001f";
 
-export const ITEMS = new Set(["listItem", "taskItem"]);
-export const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
+const ITEMS = new Set(["listItem", "taskItem"]);
+const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 export const isItem = (node: PmNode | null | undefined): boolean => !!node && ITEMS.has(node.type.name);
 export const isList = (node: PmNode | null | undefined): boolean => !!node && LISTS.has(node.type.name);
 
@@ -67,7 +64,7 @@ export const listFoldsActive = (state: EditorState): boolean => listFoldsKey.get
 export const foldedItems = (state: EditorState): readonly number[] => listFoldsKey.getState(state)?.folded ?? [];
 
 /** FNV-1a over UTF-16 units, as eight hex digits. */
-export function hash(text: string): string {
+function hash(text: string): string {
   let value = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
     value ^= text.charCodeAt(index);
@@ -77,7 +74,7 @@ export function hash(text: string): string {
 }
 
 /** An item's first line of text, which names it. */
-export function firstLine(item: PmNode): string {
+function firstLine(item: PmNode): string {
   const first = item.firstChild;
   const text = first?.isTextblock ? first.textContent.replace(/\s+/g, " ").trim() : "";
   const characters = Array.from(text);
