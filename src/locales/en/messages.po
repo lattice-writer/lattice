@@ -236,6 +236,8 @@ msgstr "{0} of {1}"
 #. placeholder {0}: chosen.length
 #. placeholder {1}: changes.length
 #. placeholder {1}: placeable.length
+#. placeholder {1}: rows.length
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 #: src/pdf/review-pdf-sheet.tsx
 msgid "{0} of {1} selected"
@@ -2050,6 +2052,7 @@ msgctxt "tracked change, after its author"
 msgid "added"
 msgstr "added"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/add-papers-sheet.tsx
 msgid "Added"
 msgstr "Added"
@@ -2998,6 +3001,10 @@ msgstr "bibliography"
 msgid "Bibliography"
 msgstr "Bibliography"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Bibliography changes by the agent"
+msgstr "Bibliography changes by the agent"
+
 #: src/papers/audit-messages.ts
 msgid "Bibliography cleanup is available. Only the proposed changes will be applied; rejected source metadata is not used."
 msgstr "Bibliography cleanup is available. Only the proposed changes will be applied; rejected source metadata is not used."
@@ -3679,6 +3686,10 @@ msgstr "Change"
 msgid "Change the title, then build"
 msgstr "Change the title, then build"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Changed"
+msgstr "Changed"
+
 #: src/history/compare-versions.tsx
 msgid "Changed files"
 msgstr "Changed files"
@@ -3686,6 +3697,10 @@ msgstr "Changed files"
 #: src/papers/linked-library-sheet.tsx
 msgid "Changed here"
 msgstr "Changed here"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Changed here too"
+msgstr "Changed here too"
 
 #: src/project/submission-items.tsx
 msgid "Changed since confirmed"
@@ -3837,6 +3852,10 @@ msgstr "Checking out files…"
 #: src/overleaf/overleaf-connect.tsx
 msgid "Checking the connection to {linkedHost}…"
 msgstr "Checking the connection to {linkedHost}…"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Checking this reference…"
+msgstr "Checking this reference…"
 
 #: src/overleaf/overleaf-connect.tsx
 #: src/overleaf/overleaf-project-picker.tsx
@@ -4243,6 +4262,7 @@ msgstr "Cited as {repository} cites it in its {origin}"
 msgid "Cited in"
 msgstr "Cited in"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "Cited in the paper, so it stays"
 msgstr "Cited in the paper, so it stays"
@@ -5061,6 +5081,15 @@ msgstr "Could not add to the note"
 msgid "Could not allocate a temporary project file."
 msgstr "Could not allocate a temporary project file."
 
+#. placeholder {0}: check.message
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Could not be checked: {0}"
+msgstr "Could not be checked: {0}"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Could not be read entry by entry; kept or discarded whole"
+msgstr "Could not be read entry by entry; kept or discarded whole"
+
 #: src/app/project-index-load.ts
 msgid "Could not be read: {failed}"
 msgstr "Could not be read: {failed}"
@@ -5245,6 +5274,10 @@ msgstr "Could not prepare {path} for Overleaf: {error}"
 #: src/canvas/proofread-card.tsx
 msgid "Could not proofread"
 msgstr "Could not proofread"
+
+#: src/platform/host-errors-setup.ts
+msgid "Could not put back {error}"
+msgstr "Could not put back {error}"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Could not reach Overleaf ({error})."
@@ -5808,6 +5841,10 @@ msgstr "Deadline"
 msgid "Deadline for"
 msgstr "Deadline for"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Decide later"
+msgstr "Decide later"
+
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Decimal places"
 msgstr "Decimal places"
@@ -6059,9 +6096,17 @@ msgstr "Dimensions unknown"
 msgid "Discard"
 msgstr "Discard"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Discard all"
+msgstr "Discard all"
+
 #: src/trellis/trellis-document-views.tsx
 msgid "Discard and close"
 msgstr "Discard and close"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Discarded the agent's bibliography changes."
+msgstr "Discarded the agent's bibliography changes."
 
 #: src/app/use-command-table.ts
 #: src/app/use-trellis-bridge.ts
@@ -6778,6 +6823,7 @@ msgstr "Enter the endpoint’s address, starting with https:// or http://."
 msgid "Entry changed"
 msgstr "Entry changed"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "entry type"
 msgstr "entry type"
@@ -9085,9 +9131,18 @@ msgstr "Keep"
 msgid "Keep .aux, .log, SyncTeX and other build files in the project’s hidden .research/build folder. The PDF stays beside the document. A document that fails there because a package ignores TeX’s output directory, such as minted 2.x, builds beside itself instead."
 msgstr "Keep .aux, .log, SyncTeX and other build files in the project’s hidden .research/build folder. The PDF stays beside the document. A document that fails there because a package ignores TeX’s output directory, such as minted 2.x, builds beside itself instead."
 
+#. placeholder {0}: chosen.length
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Keep {0} changes"
+msgstr "Keep {0} changes"
+
 #: src/plugins/plugin-details.tsx
 msgid "Keep {current}"
 msgstr "Keep {current}"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Keep 1 change"
+msgstr "Keep 1 change"
 
 #: src/editor/conflict-choices.ts
 #: src/project/import-conflict-dialog.tsx
@@ -9201,6 +9256,10 @@ msgstr "Kept in the macOS keychain. Leave it empty for a local server that needs
 #: src/app/use-document-save.ts
 msgid "Kept overlapping external edits in {path} with conflict markers."
 msgstr "Kept overlapping external edits in {path} with conflict markers."
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Kept the ticked bibliography changes. Undo them from History."
+msgstr "Kept the ticked bibliography changes. Undo them from History."
 
 #: src/app/overleaf-sync-warnings.ts
 msgid "Kept your copy of {files}. Overleaf sent these files empty or much smaller, but its history does not confirm the change. To take Overleaf's version anyway, delete the file here and sync again."
@@ -9449,6 +9508,11 @@ msgstr "Lattice cannot keep the Agent from editing .bib files directly here, so 
 msgid "Lattice cannot yet identify which replayed edits to {activeFile} are its own. Syncing remains paused for this file."
 msgstr "Lattice cannot yet identify which replayed edits to {activeFile} are its own. Syncing remains paused for this file."
 
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice could not check this turn's bibliography changes: {0}"
+msgstr "Lattice could not check this turn's bibliography changes: {0}"
+
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Lattice could not confirm whether Overleaf accepted the latest edit to {path} ({detail}). Syncing is paused for this file while Lattice checks."
 msgstr "Lattice could not confirm whether Overleaf accepted the latest edit to {path} ({detail}). Syncing is paused for this file while Lattice checks."
@@ -9567,6 +9631,11 @@ msgstr "Lattice UI crashed"
 #: src/telemetry/app-updater.tsx
 msgid "Lattice update failed"
 msgstr "Lattice update failed"
+
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
+msgstr "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Lattice will not write a bibliography at {path}: Overleaf does not allow that name."
@@ -11453,6 +11522,7 @@ msgstr "No versions yet"
 msgid "No year"
 msgstr "No year"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "none"
 msgstr "none"
@@ -11680,6 +11750,10 @@ msgstr "Nothing in the paper has {command}. Check the spelling, or add the label
 #: src/build/compile-explain.ts
 msgid "Nothing in the project is called {file}. Check the path and its letter case; paths are relative to the root document."
 msgstr "Nothing in the project is called {file}. Check the path and its letter case; paths are relative to the root document."
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Nothing left to review"
+msgstr "Nothing left to review"
 
 #. placeholder {0}: counts.kept
 #: src/papers/bibliography-audit.tsx
@@ -13789,6 +13863,10 @@ msgstr "Reading state"
 msgid "Reading the bibliography…"
 msgstr "Reading the bibliography…"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Reading the changes…"
+msgstr "Reading the changes…"
+
 #: src/history/conflict-resolver.tsx
 msgid "Reading the file…"
 msgstr "Reading the file…"
@@ -14178,6 +14256,10 @@ msgstr "Remove theme"
 #: src/overleaf/overleaf-history.tsx
 msgid "removed"
 msgstr "removed"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Removed"
+msgstr "Removed"
 
 #: src/app/use-overleaf-remote-deletes.ts
 msgid "Removed {removed} files from Overleaf"
@@ -15155,6 +15237,11 @@ msgstr "Runner used for Lattice's pinned literature tools"
 #: src/plugins/plugin-run.tsx
 msgid "Running {title}…"
 msgstr "Running {title}…"
+
+#: src/settings/agent-guard-settings.tsx
+#: src/trellis/trellis-agent-surface.tsx
+msgid "Running without the sandbox: .bib changes are reviewed after each turn"
+msgstr "Running without the sandbox: .bib changes are reviewed after each turn"
 
 #: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx
@@ -17245,6 +17332,10 @@ msgstr "The agent could not rewrite the selection."
 msgid "The agent could not send the request. It is waiting in the agent's composer."
 msgstr "The agent could not send the request. It is waiting in the agent's composer."
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "The agent edited bibliography files directly, which Lattice keeps it from doing where it can. They are back as they were. Each change was checked against the literature sources; tick the ones to keep."
+msgstr "The agent edited bibliography files directly, which Lattice keeps it from doing where it can. They are back as they were. Each change was checked against the literature sources; tick the ones to keep."
+
 #: src/app/use-synara-host.ts
 msgid "The agent is waiting for your answer. The request is in its composer; send it once you have answered."
 msgstr "The agent is waiting for your answer. The request is in its composer; send it once you have answered."
@@ -17375,33 +17466,24 @@ msgstr "The built-in agent did not become ready within {seconds} seconds."
 
 #: src/build/compile-repair-messages.ts
 #: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off because bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from editing bibliography (.bib) files directly."
-msgstr "The built-in agent is off because bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from editing bibliography (.bib) files directly."
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off because FUSE (fusermount3 and /dev/fuse) is not available. Lattice needs it to keep the agent from editing bibliography (.bib) files directly."
-msgstr "The built-in agent is off because FUSE (fusermount3 and /dev/fuse) is not available. Lattice needs it to keep the agent from editing bibliography (.bib) files directly."
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off because this system cannot keep it away from the X server and the other abstract sockets of your session, through which it could leave its sandbox and edit bibliography (.bib) files directly. That needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
-msgstr "The built-in agent is off because this system cannot keep it away from the X server and the other abstract sockets of your session, through which it could leave its sandbox and edit bibliography (.bib) files directly. That needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off because this system does not let bubblewrap start a sandbox (unprivileged user namespaces are restricted). Lattice runs the agent inside one to keep it from editing bibliography (.bib) files directly."
-msgstr "The built-in agent is off because this system does not let bubblewrap start a sandbox (unprivileged user namespaces are restricted). Lattice runs the agent inside one to keep it from editing bibliography (.bib) files directly."
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off for this project: Lattice cannot keep the agent from editing bibliography (.bib) files everywhere in its folder. The agent can write to /tmp and to the hidden folders in your home folder directly, so a bibliography in one of those is not protected while the agent works on any project. Move this project to an ordinary folder to use the agent with it."
-msgstr "The built-in agent is off for this project: Lattice cannot keep the agent from editing bibliography (.bib) files everywhere in its folder. The agent can write to /tmp and to the hidden folders in your home folder directly, so a bibliography in one of those is not protected while the agent works on any project. Move this project to an ordinary folder to use the agent with it."
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
 msgstr "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
+msgstr "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because FUSE (fusermount3 and /dev/fuse) is not available. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install FUSE 3 (the fuse3 package) and make sure /dev/fuse exists."
+msgstr "The built-in agent runs without its sandbox because FUSE (fusermount3 and /dev/fuse) is not available. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install FUSE 3 (the fuse3 package) and make sure /dev/fuse exists."
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because this system cannot keep a sandboxed agent away from the X server and the other abstract sockets of your session, through which it could leave the sandbox and edit bibliography (.bib) files directly. Lattice puts back any change the agent makes to them when a turn ends and asks you before keeping one. The sandbox needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent in the sandbox anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
+msgstr "The built-in agent runs without its sandbox because this system cannot keep a sandboxed agent away from the X server and the other abstract sockets of your session, through which it could leave the sandbox and edit bibliography (.bib) files directly. Lattice puts back any change the agent makes to them when a turn ends and asks you before keeping one. The sandbox needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent in the sandbox anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because this system does not let bubblewrap start one (unprivileged user namespaces are restricted). Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, allow unprivileged user namespaces; on Ubuntu 24.04 that means the AppArmor setting kernel.apparmor_restrict_unprivileged_userns, or a profile that lets /usr/bin/bwrap use them."
+msgstr "The built-in agent runs without its sandbox because this system does not let bubblewrap start one (unprivileged user namespaces are restricted). Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, allow unprivileged user namespaces; on Ubuntu 24.04 that means the AppArmor setting kernel.apparmor_restrict_unprivileged_userns, or a profile that lets /usr/bin/bwrap use them."
 
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent stopped during startup with status {status}."
@@ -18231,6 +18313,10 @@ msgstr "The rendered page still has no reliable citation metadata. Supply its of
 msgid "The repair agent needs an answer. Open the repair thread to respond."
 msgstr "The repair agent needs an answer. Open the repair thread to respond."
 
+#: src/build/compile-repair-run.ts
+msgid "The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes."
+msgstr "The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes."
+
 #: src/build/compile-diagnostics-panel.tsx
 msgid "The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now."
 msgstr "The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now."
@@ -18282,6 +18368,10 @@ msgstr "The rtex archive did not contain the live preview engine."
 #: src/settings/agent-environment-settings.tsx
 msgid "The running agent started with different values. Restarting it stops any running turns."
 msgstr "The running agent started with different values. Restarting it stops any running turns."
+
+#: src/platform/host-errors-setup.ts
+msgid "The sandbox cannot keep the agent from editing bibliography (.bib) files everywhere in this project's folder: the agent can write to /tmp and to the hidden folders in your home folder directly. Lattice puts back any change the agent makes to this project's bibliographies when a turn ends and asks you before keeping one. Move the project to an ordinary folder to keep them behind the sandbox."
+msgstr "The sandbox cannot keep the agent from editing bibliography (.bib) files everywhere in this project's folder: the agent can write to /tmp and to the hidden folders in your home folder directly. Lattice puts back any change the agent makes to this project's bibliographies when a turn ends and asks you before keeping one. Move the project to an ordinary folder to keep them behind the sandbox."
 
 #: src/platform/host-errors-workspace.ts
 msgid "The saved visual must use the .html extension."
@@ -18852,6 +18942,10 @@ msgstr "This PDF has no SyncTeX data, so Lattice cannot match it to the source. 
 msgid "This PDF was removed from the project."
 msgstr "This PDF was removed from the project."
 
+#: src/platform/host-errors-setup.ts
+msgid "This platform has no sandbox for the built-in agent. Lattice puts back any change it makes to a bibliography (.bib) file at the end of each turn, and asks you before keeping one."
+msgstr "This platform has no sandbox for the built-in agent. Lattice puts back any change it makes to a bibliography (.bib) file at the end of each turn, and asks you before keeping one."
+
 #: src/plugins/plugin-text.ts
 msgid "This plugin asks for new permissions. Review them in Settings › Plugins."
 msgstr "This plugin asks for new permissions. Review them in Settings › Plugins."
@@ -19008,10 +19102,13 @@ msgstr "This session’s socket, with the token in its name. A client presents t
 msgid "This source line has no matching position in the PDF."
 msgstr "This source line has no matching position in the PDF."
 
-#: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
 msgstr "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
+
+#: src/settings/agent-guard-settings.tsx
+msgid "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs in its sandbox anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
+msgstr "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs in its sandbox anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
 
 #: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts

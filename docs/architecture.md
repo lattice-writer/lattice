@@ -218,14 +218,21 @@ it emits **no** Tauri events, only three commands (`synara_ensure_ready`,
   sockets in `/run` (`bibliography_guard/layout.rs`), under a Landlock scope
   that keeps it from the host's abstract sockets
   (`bibliography_guard/linux/abstract_sockets.rs`).
-  A kernel without that scope keeps the agent off like a missing bubblewrap;
-  the writer's two opt-ins for the sandbox are `synara/guard_options.rs`.
-  Where there is no guard (Windows, a Linux system without bubblewrap, FUSE,
-  user namespaces or, unless the writer opted in, a kernel that scopes
-  abstract sockets, or a project in a folder the Linux guard does not
-  cover) `synara_ensure_ready` answers the `unsupported` state without
-  starting anything, and the agent surfaces say why
-  (`SynaraLoadingSurface`).
+  A kernel without that scope runs the agent without the sandbox, like a
+  missing bubblewrap; the writer's two opt-ins for the sandbox are
+  `synara/guard_options.rs`.
+  Where the sandbox cannot start (Windows, a Linux system without bubblewrap,
+  FUSE, user namespaces or, unless the writer opted in, a kernel that scopes
+  abstract sockets, or a project in a folder the Linux guard does not cover)
+  the sidecar runs as plain `node` and the runtime info says
+  `guard: "review"` with the reason. The `.bib` files are then kept by review
+  instead (`bib_turn_guard.rs`, `src/agent/bib-turn-guard.ts`): when a turn
+  starts Lattice remembers each bibliography, and when the project's last live
+  turn ends it puts back every change Lattice did not make itself (writes
+  through `ProjectDir` or reported with `note_write`) and opens
+  `AgentBibReviewSheet`, where the writer keeps or discards each entry beside
+  its reference check. While the guard is open, the Overleaf sync leaves the
+  project's `.bib` files alone.
 - Port discovery is out-of-band: Node writes
   `<SYNARA_HOME>/userdata/server-runtime.json` containing `{pid, origin}`
   (`RUNTIME_STATE_RELATIVE_PATH`). `wait_until_ready` polls that file every

@@ -2,9 +2,10 @@
 //! (`bibliography_guard/linux.rs`), both off until they turn them on in
 //! Settings › Agent › Environment:
 //!
-//! - `reduced_isolation` runs the agent where the kernel cannot keep it from
-//!   the host's abstract sockets (no Landlock scope: before Linux 6.12, or a
-//!   setuid bubblewrap). Without it the agent stays off there.
+//! - `reduced_isolation` runs the agent in its sandbox where the kernel cannot
+//!   keep it from the host's abstract sockets (no Landlock scope: before
+//!   Linux 6.12, or a setuid bubblewrap). Without it the agent runs there
+//!   without the sandbox, under review.
 //! - `forward_ssh_agent` binds the SSH agent's socket into the sandbox.
 //!
 //! They are kept in a folder of their own beside the agent's, which the
@@ -66,7 +67,7 @@ pub struct GuardOptionsReport {
     /// Whether this platform's guard reads the options at all: only Linux's.
     applies: bool,
     /// This system cannot keep the sandbox from the host's abstract sockets,
-    /// so the agent stays off until `reduced_isolation` is on.
+    /// so the agent runs without its sandbox until `reduced_isolation` is on.
     needs_reduced_isolation: bool,
     #[serde(flatten)]
     options: GuardOptions,
@@ -84,7 +85,7 @@ impl SynaraRuntime {
     /// Save the options for the next agent start. A running agent keeps the
     /// sandbox it started in until it is restarted, which stops its turns and
     /// so is the writer's to ask for. With none running, every window asks
-    /// again: one showing that the agent is off may now get it.
+    /// again: one that could not start the agent may now get it.
     pub fn set_guard_options(&self, options: GuardOptions) -> Result<GuardOptionsReport, String> {
         options.save(&self.home_dir)?;
         let running = self.running.lock().is_ok_and(|mut running| {

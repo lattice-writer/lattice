@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { activateAppLocale } from "../i18n";
 import { AgentGuardSettings } from "./agent-guard-settings";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -38,6 +39,40 @@ describe("AgentGuardSettings", () => {
     unmount();
     respond(undefined);
     expect(render(<AgentGuardSettings />).container).toBeEmptyDOMElement();
+  });
+
+  // LATT-282 plan, part 1: the settings name how the agent runs, and why.
+  it("says why the agent runs without its sandbox, with or without options to change", async () => {
+    const runtime = {
+      state: "ready", origin: null, authToken: null, message: null, startupMs: null, version: null, revision: null,
+      guard: "review", guardReason: "FUSE is not available.",
+    } as const;
+    respond(report({ applies: false }));
+    const { unmount } = render(<AgentGuardSettings runtime={runtime} />);
+    expect(await screen.findByText("FUSE is not available.")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    unmount();
+    respond(report());
+    render(<AgentGuardSettings runtime={runtime} />);
+    await screen.findByText("Let the agent use your SSH agent");
+    expect(screen.getByText("FUSE is not available.")).toBeTruthy();
+  });
+
+  // LATT-296 review: the settings give the reason in the interface language, as the panel does.
+  it("translates the host's reason", async () => {
+    const guardReason = "The built-in agent runs without its sandbox because FUSE (fusermount3 and /dev/fuse) is not available. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install FUSE 3 (the fuse3 package) and make sure /dev/fuse exists.";
+    respond(report({ applies: false }));
+    await activateAppLocale("zh-CN");
+    try {
+      render(<AgentGuardSettings runtime={{
+        state: "ready", origin: null, authToken: null, message: null, startupMs: null, version: null, revision: null,
+        guard: "review", guardReason,
+      }} />);
+      expect(await screen.findByText(/内置 AI 助手正在无沙盒运行，因为 FUSE/)).toBeTruthy();
+    } finally {
+      cleanup();
+      await activateAppLocale("en");
+    }
   });
 
   it("offers the SSH agent, off, and saves it with the other option as it was", async () => {

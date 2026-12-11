@@ -5,7 +5,8 @@
 //! (`bibliography_guard`): the macOS sandbox, with Lattice's own `ps`
 //! replacement (`process_inspector`), or bubblewrap and a FUSE name filter on
 //! Linux, with the writer's two opt-ins for that sandbox (`guard_options`).
-//! Where no guard exists it does not start at all; the
+//! Where no sandbox can start it runs without one and the project's
+//! bibliographies are kept by review instead (`bib_turn_guard`); the
 //! provider CLIs it spawns inherit the writer's proxy and provider settings
 //! (`environment`, from the login shell and the system proxy), which a
 //! restart picks up again (`restart`), and a default-off research-writing
@@ -14,6 +15,7 @@
 mod bibliography_guard;
 mod environment;
 mod guard_options;
+mod live_turns;
 mod preferences;
 #[cfg(target_os = "macos")]
 mod proxy;
@@ -40,6 +42,7 @@ use crate::sidecar::{terminate_process_group, NodeRuntime};
 use crate::wide_event::{self, Failure};
 #[cfg(target_os = "linux")]
 pub use bibliography_guard::linux::run_if_requested as run_guard_if_requested;
+use bibliography_guard::Guard;
 #[cfg(target_os = "macos")]
 pub(crate) use bibliography_guard::BIBLIOGRAPHY_SANDBOX_PROFILE;
 pub use environment::EnvironmentReport;
@@ -87,6 +90,12 @@ pub struct SynaraRuntimeInfo {
     startup_ms: Option<u64>,
     version: Option<String>,
     revision: Option<String>,
+    /// How the `.bib` files are kept from the agent: "sandbox" (it cannot
+    /// write them) or "review" (it runs without one; Lattice puts its
+    /// changes back at the end of each turn, `bib_turn_guard`).
+    guard: &'static str,
+    /// Why there is no sandbox, when `guard` is "review".
+    guard_reason: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -210,7 +219,7 @@ impl SynaraRuntime {
     }
 
     fn ready_info(
-        &self, origin: &str, auth_token: Option<&str>, startup_ms: u64,
+        &self, origin: &str, auth_token: Option<&str>, startup_ms: u64, guard: Guard,
     ) -> SynaraRuntimeInfo {
         SynaraRuntimeInfo {
             state: "ready".to_string(),
@@ -220,10 +229,12 @@ impl SynaraRuntime {
             startup_ms: Some(startup_ms),
             version: self.version.clone(),
             revision: self.revision.clone(),
+            guard: guard.name(),
+            guard_reason: guard.reason().map(str::to_string),
         }
     }
 
-    /// The agent where the guard is missing or does not reach: off, and why.
+    /// The agent where this build cannot run it: off, and why.
     fn unsupported_info(&self, message: &str) -> SynaraRuntimeInfo {
         SynaraRuntimeInfo {
             state: "unsupported".to_string(),
@@ -233,27 +244,57 @@ impl SynaraRuntime {
             startup_ms: None,
             version: self.version.clone(),
             revision: self.revision.clone(),
+            guard: "review",
+            guard_reason: None,
         }
     }
 
-    /// [`Self::ensure_ready`] for work on the project at `workspace`, which
-    /// the guard has to cover as well (`bibliography_guard::unguarded`).
+    /// A platform with no sandbox whose installer does not carry the service
+    /// (Windows today) keeps the agent off rather than failing to start it.
+    fn off_unbundled(&self, platform_has_sandbox: bool) -> Option<SynaraRuntimeInfo> {
+        (!platform_has_sandbox && !self.server_entry.is_file())
+            .then(|| self.unsupported_info(bibliography_guard::NOT_BUNDLED))
+    }
+
+    /// [`Self::ensure_ready`] for work on the project at `workspace`. Where
+    /// the sandbox does not cover its folder (`bibliography_guard::unguarded`)
+    /// the project's bibliographies are kept by review, though the service
+    /// itself runs in the sandbox.
     pub fn ensure_ready_for(&self, workspace: &Path) -> Result<SynaraRuntimeInfo, String> {
-        if self.external_origin.is_none() {
+        let mut info = self.ensure_ready()?;
+        if info.state == "ready" && self.external_origin.is_none() && info.guard == "sandbox" {
             if let Some(reason) = bibliography_guard::unguarded(workspace, &self.home_dir) {
-                // What the whole system lacks comes first.
-                let reason = bibliography_guard::missing(&self.home_dir).unwrap_or(reason);
-                return Ok(self.unsupported_info(reason));
+                info.guard = Guard::Review(reason).name();
+                info.guard_reason = Some(reason.to_string());
             }
         }
-        self.ensure_ready()
+        Ok(info)
+    }
+
+    /// Whether the agent can write the bibliographies of the project at
+    /// `workspace` directly, so each turn on it is kept by review
+    /// (`bib_turn_guard`). A development origin is outside every guard by
+    /// design and is not reviewed.
+    pub fn reviews_bibliographies(&self, workspace: &Path) -> bool {
+        if self.external_origin.is_some() {
+            return false;
+        }
+        // A running service keeps the guard it started with, whatever has
+        // been installed or opted into since.
+        let started = (self.running.lock().ok())
+            .and_then(|running| running.as_ref().map(|running| running.info.guard));
+        let sandboxed = started.map_or_else(
+            || bibliography_guard::guard(&self.home_dir) == Guard::Sandbox,
+            |guard| guard == Guard::Sandbox.name(),
+        );
+        !sandboxed || bibliography_guard::unguarded(workspace, &self.home_dir).is_some()
     }
 
     pub fn ensure_ready(&self) -> Result<SynaraRuntimeInfo, String> {
         // A development origin (debug builds only) is a sidecar the developer
         // started themselves, outside the guard on every platform.
         if let Some(origin) = &self.external_origin {
-            return Ok(self.ready_info(origin, None, 0));
+            return Ok(self.ready_info(origin, None, 0, Guard::Sandbox));
         }
         let mut running = self.running.lock().map_err(|_| UNAVAILABLE.to_string())?;
         let mut reason = "start";
@@ -265,12 +306,13 @@ impl SynaraRuntime {
             *running = None;
             reason = "restart_after_exit";
         }
+        if let Some(off) = self.off_unbundled(cfg!(any(target_os = "macos", target_os = "linux"))) {
+            return Ok(off);
+        }
         // Asked before each start, not once: on Linux what was missing can
         // have been installed since, or the writer can have opted in to run
         // without it (`guard_options`).
-        if let Some(missing) = bibliography_guard::missing(&self.home_dir) {
-            return Ok(self.unsupported_info(missing));
-        }
+        let guard = bibliography_guard::guard(&self.home_dir);
 
         let operation = wide_event::Operation::start("synara.start", classify_start_error);
         operation.record("reason", reason);
@@ -293,11 +335,12 @@ impl SynaraRuntime {
                 "sidecar_path",
                 if environment.path_from_login_shell() { "login_shell" } else { "launch" },
             );
-            let (mut child, auth_token, startup_logs) = self.spawn(&environment)?;
-            let origin = wait_until_ready(&mut child, &startup_logs, &self.home_dir, started)
-                .inspect_err(|_| terminate_process_group(&mut child))?;
+            let (mut child, auth_token, startup_logs) = self.spawn(&environment, guard)?;
+            let origin =
+                wait_until_ready(&mut child, &startup_logs, &self.home_dir, started, guard)
+                    .inspect_err(|_| terminate_process_group(&mut child))?;
             let startup_ms = started.elapsed().as_millis() as u64;
-            let info = self.ready_info(&origin, Some(&auth_token), startup_ms);
+            let info = self.ready_info(&origin, Some(&auth_token), startup_ms, guard);
             Ok((child, info, environment))
         });
         let (child, info, environment) = info?;
@@ -318,7 +361,7 @@ impl SynaraRuntime {
     /// Start the sidecar; returns its auth token and the stdout and stderr
     /// logs, with their lengths before this attempt started.
     fn spawn(
-        &self, environment: &environment::AgentEnvironment,
+        &self, environment: &environment::AgentEnvironment, guard: Guard,
     ) -> Result<(Child, String, [LogTail; 2]), String> {
         for (path, what) in
             [(&self.node.executable, "JavaScript runtime"), (&self.server_entry, "Synara service")]
@@ -347,7 +390,7 @@ impl SynaraRuntime {
         let executable = std::env::current_exe()
             .map_err(|error| format!("Could not locate the app executable: {error}"))?;
         let mut command =
-            bibliography_guard::command(&self.node.executable, &self.home_dir, &executable)?;
+            bibliography_guard::command(guard, &self.node.executable, &self.home_dir, &executable)?;
         self.node.configure(&mut command);
         command.args(SIDECAR_V8_FLAGS).arg(&self.server_entry);
         // Web storage is scoped to the iframe origin, port included, so a
@@ -386,7 +429,7 @@ impl SynaraRuntime {
         if let Some(home) = &self.thread_import_from {
             command.env("SYNARA_IMPORT_THREADS_FROM_HOME", home);
         }
-        if bibliography_guard::SEES_LATTICE {
+        if bibliography_guard::sees_lattice(guard) {
             command.env("SYNARA_DESKTOP_PARENT_PID", std::process::id().to_string());
         }
         environment.apply(&mut command);
@@ -467,7 +510,7 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
 }
 
 fn wait_until_ready(
-    child: &mut Child, startup_logs: &[LogTail], home_dir: &Path, started: Instant,
+    child: &mut Child, startup_logs: &[LogTail], home_dir: &Path, started: Instant, guard: Guard,
 ) -> Result<String, String> {
     let runtime_state_path = home_dir.join(RUNTIME_STATE_RELATIVE_PATH);
     // The bundled service only listens on loopback; a proxied health check
@@ -489,7 +532,7 @@ fn wait_until_ready(
             ));
         }
         if let Some(runtime) = read_json::<PersistedServerRuntimeState>(&runtime_state_path) {
-            if runtime.pid == bibliography_guard::sidecar_pid(child)
+            if runtime.pid == bibliography_guard::sidecar_pid(child, guard)
                 && health_is_ready(&client, &runtime.origin)
             {
                 return Ok(runtime.origin.trim_end_matches('/').to_string());
@@ -563,23 +606,77 @@ mod tests {
     use super::*;
     use crate::test_support::TempDir;
 
+    /// Intent: LATT-282 agent-fallback. Where there is no sandbox the agent
+    /// still starts, with a plain `node`, and the guard it reports is review.
     #[test]
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    fn stays_off_without_a_bibliography_guard() {
-        let root = TempDir::new("synara-unguarded");
+    fn runs_without_a_sandbox_where_none_exists() {
+        let root = TempDir::new("synara-unsandboxed");
         let mut runtime = SynaraRuntime::default();
         runtime.home_dir = root.join("synara");
-        let info = runtime.ensure_ready().unwrap();
-        assert_eq!(info.state, "unsupported");
-        assert_eq!(info.message.as_deref(), Some(bibliography_guard::MISSING));
-        assert!(info.origin.is_none() && info.auth_token.is_none());
-        // Nothing was started, nor its home prepared.
-        assert!(runtime.running.lock().unwrap().is_none());
-        assert!(!runtime.home_dir.exists());
-        let error =
-            task_relay_request(&runtime, TEXT_TASK_ROUTE, "start", None, serde_json::Value::Null)
-                .unwrap_err();
-        assert_eq!(error, bibliography_guard::MISSING);
+        assert_eq!(
+            bibliography_guard::guard(&runtime.home_dir),
+            Guard::Review(bibliography_guard::MISSING)
+        );
+        assert!(runtime.reviews_bibliographies(&root));
+    }
+
+    /// Intent: LATT-282 agent-fallback; until the Windows installer carries
+    /// the service, the agent there stays off as before.
+    #[test]
+    fn a_platform_without_sandbox_or_service_stays_off() {
+        let root = TempDir::new("synara-unbundled");
+        let mut runtime = SynaraRuntime::default();
+        runtime.server_entry = root.join("server/dist/index.mjs");
+        let off = runtime.off_unbundled(false).unwrap();
+        assert_eq!(off.state, "unsupported");
+        assert!(off.origin.is_none() && off.auth_token.is_none());
+        assert!(runtime.off_unbundled(true).is_none());
+        root.write("server.mjs", "");
+        runtime.server_entry = root.join("server.mjs");
+        assert!(runtime.off_unbundled(false).is_none());
+    }
+
+    /// Intent: LATT-282 agent-fallback. A service started without the sandbox
+    /// has its turns reviewed even once the system could start one.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_running_service_is_reviewed_by_the_guard_it_started_with() {
+        let root = TempDir::new("synara-started-guard");
+        let mut runtime = SynaraRuntime::default();
+        runtime.home_dir = root.join("synara");
+        assert!(!runtime.reviews_bibliographies(&root));
+        *runtime.running.lock().unwrap() = Some(RunningSynara {
+            child: std::process::Command::new("sleep").arg("30").spawn().unwrap(),
+            info: runtime.ready_info("http://127.0.0.1:1", None, 0, Guard::Review("why")),
+            environment: environment::AgentEnvironment::default(),
+        });
+        assert!(runtime.reviews_bibliographies(&root));
+        runtime.running.lock().unwrap().as_mut().unwrap().child.kill().unwrap();
+    }
+
+    /// Intent: LATT-282 agent-fallback; macOS keeps its Seatbelt sandbox.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn macos_keeps_its_sandbox() {
+        let root = TempDir::new("synara-sandboxed");
+        let mut runtime = SynaraRuntime::default();
+        runtime.home_dir = root.join("synara");
+        assert_eq!(bibliography_guard::guard(&runtime.home_dir), Guard::Sandbox);
+        assert!(!runtime.reviews_bibliographies(&root));
+        let info = runtime.ready_info("http://127.0.0.1:1", None, 0, Guard::Sandbox);
+        let json = serde_json::to_value(info).unwrap();
+        assert_eq!(json["guard"], "sandbox");
+        assert!(json["guardReason"].is_null());
+    }
+
+    #[test]
+    fn the_review_guard_is_reported_with_its_reason() {
+        let runtime = SynaraRuntime::default();
+        let info = runtime.ready_info("http://127.0.0.1:1", None, 0, Guard::Review("no bwrap"));
+        let json = serde_json::to_value(info).unwrap();
+        assert_eq!(json["guard"], "review");
+        assert_eq!(json["guardReason"], "no bwrap");
     }
 
     // The interface tools are the native app's alone: the classic app keeps no

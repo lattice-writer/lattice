@@ -217,6 +217,27 @@ fn compares_any_two_versions_and_writes_either_out() {
     assert!(!now.join(".research").exists());
 }
 
+/// Intent: LATT-282 agent-fallback: a version the writer restores while the
+/// agent's turn is guarded is Lattice's own write, not one to put back.
+#[test]
+fn a_version_restored_during_a_guarded_turn_stays_restored() {
+    let Some(root) = repo("restore-guarded") else { return };
+    let data = scratch("restore-guarded-data");
+    let first = commit(&root, &[(".gitignore", ".research/\n"), ("refs.bib", "one\n")], "first");
+    // A different text each round, so there is always something to commit.
+    for (whole_project, later) in [(false, "two\n"), (true, "three\n")] {
+        commit(&root, &[("refs.bib", later)], "later");
+        crate::bib_turn_guard::begin(&data, &root).unwrap();
+        if whole_project {
+            restore_project(&root, &first).unwrap();
+        } else {
+            restore_file(&root, &first, "refs.bib").unwrap();
+        }
+        assert!(crate::bib_turn_guard::end(&data, &root).unwrap().is_empty());
+        assert_eq!(fs::read_to_string(root.join("refs.bib")).unwrap(), "one\n");
+    }
+}
+
 #[test]
 fn restores_one_file_or_rewinds_the_project_and_rejects_unsafe_revisions() {
     let Some(root) = repo("restore") else { return };

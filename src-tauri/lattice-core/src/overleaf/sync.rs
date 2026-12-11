@@ -157,7 +157,11 @@ fn sync_files(
     let client = sync_client()?;
     // Read here only now, under the lease: whatever changed while the
     // download ran is part of this sync rather than left for the next.
+    // Asked on both sides of the read: a turn that ends in between may have
+    // left the agent's text in what was read.
+    let guarded = crate::bib_turn_guard::guarding(root);
     let read = read_local_files(root)?;
+    let guarded = guarded || crate::bib_turn_guard::guarding(root);
     let mut live = live.clone();
     let prefetched = prefetched.and_then(|prefetched| {
         live.extend(prefetched.fits(&linked, &live, &read.files)?);
@@ -203,7 +207,15 @@ fn sync_files(
     let renames = remote_renames(&linked, &client, &remote, &local);
     carry(&mut linked.state, &mut local, &renames);
     let carried = &renames.carried;
+    // Left alone as live documents are, whichever side has them.
+    let held: BTreeSet<String> =
+        (local.keys().chain(remote.keys()).chain(linked.state.files.keys()))
+            .filter(|path| guarded && crate::bib_turn_guard::is_bibliography(path))
+            .cloned()
+            .collect();
+    let live = &live.union(&held).cloned().collect::<BTreeSet<String>>();
     let mut plan = plan_sync(root, &linked.state, &remote, &local, live, carried, &sync_stamp())?;
+    plan.leave_alone(&held, &linked.state);
     hold(&mut plan, &linked.state, &renames);
     let mut refused = settle_destructive(&linked, &client, &mut plan);
     // This Mac's copy of a figure can only win where it can go up.

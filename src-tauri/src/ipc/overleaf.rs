@@ -591,6 +591,7 @@ pub async fn overleaf_sync(
             let config = overleaf_config_dir(&app)?;
             let root = pinned_root(&state, &window, &project_root, "Overleaf sync could start")?;
             wide_event::project(&root);
+            super::agent::settle_cut_off_turn(&app, root.clone()).await?;
             // Round again whenever the link moved past what was read ahead
             // while the lease was free; past `READ_AHEAD_ROUNDS`, download
             // under the lease instead.

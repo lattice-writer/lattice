@@ -39,9 +39,10 @@ describe("SynaraLoadingSurface", () => {
     expect(copied).not.toContain("abc123");
   });
 
-  it("says why the Agent is off where the .bib guard is missing, with nothing to retry", async () => {
-    // What the Linux guard answers without bubblewrap (synara/bibliography_guard/linux.rs).
-    const message = "The built-in agent is off because bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from editing bibliography (.bib) files directly.";
+  // Intent: LATT-282 agent-fallback; where this build carries no Agent service, it stays off and says why.
+  it("says why the Agent is off where there is no service to start, with nothing to retry", async () => {
+    // What synara/bibliography_guard.rs answers there (NOT_BUNDLED).
+    const message = "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly.";
     const runtime: SynaraRuntimeInfo = { ...EMPTY_SYNARA_RUNTIME, state: "unsupported", message };
     // The agent panel's thread shape too: no skeleton waiting on a start that never comes.
     for (const thread of [false, true]) {

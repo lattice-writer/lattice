@@ -206,6 +206,8 @@ pub fn apply_editor_transaction(
     expected_content: Option<String>,
 ) -> Result<EditorWriteResult, String> {
     validate_transaction_path(&path)?;
+    // The save merges into what is on disk and records the result as Lattice's.
+    crate::bib_turn_guard::settle(root, Some(&path))?;
     let current = current_text(&root.join(&path))?;
     if current.is_none() && base_content.is_some() {
         return Err(format!("Cannot save {path} because it was deleted outside the editor."));
@@ -625,6 +627,7 @@ pub fn revert(
             None if path.exists() => fs::remove_file(path).map_err(err)?,
             None => {}
         }
+        crate::bib_turn_guard::note_write(root, &change.path);
     }
 
     let label = match only_path {

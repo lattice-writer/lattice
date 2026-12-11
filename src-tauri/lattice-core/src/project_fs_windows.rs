@@ -33,16 +33,16 @@ fn replace(parent: &Dir, temporary: &OsStr, name: &OsStr) -> std::io::Result<()>
 
 pub struct ProjectDir {
     root: Dir,
+    /// Canonical, for the bibliography turn guard's record of Lattice's own writes.
+    path: std::path::PathBuf,
 }
 
 impl ProjectDir {
     pub fn open(root: &Path) -> Result<Self, String> {
+        let path = root.canonicalize().map_err(err)?;
         Ok(Self {
-            root: Dir::open_ambient_dir(
-                root.canonicalize().map_err(err)?,
-                cap_std::ambient_authority(),
-            )
-            .map_err(err)?,
+            root: Dir::open_ambient_dir(&path, cap_std::ambient_authority()).map_err(err)?,
+            path,
         })
     }
 
@@ -82,6 +82,11 @@ impl ProjectDir {
     }
 
     pub fn atomic_write(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
+        self.write_file(relative, bytes)
+            .inspect(|()| crate::bib_turn_guard::note_write(&self.path, relative))
+    }
+
+    fn write_file(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
         let (parent, name) = self.parent(relative, true)?;
         Self::reject_link(&parent, &name)?;
         let temporary = atomic_write_temporary(&name);
@@ -103,11 +108,13 @@ impl ProjectDir {
 
     pub fn rename(&self, source: &str, destination: &str) -> Result<(), String> {
         self.rename_into(source, destination, false)
+            .inspect(|()| crate::bib_turn_guard::note_move(&self.path, source, destination))
     }
 
     /// [`rename`](Self::rename), creating the folders `destination` needs.
     pub fn move_file(&self, source: &str, destination: &str) -> Result<(), String> {
         self.rename_into(source, destination, true)
+            .inspect(|()| crate::bib_turn_guard::note_move(&self.path, source, destination))
     }
 
     fn rename_into(
@@ -172,10 +179,12 @@ impl ProjectDir {
         let (parent, name) = self.parent(relative, false)?;
         let metadata = parent.symlink_metadata(&name).map_err(err)?;
         if metadata.is_dir() && !metadata.file_type().is_symlink() {
-            parent.remove_dir_all(name).map_err(err)
+            parent.remove_dir_all(name).map_err(err)?;
         } else {
-            parent.remove_file(name).map_err(err)
+            parent.remove_file(name).map_err(err)?;
         }
+        crate::bib_turn_guard::note_write(&self.path, relative);
+        Ok(())
     }
 
     pub fn prune_json_files(&self, relative: &str, limit: usize) -> Result<(), String> {

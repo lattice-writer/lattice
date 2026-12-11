@@ -6,7 +6,8 @@
  * already in its folder; plus the TeX toolchain setup and package-install
  * dialogs.
  */
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import { closeBibReview, endBibTurn, loadHeldBibliographies, useBibReview } from "../agent/bib-turn-guard";
 import { LazyMount } from "../components/lazy-mount";
 import { NewProjectDialog } from "../project/project-dialogs";
 import type { ProjectVenue, RenameTarget } from "../app-types";
@@ -25,6 +26,9 @@ const AddPapersSheet = lazy(() =>
 );
 const LinkedLibrarySheet = lazy(() =>
   import("../papers/linked-library-sheet").then((module) => ({ default: module.LinkedLibrarySheet })),
+);
+const AgentBibReviewSheet = lazy(() =>
+  import("../agent/agent-bib-review-sheet").then((module) => ({ default: module.AgentBibReviewSheet })),
 );
 const ImportConflictDialog = lazy(() => import("../project/import-conflict-dialog"));
 const RenameDialog = lazy(() => import("../project/rename-dialog").then((module) => ({ default: module.RenameDialog })));
@@ -53,6 +57,15 @@ export function AppProjectDialogs({
   importConflict: ImportConflictRequest | null;
 }) {
   const { bibEntry, setLiteratureOpen, addSheet, linkedLibrary } = references;
+  const bibRoot = references.projectRoot;
+  const bibReview = useBibReview(bibRoot);
+  // Changes an earlier session's turn left held for review. Leaving the
+  // project checks its turn, whose end the panel may never report.
+  useEffect(() => {
+    if (!bibRoot) return;
+    void loadHeldBibliographies(bibRoot).catch(() => {});
+    return () => { void endBibTurn(bibRoot); };
+  }, [bibRoot]);
   return (
     <>
       <LazyMount when={addSheet.open}>
@@ -84,6 +97,17 @@ export function AppProjectDialogs({
           onRewrite={references.rewriteBibliography}
           onClose={references.closeLinkedLibrary}
         />
+      </LazyMount>
+      <LazyMount when={bibReview !== null}>
+        {bibRoot && bibReview && (
+          <AgentBibReviewSheet
+            key={bibRoot}
+            projectRoot={bibRoot}
+            held={bibReview}
+            onRewrite={references.rewriteBibliography}
+            onClose={() => closeBibReview(bibRoot)}
+          />
+        )}
       </LazyMount>
       <Suspense fallback={null}>
         <BibEntryDialog

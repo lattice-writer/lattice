@@ -32,7 +32,7 @@ pub fn task_relay_request(
         Some(workspace) => runtime.ensure_ready_for(Path::new(workspace))?,
         None => runtime.ensure_ready()?,
     };
-    // Where the agent is off (`bibliography_guard`), say why.
+    // Where there is no service to start (`off_unbundled`), say why.
     let origin = info.origin.ok_or_else(|| {
         info.message.clone().unwrap_or_else(|| "The agent service is unavailable.".to_string())
     })?;
@@ -195,7 +195,7 @@ mod tests {
         let child = std::process::Command::new("sleep").arg("30").spawn().unwrap();
         *runtime.running.lock().unwrap() = Some(RunningSynara {
             child,
-            info: runtime.ready_info(&origin, Some("launch-2"), 0),
+            info: runtime.ready_info(&origin, Some("launch-2"), 0, crate::synara::Guard::Sandbox),
             environment: environment::AgentEnvironment::default(),
         });
         let answer = task_relay_request(

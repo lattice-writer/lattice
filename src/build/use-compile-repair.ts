@@ -5,11 +5,14 @@ import { useLingui } from "@lingui/react/macro";
 import { toMessage } from "../app-utils";
 import { diagnosticSeverity, type CompileDiagnostic } from "./compile-diagnostics";
 import type { SynaraPermissionMode } from "../app/app-synara-embed";
+import type { BuildResult } from "../app-types";
 
 export type CompileRepairState = {
   status: "starting" | "running" | "awaiting-approval" | "compiling" | "completed" | "failed";
   threadId?: string;
   message?: string;
+  /** Completed without a recompile: the diagnostics shown predate the repair. The next build's result clears this and `message`. */
+  notRebuilt?: boolean;
   /** Cancel was asked for STOP_GRACE_MS ago and the task has not ended: the writer may unlock the editor anyway. */
   stopping?: boolean;
 };
@@ -53,7 +56,8 @@ function loadCompileRepairRun() {
 /** A user-initiated repair is separate from the visible agent conversation. */
 export function useCompileRepair(options: {
   projectRoot: string | undefined;
-  rootDocument: string | undefined;
+  /** The last build's result. Its `steps` is new with each result, and kept when a rename only remaps its diagnostics. */
+  build?: Partial<Pick<BuildResult, "rootDocument" | "steps">> | null;
   /**
    * The agent panel: its permission mode, which the repair runs under, and
    * `agentSession`, the running agent service's identity (its auth token
@@ -130,6 +134,11 @@ export function useCompileRepair(options: {
     };
   }, [options.projectRoot]);
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks-js/set-state-in-effect -- a later build answers the rebuild the repair did not run.
+    setState((previous) => previous?.notRebuilt ? { status: previous.status, threadId: previous.threadId } : previous);
+  }, [options.build?.steps]);
+
   const start = useCallback(async (diagnostics: CompileDiagnostic[]) => {
     const current = optionsRef.current;
     const repairable = diagnostics.filter((item) => diagnosticSeverity(item.level) !== "info");
@@ -140,7 +149,7 @@ export function useCompileRepair(options: {
       && !operation.cancelled && optionsRef.current.projectRoot === operation.root;
     setState({ status: "starting" });
     await loadCompileRepairRun().then(({ runCompileRepair }) => runCompileRepair({
-      operation, owns, repairable, rootDocument: current.rootDocument, permissionMode: current.agent.permissionMode,
+      operation, owns, repairable, rootDocument: current.build?.rootDocument, permissionMode: current.agent.permissionMode,
       save: current.save, onComplete: () => optionsRef.current.onComplete, setState, noteError, abandon, requestCancel,
     })).catch((error: unknown) => {
       if (owns()) setState({ status: "failed", message: String(error) });

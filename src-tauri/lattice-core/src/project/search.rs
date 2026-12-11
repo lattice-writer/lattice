@@ -321,6 +321,7 @@ pub fn replace_in_project(
     let matcher = ReplaceMatcher::new(query, match_case, use_regex)?;
     let mut edits = Vec::new();
     let mut replacements = 0u32;
+    crate::bib_turn_guard::settle(root, None)?;
     for (relative, before) in replace_sources(root)? {
         let (after, count) = matcher.replace_all(&before, replacement);
         if count > 0 {

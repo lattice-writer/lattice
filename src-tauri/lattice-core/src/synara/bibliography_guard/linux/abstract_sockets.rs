@@ -10,8 +10,9 @@
 //! refuses a connection to one made outside the sandbox; the guard puts the
 //! process that becomes bubblewrap under it, and everything bubblewrap starts
 //! stays under it. An older kernel has no such scope, and neither has a
-//! sandbox a setuid bubblewrap starts: there the agent stays off, unless the
-//! writer opted in to run it with reduced isolation (`guard_options`).
+//! sandbox a setuid bubblewrap starts: there the agent runs without the
+//! sandbox, unless the writer opted in to run it with reduced isolation
+//! (`guard_options`).
 
 use std::fs;
 use std::io;

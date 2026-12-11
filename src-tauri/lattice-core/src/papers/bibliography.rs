@@ -185,7 +185,10 @@ pub(super) fn commit_bibliography(
             let edit = vec![(relative.to_string(), contents.to_string())];
             project::apply_citation_transaction(root, label, edit)?;
         }
-        (HistoryMode::Defer, _) => fs::write(path, contents).map_err(err)?,
+        (HistoryMode::Defer, _) => {
+            fs::write(path, contents).map_err(err)?;
+            crate::bib_turn_guard::note_write(root, relative);
+        }
     }
     Ok(true)
 }
@@ -199,7 +202,7 @@ static COMMITS: Mutex<()> = Mutex::new(());
 
 /// What `commit_merged` committed: the text it merged into and the result,
 /// the entry's key, and whether the work was already in it.
-pub(super) struct Merged {
+pub(crate) struct Merged {
     pub before: String,
     pub after: String,
     pub key: String,
@@ -208,7 +211,7 @@ pub(super) struct Merged {
 
 /// A merge's result: the merged bibliography, the entry's key, and whether
 /// the work was already in it.
-pub(super) type MergedText = (String, String, bool);
+pub(crate) type MergedText = (String, String, bool);
 
 /// Why an import gave up: the bibliography kept changing under it.
 const BIBLIOGRAPHY_CHANGED: &str =
@@ -219,13 +222,14 @@ const BIBLIOGRAPHY_CHANGED: &str =
 /// changes between the read and the commit (the writer, Overleaf or the
 /// agent writing from another process). `merge` maps the current text to
 /// the merged text, the entry's key, and whether the work was already there.
-pub(super) fn commit_merged(
+pub(crate) fn commit_merged(
     root: &Path, relative: &str, history: HistoryMode,
     merge: &dyn Fn(&str) -> Result<MergedText, String>,
 ) -> Result<Merged, String> {
     let _serial = COMMITS.lock().unwrap_or_else(PoisonError::into_inner);
     let path = project::safe_path(root, relative)?;
     for _ in 0..3 {
+        crate::bib_turn_guard::settle(root, Some(relative))?;
         let before =
             if path.exists() { fs::read_to_string(&path).map_err(err)? } else { String::new() };
         let (after, key, existed) = merge(&before)?;
@@ -263,6 +267,9 @@ pub fn remove_reference(
     }
     let bibliography = project::citation_bibliography(root)?.path;
     let path = project::safe_path(root, &bibliography)?;
+    if mode != CitationRemovalMode::Preview {
+        crate::bib_turn_guard::settle(root, Some(&bibliography))?;
+    }
     let before = fs::read_to_string(&path).unwrap_or_default();
     let (exact_key, start, end) = project::bibliography_entry_spans(&before)
         .into_iter()

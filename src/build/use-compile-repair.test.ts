@@ -4,6 +4,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCompileRepair } from "./use-compile-repair";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+const guard = vi.hoisted(() => ({
+  BIB_RECHECK_MS: 5_000,
+  beginBibTurn: vi.fn(async () => {}),
+  endBibTurn: vi.fn(async (): Promise<"ended" | "running" | "failed"> => "ended"),
+}));
+vi.mock("../agent/bib-turn-guard", () => guard);
 const diagnostic = { level: "warning", message: "Undefined reference: fig:example", file: "chapters/results.tex", line: 17 };
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -21,7 +27,7 @@ function renderRepair(options: Partial<RepairOptions> = {}) {
   const onComplete = vi.fn(async () => {});
   const hook = renderHook((changes: Partial<RepairOptions>) => {
     const { runtimeMode, agentSession, ...rest }: RepairOptions = {
-      projectRoot: "/paper", rootDocument: undefined, runtimeMode: "auto", agentSession: null, enabled: true,
+      projectRoot: "/paper", runtimeMode: "auto", agentSession: null, enabled: true,
       save: async () => true, onComplete, ...options, ...changes,
     };
     return useCompileRepair({ ...rest, agent: { permissionMode: runtimeMode, agentSession } });
@@ -37,7 +43,7 @@ function mockRepair(actions: Record<string, () => unknown>) {
 const startCalls = () => vi.mocked(invoke).mock.calls.filter(([, args]) => (args as { action: string }).action === "start");
 
 describe("user-triggered compile repair", () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.mocked(invoke).mockReset(); });
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(invoke).mockReset(); guard.beginBibTurn.mockClear(); guard.endBibTurn.mockClear(); });
   afterEach(() => { vi.useRealTimers(); });
 
   const WRITER_CONFLICT = "Repair has not started because another Agent task in this project is running or waiting for your response. Open Agent to finish or stop that task, then try Fix all again.";
@@ -48,7 +54,7 @@ describe("user-triggered compile repair", () => {
     ["Provider authentication failed", "Provider authentication failed"],
   ])("explains a rejected start (%s) without starting a task and permits an explicit retry", async (error, message) => {
     vi.mocked(invoke).mockRejectedValueOnce(error);
-    const { result, onComplete } = renderRepair({ rootDocument: "main.tex" });
+    const { result, onComplete } = renderRepair({ build: { rootDocument: "main.tex" } });
     await act(async () => { await result.current.start([diagnostic]); });
     expect(result.current.state).toEqual({ status: "failed", message });
     expect(result.current.busy).toBe(false);
@@ -77,7 +83,7 @@ describe("user-triggered compile repair", () => {
     const diagnostics = [diagnostic, error, { level: "info", message: "Build note" }];
     let status = "awaiting-approval";
     mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status }) });
-    const { result, onComplete } = renderRepair({ rootDocument: "main.tex", runtimeMode: "full-access", save: () => saved.promise });
+    const { result, onComplete } = renderRepair({ build: { rootDocument: "main.tex" }, runtimeMode: "full-access", save: () => saved.promise });
     let work!: Promise<void>;
     act(() => { work = result.current.start(diagnostics); });
     expect(invoke).not.toHaveBeenCalled();
@@ -90,11 +96,56 @@ describe("user-triggered compile repair", () => {
       action: "start", projectRoot: "/paper", rootDocument: "main.tex",
       diagnostics: [diagnostic, error], runtimeMode: "full-access",
     });
+    // LATT-296: the panel never reports a repair's turn, so the repair guards the
+    // bibliographies itself, from before it starts to before the recompile reads them.
+    expect(guard.beginBibTurn).toHaveBeenCalledWith("/paper");
+    expect(guard.beginBibTurn.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(invoke).mock.invocationCallOrder[0]);
+    expect(guard.endBibTurn).not.toHaveBeenCalled();
     status = "completed";
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); await work; });
     expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(guard.endBibTurn.mock.invocationCallOrder[0]).toBeLessThan(onComplete.mock.invocationCallOrder[0]);
     expect(result.current.state?.status).toBe("completed");
     expect(result.current.busy).toBe(false);
+  });
+
+  // LATT-282 plan: builds use only the put-back bibliographies during review.
+  it("recompiles only once the guard has ended", async () => {
+    guard.endBibTurn.mockResolvedValueOnce("running");
+    mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status: "completed" }) });
+    const { result, onComplete } = renderRepair();
+    let work!: Promise<void>;
+    await act(async () => { work = result.current.start([diagnostic]); });
+    expect(onComplete).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(guard.BIB_RECHECK_MS); await work; });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(result.current.state?.status).toBe("completed");
+  });
+
+  // LATT-296 review: a busy repair locks the editor, so it stops waiting for other work.
+  it("releases the editor without recompiling when the project's other work goes on", async () => {
+    for (let ask = 0; ask < 4; ask += 1) guard.endBibTurn.mockResolvedValueOnce("running");
+    mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status: "completed" }) });
+    const { result, rerender, onComplete } = renderRepair({ build: { steps: [] } });
+    let work!: Promise<void>;
+    await act(async () => { work = result.current.start([diagnostic]); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3 * guard.BIB_RECHECK_MS); await work; });
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(result.current.busy).toBe(false);
+    expect(result.current.state?.message).toMatch(/has not rebuilt/);
+    expect(result.current.state?.notRebuilt).toBe(true);
+    // The writer's own Build, or an autosave's, reports.
+    rerender({ build: { steps: [] } });
+    expect(result.current.state).toEqual({ status: "completed", threadId: "repair-1" });
+  });
+
+  it("does not recompile over bibliographies the guard could not check", async () => {
+    guard.endBibTurn.mockResolvedValueOnce("failed");
+    mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status: "completed" }) });
+    const { result, onComplete } = renderRepair();
+    await act(async () => { await result.current.start([diagnostic]); });
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(result.current.state?.status).toBe("failed");
   });
 
   it.each(["approval-required", "auto", "full-access"] as const)("uses the latest panel mode: %s", async (runtimeMode) => {
@@ -110,7 +161,7 @@ describe("user-triggered compile repair", () => {
   it("cancels an outgoing project's late start without recompiling the new project", async () => {
     const started = deferred<{ threadId: string }>();
     mockRepair({ start: () => started.promise, status: () => ({ status: "completed" }) });
-    const { result, rerender, onComplete } = renderRepair({ projectRoot: "/old", rootDocument: "main.tex" });
+    const { result, rerender, onComplete } = renderRepair({ projectRoot: "/old", build: { rootDocument: "main.tex" } });
     let work!: Promise<void>;
     await act(async () => { work = result.current.start([diagnostic]); });
     rerender({ projectRoot: "/new" });

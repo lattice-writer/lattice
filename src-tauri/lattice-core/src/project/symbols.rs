@@ -377,6 +377,10 @@ impl Symbol {
         if old == new {
             return Err(format!("Choose a different {}.", self.name()));
         }
+        // Only a citation rename rewrites bibliographies.
+        if matches!(self, Symbol::Citation) {
+            crate::bib_turn_guard::settle(root, None)?;
+        }
         if self.is_defined(root, new)? {
             return Err(format!("The {} “{new}” already exists.", self.name()));
         }

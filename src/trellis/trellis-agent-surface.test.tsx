@@ -117,3 +117,17 @@ it("treats the frame of a restarted agent on the same port as loading until it s
   embedReady();
   expect(host.frameReady).toBe(true);
 });
+
+// LATT-282 plan, part 1: the Agent panel names how the agent runs, and why.
+it("says over the panel that the agent runs without its sandbox, and why", async () => {
+  const sandboxed = runtime.current.runtime;
+  runtime.current = { ...runtime.current, runtime: { ...sandboxed, guard: "review", guardReason: "FUSE is not available." } };
+  const view = await mountReady("light");
+  expect(view.getByText("Running without the sandbox: .bib changes are reviewed after each turn")).toBeTruthy();
+  expect(view.getByText("FUSE is not available.")).toBeTruthy();
+  view.unmount();
+  runtime.current = { ...runtime.current, runtime: { ...sandboxed, guard: "sandbox" } };
+  spies.clear();
+  expect((await mountReady("light")).queryByText(/Running without the sandbox/)).toBeNull();
+  runtime.current = { ...runtime.current, runtime: sandboxed };
+});

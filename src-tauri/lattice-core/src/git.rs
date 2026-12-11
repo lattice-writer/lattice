@@ -226,7 +226,10 @@ pub fn restore_file(root: &Path, rev: &str, path: &str) -> Result<(), String> {
     git_run(
         root,
         &["-c", "core.autocrlf=false", "restore", "--source", &rev, "--worktree", "--", &relative],
-    )
+    )?;
+    // Git wrote it, so the agent's turn guard has to be told it is Lattice's.
+    crate::bib_turn_guard::note_write(root, &relative);
+    Ok(())
 }
 
 /// Forward-only restore: save the project as a version, make the worktree
@@ -249,7 +252,11 @@ pub fn restore_project(root: &Path, rev: &str) -> Result<String, String> {
     for name in nul_separated(&git_output(root, &["ls-files", "-z"])?) {
         if !at_rev.contains(name) {
             let _ = fs::remove_file(root.join(name));
+            crate::bib_turn_guard::note_write(root, name);
         }
+    }
+    for name in at_rev.iter().filter(|name| crate::bib_turn_guard::is_bibliography(name)) {
+        crate::bib_turn_guard::note_write(root, name);
     }
     let short = rev_parse(root, &["--short", &rev])?;
     match auto_commit(root, &format!("Restore project to {short}"), None)? {

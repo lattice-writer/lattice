@@ -99,6 +99,25 @@ pub(in crate::overleaf) struct SyncPlan {
 }
 
 impl SyncPlan {
+    /// Take every action on `paths` out of the plan, in either direction, and
+    /// keep what was agreed for them, so a later sync decides them.
+    pub(super) fn leave_alone(&mut self, paths: &BTreeSet<String>, state: &SyncState) {
+        let kept = |path: &String| !paths.contains(path);
+        self.pull.retain(|(path, _)| kept(path));
+        self.push.retain(kept);
+        self.merge.retain(|(path, _)| kept(path));
+        self.conflict.retain(|conflict| kept(&conflict.path));
+        self.destructive.retain(|change| kept(&change.path));
+        self.delete_local.retain(kept);
+        self.skipped_remote_deletes.retain(kept);
+        for path in paths {
+            match state.files.get(path) {
+                Some(base) => self.files.insert(path.clone(), base.clone()),
+                None => self.files.remove(path),
+            };
+        }
+    }
+
     /// Carry out a merge of a file both sides changed.
     fn take_merge(&mut self, path: String, merged: Merged, remote_hash: String) {
         match merged {

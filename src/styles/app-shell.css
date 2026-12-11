@@ -659,6 +659,20 @@ body.resizing-panels { cursor: col-resize; user-select: none; }
   background: var(--surface-side-panel);
   color-scheme: inherit;
 }
+.synara-frame-shell[data-unsandboxed] { display: flex; flex-direction: column; }
+.synara-frame-shell[data-unsandboxed] > .synara-poc-frame { flex: 1 1 0; min-height: 0; }
+.agent-guard-notice {
+  flex: none;
+  max-height: 50%;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--type-caption-size);
+  color: var(--muted);
+}
+.agent-guard-notice summary { display: flex; align-items: center; gap: var(--space-3); cursor: pointer; list-style: none; }
+.agent-guard-notice summary svg { flex: none; }
+.agent-guard-notice p { margin: var(--space-3) 0 0; }
 .synara-poc-frame {
   display: block;
   width: 100%;

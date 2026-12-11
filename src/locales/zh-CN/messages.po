@@ -236,6 +236,8 @@ msgstr "第 {0} 处，共 {1} 处"
 #. placeholder {0}: chosen.length
 #. placeholder {1}: changes.length
 #. placeholder {1}: placeable.length
+#. placeholder {1}: rows.length
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 #: src/pdf/review-pdf-sheet.tsx
 msgid "{0} of {1} selected"
@@ -2050,6 +2052,7 @@ msgctxt "tracked change, after its author"
 msgid "added"
 msgstr "添加了"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/add-papers-sheet.tsx
 msgid "Added"
 msgstr "已添加"
@@ -2998,6 +3001,10 @@ msgstr "参考文献"
 msgid "Bibliography"
 msgstr "参考文献"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Bibliography changes by the agent"
+msgstr "智能体对参考文献的修改"
+
 #: src/papers/audit-messages.ts
 msgid "Bibliography cleanup is available. Only the proposed changes will be applied; rejected source metadata is not used."
 msgstr "可以整理文献，只会改建议的部分"
@@ -3679,6 +3686,10 @@ msgstr "更换"
 msgid "Change the title, then build"
 msgstr "改个标题，再编译"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Changed"
+msgstr "已修改"
+
 #: src/history/compare-versions.tsx
 msgid "Changed files"
 msgstr "有改动的文件"
@@ -3686,6 +3697,10 @@ msgstr "有改动的文件"
 #: src/papers/linked-library-sheet.tsx
 msgid "Changed here"
 msgstr "本地已改"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Changed here too"
+msgstr "此处也改过"
 
 #: src/project/submission-items.tsx
 msgid "Changed since confirmed"
@@ -3837,6 +3852,10 @@ msgstr "正在检出文件…"
 #: src/overleaf/overleaf-connect.tsx
 msgid "Checking the connection to {linkedHost}…"
 msgstr "正在检查 {linkedHost}…"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Checking this reference…"
+msgstr "正在核查这条文献…"
 
 #: src/overleaf/overleaf-connect.tsx
 #: src/overleaf/overleaf-project-picker.tsx
@@ -4243,6 +4262,7 @@ msgstr "引用来自 {repository} 的 {origin}"
 msgid "Cited in"
 msgstr "引用位置"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "Cited in the paper, so it stays"
 msgstr "论文中有引用，因此保留"
@@ -5061,6 +5081,15 @@ msgstr "没能加到笔记"
 msgid "Could not allocate a temporary project file."
 msgstr "无法创建项目临时文件"
 
+#. placeholder {0}: check.message
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Could not be checked: {0}"
+msgstr "无法核查：{0}"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Could not be read entry by entry; kept or discarded whole"
+msgstr "无法逐条读取，只能整个文件保留或丢弃"
+
 #: src/app/project-index-load.ts
 msgid "Could not be read: {failed}"
 msgstr "无法读取：{failed}"
@@ -5245,6 +5274,10 @@ msgstr "无法为 Overleaf 准备 {path}：{error}"
 #: src/canvas/proofread-card.tsx
 msgid "Could not proofread"
 msgstr "校对失败"
+
+#: src/platform/host-errors-setup.ts
+msgid "Could not put back {error}"
+msgstr "无法放回 {error}"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Could not reach Overleaf ({error})."
@@ -5808,6 +5841,10 @@ msgstr "截止时间"
 msgid "Deadline for"
 msgstr "名称"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Decide later"
+msgstr "稍后决定"
+
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Decimal places"
 msgstr "小数位数"
@@ -6059,9 +6096,17 @@ msgstr "尺寸未知"
 msgid "Discard"
 msgstr "放弃"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Discard all"
+msgstr "全部丢弃"
+
 #: src/trellis/trellis-document-views.tsx
 msgid "Discard and close"
 msgstr "不保存"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Discarded the agent's bibliography changes."
+msgstr "已丢弃智能体对参考文献的修改。"
 
 #: src/app/use-command-table.ts
 #: src/app/use-trellis-bridge.ts
@@ -6778,6 +6823,7 @@ msgstr "请输入接口地址，以 https:// 或 http:// 开头。"
 msgid "Entry changed"
 msgstr "条目已变"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "entry type"
 msgstr "条目类型"
@@ -9085,9 +9131,18 @@ msgstr "保留原值"
 msgid "Keep .aux, .log, SyncTeX and other build files in the project’s hidden .research/build folder. The PDF stays beside the document. A document that fails there because a package ignores TeX’s output directory, such as minted 2.x, builds beside itself instead."
 msgstr "将 .aux、.log、SyncTeX 等临时文件放在项目隐藏的 .research/build 文件夹中，PDF 仍保留在文档旁边。若某个宏包不遵循 TeX 的输出目录（例如 minted 2.x）导致文档在那里编译失败，该文档会改为在其所在文件夹中编译。"
 
+#. placeholder {0}: chosen.length
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Keep {0} changes"
+msgstr "保留 {0} 项修改"
+
 #: src/plugins/plugin-details.tsx
 msgid "Keep {current}"
 msgstr "保留 {current}"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Keep 1 change"
+msgstr "保留 1 项修改"
 
 #: src/editor/conflict-choices.ts
 #: src/project/import-conflict-dialog.tsx
@@ -9201,6 +9256,10 @@ msgstr "保存在 macOS 钥匙串中。本地服务不需要密钥时留空即�
 #: src/app/use-document-save.ts
 msgid "Kept overlapping external edits in {path} with conflict markers."
 msgstr "{path} 有外部修改重叠，已都保留，请手动合并"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Kept the ticked bibliography changes. Undo them from History."
+msgstr "已保留勾选的参考文献修改，可在“历史”中撤销。"
 
 #: src/app/overleaf-sync-warnings.ts
 msgid "Kept your copy of {files}. Overleaf sent these files empty or much smaller, but its history does not confirm the change. To take Overleaf's version anyway, delete the file here and sync again."
@@ -9449,6 +9508,11 @@ msgstr "Lattice 在这里无法阻止 AI 助手直接编辑 .bib 文件，因此
 msgid "Lattice cannot yet identify which replayed edits to {activeFile} are its own. Syncing remains paused for this file."
 msgstr "{activeFile} 暂停同步，Lattice 正在核对"
 
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice could not check this turn's bibliography changes: {0}"
+msgstr "Lattice 无法检查这一轮对参考文献的修改：{0}"
+
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Lattice could not confirm whether Overleaf accepted the latest edit to {path} ({detail}). Syncing is paused for this file while Lattice checks."
 msgstr "{path} 暂停同步，正在确认 Overleaf 是否已收到（{detail}）"
@@ -9567,6 +9631,11 @@ msgstr "Lattice 出错了"
 #: src/telemetry/app-updater.tsx
 msgid "Lattice update failed"
 msgstr "更新失败"
+
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
+msgstr "Lattice 无法先记录参考文献文件，因此不会审核本轮对它们的改动：{0}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Lattice will not write a bibliography at {path}: Overleaf does not allow that name."
@@ -11453,6 +11522,7 @@ msgstr "还没有版本"
 msgid "No year"
 msgstr "未注明年份"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "none"
 msgstr "无"
@@ -11680,6 +11750,10 @@ msgstr "论文里没有 {command}。检查拼写，或在引用应指向的位�
 #: src/build/compile-explain.ts
 msgid "Nothing in the project is called {file}. Check the path and its letter case; paths are relative to the root document."
 msgstr "项目里没有名为 {file} 的文件。检查路径和大小写；路径相对于主文档。"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Nothing left to review"
+msgstr "没有需要审核的内容"
 
 #. placeholder {0}: counts.kept
 #: src/papers/bibliography-audit.tsx
@@ -13789,6 +13863,10 @@ msgstr "阅读状态"
 msgid "Reading the bibliography…"
 msgstr "正在读取文献…"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Reading the changes…"
+msgstr "正在读取修改…"
+
 #: src/history/conflict-resolver.tsx
 msgid "Reading the file…"
 msgstr "正在读取…"
@@ -14178,6 +14256,10 @@ msgstr "移除主题"
 #: src/overleaf/overleaf-history.tsx
 msgid "removed"
 msgstr "删除"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Removed"
+msgstr "已删除"
 
 #: src/app/use-overleaf-remote-deletes.ts
 msgid "Removed {removed} files from Overleaf"
@@ -15155,6 +15237,11 @@ msgstr "Lattice 固定版本文献工具所用的运行器"
 #: src/plugins/plugin-run.tsx
 msgid "Running {title}…"
 msgstr "正在运行 {title}…"
+
+#: src/settings/agent-guard-settings.tsx
+#: src/trellis/trellis-agent-surface.tsx
+msgid "Running without the sandbox: .bib changes are reviewed after each turn"
+msgstr "正在无沙盒运行：每轮结束后审核 .bib 改动"
 
 #: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx
@@ -17245,6 +17332,10 @@ msgstr "AI 改写失败"
 msgid "The agent could not send the request. It is waiting in the agent's composer."
 msgstr "AI 助手未能发送这条请求，它仍在输入框中等待发送。"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "The agent edited bibliography files directly, which Lattice keeps it from doing where it can. They are back as they were. Each change was checked against the literature sources; tick the ones to keep."
+msgstr "智能体直接修改了参考文献文件（能做到时 Lattice 会阻止这种修改）。这些文件已恢复原样。每项修改都已对照文献来源核查，请勾选要保留的。"
+
 #: src/app/use-synara-host.ts
 msgid "The agent is waiting for your answer. The request is in its composer; send it once you have answered."
 msgstr "AI 助手正在等你回答。请求已放进输入框，回答后再发送。"
@@ -17375,33 +17466,24 @@ msgstr "内置 AI 助手在 {seconds} 秒内未能就绪"
 
 #: src/build/compile-repair-messages.ts
 #: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off because bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from editing bibliography (.bib) files directly."
-msgstr "内置 AI 助手已关闭，因为未安装 bubblewrap（bwrap）。Lattice 需要在其中运行 AI 助手，以阻止它直接编辑参考文献（.bib）文件。"
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off because FUSE (fusermount3 and /dev/fuse) is not available. Lattice needs it to keep the agent from editing bibliography (.bib) files directly."
-msgstr "内置 AI 助手已关闭，因为 FUSE（fusermount3 和 /dev/fuse）不可用。Lattice 需要它来阻止 AI 助手直接编辑参考文献（.bib）文件。"
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off because this system cannot keep it away from the X server and the other abstract sockets of your session, through which it could leave its sandbox and edit bibliography (.bib) files directly. That needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
-msgstr "内置 AI 助手已关闭，因为此系统无法阻止它访问 X 服务器以及你的会话中的其他抽象套接字，它可能借此逃出沙盒并直接编辑参考文献（.bib）文件。这需要带有 Landlock 的 Linux 6.12 或更高版本，以及未设置 setuid 的 bubblewrap（bwrap）。如果仍要运行 AI 助手，请在“设置 › AI 助手 › 环境变量”中开启“以较弱的隔离运行 AI 助手”。"
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off because this system does not let bubblewrap start a sandbox (unprivileged user namespaces are restricted). Lattice runs the agent inside one to keep it from editing bibliography (.bib) files directly."
-msgstr "内置 AI 助手已关闭，因为此系统不允许 bubblewrap 启动沙盒（非特权用户命名空间受到限制）。Lattice 需要在沙盒中运行 AI 助手，以阻止它直接编辑参考文献（.bib）文件。"
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off for this project: Lattice cannot keep the agent from editing bibliography (.bib) files everywhere in its folder. The agent can write to /tmp and to the hidden folders in your home folder directly, so a bibliography in one of those is not protected while the agent works on any project. Move this project to an ordinary folder to use the agent with it."
-msgstr "此项目无法使用内置 AI 助手：Lattice 无法在该项目文件夹的每个位置阻止 AI 助手直接编辑参考文献（.bib）文件。AI 助手可以直接写入 /tmp 和主文件夹中的隐藏文件夹，因此无论它在为哪个项目工作，这些位置中的参考文献都不受保护。请将此项目移到普通文件夹后再使用 AI 助手。"
-
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
 msgstr "在此平台上，内置 AI 助手会保持关闭，直到 Lattice 能阻止它直接编辑参考文献（.bib）文件"
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
+msgstr "内置 AI 助手正在无沙盒运行，因为未安装 bubblewrap（bwrap）。每轮结束时，Lattice 会放回 AI 助手对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。要恢复沙盒，请用系统的软件包管理器安装 bubblewrap。"
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because FUSE (fusermount3 and /dev/fuse) is not available. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install FUSE 3 (the fuse3 package) and make sure /dev/fuse exists."
+msgstr "内置 AI 助手正在无沙盒运行，因为 FUSE（fusermount3 和 /dev/fuse）不可用。每轮结束时，Lattice 会放回 AI 助手对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。要恢复沙盒，请安装 FUSE 3（fuse3 软件包）并确认 /dev/fuse 存在。"
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because this system cannot keep a sandboxed agent away from the X server and the other abstract sockets of your session, through which it could leave the sandbox and edit bibliography (.bib) files directly. Lattice puts back any change the agent makes to them when a turn ends and asks you before keeping one. The sandbox needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent in the sandbox anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
+msgstr "内置 AI 助手正在无沙盒运行，因为此系统无法阻止沙盒内的 AI 助手访问 X 服务器和你会话中的其他抽象套接字，它可能借此离开沙盒并直接编辑参考文献（.bib）文件。每轮结束时，Lattice 会放回 AI 助手对这些文件的任何改动，并在保留前征求你的同意。沙盒需要 Linux 6.12 或更高版本并启用 Landlock，且 bubblewrap（bwrap）不能是 setuid。若仍要在沙盒中运行 AI 助手，请在“设置 › AI 助手 › 环境”中开启“以降低的隔离级别运行 AI 助手”。"
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because this system does not let bubblewrap start one (unprivileged user namespaces are restricted). Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, allow unprivileged user namespaces; on Ubuntu 24.04 that means the AppArmor setting kernel.apparmor_restrict_unprivileged_userns, or a profile that lets /usr/bin/bwrap use them."
+msgstr "内置 AI 助手正在无沙盒运行，因为此系统不允许 bubblewrap 启动沙盒（非特权用户命名空间受限）。每轮结束时，Lattice 会放回 AI 助手对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。要恢复沙盒，请允许非特权用户命名空间；在 Ubuntu 24.04 上，这指 AppArmor 设置 kernel.apparmor_restrict_unprivileged_userns，或一个允许 /usr/bin/bwrap 使用它们的配置文件。"
 
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent stopped during startup with status {status}."
@@ -18231,6 +18313,10 @@ msgstr "渲染后的网页仍没有可靠的引用信息，请改为提供官方
 msgid "The repair agent needs an answer. Open the repair thread to respond."
 msgstr "AI 有问题要问你，请打开修复对话"
 
+#: src/build/compile-repair-run.ts
+msgid "The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes."
+msgstr "修复已完成，但 AI 助手仍在这个项目中工作，所以 Lattice 还没有重新构建。等这些工作结束、审核完它对 .bib 的改动后，再构建一次。"
+
 #: src/build/compile-diagnostics-panel.tsx
 msgid "The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now."
 msgstr "修复还没有停止，AI 可能仍在修改这个文件。只有现在确实要编辑时，才选择“仍然解锁”。"
@@ -18282,6 +18368,10 @@ msgstr "rtex 安装包中没有实时预览引擎"
 #: src/settings/agent-environment-settings.tsx
 msgid "The running agent started with different values. Restarting it stops any running turns."
 msgstr "正在运行的 AI 助手启动时用的是另一组设置。重启会中断正在进行的对话。"
+
+#: src/platform/host-errors-setup.ts
+msgid "The sandbox cannot keep the agent from editing bibliography (.bib) files everywhere in this project's folder: the agent can write to /tmp and to the hidden folders in your home folder directly. Lattice puts back any change the agent makes to this project's bibliographies when a turn ends and asks you before keeping one. Move the project to an ordinary folder to keep them behind the sandbox."
+msgstr "沙盒无法阻止 AI 助手编辑此项目文件夹中所有位置的参考文献（.bib）文件：AI 助手可以直接写入 /tmp 和你主文件夹中的隐藏文件夹。每轮结束时，Lattice 会放回 AI 助手对此项目参考文献的任何改动，并在保留前征求你的同意。把项目移到普通文件夹，即可让它们留在沙盒保护之内。"
 
 #: src/platform/host-errors-workspace.ts
 msgid "The saved visual must use the .html extension."
@@ -18852,6 +18942,10 @@ msgstr "这个 PDF 没有 SyncTeX 数据，无法与源码对应。在 Lattice �
 msgid "This PDF was removed from the project."
 msgstr "这个 PDF 已从项目移除"
 
+#: src/platform/host-errors-setup.ts
+msgid "This platform has no sandbox for the built-in agent. Lattice puts back any change it makes to a bibliography (.bib) file at the end of each turn, and asks you before keeping one."
+msgstr "此平台没有可供内置 AI 助手使用的沙盒。每轮结束时，Lattice 会放回它对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。"
+
 #: src/plugins/plugin-text.ts
 msgid "This plugin asks for new permissions. Review them in Settings › Plugins."
 msgstr "此插件请求了新的权限。请在“设置 › 插件”中查看。"
@@ -19008,10 +19102,13 @@ msgstr "本次运行的套接字, 令牌写在文件名里。客户端要先出�
 msgid "This source line has no matching position in the PDF."
 msgstr "这一行在 PDF 里找不到对应位置"
 
-#: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
 msgstr "此系统无法阻止 AI 助手访问这台电脑上的 X 服务器和其他抽象套接字；这需要 Linux 6.12 或更高版本。开启后，AI 助手仍会运行并且可以访问它们，因此它可能逃出沙盒并直接编辑 .bib 文件。"
+
+#: src/settings/agent-guard-settings.tsx
+msgid "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs in its sandbox anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
+msgstr "此系统无法阻止 AI 助手访问这台电脑上的 X 服务器和其他抽象套接字；这需要 Linux 6.12 或更高版本。开启后，AI 助手仍在沙盒中运行并且可以访问它们，因此它可能逃出沙盒并直接编辑 .bib 文件。"
 
 #: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts

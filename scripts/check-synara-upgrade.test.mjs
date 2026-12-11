@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -15,6 +15,13 @@ const pin = (sourceDirectory, revision) => writeFileSync(
   join(projectRoot, "scripts/synara-runtime.json"), JSON.stringify({ sourceDirectory, revision }),
 );
 const check = () => checkSynaraUpgrade({ projectRoot, previousRef: "HEAD" });
+const contract = "packages/contracts/src/wsCompatibility.ts";
+const client = "src-tauri/lattice-core/src/synara/live_turns.rs";
+// The pinned Synara's own declarations.
+const protocol = (revision) => `export const WS_PROTOCOL_EPOCH = 1;
+export const WS_PROTOCOL_MIN_REVISION = ${revision};
+export const WS_PROTOCOL_MAX_REVISION = ${revision};
+`;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "lattice-upgrade-"));
@@ -25,6 +32,10 @@ beforeEach(() => {
   mkdirSync(oldSource);
   git(oldSource, "init");
   writeFileSync(join(oldSource, "integration.txt"), "Lattice integration\n");
+  mkdirSync(join(oldSource, "packages/contracts/src"), { recursive: true });
+  writeFileSync(join(oldSource, contract), protocol(3));
+  mkdirSync(join(projectRoot, "src-tauri/lattice-core/src/synara"), { recursive: true });
+  copyFileSync(join(import.meta.dirname, "..", client), join(projectRoot, client));
   git(oldSource, "add", ".");
   commit(oldSource, "integration");
   previousRevision = git(oldSource, "rev-parse", "HEAD");
@@ -43,6 +54,15 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 it("accepts a clean upgrade that includes the previous integration", () => {
   expect(check()).toEqual({ previousRevision, revision: git(newSource, "rev-parse", "HEAD") });
+});
+
+// LATT-296 review: a pin must not move the protocol the turn guard's client speaks.
+it("rejects a pin whose protocol the Rust client does not speak", () => {
+  writeFileSync(join(newSource, contract), protocol(4));
+  git(newSource, "add", ".");
+  commit(newSource, "move the protocol");
+  pin("../new", git(newSource, "rev-parse", "HEAD"));
+  expect(check).toThrow(/does not accept/);
 });
 
 it.each(["old", "new"])("rejects untracked regression tests in the %s checkout", (which) => {

@@ -161,3 +161,28 @@ fn a_live_document_moving_on_meanwhile_keeps_the_download() {
     assert_eq!(downloads(&server), 1);
     assert!(result.pushed.is_empty() && result.pulled.is_empty());
 }
+
+/// Intent: LATT-282 agent-fallback; the agent's direct .bib text stays off
+/// Overleaf while its turn runs, and a collaborator's change to it waits.
+#[test]
+fn a_guarded_turn_keeps_its_bibliographies_out_of_the_sync() {
+    let files: [(&str, &[u8]); 3] =
+        [("main.tex", b"one"), ("refs.bib", b"@misc{a,}\n"), ("gone.bib", b"@misc{g,}\n")];
+    let server = Mock { versions: vec![7], ..Mock::project(&files) }.serve();
+    let (config, root) = linked(&server, &files, &files);
+    let data = crate::test_support::TempDir::new("bib-turn-sync");
+    crate::bib_turn_guard::begin(&data, &root).unwrap();
+    fs::write(disk_path(&root, "main.tex"), "two").unwrap();
+    fs::write(disk_path(&root, "refs.bib"), "@misc{forged,}\n").unwrap();
+    fs::write(disk_path(&root, "new.bib"), "@misc{forged,}\n").unwrap();
+    fs::remove_file(disk_path(&root, "gone.bib")).unwrap();
+
+    let result = sync(&config, &root, NO_LIVE, None).unwrap();
+
+    assert_eq!(result.pushed, vec!["main.tex"]);
+    assert!(result.pulled.is_empty() && result.skipped_remote_deletes.is_empty(), "{result:?}");
+    assert_eq!(read_local(&root, "gone.bib"), None);
+    crate::bib_turn_guard::end(&data, &root).unwrap();
+    let result = sync(&config, &root, NO_LIVE, None).unwrap();
+    assert!(!result.pushed.iter().any(|path| path.ends_with(".bib")), "{result:?}");
+}

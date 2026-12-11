@@ -48,12 +48,14 @@ fn file_type_at(parent: impl AsFd, name: impl rustix::path::Arg) -> Result<FileT
 
 pub struct ProjectDir {
     root: OwnedFd,
+    /// Canonical, for the bibliography turn guard's record of Lattice's own writes.
+    path: std::path::PathBuf,
 }
 
 impl ProjectDir {
     pub fn open(root: &Path) -> Result<Self, String> {
         let root = root.canonicalize().map_err(err)?;
-        Ok(Self { root: open_directory(fs::CWD, &root).map_err(err)? })
+        Ok(Self { root: open_directory(fs::CWD, &root).map_err(err)?, path: root })
     }
 
     /// The (descriptor of the) folder holding `relative`, and its final name.
@@ -78,6 +80,11 @@ impl ProjectDir {
     }
 
     pub fn atomic_write(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
+        self.write_file(relative, bytes)
+            .inspect(|()| crate::bib_turn_guard::note_write(&self.path, relative))
+    }
+
+    fn write_file(&self, relative: &str, bytes: &[u8]) -> Result<(), String> {
         let (parent, name) = self.open_parent(relative, true)?;
         let existing = fs::statat(&parent, &name, AtFlags::SYMLINK_NOFOLLOW).ok();
         if existing.is_some_and(|stat| FileType::from_raw_mode(stat.st_mode) == FileType::Symlink) {
@@ -124,11 +131,13 @@ impl ProjectDir {
 
     pub fn rename(&self, source: &str, destination: &str) -> Result<(), String> {
         self.rename_into(source, destination, false)
+            .inspect(|()| crate::bib_turn_guard::note_move(&self.path, source, destination))
     }
 
     /// [`rename`](Self::rename), creating the folders `destination` needs.
     pub fn move_file(&self, source: &str, destination: &str) -> Result<(), String> {
         self.rename_into(source, destination, true)
+            .inspect(|()| crate::bib_turn_guard::note_move(&self.path, source, destination))
     }
 
     fn rename_into(&self, source: &str, destination: &str, create: bool) -> Result<(), String> {
@@ -205,7 +214,9 @@ impl ProjectDir {
 
     pub fn remove(&self, relative: &str) -> Result<(), String> {
         let (parent, name) = self.open_parent(relative, false)?;
-        remove_entry(&parent, &name)
+        remove_entry(&parent, &name)?;
+        crate::bib_turn_guard::note_write(&self.path, relative);
+        Ok(())
     }
 
     pub fn prune_json_files(&self, relative: &str, limit: usize) -> Result<(), String> {

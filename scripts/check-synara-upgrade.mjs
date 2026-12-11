@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 import { isMain, projectRoot } from "./lib/util.mjs";
 
 const pinPath = "scripts/synara-runtime.json";
+const contractPath = "packages/contracts/src/wsCompatibility.ts";
+const clientPath = "src-tauri/lattice-core/src/synara/live_turns.rs";
 
 function git(cwd, args) {
   return execFileSync("git", args, {
@@ -11,6 +13,22 @@ function git(cwd, args) {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   }).trim();
+}
+
+// The Rust client names its protocol version itself, and a service that no
+// longer accepts it cannot say whether a turn is still running.
+function checkProtocol(projectRoot, sourceRoot) {
+  const read = (root, path, pattern) => {
+    const found = readFileSync(resolve(root, path), "utf8").match(pattern);
+    if (!found) throw new Error(`Could not read ${pattern} from ${path}; update this check.`);
+    return Number(found[1]);
+  };
+  const spoken = (name) => read(projectRoot, clientPath, new RegExp(`"x-synara-protocol-${name}", "(\\d+)"`));
+  const accepted = (name) => read(sourceRoot, contractPath, new RegExp(`WS_PROTOCOL_${name} = (\\d+);`));
+  const [epoch, revision] = [spoken("epoch"), spoken("revision")];
+  if (epoch !== accepted("EPOCH") || revision < accepted("MIN_REVISION") || revision > accepted("MAX_REVISION")) {
+    throw new Error(`${clientPath} speaks protocol epoch ${epoch} revision ${revision}, which the new Synara pin does not accept (${contractPath}). Update it with the pin.`);
+  }
 }
 
 // Run before publishing a new pin, while the previous source checkout is still
@@ -35,6 +53,7 @@ export function checkSynaraUpgrade({ projectRoot, previousRef, sourceDirectory, 
   if (git(sourceRoot, ["rev-parse", "HEAD"]) !== next.revision) {
     throw new Error("The new Synara checkout does not match scripts/synara-runtime.json.");
   }
+  checkProtocol(projectRoot, sourceRoot);
   // Include local commits in the old checkout, not only its previously pinned
   // commit. Otherwise a committed-but-unpinned fix can also disappear silently.
   const previousHead = git(previousSourceRoot, ["rev-parse", "HEAD"]);

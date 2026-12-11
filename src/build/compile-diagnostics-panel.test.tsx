@@ -26,7 +26,7 @@ describe("batch repair controls", () => {
     vi.mocked(invoke).mockRejectedValueOnce("The workspace already has an active writer.");
     function RepairPanel() {
       const repair = useCompileRepair({
-        projectRoot: "/paper", rootDocument: "main.tex", agent: { permissionMode: "auto", agentSession: null }, enabled: true,
+        projectRoot: "/paper", build: { rootDocument: "main.tex" }, agent: { permissionMode: "auto", agentSession: null }, enabled: true,
         save: async () => true, onComplete: async () => {},
       });
       return <CompileDiagnosticsPanel {...props} repair={repair.state} fixDisabled={repair.busy}
@@ -69,6 +69,9 @@ describe("batch repair controls", () => {
     // The panel now shows the rebuild after the repair: its errors were not fixed.
     rerender(<CompileDiagnosticsPanel {...props} onOpenRepair={onOpenRepair} repair={{ status: "completed", threadId: "repair" }} />);
     expect(screen.getByText("Repair finished, but the build still has errors")).toBeInTheDocument();
+    // LATT-296 review: with no rebuild, those errors say nothing about the repair.
+    rerender(<CompileDiagnosticsPanel {...props} onOpenRepair={onOpenRepair} repair={{ status: "completed", threadId: "repair", notRebuilt: true }} />);
+    expect(screen.getByText("Repair finished")).toBeInTheDocument();
     rerender(<CompileDiagnosticsPanel {...props} success diagnostics={[]} onOpenRepair={onOpenRepair} repair={{ status: "completed", threadId: "repair" }} />);
     expect(screen.getByText("Repair finished")).toBeInTheDocument();
   });
