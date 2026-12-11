@@ -113,7 +113,8 @@ Start with `warmup_only` after changing the steps: it stops with the names of an
 The runner is a virtual Mac: 3 Apple M1 cores, 7 GiB of memory, virtual graphics and a 1024 × 768 screen (the macos-15 image, as of December 2026).
 Its times are slower and noisier than a person's Mac would give.
 Both apps run on the same machine one at a time and take turns going first, so the comparison between them is fair, but the absolute numbers are the runner's.
-They are not even the same from one hosted machine to the next: in one run, the machine on a newer image (macOS 15.8.3) took 43% to 73% of the other's time on each timed step and showed the native app's `large.md` wrapped at once, though both reported the same model, chip, cores and memory.
+They are not even the same from one hosted machine to the next, though each reports the same model, chip, cores and memory: in one run, one machine took 43% to 73% of the other's time on each timed step and showed the native app's `large.md` wrapped at once.
+That machine ran a newer image (macOS 15.8.3), but in a later run the machine on that image was the slower one, so the image does not say which machine is faster.
 So quote a time with its machine line, and compare the two apps within one machine's table rather than across machines.
 Every result records its machine under `machine` in `results.json` (model, chip, cores, memory, whether it is virtual, and the runner image), and `table` prints it above the numbers, so whoever quotes them can say they come from a 3-core M1 virtual runner.
 
@@ -154,9 +155,10 @@ The results record both apps' version and build, and are saved after every sessi
 Add `--keep-raw` to keep the raw frame files.
 `compare` and `table` refuse or flag a results file that is not `"complete": true`.
 `compare` exits non-zero when two medians differ by more than 10% (idle CPU also passes when the medians differ by at most two ticks of `ps`'s 10 ms CPU time over the 60 s window, 0.033 percentage points, twice the clock's resolution of one tick), when a metric was measured in only one run, or when nothing was compared.
-In both full runs of December 2026, `compare` failed on the runner.
-When the two machines were alike it failed on five of the eighteen medians: the native app's Markdown source and PDF, the classic app's compile, and both apps' idle CPU.
+In all three full runs of December 2026, `compare` failed on the runner.
+In the two runs whose machines were alike it failed on five and on seven of the eighteen medians: the native app's Markdown source and PDF and the classic app's idle CPU both times, and launch, the classic app's compile or the native app's idle CPU in one of them.
 When one machine was much faster it failed on every timed reading and the native app's idle CPU, while memory and the classic app's idle CPU still agreed.
+Memory agreed in every run.
 So a failed `compare` there names the readings that did not repeat between the two machines, and the machine lines above the two tables say whether the machines differed; it does not mean the run broke.
 
 ## Scenario file
