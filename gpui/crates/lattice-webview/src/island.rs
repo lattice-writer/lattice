@@ -20,6 +20,10 @@
 //!   still works while hidden holds it ([`Island::hold_hibernation`]).
 //!   Messages posted before the page listens wait for it, the latest of each
 //!   event only.
+//! - **Pages built ahead.** An island whose config asks for it
+//!   ([`IslandConfig::prewarm`]) builds by taking its window's page of the
+//!   same entry built ahead of time, already loaded, and its window builds
+//!   the next one a moment later ([`prewarm`], `island/spare.rs`, macOS).
 //! - **Reveal.** Until the owner says the page has drawn what it should
 //!   ([`Island::reveal`], or at once with [`IslandConfig::reveal_on_ready`]),
 //!   the page is laid out at its real size but clipped away, so the owner's
@@ -98,7 +102,10 @@ mod above;
 mod build;
 mod file_drops;
 mod page_focus;
+mod spare;
 mod windows;
+
+pub use spare::{drop_spares, prewarm, spares_in};
 
 use above::Above;
 use windows::activation;
@@ -136,6 +143,11 @@ pub struct IslandConfig {
     /// Whether the page is torn down after it has been hidden a while
     /// ([`HIBERNATE_AFTER`], or the owner's [`Island::set_hibernate_after`]).
     pub hibernates: bool,
+    /// Keep one page of this entry built ahead of time in each window an
+    /// island of it is built in, for the next one there to take
+    /// ([`prewarm`]). Only for a page whose builder holds nothing of its
+    /// owner: no Finder drops.
+    pub prewarm: bool,
 }
 
 /// Where the island is in its life.
@@ -191,6 +203,8 @@ pub struct IslandStats {
     pub rejected: usize,
     /// Presses in the page.
     pub presses: usize,
+    /// Builds that took a page built ahead of time ([`prewarm`]).
+    pub prewarmed: usize,
     /// The last relay set sent to the page.
     pub relay: Vec<String>,
 }

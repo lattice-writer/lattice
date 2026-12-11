@@ -45,9 +45,7 @@ use gpui::{
 };
 use lattice_i18n::{Locale, t};
 use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _};
-use lattice_webview::{
-    Bundle, FileScope, Island, IslandConfig, IslandEvent, IslandState, IslandTheme,
-};
+use lattice_webview::{FileScope, Island, IslandEvent, IslandState};
 use serde_json::{Value, json};
 
 use crate::notices;
@@ -61,6 +59,8 @@ mod agent_tools;
 mod board;
 mod deck_context;
 mod editor_type;
+mod island_pages;
+pub use island_pages::{drop_latex_pages, drop_markdown_pages, prewarm_pages};
 mod latex_services;
 mod latex_visual;
 mod markdown;
@@ -231,18 +231,7 @@ impl StructuredDocument {
         let (island, unavailable) = match bundle {
             _ if native => (None, None),
             Ok(scope) => {
-                let config = IslandConfig {
-                    name: kind.island().into(),
-                    entry: kind.entry(),
-                    bundle: Bundle::Directory(scope),
-                    files: files.clone(),
-                    // The editor's ground, as the canvas lays a structured
-                    // editor on it.
-                    ground: Some(|palette| palette.editor),
-                    reveal_on_ready: false,
-                    theme: IslandTheme::Document,
-                    hibernates: true,
-                };
+                let config = kind.island_config(scope, files.clone());
                 let island = cx.new(|cx| Island::new(config, window, cx));
                 subscriptions.push(cx.subscribe_in(&island, window, Self::on_island));
                 subscriptions.push(cx.observe(&island, |_, _, cx| cx.notify()));

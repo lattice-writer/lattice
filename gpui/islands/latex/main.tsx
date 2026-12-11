@@ -89,6 +89,7 @@ import { findNext, findPrevious, openSearchPanel } from "@codemirror/search";
 import { invoke } from "@tauri-apps/api/core";
 import { mount, activateLocale } from "../shared/boot";
 import { host } from "../shared/host";
+import { whenDrawn } from "../shared/drawn";
 import { installEditorType } from "../shared/editor-type";
 import "./latex.css";
 import { CodeMirrorHost } from "../../../src/editor/codemirror-host";
@@ -131,8 +132,6 @@ import type { FileNode, PaperSummary } from "../../../src/app-types";
 /** Visual mode's module, as the source editor loads it (`latex-visual-switch.ts`): its own chunk. */
 const loadVisual = () => import("../../../src/editor/latex/visual/latex-visual");
 
-/** How long after its commit the editor is taken to have drawn (`shared/document.tsx`). */
-const DRAWN_DELAY_MS = 120;
 /** How long the open file's own labels and macros wait for typing to pause. */
 const SETTLE_MS = 300;
 
@@ -469,12 +468,8 @@ function Latex() {
 
   useEffect(() => {
     if (!opened || !ready || !visual) return;
-    // A timer, as the structured pages' (`shared/document.tsx`): WebKit runs
-    // no frames for a page still clipped away, and the host reveals it only on
-    // this. The editor has committed by now; its first layout follows within
-    // the delay.
-    const timer = window.setTimeout(() => host().post("doc:drawn"), DRAWN_DELAY_MS);
-    return () => window.clearTimeout(timer);
+    // The editor has committed; the host reveals the page on this.
+    return whenDrawn(() => host().post("doc:drawn"));
   }, [opened, ready, visual]);
 
   // Built again only when what they run changes: spell checking turned on
