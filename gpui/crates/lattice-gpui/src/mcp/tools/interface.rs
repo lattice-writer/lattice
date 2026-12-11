@@ -104,7 +104,8 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "interface_reset",
-        description: "Show every place again and take every region color off, as \
+        description: "Put every place back as the app starts (the workspace switcher and the \
+            Track changes button hidden) and take every region color off, as \
             one change that interface_undo takes back. Use it only when the writer \
             asks for the default interface.",
         schema: || json!({ "type": "object", "properties": {} }),

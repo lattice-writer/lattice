@@ -33,6 +33,10 @@ pub struct Anchor {
     /// `settings.json`) that already hid it before this map existed; that
     /// setting stays where a writer's earlier choice is kept.
     pub legacy: Option<TitlebarTool>,
+    /// Hidden until the writer shows it (recorded in the config's `shown`),
+    /// so a config that only records hiding still leaves it hidden for
+    /// everyone who never touched it.
+    pub default_hidden: bool,
 }
 
 const fn hideable(id: &'static str, kind: Kind) -> Anchor {
@@ -41,6 +45,14 @@ const fn hideable(id: &'static str, kind: Kind) -> Anchor {
         kind,
         may_hide: true,
         legacy: None,
+        default_hidden: false,
+    }
+}
+
+const fn default_hidden(id: &'static str, kind: Kind) -> Anchor {
+    Anchor {
+        default_hidden: true,
+        ..hideable(id, kind)
     }
 }
 
@@ -50,6 +62,7 @@ const fn legacy(id: &'static str, tool: TitlebarTool) -> Anchor {
         kind: Kind::Titlebar,
         may_hide: true,
         legacy: Some(tool),
+        default_hidden: false,
     }
 }
 
@@ -59,6 +72,7 @@ const fn fixed(id: &'static str, kind: Kind) -> Anchor {
         kind,
         may_hide: false,
         legacy: None,
+        default_hidden: false,
     }
 }
 
@@ -66,10 +80,10 @@ const fn fixed(id: &'static str, kind: Kind) -> Anchor {
 pub const ANCHORS: &[Anchor] = &[
     hideable("titlebar.project", Kind::Titlebar),
     hideable("titlebar.panels", Kind::Titlebar),
-    hideable("titlebar.workspaces", Kind::Titlebar),
+    default_hidden("titlebar.workspaces", Kind::Titlebar),
     hideable("titlebar.search", Kind::Titlebar),
     hideable("titlebar.hidden_chips", Kind::Titlebar),
-    hideable("titlebar.review", Kind::Titlebar),
+    default_hidden("titlebar.review", Kind::Titlebar),
     legacy("titlebar.annotations", TitlebarTool::Comments),
     legacy("titlebar.overleaf", TitlebarTool::Overleaf),
     legacy("titlebar.git", TitlebarTool::Git),

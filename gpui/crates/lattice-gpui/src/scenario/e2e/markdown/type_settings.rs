@@ -103,6 +103,11 @@ impl Run {
         })?;
         self.pause(cx, Duration::from_millis(400)).await;
         let was = cx.update(|cx| settings::get(cx).appearance.clone());
+        // The baseline is the 760px column, which is no longer the default.
+        cx.update(|cx| {
+            settings::update_appearance(cx, |a| a.prose_line_width = ProseLineWidth::Default)
+        });
+        self.pause(cx, Duration::from_millis(400)).await;
         let before = self.evaluate(cx, &island, READ).await;
         let shots = std::env::var_os("LATTICE_E2E_SHOTS").is_some();
         if shots {
@@ -139,6 +144,10 @@ impl Run {
         if shots {
             self.composited_shot(cx, "markdown-type-full-width").await?;
         }
+        // Not the default, so the restore below is what puts the width back.
+        cx.update(|cx| {
+            settings::update_appearance(cx, |a| a.prose_line_width = ProseLineWidth::Ch80)
+        });
         cx.update(|cx| settings::restore_editor_type(EditorTypeGroup::Prose, cx));
         let restored = settle(cx, metric(&before, "size")).await;
         let after = cx.update(|cx| settings::get(cx).appearance.clone());
@@ -169,8 +178,8 @@ impl Run {
                     || wide < f32::from(window_was.width) + 800. - 1.)
                 && metric(&restored, "size") == metric(&before, "size")
                 && close(metric(&restored, "line"), metric(&before, "line"))
-                && close(metric(&restored, "width"), metric(&before, "width"))
-                && after.prose_line_width == ProseLineWidth::Default
+                && close(metric(&restored, "width"), metric(&full, "width"))
+                && after.prose_line_width == ProseLineWidth::Full
                 && after.editor_font_size == 17.,
             json!({
                 "before": before,

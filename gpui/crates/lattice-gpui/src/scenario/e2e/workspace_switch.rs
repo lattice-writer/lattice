@@ -22,6 +22,17 @@ use crate::{scenario::Run, shell::workspaces::Workspaces};
 
 impl Run {
     async fn workspace_switch(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
+        // The switcher is hidden until shown, and these steps drive its tabs.
+        let shown_by_setup = cx.update(|cx| {
+            crate::interface::edit(
+                lattice_settings::interface::Actor::Settings,
+                vec![(
+                    lattice_settings::interface::hide_target("titlebar.workspaces"),
+                    lattice_settings::interface::Setting::Hidden(false),
+                )],
+                cx,
+            )
+        });
         // Three workspaces: the project's, then two more.
         let first = cx
             .update(|cx| self.shell.read(cx).layout.workspace.clone())
@@ -280,6 +291,11 @@ impl Run {
         // And the keyboard in the document, where the steps after expect it.
         if let Some(root) = cx.update(|cx| self.shell.read(cx).root(cx)) {
             self.open(cx, &root.join("main.tex"), Some(1))?;
+        }
+        // Back to the interface the later scenarios expect.
+        // Only the setup's own change, and nothing when it made none.
+        if let Some(id) = shown_by_setup {
+            cx.update(|cx| crate::interface::revert(id, cx));
         }
         Ok(())
     }

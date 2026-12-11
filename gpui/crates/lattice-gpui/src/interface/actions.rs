@@ -36,7 +36,7 @@ pub(super) fn register(cx: &mut App) {
     });
 }
 
-/// Show everything and take every color off, with an Undo.
+/// Put the places back as the app starts (two hidden by default) and take every color off, with an Undo.
 pub(crate) fn reset(by: Actor, cx: &mut App) {
     let was_default = super::session_default(cx);
     // A session showing the default has nothing hidden to reset to: leave

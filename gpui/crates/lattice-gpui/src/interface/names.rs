@@ -31,7 +31,7 @@ pub fn name_of(id: &str) -> String {
         "region.project_tree" => t!("Project tree").to_string(),
         "region.papers" => t!("Papers").to_string(),
         "region.agent" => t!("Agent").to_string(),
-        "region.editor" => t!("Editor").to_string(),
+        "region.editor" => t!("Editor (including Visual)").to_string(),
         "region.pdf_ground" => t!("PDF background").to_string(),
         "way.settings" => t!("Settings").to_string(),
         "way.palette" => t!("Command palette").to_string(),

@@ -296,3 +296,97 @@ fn a_plugin_button_id_names_its_plugin_and_button_and_may_be_hidden() {
     assert!(!may_hide("titlebar.plugin:p"));
     assert!(!may_hide("way.settings"));
 }
+
+// The captain's words: the workspace switcher and the track changes button
+// start hidden, and what a writer showed or hid themselves is theirs.
+#[test]
+fn default_hidden_places_start_hidden_and_a_show_is_kept_across_a_restart() {
+    let mut interface = Interface::default();
+    assert!(interface.hidden("titlebar.workspaces"));
+    assert!(interface.hidden("titlebar.review"));
+    assert!(!interface.hidden("titlebar.search"));
+
+    interface.apply(
+        Actor::Settings,
+        1,
+        &[(hide_target("titlebar.workspaces"), Setting::Hidden(false))],
+    );
+    assert!(!interface.hidden("titlebar.workspaces"));
+    assert!(interface.hidden("titlebar.review"));
+    let text = interface.raw.clone().unwrap();
+    assert!(text.contains("\"shown\""));
+    assert!(!text.contains("titlebar.review"));
+
+    let mut restarted = Interface::default();
+    restarted.config = InterfaceConfig::parse(&text).unwrap();
+    assert!(!restarted.hidden("titlebar.workspaces"));
+
+    interface.apply(
+        Actor::Settings,
+        2,
+        &[(hide_target("titlebar.workspaces"), Setting::Hidden(true))],
+    );
+    assert!(interface.hidden("titlebar.workspaces"));
+    interface.undo();
+    assert!(!interface.hidden("titlebar.workspaces"));
+}
+
+#[test]
+fn a_show_recorded_only_in_the_history_moves_into_the_config_and_reset_spares_other_places() {
+    let dir = std::env::temp_dir().join(format!("lattice-fold-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut earlier = Interface::default();
+    earlier.apply(
+        Actor::Settings,
+        1,
+        &[
+            (hide_target("titlebar.review"), Setting::Hidden(false)),
+            (hide_target("status.words"), Setting::Hidden(true)),
+        ],
+    );
+    earlier.apply(
+        Actor::Settings,
+        2,
+        &[(hide_target("status.words"), Setting::Hidden(false))],
+    );
+    // A config written before `shown` existed names nothing.
+    std::fs::write(
+        dir.join(CONFIG_FILE),
+        r#"{"schema":1,"hidden":[],"colors":{}}"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join(HISTORY_FILE), earlier.history_text()).unwrap();
+    let (mut loaded, problem) = Interface::load(&dir);
+    assert!(problem.is_none());
+    assert!(!loaded.hidden("titlebar.review"));
+    assert!(loaded.hidden("titlebar.workspaces"));
+    // The file says it now, so a restart needs no history.
+    let (again, _) = Interface::load(&dir);
+    assert!(again.config.shown.contains("titlebar.review"));
+    // A show taken out of the file while the app is closed stays out.
+    std::fs::write(
+        dir.join(CONFIG_FILE),
+        again.config.to_text().replace("\"titlebar.review\"", ""),
+    )
+    .ok();
+    let text = std::fs::read_to_string(dir.join(CONFIG_FILE)).unwrap();
+    assert!(InterfaceConfig::parse(&text).unwrap().shown.is_empty());
+    let (removed, _) = Interface::load(&dir);
+    assert!(removed.hidden("titlebar.review"));
+    // Reset puts back only what is hidden by default or hidden by the writer.
+    loaded.reset_all(Actor::Menu, 3);
+    assert!(loaded.hidden("titlebar.review") && !loaded.hidden("status.words"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn reset_all_puts_a_default_hidden_place_back_to_hidden() {
+    let mut interface = Interface::default();
+    interface.apply(
+        Actor::Settings,
+        1,
+        &[(hide_target("titlebar.workspaces"), Setting::Hidden(false))],
+    );
+    interface.reset_all(Actor::Menu, 2);
+    assert!(interface.hidden("titlebar.workspaces"));
+}

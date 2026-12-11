@@ -235,7 +235,8 @@ pub fn set_color(region: &str, color: RegionColor, by: Actor, cx: &mut App) -> O
     edit(by, vec![(color_target(region), Setting::Color(color))], cx)
 }
 
-/// Show everything and take every color off, as one change.
+/// Put the places back as the app starts (two hidden by default) and take
+/// every color off, as one change.
 pub fn reset_all(by: Actor, cx: &mut App) -> Option<u64> {
     state(cx)?;
     sync_tools(cx);

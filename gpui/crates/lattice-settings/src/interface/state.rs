@@ -106,6 +106,8 @@ impl Interface {
     /// no regard for the map: use [`Interface::hidden`] to draw.
     fn stored_hidden(&self, id: &str) -> bool {
         self.config.hidden.contains(id)
+            || (registry::anchor(id).is_some_and(|anchor| anchor.default_hidden)
+                && !self.config.shown.contains(id))
             || registry::anchor(id)
                 .and_then(|anchor| anchor.legacy)
                 .is_some_and(|tool| self.tools.contains(&tool))
@@ -144,7 +146,13 @@ impl Interface {
         match (target.split_once(':'), value) {
             (Some(("hide", id)), Setting::Hidden(hidden)) => {
                 let legacy = registry::anchor(id).and_then(|anchor| anchor.legacy);
+                let default_hidden =
+                    registry::anchor(id).is_some_and(|anchor| anchor.default_hidden);
                 self.config.hidden.remove(id);
+                self.config.shown.remove(id);
+                if default_hidden && !*hidden {
+                    self.config.shown.insert(id.to_string());
+                }
                 match legacy {
                     Some(tool) => {
                         self.tools.retain(|item| *item != tool);
@@ -156,7 +164,7 @@ impl Interface {
                             });
                         }
                     }
-                    None if *hidden => {
+                    None if *hidden && !default_hidden => {
                         self.config.hidden.insert(id.to_string());
                     }
                     None => {}
@@ -276,7 +284,11 @@ impl Interface {
     fn non_default(&self) -> Vec<(String, Setting)> {
         let mut edits: Vec<(String, Setting)> = Vec::new();
         for id in self.config.hidden.iter() {
-            edits.push((hide_target(id), Setting::Hidden(false)));
+            let by_default = registry::anchor(id).is_some_and(|anchor| anchor.default_hidden);
+            edits.push((hide_target(id), Setting::Hidden(by_default)));
+        }
+        for id in self.config.shown.iter() {
+            edits.push((hide_target(id), Setting::Hidden(true)));
         }
         for tool in &self.tools {
             if let Some(anchor) = registry::anchor_of_tool(*tool) {
@@ -289,7 +301,8 @@ impl Interface {
         edits
     }
 
-    /// Show everything and take every color off, as one change that can be
+    /// Put the places back as the app starts (two hidden by default) and take
+    /// every color off, as one change that can be
     /// taken back.
     pub fn reset_all(&mut self, by: Actor, now: u64) -> Option<u64> {
         let edits = self.non_default();
@@ -314,9 +327,15 @@ impl Interface {
             .hidden
             .iter()
             .chain(config.hidden.iter())
+            .chain(self.config.shown.iter())
+            .chain(config.shown.iter())
             .collect();
+        let by_default = |id: &str| registry::anchor(id).is_some_and(|a| a.default_hidden);
         for id in hide_ids {
-            let (was, now_hidden) = (self.config.hidden.contains(id), config.hidden.contains(id));
+            let was = self.config.hidden.contains(id)
+                || (by_default(id) && !self.config.shown.contains(id));
+            let now_hidden =
+                config.hidden.contains(id) || (by_default(id) && !config.shown.contains(id));
             if was != now_hidden {
                 deltas.push(Delta {
                     target: hide_target(id),
@@ -530,6 +549,44 @@ impl Interface {
             .max(self.history.iter().map(|entry| entry.id).max().unwrap_or(0));
     }
 
+    /// A show of a hidden-by-default place that the history holds but the
+    /// config's `shown` list does not (a config written before that list
+    /// existed) moves into the list, so the file alone says it from then on.
+    /// Returns whether the config changed.
+    fn fold_history_shows(&mut self) -> bool {
+        let mut shown = std::collections::BTreeSet::new();
+        for entry in self.history.iter().filter(|entry| !entry.reverted) {
+            for delta in &entry.deltas {
+                let Some(id) = delta.target.strip_prefix("hide:") else {
+                    continue;
+                };
+                if !registry::anchor(id).is_some_and(|anchor| anchor.default_hidden) {
+                    continue;
+                }
+                match delta.after {
+                    Setting::Hidden(false) => {
+                        shown.insert(id.to_string());
+                    }
+                    Setting::Hidden(true) => {
+                        shown.remove(id);
+                    }
+                    Setting::Color(_) => {}
+                }
+            }
+        }
+        let before = self.config.shown.len();
+        self.config.shown.extend(
+            shown
+                .into_iter()
+                .filter(|id| !self.config.hidden.contains(id)),
+        );
+        if self.config.shown.len() == before {
+            return false;
+        }
+        self.raw = Some(self.config.to_text());
+        true
+    }
+
     /// The config and history in the state directory `dir`, and why the
     /// config could not be read, if it could not (then it reads as the
     /// defaults, the file left alone for the writer to fix).
@@ -549,6 +606,17 @@ impl Interface {
         if let Ok(text) = std::fs::read_to_string(dir.join(HISTORY_FILE)) {
             interface.load_history(&text);
         }
+        if problem.is_none()
+            && interface.raw.as_deref().is_some_and(lacks_shown_key)
+            && interface.fold_history_shows()
+        {
+            if let Err(error) = interface.save_config(dir) {
+                log::warn!(
+                    "could not write {}: {error}",
+                    dir.join(CONFIG_FILE).display()
+                );
+            }
+        }
         (interface, problem)
     }
 
@@ -567,6 +635,13 @@ impl Interface {
     pub fn save_history(&self, dir: &Path) -> std::io::Result<()> {
         write_whole(&dir.join(HISTORY_FILE), &self.history_text())
     }
+}
+
+/// Whether a config's text predates the `shown` list: every config this
+/// version writes has the key, so a text without it holds no show that
+/// the writer has since taken out.
+fn lacks_shown_key(text: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(text).is_ok_and(|value| value.get("shown").is_none())
 }
 
 /// Beside the target, then moved over it, so a crash leaves the old file.

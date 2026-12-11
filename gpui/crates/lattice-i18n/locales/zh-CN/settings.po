@@ -128,6 +128,10 @@ msgid "Follow the editor uses the source editor’s font. The list shows the mon
 msgstr "“跟随编辑器”使用源码编辑器的字体。列表里是这台电脑上的等宽字体。"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Narrow column"
+msgstr "窄栏"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Full width"
 msgstr "全宽"
 

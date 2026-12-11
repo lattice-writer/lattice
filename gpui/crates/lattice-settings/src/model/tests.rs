@@ -94,7 +94,11 @@ fn the_agent_font_size_is_read_apart_from_the_editors() {
 #[test]
 fn the_line_width_is_read_as_a_choice() {
     let read = |stored| Appearance::from_value(&stored, false).prose_line_width;
-    assert_eq!(read(json!({})), ProseLineWidth::Default);
+    assert_eq!(read(json!({})), ProseLineWidth::Full);
+    assert_eq!(
+        read(json!({ "proseLineWidth": "default" })),
+        ProseLineWidth::Default
+    );
     assert_eq!(
         read(json!({ "proseLineWidth": "120ch" })),
         ProseLineWidth::Ch120
@@ -105,12 +109,9 @@ fn the_line_width_is_read_as_a_choice() {
     );
     assert_eq!(
         read(json!({ "proseLineWidth": "90ch" })),
-        ProseLineWidth::Default
+        ProseLineWidth::Full
     );
-    assert_eq!(
-        read(json!({ "proseLineWidth": 120 })),
-        ProseLineWidth::Default
-    );
+    assert_eq!(read(json!({ "proseLineWidth": 120 })), ProseLineWidth::Full);
     let stored = serde_json::to_value(Appearance {
         prose_line_width: ProseLineWidth::Ch80,
         ..Appearance::default()
@@ -201,4 +202,32 @@ fn links_open_in_the_default_browser_until_the_panel_is_chosen() {
     assert_eq!(panel.to_value()["linkDestination"], json!("panel"));
     let unknown = Settings::from_value(&json!({ "linkDestination": "new-tab" }));
     assert_eq!(unknown.link_destination, LinkDestination::External);
+}
+
+// The captain's words: "我们打开的标签页应该默认最多 10 个吧，并且行宽默认全宽",
+// and, for writers whose file stores the old defaults, a one-time change.
+#[test]
+fn a_file_from_before_the_new_defaults_takes_them_once_and_then_keeps_every_choice() {
+    let old = json!({ "version": 1, "appearance": {
+        "maxOpenTabs": 0, "proseLineWidth": "default" } });
+    let read = Settings::from_value(&old);
+    assert_eq!(read.appearance.max_open_tabs, 10);
+    assert_eq!(read.appearance.prose_line_width, ProseLineWidth::Full);
+
+    let kept = json!({ "version": 1, "appearance": {
+        "maxOpenTabs": 15, "proseLineWidth": "80ch" } });
+    let read = Settings::from_value(&kept);
+    assert_eq!(read.appearance.max_open_tabs, 15);
+    assert_eq!(read.appearance.prose_line_width, ProseLineWidth::Ch80);
+
+    // Written once, the file carries the mark, so a stored 0 is now "no
+    // limit" chosen and "default" is the 760px column chosen.
+    let mut chosen = read.clone();
+    chosen.appearance.max_open_tabs = 0;
+    chosen.appearance.prose_line_width = ProseLineWidth::Default;
+    let written = chosen.to_value();
+    assert_eq!(written["defaults"], json!(DEFAULTS_GENERATION));
+    let again = Settings::from_value(&written);
+    assert_eq!(again.appearance.max_open_tabs, 0);
+    assert_eq!(again.appearance.prose_line_width, ProseLineWidth::Default);
 }

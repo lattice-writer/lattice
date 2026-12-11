@@ -114,6 +114,19 @@ impl Run {
         }
 
         self.settle_titlebar(cx).await?;
+        let setup = cx.update(|cx| {
+            // Hidden until shown, so the scenario shows it first and the
+            // change under test has a switcher to hide.
+            interface::edit(
+                Actor::Settings,
+                vec![(
+                    lattice_settings::interface::hide_target("titlebar.workspaces"),
+                    lattice_settings::interface::Setting::Hidden(false),
+                )],
+                cx,
+            )
+        });
+        self.settle_titlebar(cx).await?;
         let shown = self.titlebar_parts(cx);
         self.agent_shot(cx, "agent-live-before").await?;
 
@@ -173,6 +186,8 @@ impl Run {
                 .collect();
             let hidden_now: Vec<&str> = lattice_settings::interface::ANCHORS
                 .iter()
+                // The places hidden from the start are not what was asked.
+                .filter(|anchor| !anchor.default_hidden || ASKED.contains(&anchor.id))
                 .filter(|anchor| interface::is_hidden(anchor.id, cx))
                 .map(|anchor| anchor.id)
                 .collect();
@@ -182,7 +197,9 @@ impl Run {
             interface::model(cx)
                 .history
                 .iter()
-                .filter(|entry| entry.by != Actor::Agent(PANEL.to_string()))
+                .filter(|entry| {
+                    entry.by != Actor::Agent(PANEL.to_string()) && Some(entry.id) != setup
+                })
                 .count()
         });
         let width = |parts: &[(String, f32, f32)], name: &str| {
@@ -230,6 +247,7 @@ impl Run {
         let still_hidden = cx.update(|cx| {
             lattice_settings::interface::ANCHORS
                 .iter()
+                .filter(|anchor| !anchor.default_hidden)
                 .filter(|anchor| interface::is_hidden(anchor.id, cx))
                 .map(|anchor| anchor.id)
                 .collect::<Vec<_>>()

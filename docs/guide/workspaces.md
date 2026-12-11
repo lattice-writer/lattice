@@ -16,7 +16,7 @@ Under **Layout**, the Panels menu lists your workspaces and three ready-made lay
 
 ## Workspaces
 
-A workspace is a saved arrangement of panels. They sit as tabs in the title bar, and `⌘1` to `⌘9` switch between them.
+A workspace is a saved arrangement of panels. They sit as tabs in the title bar's workspace switcher (hidden at first: show it under **Settings › Appearance › Places**), and `⌘1` to `⌘9` switch between them.
 
 - **Create**: click **+** next to the workspace tabs. The new workspace starts from the layout on screen; type its name and press Return.
 - **Save changes**: when you rearrange panels, the workspace tab shows a dot. Right-click the tab and choose **Save to workspace**, or **Revert to saved**.

@@ -18,7 +18,7 @@
 //!   session or a root `.tex` (one holding `\documentclass`). Nothing says so:
 //!   it is a close like any other.
 //! - Settings › Appearance › Open tabs may cap the window's document tabs
-//!   (`maxOpenTabs`, off unless the writer sets it). Past the cap the least
+//!   (`maxOpenTabs`, 10 unless the writer sets another, 0 for none). Past the cap the least
 //!   recently used tab closes, never a pinned tab, the one in front, one
 //!   with unsaved changes or a root `.tex`; a capped window whose every tab
 //!   is one of those keeps them all rather than lose a word. It is a close

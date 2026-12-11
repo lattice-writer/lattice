@@ -409,7 +409,7 @@ fn fonts(
         let line_width = controls::select(
             "prose-line-width",
             vec![
-                (ProseLineWidth::Default, t!("Default").into()),
+                (ProseLineWidth::Default, t!("Narrow column").into()),
                 (ProseLineWidth::Ch60, characters(60)),
                 (ProseLineWidth::Ch80, characters(80)),
                 (ProseLineWidth::Ch100, characters(100)),

@@ -29,6 +29,10 @@ impl RegionColor {
 pub struct InterfaceConfig {
     /// Anchor ids, including ones this version does not know.
     pub hidden: BTreeSet<String>,
+    /// Anchors that are hidden by default which the writer has shown. The
+    /// file otherwise records only hiding, so this is what tells a shown one
+    /// from one never touched.
+    pub shown: BTreeSet<String>,
     /// Region name to color; never an empty color.
     pub colors: BTreeMap<String, RegionColor>,
     /// Keys a newer version wrote, kept so a save does not drop them.
@@ -39,6 +43,7 @@ pub struct InterfaceConfig {
 struct File<'a> {
     schema: u64,
     hidden: &'a BTreeSet<String>,
+    shown: &'a BTreeSet<String>,
     colors: BTreeMap<&'a str, StoredColor>,
     #[serde(flatten)]
     extra: &'a BTreeMap<String, Value>,
@@ -74,9 +79,9 @@ pub fn parse_hex(text: &str) -> Option<u32> {
 }
 
 impl InterfaceConfig {
-    /// Whether nothing is hidden or recolored.
+    /// Whether nothing is hidden, shown against its default or recolored.
     pub fn is_default(&self) -> bool {
-        self.hidden.is_empty() && self.colors.is_empty()
+        self.hidden.is_empty() && self.shown.is_empty() && self.colors.is_empty()
     }
 
     /// The file's text: always this layout, ending in a newline.
@@ -84,6 +89,7 @@ impl InterfaceConfig {
         let file = File {
             schema: SCHEMA,
             hidden: &self.hidden,
+            shown: &self.shown,
             colors: self
                 .colors
                 .iter()
@@ -129,6 +135,13 @@ impl InterfaceConfig {
                 .collect(),
             _ => BTreeSet::new(),
         };
+        let shown = match object.remove("shown") {
+            Some(Value::Array(ids)) => ids
+                .iter()
+                .filter_map(|id| id.as_str().map(str::to_string))
+                .collect(),
+            _ => BTreeSet::new(),
+        };
         let mut colors = BTreeMap::new();
         if let Some(Value::Object(stored)) = object.remove("colors") {
             for (region, value) in stored {
@@ -145,6 +158,7 @@ impl InterfaceConfig {
         let extra = Map::from_iter(object).into_iter().collect();
         Ok(Self {
             hidden,
+            shown,
             colors,
             extra,
         })
