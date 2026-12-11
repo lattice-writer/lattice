@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RootErrorBoundary } from "../telemetry/root-error-boundary";
 import { AddPapersSheet } from "./add-papers-sheet";
 import type { ResolvedCitationDraft } from "./bib-entry-dialog";
+import type { LocalPdfCard } from "./pdf-card";
 
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
@@ -26,14 +27,19 @@ const RECORD = {
 } satisfies ResolvedCitationDraft;
 
 /** Paste `text` into a sheet inside the window's own crash boundary, and let the lookup answer. */
-async function paste(text: string, onResolve: (query: string) => Promise<unknown>) {
+async function paste(
+  text: string, onResolve: (query: string) => Promise<unknown>,
+  onInspectPdf: (input: string) => Promise<LocalPdfCard> = vi.fn(),
+  onAdd = vi.fn(),
+) {
   invoke.mockResolvedValue(undefined);
   render(
     <RootErrorBoundary>
       <AddPapersSheet
         seed="" papers={[]} importing={false}
         onResolve={onResolve as (query: string) => Promise<ResolvedCitationDraft>}
-        onAdd={vi.fn()} onStop={vi.fn()} onEnterManually={vi.fn()} onLinkLibrary={vi.fn()} onClose={vi.fn()}
+        onInspectPdf={onInspectPdf}
+        onAdd={onAdd} onStop={vi.fn()} onEnterManually={vi.fn()} onLinkLibrary={vi.fn()} onClose={vi.fn()}
       />
     </RootErrorBoundary>,
   );
@@ -83,6 +89,7 @@ describe("AddPapersSheet batches", () => {
       <AddPapersSheet
         seed={seed} papers={[]} importing={false}
         onResolve={onResolve}
+        onInspectPdf={vi.fn()}
         onAdd={onAdd} onStop={vi.fn()} onEnterManually={vi.fn()} onLinkLibrary={vi.fn()} onClose={vi.fn()}
       />,
     );
@@ -120,5 +127,28 @@ describe("AddPapersSheet batches", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
     expect(await screen.findByText(TITLE)).toBeInTheDocument();
     expect(onResolve).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("AddPapersSheet PDF files", () => {
+  const PATH = "/Users/leonardo/Downloads/Qwen-SVG-tech-report.pdf";
+  // What `inspect_local_pdf` answers for the Qwen-SVG tech report (ipc/papers.rs LocalPdfCard).
+  const CARD: LocalPdfCard = {
+    probeId: "probe-1", fileName: "Qwen-SVG-tech-report.pdf",
+    title: "Qwen-SVG: Unified Vision-Language-Audio Generation via Pure Code Representation",
+    authors: "Zhang, Jie and Li, Wei", year: "2026", found: "github", foundValue: "QwenLM/Qwen-SVG", foundOrigin: "README",
+    candidates: [], sameFile: false, scanned: false, localOnly: false,
+  };
+
+  it("looks at a pasted path, shows how its citation was found, and adds the checked file, not the text", async () => {
+    const onInspectPdf = vi.fn().mockResolvedValue(CARD);
+    const onAdd = vi.fn();
+    await paste(PATH, vi.fn(), onInspectPdf, onAdd);
+    expect(onInspectPdf).toHaveBeenCalledWith(PATH);
+    expect(await screen.findByText(CARD.title)).toBeInTheDocument();
+    expect(screen.getByText(/Cited as QwenLM\/Qwen-SVG cites it in its README/)).toBeInTheDocument();
+    expect(document.querySelector(".add-papers-rows")).not.toHaveTextContent("Downloads");
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 paper" }));
+    expect(onAdd).toHaveBeenCalledWith([expect.objectContaining({ input: PATH, label: CARD.title, localPdf: { probeId: "probe-1", candidate: undefined } })]);
   });
 });

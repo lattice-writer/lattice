@@ -10,6 +10,8 @@ import { PAPER_IMPORT_PROGRESS_EVENT } from "../papers/paper-import-progress";
 import { isTitleQuery, keepsNoPdf } from "../papers/paper-source";
 import { addQueueRunning, cancelAddQueue, runAddQueue, type PaperAddOutcome, type PaperAddRequest } from "../papers/add-papers-queue";
 import type { ZoteroAnnotation } from "../papers/zotero";
+import type { LocalPdfCard } from "../papers/pdf-card";
+import { openWithPdfPaths } from "../papers/pdf-paths";
 import { refreshCitedEntry } from "../papers/refresh-cited-entry";
 import { saveFullTextSetting } from "../papers/save-full-text-setting";
 import { subscribeTauriEvent } from "./effect-helpers";
@@ -277,6 +279,9 @@ export function useReferenceImport({
     },
   }));
   const { startBatch } = requestActions;
+  const { openAddSheet } = requestActions;
+  // PDF files dropped on the Papers panel open the sheet with them as lines.
+  useEffect(() => openWithPdfPaths((paths) => openAddSheet(paths.join("\n"))), [openAddSheet]);
 
   const importFromInput = useCallback(async () => {
     if (addQueueRunning()) return;
@@ -325,17 +330,23 @@ export function useReferenceImport({
     // Missing paper tools fail every paper alike; offer the install once.
     let toolsOffered = false;
     // One paper's import, under its own request id so several run at once.
-    const importOne = (input: string): Promise<ImportResult | undefined> => {
+    const importOne = (input: string, localPdf?: PaperAddRequest["localPdf"]): Promise<ImportResult | undefined> => {
       const requestId = crypto.randomUUID();
       const requests = batchRequestsRef.current;
       requests.add(requestId);
       // Promise.finally rather than a try/finally block: React Compiler bails
       // out of the whole hook on a finally clause.
-      return importRequest(input, requestId).finally(() => requests.delete(requestId));
+      return importRequest(input, requestId, localPdf).finally(() => requests.delete(requestId));
     };
-    const importRequest = async (input: string, requestId: string): Promise<ImportResult | undefined> => {
+    const importRequest = async (
+      input: string, requestId: string, localPdf?: PaperAddRequest["localPdf"],
+    ): Promise<ImportResult | undefined> => {
       try {
-        const result = await invoke<ImportResult>("import_reference", { input, requestId, fullText });
+        // A PDF file is added whole, whatever the full-text switch says: the
+        // host keeps the file, so its text comes from the PDF itself.
+        const result = localPdf
+          ? await invoke<ImportResult>("add_local_pdf", { probeId: localPdf.probeId, candidate: localPdf.candidate ?? null, requestId })
+          : await invoke<ImportResult>("import_reference", { input, requestId, fullText });
         if (projectRootRef.current !== root) return undefined;
         const added = result.citationKey || result.arxivId;
         if (root && added && !result.cancelled && !result.alreadyImported) {
@@ -375,7 +386,7 @@ export function useReferenceImport({
     void runAddQueue(items, async (item) => {
       const imported: (PaperAddOutcome & { paperPath?: string }) | undefined = item.existing
         ? { citationKey: item.existing, alreadyImported: true }
-        : await importOne(item.input);
+        : await importOne(item.input, item.localPdf);
       if (!imported?.citationKey || imported.cancelled || projectRootRef.current !== root) return imported;
       const citationKey = imported.citationKey;
       let result: PaperAddOutcome = imported;
@@ -444,6 +455,9 @@ export function useReferenceImport({
       throw reason;
     });
   }, [onMissingPaperTools, setBibEntry]);
+
+  // Looks at a PDF file for its card: nothing is written until it is added.
+  const inspectLocalPdf = useCallback((input: string) => invoke<LocalPdfCard>("inspect_local_pdf", { input }), []);
 
   const saveBibEntry = useCallback(async (draft: BibEntryDraft, insertCite: boolean) => {
     const { importRoot, mode } = bibEntry;
@@ -529,7 +543,7 @@ export function useReferenceImport({
   return {
     input, setInput, importing, stage, clearStage, recentImport, importLabel: adding.label, justAdded: adding.justAdded,
     importReference, importFromInput, cancelImport,
-    addSheet: adding.sheet, addPapers, ...requestActions,
+    addSheet: adding.sheet, addPapers, inspectLocalPdf, ...requestActions,
     literatureOpen, setLiteratureOpen, literatureSeed: adding.literature,
     linkedLibrary, rewriteBibliography,
     projectRoot: project?.root ?? null, bibliography: project?.manifest.primaryBibliography ?? "",

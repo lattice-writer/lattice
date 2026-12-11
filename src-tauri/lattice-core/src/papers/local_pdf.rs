@@ -32,9 +32,9 @@ use super::reference_search;
 use super::web_citation::merge_supplied_bibtex;
 use crate::models::ResolvedCitation;
 use crate::papers::ImportResult;
+use crate::project;
 use crate::util::{err, sha256_hex};
 use crate::web_metadata::bib_text;
-use crate::project;
 use regex::Regex;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -122,12 +122,21 @@ pub fn local_pdf_path(input: &str) -> Option<PathBuf> {
         PathBuf::from(std::env::var_os("HOME")?).join(unescape(rest))
     } else if value.starts_with('/') {
         PathBuf::from(unescape(value))
+    } else if is_windows_drive_path(value) {
+        // A backslash in a Windows path separates folders, never escapes.
+        PathBuf::from(value)
     } else {
         return None;
     };
-    path.extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"))
-        .then_some(path)
+    path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("pdf")).then_some(path)
+}
+
+fn is_windows_drive_path(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() > 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/')
 }
 
 fn unescape(path: &str) -> String {
@@ -256,16 +265,30 @@ fn own_bibtex(title: &str, author: Option<&str>) -> String {
         };
         format!(",\n  author = {{{}}}", bib_text(&people.join(" and ")))
     });
-    format!("@misc{{localpdf,\n  title = {{{}}}{}\n}}\n", bib_text(title), author.unwrap_or_default())
+    format!(
+        "@misc{{localpdf,\n  title = {{{}}}{}\n}}\n",
+        bib_text(title),
+        author.unwrap_or_default()
+    )
 }
 
 type Resolve<'a> = &'a dyn Fn(&str) -> Result<ResolvedCitation, String>;
 
 fn is_unreachable(error: &str) -> bool {
     let lower = error.to_lowercase();
-    ["could not", "timed out", "timeout", "connect", "network", "refus", "limit", "http 5", "http 429"]
-        .iter()
-        .any(|word| lower.contains(word))
+    [
+        "could not",
+        "timed out",
+        "timeout",
+        "connect",
+        "network",
+        "refus",
+        "limit",
+        "http 5",
+        "http 429",
+    ]
+    .iter()
+    .any(|word| lower.contains(word))
 }
 
 /// Look at the PDF at `path`: what it is, and the record it will be cited by.
@@ -283,9 +306,8 @@ fn inspect_with(
     if !path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("pdf")) {
         return Err(format!("Not a PDF: {file_name}"));
     }
-    let size = fs::metadata(path)
-        .map_err(|_| format!("The PDF is not on this Mac: {file_name}"))?
-        .len();
+    let size =
+        fs::metadata(path).map_err(|_| format!("The PDF is not on this Mac: {file_name}"))?.len();
     if size > MAX_DOWNLOAD_BYTES as u64 {
         return Err("The PDF is larger than the 100 MB conversion limit.".to_string());
     }
@@ -400,9 +422,8 @@ fn inspect_with(
         }
     }
     // 3. The title, searched as a typed one is.
-    let searchable = known_title
-        .as_deref()
-        .filter(|title| reference_search::refuse_single_word(title).is_ok());
+    let searchable =
+        known_title.as_deref().filter(|title| reference_search::refuse_single_word(title).is_ok());
     if let Some(title) = searchable.filter(|_| !stop()) {
         match resolve(title) {
             Ok(record) if !record.candidates.is_empty() => {
@@ -464,8 +485,7 @@ fn same_pdf_in_library(root: &Path, bytes: &[u8]) -> Option<(String, String)> {
             return None;
         }
         let kept = root.join(format!(".research/papers/{}/{ORIGINAL_PDF}", paper.arxiv_id));
-        (fs::metadata(&kept).ok()?.len() == bytes.len() as u64
-            && fs::read(&kept).ok()? == bytes)
+        (fs::metadata(&kept).ok()?.len() == bytes.len() as u64 && fs::read(&kept).ok()? == bytes)
             .then_some((key, paper.title))
     })
 }
@@ -501,15 +521,10 @@ pub fn add_local_pdf(
     let bibliography = project::citation_bibliography(root)?.path;
     let (key, existed, title) = match &probe.found {
         LocalPdfFound::Arxiv(_) | LocalPdfFound::Doi(_) | LocalPdfFound::Title => {
-            let added = import_reference(
-                root,
-                &probe.bibtex,
-                history,
-                FullText::Skip,
-                progress,
-                cancel,
-            )?;
-            let key = added.citation_key.clone().ok_or_else(|| "No citation was added.".to_string())?;
+            let added =
+                import_reference(root, &probe.bibtex, history, FullText::Skip, progress, cancel)?;
+            let key =
+                added.citation_key.clone().ok_or_else(|| "No citation was added.".to_string())?;
             (key, added.already_imported, added.title)
         }
         LocalPdfFound::Github { .. } => {
@@ -555,8 +570,12 @@ impl LocalPdfProbe {
     /// and the log; the interface says it in its own language.
     pub fn note(&self) -> String {
         match &self.found {
-            LocalPdfFound::Arxiv(id) => format!("The citation is arXiv:{id}'s, printed on the PDF."),
-            LocalPdfFound::Doi(doi) => format!("The citation is the record of DOI {doi}, printed on the PDF."),
+            LocalPdfFound::Arxiv(id) => {
+                format!("The citation is arXiv:{id}'s, printed on the PDF.")
+            }
+            LocalPdfFound::Doi(doi) => {
+                format!("The citation is the record of DOI {doi}, printed on the PDF.")
+            }
             LocalPdfFound::Github { repository, origin } => {
                 format!("The citation is the one {repository} gives in its {origin}.")
             }
@@ -592,11 +611,15 @@ fn already_there(root: &Path, probe: &LocalPdfProbe) -> ImportResult {
 fn keep_pdf(
     root: &Path, key: &str, bytes: &[u8], probe: &LocalPdfProbe,
 ) -> Result<(String, String), String> {
-    let row = list_papers(root)?
-        .into_iter()
-        .find(|paper| paper.citation_key.as_deref().is_some_and(|own| own.eq_ignore_ascii_case(key)));
+    let row = list_papers(root)?.into_iter().find(|paper| {
+        paper.citation_key.as_deref().is_some_and(|own| own.eq_ignore_ascii_case(key))
+    });
     let text_path = |id: &str, has_text: bool| {
-        if has_text { format!(".research/papers/{id}/paper.md") } else { String::new() }
+        if has_text {
+            format!(".research/papers/{id}/paper.md")
+        } else {
+            String::new()
+        }
     };
     if let Some(row) = &row {
         if row.has_local_pdf {
@@ -612,8 +635,7 @@ fn keep_pdf(
     }
     let body = if probe.scanned { String::new() } else { pdf_text(bytes)? };
     let stem = probe.file_name.rsplit_once('.').map(|(stem, _)| stem.to_string());
-    let fetched =
-        attach_pdf_bundle(root, key, bytes, &body, stem, probe.local_only())?;
+    let fetched = attach_pdf_bundle(root, key, bytes, &body, stem, probe.local_only())?;
     let has_text = !probe.scanned;
     Ok((fetched.arxiv_id.clone(), text_path(&fetched.arxiv_id, has_text)))
 }

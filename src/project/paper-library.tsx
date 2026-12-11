@@ -124,6 +124,8 @@ export function PaperLibrary(props: PaperLibraryProps) {
     if (duplicate) {
       if (readablePaper(duplicate)) props.onPaper(duplicate);
       else if (duplicate.arxivId || duplicate.url) props.onFetchFullText(duplicate);
+    } else if (kind === "pdf") {
+      props.onAddPapers(query);
     } else if (query && !props.importing) props.onImport();
   };
 
@@ -156,7 +158,7 @@ export function PaperLibrary(props: PaperLibraryProps) {
   // What Enter (or a click) will do with what was typed, said before it
   // happens; a known arXiv id or DOI says where it already is instead. The
   // paper the box just added is its own row, marked so, and is not said twice.
-  const kindLabels: Record<ReferenceKind, string> = { arxiv: "arXiv", doi: "DOI", url: t`Web page`, bibtex: "BibTeX", title: t`Title` };
+  const kindLabels: Record<ReferenceKind, string> = { arxiv: "arXiv", doi: "DOI", url: t`Web page`, bibtex: "BibTeX", title: t`Title`, pdf: "PDF" };
   const duplicateCite = duplicate?.citationKey ? `\\cite{${duplicate.citationKey}}` : null;
   /** The add rows above the list; a title offers a lookup only when nothing in the library matches it. */
   const addRows = (matches: number) => {

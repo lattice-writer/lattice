@@ -26,6 +26,8 @@ export type PaperAddItem = {
   annotations?: { item: string; dataDir: string | null };
   /** The citation key of the paper Papers already holds: only its annotations come in. */
   existing?: string;
+  /** A PDF file the host already looked at: it adds that, whatever `input` says. */
+  localPdf?: { probeId: string; candidate?: number };
   state: "waiting" | "adding" | "added" | "failed" | "cancelled";
   citationKey?: string;
   /** The title the import found, for a row added before its lookup answered. */
@@ -42,7 +44,7 @@ export type PaperAddOutcome = {
 } | undefined;
 
 /** What a batch is given for each paper. */
-export type PaperAddRequest = Pick<PaperAddItem, "id" | "input" | "label" | "pdf" | "annotations" | "existing">;
+export type PaperAddRequest = Pick<PaperAddItem, "id" | "input" | "label" | "pdf" | "annotations" | "existing" | "localPdf">;
 
 type ImportOne = (item: Omit<PaperAddRequest, "id">) => Promise<PaperAddOutcome>;
 
@@ -130,9 +132,9 @@ function pump() {
 }
 
 async function importItem({ importOne }: NonNullable<typeof batch>, item: PaperAddItem) {
-  const { id, input, label, pdf, annotations, existing } = item;
+  const { id, input, label, pdf, annotations, existing, localPdf } = item;
   try {
-    const result = await importOne({ input, label, pdf, annotations, existing });
+    const result = await importOne({ input, label, pdf, annotations, existing, localPdf });
     if (!result || (result.cancelled && !result.citationKey)) update(id, { state: "cancelled" });
     else {
       // The converter's stderr ends with its one meaningful "Error: …" line.

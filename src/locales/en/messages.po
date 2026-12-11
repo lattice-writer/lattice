@@ -273,7 +273,9 @@ msgid "{0} people on Overleaf now"
 msgstr "{0} people on Overleaf now"
 
 #. placeholder {0}: candidates.length
+#. placeholder {0}: card.candidates.length
 #: src/papers/add-papers-sheet.tsx
+#: src/papers/pdf-card.ts
 msgid "{0} records match"
 msgstr "{0} records match"
 
@@ -2094,6 +2096,10 @@ msgstr "Adding…"
 #: src/settings/settings-search-index.ts
 msgid "Address"
 msgstr "Address"
+
+#: src/papers/pdf-card.ts
+msgid "Adds its PDF to the paper in Papers"
+msgstr "Adds its PDF to the paper in Papers"
 
 #: src/settings/theme-settings.tsx
 msgid "Adjusted so links and selected text read at {ratio}:1"
@@ -4182,6 +4188,10 @@ msgstr "Cited {times}× here"
 #: src/papers/bib-row.tsx
 msgid "Cited ×{citedCount}"
 msgstr "Cited ×{citedCount}"
+
+#: src/papers/pdf-card.ts
+msgid "Cited as {repository} cites it in its {origin}"
+msgstr "Cited as {repository} cites it in its {origin}"
 
 #: src/papers/bib-entry-detail.tsx
 msgid "Cited in"
@@ -7369,6 +7379,18 @@ msgctxt "Document history"
 msgid "Forward"
 msgstr "Forward"
 
+#: src/papers/pdf-card.ts
+msgid "Found by the arXiv number in the PDF"
+msgstr "Found by the arXiv number in the PDF"
+
+#: src/papers/pdf-card.ts
+msgid "Found by the DOI in the PDF"
+msgstr "Found by the DOI in the PDF"
+
+#: src/papers/pdf-card.ts
+msgid "Found by the PDF’s title"
+msgstr "Found by the PDF’s title"
+
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Fourth-level heading."
 msgstr "Fourth-level heading."
@@ -7392,6 +7414,10 @@ msgstr "From folder"
 #: src/onboarding/get-started-panel.tsx
 msgid "From Overleaf"
 msgstr "From Overleaf"
+
+#: src/papers/add-papers-sheet.tsx
+msgid "From PDF file…"
+msgstr "From PDF file…"
 
 #: src/settings/agent-environment-settings.tsx
 msgid "From the environment Lattice was opened with"
@@ -8267,6 +8293,10 @@ msgstr "Include replies"
 #: src/papers/zotero-browser.tsx
 msgid "Include subfolders"
 msgstr "Include subfolders"
+
+#: src/papers/pdf-card.ts
+msgid "Incomplete details"
+msgstr "Incomplete details"
 
 #: src/telemetry/app-log.tsx
 msgid "Incomplete history"
@@ -9873,6 +9903,11 @@ msgstr "Loading your preamble into LuaLaTeX."
 msgid "Loading…"
 msgstr "Loading…"
 
+#: src/papers/pdf-card.ts
+#: src/project/paper-row.tsx
+msgid "Local only · no public record"
+msgstr "Local only · no public record"
+
 #: src/papers/linked-library-sheet.tsx
 msgid "Locate the file…"
 msgstr "Locate the file…"
@@ -11157,6 +11192,10 @@ msgstr "No terminal open"
 msgid "No TeX Live package provides {file}. It may be a custom project or conference-template file; sync or copy it from Overleaf into the project folder."
 msgstr "No TeX Live package provides {file}. It may be a custom project or conference-template file; sync or copy it from Overleaf into the project folder."
 
+#: src/papers/pdf-card.ts
+msgid "No text layer, so only the PDF is kept"
+msgstr "No text layer, so only the PDF is kept"
+
 #: src/history/compare-versions.tsx
 #: src/history/file-diff-view.tsx
 #: src/history/versions-timeline.tsx
@@ -11574,6 +11613,7 @@ msgid "On. Connected agents reach the projects open in Lattice while Lattice run
 msgstr "On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once."
 
 #: src/papers/add-papers-sheet.tsx
+#: src/papers/pdf-card.ts
 msgid "One record matches"
 msgstr "One record matches"
 
@@ -11621,6 +11661,10 @@ msgstr "Only operation metadata and counts. Nothing leaves this Mac until you co
 #: src/history/export-changes-dialog.tsx
 msgid "Only pages with changes"
 msgstr "Only pages with changes"
+
+#: src/app/use-project-tree.ts
+msgid "Only PDF files can be added"
+msgstr "Only PDF files can be added"
 
 #: src/platform/host-errors-project.ts
 msgid "Only project PDFs are read in ranges."
@@ -17586,6 +17630,10 @@ msgstr "The paper cites {key} again, so its entry was kept."
 msgid "The paper has no figures"
 msgstr "The paper has no figures"
 
+#: src/papers/pdf-card.ts
+msgid "The paper services could not be reached"
+msgstr "The paper services could not be reached"
+
 #: src/live-preview/live-preview-status.tsx
 msgid "The paragraph you typed is shown. Page breaks and what follows it catch up in a moment."
 msgstr "The paragraph you typed is shown. Page breaks and what follows it catch up in a moment."
@@ -17613,6 +17661,10 @@ msgstr "The PDF is missing {count} Chinese characters ({sample}): this document'
 #: src/build/build-log-messages.ts
 msgid "The PDF is missing {count} Chinese, Japanese or Korean characters ({sample}): this document's fonts have none. Add {command} to the preamble, or start from the Chinese article template."
 msgstr "The PDF is missing {count} Chinese, Japanese or Korean characters ({sample}): this document's fonts have none. Add {command} to the preamble, or start from the Chinese article template."
+
+#: src/platform/host-errors-papers.ts
+msgid "The PDF is no longer checked. Add it again."
+msgstr "The PDF is no longer checked. Add it again."
 
 #: src/app/use-synctex-navigation.ts
 msgid "The PDF is not compiled from this source yet, so Lattice cannot find the line in it. Fix the build, then try again."

@@ -476,6 +476,8 @@ pub fn run() {
             ipc::papers::search_literature,
             ipc::papers::import_reference,
             ipc::papers::cancel_reference_import,
+            ipc::papers::inspect_local_pdf,
+            ipc::papers::add_local_pdf,
             ipc::papers::fetch_paper,
             ipc::papers::cancel_paper_fetch,
             ipc::papers::paper_pdf_preview_url,

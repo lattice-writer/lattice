@@ -10,15 +10,40 @@ import { bibTextToPlain, parseBibDocument, summarizeEntry } from "./bib-document
 import { i18n, joinPhrases } from "../i18n";
 import { paperAuthorNames, paperShortAuthors } from "./paper-identity";
 
-export type ReferenceKind = "arxiv" | "doi" | "url" | "bibtex" | "title";
+export type ReferenceKind = "arxiv" | "doi" | "url" | "bibtex" | "title" | "pdf";
 
 const DOI = /^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?(10\.\d{4,9}\/\S+)$/i;
+
+/**
+ * A PDF on this computer: `/…/x.pdf`, `~/…/x.pdf`, `file://…/x.pdf` or
+ * `C:\…\x.pdf`, with the quotes and the backslashes before spaces a paste
+ * from a terminal or Finder leaves. The host reads the path itself
+ * (`local_pdf_path`); this only lets the box tell it from a title.
+ */
+const LOCAL_PDF = /^(?:\/|~\/|file:\/\/|[A-Za-z]:[\\/])[^\n]*\.pdf$/i;
+
+export function isLocalPdfPath(input: string): boolean {
+  const value = input.trim().replace(/^(['"])(.*)\1$/, "$2");
+  return LOCAL_PDF.test(value);
+}
+
+/** The file's own name, which is all a card shows of where it was. */
+export function localPdfName(input: string): string {
+  const value = input.trim().replace(/^(['"])(.*)\1$/, "$2").replace(/\\ /g, " ");
+  const name = value.split(/[\\/]/).pop() ?? value;
+  try {
+    return value.startsWith("file://") ? decodeURIComponent(name) : name;
+  } catch {
+    return name;
+  }
+}
 
 /** The kind of reference `input` is, or null for an empty box. */
 export function referenceKind(input: string): ReferenceKind | null {
   const value = input.trim();
   if (!value) return null;
   if (/^@\w+\s*\{/.test(value)) return "bibtex";
+  if (isLocalPdfPath(value)) return "pdf";
   if (explicitArxivId(value)) return "arxiv";
   if (DOI.test(value)) return "doi";
   if (/^https?:\/\/\S+$/i.test(value)) return "url";
@@ -127,7 +152,7 @@ export function parsePastedReferences(text: string): PastedReference[] {
   for (const line of rest.split("\n")) {
     const value = line.trim();
     const kind = referenceKind(value);
-    if (kind && !value.startsWith("%")) found.push({ at: offset, reference: { id: `${kind}:${value}`, kind, input: value, label: value } });
+    if (kind && !value.startsWith("%")) found.push({ at: offset, reference: { id: `${kind}:${value}`, kind, input: value, label: kind === "pdf" ? localPdfName(value) : value } });
     offset += line.length + 1;
   }
   // The same work pasted twice is read once, whatever shape each copy took

@@ -12,7 +12,8 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useLingui } from "@lingui/react/macro";
-import { BookMarked, Check, CircleAlert, CircleDot, Library, Link2, PenLine, Plus, RotateCw } from "lucide-react";
+import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
+import { BookMarked, Check, CircleAlert, CircleDot, FileText, Library, Link2, PenLine, Plus, RotateCw } from "lucide-react";
 import type { PaperSummary } from "../app-types";
 import { addQueueRunning, clearAddQueue, getAddQueue, retryAddItem, subscribeAddQueue, type PaperAddRequest } from "./add-papers-queue";
 import { saveFullTextSetting } from "./save-full-text-setting";
@@ -33,6 +34,8 @@ import {
   type PastedReference, type ReferenceKind,
 } from "./paper-add";
 import { paperShortAuthors } from "./paper-identity";
+import { pdfCardRow, type LocalPdfCard } from "./pdf-card";
+import { isPdfFile, takePdfPaths } from "./pdf-paths";
 import { ZoteroBrowser, type ZoteroBrowserHandle, type ZoteroPaper } from "./zotero-browser";
 import "./add-papers-sheet.css";
 import { joinPhrases } from "../i18n";
@@ -46,6 +49,7 @@ const LOOKUPS_AT_ONCE = 3;
 
 type Lookup =
   | { state: "done"; resolved: ResolvedCitationDraft }
+  | { state: "pdf"; card: LocalPdfCard }
   | { state: "failed"; error: string };
 
 type RowState = "resolving" | "new" | "duplicate" | "choose" | "failed";
@@ -63,6 +67,8 @@ type Row = {
   importInput?: string;
   /** Why the lookup failed. */
   error?: string;
+  /** A PDF file's card: what adding it sends. */
+  pdf?: { probeId: string; candidate?: number };
 };
 
 export function AddPapersSheet(props: {
@@ -71,6 +77,8 @@ export function AddPapersSheet(props: {
   /** An import holds the pipeline: the Papers box's, Find literature's, or this sheet's batch. */
   importing: boolean;
   onResolve: (query: string) => Promise<ResolvedCitationDraft>;
+  /** Look at a PDF file (a path as pasted), writing nothing. */
+  onInspectPdf: (input: string) => Promise<LocalPdfCard>;
   onAdd: (items: PaperAddRequest[]) => void;
   onStop: () => void;
   onEnterManually: () => void;
@@ -135,6 +143,15 @@ export function AddPapersSheet(props: {
     const lookup = lookups[reference.id];
     if (!lookup) return { reference, state: "resolving", title: reference.label, byline: t`Looking up…` };
     if (lookup.state === "failed") return { reference, state: "failed", title: reference.label, byline: t`Couldn't find this one`, error: lookup.error };
+    if (lookup.state === "pdf") {
+      const card = pdfCardRow(lookup.card, props.papers, chosen[reference.id]);
+      return {
+        reference, state: card.state, title: card.title, byline: card.byline,
+        existing: card.existing, candidates: card.candidates,
+        importInput: card.state === "new" ? reference.input : undefined,
+        pdf: card.state === "new" ? { probeId: lookup.card.probeId, candidate: card.candidate } : undefined,
+      };
+    }
     const { resolved } = lookup;
     const candidates = resolved.candidates?.length ? resolved.candidates : undefined;
     const pick = candidates?.[chosen[reference.id] ?? -1];
@@ -157,7 +174,7 @@ export function AddPapersSheet(props: {
 
   // Look up what still needs it, a few at a time; each answer re-renders
   // the rows, which starts the next.
-  const { onResolve } = props;
+  const { onResolve, onInspectPdf } = props;
   useEffect(() => {
     const pending = pendingRef.current;
     const waiting = rows.filter((row) => row.state === "resolving" && !pending.has(row.reference.id));
@@ -169,6 +186,15 @@ export function AddPapersSheet(props: {
       };
       // The rows read the answer while rendering, where a throw takes down the
       // whole window; an answer that is not a record is a failed lookup.
+      if (reference.kind === "pdf") {
+        onInspectPdf(reference.input).then(
+          (card: unknown) => answer(card && typeof card === "object"
+            ? { state: "pdf", card: card as LocalPdfCard }
+            : { state: "failed", error: t`The lookup returned no record.` }),
+          (reason: unknown) => answer({ state: "failed", error: hostErrorMessage(reason) }),
+        );
+        continue;
+      }
       onResolve(reference.input).then(
         (resolved: unknown) => answer(resolved && typeof resolved === "object"
           ? { state: "done", resolved: resolved as ResolvedCitationDraft }
@@ -176,7 +202,7 @@ export function AddPapersSheet(props: {
         (reason: unknown) => answer({ state: "failed", error: hostErrorMessage(reason) }),
       );
     }
-  }, [onResolve, rows, t]);
+  }, [onInspectPdf, onResolve, rows, t]);
 
   const queued = queue.length > 0;
   const importingElsewhere = props.importing && !addQueueRunning();
@@ -189,12 +215,12 @@ export function AddPapersSheet(props: {
   // An identifier still being looked up is addable already: its import
   // resolves it anyway. A title waits for its lookup, which may need a choice.
   const addable = rows.filter((row) => (row.state === "new" && row.importInput)
-    || (row.state === "resolving" && row.reference.kind !== "title"));
+    || (row.state === "resolving" && row.reference.kind !== "title" && row.reference.kind !== "pdf"));
   const shown = tab === "all" ? rows : rows.filter((row) => row.state === tab);
   // A tab with nothing in it is left out (All aside, and the one in view).
   const tabs: Array<[Tab, string]> = ([["all", t`All`], ["new", t`New`], ["duplicate", t`Already in Papers`], ["choose", t`Several matches`]] as Array<[Tab, string]>)
     .filter(([id]) => id === "all" || id === tab || counts[id] > 0);
-  const kindLabels: Record<ReferenceKind, string> = { arxiv: "arXiv", doi: "DOI", url: t`Link`, bibtex: "BibTeX", title: t`Title` };
+  const kindLabels: Record<ReferenceKind, string> = { arxiv: "arXiv", doi: "DOI", url: t`Link`, bibtex: "BibTeX", title: t`Title`, pdf: "PDF" };
 
   // Opened with references already addable (a list pasted into the Papers
   // box), the Add button takes the focus, so Enter adds them all; otherwise
@@ -207,8 +233,25 @@ export function AddPapersSheet(props: {
       id: row.reference.id,
       input: row.importInput ?? row.reference.input,
       label: row.title,
+      localPdf: row.pdf,
     })));
   };
+  // PDF files go in the box as lines, one each, to be looked at as a paste is.
+  const addPdfFiles = (paths: string[]) => {
+    const pdfs = paths.filter(isPdfFile);
+    if (!pdfs.length) return;
+    const next = [text.trimEnd(), ...pdfs].filter(Boolean).join("\n");
+    setText(next);
+    setSettled(next);
+    setZotero(false);
+  };
+  const choosePdfFiles = async () => {
+    const picked = await openFileDialog({ multiple: true, directory: false, filters: [{ name: "PDF", extensions: ["pdf"] }] })
+      .catch(() => null);
+    if (picked) addPdfFiles(Array.isArray(picked) ? picked : [picked]);
+  };
+  // The sheet is the drop target while it is open; a batch under way takes no more.
+  useEffect(() => takePdfPaths((paths) => { if (!queued) addPdfFiles(paths); }));
   // Ticked Zotero papers go to the same queue, each with its PDF attachment
   // and its annotations (a paper Papers holds brings only those); the sheet
   // then shows them being added.
@@ -390,6 +433,10 @@ export function AddPapersSheet(props: {
             <Button variant="ghost" size="compact" onClick={() => setZotero(true)}>
               <Library size={13} aria-hidden="true" />
               {t`Zotero…`}
+            </Button>
+            <Button variant="ghost" size="compact" onClick={() => void choosePdfFiles()}>
+              <FileText size={13} aria-hidden="true" />
+              {t`From PDF file…`}
             </Button>
             <CheckboxField
               className="add-papers-full-text"

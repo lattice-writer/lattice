@@ -49,6 +49,7 @@ function sheet(onAdd = vi.fn(), onClose = vi.fn(), papers: PaperSummary[] = [IN_
     <AddPapersSheet
       seed="" papers={papers} importing={false}
       onResolve={vi.fn() as unknown as (query: string) => Promise<ResolvedCitationDraft>}
+      onInspectPdf={vi.fn()}
       onAdd={onAdd} onStop={vi.fn()} onEnterManually={vi.fn()} onLinkLibrary={vi.fn()} onClose={onClose}
     />,
   );
