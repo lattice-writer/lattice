@@ -89,12 +89,19 @@ export function useThemeList(): ThemeList {
 
 type FittedAccent = { color: string; ratio: number };
 const fitAccent = (color: string, appearance: Theme) =>
-  invoke<FittedAccent>("themes_fit_accent", { color, appearance });
+  invoke<unknown>("themes_fit_accent", { color, appearance });
+
+const isFittedAccent = (answer: unknown): answer is FittedAccent =>
+  typeof answer === "object" && answer !== null
+  && typeof (answer as FittedAccent).color === "string" && typeof (answer as FittedAccent).ratio === "number";
 
 /**
  * A custom accent as the app will use it with no theme, and its contrast, for
- * the picker's note: the color itself until the answer arrives, and in a
- * browser preview, where there is no Rust side.
+ * the picker's note: the color itself until the answer arrives, and wherever
+ * nothing fits it. A browser preview has no Rust side, and the stand-in
+ * backends of the bench page and the website's demo (tools/perf-bench,
+ * tools/web-demo) answer a command they do not know with null rather than an
+ * error, so an answer without a color counts as no answer.
  */
 export function useFittedAccent(color: string, appearance: Theme): FittedAccent {
   const [fitted, setFitted] = useReducer(
@@ -104,9 +111,10 @@ export function useFittedAccent(color: string, appearance: Theme): FittedAccent 
   const key = `${color}|${appearance}`;
   useEffect(() => {
     let current = true;
+    const unfitted = { color, ratio: Number.NaN };
     fitAccent(color, appearance)
-      .then((answer) => { if (current) setFitted({ ...answer, for: key }); })
-      .catch(() => { if (current) setFitted({ color, ratio: Number.NaN, for: key }); });
+      .then((answer) => (isFittedAccent(answer) ? answer : unfitted), () => unfitted)
+      .then((answer) => { if (current) setFitted({ ...answer, for: key }); });
     return () => {
       current = false;
     };
