@@ -249,7 +249,8 @@ impl SynaraRuntime {
         }
     }
 
-    /// Where there is no sandbox and no service (Windows today) the agent is off.
+    /// A platform with no sandbox and no bundled service (a build with only
+    /// the resource stub) keeps the agent off rather than failing to start.
     fn off_unbundled(&self, platform_has_sandbox: bool) -> Option<SynaraRuntimeInfo> {
         (!platform_has_sandbox && !self.server_entry.is_file())
             .then(|| self.unsupported_info(bibliography_guard::NOT_BUNDLED))
@@ -620,8 +621,7 @@ mod tests {
         assert!(runtime.reviews_bibliographies(&root));
     }
 
-    /// Intent: LATT-282 agent-fallback; until the Windows installer carries
-    /// the service, the agent there stays off as before.
+    /// Intent: LATT-282 agent-fallback; a build without the service stays off.
     #[test]
     fn a_platform_without_sandbox_or_service_stays_off() {
         let root = TempDir::new("synara-unbundled");

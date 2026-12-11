@@ -122,7 +122,7 @@ Settings → Logs → Export can collect bounded tails of `lattice.log`, `sideca
 
 ### Without the sandbox: review
 
-Where the sandbox cannot start, the service runs as plain `node` and `guard` in its runtime info is `"review"` (`synara/bibliography_guard.rs`, `Guard::Review`); the Agent panel and Settings › Agent › Environment › Sandbox say so and why. macOS and a Linux system that can start the sandbox are unchanged. Windows stays off until its installer bundles the service.
+Where the sandbox cannot start, the service runs as plain `node` and `guard` in its runtime info is `"review"` (`synara/bibliography_guard.rs`, `Guard::Review`); the Agent panel and Settings › Agent › Environment › Sandbox say so and why. macOS and a Linux system that can start the sandbox are unchanged. The Windows installer bundles the service and always runs it this way, since Windows has no sandbox here.
 `src-tauri/lattice-core/src/bib_turn_guard.rs` keeps each project's bibliographies this way:
 
 - When a turn of the project reports `running`, the host calls `agent_bib_guard_begin`, which stores each `.bib` in the project in a journal under Lattice's data folder. Symlinked files and files in hidden folders or `node_modules` are not stored, so they are not reviewed; a file that cannot be read is left as it is.

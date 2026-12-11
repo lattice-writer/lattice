@@ -6,6 +6,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
+import { FAKE_MODEL_ID, startFakeModelEndpoint } from "./lib/fake-model-endpoint.mjs";
+import { synaraRequest } from "./lib/synara-rpc.mjs";
 import { freePort, projectRoot } from "./lib/util.mjs";
 
 if (process.platform !== "win32" || process.env.GITHUB_ACTIONS !== "true") {
@@ -82,10 +84,79 @@ try {
   assert.match(await invoke("read_project_file", { projectRoot: project.root, path: "main.tex" }), /\\documentclass/);
   ok("installed application opens and reads the tutorial");
 
-  const agent = await invoke("synara_ensure_ready");
-  assert.equal(agent.state, "unsupported");
-  assert.equal(agent.origin, null);
-  ok("embedded Agent is unavailable and starts no server");
+  // The Agent runs without a sandbox here, so Lattice keeps the .bib files
+  // itself (review). The window's project is passed so the guard covers it.
+  let agent = await invoke("synara_ensure_ready", { workspaceRoot: project.root });
+  assert.equal(agent.state, "ready", `Agent must start: ${agent.message ?? agent.state}`);
+  assert.equal(agent.guard, "review");
+  assert.ok(agent.origin && agent.authToken, "Agent service must report its address and token");
+  assert.ok((await fetch(agent.origin)).ok, "Agent web client must be served by the installed service");
+  ok("bundled Agent service starts in review mode and serves its client");
+
+  // Git panel: a committed file with an uncommitted edit must appear under Changes.
+  const git = (...args) => execFileSync("git", args, { cwd: project.root, windowsHide: true, stdio: "pipe" });
+  git("init", "-q");
+  git("-c", "user.name=Lattice CI", "-c", "user.email=ci@example.invalid", "add", "-A");
+  git("-c", "user.name=Lattice CI", "-c", "user.email=ci@example.invalid", "commit", "-q", "-m", "baseline");
+  const main = await invoke("read_project_file", { projectRoot: project.root, path: "main.tex" });
+  await invoke("write_project_file", { projectRoot: project.root, path: "main.tex", content: `${main}\n% edited for the Git panel check\n` });
+  await page.locator('[data-tour="git"]').first().click();
+  await page.locator(".git-workspace-shell[data-ready]").first().waitFor({ timeout: 60_000 });
+  const changes = page.frameLocator('iframe[data-git-view="changes"]').first();
+  await changes.locator("body").getByText(/main\.tex/).first().waitFor({ timeout: 60_000 });
+  await page.screenshot({ path: join(artifacts, "git-changes.png") });
+  await page.keyboard.press("Escape");
+  ok("Git panel loads its Changes list on Windows");
+
+  // A whole Agent turn against a scripted local endpoint: no account, no network.
+  const bibPath = "refs.bib";
+  const baseline = "@article{base, title={Baseline}, year={2020}}\n";
+  const agentBib = "@article{agent, title={Written by the Agent}, year={2024}}\n";
+  await invoke("write_project_file", { projectRoot: project.root, path: bibPath, content: baseline });
+  const endpoint = await startFakeModelEndpoint({ file: bibPath, content: agentBib });
+  try {
+    await invoke("save_model_endpoint", {
+      endpoint: { protocol: "openai-completions", baseUrl: endpoint.baseUrl,
+        models: [{ id: FAKE_MODEL_ID, contextWindow: 32768, maxTokens: 4096, images: false }] },
+      key: { action: "remove" },
+    });
+    await invoke("synara_restart");
+    agent = await until("Agent restarted", async () => {
+      const info = await invoke("synara_ensure_ready", { workspaceRoot: project.root });
+      return info.state === "ready" ? info : null;
+    }, 120_000);
+    // Pi is installed on demand from npm, as a writer's first use would.
+    await synaraRequest({ origin: agent.origin, token: agent.authToken }, "server.installProviderRuntime", { provider: "pi" }, { timeoutMs: 300_000 });
+
+    assert.equal(await invoke("agent_bib_guard_begin", { projectRoot: project.root }), true, "review mode must guard the project");
+    const started = await invoke("compile_repair", {
+      action: "start", projectRoot: project.root, rootDocument: "main.tex", runtimeMode: "full-access",
+      diagnostics: [{ level: "error", message: "Undefined control sequence.", file: "main.tex", line: 1 }],
+    });
+    assert.ok(started?.threadId, "repair must return a task");
+    const settled = await until("Agent turn settles", async () => {
+      const status = await invoke("compile_repair", { action: "status", projectRoot: project.root, threadId: started.threadId });
+      if (status.status === "failed") throw new Error(`Agent turn failed: ${status.message ?? "no message"}`);
+      return status.status === "completed" ? status : null;
+    }, 240_000);
+    assert.equal(settled.status, "completed");
+    const sawToolResult = endpoint.requests.some((request) => request.messages?.some((message) => message.role === "tool"));
+    assert.ok(sawToolResult, `The turn must run to its closing answer; requests: ${JSON.stringify(endpoint.requests.map((request) => request.path))}`);
+    ok("a full Agent turn runs against a local scripted model endpoint");
+
+    const held = await until("bibliography guard ends the turn", async () => await invoke("agent_bib_guard_end", { projectRoot: project.root }), 60_000);
+    const change = held.find((entry) => entry.path === bibPath);
+    assert.ok(change, `The direct .bib write must be held for review: ${JSON.stringify(held)}`);
+    assert.equal(change.baseline, baseline);
+    assert.equal(change.agent, agentBib);
+    assert.equal(await invoke("read_project_file", { projectRoot: project.root, path: bibPath }), baseline);
+    assert.deepEqual((await invoke("agent_bib_guard_pending", { projectRoot: project.root })).map((entry) => entry.id), held.map((entry) => entry.id));
+    await invoke("agent_bib_guard_resolve", { projectRoot: project.root, ids: held.map((entry) => entry.id) });
+    ok("a direct .bib write is put back and goes into review");
+  } finally {
+    await endpoint.close();
+    await invoke("remove_model_endpoint").catch(() => {});
+  }
 
   for (const entering of [true, false]) {
     await page.keyboard.press("F11");

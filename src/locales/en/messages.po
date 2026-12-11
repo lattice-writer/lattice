@@ -2119,10 +2119,6 @@ msgstr "Agent is revising, {0} of {1} answered"
 msgid "Agent isn’t available here"
 msgstr "Agent isn’t available here"
 
-#: src/agent/synara-unsupported-notice.tsx
-msgid "Agent isn’t available on Windows yet"
-msgstr "Agent isn’t available on Windows yet"
-
 #: src/agent/synara-permission-picker.tsx
 msgid "Agent permissions: {label}"
 msgstr "Agent permissions: {label}"
@@ -9300,10 +9296,6 @@ msgstr "Lattice builds your PDF with the TeX Live on this computer. Install it f
 #: src/platform/host-errors-overleaf.ts
 msgid "Lattice can't save files in that folder. Choose another one."
 msgstr "Lattice can't save files in that folder. Choose another one."
-
-#: src/agent/synara-unsupported-notice.tsx
-msgid "Lattice cannot keep the Agent from editing .bib files directly here, so it stays off instead of running without that protection."
-msgstr "Lattice cannot keep the Agent from editing .bib files directly here, so it stays off instead of running without that protection."
 
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Lattice cannot yet identify which replayed edits to {activeFile} are its own. Syncing remains paused for this file."
@@ -18327,6 +18319,10 @@ msgstr "This bibliography has an unresolved Overleaf sync conflict. Resolve it b
 msgid "This browser workspace is no longer active."
 msgstr "This browser workspace is no longer active."
 
+#: src/agent/synara-unsupported-notice.tsx
+msgid "This build of Lattice does not include the Agent’s service."
+msgstr "This build of Lattice does not include the Agent’s service."
+
 #: src/platform/host-errors-project.ts
 msgid "This byte range cannot be read."
 msgstr "This byte range cannot be read."
@@ -18765,10 +18761,6 @@ msgstr "This version of the agent runtime cannot proofread yet. Update Lattice t
 #: src/app/annotation-rounds.ts
 msgid "This version of the agent runtime cannot revise annotations yet. Update Lattice to use revisions."
 msgstr "This version of the agent runtime cannot revise annotations yet. Update Lattice to use revisions."
-
-#: src/agent/synara-unsupported-notice.tsx
-msgid "This Windows build cannot yet protect .bib files from direct agent edits. Use Claude Code or Codex in the Terminal panel. Features that require the built-in agent are unavailable."
-msgstr "This Windows build cannot yet protect .bib files from direct agent edits. Use Claude Code or Codex in the Terminal panel. Features that require the built-in agent are unavailable."
 
 #: src/platform/host-errors-workspace.ts
 msgid "This workspace is already open in the Lattice app."
