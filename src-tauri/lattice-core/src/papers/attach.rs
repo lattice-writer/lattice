@@ -50,6 +50,16 @@ pub fn attach_pdf_file(
 pub(super) fn attach_converted_pdf(
     root: &Path, citation_key: &str, bytes: &[u8], body: &str, file_name: Option<String>,
 ) -> Result<FetchResult, String> {
+    attach_pdf_bundle(root, citation_key, bytes, body, file_name, false)
+}
+
+/// As `attach_converted_pdf`; `local_only` marks a paper no public record
+/// was found for, and `body` may be empty for a PDF without a text layer
+/// (the bundle then keeps only the PDF).
+pub(super) fn attach_pdf_bundle(
+    root: &Path, citation_key: &str, bytes: &[u8], body: &str, file_name: Option<String>,
+    local_only: bool,
+) -> Result<FetchResult, String> {
     let id = web_reference_id(&format!("citation:{}", citation_key.to_lowercase()));
     let dir = project::creation_path(root, &format!(".research/papers/{id}"))?;
     build_in_scratch(root, |output_dir| {
@@ -68,6 +78,7 @@ pub(super) fn attach_converted_pdf(
         let metadata = PaperMetadata {
             complete: markdown_has_body(body),
             citation_key: citation_key.to_string(),
+            local_only,
             ..PaperMetadata::new(&id, &id, title, ANYDOC_CONVERTER, "pdf-text-layer", "", &markdown)
         };
         validate_paper_bundle(output_dir, &metadata)?;

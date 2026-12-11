@@ -66,6 +66,10 @@ pub(super) struct PaperMetadata {
     /// PDF from Zotero has neither an arXiv id nor a URL to join on.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(super) citation_key: String,
+    /// The PDF was added from a file and no public record of the paper was
+    /// found: the library says so beside its row.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(super) local_only: bool,
     #[serde(default)]
     pub(super) paper_sha256: String,
     #[serde(default)]
@@ -88,6 +92,7 @@ impl PaperMetadata {
             source: source.to_string(),
             source_url: source_url.to_string(),
             citation_key: String::new(),
+            local_only: false,
             paper_sha256: sha256_hex(markdown),
             asset_manifest_schema_version: ASSET_MANIFEST_SCHEMA_VERSION,
         }

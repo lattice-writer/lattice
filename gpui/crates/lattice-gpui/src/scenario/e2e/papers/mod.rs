@@ -21,6 +21,7 @@ mod audit;
 mod batch;
 mod cards;
 mod library;
+mod local_pdf;
 mod prewarm;
 // The reader's checks read its page from the webview island, which only
 // macOS has.

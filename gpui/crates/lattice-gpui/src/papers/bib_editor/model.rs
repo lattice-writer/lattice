@@ -246,6 +246,7 @@ pub fn entry_paper(
                 has_full_text: false,
                 has_blog: false,
                 has_local_pdf: false,
+                local_only: false,
                 asset_paths: Vec::new(),
                 citation_health: None,
                 added_at: None,

@@ -45,6 +45,15 @@ export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["papers/attach.rs", "Not a PDF: {}", ([path]) => t`Not a PDF: ${path}`],
   ["papers/attach.rs", "The PDF is not on this Mac: {}", ([path]) => t`The PDF is not on this Mac: ${path}`],
 
+  // Adding a PDF from this Mac (papers/local_pdf.rs)
+  ["papers/local_pdf.rs", "Not a PDF.", () => t`Not a PDF.`],
+  ["papers/local_pdf.rs", "Not a PDF: {file_name}", ([path]) => t`Not a PDF: ${path}`],
+  ["papers/local_pdf.rs", "The PDF is not on this Mac: {file_name}", ([path]) => t`The PDF is not on this Mac: ${path}`],
+  ["papers/local_pdf.rs", "The PDF is larger than the 100 MB conversion limit.", () => t`The PDF is larger than the 100 MB conversion limit.`],
+  ["papers/local_pdf.rs", "Choose which record this paper is.", () => t`Choose which record this paper is.`],
+  ["papers/local_pdf.rs", "{} changed after it was checked. Add it again.", ([name]) => t`${name} changed after it was checked. Add it again.`],
+  ["papers/local_pdf.rs", "The citation would carry a local path ({trace}), so nothing was added.", ([trace]) => t`The citation would carry a local path (${trace}), so nothing was added.`],
+
   // Citing a web page (papers/web_citation.rs)
   ["papers/web_citation.rs", "The page has no readable citation metadata; it may require JavaScript.", () => t`The page has no readable citation metadata; it may require JavaScript.`],
   ["papers/web_citation.rs", "The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.", () => t`The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.`],

@@ -245,6 +245,16 @@ pub(super) struct Endpoints {
 
 impl Endpoints {
     pub(super) fn public() -> Self {
+        // The offline end-to-end run stands a local server in for GitHub.
+        if let Ok(base) = std::env::var("LATTICE_GITHUB_TEST_BASE") {
+            let base = base.trim_end_matches('/').to_string();
+            return Self {
+                github: base.clone(),
+                api: base.clone(),
+                raw: base.clone(),
+                media: base,
+            };
+        }
         Self {
             github: "https://github.com".into(),
             api: "https://api.github.com".into(),

@@ -492,6 +492,14 @@ impl Render for PapersPanel {
             .pt(px(7.))
             .pb(px(10.))
             .pl(px(10.))
+            .on_drop(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
+                cx.stop_propagation();
+                this.drop_pdfs(paths.paths(), cx);
+            }))
+            .drag_over::<gpui::ExternalPaths>({
+                let wash = palette.accent.opacity(0.06);
+                move |style, _, _, _| style.bg(wash)
+            })
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 if this.list_key(event, window, cx) {
                     cx.stop_propagation();

@@ -108,6 +108,21 @@ fn added_notice(imported: &core_papers::ImportResult, command: Option<String>) -
 }
 
 impl PapersPanel {
+    /// PDFs dropped from Finder on the panel go to Add papers, one card
+    /// each, where the writer sees what was found before anything is added.
+    pub(crate) fn drop_pdfs(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
+        let lines: Vec<String> = paths
+            .iter()
+            .filter(|path| super::add_sheet::is_pdf(path))
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        if lines.is_empty() {
+            crate::notices::error(t!("Only PDF files can be added"), "", cx);
+            return;
+        }
+        cx.emit(super::PapersEvent::AddPapers(lines.join("\n")));
+    }
+
     /// The paper the library already holds for an id typed in the box.
     pub(crate) fn duplicate(&self, cx: &App) -> Option<&PaperSummary> {
         let query = self.query(cx);
@@ -140,6 +155,12 @@ impl PapersPanel {
         }
         let query = self.query(cx).trim().to_string();
         if query.is_empty() || self.importing.is_some() || self.batch.running {
+            return;
+        }
+        // A PDF file is looked at first, in Add papers, whose card says
+        // what its record will be before anything is written.
+        if model::reference_kind(&query) == Some(ReferenceKind::Pdf) {
+            cx.emit(super::PapersEvent::AddPapers(query));
             return;
         }
         // A title is looked up first: one record imports as it was found,

@@ -6,7 +6,11 @@
 use lattice_i18n::t;
 use std::{collections::HashSet, sync::LazyLock};
 
-use lattice_core::{bib_document, models::ResolvedCitation, papers::PaperSummary};
+use lattice_core::{
+    bib_document,
+    models::ResolvedCitation,
+    papers::{self as core_papers, PaperSummary},
+};
 use regex::Regex;
 
 use super::identity::{BIBTEX, DOI, WEB_URL, base_arxiv_id, explicit_arxiv_id};
@@ -20,6 +24,8 @@ pub enum ReferenceKind {
     Url,
     Bibtex,
     Title,
+    /// A PDF file on this Mac, by its path.
+    Pdf,
 }
 
 impl ReferenceKind {
@@ -31,6 +37,7 @@ impl ReferenceKind {
             ReferenceKind::Url => "url",
             ReferenceKind::Bibtex => "bibtex",
             ReferenceKind::Title => "title",
+            ReferenceKind::Pdf => "pdf",
         }
     }
 
@@ -41,6 +48,7 @@ impl ReferenceKind {
             ReferenceKind::Url => t!("Web page"),
             ReferenceKind::Bibtex => "BibTeX",
             ReferenceKind::Title => t!("Title"),
+            ReferenceKind::Pdf => "PDF",
         }
     }
 }
@@ -52,6 +60,8 @@ pub fn reference_kind(input: &str) -> Option<ReferenceKind> {
         None
     } else if BIBTEX.is_match(value) {
         Some(ReferenceKind::Bibtex)
+    } else if core_papers::local_pdf_path(value).is_some() {
+        Some(ReferenceKind::Pdf)
     } else if explicit_arxiv_id(value).is_some() {
         Some(ReferenceKind::Arxiv)
     } else if DOI.is_match(value) {
@@ -298,7 +308,7 @@ pub fn parse_pasted_references(text: &str) -> Vec<PastedReference> {
                     id: format!("{}:{value}", kind.id()),
                     kind,
                     input: value.to_string(),
-                    label: value.to_string(),
+                    label: card_label(kind, value),
                     record: None,
                 },
             ));
@@ -341,6 +351,17 @@ pub fn parse_pasted_references(text: &str) -> Vec<PastedReference> {
             true
         })
         .collect()
+}
+
+/// What a pasted line's card calls it before its lookup answers: the line,
+/// or for a PDF the file's name alone, never the folder it is in.
+fn card_label(kind: ReferenceKind, line: &str) -> String {
+    match kind {
+        ReferenceKind::Pdf => core_papers::local_pdf_path(line)
+            .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| line.to_string()),
+        _ => line.to_string(),
+    }
 }
 
 /// The resolver's record, as a card shows it.

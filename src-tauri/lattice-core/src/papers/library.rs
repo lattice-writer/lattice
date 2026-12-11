@@ -25,6 +25,8 @@ struct CachedBundle {
     has_blog: bool,
     /// The bundle keeps the PDF it was converted from (attach.rs).
     has_local_pdf: bool,
+    /// No public record of the paper was found when its PDF was added.
+    local_only: bool,
     asset_paths: Vec<String>,
 }
 
@@ -78,6 +80,7 @@ pub fn list_papers(root: &Path) -> Result<Vec<PaperSummary>, String> {
             has_full_text: matched.as_ref().is_some_and(|bundle| bundle.has_full_text),
             has_blog: matched.as_ref().is_some_and(|bundle| bundle.has_blog),
             has_local_pdf: matched.as_ref().is_some_and(|bundle| bundle.has_local_pdf),
+            local_only: matched.as_ref().is_some_and(|bundle| bundle.local_only),
             asset_paths: matched.map(|bundle| bundle.asset_paths).unwrap_or_default(),
             added_at: None,
         });
@@ -118,6 +121,7 @@ pub fn list_bibliography_downloads(root: &Path) -> Result<Vec<PaperSummary>, Str
             has_full_text: bundle.has_full_text,
             has_blog: bundle.has_blog,
             has_local_pdf: bundle.has_local_pdf,
+            local_only: bundle.local_only,
             asset_paths: bundle.asset_paths,
             added_at: None,
         });
@@ -189,14 +193,16 @@ fn cached_bundles(root: &Path) -> Result<Vec<CachedBundle>, String> {
             .replace(std::path::MAIN_SEPARATOR, "/");
         let has_full_text = file_has_body(&bundle_dir.join("paper.md"));
         let has_blog = file_has_body(&bundle_dir.join("blog.md"));
-        if !has_full_text && !has_blog {
+        let has_local_pdf = bundle_dir.join(super::attach::ORIGINAL_PDF).is_file();
+        // A scanned PDF has no text to read, but is still the paper's PDF.
+        if !has_full_text && !has_blog && !has_local_pdf {
             continue;
         }
         // Legacy or externally supplied text may have no metadata. Keep it
         // readable, but it has no captured URL to join on.
-        let (source_url, citation_key) = PaperMetadata::read(&bundle_dir)
-            .map(|metadata| (metadata.source_url, metadata.citation_key))
-            .unwrap_or_default();
+        let metadata = PaperMetadata::read(&bundle_dir).unwrap_or_default();
+        let (source_url, citation_key, local_only) =
+            (metadata.source_url, metadata.citation_key, metadata.local_only);
         let asset_paths = paper_asset_paths(&bundle_dir, &key);
         bundles.push(CachedBundle {
             key,
@@ -204,7 +210,8 @@ fn cached_bundles(root: &Path) -> Result<Vec<CachedBundle>, String> {
             citation_key,
             has_full_text,
             has_blog,
-            has_local_pdf: bundle_dir.join(super::attach::ORIGINAL_PDF).is_file(),
+            has_local_pdf,
+            local_only,
             asset_paths,
         });
     }
