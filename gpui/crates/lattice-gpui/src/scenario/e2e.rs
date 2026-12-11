@@ -90,7 +90,9 @@ impl Run {
             lattice_ui::parity::enable();
         }
         if steps::smoke_open_only() {
-            return self.open_and_build_then_modules(cx, steps, &root, &fixture).await;
+            return self
+                .open_and_build_then_modules(cx, steps, &root, &fixture)
+                .await;
         }
         let chapter = root.join("chapters/intro.tex");
         let original = std::fs::read_to_string(&chapter)

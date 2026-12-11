@@ -42,7 +42,9 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-settings/src/model/terminal.rs",
         "src-tauri/lattice-core/src/terminal/",
     ],
-    run: |run, cx, steps, fixture: &Fixture| Box::pin(run.terminal_module(cx, steps, &fixture.root)),
+    run: |run, cx, steps, fixture: &Fixture| {
+        Box::pin(run.terminal_module(cx, steps, &fixture.root))
+    },
 };
 
 impl Run {
