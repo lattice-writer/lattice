@@ -25,3 +25,14 @@ it("encodes thread identifiers as a single route segment", () => {
   persistSynaraThread("/project", "draft/thread:1");
   expect(embedPath("/project")).toBe("/draft%2Fthread%3A1");
 });
+
+// The native Mac app's Browser panel (gpui/docs/browser.md): its Agent asks
+// Synara for the Open link in menu; the Tauri app's frame stays as it was.
+it("asks for the Open link in menu only for a host with a Browser panel", () => {
+  const frame = { origin: "http://127.0.0.1:4173", authToken: "token", projectRoot: "/project", theme: "light", locale: "en" } as const;
+  expect(new URL(synaraEmbedUrl(frame)).searchParams.has("browserPanel")).toBe(false);
+  const withPanel = new URL(synaraEmbedUrl(frame, { browserPanel: true }));
+  expect(withPanel.searchParams.get("browserPanel")).toBe("1");
+  expect(withPanel.searchParams.get("workspaceRoot")).toBe("/project");
+  expect(withPanel.hash).toBe("#lattice-auth=token");
+});

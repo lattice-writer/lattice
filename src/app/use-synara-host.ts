@@ -95,9 +95,19 @@ type SynaraHostBridge = {
   onHistorySnapshot: (snapshot: NonNullable<ReturnType<typeof parseAgentProjectHistorySnapshot>>) => void;
   /** The narrowest the agent frame can be with its composer intact, in CSS px. */
   onMinimumWidth: (width: number) => void;
+  /**
+   * Open a web link where the host decides, `destination` being the link's own Open link in choice when Synara sent one.
+   * Absent, the link opens in the system browser.
+   */
+  openLink?: (url: string, destination?: "external" | "panel") => void;
 };
 
 type MessageData = Record<string, unknown> & { type?: unknown };
+
+/** Synara's Open link in choice for one link, when it sent a known one. */
+function linkDestination(value: unknown): "external" | "panel" | undefined {
+  return value === "external" || value === "panel" ? value : undefined;
+}
 
 /** Tool calls the agent makes against host documents: parse, run, and answer. */
 /** `projectRoot` is the open project's root when the request arrived; `currentProjectRoot` reads it again later. */
@@ -355,10 +365,12 @@ export function useSynaraHost({ project, projectRef, agentVisible, bridge, appea
         host.bridge.openProviderSettings(synaraSettingsTarget(data.target));
       },
       "synara:open-file": openNamedFile,
-      "synara:open-external": (data) => {
+      "synara:open-external": (data, host) => {
         // WebKit does not hand an embedded frame's `_blank` navigation to the system browser.
         const url = stringField(data.url);
-        if (/^https?:\/\//i.test(url)) void openUrl(url).catch(() => undefined);
+        if (!/^https?:\/\//i.test(url)) return;
+        if (host.bridge.openLink) host.bridge.openLink(url, linkDestination(data.destination));
+        else void openUrl(url).catch(() => undefined);
       },
       [SYNARA_SAVE_VISUAL]: (data) => {
         const request = parseAgentVisualSave(data);

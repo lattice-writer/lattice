@@ -1,6 +1,7 @@
 //! What the Agent's page asks of the window: its messages as the
 //! [`SurfaceEvent`]s the panel's owner hears.
 
+use lattice_settings::{Choice as _, LinkDestination};
 use serde_json::Value;
 
 /// What the Agent asks of the window.
@@ -58,6 +59,12 @@ pub enum SurfaceEvent {
     /// One of the project's notices was answered: bring the project forward,
     /// with the Agent shown.
     BringForward,
+    /// Open a web link from the page: where the link's own Open link in menu
+    /// sent it, else where Settings says (`shell/browser_flow.rs`).
+    OpenLink {
+        url: String,
+        destination: Option<LinkDestination>,
+    },
 }
 
 /// What a press in Settings › MCP's host section asks of the app. Only the
@@ -130,8 +137,22 @@ pub(super) fn surface_event(kind: &str, payload: &Value) -> Option<SurfaceEvent>
         ),
         "agent:turn-started" => SurfaceEvent::TurnStarted,
         "agent:close-git" => SurfaceEvent::CloseGit,
+        // `openLink(url, destination)` in `gpui/islands/agent/main.tsx`; a
+        // destination it does not know leaves the choice to Settings.
+        "agent:open-link" => SurfaceEvent::OpenLink {
+            url: text("url").filter(|url| is_web_link(url))?,
+            destination: text("destination")
+                .as_deref()
+                .and_then(LinkDestination::from_tag),
+        },
         _ => return None,
     })
+}
+
+/// Whether `url` is a web link, the only kind the page may have opened.
+pub(super) fn is_web_link(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    lower.starts_with("https://") || lower.starts_with("http://")
 }
 
 /// An `agent:mcp-host-action` message's press; `None` for one that names
@@ -196,6 +217,51 @@ mod tests {
             surface_event("agent:turn", &json!({ "presence": { "state": "running" } })),
             Some(SurfaceEvent::Turn(Some(json!({ "state": "running" }))))
         );
+    }
+
+    /// A chat link as the Agent island's bridge posts it (`openLink`, with
+    /// Synara's Open link in choice or none), and only a web link
+    /// (`gpui/docs/browser.md`, "Where a link goes").
+    #[test]
+    fn a_link_opens_where_its_menu_sent_it_and_only_on_the_web() {
+        let link = |payload| surface_event("agent:open-link", &payload);
+        assert_eq!(
+            link(json!({ "url": "https://arxiv.org/abs/1706.03762", "destination": "panel" })),
+            Some(SurfaceEvent::OpenLink {
+                url: "https://arxiv.org/abs/1706.03762".into(),
+                destination: Some(LinkDestination::Panel),
+            })
+        );
+        assert_eq!(
+            link(json!({ "url": "HTTP://example.org/", "destination": "external" })),
+            Some(SurfaceEvent::OpenLink {
+                url: "HTTP://example.org/".into(),
+                destination: Some(LinkDestination::External),
+            })
+        );
+        assert_eq!(
+            link(json!({ "url": "https://example.org/", "destination": null })),
+            Some(SurfaceEvent::OpenLink {
+                url: "https://example.org/".into(),
+                destination: None,
+            })
+        );
+        assert_eq!(
+            link(json!({ "url": "https://example.org/", "destination": "new-tab" })),
+            Some(SurfaceEvent::OpenLink {
+                url: "https://example.org/".into(),
+                destination: None,
+            })
+        );
+        for refused in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "mailto:someone@example.org",
+            "lattice-island://agent/index.html",
+            "example.org",
+        ] {
+            assert_eq!(link(json!({ "url": refused })), None, "{refused}");
+        }
     }
 
     /// The MCP host section's presses as `mcp-host-section.tsx` posts them

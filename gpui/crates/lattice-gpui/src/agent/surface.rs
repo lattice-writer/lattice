@@ -531,6 +531,9 @@ impl SynaraSurface {
             "appearance": self.appearance,
             "git": self.git,
             "thread": self.thread,
+            // Synara's Open link in menu, where the Browser panel is offered;
+            // Settings' links always go to the default browser (`open_link`).
+            "browserPanel": cfg!(target_os = "macos") && self.kind != SurfaceKind::Settings,
         });
         self.post("agent:open", payload, cx);
         if self.kind == SurfaceKind::Settings {
@@ -642,6 +645,9 @@ impl SynaraSurface {
                     // Measured in the page's pixels, which the zoom scales.
                     self.minimum_width = Some(width);
                     cx.emit(SurfaceEvent::MinimumWidth(width * self.font_zoom));
+                }
+                Some(SurfaceEvent::OpenLink { url, destination }) => {
+                    self.open_link(url, destination, cx)
                 }
                 Some(event) => {
                     if let SurfaceEvent::Turn(presence) = &event {

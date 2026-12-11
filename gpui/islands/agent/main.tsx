@@ -22,8 +22,9 @@
  * embedded Agent.
  *
  * Host to page:
- *   agent:open        { surface, projectRoot, locale, visible, appearance, git?, thread? }   on every ready;
- *                                            projectRoot is null only for `settings`, on MCP's page
+ *   agent:open        { surface, projectRoot, locale, visible, appearance, git?, thread?, browserPanel? }
+ *                                            on every ready; projectRoot is null only for `settings`, on
+ *                                            MCP's page; browserPanel asks Synara for its Open link in menu
  *   agent:visible     { visible }            the panel shown or hidden
  *   agent:opened                             the panel was brought forward
  *   agent:workspace   { … }                  what the writer is working in (useAgentContext's inputs)
@@ -55,6 +56,7 @@
  *   agent:open-path   { path }               a project file the Agent named
  *   agent:open-review { threadId, turnId }   a turn's review, or null for the working tree
  *   agent:open-settings { target? }          Settings › Providers
+ *   agent:open-link   { url, destination }   a web link, with the Open link in choice or null
  *   agent:mcp-host-action { … }              a press in MCP's host section (`settings.tsx`)
  *   agent:clear-selection
  *   agent:minimum-width { width }
@@ -138,6 +140,8 @@ type AgentOpen = {
   git?: GitState;
   /** The panel's thread, which the window keeps across a hibernation that took this page's storage. */
   thread?: string | null;
+  /** The window can open a chat link in its Browser panel (macOS). */
+  browserPanel?: boolean;
 };
 
 /** useAgentContext's inputs, as the owner reads them from the window. */
@@ -239,6 +243,8 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
       host().post("agent:history", snapshot);
     },
     onMinimumWidth: (width: number) => host().post("agent:minimum-width", { width }),
+    openLink: (url: string, destination?: "external" | "panel") =>
+      host().post("agent:open-link", { url, destination: destination ?? null }),
   }), []);
 
   const frameEdge = useMemo(() => {
@@ -493,6 +499,7 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
         theme={theme}
         appLocale={opened.locale}
         dropActive={dropActive}
+        browserPanel={opened.browserPanel === true}
       />
     </div>
   );
