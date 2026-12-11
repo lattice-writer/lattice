@@ -14,7 +14,7 @@
 lattice-mcp-bridge setup
 ```
 
-`lattice-mcp-bridge setup claude codex` 只连接这两个, `lattice-mcp-bridge remove` 断开, `lattice-mcp-bridge status` 显示各自的状态。在 Lattice 终端之外运行时, 写命令的完整路径, 也就是该节 **其他 agent** 一行显示的链接。
+`lattice-mcp-bridge setup claude codex` 只连接这两个, `lattice-mcp-bridge remove` 断开, `lattice-mcp-bridge status` 显示各自的状态。在 Lattice 终端之外运行时, 写命令的完整路径并加引号, 因为路径里有空格: `"$HOME/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge" setup`。该节 **其他 agent** 一行显示的就是这个路径。
 
 各 agent 的连接方式:
 
@@ -23,7 +23,7 @@ lattice-mcp-bridge setup
 | Claude Code、Codex、Gemini CLI、Antigravity(`agy`)、GitHub Copilot CLI、Factory Droid、Amp、Qwen Code、Devin | 该 agent 自己的 `mcp add` 命令, 用户范围 |
 | Claude Desktop、Cursor、Zed、Goose、Cline、Kiro、opencode | 改它的配置文件: Lattice 只增删名为 `lattice` 的一项, 注释和其他内容原样保留, 并先在文件旁留一份 `.lattice-backup` 备份 |
 
-已经打开的应用(Claude Desktop、Cursor、Cline、Kiro)只在启动时读取服务器, 所以这一节会提示你重启它。
+已经打开的应用(Claude Desktop、Cursor、Cline、Kiro、Devin)只在启动时读取服务器, 所以这一节会提示你重启它。
 
 每个登记都指向同一个固定的程序: Lattice 支持目录里的桥接程序链接(`…/app.leo1oel.lattice/bin/lattice-mcp-bridge`), Lattice 每次启动都会把它重新指向自己 app 里的桥接程序。所以挪动或更新 Lattice 不会让登记失效。桥接程序只负责转发消息: 它通过宿主写在该目录里的会话文件(权限 `0600`)找到正在运行的 Lattice, Lattice 退出再启动后, 它会自动连上新的会话。
 

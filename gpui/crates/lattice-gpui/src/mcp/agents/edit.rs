@@ -237,6 +237,22 @@ fn render(value: &Value, indent: &str, unit: &str) -> String {
     lines.join("\n")
 }
 
+/// The line ending the file uses: what its first line ends with.
+fn newline(text: &str) -> &'static str {
+    match text.find('\n') {
+        Some(at) if text[..at].ends_with('\r') => "\r\n",
+        _ => "\n",
+    }
+}
+
+/// `text` (made with `\n` ends) in the file's own line ending.
+fn in_style(text: &str, put: String) -> String {
+    match newline(text) {
+        "\n" => put,
+        crlf => put.replace('\n', crlf),
+    }
+}
+
 fn quoted(name: &str) -> String {
     serde_json::to_string(name).unwrap_or_default()
 }
@@ -297,7 +313,7 @@ pub fn json_set(text: &str, servers: &str, name: &str, entry: &Value) -> Result<
         );
         let member = format!("{}: {value}", quoted(servers));
         let (at, put) = insertion(text, &root, &member, &unit);
-        return Ok(splice(text, &[(at, at, &put)]));
+        return Ok(splice(text, &[(at, at, &in_style(text, put))]));
     };
     let object = parser
         .object(container.value_start)
@@ -308,7 +324,7 @@ pub fn json_set(text: &str, servers: &str, name: &str, entry: &Value) -> Result<
         } else {
             ""
         };
-        let value = render(entry, indent, &unit);
+        let value = in_style(text, render(entry, indent, &unit));
         return Ok(splice(
             text,
             &[(existing.value_start, existing.end, &value)],
@@ -325,7 +341,7 @@ pub fn json_set(text: &str, servers: &str, name: &str, entry: &Value) -> Result<
     };
     let member = format!("{}: {}", quoted(name), render(entry, &indent, &unit));
     let (at, put) = insertion(text, &object, &member, &unit);
-    Ok(splice(text, &[(at, at, &put)]))
+    Ok(splice(text, &[(at, at, &in_style(text, put))]))
 }
 
 /// The JSON file's text without `servers.<name>`; unchanged when it is not there.
@@ -347,13 +363,24 @@ pub fn json_remove(text: &str, servers: &str, name: &str) -> Result<String, Stri
     let member = &object.members[at];
     let only_whitespace = |from: usize, to: usize| text[from..to].trim().is_empty();
     if object.members.len() == 1 {
-        let around_empty = only_whitespace(object.open + 1, member.start)
-            && only_whitespace(member.end, object.close)
-            && member.comma.is_none_or(|comma| only_whitespace(member.end, comma));
-        if around_empty {
+        let end = member.comma.map_or(member.end, |comma| comma + 1);
+        let (before, after) = (&text[object.open + 1..member.start], &text[end..object.close]);
+        // What `json_set` puts into an empty object: a line break and the
+        // member's indent before it, a line break and the object's own indent
+        // after it, and whatever the object held stays after that. Taking
+        // exactly that out gives the object back as it was.
+        let lead = format!("{}{}", newline(text), line_indent(text, object.open));
+        if let Some(indent) = before.strip_prefix(&lead)
+            && !indent.is_empty()
+            && indent.bytes().all(|byte| matches!(byte, b' ' | b'\t'))
+            && after.starts_with(&lead)
+        {
+            return Ok(splice(text, &[(object.open + 1, end + lead.len(), "")]));
+        }
+        if only_whitespace(object.open + 1, member.start) && only_whitespace(end, object.close) {
             return Ok(splice(text, &[(object.open + 1, object.close, "")]));
         }
-        return Ok(splice(text, &[(member.start, member.end, "")]));
+        return Ok(splice(text, &[(member.start, end, "")]));
     }
     if at > 0 {
         // The comma before it goes with it, and the whitespace up to it when
@@ -408,12 +435,6 @@ pub fn json_command(text: &str, servers: &str, name: &str) -> Option<String> {
     })
 }
 
-/// Whether `text` is JSON (comments and trailing commas allowed) with an
-/// object at the top, or empty.
-pub fn json_readable(text: &str) -> bool {
-    text.trim().is_empty() || Parser { text }.root().is_ok()
-}
-
 /// The program of `[<table>]` in a TOML file, as the line `command = "…"`
 /// under that header gives it. Codex writes the entry itself; this only
 /// reads it.
@@ -432,6 +453,41 @@ pub fn toml_command(text: &str, table: &str) -> Option<String> {
         }
     }
     inside_exists(text, &header).then(String::new)
+}
+
+/// `[<table>]` with `env_vars = ["<var>"]` on the line after its header, so
+/// the agent hands that variable on to the server it starts (Codex starts
+/// stdio servers with a cleared environment otherwise). A table that is not
+/// there, or already passes it, comes back unchanged.
+pub fn toml_pass_env(text: &str, table: &str, var: &str) -> String {
+    let header = format!("[{table}]");
+    let mut at = 0;
+    let mut inside = false;
+    let mut insert = None;
+    for line in text.split_inclusive('\n') {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            inside = trimmed == header;
+            if inside {
+                insert = Some(at + line.len());
+            }
+        } else if inside && trimmed.starts_with("env_vars") && trimmed.contains(&format!("\"{var}\"")) {
+            return text.to_string();
+        }
+        at += line.len();
+    }
+    let Some(at) = insert else {
+        return text.to_string();
+    };
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut out = text.to_string();
+    if !text[..at].ends_with('\n') {
+        out.insert_str(at, newline);
+        out.insert_str(at + newline.len(), &format!("env_vars = [\"{var}\"]"));
+    } else {
+        out.insert_str(at, &format!("env_vars = [\"{var}\"]{newline}"));
+    }
+    out
 }
 
 fn inside_exists(text: &str, header: &str) -> bool {
@@ -540,11 +596,11 @@ fn yaml_entry(indent: &str, name: &str, command: &str) -> String {
 pub fn yaml_set(text: &str, servers: &str, name: &str, command: &str) -> Result<String, String> {
     let lines = lines_of(text);
     let Some(block) = yaml_block(text, &lines, servers) else {
-        let lead = if text.is_empty() || text.ends_with('\n') { "" } else { "\n" };
+        let lead = if text.is_empty() || text.ends_with('\n') { "" } else { newline(text) };
         let put = format!("{lead}{servers}:\n{}", yaml_entry("  ", name, command));
-        return Ok(splice(text, &[(text.len(), text.len(), &put)]));
+        return Ok(splice(text, &[(text.len(), text.len(), &in_style(text, put))]));
     };
-    let entry = yaml_entry(&block.child, name, command);
+    let entry = in_style(text, yaml_entry(&block.child, name, command));
     if let Some((first, last)) = yaml_child(text, &lines, &block, name) {
         let (from, to) = (lines[first].0, lines[last - 1].1);
         // The last line of a file may have no newline, and replacing it must
@@ -552,7 +608,7 @@ pub fn yaml_set(text: &str, servers: &str, name: &str, command: &str) -> Result<
         let entry = if text[..to].ends_with('\n') {
             entry
         } else {
-            entry.trim_end_matches('\n').to_string()
+            entry.trim_end_matches(['\r', '\n']).to_string()
         };
         return Ok(splice(text, &[(from, to, &entry)]));
     }
@@ -561,7 +617,7 @@ pub fn yaml_set(text: &str, servers: &str, name: &str, command: &str) -> Result<
     let put = if last.ends_with('\n') {
         entry
     } else {
-        format!("\n{}", entry.trim_end_matches('\n'))
+        format!("{}{}", newline(text), entry.trim_end_matches(['\r', '\n']))
     };
     Ok(splice(text, &[(after, after, &put)]))
 }
@@ -575,7 +631,13 @@ pub fn yaml_remove(text: &str, servers: &str, name: &str) -> Result<String, Stri
     let Some((first, last)) = yaml_child(text, &lines, &block, name) else {
         return Ok(text.to_string());
     };
-    Ok(splice(text, &[(lines[first].0, lines[last - 1].1, "")]))
+    let (mut from, to) = (lines[first].0, lines[last - 1].1);
+    // An entry that ends the file without a line break took the break before
+    // it from the line above; that goes with it.
+    if to == text.len() && !text.ends_with('\n') && from > 0 {
+        from -= if text[..from].ends_with("\r\n") { 2 } else { 1 };
+    }
+    Ok(splice(text, &[(from, to, "")]))
 }
 
 /// The `cmd` of `<servers>.<name>` in a YAML file.

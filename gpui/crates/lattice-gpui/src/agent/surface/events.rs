@@ -72,6 +72,9 @@ pub enum McpHostAction {
     ConnectAll,
     /// Copy the path an agent that is not in the list takes as its command.
     CopyBridge,
+    /// Copy the JSON entry that runs the bridge, for an agent whose config
+    /// is JSON.
+    CopyEntry,
     /// Look for agents again.
     Rescan,
     /// Show the log's folder.
@@ -134,6 +137,7 @@ pub(super) fn mcp_host_action(payload: &Value) -> Option<McpHostAction> {
         "copy" => match text("what")? {
             "socket" => McpHostAction::CopySocket,
             "bridge" => McpHostAction::CopyBridge,
+            "entry" => McpHostAction::CopyEntry,
             _ => return None,
         },
         "connect" => McpHostAction::Connect(text("agent")?.to_string()),
@@ -208,6 +212,10 @@ mod tests {
         assert_eq!(
             action(json!({ "kind": "copy", "what": "bridge" })),
             Some(McpHostAction::CopyBridge)
+        );
+        assert_eq!(
+            action(json!({ "kind": "copy", "what": "entry" })),
+            Some(McpHostAction::CopyEntry)
         );
         assert_eq!(
             action(json!({ "kind": "connect", "agent": "codex" })),

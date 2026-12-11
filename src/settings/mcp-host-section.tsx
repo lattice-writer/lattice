@@ -14,7 +14,7 @@ export type McpAgent = {
   name: string;
   /** `elsewhere`: Lattice is registered, but with a path that no longer leads to this app. */
   status: "connected" | "not-connected" | "elsewhere";
-  /** An agent that is already open reads its servers only at its next start. */
+  /** Connected in this session, and an app that is already open reads its servers only at its next start. */
   restart: boolean;
   /** Its Connect or Remove is running. */
   busy: boolean;
@@ -36,7 +36,7 @@ export type McpHostState = {
 
 export type McpHostAction =
   | { kind: "switch"; on: boolean }
-  | { kind: "copy"; what: "socket" | "bridge" }
+  | { kind: "copy"; what: "socket" | "bridge" | "entry" }
   | { kind: "connect"; agent: string }
   | { kind: "remove"; agent: string }
   | { kind: "connect-all" }
@@ -112,7 +112,7 @@ export function McpHostSection(props: {
     if (agent.busy) return t`Working…`;
     if (agent.status === "elsewhere") return t`Registered with a path that no longer leads to this Lattice. Fix registers it again.`;
     if (agent.status === "connected") return agent.restart ? t`Connected. Restart ${agent.name} for it to take effect.` : t`Connected.`;
-    return agent.restart ? t`Not connected. ${agent.name} needs a restart after connecting.` : t`Not connected.`;
+    return t`Not connected.`;
   };
   const sectionRef = useRef<HTMLElement>(null);
   // As the Tauri dialog reveals a search result (`settings-dialog.tsx`), but
@@ -185,11 +185,12 @@ export function McpHostSection(props: {
             data-setting="mcp-other-agent"
             label={t`Another agent`}
             description={<>
-              {t`Give it this as its MCP server command, with no arguments.`}
+              {t`Give it this as its MCP server command, with no arguments, or paste it as a JSON entry.`}
               <span className="mcp-host-command">{state.bridge}</span>
             </>}
           >
             <Button size="compact" onClick={() => onAction({ kind: "copy", what: "bridge" })}>{t`Copy`}</Button>
+            <Button size="compact" onClick={() => onAction({ kind: "copy", what: "entry" })}>{t`Copy as JSON`}</Button>
           </SettingsRow>
         )}
         <SwitchField

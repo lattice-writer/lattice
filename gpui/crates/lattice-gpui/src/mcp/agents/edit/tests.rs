@@ -67,7 +67,15 @@ fn generated(seed: u64, servers: &str, comments: bool) -> String {
         text += &format!("{unit}\"theme\": \"One Dark\",\n");
     }
     if count == 0 {
-        text += &format!("{unit}\"{servers}\": {{}}");
+        // An empty object in the shapes people leave one: tight, spaced, on
+        // two lines, or holding only a comment.
+        let empty = match comments.then(|| rng.below(4)).unwrap_or(0) {
+            0 => "{}".to_string(),
+            1 => "{ }".to_string(),
+            2 => format!("{{\n{unit}}}"),
+            _ => format!("{{ // none yet\n{unit}}}"),
+        };
+        text += &format!("{unit}\"{servers}\": {empty}");
     } else {
         text += &format!("{unit}\"{servers}\": {{\n");
         for n in 0..count {
@@ -89,7 +97,9 @@ fn generated(seed: u64, servers: &str, comments: bool) -> String {
         text += "\n";
     }
     text += "}";
-    if rng.chance(4) { text } else { text + "\n" }
+    let text = if rng.chance(4) { text } else { text + "\n" };
+    // A file written on Windows, or by a tool that does.
+    if rng.chance(5) { text.replace('\n', "\r\n") } else { text }
 }
 
 /// Whether `after` is `before` with one run of bytes put in.
@@ -196,6 +206,40 @@ fn removing_an_entry_in_any_position_leaves_the_rest() {
     }
 }
 
+// Shapes the generators cannot reach by chance: the only entry is ours and
+// has a trailing comma, and a Goose file in Windows line endings.
+#[test]
+fn a_lone_entry_with_a_trailing_comma_leaves_an_empty_object() {
+    for text in [
+        "{\"mcpServers\": {\"lattice\": {\"command\": \"x\"},}}\n",
+        "{\n  \"mcpServers\": {\n    \"lattice\": {\"command\": \"x\"},\n  }\n}\n",
+    ] {
+        let removed = json_remove(text, "mcpServers", "lattice").unwrap();
+        let parsed: Value = serde_json::from_str(&removed).unwrap_or_else(|error| panic!("{error}\n{removed}"));
+        assert_eq!(parsed, json!({ "mcpServers": {} }), "{removed}");
+    }
+}
+
+#[test]
+fn a_goose_file_in_windows_line_endings_stays_in_them() {
+    let before = "extensions:\r\n  dev:\r\n    cmd: \"x\"\r\n";
+    let once = yaml_set(before, "extensions", "lattice", BRIDGE).unwrap();
+    assert!(!once.replace("\r\n", "").contains('\n'), "{once:?}");
+    assert_eq!(yaml_remove(&once, "extensions", "lattice").unwrap(), before);
+}
+
+#[test]
+fn a_codex_table_gets_the_variable_it_must_hand_on_once() {
+    let text = "model = \"x\"\n[mcp_servers.lattice]\ncommand = \"/b\"\n";
+    let once = toml_pass_env(text, "mcp_servers.lattice", "LATTICE_AGENT_PANEL");
+    assert_eq!(
+        once,
+        "model = \"x\"\n[mcp_servers.lattice]\nenv_vars = [\"LATTICE_AGENT_PANEL\"]\ncommand = \"/b\"\n"
+    );
+    assert_eq!(toml_pass_env(&once, "mcp_servers.lattice", "LATTICE_AGENT_PANEL"), once);
+    assert_eq!(toml_pass_env(text, "mcp_servers.none", "X"), text);
+}
+
 #[test]
 fn a_comment_between_entries_is_kept_when_the_entry_after_it_goes() {
     let text = "{\n  \"mcpServers\": {\n    \"a\": {},\n    // mine\n    \"lattice\": {}\n  }\n}\n";
@@ -223,8 +267,6 @@ fn a_file_that_is_not_json_is_refused_untouched() {
     for bad in ["not json", "{ \"mcpServers\": ", "[1, 2]", "{\"a\": 1} trailing", "{\"mcpServers\": []}"] {
         assert!(json_set(bad, "mcpServers", "lattice", &entry()).is_err(), "{bad}");
     }
-    assert!(!json_readable("{\"a\": "));
-    assert!(json_readable("{ // c\n \"a\": 1, }"));
 }
 
 #[test]
@@ -273,9 +315,7 @@ fn goose_entries_follow_the_same_rules() {
         assert_eq!(yaml_command(&once, "extensions", "lattice").as_deref(), Some(BRIDGE));
         assert_eq!(yaml_set(&once, "extensions", "lattice", BRIDGE).unwrap(), once, "seed {seed}");
         let restored = yaml_remove(&once, "extensions", "lattice").unwrap();
-        // Removing from a file that was left without a final newline gives it
-        // one: the entry's own lines end in one.
-        assert_eq!(restored.trim_end(), before.trim_end(), "seed {seed}:\n{once}");
+        assert_eq!(restored, before, "seed {seed}:\n{once}");
     }
 }
 

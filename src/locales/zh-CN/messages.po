@@ -4882,6 +4882,10 @@ msgstr "复制 \\cite"
 msgid "Copy \\cite command"
 msgstr "复制 \\cite 命令"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Copy as JSON"
+msgstr "复制为 JSON"
+
 #: src/papers/bib-entry-detail.tsx
 #: src/project/paper-row.tsx
 msgid "Copy citation key"
@@ -7555,8 +7559,8 @@ msgid "Give between 1 and {count} models."
 msgstr "请填写 1 到 {count} 个模型。"
 
 #: src/settings/mcp-host-section.tsx
-msgid "Give it this as its MCP server command, with no arguments."
-msgstr "把它填进该 agent 的 MCP 服务器命令，不带参数。"
+msgid "Give it this as its MCP server command, with no arguments, or paste it as a JSON entry."
+msgstr "把它作为 MCP 服务器命令（不带参数）交给该 agent，或作为 JSON 条目粘贴。"
 
 #: src/platform/host-errors-project.ts
 msgid "Give the checked date as a day."
@@ -11278,11 +11282,6 @@ msgstr "未连接 Overleaf 实时协作通道"
 #: src/settings/mcp-host-section.tsx
 msgid "Not connected."
 msgstr "未连接。"
-
-#. placeholder {0}: agent.name
-#: src/settings/mcp-host-section.tsx
-msgid "Not connected. {0} needs a restart after connecting."
-msgstr "未连接。连接后需要重启 {0}。"
 
 #: src/project/paper-inspector.tsx
 #: src/project/paper-library.tsx

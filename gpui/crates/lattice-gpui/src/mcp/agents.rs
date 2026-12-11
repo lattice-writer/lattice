@@ -30,6 +30,10 @@ use serde_json::Value;
 #[path = "agents/edit.rs"]
 pub mod edit;
 
+/// Set by the Agent panel on the agents it starts, so the bridge they start
+/// offers no tools (the panel has Lattice's own).
+pub const PANEL_ENV: &str = "LATTICE_AGENT_PANEL";
+
 /// The name every agent registers Lattice under.
 pub const NAME: &str = "lattice";
 
@@ -61,7 +65,21 @@ impl Env {
     /// shell's `PATH` (a Finder-launched app's own is nearly empty).
     pub fn current(bridge: PathBuf) -> Self {
         let home = dirs::home_dir().unwrap_or_default();
-        let mut path = login_path();
+        let login = login_env();
+        // The login shell's value first: a Finder-launched app lacks what
+        // someone sets in their shell's startup files, and their agents,
+        // started from that shell, read it.
+        let var = |name: &str| {
+            login
+                .iter()
+                .find_map(|(key, value)| (key == name).then(|| PathBuf::from(value)))
+                .or_else(|| std::env::var_os(name).map(PathBuf::from))
+                .filter(|p| !p.as_os_str().is_empty())
+        };
+        let mut path = login
+            .iter()
+            .find_map(|(key, value)| (key == "PATH").then(|| std::env::split_paths(value).collect()))
+            .unwrap_or_else(|| std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>());
         for extra in [
             home.join(".local/bin"),
             PathBuf::from("/opt/homebrew/bin"),
@@ -73,7 +91,6 @@ impl Env {
                 path.push(extra);
             }
         }
-        let var = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| !p.as_os_str().is_empty());
         Self {
             app_dirs: vec![PathBuf::from("/Applications"), home.join("Applications")],
             claude_dir: var("CLAUDE_CONFIG_DIR"),
@@ -98,11 +115,11 @@ impl Env {
     }
 }
 
-/// `PATH` as the login shell sets it, falling back to this process's.
-pub fn login_path() -> Vec<PathBuf> {
-    let own = || std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect();
+/// The environment the login shell sets, as `(name, value)` pairs; empty when
+/// there is no shell to ask or it does not answer in time.
+pub fn login_env() -> Vec<(String, String)> {
     let Some(shell) = std::env::var_os("SHELL").map(PathBuf::from) else {
-        return own();
+        return Vec::new();
     };
     // Interactive too: `PATH` is set in `.zshrc` as often as in `.zprofile`.
     let mut command = Command::new(shell);
@@ -110,15 +127,16 @@ pub fn login_path() -> Vec<PathBuf> {
     match run_command(command, Duration::from_secs(5)) {
         Ok(output) => output
             .lines()
-            .find_map(|line| line.strip_prefix("PATH="))
-            .map(|path| std::env::split_paths(path).collect())
-            .unwrap_or_else(own),
-        Err(_) => own(),
+            .filter_map(|line| line.split_once('='))
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect(),
+        Err(_) => Vec::new(),
     }
 }
 
-/// Run `command` to its end or `limit`, whichever is first; its output on
-/// success, its error text on failure.
+/// Run `command`; its output on success, its error text on failure. Nothing
+/// it does, a background process holding its output open included, keeps this
+/// past `limit`, plus a second to collect what the finished command wrote.
 fn run_command(mut command: Command, limit: Duration) -> Result<String, String> {
     let mut child = command
         .stdin(Stdio::null())
@@ -126,36 +144,55 @@ fn run_command(mut command: Command, limit: Duration) -> Result<String, String> 
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| error.to_string())?;
-    let mut stdout = child.stdout.take();
-    let mut stderr = child.stderr.take();
-    let out = std::thread::spawn(move || {
-        let mut text = String::new();
-        if let Some(stream) = stdout.as_mut() {
-            let _ = stream.read_to_string(&mut text);
-        }
-        text
-    });
-    let err = std::thread::spawn(move || {
-        let mut text = String::new();
-        if let Some(stream) = stderr.as_mut() {
-            let _ = stream.read_to_string(&mut text);
-        }
-        text
-    });
-    let until = Instant::now() + limit;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() >= until => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err("The command did not finish in time.".to_string());
+    let (sender, receiver) = std::sync::mpsc::channel::<(bool, Vec<u8>)>();
+    for (is_err, stream) in [
+        (false, child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)),
+        (true, child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)),
+    ] {
+        let Some(mut stream) = stream else { continue };
+        let sender = sender.clone();
+        std::thread::spawn(move || {
+            let mut buffer = [0u8; 4096];
+            while let Ok(read @ 1..) = stream.read(&mut buffer) {
+                if sender.send((is_err, buffer[..read].to_vec())).is_err() {
+                    break;
+                }
             }
-            Ok(None) => std::thread::sleep(Duration::from_millis(30)),
-            Err(error) => return Err(error.to_string()),
+        });
+    }
+    drop(sender);
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let until = Instant::now() + limit;
+    let mut status = None;
+    let mut finished_at = None;
+    loop {
+        match receiver.recv_timeout(Duration::from_millis(30)) {
+            Ok((is_err, chunk)) => {
+                if is_err { &mut err } else { &mut out }.extend(chunk);
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) if status.is_some() => break,
+            Err(_) => {}
         }
-    };
-    let (out, err) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
+        if status.is_none() {
+            match child.try_wait() {
+                Ok(Some(done)) => {
+                    status = Some(done);
+                    finished_at = Some(Instant::now());
+                }
+                Ok(None) if Instant::now() >= until => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err("The command did not finish in time.".to_string());
+                }
+                Ok(None) => {}
+                Err(error) => return Err(error.to_string()),
+            }
+        } else if finished_at.is_some_and(|at| at.elapsed() > Duration::from_secs(1)) {
+            break;
+        }
+    }
+    let status = status.expect("the loop ends only once the child has");
+    let (out, err) = (String::from_utf8_lossy(&out).into_owned(), String::from_utf8_lossy(&err).into_owned());
     if status.success() {
         Ok(out)
     } else {
@@ -587,6 +624,12 @@ impl Agent {
             .env("PATH", env.joined_path())
             .env("HOME", &env.home)
             .current_dir(&env.home);
+        if let Some(dir) = &env.claude_dir {
+            command.env("CLAUDE_CONFIG_DIR", dir);
+        }
+        if let Some(dir) = &env.codex_home {
+            command.env("CODEX_HOME", dir);
+        }
         run_command(command, COMMAND_TIMEOUT)
     }
 
@@ -598,7 +641,7 @@ impl Agent {
             return Ok(());
         }
         match self.setup {
-            Setup::Command { add, remove, .. } => {
+            Setup::Command { add, remove, state } => {
                 let program = self
                     .command
                     .and_then(|command| env.which(command))
@@ -608,10 +651,25 @@ impl Agent {
                 }
                 self.run(&program, add, env)
                     .map_err(|error| format!("{}: {error}", self.name))?;
+                // Codex starts a server with only a short list of variables;
+                // this one has to be named for the bridge to learn it was
+                // started inside Lattice's own Agent panel.
+                if let State::Toml(path, table) = state {
+                    let path = path(env);
+                    if let Ok(text) = fs::read_to_string(&path) {
+                        write_config(&path, &text, &edit::toml_pass_env(&text, table, PANEL_ENV))?;
+                    }
+                }
             }
             Setup::File { path, format, servers, entry } => {
                 let path = path(env);
-                let text = fs::read_to_string(&path).unwrap_or_default();
+                let text = match fs::read_to_string(&path) {
+                    Ok(text) => text,
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+                    Err(error) => {
+                        return Err(format!("{}: can't read {} ({error}).", self.name, path.display()));
+                    }
+                };
                 let bridge = env.bridge.to_string_lossy();
                 let edited = match format {
                     Format::Json => {
@@ -621,7 +679,14 @@ impl Agent {
                     }
                     Format::Yaml => edit::yaml_set(&text, servers, NAME, &bridge),
                 }
-                .map_err(|error| format!("{}: {} can't be edited safely ({error}).", self.name, path.display()))?;
+                .map_err(|error| {
+                    format!(
+                        "{}: {} can't be edited safely ({error}). Add this under \"{servers}\" yourself: \"{NAME}\": {}",
+                        self.name,
+                        path.display(),
+                        entry.replace("{bridge}", &json_escape(&bridge)),
+                    )
+                })?;
                 write_config(&path, &text, &edited)?;
             }
         }
@@ -669,15 +734,22 @@ fn json_escape(text: &str) -> String {
     quoted[1..quoted.len() - 1].to_string()
 }
 
-/// Whether `registered` runs the same program as `bridge`: the same path, or
-/// two paths of one file.
+/// Whether `registered` names `bridge`: the same path, though its folders may
+/// be spelled through links. The last part is not resolved: the bridge is a
+/// link into the app, and a registration naming the app's own copy is not it.
 fn same_program(registered: &str, bridge: &Path) -> bool {
+    let place = |path: &Path| {
+        let name = path.file_name()?;
+        Some(fs::canonicalize(path.parent()?).ok()?.join(name))
+    };
     let registered = Path::new(registered);
     registered == bridge
-        || matches!(
-            (fs::canonicalize(registered), fs::canonicalize(bridge)),
-            (Ok(a), Ok(b)) if a == b
-        )
+        || matches!((place(registered), place(bridge)), (Some(a), Some(b)) if a == b)
+}
+
+/// The JSON an agent that is not in the list takes: the bridge, no arguments.
+pub fn generic_entry(bridge: &Path) -> String {
+    format!(r#"{{ "command": "{}", "args": [] }}"#, json_escape(&bridge.to_string_lossy()))
 }
 
 /// Write `after` over the file whose text is `before`, leaving a copy of

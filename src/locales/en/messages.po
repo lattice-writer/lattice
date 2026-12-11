@@ -4882,6 +4882,10 @@ msgstr "Copy \\cite"
 msgid "Copy \\cite command"
 msgstr "Copy \\cite command"
 
+#: src/settings/mcp-host-section.tsx
+msgid "Copy as JSON"
+msgstr "Copy as JSON"
+
 #: src/papers/bib-entry-detail.tsx
 #: src/project/paper-row.tsx
 msgid "Copy citation key"
@@ -7555,8 +7559,8 @@ msgid "Give between 1 and {count} models."
 msgstr "Give between 1 and {count} models."
 
 #: src/settings/mcp-host-section.tsx
-msgid "Give it this as its MCP server command, with no arguments."
-msgstr "Give it this as its MCP server command, with no arguments."
+msgid "Give it this as its MCP server command, with no arguments, or paste it as a JSON entry."
+msgstr "Give it this as its MCP server command, with no arguments, or paste it as a JSON entry."
 
 #: src/platform/host-errors-project.ts
 msgid "Give the checked date as a day."
@@ -11278,11 +11282,6 @@ msgstr "Not connected to Overleaf's live editing channel."
 #: src/settings/mcp-host-section.tsx
 msgid "Not connected."
 msgstr "Not connected."
-
-#. placeholder {0}: agent.name
-#: src/settings/mcp-host-section.tsx
-msgid "Not connected. {0} needs a restart after connecting."
-msgstr "Not connected. {0} needs a restart after connecting."
 
 #: src/project/paper-inspector.tsx
 #: src/project/paper-library.tsx

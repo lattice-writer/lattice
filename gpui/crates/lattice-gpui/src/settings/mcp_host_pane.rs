@@ -1,4 +1,4 @@
-//! Settings › Agent › MCP, its "Lattice tools in the terminal" section
+//! Settings › Agent › MCP, its "Use your agents with Lattice" section
 //! (lattice#1454; a page of its own until LATA-186): the agents found on this
 //! computer with a Connect and a Remove each, Connect all, and the host
 //! switch and the socket under them. It sits under Synara's connections,
@@ -27,13 +27,15 @@ use crate::agent::McpHostAction;
 use crate::mcp::agents::{self, Env, Row, Status};
 
 /// What the panel knows of the agents: the last scan, what is being
-/// connected now and what failed.
+/// connected now, what failed, and what was connected since Lattice started
+/// (the ones an open app has to be restarted for).
 #[derive(Default)]
 struct Agents {
     rows: Option<Vec<Row>>,
     scanning: bool,
     busy: Vec<String>,
     errors: HashMap<String, String>,
+    fresh: Vec<String>,
 }
 
 impl Global for Agents {}
@@ -66,7 +68,7 @@ pub fn state(cx: &App) -> Value {
                 Status::NotConnected => "not-connected",
                 Status::Elsewhere(_) => "elsewhere",
             },
-            "restart": row.restart,
+            "restart": row.restart && panel.is_some_and(|panel| panel.fresh.iter().any(|id| id == row.id)),
             "busy": panel.is_some_and(|panel| panel.busy.iter().any(|id| id == row.id)),
             "error": panel.and_then(|panel| panel.errors.get(row.id)),
         })).collect::<Vec<_>>()),
@@ -91,13 +93,15 @@ fn scan(cx: &mut Context<SettingsDialog>) {
             .background_executor()
             .spawn(async { agents::rows(&Env::current(bridge())) })
             .await;
-        this.update(cx, |_, cx| {
+        // The result goes to the global, not through the dialog: Settings
+        // closing meanwhile drops the dialog, and the scan must still end.
+        cx.update(|cx| {
             let panel = cx.default_global::<Agents>();
             panel.rows = Some(rows);
             panel.scanning = false;
-            cx.notify();
         })
         .ok();
+        this.update(cx, |_, cx| cx.notify()).ok();
     })
     .detach();
 }
@@ -135,7 +139,9 @@ fn change(ids: Vec<&'static str>, connect: bool, cx: &mut Context<SettingsDialog
                 (ids, errors, agents::rows(&env))
             })
             .await;
-        this.update(cx, |_, cx| {
+        // Through the app, not the dialog, as in `scan`: an agent that was
+        // registered after Settings closed still turns the host on.
+        cx.update(|cx| {
             let (ids, errors, rows) = outcome;
             if connect && ids.len() > errors.len() {
                 // The click is the consent: it turns the host on, which is
@@ -147,11 +153,17 @@ fn change(ids: Vec<&'static str>, connect: bool, cx: &mut Context<SettingsDialog
             }
             let panel = cx.default_global::<Agents>();
             panel.busy.retain(|id| !ids.contains(&id.as_str()));
+            for id in &ids {
+                panel.fresh.retain(|fresh| fresh.as_str() != *id);
+                if connect && !errors.iter().any(|(failed, _)| failed == *id) {
+                    panel.fresh.push((*id).to_string());
+                }
+            }
             panel.errors.extend(errors);
             panel.rows = Some(rows);
-            cx.notify();
         })
         .ok();
+        this.update(cx, |_, cx| cx.notify()).ok();
     })
     .detach();
 }
@@ -185,6 +197,7 @@ pub fn act(dialog: &SettingsDialog, action: McpHostAction, cx: &mut Context<Sett
             }
         }
         McpHostAction::CopyBridge => copy(bridge().display().to_string(), cx),
+        McpHostAction::CopyEntry => copy(agents::generic_entry(&bridge()), cx),
         McpHostAction::Rescan => {
             cx.default_global::<Agents>().rows = None;
             ensure_scanned(cx);

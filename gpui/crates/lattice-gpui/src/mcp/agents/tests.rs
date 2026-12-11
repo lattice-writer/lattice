@@ -91,6 +91,96 @@ fn a_registration_pointing_elsewhere_is_replaced() {
     assert_eq!(claude.status(&scratch.env), Status::Connected);
 }
 
+// Review finding: the link resolves to the bundle's bridge, so a registration
+// that names the bundle's copy (what the first setup command had people run)
+// must not read as connected, or it is never moved to the link.
+#[test]
+fn a_registration_naming_the_apps_own_copy_is_moved_to_the_link() {
+    let scratch = scratch();
+    fake_claude(&scratch);
+    let bundle = scratch.dir.path().join("Lattice.app/Contents/MacOS");
+    fs::create_dir_all(&bundle).unwrap();
+    let inside = bundle.join(BRIDGE);
+    fs::write(&inside, "").unwrap();
+    fs::create_dir_all(scratch.env.bridge.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&inside, &scratch.env.bridge).unwrap();
+    fs::write(
+        scratch.env.home.join(".claude.json"),
+        format!(r#"{{"mcpServers":{{"lattice":{{"command":"{}"}}}}}}"#, inside.display()),
+    )
+    .unwrap();
+    let claude = find("claude").unwrap();
+    assert!(matches!(claude.status(&scratch.env), Status::Elsewhere(_)));
+    claude.connect(&scratch.env).unwrap();
+    assert_eq!(claude.status(&scratch.env), Status::Connected);
+    let text = fs::read_to_string(scratch.env.home.join(".claude.json")).unwrap();
+    assert!(text.contains(&*scratch.env.bridge.to_string_lossy()), "{text}");
+}
+
+// Review finding: a config that exists and cannot be read is not an empty one.
+#[test]
+fn a_config_that_cannot_be_read_as_text_is_not_overwritten() {
+    let scratch = scratch();
+    let path = scratch.env.home.join(".cursor/mcp.json");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
+    let error = find("cursor").unwrap().connect(&scratch.env).unwrap_err();
+    assert!(error.contains("can't read"), "{error}");
+    assert_eq!(fs::read(&path).unwrap(), [0xff, 0xfe, 0x00]);
+}
+
+// Review finding: a refused edit says what to paste in.
+#[test]
+fn a_refused_edit_gives_the_entry_to_paste() {
+    let scratch = scratch();
+    let path = scratch.env.home.join(".kiro/settings/mcp.json");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "{ \"mcpServers\": [").unwrap();
+    let error = find("kiro").unwrap().connect(&scratch.env).unwrap_err();
+    assert!(error.contains("\"lattice\": { \"command\": \""), "{error}");
+}
+
+// Review finding: a background process that keeps the output open does not
+// hold a command up past its own end.
+#[test]
+fn a_leftover_process_holding_the_output_does_not_hang_a_command() {
+    let mut command = Command::new("sh");
+    command.args(["-c", "(sleep 20 &) ; echo done"]);
+    let started = Instant::now();
+    let output = run_command(command, Duration::from_secs(10)).unwrap();
+    assert_eq!(output.trim(), "done");
+    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+}
+
+#[test]
+fn a_command_past_its_limit_is_stopped() {
+    let mut command = Command::new("sleep");
+    command.arg("20");
+    let error = run_command(command, Duration::from_millis(300)).unwrap_err();
+    assert!(error.contains("did not finish"), "{error}");
+}
+
+// Review finding: Codex starts a server with a short list of variables, so
+// the table Lattice adds names the one that marks the Agent panel's own run.
+#[test]
+fn codex_is_told_to_hand_the_panel_variable_to_the_bridge() {
+    let scratch = scratch();
+    script(
+        &scratch.env.path[0],
+        "codex",
+        r#"mkdir -p "$HOME/.codex"
+case "$2" in
+add) printf '[mcp_servers.lattice]\ncommand = "%s"\n' "$5" > "$HOME/.codex/config.toml";;
+remove) : > "$HOME/.codex/config.toml";;
+esac"#,
+    );
+    let codex = find("codex").unwrap();
+    codex.connect(&scratch.env).unwrap();
+    let text = fs::read_to_string(scratch.env.home.join(".codex/config.toml")).unwrap();
+    assert!(text.contains("env_vars = [\"LATTICE_AGENT_PANEL\"]"), "{text}");
+    assert_eq!(codex.status(&scratch.env), Status::Connected);
+}
+
 // A command that fails says why and leaves the agent unconnected.
 #[test]
 fn a_failing_command_is_reported() {

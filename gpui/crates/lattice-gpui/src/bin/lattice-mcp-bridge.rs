@@ -3,9 +3,9 @@
 //!
 //! - `lattice-mcp-bridge` with no argument is the MCP server for a client that
 //!   speaks stdio. It finds the running app through the session file the host
-//!   writes (`mcp/session.rs`), so registering it once (`claude mcp add
-//!   lattice -- lattice-mcp-bridge`) outlives restarts of Lattice: when the app
-//!   restarts, the bridge connects to the new session and carries on.
+//!   writes (`mcp/session.rs`), so registering it once (`lattice-mcp-bridge
+//!   setup`, or Connect in Settings) outlives restarts of Lattice: when the
+//!   app restarts, the bridge connects to the new session and carries on.
 //! - Lattice not running is not a wait: the bridge answers `initialize` and
 //!   `tools/list` at once from the catalog Lattice saved at its last launch
 //!   (`mcp/session.rs` `catalog_path_in`), answers each call with a plain
@@ -206,17 +206,22 @@ mod cli {
                 .unwrap_or(fallback)
         };
         Some(match message["method"].as_str().unwrap_or_default() {
-            "initialize" => response(
-                id,
-                part(
+            "initialize" => {
+                let mut result = part(
                     "initialize",
                     json!({
                         "protocolVersion": "2024-11-05",
                         "capabilities": { "tools": { "listChanged": false } },
                         "serverInfo": { "name": "lattice", "version": env!("CARGO_PKG_VERSION") },
                     }),
-                ),
-            ),
+                );
+                // Claude Code puts a server's instructions in its prompt, and
+                // a server with no tools has nothing to give instructions for.
+                if panel && let Some(object) = result.as_object_mut() {
+                    object.remove("instructions");
+                }
+                response(id, result)
+            }
             "ping" => response(id, json!({})),
             "tools/list" if panel => response(id, json!({ "tools": [] })),
             "tools/list" => response(id, json!({ "tools": part("tools", json!([])) })),

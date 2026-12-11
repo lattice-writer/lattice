@@ -14,7 +14,7 @@ In Lattice's terminal one command does the same for every agent found:
 lattice-mcp-bridge setup
 ```
 
-`lattice-mcp-bridge setup claude codex` connects just those, `lattice-mcp-bridge remove` disconnects, and `lattice-mcp-bridge status` shows where each stands. Outside Lattice's terminal, give the command's full path, which is the link shown under **Another agent** in the section.
+`lattice-mcp-bridge setup claude codex` connects just those, `lattice-mcp-bridge remove` disconnects, and `lattice-mcp-bridge status` shows where each stands. Outside Lattice's terminal, give the command's full path in quotes, because it contains a space: `"$HOME/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge" setup`. The section shows that path under **Another agent**.
 
 How each agent is connected:
 
@@ -23,7 +23,7 @@ How each agent is connected:
 | Claude Code, Codex, Gemini CLI, Antigravity (`agy`), GitHub Copilot CLI, Factory Droid, Amp, Qwen Code, Devin | the agent's own `mcp add` command, at user scope |
 | Claude Desktop, Cursor, Zed, Goose, Cline, Kiro, opencode | an edit of its configuration file: Lattice adds or removes only the `lattice` entry, keeps comments and everything else as it was, and leaves a `.lattice-backup` copy beside the file first |
 
-An app that is already open (Claude Desktop, Cursor, Cline, Kiro) reads its servers when it starts, so the section tells you to restart it.
+An app that is already open (Claude Desktop, Cursor, Cline, Kiro, Devin) reads its servers when it starts, so the section tells you to restart it.
 
 Every registration names one fixed program, the bridge link in Lattice's support folder (`…/app.leo1oel.lattice/bin/lattice-mcp-bridge`), which Lattice points at the bridge inside its own app each time it starts. So moving or updating Lattice does not break a registration. The bridge only carries messages: it finds the running Lattice through a session file the host keeps in that folder (mode `0600`), so when Lattice quits and starts again, it connects to the new session by itself.
 
