@@ -125,8 +125,8 @@ async fn install(
 ) -> Result<PluginInfo, String> {
     let host = cx.update(plugins::host);
     cx.background_spawn(async move {
-        let outcome = spec::write(&dir, &manifest_text, &files)
-            .and_then(|()| host.install_folder(&dir));
+        let outcome =
+            spec::write(&dir, &manifest_text, &files).and_then(|()| host.install_folder(&dir));
         if outcome.is_err() && new {
             let _ = std::fs::remove_dir_all(&dir);
         }
@@ -158,8 +158,11 @@ async fn update(patch: PanelPatch, window: Window, cx: &mut AsyncApp) -> Result<
 
 async fn remove(id: &str, window: Window, cx: &mut AsyncApp) -> Result<Reply, String> {
     let dir = dev_dir(id);
-    if Facts::of(&manifest::read(&dir).map_err(|_| refused(format!("There is no panel called {id} that you made.")))?)
-        .is_none()
+    if Facts::of(
+        &manifest::read(&dir)
+            .map_err(|_| refused(format!("There is no panel called {id} that you made.")))?,
+    )
+    .is_none()
     {
         return Err(refused(format!("{id} is not a panel you made.")));
     }
@@ -271,7 +274,13 @@ fn show(plugin: &str, reload: bool, (shell, handle): &Window, cx: &mut AsyncApp)
     cx.update(|cx| show_now(&plugin, reload, &shell, handle, cx));
 }
 
-fn show_now(plugin: &str, reload: bool, shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App) {
+fn show_now(
+    plugin: &str,
+    reload: bool,
+    shell: &Entity<Shell>,
+    handle: AnyWindowHandle,
+    cx: &mut App,
+) {
     let _ = cx.update_window(handle, |_, window, cx| {
         shell.update(cx, |shell, cx| {
             shell.show_plugin_panel(plugin, PANEL, window, cx);
@@ -374,10 +383,12 @@ mod tests {
             granted: None,
             needs_review: false,
             commands: Vec::new(),
-            panels: vec![serde_json::from_value(json!({
-                "id": "main", "title": "P", "entry": "panel/index.html", "place": "left"
-            }))
-            .unwrap()],
+            panels: vec![
+                serde_json::from_value(json!({
+                    "id": "main", "title": "P", "entry": "panel/index.html", "place": "left"
+                }))
+                .unwrap(),
+            ],
             titlebar: Vec::new(),
             secrets: Vec::new(),
             error: None,

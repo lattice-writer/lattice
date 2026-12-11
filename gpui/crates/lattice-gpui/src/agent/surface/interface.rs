@@ -37,7 +37,8 @@ impl SynaraSurface {
                     let outcome = crate::agent_panels::run::perform(call, ACTOR, window, cx)
                         .await
                         .map(|reply| reply.into_value());
-                    this.update(cx, |this, cx| this.respond(id, outcome, cx)).ok();
+                    this.update(cx, |this, cx| this.respond(id, outcome, cx))
+                        .ok();
                 })
                 .detach();
                 return;

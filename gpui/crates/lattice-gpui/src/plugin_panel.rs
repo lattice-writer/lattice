@@ -463,7 +463,10 @@ impl PluginPanel {
                     self.fail(message, cx);
                 }
                 "panel:log" => {
-                    let level = payload.get("level").and_then(Value::as_str).unwrap_or("error");
+                    let level = payload
+                        .get("level")
+                        .and_then(Value::as_str)
+                        .unwrap_or("error");
                     let message = payload.get("message").and_then(Value::as_str).unwrap_or("");
                     console::push(&self.plugin, &self.panel, level, message, cx);
                 }

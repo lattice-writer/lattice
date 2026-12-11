@@ -68,8 +68,8 @@ use lattice_core::{
 
 // Also the label Tauri gives the window declared in tauri.conf.json.
 use app_state::{AppState, MAIN_WINDOW_LABEL};
-use tauri::{AppHandle, Manager, Runtime};
 pub(crate) use desktop_window::workspace_window;
+use tauri::{AppHandle, Manager, Runtime};
 pub(crate) use window_labels::is_workspace_window;
 use window_labels::window_state_tracks;
 
