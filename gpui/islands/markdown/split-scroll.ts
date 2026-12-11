@@ -71,6 +71,8 @@ export class SplitScroll {
       const first = lines.lineOf(bodyStart + anchor.from);
       const last = lines.lineOf(bodyStart + Math.max(anchor.from, anchor.to - 1));
       const rect = anchor.element.getBoundingClientRect();
+      // A block that is not drawn (outside the zoomed list item, or in a folded one) is not a place to scroll to.
+      if (rect.width === 0 && rect.height === 0) continue;
       const pair = { line: (first + last + 1) / 2, px: Math.max(0, this.viewport.scrollTop + rect.top - top + rect.height / 2) };
       const previous = pairs.at(-1);
       // Nested blocks (a list's items) would fold the map back on itself.

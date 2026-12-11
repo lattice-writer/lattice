@@ -25,8 +25,8 @@
  *
  * Host to page, beside the document protocol's `doc:open` (with `projectRoot`,
  * `files`, `texSources`, `split`, `papers`, `tableWidths`: the file's saved
- * tables' column widths, `[{ index, signature, widths }]`, and `listFolds`
- * (`[{ text, ancestors, n }]`), both kept outside the file; `editorType`), `doc:source`, `doc:active`,
+ * tables' column widths, `[{ index, signature, widths }]`, and `listFolds`, `listZoom`
+ * (`{ text, ancestors, n }`) kept outside the file; `editorType`), `doc:source`, `doc:active`,
  * `doc:flush`, `doc:locale` and `doc:editor-type` (`shared/editor-type.ts`):
  *   md:split          { split }         the view is Split (source labels kept for its scroll sync)
  *   md:reveal         { id, line }      land on a 1-based line of the file
@@ -46,7 +46,7 @@
  *   md:undo, md:redo
  *   md:table-widths   { tables }        a drag or a fit changed the file's saved tables: the
  *                     whole list, which the owner keeps as it is
- *   md:list-folds     { folds }         the file's folded list items, whole (kept like the tables')
+ *   md:list-folds     { folds, zoom }   folded items, zoomed item or null (kept like the tables')
  *   md:overleaf-accept, md:overleaf-reject   { id }   a suggestion card's Accept or Reject
  *   md:view-in-source { offset }        show the source with the caret at a UTF-16 offset
  *   md:open-path      { path }          a project link followed
@@ -83,7 +83,8 @@ import { LatticeVisualMarkdownEditor } from "../../../src/editor/markdown/engine
 import { MarkdownWorkspaceIndex } from "../../../src/editor/markdown/markdown-workspace-index";
 import type { VisualRevealTarget } from "../../../src/editor/markdown/visual-editor-props";
 import type { SavedTable, TableColumnWidths } from "../../../src/editor/markdown/engine/table-column-widths";
-import type { ListFold, ListFolds } from "../../../src/editor/markdown/engine/list-folds";
+import type { ListFold } from "../../../src/editor/markdown/engine/list-folds";
+import { useListFoldsProp } from "./list-folds-prop";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
@@ -115,6 +116,7 @@ type MarkdownOpen = {
   overleaf?: Partial<MarkdownOverleaf>;
   tableWidths?: SavedTable[];
   listFolds?: ListFold[];
+  listZoom?: ListFold | null;
 };
 
 const NO_TABLES: SavedTable[] = [];
@@ -139,6 +141,7 @@ type State = {
   overleaf: MarkdownOverleaf;
   tableWidths: SavedTable[];
   listFolds: ListFold[];
+  listZoom: ListFold | null;
 };
 
 /** What the owner sends of Overleaf's suggestions (`md:overleaf`, `markdown_host.rs`). */
@@ -161,7 +164,8 @@ type Action =
   | { type: "overleaf"; overleaf: MarkdownOverleaf }
   | { type: "editable"; editable: boolean }
   | { type: "table-widths"; tables: SavedTable[] }
-  | { type: "list-folds"; folds: ListFold[] };
+  | { type: "list-folds"; folds: ListFold[] }
+  | { type: "list-zoom"; zoom: ListFold | null };
 
 function reduce(state: State, action: Action): State {
   switch (action.type) {
@@ -175,6 +179,7 @@ function reduce(state: State, action: Action): State {
         overleaf: { ...NO_OVERLEAF, ...action.open.overleaf },
         tableWidths: action.open.tableWidths ?? NO_TABLES,
         listFolds: action.open.listFolds ?? [],
+        listZoom: action.open.listZoom ?? null,
       };
     case "source":
       return { ...state, source: action.source };
@@ -202,6 +207,8 @@ function reduce(state: State, action: Action): State {
       return { ...state, tableWidths: action.tables };
     case "list-folds":
       return { ...state, listFolds: action.folds };
+    case "list-zoom":
+      return { ...state, listZoom: action.zoom };
   }
 }
 
@@ -239,16 +246,11 @@ function lineOf(text: string, offset: number): number {
 function Markdown() {
   const [state, dispatch] = useReducer(reduce, {
     opened: null, source: "", split: false, ready: false, assetRevision: 0, reveal: null, files: [], texSources: [],
-    paper: null,
-    presence: [],
-    papers: [],
-    overleaf: NO_OVERLEAF,
-    tableWidths: NO_TABLES,
-    listFolds: [],
+    paper: null, presence: [], papers: [], overleaf: NO_OVERLEAF, tableWidths: NO_TABLES, listFolds: [], listZoom: null,
   });
-  const { opened, source, split, ready, assetRevision, reveal, files, texSources, paper, presence, papers, overleaf, tableWidths, listFolds } = state;
-  // Why the engine cannot show this full text as written, for its masthead
-  // (`onEligibilityChange`, `paperVisualEligibilityReason`).
+  const { opened, source, split, ready, assetRevision, reveal, files, texSources, paper, presence, papers, overleaf, tableWidths } = state;
+  const { listFolds, listZoom } = state;
+  // Why the engine cannot show this text as written (`paperVisualEligibilityReason`).
   const [eligibility, setEligibility] = useState<string | null>(null);
   // The file as the page has it: the owner's latest, or the page's own edit.
   const sourceRef = useRef(source);
@@ -449,14 +451,9 @@ function Markdown() {
     },
   }), [tableWidths]);
 
-  const listFoldsProp = useMemo((): ListFolds => ({
-    folds: listFolds,
-    // Kept here too, so an editor made again for the same file starts from the folds as they are now.
-    onChange: (folds) => {
-      dispatch({ type: "list-folds", folds });
-      host().post("md:list-folds", { folds });
-    },
-  }), [listFolds]);
+  const listFoldsProp = useListFoldsProp(listFolds, listZoom, opened?.path, {
+    send: dispatch, post: (p) => host().post("md:list-folds", p), zoomed: () => splitScrollRef.current?.invalidate(),
+  });
 
   const onUndo = useCallback(() => { host().post("md:undo"); return true; }, []);
   const onRedo = useCallback(() => { host().post("md:redo"); return true; }, []);

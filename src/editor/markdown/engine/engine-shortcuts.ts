@@ -29,6 +29,8 @@ export const ENGINE_SHORTCUTS = {
   moveBlock: { keys: ["Mod-Shift-ArrowUp", "Mod-Shift-ArrowDown"], label: msg`Move the block up or down` },
   foldItem: { keys: ["Mod-."], label: msg`Fold or unfold the list item` },
   foldAll: { keys: ["Mod-Shift-."], label: msg`Fold or unfold every list item` },
+  zoomIn: { keys: ["Mod-]"], label: msg`Zoom into the list item` },
+  zoomOut: { keys: ["Mod-["], label: msg`Zoom out one level` },
   find: { keys: ["Mod-f"], label: msg`Find in document` },
   replace: { keys: ["Mod-Alt-f"], label: msg`Find and replace` },
 } satisfies Record<string, { keys: string[]; label: MessageDescriptor }>;

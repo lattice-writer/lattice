@@ -17,10 +17,11 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { useLingui } from "@lingui/react/macro";
 import { Extension, type Editor } from "@tiptap/core";
 import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
-import { GripVertical, Plus } from "lucide-react";
+import { Focus, GripVertical, Plus } from "lucide-react";
 import { moveBlockDown, moveBlockTo, moveBlockUp } from "../block-moves";
 import { ENGINE_SHORTCUTS } from "../engine-shortcuts";
 import { listFoldsActive } from "../list-folds";
+import { zoomTo, zoomedPos } from "../list-zoom";
 import type { ChromeHost } from "./chrome-host";
 
 export const BlockMoveKeymap = Extension.create({
@@ -72,6 +73,10 @@ function revealBelow(editor: Editor, position: number) {
 
 /** The top-level child of the surface under vertical position `y`, found by bisection. */
 function topLevelAt(surface: HTMLElement, y: number): HTMLElement | null {
+  // Zoomed into a list item (list-zoom.ts): the blocks around it are not drawn and its own list is dissolved,
+  // so no top-level box can be found by position; the one list holding the item is the target.
+  const zoomed = surface.querySelector<HTMLElement>(":scope > .lx-zoom-path");
+  if (zoomed) return zoomed;
   const children = surface.children;
   let low = 0;
   let high = children.length - 1;
@@ -295,8 +300,32 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
   const gripLabel = target.kind === "item" ? t`Select list item`
     : target.kind === "list" ? (target.listKind === "orderedList" ? t`Select numbered list` : target.listKind === "taskList" ? t`Select task list` : t`Select bulleted list`)
       : t`Select block`;
+  // The focus icon, left of an item's bullet (list-zoom.ts): any item but the one the page is zoomed into.
+  const focusable = target.kind === "item" && !!host.props().listFolds?.onZoom && editor.isEditable && zoomedPos(editor.state) !== target.position;
+  const listKind = target.kind !== "item" ? undefined
+    : target.element.getAttribute("data-type") === "taskItem" ? "task"
+      : target.element.parentElement?.tagName === "OL" ? "ordered" : "bullet";
   return (
-    <div className="lx-md-block-controls" data-kind={target.kind} data-direction={rtl ? "rtl" : undefined} style={{ top, left }} contentEditable={false}>
+    <>
+    {focusable && (
+      <button
+        type="button"
+        className="lx-md-zoom-focus"
+        data-list={listKind}
+        data-direction={rtl ? "rtl" : undefined}
+        style={{ top, left }}
+        aria-label={t`Focus on this item`}
+        title={t`Focus ⌘]`}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          zoomTo(editor.view, target.position, { caret: true });
+          editor.view.focus();
+        }}
+      >
+        <Focus aria-hidden="true" />
+      </button>
+    )}
+    <div className="lx-md-block-controls" data-kind={target.kind} data-list={focusable ? listKind : undefined} data-direction={rtl ? "rtl" : undefined} style={{ top, left }} contentEditable={false}>
       {target.kind !== "item" && (
         <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below`} onMouseDown={(event) => event.preventDefault()} onClick={() => addBlockBelow(editor, target.position, host.props().onRequestViewportLock)}>
           <Plus aria-hidden="true" />
@@ -306,6 +335,7 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         <GripVertical aria-hidden="true" />
       </button>
     </div>
+    </>
   );
 }
 

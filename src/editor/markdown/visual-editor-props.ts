@@ -88,7 +88,8 @@ export type VisualMarkdownEditorProps = {
    * with it, an item with nested lists folds and unfolds (a click on its
    * bullet or number, ⌘.), the outline keys act on folded and unfolded
    * parents, and folding sends nothing to `onChangeMarkdown`
-   * (list-folds.ts). Without it, lists are as Tiptap draws them. The native
+   * (list-folds.ts). With its `onZoom`, an item can also be zoomed into
+   * (list-zoom.ts). Without it, lists are as Tiptap draws them. The native
    * app's editor sets it.
    */
   listFolds?: ListFolds;

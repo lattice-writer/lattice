@@ -14,6 +14,10 @@
 //! rename or move, of the file or a folder holding it, carries its folds to
 //! the new path, as the editors' places go (`place_memory.rs`).
 //!
+//! The item a file is zoomed into (`list-zoom.ts`, ⌘]) is kept the same way,
+//! in the same file: a signature of that one item beside the folds, written
+//! as the bare list of folds while a file is not zoomed.
+//!
 //! One JSON file in the app's state directory (`markdown-list-folds.json`),
 //! beside the table widths, written 250 ms after the last change or as an
 //! editor closes or the app quits; a scripted run keeps them in memory unless
@@ -61,14 +65,59 @@ impl SavedFold {
     }
 }
 
+/// What a file keeps: its folded items and the item it is zoomed into. A
+/// file not zoomed is written as the bare list of folds.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Kept {
+    folds: Vec<SavedFold>,
+    zoom: Option<SavedFold>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum Stored {
+    Folds(Vec<SavedFold>),
+    Zoomed {
+        folds: Vec<SavedFold>,
+        zoom: Option<SavedFold>,
+    },
+}
+
+impl Serialize for Kept {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.zoom {
+            None => self.folds.serialize(serializer),
+            Some(zoom) => Stored::Zoomed {
+                folds: self.folds.clone(),
+                zoom: Some(zoom.clone()),
+            }
+            .serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Kept {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match Stored::deserialize(deserializer)? {
+            Stored::Folds(folds) => Kept { folds, zoom: None },
+            Stored::Zoomed { folds, zoom } => Kept { folds, zoom },
+        })
+    }
+}
+
 /// Every project's files' folded items, by project-relative path, the most
 /// recent last at both levels.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct ListFolds(IndexMap<PathBuf, IndexMap<String, Vec<SavedFold>>>);
+pub struct ListFolds(IndexMap<PathBuf, IndexMap<String, Kept>>);
 
 impl ListFolds {
     pub fn of(&self, root: &Path, file: &str) -> Option<&[SavedFold]> {
-        self.0.get(root)?.get(file).map(Vec::as_slice)
+        self.0.get(root)?.get(file).map(|kept| kept.folds.as_slice())
+    }
+
+    /// The item `file` is zoomed into.
+    pub fn zoom_of(&self, root: &Path, file: &str) -> Option<&SavedFold> {
+        self.0.get(root)?.get(file)?.zoom.as_ref()
     }
 
     /// Keep `folds` as `file`'s (none forgets the file); the file and its
@@ -76,16 +125,32 @@ impl ListFolds {
     /// [`MAX_ROOTS`]. An entry that is not a fold is left out on
     /// its own, and past [`MAX_FOLDS`] the first entries go. Whether
     /// anything changed.
-    pub fn set(&mut self, root: &Path, file: &str, mut folds: Vec<SavedFold>) -> bool {
+    pub fn set(&mut self, root: &Path, file: &str, folds: Vec<SavedFold>) -> bool {
+        let zoom = self.zoom_of(root, file).cloned();
+        self.set_state(root, file, folds, zoom)
+    }
+
+    /// [`Self::set`] with the item the file is zoomed into (none when it is
+    /// not zoomed); a file with neither is forgotten.
+    pub fn set_state(
+        &mut self,
+        root: &Path,
+        file: &str,
+        mut folds: Vec<SavedFold>,
+        zoom: Option<SavedFold>,
+    ) -> bool {
         folds.retain(SavedFold::valid);
+        let zoom = zoom.filter(SavedFold::valid);
         if folds.len() > MAX_FOLDS {
             folds.drain(..folds.len() - MAX_FOLDS);
         }
         let mut files = self.0.shift_remove(root).unwrap_or_default();
         let before = files.shift_remove(file);
-        let changed = before.as_ref() != Some(&folds) && !(before.is_none() && folds.is_empty());
-        if !folds.is_empty() {
-            files.insert(file.to_string(), folds);
+        let kept = Kept { folds, zoom };
+        let empty = kept.folds.is_empty() && kept.zoom.is_none();
+        let changed = before.as_ref() != Some(&kept) && !(before.is_none() && empty);
+        if !empty {
+            files.insert(file.to_string(), kept);
         }
         while files.len() > MAX_FILES {
             files.shift_remove_index(0);
@@ -180,15 +245,37 @@ pub fn page_folds(root: &Path, file: &str) -> Value {
         .unwrap_or_else(|| json!([]))
 }
 
-/// The page's `md:list-folds`: `{ folds }`, the file's whole list.
+/// The item `file` is zoomed into as the page reads it (`null` when none).
+pub fn page_zoom(root: &Path, file: &str) -> Value {
+    store()
+        .lock()
+        .ok()
+        .and_then(|store| store.folds.zoom_of(root, file).map(|zoom| json!(zoom)))
+        .unwrap_or(Value::Null)
+}
+
+/// The page's `md:list-folds`: `{ folds, zoom }`, the file's whole list and
+/// the item it is zoomed into (`null` for none; a payload without the key
+/// leaves the zoom as it was).
 pub fn page_changed(root: &Path, file: &str, payload: &Value, cx: &mut gpui::App) {
-    let Some(folds) = payload
+    let folds = payload
         .get("folds")
-        .and_then(|folds| serde_json::from_value::<Vec<SavedFold>>(folds.clone()).ok())
-    else {
-        return;
-    };
-    update(|all| all.set(root, file, folds), cx);
+        .and_then(|folds| serde_json::from_value::<Vec<SavedFold>>(folds.clone()).ok());
+    let zoom = payload
+        .get("zoom")
+        .map(|zoom| serde_json::from_value::<Option<SavedFold>>(zoom.clone()).ok());
+    match (folds, zoom) {
+        (Some(folds), Some(Some(zoom))) => update(|all| all.set_state(root, file, folds, zoom), cx),
+        (Some(folds), None) => update(|all| all.set(root, file, folds), cx),
+        (None, Some(Some(zoom))) => update(
+            |all| {
+                let folds = all.of(root, file).unwrap_or_default().to_vec();
+                all.set_state(root, file, folds, zoom)
+            },
+            cx,
+        ),
+        _ => {}
+    }
 }
 
 /// Files of `root` were renamed or moved (see [`ListFolds::remap`]).
@@ -262,6 +349,35 @@ mod tests {
         assert!(all.set(root, "notes.md", Vec::new()));
         assert_eq!(all.of(root, "notes.md"), None);
         assert!(!all.set(root, "other.md", Vec::new()), "nothing to forget");
+    }
+
+    #[test]
+    fn the_item_a_file_is_zoomed_into_is_kept_beside_its_folds_and_read_back_from_json() {
+        let root = Path::new("/p");
+        let mut all = ListFolds::default();
+        let zoom = fold("Plan", 1);
+        assert!(all.set_state(root, "notes.md", Vec::new(), Some(zoom.clone())));
+        assert_eq!(all.zoom_of(root, "notes.md"), Some(&zoom));
+        assert!(
+            all.set(root, "notes.md", vec![fold("Plan", 0)]),
+            "a new list of folds"
+        );
+        assert_eq!(all.zoom_of(root, "notes.md"), Some(&zoom), "the zoom stays");
+        let json = serde_json::to_string(&all).unwrap();
+        assert_eq!(serde_json::from_str::<ListFolds>(&json).unwrap(), all);
+        assert!(all.set_state(root, "notes.md", Vec::new(), None));
+        assert_eq!(all.of(root, "notes.md"), None, "nothing kept, forgotten");
+    }
+
+    #[test]
+    fn a_file_not_zoomed_is_written_as_the_bare_list_of_folds() {
+        let root = Path::new("/p");
+        let mut all = ListFolds::default();
+        all.set(root, "a.md", vec![fold("Plan", 0)]);
+        let json: Value = serde_json::to_value(&all).unwrap();
+        assert!(json["/p"]["a.md"].is_array());
+        let old = r#"{"/p":{"a.md":[{"text":"Plan","ancestors":"00000000","n":0}]}}"#;
+        assert_eq!(serde_json::from_str::<ListFolds>(old).unwrap(), all);
     }
 
     #[test]

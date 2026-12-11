@@ -13,6 +13,7 @@ import { BlockControls, BlockMoveKeymap } from "./block-controls";
 import { DrawnCaret } from "../drawn-caret";
 import { DrawnSelection } from "../drawn-selection";
 import { ListFoldsExtension } from "../list-folds";
+import { ListZoomExtension } from "../list-zoom";
 import { TableColumnWidthsExtension } from "../table-column-widths";
 import { createChromeHost, type ChromeHost } from "./chrome-host";
 import { FindBar, FindReplace, findShortcuts } from "./find-replace";
@@ -53,6 +54,7 @@ export function chromeExtensions(chrome: Chrome): AnyExtension[] {
     DrawnCaret,
     DrawnSelection,
     ListFoldsExtension.configure({ source: () => chrome.host.props().listFolds }),
+    ListZoomExtension.configure({ source: () => chrome.host.props().listFolds }),
     TableColumnWidthsExtension.configure({ source: () => chrome.host.props().tableColumnWidths }),
     Extension.create({
       name: "latticeLinkShortcut",

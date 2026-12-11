@@ -15,7 +15,7 @@
 //!
 //! The visual Markdown editor is the Tauri app's own engine in its island,
 //! which binds its keys itself, so its rows are `engine-shortcuts.ts`'s table;
-//! the Tauri sheet leaves out the two fold keys, which only this app's editor has. Check references' review queue binds its keys
+//! the Tauri sheet leaves out the fold and zoom keys, which only this app's editor has. Check references' review queue binds its keys
 //! in its sheet's own context (`papers/audit/queue.rs`), where they are
 //! looked up.
 
@@ -240,6 +240,8 @@ const MARKDOWN_ROWS: &[(&str, &[&str])] = &[
     ),
     (n!("Fold or unfold the list item"), &["Mod-."]),
     (n!("Fold or unfold every list item"), &["Mod-Shift-."]),
+    (n!("Zoom into the list item"), &["Mod-]"]),
+    (n!("Zoom out one level"), &["Mod-["]),
     (n!("Find in document"), &["Mod-f"]),
     (n!("Find and replace"), &["Mod-Alt-f"]),
 ];

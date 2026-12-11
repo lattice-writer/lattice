@@ -21,6 +21,7 @@ import { useCompositionGuard } from "../../../../hooks/use-composition-guard";
 import { popupMotionClassName } from "../../../../components/ui/popup-motion";
 import { drawnRanges, revealPosition } from "../block-window";
 import { changedBlockRanges } from "../changed-ranges";
+import { zoomRange, zoomedPos } from "../list-zoom";
 import type { ChromeHost } from "./chrome-host";
 import { escapeRegExp } from "../../../../lib/escape-regexp";
 
@@ -31,10 +32,16 @@ type Match = { from: number; to: number };
  * (170,000 in 2 MB), which is cheap to find and to count, but far too many
  * to build decorations for on every keystroke and every step to the next one.
  */
-type FindState = { query: string; matches: readonly Match[]; current: number };
+type FindState = {
+  query: string;
+  matches: readonly Match[];
+  current: number;
+  /** The span the search keeps to (the zoomed list item, list-zoom.ts), or null for the whole document. */
+  scope: Match | null;
+};
 
 const findKey = new PluginKey<FindState>("latticeFind");
-const EMPTY: FindState = { query: "", matches: [], current: 0 };
+const EMPTY: FindState = { query: "", matches: [], current: 0, scope: null };
 /** An edit of more steps than this (Replace All) searches the document again rather than mapping every match through each step. */
 const MAX_MAPPED_STEPS = 8;
 
@@ -135,9 +142,9 @@ function decorate(doc: PmNode, matches: readonly Match[], current: number, range
   return DecorationSet.create(doc, decorations);
 }
 
-function withQuery(doc: PmNode, query: string, near: number): FindState {
-  const matches = findMatches(doc, query);
-  return { query, matches, current: Math.max(0, matches.findIndex((match) => match.from >= near)) };
+function withQuery(doc: PmNode, query: string, near: number, scope: Match | null): FindState {
+  const matches = findMatches(doc, query, scope?.from ?? 0, scope?.to ?? doc.content.size);
+  return { query, matches, scope, current: Math.max(0, matches.findIndex((match) => match.from >= near)) };
 }
 
 export const FindReplace = Extension.create({
@@ -151,15 +158,17 @@ export const FindReplace = Extension.create({
       state: {
         init: () => EMPTY,
         apply(transaction, state) {
-          const meta = transaction.getMeta(findKey) as { query?: string; current?: number } | undefined;
-          if (meta?.query !== undefined) return withQuery(transaction.doc, meta.query, transaction.selection.from);
+          const meta = transaction.getMeta(findKey) as { query?: string; current?: number; scope?: Match | null } | undefined;
+          if (meta?.query !== undefined) return withQuery(transaction.doc, meta.query, transaction.selection.from, meta.scope ?? null);
           if (meta?.current !== undefined) return { ...state, current: meta.current };
           if (transaction.docChanged && state.query) {
-            const matches = remapMatches(transaction, state);
+            const scope = state.scope ? { from: transaction.mapping.map(state.scope.from, -1), to: transaction.mapping.map(state.scope.to, 1) } : null;
+            const found = remapMatches(transaction, state);
+            const matches = scope ? found.filter((match) => match.from >= scope.from && match.to <= scope.to) : found;
             // The current match stays the one it was, or the next after where it was.
             const was = state.matches[state.current];
             const near = was ? firstAfter(matches, transaction.mapping.map(was.from, -1)) : state.current;
-            return { ...state, matches, current: Math.min(near, Math.max(matches.length - 1, 0)) };
+            return { ...state, matches, scope, current: Math.min(near, Math.max(matches.length - 1, 0)) };
           }
           return state;
         },
@@ -229,6 +238,8 @@ export function FindBar({ editor, host }: { editor: Editor; host: ChromeHost }) 
   const [showReplace, setShowReplace] = useState(false);
   const [query, setQuery] = useState("");
   const [replacement, setReplacement] = useState("");
+  // While zoomed (list-zoom.ts) a search keeps to the zoomed item unless it is asked to look in the whole file.
+  const [wholeFile, setWholeFile] = useState(false);
   const [, rerender] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   // One guard serves both fields: only the focused one composes.
@@ -248,10 +259,11 @@ export function FindBar({ editor, host }: { editor: Editor; host: ChromeHost }) 
     });
   }), [host]);
 
+  const zoomed = zoomedPos(editor.state);
   useEffect(() => {
     if (!open) return;
-    editor.view.dispatch(editor.state.tr.setMeta(findKey, { query }));
-  }, [editor, open, query]);
+    editor.view.dispatch(editor.state.tr.setMeta(findKey, { query, scope: wholeFile ? null : zoomRange(editor.state) }));
+  }, [editor, open, query, zoomed, wholeFile]);
 
   useEffect(() => {
     const update = () => rerender((value) => value + 1);
@@ -329,6 +341,13 @@ export function FindBar({ editor, host }: { editor: Editor; host: ChromeHost }) 
           <X aria-hidden="true" />
         </IconButton>
       </div>
+      {zoomed !== null && (
+        <div className="lx-md-find-row">
+          <button type="button" className="lx-md-find-scope" aria-pressed={wholeFile} onClick={() => setWholeFile(!wholeFile)}>
+            {t`Search the whole file`}
+          </button>
+        </div>
+      )}
       {showReplace && (
         <div className="lx-md-find-row">
           <span className="lx-md-find-spacer" aria-hidden="true" />

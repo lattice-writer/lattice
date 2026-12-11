@@ -12,6 +12,7 @@ use super::{list_folds, table_widths};
 pub(crate) fn fill_open(payload: &mut Value, root: &Path, file: &str) {
     payload["tableWidths"] = table_widths::page_widths(root, file);
     payload["listFolds"] = list_folds::page_folds(root, file);
+    payload["listZoom"] = list_folds::page_zoom(root, file);
 }
 
 /// The page's `md:table-widths` or `md:list-folds`, kept as handed over.

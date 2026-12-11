@@ -230,7 +230,7 @@ function settle(view: EditorView) {
   view.dispatch(view.state.tr.setMeta(listFoldsKey, { anim: "clear" } satisfies FoldMeta).setMeta("addToHistory", false));
 }
 
-function motionAllowed(view: EditorView): boolean {
+export function motionAllowed(view: EditorView): boolean {
   if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
   const frame = view.dom.closest<HTMLElement>(".lx-md-editor");
   const duration = frame ? getComputedStyle(frame).getPropertyValue("--dur-med").trim() : "";
