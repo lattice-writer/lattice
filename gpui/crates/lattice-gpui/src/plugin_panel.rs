@@ -339,8 +339,43 @@ impl PluginPanel {
             ticker: None,
             _island_events: None,
         };
-        this.install(entry, window, cx);
+        if entry.is_none() {
+            // The window's plugin list may not have been read yet (a saved
+            // layout brings its panels back before the first read lands), so
+            // an unknown panel is loading, never "off", until the store has
+            // been asked once, shown or not.
+            this.health = Health::Loading {
+                since: std::time::Instant::now(),
+            };
+            this.look_up(window, cx);
+        } else {
+            this.install(entry, window, cx);
+        }
         this
+    }
+
+    /// Ask the plugin store for this panel once, off the main thread.
+    fn look_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let host: Arc<PluginHost> = crate::plugins::host(cx);
+        let (plugin, panel) = (self.plugin.clone(), self.panel.clone());
+        cx.spawn_in(window, async move |this, cx| {
+            let entry = cx
+                .background_executor()
+                .spawn(async move {
+                    host.panels()
+                        .into_iter()
+                        .find(|entry| entry.plugin_id == plugin && entry.id == panel)
+                })
+                .await;
+            this.update_in(cx, |this, window, cx| {
+                if this.island.is_none() {
+                    this.install(entry, window, cx);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub fn icon(&self) -> Icon {
@@ -829,50 +864,4 @@ impl Render for PluginPanel {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn two_plugins_never_share_an_origin() {
-        assert_ne!(origin_host("acme.usage"), origin_host("acme.usage2"));
-        assert_eq!(origin_host("acme.usage"), origin_host("acme.usage"));
-        assert!(origin_host("a").starts_with("p-"));
-    }
-
-    #[test]
-    fn a_stamp_changes_when_a_file_is_edited_added_or_removed() {
-        let dir = tempfile::tempdir().unwrap();
-        let page = dir.path().join("panel.html");
-        std::fs::write(&page, "one").unwrap();
-        let first = folder_stamp(dir.path());
-        // An edit changes only a modified time; set it, as a save later on does.
-        let file = std::fs::File::options().write(true).open(&page).unwrap();
-        file.set_modified(SystemTime::now() + Duration::from_secs(5)).unwrap();
-        assert_ne!(first, folder_stamp(dir.path()));
-        file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000)).unwrap();
-        let first = folder_stamp(dir.path());
-        std::fs::write(dir.path().join("extra.css"), "x").unwrap();
-        let added = folder_stamp(dir.path());
-        assert_ne!(first, added);
-        std::fs::remove_file(dir.path().join("extra.css")).unwrap();
-        assert_ne!(added, folder_stamp(dir.path()));
-        assert_eq!(folder_stamp(dir.path()), folder_stamp(dir.path()));
-    }
-
-    #[test]
-    fn a_refusal_reaches_the_page_with_its_code() {
-        let error = PanelError::NotGranted {
-            permission: "app-read: build-status".into(),
-        };
-        let json = failure_json(&error);
-        assert_eq!(json["code"], "notGranted");
-        assert!(json["message"].as_str().unwrap().contains("build-status"));
-    }
-
-    #[test]
-    fn the_icon_a_manifest_names_is_looked_up_or_the_plugin_mark() {
-        assert_eq!(icon_of(Some("gauge")), Icon::GAUGE);
-        assert_eq!(icon_of(Some("no-such-icon")), Icon::PUZZLE);
-        assert_eq!(icon_of(None), Icon::PUZZLE);
-    }
-}
+mod tests;
