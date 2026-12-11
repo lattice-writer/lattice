@@ -224,9 +224,5 @@
       "@danfessler/trellis-react@0.2.0": "patches/@danfessler__trellis-react@0.2.0.patch",
       "@excalidraw/excalidraw@0.18.1": "patches/@excalidraw__excalidraw@0.18.1.patch"
     }
-  },
-  "lint-staged": {
-    "*": "node scripts/check-file-size.mjs",
-    ".oxlintrc.json": "node scripts/check-use-state-allowlist.mjs"
   }
 }
