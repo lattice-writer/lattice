@@ -17,7 +17,7 @@ mod contrast;
 mod element;
 mod launch;
 mod panel;
-mod screen;
+pub(crate) mod screen;
 
 use gpui::{KeyBinding, actions};
 

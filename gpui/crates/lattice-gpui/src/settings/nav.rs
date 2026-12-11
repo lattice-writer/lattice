@@ -63,6 +63,13 @@ fn groups() -> Vec<(SharedString, Vec<(Section, SharedString)>)> {
                     },
                     t!("Editor & builds").into(),
                 ),
+                (
+                    Section {
+                        tab: SettingsTab::Terminal,
+                        icon: ProductIcon::Receipt,
+                    },
+                    t!("Terminal").into(),
+                ),
             ],
         ),
         (

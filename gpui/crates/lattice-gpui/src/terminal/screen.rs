@@ -31,9 +31,10 @@ use gpui::{
     px, size,
 };
 use gpui_kit::base::ScrollbarHandle;
+use lattice_settings::{TerminalCursor, TerminalMode, TerminalScheme};
 use lattice_ui::{
     ActiveLattice as _,
-    editor_theme::terminal::TerminalColors,
+    editor_theme::{terminal::TerminalColors, terminal_schemes::Scheme},
     scrollbar::{FluidScrollbar, ScrollbarFeel},
 };
 use terminal::{
@@ -49,10 +50,6 @@ const BLINK: Duration = Duration::from_millis(600);
 /// How long a new size must hold before the grid takes it
 /// (`SETTLE_MS` in `terminal-slot.tsx`).
 pub const SETTLE: Duration = Duration::from_millis(120);
-/// The terminal's type: `--type-diff-code-size` (the caption's 12px), at
-/// xterm.js's `lineHeight` of 1.2.
-pub const FONT_SIZE: Pixels = px(12.);
-pub const LINE_HEIGHT: f32 = 1.2;
 
 /// What the screen asks of its panel.
 #[derive(Clone, Debug, PartialEq)]
@@ -172,6 +169,12 @@ impl TerminalScreen {
         let focus_handle = cx.focus_handle();
         let subscriptions = vec![
             cx.observe(&terminal, |_, _, cx| cx.notify()),
+            // Appearance, font and cursor changes reach the shell that is
+            // already open; scrollback and the shell itself only a new one.
+            cx.observe_global::<crate::settings::AppSettings>(|screen, cx| {
+                screen.apply_settings(cx);
+                cx.notify();
+            }),
             cx.subscribe_in(&terminal, window, Self::on_terminal_event),
             cx.on_focus_in(&focus_handle, window, |screen, window, cx| {
                 screen
@@ -207,6 +210,20 @@ impl TerminalScreen {
 
     pub fn terminal(&self) -> &Entity<Terminal> {
         &self.terminal
+    }
+
+    /// Hand the terminal the settings it keeps itself: its default cursor.
+    pub fn apply_settings(&mut self, cx: &mut Context<Self>) {
+        let shape = cursor_shape(crate::settings::get(cx).terminal.cursor);
+        self.terminal
+            .update(cx, |terminal, _| terminal.set_cursor_shape(shape));
+        self.blink_epoch += 1;
+    }
+
+    /// Whether the caret blinks: Settings › Terminal asks for it and the
+    /// program has not asked for a steady one.
+    fn blinks(&self, cx: &App) -> bool {
+        self.blink_allowed && crate::settings::get(cx).terminal.cursor_blink
     }
 
     /// The caret is in the shown phase of its blink.
@@ -272,7 +289,7 @@ impl TerminalScreen {
         self.blink_epoch += 1;
         let epoch = self.blink_epoch;
         cx.notify();
-        if !self.blink_allowed || !self.focus_handle.is_focused(window) {
+        if !self.blinks(cx) || !self.focus_handle.is_focused(window) {
             return;
         }
         cx.spawn(async move |screen, cx| {
@@ -390,8 +407,10 @@ impl TerminalScreen {
         {
             return;
         }
+        let option_as_meta =
+            cfg!(target_os = "macos") && crate::settings::get(cx).terminal.option_as_meta;
         let handled = self.terminal.update(cx, |terminal, _| {
-            terminal.try_keystroke(&event.keystroke, false)
+            terminal.try_keystroke(&event.keystroke, option_as_meta)
         });
         if handled {
             cx.stop_propagation();
@@ -467,23 +486,78 @@ impl TerminalScreen {
         context
     }
 
-    /// How the screen is drawn: the code theme's terminal colours and the
-    /// editor's face at the terminal's size.
+    /// How the screen is drawn: the colours, face and size Settings ›
+    /// Terminal asks for. The colours follow the code theme and the editor's
+    /// face unless it chose others.
     pub fn style(cx: &App) -> ScreenStyle {
         let lattice = cx.lattice();
-        let colors = TerminalColors::new(lattice.code_theme, &lattice.palette);
+        let settings = &crate::settings::get(cx).terminal;
+        let family = if settings.font_family.is_empty() {
+            lattice.fonts.editor.clone()
+        } else {
+            settings.font_family.clone().into()
+        };
+        let font_size = px(settings.font_size);
         ScreenStyle {
-            colors,
+            colors: colors(cx),
             font: Font {
-                family: lattice.fonts.editor.clone(),
-                features: FontFeatures::disable_ligatures(),
+                family,
+                features: if settings.ligatures {
+                    FontFeatures::default()
+                } else {
+                    FontFeatures::disable_ligatures()
+                },
                 fallbacks: None,
                 weight: FontWeight::NORMAL,
                 style: gpui::FontStyle::Normal,
             },
-            font_size: FONT_SIZE,
-            line_height: FONT_SIZE * LINE_HEIGHT,
+            font_size,
+            line_height: font_size * settings.line_height,
+            minimum_contrast: settings.minimum_contrast(),
         }
+    }
+}
+
+/// The terminal's ground, ink and ANSI colours as Settings › Terminal
+/// chooses them.
+pub fn colors(cx: &App) -> TerminalColors {
+    let lattice = cx.lattice();
+    let settings = &crate::settings::get(cx).terminal;
+    TerminalColors::chosen(
+        scheme(settings.scheme),
+        match settings.mode {
+            TerminalMode::FollowApp => None,
+            TerminalMode::Dark => Some(lattice_ui::Appearance::Dark),
+            TerminalMode::Light => Some(lattice_ui::Appearance::Light),
+        },
+        lattice.code_theme,
+        &lattice.palette,
+    )
+}
+
+/// The built-in scheme a stored choice names; `None` follows the code theme.
+fn scheme(stored: TerminalScheme) -> Option<Scheme> {
+    Some(match stored {
+        TerminalScheme::FollowCodeTheme => return None,
+        TerminalScheme::Vscode => Scheme::Vscode,
+        TerminalScheme::Github => Scheme::Github,
+        TerminalScheme::One => Scheme::One,
+        TerminalScheme::Solarized => Scheme::Solarized,
+        TerminalScheme::Catppuccin => Scheme::Catppuccin,
+        TerminalScheme::TokyoNight => Scheme::TokyoNight,
+        TerminalScheme::Dracula => Scheme::Dracula,
+        TerminalScheme::Nord => Scheme::Nord,
+        TerminalScheme::Monokai => Scheme::Monokai,
+    })
+}
+
+/// The cursor the terminal starts every program with.
+pub fn cursor_shape(stored: TerminalCursor) -> terminal::terminal_settings::CursorShape {
+    use terminal::terminal_settings::CursorShape;
+    match stored {
+        TerminalCursor::Bar => CursorShape::Bar,
+        TerminalCursor::Block => CursorShape::Block,
+        TerminalCursor::Underline => CursorShape::Underline,
     }
 }
 
@@ -557,7 +631,7 @@ impl Render for TerminalScreen {
                 cx.entity(),
                 self.focus_handle.clone(),
                 focused,
-                self.blink_on || !self.blink_allowed,
+                self.blink_on || !self.blinks(cx),
                 self.finding,
                 style,
             ))

@@ -9,7 +9,13 @@ use lattice_settings::{
 };
 
 /// One slider's state, on a range with a step.
-fn slider(min: f32, max: f32, step: f32, value: f32, cx: &mut App) -> Entity<SliderState> {
+pub(super) fn slider(
+    min: f32,
+    max: f32,
+    step: f32,
+    value: f32,
+    cx: &mut App,
+) -> Entity<SliderState> {
     cx.new(|_| {
         SliderState::new()
             .min(min)

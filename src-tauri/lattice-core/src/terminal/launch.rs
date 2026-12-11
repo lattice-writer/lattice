@@ -28,10 +28,130 @@ impl ShellLaunch {
     }
 }
 
+/// What the writer chose for the shell of a new terminal (Settings ›
+/// Terminal › Shell). The default is the login shell with its login flag,
+/// which is what [`shell_launch`] gives the Tauri app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShellPreference {
+    /// A program to run instead of the login shell, by path or, on Windows,
+    /// by the name of one of [`shell_choices`].
+    pub program: Option<String>,
+    /// Arguments of a program the writer typed in themselves, written as a
+    /// command line; empty otherwise.
+    pub custom_args: String,
+    /// Start Unix shells with `-l` (Git Bash with `--login`). PowerShell
+    /// and cmd have no such mode and ignore it.
+    pub login: bool,
+}
+
+impl Default for ShellPreference {
+    fn default() -> Self {
+        ShellPreference { program: None, custom_args: String::new(), login: true }
+    }
+}
+
+/// A shell the writer can pick: its label and the value stored for it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShellChoice {
+    /// What Settings shows: "zsh", "PowerShell 7".
+    pub label: String,
+    /// What a [`ShellPreference`] holds for it: an absolute path on Unix,
+    /// one of `pwsh`, `powershell`, `cmd`, `git-bash` on Windows.
+    pub program: String,
+}
+
+/// The shells this computer has, for Settings to list beside the login
+/// shell: every absolute path in `/etc/shells` that is a file (so a zsh,
+/// bash or fish the writer installed shows up), `nologin` and `false`
+/// left out; on Windows PowerShell 7, Windows PowerShell, cmd and Git Bash
+/// where they are installed.
+pub fn shell_choices() -> Vec<ShellChoice> {
+    #[cfg(unix)]
+    {
+        let listed = std::fs::read_to_string("/etc/shells").unwrap_or_default();
+        shell_choices_from(&listed, |path| Path::new(path).is_file())
+    }
+    #[cfg(windows)]
+    {
+        super::windows::shell_choices()
+    }
+}
+
+/// `/etc/shells`' text as choices: one per distinct absolute path that
+/// `exists`, leaving out the programs that refuse a login.
+#[cfg(any(unix, test))]
+pub(crate) fn shell_choices_from(listed: &str, exists: impl Fn(&str) -> bool) -> Vec<ShellChoice> {
+    let mut seen = std::collections::HashSet::new();
+    listed
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with('/') && !line.starts_with('#'))
+        .filter(|path| {
+            let name = path.rsplit('/').next().unwrap_or_default();
+            !matches!(name, "nologin" | "false" | "true" | "") && exists(path)
+        })
+        .filter(|path| seen.insert(path.to_string()))
+        .map(|path| ShellChoice {
+            label: path.rsplit('/').next().unwrap_or(path).to_string(),
+            program: path.to_string(),
+        })
+        .collect()
+}
+
+/// A command line as the arguments it names: whitespace separates them,
+/// single or double quotes keep one together and on Unix a backslash inside double
+/// quotes (or outside any) escapes the next character, on Windows it is a path
+/// separator. An unclosed quote
+/// runs to the end.
+pub fn split_args(line: &str) -> Vec<String> {
+    let mut args = Vec::new();
+    let mut current = String::new();
+    let mut started = false;
+    let mut quote: Option<char> = None;
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some('"'), '\\') | (None, '\\') if cfg!(unix) => {
+                if let Some(next) = chars.next() {
+                    current.push(next);
+                    started = true;
+                }
+            }
+            (Some(_), c) => current.push(c),
+            (None, '\'' | '"') => {
+                quote = Some(c);
+                started = true;
+            }
+            (None, c) if c.is_whitespace() => {
+                if started {
+                    args.push(std::mem::take(&mut current));
+                    started = false;
+                }
+            }
+            (None, c) => {
+                current.push(c);
+                started = true;
+            }
+        }
+    }
+    if started {
+        args.push(current);
+    }
+    args
+}
+
 /// How a new terminal's shell starts: the login shell with Lattice's search
 /// path, the terminal type a modern emulator reports and `TERM_PROGRAM`
 /// naming Lattice.
 pub fn shell_launch() -> ShellLaunch {
+    shell_launch_with(&ShellPreference::default())
+}
+
+/// [`shell_launch`] with the writer's choice of program, arguments and
+/// login mode. A chosen program that is gone (an uninstalled shell) falls
+/// back to the login shell, so a terminal always opens.
+pub fn shell_launch_with(preference: &ShellPreference) -> ShellLaunch {
     let mut env = vec![
         ("TERM".to_string(), "xterm-256color".to_string()),
         ("COLORTERM".to_string(), "truecolor".to_string()),
@@ -46,12 +166,18 @@ pub fn shell_launch() -> ShellLaunch {
         if ["LC_ALL", "LC_CTYPE", "LANG"].iter().all(|name| std::env::var_os(name).is_none()) {
             env.push(("LC_CTYPE".to_string(), "UTF-8".to_string()));
         }
-        ShellLaunch {
-            program: super::pty::login_shell(),
-            args: vec!["-l".to_string()],
-            env,
-            env_remove: vec!["LATTICE_PROJECT".to_string()],
+        let program = preference
+            .program
+            .as_deref()
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute() && path.is_file())
+            .unwrap_or_else(super::pty::login_shell);
+        let mut args = Vec::new();
+        if preference.login {
+            args.push("-l".to_string());
         }
+        args.extend(split_args(&preference.custom_args));
+        ShellLaunch { program, args, env, env_remove: vec!["LATTICE_PROJECT".to_string()] }
     }
     #[cfg(windows)]
     {
@@ -59,12 +185,15 @@ pub fn shell_launch() -> ShellLaunch {
             "PATH".to_string(),
             crate::commands::child_path().to_string_lossy().into_owned(),
         ));
-        ShellLaunch {
-            program: super::windows::login_shell(),
-            args: vec!["-NoLogo".to_string(), "-NoExit".to_string()],
-            env,
-            env_remove: vec!["LATTICE_PROJECT".to_string()],
+        let (program, mut args) = super::windows::chosen_shell(preference.program.as_deref())
+            .unwrap_or_else(|| (super::windows::login_shell(), super::windows::powershell_args()));
+        if preference.login
+            && program.file_name().is_some_and(|name| name.eq_ignore_ascii_case("bash.exe"))
+        {
+            args.push("--login".to_string());
         }
+        args.extend(split_args(&preference.custom_args));
+        ShellLaunch { program, args, env, env_remove: vec!["LATTICE_PROJECT".to_string()] }
     }
 }
 
@@ -152,9 +281,56 @@ pub fn process_name(pid: i32) -> Option<String> {
     super::pty::process_name(pid)
 }
 
+#[cfg(test)]
+mod preference_tests {
+    use super::*;
+
+    #[test]
+    fn a_command_line_splits_into_the_arguments_a_shell_would_see() {
+        assert_eq!(
+            split_args("  --no-config  -c 'echo hi there' "),
+            ["--no-config", "-c", "echo hi there"]
+        );
+        assert_eq!(split_args(r#"-e "a \"b\" c" d\ e"#), ["-e", "a \"b\" c", "d e"]);
+        assert_eq!(split_args(r#"'' x"#), ["", "x"]);
+        assert!(split_args("   ").is_empty());
+    }
+
+    #[test]
+    fn etc_shells_lists_each_installed_shell_once() {
+        let text = "# List of acceptable shells\n/bin/bash\n/bin/zsh\n/usr/bin/zsh\n/bin/zsh\n/usr/sbin/nologin\n/opt/gone/fish\nrbash\n/usr/bin/false\n";
+        let choices = shell_choices_from(text, |path| path != "/opt/gone/fish");
+        let listed: Vec<(&str, &str)> =
+            choices.iter().map(|c| (c.label.as_str(), c.program.as_str())).collect();
+        assert_eq!(listed, [("bash", "/bin/bash"), ("zsh", "/bin/zsh"), ("zsh", "/usr/bin/zsh")]);
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chosen_shell_runs_with_or_without_the_login_flag_and_its_own_arguments() {
+        let chosen = |program: &str, custom_args: &str, login: bool| {
+            shell_launch_with(&ShellPreference {
+                program: Some(program.to_string()),
+                custom_args: custom_args.to_string(),
+                login,
+            })
+        };
+        let bash = chosen("/bin/bash", "", true);
+        assert_eq!(bash.program, Path::new("/bin/bash"));
+        assert_eq!(bash.args, ["-l"]);
+        assert_eq!(bash.name(), "bash");
+        let plain = chosen("/bin/bash", "--norc", false);
+        assert_eq!(plain.args, ["--norc"]);
+        let both = chosen("/bin/sh", "-e 'x y'", true);
+        assert_eq!(both.args, ["-l", "-e", "x y"]);
+        // A shell that is not there opens the login shell instead.
+        let gone = chosen("/opt/not-installed/fish", "", true);
+        assert_eq!(gone.program, shell_launch().program);
+    }
 
     #[test]
     fn the_shell_starts_as_a_login_shell_naming_lattice() {

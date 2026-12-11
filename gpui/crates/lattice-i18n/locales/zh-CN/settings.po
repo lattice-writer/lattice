@@ -1,3 +1,11 @@
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "A folder that is not there opens the project folder."
+msgstr "如果文件夹不存在，就会在项目文件夹中打开。"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "A program can still ask for its own cursor."
+msgstr "程序仍可以要求使用它自己的光标。"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Add Folder…"
 msgstr "添加文件夹…"
@@ -10,9 +18,37 @@ msgstr "AI 助手字号"
 msgid "Agent’s folder"
 msgstr "AI 助手的文件夹"
 
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Always dark"
+msgstr "始终深色"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Always light"
+msgstr "始终浅色"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "Applies to new terminals"
+msgstr "对新终端生效"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Applies to new terminals."
+msgstr "对新终端生效。"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Bar"
+msgstr "竖线"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Behavior"
+msgstr "行为"
+
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Beta updates"
 msgstr "Beta 版更新"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Block"
+msgstr "方块"
 
 #: lattice-gpui/src/settings/search.rs
 #: lattice-gpui/src/shell/commands/appearance.rs
@@ -23,6 +59,14 @@ msgstr "写作时让光标所在行居中 打字机"
 msgid "Check Lattice Beta’s own release channel at launch and every six hours, and offer each new version. Off until you turn it on."
 msgstr "在启动时和每六小时检查一次 Lattice Beta 自己的发布渠道，有新版本时提示你更新。默认关闭，打开后才会检查。"
 
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Color scheme"
+msgstr "配色方案"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Copy on select"
+msgstr "选中即复制"
+
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Could not save the setting"
 msgstr "设置没保存成功"
@@ -30,6 +74,18 @@ msgstr "设置没保存成功"
 #: lattice-gpui/src/settings/search.rs
 msgid "Curly quotes dashes ellipsis typography"
 msgstr "弯引号 破折号 省略号 排版 智能标点"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Cursor"
+msgstr "光标"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Cursor blink"
+msgstr "光标闪烁"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Cursor shape"
+msgstr "光标形状"
 
 #: lattice-gpui/src/settings/search.rs
 msgid "Custom…"
@@ -43,25 +99,77 @@ msgstr "显示"
 msgid "Download again"
 msgstr "重新下载"
 
+#: lattice-gpui/src/settings/search.rs
+msgid "Emacs readline word"
+msgstr "Emacs readline 按词移动"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Folders the Agent can read"
 msgstr "AI 助手可读取的文件夹"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Follow code theme"
+msgstr "跟随代码主题"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Follow code theme draws the terminal in the code theme’s colors, and a theme file’s terminal colors still apply."
+msgstr "“跟随代码主题”会用代码主题的颜色绘制终端，主题文件里的终端颜色仍然生效。"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Follow the app"
+msgstr "跟随应用"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Follow the editor"
+msgstr "跟随编辑器"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Follow the editor uses the source editor’s font. The list shows the monospace fonts this computer has."
+msgstr "“跟随编辑器”使用源码编辑器的字体。列表里是这台电脑上的等宽字体。"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Full width"
 msgstr "全宽"
 
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Higher contrast"
+msgstr "提高对比度"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Home folder"
+msgstr "主文件夹"
+
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Installed ({size} MB). Typst documents compile in Lattice."
 msgstr "已安装（{size} MB）。Typst 文档可在 Lattice 中编译。"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Joins sequences such as -> and != into one glyph in fonts that have them."
+msgstr "在支持连字的字体中，把 -> 和 != 这类组合连成一个字形。"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Let the Agent Read"
 msgstr "允许 AI 助手读取"
 
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Lifts a program’s color to a 4.5:1 contrast ratio on the terminal’s background, unless it asked for an exact color."
+msgstr "把程序输出的颜色提亮到与终端背景 4.5:1 的对比度，程序指定精确颜色时除外。"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Ligatures"
+msgstr "连字"
+
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Line width"
 msgstr "行宽"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Lines kept above the screen. Applies to new terminals."
+msgstr "屏幕上方保留的行数。对新终端生效。"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Login shell"
+msgstr "登录 shell"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Not available on this computer."
@@ -75,6 +183,14 @@ msgstr "未安装。首次编译 Typst 时会询问是否下载。"
 msgid "Open tabs"
 msgstr "打开的标签页"
 
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Option key as Meta"
+msgstr "Option 键作 Meta"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Other folder…"
+msgstr "其他文件夹…"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Outside this project"
 msgstr "项目以外"
@@ -83,13 +199,37 @@ msgstr "项目以外"
 msgid "Past the limit the least recently used tab closes. A pinned tab, one with unsaved changes and the tab in front never do."
 msgstr "超过上限时，会关闭最久未使用的标签页。固定的标签页、有未保存修改的标签页，以及当前标签页都不会被关闭。"
 
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Project folder"
+msgstr "项目文件夹"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Project folder ({name}/)"
 msgstr "项目文件夹（{name}/）"
 
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Reads your profile, so tools such as conda and pyenv are set up. Applies to new terminals, and to zsh, bash, fish and Git Bash."
+msgstr "会读取你的配置文件，所以 conda、pyenv 等工具已就绪。对新终端生效，适用于 zsh、bash、fish 和 Git Bash。"
+
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Restore defaults"
 msgstr "恢复默认"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Scrollback"
+msgstr "回滚行数"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Selecting text copies it to the clipboard."
+msgstr "选中文字后自动复制到剪贴板。"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Shell arguments"
+msgstr "Shell 参数"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Shell path"
+msgstr "Shell 路径"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Smart punctuation"
@@ -98,6 +238,14 @@ msgstr "智能标点"
 #: lattice-gpui/src/settings.rs
 msgid "Source editor restored to defaults"
 msgstr "源码编辑器已恢复默认设置"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Start as a login shell"
+msgstr "以登录方式启动"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Starting folder"
+msgstr "起始文件夹"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Tab limit"
@@ -122,6 +270,10 @@ msgstr "AI 助手面板及其独立窗口中的对话和输入框。编辑器保
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "The Markdown visual editor keeps the line you are writing in the middle of the pane."
 msgstr "Markdown 可视化编辑器会让你正在写的那一行始终停在窗格中间。"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "The login shell is the one in your account. Applies to new terminals; a terminal that is open keeps its shell."
+msgstr "登录 shell 是你的账户里设定的那个。对新终端生效，已打开的终端保持原来的 shell。"
 
 #: lattice-gpui/src/settings/logs_export.rs
 msgid "This run keeps no log folder."
@@ -148,26 +300,74 @@ msgstr "可视化编辑器"
 msgid "Visual editor restored to defaults"
 msgstr "可视化编辑器已恢复默认设置"
 
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "Written as a command line; quotes keep an argument together."
+msgstr "按命令行的写法填写，用引号可以把一个参数括在一起。"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "caret flash"
+msgstr "光标 闪烁"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "clipboard selection"
+msgstr "剪贴板 选区"
+
 #: lattice-gpui/src/settings/search.rs
 msgid "column measure wide narrow"
 msgstr "栏宽 行长 宽 窄"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "font typeface monospace Menlo SF Mono JetBrains Mono Fira Code"
+msgstr "字体 字型 等宽 Menlo SF Mono JetBrains Mono Fira Code"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "history lines buffer Applies to new terminals"
+msgstr "历史 行数 缓冲 对新终端生效"
 
 #: lattice-gpui/src/settings/search.rs
 msgid "read outside project zotero allow permission access grant"
 msgstr "读取 项目外 zotero 允许 权限 访问 授权"
 
 #: lattice-gpui/src/settings/search.rs
+msgid "readable accessibility minimum contrast ratio"
+msgstr "可读 无障碍 最小对比度"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "spacing leading"
+msgstr "间距 行距"
+
+#: lattice-gpui/src/settings/search.rs
 msgid "tabs"
 msgstr "标签页"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "terminal console shell command line"
+msgstr "终端 控制台 shell 命令行"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "text size zoom bigger smaller"
+msgstr "文字 大小 缩放 更大 更小"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "text size zoom larger smaller chat"
 msgstr "文字大小 字体 缩放 放大 缩小 对话"
 
 #: lattice-gpui/src/settings/search.rs
+msgid "theme colors colours palette"
+msgstr "主题 颜色 配色"
+
+#: lattice-gpui/src/settings/search.rs
 msgid "working folder parent study analysis scripts access"
 msgstr "工作文件夹 上级 研究 分析 脚本 访问"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "{count} lines (default)"
+msgstr "{count} 行（默认）"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "{count} tabs"
 msgstr "{count} 个标签页"
+
+#: lattice-gpui/src/settings/terminal_pane.rs
+msgid "⌥ sends Escape-prefixed keys, as shells and editors in the terminal expect Meta to. It stops ⌥ from typing special characters."
+msgstr "⌥ 发送带 Escape 前缀的按键，就像终端里的 shell 和编辑器期待 Meta 键那样。开启后 ⌥ 将不再输入特殊字符。"

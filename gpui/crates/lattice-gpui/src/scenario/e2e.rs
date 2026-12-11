@@ -300,6 +300,10 @@ impl Run {
         self.terminal_panel(cx, steps, &root)
             .await
             .context("terminal_panel")?;
+        #[cfg(target_os = "macos")]
+        self.terminal_settings(cx, steps)
+            .await
+            .context("terminal_settings")?;
 
         // Docking: drag the active document's tab from the documents' panel
         // into the PDF's panel with native mouse events. (The shell steps

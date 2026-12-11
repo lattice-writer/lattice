@@ -17,6 +17,7 @@ use lattice_ui::ActiveLattice as _;
 use serde_json::{Value, json};
 use terminal::{Color, NamedColor};
 
+mod settings;
 mod shots;
 mod tab_keys;
 
@@ -31,6 +32,7 @@ impl Run {
         let root = self.root(cx).await?;
         self.pause(cx, Duration::from_millis(800)).await;
         self.terminal_panel(cx, &mut steps, &root).await?;
+        self.terminal_settings(cx, &mut steps).await?;
         self.closed_terminal_stays_closed(cx, &mut steps, &root)
             .await?;
         steps.check_foreground(self);

@@ -47,6 +47,7 @@ pub(crate) mod plugins_pane;
 mod providers_pane;
 pub(crate) mod search;
 mod sliders;
+mod terminal_pane;
 mod theme_art;
 mod theme_browse;
 mod theme_files;
@@ -532,6 +533,9 @@ fn apply(before: Option<&Settings>, cx: &mut App) {
         )
     }) {
         crate::app::apply_editor_settings(cx);
+    }
+    if changed(|was, now| was.terminal == now.terminal) {
+        cx.refresh_windows();
     }
     if changed(|was, now| was.appearance.interface_scale == now.appearance.interface_scale)
         && before.is_some()

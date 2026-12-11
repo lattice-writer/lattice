@@ -84,6 +84,7 @@ pub fn marks(dialog: &SettingsDialog) -> super::controls::Marks {
 pub fn drawn(tab: SettingsTab) -> SettingsTab {
     match tab {
         SettingsTab::Editor
+        | SettingsTab::Terminal
         | SettingsTab::Agent
         | SettingsTab::Mcp
         | SettingsTab::Api
@@ -114,6 +115,7 @@ pub fn draw(
 ) -> AnyElement {
     match dialog.tab {
         SettingsTab::Editor => super::editor_pane::render(dialog, width, window, cx),
+        SettingsTab::Terminal => super::terminal_pane::render(dialog, width, cx),
         SettingsTab::Agent
         | SettingsTab::Mcp
         | SettingsTab::Api

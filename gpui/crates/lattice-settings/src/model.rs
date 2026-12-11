@@ -67,6 +67,9 @@ macro_rules! choice {
     };
 }
 
+mod terminal;
+pub use terminal::*;
+
 choice!(
     /// Light, dark, or the system's appearance as it changes.
     ThemePreference { System = "system", Light = "light", Dark = "dark" } default System
@@ -174,6 +177,8 @@ choice!(
     SettingsTab {
         Appearance = "appearance",
         Editor = "editor",
+        /// The GPUI app's own: the terminal's colours, font, shell and behaviour.
+        Terminal = "terminal",
         Agent = "agent",
         Mcp = "mcp",
         /// The GPUI app's own: the local MCP host a native CLI reaches. Now
@@ -520,6 +525,8 @@ pub struct Settings {
     /// instead of scrolling sideways (`lattice.history.diff-wrap.v1`); off
     /// until the writer turns it on.
     pub history_diff_wrap: bool,
+    /// Settings › Terminal.
+    pub terminal: TerminalSettings,
 }
 
 impl Settings {
@@ -582,6 +589,7 @@ impl Settings {
             app_updates: field("appUpdates") == Some(&Value::Bool(true)),
             mcp_host: field("mcpHost") == Some(&Value::Bool(true)),
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
+            terminal: TerminalSettings::from_value(field("terminal")),
         }
     }
 
