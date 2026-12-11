@@ -161,7 +161,10 @@ fn prepare_for_agents() {
             if let Some(bridge) = bridge.filter(|bridge| bridge.exists())
                 && let Err(error) = crate::mcp::agents::repoint(&data, &bridge)
             {
-                log::warn!("could not point the MCP bridge link at {}: {error}", bridge.display());
+                log::warn!(
+                    "could not point the MCP bridge link at {}: {error}",
+                    bridge.display()
+                );
             }
             let catalog = json!({
                 "initialize": protocol::initialize(),
