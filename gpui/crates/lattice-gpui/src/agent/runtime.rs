@@ -110,7 +110,9 @@ impl AgentRuntime {
                 },
                 sink,
             )
-            .with_thread_import(classic_home),
+            .with_thread_import(classic_home)
+            // The window answers them (`agent/surface/interface.rs`).
+            .with_interface_tools(),
         );
         // Stop the service with the app, as the Tauri app does on exit.
         let stopping = runtime.clone();
