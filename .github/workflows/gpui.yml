@@ -205,8 +205,8 @@ jobs:
       # makes the preamble format, whose entry check lattice-core tests below.
       # chemnum, with the chemgreek, translations and psfrag it loads, is
       # for the pdf_compounds module's chem-check.tex.
-      # xcolor, ulem and amsmath are loaded by lattice-editor's highlight tests
-      # (scheme-basic has none of them); ctex, xecjk, fontspec and xetex are for
+      # xcolor and ulem are loaded by lattice-editor's highlight tests
+      # (scheme-basic has neither); ctex, xecjk, fontspec and xetex are for
       # its ctex test, which also needs the Songti SC font macOS ships.
       - name: Install TeX Live
         uses: TeX-Live/setup-texlive-action@v4
@@ -223,7 +223,6 @@ jobs:
             psfrag
             xcolor
             ulem
-            amsmath
             ctex
             xecjk
             fontspec
@@ -240,7 +239,7 @@ jobs:
       # has run them on the same tree.
       # --include-ignored runs the latexmk build test, which needs TeX.
       - if: inputs.only == ''
-        run: cargo test --release --locked --workspace --features lattice-gpui/offscreen-shots -- --include-ignored
+        run: cargo test --release --locked --workspace --no-fail-fast --features lattice-gpui/offscreen-shots -- --include-ignored
       # lattice-core's entry check against real latexmk builds (the native
       # app's project entry): its TeX tests run where TeX is installed, and
       # lattice-core is not a member of this workspace.
@@ -503,7 +502,7 @@ jobs:
       # The ctex highlight test needs the Songti SC font, which a Windows
       # runner has no copy of, so it is skipped here and runs on macOS.
       - if: inputs.only == ''
-        run: cargo test --release --locked --workspace -- --include-ignored --skip a_long_chinese_highlight_wraps_under_ctex
+        run: cargo test --release --locked --workspace --no-fail-fast -- --include-ignored --skip a_long_chinese_highlight_wraps_under_ctex
       # gpui-webview's own tests (the vendored crate is not a workspace
       # member): the WebView2 cutouts' region arithmetic, on every platform.
       - run: cargo test --release --locked -p gpui-webview --lib
