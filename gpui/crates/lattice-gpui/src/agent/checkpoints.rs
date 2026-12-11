@@ -15,6 +15,9 @@
 //! itself, and the Agent hears how it went (`lattice:agent-compile-result`,
 //! `parseAgentCompileResultMessage`'s shape). The kept entries are the
 //! History panel's checkpoint rows; only the open thread's can be undone.
+//! Snapshots come only for the open thread, so the rows kept for the
+//! others take a chat's new title from the project's chat titles
+//! (`synara:thread-titles`, `parseAgentThreadTitles`).
 //!
 //! This is the model alone: the shell (`shell/agent_flow.rs`) feeds it the
 //! page's snapshots and runs what it decides.
@@ -30,6 +33,8 @@ use serde_json::{Value, json};
 
 /// `LATTICE_PROJECT_HISTORY` (`synara-runtime.ts`).
 const PROJECT_HISTORY: &str = "lattice:project-history";
+/// `SYNARA_THREAD_TITLES`.
+const THREAD_TITLES: &str = "synara:thread-titles";
 /// `LATTICE_RESTORE_AGENT_CHECKPOINT`.
 pub const RESTORE_AGENT_CHECKPOINT: &str = "lattice:restore-agent-checkpoint";
 /// `LATTICE_AGENT_COMPILE_RESULT`.
@@ -82,6 +87,36 @@ fn is_build_input(path: &str) -> bool {
 pub struct Snapshot {
     pub active_thread_id: String,
     pub entries: Vec<Entry>,
+}
+
+/// Each chat of the project's title, by its thread id (`AgentThreadTitles`).
+pub type Titles = HashMap<String, String>;
+
+/// What the page relays as the Agent's history (`AgentHistoryMessage`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum History {
+    Snapshot(Snapshot),
+    Titles(Titles),
+}
+
+impl Snapshot {
+    /// Its entries take their chat's title from `titles`; whether one changed.
+    pub fn retitle(&mut self, titles: &Titles) -> bool {
+        retitle(&mut self.entries, titles)
+    }
+}
+
+fn retitle(entries: &mut [Entry], titles: &Titles) -> bool {
+    let mut changed = false;
+    for entry in entries {
+        if let Some(title) = titles.get(&entry.thread_id)
+            && *title != entry.thread_title
+        {
+            entry.thread_title = title.clone();
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// A checkpoint a build will report to (`AgentCompileAssociation`).
@@ -197,6 +232,14 @@ impl Checkpoints {
             Duration::ZERO
         });
         outcome
+    }
+
+    /// Every kept row takes its chat's title from `titles`; whether one
+    /// changed.
+    pub fn retitle(&mut self, titles: &Titles) -> bool {
+        self.by_thread
+            .values_mut()
+            .fold(false, |changed, entries| retitle(entries, titles) | changed)
     }
 
     /// The associations for the checkpoints the build starting now covers.
@@ -379,6 +422,34 @@ pub fn parse_snapshot(value: &Value) -> Option<Snapshot> {
     })
 }
 
+/// A snapshot or the project's chat titles as the page relays them, or
+/// `None` for anything else.
+pub fn parse_history(value: &Value) -> Option<History> {
+    match value.get("type")?.as_str()? {
+        PROJECT_HISTORY => parse_snapshot(value).map(History::Snapshot),
+        THREAD_TITLES => parse_titles(value).map(History::Titles),
+        _ => None,
+    }
+}
+
+/// `parseAgentThreadTitles`: one bad entry refuses the whole list.
+fn parse_titles(value: &Value) -> Option<Titles> {
+    if value.get("type")?.as_str()? != THREAD_TITLES || value.get("version")?.as_u64()? != 1 {
+        return None;
+    }
+    value
+        .get("titles")?
+        .as_array()?
+        .iter()
+        .map(|entry| {
+            Some((
+                correlation_id(entry.get("threadId")?)?,
+                entry.get("title")?.as_str()?.to_string(),
+            ))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -515,6 +586,123 @@ mod tests {
             true,
         );
         assert!(again.undone.is_empty());
+    }
+
+    fn titled(thread: &str, title: &str) -> History {
+        let mut entry = wire("a", thread, AT, &[("main.tex", 1)]);
+        entry["threadTitle"] = json!(title);
+        parse_history(&json!({
+            "type": PROJECT_HISTORY, "activeThreadId": thread, "entries": [entry],
+        }))
+        .expect("the snapshot parses")
+    }
+
+    fn title_list(named: &[(&str, &str)]) -> History {
+        let titles: Vec<Value> = named
+            .iter()
+            .map(|(thread, title)| json!({ "threadId": thread, "title": title }))
+            .collect();
+        parse_history(&json!({ "type": THREAD_TITLES, "version": 1, "titles": titles }))
+            .expect("the titles parse")
+    }
+
+    // Rule: every kept checkpoint row shows the title from the last message
+    // that named its chat, in any order of snapshots and chat-title lists, and
+    // a title list changes nothing else. Bounded check: every sequence of up
+    // to four messages over two chats, two titles and every title list.
+    #[test]
+    fn each_chats_rows_take_the_title_last_named_in_any_order() {
+        const THREADS: [&str; 2] = ["one", "two"];
+        const TITLES: [&str; 2] = ["Alpha chat", "Renamed chat"];
+        let mut alphabet = Vec::new();
+        for thread in THREADS {
+            for title in TITLES {
+                alphabet.push(titled(thread, title));
+            }
+        }
+        for first in [None, Some(TITLES[0]), Some(TITLES[1])] {
+            for second in [None, Some(TITLES[0]), Some(TITLES[1])] {
+                let mut named = vec![("never-opened", "Never opened")];
+                named.extend(first.map(|title| (THREADS[0], title)));
+                named.extend(second.map(|title| (THREADS[1], title)));
+                alphabet.push(title_list(&named));
+            }
+        }
+        let mut sequences: Vec<Vec<&History>> = vec![Vec::new()];
+        let mut cases = 0;
+        for _ in 0..4 {
+            sequences = sequences
+                .iter()
+                .flat_map(|prefix| {
+                    alphabet.iter().map(move |message| {
+                        let mut next = prefix.clone();
+                        next.push(message);
+                        next
+                    })
+                })
+                .collect();
+            for messages in &sequences {
+                cases += 1;
+                let mut checkpoints = Checkpoints::default();
+                let mut kept: Option<Snapshot> = None;
+                let mut title_of = HashMap::new();
+                let mut active = None;
+                for message in messages {
+                    match message {
+                        History::Snapshot(snapshot) => {
+                            checkpoints.handle(snapshot.clone(), false);
+                            kept = Some(snapshot.clone());
+                            active = Some(snapshot.active_thread_id.clone());
+                            title_of.insert(
+                                snapshot.active_thread_id.clone(),
+                                snapshot.entries[0].thread_title.clone(),
+                            );
+                        }
+                        History::Titles(titles) => {
+                            checkpoints.retitle(titles);
+                            if let Some(kept) = &mut kept {
+                                kept.retitle(titles);
+                            }
+                            title_of.extend(titles.clone());
+                        }
+                    }
+                }
+                let rows: BTreeMap<_, _> = checkpoints
+                    .entries()
+                    .map(|entry| (entry.thread_id.clone(), entry.clone()))
+                    .collect();
+                for (thread, entry) in &rows {
+                    assert_eq!(entry.thread_title, title_of[thread], "{messages:?}");
+                    assert_eq!(entry.id, "a", "{messages:?}");
+                    assert_eq!(entry.files.len(), 1, "{messages:?}");
+                    assert_eq!(
+                        checkpoints.restorable(thread),
+                        active.as_ref() == Some(thread),
+                        "{messages:?}"
+                    );
+                }
+                let opened: HashSet<_> = messages
+                    .iter()
+                    .filter_map(|message| match message {
+                        History::Snapshot(snapshot) => Some(snapshot.active_thread_id.clone()),
+                        History::Titles(_) => None,
+                    })
+                    .collect();
+                assert_eq!(rows.keys().cloned().collect::<HashSet<_>>(), opened);
+                // The snapshot a project keeps while it is away is titled alike.
+                if let Some(kept) = &kept {
+                    let thread = &kept.active_thread_id;
+                    assert_eq!(
+                        kept.entries[0].thread_title, title_of[thread],
+                        "{messages:?}"
+                    );
+                }
+            }
+        }
+        assert_eq!(
+            cases,
+            13 + 13_usize.pow(2) + 13_usize.pow(3) + 13_usize.pow(4)
+        );
     }
 
     #[test]

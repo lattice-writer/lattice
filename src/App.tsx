@@ -288,7 +288,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
       agentCommentsOptions: () => agentCommentsOptionsRef.current?.() ?? null,
       annotationTools: () => projectRootRef.current ? annotationRounds.toolHost : null,
       projectDocumentCreator: () => agentProjectDocumentCreatorRef.current,
-      onHistorySnapshot: (snapshot) => agentCheckpoints.handleSnapshot(snapshot),
+      onAgentHistory: (message) => agentCheckpoints.handleHistory(message),
       onMinimumWidth: (width) => trellis.ui.set({ agentMinWidth: width }),
     },
   });

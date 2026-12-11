@@ -22,7 +22,7 @@ const projectRef = { current: project };
 const bridge = {
   openProviderSettings: () => undefined, openProjectPath: () => undefined, openReview: () => undefined,
   clearSelection: () => undefined, flushVisualMarkdown: () => undefined, agentCommentsOptions: () => null,
-  annotationTools: () => null, projectDocumentCreator: () => null, onHistorySnapshot: () => undefined,
+  annotationTools: () => null, projectDocumentCreator: () => null, onAgentHistory: () => undefined,
   onMinimumWidth: () => undefined,
 };
 

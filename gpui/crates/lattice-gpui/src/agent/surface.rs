@@ -40,6 +40,7 @@ use lattice_webview::{
 use serde_json::{Value, json};
 
 use super::{
+    checkpoints::History,
     commands,
     permission_mode::{PermissionMode, set_permission_mode},
     runtime,
@@ -619,13 +620,21 @@ impl SynaraSurface {
             "agent:project-activity" => self.project_activity(payload, cx),
             // The Agent's checkpoints: the History panel's rows, and the
             // builds its turns' edits need (`shell/agent_checkpoints.rs`).
-            "agent:history" => match super::checkpoints::parse_snapshot(payload) {
-                Some(snapshot) => {
+            "agent:history" => match super::checkpoints::parse_history(payload) {
+                Some(History::Snapshot(snapshot)) => {
                     self.thread = Some(snapshot.active_thread_id.clone());
                     self.history = Some(snapshot.clone());
                     // The History panel shows the front project's.
                     if !self.is_away() {
                         cx.emit(SurfaceEvent::History(snapshot))
+                    }
+                }
+                Some(History::Titles(titles)) => {
+                    if let Some(history) = &mut self.history {
+                        history.retitle(&titles);
+                    }
+                    if !self.is_away() {
+                        cx.emit(SurfaceEvent::ThreadTitles(titles))
                     }
                 }
                 None => log::debug!("{}: malformed agent:history", self.kind.name()),
