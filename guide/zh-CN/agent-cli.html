@@ -69,6 +69,13 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <p>宿主默认<strong>关闭</strong>: 连接一个 agent(或自己打开)后才会打开。打开后, Lattice 在自己的支持目录里监听一个套接字: 权限 <code>0600</code>, 所在目录只有你能读, 而且只在 Lattice 运行且宿主开着时存在。关掉宿主, 套接字立刻关闭, 所有 agent 同时断开。</p>
 <h2 id="连接-agent">连接 agent</h2>
 <p>打开 <strong>设置 › AI 助手 › MCP</strong>。这一节会列出在本机找到的 agent, 每个旁边一个 <strong>连接</strong> 按钮, 顶部有 <strong>全部连接</strong>。点「连接」就是你的同意: Lattice 把自己登记到该 agent(对所有文件夹生效), 并打开宿主。<strong>移除</strong> 把它撤掉, agent 配置里的其他内容不会变。</p>
+<p>你在哪里都能进到这里:</p>
+<ul>
+<li>标题栏的插头按钮(连接了 agent 之后才会出现)里有 <strong>连接其他 agent…</strong>;</li>
+<li>命令面板(<code>⌘K</code>)里有 <strong>连接 agent 到 Lattice…</strong>;</li>
+<li>在 Lattice 的终端里启动还没连接的 <code>claude</code>、<code>codex</code> 等 agent 时, 终端上方会出现一行提示: <strong>连接</strong> 直接连接, <strong>以后再说</strong> 关掉这一行, <strong>不再提示</strong> 对这个 agent 不再出现。每个 agent 在每次启动 Lattice 后只提示一次。连接之后请重启该 agent, 它才会重新读取 MCP 服务器。</li>
+</ul>
+<p>在设置里搜索 <code>mcp</code>、<code>连接</code> 或 agent 的名字(<code>claude</code>、<code>codex</code>)也会打开同一个列表。</p>
 <p>在 Lattice 的终端里, 一条命令就能连接找到的所有 agent:</p>
 <pre><code>lattice-mcp-bridge setup
 </code></pre>

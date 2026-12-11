@@ -69,6 +69,13 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <p>The host is <strong>off</strong> until you connect an agent (or turn it on yourself). Once on, Lattice listens on a socket in its own support folder — mode <code>0600</code>, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once and disconnects every agent.</p>
 <h2 id="connect-an-agent">Connect an agent</h2>
 <p>Open <strong>Settings › Agent › MCP</strong>. The section lists the agents it finds on this computer, each with a <strong>Connect</strong> button, and <strong>Connect all</strong> at the top. Pressing Connect is your consent: it registers Lattice with that agent for every folder and turns the host on. <strong>Remove</strong> takes it back out, and nothing else in the agent&#39;s configuration changes.</p>
+<p>You can get there from where you already are:</p>
+<ul>
+<li>the plug button in the title bar (it shows once an agent is connected) has <strong>Connect another agent…</strong>;</li>
+<li>the command palette (<code>⌘K</code>) has <strong>Connect an agent to Lattice…</strong>;</li>
+<li>start an agent such as <code>claude</code> or <code>codex</code> in Lattice&#39;s terminal without it connected, and a line over the terminal offers to connect it: <strong>Connect</strong> does it, <strong>Not now</strong> closes the line, and <strong>Don&#39;t show again</strong> stops the offer for that agent. The line appears once per agent each time Lattice starts. Restart the agent after connecting, so it reads its servers again.</li>
+</ul>
+<p>Searching Settings for <code>mcp</code>, <code>connect</code> or an agent&#39;s name (<code>claude</code>, <code>codex</code>) opens the same list.</p>
 <p>In Lattice&#39;s terminal one command does the same for every agent found:</p>
 <pre><code>lattice-mcp-bridge setup
 </code></pre>
