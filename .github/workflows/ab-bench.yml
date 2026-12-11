@@ -14,9 +14,9 @@ name: ab-bench
 # give. Both apps run one at a time on the same machine, so the comparison is
 # fair, and every result says which machine it came from.
 #
-# Two jobs measure the same schedule on two machines; the compare job checks
-# that their medians agree within 10% and writes the table to the run's
-# summary. warmup_only runs one job's warm-up round: one session of each app,
+# Two jobs measure the same schedule on two machines; the compare job writes
+# both machines' tables to the run's summary and checks that their medians
+# agree within 10%. warmup_only runs one job's warm-up round: one session of each app,
 # with a screenshot of every step, to check a scenario before a full run.
 on:
   workflow_dispatch:
@@ -144,13 +144,16 @@ jobs:
         with:
           pattern: ab-bench-machine-*
           path: results
-      # The table first, so a failed repeat check still shows what was measured.
-      - name: Table and repeat check
+      # Both tables first, so a failed repeat check still shows what each machine measured: hosted machines of the
+      # same label have run the same steps up to twice as fast as each other.
+      - name: Tables and repeat check
         run: |
           {
-            echo "## Machine 1"
-            node scripts/ab-bench.mjs table results/ab-bench-machine-1/results.json results/ab-bench-machine-1/sizes.json
-            echo
+            for machine in 1 2; do
+              echo "## Machine $machine"
+              node scripts/ab-bench.mjs table "results/ab-bench-machine-$machine/results.json" "results/ab-bench-machine-$machine/sizes.json"
+              echo
+            done
             echo "## Repeat check: machine 1 against machine 2"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
