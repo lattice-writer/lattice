@@ -83,8 +83,10 @@ pub async fn agent_bib_guard_end(
     };
     let data_dir = bib_guard_dir(&app)?;
     run_blocking("The bibliography guard", move || {
-        // A service that cannot be asked ends the guard: putting back early
-        // loses nothing, and the next running report guards again.
+        // A service that cannot be asked ends the guard, rather than leave the
+        // changes unreviewed for as long as it cannot answer. A turn on a
+        // thread the panel does not show reports no new start, so what it
+        // writes after this is not guarded.
         if bib_turn_guard::guarding(&root)
             && app.state::<SynaraRuntime>().has_live_turn(&root).unwrap_or_else(|error| {
                 eprintln!("{error}");

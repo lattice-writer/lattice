@@ -17,13 +17,23 @@ import { i18n } from "../i18n";
 export type HeldBibliography = { id: string; path: string; baseline: string | null; agent: string | null };
 
 type Guarded = {
-  /** `unguarded`: this turn needs no guard, or none could be made. */
-  phase: "idle" | "open" | "unguarded";
+  /**
+   * `unguarded`: this turn needs no guard, or none could be made. `failed`: the
+   * last end could not check the files; the next turn begins again.
+   */
+  phase: "idle" | "open" | "unguarded" | "failed";
   /** An end is on its way, so a turn reported running now must begin after it. */
   closing: boolean;
   settling: Promise<unknown>;
+  ending?: Promise<BibTurnEnd>;
   recheck?: number;
 };
+
+/**
+ * What an end left: the bibliographies put back (or never guarded), a turn
+ * the service still names, or files that could not be checked.
+ */
+export type BibTurnEnd = "ended" | "running" | "failed";
 
 // A thread the panel stops showing reports no end, so a guard the service
 // still names a turn for is asked about again.
@@ -66,7 +76,7 @@ export function beginBibTurn(root: string): Promise<unknown> {
     projects.set(root, project);
   }
   const state = project;
-  if (state.phase !== "idle" && !state.closing) return state.settling;
+  if ((state.phase === "open" || state.phase === "unguarded") && !state.closing) return state.settling;
   state.phase = "open";
   state.closing = false;
   state.settling = state.settling.then(() => invoke<boolean>("agent_bib_guard_begin", { projectRoot: root })).then(
@@ -83,12 +93,15 @@ export function beginBibTurn(root: string): Promise<unknown> {
  * A turn of the project at `root` may have ended. Once no turn of it is live,
  * put back what the Agent changed itself and open the review for it.
  */
-export function endBibTurn(root: string): Promise<unknown> {
+export function endBibTurn(root: string): Promise<BibTurnEnd> {
   const project = projects.get(root);
-  if (!project || project.phase === "idle" || project.closing) return project?.settling ?? Promise.resolve();
+  if (!project) return Promise.resolve("ended");
+  if (project.closing && project.ending) return project.ending;
+  if (project.phase === "failed") return Promise.resolve("failed");
+  if (project.phase === "idle") return Promise.resolve("ended");
   window.clearTimeout(project.recheck);
   project.closing = true;
-  project.settling = project.settling.then(async () => {
+  const ending = project.settling.then(async (): Promise<BibTurnEnd> => {
     const held = project.phase === "unguarded"
       ? []
       : await invoke<HeldBibliography[] | null>("agent_bib_guard_end", { projectRoot: root });
@@ -97,16 +110,22 @@ export function endBibTurn(root: string): Promise<unknown> {
     project.closing = false;
     if (held === null) {
       project.recheck = window.setTimeout(() => void endBibTurn(root), BIB_RECHECK_MS);
-      return;
+      return "running";
     }
     if (!superseded) project.phase = "idle";
     if (held.length) showBibReview(root, held);
-  }).catch((reason: unknown) => {
+    return "ended";
+  }).catch((reason: unknown): BibTurnEnd => {
+    const superseded = !project.closing;
     project.closing = false;
+    // Rust has dropped the turn, so the next one has to begin again.
+    if (!superseded) project.phase = "failed";
     // The writer has to know a bibliography may still hold the Agent's text.
     showError(i18n._(msg`Lattice could not check this turn's bibliography changes: ${toMessage(reason)}`));
+    return "failed";
   });
-  return project.settling;
+  project.settling = project.ending = ending;
+  return ending;
 }
 
 /** The panel reported a thread idle: check every project still guarded. */

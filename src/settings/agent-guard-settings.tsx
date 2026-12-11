@@ -6,6 +6,7 @@ import { SettingsGroup } from "../components/ui/settings-row";
 import { SwitchField } from "../components/ui/switch-field";
 import { toMessage } from "../app-utils";
 import type { SynaraRuntimeInfo } from "../agent/synara-runtime";
+import { hostErrorText } from "../platform/host-error-text";
 
 /** The writer's two opt-ins for the Linux sandbox (`synara/guard_options.rs`). */
 type GuardOptions = {
@@ -65,7 +66,9 @@ export function AgentGuardSettings({ runtime }: { runtime?: SynaraRuntimeInfo })
   const unsandboxed = runtime?.state === "ready" && runtime.guard === "review";
   const notice = unsandboxed && (
     <InlineMessage level="warning">
-      {runtime.guardReason ?? t`Running without the sandbox: .bib changes are reviewed after each turn`}
+      {runtime.guardReason
+        ? hostErrorText(runtime.guardReason)
+        : t`Running without the sandbox: .bib changes are reviewed after each turn`}
     </InlineMessage>
   );
   if (!report?.applies) {

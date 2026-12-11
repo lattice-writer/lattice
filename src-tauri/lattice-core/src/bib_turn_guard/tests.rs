@@ -136,6 +136,58 @@ fn an_editor_save_over_a_direct_edit_keeps_the_writers_text_only() {
     assert_eq!(held[0].agent, Some(format!("{A}{FORGED}")));
 }
 
+/// Run one of Lattice's own read-and-rewrite actions over a bibliography the
+/// agent has just appended to, and end the turn.
+fn rewrite_after_direct_edit(rewrite: impl FnOnce(&Path)) -> (Option<String>, Vec<HeldChange>) {
+    let project = Fixture::new();
+    project.begin();
+    project.agent("refs.bib", &format!("{A}{FORGED}"));
+    rewrite(&project.root);
+    let held = project.end();
+    (project.read("refs.bib"), held)
+}
+
+fn assert_only_the_rewrite_stays(rewrite: impl FnOnce(&Path), expected: &str) {
+    let (now, held) = rewrite_after_direct_edit(rewrite);
+    assert_eq!(now.as_deref(), Some(expected));
+    assert_eq!(texts(&held), [("refs.bib", Some(A), Some(format!("{A}{FORGED}").as_str()))]);
+}
+
+#[test]
+fn the_entry_editor_does_not_adopt_a_direct_edit() {
+    assert_only_the_rewrite_stays(
+        |root| {
+            let mut manifest = crate::project::default_manifest("fixture");
+            manifest.primary_bibliography = "refs.bib".into();
+            crate::project::write_manifest(root, &manifest).unwrap();
+            crate::project::save_bib_entry(root, "a", "@article{a,\n  title = {Edited},\n}")
+                .unwrap();
+        },
+        "@article{a,\n  title = {Edited},\n}\n",
+    );
+}
+
+#[test]
+fn replace_all_does_not_adopt_a_direct_edit() {
+    assert_only_the_rewrite_stays(
+        |root| {
+            crate::project::replace_in_project(root, "Original A", "Replaced A", true, false)
+                .unwrap();
+        },
+        &A.replace("Original A", "Replaced A"),
+    );
+}
+
+#[test]
+fn a_citation_key_rename_does_not_adopt_a_direct_edit() {
+    assert_only_the_rewrite_stays(
+        |root| {
+            crate::project::Symbol::Citation.rename(root, "a", "renamed").unwrap();
+        },
+        &A.replace("{a,", "{renamed,"),
+    );
+}
+
 #[test]
 fn lattices_folder_moves_and_deletions_are_not_undone() {
     let project = Fixture::new();
@@ -160,6 +212,9 @@ fn a_second_begin_keeps_the_first_baseline() {
     project.begin();
     project.agent("refs.bib", FORGED);
     project.begin();
+    // A second begin that started over would put the first turn back here.
+    assert_eq!(project.read("refs.bib").as_deref(), Some(FORGED));
+    assert!(read_held(&project.data, &project.root.canonicalize().unwrap()).is_empty());
     project.end();
     assert_eq!(project.read("refs.bib").as_deref(), Some(A));
 }

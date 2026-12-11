@@ -5,7 +5,7 @@
  */
 import { msg } from "@lingui/core/macro";
 import { invoke } from "@tauri-apps/api/core";
-import { beginBibTurn, endBibTurn } from "../agent/bib-turn-guard";
+import { BIB_RECHECK_MS, beginBibTurn, endBibTurn } from "../agent/bib-turn-guard";
 import { toMessage } from "../app-utils";
 import { i18n } from "../i18n";
 import type { CompileDiagnostic } from "./compile-diagnostics";
@@ -79,8 +79,16 @@ export async function runCompileRepair({
       if (progress.status === "completed") {
         operation.taskDone = true;
         setState({ status: "compiling", threadId });
-        // The recompile reads the bibliographies as the guard leaves them.
-        await endBibTurn(operation.root);
+        // A build may read only put-back bibliographies, and the guard stays
+        // while the service still names a turn of this project.
+        let end = await endBibTurn(operation.root);
+        while (end === "running" && owns()) {
+          await delay(BIB_RECHECK_MS);
+          end = await endBibTurn(operation.root);
+        }
+        if (!owns()) return;
+        // The guard has said why; a recompile would read the Agent's own text.
+        if (end === "failed") throw new Error(i18n._(msg`Repair failed.`));
         await onComplete()();
         if (owns()) setState({ status: "completed", threadId });
         return;

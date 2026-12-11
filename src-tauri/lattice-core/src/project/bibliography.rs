@@ -387,6 +387,8 @@ pub fn read_bib_entry(root: &Path, key: &str) -> Result<Option<ResolvedCitation>
 /// Replace the entry with `key` in the primary bibliography (or append it when
 /// absent), writing the whole file through the undoable transaction log.
 pub fn save_bib_entry(root: &Path, key: &str, bibtex: &str) -> Result<(), String> {
+    let primary = read_manifest(root)?.primary_bibliography;
+    crate::bib_turn_guard::settle(root, Some(&primary))?;
     let (relative, existing) = primary_bibliography(root)?;
     let existing = existing.unwrap_or_default();
     let entry = bibtex.trim();

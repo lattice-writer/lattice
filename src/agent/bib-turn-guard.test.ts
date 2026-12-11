@@ -103,7 +103,11 @@ describe("the bibliography turn guard", () => {
       return true;
     });
     await beginBibTurn(path);
-    await endBibTurn(path);
+    expect(await endBibTurn(path)).toBe("failed");
     expect(notify.showError).toHaveBeenLastCalledWith(expect.stringContaining("read-only folder"));
+    // LATT-296 review: the turn after a failed end is guarded again.
+    tauri.invoke.mockClear();
+    await beginBibTurn(path);
+    expect(calls("agent_bib_guard_begin")).toHaveLength(1);
   });
 });

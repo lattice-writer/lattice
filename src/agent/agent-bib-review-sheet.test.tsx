@@ -99,6 +99,26 @@ describe("AgentBibReviewSheet", () => {
     expect(screen.getByText("1 of 3 selected")).toBeTruthy();
   });
 
+  // LATT-296 review: the .bib ends as it was plus the accepted entries, whatever its size.
+  it("writes nothing over a bibliography too large to read, and keeps it held", async () => {
+    const tooLarge = "This file is too large to open in the editor (9437184 bytes; the limit is 8388608 bytes).";
+    backend();
+    const answer = tauri.invoke.getMockImplementation()!;
+    tauri.invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+      if (command === "read_project_file") throw tooLarge;
+      return answer(command, args);
+    });
+    const { onRewrite, onClose } = renderSheet();
+    await screen.findByText("A Paper Nobody Wrote");
+    fireEvent.click(box("Alpha"));
+    fireEvent.click(screen.getByRole("button", { name: "Keep 1 change" }));
+    await waitFor(() => expect(notify.showError).toHaveBeenCalledWith(tooLarge));
+    expect(onRewrite).not.toHaveBeenCalled();
+    expect(tauri.invoke).not.toHaveBeenCalledWith("write_project_file", expect.anything());
+    expect(tauri.invoke).not.toHaveBeenCalledWith("agent_bib_guard_resolve", expect.anything());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("leaves the file held when its write fails", async () => {
     backend();
     const { onClose } = (() => {

@@ -82,12 +82,19 @@ const fileName = (path: string) => path.split("/").pop() || path;
 const rowId = (held: HeldBibliography, change: LibraryChange) => `${held.id}\u0000${change.id}`;
 const checked = (change: LibraryChange) => change.kind !== "removed";
 
-// A file the Agent created is not there once put back.
+// A file the Agent created is not there once put back. Only these two refusals
+// (project/tree.rs, project/paths.rs) mean no file: a file refused for its size
+// or encoding still holds text that a write of the kept entries would replace.
 const readCurrent = (path: string, projectRoot: string) =>
-  invoke<string>("read_project_file", { path, projectRoot }).catch(() => null);
+  invoke<string>("read_project_file", { path, projectRoot }).catch((reason: unknown) => {
+    const message = toMessage(reason);
+    if (message === `${path} is not in the project folder.` || message === "That file or folder no longer exists.") return null;
+    throw reason;
+  });
 
 async function review(projectRoot: string, held: HeldBibliography, cited: ReadonlySet<string> | null): Promise<FileReview> {
-  const current = await readCurrent(held.path, projectRoot);
+  // A file that cannot be read is listed against what the turn began with, and keeping from it fails.
+  const current = await readCurrent(held.path, projectRoot).catch(() => held.baseline);
   const local = current ?? "";
   const exists = current !== null;
   const agent = held.agent ?? "";

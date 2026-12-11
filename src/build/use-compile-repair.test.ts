@@ -4,7 +4,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCompileRepair } from "./use-compile-repair";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-const guard = vi.hoisted(() => ({ beginBibTurn: vi.fn(async () => {}), endBibTurn: vi.fn(async () => {}) }));
+const guard = vi.hoisted(() => ({
+  BIB_RECHECK_MS: 5_000,
+  beginBibTurn: vi.fn(async () => {}),
+  endBibTurn: vi.fn(async (): Promise<"ended" | "running" | "failed"> => "ended"),
+}));
 vi.mock("../agent/bib-turn-guard", () => guard);
 const diagnostic = { level: "warning", message: "Undefined reference: fig:example", file: "chapters/results.tex", line: 17 };
 const deferred = <T,>() => {
@@ -103,6 +107,28 @@ describe("user-triggered compile repair", () => {
     expect(guard.endBibTurn.mock.invocationCallOrder[0]).toBeLessThan(onComplete.mock.invocationCallOrder[0]);
     expect(result.current.state?.status).toBe("completed");
     expect(result.current.busy).toBe(false);
+  });
+
+  // LATT-282 plan: builds use only the put-back bibliographies during review.
+  it("recompiles only once the guard has ended", async () => {
+    guard.endBibTurn.mockResolvedValueOnce("running");
+    mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status: "completed" }) });
+    const { result, onComplete } = renderRepair();
+    let work!: Promise<void>;
+    await act(async () => { work = result.current.start([diagnostic]); });
+    expect(onComplete).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(guard.BIB_RECHECK_MS); await work; });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(result.current.state?.status).toBe("completed");
+  });
+
+  it("does not recompile over bibliographies the guard could not check", async () => {
+    guard.endBibTurn.mockResolvedValueOnce("failed");
+    mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status: "completed" }) });
+    const { result, onComplete } = renderRepair();
+    await act(async () => { await result.current.start([diagnostic]); });
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(result.current.state?.status).toBe("failed");
   });
 
   it.each(["approval-required", "auto", "full-access"] as const)("uses the latest panel mode: %s", async (runtimeMode) => {
