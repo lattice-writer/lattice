@@ -207,7 +207,8 @@ jobs:
       # for the pdf_compounds module's chem-check.tex.
       # xcolor and ulem are loaded by lattice-editor's highlight tests
       # (scheme-basic has neither); ctex, xecjk, fontspec and xetex are for
-      # its ctex test, which also needs the Songti SC font macOS ships.
+      # its ctex test, which also needs the Songti SC font macOS ships, and
+      # l3experimental (l3draw.sty) and accsupp (accsupp.sty), which ctex loads.
       - name: Install TeX Live
         uses: TeX-Live/setup-texlive-action@v4
         with:
@@ -227,6 +228,8 @@ jobs:
             xecjk
             fontspec
             xetex
+            l3experimental
+            accsupp
       # TexLab, for the editor's diagnostics, which the e2e scenario checks
       # (the Windows job has none and skips that step).
       - name: Install TexLab
