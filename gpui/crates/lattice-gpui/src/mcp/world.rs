@@ -257,7 +257,9 @@ fn same_folder(root: &Path, asked: &str) -> bool {
     }
 }
 
-#[cfg(test)]
+// Unix-only like the registry's tests (`tools.rs`): the windows here hold
+// Unix paths, and only the Unix host builds a world with windows.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

@@ -8,6 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+#[cfg(test)]
 use crate::protocol;
 
 /// The origins an island's frames may load besides its own bundle, shared
