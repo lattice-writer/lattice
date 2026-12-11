@@ -3,9 +3,10 @@ name: CI
 # CI runs on GitHub for every pull request that is ready for review (opened,
 # pushed to, reopened or marked ready; a draft runs nothing), for every push
 # to main, for a release tag and by hand. The pull request's checks are what
-# a change is iterated on, with the Mac mini's `pnpm ci:local --windowed`
-# run once before merging (docs/agent-validation.md); they replace the rule of
-# 2026-11-26 that ran CI only for releases.
+# a change is iterated on, and nothing runs locally before a merge; the
+# pre-release run on main is the Mac mini's last windowed check
+# (docs/agent-validation.md). They replace the rule of 2026-11-26 that ran CI
+# only for releases.
 #
 # scripts/ci-tier.mjs decides which jobs a change needs: a pull request is
 # compared with its merge base with origin/main, and a pull request labelled

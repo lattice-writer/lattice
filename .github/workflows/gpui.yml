@@ -8,9 +8,9 @@ name: GPUI
 # nothing), for every push to main, for a release tag and by hand. A pull
 # request's macOS and Windows jobs are what a GPUI change is iterated on:
 # the build, the unit tests and the e2e scenario, with the screenshots the
-# steps take kept for 14 days. The Mac mini's `pnpm ci:local --windowed` runs
-# once before merging, and a head commit's CI-local trailer still skips the
-# macOS job whose stages it records (docs/agent-validation.md). The jobs a
+# steps take kept for 14 days. Nothing runs locally before a merge; the
+# pre-release run on main is the Mac mini's last windowed check. A head commit's CI-local
+# trailer still skips the macOS job whose stages it records (docs/agent-validation.md). The jobs a
 # change needs come from scripts/ci-tier.mjs (`gpui`; the list follows). The
 # macOS job runs the smoke flow and the modules scripts/ci-local-select.mjs
 # picks for the diff, or the whole scenario for `CI: full`, the `ci:full`
@@ -186,7 +186,7 @@ jobs:
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
       # sccache's server exits after 10 idle minutes and takes its counters with it;
-      # the report runs after a 30-minute e2e and would read zeros.
+      # the report runs after the e2e step, which can outlast those 10 minutes, and would read zeros.
       SCCACHE_IDLE_TIMEOUT: "0"
     steps:
       - uses: actions/checkout@v7
@@ -379,7 +379,7 @@ jobs:
       SCCACHE_GHA_ENABLED: "true"
       SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
       # sccache's server exits after 10 idle minutes and takes its counters with it;
-      # the report runs after a 30-minute e2e and would read zeros.
+      # the report runs after the e2e step, which can outlast those 10 minutes, and would read zeros.
       SCCACHE_IDLE_TIMEOUT: "0"
     steps:
       - uses: actions/checkout@v7

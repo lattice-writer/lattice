@@ -256,9 +256,8 @@ GitHub runs CI (`ci.yml`, `gpui.yml`) for every pull request that is ready
 for review (a draft runs nothing), for every push to main and for a release
 tag; the main ruleset requires its `macos`, `windows`, `lint-and-build` and
 `test` checks. Iterate on the pull request's checks and the GPUI screenshots
-they keep. Before merging, the maintainer runs `pnpm ci:local --windowed` on
-the Mac mini once, running the tier `scripts/ci-tier.mjs` picks for your
-change (docs/agent-validation.md).
+they keep. Nothing runs locally before a merge; the pre-release run on main
+is the Mac mini's last windowed check (docs/agent-validation.md).
 `pnpm signoff` (`scripts/signoff.mjs`) is an optional, slower local check you
 may run when a change reaches further: the same stages, plus the bundle
 budgets, clippy and the tests of the changed Rust crates, and the GPUI app

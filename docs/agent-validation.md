@@ -8,7 +8,8 @@ interrupted session, reads evidence, and reviews. Reached from `CLAUDE.md`.
 An ordinary fix ships as a pull request. Iterate on the pull request's GitHub
 checks (below): its macOS and Windows jobs run the GPUI e2e and keep the
 screenshots, so a change does not wait in the Mac mini's queue to be looked
-at. Before merging, run `pnpm ci:local --windowed` once on the Mac mini.
+at. Nothing runs locally before a merge; the pre-release run on main is the
+Mac mini's last windowed check.
 Run only what directly proves your change:
 
 - the test file you added or changed: `pnpm vitest run <file>`;
@@ -16,7 +17,7 @@ Run only what directly proves your change:
 - a new or changed script, invoked once on a real input;
 - for UI work, the mock-backend page in [`driving-the-app.md`](driving-the-app.md).
 
-A pull request merges with no local check: nothing runs before the merge. Everything runs once on main before a release (see below). To see what a change breaks before you push, `pnpm gate:changed` is quick (2–5 min;
+A pull request merges with no local check: only GitHub's checks run on it. Everything runs once on main before a release (see below). To see what a change breaks before you push, `pnpm gate:changed` is quick (2–5 min;
 the App suites run for any change reachable from `App.tsx`): lint, knip,
 typecheck, the i18n catalogs, and, when their inputs changed, `perf:evidence`,
 `notices:check`, the GPUI host error catalog
@@ -146,8 +147,8 @@ GitHub runs `ci.yml` and `gpui.yml` for every pull request that is ready for
 review (opened, pushed to, reopened or marked ready; a draft runs nothing),
 for every push to main, for a release tag and by hand. This replaces the rule
 of 2026-11-26 that ran CI only for releases. Iterate on the pull request's
-checks and screenshots; before merging, run `pnpm ci:local --windowed` once on
-the Mac mini, which is the last windowed check. The nightly e2e
+checks and screenshots; nothing runs locally before the merge, and the
+pre-release run on main is the Mac mini's last windowed check. The nightly e2e
 (`nightly-e2e.yml`, on the Mac mini) still runs the whole GPUI scenario on
 main every night, and a push to main only builds and runs the unit tests, to
 save the compile caches. A tag runs every job. A pull request, and a dispatch
@@ -233,7 +234,7 @@ and tags (`--strict-flaky`), so a real regression still turns main red with the 
 that caused it. Add a flaky-tier entry only with runs that show the step both
 failing and passing on the same code.
 
-A pull request merges with no local check: no lint, typecheck, unit test, build or e2e runs before it merges.
+A pull request merges with no local check: only GitHub's checks run on it, and nothing runs locally.
 Before each release, everything runs once on main: lint, typecheck, the unit tests, the full release build and the whole e2e, which runs on the Mac mini.
 A failure is fixed on main then.
 A task that fixes an e2e scenario still runs the scenarios it fixes, on the Mac mini.
@@ -486,7 +487,7 @@ gh workflow run gpui.yml --ref <branch> -f platform=macos -f only=<modules, comm
 ```
 
 `only` runs the smoke flow and those modules (as `script/e2e --only` takes them) and skips the unit tests and the parity report.
-The pull request's run does not replace the last windowed check on the Mac mini: run `pnpm ci:local --windowed` there once before merging.
+The pull request's run does not replace the last windowed check, which is the pre-release run on main on the Mac mini.
 
 ### The nightly full gate on main
 
