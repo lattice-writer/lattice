@@ -370,7 +370,7 @@ const MCP_ROWS: &str = "(() => { \
 /// The setup command registers the bridge program with Claude Code and never
 /// the session's socket.
 fn names_bridge_not_socket(command: &str, socket: &str) -> bool {
-    command.starts_with("claude mcp add lattice -- ")
+    command.starts_with("claude mcp add ")
         && command.contains("lattice-mcp-bridge")
         && !command.contains(socket)
 }
@@ -384,7 +384,7 @@ mod tests {
     #[test]
     fn the_command_names_the_bridge_alone() {
         assert!(names_bridge_not_socket(
-            "claude mcp add lattice -- \"/Applications/Lattice.app/lattice-mcp-bridge\"",
+            "claude mcp add --scope user lattice -- \"/Applications/Lattice.app/lattice-mcp-bridge\"",
             SOCKET
         ));
     }
@@ -392,14 +392,14 @@ mod tests {
     #[test]
     fn a_command_that_names_the_socket_is_refused() {
         assert!(!names_bridge_not_socket(
-            "claude mcp add lattice -- \"/Applications/Lattice.app/lattice-mcp-bridge\" /tmp/2ed041da659a47e6.sock",
+            "claude mcp add --scope user lattice -- \"/Applications/Lattice.app/lattice-mcp-bridge\" /tmp/2ed041da659a47e6.sock",
             SOCKET
         ));
     }
 
     #[test]
     fn a_command_without_the_bridge_is_refused() {
-        assert!(!names_bridge_not_socket("claude mcp add lattice -- nc -U /tmp/x", SOCKET));
+        assert!(!names_bridge_not_socket("claude mcp add --scope user lattice -- nc -U /tmp/x", SOCKET));
     }
 }
 
