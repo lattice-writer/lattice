@@ -94,7 +94,6 @@ import { githubRepositoryUrl } from "../../../src/app/git-repository-url";
 import { Tip } from "../../../src/components/icon-tip";
 import { SlidingTabs } from "../../../src/components/ui/motion";
 import { liveShortcuts } from "../../../src/app/use-app-commands";
-import type { KeyCombo } from "../../../src/app/key-combos";
 import {
   buildAgentHostContext,
   type AgentHostSurface,
@@ -118,6 +117,7 @@ import type { CanvasMode, EditorPosition, PaperSummary, ProjectSnapshot } from "
 import type { ThemeAccent, Translucency } from "../../../src/settings/theme-customization";
 import { useRootTheme } from "./root-theme";
 import { readFoldersOf } from "./read-folders";
+import { relayCombos } from "./relay";
 
 type Locale = "en" | "zh-CN";
 type Surface = "agent" | "git" | "settings";
@@ -180,39 +180,6 @@ const EMPTY_WORKSPACE: Workspace = {
 
 /** How long after its commit the surface is taken to have drawn (see the slides island). */
 const DRAWN_DELAY_MS = 120;
-
-/**
- * The app's shortcuts the host relays to this page (`host:relay`, as
- * `meta+shift+KeyK` combinations) in the command table's own form, so the
- * Tauri app's `useSynaraHostShortcuts` tells each Synara frame which keys
- * to hand back. A key it hands back is dispatched on the frame's element,
- * where the bridge's own listener sends it to GPUI.
- */
-function relayCombos(relay: readonly string[], primaryIsMeta: boolean): Required<KeyCombo>[] {
-  const named: Record<string, string> = {
-    Comma: ",", Period: ".", Slash: "/", Backslash: "\\", BracketLeft: "[", BracketRight: "]",
-    Semicolon: ";", Quote: "'", Minus: "-", Equal: "=", Backquote: "`", Space: " ",
-  };
-  return relay.flatMap((combo) => {
-    const parts = combo.split("+");
-    const code = parts.pop() ?? "";
-    const has = (name: string) => parts.includes(name);
-    let key = /^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase()
-      : /^Digit\d$/.test(code) ? code.slice(5)
-        : named[code] ?? code.replace(/^Arrow/, "arrow").toLowerCase();
-    if (code === "Slash" && has("shift")) key = "?";
-    if (!key) return [];
-    const meta = has("meta");
-    const ctrl = has("ctrl");
-    return [{
-      key,
-      mod: primaryIsMeta ? meta : ctrl,
-      ctrl: primaryIsMeta ? ctrl : false,
-      shift: has("shift"),
-      alt: has("alt"),
-    }];
-  });
-}
 
 const noop = () => undefined;
 
