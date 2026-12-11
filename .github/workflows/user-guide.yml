@@ -18,6 +18,7 @@ on:
     paths:
       - docs/guide/**
       - scripts/user-guide.mjs
+      - scripts/lib/user-guide-assets.mjs
       - scripts/lib/util.mjs
       - .github/workflows/user-guide.yml
   workflow_dispatch:

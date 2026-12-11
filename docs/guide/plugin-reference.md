@@ -99,6 +99,47 @@ A plugin never edits anything itself. It attaches actions, and Lattice performs 
 
 Each action also takes an optional `title`. Lattice checks every action before showing it: paths must stay inside the project, URLs must be http or https, and BibTeX must be exactly one valid entry. Anything else is dropped.
 
+## Panels and title bar buttons (API level 2)
+
+From `api = 2` (native Mac app), a plugin can declare dockable **panels** and **title bar buttons**. A plugin that only ships panels needs no Node or native process (`runtime = "none"`):
+
+```toml
+schema = 1
+id = "app.lattice.build-status"
+name = "Build status"
+version = "0.1.0"
+api = 2
+license = "MIT"
+runtime = "none"
+
+[permissions]
+app-read = ["build-status"]
+
+[[panels]]
+id = "status"
+title = "Build status"
+icon = "gauge"
+entry = "panel/index.html"
+place = "right"
+
+[[titlebar]]
+id = "status"
+icon = "gauge"
+tooltip = "Build status"
+opens = "status"
+```
+
+Each panel is served from the plugin's own folder on an isolated origin (`p-<hash>`) under a strict Content Security Policy. It reads live data only through `window.lattice.read(topic)` and `window.lattice.subscribe(topic, (value, error) => ...)`:
+
+| Topic | Permission needed | Payload |
+| --- | --- | --- |
+| `project.context` | `project-read = ["context"]` | Active file, main document, selection and cursor |
+| `project.bibliography` | `project-read = ["bibliography"]` | Parsed `.bib` entries |
+| `app.build-status` | `app-read = ["build-status"]` | `{ state, errors, durationMs }` |
+| `app.agent-usage` | `app-read = ["agent-usage"]` | Cached agent usage reported by the Agent runtime |
+
+Use Lattice's CSS custom properties (`--panel`, `--text`, `--muted`, `--line`, `--accent`, `--success`, `--danger`) so your panel follows light and dark themes automatically. A panel-only plugin that asks only for `project-read = ["context"]` or `app-read` appears as soon as it is turned on; `network`, `project-read = ["bibliography"]` and `secrets` still ask the writer first.
+
 ## Compatibility
 
 Plugin API levels only add things: new methods, optional fields, result kinds and action types. A plugin that declares `api = 1` keeps working on every later Lattice until level 1 is retired, which is announced at least two minor releases ahead in [docs/plugins.md](https://github.com/lattice-writer/lattice/blob/main/docs/plugins.md#deprecation-register). Read only the fields you know, since results and contexts may gain fields.

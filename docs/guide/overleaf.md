@@ -42,15 +42,54 @@ The PDF that a main document builds never syncs, for every main document in the 
 
 Overleaf refuses some file names, such as one with a backslash or an asterisk, or one starting or ending with a space. Such a file stays on this Mac and everything else keeps syncing; a warning names the file and the rule it breaks. Rename it to sync it. Uploading a project with such a name to Overleaf asks you to rename them first.
 
-## Keep files off Overleaf
+## Keep files off Overleaf (`.overleafignore`)
 
-A `.overleafignore` file at the project's root lists files and folders that stay on this Mac and never sync. It uses the same patterns as `.gitignore`: `/notes.md` for one file, `drafts/` for a folder anywhere, `*.log` for every file with that ending, and `!` in front to bring a file back. The file itself never syncs either.
+A `.overleafignore` file at the project's root lists files and folders that stay on this Mac and never sync with Overleaf. It uses standard `.gitignore` pattern syntax, and `.overleafignore` itself never syncs either.
 
-To leave a file or folder out without writing patterns, right-click it in the file tree and choose **Don't sync to Overleaf**. Lattice adds its line to `.overleafignore`, and the row shows a crossed-out cloud. **Sync to Overleaf again** on the same row takes the line back out.
+![How .overleafignore filters Overleaf sync](images/diagram-overleafignore.svg)
 
-Leaving a file out never deletes it, on either side and whatever **When you delete a file here** says. Its copy here stays, and if Overleaf already has it, Overleaf keeps it too: the next sync says **Overleaf still has a copy**. That notice offers **Remove from Overleaf**, which removes Overleaf's copy only when nobody changed it there since it last synced here; a copy a co-author has edited since stays, and a notice says so. A file a co-author adds or edits on Overleaf that your rules match is not brought down; the sync's summary names it. Take the rule out and the next sync merges both sides' edits against the last version you agreed on.
+### Quick way: from the file tree
 
-When a file your main document needs to build, such as an `\input` chapter, a figure or the bibliography, is left out, a warning says Overleaf's compile won't find it. Leaving out a copy of the paper, such as an arXiv upload folder with its own `main.tex`, gives no warning.
+To leave a file or folder out without writing patterns by hand, right-click it in the Project tree and choose **Don't sync to Overleaf**. Lattice appends its pattern to `.overleafignore`, and the row shows a crossed-out cloud. Right-clicking the same row and choosing **Sync to Overleaf again** removes the pattern.
+
+### Pattern syntax reference
+
+| Pattern | What stays local |
+| --- | --- |
+| `/notes.md` | Only `notes.md` at the project root |
+| `drafts/` | Any folder named `drafts` and everything inside it |
+| `*.log` | Every file ending in `.log` anywhere in the project |
+| `figures/raw/**` | Everything nested under `figures/raw/` |
+| `!drafts/final.tex` | Re-include a specific file matched by an earlier rule |
+| `# comment` | Ignored comment line |
+
+Example `.overleafignore` at the root of a paper project:
+
+```gitignore
+# Scratch notes and local drafts
+/notes.md
+drafts/
+
+# Raw data and heavy scripts you don't need on Overleaf
+data/raw/
+scripts/
+
+# Keep one specific file synced even though drafts/ is ignored
+!drafts/appendix-proof.tex
+```
+
+### How `.overleafignore` behaves during sync
+
+- **Never deletes automatically**: leaving a file out never deletes it on either side, whatever **When you delete a file here** is set to. Your local copy stays, and if Overleaf already has a copy, Overleaf keeps it too: the next sync says **Overleaf still has a copy**.
+- **Optional cleanup on Overleaf**: that notice offers **Remove from Overleaf**, which deletes Overleaf's copy only if nobody has edited it there since the last sync. If a co-author changed it since, Lattice leaves it untouched and tells you.
+- **Co-author additions**: if a co-author adds or edits a file on Overleaf that matches one of your rules, Lattice does not download it and names it in the sync summary.
+- **Re-including later**: remove the rule (or choose **Sync to Overleaf again**), and the next sync merges both sides' edits against the last version you agreed on.
+
+> [!WARNING]
+> If `.overleafignore` excludes a file your main document needs to build — such as an `\input` chapter, a figure or your `.bib` file — Lattice warns you that Overleaf's compile won't find it. Excluding a separate copy of the paper (such as an arXiv export folder with its own `main.tex`) does not trigger a warning.
+
+> [!TIP]
+> You never need to list `.research/` or your main document's compiled PDF in `.overleafignore` — Lattice already keeps both off Overleaf automatically.
 
 ## Comments, suggestions and chat
 

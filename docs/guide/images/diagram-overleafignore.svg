@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" width="100%" role="img" aria-labelledby="oi-title oi-desc">
+  <title id="oi-title">How .overleafignore filters Overleaf sync</title>
+  <desc id="oi-desc">Local project files pass through .overleafignore rules before syncing with Overleaf. Normal files sync both ways, ignored files stay local without deleting copies on either side, and excluding a build input triggers a warning.</desc>
+  <style>
+    .bg { fill: var(--d-bg, #fafaf7); stroke: var(--d-line, #d8dbd2); }
+    .card { fill: var(--d-card, #ffffff); stroke: var(--d-line, #d8dbd2); }
+    .gate { fill: var(--d-accent-soft, #eef2de); stroke: var(--d-accent, #556324); }
+    .pill-ok { fill: var(--d-accent-soft, #eef2de); stroke: var(--d-accent, #556324); }
+    .pill-skip { fill: var(--d-surface, #f2f3ee); stroke: var(--d-line, #c9cdc2); }
+    .pill-warn { fill: var(--d-warn-soft, #fdf4dc); stroke: var(--d-warn, #b27700); }
+    .t-head { font: 600 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-text, #1f2328); }
+    .t-sub { font: 500 10.5px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-muted, #59636e); }
+    .t-mono { font: 500 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--d-text, #1f2328); }
+    .t-accent { font: 600 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-accent, #556324); }
+    .t-warn { font: 600 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-warn, #9a6700); }
+    .flow-sync { fill: none; stroke: var(--d-accent, #556324); stroke-width: 2; stroke-dasharray: 6 6; animation: dash-flow 2.4s linear infinite; }
+    .flow-stop { fill: none; stroke: var(--d-muted, #8c959f); stroke-width: 1.75; stroke-dasharray: 3 4; }
+    .pulse-dot { fill: var(--d-accent, #556324); animation: pulse 2.4s ease-in-out infinite; }
+    @keyframes dash-flow { to { stroke-dashoffset: -24; } }
+    @keyframes pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: var(--d-bg, #1c1c1a); stroke: var(--d-line, #3a3a37); }
+      .card { fill: var(--d-card, #242421); stroke: var(--d-line, #3a3a37); }
+      .gate { fill: var(--d-accent-soft, #2c331b); stroke: var(--d-accent, #b5c47a); }
+      .pill-ok { fill: var(--d-accent-soft, #2c331b); stroke: var(--d-accent, #b5c47a); }
+      .pill-skip { fill: var(--d-surface, #2a2a27); stroke: var(--d-line, #454540); }
+      .pill-warn { fill: var(--d-warn-soft, #382c12); stroke: var(--d-warn, #e3b341); }
+      .t-head, .t-mono { fill: var(--d-text, #e6e6e3); }
+      .t-sub { fill: var(--d-muted, #9a9a95); }
+      .t-accent { fill: var(--d-accent, #b5c47a); }
+      .t-warn { fill: var(--d-warn, #e3b341); }
+      .flow-sync { stroke: var(--d-accent, #b5c47a); }
+      .pulse-dot { fill: var(--d-accent, #b5c47a); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow-sync, .pulse-dot { animation: none; }
+    }
+  </style>
+
+  <rect class="bg" x="1" y="1" width="758" height="318" rx="14" stroke-width="1"/>
+
+  <!-- Left: Local Mac Folder -->
+  <rect class="card" x="24" y="26" width="210" height="222" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="40" y="50">Local project folder</text>
+  <text class="t-sub" x="40" y="67">Always stays on your Mac</text>
+
+  <rect class="pill-ok" x="38" y="84" width="182" height="34" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="50" y="105">main.tex, figures/</text>
+  <text class="t-accent" x="184" y="105">sync</text>
+
+  <rect class="pill-skip" x="38" y="130" width="182" height="38" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="50" y="148">notes.md, drafts/</text>
+  <text class="t-sub" x="50" y="162">Ignored · crossed-cloud mark</text>
+
+  <rect class="pill-warn" x="38" y="180" width="182" height="46" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="50" y="199">chap1.tex (\input)</text>
+  <text class="t-warn" x="50" y="216">Build-input warning</text>
+
+  <!-- Center: .overleafignore Gate -->
+  <rect class="gate" x="284" y="58" width="192" height="156" rx="12" stroke-width="1.5"/>
+  <text class="t-mono" x="380" y="84" text-anchor="middle" font-weight="700">.overleafignore</text>
+  <text class="t-sub" x="380" y="102" text-anchor="middle">Gitignore rules at project root</text>
+  <line x1="302" y1="114" x2="458" y2="114" stroke="var(--d-line, #c9cdc2)" stroke-width="1"/>
+  <text class="t-mono" x="304" y="135">/notes.md</text>
+  <text class="t-mono" x="304" y="154">drafts/</text>
+  <text class="t-mono" x="304" y="173">*.log</text>
+  <text class="t-mono" x="304" y="192">!drafts/final.tex</text>
+
+  <!-- Right: Overleaf Project -->
+  <rect class="card" x="526" y="26" width="210" height="222" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="542" y="50">Overleaf project</text>
+  <text class="t-sub" x="542" y="67">What co-authors see</text>
+
+  <rect class="pill-ok" x="540" y="84" width="182" height="34" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="552" y="105">main.tex, figures/</text>
+  <text class="t-accent" x="688" y="105">live</text>
+
+  <rect class="pill-skip" x="540" y="130" width="182" height="44" rx="7" stroke-width="1"/>
+  <text class="t-sub" x="550" y="149">Existing copy stays untouched</text>
+  <text class="t-sub" x="550" y="165">Optional: Remove from Overleaf</text>
+
+  <rect class="pill-skip" x="540" y="186" width="182" height="40" rx="7" stroke-width="1"/>
+  <text class="t-sub" x="550" y="203">Co-author file matching rule?</text>
+  <text class="t-sub" x="550" y="219">Not downloaded · named in log</text>
+
+  <!-- Arrows -->
+  <path class="flow-sync" d="M 234 101 L 284 101"/>
+  <path class="flow-sync" d="M 476 101 L 526 101"/>
+  <circle class="pulse-dot" cx="259" cy="101" r="3.5"/>
+  <circle class="pulse-dot" cx="501" cy="101" r="3.5"/>
+
+  <path class="flow-stop" d="M 234 149 L 284 149"/>
+  <line x1="274" y1="142" x2="282" y2="156" stroke="var(--d-muted, #8c959f)" stroke-width="2"/>
+  <line x1="282" y1="142" x2="274" y2="156" stroke="var(--d-muted, #8c959f)" stroke-width="2"/>
+
+  <!-- Bottom note strip -->
+  <rect class="card" x="24" y="264" width="712" height="36" rx="8" stroke-width="1"/>
+  <text class="t-sub" x="380" y="286" text-anchor="middle">Excluding a file never deletes it on either side. Remove the rule later to merge both sides' edits cleanly.</text>
+</svg>

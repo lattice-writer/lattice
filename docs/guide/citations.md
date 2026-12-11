@@ -27,9 +27,43 @@ Other ways in, from the same sheet:
 
 **Discover literature**, beside Add papers, searches literature services for papers to add.
 
+## How `bibcite` works
+
+Under the hood, Lattice resolves, formats, verifies and upgrades every bibliography entry through **bibcite** — an app-managed citation tool run automatically through `uv` (no manual Python setup required). Both the Papers panel and the Agent use the exact same `bibcite` pipeline, so citations are always checked against authoritative records rather than guessed or fabricated.
+
+![How bibcite resolves, verifies, and upgrades citations](images/diagram-bibcite.svg)
+
+### Resolution pipeline
+
+When you paste a DOI, arXiv ID, title, URL, GitHub PDF link or local PDF into **Add papers**, `bibcite` resolves it in four prioritized steps and stops at the first authoritative hit:
+
+1. **Direct identifier (arXiv ID or DOI)** — fetches the official publisher or preprint record.
+2. **GitHub repository metadata** — if the link or first page points to a GitHub repository, reads its `CITATION.cff` or README BibTeX block verbatim.
+3. **Title lookup across literature indexes** — searches alphaXiv, arXiv, Crossref and OpenAlex to match the paper's exact title and authors.
+4. **Local PDF metadata fallback** — if no public record exists, writes an entry from the PDF's own title and authors, leaves unknown fields blank and marks the card **Local only · no public record** (local file paths are never written into `.bib`).
+
+> [!NOTE]
+> Resolved DOIs are cached locally for 24 hours so re-citing the same paper is instant. OpenAlex and Crossref queries can fall back through Lattice's shared literature service (which receives only the query/ID, never your project files or personal API keys). For higher throughput on Semantic Scholar, add your own key in **Settings › Literature services**.
+
 ## Check references
 
-**Check references** (in the Papers panel and the command palette) checks every reference against its published record (Semantic Scholar first, then other sources for what it can't answer). Choose **Check all**, or tick references and choose **Check selected**. The report sorts them by what each asks of you: a fix to apply, a candidate to review, a check that couldn't finish, and the ones verified. **Apply** writes one fix into your `.bib`; **Apply all** takes every fix that only fills in or publishes an entry, and leaves disputed values to you. The report is kept, so it is there next time.
+**Check references** (in the Papers panel and the command palette) audits every `.bib` entry and inline `\bibitem` list against published records in three stages:
+
+1. **Local scan** — checks syntax, duplicate keys, missing required fields and malformed entries.
+2. **Semantic Scholar fast batch** — checks up to 20 exact-ID entries in one pass.
+3. **Per-entry `bibcite` verification** — checks remaining entries against Crossref, OpenAlex and DBLP, and detects arXiv preprints that have since been published at a conference or journal.
+
+Choose **Check all**, or tick specific references and choose **Check selected**. The report groups findings by what each asks of you:
+
+- **Fixes to apply** — missing fields filled in or arXiv preprints upgraded to their published venue record.
+- **Candidates to review** — potential matches or field disagreements for you to inspect.
+- **Unfinished checks** — entries that could not be reached (for example while offline).
+- **Verified** — entries that match their published record.
+
+**Apply** writes one fix into your `.bib`; **Apply all** takes every safe fix that only fills in missing metadata or upgrades a preprint, while leaving disputed values to you. The report is saved with the project so you can pick up where you left off.
+
+> [!TIP]
+> The Agent can also run `upgrade_bibliography` and `cite` through the same verified `bibcite` pipeline, so asking the Agent to "cite Attention Is All You Need" or "upgrade my arXiv preprints" produces real, checked BibTeX entries.
 
 ## Zotero
 
