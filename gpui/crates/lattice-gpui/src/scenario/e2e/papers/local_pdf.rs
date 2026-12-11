@@ -25,7 +25,7 @@ const TITLE: &str = "Offline Vector Report";
 /// A one-page PDF: its title in large type and the repository below it.
 fn pdf() -> Vec<u8> {
     let stream = format!(
-        "BT /F1 22 Tf 50 750 Td ({TITLE}) Tj /F1 12 Tf 0 -18 Td (Code: https://github.com/e2e-lab/offline-vector) Tj ET"
+        "BT /F1 22 Tf 50 750 Td ({TITLE}) Tj /F1 12 Tf 0 -18 Td (Code: https://github.com/e2e-lab/offline-vector) Tj 0 -18 Td (We describe a small vector report used to exercise the offline lookup of a paper from its first page.) Tj 0 -18 Td (The paragraph exists so the text layer is long enough to count as text and not as a scan.) Tj ET"
     );
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
@@ -133,7 +133,23 @@ impl Run {
         steps.check(
             "a pasted PDF path becomes a card titled by the repository's citation, and nothing is written before Add",
             found && unwritten,
-            json!({ "found": found, "nothing_written": unwritten }),
+            json!({
+                "found": found,
+                "nothing_written": unwritten,
+                "cards": cx.update(|cx| sheet.read(cx).row_states(cx))
+                    .iter()
+                    .map(|(title, state)| format!("{title}: {state:?}"))
+                    .collect::<Vec<_>>(),
+                "direct": format!(
+                    "{:?}",
+                    lattice_core::papers::inspect_local_pdf(
+                        &root,
+                        &file,
+                        &std::sync::atomic::AtomicBool::new(false)
+                    )
+                    .map(|probe| (probe.title, probe.found, probe.lookup_error, probe.scanned))
+                ),
+            }),
         );
 
         let adder = sheet.clone();
