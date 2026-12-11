@@ -7,6 +7,9 @@
  * session's TMPDIR for every scripted GPUI run. With the root on an external
  * disk, those land there instead:
  *
+ *   <root>/handover        the folders `pnpm ci:local --headless` leaves for
+ *                          another Mac's `--windowed --from`
+ *                          (scripts/lib/ci-local-handover.mjs), one per tree
  *   <root>/tmp             logs and verdicts (.tmp/ otherwise), and the TMPDIR
  *                          `pnpm ci:local` gives its stages, though not the
  *                          cargo they run, which keeps the system's
@@ -32,5 +35,5 @@ function absolute(name, value) {
 
 export function outputPaths(repo, env = process.env) {
   const root = env.LATTICE_BUILD_ROOT ? absolute("LATTICE_BUILD_ROOT", env.LATTICE_BUILD_ROOT) : null;
-  return { root, tmp: root ? path.join(root, "tmp") : path.join(repo, ".tmp") };
+  return { root, handover: root ? path.join(root, "handover") : path.join(repo, ".tmp", "handover"), tmp: root ? path.join(root, "tmp") : path.join(repo, ".tmp") };
 }
