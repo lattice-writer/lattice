@@ -6,7 +6,8 @@
  * already in its folder; plus the TeX toolchain setup and package-install
  * dialogs.
  */
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import { closeBibReview, loadHeldBibliographies, useBibReview } from "../agent/bib-turn-guard";
 import { LazyMount } from "../components/lazy-mount";
 import { NewProjectDialog } from "../project/project-dialogs";
 import type { ProjectVenue, RenameTarget } from "../app-types";
@@ -25,6 +26,9 @@ const AddPapersSheet = lazy(() =>
 );
 const LinkedLibrarySheet = lazy(() =>
   import("../papers/linked-library-sheet").then((module) => ({ default: module.LinkedLibrarySheet })),
+);
+const AgentBibReviewSheet = lazy(() =>
+  import("../agent/agent-bib-review-sheet").then((module) => ({ default: module.AgentBibReviewSheet })),
 );
 const ImportConflictDialog = lazy(() => import("../project/import-conflict-dialog"));
 const RenameDialog = lazy(() => import("../project/rename-dialog").then((module) => ({ default: module.RenameDialog })));
@@ -53,6 +57,11 @@ export function AppProjectDialogs({
   importConflict: ImportConflictRequest | null;
 }) {
   const { bibEntry, setLiteratureOpen, addSheet, linkedLibrary } = references;
+  const bibReview = useBibReview();
+  // Changes an earlier session's turn left held for review.
+  useEffect(() => {
+    if (references.projectRoot) void loadHeldBibliographies(references.projectRoot).catch(() => {});
+  }, [references.projectRoot]);
   return (
     <>
       <LazyMount when={addSheet.open}>
@@ -84,6 +93,16 @@ export function AppProjectDialogs({
           onRewrite={references.rewriteBibliography}
           onClose={references.closeLinkedLibrary}
         />
+      </LazyMount>
+      <LazyMount when={bibReview !== null && bibReview.root === references.projectRoot}>
+        {bibReview && (
+          <AgentBibReviewSheet
+            projectRoot={bibReview.root}
+            held={bibReview.held}
+            onRewrite={references.rewriteBibliography}
+            onClose={closeBibReview}
+          />
+        )}
       </LazyMount>
       <Suspense fallback={null}>
         <BibEntryDialog

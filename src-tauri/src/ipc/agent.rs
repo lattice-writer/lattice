@@ -1,12 +1,15 @@
 //! The built-in agent: the Synara sidecar's supervisor (`synara`) and the
 //! custom model endpoint it may use (`model_endpoint`).
 
+use super::{run_blocking, scoped_root};
+use crate::app_state::AppState;
+use crate::bib_turn_guard::{self, HeldChange};
 use crate::model_endpoint::{self, Endpoint, EndpointStatus, KeyUpdate, ProbeReport};
 use crate::synara::{
     EnvironmentReport, GuardOptions, GuardOptionsReport, SynaraRuntime, SynaraRuntimeInfo,
 };
 use std::path::PathBuf;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, Window};
 use tauri_plugin_opener::OpenerExt;
 
 /// Start the agent service for the window's project, `workspace_root`, when
@@ -27,6 +30,62 @@ pub async fn synara_ensure_ready(
     })
     .await
     .map_err(|error| format!("Agent startup worker failed: {error}"))?
+}
+
+/// Where the bibliography turn guard keeps what it remembers (`bib_turn_guard`).
+fn bib_guard_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_data_dir().map_err(|error| error.to_string())
+}
+
+/// A turn is starting in the project: when the agent runs without the
+/// sandbox that refuses `.bib` writes, remember what each bibliography
+/// holds. `false` is a project whose bibliographies the sandbox keeps, where
+/// nothing is guarded and the turn needs no review.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn agent_bib_guard_begin(
+    app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<bool, String> {
+    let root = scoped_root(&state, &window, &project_root)?;
+    let data_dir = bib_guard_dir(&app)?;
+    run_blocking("The bibliography guard", move || {
+        if !app.state::<SynaraRuntime>().reviews_bibliographies(&root) {
+            return Ok(false);
+        }
+        bib_turn_guard::begin(&data_dir, &root).map(|()| true)
+    })
+    .await
+}
+
+/// The turn ended: put back what the agent changed in the bibliographies on
+/// its own, and answer everything now held for the writer's review.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn agent_bib_guard_end(
+    app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<Vec<HeldChange>, String> {
+    let root = scoped_root(&state, &window, &project_root)?;
+    let data_dir = bib_guard_dir(&app)?;
+    run_blocking("The bibliography guard", move || bib_turn_guard::end(&data_dir, &root)).await
+}
+
+/// What is held for the project's writer, from an earlier turn included.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn agent_bib_guard_pending(
+    app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<Vec<HeldChange>, String> {
+    let root = scoped_root(&state, &window, &project_root)?;
+    let data_dir = bib_guard_dir(&app)?;
+    run_blocking("The bibliography guard", move || bib_turn_guard::pending(&data_dir, &root)).await
+}
+
+/// The writer accepted or discarded the agent's change to `path`.
+#[tauri::command(rename_all = "camelCase")]
+pub async fn agent_bib_guard_resolve(
+    app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String, path: String,
+) -> Result<Vec<HeldChange>, String> {
+    let root = scoped_root(&state, &window, &project_root)?;
+    let data_dir = bib_guard_dir(&app)?;
+    run_blocking("The bibliography guard", move || bib_turn_guard::resolve(&data_dir, &root, &path))
+        .await
 }
 
 #[tauri::command]

@@ -195,7 +195,7 @@ mod tests {
         let child = std::process::Command::new("sleep").arg("30").spawn().unwrap();
         *runtime.running.lock().unwrap() = Some(RunningSynara {
             child,
-            info: runtime.ready_info(&origin, Some("launch-2"), 0),
+            info: runtime.ready_info(&origin, Some("launch-2"), 0, crate::synara::Guard::Sandbox),
             environment: environment::AgentEnvironment::default(),
         });
         let answer = task_relay_request(

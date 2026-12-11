@@ -32,6 +32,7 @@ import { executeAgentSpreadsheetToolRequest, parseAgentSpreadsheetToolRequest } 
 import {
   SYNARA_TURN_ACTIVITY, agentDeckPresence, contextDeck, nextAgentDeckPresence, parseAgentTurnActivity, publishAgentDeckPresence,
 } from "../agent/agent-turn-activity";
+import { beginBibTurn, endBibTurn } from "../agent/bib-turn-guard";
 import {
   SYNARA_EXPAND_VISUAL, SYNARA_SAVE_VISUAL, parseAgentVisualExpand, parseAgentVisualSave, saveAgentVisual,
   type AgentVisualExpand,
@@ -476,6 +477,11 @@ export function useSynaraHost({ project, projectRef, agentVisible, bridge, appea
         if (!activity || activity.workspaceRoot !== projectRootRef.current) return;
         // A turn under way means the writer really asked the Agent something.
         if (activity.state === "running") markGetStartedStep("agent");
+        // Where the Agent runs without the sandbox, a turn's .bib changes are
+        // put back when it ends (bib-turn-guard.ts). A turn waiting on an
+        // answer is still a live turn.
+        if (activity.state === "idle") void endBibTurn(activity.workspaceRoot, activity.threadId);
+        else void beginBibTurn(activity.workspaceRoot, activity.threadId);
         publishAgentDeckPresence(nextAgentDeckPresence(
           agentDeckPresence(), activity, contextDeck(host.hostContext, activity.workspaceRoot),
         ));

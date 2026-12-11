@@ -316,6 +316,8 @@ fn sync_files(
         }
         fs::remove_file(disk_path(root, path))
             .map_err(|e| format!("Could not delete {path}: {e}"))?;
+        // Not the agent's doing: the guard must not put the file back.
+        crate::bib_turn_guard::note_write(root, path);
         deleted_local.push(path.clone());
     }
     (result.pulled, result.merged, result.conflicts, result.deleted_local) =

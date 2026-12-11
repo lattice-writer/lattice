@@ -236,6 +236,8 @@ msgstr "{0} of {1}"
 #. placeholder {0}: chosen.length
 #. placeholder {1}: changes.length
 #. placeholder {1}: placeable.length
+#. placeholder {1}: rows.length
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 #: src/pdf/review-pdf-sheet.tsx
 msgid "{0} of {1} selected"
@@ -2054,6 +2056,7 @@ msgctxt "tracked change, after its author"
 msgid "added"
 msgstr "added"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/add-papers-sheet.tsx
 msgid "Added"
 msgstr "Added"
@@ -3002,6 +3005,10 @@ msgstr "bibliography"
 msgid "Bibliography"
 msgstr "Bibliography"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Bibliography changes by the agent"
+msgstr "Bibliography changes by the agent"
+
 #: src/papers/audit-messages.ts
 msgid "Bibliography cleanup is available. Only the proposed changes will be applied; rejected source metadata is not used."
 msgstr "Bibliography cleanup is available. Only the proposed changes will be applied; rejected source metadata is not used."
@@ -3683,6 +3690,10 @@ msgstr "Change"
 msgid "Change the title, then build"
 msgstr "Change the title, then build"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Changed"
+msgstr "Changed"
+
 #: src/history/compare-versions.tsx
 msgid "Changed files"
 msgstr "Changed files"
@@ -3690,6 +3701,10 @@ msgstr "Changed files"
 #: src/papers/linked-library-sheet.tsx
 msgid "Changed here"
 msgstr "Changed here"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Changed here too"
+msgstr "Changed here too"
 
 #: src/project/submission-items.tsx
 msgid "Changed since confirmed"
@@ -3841,6 +3856,10 @@ msgstr "Checking out files…"
 #: src/overleaf/overleaf-connect.tsx
 msgid "Checking the connection to {linkedHost}…"
 msgstr "Checking the connection to {linkedHost}…"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Checking this reference…"
+msgstr "Checking this reference…"
 
 #: src/overleaf/overleaf-connect.tsx
 #: src/overleaf/overleaf-project-picker.tsx
@@ -4247,6 +4266,7 @@ msgstr "Cited as {repository} cites it in its {origin}"
 msgid "Cited in"
 msgstr "Cited in"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "Cited in the paper, so it stays"
 msgstr "Cited in the paper, so it stays"
@@ -5065,6 +5085,15 @@ msgstr "Could not add to the note"
 msgid "Could not allocate a temporary project file."
 msgstr "Could not allocate a temporary project file."
 
+#. placeholder {0}: check.message
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Could not be checked: {0}"
+msgstr "Could not be checked: {0}"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Could not be read entry by entry; kept or discarded whole"
+msgstr "Could not be read entry by entry; kept or discarded whole"
+
 #: src/app/project-index-load.ts
 msgid "Could not be read: {failed}"
 msgstr "Could not be read: {failed}"
@@ -5812,6 +5841,10 @@ msgstr "Deadline"
 msgid "Deadline for"
 msgstr "Deadline for"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Decide later"
+msgstr "Decide later"
+
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Decimal places"
 msgstr "Decimal places"
@@ -6063,9 +6096,17 @@ msgstr "Dimensions unknown"
 msgid "Discard"
 msgstr "Discard"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Discard all"
+msgstr "Discard all"
+
 #: src/trellis/trellis-document-views.tsx
 msgid "Discard and close"
 msgstr "Discard and close"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Discarded the agent's bibliography changes."
+msgstr "Discarded the agent's bibliography changes."
 
 #: src/app/use-command-table.ts
 #: src/app/use-trellis-bridge.ts
@@ -6782,6 +6823,7 @@ msgstr "Enter the endpoint’s address, starting with https:// or http://."
 msgid "Entry changed"
 msgstr "Entry changed"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "entry type"
 msgstr "entry type"
@@ -9085,9 +9127,18 @@ msgstr "Keep"
 msgid "Keep .aux, .log, SyncTeX and other build files in the project’s hidden .research/build folder. The PDF stays beside the document. A document that fails there because a package ignores TeX’s output directory, such as minted 2.x, builds beside itself instead."
 msgstr "Keep .aux, .log, SyncTeX and other build files in the project’s hidden .research/build folder. The PDF stays beside the document. A document that fails there because a package ignores TeX’s output directory, such as minted 2.x, builds beside itself instead."
 
+#. placeholder {0}: chosen.length
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Keep {0} changes"
+msgstr "Keep {0} changes"
+
 #: src/plugins/plugin-details.tsx
 msgid "Keep {current}"
 msgstr "Keep {current}"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Keep 1 change"
+msgstr "Keep 1 change"
 
 #: src/editor/conflict-choices.ts
 #: src/project/import-conflict-dialog.tsx
@@ -9201,6 +9252,10 @@ msgstr "Kept in the macOS keychain. Leave it empty for a local server that needs
 #: src/app/use-document-save.ts
 msgid "Kept overlapping external edits in {path} with conflict markers."
 msgstr "Kept overlapping external edits in {path} with conflict markers."
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Kept the ticked bibliography changes. Undo them from History."
+msgstr "Kept the ticked bibliography changes. Undo them from History."
 
 #: src/app/overleaf-sync-warnings.ts
 msgid "Kept your copy of {files}. Overleaf sent these files empty or much smaller, but its history does not confirm the change. To take Overleaf's version anyway, delete the file here and sync again."
@@ -9448,6 +9503,11 @@ msgstr "Lattice cannot keep the Agent from editing .bib files directly here, so 
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Lattice cannot yet identify which replayed edits to {activeFile} are its own. Syncing remains paused for this file."
 msgstr "Lattice cannot yet identify which replayed edits to {activeFile} are its own. Syncing remains paused for this file."
+
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice could not check this turn's bibliography changes: {0}"
+msgstr "Lattice could not check this turn's bibliography changes: {0}"
 
 #: src/overleaf/overleaf-realtime-model.ts
 msgid "Lattice could not confirm whether Overleaf accepted the latest edit to {path} ({detail}). Syncing is paused for this file while Lattice checks."
@@ -11453,6 +11513,7 @@ msgstr "No versions yet"
 msgid "No year"
 msgstr "No year"
 
+#: src/agent/agent-bib-review-sheet.tsx
 #: src/papers/linked-library-sheet.tsx
 msgid "none"
 msgstr "none"
@@ -11680,6 +11741,10 @@ msgstr "Nothing in the paper has {command}. Check the spelling, or add the label
 #: src/build/compile-explain.ts
 msgid "Nothing in the project is called {file}. Check the path and its letter case; paths are relative to the root document."
 msgstr "Nothing in the project is called {file}. Check the path and its letter case; paths are relative to the root document."
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Nothing left to review"
+msgstr "Nothing left to review"
 
 #. placeholder {0}: counts.kept
 #: src/papers/bibliography-audit.tsx
@@ -13789,6 +13854,10 @@ msgstr "Reading state"
 msgid "Reading the bibliography…"
 msgstr "Reading the bibliography…"
 
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Reading the changes…"
+msgstr "Reading the changes…"
+
 #: src/history/conflict-resolver.tsx
 msgid "Reading the file…"
 msgstr "Reading the file…"
@@ -14178,6 +14247,10 @@ msgstr "Remove theme"
 #: src/overleaf/overleaf-history.tsx
 msgid "removed"
 msgstr "removed"
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "Removed"
+msgstr "Removed"
 
 #: src/app/use-overleaf-remote-deletes.ts
 msgid "Removed {removed} files from Overleaf"
@@ -17244,6 +17317,10 @@ msgstr "The agent could not rewrite the selection."
 #: src/app/use-synara-host.ts
 msgid "The agent could not send the request. It is waiting in the agent's composer."
 msgstr "The agent could not send the request. It is waiting in the agent's composer."
+
+#: src/agent/agent-bib-review-sheet.tsx
+msgid "The agent edited bibliography files directly, which Lattice keeps it from doing where it can. They are back as they were. Each change was checked against the literature sources; tick the ones to keep."
+msgstr "The agent edited bibliography files directly, which Lattice keeps it from doing where it can. They are back as they were. Each change was checked against the literature sources; tick the ones to keep."
 
 #: src/app/use-synara-host.ts
 msgid "The agent is waiting for your answer. The request is in its composer; send it once you have answered."

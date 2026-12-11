@@ -29,31 +29,36 @@ use std::time::Duration;
 /// `lattice --lattice-agent-guard <agent home> -- <command>...`.
 pub(crate) const FLAG: &str = "--lattice-agent-guard";
 
-pub(in crate::synara) const NO_BUBBLEWRAP: &str = "The built-in agent is off because \
-     bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from \
-     editing bibliography (.bib) files directly.";
-pub(in crate::synara) const NO_FUSE: &str = "The built-in agent is off because FUSE \
-     (fusermount3 and /dev/fuse) is not available. Lattice needs it to keep the agent from \
-     editing bibliography (.bib) files directly.";
-pub(in crate::synara) const NO_SANDBOX: &str = "The built-in agent is off because this \
-     system does not let bubblewrap start a sandbox (unprivileged user namespaces are \
-     restricted). Lattice runs the agent inside one to keep it from editing bibliography \
-     (.bib) files directly.";
+pub(in crate::synara) const NO_BUBBLEWRAP: &str = "The built-in agent runs without its sandbox \
+     because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to \
+     bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the \
+     sandbox, install bubblewrap with your system's package manager.";
+pub(in crate::synara) const NO_FUSE: &str = "The built-in agent runs without its sandbox because \
+     FUSE (fusermount3 and /dev/fuse) is not available. Lattice puts back any change the agent \
+     makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To \
+     restore the sandbox, install FUSE 3 (the fuse3 package) and make sure /dev/fuse exists.";
+pub(in crate::synara) const NO_SANDBOX: &str = "The built-in agent runs without its sandbox \
+     because this system does not let bubblewrap start one (unprivileged user namespaces are \
+     restricted). Lattice puts back any change the agent makes to bibliography (.bib) files when \
+     a turn ends and asks you before keeping one. To restore the sandbox, allow unprivileged user \
+     namespaces; on Ubuntu 24.04 that means the AppArmor setting \
+     kernel.apparmor_restrict_unprivileged_userns, or a profile that lets /usr/bin/bwrap use them.";
 /// Names what the kernel has to be, and the setting that runs the agent
 /// without it (`guard_options`; Settings › Agent › Environment).
-pub(in crate::synara) const NO_SOCKET_SCOPE: &str = "The built-in agent is off because this \
-     system cannot keep it away from the X server and the other abstract sockets of your \
-     session, through which it could leave its sandbox and edit bibliography (.bib) files \
-     directly. That needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is \
-     not setuid. To run the agent anyway, turn on “Run the agent with reduced isolation” in \
-     Settings › Agent › Environment.";
+pub(in crate::synara) const NO_SOCKET_SCOPE: &str = "The built-in agent runs without its sandbox \
+     because this system cannot keep a sandboxed agent away from the X server and the other \
+     abstract sockets of your session, through which it could leave the sandbox and edit \
+     bibliography (.bib) files directly. Lattice puts back any change the agent makes to them when \
+     a turn ends and asks you before keeping one. The sandbox needs Linux 6.12 or later with \
+     Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent in the sandbox \
+     anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment.";
 /// Not "the files here are safe": the folders the guard leaves out are
 /// open to the agent whichever project it works on.
-pub(in crate::synara) const UNGUARDED_FOLDER: &str = "The built-in agent is off for this \
-     project: Lattice cannot keep the agent from editing bibliography (.bib) files everywhere \
-     in its folder. The agent can write to /tmp and to the hidden folders in your home folder \
-     directly, so a bibliography in one of those is not protected while the agent works on any \
-     project. Move this project to an ordinary folder to use the agent with it.";
+pub(in crate::synara) const UNGUARDED_FOLDER: &str = "The sandbox cannot keep the agent from \
+     editing bibliography (.bib) files everywhere in this project's folder: the agent can write \
+     to /tmp and to the hidden folders in your home folder directly. Lattice puts back any change \
+     the agent makes to this project's bibliographies when a turn ends and asks you before keeping \
+     one. Move the project to an ordinary folder to keep them behind the sandbox.";
 
 /// Why the agent cannot work on the project at `workspace`: its
 /// bibliographies would not be behind the filter.

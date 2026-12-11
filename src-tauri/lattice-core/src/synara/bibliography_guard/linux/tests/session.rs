@@ -206,9 +206,9 @@ fn the_sandbox_cannot_connect_to_the_hosts_abstract_sockets() {
     eprintln!("checked the abstract socket scope: the kernel refused the sandbox's connection");
 }
 
-/// Where the kernel has no scope for abstract sockets the agent stays off,
-/// with the notice that says so, until the writer turns reduced isolation
-/// on: for what a kernel can answer, and for what this one does.
+/// Where the kernel has no scope for abstract sockets the agent runs under
+/// review, with the notice that says so, until the writer turns reduced
+/// isolation on: for what a kernel can answer, and for what this one does.
 #[test]
 fn without_the_socket_scope_the_agent_stays_off_until_the_writer_opts_in() {
     let off = GuardOptions::default();
@@ -242,9 +242,11 @@ fn without_the_socket_scope_the_agent_stays_off_until_the_writer_opts_in() {
         eprintln!("checked the opt-in on a kernel with the scope: the agent starts without it");
     } else {
         assert_eq!(asked(), Some(NO_SOCKET_SCOPE));
-        let info = runtime.ensure_ready().unwrap();
-        assert_eq!(info.state, "unsupported");
-        assert_eq!(info.message.as_deref(), Some(NO_SOCKET_SCOPE));
+        // The agent then runs under review, with this reason.
+        assert_eq!(
+            crate::synara::bibliography_guard::guard(&home),
+            crate::synara::bibliography_guard::Guard::Review(NO_SOCKET_SCOPE)
+        );
         assert_eq!(launch().err().as_deref(), Some(NO_SOCKET_SCOPE));
         eprintln!("checked the opt-in on a kernel without the scope: off by default");
     }

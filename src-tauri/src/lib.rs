@@ -58,7 +58,7 @@ use lattice_core::process_inspector;
 #[cfg(test)]
 use lattice_core::test_support;
 use lattice_core::{
-    agent_literature, app_identity, app_state, citation_audit, citation_health,
+    agent_literature, app_identity, app_state, bib_turn_guard, citation_audit, citation_health,
     command_diagnostics, commands, diagnostic_logs, doctor, export, flashtex_preview, format_latex,
     fs_watch, git, harper, http, latex, link_preview, literature, literature_credentials,
     live_preview, model_endpoint, models, overleaf, overleaf_rt, paper_pdf_proxy, papers,
@@ -603,6 +603,10 @@ pub fn run() {
             browser_host::dialogs::browser_dialog_save,
             macos_window::set_pdf_copy_text,
             ipc::agent::synara_ensure_ready,
+            ipc::agent::agent_bib_guard_begin,
+            ipc::agent::agent_bib_guard_end,
+            ipc::agent::agent_bib_guard_pending,
+            ipc::agent::agent_bib_guard_resolve,
             ipc::agent::synara_open_skills_folder,
             ipc::agent::synara_open_log_folder,
             ipc::agent::synara_agent_environment,

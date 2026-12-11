@@ -17,6 +17,14 @@ export interface SynaraRuntimeInfo {
   startupMs: number | null;
   version: string | null;
   revision: string | null;
+  /**
+   * How the .bib files are kept from the Agent: "sandbox" (it cannot write
+   * them) or "review" (it runs without one, and Lattice puts back what it
+   * changes at the end of each turn, bib-turn-guard.ts). Absent from a
+   * runtime that predates it.
+   */
+  guard?: "sandbox" | "review";
+  guardReason?: string | null;
 }
 
 export const EMPTY_SYNARA_RUNTIME: SynaraRuntimeInfo = {
