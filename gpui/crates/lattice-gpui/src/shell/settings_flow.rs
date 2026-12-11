@@ -49,7 +49,7 @@ impl Shell {
                     this.focus_front(window, cx);
                 }
                 crate::settings::SettingsEvent::CleanBuildFiles => {
-                    window.dispatch_action(Box::new(super::CleanBuildFiles), cx)
+                    this.clean_build_files(&super::CleanBuildFiles, window, cx)
                 }
             },
         )

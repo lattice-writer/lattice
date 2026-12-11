@@ -372,7 +372,7 @@ impl Shell {
             cx.background_executor().timer(SLOW_BUILD).await;
             cx.update(|cx| {
                 let stop = NoticeAction::new(t!("Stop"), |window, cx| {
-                    window.dispatch_action(Box::new(super::StopBuild), cx)
+                    super::dispatch::to_shell(Box::new(super::StopBuild), window, cx)
                 });
                 let notice = Notice::new(
                     ToastLevel::Warning,

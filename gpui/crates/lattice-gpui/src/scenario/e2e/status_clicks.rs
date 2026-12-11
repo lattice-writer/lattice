@@ -1,9 +1,9 @@
 //! A press on the build chip or a status bar counter reaches the shell
-//! wherever focus was left. Neither takes focus, so a press used to be sent
-//! from the window's focus, and once the focused element was no longer drawn
-//! (a reply field, dropped as its reply was sent) it reached the window's
-//! root, above the shell's handlers, and did nothing until the writer clicked
-//! into the editor.
+//! wherever focus was left. Neither takes focus, and an action sent from the
+//! window's focus reaches the window's root, above the shell's handlers, once
+//! the focused element is no longer drawn (a reply field, dropped as its
+//! reply was sent), so these presses go to the shell's own node
+//! (`shell/dispatch.rs`).
 //!
 //! The focus is left as the writer leaves it: Reply… on a note in the
 //! Annotations panel, the reply sent. The chip and the counter are then
@@ -228,6 +228,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/editor_status.rs",
         "gpui/crates/lattice-gpui/src/editor_status",
+        "gpui/crates/lattice-gpui/src/shell/dispatch.rs",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.status_clicks(cx, steps, &fixture.root)),
 };

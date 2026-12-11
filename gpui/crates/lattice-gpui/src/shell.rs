@@ -30,6 +30,7 @@ mod build_repair;
 mod build_tools;
 mod build_watch;
 pub mod commands;
+pub(crate) mod dispatch;
 mod documents;
 mod drawing_drop;
 pub(crate) mod drops;

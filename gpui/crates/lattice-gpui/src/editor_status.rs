@@ -58,6 +58,7 @@ use crate::{
     shell::{
         Build, BuildCurrentDocument, CleanRebuild,
         commands::{EditRunCommand, RunCurrentFile, StopRun},
+        dispatch,
     },
 };
 
@@ -230,7 +231,6 @@ pub fn status_bar(
 /// Annotations the Annotations panel.
 fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> Vec<AnyElement> {
     let palette = cx.palette();
-    let focus = gpui::Focusable::focus_handle(panel, cx);
     let counts = crate::status_counters::counts(
         &panel.project_root(cx),
         panel.relative(),
@@ -243,7 +243,6 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> Vec<AnyElement
                 title: String,
                 count: usize,
                 open: Option<Box<dyn gpui::Action>>| {
-        let focus = focus.clone();
         StatusItem::new(id)
             .when(id == "status-comments", |item| {
                 item.parity("status/annotations")
@@ -262,12 +261,7 @@ fn counters(panel: &EditorPanel, nouns_folded: bool, cx: &App) -> Vec<AnyElement
             .tooltip(title)
             .on_click(move |_, window, cx| {
                 if let Some(open) = &open {
-                    // From the panel's own focus node: a press on a status
-                    // item takes no focus, and `window.dispatch_action` would
-                    // start from whatever the last frame focused, which is the
-                    // window root, where no shell handler lives, once the
-                    // focused field was dropped.
-                    focus.dispatch_action(open.as_ref(), window, cx);
+                    dispatch::to_shell(open.boxed_clone(), window, cx);
                 }
             })
             .into_any_element()
@@ -544,19 +538,20 @@ pub fn build_chip(
     // ⇧-click is the clean rebuild, as the Tauri app's Build button has it;
     // ⌥-click builds the file in front once as its own root.
     .on_click(move |event, window, cx| {
-        if runs {
+        let action: Box<dyn gpui::Action> = if runs {
             if file_running {
-                window.dispatch_action(Box::new(StopRun), cx);
+                Box::new(StopRun)
             } else {
-                window.dispatch_action(Box::new(RunCurrentFile), cx);
+                Box::new(RunCurrentFile)
             }
         } else if event.modifiers().shift {
-            window.dispatch_action(Box::new(CleanRebuild), cx);
+            Box::new(CleanRebuild)
         } else if event.modifiers().alt {
-            window.dispatch_action(Box::new(BuildCurrentDocument), cx);
+            Box::new(BuildCurrentDocument)
         } else {
-            window.dispatch_action(Box::new(Build), cx);
-        }
+            Box::new(Build)
+        };
+        dispatch::to_shell(action, window, cx);
     });
     let chip = gpui::scaled(chip).scale(1. - 0.04 * interaction.press);
     if let Some(run) = run {
@@ -571,7 +566,7 @@ pub fn build_chip(
                 menu.item(
                     gpui_kit::component::menu::PopupMenuItem::new(t!("Edit run command…"))
                         .on_click(|_, window, cx| {
-                            window.dispatch_action(Box::new(EditRunCommand), cx)
+                            dispatch::to_shell(Box::new(EditRunCommand), window, cx)
                         }),
                 )
             })
@@ -650,7 +645,7 @@ fn run_card(run: &RunFace, running: bool, cx: &mut App) -> AnyElement {
                 .font_weight(FONT_WEIGHT_SEMIBOLD)
                 .hover(|row| row.bg(palette.ink_on(0.08, palette.raised_srgb)))
                 .child(t!("Edit run command…"))
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(EditRunCommand), cx)),
+                .on_click(|_, window, cx| dispatch::to_shell(Box::new(EditRunCommand), window, cx)),
         )
         .into_any_element()
 }
