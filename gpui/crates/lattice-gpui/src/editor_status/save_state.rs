@@ -36,7 +36,10 @@ use lattice_ui::{
 use crate::{
     editor_panel::{EditorPanel, SaveStatus},
     overleaf::bridge::OverleafSaveState as Overleaf,
-    shell::overleaf_flow::{PauseOverleafSync, ResumeOverleafSync, SyncOverleaf},
+    shell::{
+        dispatch,
+        overleaf_flow::{PauseOverleafSync, ResumeOverleafSync, SyncOverleaf},
+    },
 };
 
 /// What the slot and its popover say, read from the editor once a frame.
@@ -247,9 +250,9 @@ impl SlotAction {
             Self::SaveCopy => {
                 panel.update(cx, |panel, cx| panel.save_copy(cx)).ok();
             }
-            Self::TryNow | Self::SyncNow => window.dispatch_action(Box::new(SyncOverleaf), cx),
-            Self::Pause => window.dispatch_action(Box::new(PauseOverleafSync), cx),
-            Self::Resume => window.dispatch_action(Box::new(ResumeOverleafSync), cx),
+            Self::TryNow | Self::SyncNow => dispatch::to_shell(Box::new(SyncOverleaf), window, cx),
+            Self::Pause => dispatch::to_shell(Box::new(PauseOverleafSync), window, cx),
+            Self::Resume => dispatch::to_shell(Box::new(ResumeOverleafSync), window, cx),
         }
     }
 }

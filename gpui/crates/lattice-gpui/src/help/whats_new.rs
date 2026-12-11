@@ -234,7 +234,7 @@ pub fn announce_update(state: Option<PathBuf>, replaced_tauri: bool, cx: &mut Ap
     .key("whats-new")
     .persistent()
     .action(NoticeAction::new(t!("See what’s new"), |window, cx| {
-        window.dispatch_action(Box::new(crate::shell::WhatsNew), cx)
+        crate::shell::dispatch::to_shell(Box::new(crate::shell::WhatsNew), window, cx)
     }));
     if !titles.is_empty() {
         notice = notice.detail(format!(
