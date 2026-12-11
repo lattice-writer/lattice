@@ -2,7 +2,8 @@
 //! `shape="page"`, `document-skeleton.css`'s `data-page="markdown"`):
 //! "Preparing preview…" drawn where the visual editor's column will be,
 //! a title and blocks of lines in the strong border's ink on the editor's
-//! ground, at the typeset size and its 1.7 line, until the page has drawn.
+//! ground, at Settings > Appearance's prose size and line height, until the
+//! page has drawn.
 //! It is up from the pane's first frame, at full strength: a pane that
 //! waits on a clock first is an empty one the moment a file opens.
 //! A Visual `.tex` view shares it, without the lanes; sheets and decks have their own (`table`,
@@ -32,10 +33,25 @@ const GUTTER: f32 = 2. * 20. + 1. + 2. * 6.;
 /// controls' lanes from 480 px wide (`document-skeleton.css`): 12px and two
 /// 24px steps.
 const RAIL: f32 = 12. + 2. * 24.;
-/// A Visual page's line-number gutter, which CodeMirror draws inside the
-/// measure before the text (`latex-visual.css` pads the scroller, not the
-/// gutter).
-const VISUAL_GUTTER: f32 = 40.;
+/// A Visual page's gutter, which CodeMirror draws inside the measure before
+/// the text (`latex-visual.css` pads the scroller, not the gutter): the line
+/// numbers' column, at least four digits of the source face at the editor
+/// size plus 10px and 2px of padding, and a 16px fold column
+/// (`editor-workspace.css`, `.cm-lineNumbers` and `.cm-foldGutter`).
+fn visual_gutter(window: &Window, cx: &App) -> f32 {
+    let appearance = &crate::settings::get(cx).appearance;
+    let family = if appearance.source_font.is_empty() {
+        cx.lattice().fonts.editor.clone()
+    } else {
+        appearance.source_font.clone().into()
+    };
+    let text = window.text_system();
+    let size = appearance.editor_font_size.max(1.);
+    let digit = text
+        .advance(text.resolve_font(&gpui::font(family)), px(size), '0')
+        .map_or(size * 0.6, |zero| f32::from(zero.width));
+    4. * digit + 10. + 2. + 16.
+}
 
 /// The prose face's size and one `ch` of it (the width of "0"), for a line
 /// width set in characters: the page converts it the same way
@@ -88,6 +104,7 @@ pub(super) fn markdown_page(lanes: bool, window: &mut Window, cx: &mut App) -> A
     let pane = *width.read(cx);
     let (size, ch) = prose_type(window, cx);
     let measure = measure(ch, cx);
+    let gutter = visual_gutter(window, cx);
     // Before the first measurement, keep the rail's lane: a pane that
     // narrow is the exception, and the skeleton must not jump when it is
     // measured.
@@ -124,7 +141,7 @@ pub(super) fn markdown_page(lanes: bool, window: &mut Window, cx: &mut App) -> A
             }
         })
         .pt(px(if lanes { 64. } else { 24. }))
-        .when(!lanes, |column| column.pl(px(VISUAL_GUTTER)))
+        .when(!lanes, |column| column.pl(px(gutter)))
         // `.document-skeleton-column.loading-sheen`, on the editor's ground.
         .relative()
         .children(BLOCKS.iter().enumerate().map(|(ix, block)| {
