@@ -49,7 +49,7 @@ describe("selecting a block", () => {
     expect((selection as NodeSelection).node.type.name).toBe("table");
     expect(selection.from).toBe(0);
     expect(selection.to).toBe(editor.state.doc.firstChild!.nodeSize);
-    let cells: number[] = [];
+    const cells: number[] = [];
     editor.state.doc.descendants((node, pos) => {
       if (node.type.name === "tableCell" || node.type.name === "tableHeader") cells.push(pos);
     });
@@ -135,5 +135,27 @@ describe("the toolbar for a selected block", () => {
     selectBlock(editor, "codeBlock");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole("toolbar", { name: "Formatting" })).toBeNull();
+  });
+});
+
+describe("the table handle's icon centering", () => {
+  it("fits the icon exactly in the handle's shorter content dimension, so grid centering leaves no slack on that axis", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const css = await readFile(path.join(process.cwd(), "src/editor/markdown/engine/lattice-visual-blocks.css"), "utf8");
+    const tokens = await readFile(path.join(process.cwd(), "src/styles/foundations.css"), "utf8");
+    const token = (name: string) => Number(tokens.match(new RegExp(`--${name}:\\s*(\\d+)px`))![1]);
+    const iconPx = Number(css.match(/\.lx-md-table-handle svg \{ width: (\d+)px; height: (\d+)px; \}/)![1]);
+    const border = 1; // .lx-md-table-handle's border-width, read above.
+    // Column handle: width space-12, height space-6; row handle: the reverse.
+    const columnContent = { width: token("space-12") - 2 * border, height: token("space-6") - 2 * border };
+    const rowContent = { width: token("space-6") - 2 * border, height: token("space-12") - 2 * border };
+    for (const content of [columnContent, rowContent]) {
+      const short = Math.min(content.width, content.height);
+      // The icon must not exceed the shorter axis: place-items: center then
+      // centers it there with zero slack, so left/right (or top/bottom) match exactly.
+      expect(iconPx).toBeLessThanOrEqual(short);
+      expect(short - iconPx).toBeLessThanOrEqual(1); // at most a 0.5px gap on each side of that axis.
+    }
   });
 });
