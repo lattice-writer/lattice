@@ -195,11 +195,8 @@ choice!(
     } default Appearance
 );
 
-choice!(
-    /// How `.tex` documents draw in their editor: one choice for every
-    /// `.tex` file, shared by every window (`latex-view-choice.ts`).
-    LatexView { Source = "source", Visual = "visual" } default Source
-);
+mod document_views;
+pub use document_views::{BibView, LatexView, MarkdownView};
 
 /// The Tauri app's `AppearanceSettings`, field for field.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -488,6 +485,10 @@ pub struct Settings {
     pub settings_tab: SettingsTab,
     /// Source or Visual, for every `.tex` file (`lattice.latex-view.v1`).
     pub latex_view: LatexView,
+    /// The view Markdown files open in, as last chosen in a file's strip.
+    pub markdown_view: MarkdownView,
+    /// The view `.bib` files open in, as last chosen in a file's strip.
+    pub bib_view: BibView,
     /// Settings › Overleaf › Sync mode, shared by every window.
     pub overleaf_sync_mode: OverleafSyncMode,
     /// Settings › Overleaf › When you delete a file here.
@@ -567,6 +568,8 @@ impl Settings {
                 .to_owned(),
             settings_tab: choice(field("settingsTab"), defaults.settings_tab),
             latex_view: choice(field("latexView"), defaults.latex_view),
+            markdown_view: choice(field("markdownView"), defaults.markdown_view),
+            bib_view: choice(field("bibView"), defaults.bib_view),
             overleaf_sync_mode: choice(field("overleafSyncMode"), defaults.overleaf_sync_mode),
             overleaf_remote_delete: choice(
                 field("overleafRemoteDelete"),
@@ -748,6 +751,8 @@ mod tests {
         let mut settings = Settings {
             theme_preference: ThemePreference::Dark,
             latex_view: LatexView::Visual,
+            markdown_view: MarkdownView::Preview,
+            bib_view: BibView::Split,
             ..Default::default()
         };
         settings.appearance.accent = Accent::Preset(AccentPreset::Teal);

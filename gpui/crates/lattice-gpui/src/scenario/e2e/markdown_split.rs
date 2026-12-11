@@ -9,7 +9,10 @@ use gpui::{AsyncApp, Entity};
 use serde_json::json;
 
 use super::{Run, Steps};
-use crate::editor_panel::EditorPanel;
+use crate::{
+    editor_panel::{DocumentView, EditorPanel},
+    settings,
+};
 
 impl Run {
     pub(super) async fn markdown_split_divider(
@@ -19,9 +22,9 @@ impl Run {
         panel: &Entity<EditorPanel>,
     ) -> Result<()> {
         let before = cx.update(|cx| crate::editor_panel::views::split_ratio(cx));
-        let panel = panel.clone();
+        let focus = panel.clone();
         self.with_window(cx, move |_, window, cx| {
-            panel.update(cx, |panel, cx| panel.focus_split_divider(window, cx));
+            focus.update(cx, |panel, cx| panel.focus_split_divider(window, cx));
             for key in ["right", "right", "left"] {
                 window.dispatch_keystroke(gpui::Keystroke::parse(key).expect("a key"), cx);
             }
@@ -34,6 +37,47 @@ impl Run {
             "Split's divider, focused, moves 3% with each arrow key",
             moved,
             json!({ "before": before, "after": after }),
+        );
+        self.markdown_view_kept(cx, steps, panel).await
+    }
+
+    /// A view chosen for Markdown is in the settings file, which is where
+    /// the next launch reads it from (a Markdown file's view outlasts the
+    /// session, LATT-139).
+    pub(super) async fn markdown_view_kept(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        panel: &Entity<EditorPanel>,
+    ) -> Result<()> {
+        let file = std::env::temp_dir().join(format!(
+            "lattice-gpui-e2e-markdown-view-{}.json",
+            std::process::id()
+        ));
+        let was = cx.update(|cx| {
+            let was = settings::get(cx).clone();
+            settings::use_file(file.clone(), cx);
+            was
+        });
+        let before = cx.update(|cx| panel.read(cx).document_view());
+        for view in [DocumentView::Source, DocumentView::Preview] {
+            let panel = panel.clone();
+            self.with_window(cx, move |_, window, cx| {
+                panel.update(cx, |panel, cx| panel.set_document_view(view, window, cx))
+            })?;
+        }
+        let saved = lattice_settings::read(&file).map(|settings| settings.markdown_view);
+        if let Some(view) = before {
+            let panel = panel.clone();
+            self.with_window(cx, move |_, window, cx| {
+                panel.update(cx, |panel, cx| panel.set_document_view(view, window, cx))
+            })?;
+        }
+        cx.update(|cx| settings::update(cx, |settings| *settings = was));
+        steps.check(
+            "the view chosen for a Markdown file is in the settings file, where the next launch reads it",
+            saved == Some(lattice_settings::MarkdownView::Preview),
+            json!({ "saved": saved.map(lattice_settings::Choice::tag) }),
         );
         Ok(())
     }

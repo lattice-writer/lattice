@@ -7,10 +7,12 @@
 //! every bibliography (Edit at first).
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Entity, Focusable as _, Global, IntoElement, Window,
+    AnyElement, App, AppContext as _, Context, Entity, Focusable as _, IntoElement, Window,
 };
 
 use editor::{SelectionEffects, ToOffset as _, scroll::Autoscroll};
+
+use lattice_settings::Choice as _;
 
 use super::{DocumentView, EditorPanel, EditorPanelEvent};
 use crate::papers::{
@@ -29,23 +31,20 @@ pub(super) struct BibState {
     source_focused: bool,
 }
 
-/// The view the next bibliography opens in.
-struct RememberedBibView(DocumentView);
-
-impl Global for RememberedBibView {}
-
 pub(super) fn is_bib_path(path: &std::path::Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("bib"))
 }
 
 pub(super) fn remembered_bib_view(cx: &App) -> DocumentView {
-    cx.try_global::<RememberedBibView>()
-        .map_or(DocumentView::Source, |remembered| remembered.0)
+    DocumentView::from_tag(crate::settings::get(cx).bib_view.tag())
 }
 
 pub(super) fn remember_bib_view(view: DocumentView, cx: &mut App) {
-    cx.set_global(RememberedBibView(view));
+    let choice = lattice_settings::BibView::from_tag(view.tag()).unwrap_or_default();
+    if crate::settings::get(cx).bib_view != choice {
+        crate::settings::update(cx, |settings| settings.bib_view = choice);
+    }
 }
 
 impl EditorPanel {
