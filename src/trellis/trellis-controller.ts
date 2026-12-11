@@ -62,7 +62,7 @@ export type TrellisSingleton = "project" | "papers" | "agent" | "pdf" | "termina
 /** What a file panel holds: a project text/structured file, an asset preview or a Paper. */
 export type TrellisTabKind = "file" | "asset" | "paper";
 
-export { documentTools, type DocumentTools } from "./trellis-document-tools";
+export { documentTools } from "./trellis-document-tools";
 
 /** Edit, Split or Preview for a Markdown, HTML or BibTeX document. */
 export type TrellisViewMode = "source" | "split" | "pdf";

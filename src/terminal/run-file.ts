@@ -34,10 +34,10 @@ export function isDocumentPath(path: string): boolean {
 /** Project folder, then path in it, then the command as typed (`{file}` stands for the quoted path). */
 export type RunCommands = Record<string, Record<string, string>>;
 
-export const RUN_COMMANDS_KEY = "lattice.run-commands.v1";
+const RUN_COMMANDS_KEY = "lattice.run-commands.v1";
 
 /** Strings only, and only non-empty ones. */
-export function normalizeRunCommands(value: unknown): RunCommands {
+function normalizeRunCommands(value: unknown): RunCommands {
   const out: RunCommands = {};
   if (typeof value !== "object" || value === null) return out;
   for (const [root, files] of Object.entries(value)) {
