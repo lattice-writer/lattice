@@ -20,6 +20,12 @@ pub enum IslandTheme {
     /// (`src/settings/use-appearance.ts`): a page that loads the app's own
     /// stylesheets, whose every token then resolves as it does there.
     Document,
+    /// `Document`, and the Editor region's color as `--editor-bg` while the
+    /// writer has picked one: the Markdown and LaTeX Visual pages' ground.
+    /// The page's stylesheet paints it itself while none is picked, and the
+    /// bridge drops a variable a later theme omits. The Agent's pages stay
+    /// `Document`: that region has its own color.
+    DocumentEditor,
 }
 
 fn css(color: Hsla) -> String {
@@ -41,6 +47,14 @@ pub fn theme_payload(mode: IslandTheme, cx: &App) -> Value {
             cx.palette(),
             cx.lattice().code_theme,
             cx.lattice().code_theme_variant,
+        ),
+        IslandTheme::DocumentEditor => with_editor_ground(
+            document(
+                cx.palette(),
+                cx.lattice().code_theme,
+                cx.lattice().code_theme_variant,
+            ),
+            cx.palette(),
         ),
     }
 }
@@ -92,19 +106,10 @@ fn document(palette: &Palette, code_theme: CodeTheme, variant: Option<Appearance
         .iter()
         .flat_map(|themed| themed.css_variables())
         .filter(|(name, _)| name != "--accent" && !name.starts_with("--syntax-"));
-    // The Visual editors' ground follows the Editor region's color. The
-    // page's stylesheet paints `--editor-bg` itself while the writer has
-    // picked none, and the bridge drops a variable a later theme omits.
-    let editor_bg = palette
-        .regions
-        .get(Region::Editor)
-        .for_appearance(palette.appearance)
-        .map(|_| ("--editor-bg".to_owned(), css(palette.editor)));
     let vars: serde_json::Map<String, Value> = syntax
         .into_iter()
         .map(|(name, color)| (name.to_owned(), css(color)))
         .chain(themed)
-        .chain(editor_bg)
         .map(|(name, value)| (name, Value::String(value)))
         .collect();
     let code_kind = match code_kind {
@@ -118,6 +123,19 @@ fn document(palette: &Palette, code_theme: CodeTheme, variant: Option<Appearance
             .then(|| css(palette.accent)),
         "vars": vars,
     })
+}
+
+/// `payload` with the Editor region's picked color as `--editor-bg`.
+fn with_editor_ground(mut payload: Value, palette: &Palette) -> Value {
+    let picked = palette
+        .regions
+        .get(Region::Editor)
+        .for_appearance(palette.appearance)
+        .is_some();
+    if let (true, Some(vars)) = (picked, payload["vars"].as_object_mut()) {
+        vars.insert("--editor-bg".into(), Value::String(css(palette.editor)));
+    }
+    payload
 }
 
 /// Whether the accent is the chosen theme's own colour, which the CSS
@@ -201,7 +219,7 @@ mod tests {
         use lattice_ui::regions::{Pick, RegionPicks};
         let palette = Palette::new(Appearance::Light, Tint::Graphite, Accent::Graphite);
         assert!(
-            document(&palette, CodeTheme::Vscode, None)["vars"]
+            with_editor_ground(document(&palette, CodeTheme::Vscode, None), &palette)["vars"]
                 .get("--editor-bg")
                 .is_none()
         );
@@ -214,12 +232,12 @@ mod tests {
             },
         );
         let picked = palette.with_regions(&picks);
-        let payload = document(&picked, CodeTheme::Vscode, None);
+        let payload = with_editor_ground(document(&picked, CodeTheme::Vscode, None), &picked);
         assert_eq!(payload["vars"]["--editor-bg"], css(picked.editor));
         let dark =
             Palette::new(Appearance::Dark, Tint::Graphite, Accent::Graphite).with_regions(&picks);
         assert!(
-            document(&dark, CodeTheme::Vscode, None)["vars"]
+            with_editor_ground(document(&dark, CodeTheme::Vscode, None), &dark)["vars"]
                 .get("--editor-bg")
                 .is_none()
         );

@@ -52,7 +52,9 @@ impl Run {
         unpin.extend(earlier.iter().cloned());
         cx.update(|cx| {
             self.shell.update(cx, |shell, cx| {
-                settings::update_appearance(cx, |a| a.max_open_tabs = 0);
+                settings::update_appearance(cx, |a| {
+                    a.max_open_tabs = lattice_settings::DEFAULT_OPEN_TAB_LIMIT
+                });
                 for key in &unpin {
                     shell.pin_document(key, false, cx);
                 }
@@ -196,9 +198,13 @@ impl Run {
             }),
         );
 
-        // The cap off again, as the row sets it, so the module leaves none
+        // The cap back to the default the module found, so the module leaves none
         // behind (the cleanup does the same, and unpins what it pinned).
-        cx.update(|cx| settings::update_appearance(cx, |a| a.max_open_tabs = 0));
+        cx.update(|cx| {
+            settings::update_appearance(cx, |a| {
+                a.max_open_tabs = lattice_settings::DEFAULT_OPEN_TAB_LIMIT
+            })
+        });
         self.pause(cx, Duration::from_millis(200)).await;
 
         // The tab the cap closed comes back from the window's closed tabs

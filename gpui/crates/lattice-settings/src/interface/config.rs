@@ -80,7 +80,7 @@ pub fn parse_hex(text: &str) -> Option<u32> {
 }
 
 impl InterfaceConfig {
-    /// Whether nothing is hidden or recolored.
+    /// Whether nothing is hidden, shown against its default or recolored.
     pub fn is_default(&self) -> bool {
         self.hidden.is_empty() && self.shown.is_empty() && self.colors.is_empty()
     }

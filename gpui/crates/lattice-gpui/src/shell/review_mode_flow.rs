@@ -81,8 +81,10 @@ impl Shell {
         store::try_store(cx).is_some_and(|store| store.read(cx).active(&root))
     }
 
-    /// The titlebar's Track changes, or Stop tracking changes while it is on.
-    pub(crate) fn review_button(&self, window: &mut Window, cx: &mut Context<Self>) -> IconButton {
+    /// Keep the review store read for the open project, and the marked PDF
+    /// in step after a project switch. The titlebar calls it every frame,
+    /// whether or not the review button is shown.
+    pub(crate) fn review_upkeep(&self, window: &mut Window, cx: &mut Context<Self>) {
         let root = self.root(cx);
         if let Some(root) = &root {
             let modes = self.review_modes(cx);
@@ -94,6 +96,11 @@ impl Shell {
         if seen != root {
             cx.defer_in(window, |this, window, cx| this.sync_marked_pdf(window, cx));
         }
+    }
+
+    /// The titlebar's Track changes, or Stop tracking changes while it is on.
+    pub(crate) fn review_button(&self, cx: &mut Context<Self>) -> IconButton {
+        let root = self.root(cx);
         let reviewing = self.reviewing(cx);
         IconButton::new("track-changes", Icon::FILE_PEN)
             .surface(Surface::Titlebar)

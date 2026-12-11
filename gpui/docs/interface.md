@@ -45,7 +45,7 @@ Each pick is fitted with `lattice_theme::color::fit_contrast` against the region
 
 Settings (⌘,), the command palette and **View › Reset Interface** are never hidden, whatever the file says: `Interface::hidden` is false for any way back, any region and any unknown id.
 **View › Default Interface for This Session** and holding Shift at launch (or `LATTICE_GPUI_DEFAULT_INTERFACE=1`) show the default interface until Lattice quits, without touching either file; Settings says so and offers Back to my interface.
-Reset interface shows everything and takes every color off as one change, with an Undo in the notice, and Undo last interface change takes back the latest change not yet taken back.
+Reset interface shows every place except the two hidden by default, which it hides again, and takes every color off as one change, with an Undo in the notice, and Undo last interface change takes back the latest change not yet taken back.
 Undoing the latest change restores the file's bytes exactly.
 
 ## Checked

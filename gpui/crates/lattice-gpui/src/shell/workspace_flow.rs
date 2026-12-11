@@ -319,7 +319,10 @@ impl Shell {
         Workspaces::update(cx, |library| library.note_used(&id));
         self.refresh_dirty(cx);
         self.schedule_save(window, cx);
-        self.start_rename(&id, window, cx);
+        // The name field is drawn only by the switcher.
+        if !crate::interface::is_hidden("titlebar.workspaces", cx) {
+            self.start_rename(&id, window, cx);
+        }
         id
     }
 

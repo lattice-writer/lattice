@@ -22,6 +22,17 @@ use crate::{scenario::Run, shell::workspaces::Workspaces};
 
 impl Run {
     async fn workspace_switch(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
+        // The switcher is hidden until shown, and these steps drive its tabs.
+        cx.update(|cx| {
+            crate::interface::edit(
+                lattice_settings::interface::Actor::Settings,
+                vec![(
+                    lattice_settings::interface::hide_target("titlebar.workspaces"),
+                    lattice_settings::interface::Setting::Hidden(false),
+                )],
+                cx,
+            );
+        });
         // Three workspaces: the project's, then two more.
         let first = cx
             .update(|cx| self.shell.read(cx).layout.workspace.clone())
@@ -281,6 +292,10 @@ impl Run {
         if let Some(root) = cx.update(|cx| self.shell.read(cx).root(cx)) {
             self.open(cx, &root.join("main.tex"), Some(1))?;
         }
+        // Back to the interface the later scenarios expect.
+        cx.update(|cx| {
+            crate::interface::undo(cx);
+        });
         Ok(())
     }
 

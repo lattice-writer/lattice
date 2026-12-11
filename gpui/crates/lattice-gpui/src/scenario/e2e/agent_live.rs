@@ -247,6 +247,7 @@ impl Run {
         let still_hidden = cx.update(|cx| {
             lattice_settings::interface::ANCHORS
                 .iter()
+                .filter(|anchor| !anchor.default_hidden)
                 .filter(|anchor| interface::is_hidden(anchor.id, cx))
                 .map(|anchor| anchor.id)
                 .collect::<Vec<_>>()

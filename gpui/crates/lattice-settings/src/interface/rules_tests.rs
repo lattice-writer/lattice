@@ -332,20 +332,41 @@ fn default_hidden_places_start_hidden_and_a_show_is_kept_across_a_restart() {
 }
 
 #[test]
-fn a_show_recorded_only_in_the_history_still_shows() {
+fn a_show_recorded_only_in_the_history_moves_into_the_config_and_reset_spares_other_places() {
+    let dir = std::env::temp_dir().join(format!("lattice-fold-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
     let mut earlier = Interface::default();
     earlier.apply(
         Actor::Settings,
         1,
-        &[(hide_target("titlebar.review"), Setting::Hidden(false))],
+        &[
+            (hide_target("titlebar.review"), Setting::Hidden(false)),
+            (hide_target("status.words"), Setting::Hidden(true)),
+        ],
     );
-    let history = earlier.history_text();
+    earlier.apply(
+        Actor::Settings,
+        2,
+        &[(hide_target("status.words"), Setting::Hidden(false))],
+    );
     // A config written before `shown` existed names nothing.
-    let mut loaded = Interface::default();
-    loaded.config = InterfaceConfig::parse(r#"{"schema":1,"hidden":[],"colors":{}}"#).unwrap();
-    loaded.load_history(&history);
+    std::fs::write(
+        dir.join(CONFIG_FILE),
+        r#"{"schema":1,"hidden":[],"colors":{}}"#,
+    )
+    .unwrap();
+    std::fs::write(dir.join(HISTORY_FILE), earlier.history_text()).unwrap();
+    let (mut loaded, problem) = Interface::load(&dir);
+    assert!(problem.is_none());
     assert!(!loaded.hidden("titlebar.review"));
     assert!(loaded.hidden("titlebar.workspaces"));
+    // The file says it now, so a restart needs no history.
+    let (again, _) = Interface::load(&dir);
+    assert!(again.config.shown.contains("titlebar.review"));
+    // Reset puts back only what is hidden by default or hidden by the writer.
+    loaded.reset_all(Actor::Menu, 3);
+    assert!(loaded.hidden("titlebar.review") && !loaded.hidden("status.words"));
+    std::fs::remove_dir_all(&dir).ok();
 }
 
 #[test]

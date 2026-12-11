@@ -98,9 +98,6 @@ pub struct Interface {
     /// The config file's text as last read or written; `None` for no file.
     pub raw: Option<String>,
     pub history: Vec<Entry>,
-    /// Default-hidden anchors the history shows the writer chose to show,
-    /// for a config written before `shown` existed.
-    history_shown: std::collections::BTreeSet<String>,
     next_id: u64,
 }
 
@@ -110,8 +107,7 @@ impl Interface {
     fn stored_hidden(&self, id: &str) -> bool {
         self.config.hidden.contains(id)
             || (registry::anchor(id).is_some_and(|anchor| anchor.default_hidden)
-                && !self.config.shown.contains(id)
-                && !self.history_shown.contains(id))
+                && !self.config.shown.contains(id))
             || registry::anchor(id)
                 .and_then(|anchor| anchor.legacy)
                 .is_some_and(|tool| self.tools.contains(&tool))
@@ -154,7 +150,6 @@ impl Interface {
                     registry::anchor(id).is_some_and(|anchor| anchor.default_hidden);
                 self.config.hidden.remove(id);
                 self.config.shown.remove(id);
-                self.history_shown.remove(id);
                 if default_hidden && !*hidden {
                     self.config.shown.insert(id.to_string());
                 }
@@ -292,7 +287,7 @@ impl Interface {
             let by_default = registry::anchor(id).is_some_and(|anchor| anchor.default_hidden);
             edits.push((hide_target(id), Setting::Hidden(by_default)));
         }
-        for id in self.config.shown.iter().chain(self.history_shown.iter()) {
+        for id in self.config.shown.iter() {
             edits.push((hide_target(id), Setting::Hidden(true)));
         }
         for tool in &self.tools {
@@ -365,7 +360,6 @@ impl Interface {
             }
         }
         self.config = config;
-        self.history_shown.clear();
         self.raw = text.map(str::to_string);
         if deltas.is_empty() {
             return None;
@@ -552,24 +546,44 @@ impl Interface {
         self.next_id = self
             .next_id
             .max(self.history.iter().map(|entry| entry.id).max().unwrap_or(0));
-        // A show made before the config recorded `shown` still counts.
-        self.history_shown.clear();
+    }
+
+    /// A show of a hidden-by-default place that the history holds but the
+    /// config's `shown` list does not (a config written before that list
+    /// existed) moves into the list, so the file alone says it from then on.
+    /// Returns whether the config changed.
+    fn fold_history_shows(&mut self) -> bool {
+        let mut shown = std::collections::BTreeSet::new();
         for entry in self.history.iter().filter(|entry| !entry.reverted) {
             for delta in &entry.deltas {
                 let Some(id) = delta.target.strip_prefix("hide:") else {
                     continue;
                 };
+                if !registry::anchor(id).is_some_and(|anchor| anchor.default_hidden) {
+                    continue;
+                }
                 match delta.after {
                     Setting::Hidden(false) => {
-                        self.history_shown.insert(id.to_string());
+                        shown.insert(id.to_string());
                     }
                     Setting::Hidden(true) => {
-                        self.history_shown.remove(id);
+                        shown.remove(id);
                     }
                     Setting::Color(_) => {}
                 }
             }
         }
+        let before = self.config.shown.len();
+        self.config.shown.extend(
+            shown
+                .into_iter()
+                .filter(|id| !self.config.hidden.contains(id)),
+        );
+        if self.config.shown.len() == before {
+            return false;
+        }
+        self.raw = Some(self.config.to_text());
+        true
     }
 
     /// The config and history in the state directory `dir`, and why the
@@ -590,6 +604,14 @@ impl Interface {
         }
         if let Ok(text) = std::fs::read_to_string(dir.join(HISTORY_FILE)) {
             interface.load_history(&text);
+        }
+        if problem.is_none() && interface.fold_history_shows() {
+            if let Err(error) = interface.save_config(dir) {
+                log::warn!(
+                    "could not write {}: {error}",
+                    dir.join(CONFIG_FILE).display()
+                );
+            }
         }
         (interface, problem)
     }

@@ -19,7 +19,7 @@ impl StructuredKind {
             // The editor's ground, as the canvas lays a structured editor on it.
             ground: Some(|palette| palette.editor),
             reveal_on_ready: false,
-            theme: IslandTheme::Document,
+            theme: IslandTheme::DocumentEditor,
             hibernates: true,
             // A file's visual editor is what a writer opens most, one file
             // after another: the next one's page is built ahead.

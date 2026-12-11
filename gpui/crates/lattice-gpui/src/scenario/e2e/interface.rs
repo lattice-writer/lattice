@@ -211,10 +211,10 @@ impl Run {
         let none_hidden = cx.update(|cx| {
             ANCHORS
                 .iter()
-                .all(|anchor| !interface::is_hidden(anchor.id, cx))
+                .all(|anchor| interface::is_hidden(anchor.id, cx) == anchor.default_hidden)
         });
         steps.check(
-            "Reset interface shows everything again",
+            "Reset interface shows everything again except the places hidden by default",
             none_hidden && reset.iter().any(|(name, _, _)| name == "titlebar/search"),
             json!({ "parts": reset }),
         );

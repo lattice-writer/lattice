@@ -32,4 +32,4 @@ Choose **Compare…** in the History toolbar, then pick a **From** and a **To** 
 
 ## Track changes
 
-The **Track changes** button in the title bar turns on review mode: your edits from then on are marked in the source as you type (the button then reads **Stop tracking changes**). The review bar steps through them with **Previous change** and **Next change**, and has **Accept**, **Reject**, **Accept all**, **Reject all** and **Show changes in the PDF**. It works without Overleaf.
+The **Track changes** button in the title bar (hidden at first: show it under **Settings › Appearance › Places**, or use the command palette) turns on review mode: your edits from then on are marked in the source as you type (the button then reads **Stop tracking changes**). The review bar steps through them with **Previous change** and **Next change**, and has **Accept**, **Reject**, **Accept all**, **Reject all** and **Show changes in the PDF**. It works without Overleaf.

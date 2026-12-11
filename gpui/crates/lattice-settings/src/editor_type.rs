@@ -59,7 +59,7 @@ mod tests {
             prose_font: "ui-serif".into(),
             prose_font_size: 20.,
             prose_line_height: 2.2,
-            prose_line_width: ProseLineWidth::Full,
+            prose_line_width: ProseLineWidth::Ch60,
             agent_font_size: 16.,
             interface_scale: 1.2,
             tint: Tint::Sage,
@@ -72,7 +72,7 @@ mod tests {
         assert_eq!(prose.prose_font, defaults.prose_font);
         assert_eq!(prose.prose_font_size, PROSE_FONT_SIZE);
         assert_eq!(prose.prose_line_height, PROSE_LINE_HEIGHT);
-        assert_eq!(prose.prose_line_width, ProseLineWidth::Default);
+        assert_eq!(prose.prose_line_width, ProseLineWidth::Full);
         assert!(EditorTypeGroup::Prose.is_default(&prose));
         assert!(!EditorTypeGroup::Source.is_default(&prose));
         // The source editor's and everything else's choices stay.
@@ -95,7 +95,7 @@ mod tests {
         assert_eq!(source.editor_font_size, EDITOR_FONT_SIZE);
         assert_eq!(source.source_line_height, SOURCE_LINE_HEIGHT);
         assert!(source.source_font.is_empty());
-        assert_eq!(source.prose_line_width, ProseLineWidth::Full);
+        assert_eq!(source.prose_line_width, ProseLineWidth::Ch60);
         assert_eq!(source.prose_font_size, 20.);
 
         // Undo copies the group back over whatever changed since.

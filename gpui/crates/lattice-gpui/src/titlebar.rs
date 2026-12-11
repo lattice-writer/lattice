@@ -308,6 +308,7 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         "titlebar.history",
     ]
     .map(|id| crate::interface::is_hidden(id, cx));
+    shell.review_upkeep(window, cx);
     let tools = div()
         .relative()
         .flex()
@@ -316,7 +317,7 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .gap(px(2.))
         .children(parity::probe("titlebar/tools"))
         .children((!hide_mcp).then(|| mcp_clients::mcp_clients(cx)).flatten())
-        .children((!hide_review).then(|| shell.review_button(window, cx)))
+        .children((!hide_review).then(|| shell.review_button(cx)))
         // A project linked to Overleaf keeps its notes in Overleaf's
         // comments, reached from the Overleaf control instead; one that
         // syncs through git has no channel for them, so keeps its own.

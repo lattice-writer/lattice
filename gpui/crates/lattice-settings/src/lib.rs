@@ -23,7 +23,7 @@ pub use editor_type::*;
 mod tab_limit;
 pub use model::*;
 pub use run_commands::RunCommands;
-pub use tab_limit::OPEN_TAB_LIMIT_RANGE;
+pub use tab_limit::{DEFAULT_OPEN_TAB_LIMIT, OPEN_TAB_LIMIT_RANGE};
 
 /// The settings file's name in the app's state directory.
 pub const FILE_NAME: &str = "settings.json";
@@ -111,9 +111,7 @@ pub fn read_live(path: &Path) -> Option<Settings> {
 
 /// Add to `value` the `userSet` list: the settings the file at `path` held
 /// as the writer's choices, plus every one whose value `value` changes.
-/// Only a file already under the current defaults is compared: an older
-/// one holds values that were defaults, not choices, and a missing one is
-/// the first write.
+/// A missing file is the first write and records nothing.
 fn note_user_changes(path: &Path, value: &mut serde_json::Value) {
     use serde_json::Value;
     let Some(before) = std::fs::read_to_string(path)
@@ -122,13 +120,17 @@ fn note_user_changes(path: &Path, value: &mut serde_json::Value) {
     else {
         return;
     };
-    let current = before
+    // An older file is compared as this version reads it (the new defaults
+    // taken), so only what the writer changes from there counts.
+    let before = if before
         .get("defaults")
         .and_then(Value::as_u64)
-        .is_some_and(|generation| generation >= DEFAULTS_GENERATION);
-    if !current {
-        return;
-    }
+        .is_some_and(|generation| generation >= DEFAULTS_GENERATION)
+    {
+        before
+    } else {
+        Settings::from_value(&before).to_value()
+    };
     let mut set: std::collections::BTreeSet<String> = before
         .get(USER_SET_KEY)
         .and_then(Value::as_array)
@@ -228,6 +230,37 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn the_first_change_after_the_upgrade_is_recorded_as_the_writers() {
+        let dir = scratch("user-set");
+        let path = file_in(&dir);
+        std::fs::write(
+            &path,
+            r#"{"version":1,"appearance":{"maxOpenTabs":0,"editorSpellcheck":true}}"#,
+        )
+        .unwrap();
+        // Reading takes the new defaults; writing them back is not a choice.
+        let mut settings = read(&path).unwrap();
+        assert_eq!(settings.appearance.max_open_tabs, 10);
+        settings.appearance.editor_spellcheck = false;
+        write(&path, &settings).unwrap();
+        let stored: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            stored["userSet"],
+            serde_json::json!(["appearance.editorSpellcheck"])
+        );
+        settings.appearance.max_open_tabs = 0;
+        write(&path, &settings).unwrap();
+        let stored: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(
+            stored["userSet"],
+            serde_json::json!(["appearance.editorSpellcheck", "appearance.maxOpenTabs"])
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
