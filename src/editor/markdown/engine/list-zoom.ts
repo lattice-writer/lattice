@@ -48,7 +48,7 @@ const INACTIVE: ZoomState = { active: false, zoomed: null, epoch: 0, decorations
 const NAME_AFTER = 500;
 
 /** Whether the host asked for zoom in this editor. */
-export const listZoomActive = (state: EditorState): boolean => listZoomKey.getState(state)?.active === true;
+const listZoomActive = (state: EditorState): boolean => listZoomKey.getState(state)?.active === true;
 
 /** The zoomed item's position, or null. */
 export const zoomedPos = (state: EditorState): number | null => listZoomKey.getState(state)?.zoomed ?? null;
@@ -61,7 +61,7 @@ export function zoomRange(state: EditorState): { from: number; to: number } | nu
 }
 
 /** The positions of the items `pos` is in, outermost first, `pos` itself last. */
-export function chainOf(doc: PmNode, pos: number): number[] {
+function chainOf(doc: PmNode, pos: number): number[] {
   const $inside = doc.resolve(pos + 1);
   const chain: number[] = [];
   for (let depth = 1; depth <= $inside.depth; depth += 1) {

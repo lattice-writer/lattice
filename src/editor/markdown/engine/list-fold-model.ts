@@ -31,7 +31,7 @@ export type ListFolds = {
 const MAX_TEXT = 200;
 /** The most folds a file keeps (the host keeps no more). */
 export const MAX_FOLDS = 2000;
-export const SEPARATOR = "\u001f";
+const SEPARATOR = "\u001f";
 
 const ITEMS = new Set(["listItem", "taskItem"]);
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
@@ -72,7 +72,7 @@ export const listFoldsActive = (state: EditorState): boolean => listFoldsKey.get
 export const foldedItems = (state: EditorState): readonly number[] => listFoldsKey.getState(state)?.folded ?? [];
 
 /** FNV-1a over UTF-16 units, as eight hex digits. */
-export function hash(text: string): string {
+function hash(text: string): string {
   let value = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
     value ^= text.charCodeAt(index);
