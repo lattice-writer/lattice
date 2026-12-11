@@ -27,6 +27,7 @@
     "signoff": "node scripts/signoff.mjs",
     "ci:local": "node scripts/ci-local.mjs",
     "dev:no-windows": "node scripts/lib/no-windows.mjs",
+    "dev:cargo-guard": "node scripts/lib/cargo-guard-switch.mjs",
     "test:e2e-harness": "LATTICE_E2E=1 vitest run scripts/perf-bench/smoke.test.mjs",
     "tauri": "tauri",
     "build:beta": "LATTICE_FLAVOR=beta tauri build --config src-tauri/tauri.beta.conf.json",

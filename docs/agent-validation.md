@@ -88,16 +88,25 @@ The run worktree enforces this: the pipeline's prepare command (`node scripts/ru
 no-mistakes runs the prepare command only when the test step starts, after the review step's agent has already compiled to check its fixes, so the same command also writes a `.cargo/config.toml` and wrapper one directory up, in `<no-mistakes home>/worktrees/<repo>/`.
 That directory outlives each run and Cargo reads the config of every directory above the one it runs in, so every later run worktree is guarded from its first cargo command.
 `cargo fmt` and `cargo metadata` still run, `LATTICE_ALLOW_LOCAL_CARGO=1` lifts the guard for one command, and deleting both files lifts it for good.
-Lane worktrees, the primary checkout, the shared build tree and CI never run that prepare command, so plain cargo there is unchanged.
+A machine can guard every new Lattice worktree without the pipeline, with a switch like the no-windows one, which a crewmate turns on once per computer (the Mac mini, the MacBook):
+
+```bash
+pnpm dev:cargo-guard on      # off, status; a file in ~/.config/lattice-dev, shared by every worktree
+```
+
+`on` writes a `.cargo/config.toml` and rustc wrapper into the folder that holds this machine's task worktrees (the folder above this checkout; `--dir DIR` names another, `--all` also guards worktrees already in use).
+Cargo applies that file to every checkout under the folder from its first command, so a new worktree needs nothing installed in it (a git hook would not do: the repository's `core.hooksPath` is the worktree's own `.husky/_`, which exists only after `pnpm install`).
+The wrapper guards only a Lattice checkout (one with `scripts/run-worktree-cargo-guard.mjs`) whose `.git` file is newer than the switch, so a worktree a task is already building in keeps working, and it runs every other project's checkout through whatever wrapper your own `~/.cargo/config.toml` names (sccache), unchanged.
+A plain compiling cargo command in a guarded worktree is refused with the same command through `scripts/gpui-build.mjs`; `LATTICE_ALLOW_LOCAL_CARGO=1` lifts it for one command, and `off` removes the files at once.
+Lane worktrees, the primary checkout, the shared build tree and CI never run that prepare command, so plain cargo there is unchanged, apart from what the machine's switch above guards.
 The pipeline's test and lint commands start with `node scripts/run-worktree-cargo-guard.mjs check`, which fails when the run worktree's `gpui/target` or `src-tauri/target` holds more than 500 MB besides the `lattice-gpui` binaries `scripts/gpui-build.mjs` copies back, and prints the `rm -rf` that frees it.
 One `CARGO_TARGET_DIR` shared by every checkout is not the fix: Cargo judges freshness by mtime and names path crates relative to the workspace root, so a worktree checked out before another's build silently reuses that build's artifacts and tests the other worktree's code.
 
 `LATTICE_BUILD_ROOT` moves a checkout's own build outputs off its disk (`scripts/lib/build-root.mjs`); unset, every path stays where it was.
-Set it to an absolute path of this checkout's own, for example `LATTICE_BUILD_ROOT=/Volumes/LatticeBuild/targets/<thread code>` on the crew's Mac mini, and `pnpm ci:local`, `pnpm gate:changed`, `scripts/windows-clippy.mjs` and `scripts/gpui-e2e-light.mjs` write under it:
+Set it to an absolute path of this checkout's own, for example `LATTICE_BUILD_ROOT=/Volumes/LatticeBuild/targets/<thread code>` on the crew's Mac mini, and `pnpm ci:local`, `pnpm gate:changed`, and `scripts/gpui-e2e-light.mjs` write under it:
 
 | Under the root | Without it | What |
 | --- | --- | --- |
-| `windows-target/` | `.tmp/windows-target` | cargo-xwin's Windows build tree, about 4 GB; `LATTICE_WINDOWS_TARGET_DIR` still wins. It is never the macOS build's target dir. |
 | `tmp/` | `.tmp/` | The gate's stage logs (`gate-changed/`), the e2e verdicts, and the `TMPDIR` `pnpm ci:local` gives every stage: each scripted GPUI run's `lattice-scenario-<pid>` folder (about 47 MB, never removed), the e2e scratch, test fixtures and Node's compile cache. Not cargo's: `scripts/gpui-build.mjs` and `scripts/windows-clippy.mjs` run it with the system's per-user temp folder (`scripts/lib/cargo-env.mjs`), since a compile that starts the machine-wide sccache server hands it its `TMPDIR` until the server idles out, and every Rust compile on the Mac fails once that folder is deleted. |
 
 The machine-wide shared build tree and the main baseline stay at `LATTICE_GPUI_BUILD_DIR` (on the Mac mini, `~/Library/Caches/lattice-gpui-build` already links to the external disk), and the locks stay in `/tmp`.
@@ -216,9 +225,10 @@ skips with that reason when the command is absent. The Mac has neither
 run: `llvm-rc` writes an empty `.res` for embed-resource's invocation, which a
 check never links, and `llvm-ar` archives with `libtool -static` for the `crs
 OUT OBJS…` cc-rs calls. Warm it takes about 2.5 minutes for the whole
-workspace; its build tree is `LATTICE_WINDOWS_TARGET_DIR`, else
-`$LATTICE_BUILD_ROOT/windows-target`, by default `.tmp/windows-target` (about
-4 GB), so point one of them at a large disk on the crew's Macs.
+workspace.
+The build tree is shared by every checkout on the machine, like the GPUI build's: `scripts/windows-clippy.mjs` mirrors the checkout into `windows/lattice` under the shared build root (`LATTICE_GPUI_BUILD_DIR`, on the Mac mini the external disk) and runs cargo-xwin there, so a branch switch or another task's run only recompiles what changed and no checkout grows a `windows-target` of its own (16 task roots on the Mac mini held 1.4–5.1 GB each).
+It has a lock of its own (`/tmp/lattice-windows-clippy.lock`), apart from the GPUI build lock, so a Windows check runs beside a GPUI release build; both together need the memory of both (below).
+`LATTICE_WINDOWS_TARGET_DIR` and a `windows-target` under `LATTICE_BUILD_ROOT` are gone; delete the old ones.
 
 The GPUI e2e is the smoke flow (open, build, SyncTeX both ways, edits and ⌘S,
 autosave, a second window, the quit that saves) plus the modules the diff

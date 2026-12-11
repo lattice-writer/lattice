@@ -189,12 +189,24 @@ const build = machineLock(GPUI_BUILD_LOCK_DIR, "the GPUI release build lock", {
 export const acquireGpuiLock = build.acquire;
 export const releaseGpuiLock = build.release;
 
+// The Windows clippy tree (scripts/windows-clippy.mjs) is a mirror of its own,
+// so it takes its own lock and runs beside a GPUI release build. The hold limit
+// is longer: a cold Windows check is about 10 minutes, and a limit it hit would
+// let a second run mirror sources over a check still compiling.
+const WINDOWS_CLIPPY_LOCK_DIR = process.env.LATTICE_WINDOWS_CLIPPY_LOCK_DIR || "/tmp/lattice-windows-clippy.lock";
+const windows = machineLock(WINDOWS_CLIPPY_LOCK_DIR, "the Windows clippy lock", {
+  maxHoldMs: maxHoldFromEnv("LATTICE_WINDOWS_CLIPPY_LOCK_MAX_MINUTES", 60),
+});
+export const acquireWindowsLock = windows.acquire;
+export const releaseWindowsLock = windows.release;
+
 // An `exit` handler runs on a normal exit and after process.exit(); a signal's
 // default action skips it, so the signals a stage timeout or Ctrl-C sends exit
 // through it instead. A SIGKILL leaves the lock behind for the next waiter to
 // take over from the dead pid.
 process.on("exit", () => {
   build.release();
+  windows.release();
 });
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(signal, () => process.exit(128 + { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 }[signal]));

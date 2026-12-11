@@ -47,6 +47,10 @@
  *     compile leaves gigabytes, so that much means something compiled here
  *     despite the guard. Elsewhere it does nothing.
  *
+ * The machine's cargo-guard switch (scripts/lib/cargo-guard-switch.mjs) hands
+ * `refuse` the same calls from every Lattice worktree made after it went on,
+ * with no per-worktree install.
+ *
  * To lift the guard: LATTICE_ALLOW_LOCAL_CARGO=1 for one command, or delete
  * .cargo/config.toml in the worktree and in the directory above it.
  */
@@ -181,7 +185,7 @@ function refuse(rustc) {
   const command = suggestion?.command ?? "node scripts/gpui-build.mjs -- <the same cargo arguments>";
   console.error(
     [
-      `lattice: plain cargo that compiles is refused in this no-mistakes run worktree (${repo}),`,
+      `lattice: plain cargo that compiles is refused in this guarded Lattice worktree (${repo}),`,
       "where it would write a cold multi-GB gpui/target or src-tauri/target and fill the machine's disk.",
       "Run it through the machine's shared, warm build tree instead, from the worktree root, in the foreground:",
       "",

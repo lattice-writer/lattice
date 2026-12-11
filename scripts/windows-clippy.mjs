@@ -19,19 +19,29 @@
  *            Windows manifest), which is enough for `cargo check`/`clippy`.
  *   llvm-ar  archives with `libtool -static`, the `crs OUT OBJS…` cc-rs calls.
  *
- * The build tree is `LATTICE_WINDOWS_TARGET_DIR`, else
- * `$LATTICE_BUILD_ROOT/windows-target`, else `.tmp/windows-target` in this
- * checkout (about 4 GB; scripts/lib/build-root.mjs). It is never the macOS
- * build's target dir. Warm, the whole workspace takes about 2.5 minutes.
- * Cargo runs with the system's temp folder as TMPDIR, never the build root's
- * (scripts/lib/cargo-env.mjs).
+ * It runs in a build tree this machine shares, like scripts/gpui-build.mjs
+ * (that script's header says why a shared tree: Cargo rebuilds only what
+ * changed, whichever checkout ran it, and no worktree grows its own multi-GB
+ * target). The tree is `windows/lattice` under the shared build root
+ * (`$LATTICE_GPUI_BUILD_DIR`, scripts/lib/shared-build-root.mjs): this
+ * checkout's files are mirrored into it (scripts/lib/mirror-tree.mjs) and
+ * cargo-xwin builds in its gpui/, writing gpui/target there. The mirror,
+ * manifest, shims and lock are this script's own, apart from the macOS build's,
+ * so a Windows check and a GPUI release build run at the same time. Only one
+ * Windows check writes the tree at once: the lock
+ * (`/tmp/lattice-windows-clippy.lock`, scripts/lib/gpui-lock.mjs) is held from
+ * the mirror to the end of clippy. Before this, each checkout built its own
+ * about 4 GB `windows-target`. Warm, the whole workspace takes about 2.5
+ * minutes. Cargo runs with the system's temp folder as TMPDIR, never the
+ * build root's (scripts/lib/cargo-env.mjs).
  */
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { outputPaths } from "./lib/build-root.mjs";
 import { cargoEnv } from "./lib/cargo-env.mjs";
+import { mirrorTree } from "./lib/mirror-tree.mjs";
+import { sharedBuildRoot } from "./lib/shared-build-root.mjs";
 import { isMain } from "./lib/util.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -88,27 +98,63 @@ function writeShims(directory) {
   return directory;
 }
 
-if (isMain(import.meta.url)) {
+/**
+ * Runs cargo without blocking the event loop, so a SIGTERM or Ctrl-C reaches
+ * the lock module's handler at once, and stops cargo on the way out rather
+ * than leaving it compiling in the shared tree after the lock is released.
+ */
+function runCargo(args, options) {
+  return new Promise((resolve, reject) => {
+    const child = spawn("cargo", args, { ...options, stdio: "inherit" });
+    const stop = () => child.exitCode === null && child.kill("SIGTERM");
+    process.on("exit", stop);
+    child.on("error", reject);
+    child.on("close", (code, signal) => {
+      process.off("exit", stop);
+      resolve(code ?? (signal ? 1 : 0));
+    });
+  });
+}
+
+async function main() {
   if (!cargoXwinInstalled()) {
     console.error("windows-clippy: cargo-xwin is not installed. Run `cargo install cargo-xwin`, or leave this stage out (`ci:local` skips it on its own).");
     process.exit(1);
   }
-  const { tmp, windowsTarget: targetDir } = outputPaths(repo);
-  const shims = writeShims(path.join(tmp, "windows-clippy-shims"));
-  console.log(`windows-clippy: ${TARGET} clippy -D warnings, build tree ${targetDir}`);
-  const run = spawnSync(
-    "cargo",
-    ["xwin", "clippy", "--target", TARGET, "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"],
-    {
-      cwd: path.join(repo, "gpui"),
-      stdio: "inherit",
-      env: cargoEnv({
-        ...process.env,
-        PATH: [shims, cargoPath()].join(path.delimiter),
-        CARGO_TARGET_DIR: targetDir,
-        CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "4",
-      }),
-    },
-  );
-  process.exit(run.status ?? 1);
+  // Loaded here: importing it installs signal handlers, which a caller that
+  // only wants cargoXwinInstalled() (scripts/signoff.mjs) must not get.
+  const { acquireWindowsLock, releaseWindowsLock } = await import("./lib/gpui-lock.mjs");
+  const root = path.join(sharedBuildRoot(), "windows");
+  const tree = path.join(root, "lattice");
+  mkdirSync(tree, { recursive: true });
+
+  await acquireWindowsLock(repo);
+  try {
+    const mirrored = Date.now();
+    const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: repo, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+      .split("\0")
+      .filter(Boolean);
+    const { written, deleted } = mirrorTree(repo, tree, files, path.join(root, "manifest.json"));
+    console.log(`windows-clippy: mirrored ${repo} into ${tree} (${written} written, ${deleted} deleted, ${((Date.now() - mirrored) / 1000).toFixed(0)} s)`);
+
+    const shims = writeShims(path.join(root, "shims"));
+    // The shared tree's own gpui/target, whatever this shell points Cargo at.
+    const env = cargoEnv({ ...process.env, PATH: [shims, cargoPath()].join(path.delimiter), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS ?? "4" });
+    delete env.CARGO_TARGET_DIR;
+    delete env.CARGO_BUILD_TARGET_DIR;
+    const started = Date.now();
+    console.log(`windows-clippy: ${TARGET} clippy -D warnings in ${path.join(tree, "gpui")}`);
+    const status = await runCargo(["xwin", "clippy", "--target", TARGET, "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"], { cwd: path.join(tree, "gpui"), env });
+    console.log(`windows-clippy: ${status === 0 ? "finished" : "failed"} after ${((Date.now() - started) / 1000).toFixed(0)} s`);
+    process.exitCode = status;
+  } finally {
+    releaseWindowsLock();
+  }
+}
+
+if (isMain(import.meta.url)) {
+  await main().catch((error) => {
+    console.error(`windows-clippy: ${error.message}`);
+    process.exit(1);
+  });
 }
