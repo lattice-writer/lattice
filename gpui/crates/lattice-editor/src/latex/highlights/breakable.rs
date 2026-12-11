@@ -263,12 +263,22 @@ mod tests {
     }
 
     /// `doc` compiled with `engine` in a scratch folder: whether it
-    /// succeeded and its log; `None` when the engine is not installed.
+    /// succeeded and its log. `None`, said on stderr, where this TeX cannot
+    /// set it: the engine is not installed, or a file or font the document
+    /// loads is missing (TeX Live's basic scheme has no xcolor, a BasicTeX
+    /// may have ctex without zhnumber, Windows has no Songti SC). Where `CI`
+    /// is set (GitHub Actions sets it) a missing file or font fails instead:
+    /// that workflow installs TeX for these tests, so a gap is its to fix,
+    /// not one to pass over unseen.
     fn compiled(engine: &str, doc: &str) -> Option<(bool, String)> {
-        std::process::Command::new(engine)
+        if std::process::Command::new(engine)
             .arg("-version")
             .output()
-            .ok()?;
+            .is_err()
+        {
+            eprintln!("{engine} is not installed; skipped");
+            return None;
+        }
         let scratch = tempfile::tempdir().unwrap();
         std::fs::write(scratch.path().join("main.tex"), doc).unwrap();
         let mut ok = false;
@@ -281,10 +291,31 @@ mod tests {
                 .status
                 .success();
         }
-        Some((
-            ok,
-            std::fs::read_to_string(scratch.path().join("main.log")).unwrap(),
-        ))
+        let log = std::fs::read_to_string(scratch.path().join("main.log")).unwrap();
+        if !ok && let Some(missing) = missing_from_tex(&log) {
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "{engine}: this CI's TeX lacks {missing}: {log}"
+            );
+            eprintln!("{engine}: {missing} is not installed; skipped");
+            return None;
+        }
+        Some((ok, log))
+    }
+
+    /// The file or font a failed run's `log` says TeX could not find.
+    fn missing_from_tex(log: &str) -> Option<String> {
+        static MISSING: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+            regex::Regex::new(
+                r#"! LaTeX Error: File `([^']+)' not found|The font "([^"]+)" cannot be found"#,
+            )
+            .unwrap()
+        });
+        let found = MISSING.captures(log)?;
+        Some(match (found.get(1), found.get(2)) {
+            (Some(file), _) => file.as_str().to_string(),
+            (_, font) => format!("the {} font", font?.as_str()),
+        })
     }
 
     /// The toolbar's highlight over a passage longer than a line, with bold,
@@ -322,7 +353,6 @@ mod tests {
     fn a_highlight_longer_than_a_line_wraps_inside_the_margin() {
         let boxed = highlighted(PASSAGE, None);
         let Some((_, log)) = compiled("pdflatex", &boxed) else {
-            eprintln!("pdflatex is not installed; skipped");
             return;
         };
         assert!(
@@ -343,11 +373,15 @@ mod tests {
         }
         // The unhighlighted control breaks cleanly, and 0.20.10's definition,
         // whose spaces did not stretch, overflowed.
-        let (_, plain) = compiled("pdflatex", DENSE).unwrap();
+        let Some((_, plain)) = compiled("pdflatex", DENSE) else {
+            return;
+        };
         assert!(!plain.contains("Overfull \\hbox"), "{plain}");
         let outdated = highlighted(DENSE, Some(&breakable_in(DENSE).unwrap()))
             .replace(DEFINITION_LINE, OUTDATED_DEFINITION_LINES[0]);
-        let (_, log) = compiled("pdflatex", &outdated).unwrap();
+        let Some((_, log)) = compiled("pdflatex", &outdated) else {
+            return;
+        };
         assert!(log.contains("Overfull \\hbox"), "{log}");
     }
 
@@ -417,7 +451,6 @@ mod tests {
             "\\tableofcontents\n\\section{Start \\latticehl{FFD6E4}{here}}",
         );
         let Some((ok, log)) = compiled("pdflatex", &fixed) else {
-            eprintln!("pdflatex is not installed; skipped");
             return;
         };
         assert!(ok, "{log}");
@@ -426,7 +459,10 @@ mod tests {
 
     /// A long all-Chinese highlight under ctex wraps too, through xeCJKfntef.
     /// Ignored by default: XeLaTeX's first CJK font lookup on a machine can
-    /// take minutes. Run with `--ignored` where ctex and Songti SC are.
+    /// take minutes. With `--ignored` it skips where xelatex, a package the
+    /// document loads (ctex brings in zhnumber, xeCJKfntef brings in cjk and
+    /// l3experimental) or the Songti SC font, which only macOS ships, is
+    /// missing.
     #[test]
     #[ignore = "needs xelatex, ctex and the Songti SC font"]
     fn a_long_chinese_highlight_wraps_under_ctex() {
@@ -435,7 +471,9 @@ mod tests {
             "\\documentclass[UTF8,fontset=none]{{ctexart}}\n\\setCJKmainfont{{Songti SC}}\n\\begin{{document}}\n\\section{{开始}}\\label{{s}}\n前文。This highlighted passage {line}见第~\\ref{{s}}~节，公式 $x^2$ 与\\textbf{{加粗}}。{line}{line} After.\n\\end{{document}}\n"
         );
         let fixed = highlighted(&doc, Some(&breakable_in(&doc).unwrap()));
-        let (ok, log) = compiled("xelatex", &fixed).expect("xelatex");
+        let Some((ok, log)) = compiled("xelatex", &fixed) else {
+            return;
+        };
         assert!(ok, "{log}");
         assert!(!log.contains("Overfull \\hbox"), "{log}");
     }
