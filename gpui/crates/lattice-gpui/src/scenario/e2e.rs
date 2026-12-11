@@ -616,3 +616,18 @@ impl Run {
         Ok((moved, detail))
     }
 }
+
+#[cfg(unix)]
+impl Run {
+    /// A press and release of the native pointer at `at`, through the
+    /// window, moved there first so the element under it is hovered, as a
+    /// hand's would be. It lives here rather than in a feature module
+    /// because every module's methods share `Run`'s one namespace: a second
+    /// module defining its own `native_click` stops the crate compiling.
+    async fn native_click(&self, cx: &mut AsyncApp, at: gpui::Point<gpui::Pixels>) -> Result<()> {
+        let native = self.native(cx)?;
+        native::send_mouse(native, native::Mouse::Moved, at)?;
+        self.pause(cx, Duration::from_millis(150)).await;
+        native::send_click(native, at)
+    }
+}

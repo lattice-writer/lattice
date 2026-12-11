@@ -42,7 +42,7 @@ use gpui::{
     Animation, AnimationExt as _, AnyElement, App, AppContext as _, Context, ElementId, Entity,
     EventEmitter, FocusHandle, Focusable, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Task, Window,
-    WindowControlArea, div, prelude::FluentBuilder as _, px, relative,
+    WindowControlArea, div, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::InteractiveElementExt as _;
 use lattice_ui::{
@@ -50,7 +50,6 @@ use lattice_ui::{
     components::{Button, IconButton, MenuAction, MenuPopover},
     icons::ICON_LARGE,
     parity,
-    tokens::FONT_WEIGHT_REGULAR,
 };
 
 use crate::{
@@ -433,35 +432,6 @@ impl Render for Welcome {
         let writing = self.writing.is_some();
         let generation = self.generation;
         let weak_menu = cx.entity().downgrade();
-        let menu_item = |label: String, icon: Icon, event: WelcomeEvent| {
-            let weak = weak_menu.clone();
-            MenuAction::new(label, move |_, cx| {
-                weak.update(cx, |_, cx| cx.emit(event.clone())).ok();
-            })
-            .icon(icon)
-        };
-        let new_project_items = [
-            menu_item(
-                t!("Blank project"),
-                Icon::FILE_PLUS,
-                WelcomeEvent::NewProject,
-            ),
-            menu_item(
-                t!("Guided tutorial"),
-                Icon::SPARKLES,
-                WelcomeEvent::Tutorial,
-            ),
-            menu_item(
-                t!("Clone Git repository…"),
-                Icon::GIT_BRANCH,
-                WelcomeEvent::CloneRepository,
-            ),
-            menu_item(
-                t!("Import ZIP…"),
-                Icon::FILE_ARCHIVE,
-                WelcomeEvent::ImportZip,
-            ),
-        ];
         // The same quiet look for both ways in: the raised, hairline-edged
         // secondary button, never the black primary.
         let actions = div()
@@ -478,11 +448,37 @@ impl Render for Welcome {
                     .icon(Icon::PLUS)
                     .trailing_icon(Icon::CHEVRON_DOWN)
                     .disabled(busy),
+                // Built afresh at each opening: a `MenuAction` is not
+                // `Clone`, so one set of items cannot serve every opening.
                 move |menu, _, _| {
-                    new_project_items
-                        .iter()
-                        .cloned()
-                        .fold(menu.min_w(px(220.)), |menu, item| menu.item(item))
+                    let item = |label: &'static str, icon: Icon, event: WelcomeEvent| {
+                        let weak = weak_menu.clone();
+                        MenuAction::new(label, move |_, cx| {
+                            weak.update(cx, |_, cx| cx.emit(event.clone())).ok();
+                        })
+                        .icon(icon)
+                    };
+                    menu.min_w(px(220.))
+                        .item(item(
+                            t!("Blank project"),
+                            Icon::FILE_PLUS,
+                            WelcomeEvent::NewProject,
+                        ))
+                        .item(item(
+                            t!("Guided tutorial"),
+                            Icon::SPARKLES,
+                            WelcomeEvent::Tutorial,
+                        ))
+                        .item(item(
+                            t!("Clone Git repository…"),
+                            Icon::GIT_BRANCH,
+                            WelcomeEvent::CloneRepository,
+                        ))
+                        .item(item(
+                            t!("Import ZIP…"),
+                            Icon::FILE_ARCHIVE,
+                            WelcomeEvent::ImportZip,
+                        ))
                 },
             ))
             .child(
