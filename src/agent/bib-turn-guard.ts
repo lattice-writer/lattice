@@ -44,7 +44,7 @@ const reviews = new Map<string, HeldBibliography[]>();
 const listeners = new Set<() => void>();
 
 /** Put what the project has waiting in front of the writer; nothing waiting closes the review. */
-export function showBibReview(root: string, held: HeldBibliography[]) {
+function showBibReview(root: string, held: HeldBibliography[]) {
   if (held.length) reviews.set(root, held);
   else reviews.delete(root);
   for (const listener of listeners) listener();
