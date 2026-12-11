@@ -457,6 +457,7 @@ impl Run {
         let on_disk = || std::fs::read_to_string(&file).unwrap_or_default();
         self.edit_dialog(cx, Some("echo dialog-{file}")).await?;
         let saved = (kept(cx), on_disk());
+        cx.update(|cx| crate::notices::install(cx).update(cx, |stack, cx| stack.clear(cx)));
         self.edit_dialog(cx, Some("echo a\nb")).await?;
         let refused = cx.update(|cx| crate::notices::install(cx).read(cx).titles());
         let after_refusal = kept(cx);
@@ -470,7 +471,7 @@ impl Run {
             "the dialog keeps a command in settings.json, refuses a line break, and an empty field or Restore default forgets the choice",
             saved.0.as_deref() == Some("echo dialog-{file}")
                 && saved.1.contains("echo dialog-{file}")
-                && !refused.is_empty()
+                && refused.iter().any(|title| title.to_string() == "Run")
                 && after_refusal.as_deref() == Some("echo dialog-{file}")
                 && emptied.0.is_none()
                 && !emptied.1.contains("dialog-{file}")
@@ -482,7 +483,7 @@ impl Run {
         );
 
         // A Python file with a name full of shell characters.
-        let awkward_py = "it's a $HOME `name` (1).py";
+        let awkward_py = "it's a $HOME `name` (1)!.py";
         std::fs::write(
             root.join(awkward_py),
             "import sys\nprint('py-arg=' + sys.argv[0] + ' n=' + str(len(sys.argv) - 1))\n",
@@ -514,10 +515,32 @@ impl Run {
             )
         });
         let typ_label = chip_label();
+        // Pressing it takes the build path: a build starts, or Typst support
+        // is asked for first; either way no terminal tab opens.
+        let (builds_before, tabs_before) = (self.builds(cx), terminal_tabs(cx));
+        let typ_pressed = self.press_chip(cx).await?;
+        self.pause(cx, Duration::from_secs(2)).await;
+        let asked_for_typst = cx.update(|cx| crate::confirm::is_pending(cx));
+        if asked_for_typst {
+            self.with_window(cx, |_, window, cx| {
+                crate::confirm::install(cx).update(cx, |host, cx| host.dismiss(cx))
+            })?;
+        }
+        let build_path = self.builds(cx) > builds_before
+            || cx.update(|cx| self.shell.read(cx).building())
+            || asked_for_typst;
+        let typ_tabs = terminal_tabs(cx);
         steps.check(
-            "a .typ file in front keeps the chip on Build and is neither run nor given a command",
-            !typ_runs && !typ_editable && typ_label.as_deref() == Some("Build"),
-            json!({ "runs": typ_runs, "editable": typ_editable, "label": typ_label }),
+            "a .typ file in front keeps the chip on Build, is neither run nor given a command, and pressing it takes the build path with no terminal tab",
+            !typ_runs
+                && !typ_editable
+                && typ_label.as_deref() == Some("Build")
+                && typ_pressed
+                && build_path
+                && typ_tabs == tabs_before,
+            json!({ "runs": typ_runs, "editable": typ_editable, "label": typ_label,
+                "pressed": typ_pressed, "build_path": build_path, "asked_for_typst": asked_for_typst,
+                "tabs": [tabs_before, typ_tabs] }),
         );
         self.open(cx, &root.join("chapters/intro.tex"), None)?;
         self.pause(cx, Duration::from_millis(500)).await;
