@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 const { renderApp } = appHarness({ documentCanvas });
 
 // The project title menu's keys.
-describe("File menu", () => {
+describe("project switcher keys", () => {
   it("opens New project with ⇧⌘N, the project switcher's New project key", async () => {
     renderApp(projectCommands());
     await screen.findByRole("button", { name: "Switch project" });

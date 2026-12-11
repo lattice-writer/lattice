@@ -40,7 +40,7 @@ function load(): MarginReviewMode {
   return MARGIN_REVIEW_MODES.includes(stored) ? stored : "auto";
 }
 
-const state: { mode: MarginReviewMode | null; layers: number } = { mode: null, layers: 0 };
+const state: { mode: MarginReviewMode | null } = { mode: null };
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -60,23 +60,10 @@ export function setMarginReviewMode(mode: MarginReviewMode): void {
   notify();
 }
 
-/** Called on a change of mode or of whether margin review is on screen. */
+/** Called on a change of mode. */
 export function subscribeMarginReview(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-/**
- * A margin layer is on screen, until the returned function runs: the
- * palette offers the mode switch while one is.
- */
-export function registerMarginReviewLayer(): () => void {
-  state.layers += 1;
-  if (state.layers === 1) notify();
-  return () => {
-    state.layers -= 1;
-    if (state.layers === 0) notify();
-  };
 }
 
 const requests = new Set<() => void>();

@@ -19,7 +19,7 @@ import type { EditorComment } from "../../../src/editor/comments/editor-comment-
 import { OverleafMarginReview } from "../../../src/overleaf/overleaf-margin-review";
 import { MARKERS_LAYOUT, measureMarginLayout, sameMarginLayout, type MarginLayout } from "../../../src/overleaf/margin-review-layout";
 import {
-  marginReviewMode, registerMarginReviewLayer, setMarginReviewMode, subscribeMarginReview,
+  marginReviewMode, setMarginReviewMode, subscribeMarginReview,
 } from "../../../src/overleaf/margin-review-mode";
 import type { PeopleHues } from "../../../src/overleaf/overleaf-collab-people";
 import {
@@ -36,7 +36,6 @@ export function VisualMarginReview({ view, path, review, comments }: {
 }) {
   // The window's mode is the owner's (the palette's "Margin review: …").
   useEffect(() => setMarginReviewMode(review.mode), [review.mode]);
-  useEffect(() => registerMarginReviewLayer(), []);
   const mode = useSyncExternalStore(subscribeMarginReview, marginReviewMode);
   const hues: PeopleHues = useMemo(() => new Map(review.hues), [review.hues]);
   const margin = useMemo(() => {
