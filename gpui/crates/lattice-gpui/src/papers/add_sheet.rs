@@ -24,7 +24,7 @@ use gpui::{
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use lattice_core::{
     models::ResolvedCitation,
-    papers::{LocalPdfFound, LocalPdfProbe, PaperSummary},
+    papers::{LocalPdfProbe, PaperSummary},
 };
 
 use super::{

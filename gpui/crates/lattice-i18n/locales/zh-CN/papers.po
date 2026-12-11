@@ -1,8 +1,4 @@
 #: lattice-gpui/src/papers/add_sheet/pdf.rs
-msgid "Add PDFs"
-msgstr "添加 PDF"
-
-#: lattice-gpui/src/papers/add_sheet/pdf.rs
 msgid "Adds its PDF to the paper in Papers"
 msgstr "PDF 会附到论文库里已有的这篇"
 
