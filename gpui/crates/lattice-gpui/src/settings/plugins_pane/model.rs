@@ -144,6 +144,7 @@ pub fn asks_nothing(permissions: &Permissions) -> bool {
         && permissions.network_local.is_empty()
         && permissions.network.is_empty()
         && permissions.secrets.is_empty()
+        && permissions.app_read.is_empty()
 }
 
 /// Whether turning a plugin on asks first. A plugin that only draws panels
@@ -278,6 +279,18 @@ mod tests {
         plugin.permissions.secrets.clear();
         plugin.panels.clear();
         assert!(asks_before_turning_on(&plugin));
+    }
+
+    /// An update that adds `app-read` is not quiet: the store turns a plugin
+    /// off until it is reviewed (`Permissions::within`), so Update all must
+    /// not install it unlisted.
+    #[test]
+    fn an_update_that_adds_app_read_is_not_quiet() {
+        use lattice_core::plugins::protocol::AppRead;
+        let mut asks = Permissions::default();
+        assert!(asks_nothing(&asks));
+        asks.app_read = vec![AppRead::BuildStatus];
+        assert!(!asks_nothing(&asks));
     }
 
     #[test]

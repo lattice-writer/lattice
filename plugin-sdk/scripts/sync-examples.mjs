@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// Each example plugin carries its own copy of lattice-plugin.mjs and the
-// SDK's licence, because a sandboxed plugin can read only its own folder.
+// Each example plugin that runs a process carries its own copy of
+// lattice-plugin.mjs, and every example the SDK's licence, because a
+// sandboxed plugin can read only its own folder. A panel-only example
+// (`runtime = "none"`) has no process and carries no runtime copy.
 // This copies them in; `--check` fails when a copy drifted instead.
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

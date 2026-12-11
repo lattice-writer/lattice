@@ -118,8 +118,9 @@ Installed from a folder, a panel reloads when you save a file. See
   `project-read = ["bibliography"]`.
 
 These are templates: copy one, change the id, and keep its copy of
-`lattice-plugin.mjs` current (`node plugin-sdk/scripts/sync-examples.mjs` does
-it for the examples here).
+`lattice-plugin.mjs` current if it runs a process (`node
+plugin-sdk/scripts/sync-examples.mjs` does it for the examples here; a
+panel-only example with `runtime = "none"` carries none).
 
 ## Publishing
 

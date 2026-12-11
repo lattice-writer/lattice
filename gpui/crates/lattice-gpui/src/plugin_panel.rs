@@ -444,7 +444,12 @@ impl PluginPanel {
 
     /// Reload and Show error's first half: build the page again.
     pub fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let fresh = plugin_entry(&self.plugin, &self.panel, cx);
+        // From the store, not the window's list, which may be a moment old.
+        let (plugin, panel) = (self.plugin.clone(), self.panel.clone());
+        let fresh = crate::plugins::host(cx)
+            .panels()
+            .into_iter()
+            .find(|entry| entry.plugin_id == plugin && entry.id == panel);
         self.install(fresh, window, cx);
         self.stamp = self.entry.as_ref().filter(|e| e.folder).map(|e| folder_stamp(&e.dir));
         cx.notify();
@@ -558,8 +563,13 @@ impl PluginPanel {
             return;
         }
         self.ticker = Some(cx.spawn_in(window, async move |this, cx| {
+            // The first look is at once: the window's plugin list may not
+            // have been read yet when a saved layout brings the panel back.
+            let mut first = true;
             loop {
-                cx.background_executor().timer(TICK).await;
+                if !std::mem::take(&mut first) {
+                    cx.background_executor().timer(TICK).await;
+                }
                 let Ok(Some(look)) = this.update_in(cx, |this, _, cx| this.begin_look(cx)) else {
                     break;
                 };
