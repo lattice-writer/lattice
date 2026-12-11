@@ -23,6 +23,11 @@ impl Fixture {
         root.write("main.tex", "\\bibliography{refs}");
         root.write("refs.bib", A);
         root.write("sub/more.bib", B);
+        // Opening a folder writes its manifest (`project::open`), and
+        // the bibliography actions read it, so every project here has one.
+        let mut manifest = crate::project::default_manifest("fixture");
+        manifest.primary_bibliography = "refs.bib".into();
+        crate::project::write_manifest(&root, &manifest).unwrap();
         Self { root, data: TempDir::new("bib-turn-data") }
     }
 
@@ -157,9 +162,6 @@ fn assert_only_the_rewrite_stays(rewrite: impl FnOnce(&Path), expected: &str) {
 fn the_entry_editor_does_not_adopt_a_direct_edit() {
     assert_only_the_rewrite_stays(
         |root| {
-            let mut manifest = crate::project::default_manifest("fixture");
-            manifest.primary_bibliography = "refs.bib".into();
-            crate::project::write_manifest(root, &manifest).unwrap();
             crate::project::save_bib_entry(root, "a", "@article{a,\n  title = {Edited},\n}")
                 .unwrap();
         },
