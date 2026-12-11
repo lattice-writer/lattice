@@ -32,6 +32,16 @@ fn beside_vim(context: &'static str) -> Option<&'static str> {
     Some(context)
 }
 
+/// Where Run's shortcut applies: everywhere on macOS; off macOS outside the
+/// editor's Vim modes and Emacs keys, which take Ctrl+R themselves.
+fn run_context() -> Option<&'static str> {
+    if cfg!(target_os = "macos") {
+        None
+    } else {
+        Some("!VimControl && !(vim_mode == insert) && !LatticeEmacs")
+    }
+}
+
 /// Where the LaTeX source's own format keys apply: a text editor (the panel
 /// passes them on unless its file is LaTeX), and off macOS outside Vim's
 /// normal and visual modes, where Ctrl+B and Ctrl+I are Vim's.
@@ -52,8 +62,10 @@ fn default_bindings() -> Vec<KeyBinding> {
     let mut bindings = vec![
         KeyBinding::new(m!("o"), OpenFolder, beside_vim("!(vim_mode == insert)")),
         // Run (the chip's, for a code file; a document builds). ⌘R is free in
-        // Lattice's keymaps and Zed's Vim and Emacs ones.
-        KeyBinding::new(m!("r"), RunCurrentFile, beside_vim("!(vim_mode == insert)")),
+        // Lattice's keymaps and Zed's Vim and Emacs ones; Ctrl+R is not: it
+        // is Vim's redo and register paste and Emacs's reverse search, so off
+        // macOS the shortcut yields in the editor under either.
+        KeyBinding::new(m!("r"), RunCurrentFile, run_context()),
         // The source editor's base keys where Zed's differ, as CodeMirror's
         // `defaultKeymap` and `foldKeymap` bind them in the Tauri app
         // (`editor-keymap.ts`). ⌘I selects the enclosing syntax node; it is

@@ -171,6 +171,9 @@ pub struct CommandContext {
     /// its run is going now.
     pub runnable_file: bool,
     pub file_running: bool,
+    /// The file in front can have a run command kept for it: any file but
+    /// a document.
+    pub run_command_editable: bool,
     /// The editor in front is a Typst source, which its helper maps to the
     /// PDF as SyncTeX maps a LaTeX one.
     pub typst_source: bool,
@@ -325,6 +328,8 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
                     .keywords("execute script terminal python"),
                 );
             }
+        }
+        if context.run_command_editable {
             out.push(
                 Command::new(
                     "edit-run-command",

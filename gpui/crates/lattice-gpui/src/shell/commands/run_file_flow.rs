@@ -24,6 +24,14 @@ impl Shell {
         run_file::is_runnable(&root, &relative, cx).then_some((root, relative))
     }
 
+    /// The file in front when a run command can be kept for it: any file but
+    /// a document, which builds.
+    pub(crate) fn run_command_file(&self, cx: &gpui::App) -> Option<(std::path::PathBuf, String)> {
+        let root = self.root(cx)?;
+        let relative = self.active_editor()?.read(cx).relative().to_string();
+        (!run_file::is_document(&relative)).then_some((root, relative))
+    }
+
     /// ⌘R, the chip and the palette's Run current file. A file that is a
     /// document builds, as the chip says.
     pub(in crate::shell) fn run_current_file(
@@ -37,13 +45,11 @@ impl Shell {
             return;
         };
         run_file::look_for_uv(cx);
-        let saves = Self::save_dirty(&self.open_editors(), cx);
+        let saved = self.save_editors(cx);
         let stored = run_file::stored_command(&root, &relative, cx);
         cx.spawn_in(window, async move |this, cx| {
-            for save in saves {
-                if !matches!(save.await, Ok(true)) {
-                    return;
-                }
+            if !saved.await {
+                return;
             }
             let (root_task, relative_task) = (root.clone(), relative.clone());
             let template = cx
@@ -128,15 +134,9 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(root) = self.root(cx) else { return };
-        let Some(editor) = self.active_editor() else {
+        let Some((root, relative)) = self.run_command_file(cx) else {
             return;
         };
-        let relative = editor.read(cx).relative().to_string();
-        let lower = relative.to_ascii_lowercase();
-        if lower.ends_with(".tex") || lower.ends_with(".typ") {
-            return;
-        }
         let stored = run_file::stored_command(&root, &relative, cx);
         let default = run_file::default_command(&root, &relative);
         let shown = stored

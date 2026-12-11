@@ -102,6 +102,7 @@ impl Shell {
             latex_source: self.latex_source_in_front(cx),
             current_document: self.current_document(cx).is_ok(),
             runnable_file: self.runnable_file(cx).is_some(),
+            run_command_editable: self.run_command_file(cx).is_some(),
             file_running: self
                 .runnable_file(cx)
                 .is_some_and(|(_, relative)| self.build_panel.read(cx).is_file_running(&relative)),

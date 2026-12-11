@@ -10,11 +10,11 @@ msgstr "1 分钟前"
 msgid "A Typst file builds with Build."
 msgstr "Typst 文件请用「编译」编译。"
 
-#: lattice-gpui/src/shell/run_file_flow.rs
+#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "A command, with {file} for this file"
 msgstr "命令，用 {file} 代表此文件"
 
-#: lattice-gpui/src/shell/run_file_flow.rs
+#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "A run command is one line."
 msgstr "运行命令只能有一行。"
 
@@ -92,7 +92,7 @@ msgstr "打开一个 .tex 文件后才能单独编译它。"
 msgid "Remove Typst support?"
 msgstr "移除 Typst 支持？"
 
-#: lattice-gpui/src/shell/run_file_flow.rs
+#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "Restore default"
 msgstr "恢复默认"
 
@@ -100,7 +100,7 @@ msgstr "恢复默认"
 msgid "Run"
 msgstr "运行"
 
-#: lattice-gpui/src/shell/run_file_flow.rs
+#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "Run command for {file}"
 msgstr "{file} 的运行命令"
 
@@ -128,15 +128,15 @@ msgstr "下载的 Typst 支持与此版本的 Lattice 不匹配。"
 msgid "This file has no \\documentclass of its own, so it builds only as part of the main document."
 msgstr "此文件没有自己的 \\documentclass，只能作为主文档的一部分编译。"
 
-#: lattice-gpui/src/shell/run_file_flow.rs
+#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "This file has no command to run."
 msgstr "此文件没有可运行的命令。"
 
-#: lattice-gpui/src/shell/run_file_flow.rs
+#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "This file’s name holds a tab or a line break, which this shell cannot be given. Rename the file to run it."
 msgstr "此文件名含有制表符或换行，当前 shell 无法接收。请重命名后再运行。"
 
-#: lattice-gpui/src/shell/run_file_flow.rs
+#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "Typed into your login shell. {file} stands for this file’s path; leave the rest as you would type it."
 msgstr "会输入到你的登录 shell。{file} 代表此文件的路径，其余照你平时输入的写。"
 
@@ -188,7 +188,7 @@ msgstr "{count} 小时前"
 msgid "{count} minutes ago"
 msgstr "{count} 分钟前"
 
-#: lattice-gpui/src/shell/run_file_flow.rs
+#: lattice-gpui/src/shell/commands/run_file_flow.rs
 msgid "“{name}” is still running in its terminal. Stop it first."
 msgstr "“{name}” 仍在它的终端里运行，请先停止。"
 

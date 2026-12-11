@@ -24,6 +24,17 @@ mod restart;
 mod shell_env;
 mod task_relay;
 
+/// The search path `shell` exports as a login shell, read the way the agent's
+/// environment is (`shell_env`), so a typed command finds what a terminal
+/// tab would. `None` when the shell could not be read in time.
+#[cfg(unix)]
+pub(crate) fn login_shell_path(shell: &std::path::Path) -> Option<String> {
+    fn only_path(name: &str) -> bool {
+        name == "PATH"
+    }
+    shell_env::read(shell, shell_env::SHELL_TIMEOUT, only_path).ok()?.remove("PATH")
+}
+
 use crate::host::{EventSink, Resources};
 use crate::sidecar::{terminate_process_group, NodeRuntime};
 use crate::wide_event::{self, Failure};

@@ -328,21 +328,18 @@ fn word_count(panel: &EditorPanel, file_words: usize, scoped: bool, cx: &App) ->
 }
 
 /// The build chip's labels' widths in each of its states, at least, so it
-/// is as wide as its widest whatever it shows.
-fn chip_label_width(
-    label: Option<&str>,
-    running_file: bool,
-    window: &Window,
-    cx: &App,
-) -> gpui::Pixels {
+/// is as wide as its widest whatever it shows. Run and Stop count in a
+/// build's width too: the chip keeps one width as the file in front changes
+/// between a document and a code file.
+fn chip_label_width(label: Option<&str>, window: &Window, cx: &App) -> gpui::Pixels {
     let seconds = format!("{:.1} s", 999.9f32);
-    let build_labels = [t!("Build"), t!("Failed"), seconds.as_str()];
-    let run_labels = [t!("Run"), t!("Stop")];
-    let labels: &[&str] = if running_file {
-        &run_labels
-    } else {
-        &build_labels
-    };
+    let labels = [
+        t!("Build"),
+        t!("Failed"),
+        seconds.as_str(),
+        t!("Run"),
+        t!("Stop"),
+    ];
     labels
         .iter()
         .copied()
@@ -362,18 +359,8 @@ fn chip_label_width(
 
 /// The build chip's width with its label: 8px in, the mark, 6px, the
 /// widest label, 10px.
-fn chip_full_width(
-    label: Option<&str>,
-    running_file: bool,
-    window: &Window,
-    cx: &App,
-) -> gpui::Pixels {
-    (px(8.)
-        + chip_mark::MARK
-        + px(6.)
-        + chip_label_width(label, running_file, window, cx)
-        + px(10.))
-    .ceil()
+fn chip_full_width(label: Option<&str>, window: &Window, cx: &App) -> gpui::Pixels {
+    (px(8.) + chip_mark::MARK + px(6.) + chip_label_width(label, window, cx) + px(10.)).ceil()
 }
 
 /// The build chip with its mark alone (`padding-inline: var(--space-4)`).
@@ -383,7 +370,7 @@ fn chip_icon_width() -> gpui::Pixels {
 
 /// How much narrower the build chip draws with its mark alone.
 pub fn build_chip_icon_saving(window: &Window, cx: &App) -> gpui::Pixels {
-    chip_full_width(None, false, window, cx) - chip_icon_width()
+    chip_full_width(None, window, cx) - chip_icon_width()
 }
 
 /// The chip's mark and label for the build's state.
@@ -415,10 +402,10 @@ pub fn build_chip_width(
         return chip_icon_width();
     }
     if run.is_some() {
-        return chip_full_width(None, true, window, cx);
+        return chip_full_width(None, window, cx);
     }
     let (_, label) = chip_face(build.read(cx));
-    chip_full_width(Some(&label), false, window, cx)
+    chip_full_width(Some(&label), window, cx)
 }
 
 /// The build chip as a view of its own, drawn cached in the panel's strip.
@@ -652,6 +639,18 @@ fn run_card(run: &RunFace, running: bool, cx: &mut App) -> AnyElement {
                 } else {
                     t!("Typed into your terminal. Right-click the button to change it.")
                 }),
+        )
+        .child(
+            div()
+                .id("run-card-edit")
+                .px(px(6.))
+                .py(px(3.))
+                .rounded(px(5.))
+                .cursor_pointer()
+                .font_weight(FONT_WEIGHT_SEMIBOLD)
+                .hover(|row| row.bg(palette.ink_on(0.08, palette.raised_srgb)))
+                .child(t!("Edit run command…"))
+                .on_click(|_, window, cx| window.dispatch_action(Box::new(EditRunCommand), cx)),
         )
         .into_any_element()
 }

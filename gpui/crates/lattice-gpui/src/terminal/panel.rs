@@ -83,6 +83,8 @@ pub struct Session {
     pub file: Option<String>,
     /// The latest run typed into this tab.
     run: Option<run::RunTrack>,
+    /// Waits for the prompt to type the pending run; dropping it cancels.
+    run_wait: Option<Task<()>>,
     pub screen: Option<Entity<TerminalScreen>>,
     /// The tab's place for the keyboard, once the strip shows.
     tab_focus: FocusHandle,
@@ -331,6 +333,7 @@ impl TerminalPanel {
             state: SessionState::Starting,
             file: None,
             run: None,
+            run_wait: None,
             screen: None,
             tab_focus: cx.focus_handle(),
             _tasks: vec![started, ended],

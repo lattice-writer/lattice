@@ -36,11 +36,13 @@ pub fn is_runnable(root: &Path, relative: &str, cx: &App) -> bool {
 }
 
 fn runnable(relative: &str, has_command: bool) -> bool {
+    !is_document(relative) && (kind_of(relative).is_some() || has_command)
+}
+
+/// A LaTeX or Typst file: it builds, and no run command is kept for it.
+pub fn is_document(relative: &str) -> bool {
     let lower = relative.to_ascii_lowercase();
-    if lower.ends_with(".tex") || is_typst_path(&lower) {
-        return false;
-    }
-    kind_of(relative).is_some() || has_command
+    lower.ends_with(".tex") || is_typst_path(&lower)
 }
 
 /// ⌘R's label in menus.
@@ -73,17 +75,25 @@ pub fn look_for_uv(cx: &App) {
         look.looking = true;
     }
     cx.background_spawn(async {
-        let shell = lattice_core::terminal::shell_launch().program;
-        let found = login_shell_has(&shell, "uv");
-        if let Ok(mut look) = UV.lock() {
-            look.looking = false;
-            look.at = Some(Instant::now());
-            if found.is_some() {
-                look.found = found;
-            }
-        }
+        ask_login_shell();
     })
     .detach();
+}
+
+/// Ask the login shell whether it finds `uv` and keep the answer, which the
+/// card, the Edit dialog and Run all read, so they name the same command.
+/// Blocks up to the shell's read timeout.
+fn ask_login_shell() -> Option<bool> {
+    let shell = lattice_core::terminal::shell_launch().program;
+    let found = login_shell_has(&shell, "uv");
+    if let Ok(mut look) = UV.lock() {
+        look.looking = false;
+        look.at = Some(Instant::now());
+        if found.is_some() {
+            look.found = found;
+        }
+    }
+    found
 }
 
 /// The command the file runs with when the writer chose none, from what the
@@ -102,9 +112,8 @@ pub fn resolve_blocking(root: &Path, relative: &str, stored: Option<String>) -> 
         return Some(stored);
     }
     let kind = kind_of(relative)?;
-    let shell = lattice_core::terminal::shell_launch().program;
     let uv_matters = kind == RunKind::Python && Facts::read(root, relative, false).uv_project;
-    let uv = uv_matters && login_shell_has(&shell, "uv").unwrap_or(false);
+    let uv = uv_matters && uv_known().or_else(ask_login_shell).unwrap_or(false);
     let facts = Facts::read(root, relative, uv);
     Some(default_template(kind, relative, &facts))
 }

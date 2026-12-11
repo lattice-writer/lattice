@@ -79,6 +79,20 @@ impl TerminalPanel {
         if self.root.is_none() {
             return Err(RunRefused::NoProject);
         }
+        // A tab whose shell has ended cannot take a command: it keeps its
+        // output as a plain tab and the run opens a fresh one.
+        for session in &mut self.sessions {
+            if session.file.as_deref() == Some(relative)
+                && !matches!(
+                    session.state,
+                    SessionState::Starting | SessionState::Running
+                )
+            {
+                session.file = None;
+                session.run = None;
+                session.run_wait = None;
+            }
+        }
         let existing = self
             .sessions
             .iter()
@@ -120,8 +134,17 @@ impl TerminalPanel {
                 let step = panel.update(cx, |panel, cx| panel.prompt_state(key, cx));
                 let Ok(step) = step else { return };
                 match step {
-                    // The tab went away.
-                    None => return,
+                    // The tab went away, or its shell ended: nothing will run.
+                    None => {
+                        panel
+                            .update(cx, |panel, _| {
+                                if let Some(session) = panel.session_mut(key) {
+                                    session.run = None;
+                                }
+                            })
+                            .ok();
+                        return;
+                    }
                     Some((idle, signature)) => {
                         if last.as_ref() != Some(&signature) {
                             last = Some(signature);
@@ -136,30 +159,39 @@ impl TerminalPanel {
             }
             panel
                 .update(cx, |panel, cx| {
-                    if let Some(session) = panel.session_mut(key) {
-                        session.run = Some(RunTrack {
-                            typed: Some(Instant::now()),
-                            seen_busy: false,
-                        });
+                    // Stop may have cancelled the run while it waited.
+                    let Some(session) = panel.session_mut(key) else {
+                        return;
+                    };
+                    if !session.run.is_some_and(|track| track.typed.is_none()) {
+                        return;
                     }
+                    session.run = Some(RunTrack {
+                        typed: Some(Instant::now()),
+                        seen_busy: false,
+                    });
                     panel.type_line(key, &line, cx);
                 })
                 .ok();
         });
         if let Some(session) = self.session_mut(key) {
-            session._tasks.push(waiting);
+            session.run_wait = Some(waiting);
         }
         Ok(())
     }
 
-    /// Whether the shell in tab `key` is running something that is not its
-    /// prompt.
+    /// Whether tab `key` has a run that is waiting for its prompt or just
+    /// typed, or its shell is running something that is not its prompt.
     fn session_busy(&self, key: usize, cx: &App) -> bool {
         self.sessions
             .iter()
             .find(|session| session.key == key)
-            .and_then(|session| session.screen.as_ref())
-            .is_some_and(|screen| running_command(screen.read(cx).terminal().read(cx)).is_some())
+            .is_some_and(|session| {
+                session.run.is_some()
+                    || session.screen.as_ref().is_some_and(|screen| {
+                        running_command(screen.read(cx).terminal().read(cx)).is_some()
+                    })
+            })
     }
 
     /// Whether tab `key`'s shell is at its prompt, and a signature of its
@@ -215,12 +247,20 @@ impl TerminalPanel {
     /// `relative`: SIGINT to its process group, as Ctrl-C does. False when
     /// no tab runs it.
     pub fn stop_run(&mut self, relative: &str, cx: &mut Context<Self>) -> bool {
-        let Some(screen) = self
+        let Some(session) = self
             .sessions
-            .iter()
+            .iter_mut()
             .find(|session| session.file.as_deref() == Some(relative))
-            .and_then(|session| session.screen.clone())
         else {
+            return false;
+        };
+        // A run still waiting for its prompt has typed nothing: cancel it.
+        if session.run.is_some_and(|track| track.typed.is_none()) {
+            session.run = None;
+            session.run_wait = None;
+            return true;
+        }
+        let Some(screen) = session.screen.clone() else {
             return false;
         };
         screen

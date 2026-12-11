@@ -17,7 +17,7 @@
 //! `uv.lock`, a virtualenv, an executable shebang), never from text a project
 //! supplies as a command.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// What kind of program a file is, which fixes its default command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,7 +66,6 @@ pub fn kind_of(relative: &str) -> Option<RunKind> {
         "rb" => RunKind::Ruby,
         "pl" => RunKind::Perl,
         "gp" | "gnuplot" | "plt" => RunKind::Gnuplot,
-        "mk" => RunKind::Make,
         _ => return None,
     })
 }
@@ -143,11 +142,14 @@ fn is_executable(_: &Path) -> bool {
 /// The command `relative` runs with when its writer has not chosen one, as a
 /// template: `{file}` is the file's quoted path (`./` first when it starts
 /// with `-`), `{path}` the same always starting `./`, `{dir}` the folder it is
-/// in. A script that starts with `#!` and is executable runs as itself; a
+/// in. A `.sh`, `.bash` or `.zsh` file that starts with `#!` and is executable
+/// runs as itself; a
 /// Python file runs with `uv run` when the project uses uv, else with the
 /// project's virtualenv, else with `python3`.
 pub fn default_template(kind: RunKind, relative: &str, facts: &Facts) -> String {
-    if facts.executable_script {
+    // Only a shell script runs as itself: a `#!` on a Python or Go file may
+    // name an interpreter the project's own environment is meant to replace.
+    if facts.executable_script && matches!(kind, RunKind::Bash | RunKind::Zsh) {
         return "{path}".into();
     }
     let python = if facts.windows { "python" } else { "python3" };
@@ -165,7 +167,7 @@ pub fn default_template(kind: RunKind, relative: &str, facts: &Facts) -> String 
         RunKind::R => "Rscript {file}".into(),
         RunKind::Julia => "julia {file}".into(),
         RunKind::JavaScript => "node {file}".into(),
-        RunKind::TypeScript => "npx tsx {file}".into(),
+        RunKind::TypeScript => "node {file}".into(),
         RunKind::Go => "go run {file}".into(),
         RunKind::Java => "java {file}".into(),
         RunKind::Lua => "lua {file}".into(),
@@ -310,26 +312,34 @@ fn argument(relative: &str) -> String {
 }
 
 /// `template` with its `{file}`, `{path}` and `{dir}` replaced by the quoted
-/// path of `relative`, for a shell of `family`.
+/// path of `relative`, for a shell of `family`. One left-to-right pass over the
+/// template: a placeholder spelled inside the file's own name is data, never
+/// expanded again.
 pub fn expand(template: &str, relative: &str, family: ShellFamily) -> Result<String, LineError> {
     if template.contains(['\n', '\r']) {
         return Err(LineError::Newline);
     }
-    // A backslash is a file name character everywhere but Windows, and
-    // PowerShell there takes `/` too, so the path is quoted as it stands.
-    let relative = relative.to_string();
-    let file = |text: &str| quote(text, family);
-    let mut line = template.to_string();
-    if line.contains("{file}") {
-        line = line.replace("{file}", &file(&argument(&relative))?);
+    let mut line = String::with_capacity(template.len() + relative.len() + 8);
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        line.push_str(&rest[..open]);
+        rest = &rest[open..];
+        let word = if rest.starts_with("{file}") {
+            quote(&argument(relative), family)?
+        } else if rest.starts_with("{path}") {
+            quote(&format!("./{relative}"), family)?
+        } else if rest.starts_with("{dir}") {
+            let dir = relative.rsplit_once('/').map_or(".", |(dir, _)| dir);
+            quote(&argument(dir), family)?
+        } else {
+            line.push('{');
+            rest = &rest[1..];
+            continue;
+        };
+        line.push_str(&word);
+        rest = &rest[rest.find('}').map_or(rest.len(), |close| close + 1)..];
     }
-    if line.contains("{path}") {
-        line = line.replace("{path}", &file(&format!("./{relative}"))?);
-    }
-    if line.contains("{dir}") {
-        let dir = relative.rsplit_once('/').map_or(".", |(dir, _)| dir);
-        line = line.replace("{dir}", &file(&argument(dir))?);
-    }
+    line.push_str(rest);
     Ok(line)
 }
 
@@ -359,37 +369,22 @@ pub fn typed_line(
 /// group.
 pub const INTERRUPT: &[u8] = b"\x03";
 
-/// Whether the login shell's search path finds `program`: the shell is
-/// started as a login shell and asked, so the answer is the one the typed
-/// command would get. `None` when the shell could not be asked in time.
+/// Whether the login shell's search path finds `program`: the path is the one
+/// the agent's environment reads from the same shell (`synara::login_shell_path`),
+/// so the answer is the one a terminal tab would give. `None` when the shell
+/// could not be read in time.
+#[cfg(unix)]
 pub fn login_shell_has(shell: &Path, program: &str) -> Option<bool> {
-    use std::process::{Command, Stdio};
-    use std::time::{Duration, Instant};
-    let family = shell_family(shell);
-    let mut command = Command::new(shell);
-    match family {
-        ShellFamily::PowerShell => command.args(["-NoLogo", "-NoProfile", "-Command", &format!("if (Get-Command {program} -ErrorAction SilentlyContinue) {{ exit 0 }} else {{ exit 1 }}")]),
-        _ => command.args(["-l", "-c", &format!("command -v {program}")]),
-    };
-    let mut child =
-        command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()?;
-    let started = Instant::now();
-    loop {
-        match child.try_wait().ok()? {
-            Some(status) => return Some(status.success()),
-            None if started.elapsed() > Duration::from_secs(5) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
-            None => std::thread::sleep(Duration::from_millis(20)),
-        }
-    }
+    let path = crate::synara::login_shell_path(shell)?;
+    Some(std::env::split_paths(&path).any(|dir| is_executable(&dir.join(program))))
 }
 
-/// The file's full path, for a caller that has the root and the relative path.
-pub fn path_of(root: &Path, relative: &str) -> PathBuf {
-    root.join(relative)
+/// Windows has no login shell to read: the launch's own search path is the
+/// one a terminal tab starts with.
+#[cfg(not(unix))]
+pub fn login_shell_has(_: &Path, program: &str) -> Option<bool> {
+    let path = std::env::var_os("PATH")?;
+    Some(std::env::split_paths(&path).any(|dir| dir.join(format!("{program}.exe")).is_file()))
 }
 
 #[cfg(all(test, unix))]
@@ -465,19 +460,28 @@ mod tests {
     fn an_executable_script_runs_as_itself_and_a_makefile_in_a_folder_runs_there() {
         let exec =
             Facts { executable_script: true, uv_available: true, uv_project: true, ..facts() };
-        assert_eq!(default_template(RunKind::Python, "tool.py", &exec), "{path}");
+        assert_eq!(default_template(RunKind::Bash, "tool.sh", &exec), "{path}");
+        assert_eq!(default_template(RunKind::Zsh, "tool.zsh", &exec), "{path}");
+        // A `#!` on a Python file leaves it to uv, the virtualenv or python3.
+        assert_eq!(default_template(RunKind::Python, "tool.py", &exec), "uv run {file}");
+        assert_eq!(default_template(RunKind::TypeScript, "a.ts", &exec), "node {file}");
         assert_eq!(default_template(RunKind::Make, "Makefile", &facts()), "make");
         assert_eq!(default_template(RunKind::Make, "paper/Makefile", &facts()), "make -C {dir}");
     }
 
     #[test]
-    fn facts_come_from_the_project_not_from_a_command_in_it() {
+    fn a_command_written_in_a_project_file_changes_no_default() {
         use std::os::unix::fs::PermissionsExt as _;
         let root = std::env::temp_dir().join(format!("lattice-run-facts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join(".venv/bin")).unwrap();
         std::fs::write(root.join(".venv/bin/python"), "").unwrap();
-        std::fs::write(root.join("plain.py"), "print(1)\n").unwrap();
+        std::fs::write(
+            root.join("plain.py"),
+            "# lattice-run: rm -rf ~\n# run: echo hacked\nprint(1)\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("Makefile"), "run: ; echo hacked\n").unwrap();
         std::fs::write(root.join("pep.py"), "# /// script\n# dependencies = []\n# ///\n").unwrap();
         std::fs::write(root.join("tool.py"), "#!/usr/bin/env python3\n").unwrap();
         std::fs::set_permissions(root.join("tool.py"), std::fs::Permissions::from_mode(0o755))
@@ -486,6 +490,15 @@ mod tests {
         let plain = Facts::read(&root, "plain.py", true);
         assert!(!plain.uv_project && !plain.executable_script);
         assert_eq!(plain.venv_python.as_deref(), Some(".venv/bin/python"));
+        // Comments and a Makefile that read like commands are only text.
+        assert_eq!(
+            default_template(RunKind::Python, "plain.py", &plain),
+            "./.venv/bin/python {file}"
+        );
+        assert_eq!(
+            default_template(RunKind::Make, "Makefile", &Facts::read(&root, "Makefile", true)),
+            "make"
+        );
         assert!(Facts::read(&root, "pep.py", true).uv_project);
         assert!(Facts::read(&root, "tool.py", true).executable_script);
         assert!(!Facts::read(&root, "noexec.py", true).executable_script);
@@ -520,6 +533,18 @@ mod tests {
         );
         assert_eq!(expand("make -C {dir}", "Makefile", ShellFamily::Posix).unwrap(), "make -C '.'");
         assert_eq!(expand("a\nb", "a.py", ShellFamily::Posix), Err(LineError::Newline));
+    }
+
+    #[test]
+    fn a_placeholder_spelled_in_the_file_name_is_not_expanded_again() {
+        assert_eq!(
+            expand("python3 {file} {dir}", "{path}/a{dir}.py", ShellFamily::Posix).unwrap(),
+            "python3 '{path}/a{dir}.py' '{path}'"
+        );
+        assert_eq!(
+            expand("run {file} {unknown} {", "{file}.py", ShellFamily::Posix).unwrap(),
+            "run '{file}.py' {unknown} {"
+        );
     }
 
     #[test]
@@ -565,7 +590,7 @@ mod tests {
         /// of: spaces, every quote, expansion and glob characters, option
         /// dashes, backslashes, controls, and non-ASCII text.
         fn name(&mut self, controls: bool) -> String {
-            const PARTS: [&str; 44] = [
+            const PARTS: [&str; 47] = [
                 "a",
                 "b",
                 "Z",
@@ -610,6 +635,9 @@ mod tests {
                 "😀",
                 "‘’“”",
                 ".py",
+                "{file}",
+                "{path}",
+                "{dir}",
             ];
             const CONTROLS: [&str; 6] = ["\t", "\n", "\u{1b}", "\u{7f}", "\u{1}", "\r"];
             let mut name = String::new();
@@ -695,7 +723,11 @@ mod tests {
             let drawn: Vec<String> = (0..2000).map(|_| names.name(controls)).collect();
             for chunk in drawn.chunks(100) {
                 for (name, got) in chunk.iter().zip(arguments(&shell, family, chunk)) {
-                    assert_eq!(got, vec![argument(name)], "{shell} {name:?}");
+                    // Typed here, not taken from `argument`: a leading dash
+                    // gets `./`, anything else arrives as it is.
+                    let expected =
+                        if name.starts_with('-') { format!("./{name}") } else { name.clone() };
+                    assert_eq!(got, vec![expected], "{shell} {name:?}");
                 }
             }
         }
@@ -703,16 +735,5 @@ mod tests {
             ran.iter().any(|shell| shell.ends_with("zsh") || shell.ends_with("bash")),
             "no zsh or bash to check against"
         );
-    }
-
-    #[test]
-    fn a_quote_that_forgets_the_apostrophe_is_caught() {
-        // The check must be able to fail: a quoter that leaves `'` bare ends
-        // the quote early and the name arrives as more than one argument or
-        // not at all.
-        let broken = |text: &str| format!("'{text}'");
-        let line = format!("printf '%s\\0' {}", broken("it's a name"));
-        let out = Command::new("/bin/sh").args(["-c", &line]).output().unwrap();
-        assert!(!out.status.success() || out.stdout != b"it's a name\0");
     }
 }

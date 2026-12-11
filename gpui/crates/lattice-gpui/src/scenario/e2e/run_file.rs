@@ -5,7 +5,8 @@
 //! a second run reuses the tab; a name full of shell characters reaches the
 //! program as one argument in the writer's own zsh; a document in front
 //! still builds; a command the writer kept for a file replaces the default.
-//! Shell scripts stand in for Python so the check needs no interpreter.
+//! Shell scripts stand in for most languages so the check needs no
+//! interpreter; one check runs a real `.py` file with the system's `python3`.
 
 #![cfg(target_os = "macos")]
 
@@ -18,7 +19,7 @@ use serde_json::json;
 use super::{Fixture, Steps};
 use crate::{
     scenario::Run,
-    shell::commands::{RunCurrentFile, StopRun},
+    shell::commands::{EditRunCommand, RunCurrentFile, StopRun},
 };
 
 /// What the first tab named for `file` has on screen, and its key.
@@ -223,6 +224,212 @@ impl Run {
     }
 }
 
+/// The chip's label as drawn, from the parity probe of its text.
+fn chip_label() -> Option<String> {
+    let regions = lattice_ui::parity::regions();
+    let text = regions.get("build-chip")?.texts.get(&0)?;
+    text.content.as_ref().map(|label| label.to_string())
+}
+
+impl Run {
+    /// Press the build chip with the pointer, as the writer does.
+    async fn press_chip(&self, cx: &mut AsyncApp) -> Result<bool> {
+        self.pause(cx, Duration::from_millis(400)).await;
+        let Some(bounds) = lattice_ui::parity::regions()
+            .get("build-chip")
+            .and_then(|region| region.bounds)
+        else {
+            return Ok(false);
+        };
+        self.click_at(cx, bounds.center())?;
+        Ok(true)
+    }
+
+    /// Replace the text of the editor in front without saving it.
+    fn set_front_text(&self, cx: &mut AsyncApp, text: &'static str) -> Result<()> {
+        self.with_window(cx, move |shell, window, cx| {
+            if let Some(panel) = shell.read(cx).active_editor() {
+                panel.update(cx, |panel, cx| {
+                    panel
+                        .editor()
+                        .update(cx, |editor, cx| editor.set_text(text, window, cx))
+                });
+            }
+        })
+    }
+
+    async fn run_file_more(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
+        lattice_ui::parity::enable();
+        cx.update(|cx| crate::notices::install(cx).update(cx, |stack, cx| stack.clear(cx)));
+        let terminal_tabs = |cx: &mut AsyncApp| {
+            cx.update(|cx| self.shell.read(cx).terminal().read(cx).sessions().len())
+        };
+
+        // A Python file: the chip reads Run, and pressing it saves the edit
+        // typed but not saved and runs the saved text with python3.
+        std::fs::write(root.join("hi.py"), "print('saved-text')\n")?;
+        self.open(cx, &root.join("hi.py"), None)?;
+        self.pause(cx, Duration::from_millis(600)).await;
+        self.set_front_text(cx, "print('edited-before-run')\n")?;
+        let dirty = cx.update(|cx| {
+            self.shell
+                .read(cx)
+                .active_editor()
+                .is_some_and(|panel| panel.read(cx).is_dirty(cx))
+        });
+        let label = chip_label();
+        let tabs = terminal_tabs(cx);
+        let pressed = self.press_chip(cx).await?;
+        let printed = self
+            .wait_for(cx, Duration::from_secs(30), |shell, cx| {
+                tab_text(shell, "hi.py", cx)
+                    .is_some_and(|(_, text)| text.contains("edited-before-run"))
+            })
+            .await;
+        let (clean, on_disk) = (
+            cx.update(|cx| {
+                self.shell
+                    .read(cx)
+                    .active_editor()
+                    .is_some_and(|panel| !panel.read(cx).is_dirty(cx))
+            }),
+            std::fs::read_to_string(root.join("hi.py"))?,
+        );
+        let notices = cx.update(|cx| crate::notices::install(cx).read(cx).titles());
+        let pdf_shown = cx.update(|cx| self.shell.read(cx).view_on_screen("pdf", cx));
+        steps.check(
+            "pressing the chip on a .py file with unsaved edits saves them, runs python3 in a tab named for it, and raises no PDF or notice",
+            dirty
+                && label.as_deref() == Some("Run")
+                && pressed
+                && printed
+                && clean
+                && on_disk.contains("edited-before-run")
+                && notices.is_empty()
+                && !pdf_shown
+                && terminal_tabs(cx) == tabs + 1,
+            json!({ "dirty_before": dirty, "label": label, "pressed": pressed, "printed": printed,
+                "saved": clean, "notices": notices.iter().map(|title| title.to_string()).collect::<Vec<_>>(),
+                "pdf_shown": pdf_shown }),
+        );
+
+        // A shell that left the project folder is sent back first.
+        std::fs::write(root.join("where.sh"), "echo \"cwd=$(pwd -P)\"\n")?;
+        let key_root = root.to_string_lossy().into_owned();
+        self.open(cx, &root.join("where.sh"), None)?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        cx.update(|cx| {
+            crate::settings::update(cx, |settings| {
+                settings.set_run_command(
+                    &key_root,
+                    "where.sh",
+                    Some("cd /tmp && echo moved-away".into()),
+                )
+            })
+        });
+        self.dispatch_to_shell(cx, &RunCurrentFile)?;
+        let moved = self
+            .wait_for(cx, Duration::from_secs(30), |shell, cx| {
+                tab_text(shell, "where.sh", cx).is_some_and(|(_, text)| text.contains("moved-away"))
+            })
+            .await;
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            !shell
+                .read(cx)
+                .build_panel()
+                .read(cx)
+                .is_file_running("where.sh")
+        })
+        .await;
+        cx.update(|cx| {
+            crate::settings::update(cx, |settings| {
+                settings.set_run_command(&key_root, "where.sh", None)
+            })
+        });
+        self.dispatch_to_shell(cx, &RunCurrentFile)?;
+        let here = std::fs::canonicalize(root)?.to_string_lossy().into_owned();
+        let sent_back = self
+            .wait_for(cx, Duration::from_secs(30), |shell, cx| {
+                tab_text(shell, "where.sh", cx)
+                    .is_some_and(|(_, text)| text.contains(&format!("cwd={here}")))
+            })
+            .await;
+        steps.check(
+            "a tab whose shell moved to another folder is sent back to the project before the file runs",
+            moved && sent_back,
+            json!({ "moved": moved, "sent_back": sent_back, "project": here }),
+        );
+
+        // A name with `!` and a leading dash reaches the program as one
+        // argument, `./` first.
+        let odd = "-dash!bang.sh";
+        std::fs::write(root.join(odd), "echo \"ran-$0\"\n")?;
+        self.open(cx, &root.join(odd), None)?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        self.dispatch_to_shell(cx, &RunCurrentFile)?;
+        let odd_ran = self
+            .wait_for(cx, Duration::from_secs(30), |shell, cx| {
+                tab_text(shell, odd, cx)
+                    .is_some_and(|(_, text)| text.contains("ran-./-dash!bang.sh"))
+            })
+            .await;
+        steps.check(
+            "a name with an exclamation mark and a leading dash runs as ./name",
+            odd_ran,
+            json!({ "name": odd, "ran": odd_ran }),
+        );
+
+        // Edit run command…: the dialog opens for any file but a document,
+        // and saving it unchanged keeps no choice.
+        std::fs::write(root.join("main.c"), "int main(void) { return 0; }\n")?;
+        self.open(cx, &root.join("main.c"), None)?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        let (c_editable, c_runs) = cx.update(|cx| {
+            let shell = self.shell.read(cx);
+            (
+                shell.run_command_file(cx).is_some(),
+                shell.runnable_file(cx).is_some(),
+            )
+        });
+        self.dispatch_to_shell(cx, &EditRunCommand)?;
+        let question = cx.update(|cx| {
+            crate::confirm::install(cx)
+                .read(cx)
+                .question()
+                .map(|title| title.to_string())
+        });
+        self.with_window(cx, |_, window, cx| {
+            crate::confirm::install(cx).update(cx, |host, cx| host.accept(window, cx))
+        })?;
+        let kept = cx.update(|cx| {
+            crate::settings::get(cx)
+                .run_command(&key_root, "main.c")
+                .is_some()
+        });
+        self.open(cx, &root.join("chapters/intro.tex"), None)?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        let tex_editable = cx.update(|cx| self.shell.read(cx).run_command_file(cx).is_some());
+        steps.check(
+            "Edit run command… opens for a .c file that cannot run yet, keeps nothing when saved unchanged, and is not offered on a .tex file",
+            c_editable && !c_runs && question.as_deref() == Some("Run command for main.c") && !kept && !tex_editable,
+            json!({ "c_editable": c_editable, "c_runs": c_runs, "question": question, "kept": kept, "tex_editable": tex_editable }),
+        );
+
+        // The chip on a document still builds it.
+        let tex_label = chip_label();
+        let before = self.builds(cx);
+        let pressed = self.press_chip(cx).await?;
+        let built = pressed && self.built_after(cx, before).await;
+        let tabs_after = terminal_tabs(cx);
+        steps.check(
+            "pressing the chip on a .tex file builds it and opens no terminal tab",
+            tex_label.as_deref() != Some("Run") && built && tabs_after == tabs + 3,
+            json!({ "label": tex_label, "built": built, "tabs": [tabs, tabs_after] }),
+        );
+        Ok(())
+    }
+}
+
 /// This file's registration as the e2e module `run_file` (`registry.rs`).
 pub(super) const MODULE: super::registry::Module = super::registry::Module {
     after: super::registry::After::Terminal,
@@ -235,5 +442,10 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/terminal/panel/run.rs",
         "src-tauri/lattice-core/src/run_file.rs",
     ],
-    run: |run, cx, steps, fixture: &Fixture| Box::pin(run.run_file(cx, steps, &fixture.root)),
+    run: |run, cx, steps, fixture: &Fixture| {
+        Box::pin(async move {
+            run.run_file(cx, steps, &fixture.root).await?;
+            run.run_file_more(cx, steps, &fixture.root).await
+        })
+    },
 };
