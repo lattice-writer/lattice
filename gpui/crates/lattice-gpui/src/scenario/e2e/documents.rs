@@ -102,8 +102,11 @@ impl Run {
         steps: &mut Steps,
         root: &Path,
     ) -> Result<()> {
-        // main.tex on screen, so chapters/intro.tex (visited earlier) leads
-        // the empty query's Recent.
+        // chapters/intro.tex visited last before main.tex comes on screen, so
+        // it leads the empty query's Recent whichever modules ran before this
+        // one and visited other files.
+        self.open(cx, &root.join("chapters/intro.tex"), Some(1))?;
+        self.pause(cx, Duration::from_millis(200)).await;
         self.open(cx, &root.join("main.tex"), Some(1))?;
         self.pause(cx, Duration::from_millis(200)).await;
         self.press(cx, 'p', true).await?;
@@ -118,9 +121,10 @@ impl Run {
         steps.check(
             "⌘P lists the files visited this session first, without the one on screen",
             // Recent first (newest first, never main.tex), then All files,
-            // where main.tex is tagged as the one on screen.
+            // where main.tex is tagged as the one on screen: so it is listed
+            // once, whatever other modules left in the project.
             recent.first().map(String::as_str) == Some("chapters/intro.tex")
-                && recent.last().map(String::as_str) == Some("main.tex"),
+                && recent.iter().filter(|row| *row == "main.tex").count() == 1,
             json!({ "rows": recent.iter().take(8).collect::<Vec<_>>() }),
         );
 
