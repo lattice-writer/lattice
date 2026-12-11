@@ -160,7 +160,12 @@ try {
     await page.reload();
     await page.locator(".agent-bib-review").first().waitFor({ timeout: 90_000 });
     await page.screenshot({ path: join(artifacts, "bib-review.png") });
-    await invoke("agent_bib_guard_resolve", { projectRoot: project.root, ids: held.map((entry) => entry.id) });
+    // The sheet traps focus, so it is closed through its own Discard all, which resolves the hold.
+    const sheet = page.locator(".agent-bib-review").first();
+    await sheet.getByRole("button", { name: "Discard all" }).click();
+    await sheet.waitFor({ state: "detached", timeout: 30_000 });
+    assert.deepEqual(await invoke("agent_bib_guard_pending", { projectRoot: project.root }), []);
+    assert.equal(await invoke("read_project_file", { projectRoot: project.root, path: bibPath }), baseline);
     ok("a direct .bib write is put back and goes into the review sheet");
   } finally {
     await endpoint.close();
