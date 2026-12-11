@@ -16,7 +16,6 @@ mod bibliography_guard;
 mod environment;
 mod guard_options;
 mod live_turns;
-mod plain_path;
 mod preferences;
 mod startup_log;
 use startup_log::{startup_log_excerpt, LogTail};
@@ -152,7 +151,7 @@ impl SynaraRuntime {
             .filter(|_| cfg!(debug_assertions))
             .map(|value| value.trim().trim_end_matches('/').to_string())
             .filter(|value| !value.is_empty());
-        let bundle_dir = plain_path::plain(&resources.bundle_dir);
+        let bundle_dir = crate::sidecar::node_script_path(&resources.bundle_dir);
         let runtime_root = bundle_dir.join("synara-runtime");
         let manifest: Option<BundledRuntimeManifest> =
             read_json(&runtime_root.join("manifest.json"));
