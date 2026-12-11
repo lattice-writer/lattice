@@ -149,7 +149,12 @@ fn a_call_naming_a_project_reaches_only_that_project_and_its_window() {
                     // refused for a background tab.
                     for tool in TOOLS
                         .iter()
-                        .filter(|tool| !matches!(tool.name, "list_open" | "read_file"))
+                        .filter(|tool| {
+                            !matches!(
+                                tool.name,
+                                "list_open" | "read_file" | "create_document" | "edit_document"
+                            )
+                        })
                     {
                         let args = json!({
                             "project": asked, "path": "main.tex", "content": "x",

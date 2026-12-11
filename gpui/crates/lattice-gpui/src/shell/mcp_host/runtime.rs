@@ -464,6 +464,29 @@ fn answer(
                 log_call(cx, &who, &tool, touched.as_deref(), &value);
                 let _ = reply.send(Some(protocol::response(id, value)));
             }
+            action @ (Action::CreateDocument { .. } | Action::DocumentTool { .. }) => {
+                let work = match windows.get(&site.window) {
+                    Some((shell, handle)) => cx.update(|cx| {
+                        cx.update_window(*handle, |_, window, cx| {
+                            shell.update(cx, |shell, cx| {
+                                shell.mcp_document(&site.root, action, window, cx)
+                            })
+                        })
+                        .unwrap_or_else(|_| Task::ready(Err("That window is gone.".to_string())))
+                    }),
+                    None => Task::ready(Err("That window is gone.".to_string())),
+                };
+                cx.spawn(async move |cx| {
+                    let outcome = work.await;
+                    let value = match &outcome {
+                        Ok(result) => protocol::tool_result(result),
+                        Err(reason) => protocol::tool_error(reason),
+                    };
+                    log_call(cx, &who, &tool, touched.as_deref(), &value);
+                    let _ = reply.send(Some(protocol::response(id, value)));
+                })
+                .detach();
+            }
             action @ (Action::Comment { .. }
             | Action::Reply { .. }
             | Action::Ask { .. }
@@ -515,6 +538,8 @@ fn perform(root: &Path, action: Action) -> Result<Value, String> {
         // A reveal is the window's, and the discussion tools are the
         // store's; `answer` runs them, never this.
         Action::Reveal { .. }
+        | Action::CreateDocument { .. }
+        | Action::DocumentTool { .. }
         | Action::Comment { .. }
         | Action::Reply { .. }
         | Action::Ask { .. }
