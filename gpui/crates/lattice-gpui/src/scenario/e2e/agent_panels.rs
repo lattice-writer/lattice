@@ -191,7 +191,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     covers: &[
         "gpui/crates/lattice-gpui/src/agent_panels",
         "gpui/crates/lattice-gpui/src/mcp/tools/panel.rs",
-        "gpui/crates/lattice-gpui/src/plugin_panel.rs",
+        "gpui/crates/lattice-gpui/src/plugin_panel",
     ],
     run: |run, cx, steps, fixture| Box::pin(run.agent_panels(cx, steps, fixture)),
 };

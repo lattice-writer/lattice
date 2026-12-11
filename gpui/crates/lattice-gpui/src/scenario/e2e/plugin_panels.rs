@@ -476,7 +476,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
     needs: &[],
     setup: false,
     covers: &[
-        "gpui/crates/lattice-gpui/src/plugin_panel.rs",
+        "gpui/crates/lattice-gpui/src/plugin_panel",
         "gpui/crates/lattice-gpui/src/shell/plugin_panels.rs",
         "gpui/crates/lattice-webview/",
         "src-tauri/lattice-core/src/plugins/",
