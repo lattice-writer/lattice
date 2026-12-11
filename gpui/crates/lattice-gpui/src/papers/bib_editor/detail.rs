@@ -432,13 +432,12 @@ impl BibEditor {
                             .px_0(),
                     ),
             )
-            .child(
-                IconButton::new("bib-copy-key", Icon::COPY)
-                    .tooltip(t!("Copy citation key"))
-                    .on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_key.clone()))
-                    }),
-            );
+            .child(lattice_ui::copy_flash::icon_button(
+                "bib-copy-key",
+                copy_key,
+                t!("Copy citation key"),
+                cx,
+            ));
         let doi_url =
             model::is_doi(&summary.doi).then(|| format!("https://doi.org/{}", summary.doi));
         let arxiv_url = (!summary.arxiv_id.is_empty())

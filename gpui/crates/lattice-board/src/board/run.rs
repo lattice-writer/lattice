@@ -11,7 +11,6 @@
 //! the `excalidraw/clipboard` JSON as text, which excalidraw.com pastes;
 //! pasted text, HTML and images), copy / paste styles, grid and snapping.
 
-use super::BoardView;
 use super::action::{BoardAction, End, Layer};
 use super::actions::*;
 use super::align::Alignment;
@@ -27,6 +26,7 @@ use super::selection::{SelectedOpts, get_selected_elements};
 use super::text::TextHooks;
 use super::text::get_text_from_elements;
 use super::types::StartOrEnd;
+use super::{BoardEvent, BoardView};
 use super::{FIT_OFFSETS, Hooks};
 use gpui::*;
 
@@ -162,6 +162,7 @@ pub fn run(me: &mut BoardView, a: BoardAction, window: &mut Window, cx: &mut Con
             .cloned()
             .collect();
             write_clipboard(get_text_from_elements(&sel, "\n\n"), cx);
+            cx.emit(BoardEvent::Copied);
             return;
         }
         BoardAction::SelectAllInFrame => action_select_all_elements_in_frame(&els, &app),
@@ -483,6 +484,7 @@ fn copy_picture(me: &mut BoardView, png: bool, cx: &mut Context<BoardView>) {
     };
     if !png {
         write_clipboard(embed_in_svg(&svg, &scene), cx);
+        cx.emit(BoardEvent::Copied);
         return;
     }
     let Some(bytes) = rasterize(&svg, 2., false)
@@ -492,6 +494,7 @@ fn copy_picture(me: &mut BoardView, png: bool, cx: &mut Context<BoardView>) {
     };
     let img = Image::from_bytes(ImageFormat::Png, bytes);
     cx.write_to_clipboard(ClipboardItem::new_image(&img));
+    cx.emit(BoardEvent::Copied);
 }
 
 /// \`svg\` with \`scene\` in its \`<metadata>\` (\`exportEmbedScene\`).

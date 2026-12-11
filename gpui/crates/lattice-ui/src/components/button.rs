@@ -139,6 +139,8 @@ pub struct Button {
     parity: Option<SharedString>,
     /// The keys that press it, after the label (`<kbd>`).
     keys: Option<SharedString>,
+    /// Other texts the label shows in turn; the box is as wide as the widest.
+    reserve: Vec<SharedString>,
 }
 
 impl Button {
@@ -159,7 +161,15 @@ impl Button {
             on_click: None,
             parity: None,
             keys: None,
+            reserve: Vec::new(),
         }
+    }
+
+    /// Make room for another text the label will show, so swapping to it
+    /// moves nothing beside the button (Copy giving way to Copied).
+    pub fn reserve_label(mut self, text: impl Into<SharedString>) -> Self {
+        self.reserve.push(text.into());
+        self
     }
 
     /// The keys that press it, after the label in the secondary ink, 4px
@@ -354,7 +364,19 @@ impl RenderOnce for Button {
                     .zip(self.label.clone())
                     .and_then(|(name, label)| crate::parity::text_probe(name, 0, label)),
             )
-            .children(self.label)
+            .children(match (self.label, self.reserve.is_empty()) {
+                (Some(label), false) => {
+                    let shown = label.clone();
+                    let stable = self.reserve.into_iter().fold(
+                        crate::weight::StableLabel::new(shown)
+                            .reserve_weight(gpui::FontWeight::NORMAL),
+                        |stable, text| stable.reserve(text, gpui::FontWeight::NORMAL),
+                    );
+                    Some(stable.into_any_element())
+                }
+                (Some(label), true) => Some(label.into_any_element()),
+                (None, _) => None,
+            })
             .when_some(self.keys, |this, keys| {
                 this.child(
                     gpui::div()

@@ -219,6 +219,7 @@ impl PapersPanel {
         if let Some(key_text) = paper.citation_key.clone() {
             let copy_view = view.clone();
             let copied = key_text.clone();
+            let flash_key = key_text.clone();
             let id = child_id(row_id, "key");
             let (interaction, pointer) = use_interaction(id.clone(), window, cx);
             let editor_font = cx.lattice().fonts.editor.clone();
@@ -264,7 +265,12 @@ impl PapersPanel {
                                 .child(key_text),
                         )
                     })
-                    .child(div().flex_none().child(Icon::COPY.element(px(11.), ink)))
+                    .child(div().flex_none().child(lattice_ui::copy_flash::mark_icon(
+                        &flash_key,
+                        px(11.),
+                        ink,
+                        cx,
+                    )))
                     .into_any_element(),
             );
         }

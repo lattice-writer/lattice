@@ -22,6 +22,7 @@ pub mod animated_icon;
 pub mod attention;
 pub mod color;
 pub mod components;
+pub mod copy_flash;
 pub mod dock;
 pub mod editor_theme;
 pub mod elevation;

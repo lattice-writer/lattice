@@ -50,6 +50,9 @@ pub struct ExportDialog {
     _collect: Option<Task<()>>,
 }
 
+/// The Copy JSON button's check, in `lattice_ui::copy_flash`.
+const COPY_FLASH: &str = "app-log-export-copy";
+
 impl EventEmitter<ExportEvent> for ExportDialog {}
 
 impl ExportDialog {
@@ -140,6 +143,7 @@ impl ExportDialog {
     }
 
     fn copy(&self, cx: &mut App) {
+        lattice_ui::copy_flash::mark(COPY_FLASH, cx);
         cx.write_to_clipboard(ClipboardItem::new_string(self.text()));
     }
 
@@ -154,18 +158,18 @@ impl ExportDialog {
             let Ok(Ok(Some(path))) = chosen.await else {
                 return;
             };
+            let saved_to = path.clone();
             let written = cx
                 .background_spawn(async move { std::fs::write(&path, text) })
                 .await;
-            if let Err(error) = written {
-                cx.update(|cx| {
-                    crate::notices::error(
-                        t!("Couldn’t save the diagnostic log"),
-                        error.to_string(),
-                        cx,
-                    )
-                });
-            }
+            cx.update(|cx| match written {
+                Ok(()) => crate::notices::saved(saved_to, cx),
+                Err(error) => crate::notices::error(
+                    t!("Couldn’t save the diagnostic log"),
+                    error.to_string(),
+                    cx,
+                ),
+            });
         })
         .detach();
     }
@@ -291,9 +295,24 @@ impl Render for ExportDialog {
                             })),
                     )
                     .child(
-                        Button::new("app-log-export-copy", t!("Copy JSON"))
-                            .disabled(!ready)
-                            .on_click(cx.listener(|this, _, _, cx| this.copy(cx))),
+                        Button::new(
+                            "app-log-export-copy",
+                            if lattice_ui::copy_flash::active(COPY_FLASH, cx) {
+                                t!("Copied")
+                            } else {
+                                t!("Copy JSON")
+                            },
+                        )
+                        .reserve_label(t!("Copy JSON"))
+                        .reserve_label(t!("Copied"))
+                        .leading(lattice_ui::copy_flash::mark_icon(
+                            COPY_FLASH,
+                            px(14.),
+                            cx.palette().text,
+                            cx,
+                        ))
+                        .disabled(!ready)
+                        .on_click(cx.listener(|this, _, _, cx| this.copy(cx))),
                     )
                     .child(
                         Button::new("app-log-export-download", t!("Download JSON"))

@@ -608,6 +608,7 @@ impl PapersPanel {
     // A paper's actions.
 
     pub(crate) fn copy(&self, text: String, cx: &mut Context<Self>) {
+        lattice_ui::copy_flash::mark(text.clone(), cx);
         cx.write_to_clipboard(ClipboardItem::new_string(text));
     }
 

@@ -178,16 +178,32 @@ impl PapersPanel {
         }
         if let Some(key) = cite_key.clone() {
             let copy_view = view.clone();
+            let command = format!("\\cite{{{key}}}");
+            let copied = lattice_ui::copy_flash::active(&command, cx);
             actions = actions.child(
-                Button::new("paper-inspector-cite", t!("Copy \\cite"))
-                    .compact()
-                    .icon(Icon::COPY)
-                    .tooltip(t!("Copy \\cite command"))
-                    .on_click(move |_, _, cx| {
-                        copy_view
-                            .update(cx, |this, cx| this.copy(format!("\\cite{{{key}}}"), cx))
-                            .ok();
-                    }),
+                Button::new(
+                    "paper-inspector-cite",
+                    if copied {
+                        t!("Copied")
+                    } else {
+                        t!("Copy \\cite")
+                    },
+                )
+                .reserve_label(t!("Copy \\cite"))
+                .reserve_label(t!("Copied"))
+                .compact()
+                .leading(lattice_ui::copy_flash::mark_icon(
+                    &command,
+                    px(14.),
+                    cx.palette().text,
+                    cx,
+                ))
+                .tooltip(t!("Copy \\cite command"))
+                .on_click(move |_, _, cx| {
+                    copy_view
+                        .update(cx, |this, cx| this.copy(format!("\\cite{{{key}}}"), cx))
+                        .ok();
+                }),
             );
         }
         if cite_key.is_some() {

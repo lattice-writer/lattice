@@ -437,6 +437,7 @@ impl AddPapers {
         let editor = cx.lattice().fonts.editor.clone();
         let view = cx.entity().downgrade();
         let copied = key.clone();
+        let command = format!("\\cite{{{key}}}");
         div()
             .flex()
             .flex_none()
@@ -465,7 +466,12 @@ impl AddPapers {
                     .on_click(move |_, _, cx| {
                         view.update(cx, |this, cx| this.copy_cite(&copied, cx)).ok();
                     })
-                    .child(Icon::COPY.element(px(11.), palette.text_secondary))
+                    .child(lattice_ui::copy_flash::mark_icon(
+                        &command,
+                        px(11.),
+                        palette.text_secondary,
+                        cx,
+                    ))
                     .child(
                         div()
                             .min_w_0()

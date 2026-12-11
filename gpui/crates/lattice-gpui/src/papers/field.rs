@@ -316,6 +316,7 @@ impl PapersPanel {
                             ),
                     )
                     .when_some(cite, |row, cite| {
+                        let flash_cite = cite.clone();
                         row.child(
                             div()
                                 .id("papers-duplicate-copy")
@@ -340,8 +341,23 @@ impl PapersPanel {
                                         .update(cx, |this, cx| this.copy(cite.clone(), cx))
                                         .ok();
                                 })
-                                .child(Icon::COPY.element(ICON_SMALL, palette.text_secondary))
-                                .child(t!("Copy")),
+                                .child(lattice_ui::copy_flash::mark_icon(
+                                    &flash_cite,
+                                    ICON_SMALL,
+                                    palette.text_secondary,
+                                    cx,
+                                ))
+                                .child(
+                                    lattice_ui::weight::StableLabel::new(
+                                        if lattice_ui::copy_flash::active(&flash_cite, cx) {
+                                            t!("Copied")
+                                        } else {
+                                            t!("Copy")
+                                        },
+                                    )
+                                    .reserve(t!("Copy"), gpui::FontWeight::NORMAL)
+                                    .reserve(t!("Copied"), gpui::FontWeight::NORMAL),
+                                ),
                         )
                     })
                     .into_any_element(),

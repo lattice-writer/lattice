@@ -12,8 +12,8 @@
 //! SVG is drawn at any size.
 
 use super::*;
-use crate::board::BoardView;
 use crate::board::run::{embed_in_svg, picture, rasterize};
+use crate::board::{BoardEvent, BoardView};
 use crate::settings::tr;
 use std::sync::Arc;
 
@@ -105,6 +105,7 @@ impl BoardView {
                 bytes,
             )));
             self.export = None;
+            cx.emit(BoardEvent::Copied);
             cx.notify();
             return;
         }
@@ -128,10 +129,14 @@ impl BoardView {
                     "board: the image could not be written to {}: {err}",
                     path.display()
                 );
+                let _ = me.update(cx, |_, cx| {
+                    cx.emit(BoardEvent::SaveFailed(path.clone(), err.to_string()));
+                });
                 return;
             }
             let _ = me.update(cx, |me, cx| {
                 me.export = None;
+                cx.emit(BoardEvent::Saved(path.clone()));
                 cx.notify();
             });
         })

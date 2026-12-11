@@ -239,6 +239,43 @@ impl Run {
         );
         cx.update(|cx| stack.update(cx, |stack, cx| stack.clear(cx)));
 
+        // A copy whose control is gone says so for 1.8 s, one card however
+        // often it repeats; a saved file says where and offers Show in Finder.
+        cx.update(|cx| notices::copied("Copied", cx));
+        cx.update(|cx| notices::copied("Copied", cx));
+        self.pause(cx, Duration::from_millis(100)).await;
+        let copied_now = cx.update(|cx| stack.read(cx).titles());
+        self.pause(cx, Duration::from_millis(2300)).await;
+        let copied_later = cx.update(|cx| stack.read(cx).titles());
+        cx.update(|cx| notices::saved("/tmp/lattice-e2e-saved.zip", cx));
+        self.pause(cx, Duration::from_millis(100)).await;
+        let saved_card = cx
+            .update(|cx| stack.read(cx).cards())
+            .into_iter()
+            .find(|card| card.title.starts_with("Saved to "));
+        steps.check(
+            "a copy with no control left shows one Copied card that goes after 1.8 s, and a saved file shows Saved to its path with Show in Finder",
+            copied_now.iter().filter(|t| &***t == "Copied").count() == 1
+                && !copied_later.iter().any(|t| &**t == "Copied")
+                && saved_card.as_ref().is_some_and(|card| {
+                    card.title == "Saved to /tmp/lattice-e2e-saved.zip"
+                        && card.actions == ["Show in Finder".to_string()]
+                }),
+            json!({ "now": copied_now, "later": copied_later, "saved": saved_card.map(|card| (card.title, card.actions)) }),
+        );
+        cx.update(|cx| stack.update(cx, |stack, cx| stack.clear(cx)));
+
+        // A copy button that stays shows its check for 1.6 s.
+        cx.update(|cx| lattice_ui::copy_flash::mark("e2e-flash", cx));
+        let during = cx.update(|cx| lattice_ui::copy_flash::active("e2e-flash", cx));
+        self.pause(cx, Duration::from_millis(1800)).await;
+        let after = cx.update(|cx| lattice_ui::copy_flash::active("e2e-flash", cx));
+        steps.check(
+            "a copy control that stays on screen shows its check for 1.6 s, then goes back",
+            during && !after,
+            json!({ "during": during, "after": after }),
+        );
+
         self.tex_reminder(cx, steps, fixture).await
     }
 

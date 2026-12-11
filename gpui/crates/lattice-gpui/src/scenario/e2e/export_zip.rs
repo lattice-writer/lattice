@@ -87,6 +87,19 @@ impl Run {
                 && !names.iter().any(|name| name.ends_with(".aux") || name.ends_with(".log")),
             json!({ "written": written, "entries": names, "check_file": held }),
         );
+        let stack = cx.update(crate::notices::install);
+        let saved_card = cx
+            .update(|cx| stack.read(cx).cards())
+            .into_iter()
+            .find(|card| card.title == format!("Saved to {}", zip.display()));
+        steps.check(
+            "Export ZIP says where it saved the archive and offers Show in Finder",
+            saved_card
+                .as_ref()
+                .is_some_and(|card| card.actions == ["Show in Finder".to_string()]),
+            json!({ "card": saved_card.map(|card| (card.title, card.actions)) }),
+        );
+        cx.update(|cx| stack.update(cx, |stack, cx| stack.clear(cx)));
         self.close_tab(cx, editor)?;
         std::fs::remove_file(&file).ok();
         Ok(())

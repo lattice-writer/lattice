@@ -304,6 +304,7 @@ impl FloatsPanel {
         } else {
             float.label.clone()
         }));
+        crate::notices::copied(t!("Copied"), cx);
     }
 }
 

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { useLingui } from "@lingui/react/macro";
 import { Button } from "../components/ui/button";
 import { InlineMessage } from "../components/ui/inline-message";
@@ -21,6 +22,49 @@ export type McpHostAction =
   | { kind: "switch"; on: boolean }
   | { kind: "copy"; what: "socket" | "command" }
   | { kind: "open-log" };
+
+/** As `CopyButton`: the check shows this long. */
+const COPIED_MS = 1600;
+
+/**
+ * A Copy button whose clipboard write is the app's (it owns the socket and
+ * the command), so it only shows the answer: a green check and "Copied" for
+ * a moment. Both labels size the button, so it does not change width.
+ */
+function CopyAction(props: { onCopy: () => void }) {
+  const { t } = useLingui();
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  }, []);
+  return (
+    <Button
+      size="compact"
+      data-copy-state={copied ? "copied" : "idle"}
+      onClick={() => {
+        props.onCopy();
+        setCopied(true);
+        if (timer.current !== null) window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => {
+          setCopied(false);
+          timer.current = null;
+        }, COPIED_MS);
+      }}
+    >
+      <span className="mcp-host-copy">
+        <span className="mcp-host-copy-mark" aria-hidden="true">
+          {copied ? <Check size={13} /> : null}
+        </span>
+        <span className="mcp-host-copy-labels">
+          <span className="mcp-host-copy-size">{t`Copy`}</span>
+          <span className="mcp-host-copy-size">{t`Copied`}</span>
+          <span className="mcp-host-copy-shown">{copied ? t`Copied` : t`Copy`}</span>
+        </span>
+      </span>
+    </Button>
+  );
+}
 
 /**
  * Settings › Agent › MCP's "Lattice tools in the terminal" section, under
@@ -91,7 +135,7 @@ export function McpHostSection(props: {
             label={t`Socket`}
             description={t`This session’s socket, with the token in its name. A client presents the token before Lattice hears anything it asks.`}
           >
-            <Button size="compact" onClick={() => onAction({ kind: "copy", what: "socket" })}>{t`Copy`}</Button>
+            <CopyAction onCopy={() => onAction({ kind: "copy", what: "socket" })} />
           </SettingsRow>
         )}
         {state.command && (
@@ -100,7 +144,7 @@ export function McpHostSection(props: {
             label={t`Setup command`}
             description={<span className="mcp-host-command">{state.command}</span>}
           >
-            <Button size="compact" onClick={() => onAction({ kind: "copy", what: "command" })}>{t`Copy`}</Button>
+            <CopyAction onCopy={() => onAction({ kind: "copy", what: "command" })} />
           </SettingsRow>
         )}
         {state.command && (

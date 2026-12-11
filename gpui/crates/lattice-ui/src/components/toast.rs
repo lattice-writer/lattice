@@ -58,7 +58,7 @@ const TITLE_LINES: usize = 10;
 /// CJK, counts twice): past `TITLE_LINES` of them the title may clamp.
 const TITLE_LINE_CHARS: usize = 36;
 /// How long Copy shows its check (`copy-button.tsx`).
-const COPIED_FOR: Duration = Duration::from_millis(1600);
+const COPIED_FOR: Duration = crate::copy_flash::COPIED_FOR;
 /// The indeterminate bar's sweep (`app-toast-sweep`, 1.4 s ease-in-out).
 const SWEEP: Duration = Duration::from_millis(1400);
 /// CSS `ease-in-out`.
@@ -437,7 +437,8 @@ fn progress_row(
 
 /// Copy, as the app's `CopyButton` copies: a compact secondary Button whose
 /// copy mark gives way to a green check for 1.6 s, the two crossfading and
-/// scaling between 85% and full size on the moderate tier.
+/// scaling between 85% and full size on the moderate tier, and its label
+/// reading Copied meanwhile.
 #[derive(IntoElement)]
 pub struct CopyButton {
     id: ElementId,
@@ -509,7 +510,18 @@ impl RenderOnce for CopyButton {
             .child(swap(Icon::COPY, idle, 1. - shown))
             .child(swap(Icon::CHECK, palette.success, shown));
         let text = self.text;
-        let button = Button::new(self.id, self.label).compact();
+        // The label gives way to Copied while the check shows; the box holds
+        // the wider of the two, so the neighbours do not move.
+        let done: SharedString = lattice_i18n::t!("Copied").into();
+        let shown = if copied {
+            done.clone()
+        } else {
+            self.label.clone()
+        };
+        let button = Button::new(self.id, shown)
+            .reserve_label(self.label)
+            .reserve_label(done)
+            .compact();
         let button = if self.ghost { button.ghost() } else { button };
         button.leading(mark).on_click(move |_, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));

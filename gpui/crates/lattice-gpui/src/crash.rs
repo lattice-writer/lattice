@@ -359,6 +359,7 @@ pub fn show_crash_notice(note: CrashNote, cx: &mut App) {
         .action(NoticeAction::new(t!("Copy error details"), move |_, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(details.clone()));
             notices::dismiss("lattice-crash", cx);
+            notices::copied(t!("Error details copied"), cx);
         }))
         .action(NoticeAction::new(t!("Report a problem"), |_, cx| {
             notices::dismiss("lattice-crash", cx);
