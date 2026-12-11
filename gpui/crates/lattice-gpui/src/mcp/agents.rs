@@ -9,8 +9,8 @@
 //! where it has one; else an edit of its config file, made on the text by
 //! [`edit`] so nothing else in the file moves), and how to read whether it is
 //! registered. The list is data: a path or a command that changes is one
-//! line here. Entries marked `verified: false` come from the agents'
-//! documentation rather than a run on a machine that has them.
+//! line here. Only Claude Code, Codex and Antigravity were run on a
+//! machine that has them; the other entries follow the agents' documentation.
 //!
 //! Every registration runs the bridge by one fixed path, [`link_path`] in the
 //! app's data folder, which Lattice points at the bridge inside its own bundle
@@ -218,9 +218,6 @@ pub struct Agent {
     /// Whether an agent that is already open reads its servers only at its
     /// next start (an app, not a command).
     pub restart: bool,
-    /// Checked against the agent's documentation and a run, rather than the
-    /// documentation alone.
-    pub verified: bool,
 }
 
 fn claude_json(env: &Env) -> PathBuf {
@@ -294,7 +291,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::Json(claude_json, "mcpServers"),
         },
         restart: false,
-        verified: true,
     },
     Agent {
         id: "codex",
@@ -308,7 +304,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::Toml(codex_config, "mcp_servers.lattice"),
         },
         restart: false,
-        verified: true,
     },
     Agent {
         id: "gemini",
@@ -323,7 +318,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::Json(gemini_settings, "mcpServers"),
         },
         restart: false,
-        verified: false,
     },
     Agent {
         id: "agy",
@@ -337,7 +331,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::List(&["mcp", "list"]),
         },
         restart: false,
-        verified: true,
     },
     Agent {
         id: "copilot",
@@ -351,7 +344,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::Json(copilot_config, "mcpServers"),
         },
         restart: false,
-        verified: false,
     },
     Agent {
         id: "droid",
@@ -365,7 +357,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::Json(droid_config, "mcpServers"),
         },
         restart: false,
-        verified: false,
     },
     Agent {
         id: "amp",
@@ -379,7 +370,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::Json(amp_settings, "amp.mcpServers"),
         },
         restart: false,
-        verified: false,
     },
     Agent {
         id: "qwen",
@@ -393,7 +383,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::Json(qwen_settings, "mcpServers"),
         },
         restart: false,
-        verified: false,
     },
     Agent {
         id: "devin",
@@ -407,7 +396,6 @@ pub const AGENTS: &[Agent] = &[
             state: State::List(&["mcp", "list"]),
         },
         restart: true,
-        verified: false,
     },
     Agent {
         id: "opencode",
@@ -423,7 +411,6 @@ pub const AGENTS: &[Agent] = &[
             entry: r#"{ "type": "local", "command": ["{bridge}"], "enabled": true }"#,
         },
         restart: false,
-        verified: false,
     },
     Agent {
         id: "claude-desktop",
@@ -438,7 +425,6 @@ pub const AGENTS: &[Agent] = &[
             entry: STDIO,
         },
         restart: true,
-        verified: false,
     },
     Agent {
         id: "cursor",
@@ -453,7 +439,6 @@ pub const AGENTS: &[Agent] = &[
             entry: STDIO,
         },
         restart: true,
-        verified: false,
     },
     Agent {
         id: "zed",
@@ -468,7 +453,6 @@ pub const AGENTS: &[Agent] = &[
             entry: STDIO,
         },
         restart: false,
-        verified: false,
     },
     Agent {
         id: "goose",
@@ -483,7 +467,6 @@ pub const AGENTS: &[Agent] = &[
             entry: "",
         },
         restart: false,
-        verified: false,
     },
     Agent {
         id: "cline",
@@ -498,7 +481,6 @@ pub const AGENTS: &[Agent] = &[
             entry: r#"{ "command": "{bridge}", "args": [], "disabled": false }"#,
         },
         restart: true,
-        verified: false,
     },
     Agent {
         id: "kiro",
@@ -513,7 +495,6 @@ pub const AGENTS: &[Agent] = &[
             entry: STDIO,
         },
         restart: true,
-        verified: false,
     },
 ];
 
@@ -755,11 +736,6 @@ pub fn rows(env: &Env) -> Vec<Row> {
             }
         })
         .collect()
-}
-
-/// The one-line JSON an agent not in the list takes: the bridge, no arguments.
-pub fn generic_entry(env: &Env) -> Value {
-    json!({ "command": env.bridge.display().to_string(), "args": [] })
 }
 
 // --- The stable link ---------------------------------------------------
