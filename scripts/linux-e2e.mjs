@@ -25,10 +25,14 @@
  * selectors do (scripts/perf-bench/selectors.mjs). On failure it saves a
  * screenshot and the page's text to the artifacts folder.
  *
- * Usage: node scripts/linux-e2e.mjs --app PATH [--driver URL] [--artifacts DIR]
+ * Usage: node scripts/linux-e2e.mjs --app PATH [--driver URL] [--artifacts DIR] [--expect KIND]
  *   --app        the AppImage (or extracted AppRun) to launch
  *   --driver     tauri-driver's URL (default http://127.0.0.1:4444)
  *   --artifacts  where a failure's screenshot and page text go (default .tmp/linux-e2e)
+ *   --expect     what the machine was set up to lack for the Agent's sandbox:
+ *                any (default: either outcome), sandbox (nothing: it runs
+ *                inside it), bubblewrap (not installed) or apparmor (Ubuntu's
+ *                restriction on user namespaces)
  * Exit codes: 0 every check passed · 1 a check failed · 2 usage error.
  */
 
@@ -49,6 +53,17 @@ const AGENT_READY = ".synara-frame-shell[data-ready]";
 // A cold first build compiles the tutorial with latexmk and BibTeX: allow
 // for a slow runner, but not for a hang.
 const BUILD_TIMEOUT_MS = 240_000;
+/**
+ * What a run may expect of the Agent's sandbox, by what the machine lacks:
+ * the notice's own words for it (bibliography_guard/linux.rs), or nothing
+ * for "sandbox", where the Agent runs inside it and shows no notice.
+ */
+export const EXPECTED_NOTICES = {
+  any: /bubblewrap|FUSE|Linux 6\.12/,
+  sandbox: null,
+  bubblewrap: /bubblewrap \(bwrap\) is not installed/,
+  apparmor: /AppArmor/,
+};
 const W3C_ELEMENT = "element-6066-11e4-a52e-4a52e4a52e4a";
 
 export function webDriver(base) {
@@ -139,7 +154,7 @@ async function waitForBuild(session, label) {
   if (outcome !== "succeeded") throw new Error(`${label} failed`);
 }
 
-export async function runChecks(session, log = console.log) {
+export async function runChecks(session, log = console.log, expect = "any") {
   const editorReady = `Boolean(document.querySelector(${JSON.stringify(EDITOR)}) && document.querySelector(${JSON.stringify(BUILD_BUTTON)}))`;
   const first = await waitFor(
     session,
@@ -178,13 +193,25 @@ export async function runChecks(session, log = console.log) {
   }
   await waitFor(session, "the Agent", present(AGENT_READY), 90_000);
   const reason = await session.run(`return document.querySelector(${JSON.stringify(AGENT_UNGUARDED)})?.textContent ?? "";`);
-  if (!reason) {
-    log("ok: the Agent started inside its .bib guard");
-  } else if (/bubblewrap|FUSE|Linux 6\.12/.test(reason)) {
-    log(`ok: the Agent runs without its sandbox and the panel says why (${reason.slice(0, 90).trim()}…)`);
-  } else {
-    throw new Error(`The Agent panel does not say what its sandbox is missing: ${reason}`);
+  log(judgeAgentNotice(reason, expect));
+}
+
+/**
+ * What the Agent panel's no-sandbox notice (empty when there is none) must
+ * say for a run set up to lack `expect`: the log line, or the thrown reason.
+ */
+export function judgeAgentNotice(reason, expect) {
+  if (!Object.hasOwn(EXPECTED_NOTICES, expect)) {
+    throw new Error(`Unknown expectation "${expect}": one of ${Object.keys(EXPECTED_NOTICES).join(", ")}`);
   }
+  const notice = EXPECTED_NOTICES[expect];
+  if (!reason) {
+    if (expect !== "any" && notice) throw new Error(`The Agent started inside its sandbox, but this run expected it to run without one (${expect}).`);
+    return "ok: the Agent started inside its .bib guard";
+  }
+  if (notice === null) throw new Error(`The Agent runs without its sandbox, but this run expected the sandbox: ${reason}`);
+  if (!notice.test(reason)) throw new Error(`The Agent panel does not say what its sandbox is missing (expected ${expect}): ${reason}`);
+  return `ok: the Agent runs without its sandbox and the panel says why (${reason.slice(0, 90).trim()}…)`;
 }
 
 async function saveEvidence(session, directory) {
@@ -208,15 +235,20 @@ async function main() {
       app: { type: "string" },
       driver: { type: "string", default: "http://127.0.0.1:4444" },
       artifacts: { type: "string", default: ".tmp/linux-e2e" },
+      expect: { type: "string", default: "any" },
     },
   });
   if (!values.app) {
-    console.error("Usage: node scripts/linux-e2e.mjs --app PATH [--driver URL] [--artifacts DIR]");
+    console.error("Usage: node scripts/linux-e2e.mjs --app PATH [--driver URL] [--artifacts DIR] [--expect any|sandbox|bubblewrap|apparmor]");
+    return 2;
+  }
+  if (!Object.hasOwn(EXPECTED_NOTICES, values.expect)) {
+    console.error(`--expect is one of ${Object.keys(EXPECTED_NOTICES).join(", ")}`);
     return 2;
   }
   const session = await startSession(webDriver(values.driver), path.resolve(values.app));
   try {
-    await runChecks(session);
+    await runChecks(session, console.log, values.expect);
     console.log("linux e2e: every check passed");
     return 0;
   } catch (error) {

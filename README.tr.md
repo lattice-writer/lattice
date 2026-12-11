@@ -111,7 +111,7 @@ Resmi Mac derlemeleri imzalıdır, Apple tarafından onaylanmıştır (notarized
 Linux kontrollerinden geçen sürümler, Ubuntu 22.04 veya üzeri, Fedora 45 ve benzeri dağıtımlar için x86_64 `.AppImage` (`Lattice_*.AppImage`) dosyası içerir.
 Çalıştırılabilir yapın (`chmod +x Lattice_*.AppImage`) ve çalıştırın; dağıtımınızın paketlerindeki TeX Live ile derler.
 Linux'ta Lattice yeni sürümleri kontrol eder ve GitHub Releases'a bağlantı verir ancak kendini güncellemez; her yeni sürümü kendiniz indirmelisiniz.
-Yerleşik Ajan, dağıtımınızdan `bubblewrap` ve FUSE (`fuse3`), bubblewrap'in korumalı alan başlatmasına izin veren bir sistem (ayrıcalıksız kullanıcı ad alanları) ve Linux 6.12 veya üzeri gerektirir; bunlardan biri eksikse Ajan kapalı kalır ve paneli hangisinin eksik olduğunu bildirir.
+Yerleşik Ajan, dağıtımınızdan `bubblewrap` ve FUSE (`fuse3`), bubblewrap'in korumalı alan başlatmasına izin veren bir sistem (ayrıcalıksız kullanıcı ad alanları) ve Linux 6.12 veya üzeri gerektirir; bunlardan biri eksikse Ajan korumalı alan olmadan çalışır; paneli neyin eksik olduğunu ve kurmak ya da değiştirmek gerekenleri (Ubuntu 24.04'te AppArmor ayarı `kernel.apparmor_restrict_unprivileged_userns` dahil) bildirir ve her turun sonunda `.bib` dosyalarına yapılan değişiklikleri geri alıp tutmanıza ya da atmanıza bırakır.
 Daha eski bir çekirdekte bir ayar, azaltılmış yalıtımla yine de çalıştırır (Settings › Agent › Environment).
 
 **Windows (deneysel, klasik uygulama).** Windows derlemeleri klasik Tauri uygulamasını çalıştırır.

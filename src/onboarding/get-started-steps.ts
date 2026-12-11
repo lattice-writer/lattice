@@ -142,8 +142,10 @@ const ANOTHER_COMPUTER = msg`Start from a venue template, open a folder on this 
 
 /**
  * One row per host. The embedded agent is not supported on the experimental
- * Windows host or on Linux, and neither installs BasicTeX: Windows has TeX
- * Live's own installer, Linux the distribution's packages.
+ * Windows host, and neither it nor Linux installs BasicTeX: Windows has TeX
+ * Live's own installer, Linux the distribution's packages. Linux lists the
+ * Agent step whenever the build carries the agent (`agentBundled`): it runs
+ * there with or without its sandbox.
  */
 const HOST_STEPS: Record<HostPlatform, HostSteps> = {
   mac: { without: [], rewrite: () => undefined },
@@ -159,7 +161,7 @@ const HOST_STEPS: Record<HostPlatform, HostSteps> = {
     },
   },
   linux: {
-    without: ["agent"],
+    without: [],
     rewrite: (id) => {
       switch (id) {
         case "latex": return { why: msg`Lattice builds your PDF with the TeX Live on this computer. Install it from your distribution’s packages, then choose Recheck.` };
@@ -171,16 +173,19 @@ const HOST_STEPS: Record<HostPlatform, HostSteps> = {
 };
 
 /** Built once per host: the panel asks on every render, and a test may be each host in turn. */
-const stepsByHost = new Map<HostPlatform, readonly GetStartedStep[]>();
+const stepsByHost = new Map<string, readonly GetStartedStep[]>();
 
-export function getStartedSteps(): readonly GetStartedStep[] {
+/** `agentBundled` is false only where the build does not carry the agent (`synara_bundled`). */
+export function getStartedSteps(agentBundled = true): readonly GetStartedStep[] {
   const host = hostPlatform();
-  let steps = stepsByHost.get(host);
+  const cacheKey = `${host}:${agentBundled}`;
+  let steps = stepsByHost.get(cacheKey);
   if (!steps) {
     const { without, rewrite } = HOST_STEPS[host];
+    const left = agentBundled ? without : [...without, "agent" as const];
     const keys = stepKeys();
-    steps = GET_STARTED(keys).filter((step) => !without.includes(step.id)).map((step) => ({ ...step, ...rewrite(step.id, keys) }));
-    stepsByHost.set(host, steps);
+    steps = GET_STARTED(keys).filter((step) => !left.includes(step.id)).map((step) => ({ ...step, ...rewrite(step.id, keys) }));
+    stepsByHost.set(cacheKey, steps);
   }
   return steps;
 }

@@ -603,6 +603,7 @@ pub fn run() {
             browser_host::dialogs::browser_dialog_save,
             macos_window::set_pdf_copy_text,
             ipc::agent::synara_ensure_ready,
+            ipc::agent::synara_bundled,
             ipc::agent::agent_bib_guard_begin,
             ipc::agent::agent_bib_guard_end,
             ipc::agent::agent_bib_guard_pending,

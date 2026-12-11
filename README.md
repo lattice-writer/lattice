@@ -111,7 +111,7 @@ Official Mac builds are signed, notarized by Apple, and update themselves.
 Releases that pass their Linux checks carry an x86_64 `.AppImage` (`Lattice_*.AppImage`) for Ubuntu 22.04 or later, Fedora 45 and similar distributions.
 Make it executable (`chmod +x Lattice_*.AppImage`) and run it; it builds with the TeX Live from your distribution's packages.
 On Linux, Lattice checks for new releases and links to GitHub Releases, but does not update itself; download each new release yourself.
-The built-in Agent keeps its hands off `.bib` files in a sandbox that needs `bubblewrap` and FUSE (`fuse3`) from your distribution, on a system that lets bubblewrap start a sandbox (unprivileged user namespaces), and Linux 6.12 or later; where one is missing the Agent runs without the sandbox, and Lattice puts back any change it makes to a `.bib` file at the end of a turn, for you to keep or discard.
+The built-in Agent keeps its hands off `.bib` files in a sandbox that needs `bubblewrap` and FUSE (`fuse3`) from your distribution, on a system that lets bubblewrap start a sandbox (unprivileged user namespaces), and Linux 6.12 or later; where one is missing the Agent runs without the sandbox (its panel says which, and what to install or change to restore it; on Ubuntu 24.04 that includes the AppArmor setting `kernel.apparmor_restrict_unprivileged_userns`), and Lattice puts back any change it makes to a `.bib` file at the end of a turn, for you to keep or discard.
 On an older kernel a setting runs it in the sandbox anyway, with reduced isolation (Settings › Agent › Environment).
 
 **Windows (experimental, classic app).** Windows builds run the classic Tauri app.

@@ -259,9 +259,21 @@ jobs:
               bash /smoke.sh /artifact.AppImage
             '
 
+  # The Agent's sandbox needs bubblewrap, FUSE and unprivileged user
+  # namespaces, and Ubuntu 24.04 restricts the last one with AppArmor. The
+  # Agent must run on each machine, and its panel must say what to install or
+  # change where the sandbox does not start (scripts/linux-e2e.mjs --expect).
   e2e:
     needs: build
-    runs-on: ubuntu-22.04
+    name: e2e (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu-22.04, runner: ubuntu-22.04, expect: any, bubblewrap: keep, restrict-userns: keep }
+          - { name: ubuntu-24.04 without bubblewrap, runner: ubuntu-24.04, expect: bubblewrap, bubblewrap: remove, restrict-userns: keep }
+          - { name: ubuntu-24.04 with AppArmor restricting user namespaces, runner: ubuntu-24.04, expect: apparmor, bubblewrap: install, restrict-userns: "1" }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -285,10 +297,30 @@ jobs:
           latexmk texlive-latex-extra texlive-fonts-recommended
       - name: Install tauri-driver
         run: cargo install tauri-driver --version 2.1.0 --locked
+      # The runner image decides whether bubblewrap is installed and whether
+      # AppArmor restricts user namespaces: set both, so the run is the same
+      # whatever the image ships.
+      - name: Set up the machine this run stands for
+        env:
+          BUBBLEWRAP: ${{ matrix.bubblewrap }}
+          RESTRICT_USERNS: ${{ matrix.restrict-userns }}
+        run: |
+          set -euo pipefail
+          case "$BUBBLEWRAP" in
+            remove) sudo apt-get purge -y bubblewrap || true ;;
+            install) .github/scripts/apt-install.sh bubblewrap fuse3 ;;
+          esac
+          ! command -v bwrap >/dev/null || [ "$BUBBLEWRAP" != remove ] || { echo "bubblewrap is still installed"; exit 1; }
+          if [ "$RESTRICT_USERNS" != keep ]; then
+            sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$RESTRICT_USERNS"
+          fi
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          command -v bwrap || true
       # A first launch in a fresh home opens the tutorial and builds it.
       - name: Drive the AppImage with tauri-driver
         env:
           APPIMAGE: ${{ runner.temp }}/appimage/${{ needs.build.outputs.appimage }}
+          EXPECT: ${{ matrix.expect }}
         run: |
           set -euo pipefail
           chmod +x "$APPIMAGE"
@@ -303,7 +335,7 @@ jobs:
               curl -fs http://127.0.0.1:4444/status >/dev/null && break
               sleep 0.2
             done
-            node scripts/linux-e2e.mjs --app "$APPIMAGE" --artifacts "$RUNNER_TEMP/e2e-evidence"
+            node scripts/linux-e2e.mjs --app "$APPIMAGE" --expect "$EXPECT" --artifacts "$RUNNER_TEMP/e2e-evidence"
           '
       - name: Keep the failure's evidence
         if: failure()
@@ -315,7 +347,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: linux-e2e-evidence
+          name: linux-e2e-evidence-${{ matrix.runner }}-${{ matrix.expect }}
           path: ${{ runner.temp }}/e2e-evidence
           if-no-files-found: ignore
 

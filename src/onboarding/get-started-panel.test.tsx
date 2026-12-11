@@ -11,9 +11,9 @@ import {
   GET_STARTED_KEY, markGetStartedStep, SAMPLE_MANUSCRIPT, skipGetStartedStep, watchGetStartedBuild,
 } from "./get-started-progress";
 
-const running = vi.hoisted(() => ({ agentTurns: 0 }));
+const running = vi.hoisted(() => ({ agentTurns: 0, bundled: true }));
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn(async (command: string) => (command === "restart_impact" ? { terminalCommands: 0, builds: 0, agentTurns: running.agentTurns } : undefined)),
+  invoke: vi.fn(async (command: string) => (command === "restart_impact" ? { terminalCommands: 0, builds: 0, agentTurns: running.agentTurns } : command === "synara_bundled" ? running.bundled : undefined)),
 }));
 
 const TEX = ["latexmk", "pdflatex", "synctex", "bibtex", "conference-fonts"];
@@ -307,7 +307,16 @@ it("offers Windows setup without a Mac installer or unsupported Agent step", () 
   } finally { userAgent.mockRestore(); }
 });
 
-it("names a Linux window's own keys, TeX Live from the distribution, and no Agent step", () => {
+it("drops the Agent step on Linux when the build does not carry the agent", async () => {
+  running.bundled = false;
+  const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15");
+  try {
+    renderPanel({}, doctor(["pdflatex"]));
+    await waitFor(() => expect(document.querySelector('[data-step="agent"]')).toBeNull());
+  } finally { userAgent.mockRestore(); running.bundled = true; }
+});
+
+it("names a Linux window's own keys and TeX Live from the distribution, and lists the Agent step", () => {
   // Every sentence of the checklist as this host reads it: a step's reason shows only while it is the open one.
   const sentences = () => getStartedSteps().flatMap((step) => [i18n._(step.why), ...(step.hint ? [i18n._(step.hint)] : [])]);
   const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15");
@@ -320,8 +329,9 @@ it("names a Linux window's own keys, TeX Live from the distribution, and no Agen
     fireEvent.click(within(step("latex")).getByRole("button", { name: "Recheck" }));
     expect(texSetup.runDoctor).toHaveBeenCalledWith({ reportFailure: true });
     expect(texSetup.openWizard).not.toHaveBeenCalled();
-    expect(document.querySelector('[data-step="agent"]')).toBeNull();
-    expect(screen.getByText("0/5")).toBeInTheDocument();
+    // LATT-282 linux-agent: the Agent runs on Linux with or without its sandbox.
+    expect(document.querySelector('[data-step="agent"]')).not.toBeNull();
+    expect(screen.getByText("1/6")).toBeInTheDocument();
     const linux = sentences().join("\n");
     expect(linux).toContain("press Ctrl+S to see the PDF beside it update");
     expect(linux).toContain("Edit the title, then press Ctrl+S");

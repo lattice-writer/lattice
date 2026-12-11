@@ -111,7 +111,7 @@ Lattice 原生 Mac 版需要 macOS 14 或更高版本（Apple 芯片或 Intel �
 通过 Linux 检查的发布版本会附带 x86_64 `.AppImage`（`Lattice_*.AppImage`），适用于 Ubuntu 22.04 及以上、Fedora 45 和类似发行版。
 赋予可执行权限（`chmod +x Lattice_*.AppImage`）即可运行，使用系统发行版提供的 TeX Live 编译。
 Linux 版会检查新版本并链接到 GitHub Releases，但不会自动更新，需要手动下载新版本。
-内置 AI 助手需要系统安装 `bubblewrap` 和 FUSE（`fuse3`）、允许 bubblewrap 启动沙盒（非特权用户命名空间），以及 Linux 6.12 或更高内核；缺少任一项时助手会保持关闭，并在面板中提示缺少什么。
+内置 AI 助手需要系统安装 `bubblewrap` 和 FUSE（`fuse3`）、允许 bubblewrap 启动沙盒（非特权用户命名空间），以及 Linux 6.12 或更高内核；缺少任一项时助手会在无沙盒的情况下运行，面板会写明缺少什么、要安装或修改什么才能恢复沙盒（Ubuntu 24.04 上包括 AppArmor 设置 `kernel.apparmor_restrict_unprivileged_userns`），并在每轮结束时放回助手对 `.bib` 文件的改动，由你决定保留或丢弃。
 在较旧的内核上，可在「设置 › AI 助手 › 环境」中开启降低隔离以继续运行。
 
 **Windows（实验性，经典版）。** Windows 版本运行的是经典 Tauri 应用。

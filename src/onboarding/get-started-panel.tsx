@@ -138,15 +138,17 @@ type PanelView = {
   /** The step whose place "Show me" is ringing. */
   showing: GetStartedStep | null;
   rechecking: boolean;
+  /** False only when the build does not carry the agent (`synara_bundled`): its step is then left out. */
+  agentBundled: boolean;
 };
 
 export default function GetStartedPanel(props: GetStartedPanelProps) {
   const { t, i18n } = useLingui();
   const [progress] = useSharedSetting(getStartedProgress);
   const [view, update] = useReducer((current: PanelView, patch: Partial<PanelView>) => ({ ...current, ...patch }), {
-    open: null, showing: null, rechecking: false,
+    open: null, showing: null, rechecking: false, agentBundled: true,
   });
-  const { open, showing, rechecking } = view;
+  const { open, showing, rechecking, agentBundled } = view;
   const { controller, texSetup } = props;
   const { doctorReport: report, doctorBusy: checking, runDoctor } = texSetup;
   // Opened, the checklist comes to the front of its panel, without taking the
@@ -169,6 +171,13 @@ export default function GetStartedPanel(props: GetStartedPanelProps) {
     return stop;
   }, [controller]);
 
+  useEffect(() => {
+    if (import.meta.env.LATTICE_WEB_DEMO || hostPlatform() === "mac") return;
+    let disposed = false;
+    void invoke<boolean>("synara_bundled").then((bundled) => { if (!disposed && bundled === false) update({ agentBundled: false }); }, () => undefined);
+    return () => { disposed = true; };
+  }, []);
+
   const texReady = import.meta.env.LATTICE_WEB_DEMO || (report !== null && !isCompileSetupMissing(report));
   useEffect(() => {
     if (texReady) markGetStartedStep("latex");
@@ -182,7 +191,7 @@ export default function GetStartedPanel(props: GetStartedPanelProps) {
     void runDoctor();
   }, [checking, report, runDoctor]);
 
-  const steps = getStartedSteps();
+  const steps = getStartedSteps(agentBundled);
   const stepIds = steps.map((step) => step.id);
   const done = new Set<GetStartedStepId>(progress.done.filter((step) => stepIds.includes(step)));
   if (texReady) done.add("latex");
