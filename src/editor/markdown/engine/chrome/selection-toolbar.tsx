@@ -16,6 +16,7 @@ import { CellSelection } from "@tiptap/pm/tables";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import { FileCode, Link, MessageSquarePlus, Radical, Superscript } from "lucide-react";
+import type { Node as ProseNode } from "@tiptap/pm/model";
 import type { MarkdownBlockType } from "../../markdown-source-format";
 import { useChromeRequest, type ChromeHost } from "./chrome-host";
 import { requestLinkEditor } from "./link-chrome";
@@ -79,12 +80,62 @@ function convertToFootnote(editor: Editor) {
   if ($from.parent.inlineContent) insertFootnote(editor, { from, to }, inline);
 }
 
+/** The blocks whose text a text style can be put on: text blocks and the containers of them. */
+const TEXT_CONTAINERS = new Set(["blockquote", "bulletList", "orderedList", "taskList", "listItem", "taskItem"]);
+
+/** The block a NodeSelection holds, or null for a text, cell or inline selection. */
+function selectedBlock(editor: Editor): ProseNode | null {
+  const { selection } = editor.state;
+  return selection instanceof NodeSelection && selection.node.isBlock ? selection.node : null;
+}
+
+/** Whether the block's text can take a style: not code, a table, a formula or an image. */
+function takesTextStyle(node: ProseNode): boolean {
+  return TEXT_CONTAINERS.has(node.type.name) || (node.isTextblock && !node.type.spec.code);
+}
+
+/** Every text run of the block carries `mark` (false for a block with no text). */
+function wholeBlockHasMark(editor: Editor, markName: string): boolean {
+  const { from, to } = editor.state.selection;
+  const type = editor.schema.marks[markName];
+  if (!type) return false;
+  let text = false;
+  let all = true;
+  editor.state.doc.nodesBetween(from, to, (node) => {
+    if (node.isText) {
+      text = true;
+      if (!type.isInSet(node.marks)) all = false;
+    }
+  });
+  return text && all;
+}
+
+/** Put a text style on all of the selected block's text, or take it off where all of it has it. */
+function toggleBlockMark(editor: Editor, markName: string) {
+  const { from, to } = editor.state.selection;
+  const type = editor.schema.marks[markName];
+  if (!type) return;
+  const transaction = editor.state.tr;
+  if (wholeBlockHasMark(editor, markName)) transaction.removeMark(from, to, type);
+  else transaction.addMark(from, to, type.create());
+  editor.view.dispatch(transaction);
+  editor.view.focus();
+}
+
 function selectionShows(editor: Editor, host: ChromeHost): boolean {
   const { selection } = editor.state;
   if (selection.empty) return false;
   // Read-only, the toolbar exists only to comment, and the surface never takes focus.
   if (editor.isEditable ? !editor.view.hasFocus() : !host.props().onCreateComment) return false;
-  if (selection instanceof NodeSelection || selection instanceof CellSelection) return false;
+  if (selection instanceof CellSelection) return false;
+  if (selection instanceof NodeSelection) {
+    // A selected block: only what applies to the whole block. An inline node (a formula, a chip) has no toolbar.
+    const block = selectedBlock(editor);
+    if (!block) return false;
+    const { onCreateComment, onViewInSource } = host.props();
+    if (!takesTextStyle(block) && !onCreateComment && !(editor.isEditable && onViewInSource)) return false;
+    return !host.request || host.request.kind === "find";
+  }
   if (editor.isEditable && selection.$from.parent.type.spec.code) return false;
   return !host.request || host.request.kind === "find";
 }
@@ -106,7 +157,8 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
-      marks: TOOLBAR_MARKS.map(({ mark }) => current.isActive(mark)),
+      marks: TOOLBAR_MARKS.map(({ mark }) => (selectedBlock(current) ? wholeBlockHasMark(current, mark) : current.isActive(mark))),
+      scope: selectedBlock(current) ? (takesTextStyle(selectedBlock(current)!) ? "text" : "other") : "range",
       block: TOOLBAR_BLOCK_TYPES.find((type) => BLOCK_COMMANDS[type.id].active(current))?.id ?? "text",
       link: current.isActive("link"),
     }),
@@ -125,6 +177,10 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
   }, [layer]);
   const { onCreateComment, onViewInSource } = host.props();
   const editable = editor.isEditable;
+  // A selected block shows only what applies to all of it; a text range shows everything.
+  const scope = state.scope;
+  const styled = editable && scope !== "other";
+  const inlineOnly = editable && scope === "range";
   return (
     <BubbleMenu
       editor={editor}
@@ -137,14 +193,14 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
       options={{ placement: "top", offset: 8, flip: true }}
       data-side="top"
     >
-      {editable && <><BlockTypeMenu active={state.block} container={layer} onSelect={(type) => BLOCK_COMMANDS[type].apply(editor)} />
+      {styled && <><BlockTypeMenu active={state.block} container={layer} onSelect={(type) => BLOCK_COMMANDS[type].apply(editor)} />
       <ToolbarDivider />
       {TOOLBAR_MARKS.map(({ mark, label, icon: Icon }, index) => (
-        <ToolbarButton key={mark} label={i18n._(label)} pressed={state.marks[index]} onPress={() => editor.chain().focus().toggleMark(mark).run()}>
+        <ToolbarButton key={mark} label={i18n._(label)} pressed={state.marks[index]} onPress={() => (scope === "text" ? toggleBlockMark(editor, mark) : editor.chain().focus().toggleMark(mark).run())}>
           <Icon aria-hidden="true" />
         </ToolbarButton>
       ))}
-      <ToolbarDivider />
+      {inlineOnly && <><ToolbarDivider />
       <ToolbarButton label={t`Insert link`} pressed={state.link} onPress={() => requestLinkEditor(editor, host)}>
         <Link aria-hidden="true" />
       </ToolbarButton>
@@ -153,8 +209,8 @@ export function SelectionToolbar({ editor, host }: { editor: Editor; host: Chrom
       </ToolbarButton>
       <ToolbarButton label={t`Convert selection to inline math`} onPress={() => convertToMath(editor)}>
         <Radical aria-hidden="true" />
-      </ToolbarButton></>}
-      {editable && (onCreateComment || onViewInSource) && <ToolbarDivider />}
+      </ToolbarButton></>}</>}
+      {styled && (onCreateComment || onViewInSource) && <ToolbarDivider />}
       {onCreateComment && (
         <ToolbarButton label={t`Comment`} onPress={() => requestComment(host)}>
           <MessageSquarePlus aria-hidden="true" />

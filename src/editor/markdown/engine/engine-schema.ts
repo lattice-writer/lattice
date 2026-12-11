@@ -302,7 +302,7 @@ const SourceText = Mark.create({
 });
 
 /** GFM tables: column alignment and merged-cell layout are attributes; widths are never the document's. */
-export const LatticeTable = Table.extend({ addAttributes: () => ({ align: { default: null, rendered: false }, ...style({ layout: null }) }) }).configure({ resizable: false });
+export const LatticeTable = Table.extend({ addAttributes: () => ({ align: { default: null, rendered: false }, ...style({ layout: null }) }) }).configure({ resizable: false, allowTableNodeSelection: true });
 
 export type EngineSchemaOptions = { rawBlockLabels?: Partial<Record<RawBlockKind, string>> };
 

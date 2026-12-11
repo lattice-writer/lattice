@@ -138,6 +138,18 @@
    page multiply and on a dark one screen give the tint over the bare page,
    as the native highlight did, and leave the ink as it was. */
 .lx-md-editor .lx-md-surface[data-drawn-selection] ::selection { background: transparent; }
+/* A selected block (NodeSelection) is one box around it (drawn-selection.ts), never text highlight. */
+.lx-md-editor .lx-md-surface[data-drawn-node] ::selection { background: transparent; }
+.lx-md-editor .lx-md-selection-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 4px;
+  background: var(--editor-selection-surface);
+  mix-blend-mode: multiply;
+}
+.lx-md-editor .lx-md-selection-node[hidden] { display: none; }
+:root[data-theme="dark"] .lx-md-editor .lx-md-selection-node { mix-blend-mode: screen; }
 .lx-md-editor .lx-md-selection { position: absolute; inset: 0 auto auto 0; width: 0; height: 0; pointer-events: none; }
 .lx-md-editor .lx-md-selection-band {
   position: absolute;
@@ -219,7 +231,7 @@
   border: 0;
   background: var(--border-subtle);
 }
-.lx-md-editor .lx-md-surface hr.ProseMirror-selectednode { outline: 2px solid var(--control-active-border); outline-offset: var(--space-3); }
+.lx-md-editor .lx-md-surface hr.ProseMirror-selectednode { outline: none; }
 
 .lx-md-editor .lx-md-surface .ProseMirror-gapcursor::after { border-top-color: var(--text-primary); }
 

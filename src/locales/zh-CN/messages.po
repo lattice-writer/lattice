@@ -15373,7 +15373,7 @@ msgstr "一次最多校对 {limit} 字，请少选一些"
 
 #: src/editor/markdown/engine/chrome/block-controls.tsx
 msgid "Select block"
-msgstr "选中段落"
+msgstr "选中此块"
 
 #: src/editor/markdown/engine/chrome/block-controls.tsx
 msgid "Select bulleted list"
