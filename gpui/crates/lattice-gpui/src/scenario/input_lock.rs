@@ -22,7 +22,9 @@
 //!    lock held by <owner>" while it waits;
 //! 2. activates the app and makes this run's window key (`bring_to_front`),
 //!    and waits until it is, so no other run's window holds the key window
-//!    while this one sends input that needs it;
+//!    while this one sends input that needs it (where macOS will not make
+//!    the app active, the window stands in as AppKit's key and main window,
+//!    `native/key_window.rs`);
 //! 3. on leaving, puts the app back in the background by giving Finder the
 //!    front (`native::deactivate_app`), and gives the lock back.
 //!

@@ -120,10 +120,13 @@ fn main() {
 
     // A scenario run copies and pastes on a pasteboard of its own, so runs
     // side by side (`scenario/input_lock.rs`) cannot read each other's copies.
-    // Before GPUI starts: it keeps the pasteboard it finds then.
+    // Before GPUI starts: it keeps the pasteboard it finds then. Its window in
+    // front stands in as the key window where macOS will not activate the app
+    // (`native/key_window.rs`).
     #[cfg(target_os = "macos")]
     if scenario.is_some() {
         native::use_private_pasteboard();
+        native::use_stand_in_key_window();
     }
 
     // The parity harness's named regions are recorded from the first frame.
