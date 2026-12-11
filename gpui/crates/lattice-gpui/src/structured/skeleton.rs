@@ -8,7 +8,8 @@
 //! A Visual `.tex` view shares it, without the lanes; sheets and decks have their own (`table`,
 //! `slide`), drawn the same way.
 
-use gpui::{AnyElement, App, IntoElement, ParentElement as _, Styled as _, div, px};
+use gpui::prelude::FluentBuilder as _;
+use gpui::{AnyElement, App, IntoElement, ParentElement as _, Styled as _, Window, div, px};
 use lattice_ui::ActiveLattice as _;
 
 /// A heading's width, or a paragraph's line widths (%), as `PAGE_BLOCKS`.
@@ -33,26 +34,67 @@ const GUTTER: f32 = 2. * 20. + 1. + 2. * 6.;
 /// controls' lanes from 480 px wide (`document-skeleton.css`): 12px and two
 /// 24px steps.
 const RAIL: f32 = 12. + 2. * 24.;
-/// The skeleton of a page at the measure, laid out with no measure of its
-/// own pane, so its first frame is the one it keeps. A Markdown page's
-/// column sits between flexible spacers that hold at least the rail and the
-/// block lanes before it and the lanes after it, which is where the loaded
-/// page puts its text from 480 px up; a Visual page (`lanes` false) centres
-/// the measure with no lanes.
-pub(super) fn markdown_page(lanes: bool, cx: &mut App) -> AnyElement {
+/// One `ch` of the reading face at the typeset size, for a line width set in
+/// characters (`--prose-measure`): the page measures it from its own font.
+const CH: f32 = SIZE * 0.55;
+
+/// The text column's measure, from Settings > Appearance's line width: none
+/// for the panel's whole width.
+fn measure(cx: &App) -> Option<f32> {
+    use lattice_settings::ProseLineWidth as W;
+    match crate::settings::get(cx).appearance.prose_line_width {
+        W::Default => Some(MEASURE),
+        W::Ch60 => Some(60. * CH),
+        W::Ch80 => Some(80. * CH),
+        W::Ch100 => Some(100. * CH),
+        W::Ch120 => Some(120. * CH),
+        W::Ch140 => Some(140. * CH),
+        W::Full => None,
+    }
+}
+
+/// The skeleton of a page at its measure. Its first frame knows no width, so
+/// its column sits between flexible spacers that hold at least the lanes
+/// either side; once the pane's width is measured it takes the page's own
+/// insets (`document-skeleton.css`, `latex-visual.css`): the text centred
+/// when there is room, else the block lanes and, from 480 px, the heading
+/// rail. A Visual page (`lanes` false) has none of those lanes.
+pub(super) fn markdown_page(lanes: bool, window: &mut Window, cx: &mut App) -> AnyElement {
+    let width = window.use_keyed_state("document-skeleton-width", cx, |_, _| 0f32);
+    let pane = *width.read(cx);
+    let measure = measure(cx);
+    let (before, after) = match (lanes, pane >= 480.) {
+        (false, _) => (0., 0.),
+        (true, true) => (RAIL + GUTTER, GUTTER),
+        (true, false) => (GUTTER, GUTTER),
+    };
+    let inset = |min: f32| match measure {
+        Some(measure) => min.max((pane - measure) / 2.),
+        None => min,
+    };
+    let (start, end) = (inset(before), inset(after));
+    let measured = pane > 0.;
     let palette = cx.palette().clone();
     let ink = palette.line_strong;
     let pitch = SIZE * 1.7;
-    let (before, after) = if lanes {
-        (RAIL + GUTTER, GUTTER)
-    } else {
-        (0., 0.)
+    let spacer = |min: f32| {
+        if measured {
+            div().flex_none().w(px(min))
+        } else {
+            div().flex_1().flex_basis(px(0.)).min_w(px(min))
+        }
     };
-    let spacer = |min: f32| div().flex_1().flex_basis(px(0.)).min_w(px(min));
     let column = div()
-        .flex_basis(px(MEASURE))
-        .flex_shrink(1.)
         .min_w(px(0.))
+        .map(|column| {
+            if measured {
+                column.flex_none().w(px((pane - start - end).max(0.)))
+            } else {
+                column
+                    .flex_basis(px(measure.unwrap_or(MEASURE)))
+                    .flex_shrink(1.)
+            }
+        })
         .pt(px(if lanes { 64. } else { 24. }))
         // `.document-skeleton-column.loading-sheen`, on the editor's ground.
         .relative()
@@ -106,9 +148,25 @@ pub(super) fn markdown_page(lanes: bool, cx: &mut App) -> AnyElement {
         .overflow_hidden()
         .bg(palette.editor)
         .flex()
-        .child(spacer(before))
+        .child(
+            gpui::canvas(
+                move |bounds, _, cx| {
+                    let wide = f32::from(bounds.size.width);
+                    if *width.read(cx) != wide {
+                        width.update(cx, |width, cx| {
+                            *width = wide;
+                            cx.notify();
+                        });
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
+        .child(spacer(start))
         .child(column)
-        .child(spacer(after))
+        .child(spacer(end))
         .into_any_element()
 }
 

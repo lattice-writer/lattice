@@ -687,7 +687,7 @@ fn xlsx_request(payload: &Value) -> Result<(PathBuf, Vec<u8>), String> {
 }
 
 impl Render for StructuredDocument {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The interface language changed (settings redraw every window).
         if lattice_i18n::locale() != self.locale {
             self.locale = lattice_i18n::locale();
@@ -726,8 +726,8 @@ impl Render for StructuredDocument {
                 this.child(match self.kind {
                     StructuredKind::Sheet => skeleton::table(cx),
                     StructuredKind::Deck => skeleton::slide(cx),
-                    StructuredKind::LatexVisual => skeleton::markdown_page(false, cx),
-                    _ => skeleton::markdown_page(true, cx),
+                    StructuredKind::LatexVisual => skeleton::markdown_page(false, window, cx),
+                    _ => skeleton::markdown_page(true, window, cx),
                 })
             })
             // After the island, whose ground would cover it when it has failed.

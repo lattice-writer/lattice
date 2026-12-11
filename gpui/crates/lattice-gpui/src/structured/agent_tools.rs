@@ -64,12 +64,12 @@ impl AgentCalls {
         sender.send(answer).ok();
     }
 
-    /// The page went away: every call it held fails.
     /// A call has not been answered.
     pub(super) fn in_flight(&self) -> bool {
         !self.pending.is_empty()
     }
 
+    /// The page went away: every call it held fails.
     fn abandon(&mut self) {
         for (_, sender) in self.pending.drain() {
             sender
