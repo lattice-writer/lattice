@@ -395,7 +395,8 @@ impl Island {
         });
         self.browsing._settle = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(STEP_SETTLE).await;
-            this.update(cx, |_, cx| {
+            this.update(cx, |this, cx| {
+                this.keep_address(cx);
                 cx.emit(WebEvent::Changed);
                 cx.notify();
             })
@@ -409,6 +410,15 @@ impl Island {
             && let Err(error) = webview.read(cx).reload()
         {
             log::warn!("{}: reload: {error}", self.config.name);
+        }
+    }
+
+    /// Keep WebKit's address as the one a page built again opens at: a
+    /// page's own route (`history.pushState`), and a step within one
+    /// document, commit no load.
+    fn keep_address(&mut self, cx: &App) {
+        if let Some(address) = self.web_state(cx).address {
+            self.browsing.address = Some(address);
         }
     }
 
@@ -432,6 +442,7 @@ impl Island {
                 cx.notify();
             }
             Signal::Moved => {
+                self.keep_address(cx);
                 cx.emit(WebEvent::Changed);
                 cx.notify();
             }
