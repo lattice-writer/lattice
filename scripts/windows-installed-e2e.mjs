@@ -1,8 +1,8 @@
 // CI-only: drive the installed WebView2, never a dev server or a mock backend.
 // CDP is scoped to this test app on a disposable runner, never to its installer.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync, execSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
@@ -124,6 +124,15 @@ try {
       // Git Bash or cmd.exe: the fake endpoint refuses a request without it.
       key: { action: "replace", value: apiKey },
     });
+    // Pi runs this command with Git Bash when %ProgramFiles%\Git exists, as on
+    // the runner, so the cmd.exe route it falls back to is run here directly:
+    // Node's default shell on Windows is cmd.exe.
+    const modelsFile = [process.env.APPDATA, process.env.LOCALAPPDATA].filter(Boolean)
+      .map((base) => join(base, "app.leo1oel.researchwriter", "synara", "pi-agent", "models.json")).find((file) => existsSync(file));
+    assert.ok(modelsFile, "saving an endpoint must write models.json under the app data folder");
+    const saved = JSON.parse(readFileSync(modelsFile, "utf8")).providers.lattice.apiKey;
+    assert.ok(saved.startsWith("!"), `a saved key is a helper command: ${saved}`);
+    assert.equal(execSync(saved.slice(1), { encoding: "utf8", windowsHide: true }).trim(), apiKey, "cmd.exe must run the saved helper command and print the key");
     await invoke("synara_restart");
     agent = await until("Agent restarted", async () => {
       const info = await invoke("synara_ensure_ready", { workspaceRoot: project.root });
