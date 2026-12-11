@@ -141,60 +141,44 @@ What each pin brought, and how the embedded panels behave against it, is in
 
 ## Agent tool boundary
 
-The Lattice profile renames Synara's tools rather than reimplementing them. `LATTICE_TOOL_ALIASES`
-in the fork's `apps/server/src/agentGateway/hostProfile.ts` maps **25** upstream names onto
-Lattice's task vocabulary, rewriting `thread` to `task` throughout:
+The Lattice profile renames only the Synara tools it keeps. `LATTICE_TOOL_ALIASES` in the fork's
+`apps/server/src/agentGateway/hostProfile.ts` maps **3** upstream names onto Lattice's vocabulary,
+rewriting `thread` to `task`:
 
 | Upstream | Lattice |
 | --- | --- |
 | `synara_context` | `context` |
-| `synara_capabilities` | `agent_capabilities` |
-| `synara_list_projects` | `list_projects` |
-| `synara_list_threads` | `list_tasks` |
-| `synara_read_thread` | `read_task` |
-| `synara_read_thread_activity` | `read_task_activity` |
-| `synara_read_thread_events` | `read_task_events` |
-| `synara_read_thread_runtime_events` | `read_task_runtime_events` |
-| `synara_diagnose_thread` | `diagnose_task` |
-| `synara_wait_for_threads` | `wait_for_tasks` |
-| `synara_create_thread` / `synara_create_threads` | `create_task` / `create_tasks` |
-| `synara_send_message` | `send_message_to_task` |
-| `synara_interrupt_thread` | `interrupt_task` |
-| `synara_set_thread_title` | `set_task_title` |
-| `synara_set_thread_archived` | `set_task_archived` |
 | `synara_set_thread_goal` | `set_task_goal` |
-| `synara_create_automation` | `create_automation` |
-| `synara_list_automations` | `list_automations` |
-| `synara_view_automation` | `view_automation` |
-| `synara_update_automation` | `update_automation` |
-| `synara_update_automation_memory` | `update_automation_memory` |
-| `synara_cancel_automation` | `cancel_automation` |
-| `synara_report_automation_result` | `report_automation_result` |
 | `synara_show_visual` | `show_visual` |
 
 `adaptToolsForActiveHost` drops every tool that has neither an alias nor a place in
-`LATTICE_NATIVE_TOOL_NAMES`. Two consequences worth stating explicitly, because both have changed
-since the read-only phase-one catalog:
+`LATTICE_NATIVE_TOOL_NAMES`. Three consequences worth stating explicitly:
 
-- **Automations are in.** Seven automation tools are aliased above, and the Lattice branch of the
-  harness policy documents their modes, schedules, memory envelope and the mandatory
-  `report_automation_result` call.
+- **Task and automation tools are out.** The thread-management tools (`list_projects`,
+  `list_tasks`, `read_task`, `wait_for_tasks`, `create_task`, `send_message_to_task`,
+  `interrupt_task`, the task-reading and title/archive tools) and the seven automation tools no
+  longer reach the Lattice catalog, and the `/automation` command is gone with them. The call logs
+  behind that cut showed zero calls to any of them; models used their built-in subagents and web
+  reading instead. Only `set_task_goal` stays.
 - **Browser control is out.** The `browser_*` tools have no alias and are not in the allowlist, so
   the embedded-browser surface never reaches the Lattice catalog.
+- **`fetch_web_reference` and `remove_reference` are out.** The model reads web pages with its own
+  tool, and the bibliography policy no longer offers a removal tool.
 
-`LATTICE_NATIVE_TOOL_NAMES` is an allowlist of **33** names that pass the filter *without* being
+`LATTICE_NATIVE_TOOL_NAMES` is an allowlist of **32** names that pass the filter *without* being
 renamed. They are not all Lattice code:
 
 | Group | Count | Names | Implemented by |
 | --- | --- | --- | --- |
-| Literature | 8 | `search_literature`, `list_papers`, `search_library`, `fetch_paper`, `fetch_web_reference`, `cite`, `upgrade_bibliography`, `remove_reference` | Lattice. They shell out to the Lattice executable, which parses them as the `LiteratureRequest` enum in `src-tauri/lattice-core/src/agent_literature.rs` (grep `enum LiteratureRequest`) and dispatches to `literature::` and `papers::`, keeping the Rust literature and bibliography code the only source of truth. `remove_reference` is the exception: it deletes nothing on the agent's word. Lattice answers that it asked the writer, and only the writer's Remove entry in Lattice's own confirmation runs the removal (`src/agent/agent-reference-removal.ts`). |
+| Literature | 6 | `search_literature`, `list_papers`, `search_library`, `fetch_paper`, `cite`, `upgrade_bibliography` | Lattice. They shell out to the Lattice executable, which parses them as the `LiteratureRequest` enum in `src-tauri/lattice-core/src/agent_literature.rs` (grep `enum LiteratureRequest`) and dispatches to `literature::` and `papers::`, keeping the Rust literature and bibliography code the only source of truth. |
 | Canvas | 4 | `list_canvas_shapes`, `create_canvas_shapes`, `update_canvas_shapes`, `delete_canvas_shapes` | Lattice. They reach the open Excalidraw board through the canvas broker (`src/agent/agent-canvas-excalidraw-adapter.ts`, in the tldraw-era wire format) (`src/agent/agent-canvas-tools.ts`, actions `list` / `create` / `update` / `delete`). |
 | Spreadsheet | 2 | `spreadsheet_read`, `spreadsheet_batch_update` | Lattice, via `src/agent/agent-spreadsheet-tools.ts` (actions `read` / `batch_update`). |
 | Project documents | 1 | `create_project_document` | Lattice. It creates and opens native `.tldr` boards or `.lattice-sheet` spreadsheets through the project transaction path. |
+| Folder access | 1 | `request_folder_access` | Lattice. Answered only by the GPUI app through the shared host-tools poll; in the classic app the call fails with `folder_access_unavailable`. |
 | Editor comments | 1 | `read_editor_comments` | Lattice, answered through the shared host-tools poll below. |
 | Presentations | 1 | `preview_presentation_page` | Lattice. The fork relays `{deck, page, step}` like the canvas tools; `src/agent/agent-presentation-tools.ts` brings the presentation runtime up to date with the disk, asks it to compile the deck (`deckBuildErrors` in `tools/open-slide-runtime/server.mjs`; a deck that does not build is answered with `presentation_build_failed` and Vite's located errors), opens its token-gated preview entry in a hidden 1920 × 1080 frame, and the preview page rasterizes itself (`PREVIEW_CAPTURE_SOURCE` in `tools/open-slide-runtime/server.mjs`). The model receives the JPEG as image content, so no shell or local browser is needed. |
 | LaTeX figures | 1 | `preview_latex_figure` | Lattice. The fork relays `{code, preamble, document, lineWidth, wide, caption, label, placement}` over the presentation channel as the action `preview_figure`. `src/agent/agent-figure-tools.ts` has Rust typeset the figure body alone (`preview_latex_figure`, `src-tauri/lattice-core/src/latex/figure_preview.rs`): the document's own preamble, a minipage as wide as `\columnwidth` (or the requested width), the box shipped as a cropped one-page PDF, in a scratch folder removed afterwards, with no shell escape, writes confined to that folder and a 45-second limit; a preamble that stops before the body is retried on a plain `article`. It renders that page as a PNG and answers with the image, the lines wider than the column and the preamble lines the paper lacks; a figure that does not typeset is answered with `figure_build_failed` and TeX's errors by code line. Given a caption and label, the result also carries the `figure` environment, which the agent inserts with its ordinary file edit, so the insertion is approved, checkpointed and undone like any agent edit. |
-| iOS Simulator | 15 | `device_list`, `device_boot`, `device_configure`, `device_install`, `device_launch`, `device_open_url`, `device_tap`, `device_swipe`, `device_type`, `device_press_button`, `device_screenshot`, `device_describe_ui`, `device_scroll_to_element`, `device_wait`, `device_logs` | **Upstream**, from the fork's `deviceTools.ts`, and **not offered**. They are still in the fork's allowlist, but the fork builds them, and the panel's device dock, only for a host that sets `LATTICE_DEVICE_CONTROL_ENABLED=true`. Lattice sets nothing and removes any inherited value when it starts the sidecar (`AgentEnvironment::apply` in `src-tauri/lattice-core/src/synara/environment.rs`), so the Lattice catalog has 43 tools. |
+| iOS Simulator | 15 | `device_list`, `device_boot`, `device_configure`, `device_install`, `device_launch`, `device_open_url`, `device_tap`, `device_swipe`, `device_type`, `device_press_button`, `device_screenshot`, `device_describe_ui`, `device_scroll_to_element`, `device_wait`, `device_logs` | **Upstream**, from the fork's `deviceTools.ts`, and **not offered**. They are still in the fork's allowlist, but the fork builds them, and the panel's device dock, only for a host that sets `LATTICE_DEVICE_CONTROL_ENABLED=true`. Lattice sets nothing and removes any inherited value when it starts the sidecar (`AgentEnvironment::apply` in `src-tauri/lattice-core/src/synara/environment.rs`), so the Lattice catalog has 20 tools: the 3 aliases above and 17 native ones. |
 
 `cite` and `upgrade_bibliography` run with `HistoryMode::Defer`, so agent bibliography edits fold into
 Lattice's own transaction history instead of committing independently.
@@ -253,24 +237,19 @@ It also carries the rules that make the bibliography boundary real rather than a
 
 - `search_literature` is discovery only; results and metadata are not evidence, so the paper must be
   fetched or read before any source-grounded claim.
-- Every bibliography mutation must go through `cite`, `upgrade_bibliography`, or `remove_reference`.
+- Every bibliography mutation must go through `cite` or `upgrade_bibliography`.
   Direct `.bib` writes are forbidden through file edits, patches, shell commands, scripts, and
   external bibliography utilities alike.
 - No claim that a Lattice tool succeeded unless it returned a successful result.
 
 The policy degrades honestly, on two axes. When a provider session has no safely thread-scoped MCP
-connection, `gatewayControlAvailable` is false and the model is told the Lattice task, automation,
+connection, `gatewayControlAvailable` is false and the model is told the Lattice goal,
 device and literature tools are unavailable, instead of being handed a tool list it cannot reach.
 Independently, when `deviceControlAvailable` is false the simulator sentence is dropped and the model
 is told not to reach for shell commands or OS automation instead. Lattice never grants device control,
 so for Lattice it is always false.
 
 Since `c705f93ac` (policy v3), the Lattice branch no longer scopes reads to the project. Outside it the model may read what the writer names, attachments, files the sources reference by path, `readableFolders` from the active context, and a scratch folder of its own. For any other folder it calls `request_folder_access` (only when `gatewayControlAvailable`) rather than refusing; only the GPUI app answers it, and in the classic app the call fails with `folder_access_unavailable`. It writes outside the project only when the writer asks. This steers the model; on macOS the sidecar's only file guard is still the `.bib` write deny.
-
-The Lattice branch carries its own automation guidance rather than upstream's: modes (heartbeat,
-standalone, dedicated), schedules, the `completionPolicy` stop clause, the 32 KiB
-`update_automation_memory` envelope, and the requirement that every automation-dispatched turn
-finish with `report_automation_result`.
 
 Everything upstream's policy says about `synara_*` tool names and the embedded browser is dropped for
 Lattice, matching the trimmed catalog.
