@@ -163,3 +163,10 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+
+/* Ligatures need the DOM renderer, which draws a run of cells as one string
+   (terminal-screen.ts leaves the GPU one off while they are on). */
+.terminal-screen[data-ligatures="on"] .xterm-rows {
+  font-variant-ligatures: normal;
+  font-feature-settings: "liga" 1, "calt" 1;
+}

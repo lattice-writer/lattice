@@ -34,6 +34,7 @@ export function useSettingsSearchIndex(hasProject: boolean, knownAuthorName: str
   const { t } = useLingui();
   const appearance = t`Appearance`;
   const editor = t`Editor & builds`;
+  const terminal = t`Terminal`;
   const literature = t`Literature services`;
   const overleaf = t`Overleaf`;
   // The Builds group's rows are found by its name too: "build" should reach the engine.
@@ -76,6 +77,18 @@ export function useSettingsSearchIndex(hasProject: boolean, knownAuthorName: str
     { tab: "editor", place: editor, id: "grammar-style", label: t`Grammar style`, terms: `${t`Grammar`} ${t`Academic`} ${t`Standard`} Harper`, description: t`Automatic checks LaTeX as academic writing and other files as everyday prose` },
     { tab: "editor", place: editor, id: "grammar-rules", label: t`Grammar rules`, terms: `${t`Grammar`} Harper`, description: t`Filter to find a rule; these apply to every project` },
     { tab: "editor", place: editor, id: "grammar-ignored", label: t`Ignored in this project`, terms: `${t`Grammar`} ${t`Ignored sentences`} Harper`, description: `${t`Open a project to ignore rules or sentences`} ${t`Choose Ignore on a grammar suggestion to add one`}` },
+    { tab: "terminal", label: terminal, place: t`General` },
+    { tab: "terminal", place: terminal, id: "terminal-scheme", label: t`Colour scheme`, terms: `${terminal} ${t`Color scheme theme`} VS Code GitHub One Solarized Catppuccin Tokyo Night Dracula Nord Monokai` },
+    { tab: "terminal", place: terminal, id: "terminal-font", label: t`Font family`, terms: `${terminal} ${t`font typeface`}` },
+    { tab: "terminal", place: terminal, id: "terminal-font-size", label: t`Font size`, terms: terminal },
+    { tab: "terminal", place: terminal, id: "terminal-line-height", label: t`Line height`, terms: terminal },
+    { tab: "terminal", place: terminal, id: "terminal-ligatures", label: t`Ligatures`, terms: terminal },
+    { tab: "terminal", place: terminal, id: "terminal-cursor", label: t`Cursor shape`, terms: `${terminal} ${t`block bar underline`}` },
+    { tab: "terminal", place: terminal, id: "terminal-shell", label: t`Shell`, terms: `${terminal} zsh bash fish PowerShell` },
+    { tab: "terminal", place: terminal, id: "terminal-login", label: t`Start as a login shell`, terms: `${terminal} conda pyenv profile` },
+    { tab: "terminal", place: terminal, id: "terminal-start", label: t`Start in`, terms: `${terminal} ${t`folder directory`}` },
+    { tab: "terminal", place: terminal, id: "terminal-scrollback", label: t`Scrollback`, terms: `${terminal} ${t`history lines`}` },
+    { tab: "terminal", place: terminal, id: "terminal-copy-on-select", label: t`Copy on select`, terms: terminal },
     { tab: "editor", place: editor, id: "auto-build", label: t`Automatic build`, terms: `${t`Manual only`} ⌘S Ctrl+S` },
     { tab: "editor", place: editor, id: "aux-files", label: t`Auxiliary files`, terms: `${builds} ${t`Clean`} .aux .log` },
     { tab: "editor", place: editor, id: "hidden-build-files", label: t`Hide auxiliary files`, terms: `${builds} .aux .log .synctex .research/build`, description: t`Keep .aux, .log, SyncTeX and other build files in the project’s hidden .research/build folder. The PDF stays beside the document. A document that fails there because a package ignores TeX’s output directory, such as minted 2.x, builds beside itself instead.` },

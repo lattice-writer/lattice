@@ -21,7 +21,7 @@
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { useView } from "@danfessler/trellis-react";
-import { Columns2, Eye, FileText, Newspaper, PenLine, Play } from "lucide-react";
+import { Columns2, Eye, FileText, Newspaper, PenLine, Play, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SegmentedControl } from "../components/ui/segmented-control";
 import { InfinityLoader } from "../components/ui/activity-icons";
@@ -33,6 +33,8 @@ import type { BuildOutcome } from "../app/use-build-pipeline";
 import { buildHeadline } from "../build/build-result-text";
 import { formatSeconds, joinPhrases } from "../i18n";
 import { BuildSequence } from "./trellis-build-sequence";
+import { useRunCommands } from "../terminal/run-file";
+import { useRunningFiles } from "../terminal/run-state";
 import { LatexViewSwitch } from "./trellis-latex-view-switch";
 
 /**
@@ -128,7 +130,11 @@ export function FileHeaderTools({ controller }: { controller: TrellisController 
   const key = view.params.key;
   const active = useTrellisApp(controller, (state) => state.activeKey === key);
   const tools = useSyncExternalStore(controller.docTools.subscribe, controller.docTools.get);
-  const which = documentTools(controller.bridge?.tabKind(key) ?? "file", key);
+  // Which files run is read again when a command is chosen for one.
+  const [runCommands] = useRunCommands();
+  const root = useTrellisApp(controller, (state) => state.projectRoot);
+  const running = useRunningFiles().includes(key);
+  const which = documentTools(controller.bridge?.tabKind(key) ?? "file", key, root, runCommands);
   const resultId = useId();
   // The build's age is read when the writer reaches the button, by pointer or
   // by focus, so neither the tip nor the description is older than that.
@@ -225,6 +231,35 @@ export function FileHeaderTools({ controller }: { controller: TrellisController 
         </HoverCard>
       </span>
     );
+  }
+  if (which === "run") {
+    const labels = [t`Run`, t`Stop`];
+    const button = (live: boolean) => (
+      <button
+        type="button"
+        className={cn("trellis-build-button", live && running && "is-building")}
+        aria-label={running ? t`Stop` : t`Run`}
+        aria-pressed={live ? running : undefined}
+        onClick={live ? () => (running ? controller.bridge?.stopRun(key) : controller.bridge?.run(key)) : undefined}
+        onContextMenu={live ? (event) => {
+          event.preventDefault();
+          controller.bridge?.editRunCommand(key);
+        } : undefined}
+        title={live ? t`Right-click to edit the command` : undefined}
+      >
+        <span className="trellis-build-face">
+          {live && running ? <Square size={10} fill="currentColor" /> : <Play size={11} fill="currentColor" />}
+          <span className="trellis-build-label"><span>{live && running ? labels[1] : labels[0]}</span></span>
+        </span>
+        <span className="trellis-build-sizer" aria-hidden="true">
+          <span className="trellis-build-sizer-glyph" />
+          <span className="trellis-build-sizer-labels">
+            {labels.map((label) => <span key={label}>{label}</span>)}
+          </span>
+        </span>
+      </button>
+    );
+    return <span className="trellis-latex-tools">{active ? button(true) : <Reserve>{button(false)}</Reserve>}</span>;
   }
   if (which === null) return null;
   // Edit, Split and Preview: a Markdown, HTML or .bib file's, and a Paper's beside its Blog/Paper switch.

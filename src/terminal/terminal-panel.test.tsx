@@ -17,6 +17,7 @@ const session = {
   key: 1,
   number: 1,
   name: null,
+  file: null,
   shell: "zsh",
   screen: { focus: vi.fn() } as unknown as XtermScreen,
   state: { kind: "running" },

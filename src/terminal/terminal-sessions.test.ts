@@ -7,6 +7,7 @@ type Opened = Parameters<TerminalBackend["open"]>[0] & { resolve: (id: number) =
 function fakeBackend() {
   const opened: Opened[] = [];
   const calls: string[] = [];
+  const runLines: Array<{ relative: string; command: string | null }> = [];
   const running = new Map<number, string | null>();
   const backend: TerminalBackend = {
     open: (request) => new Promise((resolve, reject) => {
@@ -16,9 +17,10 @@ function fakeBackend() {
     resize: async (id, cols, rows) => { calls.push(`resize ${id} ${cols}x${rows}`); },
     ack: async (id, bytes) => { calls.push(`ack ${id} ${bytes}`); },
     runningCommand: async (id) => running.get(id) ?? null,
+    runLine: async (_id, relative, command) => { runLines.push({ relative, command }); return `run ${relative}\r`; },
     close: async (id) => { calls.push(`close ${id}`); },
   };
-  return { backend, opened, calls, running };
+  return { backend, opened, calls, running, runLines };
 }
 
 type FakeScreen = TerminalScreen & { type: (data: string) => void; resizeTo: (cols: number, rows: number) => void; disposed: boolean };
@@ -244,5 +246,36 @@ describe("terminal sessions", () => {
     opened[0].onOutput(new Uint8Array([65]));
     expect(write).not.toHaveBeenCalled();
     expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  // Intent: Run opens a tab named for the file, types the line once the shell is quiet, and Stop sends ⌃C (LATT-140).
+  it("runs a file in a tab named for it, then interrupts it on Stop", async () => {
+    const { sessions, opened, calls, runLines } = setup();
+    const started = sessions.runFile("scripts/analyze.py", null);
+    expect(sessions.get().sessions[0]).toMatchObject({ file: "scripts/analyze.py", name: "analyze.py" });
+    opened[0].resolve(3);
+    expect(await started).toEqual({ kind: "started" });
+    expect(runLines).toEqual([{ relative: "scripts/analyze.py", command: null }]);
+    expect(calls.at(-1)).toBe('write 3 "run scripts/analyze.py\\r"');
+    sessions.stopRun("scripts/analyze.py");
+    await settle();
+    expect(calls.at(-1)).toBe('write 3 "\\u0003"');
+  });
+
+  it("reuses the file's tab for a second run", async () => {
+    const { sessions, opened } = setup();
+    const first = sessions.runFile("a.py", null);
+    opened[0].resolve(1);
+    await first;
+    sessions.stopRun("a.py");
+    await settle();
+    const second = await sessions.runFile("a.py", null);
+    expect(second.kind).not.toBe("no-project");
+    expect(opened).toHaveLength(1);
+    expect(sessions.get().sessions).toHaveLength(1);
+  });
+
+  it("runs nothing without a project", async () => {
+    expect(await setup("").sessions.runFile("a.py", null)).toEqual({ kind: "no-project" });
   });
 });

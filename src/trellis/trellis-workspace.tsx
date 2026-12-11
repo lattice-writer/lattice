@@ -53,6 +53,7 @@ import { installLayoutHandlers, RESET_UNDO_TOAST, type ResetUndo } from "./trell
 import { useTabSync } from "./use-tab-sync";
 import { useHibernation } from "./use-hibernation";
 import { observeTabStripFades } from "./trellis-tab-fades";
+import { runningFiles } from "../terminal/run-state";
 import "./trellis.css";
 
 // Before any workspace exists: Trellis writes some labels once, at creation.
@@ -442,7 +443,16 @@ const TrellisWorkspace = memo(function TrellisWorkspace({ controller, projectRoo
     const viewModes = (): MenuItem[] => (!active || !tools.viewModes ? [] : ([["source", t`Edit`], ["split", t`Split`], ["pdf", t`Preview`]] as const).map(([mode, label]) => ({
       id: `view-${mode}`, label, checked: tools.viewMode === mode, run: () => bridge?.setViewMode(mode),
     })));
-    switch (documentTools(controller.bridge?.tabKind(key) ?? "file", key)) {
+    switch (documentTools(controller.bridge?.tabKind(key) ?? "file", key, controller.app.get().projectRoot)) {
+      case "run": {
+        const running = runningFiles.get().includes(key);
+        return [
+          running
+            ? { id: "stop-run", label: t`Stop run`, run: () => bridge?.stopRun(key) }
+            : { id: "run", label: t`Run`, run: () => bridge?.run(key) },
+          { id: "edit-run-command", label: t`Edit run command…`, run: () => bridge?.editRunCommand(key) },
+        ];
+      }
       case "build":
         return [
           // How .tex files draw, as the header's switch sets it.

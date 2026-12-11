@@ -192,6 +192,22 @@ fn prefixed(path: &str, windows: bool) -> String {
     }
 }
 
+/// The command `relative` runs with: the writer's own (`stored`), else the
+/// default for its kind. Python asks the login `shell` whether it finds `uv`
+/// (a blocking look of up to a few seconds) only when the project could use
+/// it. `None` for a file of no known kind with no stored command.
+pub fn resolve_template(
+    root: &Path, relative: &str, stored: Option<&str>, shell: &Path,
+) -> Option<String> {
+    if let Some(stored) = stored.map(str::trim).filter(|stored| !stored.is_empty()) {
+        return Some(stored.to_string());
+    }
+    let kind = kind_of(relative)?;
+    let uv_matters = kind == RunKind::Python && Facts::read(root, relative, false).uv_project;
+    let uv = uv_matters && login_shell_has(shell, "uv").unwrap_or(false);
+    Some(default_template(kind, relative, &Facts::read(root, relative, uv)))
+}
+
 /// The family of a shell: what quoting its command line takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShellFamily {

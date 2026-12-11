@@ -21,6 +21,9 @@ import type { TrellisController } from "../trellis/trellis-controller";
 import type { TerminalSession } from "./terminal-sessions";
 import type { XtermScreen } from "./terminal-screen";
 import { terminalFontFamily, terminalTheme } from "./terminal-theme";
+import { schemeTheme } from "./terminal-schemes";
+import { TERMINAL_FONT_SIZE, useTerminalSettings } from "./terminal-settings";
+import { cssFontFamily } from "../settings/editor-fonts";
 import { closeTerminal, findRequests, followProject, openTerminal, terminals } from "./terminal-window";
 import { TERMINAL_ICON } from "./terminal-icon";
 import { ScreenSlot } from "./terminal-slot";
@@ -36,6 +39,9 @@ type Session = TerminalSession<XtermScreen>;
 function useAppearance(panel: RefObject<HTMLDivElement | null>, sessions: readonly Session[]) {
   const themed = useRef(new WeakSet<XtermScreen>());
   const [revision, setRevision] = useState(0);
+  const [settings] = useTerminalSettings();
+  // A choice in Settings › Terminal re-themes every open terminal at once.
+  const lastSettings = useRef(settings);
   useEffect(() => {
     const observer = new MutationObserver(() => {
       themed.current = new WeakSet();
@@ -47,18 +53,35 @@ function useAppearance(panel: RefObject<HTMLDivElement | null>, sessions: readon
   useLayoutEffect(() => {
     const element = panel.current;
     if (!element) return;
+    if (lastSettings.current !== settings) {
+      lastSettings.current = settings;
+      themed.current = new WeakSet();
+    }
     const pending = sessions.filter(({ screen }) => !themed.current.has(screen));
     if (!pending.length) return;
+    // A scheme paints its own ground, light or dark as chosen; "follow" keeps
+    // the code theme's, whose other form only the app's own light or dark gives.
+    const dark = document.documentElement.dataset.theme === "dark";
+    const kind = settings.mode === "app" ? (dark ? "dark" : "light") : settings.mode;
+    const chosen = schemeTheme(settings.scheme === "follow" && kind !== (dark ? "dark" : "light") ? "vscode" : settings.scheme, kind);
+    const theme = chosen ?? terminalTheme(element);
+    element.style.background = chosen?.background ?? "";
+    // The default size stays the design system's, which follows the interface scale.
+    const fontSize = settings.fontSize === TERMINAL_FONT_SIZE
+      ? Number.parseFloat(getComputedStyle(element).getPropertyValue("--terminal-font-size")) || TERMINAL_FONT_SIZE
+      : settings.fontSize;
     const appearance = {
-      theme: terminalTheme(element),
-      fontFamily: terminalFontFamily(element),
-      fontSize: Number.parseFloat(getComputedStyle(element).getPropertyValue("--terminal-font-size")) || 12,
+      theme,
+      fontFamily: settings.fontFamily ? `${cssFontFamily(settings.fontFamily)}, ${terminalFontFamily(element)}` : terminalFontFamily(element),
+      fontSize,
+      lineHeight: settings.lineHeight,
     };
     for (const { screen } of pending) {
       screen.setAppearance(appearance);
+      screen.setBehavior(settings);
       themed.current.add(screen);
     }
-  }, [panel, sessions, revision]);
+  }, [panel, sessions, revision, settings]);
 }
 
 export function TerminalTab({ session, selected, label }: { session: Session; selected: boolean; label: string }) {

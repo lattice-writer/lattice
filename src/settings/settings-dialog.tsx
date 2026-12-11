@@ -27,6 +27,7 @@ import {
 import type { ProjectSnapshot, SettingsTab } from "../app-types";
 import { beginWindowDrag, titleBarDoubleClick } from "../app-utils";
 import { OverleafSettingsSection } from "../overleaf/overleaf-connect";
+import { TerminalSettingsPane } from "./terminal-settings-pane";
 import { LiteratureSettings } from "./literature-settings";
 import { AppearanceSettingsPane } from "./appearance-settings-pane";
 import { PluginSettings } from "../plugins/plugin-settings";
@@ -137,6 +138,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
     { label: t`General`, items: [
       { tab: "appearance", label: t`Appearance`, icon: "faders" },
       { tab: "editor", label: t`Editor & builds`, icon: "logs" },
+      { tab: "terminal", label: t`Terminal`, icon: "logs" },
     ] },
     { label: t`Agent`, items: [
       { tab: "agent", label: t`Providers`, icon: "robot" },
@@ -262,6 +264,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const panes: Partial<Record<SettingsTab, ReactNode>> = {
     appearance: <AppearanceSettingsPane {...props} />,
     editor: <EditorSettingsPane {...props} projectWordDraft={projectWordDraft} setProjectWordDraft={setProjectWordDraft} />,
+    terminal: <TerminalSettingsPane />,
     logs: <AppLogsSettings />,
     literature: <LiteratureSettings />,
     plugins: <PluginSettings />,

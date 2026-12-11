@@ -6,6 +6,7 @@
 import { i18n } from "../i18n";
 import { msg } from "@lingui/core/macro";
 import { confirmAction } from "../app-utils";
+import { showError, showNotice } from "../app/notify";
 import type { TrellisController } from "../trellis/trellis-controller";
 import { tauriTerminalBackend } from "./terminal-backend";
 import { createXtermScreen, type XtermScreen } from "./terminal-screen";
@@ -101,4 +102,27 @@ export const runningTerminalCommands = () => terminals.running();
 export const findRequests = new Set<() => void>();
 export function findInActiveTerminal() {
   for (const request of findRequests) request();
+}
+
+/**
+ * Run project file `relative` in its own terminal tab and bring the Terminal
+ * panel up. `command` is the writer's own, else the file's default. The tab
+ * starts before the panel shows, so the panel finds a terminal and opens none.
+ */
+export async function runFileInTerminal(controller: TrellisController, relative: string, command: string | null) {
+  followProject(controller);
+  const running = terminals.runFile(relative, command);
+  controller.showPanel("terminal");
+  const result = await running;
+  if (result.kind === "busy") {
+    const { name } = result;
+    showNotice(i18n._(msg`${name} is still running in its terminal. Stop it first.`), i18n._(msg`Run`));
+  } else if (result.kind === "failed") {
+    showError(result.message, i18n._(msg`Run`));
+  }
+}
+
+/** Stop the run of `relative`: ⌃C into its terminal. */
+export function stopFileRun(relative: string) {
+  terminals.stopRun(relative);
 }
