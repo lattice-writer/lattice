@@ -39,7 +39,8 @@ The same light keeps a hidden page from hibernating while the Agent works or wai
 Each light is an image named by its state, for VoiceOver, with the same words as its tooltip.
 
 A background project's Agent never acts on the window, which shows another project (`agent/surface/away.rs`):
-- its notifications name the project, and each of their buttons brings the project forward with the Agent shown;
+- its notifications name the project, and each of their buttons brings the project forward with the Agent shown, as do the buttons of one it showed while the project was in front;
+- closing or moving its tab takes down every notification its page showed, whose buttons would answer a page that is gone;
 - a confirmation it asks, or its question about reading a folder outside the project (`agent/surface/read_folders.rs`), waits, announced by a notification naming the project, and is asked in the window's dialog once the project is in front, one question at a time and only when the dialog is free;
 - its canvas, annotation and create-document tools are refused with a tool error saying how to bring the project forward, while its sheet tools read and write on disk and its page previews go through Open Slide, as they do for a document that is not open;
 - its checkpoints wait for the History panel until the project comes back.
