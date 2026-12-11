@@ -51,7 +51,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUNDLE_INPUTS, CODE_THEME_INPUTS, GPUI_INPUTS } from "./ci-tier.mjs";
-import { changedFiles, gateStages, runStages, rustIncludes } from "./gate-changed.mjs";
+import { GPUI_FMT, changedFiles, gateStages, oncePerName, runStages, rustIncludes } from "./gate-changed.mjs";
 import { isMain } from "./lib/util.mjs";
 import { harnessInputs } from "./perf-bench/harness-inputs.mjs";
 import { cargoXwinInstalled } from "./windows-clippy.mjs";
@@ -123,7 +123,7 @@ export function extraStages(files, mergeBase, options) {
     gpui && files.some((file) => file.startsWith("gpui/patches/") || file === "gpui/script/check-patches")
       ? gpuiStage({ name: "gpui-patch", why: "patched crates against their upstream pins", command: "script/check-patches", args: [], timeout: 600_000 })
       : { name: "gpui-patch", skip: "gpui/patches unchanged" },
-    gpuiStage({ name: "gpui-fmt", why: "rustfmt over the GPUI workspace and the e2e modules", command: "script/fmt", args: ["--check"], timeout: 120_000 }),
+    gpuiStage({ ...GPUI_FMT, why: "rustfmt over the GPUI workspace and the e2e modules" }),
     // Both build in the machine's shared GPUI tree (scripts/gpui-build.mjs),
     // which takes the machine-wide lock itself.
     gpuiStage({
@@ -192,7 +192,7 @@ async function main() {
   const started = Date.now();
   const { mergeBase, files } = changedFiles(options.base);
   console.log(`signoff: ${files.length} changed file(s) against ${options.base} (${mergeBase.slice(0, 9)})`);
-  const stages = [...gateStages(files), ...extraStages(files, mergeBase, options)];
+  const stages = oncePerName([...gateStages(files), ...extraStages(files, mergeBase, options)]);
   const failed = await runStages(stages);
   const minutes = ((Date.now() - started) / 60_000).toFixed(1);
   if (failed) {
