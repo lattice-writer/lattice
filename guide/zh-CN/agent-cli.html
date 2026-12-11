@@ -65,22 +65,36 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <nav aria-label="目录"><h2>快速上手</h2><ol><li><a href="getting-started.html">快速上手</a></li><li><a href="workspaces.html">面板与工作区</a></li></ol><h2>写作</h2><ol><li><a href="writing.html">写作</a></li><li><a href="boards.html">白板</a></li><li><a href="history.html">历史与版本对比</a></li></ol><h2>编译与 PDF</h2><ol><li><a href="building.html">编译与排错</a></li><li><a href="typst.html">Typst 文档</a></li></ol><h2>引用与论文库</h2><ol><li><a href="citations.html">引用与论文库</a></li></ol><h2>AI 助手</h2><ol><li><a href="agent.html">AI 助手</a></li><li><a href="agent-cli.html" aria-current="page">让命令行工具用上 Lattice 的工具</a></li></ol><h2>Overleaf</h2><ol><li><a href="overleaf.html">Overleaf 同步</a></li></ol><h2>设置</h2><ol><li><a href="settings-and-shortcuts.html">设置与快捷键</a></li><li><a href="plugins-and-themes.html">插件与主题</a></li></ol><h2>常见问题</h2><ol><li><a href="troubleshooting.html">常见问题与排错</a></li></ol><h2>开发插件</h2><ol><li><a href="plugin-development.html">第一个插件</a></li><li><a href="plugin-reference.html">插件清单与 API</a></li><li><a href="plugin-publishing.html">发布插件</a></li><li><a href="theme-development.html">制作主题</a></li></ol></nav>
 <main>
 <h1 id="让命令行工具用上-lattice-的工具">让命令行工具用上 Lattice 的工具</h1>
-<p>在 Lattice 终端里运行的编码命令行工具——<code>claude</code>、<code>codex</code>、<code>agy</code>——有自己的终端界面、技能、子代理和斜杠命令, 这也正是你用它的原因。它没有的, 是 Lattice 眼里的项目: 打开的文档和光标、编译诊断、编译出的 PDF 页码、由 Lattice 核实的参考文献。<strong>设置 › AI 助手 › MCP</strong> 页底部的 <strong>终端里的 Lattice 工具</strong> 一节通过 <a href="https://modelcontextprotocol.io">MCP</a> 把这些借给它, 而 Claude Code 这类工具本来就讲这个协议。</p>
-<p>宿主默认<strong>关闭</strong>。打开后, Lattice 在自己的支持目录里监听一个套接字: 权限 <code>0600</code>, 所在目录只有你能读, 而且只在 Lattice 运行且宿主开着时存在。关掉宿主, 套接字立刻关闭。</p>
-<h2 id="配置">配置</h2>
-<ol>
-<li><p>打开 <strong>设置 › AI 助手 › MCP</strong>, 在连接列表下面的 <strong>终端里的 Lattice 工具</strong> 一节里打开 <strong>MCP 宿主</strong> 开关。Lattice 会先告诉你客户端能做什么; 每次调用都会写进日志, 同一节可以打开日志。</p>
-</li>
-<li><p>复制页面上的 <strong>配置命令</strong>, 在终端里运行:</p>
-<pre><code>claude mcp add --scope user lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot;
+<p>编码 agent——<code>claude</code>、<code>codex</code>、<code>agy</code>、Cursor、Zed 等等——有自己的界面、技能和命令, 这也正是你用它的原因。它没有的, 是 Lattice 眼里的项目: 打开的文档和光标、编译诊断、编译出的 PDF 页码、由 Lattice 核实的参考文献。<strong>设置 › AI 助手 › MCP</strong> 页底部的 <strong>让你的 agent 使用 Lattice</strong> 一节通过 <a href="https://modelcontextprotocol.io">MCP</a> 把这些借给它, 而这些 agent 本来就讲这个协议。</p>
+<p>宿主默认<strong>关闭</strong>: 连接一个 agent(或自己打开)后才会打开。打开后, Lattice 在自己的支持目录里监听一个套接字: 权限 <code>0600</code>, 所在目录只有你能读, 而且只在 Lattice 运行且宿主开着时存在。关掉宿主, 套接字立刻关闭, 所有 agent 同时断开。</p>
+<h2 id="连接-agent">连接 agent</h2>
+<p>打开 <strong>设置 › AI 助手 › MCP</strong>。这一节会列出在本机找到的 agent, 每个旁边一个 <strong>连接</strong> 按钮, 顶部有 <strong>全部连接</strong>。点「连接」就是你的同意: Lattice 把自己登记到该 agent(对所有文件夹生效), 并打开宿主。<strong>移除</strong> 把它撤掉, agent 配置里的其他内容不会变。</p>
+<p>在 Lattice 的终端里, 一条命令就能连接找到的所有 agent:</p>
+<pre><code>lattice-mcp-bridge setup
 </code></pre>
-<p><code>--scope user</code> 让 Lattice 对所有文件夹生效, 在任何文件夹运行 <code>claude mcp list</code> 都能看到它。</p>
-<p>命令里只有一个东西: 桥接程序, 就在 Lattice 自己的程序旁边, 只负责转发消息。它通过宿主写在 Lattice 支持目录里的会话文件(权限 <code>0600</code>)找到正在运行的 Lattice, 所以只需注册一次: Lattice 退出再启动后, 桥接程序会自动连上新的会话。</p>
-</li>
-<li><p>在 Lattice 的终端里(<code>⌃`</code>)启动 <code>claude</code>, 让它读一个文件, 或者输入 <code>/mcp</code> 看 <code>lattice</code> 是否已连接。工具会显示为 <code>mcp__lattice__read_file</code> 等。</p>
-</li>
-</ol>
-<p>其他 MCP 客户端在注册服务器的地方把桥接程序作为命令填入, 不带参数。只有终端、没有 MCP 的程序可以运行 <code>lattice-mcp-bridge tools</code> 列出工具, 用 <code>lattice-mcp-bridge call &lt;工具&gt; &#39;{&quot;path&quot;: &quot;main.tex&quot;}&#39;</code> 运行一个; 答复会打印出来, 调用被拒绝时退出状态为 1。</p>
+<p><code>lattice-mcp-bridge setup claude codex</code> 只连接这两个, <code>lattice-mcp-bridge remove</code> 断开, <code>lattice-mcp-bridge status</code> 显示各自的状态。在 Lattice 终端之外运行时, 写命令的完整路径并加引号, 因为路径里有空格: <code>&quot;$HOME/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge&quot; setup</code>。该节 <strong>其他 agent</strong> 一行显示的就是这个路径。</p>
+<p>各 agent 的连接方式:</p>
+<table>
+<thead>
+<tr>
+<th>agent</th>
+<th>Lattice 怎么连接</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Claude Code、Codex、Gemini CLI、Antigravity(<code>agy</code>)、GitHub Copilot CLI、Factory Droid、Amp、Qwen Code、Devin</td>
+<td>该 agent 自己的 <code>mcp add</code> 命令, 用户范围</td>
+</tr>
+<tr>
+<td>Claude Desktop、Cursor、Zed、Goose、Cline、Kiro、opencode</td>
+<td>改它的配置文件: Lattice 只增删名为 <code>lattice</code> 的一项, 注释和其他内容原样保留, 并先在文件旁留一份 <code>.lattice-backup</code> 备份</td>
+</tr>
+</tbody></table>
+<p>已经打开的应用(Claude Desktop、Cursor、Cline、Kiro、Devin)只在启动时读取服务器, 所以这一节会提示你重启它。</p>
+<p>每个登记都指向同一个固定的程序: Lattice 支持目录里的桥接程序链接(<code>…/app.leo1oel.lattice/bin/lattice-mcp-bridge</code>), Lattice 每次启动都会把它重新指向自己 app 里的桥接程序。所以挪动或更新 Lattice 不会让登记失效。桥接程序只负责转发消息: 它通过宿主写在该目录里的会话文件(权限 <code>0600</code>)找到正在运行的 Lattice, Lattice 退出再启动后, 它会自动连上新的会话。</p>
+<p>Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; 调用会返回「Lattice 没有运行」, 打开 Lattice 后再调用即可。由 Lattice 自己的助手面板启动的 agent 不会从桥接程序得到工具, 因为面板已经有了。</p>
+<p>不在列表里的 agent, 在它注册 MCP 服务器的地方把桥接程序路径作为命令填入, 不带参数。只有终端、没有 MCP 的程序可以运行 <code>lattice-mcp-bridge tools</code> 列出工具, 用 <code>lattice-mcp-bridge call &lt;工具&gt; &#39;{&quot;path&quot;: &quot;main.tex&quot;}&#39;</code> 运行一个; 答复会打印出来, 调用被拒绝时退出状态为 1。</p>
+<p>验证: 在 Lattice 的终端里(<code>⌃`</code>)启动 <code>claude</code>, 让它读一个文件, 或者输入 <code>/mcp</code> 看 <code>lattice</code> 是否已连接。工具会显示为 <code>mcp__lattice__read_file</code> 等。</p>
 <h2 id="多个项目">多个项目</h2>
 <p>每个窗口、每个窗口里的每个项目标签页都能访问。<code>list_open</code> 列出窗口、它们的项目标签页、哪个窗口和标签页在最前面、每个项目的文件夹, 以及其中打开的各类文档。其他工具都可以带一个可选的 <code>project</code>(文件夹或项目名); 不带时, 调用会去你最近使用的窗口和那里最前面的项目。没有打开的项目会被拒绝, 答复里会列出已打开的项目。</p>
 <p>后台标签页里的项目只有名字和文件夹: 它的文件、批注和引用可以读写, 但没有光标和选区可读, 因为它没有显示在屏幕上。<code>read_selection</code> 和 <code>read_document</code> 会如实说明, 而不是猜。</p>

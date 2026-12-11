@@ -65,22 +65,36 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <nav aria-label="Contents"><h2>Getting started</h2><ol><li><a href="getting-started.html">Getting started</a></li><li><a href="workspaces.html">Panels and workspaces</a></li></ol><h2>Writing</h2><ol><li><a href="writing.html">Writing</a></li><li><a href="boards.html">Boards</a></li><li><a href="history.html">History and Compare versions</a></li></ol><h2>Building and PDF</h2><ol><li><a href="building.html">Building and fixing errors</a></li><li><a href="typst.html">Typst documents</a></li></ol><h2>Citations and Papers</h2><ol><li><a href="citations.html">Citations and papers</a></li></ol><h2>Agent</h2><ol><li><a href="agent.html">The Agent</a></li><li><a href="agent-cli.html" aria-current="page">A CLI with Lattice's tools</a></li></ol><h2>Overleaf</h2><ol><li><a href="overleaf.html">Overleaf sync</a></li></ol><h2>Settings</h2><ol><li><a href="settings-and-shortcuts.html">Settings and shortcuts</a></li><li><a href="plugins-and-themes.html">Plugins and themes</a></li></ol><h2>Troubleshooting</h2><ol><li><a href="troubleshooting.html">Troubleshooting and FAQ</a></li></ol><h2>Developing plugins</h2><ol><li><a href="plugin-development.html">Your first plugin</a></li><li><a href="plugin-reference.html">Plugin manifest and API</a></li><li><a href="plugin-publishing.html">Publishing a plugin</a></li><li><a href="theme-development.html">Making a theme</a></li></ol></nav>
 <main>
 <h1 id="a-cli-with-lattice39s-tools">A CLI with Lattice&#39;s tools</h1>
-<p>A coding CLI you run in Lattice&#39;s terminal — <code>claude</code>, <code>codex</code>, <code>agy</code> — keeps its own terminal interface, skills, subagents and slash commands, and that is usually why you run it there. What it does not have is your project as Lattice sees it: the open document and its caret, the build&#39;s diagnostics, the compiled PDF&#39;s page, the bibliography Lattice verifies. <strong>Lattice tools in the terminal</strong>, a section at the foot of <strong>Settings › Agent › MCP</strong>, lends it those through <a href="https://modelcontextprotocol.io">MCP</a>, the protocol claude code and other CLIs already speak for tools.</p>
-<p>The host is <strong>off</strong> until you turn it on. Once on, Lattice listens on a socket in its own support folder — mode <code>0600</code>, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once.</p>
-<h2 id="set-it-up">Set it up</h2>
-<ol>
-<li><p>Open <strong>Settings › Agent › MCP</strong>, and under the connections, in <strong>Lattice tools in the terminal</strong>, turn <strong>MCP host</strong> on. Lattice tells you what a client may do before it does; every call is written to its log, which the same section opens.</p>
-</li>
-<li><p>Copy the <strong>Setup command</strong> the page shows and run it in Terminal:</p>
-<pre><code>claude mcp add --scope user lattice -- &quot;/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge&quot;
+<p>A coding agent — <code>claude</code>, <code>codex</code>, <code>agy</code>, Cursor, Zed and the others below — keeps its own interface, skills and commands, and that is usually why you run it. What it does not have is your project as Lattice sees it: the open document and its caret, the build&#39;s diagnostics, the compiled PDF&#39;s page, the bibliography Lattice verifies. <strong>Use your agents with Lattice</strong>, a section at the foot of <strong>Settings › Agent › MCP</strong>, lends it those through <a href="https://modelcontextprotocol.io">MCP</a>, the protocol these agents already speak for tools.</p>
+<p>The host is <strong>off</strong> until you connect an agent (or turn it on yourself). Once on, Lattice listens on a socket in its own support folder — mode <code>0600</code>, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once and disconnects every agent.</p>
+<h2 id="connect-an-agent">Connect an agent</h2>
+<p>Open <strong>Settings › Agent › MCP</strong>. The section lists the agents it finds on this computer, each with a <strong>Connect</strong> button, and <strong>Connect all</strong> at the top. Pressing Connect is your consent: it registers Lattice with that agent for every folder and turns the host on. <strong>Remove</strong> takes it back out, and nothing else in the agent&#39;s configuration changes.</p>
+<p>In Lattice&#39;s terminal one command does the same for every agent found:</p>
+<pre><code>lattice-mcp-bridge setup
 </code></pre>
-<p><code>--scope user</code> registers Lattice for every folder, so <code>claude mcp list</code> shows it wherever you run it.</p>
-<p>The command names one thing: the bridge, a small program that lives beside Lattice&#39;s own and only carries messages. It finds the running Lattice through a session file the host keeps in Lattice&#39;s support folder (mode <code>0600</code>), so you register it once: when Lattice quits and starts again, the bridge connects to the new session by itself.</p>
-</li>
-<li><p>Start <code>claude</code> in Lattice&#39;s terminal (<code>⌃\``) and ask it to read a file, or run </code>/mcp<code>to see</code>lattice<code>connected. The tools appear as</code>mcp__lattice__read_file` and so on.</p>
-</li>
-</ol>
-<p>Another MCP client takes the bridge as its command, with no arguments, wherever it registers servers. A program with a shell and no MCP can run <code>lattice-mcp-bridge tools</code> to list the tools and <code>lattice-mcp-bridge call &lt;tool&gt; &#39;{&quot;path&quot;: &quot;main.tex&quot;}&#39;</code> to run one; the answer is printed, and the exit status is 1 when Lattice refused the call.</p>
+<p><code>lattice-mcp-bridge setup claude codex</code> connects just those, <code>lattice-mcp-bridge remove</code> disconnects, and <code>lattice-mcp-bridge status</code> shows where each stands. Outside Lattice&#39;s terminal, give the command&#39;s full path in quotes, because it contains a space: <code>&quot;$HOME/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge&quot; setup</code>. The section shows that path under <strong>Another agent</strong>.</p>
+<p>How each agent is connected:</p>
+<table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>How Lattice connects it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Claude Code, Codex, Gemini CLI, Antigravity (<code>agy</code>), GitHub Copilot CLI, Factory Droid, Amp, Qwen Code, Devin</td>
+<td>the agent&#39;s own <code>mcp add</code> command, at user scope</td>
+</tr>
+<tr>
+<td>Claude Desktop, Cursor, Zed, Goose, Cline, Kiro, opencode</td>
+<td>an edit of its configuration file: Lattice adds or removes only the <code>lattice</code> entry, keeps comments and everything else as it was, and leaves a <code>.lattice-backup</code> copy beside the file first</td>
+</tr>
+</tbody></table>
+<p>An app that is already open (Claude Desktop, Cursor, Cline, Kiro, Devin) reads its servers when it starts, so the section tells you to restart it.</p>
+<p>Every registration names one fixed program, the bridge link in Lattice&#39;s support folder (<code>…/app.leo1oel.lattice/bin/lattice-mcp-bridge</code>), which Lattice points at the bridge inside its own app each time it starts. So moving or updating Lattice does not break a registration. The bridge only carries messages: it finds the running Lattice through a session file the host keeps in that folder (mode <code>0600</code>), so when Lattice quits and starts again, it connects to the new session by itself.</p>
+<p>When Lattice is not running, the bridge answers an agent&#39;s start-up at once and lists the tools; a call returns &quot;Lattice isn&#39;t running&quot;, and the next call after you open Lattice works. An agent that Lattice&#39;s own Agent panel starts gets no tools from the bridge, because the panel has them already.</p>
+<p>An agent that is not in the list takes the bridge path as its MCP server command, with no arguments, wherever it registers servers. A program with a shell and no MCP can run <code>lattice-mcp-bridge tools</code> to list the tools and <code>lattice-mcp-bridge call &lt;tool&gt; &#39;{&quot;path&quot;: &quot;main.tex&quot;}&#39;</code> to run one; the answer is printed, and the exit status is 1 when Lattice refused the call.</p>
+<p>To check it: start <code>claude</code> in Lattice&#39;s terminal (<code>⌃\``) and ask it to read a file, or run </code>/mcp<code>to see</code>lattice<code>connected. The tools appear as</code>mcp__lattice__read_file` and so on.</p>
 <h2 id="several-projects">Several projects</h2>
 <p>Every window, and every project tab in a window, can be reached. <code>list_open</code> lists the windows, their project tabs, which window and tab is in front, each project&#39;s folder and the documents open in it, of every kind. Every other tool takes an optional <code>project</code> (a folder, or the project&#39;s name); without it, a call goes to the window you used last and the project in front there. A project that is not open is refused, and the answer names the ones that are.</p>
 <p>A project in a background tab is a name and a folder: its files, annotations and citations can be read and written, but there is no caret or selection to read, because nothing of it is on screen. <code>read_selection</code> and <code>read_document</code> say so rather than guess.</p>
@@ -121,7 +135,7 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <p>Nothing else is reachable. A path outside the project is refused, and so is a <code>..</code> that would leave it. The bibliography&#39;s <code>.bib</code> file is not writable: entries go in through <code>cite</code> and <code>upgrade_bibliography</code>, which parse and verify them. There is no tool for a figure, a slide or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project or touches a <code>.bib</code> file. No tool writes under <code>.research</code>; the note tools change only the annotation list, which Lattice itself keeps there.</p>
 <p>Several programs can be connected at once, up to 16. Each is listed by the name it gave Lattice in a plug button in the title bar, with a <strong>Disconnect</strong> for each; a program you disconnect stays disconnected until it is started again. The log names the program that made each call.</p>
 <h2 id="what-is-logged">What is logged</h2>
-<p>Every call goes into Lattice&#39;s log (<strong>Settings › Logs</strong>, or <strong>Open log</strong> in the MCP host&#39;s section of <strong>Settings › Agent › MCP</strong>) as a line with the tool&#39;s name and the path it touched, and whether it was refused. The log holds no file contents.</p>
+<p>Every call goes into Lattice&#39;s log (<strong>Settings › Logs</strong>, or <strong>Open log</strong> in the section of <strong>Settings › Agent › MCP</strong>) as a line with the tool&#39;s name and the path it touched, and whether it was refused. The log holds no file contents.</p>
 <h2 id="where-lattice39s-own-tools-differ-from-the-agent39s">Where Lattice&#39;s own tools differ from the Agent&#39;s</h2>
 <p>The Agent&#39;s panel gets its tools from Synara, and Synara declares them in its own source, which Lattice ships as a pinned build. This host declares its tools in Lattice, so the two catalogs are written twice: the bibliography tools run the same code (Lattice resolves and verifies every citation either way), but a tool added to one list is not automatically in the other. A native CLI gets the writing surface above; the panel keeps the slide, figure and Overleaf tools it had; the board and table tools are the panel&#39;s own code behind <code>create_document</code> and <code>edit_document</code>.</p>
 <footer class="pager"><a rel="prev" href="agent.html"><small>Previous</small>The Agent</a><a rel="next" href="overleaf.html"><small>Next</small>Overleaf sync</a></footer>
