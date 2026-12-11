@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::Result;
-use gpui::AsyncApp;
+use gpui::{AppContext as _, AsyncApp};
 use serde_json::json;
 
 use super::{super::Steps, clients::Bridge};
