@@ -182,7 +182,9 @@ impl Run {
             shell.update(cx, |shell, cx| shell.show_view("agent", true, window, cx))
         })?;
         let ready = self
-            .wait_for(cx, Duration::from_secs(20), |_, cx| page.read(cx).is_ready())
+            .wait_for(cx, Duration::from_secs(20), |_, cx| {
+                page.read(cx).is_ready()
+            })
             .await;
         self.evaluate(cx, &page, &turn(Some("running"))).await;
         self.evaluate(cx, &page, &activity(true, false, false))
@@ -229,7 +231,12 @@ impl Run {
             .await;
         let titles: Vec<String> = cx.update(|cx| {
             let stack = crate::notices::install(cx);
-            stack.read(cx).titles().iter().map(ToString::to_string).collect()
+            stack
+                .read(cx)
+                .titles()
+                .iter()
+                .map(ToString::to_string)
+                .collect()
         });
         steps.check(
             "closing a background project's tab takes its Agent's notices down with its page",
