@@ -30,6 +30,7 @@ impl StructuredDocument {
             return;
         }
         self.deck_context = context;
+        self.sync_hold(cx);
         cx.emit(StructuredEvent::SurfaceContext);
     }
 

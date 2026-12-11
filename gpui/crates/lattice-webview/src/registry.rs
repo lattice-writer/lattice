@@ -8,6 +8,11 @@ use gpui::{App, Entity, WeakEntity, Window};
 
 use crate::island::Island;
 
+/// How many hidden pages of the islands that [`Island::keep_recent`] stay
+/// built. Hibernation also rebuilds a page in about 400 ms, so three covers
+/// the tabs a person flips between without holding a webview per tab.
+pub const KEEP_HIDDEN: usize = 3;
+
 /// Every island in the app, for what concerns them all at once.
 #[derive(Default)]
 pub(crate) struct Registry {
@@ -22,6 +27,27 @@ impl Registry {
         let registry = cx.default_global::<Registry>();
         registry.islands.retain(|island| island.upgrade().is_some());
         registry.islands.push(island);
+    }
+
+    /// Hibernate the hidden built pages of the islands that ask
+    /// ([`Island::keep_recent`]) beyond the [`KEEP_HIDDEN`] newest.
+    pub(crate) fn trim_hidden(cx: &mut App) {
+        let Some(registry) = cx.try_global::<Registry>() else {
+            return;
+        };
+        let mut hidden: Vec<_> = registry
+            .islands
+            .iter()
+            .filter_map(|island| {
+                let entity = island.upgrade()?;
+                let at = entity.read(cx).kept_hidden_since()?;
+                Some((at, entity))
+            })
+            .collect();
+        hidden.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        for (_, island) in hidden.into_iter().skip(KEEP_HIDDEN) {
+            island.update(cx, |island, cx| island.hibernate(cx));
+        }
     }
 
     pub(crate) fn hibernate_after(cx: &App) -> Option<Duration> {

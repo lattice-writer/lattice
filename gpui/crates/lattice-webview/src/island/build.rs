@@ -239,6 +239,15 @@ pub(super) fn builder_for(
             protocol::respond(&served, &request)
         })
         .with_initialization_script_for_main_only(bridge::script(&token), true)
+        // The page's first catalog is the app's language, not English
+        // with the right one read after `doc:open` (`shared/boot.tsx`).
+        .with_initialization_script_for_main_only(
+            format!(
+                "window.__latticeLocale = {:?};",
+                lattice_i18n::locale().tag()
+            ),
+            true,
+        )
         .with_ipc_handler(move |request| {
             let sender_uri = request.uri().to_string();
             sender

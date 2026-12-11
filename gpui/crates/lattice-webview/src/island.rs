@@ -17,7 +17,9 @@
 //!   set its own, [`Island::set_hibernate_after`]), it is torn down, and
 //!   built again when shown, the owner restoring the page's state on
 //!   [`IslandEvent::Ready`] as it did the first time; an owner whose page
-//!   still works while hidden holds it ([`Island::hold_hibernation`]).
+//!   still works while hidden holds it ([`Island::hold_hibernation`]); an
+//!   owner whose pages are costly to keep ([`Island::keep_recent`]) has all
+//!   but the newest [`KEEP_HIDDEN`] hidden ones torn down at once.
 //!   Messages posted before the page listens wait for it, the latest of each
 //!   event only.
 //! - **Pages built ahead.** An island whose config asks for it
@@ -101,6 +103,7 @@ use crate::{
 mod above;
 mod build;
 mod file_drops;
+mod hibernation;
 mod page_focus;
 mod spare;
 mod windows;
@@ -242,6 +245,10 @@ pub struct Island {
     hibernate_after: Duration,
     /// The owner keeps the page while hidden ([`Island::hold_hibernation`]).
     hibernation_held: bool,
+    /// Counts toward the registry's few kept hidden pages ([`Island::keep_recent`]).
+    keep_recent: bool,
+    /// When the page last stopped being the shown one.
+    hidden_at: Option<std::time::Instant>,
     stats: IslandStats,
     /// Files dragged in from the Finder come to the owner instead of the
     /// page ([`Island::accept_file_drops`]).
@@ -300,6 +307,8 @@ impl Island {
             hibernation: None,
             hibernate_after: HIBERNATE_AFTER,
             hibernation_held: false,
+            keep_recent: false,
+            hidden_at: None,
             stats: IslandStats::default(),
             file_drops: false,
             page_zoom: 1.,
@@ -439,8 +448,14 @@ impl Island {
         self.active = active;
         if active {
             self.hibernation = None;
+            self.hidden_at = None;
         } else {
+            self.hidden_at = Some(std::time::Instant::now());
             self.schedule_hibernation(cx);
+            if self.keep_recent {
+                // After this update: the trim reads and updates every island.
+                App::defer(cx, Registry::trim_hidden);
+            }
         }
         self.sync_native_visibility(cx);
         cx.notify();
@@ -467,6 +482,14 @@ impl Island {
     /// The page zoom [`Island::set_page_zoom`] last set.
     pub fn page_zoom(&self) -> f64 {
         self.page_zoom
+    }
+
+    /// When a hidden, built page that counts toward the kept few was hidden.
+    pub(crate) fn kept_hidden_since(&self) -> Option<std::time::Instant> {
+        if self.active || !self.keep_recent || self.webview.is_none() || self.hibernation_held {
+            return None;
+        }
+        self.hidden_at
     }
 
     /// Let the page be seen (its first frame is ready).
@@ -505,70 +528,6 @@ impl Island {
             }
         }
         receiver
-    }
-
-    /// Keep a hidden page this long before tearing it down, rather than
-    /// [`HIBERNATE_AFTER`]: a page that is slow to build again.
-    pub fn set_hibernate_after(&mut self, after: Duration) {
-        self.hibernate_after = after;
-    }
-
-    /// Keep the page while hidden, or let it hibernate again: the owner's
-    /// page is doing work the window needs (the Agent's running turn).
-    pub fn hold_hibernation(&mut self, held: bool, cx: &mut Context<Self>) {
-        if self.hibernation_held == held {
-            return;
-        }
-        self.hibernation_held = held;
-        if held {
-            self.hibernation = None;
-        } else if !self.active && self.webview.is_some() {
-            self.schedule_hibernation(cx);
-        }
-    }
-
-    /// Tear the page down now rather than after the hidden period; for the
-    /// scripted checks and for memory pressure.
-    pub fn hibernate(&mut self, cx: &mut Context<Self>) {
-        if self.active || self.webview.is_none() || !self.config.hibernates || self.hibernation_held
-        {
-            return;
-        }
-        self.webview = None;
-        if let Some(above) = self.above.take() {
-            above.remove(cx);
-        }
-        self.handle = None;
-        self._inbox = None;
-        self._keyboard = None;
-        self._drawn_poll = None;
-        self._webview_subscriptions.clear();
-        self.page_ready = false;
-        self.page_focused = false;
-        self.revealed = false;
-        self.queue.clear();
-        self.served.grants.borrow_mut().clear();
-        self.state = IslandState::Hibernated;
-        self.stats.hibernations += 1;
-        log::debug!("{}: hibernated", self.config.name);
-        cx.emit(IslandEvent::Hibernated);
-        cx.notify();
-    }
-
-    fn schedule_hibernation(&mut self, cx: &mut Context<Self>) {
-        if !self.config.hibernates || self.hibernation_held {
-            return;
-        }
-        let after = Registry::hibernate_after(cx).unwrap_or(self.hibernate_after);
-        self.hibernation = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(after).await;
-            this.update(cx, |this, cx| {
-                if !this.active {
-                    this.hibernate(cx);
-                }
-            })
-            .ok();
-        }));
     }
 
     pub(crate) fn set_stepped_aside(&mut self, stepped_aside: bool, cx: &mut Context<Self>) {

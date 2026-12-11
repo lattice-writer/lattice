@@ -64,6 +64,11 @@ impl AgentCalls {
         sender.send(answer).ok();
     }
 
+    /// A call has not been answered.
+    pub(super) fn in_flight(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
     /// The page went away: every call it held fails.
     fn abandon(&mut self) {
         for (_, sender) in self.pending.drain() {
@@ -127,6 +132,7 @@ impl StructuredDocument {
             json!({ "id": id, "path": path, "request": request }),
             cx,
         );
+        self.sync_hold(cx);
         answer
     }
 
@@ -149,15 +155,18 @@ impl StructuredDocument {
             json!({ "id": id, "path": path, "timeoutMs": timeout_ms }),
             cx,
         );
+        self.sync_hold(cx);
         answer
     }
 
-    pub(super) fn agent_answered(&mut self, payload: &Value) {
+    pub(super) fn agent_answered(&mut self, payload: &Value, cx: &mut Context<Self>) {
         self.agent_calls.finish(payload);
+        self.sync_hold(cx);
     }
 
-    pub(super) fn agent_page_gone(&mut self) {
+    pub(super) fn agent_page_gone(&mut self, cx: &mut Context<Self>) {
         self.agent_calls.abandon();
+        self.sync_hold(cx);
     }
 }
 

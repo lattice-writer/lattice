@@ -29,8 +29,8 @@
 //! dialog, both drawn above every page.
 //!
 //! The Tauri app shows a structured document alone in its panel: no status
-//! bar, no tools in the strip, and until the editor's chunk has loaded, its
-//! empty ground (`structuredFallbacks`); this does the same.
+//! bar, no tools in the strip; this does the same. Until the page has drawn,
+//! the pane shows a skeleton over the island (`structured/skeleton.rs`).
 
 use std::{
     collections::HashMap,
@@ -59,6 +59,7 @@ mod agent_tools;
 mod board;
 mod deck_context;
 mod editor_type;
+mod hold;
 mod island_pages;
 pub use island_pages::{drop_latex_pages, drop_markdown_pages, prewarm_pages};
 mod latex_services;
@@ -158,6 +159,9 @@ pub enum StructuredEvent {
     SurfaceContext,
 }
 
+/// How long a hidden document page is kept before it is torn down.
+const DOCUMENT_HIBERNATE_AFTER: std::time::Duration = std::time::Duration::from_secs(300);
+
 pub struct StructuredDocument {
     kind: StructuredKind,
     island: Option<Entity<Island>>,
@@ -190,6 +194,8 @@ pub struct StructuredDocument {
     reveals: u64,
     /// The Agent's tool calls the page has not answered (`agent_tools.rs`).
     agent_calls: agent_tools::AgentCalls,
+    /// Hidden, and waiting for the page's `doc:flushed` (`hold.rs`).
+    flush_wait: Option<gpui::Task<()>>,
     deck_context: Option<Value>,
     /// The writer may edit the deck (`editorEditable`).
     editable: bool,
@@ -198,10 +204,6 @@ pub struct StructuredDocument {
     visual: markdown_host::Sent,
     /// A visual editor's type as last sent (`editor_type.rs`).
     editor_type: Value,
-    /// When the page was asked for, for the Markdown skeleton's clock, and
-    /// the width it was last drawn at.
-    opened: std::time::Instant,
-    skeleton_width: std::rc::Rc<std::cell::Cell<gpui::Pixels>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -232,7 +234,13 @@ impl StructuredDocument {
             _ if native => (None, None),
             Ok(scope) => {
                 let config = kind.island_config(scope, files.clone());
-                let island = cx.new(|cx| Island::new(config, window, cx));
+                let island = cx.new(|cx| {
+                    let mut island = Island::new(config, window, cx);
+                    // A page built again costs a process: keep a tab left a while ago.
+                    island.set_hibernate_after(DOCUMENT_HIBERNATE_AFTER);
+                    island.keep_recent(true);
+                    island
+                });
                 subscriptions.push(cx.subscribe_in(&island, window, Self::on_island));
                 subscriptions.push(cx.observe(&island, |_, _, cx| cx.notify()));
                 (Some(island), None)
@@ -266,13 +274,12 @@ impl StructuredDocument {
             files,
             reveals: 0,
             agent_calls: Default::default(),
+            flush_wait: None,
             deck_context: None,
             editable: true,
             visual_selection: None,
             visual: <_>::default(),
             editor_type: Value::Null,
-            opened: std::time::Instant::now(),
-            skeleton_width: Default::default(),
             _subscriptions: subscriptions,
         }
     }
@@ -324,6 +331,7 @@ impl StructuredDocument {
         if !shown {
             self.post("doc:flush", Value::Null, cx);
             self.flush_board(cx);
+            self.owe_flush(cx);
         }
         self.post("doc:active", json!({ "active": shown }), cx);
         if let Some(island) = &self.island {
@@ -405,14 +413,12 @@ impl StructuredDocument {
         match event {
             IslandEvent::Ready => {
                 self.drawn = false;
-                self.agent_page_gone();
+                self.agent_page_gone(cx);
                 self.open_page(cx);
             }
             IslandEvent::Hibernated => {
                 self.drawn = false;
-                // Woken, it shows its skeleton on a fresh clock.
-                self.opened = std::time::Instant::now();
-                self.agent_page_gone();
+                self.agent_page_gone(cx);
                 // The page took its leases with it, without releasing them.
                 if let Some(deck) = &mut self.deck {
                     deck.release_all(cx);
@@ -445,7 +451,10 @@ impl StructuredDocument {
                     save_view_state(&self.root.join(&self.relative), state.clone(), cx);
                 }
             }
-            "doc:flushed" => cx.emit(StructuredEvent::Flushed),
+            "doc:flushed" => {
+                self.flushed(cx);
+                cx.emit(StructuredEvent::Flushed);
+            }
             "doc:drawn" => {
                 self.drawn = true;
                 if let Some(island) = &self.island {
@@ -456,7 +465,7 @@ impl StructuredDocument {
             "island:notify" => {
                 page_notice::show(payload, self.island.as_ref().map(Entity::downgrade), cx)
             }
-            "agent:tool-result" => self.agent_answered(payload),
+            "agent:tool-result" => self.agent_answered(payload, cx),
             "slides:agent-request" => cx.emit(StructuredEvent::AgentRequest(payload.clone())),
             "slides:context" => self.deck_context_changed(payload, cx),
             _ if self.kind == StructuredKind::LatexVisual
@@ -683,7 +692,10 @@ impl Render for StructuredDocument {
                     _ => None,
                 })
         });
-        let skeleton = self.kind == StructuredKind::Markdown && !self.drawn && failure.is_none();
+        let skeleton = self.kind != StructuredKind::Board
+            && !self.drawn
+            && self.island.is_some()
+            && failure.is_none();
         div()
             .id(("structured", self.kind as usize))
             .relative()
@@ -697,6 +709,17 @@ impl Render for StructuredDocument {
                 StructuredKind::Markdown => "markdown/surface",
                 StructuredKind::LatexVisual => "latex/surface",
             }))
+            .when_some(self.island.clone(), |this, island| this.child(island))
+            // Over the island, whose same-coloured ground would cover it.
+            .when(skeleton, |this| {
+                this.child(match self.kind {
+                    StructuredKind::Sheet => skeleton::table(cx),
+                    StructuredKind::Deck => skeleton::slide(cx),
+                    StructuredKind::LatexVisual => skeleton::markdown_page(false, window, cx),
+                    _ => skeleton::markdown_page(true, window, cx),
+                })
+            })
+            // After the island, whose ground would cover it when it has failed.
             .when_some(failure, |this, failure| {
                 this.child(
                     div()
@@ -733,16 +756,6 @@ impl Render for StructuredDocument {
                         ),
                 )
             })
-            // Markdown's page is on its way ("Preparing preview…").
-            .when(skeleton, |this| {
-                this.child(skeleton::markdown_page(
-                    self.opened,
-                    self.skeleton_width.clone(),
-                    window,
-                    cx,
-                ))
-            })
-            .when_some(self.island.clone(), |this, island| this.child(island))
             .when_some(self.board(), |this, board| this.child(board.clone()))
     }
 }

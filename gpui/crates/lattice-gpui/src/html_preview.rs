@@ -201,7 +201,13 @@ impl HtmlPreview {
             hibernates: true,
             prewarm: false,
         };
-        let island = cx.new(|cx| Island::new(config, window, cx));
+        let island = cx.new(|cx| {
+            let mut island = Island::new(config, window, cx);
+            // A preview left a minute ago comes back as it was, not rebuilt.
+            island.set_hibernate_after(Duration::from_secs(300));
+            island.keep_recent(true);
+            island
+        });
         let (requests, mut receiver) = mpsc::unbounded::<f32>();
         let scroll_requests = cx.spawn(async move |this, cx| {
             while let Some(scroll_top) = receiver.next().await {
@@ -589,6 +595,8 @@ impl HtmlPreview {
             &[100., 96., 100., 93., 100., 38.],
             &[97., 100., 71.],
         ];
+        // Unlike the document panes, a preview that opens within 150 ms
+        // never shows its skeleton, so a fast page does not flash one.
         let opacity = loading_opacity("html-preview-skeleton", self.opened, window, cx);
         let ink = gpui::hsla(0., 0., 0., 0.09);
         // The typeset size (16px) and its 1.7 line.
@@ -662,10 +670,12 @@ impl Render for HtmlPreview {
         let shared = self.scroll.shared.clone();
         let scroll = self.scroll.clone();
         let island_ready = self.loaded;
+        let loading = !self.loaded;
         let failure = match self.island.read(cx).state() {
             lattice_webview::IslandState::Failed(error) => Some(error.clone()),
             _ => None,
         };
+        let failed = failure.is_some();
         div()
             .id("html-preview")
             .relative()
@@ -682,7 +692,9 @@ impl Render for HtmlPreview {
                 .absolute()
                 .size_full(),
             )
-            .when(!self.loaded && failure.is_none(), |this| {
+            .child(self.island.clone())
+            // After the island, whose white ground would cover it.
+            .when(loading && !failed, |this| {
                 this.child(self.skeleton(window, cx))
             })
             // No webview here (WebKitGTK under Wayland, a missing WebView2
@@ -715,7 +727,6 @@ impl Render for HtmlPreview {
                         ),
                 )
             })
-            .child(self.island.clone())
             // Above the page, on GPUI's overlay surface. Only the bar's track
             // and the zoom controls take the pointer there: the overlay
             // claims any point one of its hitboxes covers, so nothing in it

@@ -53,6 +53,8 @@ export type OpenSlideWorkspaceProps = {
   onError?: (message: string) => void;
   /** The editor's Apply comments, Draft a deck and Ask AI, for the active deck only. */
   onAgentRequest?: (request: OpenSlideAgentRequest) => void;
+  /** The workspace has something to show beyond its "starting" line: an alert, or the editor's frame has loaded. */
+  onSettled?: () => void;
   initialViewState?: OpenSlideFileViewState;
   onViewState?: (state: OpenSlideFileViewState) => void;
 };
@@ -110,6 +112,7 @@ export function OpenSlideWorkspace({
   onContext,
   onError,
   onAgentRequest,
+  onSettled,
   initialViewState,
   onViewState,
 }: OpenSlideWorkspaceProps) {
@@ -142,9 +145,9 @@ export function OpenSlideWorkspace({
   // effect aborted the stream about once a second, and each gap dropped the
   // Open Slide saves broadcast inside it; re-running the sync effects pushed
   // the old project source back over those saves.
-  const latest = useRef({ source, active, onMutation, onContext, onError, onAgentRequest, onViewState });
+  const latest = useRef({ source, active, onMutation, onContext, onError, onAgentRequest, onSettled, onViewState });
   useEffect(() => {
-    latest.current = { source, active, onMutation, onContext, onError, onAgentRequest, onViewState };
+    latest.current = { source, active, onMutation, onContext, onError, onAgentRequest, onSettled, onViewState };
   });
   useEffect(() => {
     // The event cursor is shared by every deck on this page, so a deck that
@@ -377,6 +380,11 @@ export function OpenSlideWorkspace({
     return () => window.removeEventListener("message", receive);
   }, [active, deckId, detached, path, runtime]);
 
+  const alerting = !deckId || heldBy !== null || Boolean(startupError) || detached;
+  useEffect(() => {
+    if (alerting) latest.current.onSettled?.();
+  }, [alerting]);
+
   const status = (role: "alert" | "status", children: ReactNode) => (
     <div className="open-slide-status" role={role} data-tour="open-slide-workspace">{children}</div>
   );
@@ -422,6 +430,7 @@ export function OpenSlideWorkspace({
       <iframe
         ref={frameRef}
         className="open-slide-frame"
+        onLoad={() => latest.current.onSettled?.()}
         src={`${runtime.sessionUrl}${separator}locale=${encodeURIComponent(locale)}&theme=${encodeURIComponent(theme)}&next=${encodeURIComponent(next)}`}
         title={t({ message: `Open Slide editor for ${deckId}` })}
         allow="clipboard-write; fullscreen"

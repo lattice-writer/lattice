@@ -99,6 +99,7 @@ plate.strip(strip)
   `Arrival::SWAP` rises 3px, for a status line that swaps in.
 - `Presence::new(id, shown, motion, window, cx)` keeps something drawn while it leaves, with its opacity: in on the tier, out on the exit.
 - `loading_opacity(id, started, window, cx)` shows nothing for 150 ms, then fades in on the fast tier, so a quick load shows no indicator.
+  A document pane whose page is a webview (Markdown, sheet, deck, LaTeX Visual) is the exception: its skeleton is drawn over the island on the first frame, with no wait, because that page always takes hundreds of milliseconds. The HTML preview keeps `loading_opacity`.
 
 ## Scrollbars
 

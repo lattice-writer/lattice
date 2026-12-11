@@ -739,6 +739,10 @@ all take it.
   that one load's Suspense fallback hands on to the component's own
   skeleton, so the hand-off neither flickers nor waits again. A document
   skeleton's surface colour shows at once and only its bars wait.
+  The exception is a document pane in the native app (Markdown, sheet,
+  deck, LaTeX Visual): its page is a webview that takes about 400 ms,
+  so its skeleton is drawn on the first frame, over the page, with no wait.
+  The HTML preview keeps the 150 ms wait.
 - **Empty states offer the way forward.** An empty region says what would be
   there in a short title (No papers yet, No annotations yet) and offers the
   next step, with its shortcut taken from the command table; it does not
