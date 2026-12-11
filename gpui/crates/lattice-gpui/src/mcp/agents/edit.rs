@@ -570,8 +570,7 @@ fn yaml_child(
         line == key || line.starts_with(&format!("{key} "))
     })?;
     let mut last = first + 1;
-    for number in first + 1..block.end {
-        let (from, to) = lines[number];
+    for (number, &(from, to)) in lines.iter().enumerate().take(block.end).skip(first + 1) {
         let line = &text[from..to];
         if blank_or_comment(line) {
             continue;

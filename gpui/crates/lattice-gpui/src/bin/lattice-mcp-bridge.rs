@@ -493,7 +493,7 @@ mod cli {
             let outcome = if verb == "setup" { agent.connect(&env) } else { agent.remove(&env) };
             match outcome {
                 Ok(()) => {
-                    println!("{} {}: {}", "✓", agent.name, if verb == "setup" { "connected" } else { "removed" });
+                    println!("✓ {}: {}", agent.name, if verb == "setup" { "connected" } else { "removed" });
                     if agent.restart {
                         restart.push(agent.name);
                     }

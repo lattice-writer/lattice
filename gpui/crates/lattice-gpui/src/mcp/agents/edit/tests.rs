@@ -69,7 +69,7 @@ fn generated(seed: u64, servers: &str, comments: bool) -> String {
     if count == 0 {
         // An empty object in the shapes people leave one: tight, spaced, on
         // two lines, or holding only a comment.
-        let empty = match comments.then(|| rng.below(4)).unwrap_or(0) {
+        let empty = match if comments { rng.below(4) } else { 0 } {
             0 => "{}".to_string(),
             1 => "{ }".to_string(),
             2 => format!("{{\n{unit}}}"),

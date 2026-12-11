@@ -17,18 +17,23 @@
 //! (the panel says what a connected agent can do). The host stays off until
 //! then, and the switch under the list still asks before it turns it on.
 
+#[cfg(unix)]
 use std::collections::HashMap;
 
-use gpui::{App, ClipboardItem, Context, Global};
+#[cfg(unix)]
+use gpui::Global;
+use gpui::{App, ClipboardItem, Context};
 use serde_json::{Value, json};
 
 use super::dialog::SettingsDialog;
 use crate::agent::McpHostAction;
+#[cfg(unix)]
 use crate::mcp::agents::{self, Env, Row, Status};
 
 /// What the panel knows of the agents: the last scan, what is being
 /// connected now, what failed, and what was connected since Lattice started
 /// (the ones an open app has to be restarted for).
+#[cfg(unix)]
 #[derive(Default)]
 struct Agents {
     rows: Option<Vec<Row>>,
@@ -38,10 +43,12 @@ struct Agents {
     fresh: Vec<String>,
 }
 
+#[cfg(unix)]
 impl Global for Agents {}
 
 /// The path every agent is registered with: the link in the app's data
 /// folder, which Lattice repoints at its own bridge at each launch.
+#[cfg(unix)]
 fn bridge() -> std::path::PathBuf {
     agents::link_path(&crate::structured::resources::app_dirs().data)
 }
@@ -53,39 +60,68 @@ pub fn state(cx: &App) -> Value {
     let supported = cfg!(unix);
     let socket = current_socket(cx);
     let on = super::get(cx).mcp_host && supported;
-    let panel = cx.try_global::<Agents>();
-    let rows = panel.and_then(|panel| panel.rows.as_ref());
     json!({
         "supported": supported,
         "on": on,
         "socket": socket.map(|socket| socket.display().to_string()),
-        "bridge": bridge().display().to_string(),
-        "agents": rows.map(|rows| rows.iter().filter(|row| row.found).map(|row| json!({
-            "id": row.id,
-            "name": row.name,
-            "status": match &row.status {
-                Status::Connected => "connected",
-                Status::NotConnected => "not-connected",
-                Status::Elsewhere(_) => "elsewhere",
-            },
-            "restart": row.restart && panel.is_some_and(|panel| panel.fresh.iter().any(|id| id == row.id)),
-            "busy": panel.is_some_and(|panel| panel.busy.iter().any(|id| id == row.id)),
-            "error": panel.and_then(|panel| panel.errors.get(row.id)),
-        })).collect::<Vec<_>>()),
+        "bridge": bridge_text(),
+        "agents": agent_rows(cx),
     })
 }
 
+#[cfg(unix)]
+fn bridge_text() -> Option<String> {
+    Some(bridge().display().to_string())
+}
+
+#[cfg(not(unix))]
+fn bridge_text() -> Option<String> {
+    None
+}
+
+#[cfg(unix)]
+fn agent_rows(cx: &App) -> Option<Vec<Value>> {
+    let panel = cx.try_global::<Agents>();
+    let rows = panel.and_then(|panel| panel.rows.as_ref())?;
+    Some(
+        rows.iter()
+            .filter(|row| row.found)
+            .map(|row| {
+                json!({
+                    "id": row.id,
+                    "name": row.name,
+                    "status": match &row.status {
+                        Status::Connected => "connected",
+                        Status::NotConnected => "not-connected",
+                        Status::Elsewhere(_) => "elsewhere",
+                    },
+                    "restart": row.restart && panel.is_some_and(|panel| panel.fresh.iter().any(|id| id == row.id)),
+                    "busy": panel.is_some_and(|panel| panel.busy.iter().any(|id| id == row.id)),
+                    "error": panel.and_then(|panel| panel.errors.get(row.id)),
+                })
+            })
+            .collect(),
+    )
+}
+
+#[cfg(not(unix))]
+fn agent_rows(_: &App) -> Option<Vec<Value>> {
+    None
+}
+
 /// Look for agents the first time the page is drawn, and again after Rescan.
+#[cfg(not(unix))]
+pub fn ensure_scanned(_: &mut Context<SettingsDialog>) {}
+
+#[cfg(unix)]
 pub fn ensure_scanned(cx: &mut Context<SettingsDialog>) {
-    if !cfg!(unix) {
-        return;
-    }
     let panel = cx.default_global::<Agents>();
     if panel.rows.is_none() && !panel.scanning {
         scan(cx);
     }
 }
 
+#[cfg(unix)]
 fn scan(cx: &mut Context<SettingsDialog>) {
     cx.default_global::<Agents>().scanning = true;
     cx.spawn(async move |this, cx| {
@@ -99,8 +135,7 @@ fn scan(cx: &mut Context<SettingsDialog>) {
             let panel = cx.default_global::<Agents>();
             panel.rows = Some(rows);
             panel.scanning = false;
-        })
-        .ok();
+        });
         this.update(cx, |_, cx| cx.notify()).ok();
     })
     .detach();
@@ -108,6 +143,7 @@ fn scan(cx: &mut Context<SettingsDialog>) {
 
 /// Connect or remove these agents, off the main thread (an agent's own
 /// command can take seconds), then look again and report what failed.
+#[cfg(unix)]
 fn change(ids: Vec<&'static str>, connect: bool, cx: &mut Context<SettingsDialog>) {
     {
         let panel = cx.default_global::<Agents>();
@@ -161,8 +197,7 @@ fn change(ids: Vec<&'static str>, connect: bool, cx: &mut Context<SettingsDialog
             }
             panel.errors.extend(errors);
             panel.rows = Some(rows);
-        })
-        .ok();
+        });
         this.update(cx, |_, cx| cx.notify()).ok();
     })
     .detach();
@@ -178,30 +213,12 @@ pub fn act(dialog: &SettingsDialog, action: McpHostAction, cx: &mut Context<Sett
             }
         }
         McpHostAction::Connect(id) | McpHostAction::Remove(id) => {
-            let connect = matches!(action, McpHostAction::Connect(_));
-            if let Some(agent) = agents::find(&id) {
-                change(vec![agent.id], connect, cx);
-            }
+            change_one(&id, matches!(action, McpHostAction::Connect(_)), cx)
         }
-        McpHostAction::ConnectAll => {
-            let ids: Vec<&'static str> = cx
-                .default_global::<Agents>()
-                .rows
-                .iter()
-                .flatten()
-                .filter(|row| row.found && row.status != Status::Connected)
-                .map(|row| row.id)
-                .collect();
-            if !ids.is_empty() {
-                change(ids, true, cx);
-            }
-        }
-        McpHostAction::CopyBridge => copy(bridge().display().to_string(), cx),
-        McpHostAction::CopyEntry => copy(agents::generic_entry(&bridge()), cx),
-        McpHostAction::Rescan => {
-            cx.default_global::<Agents>().rows = None;
-            ensure_scanned(cx);
-        }
+        McpHostAction::ConnectAll => connect_all(cx),
+        McpHostAction::CopyBridge => copy_bridge(cx),
+        McpHostAction::CopyEntry => copy_entry(cx),
+        McpHostAction::Rescan => rescan(cx),
         McpHostAction::OpenLog => {
             if let Some(folder) = crate::app_log::global(cx).read(cx).log_folder() {
                 cx.reveal_path(&folder);
@@ -209,6 +226,57 @@ pub fn act(dialog: &SettingsDialog, action: McpHostAction, cx: &mut Context<Sett
         }
     }
 }
+
+#[cfg(unix)]
+fn change_one(id: &str, connect: bool, cx: &mut Context<SettingsDialog>) {
+    if let Some(agent) = agents::find(id) {
+        change(vec![agent.id], connect, cx);
+    }
+}
+
+#[cfg(unix)]
+fn connect_all(cx: &mut Context<SettingsDialog>) {
+    let ids: Vec<&'static str> = cx
+        .default_global::<Agents>()
+        .rows
+        .iter()
+        .flatten()
+        .filter(|row| row.found && row.status != Status::Connected)
+        .map(|row| row.id)
+        .collect();
+    if !ids.is_empty() {
+        change(ids, true, cx);
+    }
+}
+
+#[cfg(unix)]
+fn copy_bridge(cx: &mut App) {
+    copy(bridge().display().to_string(), cx);
+}
+
+#[cfg(unix)]
+fn copy_entry(cx: &mut App) {
+    copy(agents::generic_entry(&bridge()), cx);
+}
+
+#[cfg(unix)]
+fn rescan(cx: &mut Context<SettingsDialog>) {
+    cx.default_global::<Agents>().rows = None;
+    ensure_scanned(cx);
+}
+
+/// Without Unix sockets there is no host, no bridge and no agent to connect;
+/// the page draws none of these controls.
+#[cfg(not(unix))]
+fn change_one(_: &str, _: bool, _: &mut Context<SettingsDialog>) {}
+#[cfg(not(unix))]
+fn connect_all(_: &mut Context<SettingsDialog>) {}
+#[cfg(not(unix))]
+fn copy_bridge(_: &mut App) {}
+#[cfg(not(unix))]
+fn copy_entry(_: &mut App) {}
+#[cfg(not(unix))]
+fn rescan(_: &mut Context<SettingsDialog>) {}
 
 fn copy(text: String, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(text));
