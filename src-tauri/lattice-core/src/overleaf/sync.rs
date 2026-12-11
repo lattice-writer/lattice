@@ -208,10 +208,11 @@ fn sync_files(
     carry(&mut linked.state, &mut local, &renames);
     let carried = &renames.carried;
     // Left alone as live documents are, whichever side has them.
-    let held: BTreeSet<String> = (local.keys().chain(remote.keys()).chain(linked.state.files.keys()))
-        .filter(|path| guarded && crate::bib_turn_guard::is_bibliography(path))
-        .cloned()
-        .collect();
+    let held: BTreeSet<String> =
+        (local.keys().chain(remote.keys()).chain(linked.state.files.keys()))
+            .filter(|path| guarded && crate::bib_turn_guard::is_bibliography(path))
+            .cloned()
+            .collect();
     let live = &live.union(&held).cloned().collect::<BTreeSet<String>>();
     let mut plan = plan_sync(root, &linked.state, &remote, &local, live, carried, &sync_stamp())?;
     plan.leave_alone(&held, &linked.state);

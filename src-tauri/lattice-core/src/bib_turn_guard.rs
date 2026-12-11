@@ -199,13 +199,11 @@ fn write_held(data_dir: &Path, root: &Path, held: &[HeldChange]) -> Result<(), S
 }
 
 fn held_change(path: &str, baseline: Option<Vec<u8>>, agent: Option<Vec<u8>>) -> HeldChange {
-    let text = |bytes: Option<Vec<u8>>| {
-        bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-    };
+    let text =
+        |bytes: Option<Vec<u8>>| bytes.map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
     let (baseline, agent) = (text(baseline), text(agent));
-    let id = crate::util::sha256_hex(
-        serde_json::json!([path, baseline, agent]).to_string().as_bytes(),
-    );
+    let id =
+        crate::util::sha256_hex(serde_json::json!([path, baseline, agent]).to_string().as_bytes());
     HeldChange { id, path: path.to_string(), baseline, agent }
 }
 

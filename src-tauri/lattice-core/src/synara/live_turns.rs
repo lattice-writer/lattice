@@ -41,7 +41,8 @@ impl SynaraRuntime {
 }
 
 fn shell_snapshot(origin: &str, token: &str) -> Result<Value, String> {
-    let failed = |error: &dyn std::fmt::Display| format!("Could not ask the agent service: {error}");
+    let failed =
+        |error: &dyn std::fmt::Display| format!("Could not ask the agent service: {error}");
     let base = Url::parse(origin).map_err(|error| failed(&error))?;
     let mut negotiate = base.join("/ws/negotiate").map_err(|error| failed(&error))?;
     for (name, value) in PROTOCOL {
@@ -97,9 +98,8 @@ fn shell_snapshot(origin: &str, token: &str) -> Result<Value, String> {
 /// is working, background work is outstanding, or its newest turn has not
 /// finished while a session could finish it.
 fn any_live(snapshot: &Value, workspace: &Path) -> bool {
-    let canonical = |path: &str| {
-        Path::new(path).canonicalize().unwrap_or_else(|_| PathBuf::from(path))
-    };
+    let canonical =
+        |path: &str| Path::new(path).canonicalize().unwrap_or_else(|_| PathBuf::from(path));
     let root = workspace.canonicalize().unwrap_or_else(|_| workspace.to_path_buf());
     let list = |name: &str| snapshot[name].as_array().cloned().unwrap_or_default();
     let projects = list("projects");
@@ -113,7 +113,8 @@ fn any_live(snapshot: &Value, workspace: &Path) -> bool {
         let project = (projects.iter())
             .find(|project| project["id"] == thread["projectId"])
             .and_then(|project| project["workspaceRoot"].as_str());
-        let folders = [thread["worktreePath"].as_str(), thread["workingDirectory"].as_str(), project];
+        let folders =
+            [thread["worktreePath"].as_str(), thread["workingDirectory"].as_str(), project];
         live && folders.into_iter().flatten().any(|folder| canonical(folder) == root)
     })
 }

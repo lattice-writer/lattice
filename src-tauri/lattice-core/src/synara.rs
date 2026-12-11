@@ -42,9 +42,9 @@ use crate::sidecar::{terminate_process_group, NodeRuntime};
 use crate::wide_event::{self, Failure};
 #[cfg(target_os = "linux")]
 pub use bibliography_guard::linux::run_if_requested as run_guard_if_requested;
+use bibliography_guard::Guard;
 #[cfg(target_os = "macos")]
 pub(crate) use bibliography_guard::BIBLIOGRAPHY_SANDBOX_PROFILE;
-use bibliography_guard::Guard;
 pub use environment::EnvironmentReport;
 pub use guard_options::{GuardOptions, GuardOptionsReport};
 use reqwest::blocking::Client;
@@ -306,9 +306,7 @@ impl SynaraRuntime {
             *running = None;
             reason = "restart_after_exit";
         }
-        if let Some(off) =
-            self.off_unbundled(cfg!(any(target_os = "macos", target_os = "linux")))
-        {
+        if let Some(off) = self.off_unbundled(cfg!(any(target_os = "macos", target_os = "linux"))) {
             return Ok(off);
         }
         // Asked before each start, not once: on Linux what was missing can
@@ -338,8 +336,9 @@ impl SynaraRuntime {
                 if environment.path_from_login_shell() { "login_shell" } else { "launch" },
             );
             let (mut child, auth_token, startup_logs) = self.spawn(&environment, guard)?;
-            let origin = wait_until_ready(&mut child, &startup_logs, &self.home_dir, started, guard)
-                .inspect_err(|_| terminate_process_group(&mut child))?;
+            let origin =
+                wait_until_ready(&mut child, &startup_logs, &self.home_dir, started, guard)
+                    .inspect_err(|_| terminate_process_group(&mut child))?;
             let startup_ms = started.elapsed().as_millis() as u64;
             let info = self.ready_info(&origin, Some(&auth_token), startup_ms, guard);
             Ok((child, info, environment))
@@ -615,7 +614,10 @@ mod tests {
         let root = TempDir::new("synara-unsandboxed");
         let mut runtime = SynaraRuntime::default();
         runtime.home_dir = root.join("synara");
-        assert_eq!(bibliography_guard::guard(&runtime.home_dir), Guard::Review(bibliography_guard::MISSING));
+        assert_eq!(
+            bibliography_guard::guard(&runtime.home_dir),
+            Guard::Review(bibliography_guard::MISSING)
+        );
         assert!(runtime.reviews_bibliographies(&root));
     }
 

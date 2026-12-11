@@ -177,8 +177,8 @@ mod launch_tests {
     #[test]
     fn under_review_the_sidecar_is_started_without_a_sandbox() {
         let node = Path::new("/opt/lattice/node");
-        let command = command(Guard::Review("why"), node, Path::new("/home"), Path::new("/exe"))
-            .unwrap();
+        let command =
+            command(Guard::Review("why"), node, Path::new("/home"), Path::new("/exe")).unwrap();
         assert_eq!(command.get_program(), node.as_os_str());
         assert_eq!(command.get_args().count(), 0);
         assert!(command.get_envs().all(|(name, _)| name != "LATTICE_BIBLIOGRAPHY_SANDBOX"));

@@ -174,7 +174,12 @@ mod tests {
         while matches!(child.try_wait(), Ok(None)) {
             thread::sleep(Duration::from_millis(5));
         }
-        let info = SynaraRuntime::default().ready_info("http://127.0.0.1:1", None, 0, crate::synara::Guard::Sandbox);
+        let info = SynaraRuntime::default().ready_info(
+            "http://127.0.0.1:1",
+            None,
+            0,
+            crate::synara::Guard::Sandbox,
+        );
         Some(RunningSynara { child, info, environment: AgentEnvironment::default() })
     }
 

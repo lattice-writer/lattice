@@ -63,9 +63,7 @@ impl Fixture {
 
 fn texts(held: &[HeldChange]) -> Vec<(&str, Option<&str>, Option<&str>)> {
     let mut texts: Vec<_> = (held.iter())
-        .map(|change| {
-            (change.path.as_str(), change.baseline.as_deref(), change.agent.as_deref())
-        })
+        .map(|change| (change.path.as_str(), change.baseline.as_deref(), change.agent.as_deref()))
         .collect();
     texts.sort();
     texts
@@ -330,9 +328,8 @@ fn property_each_bibliography_ends_as_start_plus_lattices_own_changes() {
         for file in FILES {
             assert_eq!(project.read(file), base[file], "case {case}: {file} after the turn");
         }
-        let kept: Held = (kept.into_iter())
-            .map(|change| (change.path, change.baseline, change.agent))
-            .collect();
+        let kept: Held =
+            (kept.into_iter()).map(|change| (change.path, change.baseline, change.agent)).collect();
         assert_eq!(kept, held, "case {case}: held for review");
     }
 }

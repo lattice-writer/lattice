@@ -111,7 +111,8 @@ pub async fn agent_bib_guard_pending(
 /// The writer accepted or discarded the agent's changes `ids`.
 #[tauri::command(rename_all = "camelCase")]
 pub async fn agent_bib_guard_resolve(
-    app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String, ids: Vec<String>,
+    app: AppHandle, state: State<'_, AppState>, window: Window, project_root: String,
+    ids: Vec<String>,
 ) -> Result<Vec<HeldChange>, String> {
     let root = scoped_root(&state, &window, &project_root)?;
     let data_dir = bib_guard_dir(&app)?;
