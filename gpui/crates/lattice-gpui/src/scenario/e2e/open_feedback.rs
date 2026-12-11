@@ -246,7 +246,7 @@ impl Run {
     /// open that differ from the pane's ground: the skeleton's lines, or none
     /// in an empty pane. The frame is drawn and read back at once, with no
     /// wait (`capture` waits for the PDF and would show the page already
-    /// drawn), and kept as `open-timing-<name>-first.png` under
+    /// drawn), and kept as `open-feedback-<name>-first.png` under
     /// `LATTICE_E2E_SHOTS`.
     async fn first_frame_ink(&self, cx: &mut AsyncApp, name: &str) -> Option<usize> {
         #[cfg(feature = "offscreen-shots")]
@@ -316,3 +316,6 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/html_preview.rs",
         "gpui/crates/lattice-webview/",
         "gpui/islands/",
+    ],
+    run: |run, cx, steps, fixture| Box::pin(run.open_feedback(cx, steps, &fixture.root)),
+};
