@@ -84,7 +84,7 @@ impl Shell {
 
     /// A saved paper in its reader, a document tab of its own; a paper
     /// already open there comes to the front, with the texts it has now.
-    pub(super) fn open_reader(
+    pub(crate) fn open_reader(
         &mut self,
         paper: PaperSummary,
         window: &mut Window,
