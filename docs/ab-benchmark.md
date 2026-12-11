@@ -31,7 +31,7 @@ Settled is the step's end state: the first frame from which the screen looks the
 It is not the first pause, because on the runner Return closes the palette, the screen holds still for a second, and only then does the Visual view or the PDF appear.
 A reading is left empty when the end state held for less than 0.5 s before the window ended, so a screen still moving at the end never reads as settled; capture may send no frame while the screen is still, so the hold runs to the window's end while the recorder runs.
 A reading is also left empty when the screenshot taken as the window ends shows another screen than the recording's last frame: 2% of the compared pixels or more, the first change's threshold, where the same screen captured both ways differs by 1% or less.
-In two runs, the recordings of four and then two native-app sessions in sixteen showed a placeholder page from 0.25 s to the end of `big.pdf`'s window, while each screenshot showed the page, 17% to 18% apart; whether the app drew the page only then or the recording missed it is not known.
+In three runs, the recordings of four, two and five native-app sessions in sixteen showed a placeholder page from 0.25 s to the end of `big.pdf`'s window, while each screenshot showed the page, 17% to 18% apart; whether the app drew the page only then or the recording missed it is not known.
 Such a reading carries `endScreenDiffers: true` in `results.json`.
 The table then counts the reading against the kept sessions (`n=6 of 8`): its median leaves out the sessions without one, and those whose result came later than the window are the slowest.
 "First change" means the screen changed, not that the editor is ready, so the settled time is the better stand-in for "ready".
@@ -144,7 +144,7 @@ The native app's `⌘G` does nothing until Quick Open has put the keyboard in an
 The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
 It opens from `main.tex`: opened over `large.md`'s Visual view, `big.pdf` showed no page in the native app within 15 s on the runner, in two runs out of two.
 From `main.tex` the native app first shows an empty tab.
-In three runs of sixteen sessions on the runner, the page came within 1 s in 35 sessions of 48, after 12 s to 24 s in six, and not within 15 s in one, when the step waited 15 s; the other six are the placeholder sessions above.
+In four runs of sixteen sessions on the runner, the page came within 1 s in 43 sessions of 64, after 12 s to 25 s in nine, and not within 15 s in one, when the step waited 15 s; the other eleven are the placeholder sessions above.
 So the step waits 30 s.
 Settled reads whatever the screen ends on, so a step whose result has not arrived when its window ends reads the screen before it; the saved frames show which happened.
 Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
@@ -163,8 +163,8 @@ Add `--keep-raw` to keep the raw frame files.
 `compare` and `table` refuse or flag a results file that is not `"complete": true`.
 `compare` exits 3 when two medians differ by more than 10% (idle CPU also passes when the medians differ by at most two ticks of `ps`'s 10 ms CPU time over the 60 s window, 0.033 percentage points, twice the clock's resolution of one tick).
 It exits 2 when the two runs cannot be compared: one is not complete, a metric was measured in only one of them, or nothing was measured in both.
-In all four full runs of December 2026, medians differed between the runner's two machines.
-In the two runs whose machines were alike, five and seven of the eighteen medians differed: the native app's Markdown source and PDF and the classic app's idle CPU both times, and launch, the classic app's compile or the native app's idle CPU in one of them.
+In all five full runs of December 2026, medians differed between the runner's two machines: from five to thirteen of the eighteen.
+The native app's Markdown source differed in every run, because its wrap comes after a wait that varies from session to session (see the steps above).
 In the two runs where one machine was much faster, every timed reading and the native app's idle CPU differed, while memory and the classic app's idle CPU still agreed.
 Memory agreed in every run.
 So the workflow's warning names the readings that did not repeat between the two machines, and the machine lines above the two tables say whether the machines differed; it does not mean the run broke.
