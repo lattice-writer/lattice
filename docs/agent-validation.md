@@ -117,6 +117,27 @@ A `cargo test` through `scripts/gpui-build.mjs` fails as soon as one test runs p
 The build lock (`scripts/lib/gpui-lock.mjs`) prints a timestamped line on acquire and release, and a waiter prints its waiting line every minute with the holder and how long it has held.
 A waiter takes it over from a holder that died, or that has held it past 30 minutes (`LATTICE_GPUI_BUILD_LOCK_MAX_MINUTES`); a holder that was taken over leaves its successor's lock alone when it exits.
 
+### What the validation commands cost
+
+Declare a run's processors and memory from these measurements, not a guess of 10–12 GB.
+They are the peak of the command's whole process tree on the Mac mini (12 cores, 16 GB), sampled every one or two seconds by `node scripts/peak-usage.mjs [--interval S] [--out FILE] -- <command>`, which you can wrap around any command to measure another.
+Memory is the sum of resident sizes, which counts shared pages once per process, so it reads a little high.
+Cores are the sum of `ps` CPU shares over 100, so a peak of 11.8 means about 12 cores busy at once for a moment, though `CARGO_BUILD_JOBS` is 4: rustc's own threads and the linker add to it.
+
+| Command (warm shared tree) | Peak memory | Peak cores | Mean cores | Time |
+| --- | --- | --- | --- | --- |
+| `node scripts/gpui-build.mjs` after a one-line change in `lattice-gpui` | 5.8 GB | 11.8 | 4.2 | 87 s |
+| `node scripts/gpui-build.mjs -- test --release --locked --workspace …` after the same change (test compile and run) | 5.3 GB | 11.7 | 3.7 | 110 s |
+| `node scripts/windows-clippy.mjs`, cold shared tree | 4.0 GB | 2.8 | 0.5 | 136 s |
+| `node scripts/windows-clippy.mjs`, warm | under 1 GB (it only mirrors and checks) | 1 | 1 | 3 s |
+| `pnpm ci:local --headless --full`, with a one-line GPUI rebuild | 5.8 GB | 11.2 | 2.2 | 448 s |
+| `pnpm ci:local --headless --full`, everything warm | 3.8 GB | 3.1 | 0.7 | 289 s |
+
+So declare about 6 GB and 12 processors for a GPUI build, a test compile or a whole `--headless` gate, and about 4 GB and 3 processors for the Windows check alone.
+The GPUI build lock keeps two GPUI builds from running at once, but the Windows check has a lock of its own and runs beside one, so a run that does both adds the two (about 10 GB).
+A cold GPUI build in a new tree takes about 10 minutes and more memory than the warm rebuilds above; these figures are for a branch that rebuilds in the shared tree.
+The `--full` gate's bench harness stage (`pnpm test:e2e-harness`) times out on the Mac mini at the base commit as well, with or without this change.
+
 ### CI tiers, and `pnpm ci:local`
 
 GitHub runs `ci.yml` and `gpui.yml` only for a release tag and by hand
