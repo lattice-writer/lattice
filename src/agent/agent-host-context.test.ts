@@ -79,6 +79,10 @@ describe("agent host context", () => {
         ignoreFile: ".overleafignore",
         keepFileOffOverleaf: "add_pattern_never_delete",
       },
+      userGuide: {
+        url: "https://lattice-writer.github.io/lattice/guide/",
+        zhUrl: "https://lattice-writer.github.io/lattice/guide/zh-CN/",
+      },
       activeSurface: "editor",
       editor: { path: "main.tex", line: 42, column: 7, selection: "related work" },
       pdf: { page: 3, pageCount: 8 },

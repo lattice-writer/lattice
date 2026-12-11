@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 310" width="100%" role="img" aria-labelledby="am-title am-desc">
+  <title id="am-title">How the built-in Agent panel and external MCP CLIs share Lattice</title>
+  <desc id="am-desc">Lattice exposes your open document, selection, build diagnostics, PDF page, verified bibliography, and interface tools to both the built-in Agent panel (Synara 2.0) and external agents like Claude Code, Codex, Cursor, Zed, and Antigravity over a private local MCP socket.</desc>
+  <style>
+    .bg { fill: var(--d-bg, #fafaf7); stroke: var(--d-line, #d8dbd2); }
+    .card { fill: var(--d-card, #ffffff); stroke: var(--d-line, #d8dbd2); }
+    .hub { fill: var(--d-accent-soft, #eef2de); stroke: var(--d-accent, #556324); }
+    .chip { fill: var(--d-surface, #f2f3ee); stroke: var(--d-line, #d0d4c8); }
+    .t-head { font: 600 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-text, #1f2328); }
+    .t-sub { font: 500 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-muted, #59636e); }
+    .t-mono { font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--d-text, #1f2328); }
+    .t-accent { font: 600 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-accent, #556324); }
+    .flow { fill: none; stroke: var(--d-accent, #556324); stroke-width: 2; stroke-dasharray: 5 5; animation: am-flow 2.2s linear infinite; }
+    @keyframes am-flow { to { stroke-dashoffset: -20; } }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: var(--d-bg, #1c1c1a); stroke: var(--d-line, #3a3a37); }
+      .card { fill: var(--d-card, #242421); stroke: var(--d-line, #3a3a37); }
+      .hub { fill: var(--d-accent-soft, #2c331b); stroke: var(--d-accent, #b5c47a); }
+      .chip { fill: var(--d-surface, #2c2c28); stroke: var(--d-line, #454540); }
+      .t-head, .t-mono { fill: var(--d-text, #e6e6e3); }
+      .t-sub { fill: var(--d-muted, #9a9a95); }
+      .t-accent { fill: var(--d-accent, #b5c47a); }
+      .flow { stroke: var(--d-accent, #b5c47a); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow { animation: none; }
+    }
+  </style>
+
+  <rect class="bg" x="1" y="1" width="758" height="308" rx="14" stroke-width="1"/>
+
+  <!-- Left: Built-in Agent panel -->
+  <rect class="card" x="22" y="24" width="214" height="218" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="36" y="48">Built-in Agent panel</text>
+  <text class="t-sub" x="36" y="65">⌘⌥3 · keeps running per tab</text>
+
+  <rect class="chip" x="36" y="80" width="186" height="44" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="46" y="98">Bring your own agent</text>
+  <text class="t-sub" x="46" y="114">Claude Code, Codex, agy, API</text>
+
+  <rect class="chip" x="36" y="134" width="186" height="44" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="46" y="152">Inline edits &amp; rounds</text>
+  <text class="t-sub" x="46" y="168">Proofread, Polish, Annotate</text>
+
+  <rect class="chip" x="36" y="188" width="186" height="40" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="46" y="206">UI &amp; custom panels</text>
+  <text class="t-sub" x="46" y="220">Hide buttons, build panels</text>
+
+  <!-- Arrow Left <-> Center -->
+  <path class="flow" d="M 236 133 L 274 133"/>
+
+  <!-- Center: Lattice Workspace -->
+  <rect class="hub" x="274" y="32" width="212" height="202" rx="12" stroke-width="1.5"/>
+  <text class="t-head" x="380" y="58" text-anchor="middle">Lattice workspace</text>
+  <text class="t-sub" x="380" y="75" text-anchor="middle">Shared live project context</text>
+
+  <rect class="card" x="290" y="88" width="180" height="26" rx="5" stroke-width="1"/>
+  <text class="t-mono" x="380" y="105" text-anchor="middle">Active file &amp; selection</text>
+  <rect class="card" x="290" y="120" width="180" height="26" rx="5" stroke-width="1"/>
+  <text class="t-mono" x="380" y="137" text-anchor="middle">Build errors &amp; PDF page</text>
+  <rect class="card" x="290" y="152" width="180" height="26" rx="5" stroke-width="1"/>
+  <text class="t-mono" x="380" y="169" text-anchor="middle">Verified .bib (bibcite)</text>
+  <rect class="card" x="290" y="184" width="180" height="26" rx="5" stroke-width="1"/>
+  <text class="t-mono" x="380" y="201" text-anchor="middle">Annotations &amp; Boards</text>
+
+  <!-- Arrow Center <-> Right -->
+  <path class="flow" d="M 486 133 L 524 133"/>
+
+  <!-- Right: External MCP CLIs -->
+  <rect class="card" x="524" y="24" width="214" height="218" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="538" y="48">Your own CLI / IDE</text>
+  <text class="t-sub" x="538" y="65">One-click MCP setup</text>
+
+  <rect class="chip" x="538" y="80" width="186" height="44" rx="7" stroke-width="1"/>
+  <text class="t-mono" x="548" y="98">lattice-mcp-bridge</text>
+  <text class="t-sub" x="548" y="114">Private 0600 local socket</text>
+
+  <rect class="chip" x="538" y="134" width="186" height="44" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="548" y="152">16+ supported clients</text>
+  <text class="t-sub" x="548" y="168">Claude, Codex, Cursor, Zed…</text>
+
+  <rect class="chip" x="538" y="188" width="186" height="40" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="548" y="206">Logged &amp; project-scoped</text>
+  <text class="t-sub" x="548" y="220">Off until you click Connect</text>
+
+  <!-- Bottom note -->
+  <rect class="card" x="22" y="256" width="716" height="34" rx="8" stroke-width="1"/>
+  <text class="t-sub" x="380" y="277" text-anchor="middle">Every edit lands in History as a reversible diff; both paths share Lattice's verified bibliography and User Guide.</text>
+</svg>

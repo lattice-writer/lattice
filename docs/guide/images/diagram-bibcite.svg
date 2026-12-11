@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="100%" role="img" aria-labelledby="bc-title bc-desc">
+  <title id="bc-title">How bibcite resolves, verifies, and upgrades citations</title>
+  <desc id="bc-desc">Inputs such as DOIs, arXiv IDs, titles, local PDFs, GitHub PDF links, or Zotero entries enter Lattice's bibcite pipeline, which resolves metadata in four prioritized steps, checks references against Semantic Scholar, Crossref, OpenAlex and DBLP, and produces verified BibTeX entries.</desc>
+  <style>
+    .bg { fill: var(--d-bg, #fafaf7); stroke: var(--d-line, #d8dbd2); }
+    .card { fill: var(--d-card, #ffffff); stroke: var(--d-line, #d8dbd2); }
+    .stage { fill: var(--d-accent-soft, #eef2de); stroke: var(--d-accent, #556324); }
+    .chip { fill: var(--d-surface, #f2f3ee); stroke: var(--d-line, #d0d4c8); }
+    .t-head { font: 600 13px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-text, #1f2328); }
+    .t-sub { font: 500 11px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-muted, #59636e); }
+    .t-mono { font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--d-text, #1f2328); }
+    .t-accent { font: 600 11.5px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: var(--d-accent, #556324); }
+    .flow { fill: none; stroke: var(--d-accent, #556324); stroke-width: 2; stroke-dasharray: 5 5; animation: bc-flow 2.2s linear infinite; }
+    .step-badge { fill: var(--d-accent, #556324); }
+    .step-num { font: 700 10px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; fill: #ffffff; }
+    @keyframes bc-flow { to { stroke-dashoffset: -20; } }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: var(--d-bg, #1c1c1a); stroke: var(--d-line, #3a3a37); }
+      .card { fill: var(--d-card, #242421); stroke: var(--d-line, #3a3a37); }
+      .stage { fill: var(--d-accent-soft, #2c331b); stroke: var(--d-accent, #b5c47a); }
+      .chip { fill: var(--d-surface, #2c2c28); stroke: var(--d-line, #454540); }
+      .t-head, .t-mono { fill: var(--d-text, #e6e6e3); }
+      .t-sub { fill: var(--d-muted, #9a9a95); }
+      .t-accent { fill: var(--d-accent, #b5c47a); }
+      .flow { stroke: var(--d-accent, #b5c47a); }
+      .step-badge { fill: var(--d-accent, #b5c47a); }
+      .step-num { fill: #181817; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flow { animation: none; }
+    }
+  </style>
+
+  <rect class="bg" x="1" y="1" width="758" height="328" rx="14" stroke-width="1"/>
+
+  <!-- Column 1: Inputs -->
+  <rect class="card" x="22" y="24" width="164" height="236" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="36" y="47">1. Any input</text>
+  <rect class="chip" x="34" y="60" width="140" height="26" rx="6" stroke-width="1"/>
+  <text class="t-mono" x="44" y="77">DOI / arXiv ID</text>
+  <rect class="chip" x="34" y="93" width="140" height="26" rx="6" stroke-width="1"/>
+  <text class="t-mono" x="44" y="110">Paper title or URL</text>
+  <rect class="chip" x="34" y="126" width="140" height="26" rx="6" stroke-width="1"/>
+  <text class="t-mono" x="44" y="143">Local PDF file</text>
+  <rect class="chip" x="34" y="159" width="140" height="26" rx="6" stroke-width="1"/>
+  <text class="t-mono" x="44" y="176">GitHub PDF link</text>
+  <rect class="chip" x="34" y="192" width="140" height="26" rx="6" stroke-width="1"/>
+  <text class="t-mono" x="44" y="209">Zotero / BibTeX</text>
+  <text class="t-sub" x="36" y="244">Managed via uv + bibcite</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <path class="flow" d="M 186 142 L 216 142"/>
+
+  <!-- Column 2: 4-step Resolution -->
+  <rect class="stage" x="216" y="24" width="246" height="236" rx="10" stroke-width="1.4"/>
+  <text class="t-head" x="232" y="47">2. bibcite resolution</text>
+  <text class="t-sub" x="232" y="63">Stops at the first authoritative hit</text>
+
+  <circle class="step-badge" cx="240" cy="88" r="9"/>
+  <text class="step-num" x="240" y="92" text-anchor="middle">1</text>
+  <text class="t-head" x="256" y="91" font-size="12">Printed arXiv ID or DOI</text>
+  <text class="t-sub" x="256" y="106">Fetches the official publisher record</text>
+
+  <circle class="step-badge" cx="240" cy="132" r="9"/>
+  <text class="step-num" x="240" y="136" text-anchor="middle">2</text>
+  <text class="t-head" x="256" y="135" font-size="12">GitHub CITATION.cff / README</text>
+  <text class="t-sub" x="256" y="150">Uses the authors' exact BibTeX</text>
+
+  <circle class="step-badge" cx="240" cy="176" r="9"/>
+  <text class="step-num" x="240" y="180" text-anchor="middle">3</text>
+  <text class="t-head" x="256" y="179" font-size="12">Title lookup across indexes</text>
+  <text class="t-sub" x="256" y="194">alphaXiv · arXiv · Crossref · OpenAlex</text>
+
+  <circle class="step-badge" cx="240" cy="220" r="9"/>
+  <text class="step-num" x="240" y="224" text-anchor="middle">4</text>
+  <text class="t-head" x="256" y="223" font-size="12">Local PDF metadata fallback</text>
+  <text class="t-sub" x="256" y="238">Marked Local only · no fake fields</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <path class="flow" d="M 462 142 L 492 142"/>
+
+  <!-- Column 3: Audit & Output -->
+  <rect class="card" x="492" y="24" width="246" height="236" rx="10" stroke-width="1.2"/>
+  <text class="t-head" x="508" y="47">3. Verify &amp; write .bib</text>
+  <text class="t-sub" x="508" y="63">Check references &amp; preprint upgrades</text>
+
+  <rect class="chip" x="506" y="78" width="218" height="48" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="518" y="96">Semantic Scholar fast batch</text>
+  <text class="t-sub" x="518" y="113">Up to 20 exact IDs, then Crossref</text>
+
+  <rect class="chip" x="506" y="136" width="218" height="48" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="518" y="154">Preprint → published upgrade</text>
+  <text class="t-sub" x="518" y="171">Replaces arXiv with venue record</text>
+
+  <rect class="chip" x="506" y="194" width="218" height="48" rx="7" stroke-width="1"/>
+  <text class="t-accent" x="518" y="212">Clean .bib + review queue</text>
+  <text class="t-sub" x="518" y="229">Fixes, candidates &amp; verified status</text>
+
+  <!-- Bottom note -->
+  <rect class="card" x="22" y="276" width="716" height="34" rx="8" stroke-width="1"/>
+  <text class="t-sub" x="380" y="297" text-anchor="middle">Resolved DOIs are cached locally for 24 hours. Neither your project files nor personal API keys leave your Mac.</text>
+</svg>

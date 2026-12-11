@@ -21,9 +21,25 @@ The editor's syntax colors are set separately under **Code theme** on the same p
 
 ## Plugins
 
-Plugins add commands to the command palette (`⌘K`). Each runs in a sandbox and can reach only what you allow when you turn it on.
+Plugins extend Lattice in two ways: they add commands to the command palette (`⌘K`), and from plugin API level 2 (native Mac app) they can add dockable **panels** and **title bar buttons**. Every plugin runs in a sandbox and reaches only what its manifest declares and you allow.
+
+![Lattice plugin sandbox and API level 2 architecture](images/diagram-plugins.svg)
 
 Open **Settings › Plugins**. The page has two views, **Installed** and **Browse**, and one search field for whichever view is showing.
+
+### Panels, title bar buttons and fault isolation
+
+A plugin panel is a sandboxed web page docked on the left, right or bottom of the workspace (and toggleable from the command palette or its own title bar button). It follows your light and dark theme automatically and reads only the live app or project data you approved (such as build status or bibliography entries).
+
+> [!NOTE]
+> Panels are isolated from Lattice itself: if a panel crashes or hangs, Lattice replaces only that panel with a **Reload** and **Show error** placeholder while the rest of your window keeps working. Hidden panels hibernate automatically to save memory.
+
+### Custom panels and interface changes from the Agent
+
+In the native Mac app, you don't even have to package a plugin to add a small personal panel or tidy the window. In the [Agent panel](agent.md), ask in plain words — for example:
+
+- *"Add a panel on the right that shows my build status and word count"* — the Agent builds a sandboxed panel with `panel_create` and shows it at once; remove it anytime from **Settings › Plugins** or by asking the Agent.
+- *"Hide the Git and history buttons"* or *"Tint the Project tree warm"* — the Agent updates the window immediately, and every change is listed with **Take back** in **Settings › Appearance › Interface**.
 
 ### Browse the plugin market
 

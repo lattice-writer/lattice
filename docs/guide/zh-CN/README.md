@@ -22,21 +22,22 @@ Lattice 是一款 Mac 上的 LaTeX 和 Typst 论文写作应用。论文始终�
 
 ## 引用与论文库
 
-- [引用与论文库](citations.md)：`⌘⇧K` 与 `⌘⇧L`、论文库、Zotero、检查引用。
+- [引用与论文库](citations.md)：`⌘⇧K` 与 `⌘⇧L`、`bibcite` 如何解析与核验引用、论文库、Zotero 与检查引用。
 
 ## AI 助手
 
-- [AI 助手](agent.md)：用 Claude Code、Codex 或自己的模型修改论文。
+- [AI 助手](agent.md)：用 Claude Code、Codex 或自己的模型修改论文、制作自定义面板与调整界面。
 - [让命令行工具用上 Lattice 的工具](agent-cli.md)：通过 MCP 把项目的文件、选区、编译诊断和参考文献交给终端里的命令行工具。
 
-## Overleaf
+## Overleaf 与远程访问
 
-- [Overleaf 同步](overleaf.md)：打开 Overleaf 项目、上传项目、同步规则、不同步的文件。
+- [Overleaf 同步](overleaf.md)：打开或上传 Overleaf 项目、同步规则、`.overleafignore` 与 Git 桥接同步。
+- [Web UI 与远程访问](web-ui.md)：在 Linux 服务器上配合 Lattice-web-ui 无头运行，或在浏览器中打开工作区。
 
 ## 设置
 
-- [设置与快捷键](settings-and-shortcuts.md)：每项设置在哪里、值得先记住的快捷键。
-- [插件与主题](plugins-and-themes.md)：主题、代码主题、安装插件。
+- [设置与快捷键](settings-and-shortcuts.md)：每项设置在哪里（含终端与界面定制）、值得先记住的快捷键。
+- [插件与主题](plugins-and-themes.md)：主题、代码主题、命令插件、API 第 2 级面板与 AI 助手自建面板。
 
 ## 常见问题
 

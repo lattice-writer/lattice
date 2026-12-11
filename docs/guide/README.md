@@ -22,21 +22,22 @@ This guide covers the main tasks, one page each, for Lattice on the Mac. Lattice
 
 ## Citations and Papers
 
-- [Citations and papers](citations.md): `⌘⇧K` and `⌘⇧L`, the Papers library, Zotero, Check references.
+- [Citations and papers](citations.md): `⌘⇧K` and `⌘⇧L`, how `bibcite` resolves and verifies references, the Papers library, Zotero and Check references.
 
 ## Agent
 
-- [The Agent](agent.md): Claude Code, Codex or your own model, working on your paper.
+- [The Agent](agent.md): Claude Code, Codex or your own model, working on your paper, building custom panels and customizing the window.
 - [A CLI with Lattice's tools](agent-cli.md): lend a terminal CLI your project's files, selection, build diagnostics and bibliography over MCP.
 
-## Overleaf
+## Overleaf and Remote
 
-- [Overleaf sync](overleaf.md): open an Overleaf project, upload one, how sync behaves, keeping files off Overleaf.
+- [Overleaf sync](overleaf.md): open an Overleaf project, upload one, how sync and `.overleafignore` behave, and Git bridge sync.
+- [Web UI and remote access](web-ui.md): run Lattice headlessly on a Linux server behind Lattice-web-ui, or hand a workspace to your browser.
 
 ## Settings
 
-- [Settings and shortcuts](settings-and-shortcuts.md): where each setting lives, the keys worth learning.
-- [Plugins and themes](plugins-and-themes.md): themes, code themes, install a plugin.
+- [Settings and shortcuts](settings-and-shortcuts.md): where each setting lives (including Terminal and Interface), and the keys worth learning.
+- [Plugins and themes](plugins-and-themes.md): themes, code themes, command plugins, API level 2 panels and Agent-built panels.
 
 ## Troubleshooting
 

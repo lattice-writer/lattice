@@ -99,6 +99,47 @@ const work = JSON.parse(response.body).message;
 
 每个操作还可以带可选的 `title`。Lattice 显示操作前会逐一检查：路径必须在项目之内，URL 必须是 http 或 https，BibTeX 必须恰好是一条有效条目。不符合的会被丢弃。
 
+## 面板与标题栏按钮（API 第 2 级）
+
+从 `api = 2`（原生 Mac 版）开始，插件可以声明可停靠的 **面板** 与 **标题栏按钮**。只提供面板的插件无需 Node 或原生进程（`runtime = "none"`）：
+
+```toml
+schema = 1
+id = "app.lattice.build-status"
+name = "Build status"
+version = "0.1.0"
+api = 2
+license = "MIT"
+runtime = "none"
+
+[permissions]
+app-read = ["build-status"]
+
+[[panels]]
+id = "status"
+title = "Build status"
+icon = "gauge"
+entry = "panel/index.html"
+place = "right"
+
+[[titlebar]]
+id = "status"
+icon = "gauge"
+tooltip = "Build status"
+opens = "status"
+```
+
+每个面板都从插件自身目录在独立源（`p-<hash>`）和严格的内容安全策略（CSP）下加载，只能通过 `window.lattice.read(topic)` 与 `window.lattice.subscribe(topic, (value, error) => ...)` 读取实时数据：
+
+| 主题（Topic） | 所需权限 | 数据内容 |
+| --- | --- | --- |
+| `project.context` | `project-read = ["context"]` | 当前文件、主文档、选区与光标位置 |
+| `project.bibliography` | `project-read = ["bibliography"]` | 解析后的 `.bib` 条目 |
+| `app.build-status` | `app-read = ["build-status"]` | `{ state, errors, durationMs }` |
+| `app.agent-usage` | `app-read = ["agent-usage"]` | AI 助手运行时已缓存的用量信息 |
+
+使用 Lattice 提供的 CSS 变量（`--panel`、`--text`、`--muted`、`--line`、`--accent`、`--success`、`--danger`）即可让面板自动适配浅色与深色主题。只申请 `project-read = ["context"]` 或 `app-read` 的纯面板插件开启后立即显示；申请 `network`、`project-read = ["bibliography"]` 或 `secrets` 时仍会先征得用户同意。
+
 ## 兼容性
 
 插件 API 级别只会增加内容：新方法、可选字段、结果类型和操作类型。声明 `api = 1` 的插件在之后的每个 Lattice 版本上都能继续运行，直到级别 1 退役；退役至少提前两个次版本在 [docs/plugins.md](https://github.com/lattice-writer/lattice/blob/main/docs/plugins.md#deprecation-register) 中公布。只读取你认识的字段，因为结果和上下文以后可能增加字段。

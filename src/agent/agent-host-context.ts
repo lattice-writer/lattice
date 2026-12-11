@@ -95,6 +95,15 @@ const OVERLEAF_SYNC_CONTEXT = {
   keepFileOffOverleaf: "add_pattern_never_delete",
 } as const;
 
+// Where Lattice's published user documentation lives, so the in-app agent can
+// find up-to-date guidance on Lattice features without adding extra harness.
+const USER_GUIDE_CONTEXT = {
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- Agent-facing context, not shown in the interface
+  url: "https://lattice-writer.github.io/lattice/guide/",
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- Agent-facing context, not shown in the interface
+  zhUrl: "https://lattice-writer.github.io/lattice/guide/zh-CN/",
+} as const;
+
 /** 1-based first and last line of an editor selection in its file. */
 export type AgentSelectionLines = { start: number; end: number };
 
@@ -111,6 +120,7 @@ export interface AgentHostContextSnapshot {
   editorComments?: AgentCommentsCollection;
   presentationAuthoring: typeof PRESENTATION_AUTHORING_CONTEXT;
   overleafSync: typeof OVERLEAF_SYNC_CONTEXT;
+  userGuide: typeof USER_GUIDE_CONTEXT;
   activeSurface: AgentHostSurface;
   /** `selectionLines` places the source editor's selection; the visual editor reports none. */
   editor?: ImageSelectionContext & { path: string; line: number; column: number; selectionLines?: AgentSelectionLines };
@@ -182,6 +192,7 @@ export function buildAgentHostContext(input: {
     workspaceRoot: input.workspaceRoot,
     presentationAuthoring: PRESENTATION_AUTHORING_CONTEXT,
     overleafSync: OVERLEAF_SYNC_CONTEXT,
+    userGuide: USER_GUIDE_CONTEXT,
     ...(input.readableFolders?.length ? { readableFolders: [...input.readableFolders] } : {}),
   } as const;
   if (input.activePaper) {
