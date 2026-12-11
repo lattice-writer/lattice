@@ -126,7 +126,10 @@ fn current_socket(_: &App) -> Option<std::path::PathBuf> {
 /// `--scope user` is required: claude's default scope is local, which
 /// registers the server only for the folder the command ran in.
 fn setup_command() -> String {
-    format!("claude mcp add --scope user lattice -- {}", quoted(&bridge_path()))
+    format!(
+        "claude mcp add --scope user lattice -- {}",
+        quoted(&bridge_path())
+    )
 }
 
 /// The bridge beside the app's own binary, which is where the bundle puts it.
