@@ -22,8 +22,8 @@ for the named symbol. Where a claim could not be verified from code it is marked
 
 Lattice ships two apps. **On every Mac (Apple silicon and Intel) the app a
 person runs is the native one**, the GPUI app in `gpui/`: it draws the
-window itself and uses a web view only for "islands" (the Agent page, boards,
-spreadsheets, slides, the visual Markdown editor), whose pages are built from
+window itself, boards included, and uses a web view only for "islands" (the
+Agent page, spreadsheets, slides, the visual Markdown editor), whose pages are built from
 `src/` by `gpui/islands/` and bundled into `Lattice.app`. It runs on the
 same backend crate as the classic app (`src-tauri/lattice-core`). **On
 Windows and Linux the app is the classic Tauri one** described in the rest of

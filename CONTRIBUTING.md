@@ -169,7 +169,7 @@ From the repository root:
 ```bash
 pnpm install
 gpui/script/fetch-pdfium                       # PDFium, SHA-256 checked, into gpui/vendor/
-gpui/script/build-islands                      # the Markdown, board, sheet, slides and Agent pages, into gpui/islands/dist
+gpui/script/build-islands                      # the Markdown, sheet, slides and Agent pages (and the rest), into gpui/islands/dist
 node scripts/gpui-build.mjs                    # release build in the machine-wide shared build tree
 gpui/target/release/lattice-gpui path/to/project
 ```
