@@ -169,14 +169,18 @@ jobs:
 
   # The e2e scenario has grown to about 550 steps: some 6 minutes on a
   # developer's Mac, and about 25 on the hosted runners (run 43979342348 was
-  # cut off at 10 minutes a little past step 200 on macOS). Each job's limit
-  # leaves room for a cold release build (about 30 minutes), the tests and a
-  # 65-minute e2e step (the scenario, then one rerun of failed modules).
+  # cut off at 10 minutes a little past step 200 on macOS). With the
+  # screenshots on, the whole scenario on the hosted macOS runner needs more
+  # than 65 minutes (run 48744325125 was still in the Settings steps then; the
+  # window never becomes key within a second and the shots hold the lock for
+  # minutes), so the whole-scenario e2e step gets 120. Each job's limit leaves
+  # room for a cold release build (about 55 minutes), the tests and that step
+  # (the scenario, then one rerun of failed modules).
   macos:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.macos != 'false' && needs.changes.outputs.macos-local-gpui != 'true' }}
     runs-on: macos-latest
-    timeout-minutes: 140
+    timeout-minutes: 210
     env:
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: "true"
@@ -278,7 +282,7 @@ jobs:
       # scenario for a full run (macos-e2e-only is empty then).
       - name: e2e scenario
         if: ${{ needs.changes.outputs.e2e != 'false' }}
-        timeout-minutes: 65
+        timeout-minutes: 120
         env:
           GPUI_LAB_IGNORE_OCCLUSION: "1"
           LATTICE_E2E_FRAMELESS_SHOT: ${{ runner.temp }}/e2e-macos-frameless.png
