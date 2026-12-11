@@ -94,7 +94,7 @@ Each machine:
 5. uploads `results.json`, `sizes.json`, a screenshot of every step and the recorder's logs as `ab-bench-machine-1` or `ab-bench-machine-2`.
 
 A last job writes machine 1's table to the run's summary and runs `compare` on the two machines' results, failing when they disagree by more than 10%.
-A run takes about 70 minutes.
+A run takes about 75 minutes.
 GitHub's macOS arm64 runners are sometimes short: a machine that no runner takes within about 15 minutes ends cancelled, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts".
 `gh run rerun <run ID> --failed` runs that machine again, and the compare job after it.
 
@@ -125,6 +125,8 @@ Each session starts the app into a fresh copy of the fixture project and then ac
 | `markdownSource` | Quick Open `notes.md`, the palette's Edit Markdown, then Quick Open `large.md`. | Return on `large.md`. |
 | `markdownVisual` | The palette's Preview Markdown, which shows `large.md` in the visual view. | Return on the command. |
 | `bigPdf` | Quick Open `main.tex`, then Quick Open `big.pdf`. | Return on `big.pdf`. |
+
+The launch step waits 40 s: kept launches settled within 16 s on the runner, but the classic app's first launch on a fresh runner was still loading its PDF at 20 s, and the warm-up round stops the run when a step has no reading.
 
 Both apps open a Markdown file in Split (the source beside its preview) until a view is chosen, and every Markdown file shares that choice.
 So Edit is chosen on the tutorial's small `notes.md` first, and `large.md` then opens as source alone.

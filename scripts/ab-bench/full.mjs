@@ -31,7 +31,9 @@ const TYPED = 1.5;
  */
 export const DEFAULT_STEPS = [
   // One launch into the project, read twice: the first change is the cold start's first window, settled is the project open.
-  { id: "launch", kind: "visual", trigger: { launch: true }, waitSeconds: 20 },
+  // Kept launches settled within 16 s on the runner, but the classic app's first launch on a fresh runner showed its window
+  // after 9.7 s and was still loading the PDF at 20 s, and the warm-up round stops the run when a step has no reading.
+  { id: "launch", kind: "visual", trigger: { launch: true }, waitSeconds: 40 },
   {
     // Compile comes right after the launch, with main.tex in front. In the classic app, once a Markdown preview has
     // been in front, neither Quick Open nor Go to line puts the keyboard back in main.tex's text; right after the
