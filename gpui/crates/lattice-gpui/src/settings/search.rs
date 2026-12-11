@@ -333,6 +333,18 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             .terms(t!("text size zoom larger smaller chat"))
             .description(t!("The Agent’s conversation and composer, in the panel and in its own window. The editors keep their own size.")),
     ]);
+    // The Browser panel's rows (`agent_display_pane.rs`'s `links`): macOS only.
+    if cfg!(target_os = "macos") {
+        out.push(
+            Entry::row(AgentDisplay, display, "link-destination", t!("Open links in"))
+                .terms(t!("browser panel web links url default safari chrome open"))
+                .description(t!("Where a web link in the Agent’s conversation opens. A link’s own menu can send that one link elsewhere.")),
+        );
+        out.push(
+            Entry::row(AgentDisplay, display, "browser-clear-data", t!("Website data"))
+                .terms(t!("clear cookies sign in sign out browser panel cache")),
+        );
+    }
     if has_project {
         out.push(
             Entry::row(AgentDisplay, display, "agent-folder", t!("Agent’s folder"))

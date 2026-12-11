@@ -20,7 +20,12 @@ use gpui::{
 use gpui_kit::component::dock::{BasePanel, Panel, PanelEvent};
 use lattice_i18n::t;
 use lattice_ui::ActiveLattice as _;
+#[cfg(target_os = "macos")]
+use lattice_ui::components::ToastLevel;
 use lattice_webview::{Island, WebEvent, WebPage, WebState};
+
+#[cfg(target_os = "macos")]
+use crate::notices::{self, Notice};
 
 actions!(
     lattice,
@@ -96,6 +101,24 @@ impl BrowserPanel {
     fn reload(&mut self, cx: &mut Context<Self>) {
         self.island.update(cx, |island, cx| island.reload(cx));
     }
+}
+
+/// Settings › Agent › Display › Clear website data: empty the panel's store,
+/// so every window's panel loads its page again signed out, and say so.
+#[cfg(target_os = "macos")]
+pub fn clear_website_data(cx: &mut App) {
+    lattice_webview::clear_web_data(store::identifier(cx), cx, |cleared, cx| {
+        if cleared {
+            notices::show(
+                Notice::new(ToastLevel::Success, t!("Website data cleared"))
+                    .source(t!("Browser"))
+                    .key("browser-data-cleared"),
+                cx,
+            );
+        } else {
+            notices::warning(t!("Couldn’t clear the Browser’s website data"), cx);
+        }
+    });
 }
 
 impl Focusable for BrowserPanel {
