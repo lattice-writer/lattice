@@ -4,7 +4,8 @@ import { msg } from "@lingui/core/macro";
 /* eslint-disable lingui/no-unlocalized-strings -- ProseMirror key names */
 
 /**
- * The visual Markdown editor's keys, as the shortcut sheet lists them. The
+ * The visual Markdown editor's keys, as the shortcut sheet lists them (the classic app's sheet leaves out
+ * the fold keys, since the classic app does not fold). The
  * engine's own keymaps (links, block moves, leaving a code block) bind theirs
  * from here; the formatting keys are TipTap's, and engine-shortcuts.test
  * checks this table against what the engine's extensions bind. Find is the

@@ -14,8 +14,8 @@
 //! by adding it to [`LATEX_ROWS`].
 //!
 //! The visual Markdown editor is the Tauri app's own engine in its island,
-//! which binds its keys itself, so its rows are `engine-shortcuts.ts`'s table
-//! as the Tauri sheet lists it. Check references' review queue binds its keys
+//! which binds its keys itself, so its rows are `engine-shortcuts.ts`'s table;
+//! the Tauri sheet leaves out the two fold keys, which only this app's editor has. Check references' review queue binds its keys
 //! in its sheet's own context (`papers/audit/queue.rs`), where they are
 //! looked up.
 

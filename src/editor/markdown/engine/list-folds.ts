@@ -327,7 +327,7 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
       // A typeahead menu (slash, wiki link, citation) takes Enter to accept its item; a task item's input rule
       // takes the Backspace right after it to give the typed text back.
       Enter: gated((editor) => !editor.view.dom.hasAttribute("aria-controls") && enterAtParentEnd(editor)),
-      Backspace: gated((editor) => !editor.commands.undoInputRule() && joinIntoPrevious(editor)),
+      Backspace: gated((editor) => editor.commands.undoInputRule() || joinIntoPrevious(editor)),
     };
   },
   addProseMirrorPlugins() {
@@ -401,12 +401,6 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
         decorations: (state) => listFoldsKey.getState(state)?.decorations,
         handleKeyDown: (view, event) => (source() ? stepOver(view, event) : false),
         handleDOMEvents: {
-          // A read-only view skips keymaps, so the fold keys are read here when nothing can be typed.
-          keydown: (view, event) => {
-            if (!source() || view.editable || !(event.metaKey || event.ctrlKey) || event.altKey || (event.key !== "." && event.key !== ">")) return false;
-            event.preventDefault();
-            return event.shiftKey || event.key === ">" ? toggleAll(view) : toggleAtCaret(view);
-          },
           mousedown: (view, event) => {
             if (!source() || event.button !== 0) return false;
             const hit = hitAt(view, event);
@@ -436,6 +430,18 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
       },
       view: (view) => {
         setFrameAttribute(view, "data-list-folds", !!source());
+        // A read-only surface is never focused (it has no tabindex), so its fold keys go to the page: they are
+        // read on the document, for a key pressed on the page itself or inside this editor's frame.
+        const onKey = (event: KeyboardEvent) => {
+          if (!source() || view.editable || view.isDestroyed || !(event.metaKey || event.ctrlKey) || event.altKey || (event.key !== "." && event.key !== ">")) return;
+          const frame = view.dom.closest(".lx-md-editor");
+          const target = event.target instanceof Node ? event.target : null;
+          if (target !== view.dom.ownerDocument.body && !(frame && target && frame.contains(target))) return;
+          event.preventDefault();
+          if (event.shiftKey || event.key === ">") toggleAll(view);
+          else toggleAtCaret(view);
+        };
+        view.dom.ownerDocument.addEventListener("keydown", onKey);
         return {
           update: (updated, before) => {
             const host = source();
@@ -452,7 +458,10 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
             emitted.set(updated, signatures);
             host.onChange(signatures);
           },
-          destroy: () => setFrameAttribute(view, "data-list-folds", false),
+          destroy: () => {
+            view.dom.ownerDocument.removeEventListener("keydown", onKey);
+            setFrameAttribute(view, "data-list-folds", false);
+          },
         };
       },
     })];

@@ -128,6 +128,19 @@ export function PassiveView({ model, props, reading, onActivate }: ViewProps) {
   useLayoutEffect(() => {
     latest.current = { props, onActivate };
   });
+  // The surface is never focused, so the fold keys are read on the page (they open the complete editor).
+  useEffect(() => {
+    if (!props.listFolds) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || (event.key !== "." && event.key !== ">")) return;
+      const target = event.target instanceof Node ? event.target : null;
+      if (target !== document.body && !(target && root.current?.contains(target))) return;
+      event.preventDefault();
+      latest.current.onActivate(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [props.listFolds]);
   const follow = (href: string) => {
     const { props: current, onActivate: activate } = latest.current;
     // A target inside the paper may be in a chunk not drawn yet.
@@ -239,15 +252,12 @@ function ChunkEditor({ chunk, labels, reading, onLink, onPage, onFold }: {
         // bullet of an item with nested lists, or the fold keys, hand over to it (list-folds.ts).
         mousedown: (_view, event) => {
           const target = event.target as HTMLElement | null;
-          const list = target?.closest?.("li, ul, ol");
-          if (!handlers.current.onFold || !list || target !== list || event.button !== 0) return false;
-          if (list.tagName === "LI" && !list.querySelector(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol")) return false;
-          event.preventDefault();
-          handlers.current.onFold();
-          return true;
-        },
-        keydown: (_view, event) => {
-          if (!handlers.current.onFold || !(event.metaKey || event.ctrlKey) || event.altKey || (event.key !== "." && event.key !== ">")) return false;
+          if (!handlers.current.onFold || target?.tagName !== "LI" || event.button !== 0) return false;
+          // The bullet is in the item's margin, left of its first line (right of it in right-to-left text).
+          if (!target.querySelector(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol")) return false;
+          const first = target.firstElementChild?.getBoundingClientRect();
+          const rtl = getComputedStyle(target).direction === "rtl";
+          if (first && (rtl ? event.clientX < first.right : event.clientX > first.left)) return false;
           event.preventDefault();
           handlers.current.onFold();
           return true;

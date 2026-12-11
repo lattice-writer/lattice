@@ -163,6 +163,33 @@ impl Run {
                 .is_some_and(|folds| folds.len() == 1 && folds[0]["text"] == "Parent")
         })
         .await;
+
+        // The caret in the folded item's text, then ArrowDown: it steps over the hidden children onto the next
+        // visible item. (Sent to the page as a key event, which its handler reads as the window's would be.)
+        let folded_parent = self.item_state(cx, &island, 0).await;
+        if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &folded_parent["text"])) {
+            native::send_mouse(native, native::Mouse::Down, point)?;
+            native::send_mouse(native, native::Mouse::Up, point)?;
+        }
+        self.pause(cx, Duration::from_millis(200)).await;
+        let stepped = self
+            .evaluate(
+                cx,
+                &island,
+                "(() => { const surface = document.querySelector('.lx-md-surface'); \
+                 surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); \
+                 const at = getSelection()?.anchorNode; \
+                 return (at?.nodeType === 1 ? at : at?.parentElement)?.closest('li')?.textContent?.trim().slice(0, 4) ?? null; })()",
+            )
+            .await;
+        steps.check(
+            "ArrowDown from a folded Markdown list item steps over its hidden children onto the next visible item",
+            stepped == "Leaf",
+            json!({ "caret in": stepped }),
+        );
+
+        // Closing the tab and opening the file again reads the folds back from the store the app writes to disk;
+        // a relaunch is out of reach of this scenario, and reads the same file.
         self.close_tab(cx, panel)?;
         self.pause(cx, Duration::from_millis(300)).await;
         let panel = self.open(cx, &path, None)?;
@@ -176,6 +203,23 @@ impl Run {
                 .as_ref()
                 .is_some_and(|facts| facts["state"] == "folded"),
             json!({ "reopened": reopened, "saved": list_folds::page_folds(root, FILE) }),
+        );
+        // The file renamed: its folds go with it.
+        const RENAMED: &str = "e2e-outline-renamed.md";
+        cx.update(|cx| {
+            list_folds::paths_moved(root, |file| (file == FILE).then(|| RENAMED.to_string()), cx)
+        });
+        let (old, new) = (
+            list_folds::page_folds(root, FILE),
+            list_folds::page_folds(root, RENAMED),
+        );
+        steps.check(
+            "a renamed Markdown file's folds follow it to its new path",
+            old.as_array().is_some_and(Vec::is_empty)
+                && new
+                    .as_array()
+                    .is_some_and(|folds| folds.len() == 1 && folds[0]["text"] == "Parent"),
+            json!({ "old": old, "new": new }),
         );
         self.close_tab(cx, panel)?;
         Ok(())

@@ -199,6 +199,25 @@ describe("list folds", () => {
     expect(editor.state.doc.eq(before)).toBe(true);
   });
 
+  it("revert an input rule on Backspace and take the key, so the browser deletes nothing more (f1)", async () => {
+    const { editor } = renderEditor("a\n");
+    await waitFor(() => expect(surface().querySelector("p")).toBeTruthy());
+    caret(editor, 1);
+    act(() => {
+      for (const character of "# ") {
+        const { from, to } = editor.state.selection;
+        const insert = () => editor.state.tr.insertText(character, from, to);
+        if (!editor.view.someProp("handleTextInput", (handle) => handle(editor.view, from, to, character, insert))) editor.view.dispatch(insert());
+      }
+    });
+    expect(editor.state.doc.firstChild?.type.name).toBe("heading");
+    let notPrevented = true;
+    act(() => { notPrevented = fireEvent.keyDown(surface(), { key: "Backspace" }); });
+    expect(editor.state.doc.firstChild?.type.name).toBe("paragraph");
+    expect(editor.state.doc.textContent).toBe("# a");
+    expect(notPrevented).toBe(false);
+  });
+
   it("keep a fold made while writing an outline that began flat, and send it to the host (f1)", async () => {
     const { editor, onFolds } = renderEditor("- a\n- b\n");
     await waitFor(() => expect(item("b")).toBeTruthy());
