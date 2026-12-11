@@ -416,7 +416,7 @@ export function CompileDiagnosticsPanel(props: {
       {props.repair?.threadId && props.onOpenRepair && (
         <div className="compile-repair-footer">
           {props.repair.status === "completed" && (
-            // Errors left after the repair's rebuild were not fixed; without a rebuild they predate the repair.
+            // Errors a build since the repair still reports were not fixed; with no such build yet, they predate it.
             <span role="status">{summary.error > 0 && !props.repair.notRebuilt ? t`Repair finished, but the build still has errors` : t`Repair finished`}</span>
           )}
           <Button variant="ghost" size="compact" onClick={props.onOpenRepair}>{t`View repair`}</Button>

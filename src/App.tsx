@@ -484,7 +484,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
   const repairWritable = !overleafLink || overleafRealtime.canWrite;
   const compileRepair = useCompileRepair({
     projectRoot: project?.root,
-    rootDocument: build?.rootDocument,
+    build,
     agent: synara,
     enabled: repairWritable && !building,
     save: async () => {

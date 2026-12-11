@@ -27,7 +27,7 @@ function renderRepair(options: Partial<RepairOptions> = {}) {
   const onComplete = vi.fn(async () => {});
   const hook = renderHook((changes: Partial<RepairOptions>) => {
     const { runtimeMode, agentSession, ...rest }: RepairOptions = {
-      projectRoot: "/paper", rootDocument: undefined, runtimeMode: "auto", agentSession: null, enabled: true,
+      projectRoot: "/paper", runtimeMode: "auto", agentSession: null, enabled: true,
       save: async () => true, onComplete, ...options, ...changes,
     };
     return useCompileRepair({ ...rest, agent: { permissionMode: runtimeMode, agentSession } });
@@ -54,7 +54,7 @@ describe("user-triggered compile repair", () => {
     ["Provider authentication failed", "Provider authentication failed"],
   ])("explains a rejected start (%s) without starting a task and permits an explicit retry", async (error, message) => {
     vi.mocked(invoke).mockRejectedValueOnce(error);
-    const { result, onComplete } = renderRepair({ rootDocument: "main.tex" });
+    const { result, onComplete } = renderRepair({ build: { rootDocument: "main.tex" } });
     await act(async () => { await result.current.start([diagnostic]); });
     expect(result.current.state).toEqual({ status: "failed", message });
     expect(result.current.busy).toBe(false);
@@ -83,7 +83,7 @@ describe("user-triggered compile repair", () => {
     const diagnostics = [diagnostic, error, { level: "info", message: "Build note" }];
     let status = "awaiting-approval";
     mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status }) });
-    const { result, onComplete } = renderRepair({ rootDocument: "main.tex", runtimeMode: "full-access", save: () => saved.promise });
+    const { result, onComplete } = renderRepair({ build: { rootDocument: "main.tex" }, runtimeMode: "full-access", save: () => saved.promise });
     let work!: Promise<void>;
     act(() => { work = result.current.start(diagnostics); });
     expect(invoke).not.toHaveBeenCalled();
@@ -126,7 +126,7 @@ describe("user-triggered compile repair", () => {
   it("releases the editor without recompiling when the project's other work goes on", async () => {
     for (let ask = 0; ask < 4; ask += 1) guard.endBibTurn.mockResolvedValueOnce("running");
     mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status: "completed" }) });
-    const { result, onComplete } = renderRepair();
+    const { result, rerender, onComplete } = renderRepair({ build: { steps: [] } });
     let work!: Promise<void>;
     await act(async () => { work = result.current.start([diagnostic]); });
     await act(async () => { await vi.advanceTimersByTimeAsync(3 * guard.BIB_RECHECK_MS); await work; });
@@ -134,6 +134,9 @@ describe("user-triggered compile repair", () => {
     expect(result.current.busy).toBe(false);
     expect(result.current.state?.message).toMatch(/has not rebuilt/);
     expect(result.current.state?.notRebuilt).toBe(true);
+    // The writer's own Build, or an autosave's, reports.
+    rerender({ build: { steps: [] } });
+    expect(result.current.state).toEqual({ status: "completed", threadId: "repair-1" });
   });
 
   it("does not recompile over bibliographies the guard could not check", async () => {
@@ -158,7 +161,7 @@ describe("user-triggered compile repair", () => {
   it("cancels an outgoing project's late start without recompiling the new project", async () => {
     const started = deferred<{ threadId: string }>();
     mockRepair({ start: () => started.promise, status: () => ({ status: "completed" }) });
-    const { result, rerender, onComplete } = renderRepair({ projectRoot: "/old", rootDocument: "main.tex" });
+    const { result, rerender, onComplete } = renderRepair({ projectRoot: "/old", build: { rootDocument: "main.tex" } });
     let work!: Promise<void>;
     await act(async () => { work = result.current.start([diagnostic]); });
     rerender({ projectRoot: "/new" });
