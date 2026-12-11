@@ -7,7 +7,7 @@ import { cpSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
-import { readRecording, saveFrame, screenInput, startRecorder, WINDOW_AREA } from "./recording.mjs";
+import { readRecording, saveFrame, screenInput, startRecorder, stillFrame, WINDOW_AREA } from "./recording.mjs";
 import { cpuPercent, pidSet, totalRssMb, visualEvents, visualFrames } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -185,11 +185,27 @@ function shoot(dir, name) {
   spawnSync("sips", ["-Z", "1280", file], { stdio: "ignore" });
 }
 
-/** The steps whose trigger ran for `which` but that measured nothing the table reads: a visual step needs its settled time too. */
+/** The end of a visual step's window: shoot's JPEG for a person, and the screen as a frame the size of the recording's, read from a lossless capture so it compares with the recording's last frame. */
+function endScreen(dir, name) {
+  const png = path.join(dir, `${name}.png`);
+  const capture = spawnSync("screencapture", ["-x", "-t", "png", png], { encoding: "utf8" });
+  if (capture.status !== 0) throw new Error(`screencapture exited ${capture.status ?? capture.signal}: ${capture.stderr}`);
+  const frame = stillFrame(png);
+  spawnSync("sips", ["-s", "format", "jpeg", "-Z", "1280", png, "--out", path.join(dir, `${name}.jpg`)], { stdio: "ignore" });
+  rmSync(png);
+  return frame;
+}
+
+/**
+ * The steps whose trigger ran for `which` but that measured nothing the table reads: a visual step needs its settled
+ * time too, unless the screenshot at its window's end showed a screen the recording did not end on. That step ran;
+ * only this session's reading of it is unknown, and the table counts it as missing.
+ */
 export function unmeasuredSteps(steps, measured, which) {
   return steps.filter((step) => forApp(step.trigger, which)).filter((step) => {
     const value = measured[step.id];
-    return step.kind === "file" ? typeof value?.ms !== "number" : typeof value?.firstChangeMs !== "number" || typeof value?.settledMs !== "number";
+    if (step.kind === "file") return typeof value?.ms !== "number";
+    return typeof value?.firstChangeMs !== "number" || (typeof value?.settledMs !== "number" && value?.endScreenDiffers !== true);
   }).map((step) => step.id);
 }
 
@@ -243,11 +259,11 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
     if (file) {
       const last = await lastWrite(file, mtime, step);
       measured[step.id] = last === null ? null : { ms: last - at * 1000 };
+      shoot(shots, step.id);
     } else {
-      marks.push({ id: step.id, at, until: at + step.waitSeconds });
       await sleep(Math.max(0, (at + step.waitSeconds) * 1000 - Date.now()));
+      marks.push({ id: step.id, at, until: at + step.waitSeconds, endFrame: endScreen(shots, step.id) });
     }
-    shoot(shots, step.id);
   }
   const projectOpenedBy = openedTrace(opts.bundleId, project);
   if (!projectOpenedBy) throw new Error(`${which}: the app left no trace of opening ${project}; the run stops`);
@@ -265,11 +281,13 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
   await stopApp(app, before, user);
   const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
   for (const mark of marks) {
-    const options = { until: mark.until, recordedUntil: stoppedAt, area: WINDOW_AREA };
+    const options = { until: mark.until, recordedUntil: stoppedAt, area: WINDOW_AREA, endFrame: mark.endFrame };
     measured[mark.id] = visualEvents(frames, times, mark.at, options);
-    // By index, not by time: the capture sometimes delivers two frames under a millisecond apart.
+    // By index, not by time: the capture sometimes delivers two frames under a millisecond apart. Without a settled
+    // reading, the window's last frame (end) is the screen the recording ended on, beside the step's end screenshot.
     const at = visualFrames(frames, times, mark.at, options);
-    for (const [name, index] of Object.entries({ start: at.reference, first: at.first, settled: at.settled })) {
+    const end = at.settled === null ? at.last : null;
+    for (const [name, index] of Object.entries({ start: at.reference, first: at.first, settled: at.settled, end })) {
       if (index !== null) saveFrame(frames[index], path.join(shots, `${mark.id}-${name}.png`));
     }
   }

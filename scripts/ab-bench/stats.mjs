@@ -65,10 +65,11 @@ const SAME = 0.002;
  * and `times[i]` its capture time in seconds. Only the pixels in `area` are
  * compared. Returns, as indexes into `frames`, the reference (the last frame
  * before `triggerTime`), the first frame that differs from it (the first
- * visible change) and the frame at which the screen reaches what it shows at
- * the end of the step's window, `until` (settled): the first frame from which
- * every later frame in the window looks the same as the last one. first and
- * settled are null when there is no such reading.
+ * visible change), the window's last frame (last) and the frame at which the
+ * screen reaches what it shows at the end of the step's window, `until`
+ * (settled): the first frame from which every later frame in the window looks
+ * the same as the last one. first, last and settled are null when there is no
+ * such reading.
  *
  * Settled is the end state, not the first pause: a palette that closes and an
  * app that then takes a second to draw its result pause in between, and the
@@ -78,22 +79,33 @@ const SAME = 0.002;
  * Screen capture may send frames only when the screen changes, so the end
  * state's hold runs to the window's end or to `recordedUntil`, the time the
  * recorder was stopped, whichever is earlier.
+ *
+ * `endFrame` is the screen at the window's end as a screenshot saw it, a
+ * capture apart from the recording, scaled to the recording's frames. When it
+ * differs from the window's last frame by `change` or more (screenDiffers),
+ * the recording did not end on the screen's end state and settled is null.
+ * In one run on the runner, the recordings of four native-app sessions in
+ * sixteen showed a placeholder page from 0.25 s to the end of big.pdf's window,
+ * while the screenshots showed the page. The same screen captured both ways
+ * differed by 1% or less; that placeholder and the page differed by 17%.
  */
-export function visualFrames(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity, recordedUntil, area } = {}) {
+export function visualFrames(frames, times, triggerTime, { change = 0.02, stillSeconds = 0.5, until = Infinity, recordedUntil, area, endFrame } = {}) {
   if (frames.length !== times.length) throw new Error("frames and times differ in length");
   const start = times.findIndex((time) => time >= triggerTime);
-  if (start < 0) return { reference: null, first: null, settled: null };
+  if (start < 0) return { reference: null, first: null, last: null, settled: null, screenDiffers: false };
   const reference = Math.max(0, start - 1);
   let end = start;
   while (end < frames.length && times[end] < until) end += 1;
   let first = start;
   while (first < end && changedFraction(frames[reference], frames[first], area) < change) first += 1;
-  if (first === end) return { reference, first: null, settled: null };
-  const last = frames[end - 1];
-  let settled = end - 1;
-  while (settled > first && changedFraction(frames[settled - 1], last, area) < SAME) settled -= 1;
-  const heldUntil = Math.min(until, recordedUntil ?? times[end - 1]);
-  return { reference, first, settled: heldUntil - times[settled] >= stillSeconds ? settled : null };
+  if (first === end) return { reference, first: null, last: null, settled: null, screenDiffers: false };
+  const last = end - 1;
+  const screenDiffers = endFrame !== undefined && changedFraction(frames[last], endFrame, area) >= change;
+  let settled = last;
+  while (settled > first && changedFraction(frames[settled - 1], frames[last], area) < SAME) settled -= 1;
+  const heldUntil = Math.min(until, recordedUntil ?? times[last]);
+  const held = heldUntil - times[settled] >= stillSeconds;
+  return { reference, first, last, settled: held && !screenDiffers ? settled : null, screenDiffers };
 }
 
 /**
@@ -101,9 +113,9 @@ export function visualFrames(frames, times, triggerTime, { change = 0.02, stillS
  * Millisecond precision is bounded by the frame interval.
  */
 export function visualEvents(frames, times, triggerTime, options = {}) {
-  const { first, settled } = visualFrames(frames, times, triggerTime, options);
+  const { first, settled, screenDiffers } = visualFrames(frames, times, triggerTime, options);
   const after = (index) => (index === null ? null : (times[index] - triggerTime) * 1000);
-  return { firstChangeMs: after(first), settledMs: after(settled) };
+  return { firstChangeMs: after(first), settledMs: after(settled), ...(screenDiffers ? { endScreenDiffers: true } : {}) };
 }
 
 /** Pids in `ps -o pid=` output. A snapshot taken just before launch names what was already running (the desktop session, the driver, the recorder), so only what the app started counts. */

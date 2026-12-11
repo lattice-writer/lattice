@@ -30,7 +30,10 @@ Millisecond precision is bounded by the frame interval: 16.7 ms at 60 fps, and a
 Settled is the step's end state: the first frame from which the screen looks the same as it does when the step's window ends (fewer than 0.2% of pixels differ, less than a caret or a clock digit).
 It is not the first pause, because on the runner Return closes the palette, the screen holds still for a second, and only then does the Visual view or the PDF appear.
 A reading is left empty when the end state held for less than 0.5 s before the window ended, so a screen still moving at the end never reads as settled; capture may send no frame while the screen is still, so the hold runs to the window's end while the recorder runs.
-The table then counts the reading against the kept sessions (`n=6 of 8`): its median leaves out sessions whose result came later than the window, which are the slowest ones.
+A reading is also left empty when the screenshot taken as the window ends shows another screen than the recording's last frame: 2% of the compared pixels or more, the first change's threshold, where the same screen captured both ways differs by 1% or less.
+In one run, the recordings of four native-app sessions in sixteen showed a placeholder page from 0.25 s to the end of `big.pdf`'s window, while each screenshot showed the page, 17% apart; whether the app drew the page only then or the recording missed it is not known.
+Such a reading carries `endScreenDiffers: true` in `results.json`.
+The table then counts the reading against the kept sessions (`n=6 of 8`): its median leaves out the sessions without one, and those whose result came later than the window are the slowest.
 "First change" means the screen changed, not that the editor is ready, so the settled time is the better stand-in for "ready".
 Readings compare only the screen between the menu bar and the Dock: launching an app adds its icon to the Dock and shifts the others, which is not the app's window.
 
@@ -140,11 +143,13 @@ The native app's `⌘G` does nothing until Quick Open has put the keyboard in an
 The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
 It opens from `main.tex`: opened over `large.md`'s Visual view, `big.pdf` showed no page in the native app within 15 s on the runner, in two runs out of two.
 From `main.tex` the native app first shows an empty tab; the page came within 1 s in 13 sessions of 16 on the runner, but after 12 s and 14 s in two and not within 15 s in one, so the step waits 30 s.
+In a later run it came within 1 s in nine sessions of sixteen and after 21 s to 24 s in three, and the other four are the placeholder sessions above.
 Settled reads whatever the screen ends on, so a step whose result has not arrived when its window ends reads the screen before it; the saved frames show which happened.
 Each action is one `osascript` that brings the app to the front through System Events and presses its keys.
 A keyed step is timed from the wall clock read just before its last key, so `osascript`'s own start (0.7 s on the runner) is not counted.
 Each step leaves a screenshot under `shots/` in the results, and a step with preparation leaves one after each preparing action (`compile-prep1.jpg` and on, the last just before its trigger), so a reading can be checked against what was on screen and a step that went wrong shows where.
 A visual step also leaves the recorded frame just before its trigger and the frames its two readings were taken at (`launch-start.png`, `launch-first.png` and `launch-settled.png`, 320 × 200 grey, as the recorder keeps them), so each number can be checked against the frames it compares.
+A reading left empty leaves the recording's last frame in the window instead of the settled one (`bigPdf-end.png`), to set beside the screenshot taken as the window ended (`bigPdf.jpg`).
 
 The apps start as in light mode: from `/`, with only what launchd gives an app plus a proxy that refuses connections, so neither updater reaches its feed, and the run stops if either app's version or build changes.
 Each session deletes the app's state first, as in light mode.

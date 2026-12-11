@@ -106,7 +106,25 @@ test("a reading's frames are the frames it compared, even under a millisecond ap
   const { frames, times } = recording();
   // The window's first frame arrives 0.7 ms after the last dark one.
   times[35] = times[34] + 0.0007;
-  assert.deepStrictEqual(visualFrames(frames, times, 100 + 30 / 60), { reference: 29, first: 35, settled: 37 });
+  assert.deepStrictEqual(visualFrames(frames, times, 100 + 30 / 60), { reference: 29, first: 35, last: 89, settled: 37, screenDiffers: false });
+});
+
+// The bug this guards: on the runner, the recordings of four native-app sessions in sixteen showed a placeholder page
+// from 0.25 s to the end of big.pdf's window, and settled read the placeholder, while the screenshot taken as the window
+// ended showed the page. The same screen captured both ways differed by up to 1%, the placeholder and the page by 17%.
+test("settled is not read when the screenshot at the window's end shows a screen the recording did not end on", () => {
+  const { frames, times } = recording();
+  const trigger = 100 + 30 / 60;
+  const sameScreen = new Uint8Array(frames[89]);
+  sameScreen[0] = 0;
+  const page = new Uint8Array(frames[89]);
+  page.fill(40, 0, 17);
+  assert.deepStrictEqual(visualFrames(frames, times, trigger, { endFrame: sameScreen }), { reference: 29, first: 35, last: 89, settled: 37, screenDiffers: false });
+  assert.deepStrictEqual(visualFrames(frames, times, trigger, { endFrame: page }), { reference: 29, first: 35, last: 89, settled: null, screenDiffers: true });
+  const { firstChangeMs, settledMs, endScreenDiffers } = visualEvents(frames, times, trigger, { endFrame: page });
+  assert.ok(Math.abs(firstChangeMs - (5 / 60) * 1000) < 0.01, `first change ${firstChangeMs}`);
+  assert.strictEqual(settledMs, null);
+  assert.strictEqual(endScreenDiffers, true);
 });
 
 test("pidSet reads the pids of ps rows and ignores anything else", () => {

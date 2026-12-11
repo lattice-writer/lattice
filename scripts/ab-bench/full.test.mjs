@@ -45,12 +45,13 @@ test("a step can act differently in each app, and an app given null skips it", (
 
 test("the warm-up names each step that ran but measured nothing the table reads", () => {
   const steps = [...DEFAULT_STEPS, { id: "classicOnly", kind: "visual", trigger: { A: { keys: ["return"] }, B: null }, waitSeconds: 5 }];
-  // A session's `measured` as the native app's warm-up could leave it: Visual never settled inside its window and the build wrote no PDF.
+  // A session's `measured` as the native app's warm-up could leave it: Visual never settled inside its window, the build
+  // wrote no PDF, and big.pdf's end screenshot showed the page where the recording ended on a placeholder.
   const measured = {
     launch: { firstChangeMs: 412.5, settledMs: 2890.1 },
     markdownSource: { firstChangeMs: 95.2, settledMs: 640.8 },
     markdownVisual: { firstChangeMs: 120.4, settledMs: null },
-    bigPdf: { firstChangeMs: 88.1, settledMs: 1204.6 },
+    bigPdf: { firstChangeMs: 88.1, settledMs: null, endScreenDiffers: true },
     compile: null,
     classicOnly: null,
   };

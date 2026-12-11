@@ -181,7 +181,7 @@ async function runCommand(flags) {
       writeResults(opts, samples, warmups, false);
     }
     // After both apps' warm-up, so one failed run shows what each app's steps did.
-    if (unmeasured.length) throw new Error(`the warm-up round did not measure ${unmeasured.join("; ")} (a visual step needs a first change and a settled screen inside its window): see the screenshots under ${path.join(opts.out, "shots")}`);
+    if (unmeasured.length) throw new Error(`the warm-up round did not measure ${unmeasured.join("; ")} (a visual step needs a first change, and a settled screen inside its window unless its end screenshot showed a screen the recording missed): see the screenshots under ${path.join(opts.out, "shots")}`);
   }
   rmSync(opts.work, { recursive: true, force: true });
   if (opts.warmupOnly) {
