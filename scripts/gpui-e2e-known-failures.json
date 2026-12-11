@@ -18,7 +18,7 @@
       "step": "Show in Finder in a PDF's tab menu reveals the built PDF, selected in its own folder",
       "platforms": ["windows"],
       "reason": "Windows: failed on both passes in the whole-scenario pull request run 48728885179 (main's app sources); the app handed over D:\\a\\_temp\\e2e-project\\main.pdf while the step compares the canonical \\\\?\\D:\\a\\_temp\\e2e-project\\main.pdf that pdf_tab_menu.rs builds from the canonical project root, so the two paths never compare equal on Windows",
-      "followup": "LEO-15"
+      "followup": "LATT-323"
     },
     {
       "step": "the glide moves the fill toward the row in every frame it paints until it lands",
