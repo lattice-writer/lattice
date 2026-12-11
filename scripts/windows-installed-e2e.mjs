@@ -101,7 +101,6 @@ try {
   const main = await invoke("read_project_file", { projectRoot: project.root, path: "main.tex" });
   await invoke("write_project_file", { projectRoot: project.root, path: "main.tex", content: `${main}\n% edited for the Git panel check\n` });
   await page.locator('[data-tour="git"]').first().click();
-  await page.locator(".git-workspace-shell[data-ready]").first().waitFor({ timeout: 60_000 });
   const changes = page.frameLocator('iframe[data-git-view="changes"]').first();
   await changes.locator("body").getByText(/main\.tex/).first().waitFor({ timeout: 60_000 });
   await page.screenshot({ path: join(artifacts, "git-changes.png") });
@@ -113,12 +112,17 @@ try {
   const baseline = "@article{base, title={Baseline}, year={2020}}\n";
   const agentBib = "@article{agent, title={Written by the Agent}, year={2024}}\n";
   await invoke("write_project_file", { projectRoot: project.root, path: bibPath, content: baseline });
-  const endpoint = await startFakeModelEndpoint({ file: bibPath, content: agentBib });
+  const apiKey = "lattice-e2e-key";
+  const texPath = "main.tex";
+  const agentTex = `${await invoke("read_project_file", { projectRoot: project.root, path: texPath })}\n% edited by the Agent\n`;
+  const endpoint = await startFakeModelEndpoint({ apiKey, writes: [{ file: bibPath, content: agentBib }, { file: texPath, content: agentTex }] });
   try {
     await invoke("save_model_endpoint", {
       endpoint: { protocol: "openai-completions", baseUrl: endpoint.baseUrl,
         models: [{ id: FAKE_MODEL_ID, contextWindow: 32768, maxTokens: 4096, images: false }] },
-      key: { action: "remove" },
+      // The key reaches Pi through the helper command Lattice saves, run by
+      // Git Bash or cmd.exe: the fake endpoint refuses a request without it.
+      key: { action: "replace", value: apiKey },
     });
     await invoke("synara_restart");
     agent = await until("Agent restarted", async () => {
@@ -142,7 +146,8 @@ try {
     assert.equal(settled.status, "completed");
     const sawToolResult = endpoint.requests.some((request) => request.messages?.some((message) => message.role === "tool"));
     assert.ok(sawToolResult, `The turn must run to its closing answer; requests: ${JSON.stringify(endpoint.requests.map((request) => request.path))}`);
-    ok("a full Agent turn runs against a local scripted model endpoint");
+    assert.equal(await invoke("read_project_file", { projectRoot: project.root, path: texPath }), agentTex, "the .tex edit must stay");
+    ok("a full Agent turn runs against a keyed local scripted model endpoint and edits .tex");
 
     const held = await until("bibliography guard ends the turn", async () => await invoke("agent_bib_guard_end", { projectRoot: project.root }), 60_000);
     const change = held.find((entry) => entry.path === bibPath);
@@ -151,8 +156,12 @@ try {
     assert.equal(change.agent, agentBib);
     assert.equal(await invoke("read_project_file", { projectRoot: project.root, path: bibPath }), baseline);
     assert.deepEqual((await invoke("agent_bib_guard_pending", { projectRoot: project.root })).map((entry) => entry.id), held.map((entry) => entry.id));
+    // The held change reaches the review sheet when the project opens.
+    await page.reload();
+    await page.locator(".agent-bib-review").first().waitFor({ timeout: 90_000 });
+    await page.screenshot({ path: join(artifacts, "bib-review.png") });
     await invoke("agent_bib_guard_resolve", { projectRoot: project.root, ids: held.map((entry) => entry.id) });
-    ok("a direct .bib write is put back and goes into review");
+    ok("a direct .bib write is put back and goes into the review sheet");
   } finally {
     await endpoint.close();
     await invoke("remove_model_endpoint").catch(() => {});

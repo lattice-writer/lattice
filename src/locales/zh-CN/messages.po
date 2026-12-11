@@ -17094,11 +17094,6 @@ msgstr "编译"
 msgid "The built-in agent did not become ready within {seconds} seconds."
 msgstr "内置 AI 助手在 {seconds} 秒内未能就绪"
 
-#: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
-msgid "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
-msgstr "在此平台上，内置 AI 助手会保持关闭，直到 Lattice 能阻止它直接编辑参考文献（.bib）文件"
-
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
 msgstr "内置 AI 助手正在无沙盒运行，因为未安装 bubblewrap（bwrap）。每轮结束时，Lattice 会放回 AI 助手对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。要恢复沙盒，请用系统的软件包管理器安装 bubblewrap。"
@@ -18322,6 +18317,11 @@ msgstr "此浏览器工作区已失效"
 #: src/agent/synara-unsupported-notice.tsx
 msgid "This build of Lattice does not include the Agent’s service."
 msgstr "此版本的 Lattice 不包含 Agent 服务。"
+
+#: src/build/compile-repair-messages.ts
+#: src/platform/host-errors-setup.ts
+msgid "This build of Lattice does not include the built-in agent's service."
+msgstr "此版本的 Lattice 不包含内置 Agent 的服务。"
 
 #: src/platform/host-errors-project.ts
 msgid "This byte range cannot be read."

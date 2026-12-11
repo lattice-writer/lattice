@@ -182,8 +182,8 @@ paper tools stay unavailable.
 
 The Agent needs a provider: Claude Code or Codex installed on `PATH`, or a
 model endpoint set in Settings › Agent (Pi, installed on first use from npm).
-The check below proves a keyless local endpoint. A saved API key reaches Pi through a
-`/bin/sh`-quoted helper command (`model_endpoint.rs`) that has not been verified on Windows.
+A saved API key reaches Pi through a helper command quoted for both Git Bash and
+`cmd.exe`; the installed-app check saves one that its fake endpoint requires.
 
 ### Gates before a download is published
 
@@ -204,9 +204,10 @@ On a disposable Windows runner, the workflow:
    No wildcard policy, application debug hook or installer setting is added.
 5. Opens and reads the tutorial, starts the Agent (ready, no sandbox, reviewing
    `.bib` files), opens the Git panel and waits for its Changes list to show an
-   edited file, runs one Agent turn against a fake local model endpoint whose
-   reply writes a `.bib` file directly and checks that Lattice puts it back and
-   holds it for review, enters and leaves native fullscreen with F11, round-trips Unicode file replacement,
+   edited file, runs one Agent turn against a fake local model endpoint (it
+   requires the saved API key) whose reply edits `main.tex` and writes a `.bib`
+   file directly, checks that Lattice puts the `.bib` file back and shows it in
+   the review sheet, enters and leaves native fullscreen with F11, round-trips Unicode file replacement,
    executes a real ConPTY shell command and resize, and starts Open Slide
    through the installed native host's resource paths.
 6. Uninstalls and checks that the executable and registration are gone.
