@@ -224,6 +224,62 @@ describe.skipIf(process.platform === "win32")("inapp-lock", () => {
       expect(lock("--thread", "Q", "--wait", "5", "--", "true").status).toBe(0);
     });
 
+    it("makes a quiet taker wait for whoever holds the slot, with the lock file free", () => {
+      // Intent: a quiet holder has the whole screen, so it must take <lock>.slot1 too.
+      const holder = spawn("python3", ["-c", "import fcntl,os,sys,time;fd=os.open(sys.argv[1],os.O_RDWR|os.O_CREAT);fcntl.flock(fd,fcntl.LOCK_EX);print('held',flush=True);time.sleep(30)", `${env.INAPP_LOCK_FILE}.slot1`], { stdio: ["ignore", "pipe", "ignore"] });
+      return new Promise((resolve) => {
+        holder.stdout.once("data", () => {
+          const result = lock("--thread", "Q", "--wait", "2", "--", "true");
+          holder.kill();
+          expect(result.status).toBe(75);
+          resolve();
+        });
+      });
+    });
+
+    it("does not let an e2e join a lock file whose holder is not an e2e", () => {
+      // Intent: only an e2e shares the screen; the slot is for a second e2e beside a first.
+      const code = "import fcntl,os,sys,time,json;fd=os.open(sys.argv[1],os.O_RDWR|os.O_CREAT);fcntl.flock(fd,fcntl.LOCK_EX);os.pwrite(fd,json.dumps({'pid':os.getpid(),'thread':'Q','kind':'quiet','command':'x','since':'now','host':'h'}).encode(),0);print('held',flush=True);time.sleep(30)";
+      const holder = spawn("python3", ["-c", code, env.INAPP_LOCK_FILE], { stdio: ["ignore", "pipe", "ignore"] });
+      return new Promise((resolve) => {
+        holder.stdout.once("data", () => {
+          const result = lock("--thread", "E", "--kind", "e2e", "--wait", "2", "--", "true");
+          holder.kill();
+          expect(result.status).toBe(75);
+          resolve();
+        });
+      });
+    });
+
+    it("never frees the lock file between the first e2e's end and the second taking it", async () => {
+      // Intent: an older copy of this script or a lockf taker must not start beside the running e2e.
+      const log = path.join(dir, "log");
+      const first = start(log, "E1", "e2e", 1);
+      await begun(log, "E1");
+      const second = start(log, "E2", "e2e", 6);
+      await begun(log, "E2");
+      const probe = `import fcntl,os,sys,time
+end=time.time()+4
+while time.time()<end:
+    fd=os.open(sys.argv[1],os.O_RDWR)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        print('FREE');sys.exit(0)
+    except BlockingIOError:
+        pass
+    os.close(fd)
+    time.sleep(0.005)
+print('HELD')`;
+      const probing = new Promise((resolve) => {
+        const child = spawn("python3", ["-c", probe, env.INAPP_LOCK_FILE], { stdio: ["ignore", "pipe", "ignore"] });
+        let out = "";
+        child.stdout.on("data", (chunk) => (out += chunk));
+        child.on("exit", () => resolve(out.trim()));
+      });
+      expect(await probing).toBe("HELD");
+      expect(await Promise.all([first, second])).toEqual([0, 0]);
+    });
+
     it("keeps an e2e out while a quiet hold has the lock", async () => {
       const log = path.join(dir, "log");
       expect(lock("--thread", "Q", "hold", "30").status).toBe(0);
