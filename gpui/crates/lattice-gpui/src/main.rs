@@ -118,10 +118,12 @@ fn main() {
     // the app ends (`crash.rs`).
     crash::install(shell::workspaces::state_dir(scripted));
 
-    // A scenario run reads and writes no keychain: every secret the app keeps
-    // goes through an in-memory store instead (`lattice-core`'s
-    // `stand_in_keychain`), so no run raises a system dialog that holds the
-    // front from every other run. Before the first keychain entry is made.
+    // The secrets the app itself saves in a scenario run (`keyring` entries)
+    // go to an in-memory store (`lattice-core`'s `stand_in_keychain`), so the
+    // run raises no keychain dialog that holds the front from every other run.
+    // The Agent runtime's helper modes, which this binary starts and which
+    // return above before `--scenario` is read, still use the login keychain;
+    // `script/e2e` stages no runtime. Before the first keychain entry is made.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     if scenario.is_some() {
         lattice_core::stand_in_keychain::install();

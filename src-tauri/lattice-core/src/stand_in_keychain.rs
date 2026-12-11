@@ -6,8 +6,11 @@
 //! raised a system dialog that nobody answers on an unattended machine, and
 //! the dialog held the front from every other app (the e2e's foreground
 //! sections failed as if the product had broken). `install` swaps `keyring`'s
-//! default store for this one before the first entry is made, so a run reads
-//! and writes no keychain and ends with nothing saved.
+//! default store for this one before the first entry is made, so the entries
+//! the app itself makes read and write no keychain and end with nothing saved.
+//! Not covered: the binary's helper modes the Agent runtime starts
+//! (`agent-endpoint-key`, `literature`) and the runtime's own sign-in probes,
+//! which still read the login keychain; `script/e2e` stages no runtime.
 
 use keyring::credential::{
     Credential, CredentialApi, CredentialBuilder, CredentialBuilderApi, CredentialPersistence,
@@ -92,6 +95,16 @@ mod tests {
     fn installed_entries_share_memory_by_service_and_user_and_never_the_keychain() {
         install();
         let service = "app.lattice.stand-in-test.literature";
+        // Before anything is written: on a Mac the login keychain would answer
+        // the rest of this test the same way, and take the writes.
+        assert!(
+            keyring::Entry::new(service, "vault")
+                .unwrap()
+                .get_credential()
+                .downcast_ref::<Item>()
+                .is_some(),
+            "install left keyring's default store in place"
+        );
         keyring::Entry::new(service, "vault").unwrap().set_password("sk-one").unwrap();
         assert_eq!(
             keyring::Entry::new(service, "vault").unwrap().get_password().unwrap(),

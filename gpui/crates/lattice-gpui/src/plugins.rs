@@ -61,28 +61,6 @@ struct Plugins {
 
 impl Global for Plugins {}
 
-/// Secrets a scripted run saves, kept in memory so a scenario never
-/// touches the writer's Keychain.
-#[derive(Default)]
-struct MemorySecrets(Mutex<HashMap<(String, String), String>>);
-
-impl SecretStore for MemorySecrets {
-    fn get(&self, plugin: &str, name: &str) -> Result<Option<String>, String> {
-        let saved = self.0.lock().map_err(|error| error.to_string())?;
-        Ok(saved.get(&(plugin.to_string(), name.to_string())).cloned())
-    }
-
-    fn set(&self, plugin: &str, name: &str, value: Option<&str>) -> Result<(), String> {
-        let mut saved = self.0.lock().map_err(|error| error.to_string())?;
-        let key = (plugin.to_string(), name.to_string());
-        match value {
-            Some(value) => saved.insert(key, value.to_string()),
-            None => saved.remove(&key),
-        };
-        Ok(())
-    }
-}
-
 /// A Node for `runtime = "node"` plugins when the bundled one is missing,
 /// as it is in a checkout without the Synara runtime: `LATTICE_PLUGIN_NODE`,
 /// else the first on `PATH`, else Homebrew's, with the folders it links its
@@ -117,7 +95,7 @@ fn development_node() -> Option<(PathBuf, Vec<PathBuf>)> {
 }
 
 /// The host: plugins under the app's data folder, secrets in the Keychain
-/// (in memory for a scripted run), Node from the bundled runtime.
+/// (in memory for a scripted run: `stand_in_keychain`), Node from the bundled runtime.
 fn make_host(scripted: bool) -> PluginHost {
     let bundle_dir = resources::agent_bundle();
     let dirs = resources::app_dirs();
@@ -129,11 +107,8 @@ fn make_host(scripted: bool) -> PluginHost {
             app_cache_dir: dirs.cache,
         });
     }
-    let secrets: Box<dyn SecretStore> = if scripted {
-        Box::new(MemorySecrets::default())
-    } else {
-        Box::new(lattice_core::plugins::KeyringSecrets)
-    };
+    // A scripted run's keyring entries are in memory (`stand_in_keychain`).
+    let secrets: Box<dyn SecretStore> = Box::new(lattice_core::plugins::KeyringSecrets);
     let (node, reads) = if bundled.is_file() {
         (bundled, Vec::new())
     } else {
