@@ -29,20 +29,32 @@ impl StructuredKind {
 }
 
 /// Build `window`'s pages for the visual editors ahead of time
-/// (`lattice_webview::prewarm`): a Markdown file's, and a `.tex` file's
-/// Visual while that is the view chosen for `.tex` files. Opening one then
-/// takes a page already loaded.
+/// (`lattice_webview::prewarm`), each while the view chosen for its files
+/// shows it: a Markdown file's while Markdown files open in Split or
+/// Preview, and a `.tex` file's Visual while that is the view chosen for
+/// `.tex` files. Opening one then takes a page already loaded.
 pub fn prewarm_pages(window: &mut Window, cx: &mut App) {
     let Some(scope) = resources::islands_dir().and_then(|dir| FileScope::new(dir).ok()) else {
         return;
     };
-    let visual = crate::settings::get(cx).latex_view == lattice_settings::LatexView::Visual;
-    for kind in [StructuredKind::Markdown, StructuredKind::LatexVisual] {
-        if kind == StructuredKind::Markdown || visual {
+    let settings = crate::settings::get(cx);
+    let markdown = settings.markdown_view != lattice_settings::MarkdownView::Source;
+    let visual = settings.latex_view == lattice_settings::LatexView::Visual;
+    for (kind, shown) in [
+        (StructuredKind::Markdown, markdown),
+        (StructuredKind::LatexVisual, visual),
+    ] {
+        if shown {
             let config = kind.island_config(scope.clone(), None);
             lattice_webview::prewarm(config, window, cx);
         }
     }
+}
+
+/// Markdown files now open in their source alone: no window keeps their
+/// visual editor's page built ahead.
+pub fn drop_markdown_pages(cx: &mut App) {
+    lattice_webview::drop_spares(StructuredKind::Markdown.entry(), cx);
 }
 
 /// The Visual view is no longer chosen for `.tex` files: no window keeps

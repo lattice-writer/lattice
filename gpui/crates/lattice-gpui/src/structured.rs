@@ -60,7 +60,7 @@ mod board;
 mod deck_context;
 mod editor_type;
 mod island_pages;
-pub use island_pages::{drop_latex_pages, prewarm_pages};
+pub use island_pages::{drop_latex_pages, drop_markdown_pages, prewarm_pages};
 mod latex_services;
 mod latex_visual;
 mod markdown;

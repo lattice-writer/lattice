@@ -153,6 +153,12 @@ fn remember(path: &std::path::Path, view: DocumentView, cx: &mut App) {
         if crate::settings::get(cx).markdown_view != choice {
             crate::settings::update(cx, |settings| settings.markdown_view = choice);
         }
+        // A Markdown page built ahead would stand idle; choosing Split or
+        // Preview again builds one after the next Markdown file opens in it
+        // (`prewarm`).
+        if choice == lattice_settings::MarkdownView::Source {
+            crate::structured::drop_markdown_pages(cx);
+        }
     }
 }
 
