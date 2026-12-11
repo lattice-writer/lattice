@@ -5,9 +5,8 @@
 //! the lede, the two ways in (New project, a menu of Blank project, Guided
 //! tutorial, Clone Git repository… and Import ZIP…, and Open folder) and the
 //! projects to go back to fade in (why the last one could not reopen, then
-//! the desk of up to three, `desk`, and under it the next twenty in a compact
-//! list, `more_projects`). A click or a key skips the writing; with Reduce
-//! Motion the page is simply finished. Every visit to the page writes it
+//! the desk of up to three, `desk`). A click or a key skips the writing;
+//! with Reduce Motion the page is simply finished. Every visit to the page writes it
 //! again.
 //!
 //! A new install adds under the buttons "First time? Take the guided
@@ -25,7 +24,6 @@ pub(crate) use desk::{age, parent_folder_label};
 mod field;
 pub mod lettering;
 pub mod local_templates;
-mod more_projects;
 pub mod new_manuscript;
 pub mod new_project;
 pub mod plan;
@@ -67,8 +65,6 @@ pub enum WelcomeEvent {
     OpenFolder,
     Tutorial,
     OpenRecent(PathBuf),
-    /// "Show all N projects": the recent project finder.
-    ShowAllRecents,
     CloneRepository,
     ImportZip,
     /// The "Updated to Lattice" chip: What's new.
@@ -363,30 +359,6 @@ impl Render for Welcome {
         let desk_projects: Vec<RecentProject> =
             offered.iter().take(desk::DESK_SIZE).cloned().collect();
         let show_desk = !desk_projects.is_empty() && viewport.height >= px(620.);
-        let listed = more_projects::listed(&offered);
-        let more_list = (show_desk && !listed.is_empty() && self.variant != Some(Variant::Updated))
-            .then(|| {
-                let open = cx.entity().downgrade();
-                let show_all = cx.entity().downgrade();
-                div().w(recents_width).child(more_projects::more_projects(
-                    listed,
-                    offered.len(),
-                    self.now,
-                    busy,
-                    move |path: &Path, _, cx| {
-                        let path = path.to_path_buf();
-                        open.update(cx, |_, cx| cx.emit(WelcomeEvent::OpenRecent(path)))
-                            .ok();
-                    },
-                    move |_, cx| {
-                        show_all
-                            .update(cx, |_, cx| cx.emit(WelcomeEvent::ShowAllRecents))
-                            .ok();
-                    },
-                    window,
-                    cx,
-                ))
-            });
         let weak = cx.entity().downgrade();
         let desk = show_desk.then(|| {
             desk::desk(
@@ -582,8 +554,7 @@ impl Render for Welcome {
                             .items_center()
                             .gap(px(8.))
                             .children(unopened.map(|message| div().w_full().child(message)))
-                            .children(desk)
-                            .children(more_list),
+                            .children(desk),
                         writing,
                         cx,
                     ),

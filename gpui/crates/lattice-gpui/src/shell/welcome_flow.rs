@@ -145,7 +145,6 @@ impl Shell {
             WelcomeEvent::OpenFolder => self.open_folder(false, window, cx),
             WelcomeEvent::Tutorial => self.open_tutorial(window, cx),
             WelcomeEvent::OpenRecent(path) => self.reveal_project(path.clone(), false, window, cx),
-            WelcomeEvent::ShowAllRecents => self.open_recent_finder(window, cx),
             WelcomeEvent::ImportZip => self.import_zip(window, cx),
             WelcomeEvent::WhatsNew => self.open_whats_new(window, cx),
             WelcomeEvent::CloneRepository => self.open_clone(window, cx),
