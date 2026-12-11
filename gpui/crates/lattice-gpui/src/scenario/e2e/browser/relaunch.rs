@@ -61,8 +61,11 @@ impl Run {
             if let Some(entry) = entry {
                 cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_entry(entry, cx)));
             }
-            self.pause(cx, Duration::from_millis(400)).await;
-            row = cx.update(|cx| dialog.read(cx).revealed_row()) == Some("browser-clear-data");
+            row = self
+                .wait_for(cx, Duration::from_secs(3), |_, cx| {
+                    dialog.read(cx).revealed_row() == Some("browser-clear-data")
+                })
+                .await;
         }
         let asked = site.count("/account");
         cx.update(crate::browser_panel::clear_website_data);
@@ -93,15 +96,19 @@ impl Run {
             shell.update(cx, |shell, cx| shell.close_settings(cx))
         })?;
 
-        // The run's store goes once no page uses it, as WebKit requires.
+        // The run's store goes once no page uses it, as WebKit requires; its
+        // web content process lets go of the store a moment after the page
+        // is let go, so a refusal is asked again, at most five times.
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| shell.hide_view(VIEW, cx))
         })?;
         let island = cx.update(|cx| panel.read(cx).island().clone());
         cx.update(|cx| island.update(cx, |island, cx| island.hibernate(cx)));
         let mut removed = false;
-        for _ in 0..5 {
-            self.pause(cx, Duration::from_secs(1)).await;
+        for attempt in 0..5 {
+            if attempt > 0 {
+                self.pause(cx, Duration::from_secs(1)).await;
+            }
             let answer: Rc<RefCell<Option<bool>>> = Rc::default();
             let into = answer.clone();
             cx.update(|cx| {

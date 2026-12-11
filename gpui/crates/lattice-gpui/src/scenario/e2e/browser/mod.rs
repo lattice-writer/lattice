@@ -235,7 +235,12 @@ impl Run {
             if let Some(entry) = entry {
                 cx.update(|cx| dialog.update(cx, |dialog, cx| dialog.open_entry(entry, cx)));
             }
-            self.pause(cx, Duration::from_millis(400)).await;
+            self.wait_for(cx, Duration::from_secs(3), |_, cx| {
+                let dialog = dialog.read(cx);
+                dialog.revealed_row() == Some("link-destination")
+                    && dialog.drawn_rows().contains(&"browser-clear-data")
+            })
+            .await;
             let (tab, rows, revealed, chosen) = cx.update(|cx| {
                 let dialog = dialog.read(cx);
                 (
@@ -263,7 +268,10 @@ impl Run {
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| shell.close_settings(cx))
         })?;
-        self.pause(cx, Duration::from_millis(300)).await;
+        self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+            shell.read(cx).settings.is_none()
+        })
+        .await;
         Ok(())
     }
 
@@ -385,19 +393,32 @@ impl Run {
             .map(|page| page.center());
         let page_under = middle.is_some_and(|at| native::hits_web_page(native, at));
         self.open_palette_now(cx)?;
-        self.pause(cx, Duration::from_millis(600)).await;
+        self.wait_for(cx, Duration::from_secs(3), |shell, cx| {
+            shell.read(cx).palette_view().is_some()
+        })
+        .await;
         self.palette_type(cx, "browser")?;
-        self.pause(cx, Duration::from_millis(300)).await;
-        let page_over = middle.is_some_and(|at| native::hits_web_page(native, at));
         let listed = self
-            .palette_rows_now(cx)
-            .iter()
-            .any(|(label, ..)| label == TOGGLE_ROW);
+            .wait_for(cx, Duration::from_secs(3), |shell, cx| {
+                shell.read(cx).palette_view().is_some_and(|palette| {
+                    palette
+                        .read(cx)
+                        .rows()
+                        .iter()
+                        .any(|(label, ..)| label == TOGGLE_ROW)
+                })
+            })
+            .await;
+        let covered = self
+            .wait_for(cx, Duration::from_secs(3), |_, _| {
+                middle.is_some_and(|at| !native::hits_web_page(native, at))
+            })
+            .await;
         self.browser_shot(cx, "browser-palette-over").await?;
         steps.check(
             "the command palette opened over the Browser panel's page is above it and takes the pointer there, and lists Show or hide the Browser",
-            visible && page_under && !page_over && listed,
-            json!({ "visible": visible, "middle": format!("{middle:?}"), "page_before": page_under, "page_under_palette": page_over, "listed": listed }),
+            visible && page_under && covered && listed,
+            json!({ "visible": visible, "middle": format!("{middle:?}"), "page_before": page_under, "palette_takes_the_pointer": covered, "listed": listed }),
         );
 
         let ran = self.palette_run(cx, TOGGLE_ROW)?;
