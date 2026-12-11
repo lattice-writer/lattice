@@ -25,7 +25,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 #[path = "agents/edit.rs"]
 pub mod edit;
