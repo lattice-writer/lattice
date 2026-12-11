@@ -266,6 +266,14 @@ impl ConfirmHost {
             .and_then(|question| question.body.clone())
     }
 
+    /// The open question's text field, for a scenario that types into it.
+    #[cfg(target_os = "macos")]
+    pub fn question_input(&self) -> Option<Entity<gpui_kit::component::input::InputState>> {
+        self.pending
+            .as_ref()
+            .and_then(|question| question.input.clone())
+    }
+
     /// Leave the open question unanswered, as Cancel would, for a scenario.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub fn dismiss(&mut self, cx: &mut Context<Self>) {

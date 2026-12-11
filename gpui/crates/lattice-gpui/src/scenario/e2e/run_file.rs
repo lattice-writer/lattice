@@ -258,6 +258,29 @@ impl Run {
         })
     }
 
+    /// Open Edit run command…, put `text` in its field (`None`: press
+    /// Restore default instead) and answer it.
+    async fn edit_dialog(&self, cx: &mut AsyncApp, text: Option<&'static str>) -> Result<()> {
+        self.dispatch_to_shell(cx, &EditRunCommand)?;
+        self.pause(cx, Duration::from_millis(300)).await;
+        self.with_window(cx, move |_, window, cx| {
+            let host = crate::confirm::install(cx);
+            match text {
+                Some(text) => {
+                    if let Some(input) = host.read(cx).question_input() {
+                        input.update(cx, |input, cx| input.set_value(text, window, cx));
+                    }
+                    host.update(cx, |host, cx| host.accept(window, cx));
+                }
+                None => {
+                    host.update(cx, |host, cx| host.choose_alternative(window, cx));
+                }
+            }
+        })?;
+        self.pause(cx, Duration::from_millis(300)).await;
+        Ok(())
+    }
+
     async fn run_file_more(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
         lattice_ui::parity::enable();
         cx.update(|cx| crate::notices::install(cx).update(cx, |stack, cx| stack.clear(cx)));
@@ -415,16 +438,101 @@ impl Run {
             json!({ "c_editable": c_editable, "c_runs": c_runs, "question": question, "kept": kept, "tex_editable": tex_editable }),
         );
 
+        // The dialog keeps a command in the settings file, a line break is
+        // refused, an empty field forgets the choice, and Restore default too.
+        let file = std::env::temp_dir().join(format!(
+            "lattice-gpui-e2e-run-file-{}.json",
+            std::process::id()
+        ));
+        cx.update(|cx| crate::settings::use_file(file.clone(), cx));
+        self.open(cx, &root.join("hello.sh"), None)?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        let kept = |cx: &mut AsyncApp| {
+            cx.update(|cx| {
+                crate::settings::get(cx)
+                    .run_command(&key_root, "hello.sh")
+                    .map(str::to_owned)
+            })
+        };
+        let on_disk = || std::fs::read_to_string(&file).unwrap_or_default();
+        self.edit_dialog(cx, Some("echo dialog-{file}")).await?;
+        let saved = (kept(cx), on_disk());
+        self.edit_dialog(cx, Some("echo a\nb")).await?;
+        let refused = cx.update(|cx| crate::notices::install(cx).read(cx).titles());
+        let after_refusal = kept(cx);
+        self.edit_dialog(cx, Some("")).await?;
+        let emptied = (kept(cx), on_disk());
+        self.edit_dialog(cx, Some("echo again")).await?;
+        let again = kept(cx);
+        self.edit_dialog(cx, None).await?;
+        let restored = (kept(cx), on_disk());
+        steps.check(
+            "the dialog keeps a command in settings.json, refuses a line break, and an empty field or Restore default forgets the choice",
+            saved.0.as_deref() == Some("echo dialog-{file}")
+                && saved.1.contains("echo dialog-{file}")
+                && !refused.is_empty()
+                && after_refusal.as_deref() == Some("echo dialog-{file}")
+                && emptied.0.is_none()
+                && !emptied.1.contains("dialog-{file}")
+                && again.as_deref() == Some("echo again")
+                && restored.0.is_none()
+                && !restored.1.contains("echo again"),
+            json!({ "saved": saved, "refused": refused.iter().map(|title| title.to_string()).collect::<Vec<_>>(),
+                "after_refusal": after_refusal, "emptied": emptied.0, "again": again, "restored": restored.0 }),
+        );
+
+        // A Python file with a name full of shell characters.
+        let awkward_py = "it's a $HOME `name` (1).py";
+        std::fs::write(
+            root.join(awkward_py),
+            "import sys\nprint('py-arg=' + sys.argv[0] + ' n=' + str(len(sys.argv) - 1))\n",
+        )?;
+        self.open(cx, &root.join(awkward_py), None)?;
+        self.pause(cx, Duration::from_millis(500)).await;
+        self.dispatch_to_shell(cx, &RunCurrentFile)?;
+        let py_one_argument = self
+            .wait_for(cx, Duration::from_secs(30), |shell, cx| {
+                tab_text(shell, awkward_py, cx)
+                    .is_some_and(|(_, text)| text.contains(&format!("py-arg={awkward_py} n=0")))
+            })
+            .await;
+        steps.check(
+            "a .py name with quotes, spaces, a dollar sign and backticks runs as itself with python3",
+            py_one_argument,
+            json!({ "name": awkward_py, "ran": py_one_argument }),
+        );
+
+        // A Typst file is a document: the chip says Build, it does not run.
+        std::fs::write(root.join("note.typ"), "= Note\n")?;
+        self.open(cx, &root.join("note.typ"), None)?;
+        self.pause(cx, Duration::from_millis(600)).await;
+        let (typ_runs, typ_editable) = cx.update(|cx| {
+            let shell = self.shell.read(cx);
+            (
+                shell.runnable_file(cx).is_some(),
+                shell.run_command_file(cx).is_some(),
+            )
+        });
+        let typ_label = chip_label();
+        steps.check(
+            "a .typ file in front keeps the chip on Build and is neither run nor given a command",
+            !typ_runs && !typ_editable && typ_label.as_deref() == Some("Build"),
+            json!({ "runs": typ_runs, "editable": typ_editable, "label": typ_label }),
+        );
+        self.open(cx, &root.join("chapters/intro.tex"), None)?;
+        self.pause(cx, Duration::from_millis(500)).await;
+
         // The chip on a document still builds it.
         let tex_label = chip_label();
         let before = self.builds(cx);
+        let tabs_before_press = terminal_tabs(cx);
         let pressed = self.press_chip(cx).await?;
         let built = pressed && self.built_after(cx, before).await;
         let tabs_after = terminal_tabs(cx);
         steps.check(
             "pressing the chip on a .tex file builds it and opens no terminal tab",
-            tex_label.as_deref() != Some("Run") && built && tabs_after == tabs + 3,
-            json!({ "label": tex_label, "built": built, "tabs": [tabs, tabs_after] }),
+            tex_label.as_deref() == Some("Build") && built && tabs_after == tabs_before_press,
+            json!({ "label": tex_label, "built": built, "tabs": [tabs_before_press, tabs_after] }),
         );
         Ok(())
     }

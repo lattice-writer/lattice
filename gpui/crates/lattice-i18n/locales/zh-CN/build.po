@@ -141,8 +141,8 @@ msgid "Typed into your login shell. {file} stands for this file’s path; leave 
 msgstr "会输入到你的登录 shell。{file} 代表此文件的路径，其余照你平时输入的写。"
 
 #: lattice-gpui/src/editor_status.rs
-msgid "Typed into your terminal. Right-click the button to change it."
-msgstr "会输入到终端运行。右键此按钮可修改。"
+msgid "Typed into your terminal."
+msgstr "会输入到终端运行。"
 
 #: lattice-gpui/src/typst.rs
 msgid "Typst files keep their highlighting. The next Typst build asks to download it again."
@@ -169,8 +169,8 @@ msgid "Typst support needs a one-time download. Download now?"
 msgstr "Typst 支持需要一次性下载。现在下载吗？"
 
 #: lattice-gpui/src/editor_status.rs
-msgid "Your command for this file. Right-click the button to change it."
-msgstr "你为此文件设置的命令。右键此按钮可修改。"
+msgid "Your command for this file."
+msgstr "你为此文件设置的命令。"
 
 #: lattice-gpui/src/build/sequence.rs
 msgid "yesterday"

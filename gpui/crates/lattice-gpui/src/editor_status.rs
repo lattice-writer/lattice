@@ -635,9 +635,9 @@ fn run_card(run: &RunFace, running: bool, cx: &mut App) -> AnyElement {
                 .text_role(TextRole::Caption, cx)
                 .text_color(palette.text_secondary)
                 .child(if stored.is_some() {
-                    t!("Your command for this file. Right-click the button to change it.")
+                    t!("Your command for this file.")
                 } else {
-                    t!("Typed into your terminal. Right-click the button to change it.")
+                    t!("Typed into your terminal.")
                 }),
         )
         .child(
