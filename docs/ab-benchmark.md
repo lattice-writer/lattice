@@ -208,7 +208,7 @@ Each build's `lattice-gpui` replaced the one in the published v0.20.13 app, whic
 | Default, no LTO | 221.3 MB | 511.8 | 202.3 | 177.8 |
 | Thin LTO | 223.9 MB | 514.4 | 203.4 | 178.8 |
 | `opt-level = "s"` | 204.6 MB | 495.9 | 189.9 | 166.1 |
-| `opt-level = "s"`, `codegen-units = 1` (packaging builds) | 183.3 MB | | 184.1 | |
+| `opt-level = "s"`, `codegen-units = 1` (not taken) | 183.3 MB | | 184.1 | |
 | `opt-level = "z"` | 169.1 MB | 462.1 | 184.3 | 162.0 |
 | `s`, `codegen-units = 1`, fat LTO | 142.4 MB | | 174.4 | |
 
@@ -228,15 +228,15 @@ Rounds were interleaved between builds; medians of 5 rounds (3 to 7 for the earl
 
 Scrolling, opening and idle CPU did not differ.
 `z` types about 2 ms slower at the median, and fat LTO's typing figures were worse though inside the spread of the default build's own rounds (5.0 to 12.0 ms against 4.6 to 13.9 ms).
-Fat LTO is out mainly because its last rustc step needed 27 GiB; the profile is `s` with one codegen unit for packaging builds.
+Fat LTO is out mainly because its last rustc step needed 27 GiB; the profile is `s` at the default 16 codegen units (see below).
 
 The Typst helper is not in the app bundle (it is downloaded on first use), but the same profile builds it, and it recompiles the live preview on every keystroke.
 `node scripts/typst-helper-bench.mjs <helper> [<helper> ...]` times a one-character recompile of a 120-page document: the helper built at `s` took a median 38 ms (range 26 to 74) against 29 ms (22 to 64) at the default level, over 40 interleaved compiles.
 The Typst compiler and PDF-export crates only the helper builds (22 packages, listed in `[profile.release.package.*]` in `gpui/Cargo.toml`) therefore stay at the default level, and the app's size does not change.
 The crates the helper shares with the app, such as text shaping, hashing and compression, stay at `s`.
-Built from this profile the helper took a median 21 ms (range 20 to 52), the same as a helper with every package at the default level (21 ms, 20 to 38), against 25 ms (24 to 56) for one with no overrides at all, over 40 interleaved compiles.
+Built from this profile with one codegen unit the helper took a median 21 ms (range 20 to 52), the same as a helper with every package at the default level (21 ms, 20 to 38), against 25 ms (24 to 56) for one with no overrides at all, over 40 interleaved compiles; the 16-unit helper of the kept profile is timed below.
 
-### Codegen units: packaging only
+### Codegen units: not taken
 
 One codegen unit saves another 21 MB of binary (183 MB against 205 MB) but makes every rebuild of `lattice-gpui` slower.
 Timed with the gate's own `gpui-build` and `gpui-test --no-run` commands under 4 jobs on a MacBook, 16 units against 1 (seconds):
@@ -248,8 +248,8 @@ Timed with the gate's own `gpui-build` and `gpui-test --no-run` commands under 4
 | Rebuild after a one-line change, test | 94.8 | 260.3 |
 
 A gate run builds and then tests, so one unit costs about 5.4 minutes more per run.
-`[profile.release]` therefore keeps 16 units, and only the builds that make the shipped binary set `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`: `scripts/gpui-bundle.mjs` (`PACKAGING_PROFILE`) and the build step in `gpui-package.yml`.
-The `perf` rounds above were measured on one-unit builds, which is what ships.
+Shipping the one-unit build only from the packaging workflow was offered; the decision was to keep 16 units everywhere, so the shipped binary is the one the gate and the e2e test.
+The `s` and `s` + one-unit columns of the `perf` table above show the speed of each; the one-unit build was the smaller.
 
 ## Levers not taken
 

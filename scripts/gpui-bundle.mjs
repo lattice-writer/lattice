@@ -6,7 +6,7 @@
  *
  *   1. the release binary: built through scripts/gpui-build.mjs (the shared
  *      build tree, without the `offscreen-shots` test feature), or the one
- *      `--binary` names (CI builds it in gpui/ itself, with one codegen unit, so a GitHub-hosted run cannot reuse gpui.yml's cached build and compiles cold);
+ *      `--binary` names (CI builds it in gpui/ itself, with its Rust cache);
  *   2. what it loads from its bundle (gpui/crates/lattice-gpui/src/structured/
  *      resources.rs, pdf/engine.rs): PDFium in Contents/Frameworks, and in
  *      Contents/Resources the island pages (gpui/script/build-islands), the
@@ -132,15 +132,6 @@ export function archOf(name) {
  * updater key's, which the app checks it against.
  */
 export const TYPST_HELPER = "lattice-typst";
-
-/**
- * The packaged binary is built with one codegen unit, 21 MB smaller than with
- * 16 (docs/ab-benchmark.md, "Bundle size trials"). The checks build with 16
- * (gpui/Cargo.toml), because one unit adds about 2.7 minutes to each rebuild of
- * lattice-gpui there (5.4 per gate run, which builds and then tests);
- * gpui-package.yml sets the same variable for its build.
- */
-export const PACKAGING_PROFILE = { CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1" };
 export function typstHelperFiles(version, arch = "aarch64") {
   const archive = `Lattice-typst_${version}_${archOf(arch).suffix}.tar.gz`;
   return { archive, signature: `${archive}.sig` };
@@ -268,7 +259,7 @@ async function main() {
   if (!binary) {
     // gpui-build.mjs builds for the host; another arch's binary comes from --binary.
     if (ARCHES[{ arm64: "aarch64", x64: "x86_64" }[process.arch]] !== arch) throw new Error(`--arch ${values.arch} on this ${process.arch} Mac needs --binary`);
-    run(process.execPath, [path.join(repo, "scripts", "gpui-build.mjs"), "--", "build", "--release", "--locked", "-p", "lattice-gpui"], { env: { ...process.env, ...PACKAGING_PROFILE } });
+    run(process.execPath, [path.join(repo, "scripts", "gpui-build.mjs"), "--", "build", "--release", "--locked", "-p", "lattice-gpui"]);
     binary = path.join(repo, "gpui", "target", "release", EXECUTABLE);
   }
   if (!existsSync(binary)) throw new Error(`no binary at ${binary}`);
