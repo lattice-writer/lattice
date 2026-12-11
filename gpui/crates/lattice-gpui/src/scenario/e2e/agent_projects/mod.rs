@@ -17,7 +17,10 @@
 //!   notice brings it forward with the Agent and the same page, where they
 //!   are asked one at a time (`questions.rs`);
 //! - a turn finishing behind another tab leaves the unread dot, which stays
-//!   once its idle page is put away.
+//!   once its idle page is put away;
+//! - a notice shown in front brings its project forward when answered from
+//!   behind another tab, a bring-forward the writer cancelled is dropped,
+//!   and closing a tab takes its Agent's notices down (`forward.rs`).
 //!
 //! With `LATTICE_E2E_SHOTS` set it saves the window, light and dark, with
 //! each light up (`agent-projects-working`, `-waiting`, `-unread`) and with
@@ -25,6 +28,7 @@
 
 #![cfg(target_os = "macos")]
 
+mod forward;
 mod questions;
 mod shots;
 
@@ -438,7 +442,15 @@ impl Run {
             rebuilt && still == AgentLight::Unread && cleared && second_agent != first_agent,
             json!({ "rebuilt": rebuilt, "still": format!("{still:?}"), "cleared": cleared, "page": page(cx) }),
         );
-        Ok(())
+
+        // Its notices around the tabs, and closing the other project's tab.
+        let tabs = forward::Tabs {
+            first,
+            other,
+            first_agent: &first_agent,
+            other_agent: &second_agent,
+        };
+        self.agent_notice_steps(cx, steps, &tabs).await
     }
 
     /// Run `ask` on the shell and hand back the question it put up, answered
@@ -477,6 +489,7 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/agent/surface/read_folders.rs",
         "gpui/crates/lattice-gpui/src/titlebar/agent_light.rs",
         "gpui/crates/lattice-gpui/src/shell/terminal_flow.rs",
+        "gpui/crates/lattice-gpui/src/shell/windows.rs",
         "gpui/islands/agent/project-activity.ts",
     ],
     run: |run, cx, steps, _| Box::pin(run.agent_projects(cx, steps)),
