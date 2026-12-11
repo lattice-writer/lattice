@@ -66,9 +66,11 @@ impl Shell {
     ) {
         let destination = destination.unwrap_or_else(|| crate::settings::get(cx).link_destination);
         if OFFERED && destination == LinkDestination::Panel {
-            self.show_view(VIEW, false, window, cx);
+            // The page takes the address whether built, let go or not yet
+            // built, so the panel comes forward only for one it shows.
             let panel = self.parts.get::<Browser>().panel.clone();
             if panel.update(cx, |panel, cx| panel.load(url, cx)) {
+                self.show_view(VIEW, false, window, cx);
                 return;
             }
         }
