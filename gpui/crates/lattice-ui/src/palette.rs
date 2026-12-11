@@ -382,6 +382,18 @@ impl Glass {
 const WHITE: Srgb = hex(0xFFFFFF);
 
 impl Palette {
+    /// This palette's tint, accent, theme and window material in the other
+    /// appearance: what the terminal reads to draw a form of the code theme
+    /// the app is not showing.
+    pub fn in_appearance(&self, appearance: Appearance) -> Palette {
+        if appearance == self.appearance {
+            return self.clone();
+        }
+        Palette::new(appearance, self.tint, self.accent_preset)
+            .with_theme(self.theme.clone())
+            .with_glass(self.glass)
+    }
+
     pub fn new(appearance: Appearance, tint: Tint, accent_preset: Accent) -> Self {
         let get = |token: ColorToken| token.get(appearance);
         let paint = |token: ColorToken| token.hsla(appearance);

@@ -58,7 +58,7 @@ impl Entry {
 pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
     use SettingsTab::{
         Acknowledgements, Agent, AgentDisplay, Api, Appearance, Archived, Doctor, Editor,
-        Environment, Literature, Logs, Mcp, ModelEndpoint, Overleaf, Plugins, Usage,
+        Environment, Literature, Logs, Mcp, ModelEndpoint, Overleaf, Plugins, Terminal, Usage,
     };
     let appearance = t!("Appearance");
     let editor = t!("Editor & builds");
@@ -244,6 +244,65 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
         t!("Beta updates"),
     ));
     out.push(Entry::row(Editor, editor, "version", t!("Version")));
+    let terminal = t!("Terminal");
+    let terminal_words = t!("terminal console shell command line");
+    out.extend([
+        Entry::page(Terminal, terminal, t!("General")).terms(terminal_words),
+        Entry::row(Terminal, terminal, "terminal-scheme", t!("Color scheme")).terms(format!(
+            "{terminal_words} {} VS Code GitHub One Solarized Catppuccin Tokyo Night Dracula Nord Monokai ANSI {}",
+            t!("Follow code theme"),
+            t!("theme colors colours palette")
+        )),
+        Entry::row(Terminal, terminal, "terminal-mode", t!("Light or dark")).terms(format!(
+            "{terminal_words} {} {}",
+            t!("Always dark"),
+            t!("Always light")
+        )),
+        Entry::row(Terminal, terminal, "terminal-contrast", t!("Higher contrast"))
+            .terms(format!("{terminal_words} 4.5:1 {}", t!("readable accessibility minimum contrast ratio"))),
+        Entry::row(Terminal, terminal, "terminal-font", t!("Font")).terms(format!(
+            "{terminal_words} {} {}",
+            t!("Follow the editor"),
+            t!("font typeface monospace Menlo SF Mono JetBrains Mono Fira Code")
+        )),
+        Entry::row(Terminal, terminal, "terminal-font-size", t!("Font size"))
+            .terms(format!("{terminal_words} {}", t!("text size zoom bigger smaller"))),
+        Entry::row(Terminal, terminal, "terminal-line-height", t!("Line height"))
+            .terms(format!("{terminal_words} {}", t!("spacing leading"))),
+        Entry::row(Terminal, terminal, "terminal-ligatures", t!("Ligatures"))
+            .terms(format!("{terminal_words} -> != =>")),
+        Entry::row(Terminal, terminal, "terminal-cursor", t!("Cursor shape")).terms(format!(
+            "{terminal_words} {} {} {}",
+            t!("Bar"),
+            t!("Block"),
+            t!("Underline")
+        )),
+        Entry::row(Terminal, terminal, "terminal-cursor-blink", t!("Cursor blink"))
+            .terms(format!("{terminal_words} {}", t!("caret flash"))),
+        Entry::row(Terminal, terminal, "terminal-shell", t!("Shell")).terms(format!(
+            "{terminal_words} zsh bash fish sh PowerShell cmd Git Bash /etc/shells {} {}",
+            t!("Login shell"),
+            t!("Applies to new terminals")
+        )),
+        Entry::row(Terminal, terminal, "terminal-login", t!("Start as a login shell"))
+            .terms(format!("{terminal_words} -l profile conda pyenv {}", t!("Applies to new terminals"))),
+        Entry::row(Terminal, terminal, "terminal-start", t!("Starting folder")).terms(format!(
+            "{terminal_words} {} {} cwd {}",
+            t!("Project folder"),
+            t!("Home folder"),
+            t!("Applies to new terminals")
+        )),
+        Entry::row(Terminal, terminal, "terminal-scrollback", t!("Scrollback"))
+            .terms(format!("{terminal_words} {}", t!("history lines buffer Applies to new terminals"))),
+        Entry::row(Terminal, terminal, "terminal-copy-on-select", t!("Copy on select"))
+            .terms(format!("{terminal_words} {}", t!("clipboard selection"))),
+    ]);
+    if cfg!(target_os = "macos") {
+        out.push(
+            Entry::row(Terminal, terminal, "terminal-option-meta", t!("Option key as Meta"))
+                .terms(format!("{terminal_words} Alt Escape ⌥ {}", t!("Emacs readline word"))),
+        );
+    }
     let agent = t!("Agent");
     let endpoint = t!("Model endpoint");
     let environment = t!("Environment");
@@ -522,6 +581,8 @@ mod tests {
             ("plugin", SettingsTab::Plugins),
             ("third-party", SettingsTab::Acknowledgements),
             ("emacs", SettingsTab::Editor),
+            ("scrollback", SettingsTab::Terminal),
+            ("copy on select", SettingsTab::Terminal),
         ] {
             assert_eq!(search(&all, query)[0].tab, tab, "{query}");
         }

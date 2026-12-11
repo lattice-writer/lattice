@@ -551,10 +551,7 @@ impl TerminalPanel {
 
 impl Render for TerminalPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let colors = lattice_ui::editor_theme::terminal::TerminalColors::new(
-            cx.lattice().code_theme,
-            &cx.palette().clone(),
-        );
+        let colors = crate::terminal::screen::colors(cx);
         let tabs: Vec<AnyElement> = if self.sessions.len() > 1 {
             self.sessions
                 .iter()

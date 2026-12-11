@@ -24,6 +24,7 @@
 
 pub mod code_palette;
 pub mod terminal;
+pub mod terminal_schemes;
 #[cfg(test)]
 mod tests;
 

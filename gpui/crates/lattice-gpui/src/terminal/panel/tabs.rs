@@ -143,10 +143,7 @@ impl TerminalPanel {
         let label = session.label();
         let id = gpui::ElementId::NamedInteger("terminal-tab".into(), key as u64);
         let (interaction, pointer) = use_interaction(id.clone(), window, cx);
-        let ground = lattice_ui::editor_theme::terminal::TerminalColors::new(
-            cx.lattice().code_theme,
-            &palette,
-        )
+        let ground = crate::terminal::screen::colors(cx)
         .ground;
         let selected_fill = palette.ink_on(0.10, lattice_ui::token_types::Srgb::from_hsla(ground));
         let background = if selected {

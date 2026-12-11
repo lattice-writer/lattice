@@ -46,6 +46,23 @@ pub struct TerminalColors {
 }
 
 impl TerminalColors {
+    /// The colours Settings › Terminal asks for: a built-in `scheme` in the
+    /// form `mode` fixes (the app's own when `None`), or the code theme's
+    /// when there is no scheme, in that form of the palette.
+    pub fn chosen(
+        scheme: Option<super::terminal_schemes::Scheme>,
+        mode: Option<Appearance>,
+        theme: CodeTheme,
+        palette: &Palette,
+    ) -> Self {
+        let kind = mode.unwrap_or(palette.appearance);
+        match scheme {
+            Some(scheme) => scheme.colors(kind),
+            None if kind == palette.appearance => Self::new(theme, palette),
+            None => Self::new(theme, &palette.in_appearance(kind)),
+        }
+    }
+
     pub fn new(theme: CodeTheme, palette: &Palette) -> Self {
         let code = CodePalette::new(theme, palette);
         let ground = srgb(code.ground);

@@ -19,6 +19,67 @@ pub(crate) fn login_shell() -> PathBuf {
         .join(r"System32\WindowsPowerShell\v1.0\powershell.exe")
 }
 
+/// The arguments PowerShell starts with in a terminal tab.
+pub(crate) fn powershell_args() -> Vec<String> {
+    vec!["-NoLogo".to_string(), "-NoExit".to_string()]
+}
+
+fn windows_powershell() -> PathBuf {
+    std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
+        .join(r"System32\WindowsPowerShell\v1.0\powershell.exe")
+}
+
+fn cmd_exe() -> PathBuf {
+    std::env::var_os("ComSpec")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows\System32\cmd.exe"))
+}
+
+/// Git for Windows' `bash.exe`, from its install folder (the one `git` is in).
+fn git_bash() -> Option<PathBuf> {
+    let git = crate::commands::resolve("git.exe");
+    let root = git.parent()?.parent()?;
+    ["bin\\bash.exe", "usr\\bin\\bash.exe"]
+        .iter()
+        .map(|relative| root.join(relative))
+        .find(|path| path.is_file())
+}
+
+/// The shells Settings › Terminal offers on Windows, where installed.
+pub(crate) fn shell_choices() -> Vec<super::launch::ShellChoice> {
+    let choice = |label: &str, program: &str| super::launch::ShellChoice {
+        label: label.to_string(),
+        program: program.to_string(),
+    };
+    let mut choices = Vec::new();
+    if crate::commands::resolve("pwsh.exe").is_file() {
+        choices.push(choice("PowerShell 7", "pwsh"));
+    }
+    choices.push(choice("Windows PowerShell", "powershell"));
+    choices.push(choice("cmd", "cmd"));
+    if git_bash().is_some() {
+        choices.push(choice("Git Bash", "git-bash"));
+    }
+    choices
+}
+
+/// The program and arguments for a stored Windows shell choice, or `None`
+/// for the default or one that is no longer installed.
+pub(crate) fn chosen_shell(choice: Option<&str>) -> Option<(PathBuf, Vec<String>)> {
+    match choice? {
+        "pwsh" => {
+            let path = crate::commands::resolve("pwsh.exe");
+            path.is_file().then(|| (path, powershell_args()))
+        }
+        "powershell" => Some((windows_powershell(), powershell_args())),
+        "cmd" => Some((cmd_exe(), Vec::new())),
+        "git-bash" => git_bash().map(|path| (path, vec!["-i".to_string()])),
+        _ => None,
+    }
+}
+
 pub struct Session {
     window: String,
     root: PathBuf,

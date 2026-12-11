@@ -19,9 +19,6 @@ use terminal::{
 use super::ScreenStyle;
 use crate::terminal::contrast;
 
-/// xterm.js's `minimumContrastRatio` in the Tauri app.
-const MINIMUM_CONTRAST: f32 = 4.5;
-
 /// xterm.js draws faint text at half its ink.
 const DIM_OPACITY: f32 = 0.5;
 
@@ -222,7 +219,7 @@ fn cell_run(
     let mut ink = grid_color(style, &fg, bold, cx);
     let ground = grid_color(style, &bg, false, cx);
     if !exact && !is_decorative(cell.character()) {
-        ink = contrast::ensure(ink, ground, MINIMUM_CONTRAST);
+        ink = contrast::ensure(ink, ground, style.minimum_contrast);
     }
     if cell.is_dim() {
         ink.a *= DIM_OPACITY;

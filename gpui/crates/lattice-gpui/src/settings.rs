@@ -47,6 +47,7 @@ pub(crate) mod plugins_pane;
 mod providers_pane;
 pub(crate) mod search;
 mod sliders;
+mod terminal_pane;
 mod theme_art;
 mod theme_browse;
 mod theme_files;
@@ -239,6 +240,12 @@ pub fn use_vim_for_this_run(cx: &mut App) {
     state.saved_keymap = Some(before.appearance.editor_keymap);
     state.settings.appearance.editor_keymap = EditorKeymap::Vim;
     apply(Some(&before), cx);
+}
+
+/// The file the settings are kept in, for the scenario's restart check.
+#[cfg(target_os = "macos")]
+pub(crate) fn file_path(cx: &App) -> Option<PathBuf> {
+    cx.global::<AppSettings>().path.clone()
 }
 
 /// Change the settings: write them, then apply what changed.
@@ -532,6 +539,9 @@ fn apply(before: Option<&Settings>, cx: &mut App) {
         )
     }) {
         crate::app::apply_editor_settings(cx);
+    }
+    if changed(|was, now| was.terminal == now.terminal) {
+        cx.refresh_windows();
     }
     if changed(|was, now| was.appearance.interface_scale == now.appearance.interface_scale)
         && before.is_some()

@@ -1,6 +1,7 @@
 //! Starting a terminal's shell through Zed's terminal, as the Tauri app
-//! starts it through lattice-core (`terminal/pty.rs`): the writer's login
-//! shell, in the project folder, with Lattice's search path and naming
+//! starts it through lattice-core (`terminal/pty.rs`): the shell Settings ›
+//! Terminal chose (the writer's login shell unless it names another), in the
+//! folder it chose (the project folder unless it names another), with Lattice's search path and naming
 //! Lattice as the terminal program.
 //!
 //! Zed's `TerminalBuilder` opens the pty and adds its own variables after
@@ -19,12 +20,9 @@ use gpui::{App, Task};
 use task::Shell;
 use terminal::{
     TerminalBuilder,
-    terminal_settings::{AlternateScroll, CursorShape},
+    terminal_settings::{AlternateScroll},
 };
 use util::paths::PathStyle;
-
-/// xterm.js's `scrollback` in the Tauri app.
-pub const SCROLLBACK_LINES: usize = 5000;
 
 /// The program and arguments that run `launch`'s shell with its own
 /// environment, whatever Zed's terminal adds to the one it is given.
@@ -58,7 +56,14 @@ fn command(launch: &lattice_core::terminal::ShellLaunch, _cwd: &Path) -> (String
 
 #[cfg(not(unix))]
 fn command(launch: &lattice_core::terminal::ShellLaunch, cwd: &Path) -> (String, Vec<String>) {
-    powershell_command(launch, std::env::var_os("LANG").is_some(), cwd)
+    let name = launch.name().to_ascii_lowercase();
+    if name.starts_with("powershell") || name.starts_with("pwsh") {
+        powershell_command(launch, std::env::var_os("LANG").is_some(), cwd)
+    } else {
+        // cmd and Git Bash have no PowerShell prompt to clean up: they start
+        // as chosen, in the folder the terminal was given.
+        (launch.program.to_string_lossy().into_owned(), launch.args.clone())
+    }
 }
 
 /// PowerShell has no `env` to start it through, so before its prompt it
@@ -110,6 +115,51 @@ fn powershell_command(
     (launch.program.to_string_lossy().into_owned(), args)
 }
 
+/// What Settings › Terminal chose for the shell, as lattice-core starts it.
+fn shell_preference(
+    settings: &lattice_settings::TerminalSettings,
+) -> lattice_core::terminal::ShellPreference {
+    lattice_core::terminal::ShellPreference {
+        program: (!settings.shell.is_empty()).then(|| settings.shell.clone()),
+        custom_args: if settings.shell_custom {
+            settings.shell_args.clone()
+        } else {
+            String::new()
+        },
+        login: settings.login_shell,
+    }
+}
+
+/// Where a new terminal starts: the project folder, the home folder or the
+/// folder the writer typed. A folder that is not there opens the project's,
+/// so a terminal always starts.
+fn starting_folder(settings: &lattice_settings::TerminalSettings, root: &Path) -> std::path::PathBuf {
+    use lattice_settings::TerminalStart;
+    let chosen = match settings.start_in {
+        TerminalStart::Project => None,
+        TerminalStart::Home => std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+            .map(std::path::PathBuf::from),
+        TerminalStart::Custom => {
+            (!settings.start_folder.trim().is_empty()).then(|| expand_home(settings.start_folder.trim()))
+        }
+    };
+    match chosen.filter(|folder| folder.is_dir()) {
+        Some(folder) => lattice_core::terminal::shell_cwd(&folder),
+        None => lattice_core::terminal::shell_cwd(root),
+    }
+}
+
+/// `~` and `~/x` as the home folder spells them.
+fn expand_home(text: &str) -> std::path::PathBuf {
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+    match (text.strip_prefix('~'), home) {
+        (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with(['/', '\\']) => {
+            std::path::PathBuf::from(home).join(rest.trim_start_matches(['/', '\\']))
+        }
+        _ => std::path::PathBuf::from(text),
+    }
+}
+
 /// Start a shell in `root`. `exited` hears how it ended: its status, or
 /// `None` when it was ended from here.
 pub fn start(
@@ -118,11 +168,12 @@ pub fn start(
     exited: async_channel::Sender<Option<ExitStatus>>,
     cx: &App,
 ) -> (String, Task<Result<TerminalBuilder>>) {
-    let launch = lattice_core::terminal::shell_launch();
+    let settings = crate::settings::get(cx).terminal.clone();
+    let launch = lattice_core::terminal::shell_launch_with(&shell_preference(&settings));
     let name = launch.name();
     // The plain spelling of the canonical root: PowerShell will not start
     // in a `\\?\` folder (lattice-core's `shell_cwd`).
-    let cwd = lattice_core::terminal::shell_cwd(root);
+    let cwd = starting_folder(&settings, root);
     let (program, args) = command(&launch, &cwd);
     let mut env: HashMap<String, String> = HashMap::default();
     if let Some(home) = std::env::var_os("HOME") {
@@ -139,9 +190,9 @@ pub fn start(
             title_override: Some(name.clone()),
         },
         env.into_iter().collect(),
-        CursorShape::Bar,
+        super::screen::cursor_shape(settings.cursor),
         AlternateScroll::On,
-        Some(SCROLLBACK_LINES),
+        Some(settings.scrollback as usize),
         Vec::new(),
         std::time::Duration::from_millis(0),
         false,

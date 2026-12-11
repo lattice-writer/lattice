@@ -74,6 +74,8 @@ pub struct Fields {
     pub prose_font_name: Entity<InputState>,
     /// Each settings page's sliders, made as Settings opens (`sliders`).
     pub sliders: super::sliders::Sliders,
+    /// Settings › Terminal's sliders, fields and lists.
+    pub terminal: super::terminal_pane::TerminalFields,
     /// Whether a face is being typed by name ("Other font…").
     pub source_other: bool,
     /// Whether the Open tabs row shows its slider ("Custom…"), kept while the
@@ -218,6 +220,7 @@ impl SettingsDialog {
             cx,
         );
         let sliders = super::sliders::Sliders::new(appearance, cx);
+        let terminal = super::terminal_pane::TerminalFields::new(&settings.terminal, window, cx);
 
         let mut subscriptions = vec![
             cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
@@ -265,6 +268,7 @@ impl SettingsDialog {
             }),
         ];
         subscriptions.extend(sliders.subscribe(cx));
+        subscriptions.extend(terminal.subscribe(cx));
         // What MCP's page asks of the MCP host, from its section under
         // Synara's connections.
         subscriptions.push(cx.subscribe(
@@ -305,6 +309,7 @@ impl SettingsDialog {
                 source_font_name,
                 prose_font_name,
                 sliders,
+                terminal,
                 source_other,
                 open_tabs_custom: appearance.max_open_tabs != 0
                     && !super::appearance_pane::TAB_LIMIT_PRESETS
@@ -430,6 +435,8 @@ impl SettingsDialog {
             }
         }
         self.fields.sliders.sync(&appearance, window, cx);
+        let terminal = super::get(cx).terminal.clone();
+        self.fields.terminal.sync(&terminal, window, cx);
     }
 
     /// Settings › Providers' page is shown while its tab is open.

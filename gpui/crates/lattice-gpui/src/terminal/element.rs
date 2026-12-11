@@ -44,8 +44,12 @@ pub struct ScreenStyle {
     pub colors: TerminalColors,
     pub font: Font,
     pub font_size: Pixels,
-    /// The font size times xterm.js's `lineHeight` (1.2).
+    /// The font size times Settings › Terminal's line height (1.2 by default,
+    /// xterm.js's `lineHeight`).
     pub line_height: Pixels,
+    /// The WCAG ratio a program's colour is lifted to on its ground (4.5,
+    /// xterm.js's `minimumContrastRatio`); 1 leaves colours as asked.
+    pub minimum_contrast: f32,
 }
 
 /// The cursor's bounds, its shape, and the character it covers with its colour.
@@ -168,8 +172,21 @@ impl TerminalElement {
                     {
                         return;
                     }
+                    // Settings › Terminal › Copy on select: a finished
+                    // selection goes to the clipboard and stays selected.
+                    // A program that takes the mouse keeps its clicks.
+                    let copies = button == MouseButton::Left
+                        && crate::settings::get(cx).terminal.copy_on_select
+                        && !terminal
+                            .read(cx)
+                            .last_content
+                            .mode
+                            .intersects(Modes::MOUSE_MODE);
                     terminal.update(cx, |terminal, cx| {
                         terminal.mouse_up(event, mode, cx);
+                        if copies {
+                            terminal.copy(Some(true));
+                        }
                         cx.notify();
                     });
                 }
