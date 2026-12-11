@@ -17,10 +17,10 @@
  *                                            on screen (providers, integrations, skills, usage)
  *   agent:settings-target { target }         a place on Settings › Providers to reveal
  *   agent:settings-reveal { row }            a row of the app's own on a Settings page to reveal
- *   agent:mcp-host    { supported, on, socket, command }  the MCP host, for MCP's section of it
+ *   agent:mcp-host    { supported, on, socket, bridge, agents }  the MCP host, for MCP's section of it
  * Page to host:
- *   agent:mcp-host-action { kind, on?, what? }  a press in MCP's host section: the switch
- *                                            (`switch`, on), Copy (`copy`, socket or command), `open-log`
+ *   agent:mcp-host-action { kind, on?, what?, agent? }  a press in MCP's host section: the switch
+ *                                            (`switch`, on), Copy (`copy`, socket or bridge), `connect` / `remove` (an agent), `connect-all`, `rescan`, `open-log`
  */
 import { useEffect, useRef, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
@@ -89,7 +89,17 @@ function mcpHostState(payload: unknown): McpHostState | null {
   if (!payload || typeof payload !== "object") return null;
   const value = payload as Record<string, unknown>;
   const text = (key: string) => (typeof value[key] === "string" && value[key] ? value[key] as string : null);
-  return { supported: value.supported === true, on: value.on === true, socket: text("socket"), command: text("command") };
+  const agents = Array.isArray(value.agents)
+    ? (value.agents as Record<string, unknown>[]).map((agent) => ({
+        id: String(agent.id),
+        name: String(agent.name),
+        status: agent.status === "connected" || agent.status === "elsewhere" ? agent.status : "not-connected" as const,
+        restart: agent.restart === true,
+        busy: agent.busy === true,
+        error: typeof agent.error === "string" ? agent.error : null,
+      }))
+    : null;
+  return { supported: value.supported === true, on: value.on === true, socket: text("socket"), bridge: text("bridge"), agents };
 }
 
 function postMcpHostAction(action: McpHostAction) {

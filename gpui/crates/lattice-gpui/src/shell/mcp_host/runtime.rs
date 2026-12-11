@@ -127,6 +127,7 @@ pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) -> gpui::Su
             clients: Vec::new(),
         });
     }
+    prepare_for_agents();
     let service = service_mut(cx);
     service.shells.retain(|kept| kept.shell.upgrade().is_some());
     let id = shell.shell.entity_id();
@@ -143,6 +144,37 @@ pub(super) fn register(window: &mut Window, cx: &mut Context<Shell>) -> gpui::Su
             used(id, cx);
         }
     })
+}
+
+/// What an agent needs in place whether or not the host is on, once per
+/// launch: the link every registration names, pointed at this app's own
+/// bridge, and the catalog the bridge answers `tools/list` from when Lattice
+/// is not running. Off the main thread: neither is needed to draw anything.
+fn prepare_for_agents() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let data = crate::structured::resources::app_dirs().data;
+        let bridge = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(|dir| dir.join(crate::mcp::agents::BRIDGE)));
+        std::thread::spawn(move || {
+            if let Some(bridge) = bridge.filter(|bridge| bridge.exists())
+                && let Err(error) = crate::mcp::agents::repoint(&data, &bridge)
+            {
+                log::warn!(
+                    "could not point the MCP bridge link at {}: {error}",
+                    bridge.display()
+                );
+            }
+            let catalog = json!({
+                "initialize": protocol::initialize(),
+                "tools": crate::mcp::tools::listed(),
+            });
+            if let Err(error) = session::write_catalog(&data, &catalog) {
+                log::warn!("could not save the MCP tool catalog: {error}");
+            }
+        });
+    });
 }
 
 /// This window is the one in use now: it goes last. The e2e's windows are

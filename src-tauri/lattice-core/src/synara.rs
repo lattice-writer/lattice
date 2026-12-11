@@ -343,6 +343,10 @@ impl SynaraRuntime {
             .env("SYNARA_HOME", &self.home_dir)
             .env("SYNARA_BUNDLED_SKILLS_DIR", &self.bundled_skills_dir)
             .env("SYNARA_NO_BROWSER", "true")
+            // Agents the panel starts inherit this: Lattice's MCP bridge, when
+            // one of them has it registered, offers no tools there, since the
+            // panel already has Lattice's own.
+            .env("LATTICE_AGENT_PANEL", "1")
             // Keep the fork's upstream runtime intact while selecting Lattice's
             // model-facing prompt, MCP catalog, and bibliography boundary.
             .env("AGENT_HOST_PROFILE", "lattice")

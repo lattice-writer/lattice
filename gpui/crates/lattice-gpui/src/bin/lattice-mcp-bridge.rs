@@ -3,9 +3,20 @@
 //!
 //! - `lattice-mcp-bridge` with no argument is the MCP server for a client that
 //!   speaks stdio. It finds the running app through the session file the host
-//!   writes (`mcp/session.rs`), so registering it once (`claude mcp add
-//!   lattice -- lattice-mcp-bridge`) outlives restarts of Lattice: when the app
-//!   restarts, the bridge connects to the new session and carries on.
+//!   writes (`mcp/session.rs`), so registering it once (`lattice-mcp-bridge
+//!   setup`, or Connect in Settings) outlives restarts of Lattice: when the
+//!   app restarts, the bridge connects to the new session and carries on.
+//! - Lattice not running is not a wait: the bridge answers `initialize` and
+//!   `tools/list` at once from the catalog Lattice saved at its last launch
+//!   (`mcp/session.rs` `catalog_path_in`), answers each call with a plain
+//!   "open Lattice" error, and connects the moment a call finds Lattice
+//!   running. An agent such as Codex starts every server it has registered at
+//!   every start, so waiting there would stall each one.
+//! - Started by Lattice's own Agent panel (`LATTICE_AGENT_PANEL` is set in its
+//!   environment), it offers no tools: the panel has them already.
+//! - `lattice-mcp-bridge setup [agent…]`, `remove [agent…]` and `status`
+//!   register this bridge with the agents on this computer, the way
+//!   Settings › Agent › MCP does (`mcp/agents.rs`, the same code).
 //! - `lattice-mcp-bridge tools` lists the tools and what each takes.
 //! - `lattice-mcp-bridge call <tool> [json]` runs one tool with its arguments
 //!   as a JSON object, prints its answer, and exits 1 when the call was
@@ -30,6 +41,11 @@
 #[path = "../mcp/session.rs"]
 mod session;
 
+#[cfg(unix)]
+#[allow(dead_code)]
+#[path = "../mcp/agents.rs"]
+mod agents;
+
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -37,6 +53,7 @@ fn main() -> ExitCode {
     let outcome = match args.first().map(String::as_str) {
         None => cli::stdio(None),
         Some("tools") if args.len() == 1 => cli::tools(),
+        Some(verb @ ("setup" | "remove" | "status")) => cli::agents(verb, &args[1..]),
         Some("call") if (2..=3).contains(&args.len()) => {
             cli::call(&args[1], args.get(2).map(String::as_str))
         }
@@ -73,6 +90,10 @@ mod cli {
         stdio(None)
     }
 
+    pub fn agents(_: &str, _: &[String]) -> Result<u8, String> {
+        stdio(None)
+    }
+
     pub fn call(_: &str, _: Option<&str>) -> Result<u8, String> {
         stdio(None)
     }
@@ -84,17 +105,18 @@ mod cli {
         io::{BufRead, BufReader, Lines, Write},
         os::unix::net::UnixStream,
         path::Path,
-        time::{Duration, Instant},
     };
 
     use serde_json::{Value, json};
 
     use super::session::{self, SessionFile};
 
-    pub const USAGE: &str = "usage:\n  lattice-mcp-bridge                   serve MCP on stdio\n  lattice-mcp-bridge tools             list the tools\n  lattice-mcp-bridge call <tool> [json]  run one tool\n";
+    pub const USAGE: &str = "usage:\n  lattice-mcp-bridge                   serve MCP on stdio\n  lattice-mcp-bridge setup [agent…]    connect the agents on this computer to Lattice\n  lattice-mcp-bridge remove [agent…]   disconnect them\n  lattice-mcp-bridge status            show which agents are connected\n  lattice-mcp-bridge tools             list the tools\n  lattice-mcp-bridge call <tool> [json]  run one tool\n";
 
-    /// How long a start waits for Lattice to be running.
-    const WAIT: Duration = Duration::from_secs(10);
+    /// Set in the environment Lattice starts its Agent panel's agents with.
+    const ENV_PANEL: &str = "LATTICE_AGENT_PANEL";
+
+    const NOT_RUNNING: &str = "Lattice isn't running, or its MCP host is off. Open Lattice (Settings › Agent › MCP turns the host on), then call again.";
 
     /// One connection to the host, past its handshake.
     struct Link {
@@ -151,37 +173,88 @@ mod cli {
         }
     }
 
-    /// The session to connect to now, waiting a little for a host that is
-    /// still starting; `not` is a token already tried, which a restart
-    /// replaces.
-    fn session_now(not: Option<&str>) -> Result<SessionFile, String> {
-        let until = Instant::now() + WAIT;
-        loop {
-            match session::find() {
-                Ok(found) if Some(found.token.as_str()) != not => return Ok(found),
-                Ok(_) if Instant::now() >= until => {
-                    return Err("Lattice disconnected this program.".to_string());
-                }
-                Err(error) if Instant::now() >= until => return Err(error),
-                _ => std::thread::sleep(Duration::from_millis(200)),
-            }
-        }
+    /// The running host's session now, if there is one. Never waits.
+    fn running() -> Result<SessionFile, String> {
+        session::find().map_err(|_| NOT_RUNNING.to_string())
     }
 
     fn connect(session: &SessionFile) -> Result<Link, String> {
         Link::open(&session.socket, &session.token)
     }
 
+    /// What Lattice saved at its last launch: the `initialize` result and the
+    /// tool list, from the one declaration the app serves them from.
+    fn catalog() -> Option<Value> {
+        let text = session::find_catalog()?;
+        serde_json::from_str(&text).ok()
+    }
+
+    fn response(id: &Value, result: Value) -> String {
+        json!({ "jsonrpc": "2.0", "id": id, "result": result }).to_string()
+    }
+
+    /// The answer to `message` when Lattice cannot give one: `initialize` and
+    /// `tools/list` from the saved catalog (empty from the Agent panel),
+    /// every call an error that says what to do.
+    fn local_reply(message: &Value, why: &str, panel: bool) -> Option<String> {
+        let id = message.get("id")?;
+        let catalog = catalog();
+        let part = |name: &str, fallback: Value| {
+            catalog
+                .as_ref()
+                .and_then(|catalog| catalog.get(name).cloned())
+                .unwrap_or(fallback)
+        };
+        Some(match message["method"].as_str().unwrap_or_default() {
+            "initialize" => {
+                let mut result = part(
+                    "initialize",
+                    json!({
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": { "tools": { "listChanged": false } },
+                        "serverInfo": { "name": "lattice", "version": env!("CARGO_PKG_VERSION") },
+                    }),
+                );
+                // Claude Code puts a server's instructions in its prompt, and
+                // a server with no tools has nothing to give instructions for.
+                if panel && let Some(object) = result.as_object_mut() {
+                    object.remove("instructions");
+                }
+                response(id, result)
+            }
+            "ping" => response(id, json!({})),
+            "tools/list" if panel => response(id, json!({ "tools": [] })),
+            "tools/list" => response(id, json!({ "tools": part("tools", json!([])) })),
+            "tools/call" => response(
+                id,
+                json!({ "content": [{ "type": "text", "text": why }], "isError": true }),
+            ),
+            other => json!({
+                "jsonrpc": "2.0", "id": id,
+                "error": { "code": -32601, "message": format!("Lattice's MCP server has no method {other}.") },
+            })
+            .to_string(),
+        })
+    }
+
     /// The MCP server on stdio. `fixed` is a socket and token given on the
     /// command line, which ties the bridge to that one session.
     pub fn stdio(fixed: Option<(String, Option<String>)>) -> Result<u8, String> {
+        let panel = std::env::var_os(ENV_PANEL).is_some();
         let mut link = match &fixed {
             Some((socket, token)) => {
                 let token = token.clone().unwrap_or_else(|| token_of(socket));
-                Link::open(Path::new(socket), &token)?
+                Some(Link::open(Path::new(socket), &token)?)
             }
-            None => connect(&session_now(None)?)?,
+            // A host that is not up is not an error: the first call that finds
+            // it connects.
+            None if panel => None,
+            None => running().ok().and_then(|session| connect(&session).ok()),
         };
+        // The token of a connection Lattice cut off (Disconnect in the title
+        // bar), which is not undone behind the writer's back: only a new
+        // session, a restart, replaces it.
+        let mut cut_off: Option<String> = None;
         let mut initialize: Option<String> = None;
         let stdin = std::io::stdin();
         let mut out = std::io::stdout();
@@ -203,28 +276,56 @@ mod cli {
             // A notification (no `id`) takes no answer; waiting for one would
             // read the next answer into the wrong place.
             let expects_reply = message.get("id").is_some();
-            let reply = match link.exchange(&line, expects_reply) {
-                Ok(reply) => reply,
-                Err(()) => {
-                    if fixed.is_some() {
-                        return Err("Lattice closed the session.".to_string());
+            let reply = if panel {
+                local_reply(&message, NOT_RUNNING, true)
+            } else {
+                let mut why = NOT_RUNNING.to_string();
+                let mut answer: Option<Option<String>> = None;
+                // Twice: a connection that turns out to be gone is replaced by
+                // the new session of a Lattice that restarted.
+                for _ in 0..2 {
+                    if link.is_none() && fixed.is_none() {
+                        match running() {
+                            Ok(session) if Some(&session.token) == cut_off.as_ref() => {
+                                why = "Lattice disconnected this program from its title bar. Restart the agent to connect again.".to_string();
+                                break;
+                            }
+                            Ok(session) => {
+                                link = connect(&session).ok();
+                                // The host has not heard this client's
+                                // `initialize` on a new connection.
+                                if let (Some(link), Some(initialize)) = (link.as_mut(), &initialize)
+                                    && message["method"] != "initialize"
+                                {
+                                    let _ = link.exchange(initialize, true);
+                                    let _ = link.exchange(
+                                        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+                                        false,
+                                    );
+                                }
+                            }
+                            Err(_) => break,
+                        }
                     }
-                    // Lattice restarted: its new session has a new token. The
-                    // same token again is this program cut off (Disconnect in
-                    // the title bar), which is not undone behind the writer's
-                    // back.
-                    link = connect(&session_now(Some(&link.token))?)?;
-                    if let Some(initialize) = &initialize
-                        && message["method"] != "initialize"
-                    {
-                        let _ = link.exchange(initialize, true);
-                        let _ = link.exchange(
-                            r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
-                            false,
-                        );
+                    let Some(open) = link.as_mut() else {
+                        break;
+                    };
+                    match open.exchange(&line, expects_reply) {
+                        Ok(reply) => {
+                            answer = Some(reply);
+                            break;
+                        }
+                        Err(()) => {
+                            if fixed.is_some() {
+                                return Err("Lattice closed the session.".to_string());
+                            }
+                            cut_off = link.take().map(|lost| lost.token);
+                        }
                     }
-                    link.exchange(&line, expects_reply)
-                        .map_err(|()| "Lattice closed the session.".to_string())?
+                }
+                match answer {
+                    Some(reply) => reply,
+                    None => local_reply(&message, &why, false),
                 }
             };
             if let Some(reply) = reply {
@@ -245,7 +346,7 @@ mod cli {
 
     /// A session of one request: initialize as this program, then ask.
     fn once(method: &str, params: Value) -> Result<Value, String> {
-        let mut link = connect(&session_now(None)?)?;
+        let mut link = connect(&running()?)?;
         let lost = |()| "Lattice closed the session.".to_string();
         let hello = json!({
             "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -273,7 +374,15 @@ mod cli {
 
     /// Every tool, with what it takes, as lines a person or an agent reads.
     pub fn tools() -> Result<u8, String> {
-        let result = once("tools/list", json!({}))?;
+        let result = match once("tools/list", json!({})) {
+            Ok(result) => result,
+            // The saved catalog answers without Lattice, as it does for an
+            // agent.
+            Err(error) => match catalog() {
+                Some(catalog) => json!({ "tools": catalog["tools"] }),
+                None => return Err(error),
+            },
+        };
         for tool in result["tools"].as_array().into_iter().flatten() {
             println!(
                 "{} — {}",
@@ -326,5 +435,162 @@ mod cli {
             println!("{text}");
         }
         Ok(u8::from(refused))
+    }
+
+    /// `setup`, `remove` and `status`: the same code as Settings › Agent › MCP.
+    pub fn agents(verb: &str, names: &[String]) -> Result<u8, String> {
+        use super::agents::{self, Env, Status};
+
+        let support = dirs::data_dir().ok_or("This account has no support folder.")?;
+        let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+        let data = std::env::var_os("LATTICE_MCP_DATA")
+            .map(std::path::PathBuf::from)
+            .or_else(|| agents::data_folder_for(&exe, &support))
+            .ok_or("Open Lattice once first: it puts the bridge where every agent can find it.")?;
+        let env = Env::current(agents::link_path(&data));
+        let chosen: Vec<&agents::Agent> = if names.is_empty() {
+            agents::AGENTS
+                .iter()
+                .filter(|agent| agent.found(&env))
+                .collect()
+        } else {
+            names
+                .iter()
+                .map(|name| {
+                    agents::find(name).ok_or_else(|| {
+                        format!(
+                            "No agent called {name}. Try: {}.",
+                            agents::AGENTS
+                                .iter()
+                                .map(|agent| agent.id)
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    })
+                })
+                .collect::<Result<_, _>>()?
+        };
+        if verb == "status" {
+            for agent in agents::AGENTS {
+                let found = agent.found(&env);
+                if !found
+                    && !names
+                        .iter()
+                        .any(|name| agents::find(name).is_some_and(|wanted| wanted.id == agent.id))
+                {
+                    continue;
+                }
+                let state = if !found {
+                    "not installed".to_string()
+                } else {
+                    match agent.status(&env) {
+                        Status::Elsewhere(path) => format!("points elsewhere ({path})"),
+                        other => other.word().to_string(),
+                    }
+                };
+                println!("{:<20} {state}", agent.name);
+            }
+            let host = match settings_host(&data) {
+                Some(true) => "on",
+                Some(false) => "off",
+                None => "unknown",
+            };
+            let running = if running().is_ok() {
+                "running"
+            } else {
+                "not running"
+            };
+            println!("\nLattice: {running}; MCP host setting: {host}");
+            return Ok(0);
+        }
+        if chosen.is_empty() {
+            println!("No agent from the list was found on this computer.");
+            println!(
+                "Any other agent takes this as its MCP server command, with no arguments:\n  {}",
+                env.bridge.display()
+            );
+            return Ok(0);
+        }
+        let mut failed = false;
+        let mut restart = Vec::new();
+        for agent in chosen {
+            let outcome = if verb == "setup" {
+                agent.connect(&env)
+            } else {
+                agent.remove(&env)
+            };
+            match outcome {
+                Ok(()) => {
+                    println!(
+                        "✓ {}: {}",
+                        agent.name,
+                        if verb == "setup" {
+                            "connected"
+                        } else {
+                            "removed"
+                        }
+                    );
+                    if agent.restart {
+                        restart.push(agent.name);
+                    }
+                }
+                Err(error) => {
+                    failed = true;
+                    println!("✗ {error}");
+                }
+            }
+        }
+        if !restart.is_empty() {
+            println!(
+                "Restart {} for the change to take effect.",
+                restart.join(", ")
+            );
+        }
+        if verb == "setup" {
+            match turn_host_on(&data) {
+                Ok(true) if running().is_err() => {
+                    println!("The MCP host is on from the next time Lattice opens: open Lattice.")
+                }
+                Ok(_) => println!("Lattice's MCP host is on."),
+                Err(error) => println!("Turn on Settings › Agent › MCP in Lattice: {error}"),
+            }
+        }
+        Ok(u8::from(failed))
+    }
+
+    /// Lattice's settings file.
+    fn settings_file(data: &Path) -> std::path::PathBuf {
+        std::env::var_os("LATTICE_GPUI_STATE_DIR")
+            .map_or_else(|| data.to_path_buf(), std::path::PathBuf::from)
+            .join("settings.json")
+    }
+
+    fn settings_host(data: &Path) -> Option<bool> {
+        let text = std::fs::read_to_string(settings_file(data)).ok()?;
+        let value: Value = serde_json::from_str(&text).ok()?;
+        Some(value.get("mcpHost") == Some(&Value::Bool(true)))
+    }
+
+    /// Set `mcpHost` in Lattice's settings file, which a running Lattice
+    /// watches and acts on. `Ok(true)` when this turned it on.
+    fn turn_host_on(data: &Path) -> Result<bool, String> {
+        let path = settings_file(data);
+        let text = std::fs::read_to_string(&path)
+            .map_err(|_| "Lattice has not saved its settings yet; open it once.".to_string())?;
+        let mut value: Value = serde_json::from_str(&text)
+            .map_err(|_| "Lattice's settings file is not readable.".to_string())?;
+        let object = value
+            .as_object_mut()
+            .ok_or("Lattice's settings file is not readable.")?;
+        if object.get("mcpHost") == Some(&Value::Bool(true)) {
+            return Ok(false);
+        }
+        object.insert("mcpHost".into(), Value::Bool(true));
+        let staged = path.with_extension("json.partial");
+        let mut body = serde_json::to_string_pretty(&value).map_err(|error| error.to_string())?;
+        body.push('\n');
+        std::fs::write(&staged, body).map_err(|error| error.to_string())?;
+        std::fs::rename(&staged, &path).map_err(|error| error.to_string())?;
+        Ok(true)
     }
 }

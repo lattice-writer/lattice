@@ -26,6 +26,7 @@
 //! second copy of it, but their declarations are still written twice — once
 //! in Synara's catalog and once here. `docs/guide/agent-cli.md` says so.
 
+pub mod agents;
 pub mod annotations;
 pub mod discussion;
 pub mod protocol;

@@ -1,24 +1,37 @@
 # A CLI with Lattice's tools
 
-A coding CLI you run in Lattice's terminal — `claude`, `codex`, `agy` — keeps its own terminal interface, skills, subagents and slash commands, and that is usually why you run it there. What it does not have is your project as Lattice sees it: the open document and its caret, the build's diagnostics, the compiled PDF's page, the bibliography Lattice verifies. **Lattice tools in the terminal**, a section at the foot of **Settings › Agent › MCP**, lends it those through [MCP](https://modelcontextprotocol.io), the protocol claude code and other CLIs already speak for tools.
+A coding agent — `claude`, `codex`, `agy`, Cursor, Zed and the others below — keeps its own interface, skills and commands, and that is usually why you run it. What it does not have is your project as Lattice sees it: the open document and its caret, the build's diagnostics, the compiled PDF's page, the bibliography Lattice verifies. **Use your agents with Lattice**, a section at the foot of **Settings › Agent › MCP**, lends it those through [MCP](https://modelcontextprotocol.io), the protocol these agents already speak for tools.
 
-The host is **off** until you turn it on. Once on, Lattice listens on a socket in its own support folder — mode `0600`, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once.
+The host is **off** until you connect an agent (or turn it on yourself). Once on, Lattice listens on a socket in its own support folder — mode `0600`, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once and disconnects every agent.
 
-## Set it up
+## Connect an agent
 
-1. Open **Settings › Agent › MCP**, and under the connections, in **Lattice tools in the terminal**, turn **MCP host** on. Lattice tells you what a client may do before it does; every call is written to its log, which the same section opens.
-2. Copy the **Setup command** the page shows and run it in Terminal:
+Open **Settings › Agent › MCP**. The section lists the agents it finds on this computer, each with a **Connect** button, and **Connect all** at the top. Pressing Connect is your consent: it registers Lattice with that agent for every folder and turns the host on. **Remove** takes it back out, and nothing else in the agent's configuration changes.
 
-   ```
-   claude mcp add --scope user lattice -- "/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge"
-   ```
+In Lattice's terminal one command does the same for every agent found:
 
-   `--scope user` registers Lattice for every folder, so `claude mcp list` shows it wherever you run it.
+```
+lattice-mcp-bridge setup
+```
 
-   The command names one thing: the bridge, a small program that lives beside Lattice's own and only carries messages. It finds the running Lattice through a session file the host keeps in Lattice's support folder (mode `0600`), so you register it once: when Lattice quits and starts again, the bridge connects to the new session by itself.
-3. Start `claude` in Lattice's terminal (`⌃\``) and ask it to read a file, or run `/mcp` to see `lattice` connected. The tools appear as `mcp__lattice__read_file` and so on.
+`lattice-mcp-bridge setup claude codex` connects just those, `lattice-mcp-bridge remove` disconnects, and `lattice-mcp-bridge status` shows where each stands. Outside Lattice's terminal, give the command's full path in quotes, because it contains a space: `"$HOME/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge" setup`. The section shows that path under **Another agent**.
 
-Another MCP client takes the bridge as its command, with no arguments, wherever it registers servers. A program with a shell and no MCP can run `lattice-mcp-bridge tools` to list the tools and `lattice-mcp-bridge call <tool> '{"path": "main.tex"}'` to run one; the answer is printed, and the exit status is 1 when Lattice refused the call.
+How each agent is connected:
+
+| Agent | How Lattice connects it |
+| --- | --- |
+| Claude Code, Codex, Gemini CLI, Antigravity (`agy`), GitHub Copilot CLI, Factory Droid, Amp, Qwen Code, Devin | the agent's own `mcp add` command, at user scope |
+| Claude Desktop, Cursor, Zed, Goose, Cline, Kiro, opencode | an edit of its configuration file: Lattice adds or removes only the `lattice` entry, keeps comments and everything else as it was, and leaves a `.lattice-backup` copy beside the file first |
+
+An app that is already open (Claude Desktop, Cursor, Cline, Kiro, Devin) reads its servers when it starts, so the section tells you to restart it.
+
+Every registration names one fixed program, the bridge link in Lattice's support folder (`…/app.leo1oel.lattice/bin/lattice-mcp-bridge`), which Lattice points at the bridge inside its own app each time it starts. So moving or updating Lattice does not break a registration. The bridge only carries messages: it finds the running Lattice through a session file the host keeps in that folder (mode `0600`), so when Lattice quits and starts again, it connects to the new session by itself.
+
+When Lattice is not running, the bridge answers an agent's start-up at once and lists the tools; a call returns "Lattice isn't running", and the next call after you open Lattice works. An agent that Lattice's own Agent panel starts gets no tools from the bridge, because the panel has them already.
+
+An agent that is not in the list takes the bridge path as its MCP server command, with no arguments, wherever it registers servers. A program with a shell and no MCP can run `lattice-mcp-bridge tools` to list the tools and `lattice-mcp-bridge call <tool> '{"path": "main.tex"}'` to run one; the answer is printed, and the exit status is 1 when Lattice refused the call.
+
+To check it: start `claude` in Lattice's terminal (`⌃\``) and ask it to read a file, or run `/mcp` to see `lattice` connected. The tools appear as `mcp__lattice__read_file` and so on.
 
 ## Several projects
 
@@ -69,7 +82,7 @@ Several programs can be connected at once, up to 16. Each is listed by the name 
 
 ## What is logged
 
-Every call goes into Lattice's log (**Settings › Logs**, or **Open log** in the MCP host's section of **Settings › Agent › MCP**) as a line with the tool's name and the path it touched, and whether it was refused. The log holds no file contents.
+Every call goes into Lattice's log (**Settings › Logs**, or **Open log** in the section of **Settings › Agent › MCP**) as a line with the tool's name and the path it touched, and whether it was refused. The log holds no file contents.
 
 ## Where Lattice's own tools differ from the Agent's
 

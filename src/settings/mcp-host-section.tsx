@@ -8,19 +8,39 @@ import { SwitchField } from "../components/ui/switch-field";
 import { prefersReducedMotion } from "../lib/reduced-motion";
 import "./mcp-host-section.css";
 
+/** One agent found on this computer. */
+export type McpAgent = {
+  id: string;
+  name: string;
+  /** `elsewhere`: Lattice is registered, but with a path that no longer leads to this app. */
+  status: "connected" | "not-connected" | "elsewhere";
+  /** Connected in this session, and an app that is already open reads its servers only at its next start. */
+  restart: boolean;
+  /** Its Connect or Remove is running. */
+  busy: boolean;
+  error: string | null;
+};
+
 /** The MCP host as the GPUI app reports it (`agent:mcp-host`). */
 export type McpHostState = {
   /** The build can open a Unix socket (macOS and Linux). */
   supported: boolean;
   on: boolean;
-  /** This session's socket and the command that registers it, while the host listens. */
+  /** This session's socket, while the host listens. */
   socket: string | null;
-  command: string | null;
+  /** The path an agent that is not in the list takes as its command. */
+  bridge: string | null;
+  /** The agents found; null while the app is still looking. */
+  agents: McpAgent[] | null;
 };
 
 export type McpHostAction =
   | { kind: "switch"; on: boolean }
-  | { kind: "copy"; what: "socket" | "command" }
+  | { kind: "copy"; what: "socket" | "bridge" | "entry" }
+  | { kind: "connect"; agent: string }
+  | { kind: "remove"; agent: string }
+  | { kind: "connect-all" }
+  | { kind: "rescan" }
   | { kind: "open-log" };
 
 /** As `CopyButton`: the check shows this long. */
@@ -67,7 +87,7 @@ function CopyAction(props: { onCopy: () => void }) {
 }
 
 /**
- * Settings › Agent › MCP's "Lattice tools in the terminal" section, under
+ * Settings › Agent › MCP's "Use your agents with Lattice" section, under
  * Synara's connections. It is drawn in the same page as the connections so
  * the two scroll as one: drawn natively beside the page, it could only sit
  * pinned under it. The app owns everything it shows and does (the setting,
@@ -86,6 +106,14 @@ export function McpHostSection(props: {
   const { t } = useLingui();
   const { state, onAction, reveal, onRevealed } = props;
   const on = state.on && state.supported;
+  const agents = state.agents;
+  const agentNote = (agent: McpAgent): string => {
+    if (agent.error) return agent.error;
+    if (agent.busy) return t`Working…`;
+    if (agent.status === "elsewhere") return t`Registered with a path that no longer leads to this Lattice. Fix registers it again.`;
+    if (agent.status === "connected") return agent.restart ? t`Connected. Restart ${agent.name} for it to take effect.` : t`Connected.`;
+    return t`Not connected.`;
+  };
   const sectionRef = useRef<HTMLElement>(null);
   // As the Tauri dialog reveals a search result (`settings-dialog.tsx`), but
   // without taking the keyboard: GPUI's search keeps it, as it does for the
@@ -111,15 +139,68 @@ export function McpHostSection(props: {
       data-compact={props.compact ?? false}
       aria-labelledby="mcp-host-title"
     >
-      <h3 id="mcp-host-title" className="ui-settings-group-title">{t`Lattice tools in the terminal`}</h3>
-      <p className="mcp-host-summary">{t`Lets claude or codex in Lattice’s terminal use Lattice’s own tools.`}</p>
+      <h3 id="mcp-host-title" className="ui-settings-group-title">{t`Use your agents with Lattice`}</h3>
+      <p className="mcp-host-summary">{t`A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts.`}</p>
       <SettingsGroup>
+        {state.supported && (
+          <SettingsRow
+            data-setting="mcp-agents"
+            label={t`Agents on this computer`}
+            description={agents === null
+              ? t`Looking…`
+              : agents.length === 0
+                ? t`None of the agents Lattice knows were found.`
+                : t`${agents.length} found.`}
+          >
+            <Button size="compact" onClick={() => onAction({ kind: "rescan" })}>{t`Look again`}</Button>
+            {agents !== null && agents.some((agent) => agent.status !== "connected") && (
+              <Button
+                size="compact"
+                variant="primary"
+                disabled={agents.some((agent) => agent.busy)}
+                onClick={() => onAction({ kind: "connect-all" })}
+              >{t`Connect all`}</Button>
+            )}
+          </SettingsRow>
+        )}
+        {state.supported && (agents ?? []).map((agent) => (
+          <SettingsRow
+            key={agent.id}
+            data-setting={`mcp-agent-${agent.id}`}
+            label={agent.name}
+            description={agentNote(agent)}
+          >
+            {agent.status === "connected"
+              ? <Button size="compact" disabled={agent.busy} onClick={() => onAction({ kind: "remove", agent: agent.id })}>{t`Remove`}</Button>
+              : (
+                <Button
+                  size="compact"
+                  variant="primary"
+                  disabled={agent.busy}
+                  onClick={() => onAction({ kind: "connect", agent: agent.id })}
+                >{agent.status === "elsewhere" ? t`Fix` : t`Connect`}</Button>
+              )}
+          </SettingsRow>
+        ))}
+        {state.bridge && (
+          <SettingsRow
+            data-setting="mcp-other-agent"
+            label={t`Another agent`}
+            description={<>
+              {t`Give it this as its MCP server command, with no arguments, or paste it as a JSON entry.`}
+              <span className="mcp-host-command">{state.bridge}</span>
+            </>}
+          >
+            <CopyAction onCopy={() => onAction({ kind: "copy", what: "bridge" })} />
+            <Button size="compact" onClick={() => onAction({ kind: "copy", what: "entry" })}>{t`Copy as JSON`}</Button>
+          </SettingsRow>
+        )}
         <SwitchField
           data-setting="mcp-host"
           label={t`MCP host`}
           description={on
-            ? t`On. A program that registered the bridge reaches the projects open in Lattice while Lattice runs; turn the host off to close it now.`
-            : t`Off. Turn it on to let a program you run on this computer reach Lattice’s own tools in the projects open in Lattice: their files and documents, the selection, annotations, the build’s diagnostics and the bibliography, and to write files in them and add notes, replies, questions and proposals to their annotations under its own name.`}
+            ? t`On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once.`
+            : t`Off. Connecting an agent turns it on; until then Lattice listens for no one.`}
           checked={on}
           disabled={!state.supported}
           onChange={(next) => onAction({ kind: "switch", on: next })}
@@ -138,20 +219,6 @@ export function McpHostSection(props: {
             <CopyAction onCopy={() => onAction({ kind: "copy", what: "socket" })} />
           </SettingsRow>
         )}
-        {state.command && (
-          <SettingsRow
-            data-setting="mcp-command"
-            label={t`Setup command`}
-            description={<span className="mcp-host-command">{state.command}</span>}
-          >
-            <CopyAction onCopy={() => onAction({ kind: "copy", what: "command" })} />
-          </SettingsRow>
-        )}
-        {state.command && (
-          <InlineMessage className="mcp-host-joined">
-            {t`Registers Lattice with Claude Code once: the bridge finds the running Lattice itself, so it keeps working after Lattice restarts. Another MCP client takes the bridge alone as its command.`}
-          </InlineMessage>
-        )}
         {state.socket && (
           <SettingsRow
             data-setting="mcp-log"
@@ -164,6 +231,11 @@ export function McpHostSection(props: {
         <InlineMessage>
           {t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf.`}
         </InlineMessage>
+        {state.supported && (
+          <InlineMessage>
+            {t`In Lattice’s terminal, lattice-mcp-bridge setup does the same for every agent found.`}
+          </InlineMessage>
+        )}
       </SettingsGroup>
     </section>
   );

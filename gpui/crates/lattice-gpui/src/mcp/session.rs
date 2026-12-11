@@ -22,13 +22,45 @@ use serde_json::{Value, json};
 /// The file's name, in the `mcp` folder of the app's support folder.
 pub const FILE_NAME: &str = "session.json";
 
+/// The catalog the app saves at every launch for a bridge that finds Lattice
+/// not running: the `initialize` result and the tool list.
+pub const CATALOG_FILE: &str = "offline.json";
+
+/// Where the catalog of the app whose support folder is `data` lives.
+pub fn catalog_path_in(data: &Path) -> PathBuf {
+    data.join("mcp").join(CATALOG_FILE)
+}
+
+/// Write the catalog, in one step so a bridge never reads half of it.
+pub fn write_catalog(data: &Path, catalog: &Value) -> Result<(), String> {
+    let path = catalog_path_in(data);
+    let dir = path.parent().ok_or("The catalog has no folder.")?;
+    fs::create_dir_all(dir).map_err(|error| format!("{dir:?}: {error}"))?;
+    let staged = dir.join(format!("{CATALOG_FILE}.{}", std::process::id()));
+    fs::write(&staged, catalog.to_string()).map_err(|error| format!("{staged:?}: {error}"))?;
+    fs::rename(&staged, &path).map_err(|error| format!("{path:?}: {error}"))
+}
+
+/// The newest catalog any app saved.
+pub fn find_catalog() -> Option<String> {
+    let data = dirs::data_dir()?;
+    FLAVOR_FOLDERS
+        .iter()
+        .filter_map(|folder| {
+            let path = catalog_path_in(&data.join(folder));
+            Some((fs::metadata(&path).ok()?.modified().ok()?, path))
+        })
+        .max_by_key(|(modified, _)| *modified)
+        .and_then(|(_, path)| fs::read_to_string(path).ok())
+}
+
 /// Overrides where the bridge looks: the path of a session file.
 pub const ENV_SESSION: &str = "LATTICE_MCP_SESSION";
 
 /// The support folders the apps keep their sessions in: Lattice itself, and
 /// Lattice Beta (`flavor.rs`). A bridge cannot know which app it is for, so
 /// it takes whichever one is running.
-const FLAVOR_FOLDERS: [&str; 2] = ["app.leo1oel.lattice", "lattice-gpui"];
+pub const FLAVOR_FOLDERS: [&str; 2] = ["app.leo1oel.lattice", "lattice-gpui"];
 
 /// What a client needs to connect.
 #[derive(Clone, Debug, PartialEq, Eq)]

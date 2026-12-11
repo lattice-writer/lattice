@@ -125,6 +125,7 @@ pub fn draw(
             // MCP's page draws the MCP host's section under Synara's
             // connections, in the same scroll (`mcp_host_pane.rs`).
             if dialog.tab == SettingsTab::Mcp {
+                super::mcp_host_pane::ensure_scanned(cx);
                 let state = super::mcp_host_pane::state(cx);
                 surface.update(cx, |surface, cx| surface.set_mcp_host(state, cx));
             }
