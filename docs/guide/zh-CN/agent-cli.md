@@ -10,8 +10,10 @@
 2. 复制页面上的 **配置命令**, 在终端里运行:
 
    ```
-   claude mcp add lattice -- "/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge"
+   claude mcp add --scope user lattice -- "/Applications/Lattice.app/Contents/MacOS/lattice-mcp-bridge"
    ```
+
+   `--scope user` 让 Lattice 对所有文件夹生效, 在任何文件夹运行 `claude mcp list` 都能看到它。
 
    命令里只有一个东西: 桥接程序, 就在 Lattice 自己的程序旁边, 只负责转发消息。它通过宿主写在 Lattice 支持目录里的会话文件(权限 `0600`)找到正在运行的 Lattice, 所以只需注册一次: Lattice 退出再启动后, 桥接程序会自动连上新的会话。
 3. 在 Lattice 的终端里(`` ⌃` ``)启动 `claude`, 让它读一个文件, 或者输入 `/mcp` 看 `lattice` 是否已连接。工具会显示为 `mcp__lattice__read_file` 等。
