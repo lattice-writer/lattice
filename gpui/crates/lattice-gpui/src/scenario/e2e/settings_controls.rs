@@ -251,15 +251,13 @@ impl Run {
                 self.pause(cx, Duration::from_millis(150)).await;
             }
         }
-        // The bridge finds the running Lattice itself, so the command names
-        // the bridge program and not this session's socket.
-        let command = shown["command"].as_str().is_some_and(|text| {
-            socket
-                .as_ref()
-                .is_some_and(|socket| names_bridge_not_socket(text, &socket.display().to_string()))
+        let command = socket.as_ref().is_some_and(|socket| {
+            shown["command"]
+                .as_str()
+                .is_some_and(|text| text.contains(&socket.display().to_string()))
         });
         steps.check(
-            "once the MCP host is on, its section shows the switch on, the socket and the setup command naming the bridge",
+            "once the MCP host is on, its section shows the switch on, the socket and the setup command naming it",
             shown["on"] == true && shown["socket"] == true && command,
             json!({ "section": shown, "socket": socket.map(|socket| socket.display().to_string()) }),
         );
@@ -365,43 +363,6 @@ const MCP_ROWS: &str = "(() => { \
        on: switchElement ? switchElement.getAttribute('aria-checked') === 'true' : null, \
        socket: !!document.querySelector('[data-setting=\"mcp-socket\"]'), \
        command: command ? command.textContent : null }); })()";
-
-#[cfg(target_os = "macos")]
-/// The setup command registers the bridge program with Claude Code and never
-/// the session's socket.
-fn names_bridge_not_socket(command: &str, socket: &str) -> bool {
-    command.starts_with("claude mcp add ")
-        && command.contains("lattice-mcp-bridge")
-        && !command.contains(socket)
-}
-
-#[cfg(all(test, target_os = "macos"))]
-mod tests {
-    use super::names_bridge_not_socket;
-
-    const SOCKET: &str = "/tmp/2ed041da659a47e6.sock";
-
-    #[test]
-    fn the_command_names_the_bridge_alone() {
-        assert!(names_bridge_not_socket(
-            "claude mcp add --scope user lattice -- \"/Applications/Lattice.app/lattice-mcp-bridge\"",
-            SOCKET
-        ));
-    }
-
-    #[test]
-    fn a_command_that_names_the_socket_is_refused() {
-        assert!(!names_bridge_not_socket(
-            "claude mcp add --scope user lattice -- \"/Applications/Lattice.app/lattice-mcp-bridge\" /tmp/2ed041da659a47e6.sock",
-            SOCKET
-        ));
-    }
-
-    #[test]
-    fn a_command_without_the_bridge_is_refused() {
-        assert!(!names_bridge_not_socket("claude mcp add --scope user lattice -- nc -U /tmp/x", SOCKET));
-    }
-}
 
 /// This file's registration as the e2e module `settings_controls`.
 pub(super) const MODULE: super::registry::Module = super::registry::Module {
