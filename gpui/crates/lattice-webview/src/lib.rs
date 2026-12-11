@@ -3,7 +3,8 @@
 //! the HTML viewer), each hosted by an [`Island`] in its panel.
 //!
 //! - [`island`]: the host: lifecycle, lazy load and hibernation, reveal, the
-//!   theme, focus and shortcut forwarding, overlays and dock drags.
+//!   theme, focus and shortcut forwarding, overlays and dock drags, and
+//!   islands for outside pages (the Browser panel's).
 //! - [`bridge`]: the page's messages to the host and back.
 //! - [`protocol`]: the local asset protocol pages are served from.
 //! - [`files`]: the file bridge's project scope, read only; the islands'
@@ -28,9 +29,12 @@ mod theme;
 
 pub use anchor::CompositionAnchor;
 pub use files::FileScope;
+#[cfg(target_os = "macos")]
+pub use island::remove_web_store;
 pub use island::{
-    HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats, Sandbox,
-    drop_spares, prewarm, spares_in,
+    HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats, LinkKind,
+    Sandbox, WebEvent, WebPage, WebState, clear_web_data, drop_spares, link_kind, prewarm,
+    spares_in,
 };
 pub use masked::IslandShape;
 pub use native::leave_typed_text_alone;

@@ -113,12 +113,11 @@ impl Island {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<PendingWebView> {
-        let mut pending = builder_for(
-            &self.config,
-            self.ground(cx),
-            &self.served,
-            &self.frame_origins,
-        )?;
+        let ground = self.ground(cx);
+        let mut pending = match self.browsing.page {
+            Some(page) => self.web_builder(page, ground, cx),
+            None => builder_for(&self.config, ground, &self.served, &self.frame_origins)?,
+        };
         pending.builder = self.take_file_drops(pending.builder, window, cx);
         Ok(pending)
     }
@@ -280,16 +279,7 @@ pub(super) fn builder_for(
         builder =
             builder.with_initialization_script_for_main_only(sandbox.script.to_string(), true);
     }
-    if let Some(ground) = ground {
-        let rgba = Rgba::from(ground);
-        let channel = |value: f32| (value.clamp(0., 1.) * 255.).round() as u8;
-        builder = builder.with_background_color((
-            channel(rgba.r),
-            channel(rgba.g),
-            channel(rgba.b),
-            channel(rgba.a),
-        ));
-    }
+    builder = grounded(builder, ground);
     if lab_frame_probe() {
         builder = builder.with_initialization_script_for_main_only(super::FRAME_PROBE, false);
     }
@@ -307,4 +297,23 @@ pub(super) fn builder_for(
         inbox,
         token,
     })
+}
+
+/// `builder` laying `ground` under its page, so a page that has not drawn
+/// yet never shows white.
+pub(super) fn grounded(
+    builder: wry::WebViewBuilder<'static>,
+    ground: Option<Hsla>,
+) -> wry::WebViewBuilder<'static> {
+    let Some(ground) = ground else {
+        return builder;
+    };
+    let rgba = Rgba::from(ground);
+    let channel = |value: f32| (value.clamp(0., 1.) * 255.).round() as u8;
+    builder.with_background_color((
+        channel(rgba.r),
+        channel(rgba.g),
+        channel(rgba.b),
+        channel(rgba.a),
+    ))
 }
