@@ -167,7 +167,7 @@ file:
 | File | Messages |
 | --- | --- |
 | `src/agent/agent-host-context.ts` | `lattice:host-context`, `lattice:request-host-context`, `lattice:clear-host-context-selection` |
-| `src/agent/synara-runtime.ts` | `lattice:project-history`, `lattice:restore-agent-checkpoint`, `lattice:agent-compile-result` |
+| `src/agent/synara-runtime.ts` | `lattice:project-history`, `lattice:restore-agent-checkpoint`, `lattice:agent-compile-result`; from the panel, `synara:thread-titles` (every chat of the project with its title) |
 | `src/agent/synara-confirmations.ts` | `lattice:confirmation-ack`, `lattice:confirmation-response` |
 | `src/agent/agent-paper-library.ts` | `lattice:paper-library`, `lattice:request-paper-library` |
 | `src/agent/agent-canvas-tools.ts` | `lattice:canvas-tool-result` |

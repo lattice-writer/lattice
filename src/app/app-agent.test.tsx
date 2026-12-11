@@ -231,6 +231,37 @@ describe("Agent panel", () => {
     expect(tutorialBuilds()).toHaveLength(2);
   }, 90_000);
 
+  // The ask: a chat renamed from the Agent panel's history menu while another
+  // chat is open shows its new name on its History rows at once.
+  it("renames the History rows of a chat renamed while another chat is open", async () => {
+    renderApp({ ...projectCommands(), list_project_history: () => [], get_project_history: () => [] });
+    await screen.findByRole("button", { name: "Switch project" });
+    const { frame } = await openAgentFrame();
+    const one = agentCheckpoint("1", { additions: 2, deletions: 1 }, { label: "Agent: Edit the introduction", threadTitle: "Alpha chat" });
+    const two = agentCheckpoint("2", { additions: 1, deletions: 0 }, { label: "Agent: Tighten the abstract", threadTitle: "Beta chat" });
+    postProjectHistory(frame, "thread-1", [one]);
+    // The writer opens another chat: only its snapshots arrive from now on.
+    postProjectHistory(frame, "thread-2", [two]);
+    fireEvent.click(await screen.findByRole("button", { name: "Project history" }));
+    const drawer = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>(".project-history-drawer:not(.tool-loading-shell)");
+      expect(node).not.toBeNull();
+      return node!;
+    }, { timeout: 20_000 });
+    fireEvent.click(await within(drawer).findByRole("button", { name: "Activity" }));
+    fireEvent.click(await within(drawer).findByRole("button", { name: /Agent: Edit the introduction/ }));
+    expect(await within(drawer).findByText("Alpha chat")).toBeInTheDocument();
+
+    postWindowMessage(frame.contentWindow, {
+      type: "synara:thread-titles",
+      version: 1,
+      titles: [{ threadId: "thread-1", title: "Renamed from the history menu" }, { threadId: "thread-2", title: "Beta chat" }],
+    });
+
+    expect(await within(drawer).findByText("Renamed from the history menu")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Alpha chat")).toBeNull();
+  });
+
   it("reveals and selects a folder the Agent links instead of opening it as a file", async () => {
     const sections = fileNode("sections", "folder", { children: [fileNode("sections/intro.tex")] });
     const snapshot = projectSnapshot({ files: [fileNode("main.tex"), sections] });

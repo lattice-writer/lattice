@@ -61,7 +61,8 @@
  *   agent:clear-selection
  *   agent:minimum-width { width }
  *   agent:history     { … }                  the Agent's checkpoint history (its thread kept
- *                                            for the project, as `useAgentCheckpoints` keeps it)
+ *                                            for the project, as `useAgentCheckpoints` keeps it),
+ *                                            or the titles of the project's chats
  *   agent:git-view    { view }               a Git view tab chosen
  *   agent:turn        { presence }           the panel's turn while it runs or waits, or null
  *   agent:project-activity { running, waiting, completedUnread }  for the project tab's light
@@ -113,7 +114,7 @@ import { agentFolderView, fromAgentFolder, toAgentFolder } from "../../../src/ag
 import { useAgentFileDrops } from "./drops";
 import { parseProjectAgentActivity } from "./project-activity";
 import { SYNARA_POPUP_OPEN, LATTICE_OUTSIDE_POINTER_DOWN } from "../../../src/agent/synara-popup-dismissal";
-import type { AgentGitWorkspaceView } from "../../../src/agent/synara-runtime";
+import { LATTICE_PROJECT_HISTORY, type AgentGitWorkspaceView, type AgentHistoryMessage } from "../../../src/agent/synara-runtime";
 import { isSynaraPermissionMode, persistSynaraThread, type AgentTurnReview } from "../../../src/app/app-synara-embed";
 import type { CanvasMode, EditorPosition, PaperSummary, ProjectSnapshot } from "../../../src/app-types";
 import type { ThemeAccent, Translucency } from "../../../src/settings/theme-customization";
@@ -237,10 +238,10 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
     interfaceTool: () => (tool: string, args: Record<string, unknown>) => invoke<unknown>("interface_tool", { tool, args }),
     onUsage: (snapshot: { providers: unknown[] }) => host().post("agent:usage", snapshot),
     projectDocumentCreator: () => createProjectDocument,
-    onHistorySnapshot: (snapshot: { activeThreadId: string }) => {
+    onAgentHistory: (message: AgentHistoryMessage) => {
       // The panel reopens on the thread its checkpoints are of.
-      persistSynaraThread(frameRootRef.current, snapshot.activeThreadId);
-      host().post("agent:history", snapshot);
+      if (message.type === LATTICE_PROJECT_HISTORY) persistSynaraThread(frameRootRef.current, message.activeThreadId);
+      host().post("agent:history", message);
     },
     onMinimumWidth: (width: number) => host().post("agent:minimum-width", { width }),
     openLink: (url: string, destination?: "external" | "panel") =>

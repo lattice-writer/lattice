@@ -268,7 +268,9 @@ The two recovery stores retain separate ownership:
   host-to-iframe message.
 
 Lattice does not copy checkpoint contents into `.research/history`. A checkpoint from an inactive
-task stays visible but cannot be restored until that task is open. See
+task stays visible but cannot be restored until that task is open.
+A `lattice:project-history` snapshot speaks only for the open task, while Lattice keeps the rows of every task opened this session.
+So the panel also posts `synara:thread-titles` (version 1, `{ threadId, title }` for every chat of its project) on load and whenever a chat is added, removed or renamed, and the kept rows take their chat's title from it (`useAgentCheckpoints`, and `checkpoints.rs` in the native app). See
 [`adr/0001-project-history-timeline.md`](adr/0001-project-history-timeline.md) for the schema and migration
 decision.
 

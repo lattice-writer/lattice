@@ -4,11 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BuildResult, ProjectSnapshot } from "../app-types";
 import {
   LATTICE_AGENT_COMPILE_RESULT,
+  LATTICE_PROJECT_HISTORY,
   parseAgentCompileResultMessage,
   synaraProjectRelativeFilePath,
   type AgentCheckpointHistoryEntry,
   type AgentCompileResultMessage,
+  type AgentHistoryMessage,
   type AgentProjectHistorySnapshot,
+  type AgentThreadTitles,
 } from "../agent/synara-runtime";
 import { hasConflictMarkers } from "../history/conflict-markers";
 import type { HistoryItem } from "../history/history-drawer";
@@ -164,6 +167,32 @@ export function useAgentCheckpoints({ project, projectRef, autoBuildModeRef, com
     });
   }, [autoBuildModeRef, compileRef, onExternalEdits, projectRef]);
 
+  /**
+   * Snapshots come only for the open thread, so the rows kept for the others
+   * take a chat's new title from the project's titles instead.
+   */
+  const retitle = useCallback(({ titles }: AgentThreadTitles) => {
+    const titleOf = new Map(titles.map(({ threadId, title }) => [threadId, title]));
+    setHistoryByThread((current) => {
+      let changed = false;
+      const next = Object.fromEntries(Object.entries(current).map(([threadId, entries]) => [
+        threadId,
+        entries.map((entry) => {
+          const title = titleOf.get(entry.threadId);
+          if (title === undefined || title === entry.threadTitle) return entry;
+          changed = true;
+          return { ...entry, threadTitle: title };
+        }),
+      ]));
+      return changed ? next : current;
+    });
+  }, []);
+
+  const handleHistory = useCallback((message: AgentHistoryMessage) => {
+    if (message.type === LATTICE_PROJECT_HISTORY) handleSnapshot(message);
+    else retitle(message);
+  }, [handleSnapshot, retitle]);
+
   /** Each thread's checkpoints as history-drawer items; only the open thread can restore. */
   const historyItems = useMemo<HistoryItem[]>(() => Object.values(historyByThread).flatMap((entries) => (
     entries.map((entry) => ({
@@ -186,5 +215,5 @@ export function useAgentCheckpoints({ project, projectRef, autoBuildModeRef, com
     }))
   )), [activeThreadId, historyByThread, t]);
 
-  return { reset, takePendingCompiles, reportCompiles, handleSnapshot, historyItems };
+  return { reset, takePendingCompiles, reportCompiles, handleHistory, historyItems };
 }

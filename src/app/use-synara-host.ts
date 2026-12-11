@@ -40,7 +40,12 @@ import { useSynaraConfirmationBridge } from "../agent/synara-confirmations";
 import { useSynaraNotificationBridge } from "../agent/synara-notifications";
 import { useSynaraPopupDismissalBridge } from "../agent/synara-popup-dismissal";
 import { useSynaraHostShortcuts } from "../agent/synara-host-shortcuts";
-import { parseAgentProjectHistorySnapshot, synaraProjectRelativeFilePath } from "../agent/synara-runtime";
+import {
+  parseAgentProjectHistorySnapshot,
+  parseAgentThreadTitles,
+  synaraProjectRelativeFilePath,
+  type AgentHistoryMessage,
+} from "../agent/synara-runtime";
 import { useSynaraRuntime } from "../agent/use-synara-runtime";
 import { markGetStartedStep } from "../onboarding/get-started-progress";
 import { announceBibliographyWrite } from "../project/project-files-changed";
@@ -92,7 +97,8 @@ type SynaraHostBridge = {
   /** The runtime's cached provider usage, as it reports it; never a request to refresh. */
   onUsage?: (snapshot: { providers: unknown[] }) => void;
   projectDocumentCreator: () => ((request: AgentProjectDocumentToolRequest) => Promise<string>) | null;
-  onHistorySnapshot: (snapshot: NonNullable<ReturnType<typeof parseAgentProjectHistorySnapshot>>) => void;
+  /** The open chat's checkpoints, or the titles of every chat in the project. */
+  onAgentHistory: (message: AgentHistoryMessage) => void;
   /** The narrowest the agent frame can be with its composer intact, in CSS px. */
   onMinimumWidth: (width: number) => void;
   /**
@@ -507,8 +513,8 @@ export function useSynaraHost({ project, projectRef, agentVisible, bridge, appea
           return;
         }
       }
-      const historySnapshot = parseAgentProjectHistorySnapshot(data);
-      if (historySnapshot) host.bridge.onHistorySnapshot(historySnapshot);
+      const history = parseAgentProjectHistorySnapshot(data) ?? parseAgentThreadTitles(data);
+      if (history) host.bridge.onAgentHistory(history);
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);

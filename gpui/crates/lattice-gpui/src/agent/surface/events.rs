@@ -45,6 +45,9 @@ pub enum SurfaceEvent {
     /// The Agent's checkpoint history for the panel's thread
     /// (`checkpoints.rs`).
     History(crate::agent::checkpoints::Snapshot),
+    /// The title of every chat in the panel's project, for the kept
+    /// checkpoint rows of a chat renamed while another is open.
+    ThreadTitles(crate::agent::checkpoints::Titles),
     /// The panel's turn as it now stands (`AgentDeckPresence`), `None` once
     /// no turn runs or waits.
     Turn(Option<Value>),

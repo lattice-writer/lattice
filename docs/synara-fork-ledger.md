@@ -546,7 +546,7 @@ In the embedded Agent panel, each row of the chat history menu has a pencil besi
 
 - **Entry point:** the pencil opens Synara's existing rename dialog for the clicked chat without opening it, prefilled with its title (empty for a placeholder title). Saving sends the existing thread rename for that chat; an unsent active draft stays uncreated. It is embed-only; standalone Synara's menu is unchanged.
 - **Unchanged:** the server's rule that a generated title never replaces a manual one, `/rename` in the composer and the agent's `set_task_title` tool. The title is the chat's `thread.title`, which Lattice's History drawer reads for its checkpoint rows.
-  **Known limit:** the embed posts project-history snapshots, and with them the title, only for the chat that is open, and Lattice keeps the checkpoint rows of every chat opened this session. A chat renamed from its pencil while another chat is open therefore keeps its old name in the History drawer until that chat is opened again or Lattice restarts. The menu and the server show the new name at once.
+  **Known limit (lifted by the `9f5b07897` follow-up pin):** the embed posts project-history snapshots, and with them the title, only for the chat that is open, and Lattice keeps the checkpoint rows of every chat opened this session. A chat renamed from its pencil while another chat is open therefore keeps its old name in the History drawer until that chat is opened again or Lattice restarts. The menu and the server show the new name at once.
 - **Chinese copy:** the dialog's title reads 重命名对话, from the `latticeZhOverrides.json` override of `common:sidebar_renameChat`; the `lattice.json` strings are the pencil's tooltip and accessible name.
 - **Tests:** three browser tests in the fork's `ChatView.browser.tsx` cover renaming the clicked chat from the embed's history menu, the empty dialog for a placeholder title, and renaming another chat while an unsent draft is active (the draft stays uncreated).
 
@@ -682,3 +682,14 @@ The pin moved from `d2a631b19` to `29c3621cf` on `amp/lattice-v1.6.2-sync`, thro
 - **Tools:** `interface_map`, `interface_change`, `interface_undo` and `interface_reset` join `LATTICE_NATIVE_TOOL_NAMES` with the names, descriptions and input schemas of Lattice's MCP host (`latticeInterfaceTools.ts`). Each call travels through the shared host-tools poll (kind `interface`): the panel posts `synara:interface-tool-request` to the Lattice window and sends its answer to `/api/lattice/interface-tools/result`. A call no window answers within 30 seconds answers `interface_tool_timeout`.
 - **Gate:** the fork builds them only when the host sets `LATTICE_INTERFACE_TOOLS_ENABLED=true`. The native app does (`SynaraRuntime::with_interface_tools`) and the classic app removes any inherited value, so the classic catalog stays at 20 tools and the native app's has 24. `lattice-mcp-bridge` still offers the panel no tools.
 - **Check:** `mcpTransport.lattice.test.ts` checks every provider, with the tools offered or not, in a task and in a draft chat, and expects the model's list to be exactly the allowlist plus the four where offered.
+
+**Follow-up pin `9f5b07897` (fork PR [75](https://github.com/leo1oel/synara/pull/75)).** The pin is PR 75's merge commit on `amp/lattice-v1.6.8-sync`, on top of `acacada36`.
+PR 75 lets Lattice's History drawer follow a chat renamed while another chat is open:
+
+- **Message:** the embedded panel posts `synara:thread-titles` (version 1), `{ threadId, title }` for every chat of its project in thread order (`useLatticeThreadTitles.ts`, `latticeThreadTitles.ts`).
+  It posts on load and whenever a chat of the project is added, removed or renamed; streaming does not repost it, because the list keeps its identity until a title or the set of chats changes.
+  Only the focused pane of an embed whose workspace matches the project posts, as for `synara:turn-activity`.
+- **Lattice:** the classic app's `useAgentCheckpoints` and the native app's `checkpoints.rs` rename the kept checkpoint rows from it, and the native app also renames the snapshot a project keeps while it is away.
+  This lifts the known limit of the `a99d83223` entry.
+- **Tests:** the fork's `ChatView.browser.tsx` ("posts a chat's new title to Lattice when it is renamed while another chat is open").
+  In Lattice, `use-agent-checkpoints.test.tsx` and the bounded check in `checkpoints.rs` run every order of snapshots and title lists over two chats, up to three and four messages, and `app-agent.test.tsx` renames a kept row in the History drawer.

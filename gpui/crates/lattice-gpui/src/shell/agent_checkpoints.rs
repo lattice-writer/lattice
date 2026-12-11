@@ -5,6 +5,8 @@
 //!
 //! - every snapshot the Agent panel's page relays becomes the History
 //!   panel's checkpoint rows, only the open thread's able to undo;
+//! - the project's chat titles rename the kept rows of a chat renamed while
+//!   another was open, which no snapshot speaks for;
 //! - fresh Agent edits build the PDF once they rest for 1.5 s (with
 //!   Automatic builds), an Undo at once (even without), and each build tells
 //!   the turns it covers how it went: the checkpoints present as a pass
@@ -27,7 +29,7 @@ use lattice_ui::components::ToastLevel;
 
 use super::{Shell, build::BuildRequest};
 use crate::{
-    agent::checkpoints::{self, Association, Checkpoints, Compiled, Entry, Snapshot},
+    agent::checkpoints::{self, Association, Checkpoints, Compiled, Entry, Snapshot, Titles},
     history::{CheckpointItem, conflicts::has_conflict_markers},
     notices::{self, Notice},
 };
@@ -88,6 +90,14 @@ impl Shell {
             .ok();
         });
         self.checkpoints().timer = Some(timer);
+    }
+
+    /// The project's chat titles: the kept rows of a chat renamed while
+    /// another was open take its new name.
+    pub(super) fn agent_thread_titles(&mut self, titles: &Titles, cx: &mut Context<Self>) {
+        if self.checkpoints().model.retitle(titles) {
+            self.push_agent_checkpoints(cx);
+        }
     }
 
     /// The History panel's checkpoint rows, from the model.

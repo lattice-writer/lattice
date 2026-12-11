@@ -30,6 +30,12 @@ export const EMPTY_SYNARA_RUNTIME: SynaraRuntimeInfo = {
 };
 
 export const LATTICE_PROJECT_HISTORY = "lattice:project-history";
+/**
+ * Every chat of the Agent panel's project with its current title. A snapshot
+ * speaks only for the open chat, so a chat renamed while another is open
+ * reaches the checkpoint rows kept for it through this.
+ */
+export const SYNARA_THREAD_TITLES = "synara:thread-titles";
 export const LATTICE_RESTORE_AGENT_CHECKPOINT = "lattice:restore-agent-checkpoint";
 export const LATTICE_AGENT_COMPILE_RESULT = "lattice:agent-compile-result";
 
@@ -153,6 +159,30 @@ function agentCheckpointHistoryEntry(value: unknown): value is AgentCheckpointHi
     && boundedCorrelationId(value.checkpointRef)
     && Array.isArray(value.files)
     && value.files.every(agentCheckpointFileSummary);
+}
+
+export interface AgentThreadTitles {
+  type: typeof SYNARA_THREAD_TITLES;
+  version: 1;
+  titles: Array<{ threadId: string; title: string }>;
+}
+
+/** What the Agent panel streams for the history drawer's checkpoint rows. */
+export type AgentHistoryMessage = AgentProjectHistorySnapshot | AgentThreadTitles;
+
+export function parseAgentThreadTitles(value: unknown): AgentThreadTitles | null {
+  if (
+    !isRecord(value)
+    || value.type !== SYNARA_THREAD_TITLES
+    || value.version !== 1
+    || !Array.isArray(value.titles)
+    || !value.titles.every((entry) => isRecord(entry)
+      && boundedCorrelationId(entry.threadId)
+      && typeof entry.title === "string")
+  ) {
+    return null;
+  }
+  return value as unknown as AgentThreadTitles;
 }
 
 export function parseAgentProjectHistorySnapshot(

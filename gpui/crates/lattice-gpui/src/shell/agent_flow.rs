@@ -323,6 +323,7 @@ impl Shell {
                 expires_at,
             } => self.agent_create_document(surface, *id, path.clone(), *expires_at, window, cx),
             SurfaceEvent::History(snapshot) => self.agent_history(snapshot.clone(), window, cx),
+            SurfaceEvent::ThreadTitles(titles) => self.agent_thread_titles(titles, cx),
             SurfaceEvent::Turn(presence) => self.agent_turn(presence.clone(), cx),
             SurfaceEvent::TurnStarted => self.agent_turn_started(cx),
             SurfaceEvent::ReadFoldersChanged => {
