@@ -9,7 +9,7 @@
  *
  *   <root>/handover        the folders `pnpm ci:local --headless` leaves for
  *                          another Mac's `--windowed --from`
- *                          (scripts/lib/ci-local-handover.mjs), one per tree
+ *                          (scripts/lib/ci-local-handover.mjs), the newest tree's
  *   <root>/tmp             logs and verdicts (.tmp/ otherwise), and the TMPDIR
  *                          `pnpm ci:local` gives its stages, though not the
  *                          cargo they run, which keeps the system's

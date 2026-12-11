@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Intent: pnpm ci:local --windowed --from accepts another Mac's handover folder only for the same tree, a clean
-// worktree, the same trailer, rustc and target triple, and the same two binaries (the captain's brief for LATT-199 part 1).
+// worktree, the same trailer, rustc and target triple, and the same three binaries (the captain's brief for LATT-199 part 1).
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
