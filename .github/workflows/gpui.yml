@@ -2,14 +2,24 @@ name: GPUI
 
 # The native Mac app in gpui/ is a Cargo workspace of its own, built from
 # Zed's crates (about 1,200 of them), and nothing in the Tauri app depends on
-# it. Its builds take 30-60 minutes a run. Like ci.yml it runs on GitHub only
-# for a release tag (every job) and by hand: pull requests and pushes run
-# nothing here, `pnpm ci:local` runs the same jobs on a Mac
-# (docs/agent-validation.md), and the nightly e2e runs the whole scenario on
-# main. A dispatch runs the jobs its ref's change needs (scripts/ci-tier.mjs,
-# `gpui`; the list follows), or every job on main, with `full`, a `CI: full`
-# trailer or the `ci:full` label; `-f platform=windows` (or linux, macos)
-# runs that platform's job alone, in full, for the ports' pull requests.
+# it. Its builds take 30-60 minutes cold.
+#
+# It runs for every pull request that is ready for review (a draft runs
+# nothing), for every push to main, for a release tag and by hand. A pull
+# request's macOS and Windows jobs are what a GPUI change is iterated on:
+# the build, the unit tests and the e2e scenario, with the screenshots the
+# steps take kept for 14 days. The Mac mini's `pnpm ci:local --windowed` runs
+# once before merging, and a head commit's CI-local trailer still skips the
+# macOS job whose stages it records (docs/agent-validation.md). The jobs a
+# change needs come from scripts/ci-tier.mjs (`gpui`; the list follows). The
+# macOS job runs the smoke flow and the modules scripts/ci-local-select.mjs
+# picks for the diff, or the whole scenario for `CI: full`, the `ci:full`
+# label, a tag and a dispatch with `full`. Windows runs the smoke flow or the
+# whole scenario by scripts/windows-e2e-tier.mjs. The Linux job does not run
+# on a pull request. A push to main only builds and runs the unit tests, to
+# save the compile caches: the Mac mini's nightly run (nightly-e2e.yml) runs
+# the whole scenario on main. `-f platform=windows` (or linux, macos) on a
+# dispatch runs that platform's job alone, in full.
 #
 # The app builds on the backend crate it shares with the Tauri app
 # (src-tauri/lattice-core). The other files outside gpui/ it reads are the
@@ -26,7 +36,10 @@ name: GPUI
 # Markdown editors in src/editor/, src/canvas/markdown-preview-sync.ts,
 # src/editor/latex/latex-text.ts, and the app's styles, i18n and utilities.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -48,8 +61,8 @@ on:
         type: string
         default: ""
 
-# As in ci.yml: one run per branch and platform, the newest; main and tags by
-# commit.
+# As in ci.yml: one run per pull request, branch and platform, the newest (a
+# new push cancels the older run); main and tags by commit.
 concurrency:
   group: gpui-${{ github.ref }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.sha || 'branch' }}-${{ inputs.platform || 'all' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
@@ -74,16 +87,16 @@ env:
 # build took 31 minutes on macOS and 28 on Windows (2026-11-11); everything
 # after it takes about two.
 #
-# The Rust caches are written from main (a dispatch there, which is worth
-# running before a release, since nothing else refreshes them; not Linux's),
-# and from a dispatch on a branch, which only that branch's later dispatches
-# restore. Only when their key (the lockfile, the toolchain, this job)
-# changes, because the repository's 10 GB Actions cache also holds the Tauri
-# release cache that tag builds restore: each branch that dispatches adds its
-# own, and GitHub evicts the least recently used first. A tag run reads main's cache and
-# writes none, since a cache written from a tag is visible to that tag alone.
-# They are written even when a test fails: the compiled crates are what the
-# next run needs, and a red test does not make them wrong.
+# The macOS and Windows jobs compile through sccache, which keys each crate
+# on its contents and flags and keeps the results in the repository's GitHub
+# Actions cache (SCCACHE_GHA_*). Only a run on main writes it: a pull request
+# or a tag reads what main saved (SCCACHE_GHA_RW_MODE), so the 10 GB the
+# repository gets (the Tauri release cache and the Vitest and MiKTeX caches
+# share it) holds one copy per platform, and a branch's runs add nothing a
+# later run could not find. sccache cannot cache the crates that link (the
+# binaries, proc macros, build scripts), which a build redoes each time.
+# A merged pull request's push to main saves what it compiled, even when a
+# test fails: the compiled crates are what the next run needs.
 jobs:
   # Whether this change reaches the GPUI app (scripts/ci-tier.mjs), and whether
   # a green local pass (`pnpm ci:local`, its CI-local trailer) already stands
@@ -106,11 +119,17 @@ jobs:
       linux: ${{ steps.tier.outputs.linux }}
       windows: ${{ steps.tier.outputs.windows }}
       all-platforms: ${{ steps.tier.outputs.all-platforms }}
+      e2e: ${{ steps.tier.outputs.e2e }}
+      gpui-linux: ${{ steps.tier.outputs.gpui-linux }}
+      macos-e2e-only: ${{ steps.tier.outputs.macos-e2e-only }}
     steps:
+      # A pull request's own head commit, not the merge with main the other
+      # jobs build: its CI-local trailer names the head's tree.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - id: tier
         env:
           GH_TOKEN: ${{ github.token }}
@@ -158,18 +177,28 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.macos != 'false' && needs.changes.outputs.macos-local-gpui != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 140
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
     steps:
       - uses: actions/checkout@v7
       # Installs the release gpui/rust-toolchain.toml pins.
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          workspaces: gpui
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-on-failure: true
+          version: v0.20.1
       - run: script/fmt --check
       - run: script/fetch-pdfium
-      - run: cargo build --release --locked
+      # With offscreen-shots, as scripts/gpui-build.mjs and script/e2e build
+      # it: the e2e steps' look shots (LATTICE_E2E_SHOTS) are drawn off screen
+      # and read back from Metal. The tests below take the same features, so
+      # they reuse these crates instead of compiling Zed's twice.
+      - name: Build
+        run: |
+          start=$SECONDS
+          cargo build --release --locked --features lattice-gpui/offscreen-shots
+          echo "release build: $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
       # A small TeX Live on PATH, where the app looks first. scheme-basic has
       # no `synctex` binary (its own package, as in lattice-core's TeX Live
       # install), and the e2e scenario's SyncTeX steps run it. mylatexformat
@@ -201,7 +230,7 @@ jobs:
       # has run them on the same tree.
       # --include-ignored runs the latexmk build test, which needs TeX.
       - if: inputs.only == ''
-        run: cargo test --release --locked --workspace -- --include-ignored
+        run: cargo test --release --locked --workspace --features lattice-gpui/offscreen-shots -- --include-ignored
       # lattice-core's entry check against real latexmk builds (the native
       # app's project entry): its TeX tests run where TeX is installed, and
       # lattice-core is not a member of this workspace.
@@ -228,15 +257,24 @@ jobs:
         uses: ./.github/actions/setup-pnpm
       - name: Build the island pages
         run: script/build-islands
+      # A push to main only builds and unit-tests (the e2e output). A pull
+      # request runs the smoke flow and the modules its diff picks; the whole
+      # scenario for a full run (macos-e2e-only is empty then).
       - name: e2e scenario
+        if: ${{ needs.changes.outputs.e2e != 'false' }}
         timeout-minutes: 65
         env:
           GPUI_LAB_IGNORE_OCCLUSION: "1"
           LATTICE_E2E_FRAMELESS_SHOT: ${{ runner.temp }}/e2e-macos-frameless.png
-          E2E_ONLY: ${{ inputs.only }}
+          # The look shots the modules take, kept as an artifact for a look
+          # review of the pull request. A hand dispatch or a tag runs the
+          # whole scenario unless `only` names modules.
+          LATTICE_E2E_SHOTS: ${{ runner.temp }}/e2e-shots
+          E2E_ONLY: ${{ github.event_name == 'pull_request' && needs.changes.outputs.macos-e2e-only || inputs.only }}
         run: |
           project="$RUNNER_TEMP/e2e-project"
           out="$RUNNER_TEMP/e2e-macos.json"
+          mkdir -p "$LATTICE_E2E_SHOTS"
           cp -R fixtures/e2e "$project"
           # Typst support from a stand-in release on disk, as script/e2e
           # makes it (scenario/e2e/typst.rs installs it from there).
@@ -250,7 +288,7 @@ jobs:
               echo "only takes module names separated by commas"
               exit 1
             fi
-            echo "The smoke flow and $E2E_ONLY, as the run asked."
+            echo "The smoke flow and $E2E_ONLY."
             only=(--only "$E2E_ONLY")
           fi
           # As on Windows: the builds, cleans and notices in the job's log.
@@ -270,7 +308,12 @@ jobs:
           path: |
             ${{ runner.temp }}/e2e-macos.json
             ${{ runner.temp }}/e2e-macos-frameless.png
+            ${{ runner.temp }}/e2e-shots/*.png
           if-no-files-found: ignore
+          retention-days: 14
+      - name: sccache report
+        if: ${{ !cancelled() }}
+        run: sccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       # The parity report (gpui/README.md, "Parity harness"): the Main window
       # in light and dark, against the Tauri frontend on the mock-backend
       # page, region by region and pixel by pixel. A report for now, not a
@@ -311,18 +354,23 @@ jobs:
       run:
         shell: pwsh
         working-directory: gpui
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_RW_MODE: ${{ github.ref == 'refs/heads/main' && 'READ_WRITE' || 'READ_ONLY' }}
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: mozilla-actions/sccache-action@v0.0.11
         with:
-          workspaces: gpui
-          # Also from a run started by hand, whose cache only that branch's
-          # later dispatches restore: a cold build takes over half an hour.
-          save-if: ${{ github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')) }}
-          cache-on-failure: true
+          version: v0.20.1
       - run: script/fetch-pdfium.ps1
-      - run: cargo build --release --locked
+      - name: Build
+        run: |
+          $build = [Diagnostics.Stopwatch]::StartNew()
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "release build: $([int]$build.Elapsed.TotalSeconds) s" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
       # Nothing else lints the GPUI workspace, and off macOS the e2e modules
       # that only macOS runs leave code behind it that nothing calls: the
       # allows that keep `-D warnings` passing there are on those items, so
@@ -451,14 +499,14 @@ jobs:
       # first use are in it. Saved only when the tree is new to the key, from
       # a whole run on main (every branch restores main's tree, and a key is
       # never overwritten, so a run with `only`, which skips the unit tests,
-      # must not be first) and, as the Rust cache is, from any run started by
-      # hand on a branch, which only that branch's later dispatches restore
-      # (a tag's cache is visible to that tag alone). With no main run saving it
-      # lately, the repository held no MiKTeX tree at all, so every dispatch
-      # installed MiKTeX from the network, where its setup's "Timeout was
-      # reached" outlasted all seven attempts (runs 46118268114, 46122202543).
+      # must not be first). A branch's run saves nothing: its cache would be
+      # visible to that branch alone and count against the repository's 10 GB.
+      # With no main run saving it, the repository held no MiKTeX tree at all,
+      # so every dispatch installed MiKTeX from the network, where its setup's
+      # "Timeout was reached" outlasted all seven attempts (runs 46118268114,
+      # 46122202543).
       - name: Save MiKTeX
-        if: ${{ !cancelled() && steps.miktex.outputs.save == 'True' && (github.ref == 'refs/heads/main' && inputs.only == '' || github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')) }}
+        if: ${{ !cancelled() && steps.miktex.outputs.save == 'True' && github.ref == 'refs/heads/main' && inputs.only == '' }}
         uses: actions/cache/save@v5
         with:
           path: |
@@ -489,6 +537,7 @@ jobs:
       # job, or the CI-local trailer that stands for it, still runs what the
       # diff picks there.
       - name: e2e scenario
+        if: ${{ needs.changes.outputs.e2e != 'false' }}
         timeout-minutes: 65
         env:
           WINDOWS_E2E: ${{ needs.changes.outputs.windows-e2e }}
@@ -541,6 +590,9 @@ jobs:
           $quit = $result.after_quit
           if (-not [System.IO.File]::ReadAllText($quit.file).Contains($quit.text)) { throw "quitting did not save $($quit.file)" }
           if ($newFailures) { throw "the e2e scenario failed a step main passes" }
+      - name: sccache report
+        if: ${{ !cancelled() }}
+        run: sccache --show-stats | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
@@ -584,7 +636,7 @@ jobs:
   # X11 child window (gpui-webview's README), which Xvfb is.
   linux:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.linux != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.linux != 'false' && needs.changes.outputs['gpui-linux'] != 'false' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 220
     steps:
@@ -611,12 +663,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: gpui
-          # Not from main, even dispatched: the repository's Actions cache is at its 10 GB
-          # limit, and a third multi-GB GPUI cache from main would evict the
-          # Tauri release caches tag builds restore. Saved once Linux ships.
-          # A run started by hand saves one its own branch's later dispatches
-          # restore, since a cold build takes over half an hour.
-          save-if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+          # Never saved: the repository's Actions cache holds 10 GB, which the
+          # macOS and Windows compile caches and the Tauri release caches
+          # fill, and a third multi-GB GPUI cache would evict them. Linux
+          # does not run on pull requests, so a cold build costs only a push
+          # to main, a tag or a dispatch. Saved once Linux ships.
+          save-if: false
       - run: script/fetch-pdfium
       - run: cargo build --release --locked
       # Without TeX, so the ignored latexmk build test stays ignored. Not in
@@ -743,10 +795,12 @@ jobs:
       #
       # As on Windows, the whole scenario runs only for a change that can
       # behave differently on Linux (the vendored GPUI crates, Linux-only
-      # code, the scenario's harness), and for every tag, full run and push
-      # to main; anything else runs the smoke flow alone
-      # (scripts/linux-gpui-e2e-tier.mjs).
+      # code, the scenario's harness), and for every tag and full run;
+      # anything else runs the smoke flow alone
+      # (scripts/linux-gpui-e2e-tier.mjs). A push to main runs none (the
+      # e2e output): the Mac mini's nightly run has the whole scenario.
       - name: e2e scenario
+        if: ${{ needs.changes.outputs.e2e != 'false' }}
         timeout-minutes: 110
         env:
           LINUX_E2E: ${{ needs.changes.outputs.linux-e2e }}

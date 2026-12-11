@@ -1,22 +1,35 @@
 name: CI
 
-# CI runs on GitHub only for a release tag and by hand (Leo, 2026-11-26).
-# Pull requests and pushes to branches or main run nothing here: `pnpm
-# ci:local` on a Mac is the gate (docs/agent-validation.md), and the nightly
-# e2e (nightly-e2e.yml) runs the whole GPUI scenario on main. A tag runs every
-# job. A dispatch (`gh workflow run ci.yml --ref <ref>`) runs the jobs the
-# ref's change needs against its merge base with origin/main
-# (scripts/ci-tier.mjs decides), or every job on main or with `full`;
-# `base` compares with another ref, such as the branch below it in a stack,
-# and `platform` runs one platform's Rust job alone, in full (`-f
-# platform=windows` for the Windows port's pull requests).
+# CI runs on GitHub for every pull request that is ready for review (opened,
+# pushed to, reopened or marked ready; a draft runs nothing), for every push
+# to main, for a release tag and by hand. The pull request's checks are what
+# a change is iterated on, with the Mac mini's `pnpm ci:local --windowed`
+# run once before merging (docs/agent-validation.md); they replace the rule of
+# 2026-11-26 that ran CI only for releases.
+#
+# scripts/ci-tier.mjs decides which jobs a change needs: a pull request is
+# compared with its merge base with origin/main, and a pull request labelled
+# `ci:full` pull request, a `CI: full` trailer or a tag runs every job. A
+# push to main compares with the commit before it, but always builds and
+# tests Rust on every platform and ignores a CI-local trailer: those runs save
+# the Rust and Vitest caches. The nightly e2e (nightly-e2e.yml) runs the whole
+# GPUI scenario on main. A head commit's CI-local trailer still skips the
+# macOS jobs whose stages it records. A dispatch (`gh workflow run ci.yml
+# --ref <ref>`) runs the jobs the ref's change needs against its merge base
+# with origin/main, or every job on main or with `full`; `base` compares with
+# another ref, such as the branch below it in a stack, and `platform` runs
+# one platform's Rust job alone, in full (`-f platform=windows` for the
+# Windows port's pull requests).
 #
 # Only runs on main write the Rust and Vitest caches: Actions evicts a cache
 # untouched for 7 days, and one written from a branch or tag is visible only
-# to that ref, so only main's runs leave caches every later run restores. With
-# no weekly run left, a dispatch on main before a release warms them.
+# to that ref, so only main's runs leave caches every later run restores.
+# Every merge into main refreshes them.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -34,9 +47,10 @@ on:
         type: string
         default: ""
 
-# One run per branch and platform: a newer dispatch cancels the one in
-# progress. Main and tags group by commit instead, so every release runs to
-# its end, and a dispatch for a commit already running queues behind it.
+# One run per pull request, branch and platform: a newer push cancels the one
+# in progress. Main and tags group by commit instead, so every merge and
+# release runs to its end, and a dispatch for a commit already running queues
+# behind it.
 concurrency:
   group: ci-${{ github.ref }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.sha || 'branch' }}-${{ inputs.platform || 'all' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
@@ -76,10 +90,13 @@ jobs:
       windows: ${{ steps.tier.outputs.windows }}
     steps:
       # The whole history without file contents, for the merge base with main.
+      # A pull request's own head commit, not the merge with main the other
+      # jobs build: its CI-local trailer names the head's tree.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - id: tier
         env:
           GH_TOKEN: ${{ github.token }}

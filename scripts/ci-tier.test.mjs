@@ -3,9 +3,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { CI_CONTROL, CI_CONTROL_TESTS, GPUI_INPUTS, JOBS, ciTier, knownFailuresInert, localMacosPass, macosExcusesKept, trailerHonoured, wantsFull } from "./ci-tier.mjs";
+import { CI_CONTROL, CI_CONTROL_TESTS, GPUI_INPUTS, JOBS, ciTier, eventKind, knownFailuresInert, localMacosPass, macosE2eOnly, macosExcusesKept, trailerHonoured, wantsFull } from "./ci-tier.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..");
 
@@ -172,15 +172,71 @@ describe("ci-tier", () => {
     expect(outputs("")).toMatchObject({ macos: "true", linux: "true", windows: "true", "all-platforms": "true" });
   });
 
-  it("runs ci.yml and gpui.yml for tags and dispatches only", () => {
+  it("runs ci.yml and gpui.yml for ready pull requests, pushes to main, tags and dispatches", () => {
     for (const file of ["ci.yml", "gpui.yml"]) {
       const text = readFileSync(path.join(repo, ".github/workflows", file), "utf8");
       const lines = text.slice(text.indexOf("\non:\n") + 5).split("\n");
       const on = lines.slice(0, lines.findIndex((line) => /^\S/.test(line)));
-      expect(on.filter((line) => /^ {2}\S/.test(line)), file).toEqual(["  push:", "  workflow_dispatch:"]);
-      expect(on.filter((line) => /^ {4}\S/.test(line))[0], file).toBe('    tags: ["v*"]');
-      expect(text, file).toMatch(/\non:\n {2}push:\n {4}tags: \["v\*"\]\n {2}workflow_dispatch:/);
+      expect(on.filter((line) => /^ {2}\S/.test(line)), file).toEqual(["  pull_request:", "  push:", "  workflow_dispatch:"]);
+      // A draft is told apart by the tier script, so `converted_to_draft` is not a type.
+      expect(text, file).toMatch(/\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:\n {4}branches: \[main\]\n {4}tags: \["v\*"\]\n {2}workflow_dispatch:/);
       expect(text, file).toMatch(/\n {6}platform:\n[\s\S]*?options: \[all, macos, linux, windows\]/);
     }
+  });
+
+  it("tells a draft pull request, a pull request and a push to main apart", () => {
+    expect(eventKind({ event: "pull_request", ref: "refs/pull/7/merge", draft: true })).toBe("draft");
+    expect(eventKind({ event: "pull_request", ref: "refs/pull/7/merge" })).toBe("pull");
+    expect(eventKind({ event: "push", ref: "refs/heads/main" })).toBe("main");
+    expect(eventKind({ event: "push", ref: "refs/tags/v0.20.0" })).toBe("other");
+    expect(eventKind({ event: "workflow_dispatch", ref: "refs/heads/main" })).toBe("other");
+  });
+
+  it("gives the macOS e2e the smoke flow and the modules the diff picks, or the whole scenario", () => {
+    expect(macosE2eOnly({ full: true, modules: [] })).toBe("");
+    expect(macosE2eOnly({ full: false, modules: ["palette", "pdf_tab_menu"] })).toBe("palette,pdf_tab_menu");
+    expect(macosE2eOnly({ full: false, modules: [] })).toBe("smoke");
+    expect(macosE2eOnly(null)).toBe("smoke");
+  });
+
+  it("ignores a CI-local trailer on a push to main, which builds to save the compile cache", () => {
+    expect(trailerHonoured({ full: false, ref: "refs/heads/main", mainPush: true })).toBe(false);
+    expect(trailerHonoured({ full: false, ref: "refs/pull/7/merge" })).toBe(true);
+  });
+
+  describe("--github on workflow events", () => {
+    const outputs = (event, ref, payload, extra = {}) => {
+      const dir = mkdtempSync(path.join(tmpdir(), "ci-tier-"));
+      const out = path.join(dir, "out");
+      const eventPath = path.join(dir, "event.json");
+      writeFileSync(eventPath, JSON.stringify(payload));
+      // INPUT_BASE: CI's test job checks out one commit with no origin/main.
+      const env = { PATH: process.env.PATH, HOME: process.env.HOME, GITHUB_EVENT_NAME: event, GITHUB_REF: ref, GITHUB_OUTPUT: out, GITHUB_EVENT_PATH: eventPath, ...extra };
+      execFileSync(process.execPath, [path.join(repo, "scripts/ci-tier.mjs"), "--github"], { cwd: repo, env, stdio: "ignore" });
+      return Object.fromEntries(readFileSync(out, "utf8").trim().split("\n").map((line) => line.split(/=(.*)/s).slice(0, 2)));
+    };
+
+    it("runs nothing for a draft pull request", () => {
+      const draft = outputs("pull_request", "refs/pull/7/merge", { pull_request: { draft: true, labels: [{ name: "ci:full" }] } });
+      expect(JOBS.filter((job) => draft[job] !== "false")).toEqual([]);
+      expect(draft).toMatchObject({ e2e: "false", "gpui-linux": "false", "macos-local-gpui": "false" });
+    });
+
+    it("keeps GPUI's Linux job off a pull request and runs the smoke flow alone for an unchanged branch", () => {
+      const pull = outputs("pull_request", "refs/pull/7/merge", { pull_request: { draft: false, labels: [] } }, { INPUT_BASE: "HEAD" });
+      expect(pull).toMatchObject({ "gpui-linux": "false", e2e: "true", full: "false", gpui: "false" });
+    });
+
+    it("runs every job, the whole macOS scenario included, for a pull request labelled ci:full", () => {
+      const pull = outputs("pull_request", "refs/pull/7/merge", { pull_request: { draft: false, labels: [{ name: "ci:full" }] } });
+      expect(JOBS.filter((job) => pull[job] !== "true")).toEqual([]);
+      expect(pull).toMatchObject({ full: "true", "macos-e2e-only": "", "gpui-linux": "false" });
+    });
+
+    it("builds and unit-tests Rust and GPUI on a push to main without any e2e", () => {
+      const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+      const main = outputs("push", "refs/heads/main", { before: head });
+      expect(main).toMatchObject({ rust: "true", gpui: "true", e2e: "false", "gpui-linux": "true", "macos-local-gpui": "false", "macos-local-rust": "false", full: "false" });
+    });
   });
 });
