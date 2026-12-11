@@ -142,26 +142,28 @@ export function McpHostSection(props: {
       <h3 id="mcp-host-title" className="ui-settings-group-title">{t`Use your agents with Lattice`}</h3>
       <p className="mcp-host-summary">{t`A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts.`}</p>
       <SettingsGroup>
-        <SettingsRow
-          data-setting="mcp-agents"
-          label={t`Agents on this computer`}
-          description={agents === null
-            ? t`Looking…`
-            : agents.length === 0
-              ? t`None of the agents Lattice knows were found.`
-              : t`${agents.length} found.`}
-        >
-          <Button size="compact" onClick={() => onAction({ kind: "rescan" })}>{t`Look again`}</Button>
-          {agents !== null && agents.some((agent) => agent.status !== "connected") && (
-            <Button
-              size="compact"
-              variant="primary"
-              disabled={!state.supported || agents.some((agent) => agent.busy)}
-              onClick={() => onAction({ kind: "connect-all" })}
-            >{t`Connect all`}</Button>
-          )}
-        </SettingsRow>
-        {(agents ?? []).map((agent) => (
+        {state.supported && (
+          <SettingsRow
+            data-setting="mcp-agents"
+            label={t`Agents on this computer`}
+            description={agents === null
+              ? t`Looking…`
+              : agents.length === 0
+                ? t`None of the agents Lattice knows were found.`
+                : t`${agents.length} found.`}
+          >
+            <Button size="compact" onClick={() => onAction({ kind: "rescan" })}>{t`Look again`}</Button>
+            {agents !== null && agents.some((agent) => agent.status !== "connected") && (
+              <Button
+                size="compact"
+                variant="primary"
+                disabled={!state.supported || agents.some((agent) => agent.busy)}
+                onClick={() => onAction({ kind: "connect-all" })}
+              >{t`Connect all`}</Button>
+            )}
+          </SettingsRow>
+        )}
+        {state.supported && (agents ?? []).map((agent) => (
           <SettingsRow
             key={agent.id}
             data-setting={`mcp-agent-${agent.id}`}

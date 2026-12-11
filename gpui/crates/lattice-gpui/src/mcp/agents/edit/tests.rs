@@ -23,7 +23,8 @@ impl Rng {
     }
 }
 
-const BRIDGE: &str = "/Users/someone/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge";
+const BRIDGE: &str =
+    "/Users/someone/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge";
 
 fn entry() -> Value {
     json!({ "command": BRIDGE, "args": [] })
@@ -38,7 +39,10 @@ fn other_value(rng: &mut Rng, indent: &str, unit: &str) -> String {
             "{{\n{indent}{unit}\"command\": \"npx\",\n{indent}{unit}\"args\": [\"-y\", \"a,}}{{b\", \"say \\\"hi\\\"\"]\n{indent}}}"
         ),
         1 => "{}".to_string(),
-        2 => format!("{{ \"url\": \"https://example.com/mcp\", \"n\": {} }}", rng.below(100)),
+        2 => format!(
+            "{{ \"url\": \"https://example.com/mcp\", \"n\": {} }}",
+            rng.below(100)
+        ),
         _ => "\"text, with } braces\"".to_string(),
     }
 }
@@ -99,7 +103,11 @@ fn generated(seed: u64, servers: &str, comments: bool) -> String {
     text += "}";
     let text = if rng.chance(4) { text } else { text + "\n" };
     // A file written on Windows, or by a tool that does.
-    if rng.chance(5) { text.replace('\n', "\r\n") } else { text }
+    if rng.chance(5) {
+        text.replace('\n', "\r\n")
+    } else {
+        text
+    }
 }
 
 /// Whether `after` is `before` with one run of bytes put in.
@@ -134,16 +142,27 @@ fn without_lattice(mut value: Value, servers: &str) -> Value {
 #[test]
 fn connecting_only_puts_the_lattice_entry_in() {
     for seed in 0..600 {
-        let servers = if seed % 2 == 0 { "mcpServers" } else { "context_servers" };
+        let servers = if seed % 2 == 0 {
+            "mcpServers"
+        } else {
+            "context_servers"
+        };
         let before = generated(seed, servers, seed % 3 != 0);
         let after = json_set(&before, servers, "lattice", &entry()).unwrap();
-        assert!(one_insertion(&before, &after), "seed {seed}:\n{before}\n---\n{after}");
+        assert!(
+            one_insertion(&before, &after),
+            "seed {seed}:\n{before}\n---\n{after}"
+        );
         if let Ok(parsed_before) = serde_json::from_str::<Value>(&before) {
             let parsed: Value = serde_json::from_str(&after).unwrap_or_else(|error| {
                 panic!("seed {seed}: {error}\n{after}");
             });
             assert_eq!(parsed[servers]["lattice"], entry(), "seed {seed}");
-            assert_eq!(without_lattice(parsed, servers), parsed_before, "seed {seed}");
+            assert_eq!(
+                without_lattice(parsed, servers),
+                parsed_before,
+                "seed {seed}"
+            );
         }
         assert_eq!(
             json_command(&after, servers, "lattice").as_deref(),
@@ -158,7 +177,11 @@ fn connecting_only_puts_the_lattice_entry_in() {
 #[test]
 fn connecting_twice_is_once_and_removing_restores_the_file() {
     for seed in 0..600 {
-        let servers = if seed % 2 == 0 { "mcpServers" } else { "context_servers" };
+        let servers = if seed % 2 == 0 {
+            "mcpServers"
+        } else {
+            "context_servers"
+        };
         let before = generated(seed, servers, seed % 3 != 0);
         let once = json_set(&before, servers, "lattice", &entry()).unwrap();
         let twice = json_set(&once, servers, "lattice", &entry()).unwrap();
@@ -181,7 +204,10 @@ fn removing_an_entry_in_any_position_leaves_the_rest() {
         for trailing in [false, true] {
             for line in ["\n    ", " "] {
                 let mut members: Vec<String> = others.iter().map(|m| m.to_string()).collect();
-                members.insert(position, r#""lattice": {"command": "/old/path"}"#.to_string());
+                members.insert(
+                    position,
+                    r#""lattice": {"command": "/old/path"}"#.to_string(),
+                );
                 let close = if line == " " { " " } else { "\n  " };
                 let build = |comma: &str| {
                     format!(
@@ -198,9 +224,16 @@ fn removing_an_entry_in_any_position_leaves_the_rest() {
                 let got: Value = serde_json::from_str(&plain).unwrap_or_else(|error| {
                     panic!("{error}\n{text}\n--\n{removed}");
                 });
-                assert_eq!(got, without_lattice(expected, "mcpServers"), "{text}\n--\n{removed}");
+                assert_eq!(
+                    got,
+                    without_lattice(expected, "mcpServers"),
+                    "{text}\n--\n{removed}"
+                );
                 assert!(!removed.contains("lattice"), "{removed}");
-                assert!(text.len() - removed.len() <= r#""lattice": {"command": "/old/path"},"#.len() + 6);
+                assert!(
+                    text.len() - removed.len()
+                        <= r#""lattice": {"command": "/old/path"},"#.len() + 6
+                );
             }
         }
     }
@@ -215,7 +248,8 @@ fn a_lone_entry_with_a_trailing_comma_leaves_an_empty_object() {
         "{\n  \"mcpServers\": {\n    \"lattice\": {\"command\": \"x\"},\n  }\n}\n",
     ] {
         let removed = json_remove(text, "mcpServers", "lattice").unwrap();
-        let parsed: Value = serde_json::from_str(&removed).unwrap_or_else(|error| panic!("{error}\n{removed}"));
+        let parsed: Value =
+            serde_json::from_str(&removed).unwrap_or_else(|error| panic!("{error}\n{removed}"));
         assert_eq!(parsed, json!({ "mcpServers": {} }), "{removed}");
     }
 }
@@ -236,7 +270,10 @@ fn a_codex_table_gets_the_variable_it_must_hand_on_once() {
         once,
         "model = \"x\"\n[mcp_servers.lattice]\nenv_vars = [\"LATTICE_AGENT_PANEL\"]\ncommand = \"/b\"\n"
     );
-    assert_eq!(toml_pass_env(&once, "mcp_servers.lattice", "LATTICE_AGENT_PANEL"), once);
+    assert_eq!(
+        toml_pass_env(&once, "mcp_servers.lattice", "LATTICE_AGENT_PANEL"),
+        once
+    );
     assert_eq!(toml_pass_env(text, "mcp_servers.none", "X"), text);
 }
 
@@ -254,32 +291,56 @@ fn a_file_with_no_servers_object_gets_one_and_a_missing_file_is_made() {
     let made = json_set("", "mcpServers", "lattice", &entry()).unwrap();
     let parsed: Value = serde_json::from_str(&made).unwrap();
     assert_eq!(parsed["mcpServers"]["lattice"], entry());
-    let added = json_set("{\n  \"theme\": \"x\"\n}\n", "mcpServers", "lattice", &entry()).unwrap();
+    let added = json_set(
+        "{\n  \"theme\": \"x\"\n}\n",
+        "mcpServers",
+        "lattice",
+        &entry(),
+    )
+    .unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(&added).unwrap(),
         json!({ "theme": "x", "mcpServers": { "lattice": entry() } })
     );
-    assert!(added.starts_with("{\n  \"theme\": \"x\",\n  \"mcpServers\""), "{added}");
+    assert!(
+        added.starts_with("{\n  \"theme\": \"x\",\n  \"mcpServers\""),
+        "{added}"
+    );
 }
 
 #[test]
 fn a_file_that_is_not_json_is_refused_untouched() {
-    for bad in ["not json", "{ \"mcpServers\": ", "[1, 2]", "{\"a\": 1} trailing", "{\"mcpServers\": []}"] {
-        assert!(json_set(bad, "mcpServers", "lattice", &entry()).is_err(), "{bad}");
+    for bad in [
+        "not json",
+        "{ \"mcpServers\": ",
+        "[1, 2]",
+        "{\"a\": 1} trailing",
+        "{\"mcpServers\": []}",
+    ] {
+        assert!(
+            json_set(bad, "mcpServers", "lattice", &entry()).is_err(),
+            "{bad}"
+        );
     }
 }
 
 #[test]
 fn the_command_a_json_entry_runs_reads_back() {
     let text = r#"{"mcp": {"lattice": {"type": "local", "command": ["/b/bridge", "x"]}}}"#;
-    assert_eq!(json_command(text, "mcp", "lattice").as_deref(), Some("/b/bridge"));
+    assert_eq!(
+        json_command(text, "mcp", "lattice").as_deref(),
+        Some("/b/bridge")
+    );
     assert_eq!(json_command(text, "mcp", "other"), None);
 }
 
 #[test]
 fn a_codex_table_reads_back() {
     let text = "model = \"x\"\n\n[mcp_servers.other]\ncommand = \"o\"\n\n[mcp_servers.lattice]\ncommand = \"/b/bridge\"\nargs = []\n";
-    assert_eq!(toml_command(text, "mcp_servers.lattice").as_deref(), Some("/b/bridge"));
+    assert_eq!(
+        toml_command(text, "mcp_servers.lattice").as_deref(),
+        Some("/b/bridge")
+    );
     assert_eq!(toml_command(text, "mcp_servers.none"), None);
 }
 
@@ -311,9 +372,19 @@ fn goose_entries_follow_the_same_rules() {
     for seed in 0..300 {
         let before = goose(seed);
         let once = yaml_set(&before, "extensions", "lattice", BRIDGE).unwrap();
-        assert!(one_insertion(&before, &once), "seed {seed}:\n{before}\n--\n{once}");
-        assert_eq!(yaml_command(&once, "extensions", "lattice").as_deref(), Some(BRIDGE));
-        assert_eq!(yaml_set(&once, "extensions", "lattice", BRIDGE).unwrap(), once, "seed {seed}");
+        assert!(
+            one_insertion(&before, &once),
+            "seed {seed}:\n{before}\n--\n{once}"
+        );
+        assert_eq!(
+            yaml_command(&once, "extensions", "lattice").as_deref(),
+            Some(BRIDGE)
+        );
+        assert_eq!(
+            yaml_set(&once, "extensions", "lattice", BRIDGE).unwrap(),
+            once,
+            "seed {seed}"
+        );
         let restored = yaml_remove(&once, "extensions", "lattice").unwrap();
         assert_eq!(restored, before, "seed {seed}:\n{once}");
     }
@@ -322,5 +393,8 @@ fn goose_entries_follow_the_same_rules() {
 #[test]
 fn a_goose_file_without_extensions_gets_the_block_at_its_end() {
     let added = yaml_set("GOOSE_PROVIDER: x", "extensions", "lattice", BRIDGE).unwrap();
-    assert!(added.starts_with("GOOSE_PROVIDER: x\nextensions:\n  lattice:\n"), "{added}");
+    assert!(
+        added.starts_with("GOOSE_PROVIDER: x\nextensions:\n  lattice:\n"),
+        "{added}"
+    );
 }

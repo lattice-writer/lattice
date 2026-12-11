@@ -25,10 +25,10 @@ use std::{
 
 use serde_json::Value;
 
-#[path = "agents/edit.rs"]
-pub mod edit;
 #[path = "agents/command.rs"]
 mod command;
+#[path = "agents/edit.rs"]
+pub mod edit;
 
 use command::{COMMAND_TIMEOUT, login_env, run_command};
 
@@ -77,8 +77,13 @@ impl Env {
         };
         let mut path = login
             .iter()
-            .find_map(|(key, value)| (key == "PATH").then(|| std::env::split_paths(value).collect()))
-            .unwrap_or_else(|| std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>());
+            .find_map(|(key, value)| {
+                (key == "PATH").then(|| std::env::split_paths(value).collect())
+            })
+            .unwrap_or_else(|| {
+                std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+                    .collect::<Vec<_>>()
+            });
         for extra in [
             home.join(".local/bin"),
             PathBuf::from("/opt/homebrew/bin"),
@@ -109,7 +114,9 @@ impl Env {
 
     fn joined_path(&self) -> std::ffi::OsString {
         let mut all = self.path.clone();
-        all.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+        all.extend(std::env::split_paths(
+            &std::env::var_os("PATH").unwrap_or_default(),
+        ));
         std::env::join_paths(all).unwrap_or_default()
     }
 }
@@ -479,11 +486,16 @@ impl Status {
 impl Agent {
     /// Whether this agent is on this computer.
     pub fn found(&self, env: &Env) -> bool {
-        self.command.is_some_and(|command| env.which(command).is_some())
-            || self.apps.iter().any(|app| {
-                env.app_dirs.iter().any(|dir| dir.join(app).exists())
-            })
-            || self.folders.iter().any(|folder| env.home.join(folder).exists())
+        self.command
+            .is_some_and(|command| env.which(command).is_some())
+            || self
+                .apps
+                .iter()
+                .any(|app| env.app_dirs.iter().any(|dir| dir.join(app).exists()))
+            || self
+                .folders
+                .iter()
+                .any(|folder| env.home.join(folder).exists())
     }
 
     fn state_command(&self, env: &Env) -> Option<String> {
@@ -502,7 +514,10 @@ impl Agent {
                     let output = self.run(&program, args, env).ok()?;
                     output
                         .lines()
-                        .find(|line| line.split_whitespace().any(|word| word.trim_end_matches(':') == NAME))
+                        .find(|line| {
+                            line.split_whitespace()
+                                .any(|word| word.trim_end_matches(':') == NAME)
+                        })
                         .map(|line| {
                             if line.contains(&*env.bridge.to_string_lossy()) {
                                 env.bridge.display().to_string()
@@ -512,7 +527,12 @@ impl Agent {
                         })
                 }
             },
-            Setup::File { path, format, servers, .. } => {
+            Setup::File {
+                path,
+                format,
+                servers,
+                ..
+            } => {
                 let text = fs::read_to_string(path(env)).ok()?;
                 match format {
                     Format::Json => edit::json_command(&text, servers, NAME),
@@ -533,7 +553,10 @@ impl Agent {
     fn run(&self, program: &Path, args: &[&str], env: &Env) -> Result<String, String> {
         let mut command = Command::new(program);
         command
-            .args(args.iter().map(|arg| arg.replace("{bridge}", &env.bridge.to_string_lossy())))
+            .args(
+                args.iter()
+                    .map(|arg| arg.replace("{bridge}", &env.bridge.to_string_lossy())),
+            )
             .env("PATH", env.joined_path())
             .env("HOME", &env.home)
             .current_dir(&env.home);
@@ -568,20 +591,30 @@ impl Agent {
                 let _ = state;
                 self.pass_panel_env(env)?;
             }
-            Setup::File { path, format, servers, entry } => {
+            Setup::File {
+                path,
+                format,
+                servers,
+                entry,
+            } => {
                 let path = path(env);
                 let text = match fs::read_to_string(&path) {
                     Ok(text) => text,
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
                     Err(error) => {
-                        return Err(format!("{}: can't read {} ({error}).", self.name, path.display()));
+                        return Err(format!(
+                            "{}: can't read {} ({error}).",
+                            self.name,
+                            path.display()
+                        ));
                     }
                 };
                 let bridge = env.bridge.to_string_lossy();
                 let edited = match format {
                     Format::Json => {
-                        let entry: Value = serde_json::from_str(&entry.replace("{bridge}", &json_escape(&bridge)))
-                            .map_err(|error| error.to_string())?;
+                        let entry: Value =
+                            serde_json::from_str(&entry.replace("{bridge}", &json_escape(&bridge)))
+                                .map_err(|error| error.to_string())?;
                         edit::json_set(&text, servers, NAME, &entry)
                     }
                     Format::Yaml => edit::yaml_set(&text, servers, NAME, &bridge),
@@ -612,7 +645,11 @@ impl Agent {
     /// Lattice's own Agent panel. Nothing happens when it already is, or for
     /// an agent that is not Codex.
     fn pass_panel_env(&self, env: &Env) -> Result<(), String> {
-        if let Setup::Command { state: State::Toml(path, table), .. } = self.setup {
+        if let Setup::Command {
+            state: State::Toml(path, table),
+            ..
+        } = self.setup
+        {
             let path = path(env);
             if let Ok(text) = fs::read_to_string(&path) {
                 write_config(&path, &text, &edit::toml_pass_env(&text, table, PANEL_ENV))?;
@@ -635,14 +672,25 @@ impl Agent {
                 self.run(&program, remove, env)
                     .map_err(|error| format!("{}: {error}", self.name))?;
             }
-            Setup::File { path, format, servers, .. } => {
+            Setup::File {
+                path,
+                format,
+                servers,
+                ..
+            } => {
                 let path = path(env);
                 let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
                 let edited = match format {
                     Format::Json => edit::json_remove(&text, servers, NAME),
                     Format::Yaml => edit::yaml_remove(&text, servers, NAME),
                 }
-                .map_err(|error| format!("{}: {} can't be edited safely ({error}).", self.name, path.display()))?;
+                .map_err(|error| {
+                    format!(
+                        "{}: {} can't be edited safely ({error}).",
+                        self.name,
+                        path.display()
+                    )
+                })?;
                 write_config(&path, &text, &edited)?;
             }
         }
@@ -740,7 +788,11 @@ pub fn rows(env: &Env) -> Vec<Row> {
                 id: agent.id,
                 name: agent.name,
                 found,
-                status: if found { agent.status(env) } else { Status::NotConnected },
+                status: if found {
+                    agent.status(env)
+                } else {
+                    Status::NotConnected
+                },
                 restart: agent.restart,
             }
         })
@@ -785,15 +837,14 @@ pub fn with_bin_on_path(data: &Path, path: Option<std::ffi::OsString>) -> Option
     std::env::join_paths(all).ok()?.into_string().ok()
 }
 
-/// The app's data folders, which hold the links: Lattice's and Lattice Beta's.
-pub const DATA_FOLDERS: [&str; 2] = ["app.leo1oel.lattice", "lattice-gpui"];
-
 /// The data folder whose link a program run as `bridge` should register: the
 /// one whose link already leads to it, else the most recently pointed one.
-/// `None` when no app has run here yet.
+/// `None` when no app has run here yet. Only the bridge binary calls it; the
+/// app already knows its own data folder.
+#[allow(dead_code)]
 pub fn data_folder_for(bridge: &Path, support: &Path) -> Option<PathBuf> {
     let bridge = fs::canonicalize(bridge).unwrap_or_else(|_| bridge.to_path_buf());
-    let mut found: Vec<(std::time::SystemTime, PathBuf, bool)> = DATA_FOLDERS
+    let mut found: Vec<(std::time::SystemTime, PathBuf, bool)> = super::session::FLAVOR_FOLDERS
         .iter()
         .filter_map(|folder| {
             let data = support.join(folder);

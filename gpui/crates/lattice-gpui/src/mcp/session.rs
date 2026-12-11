@@ -60,7 +60,7 @@ pub const ENV_SESSION: &str = "LATTICE_MCP_SESSION";
 /// The support folders the apps keep their sessions in: Lattice itself, and
 /// Lattice Beta (`flavor.rs`). A bridge cannot know which app it is for, so
 /// it takes whichever one is running.
-const FLAVOR_FOLDERS: [&str; 2] = ["app.leo1oel.lattice", "lattice-gpui"];
+pub const FLAVOR_FOLDERS: [&str; 2] = ["app.leo1oel.lattice", "lattice-gpui"];
 
 /// What a client needs to connect.
 #[derive(Clone, Debug, PartialEq, Eq)]

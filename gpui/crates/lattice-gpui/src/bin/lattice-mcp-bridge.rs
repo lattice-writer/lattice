@@ -294,8 +294,7 @@ mod cli {
                                 link = connect(&session).ok();
                                 // The host has not heard this client's
                                 // `initialize` on a new connection.
-                                if let (Some(link), Some(initialize)) =
-                                    (link.as_mut(), &initialize)
+                                if let (Some(link), Some(initialize)) = (link.as_mut(), &initialize)
                                     && message["method"] != "initialize"
                                 {
                                     let _ = link.exchange(initialize, true);
@@ -450,17 +449,35 @@ mod cli {
             .ok_or("Open Lattice once first: it puts the bridge where every agent can find it.")?;
         let env = Env::current(agents::link_path(&data));
         let chosen: Vec<&agents::Agent> = if names.is_empty() {
-            agents::AGENTS.iter().filter(|agent| agent.found(&env)).collect()
+            agents::AGENTS
+                .iter()
+                .filter(|agent| agent.found(&env))
+                .collect()
         } else {
             names
                 .iter()
-                .map(|name| agents::find(name).ok_or_else(|| format!("No agent called {name}. Try: {}.", agents::AGENTS.iter().map(|agent| agent.id).collect::<Vec<_>>().join(", "))))
+                .map(|name| {
+                    agents::find(name).ok_or_else(|| {
+                        format!(
+                            "No agent called {name}. Try: {}.",
+                            agents::AGENTS
+                                .iter()
+                                .map(|agent| agent.id)
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    })
+                })
                 .collect::<Result<_, _>>()?
         };
         if verb == "status" {
             for agent in agents::AGENTS {
                 let found = agent.found(&env);
-                if !found && !names.iter().any(|name| agents::find(name).is_some_and(|wanted| wanted.id == agent.id)) {
+                if !found
+                    && !names
+                        .iter()
+                        .any(|name| agents::find(name).is_some_and(|wanted| wanted.id == agent.id))
+                {
                     continue;
                 }
                 let state = if !found {
@@ -478,22 +495,41 @@ mod cli {
                 Some(false) => "off",
                 None => "unknown",
             };
-            let running = if running().is_ok() { "running" } else { "not running" };
+            let running = if running().is_ok() {
+                "running"
+            } else {
+                "not running"
+            };
             println!("\nLattice: {running}; MCP host setting: {host}");
             return Ok(0);
         }
         if chosen.is_empty() {
             println!("No agent from the list was found on this computer.");
-            println!("Any other agent takes this as its MCP server command, with no arguments:\n  {}", env.bridge.display());
+            println!(
+                "Any other agent takes this as its MCP server command, with no arguments:\n  {}",
+                env.bridge.display()
+            );
             return Ok(0);
         }
         let mut failed = false;
         let mut restart = Vec::new();
         for agent in chosen {
-            let outcome = if verb == "setup" { agent.connect(&env) } else { agent.remove(&env) };
+            let outcome = if verb == "setup" {
+                agent.connect(&env)
+            } else {
+                agent.remove(&env)
+            };
             match outcome {
                 Ok(()) => {
-                    println!("✓ {}: {}", agent.name, if verb == "setup" { "connected" } else { "removed" });
+                    println!(
+                        "✓ {}: {}",
+                        agent.name,
+                        if verb == "setup" {
+                            "connected"
+                        } else {
+                            "removed"
+                        }
+                    );
                     if agent.restart {
                         restart.push(agent.name);
                     }
@@ -505,11 +541,16 @@ mod cli {
             }
         }
         if !restart.is_empty() {
-            println!("Restart {} for the change to take effect.", restart.join(", "));
+            println!(
+                "Restart {} for the change to take effect.",
+                restart.join(", ")
+            );
         }
         if verb == "setup" {
             match turn_host_on(&data) {
-                Ok(true) if running().is_err() => println!("The MCP host is on from the next time Lattice opens: open Lattice."),
+                Ok(true) if running().is_err() => {
+                    println!("The MCP host is on from the next time Lattice opens: open Lattice.")
+                }
                 Ok(_) => println!("Lattice's MCP host is on."),
                 Err(error) => println!("Turn on Settings › Agent › MCP in Lattice: {error}"),
             }
