@@ -34,19 +34,44 @@ pub fn check_entry(
 /// record) as Add papers writes it: put through this check's own chain, with
 /// the verified proposal applied. Adding and checking cannot then disagree
 /// about what the sources say, so an entry added through Lattice passes Check
-/// citations with no proposals. A conflicting candidate is refused; a source
-/// that did not answer leaves the record as fetched, which the check then
-/// reports as inconclusive rather than wrong.
+/// citations with no proposals. A published record that disagrees with the
+/// fetched one is left out, and a source that did not answer leaves the
+/// record as fetched; the check then shows that candidate for review, or
+/// reports the lookup as inconclusive rather than wrong.
 pub(crate) fn prepare_import(raw: &str) -> Result<String, String> {
+    prepare_import_noting(raw).map(|prepared| prepared.bibtex)
+}
+
+/// What [`prepare_import`] writes, and what it left out.
+pub(crate) struct PreparedImport {
+    pub(crate) bibtex: String,
+    /// For the Agent, when a published version was found but not merged.
+    pub(crate) held_back: Option<String>,
+}
+
+/// [`prepare_import`], with the note for a published version it left out.
+pub(crate) fn prepare_import_noting(raw: &str) -> Result<PreparedImport, String> {
     // A fetched record is one entry plus surrounding whitespace; read and
     // rebuild the entry itself so its last field survives the merge.
     let raw = raw.trim();
     // No project yet: the DOI's citation health is the check's to report.
     let checked = publication::refine_import(cleanup_result(look_up(None, raw.into(), None)?));
+    prepared(raw, checked)
+}
+
+fn prepared(raw: &str, checked: AuditResult) -> Result<PreparedImport, String> {
+    // The fetched record was confirmed at its own source (arXiv's page for
+    // its id, the DOI's record, a title checked by its identifier); the
+    // candidate is a different record that only might be its published
+    // version. NeurIPS's Crossref deposit names FlashAttention's second
+    // author "Dan Fu" where arXiv has "Daniel Y. Fu", and DBLP names BigBird's
+    // "Kumar Avinava Dubey" and "Santiago Ontañón". Refusing the fetched
+    // record over such a candidate would leave the work uncited, and an Agent
+    // would write the entry by hand; the candidate is never merged unconfirmed.
     if let Some(candidate) = &checked.candidate {
-        let doi = fields(&candidate.bibtex).get("doi").cloned().unwrap_or_default();
-        let source = checked.sources.last().map(|row| row.source.as_str()).unwrap_or("Crossref");
-        return Err(format!("A published record was found ({doi}, from {source}), but its title or authors differ from the fetched record. Compare the two before adding either; no citation was added."));
+        let held_back = held_back_note(&checked, candidate);
+        let bibtex = canonical_venues(checked.after.as_deref().unwrap_or(raw));
+        return Ok(PreparedImport { bibtex, held_back: Some(held_back) });
     }
     // A verified correction that could not be merged must not be dropped
     // silently: the import would store the very metadata it was correcting.
@@ -57,7 +82,36 @@ pub(crate) fn prepare_import(raw: &str) -> Result<String, String> {
     {
         return Err(format!("{} Verified publication metadata could not be merged into the fetched record; no citation was added.", checked.message));
     }
-    Ok(canonical_venues(checked.after.as_deref().unwrap_or(raw)))
+    let bibtex = canonical_venues(checked.after.as_deref().unwrap_or(raw));
+    Ok(PreparedImport { bibtex, held_back: None })
+}
+
+/// Which published record was left out, from where, and on what it disagrees.
+fn held_back_note(checked: &AuditResult, candidate: &AuditCandidate) -> String {
+    let doi = fields(&candidate.bibtex).get("doi").map(|doi| clean(doi)).unwrap_or_default();
+    // The row that offered the candidate: a later source that found nothing
+    // (Crossref, for BigBird) did not.
+    let source = checked
+        .sources
+        .iter()
+        .rev()
+        .find(|row| row.outcome.starts_with("candidate"))
+        .or(checked.sources.last())
+        .map_or("a publication index", |row| row.source.as_str());
+    let found =
+        if doi.is_empty() { format!("from {source}") } else { format!("{doi}, from {source}") };
+    let reasons: Vec<&str> = candidate
+        .reasons
+        .iter()
+        .map(|reason| if reason == "ENTRYTYPE" { "type" } else { reason.as_str() })
+        .collect();
+    let disagrees =
+        if reasons.is_empty() { "its title or authors".to_string() } else { reasons.join(", ") };
+    format!(
+        "Added the record as fetched. A published version was found ({found}) but disagrees \
+         with it on {disagrees}, so it was not merged; Lattice's citation review shows the two \
+         side by side for the writer to compare."
+    )
 }
 
 /// Look `before` up by its strongest identity, retrying once after a
@@ -389,6 +443,49 @@ mod tests {
             "IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)"
         );
         assert_eq!(clean(fields(&after).get("pages").unwrap()), "12830--12840");
+    }
+
+    /// Cite refused FlashAttention and BigBird, by title and by arXiv id,
+    /// because each has a published version that writes an author's name
+    /// differently from arXiv. The arXiv record is added; the published one
+    /// is named in the note and never merged.
+    #[test]
+    fn a_published_version_naming_an_author_differently_leaves_the_fetched_record() {
+        // arXiv's record for 2205.14135, as `official_arxiv_citation` writes it.
+        let flash = "@misc{dao2022flashattention,\n  title = {FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness},\n  author = {Dao, Tri and Fu, Daniel Y. and Ermon, Stefano and Rudra, Atri and Ré, Christopher},\n  year = {2022},\n  url = {https://arxiv.org/abs/2205.14135},\n  eprint = {2205.14135},\n  archiveprefix = {arXiv},\n  howpublished = {arXiv preprint arXiv:2205.14135}\n}";
+        // NeurIPS 2022's Crossref deposit, its DOI's BibTeX: "Dan Fu".
+        let neurips = "@inproceedings{Dao_2022, series={NeurIPS 2022}, title={FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness}, url={http://dx.doi.org/10.52202/068431-1189}, DOI={10.52202/068431-1189}, booktitle={Advances in Neural Information Processing Systems 35}, publisher={Neural Information Processing Systems Foundation, Inc. (NeurIPS)}, author={Dao, Tri and Fu, Dan and Ermon, Stefano and Rudra, Atri and Ré, Christopher}, year={2022}, pages={16344–16359}, collection={NeurIPS 2022} }";
+        let bigbird = "@misc{zaheer2020big,\n  title = {Big Bird: Transformers for Longer Sequences},\n  author = {Zaheer, Manzil and Guruganesh, Guru and Dubey, Avinava and Ainslie, Joshua and Alberti, Chris and Ontanon, Santiago and Pham, Philip and Ravula, Anirudh and Wang, Qifan and Yang, Li and Ahmed, Amr},\n  year = {2020},\n  url = {https://arxiv.org/abs/2007.14062},\n  eprint = {2007.14062},\n  archiveprefix = {arXiv},\n  howpublished = {arXiv preprint arXiv:2007.14062}\n}";
+        // DBLP's NeurIPS 2020 record through bibcite's upgrade, with no DOI;
+        // Crossref then has no record of the paper at all.
+        let dblp = "@inproceedings{zaheer2020big,\n  archiveprefix = {arXiv},\n  author = {Manzil Zaheer and Guru Guruganesh and Kumar Avinava Dubey and Joshua Ainslie and Chris Alberti and Santiago Ontañón and Philip Pham and Anirudh Ravula and Qifan Wang and Li Yang and Amr Ahmed},\n  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},\n  eprint = {2007.14062},\n  title = {Big Bird: Transformers for Longer Sequences},\n  url = {https://arxiv.org/abs/2007.14062},\n  year = {2020}\n}";
+        for (fetched, published, sources, found) in [
+            (
+                flash,
+                neurips,
+                vec![SourceCheck::new("Crossref / official proceedings", "candidate")],
+                "(10.52202/068431-1189, from Crossref / official proceedings)",
+            ),
+            (
+                bigbird,
+                dblp,
+                vec![
+                    SourceCheck::new("dblp", "candidate"),
+                    SourceCheck::new("Crossref / official proceedings", "no_match"),
+                ],
+                "(from dblp)",
+            ),
+        ] {
+            let mut checked = identity_conflict(fetched, published);
+            assert_eq!(checked.candidate.as_ref().unwrap().reasons, ["author"]);
+            checked.sources = sources;
+            let added = prepared(fetched, checked).unwrap();
+            assert_eq!(added.bibtex, fetched);
+            let note = added.held_back.unwrap();
+            let expected =
+                format!("A published version was found {found} but disagrees with it on author");
+            assert!(note.contains(&expected), "{note}");
+        }
     }
 
     #[test]

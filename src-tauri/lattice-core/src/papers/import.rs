@@ -149,6 +149,7 @@ pub fn import_reference(
                     report: json!({"key": key, "source": "github", "action": "added"}),
                     raw: bibtex,
                     key,
+                    held_back: None,
                 },
             })
         }
@@ -254,7 +255,11 @@ pub fn import_reference(
         .then(|| entry_text(&merged.after, &citation_key))
         .flatten()
         .map(|existing| notes::already_cited(&citation_key, existing, Some(resolution.bibtex())));
-    let note = notes::join([existing_note, source_note, commands::public_service_note()]);
+    // An entry already cited was left as it was, so what this lookup left out
+    // of the new record does not apply to it.
+    let held_back = resolution.held_back().filter(|_| !already_imported);
+    let note =
+        notes::join([existing_note, source_note, held_back, commands::public_service_note()]);
     // bibcite deliberately preserves an existing entry verbatim. If that old
     // record came from OpenReview without an eprint, retain the arXiv identity
     // found from the title so re-importing repairs the missing full text too.
@@ -412,9 +417,9 @@ fn bibcite_query_for_input(
 enum Resolved {
     /// A webpage's or alphaXiv's own entry, kept field for field.
     Supplied(String),
-    /// The one entry a resolver (or a supplied snapshot) gave, its key, and
-    /// the report it came with.
-    Entry { raw: String, key: String, report: Value },
+    /// The one entry a resolver (or a supplied snapshot) gave, its key, the
+    /// report it came with, and the note for a published version it left out.
+    Entry { raw: String, key: String, report: Value, held_back: Option<String> },
 }
 
 impl Resolved {
@@ -430,6 +435,14 @@ impl Resolved {
     fn bibtex(&self) -> &str {
         match self {
             Self::Supplied(bibtex) | Self::Entry { raw: bibtex, .. } => bibtex,
+        }
+    }
+
+    /// Why a published version found for it was not merged.
+    fn held_back(&self) -> Option<String> {
+        match self {
+            Self::Supplied(_) => None,
+            Self::Entry { held_back, .. } => held_back.clone(),
         }
     }
 
@@ -494,7 +507,7 @@ fn resolve_uncached(query: &str, cancel: &AtomicBool) -> Result<Resolved, String
         });
         let source = if webpage { "webpage" } else { "bibtex" };
         let report = json!({"key": entry.key, "source": source, "action": "added"});
-        return Ok(Resolved::Entry { raw, key: entry.key, report });
+        return Ok(Resolved::Entry { raw, key: entry.key, report, held_back: None });
     }
     // Never give bibcite existing entries: its fuzzy upsert can overwrite a
     // different paper while retaining the old key used in the manuscript.
@@ -508,13 +521,14 @@ fn resolve_uncached(query: &str, cancel: &AtomicBool) -> Result<Resolved, String
             run_bibcite_input(&scratch, query, false, cancel)?
         };
         let bibliography = fs::read_to_string(&scratch).map_err(err)?;
-        let bibliography = crate::citation_audit::prepare_import(&bibliography)?;
+        let prepared = crate::citation_audit::prepare_import_noting(&bibliography)?;
+        let bibliography = prepared.bibtex;
         let key = bibcite_report_field(&output, "key")
             .ok_or_else(|| "bibcite did not return a citation key.".to_string())?;
         validate_resolved_identity(query, &bibliography)?;
         verify_title_citation(query, &bibliography)?;
         let report: Value = serde_json::from_str(&output).map_err(err)?;
-        Ok(Resolved::Entry { raw: bibliography, key, report })
+        Ok(Resolved::Entry { raw: bibliography, key, report, held_back: prepared.held_back })
     })();
     let _ = fs::remove_file(scratch);
     result
