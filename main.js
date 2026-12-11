@@ -20,23 +20,29 @@ const typers = []; // main.tex's typing, settled if the reader turns reduced mot
 // Release assets carry the version in their names, so no version or file name is written into
 // the page: links start at the latest-release page and become the direct download once the API
 // answers. On any API or network failure they stay put.
-fetch('https://api.github.com/repos/leo1oel/lattice/releases/latest', {
+// Each release carries two Mac disk images per processor: Lattice-native_*, the native app every Mac
+// runs from 0.20.0, and Lattice_*, the classic app, which downloads the native one and restarts
+// into it at its first launch. Only the native image is handed out; a release without one leaves
+// the links on the release page rather than falling back to the classic image.
+const REPOSITORY = 'lattice-writer/lattice';
+const DOWNLOADS = `https://github.com/${REPOSITORY}/releases/download/`;
+fetch(`https://api.github.com/repos/${REPOSITORY}/releases/latest`, {
   headers: { Accept: 'application/vnd.github+json' },
 }).then(async (response) => {
   if (!response.ok) return;
   const release = await response.json();
+  const nativeDmg = (name) => release.assets?.find((asset) =>
+    name.test(asset.name) && asset.state === 'uploaded' && asset.browser_download_url?.startsWith(DOWNLOADS));
   // The Intel Mac build is attached after the Apple Silicon release, only when its checks pass, so
   // its link stays hidden until the newest release has one. Browsers cannot reliably tell an Intel
   // Mac from an Apple Silicon one, so the reader picks.
-  const intel = release.assets?.find((asset) =>
-    /^Lattice_.+_x64\.dmg$/.test(asset.name) && asset.state === 'uploaded');
-  if (intel?.browser_download_url?.startsWith('https://github.com/leo1oel/lattice/releases/download/')) {
+  const intel = nativeDmg(/^Lattice-native_.+_x64\.dmg$/);
+  if (intel) {
     document.querySelectorAll('[data-download-intel]').forEach((link) => { link.href = intel.browser_download_url; });
     document.querySelectorAll('[data-intel]').forEach((element) => { element.hidden = false; });
   }
-  const installer = release.assets?.find((asset) =>
-    /^Lattice_.+_aarch64\.dmg$/.test(asset.name) && asset.state === 'uploaded');
-  if (!installer?.browser_download_url?.startsWith('https://github.com/leo1oel/lattice/releases/download/')) return;
+  const installer = nativeDmg(/^Lattice-native_.+_aarch64\.dmg$/);
+  if (!installer) return;
   document.querySelectorAll('[data-download]').forEach((link) => { link.href = installer.browser_download_url; });
   const version = /^v(\d+(\.\d+)*)$/.exec(release.tag_name ?? '')?.[1];
   if (!version) return;
