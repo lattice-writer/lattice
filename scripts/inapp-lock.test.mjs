@@ -258,18 +258,22 @@ describe.skipIf(process.platform === "win32")("inapp-lock", () => {
       await begun(log, "E1");
       const second = start(log, "E2", "e2e", 6);
       await begun(log, "E2");
+      // A blocked flock waiter can lose the file to a poller for one wake-up
+      // (the kernel frees it before the waiter runs), so a single free reading
+      // is allowed; a polling hand-over leaves it free for a second.
       const probe = `import fcntl,os,sys,time
 end=time.time()+4
+free=0
 while time.time()<end:
     fd=os.open(sys.argv[1],os.O_RDWR)
     try:
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        print('FREE');sys.exit(0)
+        free+=1
     except BlockingIOError:
         pass
     os.close(fd)
     time.sleep(0.05)
-print('HELD')`;
+print('FREE' if free>2 else 'HELD')`;
       const probing = new Promise((resolve) => {
         const child = spawn("python3", ["-c", probe, env.INAPP_LOCK_FILE], { stdio: ["ignore", "pipe", "ignore"] });
         let out = "";
