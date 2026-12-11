@@ -95,7 +95,7 @@ Each machine:
 5. uploads `results.json`, `sizes.json`, a screenshot of every step and the recorder's logs as `ab-bench-machine-1` or `ab-bench-machine-2`.
 
 A last job writes both machines' tables to the run's summary and runs `compare` on their results, failing when they disagree by more than 10%.
-A run takes about 75 minutes.
+A run takes about 80 minutes: each machine measures for 75 to 80, then a last job compares them in under a minute.
 GitHub's macOS arm64 runners are sometimes short: a machine that no runner takes within about 15 minutes ends cancelled, with the annotation "The job was not acquired by Runner of type hosted even after multiple attempts".
 `gh run rerun <run ID> --failed` runs that machine again, and the compare job after it.
 
