@@ -345,7 +345,9 @@ impl Run {
                 ));
             }
             let focused = shell.workspace().read(cx).engine().focused_view();
-            if focused != baseline.focused.as_deref() {
+            // A baseline with no focused view has no view to hand the keyboard
+            // back to (nothing can clear it), so only a recorded view is compared.
+            if baseline.focused.is_some() && focused != baseline.focused.as_deref() {
                 left.push(format!(
                     "keyboard in {focused:?}, baseline {:?}",
                     baseline.focused
