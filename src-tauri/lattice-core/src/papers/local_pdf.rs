@@ -119,7 +119,7 @@ pub fn local_pdf_path(input: &str) -> Option<PathBuf> {
     let path = if value.starts_with("file://") {
         reqwest::Url::parse(value).ok()?.to_file_path().ok()?
     } else if let Some(rest) = value.strip_prefix("~/") {
-        PathBuf::from(std::env::var_os("HOME")?).join(unescape(rest))
+        crate::host_paths::home_dir()?.join(unescape(rest))
     } else if value.starts_with('/') {
         PathBuf::from(unescape(value))
     } else if is_windows_drive_path(value) {
