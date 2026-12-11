@@ -71,6 +71,21 @@ pub struct ReleaseNotes {
     pub highlights: Vec<Highlight>,
     #[serde(default)]
     pub fixes: Vec<Bilingual>,
+    /// The release is one the home page welcomes the writer to
+    /// (`welcome/plan.rs`); a patch release leaves it off and keeps the
+    /// single notice.
+    #[serde(default)]
+    pub welcome: bool,
+}
+
+/// The versions whose notes carry the `welcome` flag, bundled with this
+/// build (newer than the running one included: the plan compares).
+pub fn flagged_versions() -> Vec<String> {
+    release_notes("999999")
+        .into_iter()
+        .filter(|notes| notes.welcome)
+        .map(|notes| notes.version)
+        .collect()
 }
 
 /// Two `x.y.z` versions compared numerically.
@@ -86,6 +101,16 @@ pub fn compare_versions(left: &str, right: &str) -> Ordering {
         .map(|index| a.get(index).unwrap_or(&0).cmp(b.get(index).unwrap_or(&0)))
         .find(|order| order.is_ne())
         .unwrap_or(Ordering::Equal)
+}
+
+/// The running version as the welcome chip says it: major and minor,
+/// "0.30".
+pub fn short_version() -> String {
+    RUNNING_VERSION
+        .split('.')
+        .take(2)
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 /// Every bundled release's notes up to `running`, newest first; read once,
@@ -181,7 +206,10 @@ pub fn long_date(date: &str, locale: Locale) -> String {
 /// Lattice's first launch in place of the Tauri app (`crate::flavor`), an
 /// update its new state folder has no record of.
 pub fn announce_update(state: Option<PathBuf>, replaced_tauri: bool, cx: &mut App) {
-    if take_updated_from(state, RUNNING_VERSION).is_none() && !replaced_tauri {
+    let updated = take_updated_from(state, RUNNING_VERSION).is_some() || replaced_tauri;
+    // A launch that owes the welcome page says it there (its chip opens
+    // this sheet), not in a notice as well.
+    if !updated || crate::welcome::plan::is_owed(cx) {
         return;
     }
     let notes = release_notes(RUNNING_VERSION);

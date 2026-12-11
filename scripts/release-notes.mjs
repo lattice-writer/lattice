@@ -11,6 +11,9 @@
 // A highlight may also name an `icon` (whats-new-dialog.tsx lists them);
 // a rewrite keeps it for an unchanged title, and the sheet draws a plain
 // sparkle for one without.
+// A line `<!-- welcome -->` in the lead marks the release `"welcome": true`:
+// the native app's home page writes "Lattice" for people updating to it
+// (gpui/docs/welcome.md); a patch release leaves the line out.
 //
 // Usage: node scripts/release-notes.mjs <version> [YYYY-MM-DD]
 
@@ -44,7 +47,7 @@ export function parseReleaseLead(markdown) {
     const title = plain(titled ? titled[1] : item[1]).replace(/[.:]$/, "");
     highlights.push({ title, body: titled ? plain(titled[2]) : "" });
   }
-  return { highlights, fixes };
+  return { highlights, fixes, welcome: /^\s*<!--\s*welcome\s*-->\s*$/im.test(markdown) };
 }
 
 /** The notes for `version`, keeping `previous`'s Chinese wherever the English is unchanged. */
@@ -68,6 +71,7 @@ export function releaseNotes(version, date, lead, previous = null) {
       ...(body ? { body: bilingual(body) } : {}),
     })),
     fixes: lead.fixes.map(bilingual),
+    ...(lead.welcome ? { welcome: true } : {}),
   };
 }
 

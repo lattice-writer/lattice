@@ -8,7 +8,7 @@ use gpui::{AppContext as _, Context, Window, actions};
 use super::Shell;
 use crate::help::whats_new::{WhatsNewEvent, WhatsNewSheet};
 
-actions!(lattice, [WhatsNew, ReportProblem]);
+actions!(lattice, [WhatsNew, ReportProblem, ReplayWelcome]);
 
 impl Shell {
     /// The release notes sheet, at the running version; asked for again
@@ -30,6 +30,15 @@ impl Shell {
             });
         self.sheets.whats_new = Some((sheet, subscription));
         cx.notify();
+    }
+
+    /// Help ▸ Replay welcome: the home page writes itself again, in this
+    /// window when it shows it, else in a window of its own.
+    pub(crate) fn replay_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.welcome().cloned() {
+            Some(welcome) => welcome.update(cx, |welcome, cx| welcome.write(cx)),
+            None => super::windows::new_window(None, Some(super::windows::place_of(window, cx)), cx),
+        }
     }
 
     pub(crate) fn report_problem(&mut self, _: &mut Window, cx: &mut Context<Self>) {

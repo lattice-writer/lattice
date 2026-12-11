@@ -202,6 +202,18 @@ pub(super) fn project_commands(context: &CommandContext, out: &mut Vec<Command>)
         .detail(crate::help::whats_new::RUNNING_VERSION),
     );
     out.push(Command::new(
+        "replay-welcome",
+        t!("Replay welcome"),
+        Section::Project,
+        crate::shell::ReplayWelcome,
+    ));
+    out.push(Command::new(
+        "install-latex-tools",
+        t!("Install LaTeX tools"),
+        Section::Project,
+        InstallLatexTools,
+    ));
+    out.push(Command::new(
         "doctor",
         t!("Run TeX doctor"),
         Section::Project,
