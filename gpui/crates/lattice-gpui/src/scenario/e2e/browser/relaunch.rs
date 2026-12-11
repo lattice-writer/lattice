@@ -99,16 +99,23 @@ impl Run {
         // The run's store goes once no page uses it, as WebKit requires; its
         // web content process lets go of the store a moment after the page
         // is let go, so a refusal is asked again, at most five times.
+        // `hibernate` does nothing while the island is active, and the dock
+        // marks a hidden panel inactive only on a later frame, so the page
+        // is let go after that, and again before each ask.
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| shell.hide_view(VIEW, cx))
         })?;
         let island = cx.update(|cx| panel.read(cx).island().clone());
-        cx.update(|cx| island.update(cx, |island, cx| island.hibernate(cx)));
+        self.wait_for(cx, Duration::from_secs(3), |_, cx| {
+            !island.read(cx).is_active()
+        })
+        .await;
         let mut removed = false;
         for attempt in 0..5 {
             if attempt > 0 {
                 self.pause(cx, Duration::from_secs(1)).await;
             }
+            cx.update(|cx| island.update(cx, |island, cx| island.hibernate(cx)));
             let answer: Rc<RefCell<Option<bool>>> = Rc::default();
             let into = answer.clone();
             cx.update(|cx| {
