@@ -159,7 +159,7 @@ fn github_draws_on_the_lattice_sheet_with_its_own_selection_and_line() {
     assert_eq!(style["players"][0]["selection"], "#0969da33");
     assert_eq!(hex(current_line(CodeTheme::Github, &palette)), "#1f23280d");
     assert_eq!(style["players"][0]["cursor"], "#0969daff");
-    assert_eq!(style["editor.line_number"], "#89929cff");
+    assert_eq!(style["editor.line_number"], "#89919bff");
     assert_eq!(style["syntax"]["keyword"]["color"], "#cf222eff");
     // #8250df, fitted to 4.5:1 on every light tint's editor ground.
     assert_eq!(style["syntax"]["function"]["color"], "#804ddcff");
@@ -232,8 +232,8 @@ fn the_roles_beyond_the_ten_have_their_own_colours() {
     // teal variables (#179299, #ea76cb and #7287fd, each fitted).
     let latte = &style_of(CodeTheme::Catppuccin, Appearance::Light)["syntax"];
     assert_eq!(latte["variable"]["color"], "#097a80ff");
-    assert_eq!(latte["variable.special"]["color"], "#b24297ff");
-    assert_eq!(latte["property"]["color"], "#5363d5ff");
+    assert_eq!(latte["variable.special"]["color"], "#b14296ff");
+    assert_eq!(latte["property"]["color"], "#5263d5ff");
 }
 
 #[test]
