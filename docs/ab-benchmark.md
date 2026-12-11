@@ -234,7 +234,8 @@ The Typst helper is not in the app bundle (it is downloaded on first use), but t
 `node scripts/typst-helper-bench.mjs <helper> [<helper> ...]` times a one-character recompile of a 120-page document: the helper built at `s` took a median 38 ms (range 26 to 74) against 29 ms (22 to 64) at the default level, over 40 interleaved compiles.
 The Typst compiler and PDF-export crates only the helper builds (22 packages, listed in `[profile.release.package.*]` in `gpui/Cargo.toml`) therefore stay at the default level, and the app's size does not change.
 The crates the helper shares with the app, such as text shaping, hashing and compression, stay at `s`.
-Built from this profile with one codegen unit the helper took a median 21 ms (range 20 to 52), the same as a helper with every package at the default level (21 ms, 20 to 38), against 25 ms (24 to 56) for one with no overrides at all, over 40 interleaved compiles; the 16-unit helper of the kept profile is timed below.
+Built from this profile with one codegen unit the helper took a median 21 ms (range 20 to 52), the same as a helper with every package at the default level (21 ms, 20 to 38), against 25 ms (24 to 56) for one with no overrides at all, over 40 interleaved compiles.
+The helper built from the kept profile (16 codegen units) took a median 25 ms (range 23 to 44) against 24 ms (22 to 57) for one built with the whole workspace at the default level, and 29 ms (26 to 72) for one with no overrides, over 40 interleaved compiles.
 
 ### Codegen units: not taken
 
