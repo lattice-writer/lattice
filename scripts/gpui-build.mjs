@@ -75,22 +75,16 @@
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cargoEnv } from "./lib/cargo-env.mjs";
 import { acquireGpuiLock, releaseGpuiLock } from "./lib/gpui-lock.mjs";
 import { mirrorTree } from "./lib/mirror-tree.mjs";
+import { sharedBuildRoot } from "./lib/shared-build-root.mjs";
 import { testTimeoutSeconds, watchTestOutput } from "./lib/test-timeout.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_ARGS = ["build", "--release", "--locked", "--features", "lattice-gpui/offscreen-shots"];
-
-function buildRoot() {
-  if (process.env.LATTICE_GPUI_BUILD_DIR) return path.resolve(process.env.LATTICE_GPUI_BUILD_DIR);
-  const cache = process.platform === "darwin" ? path.join(os.homedir(), "Library", "Caches") : (process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), ".cache"));
-  return path.join(cache, "lattice-gpui-build");
-}
 
 /** The directory under target/ a cargo command writes to. */
 function profileDir(args) {
@@ -192,7 +186,7 @@ async function main() {
   if (separator < 0 && process.argv.length > 2) throw new Error(`unknown option ${process.argv[2]}; pass cargo arguments after --`);
   if (givenArgs.length === 0) throw new Error("no cargo arguments after --");
 
-  const root = buildRoot();
+  const root = sharedBuildRoot();
   const tree = path.join(root, "lattice");
   mkdirSync(tree, { recursive: true });
   const { args: cargoArgs, elsewhere } = sharedManifest(givenArgs, tree);

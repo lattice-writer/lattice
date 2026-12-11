@@ -92,3 +92,45 @@ echo "LATTICE_ALLOW_LOCAL_CARGO=1 lifts this for one command. Written by scripts
 exit 1
 `;
 }
+
+/**
+ * The rustc wrapper for a directory `dir` that holds Lattice worktrees among
+ * other projects' (scripts/lib/cargo-guard-switch.mjs): the machine's
+ * `cargo-guard` switch writes it next to a `.cargo/config.toml` there, and
+ * Cargo applies that file to every checkout under `dir`, new ones from their
+ * first command.
+ *
+ * It hands a call to the guard only when the checkout the call belongs to is a
+ * Lattice one (it has scripts/run-worktree-cargo-guard.mjs), `switchFile`
+ * exists, and, unless `everyWorktree`, that checkout's `.git` file is newer
+ * than `switchFile`: a worktree made after the switch went on is guarded, one
+ * a task is already building in is not. Every other call, another project's
+ * checkout included, runs as it did before the config: through `underlying`
+ * (the wrapper the user's own Cargo config names, such as sccache) when there
+ * is one, else rustc directly. Turning the switch off removes `switchFile`, so
+ * the guard stops at once even where its files are still on disk.
+ */
+export function machineWrapper(marker, dir, { switchFile, everyWorktree = false, underlying = "" }) {
+  const through = underlying ? `exec ${shellQuote(underlying)} "$@"` : 'exec "$@"';
+  return `#!/bin/sh
+${marker}: the rustc wrapper of ./config.toml.
+[ -n "\${LATTICE_ALLOW_LOCAL_CARGO:-}" ] && ${through}
+dir=${shellQuote(dir)}
+switch=${shellQuote(switchFile)}
+if [ -f "$switch" ]; then
+  for here in "$(pwd -P)" "$(lsof -a -p "$PPID" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"; do
+    case "$here" in
+      "$dir"/*)
+        top=\${here#"$dir"/}
+        top="$dir/\${top%%/*}"
+        guard="$top/scripts/run-worktree-cargo-guard.mjs"
+        if [ -f "$guard" ]${everyWorktree ? "" : ' && [ "$top/.git" -nt "$switch" ]'}; then
+          exec node "$guard" refuse "$@"
+        fi
+        ;;
+    esac
+  done
+fi
+${through}
+`;
+}
