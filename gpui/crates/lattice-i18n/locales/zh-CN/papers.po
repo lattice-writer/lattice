@@ -1,7 +1,3 @@
-#: lattice-gpui/src/papers/add_sheet/pdf.rs
-msgid "Adds its PDF to the paper in Papers"
-msgstr "PDF 会附到论文库里已有的这篇"
-
 #: lattice-gpui/src/papers/add_sheet.rs
 msgid "Another import is running. Your selection is kept; add it once that finishes."
 msgstr "另一个导入正在进行。你的选择已保留，等它完成后再添加。"
@@ -20,10 +16,6 @@ msgstr "返回全文"
 msgid "Citation added without full text"
 msgstr "已添加引用，没有全文"
 
-#: lattice-gpui/src/papers/add_sheet/pdf.rs
-msgid "Cited as {repository} cites it in its {origin}"
-msgstr "引用来自 {repository} 的 {origin}"
-
 #: lattice-gpui/src/papers/downloads.rs
 msgid "Could not add the paper"
 msgstr "没能添加论文"
@@ -40,41 +32,9 @@ msgstr "没能删除论文"
 msgid "Could not restore “{key}”"
 msgstr "没能恢复“{key}”"
 
-#: lattice-gpui/src/papers/add_sheet/pdf.rs
-msgid "Found by the DOI in the PDF"
-msgstr "按 PDF 里印的 DOI 找到"
-
-#: lattice-gpui/src/papers/add_sheet/pdf.rs
-msgid "Found by the PDF’s title"
-msgstr "按标题搜到"
-
-#: lattice-gpui/src/papers/add_sheet/pdf.rs
-msgid "Found by the arXiv number in the PDF"
-msgstr "按 PDF 里印的 arXiv 编号找到"
-
-#: lattice-gpui/src/papers/add_sheet/tools.rs
-msgid "From PDF file…"
-msgstr "从 PDF 文件添加…"
-
-#: lattice-gpui/src/papers/add_sheet/pdf.rs, row.rs
-msgid "Incomplete details"
-msgstr "信息不全"
-
 #: lattice-editor/src/latex/card_uses.rs
 msgid "Line {line}"
 msgstr "第 {line} 行"
-
-#: lattice-gpui/src/papers/add_sheet/pdf.rs, row.rs
-msgid "Local only · no public record"
-msgstr "仅本地 · 无公开记录"
-
-#: lattice-gpui/src/papers/add_sheet/pdf.rs
-msgid "No text layer, so only the PDF is kept"
-msgstr "没有文字层，只保存 PDF"
-
-#: lattice-gpui/src/papers/add_sheet/pdf.rs, downloads.rs
-msgid "Only PDF files can be added"
-msgstr "只能添加 PDF 文件"
 
 #: lattice-gpui/src/papers/view.rs
 msgid "Open a project to see its papers"
@@ -91,10 +51,6 @@ msgstr "从文献中删除"
 #: lattice-gpui/src/papers/audit/messages.rs
 msgid "The check's answer could not be read."
 msgstr "没能读懂检查返回的结果。"
-
-#: lattice-gpui/src/papers/add_sheet/pdf.rs
-msgid "The paper services could not be reached"
-msgstr "没能连上文献服务，也许有公开记录"
 
 #: lattice-gpui/src/papers/bib_editor.rs
 msgid "The references around it changed since it was deleted."
