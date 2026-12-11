@@ -226,12 +226,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init());
-    // In-app auto-update (checks GitHub Releases, verifies with the updater
-    // key). Not on Linux: the AppImage is released without an updater archive
-    // and latest.json has no Linux entry, so Linux copies update by hand
-    // (docs/release-process.md). A separate check offers the releases page.
-    #[cfg(target_os = "macos")]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     let app = builder
         .plugin(tauri_plugin_process::init())
         // Remember the window's size + position across launches.
@@ -282,8 +276,6 @@ pub fn run() {
             ipc::windows::get_app_log_dir,
             ipc::windows::open_app_log_dir,
             save_before_close::restart_lattice,
-            app_restart::claim_update_install,
-            app_restart::install_update,
             app_restart::set_agent_turn_running,
             app_restart::restart_impact,
             ipc::windows::set_window_material,

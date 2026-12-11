@@ -4,7 +4,7 @@
  * another keeps full-width text.
  *
  * A plain store rather than React state: App reads it to offer the palette
- * commands without a hook of its own, the native View menu shows it while a
+ * commands without a hook of its own, the View menu shows it while a
  * window has margin review on screen, and the margin layer itself
  * (overleaf-margin-review.tsx, loaded with a linked Overleaf project) is the
  * only component that subscribes. Each window keeps its choice under its own
@@ -19,7 +19,7 @@ export type MarginReviewMode = "auto" | "markers" | "off";
 const MARGIN_REVIEW_MODES: readonly MarginReviewMode[] = ["auto", "markers", "off"];
 
 const STORAGE_KEY = "lattice.margin-review.v1";
-/** What the native View menu sends to the window it was chosen in (src-tauri/src/native_locale.rs). */
+/** What a View menu choice sends to the window it was chosen in. */
 const MENU_EVENT = "margin-review-mode";
 
 function windowLabel(): string {

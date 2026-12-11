@@ -1,19 +1,19 @@
-/** Linux AppImages are updated by hand. Offer the fixed releases page when
- * the host finds a newer release; never ask the updater plugin to install it. */
+/** Linux AppImages are updated by hand (the classic app has no updater). Offer the
+ * fixed releases page when the host finds a newer release. The host answers only on
+ * Linux; elsewhere the call fails and the check stays quiet. */
 import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { msg } from "@lingui/core/macro";
 import { i18n } from "../i18n";
 import { addAppLog } from "./app-log-store";
-import { updatesItself } from "./updates-itself";
 
 const RELEASES = "https://github.com/lattice-writer/lattice/releases/latest";
 
 export function useLinuxReleaseNotice(intervalMs: number, enabled: boolean) {
   const offered = useRef<string | null>(null);
   useEffect(() => {
-    if (!enabled || updatesItself()) return;
+    if (!enabled) return;
     let disposed = false;
     let checking = false;
     const check = () => {
@@ -41,4 +41,12 @@ export function useLinuxReleaseNotice(intervalMs: number, enabled: boolean) {
     const timer = window.setInterval(() => void check(), intervalMs);
     return () => { disposed = true; window.clearInterval(timer); };
   }, [enabled, intervalMs]);
+}
+
+const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+/** Mounted once (main.tsx): looks for a newer release at start and every six hours. */
+export function LinuxReleaseNotice(): null {
+  useLinuxReleaseNotice(CHECK_INTERVAL_MS, true);
+  return null;
 }

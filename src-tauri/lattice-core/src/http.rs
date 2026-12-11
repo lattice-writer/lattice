@@ -10,8 +10,7 @@ use std::time::Duration;
 /// of its own (Cargo.toml), and building any client, async or blocking, http
 /// or https, panics until one is installed. So clients are built only here
 /// (clippy.toml disallows reqwest's own constructors elsewhere), and `run`
-/// installs it at startup as well. Idempotent; a provider installed earlier
-/// (the updater installs the same one) stays.
+/// installs it at startup as well. Idempotent; a provider installed earlier stays.
 pub fn install_tls_provider() {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 const { renderApp } = appHarness({ documentCanvas });
 
-// The project title menu's actions, from the macOS File menu (native_locale.rs).
+// The project title menu's actions.
 describe("File menu", () => {
   it("runs the project title menu's actions in the focused window", async () => {
     renderApp(projectCommands());

@@ -104,14 +104,28 @@ jobs:
           fi
 
           # The draft carries the notes from the start; the publish job makes
-          # it public once everything is verified.
-          gh release create "$GITHUB_REF_NAME" \
-            --verify-tag --draft \
-            --title "Lattice $GITHUB_REF_NAME" \
-            --notes-file "$notes_path"
+          # it public once everything is verified. A re-run, or a cancelled
+          # run started again, finds the tag's draft and refreshes its notes
+          # instead of failing or creating a second one; a published release
+          # is never touched.
+          # (A draft has no tag lookup of its own, so it is found by listing.)
+          is_draft="$(gh release list --limit 200 --json tagName,isDraft \
+            --jq "map(select(.tagName == \"$GITHUB_REF_NAME\"))[0].isDraft // empty")"
+          if [[ -n "$is_draft" ]]; then
+            if [[ "$is_draft" != "true" ]]; then
+              echo "::error::$GITHUB_REF_NAME is already published; it is not released again."
+              exit 1
+            fi
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$notes_path"
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --verify-tag --draft \
+              --title "Lattice $GITHUB_REF_NAME" \
+              --notes-file "$notes_path"
+          fi
 
 
-  # The native app for Apple silicon: the GPUI app under the Tauri app's
+  # The native app for Apple silicon: the GPUI app under Lattice's
   # identity, built, signed and notarized as gpui-package.yml builds it, with
   # its updater archive and latest-native.json.
   gpui:
@@ -121,9 +135,9 @@ jobs:
     secrets: inherit
 
   # The release is still a draft here; nothing reaches users until the last
-  # step. A failure in either build skips this job and leaves the draft: a
-  # release without the native app would leave its feed on the previous
-  # version while the Tauri app moves on, so it does not ship half.
+  # step. A failure in the draft or the native build skips this job and
+  # leaves the draft: a release without the native app would leave every Mac
+  # on the previous version, so it does not ship half.
   publish:
     needs: [draft, gpui]
     runs-on: ubuntu-latest
@@ -147,7 +161,7 @@ jobs:
       # against the updater key (tauri.conf.json), or latest-native.json does
       # not name this tag's Lattice-native archive with that signature; it
       # prints the files to upload, latest-native.json last. Their names are
-      # the native app's own, so nothing of the Tauri app's is replaced.
+      # the native app's own.
       - name: Upload the native app
         run: |
           set -euo pipefail

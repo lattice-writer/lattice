@@ -37,12 +37,12 @@ regex = "1"
 # user behind one signed in fine and then watched Lattice's own call to the
 # same host fail with "error sending request". Loopback callers that must not
 # be proxied (the Synara health check) say `.no_proxy()` themselves.
-# 0.13 is the version tauri-plugin-updater compiles in, so there is one HTTP/TLS
-# stack. `rustls-no-provider` reuses the updater's `ring` provider instead of
+# 0.13 is the version the Tauri stack compiles in, so there is one HTTP/TLS
+# stack. `rustls-no-provider` uses the `ring` provider below instead of
 # compiling aws-lc-rs as a second one; http::install_tls_provider installs it
 # before any client is built, because without one reqwest panics. Server
 # certificates are checked against the macOS trust store (rustls-platform-
-# verifier), as the updater and the Overleaf login WKWebView already do.
+# verifier), as the Overleaf login WKWebView already does.
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "multipart", "stream", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 uuid = { version = "1", features = ["v4"] }
@@ -81,8 +81,7 @@ tokio = { version = "1", features = ["sync", "net", "time", "rt", "rt-multi-thre
 # The theme format and resolver (themes.rs), shared with the GPUI app's
 # lattice-ui, which does not depend on the rest of the core.
 lattice-theme = { path = "../lattice-theme" }
-# The theme registry's signatures (registry/verify.rs); the verifier
-# tauri-plugin-updater already compiles in for the app's own updates.
+# The theme registry's signatures (registry/verify.rs).
 minisign-verify = "0.2"
 # Block list ranges and update checks for registry themes; already in the tree.
 semver = "1"

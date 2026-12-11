@@ -184,7 +184,6 @@ export function installDemoBackend(files: ProjectFiles): { tauri: MockTauri; unh
         window.open(String(args?.url ?? ""), "_blank", "noopener");
         return null;
       // Native window and logging calls a browser tab has nothing to do with.
-      case "set_native_locale":
       case "plugin:window|current_monitor":
       case "plugin:window|set_min_size":
       case "plugin:webview|set_webview_zoom":

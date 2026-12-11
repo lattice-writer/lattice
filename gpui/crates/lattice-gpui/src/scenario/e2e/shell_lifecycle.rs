@@ -5,8 +5,7 @@
 //! (`global-error-capture.ts`); the crash save writes what an editor holds
 //! unsaved, from the text its edits handed over, merging as a save does
 //! (`crash-save.ts`); the launch after a crash says so, with the error's
-//! details in the log; and the menu bar is laid out as the Tauri app's
-//! (`native_locale.rs`), with Export for arXiv… dimmed without a project and
+//! details in the log; and the menu bar is laid out as the classic app's, with Export for arXiv… dimmed without a project and
 //! Help's two project links.
 
 use std::{path::Path, time::Duration};
@@ -195,7 +194,7 @@ impl Run {
         let app = menu(crate::flavor::current().name).unwrap_or_default();
         let about = format!("About {}", crate::flavor::current().name);
         steps.check(
-            "the menu bar is the Tauri app's: Lattice, File, Edit, View, Window, Help",
+            "the menu bar is the classic app's layout: Lattice, File, Edit, View, Window, Help",
             titles == [crate::flavor::current().name, "File", "Edit", "View", "Window", "Help"]
                 && app.first().is_some_and(|item| *item == about)
                 && file.contains(&"Open from Overleaf…".to_string())

@@ -80,7 +80,7 @@ sources = [
   "index.html",
   # Invariant tests read the Rust sources and embedded skills, the Tauri
   # config and capabilities, the tutorial templates and fixtures, and the
-  # shipped notices (tauri-security-config, window-layout, native-locale,
+  # shipped notices (tauri-security-config, window-layout,
   # open-slide-skill, board-store, third-party-notices, ...).
   "src-tauri/src/**",
   "src-tauri/lattice-core/src/**",

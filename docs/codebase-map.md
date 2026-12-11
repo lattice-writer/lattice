@@ -126,7 +126,7 @@ files, and a root you can read in one screen does not.
 | `src/agent/` | The Synara sidecar bridge: `synara-runtime.ts` (URL + message parsers), `agent-host-context.ts`, and the `agent-*` tool bridges (canvas, spreadsheet, paper library, composer files), which share validation and reply plumbing through `agent-protocol.ts`. |
 | `src/project/` | The sidebar panels: the file tree (`project-file-tree.tsx` + `project-tree-*`) and the paper library (`paper-library.tsx`, `paper-library-search.ts`, `paper-library-view.ts` for its filters, sorts and groups, `paper-list-window.ts` for drawing a long list near the view only, `citation-health.ts`); project-wide search and replace, quick-open, TODO scavenger, project dialogs, asset preview, the symbol-references panel, the manuscript checklist (`manuscript-checklist.tsx`, with the writer's own items in `submission-items.tsx`), and the figure inventory it opens (`figure-inventory.ts` parses usages, `figure-inventory-dialog.tsx` previews and applies replacements, `figure-undo.ts` keeps the project-scoped undo). |
 | `src/editor/latex/` | The CM6 LaTeX extension set and its parts (completions and their fallback vocabulary, diagnostics, hover cards, environments, edits, symbols), outline, selection toolbar, math regions/preview, project text helpers (`latex-text.ts`: labels, macros, KaTeX macro extraction, `\appendix` location), the search-panel relabelling, and Visual mode in `visual/` (see the source-editor row above). |
-| `src/telemetry/` | Everything the app says about itself: the log store and log panel, the toast stack (`toast-stack.tsx`, on Base UI), the updater, global error capture, the root error boundary and each panel's (`panel-error-boundary.tsx`), the save of the open edits they start on a crash (`crash-save.ts`), interface sounds. |
+| `src/telemetry/` | Everything the app says about itself: the log store and log panel, the toast stack (`toast-stack.tsx`, on Base UI), the Linux new-release notice, global error capture, the root error boundary and each panel's (`panel-error-boundary.tsx`), the save of the open edits they start on a crash (`crash-save.ts`), interface sounds. |
 | `src/history/` | Version history and diffs: the history drawer, the versions timeline, comparing two versions and the PDF with changes marked, `file-diff-view.tsx` and `pierre-diff.ts` (`@pierre/diffs` + shiki), conflict markers and the conflict resolver, and review mode (`review-mode-*`, `use-marked-pdf.ts`). |
 | `src/editor/insert/` | Putting things into a document: the figure and table generators, clipboard images. |
 | `src/styles/` | The CSS files (the token scale, palette, app shell, workspace) plus the two tests that enforce them (`tokens`, `surfaces`). |
@@ -169,11 +169,11 @@ rather than a fact:
   file, and the placement rule is reference-based, so it sits in
   `editor/markdown/`. `use-non-passive-wheel.ts`, whose importers span the
   canvas and the PDF viewer, went to `src/hooks/`, as did `use-latest-ref.ts`
-  (App and its hooks, the canvas, the PDF viewer, the project tree, the updater
+  (App and its hooks, the canvas, the PDF viewer, the project tree
   and compile repair).
 - **`interface-sounds.ts` in `telemetry/`** is the audio channel of the same
   notification layer as `app-notify.ts`, not instrumentation. The directory is
-  "what the app says about itself", which also covers the updater and its toast.
+  "what the app says about itself", which also covers the Linux release notice.
 - **Yjs remains only for the spreadsheet**: `editor/spreadsheet/spreadsheet-yjs.ts`
   is its local Y.Doc model, not collaboration plumbing.
 - **`reference-preview.ts` is in `project/`, not `pdf/`.** It renders a project
@@ -261,7 +261,7 @@ header is the place to start.
 | `browser_host.rs` + `browser_host/` | The loopback browser host that serves the app to a browser on a fixed local port. With `--browser-host --headless` on a Linux machine with no desktop, it refuses what would reach the system opener or a native panel, and its tab answers links, dialogs and pickers itself (`src/platform/browser-headless.ts`). |
 | `window_chrome.rs` | The window commands the page calls: the opaque window material, the colour sampler, the import panel, PDF copy text. |
 | `save_before_close.rs` | Holding a window's close, quitting and restarting Lattice until each window's page has saved its open edits (or a few seconds pass). |
-| `app_restart.rs` | Restarting into an update: which window installs it, and what a restart would stop. |
+| `app_restart.rs` | What a restart would stop: terminal commands, builds and the agent turns the windows report. |
 | `*_stub.rs` | Stand-ins in the core (`synara/proxy`, `tex_setup/stub.rs`) doing nothing or refusing, so the commands and the frontend stay the same. |
 
 `src-tauri/src/embedded_skills/` is not a module: it is a bundled resource

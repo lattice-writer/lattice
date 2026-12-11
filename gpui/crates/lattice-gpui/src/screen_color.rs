@@ -1,6 +1,6 @@
 //! A colour sampled from anywhere on screen, for a colour picker's
-//! eyedropper, as the Tauri app's `sample_screen_color` takes it
-//! (`src-tauri/src/macos_window.rs`): AppKit's system-wide `NSColorSampler`,
+//! eyedropper, as the classic app's `sample_screen_color` took it:
+//! AppKit's system-wide `NSColorSampler`,
 //! which owns the loupe, sampling across displays, Escape and screen
 //! access, so the app neither captures the desktop nor asks for screen
 //! recording itself.

@@ -1,4 +1,4 @@
-//! The measurements the pass criteria ask for (macOS): the classic app's perf-lab
+//! The measurements the pass criteria ask for (macOS): the former perf lab's
 //! `longTex` scenario, memory footprints and the Chinese input method.
 
 use std::{
@@ -25,7 +25,7 @@ impl Run {
             .context("the editor has not been laid out")
     }
 
-    /// the classic app's perf-lab `longTex` scenario on this app: open the 3.3 MB
+    /// the former perf lab's `longTex` scenario on this app: open the 3.3 MB
     /// `long.tex`, fling 200 wheel events of 120 px 8 ms apart while a frame
     /// meter runs, click a line and type with 110 ms between keys, then read
     /// the process footprint.
@@ -454,7 +454,7 @@ fn footprint_summary() -> Value {
     value
 }
 
-/// `footprint -p <this process>`, the tool the classic app's perf lab reads memory
+/// `footprint -p <this process>`, the tool the former perf lab read memory
 /// with: the total and the graphics categories, plus the raw report.
 pub(super) fn footprint() -> Value {
     let output = std::process::Command::new("/usr/bin/footprint")

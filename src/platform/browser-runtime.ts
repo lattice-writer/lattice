@@ -357,7 +357,6 @@ const LOCAL_COMMANDS = new Map<string, (payload: { value?: unknown }) => unknown
   ["set_window_material", () => "unsupported"],
   ["plugin:window|set_min_size", ignored],
   ["plugin:window|start_dragging", ignored],
-  ["align_traffic_lights", () => null],
   // A tab has no window to zoom or minimize from its title bar.
   ["title_bar_double_click", ignored],
   ["plugin:window|scale_factor", () => window.devicePixelRatio],

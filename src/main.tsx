@@ -18,7 +18,7 @@ import "./assets/fonts/reading-aids/reading-aids.css";
 import "virtual:lattice-private-fonts.css";
 import App from "./App";
 import { PRODUCTION_SURFACES } from "./app/production-surfaces";
-import { UpdaterProvider } from "./telemetry/app-updater";
+import { LinuxReleaseNotice } from "./telemetry/linux-release-notice";
 import { RootErrorBoundary } from "./telemetry/root-error-boundary";
 import { ToastStack } from "./telemetry/toast-stack";
 import { ConfirmActionProvider } from "./components/ui/confirm-action-dialog";
@@ -61,14 +61,13 @@ async function startApp() {
     <MotionConfig reducedMotion="user">
       <I18nProvider i18n={i18n}>
         <RootErrorBoundary>
-          <UpdaterProvider>
-            <ConfirmActionProvider>
-              <TipProvider>
-                <App surfaces={PRODUCTION_SURFACES} />
-                <ToastStack />
-              </TipProvider>
-            </ConfirmActionProvider>
-          </UpdaterProvider>
+          <LinuxReleaseNotice />
+          <ConfirmActionProvider>
+            <TipProvider>
+              <App surfaces={PRODUCTION_SURFACES} />
+              <ToastStack />
+            </TipProvider>
+          </ConfirmActionProvider>
         </RootErrorBoundary>
       </I18nProvider>
     </MotionConfig>,

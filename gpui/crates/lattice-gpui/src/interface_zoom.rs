@@ -13,7 +13,7 @@
 //!
 //! On macOS the traffic lights stay where AppKit puts them across, but follow
 //! the taller or shorter titlebar down or up, and the titlebar leaves room
-//! for them in its zoomed pixels (`traffic_lights.rs`'s alignment).
+//! for them in its zoomed pixels.
 
 use std::time::{Duration, Instant};
 

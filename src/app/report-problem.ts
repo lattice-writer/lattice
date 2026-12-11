@@ -7,9 +7,6 @@
 // history, so the address carries the versions and the architecture and
 // nothing from the log; the reporter attaches the saved file themselves,
 // after reading it if they like.
-//
-// On a release older than one the updater found, it says so first and offers
-// the update: people otherwise report problems that release already fixed.
 
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -21,7 +18,6 @@ import { toMessage } from "../app-utils";
 import { i18n } from "../i18n";
 import { addAppLog, getAppLogEntries } from "../telemetry/app-log-store";
 import { createAppLogExport } from "../telemetry/app-log-export";
-import { getKnownUpdate } from "../telemetry/outdated-version";
 
 /** Where the saved log is shown: Finder names itself; other hosts' file managers vary. */
 const ATTACH_SAVED_LOG: Record<HostPlatform, MessageDescriptor> = {
@@ -48,24 +44,6 @@ export function newIssueUrl(report: ProblemReport, latticeVersion = version): st
 }
 
 export async function reportProblem(): Promise<void> {
-  const update = getKnownUpdate();
-  if (!update) return fileReport();
-  const { running, latest } = update;
-  addAppLog({
-    level: "warning",
-    source: i18n._(msg`Report a problem`),
-    title: i18n._(msg`You’re on v${running}; v${latest} is available`),
-    detail: i18n._(msg`It may already fix this. Update first, or report the problem anyway.`),
-    dedupeKey: "report-problem-outdated",
-    toastOptions: {
-      timeoutMs: 0,
-      primaryAction: { label: i18n._(msg`Update now`), onClick: update.updateNow },
-      secondaryAction: { label: i18n._(msg`Report anyway`), onClick: fileReport },
-    },
-  });
-}
-
-async function fileReport(): Promise<void> {
   const contents = JSON.stringify(createAppLogExport(getAppLogEntries()), null, 2);
   let report: ProblemReport;
   try {

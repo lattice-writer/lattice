@@ -1,6 +1,6 @@
 //! The window's material: macOS vibrancy behind the interface, or an opaque
-//! colour (Settings › Appearance › Translucency), as the Tauri app sets it
-//! (`src/settings/use-appearance.ts`, `src-tauri/src/macos_window.rs`).
+//! colour (Settings › Appearance › Translucency), as the classic app set it
+//! (`src/settings/use-appearance.ts`).
 //!
 //! A workspace window asked to be translucent gets the under-window material
 //! (`NSVisualEffectView`, following the window's active state, so a window in

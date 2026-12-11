@@ -577,7 +577,7 @@ pub fn content_min_size(native: Native) -> (f64, f64) {
     (size.width, size.height)
 }
 
-/// AppKit's standard About panel for `name` `version` (`macos_about.rs`):
+/// AppKit's standard About panel for `name` `version` (`about_credits` builds its text):
 /// `credits`, then each `(title, url)` link on one line, which the panel's
 /// credits view opens in the default browser.
 pub fn show_about_panel(name: &str, version: &str, credits: &str, links: &[(&str, &str)]) {
@@ -819,7 +819,6 @@ mod tests {
 
     #[test]
     fn link_ranges_count_utf16_units_after_the_credits() {
-        // macos_about.rs's own test.
         let (text, ranges) = about_credits(
             "Uses Trellis",
             &[

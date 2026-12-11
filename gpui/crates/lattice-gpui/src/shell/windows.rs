@@ -787,7 +787,7 @@ pub(super) fn window_size() -> gpui::Size<gpui::Pixels> {
 #[cfg(target_os = "macos")]
 pub(super) fn titlebar_options() -> Option<gpui::TitlebarOptions> {
     // Lattice draws its own 40px titlebar with the traffic lights centred in
-    // it, 20px from the top (src-tauri/src/traffic_lights.rs).
+    // it, 20px from the top.
     Some(gpui::TitlebarOptions {
         title: None,
         appears_transparent: true,

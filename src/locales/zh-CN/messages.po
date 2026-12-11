@@ -340,10 +340,6 @@ msgstr "{added} 条批注已加到 {path}"
 msgid "{advice} ctex is not installed yet: Install adds it with its Chinese fonts, about 90 MB."
 msgstr "{advice}还没有安装 ctex：点“安装”会连同中文字体一起装上，约 90 MB。"
 
-#: src/telemetry/app-restart.ts
-msgid "{agentTurns} Agent tasks"
-msgstr "{agentTurns} 个 Agent 任务"
-
 #: src/project/manuscript-checklist.tsx
 msgid "{amount} words over"
 msgstr "超出 {amount} 词"
@@ -364,17 +360,9 @@ msgstr "{author} 建议插入文字"
 msgid "{begin} is closed by {end}"
 msgstr "{begin} 被 {end} 关闭"
 
-#: src/telemetry/app-restart.ts
-msgid "{builds} compiles"
-msgstr "{builds} 次编译"
-
 #: src/project/arxiv-export.ts
 msgid "{built}; arXiv builds with pdfLaTeX"
 msgstr "{built}；arXiv 使用 pdfLaTeX 编译"
-
-#: src/telemetry/update-recovery.ts
-msgid "{cause}. Try again, or download Lattice {version} from the releases page."
-msgstr "{cause}。请重试，或从发布页面下载 Lattice {version}。"
 
 #: src/platform/host-errors-workspace.ts
 msgid "{chain} read each other with \\input, so latexdiff would never finish. Remove the \\input that closes the loop."
@@ -1174,10 +1162,6 @@ msgstr "还剩 {span}"
 msgid "{target} has not been changed."
 msgstr "{target} 未作任何改动。"
 
-#: src/telemetry/app-restart.ts
-msgid "{terminalCommands} terminal commands"
-msgstr "{terminalCommands} 个终端命令"
-
 #: src/telemetry/app-notify.ts
 msgid "{title} — full text"
 msgstr "{title} — 全文"
@@ -1502,10 +1486,6 @@ msgstr "仍有命令在运行，关闭会将其停止。"
 msgid "A comment cannot be empty. Delete it instead."
 msgstr "评论不能为空，不需要可以直接删除"
 
-#: src/telemetry/app-restart.ts
-msgid "a compile"
-msgstr "1 次编译"
-
 #: src/settings/mcp-host-section.tsx
 msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
 msgstr "连上的 agent 能读 Lattice 里打开的项目：文件、批注、选区和编译诊断，也能在项目里写文件、添加批注。它在所有文件夹里都能用，Lattice 重启后也依然有效。"
@@ -1706,10 +1686,6 @@ msgstr "至少要有一张工作表"
 #: src/editor/spreadsheet/spreadsheet-yjs.ts
 msgid "A spreadsheet must contain between 1 and 200 sheets"
 msgstr "工作表数量须在 1–200 之间"
-
-#: src/telemetry/app-restart.ts
-msgid "a terminal command"
-msgstr "1 个终端命令"
 
 #: src/live-preview/live-preview-status.tsx
 msgid "A TeX error stops the document before its first page. Live preview starts once it compiles."
@@ -2329,10 +2305,6 @@ msgstr "美式英语"
 msgid "An & outside a table"
 msgstr "表格外出现了 &"
 
-#: src/telemetry/app-restart.ts
-msgid "an Agent task"
-msgstr "1 个 Agent 任务"
-
 #: src/platform/host-errors-papers.ts
 msgid "An automatic publication upgrade requires an independently verifiable DOI. Use citation review instead."
 msgstr "自动升级为正式发表版本需要可独立核实的 DOI，请改用引用审查"
@@ -2492,11 +2464,6 @@ msgstr "已经在修复了，请等它完成"
 msgid "Another file in this project"
 msgstr "项目里另一个文件"
 
-#: src/telemetry/app-updater.tsx
-#: src/telemetry/update-recovery.ts
-msgid "Another Lattice window is installing this update."
-msgstr "另一个 Lattice 窗口正在安装这个更新。"
-
 #: src/build/compile-explain.ts
 msgid "Another package or the template already loads {name}. Pass your options with \\PassOptionsToPackage before \\documentclass, or remove the second \\usepackage."
 msgstr "别的宏包或模板已经加载了 {name}。请在 \\documentclass 之前用 \\PassOptionsToPackage 传入你的选项，或删掉第二个 \\usepackage。"
@@ -2539,7 +2506,6 @@ msgstr "API 密钥"
 msgid "App"
 msgstr "应用"
 
-#: src/telemetry/app-updater.tsx
 #: src/telemetry/linux-release-notice.ts
 msgid "App updater"
 msgstr "应用更新"
@@ -2781,11 +2747,6 @@ msgstr "自动编译"
 #: src/settings/settings-search-index.ts
 msgid "Automatic checks LaTeX as academic writing and other files as everyday prose"
 msgstr "“自动”会把 LaTeX 按学术写作检查，其他文件按日常文字检查"
-
-#: src/settings/settings-dialog.tsx
-#: src/settings/settings-search-index.ts
-msgid "Automatic updates"
-msgstr "自动更新"
 
 #: src/settings/settings-dialog.tsx
 msgid "Automatic updates aren’t available in this experimental Windows build."
@@ -3432,7 +3393,6 @@ msgstr "找不到 {0}。它可能已被移动或重命名，或所在的磁盘�
 #: src/project/rename-dialog.tsx
 #: src/project/submission-items.tsx
 #: src/telemetry/app-log.tsx
-#: src/telemetry/update-recovery.ts
 #: src/terminal/run-command-dialog.tsx
 msgid "Cancel"
 msgstr "取消"
@@ -3734,7 +3694,6 @@ msgstr "检查全部"
 msgid "Check decimal places (0–8), label (letters, digits, colon, dot, dash or underscore), and LaTeX cells (no table structure, line breaks, & or %)."
 msgstr "请检查小数位数（0–8）、标签（字母、数字、冒号、点、短横线或下划线）及 LaTeX 单元格（不支持表格结构、换行、& 或 %）。"
 
-#: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
 msgid "Check for updates"
 msgstr "检查更新"
@@ -3775,10 +3734,6 @@ msgstr "检查这条"
 #: src/settings/grammar-settings.tsx
 msgid "Check this sentence again"
 msgstr "重新检查这个句子"
-
-#: src/settings/settings-dialog.tsx
-msgid "Check your connection and try again"
-msgstr "请检查网络后重试"
 
 #: src/papers/bibliography-audit.tsx
 msgid "checked"
@@ -3821,7 +3776,6 @@ msgstr "正在检查 Overleaf…"
 #: src/onboarding/get-started-panel.tsx
 #: src/papers/bibliography-audit.tsx
 #: src/project/arxiv-export-dialog.tsx
-#: src/settings/settings-dialog.tsx
 msgid "Checking…"
 msgstr "正在检查…"
 
@@ -5446,11 +5400,6 @@ msgstr "无法写入 {path}：{error}"
 msgid "Couldn't add"
 msgstr "未能添加"
 
-#: src/telemetry/app-updater.tsx
-msgid "Couldn’t check for Lattice updates"
-msgstr "检查更新失败"
-
-#: src/settings/settings-dialog.tsx
 #: src/settings/tex-package-check-problem.ts
 #: src/settings/tex-package-updates-row.tsx
 msgid "Couldn’t check for updates"
@@ -5487,10 +5436,6 @@ msgstr "没找到这一条"
 #: src/project/clone-repository-dialog.tsx
 msgid "Couldn’t find this repository, or your account can’t access it"
 msgstr "找不到这个仓库，或你的账号没有访问权限"
-
-#: src/settings/settings-dialog.tsx
-msgid "Couldn’t install the update"
-msgstr "安装更新失败"
 
 #: src/agent/synara-loading-surface.tsx
 msgid "Couldn’t open the logs"
@@ -6279,11 +6224,6 @@ msgstr "正在下载 TeX Live…"
 #: src/editor/document-spelling.ts
 msgid "Downloading the {name} spelling dictionary"
 msgstr "正在下载{name}拼写词典"
-
-#: src/settings/settings-dialog.tsx
-#: src/telemetry/app-updater.tsx
-msgid "Downloading update…"
-msgstr "正在下载更新…"
 
 #: src/papers/bib-entry-detail.tsx
 #: src/project/clone-repository-dialog.tsx
@@ -7679,14 +7619,6 @@ msgstr "GitHub 拒绝了请求（未登录查询的每小时额度已用完）�
 msgid "GitHub Releases"
 msgstr "GitHub 发布页"
 
-#: src/telemetry/update-recovery.ts
-msgid "GitHub’s download server timed out (504). Try again, or download Lattice {version} from the releases page."
-msgstr "GitHub 下载服务器超时（504）。请重试，或从发布页面下载 Lattice {version}。"
-
-#: src/telemetry/update-recovery.ts
-msgid "GitHub’s download server was unavailable ({code}). Try again, or download Lattice {version} from the releases page."
-msgstr "GitHub 下载服务器暂时不可用（{code}）。请重试，或从发布页面下载 Lattice {version}。"
-
 #: src/platform/host-errors-setup.ts
 msgid "Give between 1 and {count} models."
 msgstr "请填写 1 到 {count} 个模型。"
@@ -8600,10 +8532,6 @@ msgstr "安装一个 .lattice-theme.json 文件，Lattice 会保存一份副本�
 msgid "Install and turn on"
 msgstr "安装并启用"
 
-#: src/settings/settings-dialog.tsx
-msgid "Install automatically"
-msgstr "自动安装"
-
 #: src/build/tex-setup-wizard.tsx
 msgid "Install Basic TeX ({TEX_INSTALL_SIZE_HINT})"
 msgstr "安装 LaTeX（{TEX_INSTALL_SIZE_HINT}）"
@@ -8713,14 +8641,6 @@ msgstr "正在安装所需工具…"
 #: src/build/tex-install-dialog.tsx
 msgid "Installing TeX Live…"
 msgstr "正在安装 TeX Live…"
-
-#: src/settings/settings-dialog.tsx
-msgid "Installing update…"
-msgstr "正在安装更新…"
-
-#: src/telemetry/app-updater.tsx
-msgid "Installing…"
-msgstr "正在安装…"
 
 #: src/editor/latex/selection-instruction-menu.tsx
 msgid "Instruction"
@@ -8887,10 +8807,6 @@ msgstr "文件大小为 {size}，编辑器最多只能打开 {limit} 的文件�
 #: src/papers/bib-visual-editor.tsx
 msgid "It is still cited in the manuscript ({cited})."
 msgstr "稿件中仍有引用（{cited} 处）。"
-
-#: src/app/report-problem.ts
-msgid "It may already fix this. Update first, or report the problem anyway."
-msgstr "新版本可能已经修复了这个问题。建议先更新，也可以继续报告。"
 
 #: src/settings/grammar-rule-reasons.ts
 msgid "It reads ranges and quantities like “from easy to hard” or “sum to one” as a misspelled “too”."
@@ -9361,10 +9277,6 @@ msgstr "latexmk 版本"
 msgid "Lattice"
 msgstr "Lattice"
 
-#: src/telemetry/app-updater.tsx
-msgid "Lattice {version} is ready"
-msgstr "Lattice {version} 已就绪"
-
 #: src/onboarding/get-started-steps.ts
 msgid "Lattice builds your PDF with the LaTeX on this Mac, and BasicTeX is about 1 GB."
 msgstr "Lattice 用这台 Mac 上的 LaTeX 编译 PDF，BasicTeX 约 1 GB。"
@@ -9456,10 +9368,6 @@ msgstr "Lattice 会恢复自己的配色。再次安装该文件即可找回这�
 msgid "Lattice is signed in to {0}. To open projects from another Overleaf server, sign in to it in Settings → Overleaf."
 msgstr "Lattice 当前登录的是 {0}。要打开其他 Overleaf 服务器上的项目，请在 设置 → Overleaf 中登录那台服务器。"
 
-#: src/telemetry/app-updater.tsx
-msgid "Lattice is up to date"
-msgstr "Lattice 已是最新版本"
-
 #: src/build/use-compile-repair.ts
 msgid "Lattice lost track of the repair task, so the editor is writable again. Open Agent to see how far the repair got."
 msgstr "Lattice 已失去对修复任务的跟踪，编辑器已恢复可编辑。请打开 Agent 查看修复进行到了哪一步。"
@@ -9496,10 +9404,6 @@ msgstr "Lattice 已停用此插件：{reason}"
 #: src/telemetry/root-error-boundary.tsx
 msgid "Lattice UI crashed"
 msgstr "Lattice 出错了"
-
-#: src/telemetry/app-updater.tsx
-msgid "Lattice update failed"
-msgstr "更新失败"
 
 #. placeholder {0}: toMessage(reason)
 #: src/agent/bib-turn-guard.ts
@@ -10806,7 +10710,6 @@ msgstr "新建表格"
 msgid "New terminal"
 msgstr "新建终端"
 
-#: src/telemetry/app-updater.tsx
 #: src/telemetry/linux-release-notice.ts
 msgid "New version {version}"
 msgstr "新版本 {version}"
@@ -11628,10 +11531,6 @@ msgstr "通知位置"
 msgid "Notifications"
 msgstr "通知"
 
-#: src/settings/settings-dialog.tsx
-msgid "Notify me"
-msgstr "提醒我"
-
 #: src/editor/comments/annotation-rounds-dialog.tsx
 #: src/history/compare-versions.tsx
 #: src/plugins/plugin-run.tsx
@@ -12075,10 +11974,6 @@ msgstr "打开模型设置"
 #: src/app/project-switch-commands.ts
 msgid "Open recent project…"
 msgstr "打开最近项目…"
-
-#: src/telemetry/update-recovery.ts
-msgid "Open releases page"
-msgstr "打开发布页面"
 
 #: src/app/use-command-table.ts
 msgid "Open settings"
@@ -14341,10 +14236,6 @@ msgstr "回复…"
 msgid "Report a problem"
 msgstr "报告问题"
 
-#: src/app/report-problem.ts
-msgid "Report anyway"
-msgstr "仍然报告"
-
 #: src/project/clone-repository-dialog.tsx
 msgid "Repository URL"
 msgstr "仓库 URL"
@@ -14513,47 +14404,17 @@ msgstr "正在查找…"
 msgid "Restart agent"
 msgstr "重启 AI 助手"
 
-#: src/telemetry/app-updater.tsx
-msgid "Restart anyway"
-msgstr "仍然重启"
-
 #: src/telemetry/root-error-boundary.tsx
 msgid "Restart Lattice"
 msgstr "重启 Lattice"
-
-#: src/telemetry/app-updater.tsx
-msgid "Restart Lattice now?"
-msgstr "现在重启 Lattice？"
 
 #: src/live-preview/live-preview-status.tsx
 msgid "Restart live preview"
 msgstr "重新启动实时预览"
 
-#: src/settings/settings-dialog.tsx
-#: src/telemetry/app-updater.tsx
-msgid "Restart now"
-msgstr "立即重启"
-
-#: src/telemetry/app-updater.tsx
-msgid "Restart to finish updating. Otherwise the update applies the next time Lattice opens."
-msgstr "重启即可完成更新；不重启的话，下次打开 Lattice 时生效。"
-
-#: src/telemetry/outdated-version-hint.tsx
-msgid "Restart to update"
-msgstr "重启以完成更新"
-
-#: src/telemetry/app-updater.tsx
-msgid "Restarting now stops {running}."
-msgstr "现在重启会中断 {running}。"
-
 #: src/settings/agent-environment-settings.tsx
 msgid "Restarting the agent stops any running turns."
 msgstr "重启 AI 助手会中断正在进行的对话。"
-
-#: src/settings/settings-dialog.tsx
-#: src/telemetry/app-updater.tsx
-msgid "Restarting…"
-msgstr "正在重启…"
 
 #: src/components/ui/confirm-action-dialog.tsx
 #: src/overleaf/overleaf-history.tsx
@@ -17424,10 +17285,6 @@ msgstr "下载失败：HTTP {status}。"
 msgid "The download was cancelled."
 msgstr "下载已取消。"
 
-#: src/telemetry/update-recovery.ts
-msgid "The download was interrupted: the connection timed out or dropped. Try again, or download Lattice {version} from the releases page."
-msgstr "下载中断：连接超时或已断开。请重试，或从发布页面下载 Lattice {version}。"
-
 #: src/platform/host-errors-plugins.ts
 msgid "The download's SHA-256 is {actual}, not the one given. Nothing was installed."
 msgstr "下载文件的 SHA-256 为 {actual}，与给定值不符。未安装任何内容。"
@@ -17463,10 +17320,6 @@ msgstr "下载的主题不是 “{id}” {version}。"
 #: src/platform/host-errors-themes.ts
 msgid "The downloaded theme is not the size the theme list gives."
 msgstr "下载的主题大小与主题列表中的不符。"
-
-#: src/telemetry/update-recovery.ts
-msgid "The downloaded update failed its signature check, so it was not installed. Download Lattice {version} from the releases page."
-msgstr "下载的更新未通过签名校验，因此未安装。请从发布页面下载 Lattice {version}。"
 
 #: src/platform/host-errors-project.ts
 msgid "The drawing is too large to convert."
@@ -18280,10 +18133,6 @@ msgstr "教程的白板：注意力如何连接查询、键和值"
 #: src/editor/comments/annotation-rounds-dialog.tsx
 msgid "The two versions read the same"
 msgstr "两个版本内容相同"
-
-#: src/telemetry/update-recovery.ts
-msgid "The update file is missing from GitHub’s download server (404). Download Lattice {version} from the releases page."
-msgstr "GitHub 下载服务器上没有这个更新文件（404）。请从发布页面下载 Lattice {version}。"
 
 #: src/platform/host-errors-papers.ts
 msgid "The upgrade changes the identity of ''{key}''. No changes were saved."
@@ -19147,7 +18996,6 @@ msgstr "试试"
 #: src/papers/linked-library-sheet.tsx
 #: src/papers/zotero-browser.tsx
 #: src/project/paper-library-status.tsx
-#: src/telemetry/update-recovery.ts
 #: src/terminal/terminal-panel.tsx
 msgid "Try again"
 msgstr "重试"
@@ -19169,10 +19017,6 @@ msgstr "立即重试"
 #: src/build/tex-setup-wizard.tsx
 msgid "Try that again now"
 msgstr "现在可以再试一次了"
-
-#: src/telemetry/update-recovery.ts
-msgid "Trying again ({next} of 3)…"
-msgstr "正在重试（第 {next} 次，共 3 次）…"
 
 #: src/project/create-project-dialog.tsx
 msgid "Tsinghua University thesis ({name})"
@@ -19580,12 +19424,6 @@ msgstr "更新条目"
 msgid "Update figure"
 msgstr "更新插图"
 
-#: src/app/report-problem.ts
-#: src/telemetry/app-updater.tsx
-#: src/telemetry/outdated-version-hint.tsx
-msgid "Update now"
-msgstr "立即更新"
-
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Update table"
 msgstr "更新表格"
@@ -19684,7 +19522,6 @@ msgid "Updating LaTeX packages…"
 msgstr "正在更新 LaTeX 组件…"
 
 #: src/pdf/pdf-loading.tsx
-#: src/telemetry/outdated-version-hint.tsx
 msgid "Updating…"
 msgstr "正在更新…"
 
@@ -19893,23 +19730,11 @@ msgstr "正在检查…"
 msgid "Version"
 msgstr "版本"
 
-#. placeholder {0}: updater.version ?? ""
-#: src/settings/settings-dialog.tsx
-msgid "Version {0} is installed. Restart Lattice to start using it."
-msgstr "版本 {0} 已安装，重启 Lattice 后即可使用。"
-
-#. placeholder {0}: updater.version ?? ""
-#: src/settings/settings-dialog.tsx
-msgid "Version {0} is ready to install"
-msgstr "新版本 {0} 可安装"
-
 #: src/plugins/plugin-settings.tsx
 msgid "Version {next} is available"
 msgstr "版本 {next} 可用"
 
 #: src/plugins/plugin-details.tsx
-#: src/telemetry/app-updater.tsx
-#: src/telemetry/update-recovery.ts
 msgid "Version {version}"
 msgstr "版本 {version}"
 
@@ -20360,18 +20185,6 @@ msgstr "你读过出版方公告，仍保留引用"
 #: src/overleaf/overleaf-project-picker.tsx
 msgid "You sign in on Overleaf. Lattice never sees your password."
 msgstr "在 Overleaf 官网登录，Lattice 看不到密码"
-
-#: src/settings/settings-dialog.tsx
-msgid "You’re on the latest version"
-msgstr "已是最新版"
-
-#: src/app/report-problem.ts
-msgid "You’re on v{running}; v{latest} is available"
-msgstr "当前是 v{running}，已有新版本 v{latest}"
-
-#: src/telemetry/outdated-version-hint.tsx
-msgid "You’re on v{running}; v{latest} is available and may already fix this."
-msgstr "当前是 v{running}，新版本 v{latest} 可能已经修复了这个问题。"
 
 #: src/onboarding/get-started-panel.tsx
 msgid "You’re ready to write"

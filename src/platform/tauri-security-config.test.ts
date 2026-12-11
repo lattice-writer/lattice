@@ -150,7 +150,7 @@ describe("Tauri security boundary", () => {
     expectContains(rustApp, "browser_host::launched_as_host()");
     // Browser access outlives the last window by declining Tauri's exit, not
     // through a window without a WebView: building one takes Tauri's
-    // `unstable` feature, which hid ⌘Z from the page (native_locale.rs).
+    // `unstable` feature, which hid ⌘Z from the page.
     expectContains(rustApp, "RunEvent::ExitRequested { code: None, api, .. }", "api.prevent_exit()");
     expect(browserHost).not.toContain("tauri::window::WindowBuilder");
     // `--browser-public-origin` widens the Host and Origin checks by exact

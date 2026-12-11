@@ -5,11 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   checkAppSizeBudgets,
-  checkInstalledAppBudget,
-  installedAppBudgetBytes,
   createAppSizeReport,
-  createInstalledAppReport,
-  formatInstalledAppReport,
 } from "./app-size-report.mjs";
 
 const workspace = await mkdtemp(path.join(os.tmpdir(), "app-size-report-"));
@@ -144,34 +140,5 @@ for (const [presentationRuntimeBytes, error] of [[69 * MiB, null], [69 * MiB + 1
   const check = checkAppSizeBudgets(workspace, { ...report, claudeAgentSdkExecutables: [], presentationRuntimeBytes }, { platform: "linux" });
   await (error ? assert.rejects(check, error) : assert.doesNotReject(check));
 }
-
-// The installed app: every file counts once toward the longest folder prefix
-// it sits under, links count nothing, and the budget is on allocated blocks.
-const app = path.join(workspace, "Lattice.app");
-await mkdir(path.join(app, "Contents/MacOS"), { recursive: true });
-await mkdir(path.join(app, "Contents/Resources/synara-runtime/server/node_modules/pkg"), { recursive: true });
-await writeFile(path.join(app, "Contents/MacOS/lattice"), Buffer.alloc(10_000));
-await writeFile(path.join(app, "Contents/Resources/synara-runtime/server/node_modules/pkg/index.js"), "x");
-await writeFile(path.join(app, "Contents/Resources/synara-runtime/manifest.json"), "{}");
-await writeFile(path.join(app, "Contents/Info.plist"), "plist");
-await symlink("../MacOS/lattice", path.join(app, "Contents/Resources/lattice-link"));
-const installed = await createInstalledAppReport(app);
-assert.equal(installed.files, 4);
-assert.equal(installed.bytes, 10_000 + 1 + 2 + 5);
-assert.ok(installed.allocatedBytes >= installed.bytes);
-assert.deepEqual(
-  installed.folders.map((folder) => [folder.folder, folder.files]),
-  [
-    ["Contents/MacOS", 1],
-    ["Contents/Resources/synara-runtime/server/node_modules", 1],
-    ["Contents/Resources/synara-runtime", 1],
-    ["Contents", 1],
-  ],
-);
-assert.match(formatInstalledAppReport(installed, 1), /Total/);
-assert.doesNotThrow(() => checkInstalledAppBudget(installed, installed.allocatedBytes));
-assert.throws(() => checkInstalledAppBudget(installed, installed.allocatedBytes - 1), /installed app is .* budget is/);
-// The first Intel app (macos-intel.yml) built at 335.8 MiB on disk; its budget must admit it.
-assert.ok(installedAppBudgetBytes("x64") >= 335.8 * MiB);
 
 console.log("app-size-report self-test passed");

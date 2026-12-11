@@ -3,7 +3,7 @@ import { subscribeTauriEvent } from "./effect-helpers";
 import { announceUpdate } from "./whats-new";
 import { listenInThisWindow } from "./window-events";
 
-/** What Help ▸ What's New sends to the window it was used in (native_locale.rs). */
+/** What Help ▸ What's New sends to the window it was used in. */
 const MENU_EVENT = "whats-new";
 
 /**

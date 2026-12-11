@@ -263,13 +263,12 @@ From the release's commit (`workflow_run.head_sha`), on GitHub's runners:
 `--config '{"bundle":{"createUpdaterArtifacts":false}}'`, so no updater
 artifact is made or signed for Linux, and `latest.json` has no Linux
 entry; the release notes tell Linux users to download each
-release. On Linux the app does not register the updater plugin
+release. The classic app registers no updater plugin on any platform since 0.30
 (`src-tauri/src/lib.rs`). A separate notice checks the latest release metadata
 for an AppImage and links to GitHub Releases; Settings → App updates also links
-to the latest release. Offering in-app updates on Linux would mean signing the
-AppImage
-with `TAURI_SIGNING_PRIVATE_KEY` and merging a `linux-x86_64` entry into
-`latest.json`, as `macos-intel.yml` does for `darwin-x86_64`.
+to the latest release. Offering in-app updates on Linux would mean bringing the
+updater plugin back, signing the AppImage with `TAURI_SIGNING_PRIVATE_KEY` and
+merging a `linux-x86_64` entry into `latest.json`.
 
 When a release's Linux checks fail, re-running the failed jobs of that tag's
 Linux AppImage run only retries a transient failure (a runner, the network, an
@@ -418,12 +417,9 @@ leaving anything behind:
    place, and sets `RUSTC_WRAPPER` empty so no compiled-in key reaches the
    owner's shared sccache. It takes no in-app lock: building, signing,
    notarizing and publishing never open a window, so a release runs beside
-   an e2e or a `pnpm ci:local` gate and shares the CPU with it. For that,
-   the Tauri build step sets `TAURI_BUNDLER_DMG_IGNORE_CI=false` on the Mac
-   mini: Tauri's `bundle_dmg.sh` then skips the AppleScript that lays out
-   the dmg window in Finder (which would open a Finder window and wait on an
-   Automation prompt), and the dmg opens without the icon layout, as the
-   native app's (`gpui-bundle.mjs`, `hdiutil` alone) always has.
+   an e2e or a `pnpm ci:local` gate and shares the CPU with it. The native
+   app's dmg (`gpui-bundle.mjs`, `hdiutil` alone) opens no Finder window and
+   waits on no Automation prompt.
 2. **`import-certificate`** and **`api-key`** put the Developer ID
    certificate in a keychain of the job's own and the App Store Connect key in
    a mode-600 file, both under `$RUNNER_TEMP`. The updater key and the
@@ -463,16 +459,15 @@ certificate-import step (`security find-identity` finds no
 
 What a fork can do instead:
 
-- `pnpm tauri build --target aarch64-apple-darwin` locally. Without an Apple
-  Developer ID this produces an ad-hoc-signed app (`signingIdentity: "-"` in
-  `tauri.conf.json`), which macOS Gatekeeper will quarantine on first open.
+- Build the native app locally (`node scripts/gpui-bundle.mjs`, see
+  [`gpui/README.md`](../gpui/README.md)). Without an Apple Developer ID the
+  app is ad-hoc signed, which macOS Gatekeeper will quarantine on first open.
   Users must right-click → Open, or clear the flag with
   `xattr -dr com.apple.quarantine /Applications/Lattice.app`.
-- Ship without the in-app updater, or point
-  `plugins.updater.endpoints` at your own release host and sign updater
-  artifacts with your own key pair (see below). Updater artifacts built without
-  `TAURI_SIGNING_PRIVATE_KEY` are unsigned and the installed app will refuse
-  them.
+- Point the native app's updater at your own release host and sign its
+  updater archives with your own key pair (see below); the pinned key is
+  `plugins.updater.pubkey`. Archives built without `TAURI_SIGNING_PRIVATE_KEY`
+  are unsigned and the installed app will refuse them.
 - Set your own `LATTICE_FIRECRAWL_KEY`, or ship without one — webpage import
   then asks the user for a key.
 

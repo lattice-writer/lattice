@@ -4,7 +4,7 @@ import { zoomedInterfaceScale, type InterfaceZoomChange } from "../settings/inte
 import { subscribeTauriEvent } from "./effect-helpers";
 import { listenInThisWindow } from "./window-events";
 
-/** What View ▸ Bigger, Smaller and Actual Size send to the window they were used in (native_locale.rs). */
+/** What View ▸ Bigger, Smaller and Actual Size send to the window they were used in. */
 const MENU_EVENT = "interface-zoom";
 
 /**

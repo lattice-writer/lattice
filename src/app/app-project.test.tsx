@@ -21,7 +21,6 @@ describe("project tree and projects", () => {
       await waitFor(() => shell().toHaveClass("fullscreen"));
     } else {
       shell().toHaveClass("browser-hosted");
-      expect(invoke).not.toHaveBeenCalledWith("align_traffic_lights", expect.anything());
     }
   });
 

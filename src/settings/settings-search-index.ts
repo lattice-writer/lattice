@@ -2,7 +2,6 @@ import { useLingui } from "@lingui/react/macro";
 import type { SettingsTab } from "../app-types";
 import { fontLicenseUrl } from "virtual:lattice-private-fonts-license";
 import { TIMELESS } from "./interface-font-credit";
-import { updatesItself } from "../telemetry/updates-itself";
 import { hostPlatform } from "../platform/host-platform";
 
 /**
@@ -100,9 +99,6 @@ export function useSettingsSearchIndex(hasProject: boolean, knownAuthorName: str
     // Offered only to a LuaLaTeX project.
     ...(hasProject && livePreview ? [
       { tab: "editor", place: editor, id: "live-preview", label: t`Live preview`, terms: `${builds} LuaLaTeX rtex ${t({ message: "realtime instant", comment: "Search words for the Live preview setting, space-separated" })}` },
-    ] satisfies SettingsSearchEntry[] : []),
-    ...(updatesItself() ? [
-      { tab: "editor", place: editor, id: "auto-updates", label: t`Automatic updates` },
     ] satisfies SettingsSearchEntry[] : []),
     { tab: "editor", place: editor, id: "version", label: t`Version`, terms: t`Check for updates` },
     // The Providers page also holds Default provider, the provider new chats start on.
