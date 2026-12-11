@@ -8,9 +8,10 @@
  *      runs nothing;
  *   2. builds the release binary through `scripts/gpui-build.mjs` (seconds
  *      in the warm shared tree), unless `--no-build`;
- *   3. runs `gpui/script/e2e --only <modules>`: the smoke flow (open, build,
- *      SyncTeX, edits and ⌘S, autosave and outside edits, a second window,
- *      the quit that saves) and those modules;
+ *   3. runs `gpui/script/e2e --only <modules>`: the core smoke flow (26
+ *      steps: open, build, SyncTeX, edits and ⌘S, autosave and outside
+ *      edits, a second window, the quit that saves) and those modules; the
+ *      Terminal's steps are the `terminal` module's, run once like the rest;
  *   4. when every failing step is quarantined (`gpui-e2e-quarantine.json`,
  *      the few steps behind most red runs), runs it once more and keeps only
  *      the steps that failed both times;

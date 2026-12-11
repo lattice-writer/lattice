@@ -471,7 +471,7 @@ failure of the night) run on main once a night instead:
 `.github/workflows/nightly-e2e.yml`, at 18:37 UTC (02:37 in Taipei), on the
 Mac mini through runner-up's `lattice-mac` pool
 ([`release-process.md`](release-process.md)). It runs the e2e as six chunks
-of modules (`gpui-main-baseline.mjs --chunks`, each with the smoke flow), each
+of modules (`gpui-main-baseline.mjs --chunks`; the first with the smoke flow, the rest with `--smoke open`, which only opens and builds the project), each
 under the in-app lock and letting it go in between, so a queued gate or lab
 run waits for one chunk (a few minutes), not the whole scenario. The chunks
 share 220 minutes, lock waits included (the step's 590 less the gate, the
@@ -518,7 +518,7 @@ cron, which is what makes the gate's proof stand for the scenario itself.
 ### A review round's GPUI e2e, and the main baseline
 
 A review round does not run the whole GPUI `e2e` scenario.
-`node scripts/gpui-e2e-light.mjs` builds the binary, then runs `gpui/script/e2e --only <modules>`: the scenario's smoke flow (open, build, SyncTeX both ways, edits and ⌘S, autosave and outside edits, a second window, the quit that saves), plus only the modules the branch's paths touch (`scripts/gpui-e2e-modules.mjs` reads them, and the source each covers, from the scenario's files; each module registers itself, with what it needs, in its own file, see `gpui/crates/lattice-gpui/src/scenario/e2e/registry.rs`).
+`node scripts/gpui-e2e-light.mjs` builds the binary, then runs `gpui/script/e2e --only <modules>`: the scenario's 26-step core smoke flow (open, build, SyncTeX both ways, edits and ⌘S, autosave and outside edits, a second window, the quit that saves), plus only the modules the branch's paths touch (`scripts/gpui-e2e-modules.mjs` reads them, and the source each covers, from the scenario's files; each module registers itself, with what it needs, in its own file, see `gpui/crates/lattice-gpui/src/scenario/e2e/registry.rs`).
 When only quarantined steps fail (`scripts/gpui-e2e-quarantine.json`, the few that caused most red runs), it runs once more and keeps only the steps that failed both times.
 It then sorts what still fails against the main baseline and exits 1 only for failures that are the branch's own.
 

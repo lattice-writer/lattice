@@ -7,11 +7,14 @@
 # and, on a Mac whose run checked the Browser panel, a second launch on the
 # same HOME finds the panel still signed in (`--scenario browser-relaunch`).
 #
-# Usage: script/e2e [--only MODULES] [result.json]
+# Usage: script/e2e [--only MODULES] [--smoke open] [result.json]
 #   (result default: a file in the scratch folder). --only runs the smoke flow
 #   and those modules (crates/lattice-gpui/src/scenario/e2e/registry.rs; `smoke`
 #   for none), as the pipeline's light pass does through
 #   ../scripts/gpui-e2e-light.mjs; without it the whole scenario runs.
+#   --smoke open records none of the smoke flow's steps: the project is
+#   opened and built, and the modules run (the nightly's chunks after the
+#   first, ../scripts/gpui-main-baseline.mjs).
 # Build first, from the repository root: node scripts/gpui-build.mjs (the
 # release build with offscreen-shots, in the machine's shared build tree, copied
 # back to target/release/lattice-gpui; a plain cargo build here starts cold in
@@ -44,10 +47,13 @@ set -euo pipefail
 node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/no-windows.mjs" guard gpui/script/e2e
 
 only=()
-if [ "${1:-}" = "--only" ]; then
-  only=(--only "${2:?--only needs a module list}")
+while [ "${1:-}" = "--only" ] || [ "${1:-}" = "--smoke" ]; do
+  case "$1" in
+    --only) only+=(--only "${2:?--only needs a module list}") ;;
+    --smoke) only+=(--smoke "${2:?--smoke needs a mode (open)}") ;;
+  esac
   shift 2
-fi
+done
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 app="$root/target/release/lattice-gpui"

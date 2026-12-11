@@ -16,7 +16,7 @@ include!(concat!(env!("OUT_DIR"), "/e2e_modules.rs"));
 
 use registry::After;
 use steps::Steps;
-pub(super) use steps::set_only;
+pub(super) use steps::{set_only, set_smoke_open_only};
 
 /// What the feature modules run on: the scratch project, and the stand-in
 /// for the TeX doctor and installers that keeps every step off a real TeX
@@ -88,6 +88,9 @@ impl Run {
         // The look-review shots find the Build button by its probe.
         if std::env::var_os("LATTICE_E2E_SHOTS").is_some() {
             lattice_ui::parity::enable();
+        }
+        if steps::smoke_open_only() {
+            return self.open_and_build_then_modules(cx, steps, &root, &fixture).await;
         }
         let chapter = root.join("chapters/intro.tex");
         let original = std::fs::read_to_string(&chapter)
@@ -292,19 +295,8 @@ impl Run {
         // modules run on macOS.
         self.run_modules(After::Repair, cx, steps, &fixture).await?;
 
-        // Smoke: a second window opens on the project and draws its PDF.
+        // Smoke: a second window opens on the project and draws its PDF. The Terminal's steps are the `terminal` module's (`e2e/terminal/`), run once with the other modules.
         self.second_window_pdf(cx, steps, &root).await?;
-        // The terminal steps type Unix commands (`pwd`, `printenv`, `cat`);
-        // Windows' shell is PowerShell, checked by hand for now.
-        #[cfg(target_os = "macos")]
-        self.terminal_panel(cx, steps, &root)
-            .await
-            .context("terminal_panel")?;
-        #[cfg(target_os = "macos")]
-        self.terminal_settings(cx, steps)
-            .await
-            .context("terminal_settings")?;
-
         // Docking: drag the active document's tab from the documents' panel
         // into the PDF's panel with native mouse events. (The shell steps
         // after it drag the PDF by its tab to the documents' edge and
@@ -324,6 +316,30 @@ impl Run {
             .await?;
         // Last: `scenario::start` quits once the result is written.
         self.type_before_quit(cx, steps, &root).await
+    }
+
+    /// `--smoke open`: the project opened and built, as the smoke flow's
+    /// first part leaves it, then every stage's modules in the full run's
+    /// order, with none of the smoke flow's own steps. The flow's later
+    /// parts (SyncTeX, the broken build, the second window, the tab drag)
+    /// are not run, so a module that needs what they leave sets `setup`
+    /// (`standalone_setup`), as it must to run under `--only` anyway.
+    async fn open_and_build_then_modules(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+        fixture: &Fixture,
+    ) -> Result<Value> {
+        self.pause(cx, Duration::from_millis(800)).await;
+        let (built, _) = self.build(cx).await?;
+        self.pause(cx, Duration::from_millis(800)).await;
+        let pages = cx.update(|cx| self.shell.read(cx).pdf().read(cx).page_count(cx));
+        anyhow::ensure!(built && pages > 0, "the project did not build to a PDF");
+        for after in [After::Build, After::Vim, After::Repair, After::Terminal] {
+            self.run_modules(after, cx, steps, fixture).await?;
+        }
+        self.type_before_quit(cx, steps, root).await
     }
 
     /// A module's setup in an `--only` run, for the modules that start from

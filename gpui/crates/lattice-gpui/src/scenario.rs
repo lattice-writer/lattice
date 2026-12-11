@@ -56,20 +56,25 @@ pub struct ScenarioArgs {
     /// `--only`: the `e2e` modules to run beside its smoke flow
     /// (`e2e/registry.rs`).
     pub only: Option<String>,
+    /// `--smoke open`: the e2e scenario opens and builds the project and
+    /// records none of the smoke flow's steps.
+    pub smoke_open: bool,
 }
 
-/// `[PROJECT] [--scenario NAME --out FILE [--only MODULES]]`
+/// `[PROJECT] [--scenario NAME --out FILE [--only MODULES] [--smoke open]]`
 pub fn parse_args() -> (Option<PathBuf>, Option<ScenarioArgs>) {
     let mut root = None;
     let mut name = None;
     let mut out = None;
     let mut only = None;
+    let mut smoke_open = false;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--scenario") => name = args.next().and_then(|v| v.into_string().ok()),
             Some("--out") => out = args.next().map(PathBuf::from),
             Some("--only") => only = args.next().and_then(|v| v.into_string().ok()),
+            Some("--smoke") => smoke_open = args.next().is_some_and(|v| v == "open"),
             _ => root = Some(PathBuf::from(arg)),
         }
     }
@@ -77,6 +82,7 @@ pub fn parse_args() -> (Option<PathBuf>, Option<ScenarioArgs>) {
         out: out.unwrap_or_else(|| PathBuf::from(format!("{name}.json"))),
         name,
         only,
+        smoke_open,
     });
     (root, scenario)
 }
@@ -105,6 +111,9 @@ pub fn start(shell: Entity<Shell>, window: AnyWindowHandle, args: ScenarioArgs, 
         let keyboard = (args.name == "e2e")
             .then(native::use_ascii_keyboard)
             .flatten();
+        if args.smoke_open {
+            e2e::set_smoke_open_only();
+        }
         let result = match args.name.as_str() {
             "e2e" => match args.only.as_deref().map(e2e::set_only) {
                 Some(Err(error)) => Err(error),

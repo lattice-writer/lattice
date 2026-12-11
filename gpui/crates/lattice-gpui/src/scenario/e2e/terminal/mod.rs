@@ -1,11 +1,17 @@
 //! The Terminal panel, end to end (`src/terminal/`): ⌃` opens it across the
 //! foot of the workspace with the writer's login shell in the project
-//! folder, naming Lattice as its terminal; native keys type into the shell;
-//! a program's colours are the design system's; ⌘F finds in the scrollback;
-//! a second terminal brings the tab strip, a tab renames in place; ⌘W on a
-//! terminal running a command asks first; hiding the panel keeps the shells;
-//! a shell that fails says how it ended, the last one exiting cleanly closes
-//! the panel, and closing the panel ends its shells.
+//! folder, focused; native keys type into the shell and Tab reaches it; a
+//! second terminal brings the tab strip, a tab renames in place and ← →
+//! move along the tabs; a shell that fails says how it ended; where the
+//! keyboard goes as the panel hides, starts or exits (`terminal_focus.rs`);
+//! Settings › Terminal redraws the open terminal and picks the shell
+//! (`settings.rs`).
+//!
+//! What a rule alone settles is a unit test instead: the variables the shell
+//! starts with (`lattice-core`'s `terminal::launch`), the design system's
+//! colours for a program's (`lattice-ui`'s `editor_theme::terminal`), a
+//! caret that never blinks unfocused (`terminal/screen.rs`), and what the
+//! settings write and read back (`lattice-settings`).
 
 #![cfg(target_os = "macos")]
 
@@ -13,16 +19,31 @@ use std::{path::Path, time::Duration};
 
 use anyhow::Result;
 use gpui::{AsyncApp, Focusable as _};
-use lattice_ui::ActiveLattice as _;
 use serde_json::{Value, json};
-use terminal::{Color, NamedColor};
 
 mod settings;
 mod shots;
 mod tab_keys;
 
-use super::{super::Run, Steps};
+use super::{super::Run, Fixture, Steps};
 use crate::terminal::{NewTerminal, SessionState, ToggleTerminalPanel};
+
+/// Before the modules that follow the tab drag (`get_started` runs last),
+/// as the smoke flow ran its Terminal steps there.
+pub(super) const MODULE: super::registry::Module = super::registry::Module {
+    after: super::registry::After::Terminal,
+    rank: 0,
+    needs: &[],
+    setup: false,
+    covers: &[
+        "gpui/crates/lattice-gpui/src/terminal/",
+        "gpui/crates/lattice-gpui/src/scenario/e2e/terminal_focus.rs",
+        "gpui/crates/lattice-ui/src/editor_theme/terminal.rs",
+        "gpui/crates/lattice-settings/src/model/terminal.rs",
+        "src-tauri/lattice-core/src/terminal/",
+    ],
+    run: |run, cx, steps, fixture: &Fixture| Box::pin(run.terminal_module(cx, steps, &fixture.root)),
+};
 
 impl Run {
     /// The Terminal panel's checks alone, for work on the terminal: the
@@ -38,6 +59,16 @@ impl Run {
         steps.check_foreground(self);
         let passed = steps.0.iter().all(|step| step["passed"] == true);
         Ok(json!({ "scenario": "terminal", "passed": passed, "steps": steps.0 }))
+    }
+
+    async fn terminal_module(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+    ) -> Result<()> {
+        self.terminal_panel(cx, steps, root).await?;
+        self.terminal_settings(cx, steps).await
     }
 
     pub(super) async fn terminal_panel(
@@ -127,128 +158,19 @@ impl Run {
 
         self.terminal_tab_keys(cx, steps).await?;
 
-        self.type_text(cx, "printenv\n").await?;
-        let named = self
-            .wait_for(cx, Duration::from_secs(8), |shell, cx| {
-                terminal_text(shell, cx).contains("TERM_PROGRAM=Lattice")
-            })
-            .await;
-        let text = self.terminal_content(cx);
-        let home = std::env::var("HOME").unwrap_or_default();
-        steps.check(
-            "the shell names Lattice as its terminal, and none of Zed's variables",
-            named
-                && text.contains("TERM=xterm-256color")
-                && text.contains("COLORTERM=truecolor")
-                && !text.contains("ZED_TERM=")
-                && text.contains(&format!("HOME={home}")),
-            json!({ "named": named, "zed": text.contains("ZED_TERM=") }),
-        );
-
+        // The look review's shot of a program's colours; the colours' own
+        // rule (ANSI red is the danger colour) is a unit test in
+        // lattice-ui's editor_theme::terminal.
         if std::env::var_os("LATTICE_TERMINAL_SHOTS").is_some() {
             self.clear_terminal(cx);
-        }
-        // A program's red is the design system's danger colour.
-        cx.update(|cx| {
-            if let Some(terminal) = self.active_terminal(cx) {
-                terminal.update(cx, |terminal, _| terminal.input(ansi_sample().into_bytes()));
-            }
-        });
-        let red = self
-            .wait_for(cx, Duration::from_secs(8), |shell, cx| {
-                let panel = shell.read(cx).terminal().read(cx);
-                panel
-                    .sessions()
-                    .iter()
-                    .filter_map(|session| session.screen.as_ref())
-                    .any(|screen| {
-                        let terminal = screen.read(cx).terminal().read(cx);
-                        terminal.last_content.cells.iter().any(|cell| {
-                            cell.character() == 'l'
-                                && cell.foreground() == Color::Named(NamedColor::Red)
-                        })
-                    })
-            })
-            .await;
-        let (ansi_red, danger, palette) = cx.update(|cx| {
-            let lattice = cx.lattice();
-            let colors = lattice_ui::editor_theme::terminal::TerminalColors::new(
-                lattice.code_theme,
-                &lattice.palette,
-            );
-            let hex = |color: gpui::Hsla| {
-                let rgba = gpui::Rgba::from(color);
-                format!(
-                    "#{:02x}{:02x}{:02x}",
-                    (rgba.r * 255.).round() as u8,
-                    (rgba.g * 255.).round() as u8,
-                    (rgba.b * 255.).round() as u8
-                )
-            };
-            let glyph = |kind| hex(lattice.palette.glyph(kind).0);
-            // What the colours were made from, and what they came to, for
-            // comparing with the Tauri app's CSS (terminal.css).
-            let palette = json!({
-                "inputs": {
-                    "ground": hex(colors.ground), "ink": hex(colors.ink),
-                    "danger": hex(lattice.palette.danger), "success": hex(lattice.palette.success),
-                    "warning": hex(lattice.palette.warning),
-                    "glyph_tex": glyph(lattice_ui::GlyphKind::Tex),
-                    "glyph_style": glyph(lattice_ui::GlyphKind::Style),
-                    "glyph_board": glyph(lattice_ui::GlyphKind::Board),
-                },
-                "kind": format!("{:?}", colors.kind),
-                "ansi": colors.ansi.iter().map(|color| hex(*color)).collect::<Vec<_>>(),
+            cx.update(|cx| {
+                if let Some(terminal) = self.active_terminal(cx) {
+                    terminal.update(cx, |terminal, _| terminal.input(ansi_sample().into_bytes()));
+                }
             });
-            (colors.ansi[1], lattice.palette.danger, palette)
-        });
-        self.terminal_shot(cx, "output").await?;
-        steps.check(
-            "a program's colours draw in the design system's: ANSI red is the danger colour",
-            red && ansi_red == danger,
-            json!({ "drawn": red, "palette": palette }),
-        );
-
-        // ⌘F finds in the scrollback; Escape closes the field.
-        self.type_text(cx, "echo latticeok\n").await?;
-        self.wait_for(cx, Duration::from_secs(8), |shell, cx| {
-            terminal_text(shell, cx).matches("latticeok").count() >= 2
-        })
-        .await;
-        self.press(cx, 'f', true).await?;
-        let opened = self
-            .wait_for(cx, Duration::from_secs(2), |shell, cx| {
-                shell.read(cx).terminal().read(cx).find_state().is_some()
-            })
-            .await;
-        self.type_text(cx, "latticeok").await?;
-        let found = self
-            .wait_for(cx, Duration::from_secs(4), |shell, cx| {
-                shell
-                    .read(cx)
-                    .terminal()
-                    .read(cx)
-                    .find_state()
-                    .is_some_and(|(current, count)| count >= 2 && current.is_some())
-            })
-            .await;
-        let state = cx.update(|cx| self.shell.read(cx).terminal().read(cx).find_state());
-        self.press(cx, '\u{1b}', false).await?;
-        self.pause(cx, Duration::from_millis(150)).await;
-        let (closed, refocused) = self.with_window(cx, |shell, window, cx| {
-            let panel = shell.read(cx).terminal().read(cx);
-            (
-                panel.find_state().is_none(),
-                panel
-                    .active_screen_focus(cx)
-                    .is_some_and(|focus| focus.is_focused(window)),
-            )
-        })?;
-        steps.check(
-            "⌘F finds in the scrollback, counting the matches; Escape closes it and the keyboard returns",
-            opened && found && closed && refocused,
-            json!({ "opened": opened, "state": state, "closed": closed, "refocused": refocused }),
-        );
+            self.pause(cx, Duration::from_millis(500)).await;
+            self.terminal_shot(cx, "output").await?;
+        }
 
         // A second terminal brings the tab strip; a tab renames in place.
         self.dispatch(cx, NewTerminal)?;
@@ -330,118 +252,15 @@ impl Run {
             json!({ "labels": labels, "renamed": renamed, "arrows": keys }),
         );
 
-        // ⌘W on a terminal running a command asks first.
-        self.focus_active_terminal(cx)?;
-        self.type_text(cx, "cat\n").await?;
-        let busy = self
-            .wait_for(cx, Duration::from_secs(5), |shell, cx| {
-                shell
-                    .read(cx)
-                    .terminal()
-                    .read(cx)
-                    .running(None, cx)
-                    .iter()
-                    .any(|name| name == "cat")
-            })
-            .await;
-        self.press(cx, 'w', true).await?;
-        self.pause(cx, Duration::from_millis(200)).await;
-        let question = cx.update(|cx| self.shell.read(cx).confirm().read(cx).question());
-        let asked = question.as_deref() == Some("Close the terminal?");
-        let kept = cx.update(|cx| self.shell.read(cx).terminal().read(cx).sessions().len()) == 2;
+        // The steps below work on the first tab alone.
         self.with_window(cx, |shell, window, cx| {
             shell
                 .read(cx)
-                .confirm()
+                .terminal()
                 .clone()
-                .update(cx, |confirm, cx| confirm.accept(window, cx))
+                .update(cx, |panel, cx| panel.close(second, window, cx))
         })?;
         self.pause(cx, Duration::from_millis(200)).await;
-        let left = self.terminal_labels(cx);
-        steps.check(
-            "⌘W on a terminal running a command asks before closing it, then closes only that tab",
-            busy && asked && kept && left == ["Terminal 1"],
-            json!({ "busy": busy, "question": question, "left": left }),
-        );
-
-        // Switching the window to another project ends its shells, so with
-        // a command running it asks first; Escape keeps the project.
-        self.focus_active_terminal(cx)?;
-        self.type_text(cx, "cat\n").await?;
-        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
-            !shell
-                .read(cx)
-                .terminal()
-                .read(cx)
-                .running(None, cx)
-                .is_empty()
-        })
-        .await;
-        let elsewhere = root.with_file_name("another-project");
-        self.with_window(cx, |shell, window, cx| {
-            shell.update(cx, |shell, cx| shell.open_project(elsewhere, window, cx))
-        })?;
-        self.pause(cx, Duration::from_millis(200)).await;
-        let (question, name) = cx.update(|cx| {
-            let shell = self.shell.read(cx);
-            (shell.confirm().read(cx).question(), shell.project_name(cx))
-        });
-        let switch_asked = question.as_deref() == Some(&*format!("Switch away from “{name}”?"));
-        self.press(cx, '\u{1b}', false).await?;
-        self.pause(cx, Duration::from_millis(300)).await;
-        let stayed = cx.update(|cx| {
-            let shell = self.shell.read(cx);
-            shell.confirm().read(cx).question().is_none()
-                && shell.root(cx).as_deref() == Some(root)
-                && shell.terminal().read(cx).sessions().len() == 1
-        });
-        // ⌃D ends `cat`.
-        cx.update(|cx| {
-            if let Some(terminal) = self.active_terminal(cx) {
-                terminal.update(cx, |terminal, _| terminal.input(vec![4u8]));
-            }
-        });
-        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
-            shell
-                .read(cx)
-                .terminal()
-                .read(cx)
-                .running(None, cx)
-                .is_empty()
-        })
-        .await;
-        steps.check(
-            "switching to another project with a command running asks first; Escape stays",
-            switch_asked && stayed,
-            json!({ "question": question, "stayed": stayed }),
-        );
-
-        // Hiding the panel keeps its shells and their scrollback.
-        self.dispatch(cx, ToggleTerminalPanel)?;
-        let hidden = self
-            .wait_for(cx, Duration::from_secs(2), |shell, cx| {
-                !shell.read(cx).view_on_screen("terminal", cx)
-            })
-            .await;
-        let kept = cx.update(|cx| self.shell.read(cx).terminal().read(cx).sessions().len());
-        self.dispatch(cx, ToggleTerminalPanel)?;
-        let shown = self
-            .wait_for(cx, Duration::from_secs(2), |shell, cx| {
-                shell.read(cx).view_on_screen("terminal", cx)
-            })
-            .await;
-        let scrollback = self.terminal_content(cx).contains("latticeok");
-        let placement = cx.update(|cx| {
-            self.shell
-                .read(cx)
-                .placement("terminal", cx)
-                .map(|(placement, panel, visible)| format!("{placement:?} {panel} {visible}"))
-        });
-        steps.check(
-            "⌃` hides the panel and brings it back with its shell and scrollback",
-            hidden && kept == 1 && shown && scrollback,
-            json!({ "hidden": hidden, "kept": kept, "shown": shown, "scrollback": scrollback, "placement": placement }),
-        );
 
         // A shell that fails keeps its tab and says how it ended; closed by
         // hand, the panel waits with New terminal.
@@ -483,8 +302,7 @@ impl Run {
             json!({ "ended": ended, "waiting": waiting }),
         );
 
-        // The last shell exiting cleanly closes the panel; ⌃` brings it
-        // back with a fresh terminal.
+        // A terminal for the keyboard steps: the panel waits with none.
         self.dispatch(cx, NewTerminal)?;
         self.wait_for(cx, Duration::from_secs(15), |shell, cx| {
             shell
@@ -496,41 +314,16 @@ impl Run {
                 .is_some_and(|session| session.state == SessionState::Running)
         })
         .await;
-        self.focus_active_terminal(cx)?;
-        self.type_text(cx, "exit\n").await?;
-        let closed = self
-            .wait_for(cx, Duration::from_secs(8), |shell, cx| {
-                !shell.read(cx).document(cx).views.contains_key("terminal")
-            })
-            .await;
-        self.dispatch(cx, ToggleTerminalPanel)?;
-        let fresh = self
-            .wait_for(cx, Duration::from_secs(15), |shell, cx| {
-                let panel = shell.read(cx).terminal().read(cx);
-                panel.sessions().len() == 1 && panel.sessions()[0].state == SessionState::Running
-            })
-            .await;
-        steps.check(
-            "exit closes the last tab and the panel with it; ⌃` brings a fresh terminal",
-            closed && fresh,
-            json!({ "closed": closed, "fresh": fresh }),
-        );
 
         self.terminal_keyboard(cx, steps, root).await?;
 
-        // Closing the panel ends its shells.
+        // The panel closed, so Settings' steps start their own terminal.
         self.with_window(cx, |shell, _, cx| {
             shell.update(cx, |shell, cx| {
                 shell.close_with_terminal(vec!["terminal".into()], cx)
             })
         })?;
         self.pause(cx, Duration::from_millis(200)).await;
-        let gone = cx.update(|cx| {
-            let shell = self.shell.read(cx);
-            !shell.document(cx).views.contains_key("terminal")
-                && shell.terminal().read(cx).sessions().is_empty()
-        });
-        steps.check("closing the panel ends its shells", gone, json!({}));
         Ok(())
     }
 

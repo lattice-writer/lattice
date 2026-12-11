@@ -289,7 +289,7 @@ impl TerminalScreen {
         self.blink_epoch += 1;
         let epoch = self.blink_epoch;
         cx.notify();
-        if !self.blinks(cx) || !self.focus_handle.is_focused(window) {
+        if !blink_runs(self.blinks(cx), self.focus_handle.is_focused(window)) {
             return;
         }
         cx.spawn(async move |screen, cx| {
@@ -551,6 +551,13 @@ fn scheme(stored: TerminalScheme) -> Option<Scheme> {
     })
 }
 
+/// Whether the caret's blink timer runs: only a focused screen whose
+/// program and settings both allow blinking. An unfocused one is drawn
+/// still, so it never leaves its shown phase.
+fn blink_runs(blinks: bool, focused: bool) -> bool {
+    blinks && focused
+}
+
 /// The cursor the terminal starts every program with.
 pub fn cursor_shape(stored: TerminalCursor) -> terminal::terminal_settings::CursorShape {
     use terminal::terminal_settings::CursorShape;
@@ -653,4 +660,17 @@ impl Render for TerminalScreen {
 /// signal ended it.
 pub fn exit_code(status: Option<ExitStatus>) -> Option<i32> {
     status.and_then(|status| status.code())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::blink_runs;
+
+    #[test]
+    fn an_unfocused_screen_never_blinks_whatever_the_program_asks() {
+        assert!(!blink_runs(true, false));
+        assert!(!blink_runs(false, false));
+        assert!(!blink_runs(false, true));
+        assert!(blink_runs(true, true));
+    }
 }

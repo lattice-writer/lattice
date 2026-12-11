@@ -78,6 +78,20 @@ pub(in crate::scenario) fn set_only(list: &str) -> anyhow::Result<()> {
         .map_err(|_| anyhow::anyhow!("--only was given twice"))
 }
 
+static SMOKE_OPEN_ONLY: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+
+/// `--smoke open`: the run opens the project and builds it, and records none
+/// of the smoke flow's own steps, for the chunks of the nightly after the
+/// first, which run other modules and need only the project the flow starts
+/// them from (`scripts/gpui-main-baseline.mjs`).
+pub(in crate::scenario) fn set_smoke_open_only() {
+    let _ = SMOKE_OPEN_ONLY.set(());
+}
+
+pub(super) fn smoke_open_only() -> bool {
+    SMOKE_OPEN_ONLY.get().is_some()
+}
+
 /// The modules an `--only` run runs, for its result; null for a full run.
 pub(super) fn only() -> Option<Vec<&'static str>> {
     ONLY.get().cloned()
