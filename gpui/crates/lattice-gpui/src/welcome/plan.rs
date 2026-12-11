@@ -146,14 +146,13 @@ impl State {
 
     /// The writer saw the welcome through and left the page.
     pub fn seen(&mut self) {
-        if let Some(pending) = self.pending.take() {
-            if self
+        if let Some(pending) = self.pending.take()
+            && self
                 .welcomed
                 .as_deref()
                 .is_none_or(|welcomed| compare_versions(&pending.version, welcomed).is_gt())
-            {
-                self.welcomed = Some(pending.version);
-            }
+        {
+            self.welcomed = Some(pending.version);
         }
     }
 }
@@ -385,11 +384,11 @@ mod tests {
                             {
                                 assert_eq!(shown, None, "{before:?} then {version}");
                             }
-                            if let Some(pending) = shown {
-                                if seen_through {
-                                    state.seen();
-                                    *seen.entry(pending.version.clone()).or_default() += 1;
-                                }
+                            if let Some(pending) = shown
+                                && seen_through
+                            {
+                                state.seen();
+                                *seen.entry(pending.version.clone()).or_default() += 1;
                             }
                         }
                         for (key, count) in seen {

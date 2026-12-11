@@ -293,10 +293,10 @@ impl Drop for Welcome {
     /// Leaving the page after the pen has written through is what makes the
     /// welcome seen (`plan`); leaving earlier owes it again next launch.
     fn drop(&mut self) {
-        if let Some(owing) = self.owing.take().filter(|_| self.written) {
-            if let Some(folder) = &owing.state_dir {
-                plan::mark_seen(folder, &owing.version);
-            }
+        if let Some(owing) = self.owing.take().filter(|_| self.written)
+            && let Some(folder) = &owing.state_dir
+        {
+            plan::mark_seen(folder, &owing.version);
         }
     }
 }
@@ -430,7 +430,6 @@ impl Render for Welcome {
         });
         let has_recents = unopened.is_some() || desk.is_some();
         let writing = self.writing.is_some();
-        let generation = self.generation;
         let weak_menu = cx.entity().downgrade();
         // The same quiet look for both ways in: the raised, hairline-edged
         // secondary button, never the black primary.

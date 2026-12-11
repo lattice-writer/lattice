@@ -100,10 +100,10 @@ fn reached(stroke: &[[f32; 4]], time: f32) -> Vec<[f32; 4]> {
             return out;
         }
     }
-    if let Some(last) = stroke.last() {
-        if last[3] <= time {
-            out.push(*last);
-        }
+    if let Some(last) = stroke.last()
+        && last[3] <= time
+    {
+        out.push(*last);
     }
     out
 }
