@@ -2020,6 +2020,10 @@ msgstr "Add to the main document's preamble: {lines}"
 msgid "Add your first paper"
 msgstr "Add your first paper"
 
+#: src/platform/host-errors-overleaf.ts
+msgid "Add your Overleaf git token in Settings → Overleaf to sync through git."
+msgstr "Add your Overleaf git token in Settings → Overleaf to sync through git."
+
 #: src/history/versions-timeline.tsx
 #: src/overleaf/overleaf-history.tsx
 msgid "added"
@@ -4858,6 +4862,7 @@ msgstr "Convert selection to inline math"
 #: src/app/plugin-palette-host.ts
 #: src/editor/latex/latex-hover-cards.ts
 #: src/editor/markdown/engine/views/code-block-view.tsx
+#: src/settings/mcp-host-section.tsx
 msgid "Copied"
 msgstr "Copied"
 
@@ -7550,6 +7555,10 @@ msgstr "Git isn’t installed. Install the Xcode Command Line Tools, then try ag
 #: src/settings/appearance-settings-pane.tsx
 msgid "Git status and commit"
 msgstr "Git status and commit"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Git sync needs the project folder to be its own git repository, not a folder inside another one."
+msgstr "Git sync needs the project folder to be its own git repository, not a folder inside another one."
 
 #: src/app/app-history-drawers.tsx
 msgid "Git workspace"
@@ -12198,6 +12207,10 @@ msgstr "Overleaf acknowledged version {version} while this document is at {curre
 msgid "Overleaf can't store emoji and some other special characters, so they were replaced with � — the same thing everyone else in the project sees."
 msgstr "Overleaf can't store emoji and some other special characters, so they were replaced with � — the same thing everyone else in the project sees."
 
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf changed while this was syncing. Sync again to merge those changes."
+msgstr "Overleaf changed while this was syncing. Sync again to merge those changes."
+
 #: src/overleaf/overleaf-collab.tsx
 msgid "Overleaf chat messages"
 msgstr "Overleaf chat messages"
@@ -12234,6 +12247,10 @@ msgstr "Overleaf could not replay from the last version Lattice trusts"
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf created {host}/project/{id}, but Lattice could not link this folder: {error}"
 msgstr "Overleaf created {host}/project/{id}, but Lattice could not link this folder: {error}"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf did not accept the git token. Check it in Settings → Overleaf. Git access needs an Overleaf plan that includes the git integration."
+msgstr "Overleaf did not accept the git token. Check it in Settings → Overleaf. Git access needs an Overleaf plan that includes the git integration."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf did not report that document in this project."
@@ -12480,6 +12497,14 @@ msgstr "Overleaf's copy of {name} reads differently here, so it is open beside t
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf's full history needs a paid plan on this project."
 msgstr "Overleaf's full history needs a paid plan on this project."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf's git bridge has no branch for this project yet."
+msgstr "Overleaf's git bridge has no branch for this project yet."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf's git bridge has no such project. It may not be available for this account or host."
+msgstr "Overleaf's git bridge has no such project. It may not be available for this account or host."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf's history since the last sync is longer than Lattice reads at once."
@@ -14341,6 +14366,10 @@ msgstr "Resolve conflicts in {path}"
 #: src/platform/host-errors-overleaf.ts
 msgid "Resolve the conflict markers before publishing: {files}."
 msgstr "Resolve the conflict markers before publishing: {files}."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Resolve the conflicts in {files} first, then finish the merge."
+msgstr "Resolve the conflicts in {files} first, then finish the merge."
 
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/overleaf/overleaf-comments.tsx
@@ -16781,6 +16810,10 @@ msgstr "That cookie did not open the Overleaf dashboard. Copy a fresh session co
 msgid "That didn’t work. Check the input and keychain access"
 msgstr "That didn’t work. Check the input and keychain access"
 
+#: src/platform/host-errors-overleaf.ts
+msgid "That does not look like an Overleaf git token."
+msgstr "That does not look like an Overleaf git token."
+
 #: src/platform/host-errors-workspace.ts
 msgid "That file is not part of this history entry."
 msgstr "That file is not part of this history entry."
@@ -17429,6 +17462,10 @@ msgstr "The folder to clone into doesn’t exist"
 #: src/live-preview/live-preview-status.tsx
 msgid "The full PDF is rebuilding in the background. Page breaks, references and jumps to the source catch up when it finishes."
 msgstr "The full PDF is rebuilding in the background. Page breaks, references and jumps to the source catch up when it finishes."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "The git token is empty."
+msgstr "The git token is empty."
 
 #: src/papers/audit-messages.ts
 msgid "The inline reference agrees with the verified record."
@@ -18178,6 +18215,10 @@ msgstr "There is no entry “{key}” in {file}."
 msgid "There is no entry “{key}” to update any more."
 msgstr "There is no entry “{key}” to update any more."
 
+#: src/platform/host-errors-overleaf.ts
+msgid "There is no merge with Overleaf to finish. Sync to bring in Overleaf's changes."
+msgstr "There is no merge with Overleaf to finish. Sync to bring in Overleaf's changes."
+
 #: src/canvas/pdf-annotation-composer.tsx
 msgid "There is no text to comment on in this selection."
 msgstr "There is no text to comment on in this selection."
@@ -18584,9 +18625,17 @@ msgstr "This project is not inside a Git repository."
 msgid "This project is not linked to an Overleaf project."
 msgstr "This project is not linked to an Overleaf project."
 
+#: src/platform/host-errors-overleaf.ts
+msgid "This project is not set to sync through git."
+msgstr "This project is not set to sync through git."
+
 #: src/platform/host-errors-workspace.ts
 msgid "This project is open in another browser tab. Close that tab, then open the project here."
 msgstr "This project is open in another browser tab. Close that tab, then open the project here."
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This project syncs through git, which has no live editing. Switch back to Overleaf sync in Settings → Overleaf to edit live."
+msgstr "This project syncs through git, which has no live editing. Switch back to Overleaf sync in Settings → Overleaf to edit live."
 
 #. placeholder {0}: link.projectName
 #: src/overleaf/overleaf-connect.tsx
@@ -18604,6 +18653,10 @@ msgstr "This project's annotations are still being read. Try again in a moment."
 #: src/app/use-editor-comments.ts
 msgid "This project's annotations could not be read, so changes to them are not saved: {error}"
 msgstr "This project's annotations could not be read, so changes to them are not saved: {error}"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This project's Overleaf id is not valid for git."
+msgstr "This project's Overleaf id is not valid for git."
 
 #: src/canvas/annotation-review.tsx
 msgid "This proposal has been decided."
