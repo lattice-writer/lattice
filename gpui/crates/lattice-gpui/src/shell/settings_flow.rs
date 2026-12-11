@@ -5,6 +5,11 @@ use gpui::{App, AppContext as _, Context, Window};
 
 use super::Shell;
 
+/// How long Settings must stay open before its AI page is built ahead and
+/// the agent service started for it: a quick look at one page, or a click
+/// straight to Providers (which builds the page itself), pays for neither.
+const AI_PAGE_AHEAD_AFTER: std::time::Duration = std::time::Duration::from_millis(500);
+
 impl Shell {
     /// Open Settings (on `tab`, else where it was left), or bring it to
     /// that page if it is open.
@@ -54,6 +59,14 @@ impl Shell {
             dialog.update(cx, |dialog, cx| dialog.focus_search(window, cx))
         });
         self.settings = Some(view);
+        // Held composing before the dialog is first drawn: the first page
+        // (Providers' own) would otherwise move the dialog to another
+        // layer under the open dialog, which can flash the whole window.
+        if let Some(stale) = self.settings_anchor.take() {
+            stale.release(cx);
+        }
+        self.settings_anchor = lattice_webview::CompositionAnchor::hold(window);
+        self.prepare_ai_pages(window, cx);
         cx.notify();
     }
 
@@ -71,9 +84,45 @@ impl Shell {
         }
     }
 
+    /// Settings' AI pages (Providers, MCP, Skills, Usage) are slow to first
+    /// draw: Synara's page loads in a webview of its own and its service may
+    /// not run yet. Once Settings has stayed open a moment, the page is built
+    /// ahead, hidden, and the service is started, so the first click on one
+    /// of them finds both ready.
+    fn prepare_ai_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let surface = self.agent.settings.clone();
+        let handle = window.window_handle();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(AI_PAGE_AHEAD_AFTER).await;
+            if this
+                .update(cx, |this, _| this.settings.is_none())
+                .unwrap_or(true)
+            {
+                return;
+            }
+            handle
+                .update(cx, |_, window, cx| {
+                    if surface.read(cx).root().is_none() {
+                        return;
+                    }
+                    surface.update(cx, |surface, cx| surface.build_ahead(window, cx));
+                    crate::agent::runtime::AgentRuntime::get(cx)
+                        .ensure_ready(cx)
+                        .detach();
+                })
+                .ok();
+        })
+        .detach();
+    }
+
     /// Close Settings, its Providers page off screen at once.
     pub(crate) fn close_settings(&mut self, cx: &mut Context<Self>) {
         self.settings = None;
+        if let Some(anchor) = self.settings_anchor.take() {
+            anchor.release(cx);
+        }
+        // A page built ahead and never taken goes with the dialog.
+        crate::agent::SynaraSurface::drop_ahead(cx);
         self.agent
             .settings
             .update(cx, |surface, cx| surface.set_shown(false, cx));

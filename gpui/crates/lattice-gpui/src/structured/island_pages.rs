@@ -25,6 +25,7 @@ impl StructuredKind {
             // after another: the next one's page is built ahead.
             prewarm: self.is_visual_editor(),
             sandbox: None,
+            replenish: self.is_visual_editor(),
         }
     }
 }

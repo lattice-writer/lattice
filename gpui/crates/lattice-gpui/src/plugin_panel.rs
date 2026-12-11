@@ -465,6 +465,7 @@ impl PluginPanel {
             theme: IslandTheme::Variables,
             hibernates: true,
             prewarm: false,
+            replenish: false,
             sandbox: Some(Sandbox {
                 host,
                 policy: policy(&origin, &entry.network),
