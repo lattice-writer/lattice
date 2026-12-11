@@ -62,6 +62,17 @@ impl Run {
     ) -> Result<()> {
         cx.update(|cx| lattice_webview::set_hibernate_after(Some(Duration::from_millis(1500)), cx));
         let main = self.open(cx, &root.join("main.tex"), Some(1))?;
+        // The page may already have been built and hibernated while the
+        // layout was restored for this module, so the counts below are
+        // this module's own: what it adds to these.
+        let (builds_before, hibernations_before) = cx.update(|cx| {
+            let surface = self.shell.read(cx).agent.panel.read(cx).surface().clone();
+            let island = surface.read(cx).island().cloned();
+            island.map_or((0, 0), |island| {
+                let stats = island.read(cx).stats().clone();
+                (stats.builds, stats.hibernations)
+            })
+        });
         self.with_window(cx, |shell, window, cx| {
             shell.update(cx, |shell, cx| shell.show_view("agent", true, window, cx))
         })?;
@@ -132,7 +143,7 @@ impl Run {
             "shown, the Agent panel's island loads the Tauri app's Synara host, on the side panels' ground in the host's theme, and the runtime's state reaches it",
             drawn
                 && state == IslandState::Ready
-                && stats.builds == 1
+                && stats.builds == builds_before + 1
                 && root_shown.as_deref() == Some(root)
                 && facts["host"] == "object"
                 && facts["theme"] == theme
@@ -200,7 +211,7 @@ impl Run {
         let (state, stats, visible) = island_facts(cx);
         steps.check(
             "hidden past the hibernation delay while a turn runs, the Agent's page stays",
-            state == IslandState::Ready && stats.hibernations == 0 && !visible,
+            state == IslandState::Ready && stats.hibernations == hibernations_before && !visible,
             json!({ "state": format!("{state:?}"), "stats": stats, "visible": visible }),
         );
         // The turn over, the hidden page hibernates after the delay; the
@@ -220,7 +231,7 @@ impl Run {
         let (state, stats, _) = island_facts(cx);
         steps.check(
             "with no turn, the hidden Agent's page hibernates after the delay",
-            hibernated && stats.hibernations == 1,
+            hibernated && stats.hibernations == hibernations_before + 1,
             json!({ "state": format!("{state:?}"), "stats": stats }),
         );
         // Shown again, it is built and drawn afresh, and hears its project.
@@ -238,7 +249,7 @@ impl Run {
             "shown again, the hibernated Agent's page is built afresh and drawn",
             redrawn
                 && state == IslandState::Ready
-                && stats.builds == 2
+                && stats.builds == builds_before + 2
                 && visible
                 && facts["host"] == "object",
             json!({ "state": format!("{state:?}"), "stats": stats, "visible": visible, "page": facts }),
