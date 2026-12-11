@@ -122,6 +122,19 @@ describe("user-triggered compile repair", () => {
     expect(result.current.state?.status).toBe("completed");
   });
 
+  // LATT-296 review: a busy repair locks the editor, so it stops waiting for other work.
+  it("releases the editor without recompiling when the project's other work goes on", async () => {
+    for (let ask = 0; ask < 4; ask += 1) guard.endBibTurn.mockResolvedValueOnce("running");
+    mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status: "completed" }) });
+    const { result, onComplete } = renderRepair();
+    let work!: Promise<void>;
+    await act(async () => { work = result.current.start([diagnostic]); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3 * guard.BIB_RECHECK_MS); await work; });
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(result.current.busy).toBe(false);
+    expect(result.current.state?.message).toMatch(/has not rebuilt/);
+  });
+
   it("does not recompile over bibliographies the guard could not check", async () => {
     guard.endBibTurn.mockResolvedValueOnce("failed");
     mockRepair({ start: () => ({ threadId: "repair-1" }), status: () => ({ status: "completed" }) });

@@ -18313,6 +18313,10 @@ msgstr "The rendered page still has no reliable citation metadata. Supply its of
 msgid "The repair agent needs an answer. Open the repair thread to respond."
 msgstr "The repair agent needs an answer. Open the repair thread to respond."
 
+#: src/build/compile-repair-run.ts
+msgid "The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes."
+msgstr "The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes."
+
 #: src/build/compile-diagnostics-panel.tsx
 msgid "The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now."
 msgstr "The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now."

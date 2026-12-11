@@ -12,6 +12,8 @@ import type { CompileDiagnostic } from "./compile-diagnostics";
 import { cancelRepair, TASK_UNKNOWN, type CompileRepairState, type RepairOperation } from "./use-compile-repair";
 
 const delay = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+/** How often a finished repair asks the bibliography guard again before leaving the rebuild to the writer. */
+const BIB_END_RECHECKS = 3;
 
 export async function runCompileRepair({
   operation, owns, repairable, rootDocument, permissionMode, save, onComplete, setState, noteError, abandon, requestCancel,
@@ -82,13 +84,22 @@ export async function runCompileRepair({
         // A build may read only put-back bibliographies, and the guard stays
         // while the service still names a turn of this project.
         let end = await endBibTurn(operation.root);
-        while (end === "running" && owns()) {
+        for (let recheck = 0; end === "running" && recheck < BIB_END_RECHECKS && owns(); recheck += 1) {
           await delay(BIB_RECHECK_MS);
           end = await endBibTurn(operation.root);
         }
         if (!owns()) return;
         // The guard has said why; a recompile would read the Agent's own text.
         if (end === "failed") throw new Error(i18n._(msg`Repair failed.`));
+        // The editor stays locked while the repair is busy, and the project's
+        // other work has no bound. The guard keeps asking on its own.
+        if (end === "running") {
+          setState({
+            status: "completed", threadId,
+            message: i18n._(msg`The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes.`),
+          });
+          return;
+        }
         await onComplete()();
         if (owns()) setState({ status: "completed", threadId });
         return;

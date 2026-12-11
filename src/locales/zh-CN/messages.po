@@ -18313,6 +18313,10 @@ msgstr "渲染后的网页仍没有可靠的引用信息，请改为提供官方
 msgid "The repair agent needs an answer. Open the repair thread to respond."
 msgstr "AI 有问题要问你，请打开修复对话"
 
+#: src/build/compile-repair-run.ts
+msgid "The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes."
+msgstr "修复已完成，但 AI 助手仍在这个项目中工作，所以 Lattice 还没有重新构建。等这些工作结束、审核完它对 .bib 的改动后，再构建一次。"
+
 #: src/build/compile-diagnostics-panel.tsx
 msgid "The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now."
 msgstr "修复还没有停止，AI 可能仍在修改这个文件。只有现在确实要编辑时，才选择“仍然解锁”。"
