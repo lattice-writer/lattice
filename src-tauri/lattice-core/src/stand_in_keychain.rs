@@ -1,17 +1,20 @@
 //! A keychain that lives in the process's memory, for scripted e2e runs.
 //!
 //! Every secret Lattice keeps (literature keys, the Overleaf git token, the
-//! model endpoint's key, plugin secrets) goes through `keyring`, which on a
-//! Mac reads the login keychain: a run that opens Settings or Overleaf then
-//! raised a system dialog that nobody answers on an unattended machine, and
-//! the dialog held the front from every other app (the e2e's foreground
-//! sections failed as if the product had broken). `install` swaps `keyring`'s
-//! default store for this one before the first entry is made, so the entries
-//! the app itself makes read and write no keychain and end with nothing saved.
+//! model endpoint's key, plugin secrets) goes through `keyring`. On a Mac that
+//! reads whatever keychain the process's HOME names: the account's login
+//! keychain, or under `script/e2e`'s scratch HOME none, where each read fails
+//! after resolving the missing default keychain. `install` swaps `keyring`'s
+//! default store for this one before the first entry is made, so the app's own
+//! entries save and read back in memory with no Security call, end with
+//! nothing saved, and stay off the login keychain in a scenario run on the
+//! account's own HOME (`agent-live`).
 //! Not covered: the binary's helper modes the Agent runtime starts
-//! (`agent-endpoint-key`, `literature`) and the runtime's own sign-in probes,
-//! which still read the login keychain. A run reaches them only when a
-//! runtime is staged in the checkout or named by `LATTICE_GPUI_RESOURCES`.
+//! (`agent-endpoint-key`, `literature`) and the runtime's own `security`
+//! sign-in probes. The runtime inherits the run's HOME, so they use the
+//! keychain that HOME names; a run reaches them only when a runtime is staged
+//! in the checkout or named by `LATTICE_GPUI_RESOURCES`. The probes were not
+//! observed under a scratch HOME.
 
 use keyring::credential::{
     Credential, CredentialApi, CredentialBuilder, CredentialBuilderApi, CredentialPersistence,
