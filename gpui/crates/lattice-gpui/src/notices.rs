@@ -375,6 +375,25 @@ pub fn copied(title: impl Into<SharedString>, cx: &mut App) {
     );
 }
 
+/// A file written where the writer chose: where it went, and a way to see
+/// it (`Show in Finder`). Stays the default 6 s so the button can be reached.
+pub fn saved(path: impl Into<std::path::PathBuf>, cx: &mut App) {
+    let path = path.into();
+    show(
+        Notice::new(
+            ToastLevel::Success,
+            lattice_i18n::t!("Saved to {path}", path = path.display()),
+        )
+        .source(lattice_i18n::t!("Files"))
+        .key("file-saved")
+        .action(NoticeAction::new(
+            lattice_i18n::t!("Show in Finder"),
+            move |_, cx| cx.reveal_path(&path),
+        )),
+        cx,
+    );
+}
+
 /// Move the bar of the running notice showing under `key`, without a log
 /// line: a download reports hundreds of chunks, each a redraw rather than
 /// an event (`updateAppToastProgress`).

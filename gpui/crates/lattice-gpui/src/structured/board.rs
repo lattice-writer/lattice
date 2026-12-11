@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use gpui::{AppContext as _, Context, Entity, Subscription, Task, Window};
 use lattice_board::board::{BoardEvent, BoardView};
+use lattice_i18n::t;
 
 use super::{StructuredDocument, StructuredEvent, save_view_state, saved_view_state};
 
@@ -69,6 +70,13 @@ impl StructuredDocument {
                 let state = view.read(cx).view_state();
                 save_view_state(&self.root.join(&self.relative), state, cx);
             }
+            BoardEvent::Copied => crate::notices::copied(t!("Copied"), cx),
+            BoardEvent::Saved(path) => crate::notices::saved(path.clone(), cx),
+            BoardEvent::SaveFailed(path, error) => crate::notices::error(
+                t!("Couldn’t save"),
+                format!("{}: {error}", path.display()),
+                cx,
+            ),
         }
     }
 

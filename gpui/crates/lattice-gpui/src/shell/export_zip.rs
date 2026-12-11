@@ -106,12 +106,14 @@ impl Shell {
             Err(_) => false,
         };
         if saved {
+            let zip_path = zip.clone();
             let written = cx
                 .background_spawn(async move { write_archive(&root, &zip) })
                 .await;
-            if let Err(message) = written {
-                cx.update(|cx| crate::notices::error(t!("App"), message, cx));
-            }
+            cx.update(|cx| match written {
+                Ok(()) => crate::notices::saved(zip_path, cx),
+                Err(message) => crate::notices::error(t!("App"), message, cx),
+            });
         }
         set_busy(false, cx);
     }

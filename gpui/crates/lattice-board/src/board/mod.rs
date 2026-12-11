@@ -63,6 +63,13 @@ pub enum BoardEvent {
     Changed,
     /// The camera moved (the host keeps it for the reader).
     ViewChanged,
+    /// The writer asked for a copy that leaves the board: the clipboard now
+    /// holds a picture or text, and nothing on the board shows it.
+    Copied,
+    /// An export wrote its file.
+    Saved(std::path::PathBuf),
+    /// An export could not write its file.
+    SaveFailed(std::path::PathBuf, String),
 }
 
 /// Room the chrome takes from the canvas edges when fitting (screen px):

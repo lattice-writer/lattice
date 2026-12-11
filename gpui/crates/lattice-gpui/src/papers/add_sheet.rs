@@ -482,7 +482,9 @@ impl AddPapers {
 
     /// Copy the `\cite` command a manuscript needs for `key`.
     pub(super) fn copy_cite(&self, key: &str, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(format!("\\cite{{{key}}}")));
+        let command = format!("\\cite{{{key}}}");
+        lattice_ui::copy_flash::mark(command.clone(), cx);
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(command));
     }
 
     /// The Zotero library, in place of the paste box; its ticked papers go

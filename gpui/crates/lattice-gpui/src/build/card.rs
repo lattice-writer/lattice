@@ -44,7 +44,7 @@ use explained::explained_row;
 use log::{log_lines, log_view};
 
 /// How long a copy button shows its check.
-pub const COPIED_FOR: Duration = Duration::from_millis(1500);
+pub const COPIED_FOR: Duration = lattice_ui::copy_flash::COPIED_FOR;
 /// The copy button of the log, beside the per-message ones.
 const LOG_COPY: usize = usize::MAX;
 
@@ -291,18 +291,24 @@ fn body(
         let copy = on_log.then(|| {
             let (build, log) = (build.clone(), last.log.clone());
             let copied = panel.copied.is_some_and(|(slot, _)| slot == LOG_COPY);
-            Button::new("compile-log-copy", t!("Copy log"))
-                .ghost()
-                .compact()
-                .icon(if copied {
-                    Icon::CHECK_HEAVY
-                } else {
-                    icons::COPY
-                })
-                .on_click(move |_, _, cx| {
-                    let log = log.clone();
-                    build.update(cx, |build, cx| build.copy(LOG_COPY, log, cx));
-                })
+            let palette = cx.palette().clone();
+            Button::new(
+                "compile-log-copy",
+                if copied { t!("Copied") } else { t!("Copy log") },
+            )
+            .reserve_label(t!("Copy log"))
+            .reserve_label(t!("Copied"))
+            .ghost()
+            .compact()
+            .leading(if copied {
+                Icon::CHECK.element(px(14.), palette.success)
+            } else {
+                icons::COPY.element(px(14.), palette.text_secondary)
+            })
+            .on_click(move |_, _, cx| {
+                let log = log.clone();
+                build.update(cx, |build, cx| build.copy(LOG_COPY, log, cx));
+            })
         });
         div()
             .flex()
@@ -618,25 +624,29 @@ fn copy_button(
     ix: usize,
     text: String,
     build: &Entity<BuildPanel>,
+    cx: &App,
 ) -> AnyElement {
     let copied = panel.copied.is_some_and(|(slot, _)| slot == ix);
     let build = build.clone();
-    IconButton::new(
-        ("compile-diagnostic-copy", ix),
-        if copied {
-            Icon::CHECK_HEAVY
+    let palette = cx.palette();
+    IconButton::new(("compile-diagnostic-copy", ix), icons::COPY)
+        .content(if copied {
+            Icon::CHECK.element(px(12.), palette.success)
         } else {
-            icons::COPY
-        },
-    )
-    .frame(px(24.), px(24.))
-    .icon_size(px(12.))
-    .tooltip(t!("Copy error message"))
-    .on_click(move |_, _, cx| {
-        let text = text.clone();
-        build.update(cx, |build, cx| build.copy(ix, text, cx));
-    })
-    .into_any_element()
+            icons::COPY.element(px(12.), palette.text_secondary)
+        })
+        .frame(px(24.), px(24.))
+        .icon_size(px(12.))
+        .tooltip(if copied {
+            t!("Copied")
+        } else {
+            t!("Copy error message")
+        })
+        .on_click(move |_, _, cx| {
+            let text = text.clone();
+            build.update(cx, |build, cx| build.copy(ix, text, cx));
+        })
+        .into_any_element()
 }
 
 fn row(
@@ -656,6 +666,7 @@ fn row(
         ix,
         format!("{location} {}", diagnostic.message),
         build,
+        cx,
     );
     let explained = last.explained.get(ix).and_then(Option::as_ref);
     if let Some(replacement) = panel.replaced.get(&ix) {
