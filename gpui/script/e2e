@@ -96,7 +96,7 @@ fi
 LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
 GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/home" "$app" "$project" --scenario e2e --out "$out" ${only[@]+"${only[@]}"}
 cat "$out"
-# The Browser panel's sign-in through a quit (scenario/e2e/browser.rs): its
+# The Browser panel's sign-in through a quit (scenario/e2e/browser/): its
 # website data store is named after this run's HOME, so the app launched
 # again on it finds the cookie the e2e's test site set, then deletes the
 # store. Only when the run checked the panel, which only macOS offers.
