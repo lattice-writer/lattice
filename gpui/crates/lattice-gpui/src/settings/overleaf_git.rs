@@ -13,7 +13,7 @@ use gpui::{
     Task, WeakEntity, Window, div, prelude::FluentBuilder as _, px,
 };
 use gpui_kit::component::input::{InputEvent, InputState};
-use lattice_core::overleaf::{OverleafLink, SyncVia};
+use lattice_core::overleaf::SyncVia;
 use lattice_core::overleaf_git_token;
 use lattice_i18n::t;
 use lattice_ui::{
@@ -149,7 +149,6 @@ impl OverleafGit {
     /// token.
     pub(super) fn render_group(
         &mut self,
-        link: Option<&OverleafLink>,
         connection: &Entity<OverleafConnection>,
         shell: WeakEntity<crate::shell::Shell>,
         width: PageWidth,
@@ -160,8 +159,8 @@ impl OverleafGit {
         let palette = cx.palette().clone();
         let this = cx.entity();
         let mut rows = Vec::new();
-        if let Some(link) = link {
-            let via = link.sync_via;
+        let via = connection.read(cx).link().map(|link| link.sync_via);
+        if let Some(via) = via {
             let select = {
                 let this = this.clone();
                 let connection = connection.clone();

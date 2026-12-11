@@ -87,6 +87,11 @@ impl OverleafConnection {
         connection
     }
 
+    /// The open project's link, as last read.
+    pub(super) fn link(&self) -> Option<&OverleafLink> {
+        self.link.as_ref()
+    }
+
     /// The account and the link as the page shows them, once read.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -304,7 +309,6 @@ pub fn render(
         .get_or_insert_with(|| cx.new(|cx| OverleafConnection::new(root, cx)))
         .clone();
     let shell = dialog.shell();
-    let link = connection.read(cx).link.clone();
     let git = dialog
         .pages
         .overleaf_git
@@ -312,15 +316,7 @@ pub fn render(
         .clone();
     let marks = super::pages::marks(dialog);
     let git_group = git.update(cx, |git, cx| {
-        git.render_group(
-            link.as_ref(),
-            &connection,
-            shell.clone(),
-            width,
-            &marks,
-            window,
-            cx,
-        )
+        git.render_group(&connection, shell.clone(), width, &marks, window, cx)
     });
     let groups = vec![
         connection_group(&connection, shell, window, cx),

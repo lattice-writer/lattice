@@ -317,6 +317,8 @@ impl PluginPanel {
         icon_of(self.entry.as_ref().and_then(|entry| entry.icon.as_deref()))
     }
 
+    /// Read only by the plugin panels e2e module, which runs on macOS.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn island(&self) -> Option<&Entity<Island>> {
         self.island.as_ref()
     }
@@ -329,6 +331,8 @@ impl PluginPanel {
         matches!(self.health, Health::Unavailable)
     }
 
+    /// Read only by the plugin panels e2e module, which runs on macOS.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn is_running(&self) -> bool {
         matches!(self.health, Health::Running)
     }
