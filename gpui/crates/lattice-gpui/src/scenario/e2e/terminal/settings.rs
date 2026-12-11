@@ -15,11 +15,20 @@ use super::{super::super::Run, super::Steps};
 use crate::terminal::{NewTerminal, ToggleTerminalPanel};
 
 impl Run {
-    pub(in crate::scenario) async fn terminal_settings(
+    /// In one foreground section: the new terminal's focus and Settings
+    /// opening both activate the app.
+    pub(in crate::scenario::e2e) async fn terminal_settings(
         &self,
         cx: &mut AsyncApp,
         steps: &mut Steps,
     ) -> Result<()> {
+        let front = self.foreground(cx, "terminal_settings").await?;
+        let result = self.terminal_settings_steps(cx, steps).await;
+        drop(front);
+        result
+    }
+
+    async fn terminal_settings_steps(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         if cx.update(|cx| self.active_terminal(cx)).is_none() {
             self.dispatch(cx, ToggleTerminalPanel)?;
         }
@@ -74,7 +83,6 @@ impl Run {
             .map(|choice| choice.program);
         if let Some(program) = bash {
             cx.update(|cx| crate::settings::update(cx, |s| s.terminal.shell = program.clone()));
-            let front = self.foreground(cx, "terminal_settings_shell").await?;
             self.dispatch(cx, NewTerminal)?;
             self.pause(cx, Duration::from_millis(1200)).await;
             self.focus_active_terminal(cx)?;
@@ -90,7 +98,6 @@ impl Run {
                     })
                 })
                 .await;
-            drop(front);
             steps.check(
                 "after choosing bash in Settings › Terminal, a new terminal runs bash",
                 bash_started,

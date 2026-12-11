@@ -242,12 +242,6 @@ pub fn use_vim_for_this_run(cx: &mut App) {
     apply(Some(&before), cx);
 }
 
-/// The file the settings are kept in, for the scenario's restart check.
-#[cfg(target_os = "macos")]
-pub(crate) fn file_path(cx: &App) -> Option<PathBuf> {
-    cx.global::<AppSettings>().path.clone()
-}
-
 /// Change the settings: write them, then apply what changed.
 pub fn update(cx: &mut App, edit: impl FnOnce(&mut Settings)) {
     let before = get(cx).clone();
