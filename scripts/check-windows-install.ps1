@@ -70,7 +70,7 @@ setTimeout(() => { console.log("pty timed out"); process.exit(2); }, 20000);
     if ($LASTEXITCODE -ne 0) { throw 'Installed app checks failed.' }
 } finally {
     foreach ($base in @($env:LOCALAPPDATA, $env:APPDATA)) {
-        # The app's log keeps only the first line of a failed Agent start; the service's own stderr has the stack.
+        # The app's log keeps only the error lines of a failed Agent start, not the stack beneath them; the service's own stderr has it.
         $sidecarLogs = Join-Path $base 'app.leo1oel.researchwriter/synara/lattice-logs'
         if (Test-Path -LiteralPath $sidecarLogs) {
             Get-ChildItem -LiteralPath $sidecarLogs -File -Filter 'sidecar*.log' |
