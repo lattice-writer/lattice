@@ -220,8 +220,8 @@ debug = 0
 # single codegen unit on top to 183 MB (DMG 184 MB), with typing, scrolling
 # and open times in the `perf` scenario no slower than the default build. The
 # packaging builds ask for one unit (scripts/gpui-bundle.mjs PACKAGING_PROFILE,
-# gpui-package.yml) and these checks keep 16: one unit makes every rebuild of
-# lattice-gpui about 5 minutes slower. Not taken: fat LTO (another 41 MB smaller,
+# gpui-package.yml) and these checks keep 16: one unit makes each rebuild of
+# lattice-gpui about 2.7 minutes slower (5.4 per gate run). Not taken: fat LTO (another 41 MB smaller,
 # but its last rustc step needed 27 GiB, more than the 16 and 24 GiB Macs
 # build on, and its typing figures were worse though inside the rounds'
 # spread), `"z"` (14 MB smaller than `"s"`, about 2 ms slower per key at the

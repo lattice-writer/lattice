@@ -58,9 +58,10 @@ env:
 
 jobs:
   # Named `macos`, with gpui.yml's environment, so rust-cache's key is the
-  # one gpui.yml's macos job saves from main: on GitHub's runners this
-  # restores that warm release build (about two minutes instead of a cold 30)
-  # and never writes a cache.
+  # one gpui.yml's macos job saves from main. The build below sets one codegen
+  # unit, which changes every crate's profile hash, so that cached release
+  # build cannot serve it: a GitHub-hosted run compiles cold (about 30 minutes)
+  # and never writes a cache. The Mac mini runner builds cold either way.
   macos:
     # aarch64: the Mac mini through runner-up, as release.yml's release job;
     # the LATTICE_MACOS_RUNNER repository variable moves both back to GitHub.
@@ -138,8 +139,8 @@ jobs:
       # The workspace build gpui.yml makes, without the offscreen-shots test
       # feature: the binary users run.
       #
-      # One codegen unit makes the binary 38 MB smaller and a rebuild of
-      # lattice-gpui about 5 minutes slower, so only this build asks for it
+      # One codegen unit makes the binary 21 MB smaller and each rebuild of
+      # lattice-gpui about 2.7 minutes slower, so only this build asks for it
       # (gpui/Cargo.toml; scripts/gpui-bundle.mjs PACKAGING_PROFILE).
       - name: Build the GPUI app
         working-directory: gpui

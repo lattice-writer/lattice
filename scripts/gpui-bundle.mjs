@@ -6,7 +6,7 @@
  *
  *   1. the release binary: built through scripts/gpui-build.mjs (the shared
  *      build tree, without the `offscreen-shots` test feature), or the one
- *      `--binary` names (CI builds it in gpui/ itself, with its Rust cache);
+ *      `--binary` names (CI builds it in gpui/ itself, with one codegen unit, so a GitHub-hosted run cannot reuse gpui.yml's cached build and compiles cold);
  *   2. what it loads from its bundle (gpui/crates/lattice-gpui/src/structured/
  *      resources.rs, pdf/engine.rs): PDFium in Contents/Frameworks, and in
  *      Contents/Resources the island pages (gpui/script/build-islands), the
@@ -134,10 +134,11 @@ export function archOf(name) {
 export const TYPST_HELPER = "lattice-typst";
 
 /**
- * The packaged binary is built with one codegen unit, 38 MB smaller than with
+ * The packaged binary is built with one codegen unit, 21 MB smaller than with
  * 16 (docs/ab-benchmark.md, "Bundle size trials"). The checks build with 16
- * (gpui/Cargo.toml), because one unit adds about 5 minutes to every rebuild of
- * lattice-gpui there; gpui-package.yml sets the same variable for its build.
+ * (gpui/Cargo.toml), because one unit adds about 2.7 minutes to each rebuild of
+ * lattice-gpui there (5.4 per gate run, which builds and then tests);
+ * gpui-package.yml sets the same variable for its build.
  */
 export const PACKAGING_PROFILE = { CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1" };
 export function typstHelperFiles(version, arch = "aarch64") {
