@@ -250,6 +250,7 @@ mod tests {
             timestamp: timestamp.into(),
             message: message.into(),
             files: Vec::new(),
+            remote_only: false,
         }
     }
 
