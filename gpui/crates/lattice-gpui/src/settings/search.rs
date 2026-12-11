@@ -359,9 +359,6 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             "{} claude codex CLI terminal socket bridge local",
             t!("Use your agents with Lattice")
         )),
-        Entry::row(Mcp, t!("MCP"), "mcp-agents", t!("Agents on this computer")).terms(
-            "connect setup add register claude codex gemini cursor zed goose agy antigravity copilot droid opencode amp qwen devin kiro cline bridge lattice-mcp-bridge",
-        ),
         Entry::page(Api, t!("Skills"), agent),
         Entry::page(Usage, t!("Usage & limits"), agent)
             .terms(t!("quota credits rate limit refresh")),
@@ -405,6 +402,13 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             t!("Restart agent"),
         ),
     ]);
+    // The agent list is drawn only where the MCP host runs (Unix sockets).
+    #[cfg(unix)]
+    out.push(
+        Entry::row(Mcp, t!("MCP"), "mcp-agents", t!("Agents on this computer")).terms(
+            "connect setup add register claude codex gemini cursor zed goose agy antigravity copilot droid opencode amp qwen devin kiro cline bridge lattice-mcp-bridge",
+        ),
+    );
     let overleaf = t!("Overleaf");
     out.extend([
         Entry::page(Overleaf, overleaf, t!("Integrations")),

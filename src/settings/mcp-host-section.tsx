@@ -157,7 +157,7 @@ export function McpHostSection(props: {
               <Button
                 size="compact"
                 variant="primary"
-                disabled={!state.supported || agents.some((agent) => agent.busy)}
+                disabled={agents.some((agent) => agent.busy)}
                 onClick={() => onAction({ kind: "connect-all" })}
               >{t`Connect all`}</Button>
             )}
@@ -176,7 +176,7 @@ export function McpHostSection(props: {
                 <Button
                   size="compact"
                   variant="primary"
-                  disabled={agent.busy || !state.supported}
+                  disabled={agent.busy}
                   onClick={() => onAction({ kind: "connect", agent: agent.id })}
                 >{agent.status === "elsewhere" ? t`Fix` : t`Connect`}</Button>
               )}
@@ -263,9 +263,11 @@ export function McpHostSection(props: {
         <InlineMessage>
           {t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf.`}
         </InlineMessage>
-        <InlineMessage>
-          {t`In Lattice’s terminal, lattice-mcp-bridge setup does the same for every agent found.`}
-        </InlineMessage>
+        {state.supported && (
+          <InlineMessage>
+            {t`In Lattice’s terminal, lattice-mcp-bridge setup does the same for every agent found.`}
+          </InlineMessage>
+        )}
       </SettingsGroup>
     </section>
   );
