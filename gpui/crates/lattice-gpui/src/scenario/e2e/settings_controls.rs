@@ -251,13 +251,28 @@ impl Run {
                 self.pause(cx, Duration::from_millis(150)).await;
             }
         }
-        let bridge = shown["bridge"]
-            .as_str()
+        // A writer pastes the path as shown, so it has to lead to the bridge
+        // beside the app: the link is only repointed at launch, and Connect
+        // refuses when it is missing or points nowhere.
+        let shown_path = shown["bridge"].as_str().map(str::to_owned);
+        let named = shown_path
+            .as_deref()
             .is_some_and(|text| text.ends_with("/bin/lattice-mcp-bridge"));
+        let resolved = shown_path
+            .as_deref()
+            .and_then(|text| std::fs::canonicalize(text).ok());
+        let beside_app = std::env::current_exe()?.with_file_name("lattice-mcp-bridge");
+        let leads_there = resolved.is_some() && resolved == std::fs::canonicalize(&beside_app).ok();
         steps.check(
-            "once the MCP host is on, its section shows the switch on, the socket and the bridge path any other agent takes",
-            shown["on"] == true && shown["socket"] == true && bridge,
-            json!({ "section": shown, "socket": socket.map(|socket| socket.display().to_string()) }),
+            "once the MCP host is on, its section shows the switch on, the socket and a bridge path that leads to the bridge beside the app",
+            shown["on"] == true && shown["socket"] == true && named && leads_there,
+            json!({
+                "section": shown,
+                "socket": socket.map(|socket| socket.display().to_string()),
+                "resolved": resolved.map(|path| path.display().to_string()),
+                "beside_app": beside_app.display().to_string(),
+                "leads_there": leads_there,
+            }),
         );
 
         // Off again, from the switch, and the socket goes with it.
