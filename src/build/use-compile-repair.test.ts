@@ -133,6 +133,7 @@ describe("user-triggered compile repair", () => {
     expect(onComplete).not.toHaveBeenCalled();
     expect(result.current.busy).toBe(false);
     expect(result.current.state?.message).toMatch(/has not rebuilt/);
+    expect(result.current.state?.notRebuilt).toBe(true);
   });
 
   it("does not recompile over bibliographies the guard could not check", async () => {

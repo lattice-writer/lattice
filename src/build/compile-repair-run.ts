@@ -95,7 +95,7 @@ export async function runCompileRepair({
         // other work has no bound. The guard keeps asking on its own.
         if (end === "running") {
           setState({
-            status: "completed", threadId,
+            status: "completed", threadId, notRebuilt: true,
             message: i18n._(msg`The repair finished, but the Agent is still working in this project, so Lattice has not rebuilt. Build again after that work ends and you have reviewed its .bib changes.`),
           });
           return;

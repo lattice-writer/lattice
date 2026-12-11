@@ -10,6 +10,8 @@ export type CompileRepairState = {
   status: "starting" | "running" | "awaiting-approval" | "compiling" | "completed" | "failed";
   threadId?: string;
   message?: string;
+  /** Completed without a recompile: the diagnostics still shown are the build before the repair's. */
+  notRebuilt?: boolean;
   /** Cancel was asked for STOP_GRACE_MS ago and the task has not ended: the writer may unlock the editor anyway. */
   stopping?: boolean;
 };
