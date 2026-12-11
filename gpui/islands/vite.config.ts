@@ -23,6 +23,7 @@ import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { lingui, linguiTransformerBabelPreset } from "@lingui/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
+import { pruneFallbackFonts } from "../../scripts/lib/synara-server-prune.mjs";
 import { privateFontsPlugin } from "../../scripts/private-fonts.ts";
 import { reactCompilerSuppressionRules } from "../../scripts/react-compiler-suppressions.ts";
 
@@ -45,6 +46,22 @@ function webkitPolyfillsModulePlugin(): Plugin {
       if (loadId !== `\0${id}`) return null;
       this.addWatchFile(file);
       return readFileSync(file, "utf8");
+    },
+  };
+}
+
+/**
+ * KaTeX's stylesheet lists each face as woff2, woff and ttf, and WKWebView on
+ * the macOS 14 minimum takes the woff2. Once the bundle is written, the files
+ * only a woff2 source's fallbacks name are removed by the same rule the Synara
+ * client's build uses.
+ */
+function katexWoff2OnlyPlugin(): Plugin {
+  return {
+    name: "katex-woff2-only",
+    apply: "build",
+    closeBundle() {
+      pruneFallbackFonts(path.join(here, "dist"));
     },
   };
 }
@@ -73,6 +90,7 @@ export default defineConfig({
     }),
     tailwindcss(),
     privateFontsPlugin(),
+    katexWoff2OnlyPlugin(),
   ],
   resolve: {
     alias: {

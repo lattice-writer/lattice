@@ -127,7 +127,7 @@ function assertOnlyLanguageWorkerLoadsTypeScript(distRoot) {
  * fallbacks are never requested. Remove a font file only when every reference to
  * it anywhere in the client is such a fallback behind a woff2 source.
  */
-function pruneFallbackFonts(clientRoot) {
+export function pruneFallbackFonts(clientRoot) {
   const assets = join(clientRoot, "assets");
   if (!existsSync(assets)) return 0;
   const texts = walkFiles(clientRoot)
@@ -135,10 +135,12 @@ function pruneFallbackFonts(clientRoot) {
     .map((path) => readFileSync(path, "utf8"));
   const fallbacks = new Map();
   for (const text of texts) {
-    for (const [, sources] of text.matchAll(/@font-face\s*\{[^}]*?src:([^;}]*)/g)) {
-      const urls = [...sources.matchAll(/url\(([^)]+)\)/g)].map(([, url]) => basename(url.replace(/["']/g, "")));
-      if (!urls[0]?.endsWith(".woff2")) continue;
-      for (const url of urls.slice(1)) fallbacks.set(url, (fallbacks.get(url) ?? 0) + 1);
+    for (const [, sources] of text.matchAll(/@font-face\s*\{[^}]*?src:((?:url\([^)]*\)|[^;}])*)/g)) {
+      const urls = [...sources.matchAll(/url\(([^)]+)\)/g)].map(([, url]) => url.replace(/["']/g, ""));
+      // Vite inlines a woff2 under its 4 KB limit as a data URL: its `;base64` must not end the src list above, and its base64 may hold slashes, so test it before taking a basename.
+      const woff2First = urls[0]?.startsWith("data:font/woff2") || basename(urls[0] ?? "").endsWith(".woff2");
+      if (!woff2First) continue;
+      for (const url of urls.slice(1)) fallbacks.set(basename(url), (fallbacks.get(basename(url)) ?? 0) + 1);
     }
   }
   let removedBytes = 0;
