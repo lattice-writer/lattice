@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findUnusedUpstream } from "./upstream-licenses.mjs";
+import { UPSTREAM_ROOT, findUnusedUpstream } from "./upstream-licenses.mjs";
 
 describe("findUnusedUpstream", () => {
   const ids = ["crates/foo@1.0.1", "crates/typst-assets@0.15.1", "npm/@scope/bar@2.0.0", "npm/baz@3.0.0"];
@@ -20,7 +20,7 @@ describe("findUnusedUpstream", () => {
   });
 
   it("keeps a text whose folder the hand-written notices name", () => {
-    const handWritten = "The crate's NOTICE is copied verbatim to `licenses/upstream/crates/typst-assets@0.15.1/NOTICE`.";
+    const handWritten = `The crate's NOTICE is copied verbatim to \`${UPSTREAM_ROOT}/crates/typst-assets@0.15.1/NOTICE\`.`;
     expect(findUnusedUpstream(ids, { ...nothing, handWritten })).not.toContain("crates/typst-assets@0.15.1");
   });
 
@@ -30,7 +30,7 @@ describe("findUnusedUpstream", () => {
   });
 
   it("does not count a folder whose version only starts with the text's version", () => {
-    const handWritten = "Its license text is at `licenses/upstream/crates/foo@1.0.10/LICENSE`.";
+    const handWritten = `Its license text is at \`${UPSTREAM_ROOT}/crates/foo@1.0.10/LICENSE\`.`;
     expect(findUnusedUpstream(ids, { ...nothing, handWritten })).toContain("crates/foo@1.0.1");
   });
 });
