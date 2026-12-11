@@ -141,6 +141,9 @@ pub fn init(scripted: bool, cx: &mut App) {
     // drops the notification settings init just sent.
     load_code_themes(cx);
     crate::interface_zoom::init(cx);
+    // After the settings, whose Title bar tools it joins, and the theme it
+    // recolors; before the first window draws.
+    crate::interface::init(scripted, cx);
     if std::env::var_os("LATTICE_GPUI_VIM").is_some() {
         crate::settings::use_vim_for_this_run(cx);
     }

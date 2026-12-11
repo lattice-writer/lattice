@@ -7,8 +7,7 @@
 //!
 //! The shell's own parts live beside it: the layouts and the named
 //! workspaces (`trellis_layout`, `workspaces`, `views`, `skin`, `arrange`,
-//! `workspace_flow`),
-//! the command table, keymap and palette (`commands`, `actions`, `palette`),
+//! `workspace_flow`), the command table, keymap and palette (`commands`, `actions`, `palette`),
 //! the menu bar (`menus`), windows and project tabs (`windows`), builds (`build`, `build_tools`), the tree's operations (`entries`),
 //! the PDFs (`pdfs`) and SyncTeX (`synctex`).
 //!
@@ -47,6 +46,7 @@ pub(crate) mod import_conflict;
 mod imports;
 mod insert_flow;
 mod insert_pickers_flow;
+mod interface_flow;
 mod journal_export;
 mod layers;
 mod manuscript_flow;

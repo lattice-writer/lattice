@@ -258,7 +258,7 @@ impl Run {
     /// Forget what the titlebar's and the chip's probes recorded, then draw
     /// until the folds have settled: the titlebar measures its edges on one
     /// frame and folds on the next.
-    async fn settle_titlebar(&self, cx: &mut AsyncApp) -> Result<()> {
+    pub(super) async fn settle_titlebar(&self, cx: &mut AsyncApp) -> Result<()> {
         lattice_ui::parity::forget("titlebar/");
         lattice_ui::parity::forget("build-chip");
         for _ in 0..3 {
@@ -356,7 +356,7 @@ impl Run {
     }
 
     /// Save the window as `name`.png into `LATTICE_E2E_SHOTS`, when set.
-    async fn narrow_shot(&self, cx: &mut AsyncApp, name: &str) {
+    pub(super) async fn narrow_shot(&self, cx: &mut AsyncApp, name: &str) {
         if let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") {
             let out = Path::new(&dir).join(format!("{name}.png"));
             if let Err(error) = self.capture(cx, &out.to_string_lossy()).await {

@@ -330,6 +330,24 @@ fn menus(front: Front, cx: &App) -> Vec<Menu> {
             EnterFullScreen,
         ),
     ];
+    // The ways back to the default interface: always here, whatever the
+    // interface config hides (`crate::interface`).
+    view.extend([
+        MenuItem::separator(),
+        MenuItem::action(
+            tc!("macOS menu bar", "Command Palette…"),
+            super::commands::CommandPalette,
+        ),
+        MenuItem::action(
+            tc!("macOS menu bar", "Reset Interface"),
+            crate::interface::ResetInterface,
+        ),
+        MenuItem::action(
+            tc!("macOS menu bar", "Default Interface for This Session"),
+            crate::interface::DefaultInterface,
+        )
+        .checked(crate::interface::default_interface_checked(cx)),
+    ]);
     if let Some(mode) = front.margin {
         view.extend([MenuItem::separator(), margin_review(mode)]);
     }

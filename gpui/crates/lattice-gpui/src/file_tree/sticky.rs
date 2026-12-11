@@ -120,7 +120,7 @@ impl FileTreePanel {
         }
         let bottom = pinned.iter().map(|pin| pin.top + ROW).fold(0., f32::max);
         let palette = cx.palette().clone();
-        let ground = palette.side_panel;
+        let ground = palette.project_tree();
         let rule = palette.line;
         let selected = self.selected_paths(cx);
         let state = self.state.read(cx);

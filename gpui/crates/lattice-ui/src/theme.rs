@@ -6,7 +6,10 @@ use std::sync::Arc;
 use gpui::{App, Global, WindowAppearance};
 use lattice_theme::ThemeFile;
 
-use crate::{Accent, Appearance, Glass, Palette, Tint, editor_theme::CodeTheme, fonts::Fonts, kit};
+use crate::{
+    Accent, Appearance, Glass, Palette, RegionPicks, Tint, editor_theme::CodeTheme, fonts::Fonts,
+    kit,
+};
 
 pub struct LatticeTheme {
     pub palette: Palette,
@@ -115,7 +118,26 @@ impl LatticeTheme {
     /// opaque again (`Glass::Off`).
     pub fn set_glass(glass: Glass, cx: &mut App) {
         Self::update(cx, |theme| {
-            theme.palette = theme.palette.clone().with_glass(glass)
+            let regions = theme.palette.regions;
+            theme.palette = theme
+                .palette
+                .clone()
+                .with_glass(glass)
+                .with_regions(&regions)
+        });
+    }
+
+    /// Recolor the regions the writer picked colors for (the interface
+    /// config), or put them back as the theme paints them.
+    pub fn set_regions(picks: RegionPicks, cx: &mut App) {
+        Self::update(cx, |theme| {
+            let palette = &theme.palette;
+            // Not `rebuilt`, which would first apply the regions now set and
+            // so keep a color the writer just took off.
+            theme.palette = Palette::new(palette.appearance, palette.tint, palette.accent_preset)
+                .with_theme(palette.theme.clone())
+                .with_glass(palette.glass)
+                .with_regions(&picks)
         });
     }
 
@@ -159,4 +181,5 @@ fn rebuilt(
     Palette::new(appearance, tint, accent)
         .with_theme(theme)
         .with_glass(current.glass)
+        .with_regions(&current.regions)
 }

@@ -194,6 +194,17 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             "titlebar-tools",
             t!("Title bar tools"),
         ),
+        Entry::row(Appearance, appearance, "interface-places", t!("Places"))
+            .terms(t!("hide show button title bar status bar interface")),
+        Entry::row(
+            Appearance,
+            appearance,
+            "interface-colors",
+            t!("Region colors"),
+        )
+        .terms(t!("recolor background project tree papers agent editor")),
+        Entry::row(Appearance, appearance, "interface-changes", t!("Changes"))
+            .terms(t!("undo reset revert interface")),
         Entry::page(Editor, editor, t!("General")),
         Entry::row(Editor, editor, "editor-keymap", t!("Editor keymap"))
             .terms(format!("Vim Emacs {}", t!("shortcuts"))),

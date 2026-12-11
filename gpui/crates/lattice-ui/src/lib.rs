@@ -35,6 +35,7 @@ pub mod measure;
 pub mod motion;
 pub mod palette;
 pub mod parity;
+pub mod regions;
 pub mod reveal;
 pub mod scrollbar;
 pub mod shape;
@@ -56,6 +57,7 @@ pub use elevation::Elevation;
 pub use icons::{Icon, UiAssets};
 pub use motion::{Entrance, Motion};
 pub use palette::{Accent, Glass, GlyphKind, Palette, Tint};
+pub use regions::{Pick, Region, RegionPicks};
 pub use theme::{ActiveLattice, LatticeTheme};
 pub use typography::{TextRole, TextRoleStyle, Tracking, TypeScale};
 

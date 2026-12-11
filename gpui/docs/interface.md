@@ -1,0 +1,52 @@
+# Interface configuration
+
+One of the features [the GPUI app](../README.md) has so far.
+
+A writer-level configuration hides or shows any named place in the window and recolors its regions, in every window at once, and every change is visible and reversible in Settings › Appearance.
+It has no Tauri counterpart.
+It is the layer an agent can later drive; this page covers only the configuration.
+
+## The interface map
+
+`lattice_settings::interface::ANCHORS` names every place by a stable id, with whether it may be hidden:
+
+- the title bar: `titlebar.project`, `.panels`, `.workspaces`, `.search`, `.hidden_chips`, `.review`, `.annotations`, `.overleaf`, `.git`, `.history`, `.mcp_clients`;
+- the status bar: `status.position`, `.save`, `.annotations`, `.todos`, `.words`;
+- panel headers: `panel.tools` (the header's tool buttons) and `panel.menu` (the ⋯ menu);
+- regions, which are colored and never hidden: `region.titlebar`, `.project_tree`, `.papers`, `.agent`, `.editor`, `.pdf_ground`;
+- ways back, never hidden: `way.settings`, `way.palette`, `way.reset_interface`.
+
+`interface/names.rs` gives each a name in English and Chinese.
+An id the version does not know is kept in the file and shown as itself, but never hidden.
+
+## The files
+
+`interface.json` sits beside `settings.json` in the state folder and is read again within a second of an edit, as `settings.json` is.
+Schema 1 holds `hidden`, a sorted list of ids, and `colors`, a map from a region to `light` and `dark` hex values.
+A newer schema is refused, a color that is not hex is dropped, and a key this version does not know is written back as it was.
+The writer's `hidden_titlebar_tools` stay in `settings.json`, so an earlier version and the Title bar tools switches keep working; the model reads and writes them through the same history.
+`interface-history.json` keeps the last 200 changes across restarts: who made each (Settings, the menu bar, an edit to the file, or an agent by name), what it set, and the file's text before and after.
+Nothing is read from a project folder.
+
+## Hiding
+
+`interface::is_hidden(id)` is what the title bar, status bar and panel skin ask.
+The title bar's fit (`titlebar/fit.rs`) counts a hidden part as no width and no gap, so a narrow window still plans correctly; a hidden workspace switcher is never shown as a compact one, and a hidden search is absent rather than collapsed.
+A hidden button's command stays in the command palette and the menu bar: Git status and commit, Track changes and Open project history are rows there, and workspaces switch from the palette whatever the switcher does.
+
+## Colors
+
+`LatticeTheme::set_regions` layers the picks over the palette (`Palette::with_regions`), so a theme, glass or appearance change keeps them.
+Each pick is fitted with `lattice_theme::color::fit_contrast` against the region's text, so a color nobody can read on is moved until it can be; the PDF ground is kept apart from the page.
+
+## Ways back
+
+Settings (⌘,), the command palette and **View › Reset Interface** are never hidden, whatever the file says: `Interface::hidden` is false for any way back, any region and any unknown id.
+**View › Default Interface for This Session** and holding Shift at launch (or `LATTICE_GPUI_DEFAULT_INTERFACE=1`) show the default interface until Lattice quits, without touching either file; Settings says so and offers Back to my interface.
+Reset interface shows everything and takes every color off as one change, with an Undo in the notice, and Undo last interface change takes back the latest change not yet taken back.
+Undoing the latest change restores the file's bytes exactly.
+
+## Checked
+
+`lattice-settings`'s `interface::rules_tests` generate 2000 seeded configurations and change sequences: any change then its undo restores the file byte for byte, and for every anchor and every config Settings, the command palette and Reset interface stay reachable.
+The `interface` module of the e2e scenario (`scenario/e2e/interface.rs`) hides and shows items, recolors, undoes and resets in a narrow window, in light and dark and in English and Chinese.

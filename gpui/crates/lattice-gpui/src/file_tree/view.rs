@@ -118,7 +118,7 @@ impl Render for FileTreePanel {
         if frame.is_some() {
             window.request_animation_frame();
         }
-        let ground = cx.palette().side_panel;
+        let ground = cx.palette().project_tree();
         let (pinned, pinned_bottom) = self.pinned_layer(cx);
         let naming = self
             .naming

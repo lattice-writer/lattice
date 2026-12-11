@@ -32,6 +32,7 @@ mod history;
 mod host_errors;
 mod html_preview;
 mod insert;
+mod interface;
 mod interface_zoom;
 mod live_preview;
 /// Lattice's workspace tools over a local socket, for native CLIs. The
