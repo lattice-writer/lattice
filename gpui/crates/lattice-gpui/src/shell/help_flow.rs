@@ -37,7 +37,9 @@ impl Shell {
     pub(crate) fn replay_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.welcome().cloned() {
             Some(welcome) => welcome.update(cx, |welcome, cx| welcome.write(cx)),
-            None => super::windows::new_window(None, Some(super::windows::place_of(window, cx)), cx),
+            None => {
+                super::windows::new_window(None, Some(super::windows::place_of(window, cx)), cx)
+            }
         }
     }
 

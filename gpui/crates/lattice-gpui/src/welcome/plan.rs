@@ -364,8 +364,7 @@ mod tests {
                 for length in 1..=6u32 {
                     for code in 0..steps.pow(length) {
                         let mut state = State::default();
-                        let mut seen: std::collections::BTreeMap<String, u32> =
-                            Default::default();
+                        let mut seen: std::collections::BTreeMap<String, u32> = Default::default();
                         let mut rest = code;
                         for step in 0..length {
                             let (version, seen_through) =

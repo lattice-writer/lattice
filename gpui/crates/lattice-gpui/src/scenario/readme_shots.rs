@@ -155,11 +155,9 @@ impl Run {
         let papers = cx.update(|cx| self.shell.read(cx).papers().clone());
         let found = self
             .wait_for(cx, Duration::from_secs(15), |_, cx| {
-                papers
-                    .read(cx)
-                    .papers
-                    .iter()
-                    .any(|p| p.citation_key.as_deref() == Some("vaswani2017attention") && p.has_full_text)
+                papers.read(cx).papers.iter().any(|p| {
+                    p.citation_key.as_deref() == Some("vaswani2017attention") && p.has_full_text
+                })
             })
             .await;
         if !found {

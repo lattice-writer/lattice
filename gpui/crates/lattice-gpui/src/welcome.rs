@@ -23,8 +23,8 @@ mod desk;
 
 pub(crate) use desk::{age, parent_folder_label};
 mod field;
-pub mod local_templates;
 pub mod lettering;
+pub mod local_templates;
 mod more_projects;
 pub mod new_manuscript;
 pub mod new_project;
@@ -333,7 +333,12 @@ impl Welcome {
                 )
                 .into_any_element();
         }
-        rise(ElementId::named_usize(name, self.generation as usize), delay_ms, content, cx)
+        rise(
+            ElementId::named_usize(name, self.generation as usize),
+            delay_ms,
+            content,
+            cx,
+        )
     }
 
     /// A click or a key while the pen writes: it is done.
@@ -436,14 +441,26 @@ impl Render for Welcome {
             .icon(icon)
         };
         let new_project_items = [
-            menu_item(t!("Blank project"), Icon::FILE_PLUS, WelcomeEvent::NewProject),
-            menu_item(t!("Guided tutorial"), Icon::SPARKLES, WelcomeEvent::Tutorial),
+            menu_item(
+                t!("Blank project"),
+                Icon::FILE_PLUS,
+                WelcomeEvent::NewProject,
+            ),
+            menu_item(
+                t!("Guided tutorial"),
+                Icon::SPARKLES,
+                WelcomeEvent::Tutorial,
+            ),
             menu_item(
                 t!("Clone Git repository…"),
                 Icon::GIT_BRANCH,
                 WelcomeEvent::CloneRepository,
             ),
-            menu_item(t!("Import ZIP…"), Icon::FILE_ARCHIVE, WelcomeEvent::ImportZip),
+            menu_item(
+                t!("Import ZIP…"),
+                Icon::FILE_ARCHIVE,
+                WelcomeEvent::ImportZip,
+            ),
         ];
         // The same quiet look for both ways in: the raised, hairline-edged
         // secondary button, never the black primary.
@@ -477,7 +494,9 @@ impl Render for Welcome {
             .mt(px(14.))
             .text_role(TextRole::Body, cx)
             .text_color(palette.text_secondary)
-            .child(t!("Write your papers on your own machine, with the PDF beside you."));
+            .child(t!(
+                "Write your papers on your own machine, with the PDF beside you."
+            ));
         let extra = match self.variant {
             Some(Variant::NewUser) => Some(
                 div()
@@ -555,22 +574,24 @@ impl Render for Welcome {
             .child(self.reveal("welcome-actions-in", 60., actions, writing, cx))
             .children(extra.map(|extra| self.reveal("welcome-extra-in", 90., extra, writing, cx)))
             .when(has_recents, |this| {
-                this.child(self.reveal(
-                    "welcome-recents-in",
-                    120.,
-                    div()
-                        .w(recents_width)
-                        .mt(px(32.))
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .gap(px(8.))
-                        .children(unopened.map(|message| div().w_full().child(message)))
-                        .children(desk)
-                        .children(more_list),
-                    writing,
-                    cx,
-                ))
+                this.child(
+                    self.reveal(
+                        "welcome-recents-in",
+                        120.,
+                        div()
+                            .w(recents_width)
+                            .mt(px(32.))
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .gap(px(8.))
+                            .children(unopened.map(|message| div().w_full().child(message)))
+                            .children(desk)
+                            .children(more_list),
+                        writing,
+                        cx,
+                    ),
+                )
             })
             .children(self.busy.clone().map(|busy| {
                 div()
