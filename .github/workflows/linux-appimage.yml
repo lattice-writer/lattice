@@ -21,7 +21,8 @@ name: Linux AppImage
 #   host's libraries, not the AppImage's;
 # - e2e: tauri-driver drives the AppImage itself under Xvfb: it opens the
 #   tutorial, builds it, draws the PDF, rebuilds on Build, and the Agent panel
-#   shows the Agent or says what its .bib guard lacks (scripts/linux-e2e.mjs).
+#   shows the Agent, saying why if it runs without its sandbox
+#   (scripts/linux-e2e.mjs).
 #
 # Linux copies do not update themselves: the build turns
 # bundle.createUpdaterArtifacts off, so there is no updater archive to sign,

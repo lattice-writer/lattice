@@ -6,9 +6,10 @@
 //! the name filter (`name_filter`) over `/`, starts the system `bwrap` with
 //! that mount as the sandbox's root and the mounts of `layout` over it, out
 //! of reach of the host's abstract sockets (`abstract_sockets`), and waits
-//! for it. Where the kernel cannot do that last part the agent stays off,
-//! unless the writer opted in to run it so (`guard_options`). The sandbox
-//! ends with that process, and that process with Lattice.
+//! for it. Where the kernel cannot do that last part the agent runs without
+//! the sandbox, under review, unless the writer opted in to sandbox it anyway
+//! (`guard_options`). The sandbox ends with that process, and that process
+//! with Lattice.
 
 use super::layout::{home_folder, runtime_folders, ssh_agent_socket, Layout};
 use super::name_filter;
@@ -60,8 +61,8 @@ pub(in crate::synara) const UNGUARDED_FOLDER: &str = "The sandbox cannot keep th
      the agent makes to this project's bibliographies when a turn ends and asks you before keeping \
      one. Move the project to an ordinary folder to keep them behind the sandbox.";
 
-/// Why the agent cannot work on the project at `workspace`: its
-/// bibliographies would not be behind the filter.
+/// Why the project at `workspace` cannot be sandboxed: its bibliographies
+/// would not be behind the filter.
 pub(in crate::synara) fn unguarded(workspace: &Path, agent_home: &Path) -> Option<&'static str> {
     let agent_home = fs::canonicalize(agent_home).unwrap_or_else(|_| agent_home.to_path_buf());
     let layout = Layout::new(home_folder().as_deref(), &runtime_folders(), &agent_home);

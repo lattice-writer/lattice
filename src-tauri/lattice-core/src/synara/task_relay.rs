@@ -32,7 +32,7 @@ pub fn task_relay_request(
         Some(workspace) => runtime.ensure_ready_for(Path::new(workspace))?,
         None => runtime.ensure_ready()?,
     };
-    // Where the agent is off (`bibliography_guard`), say why.
+    // Where there is no service to start (`off_unbundled`), say why.
     let origin = info.origin.ok_or_else(|| {
         info.message.clone().unwrap_or_else(|| "The agent service is unavailable.".to_string())
     })?;

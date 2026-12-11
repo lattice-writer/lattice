@@ -228,11 +228,11 @@ it emits **no** Tauri events, only three commands (`synara_ensure_ready`,
   `guard: "review"` with the reason. The `.bib` files are then kept by review
   instead (`bib_turn_guard.rs`, `src/agent/bib-turn-guard.ts`): when a turn
   starts Lattice remembers each bibliography, and when the project's last live
-  turn ends it puts back every change that did not come through
-  `ProjectDir` (the typed bibliography tools and the editor) and opens
+  turn ends it puts back every change Lattice did not make itself (writes
+  through `ProjectDir` or reported with `note_write`) and opens
   `AgentBibReviewSheet`, where the writer keeps or discards each entry beside
-  its reference check. A checkpoint reaches the Overleaf sync queue only after
-  that put-back (`pathsToSync`).
+  its reference check. While the guard is open, the Overleaf sync leaves the
+  project's `.bib` files alone.
 - Port discovery is out-of-band: Node writes
   `<SYNARA_HOME>/userdata/server-runtime.json` containing `{pid, origin}`
   (`RUNTIME_STATE_RELATIVE_PATH`). `wait_until_ready` polls that file every

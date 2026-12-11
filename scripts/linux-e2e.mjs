@@ -14,13 +14,11 @@
  *      presses Guided tutorial, as a writer would);
  *   2. that first build succeeds and the PDF preview draws page 1;
  *   3. pressing Build builds it again, and that build succeeds too;
- *   4. the Agent panel either shows the Agent, started inside its .bib guard
- *      (bubblewrap and FUSE, bibliography_guard/linux.rs), or says what the
- *      machine lacks for it: one of those, or a kernel that keeps the
- *      sandbox from the host's abstract sockets (Linux 6.12). The built-in
- *      Agent stays off without the guard (PR #668), and a test machine may
- *      have none of them; on a kernel older than 6.12 this run therefore
- *      sees the notice, not the Agent.
+ *   4. the Agent panel shows the Agent. A test machine may lack what its
+ *      sandbox needs (bubblewrap, FUSE, or a kernel that keeps the sandbox
+ *      from the host's abstract sockets, Linux 6.12; on an older kernel this
+ *      run always does): the Agent then runs without it, and the panel says
+ *      so and why (bibliography_guard/linux.rs).
  *
  * It speaks the W3C WebDriver protocol with fetch, so it needs no client
  * library. Element lookups use class names, never labels, as the bench's
@@ -43,7 +41,8 @@ import { isMain } from "./lib/util.mjs";
 const EDITOR = ".cm-editor .cm-content";
 const WELCOME_TUTORIAL = ".welcome-screen button.welcome-tutorial";
 const PDF_PAGE = ".pdfViewer .page[data-page-number=\"1\"] canvas";
-const AGENT_UNSUPPORTED = ".synara-unsupported-notice";
+// The panel's line saying the Agent runs without its sandbox, and why.
+const AGENT_UNGUARDED = ".agent-guard-notice";
 // The Agent panel's frame (trellis-agent-surface.tsx), once the Agent answered in it.
 const AGENT_PANEL = ".synara-frame-shell";
 const AGENT_READY = ".synara-frame-shell[data-ready]";
@@ -177,16 +176,14 @@ export async function runChecks(session, log = console.log) {
     const chord = ["\uE009", "\uE00A", "3"]; // Control, Alt, 3 (WebDriver key codes)
     await session.keys([...chord.map((value) => ({ type: "keyDown", value })), ...chord.reverse().map((value) => ({ type: "keyUp", value }))]);
   }
-  const agent = await waitFor(session, "the Agent or the notice that it is off", `
-    const notice = document.querySelector(${JSON.stringify(AGENT_UNSUPPORTED)});
-    if (notice) return "off: " + notice.textContent;
-    return document.querySelector(${JSON.stringify(AGENT_READY)}) ? "ready" : null;`, 90_000);
-  if (agent === "ready") {
+  await waitFor(session, "the Agent", present(AGENT_READY), 90_000);
+  const reason = await session.run(`return document.querySelector(${JSON.stringify(AGENT_UNGUARDED)})?.textContent ?? "";`);
+  if (!reason) {
     log("ok: the Agent started inside its .bib guard");
-  } else if (/bubblewrap|FUSE|sandbox|Linux 6\.12/.test(agent)) {
-    log(`ok: the Agent panel says why the Agent is off (${agent.slice(5, 90).trim()}…)`);
+  } else if (/bubblewrap|FUSE|Linux 6\.12/.test(reason)) {
+    log(`ok: the Agent runs without its sandbox and the panel says why (${reason.slice(0, 90).trim()}…)`);
   } else {
-    throw new Error(`The Agent panel's notice does not say what its .bib guard is missing: ${agent}`);
+    throw new Error(`The Agent panel does not say what its sandbox is missing: ${reason}`);
   }
 }
 

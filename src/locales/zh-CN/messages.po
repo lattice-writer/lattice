@@ -17465,26 +17465,6 @@ msgid "The built-in agent did not become ready within {seconds} seconds."
 msgstr "内置 AI 助手在 {seconds} 秒内未能就绪"
 
 #: src/build/compile-repair-messages.ts
-msgid "The built-in agent is off because bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from editing bibliography (.bib) files directly."
-msgstr "内置 AI 助手已关闭，因为未安装 bubblewrap（bwrap）。Lattice 需要在其中运行 AI 助手，以阻止它直接编辑参考文献（.bib）文件。"
-
-#: src/build/compile-repair-messages.ts
-msgid "The built-in agent is off because FUSE (fusermount3 and /dev/fuse) is not available. Lattice needs it to keep the agent from editing bibliography (.bib) files directly."
-msgstr "内置 AI 助手已关闭，因为 FUSE（fusermount3 和 /dev/fuse）不可用。Lattice 需要它来阻止 AI 助手直接编辑参考文献（.bib）文件。"
-
-#: src/build/compile-repair-messages.ts
-msgid "The built-in agent is off because this system cannot keep it away from the X server and the other abstract sockets of your session, through which it could leave its sandbox and edit bibliography (.bib) files directly. That needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
-msgstr "内置 AI 助手已关闭，因为此系统无法阻止它访问 X 服务器以及你的会话中的其他抽象套接字，它可能借此逃出沙盒并直接编辑参考文献（.bib）文件。这需要带有 Landlock 的 Linux 6.12 或更高版本，以及未设置 setuid 的 bubblewrap（bwrap）。如果仍要运行 AI 助手，请在“设置 › AI 助手 › 环境变量”中开启“以较弱的隔离运行 AI 助手”。"
-
-#: src/build/compile-repair-messages.ts
-msgid "The built-in agent is off because this system does not let bubblewrap start a sandbox (unprivileged user namespaces are restricted). Lattice runs the agent inside one to keep it from editing bibliography (.bib) files directly."
-msgstr "内置 AI 助手已关闭，因为此系统不允许 bubblewrap 启动沙盒（非特权用户命名空间受到限制）。Lattice 需要在沙盒中运行 AI 助手，以阻止它直接编辑参考文献（.bib）文件。"
-
-#: src/build/compile-repair-messages.ts
-msgid "The built-in agent is off for this project: Lattice cannot keep the agent from editing bibliography (.bib) files everywhere in its folder. The agent can write to /tmp and to the hidden folders in your home folder directly, so a bibliography in one of those is not protected while the agent works on any project. Move this project to an ordinary folder to use the agent with it."
-msgstr "此项目无法使用内置 AI 助手：Lattice 无法在该项目文件夹的每个位置阻止 AI 助手直接编辑参考文献（.bib）文件。AI 助手可以直接写入 /tmp 和主文件夹中的隐藏文件夹，因此无论它在为哪个项目工作，这些位置中的参考文献都不受保护。请将此项目移到普通文件夹后再使用 AI 助手。"
-
-#: src/build/compile-repair-messages.ts
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
 msgstr "在此平台上，内置 AI 助手会保持关闭，直到 Lattice 能阻止它直接编辑参考文献（.bib）文件"

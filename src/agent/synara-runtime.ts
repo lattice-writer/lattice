@@ -2,10 +2,8 @@ import { isRecord } from "../app-utils";
 import { hasOnlyKeys, isWorkspaceRelativePath } from "./agent-protocol";
 
 /**
- * `unsupported`: Lattice cannot keep the Agent from writing .bib files itself
- * (synara/bibliography_guard.rs), so it does not start: on a platform with
- * no guard, on a Linux system without what the guard needs, or for a project
- * in a folder the Linux guard does not cover.
+ * `unsupported`: this build does not bundle the Agent's service for this
+ * platform (Windows), so there is nothing to start.
  */
 type SynaraRuntimeState = "starting" | "ready" | "stopped" | "unsupported";
 

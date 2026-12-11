@@ -5,14 +5,9 @@ import { isWindowsHost } from "../platform/host-platform";
 import { hostErrorText } from "../platform/host-error-text";
 
 /**
- * The Agent where Lattice cannot stop it from editing .bib files itself: it
- * stays off and says why. There is nothing to retry or diagnose, so no
- * Retry, logs or Details. Windows has no guard at all. Linux has one that
- * needs bubblewrap, FUSE and a kernel that scopes abstract sockets, and does
- * not reach every folder, so there the runtime's message names what is
- * missing, and the setting that runs the Agent without the last
- * (synara/bibliography_guard/linux.rs).
- * scripts/linux-e2e.mjs finds it by its `synara-unsupported-notice` class.
+ * The Agent where this build does not bundle its service: there is nothing to
+ * start, retry or diagnose, so no Retry, logs or Details. Today that is
+ * Windows; elsewhere the runtime's message says why.
  */
 export function SynaraUnsupportedNotice({ runtime }: { runtime: SynaraRuntimeInfo }) {
   const { t } = useLingui();

@@ -12,8 +12,8 @@ import { redactLogText } from "../telemetry/app-log-store";
 import { LoadingAnnouncement } from "../components/ui/loading-status";
 import { AgentPanelSkeleton } from "./agent-panel-skeleton";
 
-// Only Windows, and a Linux system or project the .bib guard cannot cover,
-// ever show it, so macOS does not load it at startup. Its own Suspense
+// Only a platform without the Agent's service (Windows) ever shows it, so
+// macOS does not load it at startup. Its own Suspense
 // boundary: this surface is itself a Suspense fallback (use-panel-portals.tsx).
 const SynaraUnsupportedNotice = lazy(() =>
   import("./synara-unsupported-notice").then((module) => ({ default: module.SynaraUnsupportedNotice })),
