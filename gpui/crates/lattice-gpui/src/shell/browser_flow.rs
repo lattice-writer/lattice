@@ -2,23 +2,27 @@
 //! `gpui/docs/browser.md`): where the Agent's web links open, the panel's
 //! view (`browser`, which first docks right of the documents, `home_of`),
 //! the Panels menu's and the palette's toggle, and what the panel hands the
-//! system. Each window has one panel, shared by its projects' Agents.
+//! system or saves. Each window has one panel, shared by its projects' Agents.
 //!
 //! macOS only ([`OFFERED`]): elsewhere no store keeps the panel's sign-ins,
 //! so neither the panel nor its setting is offered, and every link goes to
 //! the default browser.
 
-use gpui::{AppContext as _, Context, Entity, InteractiveElement as _, Window};
+use gpui::{App, AppContext as _, Context, Entity, InteractiveElement as _, Window};
 use gpui_kit::component::dock::panel_handle;
 use lattice_i18n::t;
 use lattice_settings::LinkDestination;
+use lattice_ui::components::ToastLevel;
 
 use super::{
     Shell,
     commands::{Command, Section},
     parts::{Part, View},
 };
-use crate::browser_panel::{BrowserPanel, BrowserPanelEvent, ToggleBrowserPanel};
+use crate::{
+    browser_panel::{BrowserPanel, BrowserPanelEvent, ToggleBrowserPanel},
+    notices::{self, Notice, NoticeAction},
+};
 
 /// The panel's view kind, and its view's id.
 pub(crate) const VIEW: &str = "browser";
@@ -75,16 +79,44 @@ impl Shell {
 
     fn on_browser_event(&mut self, event: &BrowserPanelEvent, cx: &mut Context<Self>) {
         match event {
-            BrowserPanelEvent::OpenElsewhere(address) => {
-                if let Err(error) = crate::opener::open_url(address, cx) {
-                    log::warn!("browser: could not hand on {address}: {error}");
-                }
-            }
-            BrowserPanelEvent::Saved(path) => crate::opener::reveal(path, cx),
+            BrowserPanelEvent::OpenElsewhere(address) => hand_on(address, cx),
+            BrowserPanelEvent::HandOff(address) => ask_to_hand_on(address.clone(), cx),
+            BrowserPanelEvent::Saved(path) => notices::saved(path.clone(), cx),
+            BrowserPanelEvent::NotSaved(path) => notices::show(
+                Notice::new(ToastLevel::Warning, t!("Couldn’t save"))
+                    .detail(path.display().to_string())
+                    .source(t!("Browser")),
+                cx,
+            ),
             // As the Panels menu's toggle does: the panel keeps its place.
             BrowserPanelEvent::Close => self.hide_view(VIEW, cx),
         }
     }
+}
+
+/// Open `address` with the system's handler, and say so when no app on
+/// this computer takes it rather than drop it.
+fn hand_on(address: &str, cx: &mut App) {
+    if let Err(error) = crate::opener::open_url(address, cx) {
+        log::warn!("browser: could not hand on {address}: {error}");
+        notices::warning(t!("No app on this Mac opens this link"), cx);
+    }
+}
+
+/// Ask the writer before a page's link to another app reaches the system,
+/// as browsers do: the page may have followed it from a script or a frame,
+/// with no click of the writer's. A newer ask replaces one still showing.
+fn ask_to_hand_on(address: String, cx: &mut App) {
+    notices::show(
+        Notice::new(ToastLevel::Info, t!("Open this link in another app?"))
+            .detail(address.clone())
+            .source(t!("Browser"))
+            .key("browser-hand-off")
+            .action(NoticeAction::new(t!("Open"), move |_, cx| {
+                hand_on(&address, cx)
+            })),
+        cx,
+    );
 }
 
 pub(super) const PART: Part = Part {

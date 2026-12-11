@@ -15,8 +15,10 @@
 //!   setting, and the test site sees the sign-in cookie it set;
 //! - the page gets nothing of Lattice; the bar's Back, Forward and Reload
 //!   move it;
-//! - a `mailto:` link and a download reach the stand-in, and a popup loads
-//!   in the panel, no window opened;
+//! - a `mailto:` link the page follows reaches the stand-in only once the
+//!   writer answers Open on the notice that asks, a download is saved in
+//!   `HOME`'s Downloads with the page's sign-in, and a popup loads in the
+//!   panel, no window opened;
 //! - the command palette opened over the page is above it and takes the
 //!   pointer there (AppKit's own hit test, `native::hits_web_page`), its
 //!   Show or hide the Browser hides the panel, the toggle brings it back
@@ -35,7 +37,12 @@
 mod relaunch;
 mod site;
 
-use std::{cell::RefCell, path::Path, rc::Rc, time::Duration};
+use std::{
+    cell::RefCell,
+    path::{Path, PathBuf},
+    rc::Rc,
+    time::Duration,
+};
 
 use anyhow::Result;
 use gpui::{AsyncApp, Bounds, Entity, Pixels};
@@ -190,7 +197,7 @@ impl Run {
 
         self.browser_history(cx, steps, site, &panel).await;
         self.browser_hand_offs(cx, steps, site, &panel, handed)
-            .await;
+            .await?;
 
         // The menu sends a link to the panel over the default-browser setting.
         cx.update(|cx| settings::update(cx, |s| s.link_destination = LinkDestination::External));
@@ -315,7 +322,8 @@ impl Run {
         );
     }
 
-    /// What the page hands the system, and a popup kept in the panel.
+    /// What the page hands the system once the writer agrees, the download
+    /// it saves, and a popup kept in the panel.
     async fn browser_hand_offs(
         &self,
         cx: &mut AsyncApp,
@@ -323,7 +331,7 @@ impl Run {
         site: &Site,
         panel: &Entity<BrowserPanel>,
         handed: &Rc<RefCell<Vec<String>>>,
-    ) {
+    ) -> Result<()> {
         let island = cx.update(|cx| panel.read(cx).island().clone());
         let navigate = |to: &str| {
             format!(
@@ -331,30 +339,81 @@ impl Run {
                 json!(to)
             )
         };
-        // The page hands the system at most one address a second
+        let stack = cx.update(crate::notices::install);
+        let showing = |cx: &mut gpui::App, title: &str| {
+            stack
+                .read(cx)
+                .titles()
+                .iter()
+                .any(|shown| &**shown == title)
+        };
+        // The page hands on or saves at most one address a second
         // (lattice-webview's `HAND_OFF_GAP`).
         let gap = Duration::from_millis(1300);
         let mail = "mailto:editor@example.org";
+        let ask = "Open this link in another app?";
         self.pause(cx, gap).await;
         self.evaluate(cx, &island, &navigate(mail)).await;
+        let asked = self
+            .wait_for(cx, Duration::from_secs(3), |_, cx| showing(cx, ask))
+            .await;
+        let early = handed.borrow().iter().any(|url| url == mail);
+        let answered = self.with_window(cx, |_, window, cx| {
+            stack.update(cx, |stack, cx| stack.answer(ask, "Open", window, cx))
+        })?;
         let mailed = self
             .wait_for(cx, Duration::from_secs(3), |_, _| {
                 handed.borrow().iter().any(|url| url == mail)
             })
             .await;
+        steps.check(
+            "a mailto: link the Browser panel's page follows asks the writer first, and goes to the system's handler once they answer Open",
+            asked && !early && answered && mailed,
+            json!({ "asked": asked, "handed_before_the_answer": early, "answered": answered, "handed": handed.borrow().clone() }),
+        );
+
+        // WebKit saves in `HOME`'s Downloads (Wry's `dirs::download_dir`),
+        // which a scratch `HOME` may not have yet.
+        let downloads = std::env::var_os("HOME")
+            .map(|home| Path::new(&home).join("Downloads"))
+            .ok_or_else(|| anyhow::anyhow!("no HOME"))?;
+        std::fs::create_dir_all(&downloads)?;
+        // A file an earlier module saved says Saved to as well.
+        cx.update(|cx| stack.update(cx, |stack, cx| stack.clear(cx)));
         self.pause(cx, gap).await;
         let download = site.url("/download");
         self.evaluate(cx, &island, &navigate("/download")).await;
-        let downloaded = self
-            .wait_for(cx, Duration::from_secs(5), |_, _| {
-                handed.borrow().contains(&download)
+        let prefix = "Saved to ";
+        let saved = self
+            .wait_for(cx, Duration::from_secs(5), |_, cx| {
+                stack
+                    .read(cx)
+                    .titles()
+                    .iter()
+                    .any(|title| title.starts_with(prefix))
             })
             .await;
+        let path = cx.update(|cx| {
+            stack
+                .read(cx)
+                .titles()
+                .iter()
+                .find_map(|title| title.strip_prefix(prefix).map(PathBuf::from))
+        });
+        let body = path.as_ref().and_then(|path| std::fs::read(path).ok());
+        if let Some(path) = &path {
+            std::fs::remove_file(path).ok();
+        }
         let kept = self.browser_page(cx, panel, "Second page").await;
         steps.check(
-            "a mailto: link and a download from the Browser panel's page go to the system's handler, and the page stays",
-            mailed && downloaded && kept["title"] == "Second page",
-            json!({ "handed": handed.borrow().clone(), "page": kept }),
+            "a download from the Browser panel's page is saved in the Downloads folder with the page's sign-in, a notice says where, and the page stays",
+            saved
+                && path.as_ref().is_some_and(|path| path.starts_with(&downloads))
+                && body.as_deref() == Some(b"lattice e2e download".as_slice())
+                && site.signed_in("/download") == Some(true)
+                && !handed.borrow().contains(&download)
+                && kept["title"] == "Second page",
+            json!({ "path": path, "saved": body.is_some(), "cookie_sent": site.signed_in("/download"), "handed": handed.borrow().clone(), "page": kept }),
         );
 
         let windows = cx.update(|cx| cx.windows().len());
@@ -371,6 +430,7 @@ impl Run {
             popped["title"] == "Popped" && after == windows,
             json!({ "page": popped, "windows": [windows, after] }),
         );
+        Ok(())
     }
 
     /// The palette over the page, and the panel's toggles.

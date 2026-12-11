@@ -38,11 +38,16 @@ actions!(
 /// What the panel asks of its window.
 #[derive(Clone, Debug)]
 pub enum BrowserPanelEvent {
-    /// Open this address with the system: a link to another app, a
-    /// download from the web, or the page itself (Open in Default Browser).
+    /// Open the page's own address in the default browser (the bar's Open
+    /// in Default Browser).
     OpenElsewhere(String),
-    /// A page saved a file it made itself; show it in the Finder.
+    /// The page asks for a link to another app (`mailto:`), which it may
+    /// follow without the writer's click: ask before the system opens it.
+    HandOff(String),
+    /// A download from the page was saved here.
     Saved(PathBuf),
+    /// A download from the page could not be saved here.
+    NotSaved(PathBuf),
     /// The bar's Close.
     Close,
 }
@@ -64,10 +69,9 @@ impl BrowserPanel {
         let island = cx.new(|cx| Island::web("browser", page, |palette| palette.panel, window, cx));
         let _island_events = cx.subscribe(&island, |_, _, event: &WebEvent, cx| match event {
             WebEvent::Changed => cx.notify(),
-            WebEvent::HandOff(address) => {
-                cx.emit(BrowserPanelEvent::OpenElsewhere(address.clone()))
-            }
+            WebEvent::HandOff(address) => cx.emit(BrowserPanelEvent::HandOff(address.clone())),
             WebEvent::Saved(path) => cx.emit(BrowserPanelEvent::Saved(path.clone())),
+            WebEvent::NotSaved(path) => cx.emit(BrowserPanelEvent::NotSaved(path.clone())),
         });
         Self {
             focus_handle: cx.focus_handle(),

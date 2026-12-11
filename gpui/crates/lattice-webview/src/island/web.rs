@@ -5,10 +5,12 @@
 //! An outside page gets nothing of Lattice: no bridge, IPC handler, island
 //! protocol, locale, sandbox or probe script, and the host posts it nothing
 //! (`Island::deliver`). Only `http` and `https` load in it ([`link_kind`]).
-//! A link to another app's scheme, and a download, go to the owner to hand
-//! to the system ([`WebEvent::HandOff`], [`WebEvent::Saved`]), at most one a
-//! second so a page cannot open apps in a loop; a popup loads in the same
-//! page instead of a window. The page keeps its cookies and storage in the
+//! A link to another app's scheme goes to the owner, which asks the writer
+//! before handing it to the system ([`WebEvent::HandOff`]); a download is
+//! saved in the Downloads folder with the page's own sign-ins
+//! ([`WebEvent::Saved`]). Either goes at most once a second, so a page
+//! cannot flood the writer with them; a popup loads in the same page
+//! instead of a window. The page keeps its cookies and storage in the
 //! website data store [`WebPage::store`] names, apart from every other web
 //! view's, which keep nothing.
 //!
@@ -70,13 +72,15 @@ pub enum WebEvent {
     /// The page's address or history may have moved: read
     /// [`Island::web_state`].
     Changed,
-    /// Open this address with the system's handler: a link to another app's
-    /// scheme, or a download from the web.
+    /// A link to another app's scheme (`mailto:`) for the system's handler.
+    /// A page can follow one without the writer's click (a script or a
+    /// frame), and the handler says nothing of that, so the owner asks the
+    /// writer first.
     HandOff(String),
-    /// WebKit saved a file the page made here (a `blob:` or `data:`
-    /// download, which no other app could fetch by its address): show it in
-    /// the system's file manager.
+    /// WebKit saved a download from the page here, in the Downloads folder.
     Saved(PathBuf),
+    /// WebKit could not finish saving a download from the page here.
+    NotSaved(PathBuf),
 }
 
 /// How an outside page treats an address.
@@ -126,10 +130,11 @@ enum Signal {
     Open(String),
     HandOff(String),
     Saved(PathBuf),
+    NotSaved(PathBuf),
 }
 
-/// When the page last handed something to the system, shared by every
-/// handler that can: the popup handler must be `Send` and `Sync`.
+/// When the page last handed a link on or started a download, shared by
+/// every handler that can: the popup handler must be `Send` and `Sync`.
 #[derive(Clone, Default)]
 struct HandOffGate(Arc<Mutex<Option<Instant>>>);
 
@@ -228,8 +233,8 @@ impl Island {
         // island's inbox task ends as soon as it starts.
         let (_, inbox) = mpsc::unbounded::<(String, String)>();
         let gate = HandOffGate::default();
-        // The files the page made that WebKit is saving, by their address,
-        // until the save finishes (Wry's macOS completion names no file).
+        // The downloads WebKit is saving, by their address, until the save
+        // ends (Wry's macOS completion names no file).
         let saving: Arc<Mutex<HashMap<String, PathBuf>>> = Arc::default();
         let address = self
             .browsing
@@ -238,7 +243,7 @@ impl Island {
             .unwrap_or_else(|| "about:blank".into());
         let (on_navigate, navigate_gate) = (signal.clone(), gate.clone());
         let (on_popup, popup_gate) = (signal.clone(), gate.clone());
-        let (on_download, download_gate, started) = (signal.clone(), gate, saving.clone());
+        let (download_gate, started) = (gate, saving.clone());
         let (on_saved, on_load, on_title) = (signal.clone(), signal.clone(), signal);
         let mut builder = wry::WebViewBuilder::new()
             .with_url(address)
@@ -270,18 +275,13 @@ impl Island {
                 }
                 wry::NewWindowResponse::Deny
             })
-            // `false` cancels the download in the page. One from the web is
-            // handed on by its address; one the page made exists only in
-            // the page, so WebKit saves it (in the Downloads folder, under a
-            // name no other file there has) and the owner shows it once saved.
+            // `false` cancels the download in the page. WebKit saves the
+            // rest itself (in the Downloads folder, under a name no other
+            // file there has) with the page's cookies: another browser,
+            // sent the address, would fetch it signed out, and a file the
+            // page made (`blob:`, `data:`) exists only in the page.
             .with_download_started_handler(move |url, destination| match link_kind(&url) {
-                LinkKind::Web => {
-                    if download_gate.pass(&url) {
-                        on_download.unbounded_send(Signal::HandOff(url)).ok();
-                    }
-                    false
-                }
-                LinkKind::Inline if download_gate.pass(&url) => {
+                LinkKind::Web | LinkKind::Inline if download_gate.pass(&url) => {
                     if let Ok(mut saving) = started.lock() {
                         saving.insert(url, destination.clone());
                     }
@@ -290,9 +290,17 @@ impl Island {
                 _ => false,
             })
             .with_download_completed_handler(move |url, _, saved| {
-                let path = saving.lock().ok().and_then(|mut saving| saving.remove(&url));
-                if saved && let Some(path) = path {
-                    on_saved.unbounded_send(Signal::Saved(path)).ok();
+                let path = saving
+                    .lock()
+                    .ok()
+                    .and_then(|mut saving| saving.remove(&url));
+                if let Some(path) = path {
+                    let signal = if saved {
+                        Signal::Saved(path)
+                    } else {
+                        Signal::NotSaved(path)
+                    };
+                    on_saved.unbounded_send(signal).ok();
                 }
             })
             .with_on_page_load_handler(move |_, url| {
@@ -432,6 +440,7 @@ impl Island {
             }
             Signal::HandOff(address) => cx.emit(WebEvent::HandOff(address)),
             Signal::Saved(path) => cx.emit(WebEvent::Saved(path)),
+            Signal::NotSaved(path) => cx.emit(WebEvent::NotSaved(path)),
         }
     }
 }
@@ -473,7 +482,11 @@ pub fn clear_web_data(store: [u8; 16], cx: &mut App, done: impl FnOnce(bool, &mu
 /// page uses it: for a scripted run, whose store is its own. `done` hears
 /// whether it went.
 #[cfg(target_os = "macos")]
-pub fn remove_web_store(store: [u8; 16], cx: &mut App, done: impl FnOnce(bool, &mut App) + 'static) {
+pub fn remove_web_store(
+    store: [u8; 16],
+    cx: &mut App,
+    done: impl FnOnce(bool, &mut App) + 'static,
+) {
     use wry::WebViewExtDarwin as _;
     let (sender, receiver) = futures::channel::oneshot::channel::<bool>();
     wry::WebView::remove_data_store(&store, move |removed| {
@@ -506,7 +519,10 @@ mod tests {
             LinkKind::Inline
         );
         assert_eq!(link_kind("mailto:editor@example.org"), LinkKind::Elsewhere);
-        assert_eq!(link_kind("zotero://select/items/ABCD1234"), LinkKind::Elsewhere);
+        assert_eq!(
+            link_kind("zotero://select/items/ABCD1234"),
+            LinkKind::Elsewhere
+        );
         assert_eq!(link_kind("file:///etc/hosts"), LinkKind::Refused);
         assert_eq!(
             link_kind("lattice://localhost/bundle/agent/index.html"),

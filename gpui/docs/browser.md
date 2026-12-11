@@ -11,7 +11,8 @@ The idea and its first design came from a contribution to the Tauri app (lattice
 The Agent's page asks the window to open a web link in two ways, and both end in `SynaraSurface::open_link` (`agent/surface/invoke.rs`):
 
 - Synara's own links post `synara:open-external` to the host (`src/app/use-synara-host.ts`), with `destination` set to `external` or `panel` when the writer picked one from the link's Open link in menu.
-  Synara draws that menu, and sends a plain click on a link to the host with no destination, only for a host whose frame address carries `browserPanel=1`, which the Agent island asks for on macOS for the Agent panel and the Git workspace, never Synara's settings page (`agent:open`'s `browserPanel`, `synaraEmbedUrl`'s `browserPanel`).
+  Synara draws that menu, and sends a plain click on a link to the host with no destination, only for a host whose frame address carries `browserPanel=1`, which the Agent island asks for on macOS for the Agent panel only (`agent:open`'s `browserPanel`, `synaraEmbedUrl`'s `browserPanel`).
+  The Git workspace's frames do not ask for it, so their links carry no destination and the setting decides; Synara's settings page never asks.
   The shared host hands the link to the island's bridge (`openLink`, posted as `agent:open-link`, read by `agent/surface/events.rs`); the Tauri app gives its host no `openLink`, so it opens the link in the system browser as before.
 - The host's other links (`openUrl`, which the Tauri app's opener plugin serves) arrive as the island's `plugin:opener|open_url` request, with no destination of their own.
 
@@ -51,9 +52,12 @@ The panel is an island, `lattice_webview::Island`, made for outside content (`Is
 
 - No bridge, IPC handler, island protocol, locale, sandbox or probe script: nothing of Lattice runs in its pages, and the host posts them nothing (`Island::deliver`).
 - Only `http` and `https` load, with `about:`, `data:` and `blob:` for a page's own frames; `file:`, `javascript:` and the island protocol are refused.
-- A link to any other scheme (`mailto:`, an app's own) is handed to the system's handler (`crate::opener`) instead, at most one a second, so a page cannot open apps in a loop.
+- A link to any other scheme (`mailto:`, an app's own) does not open in the page.
+  A notice asks the writer first, and its Open hands the link to the system's handler (`crate::opener`), as browsers ask: a page can follow such a link from a script or a frame with no click of the writer's, and WebKit's handler does not say which.
+  A newer ask replaces one still showing, a page asks at most once a second, and when no app on the computer takes the link a notice says so.
 - A popup (`window.open`, `target="_blank"`) is refused as a window and its address loads in the same panel, so a sign-in that opens one still signs in by its redirect; a popup that talks back to its opener cannot, since it replaced it.
-- A download from the web is cancelled in the page and its address handed to the system's handler, which downloads it in the default browser; a file the page made itself (a `blob:` or `data:` download), which no other app could fetch, is saved in the Downloads folder and shown in the Finder.
+- WebKit saves a download in the Downloads folder, under a name no other file there has, with the page's own cookies, so a file behind a sign-in downloads as the page sees it; a file the page made itself (a `blob:` or `data:` download) is saved the same way.
+  A notice says where it went, with Show in Finder, or that it could not be saved; a page starts at most one download a second.
 
 An outside page has no bridge, so it relays none of the app's shortcuts while it holds the keyboard; a click outside the page gives them back.
 
@@ -79,7 +83,7 @@ The module checks that:
 - with the panel chosen, an Agent link opens in a Browser panel docked right of the editor and left of the PDF, kept in the layout the window saves, and a second link (the host's `openUrl`) loads in the same panel;
 - a link sent to the default browser by its own menu goes there, and one sent to the panel loads there whatever the setting, and the test site sees the sign-in cookie it set;
 - the page has no bridge, message handler or IPC, and the bar's Back, Forward and Reload move it;
-- a `mailto:` link and a download reach the stand-in, and a popup loads in the same panel with no window opened;
+- a `mailto:` link the page follows asks first and reaches the stand-in only once the ask's Open is answered, a download is saved in `HOME`'s Downloads with the page's sign-in and a notice says where, and a popup loads in the same panel with no window opened;
 - the command palette opened over the page takes the pointer there (AppKit's own hit test, `native::hits_web_page`), its Show or hide the Browser hides the panel, the toggle shows it again on its page, and the bar's Close hides it in its place.
 
 Then, when the run checked the panel, `script/e2e` launches the app again with the same `HOME` (the `browser-relaunch` scenario, `relaunch.rs`), which finds the page still signed in to the test site, finds Clear Website Data through Settings search and checks it signs the page out, and deletes the run's store.
