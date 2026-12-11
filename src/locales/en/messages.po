@@ -5279,6 +5279,10 @@ msgstr "Could not prepare {path} for Overleaf: {error}"
 msgid "Could not proofread"
 msgstr "Could not proofread"
 
+#: src/platform/host-errors-setup.ts
+msgid "Could not put back {error}"
+msgstr "Could not put back {error}"
+
 #: src/platform/host-errors-overleaf.ts
 msgid "Could not reach Overleaf ({error})."
 msgstr "Could not reach Overleaf ({error})."
@@ -9627,6 +9631,11 @@ msgstr "Lattice UI crashed"
 #: src/telemetry/app-updater.tsx
 msgid "Lattice update failed"
 msgstr "Lattice update failed"
+
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
+msgstr "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Lattice will not write a bibliography at {path}: Overleaf does not allow that name."
@@ -15229,6 +15238,11 @@ msgstr "Runner used for Lattice's pinned literature tools"
 msgid "Running {title}…"
 msgstr "Running {title}…"
 
+#: src/settings/agent-guard-settings.tsx
+#: src/trellis/trellis-agent-surface.tsx
+msgid "Running without the sandbox: .bib changes are reviewed after each turn"
+msgstr "Running without the sandbox: .bib changes are reviewed after each turn"
+
 #: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx
 msgid "Sage"
@@ -17451,27 +17465,22 @@ msgid "The built-in agent did not become ready within {seconds} seconds."
 msgstr "The built-in agent did not become ready within {seconds} seconds."
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off because bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from editing bibliography (.bib) files directly."
 msgstr "The built-in agent is off because bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from editing bibliography (.bib) files directly."
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off because FUSE (fusermount3 and /dev/fuse) is not available. Lattice needs it to keep the agent from editing bibliography (.bib) files directly."
 msgstr "The built-in agent is off because FUSE (fusermount3 and /dev/fuse) is not available. Lattice needs it to keep the agent from editing bibliography (.bib) files directly."
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off because this system cannot keep it away from the X server and the other abstract sockets of your session, through which it could leave its sandbox and edit bibliography (.bib) files directly. That needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
 msgstr "The built-in agent is off because this system cannot keep it away from the X server and the other abstract sockets of your session, through which it could leave its sandbox and edit bibliography (.bib) files directly. That needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off because this system does not let bubblewrap start a sandbox (unprivileged user namespaces are restricted). Lattice runs the agent inside one to keep it from editing bibliography (.bib) files directly."
 msgstr "The built-in agent is off because this system does not let bubblewrap start a sandbox (unprivileged user namespaces are restricted). Lattice runs the agent inside one to keep it from editing bibliography (.bib) files directly."
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off for this project: Lattice cannot keep the agent from editing bibliography (.bib) files everywhere in its folder. The agent can write to /tmp and to the hidden folders in your home folder directly, so a bibliography in one of those is not protected while the agent works on any project. Move this project to an ordinary folder to use the agent with it."
 msgstr "The built-in agent is off for this project: Lattice cannot keep the agent from editing bibliography (.bib) files everywhere in its folder. The agent can write to /tmp and to the hidden folders in your home folder directly, so a bibliography in one of those is not protected while the agent works on any project. Move this project to an ordinary folder to use the agent with it."
 
@@ -17479,6 +17488,22 @@ msgstr "The built-in agent is off for this project: Lattice cannot keep the agen
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
 msgstr "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
+msgstr "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because FUSE (fusermount3 and /dev/fuse) is not available. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install FUSE 3 (the fuse3 package) and make sure /dev/fuse exists."
+msgstr "The built-in agent runs without its sandbox because FUSE (fusermount3 and /dev/fuse) is not available. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install FUSE 3 (the fuse3 package) and make sure /dev/fuse exists."
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because this system cannot keep a sandboxed agent away from the X server and the other abstract sockets of your session, through which it could leave the sandbox and edit bibliography (.bib) files directly. Lattice puts back any change the agent makes to them when a turn ends and asks you before keeping one. The sandbox needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent in the sandbox anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
+msgstr "The built-in agent runs without its sandbox because this system cannot keep a sandboxed agent away from the X server and the other abstract sockets of your session, through which it could leave the sandbox and edit bibliography (.bib) files directly. Lattice puts back any change the agent makes to them when a turn ends and asks you before keeping one. The sandbox needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent in the sandbox anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because this system does not let bubblewrap start one (unprivileged user namespaces are restricted). Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, allow unprivileged user namespaces; on Ubuntu 24.04 that means the AppArmor setting kernel.apparmor_restrict_unprivileged_userns, or a profile that lets /usr/bin/bwrap use them."
+msgstr "The built-in agent runs without its sandbox because this system does not let bubblewrap start one (unprivileged user namespaces are restricted). Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, allow unprivileged user namespaces; on Ubuntu 24.04 that means the AppArmor setting kernel.apparmor_restrict_unprivileged_userns, or a profile that lets /usr/bin/bwrap use them."
 
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent stopped during startup with status {status}."
@@ -18360,6 +18385,10 @@ msgstr "The rtex archive did not contain the live preview engine."
 msgid "The running agent started with different values. Restarting it stops any running turns."
 msgstr "The running agent started with different values. Restarting it stops any running turns."
 
+#: src/platform/host-errors-setup.ts
+msgid "The sandbox cannot keep the agent from editing bibliography (.bib) files everywhere in this project's folder: the agent can write to /tmp and to the hidden folders in your home folder directly. Lattice puts back any change the agent makes to this project's bibliographies when a turn ends and asks you before keeping one. Move the project to an ordinary folder to keep them behind the sandbox."
+msgstr "The sandbox cannot keep the agent from editing bibliography (.bib) files everywhere in this project's folder: the agent can write to /tmp and to the hidden folders in your home folder directly. Lattice puts back any change the agent makes to this project's bibliographies when a turn ends and asks you before keeping one. Move the project to an ordinary folder to keep them behind the sandbox."
+
 #: src/platform/host-errors-workspace.ts
 msgid "The saved visual must use the .html extension."
 msgstr "The saved visual must use the .html extension."
@@ -18929,6 +18958,10 @@ msgstr "This PDF has no SyncTeX data, so Lattice cannot match it to the source. 
 msgid "This PDF was removed from the project."
 msgstr "This PDF was removed from the project."
 
+#: src/platform/host-errors-setup.ts
+msgid "This platform has no sandbox for the built-in agent. Lattice puts back any change it makes to a bibliography (.bib) file at the end of each turn, and asks you before keeping one."
+msgstr "This platform has no sandbox for the built-in agent. Lattice puts back any change it makes to a bibliography (.bib) file at the end of each turn, and asks you before keeping one."
+
 #: src/plugins/plugin-text.ts
 msgid "This plugin asks for new permissions. Review them in Settings › Plugins."
 msgstr "This plugin asks for new permissions. Review them in Settings › Plugins."
@@ -19085,10 +19118,13 @@ msgstr "This session’s socket, with the token in its name. A client presents t
 msgid "This source line has no matching position in the PDF."
 msgstr "This source line has no matching position in the PDF."
 
-#: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
 msgstr "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
+
+#: src/settings/agent-guard-settings.tsx
+msgid "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs in its sandbox anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
+msgstr "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs in its sandbox anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
 
 #: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts

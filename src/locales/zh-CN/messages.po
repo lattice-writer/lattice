@@ -5279,6 +5279,10 @@ msgstr "无法为 Overleaf 准备 {path}：{error}"
 msgid "Could not proofread"
 msgstr "校对失败"
 
+#: src/platform/host-errors-setup.ts
+msgid "Could not put back {error}"
+msgstr "无法放回 {error}"
+
 #: src/platform/host-errors-overleaf.ts
 msgid "Could not reach Overleaf ({error})."
 msgstr "无法连接 Overleaf（{error}）"
@@ -9627,6 +9631,11 @@ msgstr "Lattice 出错了"
 #: src/telemetry/app-updater.tsx
 msgid "Lattice update failed"
 msgstr "更新失败"
+
+#. placeholder {0}: toMessage(reason)
+#: src/agent/bib-turn-guard.ts
+msgid "Lattice will not review this turn's bibliography changes, because it could not record the files first: {0}"
+msgstr "Lattice 无法先记录参考文献文件，因此不会审核本轮对它们的改动：{0}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Lattice will not write a bibliography at {path}: Overleaf does not allow that name."
@@ -15229,6 +15238,11 @@ msgstr "Lattice 固定版本文献工具所用的运行器"
 msgid "Running {title}…"
 msgstr "正在运行 {title}…"
 
+#: src/settings/agent-guard-settings.tsx
+#: src/trellis/trellis-agent-surface.tsx
+msgid "Running without the sandbox: .bib changes are reviewed after each turn"
+msgstr "正在无沙盒运行：每轮结束后审核 .bib 改动"
+
 #: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx
 msgid "Sage"
@@ -17451,27 +17465,22 @@ msgid "The built-in agent did not become ready within {seconds} seconds."
 msgstr "内置 AI 助手在 {seconds} 秒内未能就绪"
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off because bubblewrap (bwrap) is not installed. Lattice runs the agent inside it to keep it from editing bibliography (.bib) files directly."
 msgstr "内置 AI 助手已关闭，因为未安装 bubblewrap（bwrap）。Lattice 需要在其中运行 AI 助手，以阻止它直接编辑参考文献（.bib）文件。"
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off because FUSE (fusermount3 and /dev/fuse) is not available. Lattice needs it to keep the agent from editing bibliography (.bib) files directly."
 msgstr "内置 AI 助手已关闭，因为 FUSE（fusermount3 和 /dev/fuse）不可用。Lattice 需要它来阻止 AI 助手直接编辑参考文献（.bib）文件。"
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off because this system cannot keep it away from the X server and the other abstract sockets of your session, through which it could leave its sandbox and edit bibliography (.bib) files directly. That needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
 msgstr "内置 AI 助手已关闭，因为此系统无法阻止它访问 X 服务器以及你的会话中的其他抽象套接字，它可能借此逃出沙盒并直接编辑参考文献（.bib）文件。这需要带有 Landlock 的 Linux 6.12 或更高版本，以及未设置 setuid 的 bubblewrap（bwrap）。如果仍要运行 AI 助手，请在“设置 › AI 助手 › 环境变量”中开启“以较弱的隔离运行 AI 助手”。"
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off because this system does not let bubblewrap start a sandbox (unprivileged user namespaces are restricted). Lattice runs the agent inside one to keep it from editing bibliography (.bib) files directly."
 msgstr "内置 AI 助手已关闭，因为此系统不允许 bubblewrap 启动沙盒（非特权用户命名空间受到限制）。Lattice 需要在沙盒中运行 AI 助手，以阻止它直接编辑参考文献（.bib）文件。"
 
 #: src/build/compile-repair-messages.ts
-#: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off for this project: Lattice cannot keep the agent from editing bibliography (.bib) files everywhere in its folder. The agent can write to /tmp and to the hidden folders in your home folder directly, so a bibliography in one of those is not protected while the agent works on any project. Move this project to an ordinary folder to use the agent with it."
 msgstr "此项目无法使用内置 AI 助手：Lattice 无法在该项目文件夹的每个位置阻止 AI 助手直接编辑参考文献（.bib）文件。AI 助手可以直接写入 /tmp 和主文件夹中的隐藏文件夹，因此无论它在为哪个项目工作，这些位置中的参考文献都不受保护。请将此项目移到普通文件夹后再使用 AI 助手。"
 
@@ -17479,6 +17488,22 @@ msgstr "此项目无法使用内置 AI 助手：Lattice 无法在该项目文件
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent is off on this platform until Lattice can keep it from editing bibliography (.bib) files directly."
 msgstr "在此平台上，内置 AI 助手会保持关闭，直到 Lattice 能阻止它直接编辑参考文献（.bib）文件"
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because bubblewrap (bwrap) is not installed. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install bubblewrap with your system's package manager."
+msgstr "内置 AI 助手正在无沙盒运行，因为未安装 bubblewrap（bwrap）。每轮结束时，Lattice 会放回 AI 助手对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。要恢复沙盒，请用系统的软件包管理器安装 bubblewrap。"
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because FUSE (fusermount3 and /dev/fuse) is not available. Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, install FUSE 3 (the fuse3 package) and make sure /dev/fuse exists."
+msgstr "内置 AI 助手正在无沙盒运行，因为 FUSE（fusermount3 和 /dev/fuse）不可用。每轮结束时，Lattice 会放回 AI 助手对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。要恢复沙盒，请安装 FUSE 3（fuse3 软件包）并确认 /dev/fuse 存在。"
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because this system cannot keep a sandboxed agent away from the X server and the other abstract sockets of your session, through which it could leave the sandbox and edit bibliography (.bib) files directly. Lattice puts back any change the agent makes to them when a turn ends and asks you before keeping one. The sandbox needs Linux 6.12 or later with Landlock, and a bubblewrap (bwrap) that is not setuid. To run the agent in the sandbox anyway, turn on “Run the agent with reduced isolation” in Settings › Agent › Environment."
+msgstr "内置 AI 助手正在无沙盒运行，因为此系统无法阻止沙盒内的 AI 助手访问 X 服务器和你会话中的其他抽象套接字，它可能借此离开沙盒并直接编辑参考文献（.bib）文件。每轮结束时，Lattice 会放回 AI 助手对这些文件的任何改动，并在保留前征求你的同意。沙盒需要 Linux 6.12 或更高版本并启用 Landlock，且 bubblewrap（bwrap）不能是 setuid。若仍要在沙盒中运行 AI 助手，请在“设置 › AI 助手 › 环境”中开启“以降低的隔离级别运行 AI 助手”。"
+
+#: src/platform/host-errors-setup.ts
+msgid "The built-in agent runs without its sandbox because this system does not let bubblewrap start one (unprivileged user namespaces are restricted). Lattice puts back any change the agent makes to bibliography (.bib) files when a turn ends and asks you before keeping one. To restore the sandbox, allow unprivileged user namespaces; on Ubuntu 24.04 that means the AppArmor setting kernel.apparmor_restrict_unprivileged_userns, or a profile that lets /usr/bin/bwrap use them."
+msgstr "内置 AI 助手正在无沙盒运行，因为此系统不允许 bubblewrap 启动沙盒（非特权用户命名空间受限）。每轮结束时，Lattice 会放回 AI 助手对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。要恢复沙盒，请允许非特权用户命名空间；在 Ubuntu 24.04 上，这指 AppArmor 设置 kernel.apparmor_restrict_unprivileged_userns，或一个允许 /usr/bin/bwrap 使用它们的配置文件。"
 
 #: src/platform/host-errors-setup.ts
 msgid "The built-in agent stopped during startup with status {status}."
@@ -18360,6 +18385,10 @@ msgstr "rtex 安装包中没有实时预览引擎"
 msgid "The running agent started with different values. Restarting it stops any running turns."
 msgstr "正在运行的 AI 助手启动时用的是另一组设置。重启会中断正在进行的对话。"
 
+#: src/platform/host-errors-setup.ts
+msgid "The sandbox cannot keep the agent from editing bibliography (.bib) files everywhere in this project's folder: the agent can write to /tmp and to the hidden folders in your home folder directly. Lattice puts back any change the agent makes to this project's bibliographies when a turn ends and asks you before keeping one. Move the project to an ordinary folder to keep them behind the sandbox."
+msgstr "沙盒无法阻止 AI 助手编辑此项目文件夹中所有位置的参考文献（.bib）文件：AI 助手可以直接写入 /tmp 和你主文件夹中的隐藏文件夹。每轮结束时，Lattice 会放回 AI 助手对此项目参考文献的任何改动，并在保留前征求你的同意。把项目移到普通文件夹，即可让它们留在沙盒保护之内。"
+
 #: src/platform/host-errors-workspace.ts
 msgid "The saved visual must use the .html extension."
 msgstr "保存的可视化内容须使用 .html 扩展名"
@@ -18929,6 +18958,10 @@ msgstr "这个 PDF 没有 SyncTeX 数据，无法与源码对应。在 Lattice �
 msgid "This PDF was removed from the project."
 msgstr "这个 PDF 已从项目移除"
 
+#: src/platform/host-errors-setup.ts
+msgid "This platform has no sandbox for the built-in agent. Lattice puts back any change it makes to a bibliography (.bib) file at the end of each turn, and asks you before keeping one."
+msgstr "此平台没有可供内置 AI 助手使用的沙盒。每轮结束时，Lattice 会放回它对参考文献（.bib）文件的任何改动，并在保留前征求你的同意。"
+
 #: src/plugins/plugin-text.ts
 msgid "This plugin asks for new permissions. Review them in Settings › Plugins."
 msgstr "此插件请求了新的权限。请在“设置 › 插件”中查看。"
@@ -19085,10 +19118,13 @@ msgstr "本次运行的套接字, 令牌写在文件名里。客户端要先出�
 msgid "This source line has no matching position in the PDF."
 msgstr "这一行在 PDF 里找不到对应位置"
 
-#: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts
 msgid "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
 msgstr "此系统无法阻止 AI 助手访问这台电脑上的 X 服务器和其他抽象套接字；这需要 Linux 6.12 或更高版本。开启后，AI 助手仍会运行并且可以访问它们，因此它可能逃出沙盒并直接编辑 .bib 文件。"
+
+#: src/settings/agent-guard-settings.tsx
+msgid "This system cannot keep the agent away from the X server and other abstract sockets on this computer; that needs Linux 6.12 or later. With this on the agent runs in its sandbox anyway and can reach them, so it could escape its sandbox and edit .bib files directly."
+msgstr "此系统无法阻止 AI 助手访问这台电脑上的 X 服务器和其他抽象套接字；这需要 Linux 6.12 或更高版本。开启后，AI 助手仍在沙盒中运行并且可以访问它们，因此它可能逃出沙盒并直接编辑 .bib 文件。"
 
 #: src/settings/agent-guard-settings.tsx
 #: src/settings/settings-search-index.ts
