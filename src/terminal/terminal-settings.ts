@@ -12,8 +12,6 @@
 import { changedFields, sharedSetting, useSharedSetting } from "../settings/shared-setting";
 import { normalizeFontName } from "../settings/editor-fonts";
 
-/* eslint-disable lingui/no-unlocalized-strings -- stored words and storage keys */
-
 const TERMINAL_SCHEMES = ["follow", "vscode", "github", "one", "solarized", "catppuccin", "tokyo-night", "dracula", "nord", "monokai"] as const;
 export type TerminalScheme = (typeof TERMINAL_SCHEMES)[number];
 const TERMINAL_MODES = ["app", "dark", "light"] as const;

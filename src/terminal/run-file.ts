@@ -11,7 +11,6 @@
  */
 import { sharedSetting, useSharedSetting } from "../settings/shared-setting";
 
-/* eslint-disable lingui/no-unlocalized-strings -- file extensions and storage keys */
 const EXTENSIONS = new Set([
   "py", "sh", "bash", "zsh", "r", "jl", "js", "mjs", "cjs", "ts", "mts", "go", "java", "lua", "rb", "pl", "gp", "gnuplot", "plt",
 ]);
