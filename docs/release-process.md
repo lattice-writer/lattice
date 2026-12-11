@@ -95,7 +95,7 @@ Release. It is per-release, not a running changelog.
 The same lead feeds the app's What's new sheet. Write it before running
 `bump-version.mjs`, which then writes `src/release-notes/X.Y.Z.json` from its
 highlights and fixes (`scripts/release-notes.mjs`) with the Chinese left
-empty; fill in every `zh` before the release commit
+empty; a line `<!-- welcome -->` in the lead also writes `"welcome": true`, which makes the native app's home page welcome people updating to this release (leave it out of patch releases); fill in every `zh` before the release commit
 (`src/release-notes/release-notes.test.ts` fails on an empty one).
 `bump-version.mjs` exits before editing anything when the lead is missing, and
 `release.yml` fails a tag without one. `--no-notes` bumps without a lead on
