@@ -118,6 +118,15 @@ fn main() {
     // the app ends (`crash.rs`).
     crash::install(shell::workspaces::state_dir(scripted));
 
+    // A scenario run reads and writes no keychain: every secret the app keeps
+    // goes through an in-memory store instead (`lattice-core`'s
+    // `stand_in_keychain`), so no run raises a system dialog that holds the
+    // front from every other run. Before the first keychain entry is made.
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+    if scenario.is_some() {
+        lattice_core::stand_in_keychain::install();
+    }
+
     // A scenario run copies and pastes on a pasteboard of its own, so runs
     // side by side (`scenario/input_lock.rs`) cannot read each other's copies.
     // Before GPUI starts: it keeps the pasteboard it finds then. Its window in

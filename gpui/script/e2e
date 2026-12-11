@@ -24,7 +24,9 @@
 # The scenario's native clicks and keys go to its own window (`sendEvent:`,
 # crates/lattice-gpui/src/native.rs), never through the window server, so
 # they cannot land in another run's app; each run copies and pastes on a
-# pasteboard of its own. What runs still share is the front: one active app
+# pasteboard of its own (named lattice-e2e-<pid>) and keeps its secrets in an
+# in-memory keychain (lattice-core's stand_in_keychain), so no run reads the
+# login keychain or the system clipboard. What runs still share is the front: one active app
 # and key window. So a run stays in the background and takes the machine-wide
 # input lock (/tmp/lattice-gpui-e2e.lock, the protocol of
 # ../scripts/lib/gpui-lock.mjs) only around the steps that need its window

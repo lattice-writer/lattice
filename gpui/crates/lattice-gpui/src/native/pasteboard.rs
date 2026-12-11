@@ -46,8 +46,15 @@ pub fn use_private_pasteboard() {
         }
     }
     unsafe {
+        // Named for the process, so a board left behind by a run that was
+        // killed is recognizable and the next run with the same pid starts it
+        // empty.
+        let name = NSString::from_str(&format!("lattice-e2e-{}", std::process::id()));
         let private: Option<Retained<AnyObject>> =
-            msg_send![class!(NSPasteboard), pasteboardWithUniqueName];
+            msg_send![class!(NSPasteboard), pasteboardWithName: &*name];
+        if let Some(private) = &private {
+            let _: isize = msg_send![&**private, clearContents];
+        }
         let Some(private) = private else {
             log::warn!("no private pasteboard; the run uses the general one");
             return;
