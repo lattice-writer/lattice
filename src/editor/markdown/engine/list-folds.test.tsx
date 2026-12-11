@@ -16,11 +16,11 @@ const surface = () => screen.getByRole("textbox", { name: "Markdown document edi
 /** The hash of no ancestors, as list-folds.ts writes it for a top-level item (FNV-1a of the empty string). */
 const ROOT = "811c9dc5";
 
-function renderEditor(text: string, folds: ListFold[] | null = []) {
+function renderEditor(text: string, folds: ListFold[] | null = [], editable = true) {
   const onChange = vi.fn<Props["onChangeMarkdown"]>(() => true);
   const onFolds = vi.fn<ListFolds["onChange"]>();
   const listFolds: ListFolds | undefined = folds ? { folds, onChange: onFolds } : undefined;
-  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} listFolds={listFolds} />);
+  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} listFolds={listFolds} editable={editable} />);
   return { onChange, onFolds, get editor() { return surface().editor; } };
 }
 
@@ -292,5 +292,35 @@ describe("list folds", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(markdownOf(onChange)).toBe("- a\n  - a1\n  - a2\n  - a3\n  - b\n    - b1\n- c\n");
     await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("open"));
+  });
+
+  // The approved spec's read-only point: a paper that cannot be edited still folds. Its surface is never focused,
+  // so ⌘. and ⌘⇧. are read on the page, and only for a key pressed on the page itself or inside the editor.
+  it("fold in a read-only file on ⌘⇧. and ⌘. pressed on the page", async () => {
+    const { editor } = renderEditor(DOC, [], false);
+    await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("open"));
+    act(() => { fireEvent.keyDown(document.body, { key: ">", ctrlKey: true, shiftKey: true }); });
+    await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("folded"));
+    expect(item("b").getAttribute("data-lx-fold")).toBe("folded");
+    act(() => { fireEvent.keyDown(document.body, { key: ">", ctrlKey: true, shiftKey: true }); });
+    await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("open"));
+    caret(editor, textEnd(editor, "b"));
+    act(() => { fireEvent.keyDown(document.body, { key: ".", ctrlKey: true }); });
+    await waitFor(() => expect(item("b").getAttribute("data-lx-fold")).toBe("folded"));
+    expect(item("a").getAttribute("data-lx-fold")).toBe("open");
+  });
+
+  it("leave a read-only file's items open for ⌘⇧. pressed in a text field outside the editor", async () => {
+    renderEditor(DOC, [], false);
+    await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("open"));
+    const field = document.body.appendChild(document.createElement("input"));
+    try {
+      act(() => { fireEvent.keyDown(field, { key: ">", ctrlKey: true, shiftKey: true }); });
+      await settle();
+      expect(item("a").getAttribute("data-lx-fold")).toBe("open");
+      expect(item("b").getAttribute("data-lx-fold")).toBe("open");
+    } finally {
+      field.remove();
+    }
   });
 });

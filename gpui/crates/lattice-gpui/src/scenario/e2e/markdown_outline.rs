@@ -7,7 +7,11 @@
 //! - a press on a leaf item's bullet changes nothing;
 //! - ⌘. folds the item holding the caret (its parent, from a leaf) and
 //!   ⌘⇧. unfolds every item;
-//! - the tab closed and the file opened again draws the item folded.
+//! - with the caret in a folded item's text, ArrowDown steps over its hidden
+//!   children onto the next visible item;
+//! - the tab closed and the file opened again draws the item folded;
+//! - the open file renamed in the file tree keeps its folds under the new
+//!   name, and the item stays drawn folded.
 
 #![cfg(target_os = "macos")]
 
@@ -204,22 +208,42 @@ impl Run {
                 .is_some_and(|facts| facts["state"] == "folded"),
             json!({ "reopened": reopened, "saved": list_folds::page_folds(root, FILE) }),
         );
-        // The file renamed: its folds go with it.
+        // The open file renamed in the file tree: its folds follow it to the new path, and the item stays folded.
         const RENAMED: &str = "e2e-outline-renamed.md";
-        cx.update(|cx| {
-            list_folds::paths_moved(root, |file| (file == FILE).then(|| RENAMED.to_string()), cx)
-        });
+        if let Some(project) = cx.update(|cx| self.shell.read(cx).project().cloned()) {
+            cx.update(|cx| project.update(cx, |project, cx| project.rescan(cx)));
+        }
+        self.pause(cx, Duration::from_millis(500)).await;
+        let tree = cx.update(|cx| self.shell.read(cx).file_tree().clone());
+        self.with_window(cx, |_, window, cx| {
+            tree.update(cx, |tree, cx| tree.begin_rename(FILE.into(), window, cx))
+        })?;
+        self.pause(cx, Duration::from_millis(200)).await;
+        self.with_window(cx, |_, window, cx| {
+            tree.update(cx, |tree, cx| tree.confirm_name(RENAMED, window, cx))
+        })?;
+        let renamed = root.join(RENAMED);
+        self.wait_for(cx, Duration::from_secs(8), |_, _| {
+            renamed.is_file() && !path.exists()
+        })
+        .await;
+        self.pause(cx, Duration::from_millis(500)).await;
         let (old, new) = (
             list_folds::page_folds(root, FILE),
             list_folds::page_folds(root, RENAMED),
         );
+        let drawn = match self.outline_island(cx, &panel).await {
+            Some(island) => Some(self.item_state(cx, &island, 0).await),
+            None => None,
+        };
         steps.check(
-            "a renamed Markdown file's folds follow it to its new path",
+            "a renamed Markdown file's folds follow it to its new path and the item stays folded",
             old.as_array().is_some_and(Vec::is_empty)
                 && new
                     .as_array()
-                    .is_some_and(|folds| folds.len() == 1 && folds[0]["text"] == "Parent"),
-            json!({ "old": old, "new": new }),
+                    .is_some_and(|folds| folds.len() == 1 && folds[0]["text"] == "Parent")
+                && drawn.as_ref().is_some_and(|facts| facts["state"] == "folded"),
+            json!({ "old": old, "new": new, "drawn": drawn }),
         );
         self.close_tab(cx, panel)?;
         Ok(())
