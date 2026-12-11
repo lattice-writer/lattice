@@ -268,7 +268,7 @@ while time.time()<end:
     except BlockingIOError:
         pass
     os.close(fd)
-    time.sleep(0.005)
+    time.sleep(0.05)
 print('HELD')`;
       const probing = new Promise((resolve) => {
         const child = spawn("python3", ["-c", probe, env.INAPP_LOCK_FILE], { stdio: ["ignore", "pipe", "ignore"] });
