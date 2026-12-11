@@ -7383,10 +7383,18 @@ msgstr "flow"
 msgid "Flush floats and start a new page"
 msgstr "Flush floats and start a new page"
 
+#: src/editor/markdown/engine/chrome/block-controls.tsx
+msgid "Focus ⌘]"
+msgstr "Focus ⌘]"
+
 #: src/app/use-command-table.ts
 #: src/trellis/trellis-titlebar.tsx
 msgid "Focus mode"
 msgstr "Focus mode"
+
+#: src/editor/markdown/engine/chrome/block-controls.tsx
+msgid "Focus on this item"
+msgstr "Focus on this item"
 
 #: src/editor/source-gutter.ts
 msgid "Fold line"
@@ -15544,6 +15552,10 @@ msgstr "Search the literature for"
 msgid "Search the project for “{query}”"
 msgstr "Search the project for “{query}”"
 
+#: src/editor/markdown/engine/chrome/find-replace.tsx
+msgid "Search the whole file"
+msgstr "Search the whole file"
+
 #: src/settings/theme-browse.tsx
 msgid "Search themes"
 msgstr "Search themes"
@@ -19640,6 +19652,10 @@ msgstr "Unsupported spreadsheet collaboration format: {version}"
 msgid "Untitled"
 msgstr "Untitled"
 
+#: src/editor/markdown/engine/list-zoom.ts
+msgid "Untitled item"
+msgstr "Untitled item"
+
 #: src/app/use-project-lifecycle.ts
 #: src/project/create-project-dialog.tsx
 msgid "Untitled research"
@@ -20659,12 +20675,24 @@ msgstr "Zoom"
 msgid "Zoom in"
 msgstr "Zoom in"
 
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Zoom into the list item"
+msgstr "Zoom into the list item"
+
 #: src/canvas/zoom-controls.tsx
 #: src/editor/markdown/engine/views/mermaid-preview.tsx
 #: src/pdf/pdf-overflow-menu.tsx
 #: src/pdf/pdf-viewer.tsx
 msgid "Zoom out"
 msgstr "Zoom out"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Zoom out one level"
+msgstr "Zoom out one level"
+
+#: src/editor/markdown/engine/list-zoom.ts
+msgid "Zoom path"
+msgstr "Zoom path"
 
 #. Search words for the Interface size setting, space-separated
 #: src/settings/settings-search-index.ts

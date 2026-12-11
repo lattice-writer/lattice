@@ -468,3 +468,36 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 
 /* A jump's target block (reveal-flash.ts), marked like the source editor's (`reveal-flash` keyframes). */
 .lx-md-editor .lx-md-surface .lx-reveal-flash { border-radius: var(--radius-compact); animation: reveal-flash 1.6s ease-out; }
+
+/* --- Focus icon of a list item (list-zoom.ts) ------------------------------------- */
+
+/* The icon is 14 px and sits 5 px before the item's bullet, which is drawn 0.62em before the item (lattice-visual-editor.css, --lx-fold-center); the item's grip steps back to make room. */
+.lx-md-editor .lx-md-zoom-focus {
+  position: absolute;
+  z-index: var(--z-editor-overlay);
+  display: grid;
+  place-items: center;
+  box-sizing: content-box;
+  width: 14px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-icon);
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transform: translateX(calc(-100% - 0.62em - 0.17em - 5px));
+  animation: lx-md-fade-in var(--motion-fast);
+  transition: color var(--motion-fast);
+}
+.lx-md-editor .lx-md-zoom-focus:hover { color: var(--text-primary); }
+.lx-md-editor .lx-md-zoom-focus svg { width: 14px; height: 14px; }
+.lx-md-editor .lx-md-zoom-focus[data-list="ordered"] { transform: translateX(calc(-100% - 1.9em)); }
+.lx-md-editor .lx-md-zoom-focus[data-list="task"] { transform: translateX(calc(-100% - 5px)); }
+.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"] { transform: translateX(calc(0.62em + 0.17em + 5px)); }
+.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="ordered"] { transform: translateX(1.9em); }
+.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="task"] { transform: translateX(5px); }
+.lx-md-editor .lx-md-block-controls[data-kind="item"][data-list] { transform: translateX(calc(-100% - 2.6em)); }
+.lx-md-editor .lx-md-block-controls[data-kind="item"][data-list="ordered"] { transform: translateX(calc(-100% - 3.1em)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"][data-list] { transform: translateX(2.6em); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"][data-list="ordered"] { transform: translateX(3.1em); }

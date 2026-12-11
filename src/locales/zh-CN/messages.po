@@ -7383,10 +7383,18 @@ msgstr "流畅"
 msgid "Flush floats and start a new page"
 msgstr "输出浮动体并另起一页"
 
+#: src/editor/markdown/engine/chrome/block-controls.tsx
+msgid "Focus ⌘]"
+msgstr "聚焦 ⌘]"
+
 #: src/app/use-command-table.ts
 #: src/trellis/trellis-titlebar.tsx
 msgid "Focus mode"
 msgstr "专注"
+
+#: src/editor/markdown/engine/chrome/block-controls.tsx
+msgid "Focus on this item"
+msgstr "聚焦到这一项"
 
 #: src/editor/source-gutter.ts
 msgid "Fold line"
@@ -15544,6 +15552,10 @@ msgstr "在文献中搜索"
 msgid "Search the project for “{query}”"
 msgstr "在项目中搜索“{query}”"
 
+#: src/editor/markdown/engine/chrome/find-replace.tsx
+msgid "Search the whole file"
+msgstr "在整个文件里找"
+
 #: src/settings/theme-browse.tsx
 msgid "Search themes"
 msgstr "搜索主题"
@@ -19640,6 +19652,10 @@ msgstr "不支持的电子表格协作格式：{version}"
 msgid "Untitled"
 msgstr "无标题"
 
+#: src/editor/markdown/engine/list-zoom.ts
+msgid "Untitled item"
+msgstr "无标题项"
+
 #: src/app/use-project-lifecycle.ts
 #: src/project/create-project-dialog.tsx
 msgid "Untitled research"
@@ -20659,12 +20675,24 @@ msgstr "缩放"
 msgid "Zoom in"
 msgstr "放大"
 
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Zoom into the list item"
+msgstr "聚焦到这一项"
+
 #: src/canvas/zoom-controls.tsx
 #: src/editor/markdown/engine/views/mermaid-preview.tsx
 #: src/pdf/pdf-overflow-menu.tsx
 #: src/pdf/pdf-viewer.tsx
 msgid "Zoom out"
 msgstr "缩小"
+
+#: src/editor/markdown/engine/engine-shortcuts.ts
+msgid "Zoom out one level"
+msgstr "退出一层聚焦"
+
+#: src/editor/markdown/engine/list-zoom.ts
+msgid "Zoom path"
+msgstr "聚焦路径"
 
 #. Search words for the Interface size setting, space-separated
 #: src/settings/settings-search-index.ts

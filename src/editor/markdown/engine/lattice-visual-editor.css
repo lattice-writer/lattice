@@ -298,3 +298,76 @@
   cursor: pointer;
   user-select: none;
 }
+
+/*
+ * Zooming into a list item (list-zoom.ts), only where the host asks for it
+ * ([data-list-zoom] on the editor's frame). Outside the zoomed item nothing is
+ * drawn; the items on the way to it are dissolved so it stands at the top.
+ */
+.lx-md-editor .lx-md-surface .lx-zoom-hidden { display: none; }
+.lx-md-editor .lx-md-surface .lx-zoom-path,
+.lx-md-editor .lx-md-surface li.lx-zoom-path > div { display: contents; }
+.lx-md-editor .lx-md-surface li.lx-zoom-path > label { display: none; }
+.lx-md-editor .lx-md-surface li.lx-zoom-root { list-style: none; margin-inline-start: 0; padding-inline-start: 0; }
+.lx-md-editor .lx-md-surface li.lx-zoom-root::before,
+.lx-md-editor .lx-md-surface li.lx-zoom-root::after { display: none; }
+.lx-md-editor .lx-md-surface .lx-zoom-title {
+  margin-block: 0 0.4em;
+  font-size: 1.75em;
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+}
+.lx-md-editor[data-list-zoomed] .visual-heading-rail { display: none; }
+
+/* The breadcrumbs: they take the top margin the surface leaves above its text. */
+.lx-md-editor .lx-md-zoom-crumbs {
+  --lx-zoom-crumbs-height: 32px;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-editor-popover);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--lx-zoom-crumbs-height);
+  margin-block-end: calc(0px - var(--lx-zoom-crumbs-height));
+  padding-inline: max(var(--lx-md-rail-lane) + var(--lx-md-gutter), calc((100% - var(--lx-md-measure)) / 2)) max(var(--lx-md-gutter), calc((100% - var(--lx-md-measure)) / 2));
+  background: color-mix(in srgb, var(--surface-app) 88%, transparent);
+  color: var(--text-tertiary);
+  font-size: var(--type-caption-size);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.lx-md-editor .lx-md-zoom-crumbs[hidden] { display: none; }
+.lx-md-editor .lx-md-zoom-crumb {
+  min-width: 0;
+  max-width: 14em;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-icon);
+  background: none;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lx-md-editor button.lx-md-zoom-crumb { cursor: pointer; transition: background-color var(--motion-fast), color var(--motion-fast); }
+.lx-md-editor button.lx-md-zoom-crumb:hover { background: var(--control-hover-surface); color: var(--text-primary); }
+.lx-md-editor .lx-md-zoom-crumb[aria-current] { flex: 0 1 auto; color: var(--text-primary); }
+.lx-md-editor .lx-md-zoom-separator { color: var(--text-tertiary); opacity: 0.7; }
+
+/* The search's toggle for the whole file, while zoomed. */
+.lx-md-editor .lx-md-find-scope {
+  padding: 0 var(--space-3);
+  height: var(--control-height-compact);
+  border: 0;
+  border-radius: var(--radius-icon);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  cursor: pointer;
+}
+.lx-md-editor .lx-md-find-scope:hover { background: var(--control-hover-surface); }
+.lx-md-editor .lx-md-find-scope[aria-pressed="true"] { background: var(--control-active-surface, var(--control-hover-surface)); color: var(--text-primary); }

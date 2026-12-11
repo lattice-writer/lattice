@@ -16,13 +16,22 @@ export type ListFolds = {
   folds: readonly ListFold[];
   /** The file's folded items after a change: the whole list, to keep as it is. */
   onChange: (folds: ListFold[]) => void;
+  /**
+   * The item the file is zoomed into (list-zoom.ts), named like a fold but among all the items, not only
+   * the parents; `onZoom` is given the one it is zoomed into after a change, or null. Without `onZoom` the
+   * editor does not zoom.
+   */
+  zoom?: ListFold | null;
+  onZoom?: (zoom: ListFold | null) => void;
+  /** The file's name, the first of the zoom's breadcrumbs. */
+  fileName?: string;
 };
 
 /** The most characters of an item's first line a signature keeps. */
 const MAX_TEXT = 200;
 /** The most folds a file keeps (the host keeps no more). */
 export const MAX_FOLDS = 2000;
-const SEPARATOR = "\u001f";
+export const SEPARATOR = "\u001f";
 
 const ITEMS = new Set(["listItem", "taskItem"]);
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
@@ -63,7 +72,7 @@ export const listFoldsActive = (state: EditorState): boolean => listFoldsKey.get
 export const foldedItems = (state: EditorState): readonly number[] => listFoldsKey.getState(state)?.folded ?? [];
 
 /** FNV-1a over UTF-16 units, as eight hex digits. */
-function hash(text: string): string {
+export function hash(text: string): string {
   let value = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
     value ^= text.charCodeAt(index);
@@ -73,7 +82,7 @@ function hash(text: string): string {
 }
 
 /** An item's first line of text, which names it. */
-function firstLine(item: PmNode): string {
+export function firstLine(item: PmNode): string {
   const first = item.firstChild;
   const text = first?.isTextblock ? first.textContent.replace(/\s+/g, " ").trim() : "";
   const characters = Array.from(text);
@@ -231,3 +240,33 @@ export function endOfText(doc: PmNode, itemPos: number): number | null {
   return first?.isTextblock ? itemPos + 1 + first.nodeSize - 1 : null;
 }
 
+
+/** An item, wherever it sits, with what names it among all the items (the parents' own signature counts only parents). */
+export type NamedItem = { pos: number; node: PmNode; signature: ListFold; chain: readonly number[] };
+
+/** Every item in reading order; `chain` holds the positions of the items it sits in, outermost first. */
+export function namedItems(doc: PmNode): NamedItem[] {
+  const items: NamedItem[] = [];
+  const occurrences = new Map<string, number>();
+  const walk = (container: PmNode, start: number, lines: readonly string[], chain: readonly number[]) => {
+    container.forEach((child, offset) => {
+      const pos = start + offset;
+      if (isItem(child)) {
+        const line = firstLine(child);
+        const ancestors = hash(lines.join(SEPARATOR));
+        const key = `${ancestors}${SEPARATOR}${line}`;
+        const n = occurrences.get(key) ?? 0;
+        occurrences.set(key, n + 1);
+        items.push({ pos, node: child, signature: { text: line, ancestors, n }, chain });
+        walk(child, pos + 1, [...lines, line], [...chain, pos]);
+      } else if (!child.isTextblock && !child.isAtom) {
+        walk(child, pos + 1, lines, chain);
+      }
+    });
+  };
+  walk(doc, 0, [], []);
+  return items;
+}
+
+export const sameFold = (left: ListFold | null | undefined, right: ListFold | null | undefined) =>
+  left === right || (!!left && !!right && left.text === right.text && left.ancestors === right.ancestors && left.n === right.n);
