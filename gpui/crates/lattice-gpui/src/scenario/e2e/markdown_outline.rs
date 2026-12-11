@@ -297,6 +297,7 @@ impl Run {
         };
         let native = self.native(cx)?;
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
+        self.zoom_shot(cx, "zoom-before").await?;
 
         // Hover the first item's text: the focus icon appears before its bullet and clear of the grip.
         let facts = self.item_state(cx, &island, 0).await;
@@ -361,6 +362,8 @@ impl Run {
             json!({ "zoomed": zoomed, "saved": saved, "unchanged": unchanged }),
         );
 
+        self.zoom_shot(cx, "zoom-after").await?;
+
         // The tab closed and the file opened again: zoomed into the same item.
         self.close_tab(cx, panel)?;
         self.pause(cx, Duration::from_millis(300)).await;
@@ -422,6 +425,21 @@ impl Run {
             self.pause(cx, Duration::from_millis(300)).await;
         }
         self.close_tab(cx, panel)?;
+        Ok(())
+    }
+
+    /// The window as composited, into `LATTICE_E2E_SHOTS` when it names a folder (the change's Before and After pictures).
+    async fn zoom_shot(&self, cx: &mut AsyncApp, name: &str) -> Result<()> {
+        let Some(dir) = std::env::var_os("LATTICE_E2E_SHOTS") else {
+            return Ok(());
+        };
+        let number = native::window_number(self.native(cx)?);
+        native::order_front(self.native(cx)?);
+        self.pause(cx, Duration::from_millis(600)).await;
+        let _ = std::process::Command::new("screencapture")
+            .args(["-x", "-o", &format!("-l{number}")])
+            .arg(Path::new(&dir).join(format!("{name}.png")))
+            .status();
         Ok(())
     }
 
