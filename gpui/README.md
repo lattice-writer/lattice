@@ -11,7 +11,7 @@ What it does so far, and nothing more, one line per feature, each with its own p
 - [Annotations](docs/annotations.md): keeps the writer's notes on passages of the sources, marked and pinned in the editor and listed in the Annotations panel.
 - [App updater](docs/updater.md): updates Lattice from the native feed, `latest-native.json`, with Settings › Editor & builds › Check for updates; Lattice Beta follows its own channel once Beta updates is on (off by default).
 - [App's log and Help](docs/app-log-and-help.md): the app's log, Settings › Logs, Report a problem and What's new.
-- [Boards, spreadsheets and decks](docs/structured-documents.md): opens boards, spreadsheets and Open Slide decks in the Tauri app's own editors.
+- [Boards, spreadsheets and decks](docs/structured-documents.md): opens boards in the native whiteboard, and spreadsheets and Open Slide decks in the Tauri app's own editors.
 - [Builds](docs/builds.md): builds with lattice-core's latexmk build, explains its errors and offers their fixes.
 - [Commands, windows and project tabs](docs/commands.md): every command from the palette, the keymap, the shortcut sheet and the menu bar; projects in new windows or as tabs.
 - [Figures and tables](docs/figures-and-tables.md): the table generator, managed tables, and figures dropped from the tree or Finder, or pasted from the clipboard.
