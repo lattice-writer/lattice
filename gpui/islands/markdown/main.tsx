@@ -197,7 +197,6 @@ function reduce(state: State, action: Action): State {
   }
 }
 
-
 /** The editor's flush of an edit it is still holding (`onFlushPendingChange`). */
 let pendingFlush: (() => boolean) | null = null;
 
