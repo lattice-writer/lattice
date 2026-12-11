@@ -609,13 +609,12 @@ impl Interface {
         if problem.is_none()
             && interface.raw.as_deref().is_some_and(lacks_shown_key)
             && interface.fold_history_shows()
+            && let Err(error) = interface.save_config(dir)
         {
-            if let Err(error) = interface.save_config(dir) {
-                log::warn!(
-                    "could not write {}: {error}",
-                    dir.join(CONFIG_FILE).display()
-                );
-            }
+            log::warn!(
+                "could not write {}: {error}",
+                dir.join(CONFIG_FILE).display()
+            );
         }
         (interface, problem)
     }

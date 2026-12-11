@@ -361,12 +361,17 @@ fn a_show_recorded_only_in_the_history_moves_into_the_config_and_reset_spares_ot
     assert!(!loaded.hidden("titlebar.review"));
     assert!(loaded.hidden("titlebar.workspaces"));
     // The file says it now, so a restart needs no history.
-    let (again, _) = Interface::load(&dir);
-    assert!(again.config.shown.contains("titlebar.review"));
+    let saved = std::fs::read_to_string(dir.join(CONFIG_FILE)).unwrap();
+    assert!(
+        InterfaceConfig::parse(&saved)
+            .unwrap()
+            .shown
+            .contains("titlebar.review")
+    );
     // A show taken out of the file while the app is closed stays out.
     std::fs::write(
         dir.join(CONFIG_FILE),
-        again.config.to_text().replace("\"titlebar.review\"", ""),
+        saved.replace("\"titlebar.review\"", ""),
     )
     .ok();
     let text = std::fs::read_to_string(dir.join(CONFIG_FILE)).unwrap();
