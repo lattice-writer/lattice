@@ -19,8 +19,8 @@
 use std::{sync::OnceLock, time::Instant};
 
 use gpui::{
-    Bounds, Hsla, IntoElement, PathBuilder, Pixels, Point, Styled as _, Window, canvas, point, px,
-    rgb,
+    Bounds, FillOptions, Hsla, IntoElement, PathBuilder, PathStyle, Pixels, Point, Styled as _,
+    Window, canvas, point, px, rgb,
 };
 use lattice_ui::{Appearance, interaction::mix};
 use serde::Deserialize;
@@ -179,7 +179,7 @@ pub fn paint(bounds: Bounds<Pixels>, time: f32, appearance: Appearance, window: 
         if shapes.is_empty() {
             continue;
         }
-        let mut path = PathBuilder::fill();
+        let mut path = PathBuilder::fill().with_style(PathStyle::Fill(FillOptions::non_zero()));
         for shape in shapes {
             for (corner_ix, corner) in shape.into_iter().enumerate() {
                 if corner_ix == 0 {
