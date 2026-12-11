@@ -255,6 +255,17 @@ impl Run {
         // window keeps drawing (GPUI_LAB_IGNORE_OCCLUSION, `pump_frame`).
         if !key {
             log::info!("the window did not become key within 1 s of being brought to the front");
+            // Another app's dialog that waits for an answer, such as a
+            // keychain prompt, keeps the front from every app that asks for
+            // it, and the section's steps that need the active app then fail
+            // as if the product had broken. Its name in the run's output is
+            // what tells the two apart.
+            #[cfg(target_os = "macos")]
+            eprintln!(
+                "  (the app did not get the front within 1 s, for {what}: {} has it; \
+                 steps that need the active app fail while it does)",
+                front_holder()
+            );
         }
         Ok(guard)
     }
@@ -282,6 +293,29 @@ impl Run {
             return Ok(None);
         }
         self.foreground(cx, what).await.map(Some)
+    }
+}
+
+/// The app macOS has in front, by name and pid, or that none is: the screen
+/// locked, or the front changing hands.
+#[cfg(target_os = "macos")]
+fn front_holder() -> String {
+    use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
+    use objc2_foundation::NSString;
+
+    // SAFETY: class and instance messages on AppKit's NSWorkspace and
+    // NSRunningApplication, on the main thread the scenario runs on; both
+    // nil answers are checked before use.
+    unsafe {
+        let workspace: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
+        let app: Option<Retained<AnyObject>> = msg_send![workspace, frontmostApplication];
+        let Some(app) = app else {
+            return "no app".into();
+        };
+        let name: Option<Retained<NSString>> = msg_send![&*app, localizedName];
+        let pid: i32 = msg_send![&*app, processIdentifier];
+        let name = name.map_or_else(|| "an unnamed app".into(), |name| name.to_string());
+        format!("{name} (pid {pid})")
     }
 }
 

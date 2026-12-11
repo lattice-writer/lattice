@@ -186,3 +186,39 @@ describe.skipIf(process.platform === "win32")("launchChrome cleanup", () => {
     expect(result.leftovers).toEqual([]);
   }, 10_000);
 });
+
+/**
+ * A "browser" that writes the arguments it was started with to argv.json
+ * and exits before DevTools answers, so launchChrome rejects and cleans up.
+ */
+function argvRecordingBrowser(dir) {
+  writeFileSync(path.join(dir, "package.json"), '{ "type": "module" }\n');
+  const executable = path.join(dir, "recording-chrome.cjs");
+  writeFileSync(executable, `#!${process.execPath}
+require("node:fs").writeFileSync(${JSON.stringify(path.join(dir, "argv.json"))}, JSON.stringify(process.argv.slice(2)));
+process.exit(1);
+`);
+  chmodSync(executable, 0o755);
+  return executable;
+}
+
+// Started without Chrome's stand-in key, Chrome for Testing read "Chromium
+// Safe Storage" from the Mac's login keychain at every start. The keychain
+// dialog that raised held the Mac mini's front, so the GPUI e2e's ⌘W step
+// (held_keys) and the other steps that need the active app failed.
+describe.skipIf(process.platform === "win32")("launchChrome's keychain", () => {
+  it("starts Chrome with the stand-in keychain and password store", async () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "lattice-cdp-test-"));
+    dirs.push(dir);
+    const executable = argvRecordingBrowser(dir);
+    const result = await run(dir, `
+      try { await launchChrome({ executable: ${JSON.stringify(executable)} }); }
+      catch (error) { console.log("caught: " + error.message); }
+    `);
+    expect(result.stdout).toContain("caught: Chrome exited (1) before DevTools was ready");
+    const argv = JSON.parse(readFileSync(path.join(dir, "argv.json"), "utf8"));
+    expect(argv).toContain("--use-mock-keychain");
+    expect(argv).toContain("--password-store=basic");
+    expect(result.leftovers).toEqual([]);
+  }, 10_000);
+});

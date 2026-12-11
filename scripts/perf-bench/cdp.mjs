@@ -62,6 +62,16 @@ export async function launchChrome({ executable = findChrome(), headless = true,
     "--disable-renderer-backgrounding",
     "--disable-backgrounding-occluded-windows",
     "--force-device-scale-factor=1",
+    // Cookies and saved logins are encrypted with Chrome's fixed stand-in key,
+    // never one the system keeps, as Playwright launches it. Without these,
+    // Chrome for Testing on a Mac reads "Chromium Safe Storage" from the login
+    // keychain at every start; when an earlier build made that item, the read
+    // raises a keychain dialog that nobody answers on an unattended machine,
+    // and the dialog holds the front, so the GPUI e2e's foreground sections
+    // can no longer activate their app (⌘W, the Edit menu's ⌘Z and ⌘V fail).
+    // --password-store=basic does the same for a Linux desktop's keyring.
+    "--use-mock-keychain",
+    "--password-store=basic",
     `--window-size=${width},${height}`,
     ...(headless ? ["--headless=new"] : []),
     ...(process.platform === "linux" ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
