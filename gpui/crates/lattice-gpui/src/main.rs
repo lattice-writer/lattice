@@ -121,9 +121,11 @@ fn main() {
     // The secrets the app itself saves in a scenario run (`keyring` entries)
     // go to an in-memory store (`lattice-core`'s `stand_in_keychain`), so the
     // run raises no keychain dialog that holds the front from every other run.
-    // The Agent runtime's helper modes, which this binary starts and which
-    // return above before `--scenario` is read, still use the login keychain;
-    // `script/e2e` stages no runtime. Before the first keychain entry is made.
+    // The Agent runtime starts this binary in helper modes, which return above
+    // before `--scenario` is read, and probes sign-ins itself; both still use the
+    // login keychain. A run reaches them only when a runtime is staged
+    // (`structured/resources.rs` `agent_bundle`). Before the first keychain
+    // entry is made.
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     if scenario.is_some() {
         lattice_core::stand_in_keychain::install();

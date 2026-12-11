@@ -10,7 +10,8 @@
 //! the app itself makes read and write no keychain and end with nothing saved.
 //! Not covered: the binary's helper modes the Agent runtime starts
 //! (`agent-endpoint-key`, `literature`) and the runtime's own sign-in probes,
-//! which still read the login keychain; `script/e2e` stages no runtime.
+//! which still read the login keychain. A run reaches them only when a
+//! runtime is staged in the checkout or named by `LATTICE_GPUI_RESOURCES`.
 
 use keyring::credential::{
     Credential, CredentialApi, CredentialBuilder, CredentialBuilderApi, CredentialPersistence,

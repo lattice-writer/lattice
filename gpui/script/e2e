@@ -25,9 +25,10 @@
 # crates/lattice-gpui/src/native.rs), never through the window server, so
 # they cannot land in another run's app; each run copies and pastes on a
 # pasteboard of its own and keeps the secrets the app itself saves in an
-# in-memory keychain (lattice-core's stand_in_keychain). The Agent runtime's
-# helper modes and sign-in probes still read the login keychain, but this
-# script stages no runtime (scenario/e2e/agent.rs), so none runs.
+# in-memory keychain (lattice-core's stand_in_keychain). A synara runtime
+# staged in the checkout (src-tauri/synara-runtime beyond the placeholder stub)
+# or named by LATTICE_GPUI_RESOURCES starts the Agent runtime's helper modes and
+# sign-in probes, which still read the login keychain; run with neither.
 # What runs still share is the front: one active app
 # and key window. So a run stays in the background and takes the machine-wide
 # input lock (/tmp/lattice-gpui-e2e.lock, the protocol of
