@@ -10,6 +10,10 @@ msgstr "程序仍可以要求使用它自己的光标。"
 msgid "Add Folder…"
 msgstr "添加文件夹…"
 
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Add your Overleaf git token"
+msgstr "添加你的 Overleaf Git 令牌"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Agent font size"
 msgstr "AI 助手字号"
@@ -59,6 +63,10 @@ msgstr "写作时让光标所在行居中 打字机"
 msgid "Check Lattice Beta’s own release channel at launch and every six hours, and offer each new version. Off until you turn it on."
 msgstr "在启动时和每六小时检查一次 Lattice Beta 自己的发布渠道，有新版本时提示你更新。默认关闭，打开后才会检查。"
 
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Checking the keychain…"
+msgstr "正在检查钥匙串…"
+
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Color scheme"
 msgstr "配色方案"
@@ -67,9 +75,21 @@ msgstr "配色方案"
 msgid "Copy on select"
 msgstr "选中即复制"
 
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Could not change how this project syncs"
+msgstr "无法更改这个项目的同步方式"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Could not save the Overleaf git token"
+msgstr "无法保存 Overleaf Git 令牌"
+
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Could not save the setting"
 msgstr "设置没保存成功"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Create one in Overleaf under Account Settings → Git integration. Git access needs a plan that includes it"
+msgstr "请在 Overleaf 的“账户设置 → Git 集成”中创建。使用 Git 需要包含该功能的套餐"
 
 #: lattice-gpui/src/settings/search.rs
 msgid "Curly quotes dashes ellipsis typography"
@@ -103,6 +123,10 @@ msgstr "重新下载"
 msgid "Emacs readline word"
 msgstr "Emacs readline 按词移动"
 
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Enter a replacement token"
+msgstr "输入新的令牌"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Folders the Agent can read"
 msgstr "AI 助手可读取的文件夹"
@@ -130,6 +154,22 @@ msgstr "“跟随编辑器”使用源码编辑器的字体。列表里是这台
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Full width"
 msgstr "全宽"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Git bridge"
+msgstr "Git 桥"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Git sync"
+msgstr "Git 同步"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Git sync needs it below before it can sync"
+msgstr "需要先在下方填写令牌，Git 同步才能工作"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Git token"
+msgstr "Git 令牌"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Higher contrast"
@@ -167,6 +207,10 @@ msgstr "行宽"
 msgid "Lines kept above the screen. Applies to new terminals."
 msgstr "屏幕上方保留的行数。对新终端生效。"
 
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Live editing, chat and comments are off. You commit your own changes; Sync fetches, merges and pushes them"
+msgstr "实时编辑、聊天和评论已关闭。你自己提交修改；同步会拉取、合并并推送"
+
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Login shell"
 msgstr "登录 shell"
@@ -195,9 +239,17 @@ msgstr "其他文件夹…"
 msgid "Outside this project"
 msgstr "项目以外"
 
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Overleaf’s own sync. Choose Git bridge to sync the project’s repository through Overleaf’s git bridge instead"
+msgstr "使用 Overleaf 自带的同步。选择“Git 桥”则通过 Overleaf 的 Git 桥同步项目仓库"
+
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Past the limit the least recently used tab closes. A pinned tab, one with unsaved changes and the tab in front never do."
 msgstr "超过上限时，会关闭最久未使用的标签页。固定的标签页、有未保存修改的标签页，以及当前标签页都不会被关闭。"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Paste your Overleaf git token"
+msgstr "粘贴你的 Overleaf Git 令牌"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Project folder"
@@ -211,9 +263,17 @@ msgstr "项目文件夹（{name}/）"
 msgid "Reads your profile, so tools such as conda and pyenv are set up. Applies to new terminals, and to zsh, bash, fish and Git Bash."
 msgstr "会读取你的配置文件，所以 conda、pyenv 等工具已就绪。对新终端生效，适用于 zsh、bash、fish 和 Git Bash。"
 
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Remove token"
+msgstr "移除令牌"
+
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Restore defaults"
 msgstr "恢复默认"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Saved in the system keychain"
+msgstr "已保存在系统钥匙串中"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Scrollback"
@@ -246,6 +306,10 @@ msgstr "以登录方式启动"
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Starting folder"
 msgstr "起始文件夹"
+
+#: lattice-gpui/src/settings/overleaf_git.rs
+msgid "Sync files with"
+msgstr "同步文件的方式"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Tab limit"

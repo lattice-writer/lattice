@@ -16,6 +16,8 @@ pub struct PageStates {
     pub environment: Option<Entity<super::environment_pane::EnvironmentPane>>,
     /// Settings › Literature services' keys.
     pub literature: Option<Entity<super::literature_pane::LiteraturePane>>,
+    /// Settings › Overleaf's git token form.
+    pub overleaf_git: Option<Entity<super::overleaf_git::OverleafGit>>,
     /// Settings › Acknowledgements' search, folds and sheet.
     pub acknowledgements: Option<Entity<super::acknowledgements::Acknowledgements>>,
     /// Settings › Plugins' list and install form.
