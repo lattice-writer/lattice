@@ -100,6 +100,19 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <h2 id="评论修订建议和聊天">评论、修订建议和聊天</h2>
 <p>Overleaf 上的评论和修订建议显示在源码边栏，以及 Overleaf 面板的评论、修订、聊天和本地批注(保存在这台电脑上的批注, 例如外部程序留下的)中。对关联了 Overleaf 的项目，<strong>视图 › 页边审阅</strong> 设置边栏显示多少内容：<strong>自动</strong>、<strong>仅标记</strong> 或 <strong>关</strong>。</p>
 <p>要给合作者留评论，在源码中选中一段文字，在旁边的工具栏里选 <strong>评论到 Overleaf</strong>。评论写在这段文字旁边的小框里，写的时候原句一直看得见；按 <code>⌘↵</code> 发送后，光标回到原处，可以接着写。评论会挂在 Overleaf 上的这段文字上。剪切或删除一段带评论的文字后，评论会像在 Overleaf 上一样失去位置：边栏不再标出它，评论面板中显示为 <strong>（原文已被删除）</strong>。撤销，或在原处粘贴回同样的文字，评论就会重新挂回这段文字上。同一个工具栏里的 <strong>批注</strong> 只保存你自己能看到的笔记。已保存的笔记卡片上有 <strong>分享到 Overleaf</strong>，会把这条笔记作为 Overleaf 评论发到对应的段落上。笔记和回复的文字可以选中，并用 <code>⌘C</code> 复制。</p>
+<h2 id="通过-git-同步">通过 git 同步</h2>
+<p>如果你的 Overleaf 套餐包含 git 集成，关联的项目也可以改用 Overleaf 的 git 桥同步。这时 Lattice 同步的是项目自己的 git 仓库，你的提交和历史会一起到达 Overleaf。</p>
+<ol>
+<li>在 Overleaf 的 <strong>Account Settings › Git integration</strong> 中创建一个 git 令牌。</li>
+<li>打开项目，进入 <strong>设置 › Overleaf › Git 同步</strong>，把 <strong>同步文件的方式</strong> 设为 <strong>Git 桥</strong>，把令牌粘贴到 <strong>Git 令牌</strong>，再点 <strong>保存</strong>。令牌保存在 macOS 钥匙串中；<strong>移除令牌</strong> 会把它从钥匙串里删掉。</li>
+</ol>
+<p>这种方式下由你自己提交，<strong>同步 Overleaf</strong> 会拉取 Overleaf 上的提交、合并，再推送你的提交，不会先打开 <strong>查看改动</strong>。Lattice 不会替你提交修改：有未提交修改的文件会在同步后列出，它们不会发到 Overleaf。实时编辑、聊天和 Overleaf 评论都会关闭，同步始终是手动的；<strong>批注</strong> 仍然可以把笔记保存在这台 Mac 上。在历史的 <strong>版本</strong> 视图中，已在 Overleaf 上但尚未合并的提交会标为 <strong>在 Overleaf 上，尚未合并</strong>。</p>
+<p>你和合作者改了同一处时，合并会停下，该文件会在编辑器中打开并定位到第一个标记处。每个标记处都有 <strong>保留我的</strong>、<strong>保留对方的</strong> 和 <strong>保留两者</strong>。之后会一直显示一条通知，直到你点了它的两个按钮之一：</p>
+<ul>
+<li><strong>完成合并</strong>：提交这次合并并发到 Overleaf。只要还有文件带冲突标记，它就不会执行。两边都改过的图片或 PDF 保留你的版本。</li>
+<li><strong>取消合并</strong>：先确认，然后让项目回到这次同步之前的样子，已解决的标记处会被丢弃。Overleaf 上的更改仍然保留，下次同步时会再次合并进来。</li>
+</ul>
+<p>之后想再找到标记处，点 <strong>同步 Overleaf</strong>，它会打开该文件并定位到第一个仍带标记的地方。</p>
 <footer class="pager"><a rel="prev" href="agent-cli.html"><small>上一页</small>让命令行工具用上 Lattice 的工具</a><a rel="next" href="settings-and-shortcuts.html"><small>下一页</small>设置与快捷键</a></footer>
 </main>
 </div>
