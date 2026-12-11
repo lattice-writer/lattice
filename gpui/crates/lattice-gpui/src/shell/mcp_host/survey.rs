@@ -212,6 +212,21 @@ impl Shell {
             .or_else(|| (editors.len() == 1).then(|| editors[0].clone()))
     }
 
+    /// Whether this window shows the project at `root`: a call never
+    /// switches tabs or opens a file of another project.
+    pub(crate) fn ensure_shows(&self, root: &std::path::Path, cx: &App) -> Result<(), String> {
+        let shown = self.root(cx).ok_or("That window shows no project.")?;
+        let same = shown == root
+            || matches!((shown.canonicalize(), root.canonicalize()), (Ok(a), Ok(b)) if a == b);
+        if !same {
+            return Err(format!(
+                "{} is not the project on screen in its window, so Lattice does not open files in it.",
+                root.display()
+            ));
+        }
+        Ok(())
+    }
+
     /// Open `path` of the project at `root` in this window and put the caret
     /// at `line`. The window must still show that project: a reveal never
     /// switches tabs or opens a file of another project.
@@ -223,15 +238,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        let shown = self.root(cx).ok_or("That window shows no project.")?;
-        let same = shown == root
-            || matches!((shown.canonicalize(), root.canonicalize()), (Ok(a), Ok(b)) if a == b);
-        if !same {
-            return Err(format!(
-                "{} is not the project on screen in its window, so Lattice does not open files in it.",
-                root.display()
-            ));
-        }
+        self.ensure_shows(root, cx)?;
         self.open_path(root.join(path), Some(line), window, cx);
         Ok(())
     }

@@ -15,9 +15,12 @@
 //! - Open Slide's Ask AI, Apply comments and Draft a deck show the Agent and
 //!   hand its composer the request.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    path::PathBuf,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
-use gpui::{AppContext as _, Context, Entity, Window};
+use gpui::{AppContext as _, Context, Entity, Task, Window};
 use lattice_core::project as core_project;
 use lattice_i18n::t;
 use serde_json::{Value, json};
@@ -178,24 +181,37 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let answer = move |result: Result<Value, String>,
-                           cx: &mut gpui::App,
-                           surface: &gpui::WeakEntity<SynaraSurface>| {
-            if let Err(error) = &result {
-                notices::error(t!("Could not create it"), error.clone(), cx);
-            }
-            surface
-                .update(cx, |surface, cx| surface.answer(id, result, cx))
-                .ok();
-        };
-        let weak = surface.downgrade();
+        let created = self.create_document(path, expires_at, window, cx);
+        let surface = surface.downgrade();
+        cx.spawn(async move |_, cx| {
+            let result = created.await.map(|(created, _)| Value::String(created));
+            cx.update(|cx| {
+                if let Err(error) = &result {
+                    notices::error(t!("Could not create it"), error.clone(), cx);
+                }
+                surface
+                    .update(cx, |surface, cx| surface.answer(id, result, cx))
+                    .ok();
+            });
+        })
+        .detach();
+    }
+
+    /// Create the board or sheet at `path` as the Project pane creates a
+    /// file and open it, ready for the Agent's tools. Answers with the path
+    /// it was created at and its document. Shared by the Agent's panel and
+    /// the MCP host, so an outside agent makes the same board or sheet.
+    pub(crate) fn create_document(
+        &mut self,
+        path: String,
+        expires_at: f64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(String, Entity<StructuredDocument>), String>> {
         let Some(project) = self.project.clone() else {
-            answer(
-                Err("Open a Lattice project before creating a document.".into()),
-                cx,
-                &weak,
-            );
-            return;
+            return Task::ready(Err(
+                "Open a Lattice project before creating a document.".into()
+            ));
         };
         let root = project.read(cx).root().to_path_buf();
         let created = cx.background_spawn({
@@ -203,27 +219,39 @@ impl Shell {
             async move { core_project::create_entry(&root, &path, "file") }
         });
         cx.spawn_in(window, async move |this, cx| {
-            let created = match created.await {
-                Ok(created) => created,
-                Err(error) => {
-                    cx.update(|_, cx| answer(Err(error), cx, &weak)).ok();
-                    return;
-                }
-            };
-            let document = this
+            let created = created.await?;
+            let opening = this
                 .update_in(cx, |this, window, cx| {
                     project.update(cx, |project, cx| project.rescan(cx));
-                    let editor = this.open_path(root.join(&created), None, window, cx)?;
+                    this.open_structured(root, created.clone(), expires_at, window, cx)
+                })
+                .map_err(|_| "The window closed.".to_string())?;
+            Ok((created, opening.await?))
+        })
+    }
+
+    /// Open the board or sheet `relative` of the project at `root` in this
+    /// window and wait until its editor has registered with the Agent's tools.
+    pub(crate) fn open_structured(
+        &mut self,
+        root: PathBuf,
+        relative: String,
+        expires_at: f64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<Entity<StructuredDocument>, String>> {
+        cx.spawn_in(window, async move |this, cx| {
+            let document = this
+                .update_in(cx, |this, window, cx| {
+                    let editor = this.open_path(root.join(&relative), None, window, cx)?;
                     editor.read(cx).structured().cloned()
                 })
                 .ok()
                 .flatten();
             let Some(document) = document else {
-                let error = format!(
-                    "Lattice created {created} but could not open it as a board or spreadsheet."
-                );
-                cx.update(|_, cx| answer(Err(error), cx, &weak)).ok();
-                return;
+                return Err(format!(
+                    "Lattice could not open {relative} as a board or spreadsheet."
+                ));
             };
             // The page draws, then its editor registers (`agent-tools.ts`).
             while remaining_ms(expires_at) > 0
@@ -239,18 +267,13 @@ impl Shell {
                         document.agent_registered(remaining_ms(expires_at), cx)
                     })
                 })
-                .ok();
-            let result = match registered {
-                Some(registered) => match registered.await {
-                    Ok(Ok(_)) => Ok(Value::String(created)),
-                    Ok(Err(error)) => Err(error),
-                    Err(_) => Err(format!("{created} closed before it was ready.")),
-                },
-                None => Err("The window closed.".into()),
-            };
-            cx.update(|_, cx| answer(result, cx, &weak)).ok();
+                .map_err(|_| "The window closed.".to_string())?;
+            match registered.await {
+                Ok(Ok(_)) => Ok(document),
+                Ok(Err(error)) => Err(error),
+                Err(_) => Err(format!("{relative} closed before it was ready.")),
+            }
         })
-        .detach();
     }
 
     /// A deck's Open Slide asks the Agent: show it, and hand its composer the

@@ -226,6 +226,8 @@ mod tests {
             "cite",
             "upgrade_bibliography",
             "write_file",
+            "create_document",
+            "edit_document",
             "reveal",
         ] {
             assert!(names.contains(&expected), "{expected} is not listed");
