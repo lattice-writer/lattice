@@ -6,47 +6,20 @@
 //! behind them lives in the domain modules of `lattice_core`, imported below
 //! under their own names.
 
-mod about_links;
 mod app_log;
 mod app_restart;
-#[cfg(target_os = "macos")]
-mod app_terminate;
-#[cfg(not(target_os = "macos"))]
-#[path = "app_terminate_stub.rs"]
-mod app_terminate;
 mod browser_host;
 mod desktop_window;
 mod ipc;
 #[cfg(any(target_os = "linux", test))]
 mod linux_release_notice;
-#[cfg(target_os = "macos")]
-mod macos_about;
-#[cfg(target_os = "macos")]
-mod macos_window;
-#[cfg(not(target_os = "macos"))]
-#[path = "macos_window_stub.rs"]
-mod macos_window;
-mod native_app;
-mod native_locale;
 mod open_slide_presenter;
 mod pdf_window;
-// The lab drives WKWebView with AppKit input, so it exists on macOS alone:
-// elsewhere `perf-lab` compiles to nothing, and `--all-features` still builds.
-#[cfg(all(feature = "perf-lab", target_os = "macos"))]
-mod perf_lab;
 mod project_tab_groups;
 mod save_before_close;
 mod saved_downloads;
-#[cfg(target_os = "macos")]
 mod title_bar;
-#[cfg(not(target_os = "macos"))]
-#[path = "title_bar_stub.rs"]
-mod title_bar;
-#[cfg(target_os = "macos")]
-mod traffic_lights;
-#[cfg(not(target_os = "macos"))]
-#[path = "traffic_lights_stub.rs"]
-mod traffic_lights;
+mod window_chrome;
 mod window_labels;
 #[cfg(windows)]
 mod window_placement;
@@ -73,18 +46,7 @@ use tauri::{AppHandle, Manager, Runtime};
 pub(crate) use window_labels::is_workspace_window;
 use window_labels::window_state_tracks;
 
-/// Whether Lattice keeps running once its last window has closed. A Mac app
-/// outlives its windows until ⌘Q (the Dock icon opens a window again,
-/// `reopen`); a browser tab that still needs the host keeps it running
-/// anywhere.
-fn keeps_running_without_windows(browser_resident: bool) -> bool {
-    cfg!(target_os = "macos") || browser_resident
-}
-
 pub(crate) fn show_desktop_window(app: &AppHandle) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    app.set_activation_policy(tauri::ActivationPolicy::Regular)
-        .map_err(|error| format!("Could not show Lattice in the Dock: {error}"))?;
     let window = match app.get_webview_window(MAIN_WINDOW_LABEL) {
         Some(window) => {
             window.show().map_err(|error| format!("Could not show the Lattice window: {error}"))?;
@@ -108,9 +70,6 @@ fn shutdown_child_runtimes<R: Runtime>(app: &AppHandle<R>) {
 
 fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     pdf_window::on_window_event(window, event);
-    if let tauri::WindowEvent::Focused(is_focused) = event {
-        macos_window::set_window_focused(window.label(), *is_focused);
-    }
     // The page saves its last edits first; the window closes once it has.
     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
         if save_before_close::on_close_requested(window.app_handle(), window.label()) {
@@ -122,8 +81,6 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     if matches!(event, tauri::WindowEvent::Destroyed) {
         save_before_close::forget(window.app_handle(), window.label());
         window.state::<app_restart::AppRestart>().forget(window.label());
-        macos_window::clear_pdf_copy_text(window.label());
-        macos_window::forget_window_material(window.label());
         git::clone::cancel(window.label());
         // Its page never released its deck leases, which block other decks.
         window.state::<presentation::PresentationRuntime>().forget_page(window.label());
@@ -134,7 +91,6 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         window.state::<project_tab_groups::ProjectTabGroups>().destroyed(window.label());
         let browser = window.state::<browser_host::BrowserHost>();
         browser.activate_source(window.label(), &state);
-        browser.hide_desktop_shell_if_browser_only(window.app_handle());
         state.retire_unused_projects();
     }
 }
@@ -188,14 +144,11 @@ fn resources(app: &tauri::App) -> tauri::Result<lattice_core::host::Resources> {
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     log::info!(target: "lattice::app", "Lattice {} starting", app.package_info().version);
-    #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-    perf_lab::disable_app_nap();
     app.manage(AppState::from_environment());
     app.manage(browser_host::BrowserHost::default());
     app.manage(save_before_close::SaveBeforeClose::default());
     app.manage(ipc::project_tabs::ProjectTabMoves::default());
     app.manage(app_restart::AppRestart::default());
-    app_terminate::install(app.handle());
     let resources = resources(app)?;
     let events = std::sync::Arc::new(ipc::WindowEvents(app.handle().clone()));
     app.manage(synara::SynaraRuntime::new(&resources, events));
@@ -203,10 +156,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(ipc::plugins::Plugins::new(&resources));
     app.manage(ipc::themes::Themes::new(&resources));
     let background = browser_host::launched_as_host();
-    // Explicit, browser-host and measurement launches should use their own workspace.
-    let restore_tabs = !background
-        && std::env::var_os("LATTICE_PROJECT").is_none()
-        && !cfg!(all(feature = "perf-lab", target_os = "macos"));
+    // Explicit and browser-host launches should use their own workspace.
+    let restore_tabs = !background && std::env::var_os("LATTICE_PROJECT").is_none();
     app.manage(if restore_tabs {
         project_tab_groups::ProjectTabGroups::load(&resources.app_data_dir)
     } else {
@@ -226,16 +177,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // After an update changed a tool pin, this rebuilds the uvx
     // environment now instead of during the user's first import.
     tauri::async_runtime::spawn_blocking(commands::prewarm_literature_tools);
-    macos_window::clear_launch_quarantine();
-    macos_window::install_magnify_monitor(app.handle().clone());
-    macos_window::install_copy_shortcut_monitor(app.handle().clone());
-    macos_window::cap_attributed_substring_requests();
     // The main window is `create: false` in tauri.conf.json, so no window
     // exists yet: a desktop launch builds it through `workspace_window`.
-    if background {
-        #[cfg(target_os = "macos")]
-        app.handle().set_activation_policy(tauri::ActivationPolicy::Accessory)?;
-    } else if !project_tab_groups::restore_windows(app.handle()) {
+    if !background && !project_tab_groups::restore_windows(app.handle()) {
         show_desktop_window(app.handle()).map_err(std::io::Error::other)?;
     }
     Ok(())
@@ -253,17 +197,16 @@ pub fn run() {
         lattice_core::host::set_development_bundle(env!("CARGO_MANIFEST_DIR").into());
     }
     let context = tauri::generate_context!();
-    // The process inspector is a bare helper with no identity of its own, so it
-    // runs even from a binary whose flavor and config disagree (`cargo test`
-    // with LATTICE_FLAVOR=beta builds one). Only macOS has one: elsewhere the
-    // agent sidecar it serves never starts (synara.rs).
+    // The process inspector is a bare helper with no identity of its own. Only
+    // macOS has one: elsewhere the agent sidecar it serves never starts
+    // (synara.rs).
     #[cfg(target_os = "macos")]
     process_inspector::run_if_requested();
     // The Linux bibliography guard is the same kind of helper: it runs the
     // agent sidecar inside its sandbox and exits with it.
     #[cfg(target_os = "linux")]
     synara::run_guard_if_requested();
-    app_identity::init(&context.config().identifier, cfg!(lattice_beta));
+    app_identity::init(&context.config().identifier);
     http::install_tls_provider();
     if agent_literature::run_cli() || research_env::run_cli() || model_endpoint::run_cli() {
         return;
@@ -283,12 +226,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init());
-    // In-app auto-update (checks GitHub Releases, verifies with the updater
-    // key). Not on Linux: the AppImage is released without an updater archive
-    // and latest.json has no Linux entry, so Linux copies update by hand
-    // (docs/release-process.md). A separate check offers the releases page.
-    #[cfg(target_os = "macos")]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     let app = builder
         .plugin(tauri_plugin_process::init())
         // Remember the window's size + position across launches.
@@ -301,37 +238,8 @@ pub fn run() {
         )
         .on_window_event(on_window_event)
         .on_page_load(on_page_load)
-        .on_menu_event(|app, event| native_locale::handle_menu_event(app, &event))
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_config,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_now,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_echo,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_bytes,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_texlab_probe,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_write,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_emit,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_magnify,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_focus,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_key,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_shortcut,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_edit_menu,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_wheel,
-            #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-            perf_lab::perf_mouse,
             #[cfg(target_os = "linux")]
             linux_release_notice::check_linux_release,
             ipc::workspace::create_project,
@@ -368,16 +276,9 @@ pub fn run() {
             ipc::windows::get_app_log_dir,
             ipc::windows::open_app_log_dir,
             save_before_close::restart_lattice,
-            app_restart::claim_update_install,
-            app_restart::install_update,
             app_restart::set_agent_turn_running,
             app_restart::restart_impact,
-            native_app::take_native_move,
-            native_app::check_native_app,
             ipc::windows::set_window_material,
-            ipc::windows::set_native_locale,
-            ipc::windows::native_edit_history,
-            ipc::windows::align_traffic_lights,
             ipc::windows::title_bar_double_click,
             ipc::windows::sample_screen_color,
             pdf_window::open_pdf_window,
@@ -601,7 +502,7 @@ pub fn run() {
             ipc::diagnostics::save_problem_report,
             browser_host::dialogs::browser_dialog_open,
             browser_host::dialogs::browser_dialog_save,
-            macos_window::set_pdf_copy_text,
+            window_chrome::set_pdf_copy_text,
             ipc::agent::synara_ensure_ready,
             ipc::agent::agent_bib_guard_begin,
             ipc::agent::agent_bib_guard_end,
@@ -652,16 +553,10 @@ pub fn run() {
         .expect("error while running tauri application");
     app.run(|app_handle, event| match event {
         tauri::RunEvent::Exit => shutdown_child_runtimes(app_handle),
-        #[cfg(target_os = "macos")]
-        tauri::RunEvent::Reopen { has_visible_windows: false, .. } => {
-            browser_host::reopen(app_handle)
-        }
-        // `code` is None only when the last window closed; ⌘Q and a restart
-        // exit with a code.
+        // `code` is None only when the last window closed; a restart exits
+        // with a code. A browser tab that still needs the host keeps it running.
         tauri::RunEvent::ExitRequested { code: None, api, .. }
-            if keeps_running_without_windows(
-                app_handle.state::<browser_host::BrowserHost>().is_resident(),
-            ) =>
+            if app_handle.state::<browser_host::BrowserHost>().is_resident() =>
         {
             api.prevent_exit()
         }

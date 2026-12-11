@@ -36,7 +36,6 @@ const DIRECT_WRITERS: Record<string, string> = {
   "app/pdf-window-state.ts": "each project's PDF window, open or not and where it was left, read again just before each write",
   "platform/browser-host-bridge.ts": "seeds a browser preview's storage",
   "platform/browser-relay.ts": "seeds a browser preview's storage",
-  "platform/perf-lab-harness.ts": "seeds the perf lab's storage",
   "overleaf/margin-review-mode.ts": "keyed by window label: each window's own",
   "pdf/use-pdf-view.ts": "the PDF zoom this window last used, which the next window starts from",
   "project/project-tree-files.ts": "follow-up: the show-hidden-files toggle, read once per tree",

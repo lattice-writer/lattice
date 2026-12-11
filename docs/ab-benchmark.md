@@ -5,9 +5,7 @@ A is the classic v0.16.19 release, published on November 17.
 B is the native Mac build, from a local bundle or a published `Lattice-native_*` release.
 It reads no counters from inside either app, so the same script works on both.
 
-It is separate from the real-window lab (`scripts/perf-lab.mjs`), which instruments one build with the `perf-lab` Cargo feature.
-Use the lab for frame rates and input latency inside a build you are changing.
-Use this script for numbers that cross two releases.
+Use it for numbers that cross two releases.
 
 ## What it measures
 

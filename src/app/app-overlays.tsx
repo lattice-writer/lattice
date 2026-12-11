@@ -11,12 +11,10 @@ import { showError } from "./notify";
 import type { useInterfaceZoom } from "./use-interface-zoom";
 import type { useProjectLifecycle } from "./use-project-lifecycle";
 import type { useWhatsNew } from "./use-whats-new";
-import { updatesItself } from "../telemetry/updates-itself";
 
 // Memoized: its props are stable, and App re-renders on every keystroke.
 const InterfaceZoomHud = memo(InterfaceZoomPill);
 const WhatsNewDialog = lazy(() => import("./whats-new-dialog").then((module) => ({ default: module.WhatsNewDialog })));
-const NativeAppMigration = lazy(() => import("./native-app-migration").then((module) => ({ default: module.NativeAppMigration })));
 const CloneRepositoryDialog = lazy(() => import("../project/clone-repository-dialog").then((module) => ({ default: module.CloneRepositoryDialog })));
 const RecentProjectFinder = lazy(() => import("../project/recent-project-finder").then((module) => ({ default: module.RecentProjectFinder })));
 
@@ -39,13 +37,6 @@ export function AppOverlays({ interfaceScale, interfaceZoom, whatsNew, lifecycle
             onClose={() => whatsNew.setOpen(false)}
             onOpenUrl={(url) => void openUrl(url).catch((reason: unknown) => showError(toMessage(reason)))}
           />
-        </Suspense>
-      )}
-      {/* The move to the native app happens on a Mac only, so no other
-          platform loads it. It waits for What's new to close: one sheet at a time. */}
-      {updatesItself() && (
-        <Suspense fallback={null}>
-          <NativeAppMigration whatsNewOpen={whatsNew.open} />
         </Suspense>
       )}
       {clone.open && (

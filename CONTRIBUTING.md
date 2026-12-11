@@ -162,7 +162,7 @@ touch src-tauri/synara-runtime/placeholder.txt
 
 With those files in place, `pnpm check`, `cargo test`, and `cargo clippy` all pass.
 Three of the six workflows that compile the Rust crate do exactly this — see the "Stub bundled runtime resources for compilation" step in `.github/workflows/ci.yml`, `.github/workflows/flake-hunt.yml` and `.github/workflows/release-cache.yml`, none of which ships a binary.
-`.github/workflows/release.yml`, `.github/workflows/macos-intel.yml` and `.github/workflows/linux-appimage.yml` are the only ones that stage the real pinned runtimes, because they are the only ones that package the app.
+`.github/workflows/gpui-package.yml` (which `release.yml` and `macos-intel.yml` call), `.github/workflows/linux-appimage.yml` and `.github/workflows/windows-installer.yml` are the only ones that stage the real pinned runtimes, because they are the only ones that package the app.
 `src-tauri/synara-runtime/` is gitignored, so the stub stays out of your commits.
 `src-tauri/presentation-runtime/` needs no stub: its `placeholder.txt` is tracked, and everything else in it is gitignored.
 
@@ -188,7 +188,7 @@ Use `scripts/gpui-build.mjs` rather than a bare `cargo build --release` in a fre
 
 ### Release builds run on the maintainer's Mac mini
 
-`release.yml`'s Apple silicon build and `gpui-package.yml` run on a self-hosted runner, the maintainer's Mac mini, through [runner-up](https://github.com/kunchenguid/runner-up) (`runs-on: lattice-mac`). It serves this repository only, refuses jobs from forks' pull requests, and runs one job at a time. Setting the repository variable `LATTICE_MACOS_RUNNER` to `macos-latest` sends those jobs back to GitHub's runners. Everything else, pull-request CI included, runs on GitHub's runners as before. [`docs/release-process.md`, "Where the macOS jobs run"](docs/release-process.md#where-the-macos-jobs-run) has the setup, the signing cleanup and the fallback.
+`gpui-package.yml`, which builds the release's Apple silicon app, runs on a self-hosted runner, the maintainer's Mac mini, through [runner-up](https://github.com/kunchenguid/runner-up) (`runs-on: lattice-mac`). It serves this repository only, refuses jobs from forks' pull requests, and runs one job at a time. Setting the repository variable `LATTICE_MACOS_RUNNER` to `macos-latest` sends those jobs back to GitHub's runners. Everything else, pull-request CI included, runs on GitHub's runners as before. [`docs/release-process.md`, "Where the macOS jobs run"](docs/release-process.md#where-the-macos-jobs-run) has the setup, the signing cleanup and the fallback.
 
 ### Running the full desktop app
 

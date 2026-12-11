@@ -5,60 +5,37 @@ import { parse } from "yaml";
 import { runWorkflow, type Value, type Workflow } from "./lib/workflow-conditions";
 
 // The Intel Mac build may only ever add to a release the Apple silicon
-// workflow already published (docs/release-process.md, "macos-intel.yml"),
-// and only a tag's release bakes in the release's keys and fonts.
+// workflow already published (docs/release-process.md, "macos-intel.yml").
 const repo = path.resolve(__dirname, "..");
 const read = (file: string) => readFileSync(path.join(repo, file), "utf8");
 const intel = parse(read(".github/workflows/macos-intel.yml")) as Workflow & {
   jobs: Record<string, { "runs-on"?: string; outputs?: Record<string, string> }>;
 };
-const release = parse(read(".github/workflows/release.yml")) as Workflow & {
-  jobs: Record<string, { steps?: { uses?: string; with?: Record<string, string> }[] }>;
-};
+const release = parse(read(".github/workflows/release.yml")) as Workflow;
 
-const SECRETS = {
-  LATTICE_FIRECRAWL_KEY: "firecrawl-secret",
-  LATTICE_FONTS_DEPLOY_KEY: "fonts-secret",
-  TAURI_SIGNING_PRIVATE_KEY: "updater-secret",
-  APPLE_CERTIFICATE: "certificate-secret",
-};
-const runFor = (github: Record<string, Value>) => runWorkflow(intel, github, SECRETS);
+const runFor = (github: Record<string, Value>) => runWorkflow(intel, github, {});
 
 const releaseRun = (workflowRun: Record<string, Value>) => ({
   event_name: "workflow_run",
-  event: { workflow_run: { name: release.name, event: "push", head_branch: "v0.15.9", conclusion: "success", ...workflowRun } },
+  event: { workflow_run: { name: release.name, event: "push", head_branch: "v0.30.0", conclusion: "success", ...workflowRun } },
 });
-
-const BUILD = "Build and sign the Intel app";
 
 describe("the macOS Intel workflow", () => {
   it("starts from the Release workflow's runs, which does not wait on or call it", () => {
     expect(intel.on.workflow_run).toEqual({ workflows: [release.name], types: ["completed"] });
     expect(Object.keys(release.on)).not.toContain("workflow_run");
     expect(Object.keys(release.on)).not.toContain("workflow_call");
-    // release.yml still builds only Apple silicon, so its tauri-action writes darwin-aarch64 alone.
-    const tauriActions = Object.values(release.jobs)
-      .flatMap((job) => job.steps ?? [])
-      .filter((step) => step.uses?.startsWith("tauri-apps/tauri-action"));
-    expect(tauriActions.map((step) => step.with?.args)).toEqual(["--target aarch64-apple-darwin"]);
   });
 
-  it("builds and smokes on Intel runners", () => {
-    expect(intel.jobs.build["runs-on"]).toMatch(/intel/);
-    expect(intel.jobs.smoke["runs-on"]).toMatch(/intel/);
+  it("ships only the native app: no classic build, tauri-action or Tauri smoke", () => {
+    expect(Object.keys(intel.jobs).sort()).toEqual(["attach", "native", "native-smoke"]);
+    const actions = Object.values(intel.jobs).flatMap((job) => job.steps ?? []).map((step) => step.uses ?? "");
+    expect(actions.filter((uses) => uses.startsWith("tauri-apps/tauri-action"))).toEqual([]);
     expect(intel.jobs["native-smoke"]["runs-on"]).toMatch(/intel/);
-    expect(intel.env?.TARGET).toBe("x86_64-apple-darwin");
   });
 
-  it("builds, smokes and attaches, with the release's secrets, for a published tag release", () => {
-    const run = runFor(releaseRun({}));
-    expect(run.jobs).toEqual(["build", "smoke", "native", "native-smoke", "attach"]);
-    expect(run.step("build", "Check the release's version").runs).toBe(true);
-    expect(run.step("build", "Fetch the licensed interface fonts").runs).toBe(true);
-    expect(run.step("build", BUILD).env).toMatchObject({
-      LATTICE_FIRECRAWL_KEY: SECRETS.LATTICE_FIRECRAWL_KEY,
-      TAURI_SIGNING_PRIVATE_KEY: SECRETS.TAURI_SIGNING_PRIVATE_KEY,
-    });
+  it("builds, smokes and attaches for a published tag release", () => {
+    expect(runFor(releaseRun({})).jobs).toEqual(["native", "native-smoke", "attach"]);
   });
 
   it.each([
@@ -72,36 +49,22 @@ describe("the macOS Intel workflow", () => {
     ["a pull request", { event_name: "pull_request" }],
     ["a run by hand", { event_name: "workflow_dispatch" }],
     ["a Release run that no tag push started", releaseRun({ event: "workflow_dispatch", head_branch: "main" })],
-  ])("checks %s without the release's keys and fonts, and publishes nothing", (_, github) => {
+  ])("checks %s and publishes nothing", (_, github) => {
     const run = runFor(github);
     expect(run.jobs).not.toContain("attach");
-    expect(run.jobs).toContain("smoke");
     expect(run.jobs).toContain("native-smoke");
-    expect(run.step("build", "Fetch the licensed interface fonts").runs).toBe(false);
-    expect(run.step("build", BUILD).env).toMatchObject({
-      LATTICE_FIRECRAWL_KEY: "",
-      TAURI_SIGNING_PRIVATE_KEY: "",
-    });
   });
 
   it("gives only attach, which every check gates, the right to write", () => {
     expect(intel.permissions).toEqual({ contents: "read" });
     const writers = Object.entries(intel.jobs).filter(([, job]) => job.permissions?.contents === "write").map(([name]) => name);
     expect(writers).toEqual(["attach"]);
-    expect(intel.jobs.attach.needs).toEqual(["build", "smoke", "native", "native-smoke"]);
-  });
-
-  it("never runs tauri-action or builds Lattice Tauri Beta", () => {
-    const actions = Object.values(intel.jobs).flatMap((job) => job.steps ?? []).map((step) => step.uses ?? "");
-    expect(actions.filter((uses) => uses.startsWith("tauri-apps/tauri-action"))).toEqual([]);
-    // Lattice Tauri Beta is LATTICE_FLAVOR=beta (build.rs) over tauri.beta.conf.json.
-    const envs = [intel.env, ...Object.values(intel.jobs).flatMap((job) => [job.env, ...(job.steps ?? []).map((step) => step.env)])];
-    expect(envs.flatMap((env) => Object.keys(env ?? {}))).not.toContain("LATTICE_FLAVOR");
+    expect(intel.jobs.attach.needs).toEqual(["native", "native-smoke"]);
   });
 });
 
 // A release's Intel run whose first attempt fails is re-run once, including
-// one GitHub failed without creating smoke and attach (v0.16.4).
+// one GitHub failed without creating native-smoke and attach (v0.16.4).
 describe("the macOS Intel retry workflow", () => {
   const retry = parse(read(".github/workflows/macos-intel-retry.yml")) as Workflow;
   const intelRun = (workflowRun: Record<string, Value>) => ({

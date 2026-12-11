@@ -173,9 +173,7 @@ the download, with its `LICENSE.pdf` beside the fonts, outside the checkout.
   outside the workspace. It sets `LATTICE_PRIVATE_FONTS_REQUIRED=1`, so a
   missing or incomplete copy fails the release instead of quietly shipping
   Inter; without the secret (a fork) the release builds without them.
-  `scripts/check-font-leaks.mjs` then checks the built app before it is
-  packaged (no file named for Timeless or a byte copy of one of its fonts, and
-  no font outside the bundled open-licensed runtimes) and, before the draft
+  `scripts/check-font-leaks.mjs` then checks, before the draft
   release is published, its assets (only the signed artifacts, none of them a
   font). It recognizes fonts by signature as well as extension, so a renamed
   copy fails too.

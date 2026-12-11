@@ -40,8 +40,6 @@ const FIRST_PAGES_KEPT = 8;
 
 /** How many other recent projects the title's switcher lists before "All recent projects…". */
 const MAX_SWITCHER_PROJECTS = 8;
-/** How many File ▸ Open Recent lists before "All Recent Projects…". */
-const MAX_OPEN_RECENT_PROJECTS = 10;
 
 /** The recent projects other than the one in front, newest first: what the finder searches. */
 export function otherProjects(recents: readonly RecentProject[], currentPath: string | undefined) {
@@ -55,11 +53,6 @@ export function otherProjects(recents: readonly RecentProject[], currentPath: st
  */
 export function switcherProjects(recents: readonly RecentProject[], currentPath: string | undefined) {
   return otherProjects(recents, currentPath).slice(0, MAX_SWITCHER_PROJECTS);
-}
-
-/** File ▸ Open Recent's entries, a few more than the switcher's, as a menu bar's list may run longer. */
-export function openRecentProjects(recents: readonly RecentProject[], currentPath: string | undefined) {
-  return otherProjects(recents, currentPath).slice(0, MAX_OPEN_RECENT_PROJECTS);
 }
 
 

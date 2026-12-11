@@ -1,5 +1,4 @@
-//! Native macOS input for the scripted runs, built the way Lattice's perf lab
-//! builds it (`src-tauri/src/perf_lab.rs`): keyDown/keyUp `NSEvent`s and
+//! Native macOS input for the scripted runs, built from AppKit directly: keyDown/keyUp `NSEvent`s and
 //! continuous pixel scroll-wheel events sent through `-[NSWindow sendEvent:]`,
 //! so they take the same AppKit path, input method included, as real input.
 //!
@@ -130,7 +129,7 @@ pub const LEFT_ARROW: char = '\u{f702}';
 /// The ↓ key (`NSDownArrowFunctionKey`).
 pub const DOWN_ARROW: char = '\u{f701}';
 
-/// The ANSI virtual key code for a character, as Lattice's perf lab maps it.
+/// The ANSI virtual key code for a character, as macOS maps it.
 pub fn key_code(character: char) -> u16 {
     const CODES: [(char, u16); 53] = [
         ('a', 0x00),
@@ -578,7 +577,7 @@ pub fn content_min_size(native: Native) -> (f64, f64) {
     (size.width, size.height)
 }
 
-/// AppKit's standard About panel for `name` `version` (`macos_about.rs`):
+/// AppKit's standard About panel for `name` `version` (`about_credits` builds its text):
 /// `credits`, then each `(title, url)` link on one line, which the panel's
 /// credits view opens in the default browser.
 pub fn show_about_panel(name: &str, version: &str, credits: &str, links: &[(&str, &str)]) {
@@ -820,7 +819,6 @@ mod tests {
 
     #[test]
     fn link_ranges_count_utf16_units_after_the_credits() {
-        // macos_about.rs's own test.
         let (text, ranges) = about_credits(
             "Uses Trellis",
             &[

@@ -1,6 +1,6 @@
 // The harness's module mocks register as it loads: import it before anything it mocks.
 import {
-  emitTauriEvent, openAgentFrame, postWindowMessage, postedOfType, projectCommands, refreshableProject, waitForSelectedTab, windowApi,
+  openAgentFrame, postWindowMessage, postedOfType, projectCommands, refreshableProject, waitForSelectedTab, windowApi,
 } from "./app-test-utils";
 import { appHarness } from "./app-test-mount";
 import { documentCanvas } from "./app-test-canvas";
@@ -121,23 +121,11 @@ describe("⌘W", () => {
     await waitForSelectedTab("main.tex");
     windowApi.close.mockClear();
 
-    // The bug: ⌘W was the menu's Close Window, which closed the whole project.
     fireEvent.keyDown(window, { key: "w", metaKey: true });
     await waitFor(() => expect(documentTab("main.tex")).toBeNull());
     expect(windowApi.close).not.toHaveBeenCalled();
 
     fireEvent.keyDown(window, { key: "w", metaKey: true });
-    await waitFor(() => expect(windowApi.close).toHaveBeenCalledOnce());
-  });
-
-  it("does the same from File ▸ Close Tab, for a ⌘W no page listener took", async () => {
-    renderApp(refreshableProject());
-    await waitForSelectedTab("main.tex");
-    windowApi.close.mockClear();
-    emitTauriEvent("close-tab", null);
-    await waitFor(() => expect(documentTab("main.tex")).toBeNull());
-    expect(windowApi.close).not.toHaveBeenCalled();
-    emitTauriEvent("close-tab", null);
     await waitFor(() => expect(windowApi.close).toHaveBeenCalledOnce());
   });
 });

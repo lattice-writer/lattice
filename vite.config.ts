@@ -11,11 +11,6 @@ import { privateFontsPlugin } from "./scripts/private-fonts.ts";
 import { reactCompilerSuppressionRules } from "./scripts/react-compiler-suppressions.ts";
 
 const host = process.env.TAURI_DEV_HOST;
-// `LATTICE_FLAVOR=beta` builds Lattice Tauri Beta (docs/release-process.md), read by
-// src-tauri/build.rs too. Any other value is a typo that would silently build
-// the release flavor.
-const flavor = process.env.LATTICE_FLAVOR ?? "";
-if (flavor !== "" && flavor !== "beta") throw new Error(`LATTICE_FLAVOR=${flavor}: the only flavor is "beta"`);
 // `LATTICE_WEB_DEMO=1` builds the website's demo (scripts/web-demo.mjs): the
 // app swaps what needs the Mac (the Agent, whiteboards, Open Slide) for cards
 // saying so, and those parts are left out of the build.
@@ -275,7 +270,6 @@ const manualChunkName = (id: string) => {
 // https://vite.dev/config/
 export default defineConfig(() => ({
   define: {
-    "import.meta.env.LATTICE_FLAVOR": JSON.stringify(flavor),
     "import.meta.env.LATTICE_WEB_DEMO": JSON.stringify(webDemo === "1"),
   },
   plugins: [

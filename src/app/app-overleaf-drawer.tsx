@@ -14,7 +14,7 @@ import type { OpenProjectFile, ViewRestoreRequest } from "../app-types";
 import { lazyChunk } from "../lib/lazy-chunk";
 import { hadSuggestions, loadMarginReviewLayer, rememberSuggestions, subscribeMarginReviewFiles } from "../overleaf/margin-review-files";
 import { MARKERS_LAYOUT, measureMarginLayout, sameMarginLayout, type MarginLayout } from "../overleaf/margin-review-layout";
-import { marginReviewMode, registerMarginReviewLayer, subscribeMarginReview } from "../overleaf/margin-review-mode";
+import { marginReviewMode, subscribeMarginReview } from "../overleaf/margin-review-mode";
 import { collabPeopleHues } from "../overleaf/overleaf-collab-people";
 
 const OverleafCollabDrawer = lazy(() =>
@@ -26,7 +26,7 @@ const OverleafMarginReview = lazyChunk(loadMarginReviewLayer, (module) => module
  * Margin review in the source editor of a linked Overleaf project: the open
  * file's unresolved threads and its live suggestions. The layer's code loads
  * only once a file has one of either and the window has not turned margin
- * review off (View → Margin review).
+ * review off (the palette's Margin review commands).
  *
  * The pane's layout for review is decided here, before the editor's first
  * frame paints, from its width alone (margin-review-layout.ts); the layer
@@ -42,8 +42,6 @@ export function AppOverleafMarginReview({ overleaf, view, path, focusMode }: {
   focusMode: boolean;
 }) {
   const mode = useSyncExternalStore(subscribeMarginReview, marginReviewMode);
-  // The View menu offers the switch while a linked project's source is on screen.
-  useEffect(() => registerMarginReviewLayer(), []);
   const { overleafComments, overleafRealtime, overleafTrackChanges } = overleaf;
   const threads = new Map(overleafComments.threads.map((thread) => [thread.id, thread]));
   const comments = overleaf.overleafEditorComments.flatMap((comment) => {

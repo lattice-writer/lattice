@@ -161,31 +161,34 @@ describe("the release workflow", () => {
   const at = (name: string) => names.findIndex((candidate) => candidate.startsWith(name));
   const script = (name: string) => publish[at(name)]?.run ?? "";
 
-  it("builds the native app on every release, beside the Tauri app", () => {
-    expect(Object.keys(release.jobs).sort()).toEqual(["gpui", "publish", "release"]);
+  it("builds only the native app on Mac, and writes the notes and draft in a small Linux job", () => {
+    expect(Object.keys(release.jobs).sort()).toEqual(["draft", "gpui", "publish"]);
     expect(release.jobs.gpui).toMatchObject({ uses: "./.github/workflows/gpui-package.yml", with: { flavor: "main" } });
     expect(release.jobs.gpui.if).toBeUndefined();
     expect(release.jobs.gpui.needs).toBeUndefined();
+    expect(release.jobs.draft["runs-on"]).toBe("ubuntu-latest");
+    const draft = (release.jobs.draft.steps ?? []).map((step) => step.run ?? "").join("\n");
+    expect(draft).toContain("gh release create");
+    expect(draft).toContain("--draft");
+    expect(JSON.stringify(release)).not.toContain("tauri-apps/tauri-action");
   });
 
-  it("publishes only from the last job, and only when both apps built", () => {
-    expect(release.jobs.publish.needs).toEqual(["release", "gpui"]);
+  it("publishes only from the last job, and only when the draft and the native app are built", () => {
+    expect(release.jobs.publish.needs).toEqual(["draft", "gpui"]);
     expect(release.jobs.publish.if).toBeUndefined();
     expect(names.at(-1)).toBe("Publish verified release");
-    for (const job of ["release", "gpui"]) {
+    for (const job of ["draft", "gpui"]) {
       expect((release.jobs[job].steps ?? []).map((step) => step.run ?? "").join("\n")).not.toContain("--draft=false");
     }
   });
 
-  it("keeps latest.json the Tauri app's and uploads the native app's checked files under their own names", () => {
-    expect(at("Use public download URLs")).toBeLessThan(at("Upload the updater manifest"));
+  it("uploads the native app's checked files under their own names", () => {
     expect(at("Upload the native app")).toBeGreaterThan(-1);
     expect(at("Upload the native app")).toBeLessThan(at("Check the release assets"));
     expect(script("Upload the native app")).toContain("node scripts/check-native-feed.mjs");
     expect(script("Upload the native app")).toContain("--clobber");
     expect(publish.find((step) => step.uses?.startsWith("actions/download-artifact"))?.with).toMatchObject({ name: "lattice-gpui-macos-aarch64-main" });
     expect(publish.some((step) => step.if)).toBe(false);
-    expect(publish.map((step) => step.run ?? "").join("\n")).not.toMatch(/release-apps|replace-updater-archive/);
   });
 
   it("uploads the Typst helper under the version's tag once check-native-feed has verified it, before the asset check", () => {
@@ -195,17 +198,15 @@ describe("the release workflow", () => {
     expect(script("Upload Typst support")).toContain('test "${#files[@]}" -eq 2');
   });
 
-  it("hands Macs the native app in latest.json once the native files and normalized latest.json are up", () => {
-    const hand = at("Hand Macs the native app");
-    expect(hand).toBeGreaterThan(at("Use public download URLs"));
-    expect(hand).toBeGreaterThan(at("Upload the updater manifest"));
-    expect(hand).toBeGreaterThan(at("Upload the native app"));
-    expect(hand).toBeGreaterThan(at("Upload Typst support"));
-    expect(hand).toBeLessThan(at("Check the release assets"));
-    expect(script("Hand Macs the native app")).toContain(
-      'node scripts/hand-macs-native.mjs "$MANIFEST_DIR/latest.json" "$RUNNER_TEMP/gpui/latest-native.json" darwin-aarch64 darwin-aarch64-app',
-    );
-    expect(script("Hand Macs the native app")).toContain('gh release upload "$GITHUB_REF_NAME" "$MANIFEST_DIR/latest.json" --clobber');
+  it("generates latest.json from latest-native.json once the native files are up", () => {
+    const generate = at("Generate latest.json");
+    expect(generate).toBeGreaterThan(at("Upload the native app"));
+    expect(generate).toBeGreaterThan(at("Upload Typst support"));
+    expect(generate).toBeLessThan(at("Check the release assets"));
+    expect(script("Generate latest.json")).toContain('node scripts/hand-macs-native.mjs --generate "$RUNNER_TEMP/latest.json"');
+    expect(script("Generate latest.json")).toContain('"$RUNNER_TEMP/gpui/latest-native.json"');
+    expect(script("Generate latest.json")).toContain("darwin-aarch64 darwin-aarch64-app");
+    expect(script("Generate latest.json")).toContain('gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/latest.json" --clobber');
   });
 });
 
@@ -219,11 +220,11 @@ describe("the macOS Intel workflow", () => {
       uses: "./.github/workflows/gpui-package.yml",
       with: { flavor: "main", arch: "x86_64", ref: "${{ github.event.workflow_run.head_sha || github.sha }}" },
     });
-    expect(intel.jobs.native.if).toBe(intel.jobs.build.if);
+    expect(intel.jobs.native.if).toBe("github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'");
   });
 
   it("attaches nothing for Intel unless the native build passed and launched on Intel too", () => {
-    expect(intel.jobs.attach.needs).toEqual(["build", "smoke", "native", "native-smoke"]);
+    expect(intel.jobs.attach.needs).toEqual(["native", "native-smoke"]);
     expect(attach.find((step) => step.with?.name === "lattice-gpui-macos-x86_64-main")).toBeTruthy();
   });
 

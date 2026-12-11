@@ -8,7 +8,6 @@ import { useLinuxReleaseNotice } from "./linux-release-notice";
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("./app-log-store", () => ({ addAppLog: vi.fn() }));
-vi.mock("./updates-itself", () => ({ updatesItself: () => false }));
 
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => cleanup());

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { lstat, readFile, readdir, realpath, stat } from "node:fs/promises";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { isMain } from "./lib/util.mjs";
 
@@ -262,10 +262,6 @@ export async function createAppSizeReport(workspace = process.cwd()) {
 // project in the tab that asked (1,475,707 -> 1,475,985 bytes locally),
 // leaving ~400 bytes for a release build's drift.
 const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 8_381;
-// A perf-lab build (VITE_PERF_LAB=1, scripts/perf-lab.mjs) compiles in the
-// lab's hooks (~0.3 KB eager on 2026-11-04). They never ship, so they must not
-// spend the release budget: a release at its limit would fail every lab build.
-const PERF_LAB_EAGER_JS_ALLOWANCE_BYTES = 2 * 1024;
 const ROLLDOWN_RUNTIME_BUDGET_BYTES = 4 * 1024;
 const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
 // The Open Slide runtime is staged for the host it is built on. Its Linux
@@ -285,7 +281,7 @@ const PRESENTATION_RUNTIME_BUDGET_BYTES = {
 export async function checkAppSizeBudgets(
   workspace = process.cwd(),
   report = null,
-  { lab = process.env.VITE_PERF_LAB === "1", platform = process.platform, arch = process.arch } = {},
+  { platform = process.platform, arch = process.arch } = {},
 ) {
   const measuredReport = report ?? await createAppSizeReport(workspace);
   const dist = path.resolve(workspace, "dist");
@@ -330,10 +326,10 @@ export async function checkAppSizeBudgets(
       `Eager rolldown-runtime is ${runtimeBytes} bytes; budget is ${ROLLDOWN_RUNTIME_BUDGET_BYTES}`,
     );
   }
-  const eagerJsBudgetBytes = EAGER_JS_BUDGET_BYTES + (lab ? PERF_LAB_EAGER_JS_ALLOWANCE_BYTES : 0);
+  const eagerJsBudgetBytes = EAGER_JS_BUDGET_BYTES;
   if (eagerJsBytes > eagerJsBudgetBytes) {
     throw new Error(
-      `Eager JavaScript is ${eagerJsBytes} bytes; budget is ${eagerJsBudgetBytes}${lab ? " (with the perf-lab allowance)" : ""}`,
+      `Eager JavaScript is ${eagerJsBytes} bytes; budget is ${eagerJsBudgetBytes}`,
     );
   }
   for (const executable of measuredReport.claudeAgentSdkExecutables) {
@@ -362,105 +358,11 @@ export async function checkAppSizeBudgets(
   return {
     eagerJsBytes,
     eagerJsBudgetBytes,
-    lab,
     rolldownRuntimeBytes: runtimeBytes,
     rolldownRuntimeBudgetBytes: ROLLDOWN_RUNTIME_BUDGET_BYTES,
     claudePathLauncherBudgetBytes: CLAUDE_PATH_LAUNCHER_BUDGET_BYTES,
     presentationRuntimeBudgetBytes,
   };
-}
-
-// The installed app is what a user's disk pays for, so this budget counts
-// allocated blocks (what `du` and Finder's "on disk" report): thousands of
-// small runtime files each round up to a 4 KiB block. Synara 1.0.8 raised it
-// from 315 MiB: the web bundle gained the Code OSS editor's client (about
-// 7 MiB), and only about 3 MiB of it is reachable from that editor alone.
-// v0.11.8 raised it from 320 MiB: Synara 1.0.8 with Open Slide 2.3.1 built
-// at 320.1 MiB on disk. v0.15.0 raised it from 330 MiB: Synara 1.1.0 grew the
-// sidecar about 1.9 MB and the release built at 330.8 MiB on disk. v0.16.1
-// raised it from 333 MiB: the v0.16 features (Zotero import, PDF comment
-// column, history review, Overleaf live sync) grew the app binary from 61.7 to
-// 63.1 MiB, and the v0.16.0 build reached 333.2 MiB on disk. 2026-11-09: set
-// to 400 MiB (captain's call) so routine growth stops blocking releases and PRs.
-const INSTALLED_APP_BUDGET_BYTES = 400 * 1024 * 1024;
-// The Intel-based Mac app (macos-intel.yml), built on an Intel host, carries x86_64
-// builds of the app, Node and the runtimes' native packages, all larger: the
-// first one built at 335.8 MiB on disk on 2026-11-07. 2026-11-11: raised from
-// 340 to 400 MiB under the same captain's call, after v0.16.14's Intel build
-// reached 340.5 MiB and published no Intel assets.
-const INSTALLED_INTEL_APP_BUDGET_BYTES = 400 * 1024 * 1024;
-/** The installed-size budget for an app built on a host with `arch`. */
-export const installedAppBudgetBytes = (arch = process.arch) =>
-  (arch === "x64" ? INSTALLED_INTEL_APP_BUDGET_BYTES : INSTALLED_APP_BUDGET_BYTES);
-
-// Each file counts toward the longest of these prefixes it sits under; the
-// runtimes are split where their size is decided.
-const APP_FOLDERS = [
-  "Contents/MacOS",
-  "Contents/_CodeSignature",
-  "Contents/Resources/synara-runtime/bin",
-  "Contents/Resources/synara-runtime/server/dist",
-  "Contents/Resources/synara-runtime/server/node_modules",
-  "Contents/Resources/synara-runtime",
-  "Contents/Resources/presentation-runtime/node_modules",
-  "Contents/Resources/presentation-runtime",
-  "Contents/Resources",
-  "Contents",
-];
-
-/** Bytes, allocated bytes, and file count of an installed .app, total and per folder. */
-export async function createInstalledAppReport(app) {
-  const folders = new Map(APP_FOLDERS.map((folder) => [folder, { folder, bytes: 0, allocatedBytes: 0, files: 0 }]));
-  const total = { bytes: 0, allocatedBytes: 0, files: 0 };
-  async function visit(directory) {
-    const children = await readdir(directory);
-    children.sort();
-    for (const child of children) {
-      const entry = path.join(directory, child);
-      // A bundle's links point inside it (framework Versions/Current); its
-      // targets are counted where they live.
-      const info = await lstat(entry);
-      if (info.isDirectory()) {
-        await visit(entry);
-        continue;
-      }
-      if (!info.isFile()) continue;
-      const relative = path.relative(app, entry).split(path.sep).join("/");
-      const folder = APP_FOLDERS.find((prefix) => relative.startsWith(`${prefix}/`)) ?? "Contents";
-      for (const bucket of [folders.get(folder), total]) {
-        bucket.bytes += info.size;
-        bucket.allocatedBytes += info.blocks * 512;
-        bucket.files += 1;
-      }
-    }
-  }
-  if (!(await stat(app)).isDirectory()) throw new Error(`${app} is not an app bundle`);
-  await visit(app);
-  return { ...total, folders: [...folders.values()].filter((folder) => folder.files > 0) };
-}
-
-const mebibytes = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
-
-export function formatInstalledAppReport(report, budgetBytes = INSTALLED_APP_BUDGET_BYTES) {
-  const rows = [["Folder", "On disk", "Files bytes", "Files"], ...report.folders.map((folder) => [
-    folder.folder,
-    mebibytes(folder.allocatedBytes),
-    mebibytes(folder.bytes),
-    folder.files.toLocaleString("en-US"),
-  ]), ["Total", mebibytes(report.allocatedBytes), mebibytes(report.bytes), report.files.toLocaleString("en-US")]];
-  const widths = rows[0].map((_, column) => Math.max(...rows.map((row) => row[column].length)));
-  const lines = rows.map((row) => row.map((cell, column) => column === 0 ? cell.padEnd(widths[0]) : cell.padStart(widths[column])).join("  "));
-  lines.push(`Installed-size budget: ${mebibytes(budgetBytes)} on disk`);
-  return lines.join("\n");
-}
-
-export function checkInstalledAppBudget(report, budgetBytes = INSTALLED_APP_BUDGET_BYTES) {
-  if (report.allocatedBytes > budgetBytes) {
-    throw new Error(
-      `The installed app is ${mebibytes(report.allocatedBytes)} on disk; budget is ${mebibytes(budgetBytes)}. `
-        + "Find the folder that grew above, and lower the budget again when a change shrinks the app.",
-    );
-  }
 }
 
 function humanBytes(bytes) {
@@ -488,14 +390,8 @@ export function formatSizeReport(report) {
 async function main() {
   // pnpm forwards its conventional `--` separator to Node scripts.
   const args = process.argv.slice(2).filter((arg) => arg !== "--");
-  if (args[0] === "--app" && args.length === 2) {
-    const report = await createInstalledAppReport(args[1]);
-    console.log(formatInstalledAppReport(report, installedAppBudgetBytes()));
-    checkInstalledAppBudget(report, installedAppBudgetBytes());
-    return;
-  }
   if (args.some((arg) => arg !== "--check")) {
-    throw new Error("Usage: node scripts/app-size-report.mjs [--check | --app <path/to/Lattice.app>]");
+    throw new Error("Usage: node scripts/app-size-report.mjs [--check]");
   }
   if (args.includes("--check")) {
     const result = await checkAppSizeBudgets();
@@ -503,7 +399,7 @@ async function main() {
       ? `; rolldown runtime ${humanBytes(result.rolldownRuntimeBytes)}`
       : "";
     console.log(
-      `App size guard passed: eager JS ${humanBytes(result.eagerJsBytes)} / ${humanBytes(result.eagerJsBudgetBytes)}${result.lab ? " (perf-lab build)" : ""}${runtime}`,
+      `App size guard passed: eager JS ${humanBytes(result.eagerJsBytes)} / ${humanBytes(result.eagerJsBudgetBytes)}${runtime}`,
     );
   } else {
     const report = await createAppSizeReport();

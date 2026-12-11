@@ -1,11 +1,10 @@
-import { isWindowsHost } from "../platform/host-platform";
+import { hostPlatform, type HostPlatform } from "../platform/host-platform";
 import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { ReloadButton } from "../components/ui/activity-icons";
 import { ScrollArea } from "../components/ui/scroll-area";
 import { FluidHoverSurface } from "../components/ui/fluid-hover-surface";
 import { CloseButton } from "../components/ui/icon-button";
@@ -13,8 +12,6 @@ import { SettingsSectionHeader } from "../components/ui/settings-section-header"
 import { SettingsGroup, SettingsRow } from "../components/ui/settings-row";
 import { SwitchField } from "../components/ui/switch-field";
 import { ModalDialog } from "../components/ui/modal-dialog";
-import { useUpdater, type UpdaterApi } from "../telemetry/app-updater";
-import { updatesItself } from "../telemetry/updates-itself";
 import {
   type Theme,
   type ThemePreference,
@@ -373,37 +370,17 @@ export function SettingsDialog(props: SettingsDialogProps) {
   );
 }
 
-/** What the updater has to report, if anything. The mode's own option label already says how updates arrive. */
-function useUpdateStatus(updater: UpdaterApi): { title: string | undefined; detail: string | undefined } {
-  const { t } = useLingui();
-  const phaseTitles: Partial<Record<UpdaterApi["phase"], string>> = {
-    available: t`Version ${updater.version ?? ""} is ready to install`,
-    downloading: t`Downloading update…`,
-    installing: t`Installing update…`,
-    ready: t`Version ${updater.version ?? ""} is installed. Restart Lattice to start using it.`,
-    restarting: t`Restarting…`,
-    // `errorKind` distinguishes the two failures that both land on phase
-    // "error": a check that never reached the release feed, and a
-    // download/install that started and then failed. Reporting one as the
-    // other sent people looking in the wrong place.
-    error: updater.errorKind === "install" ? t`Couldn’t install the update` : t`Couldn’t check for updates`,
-    "up-to-date": t`You’re on the latest version`,
-  };
-  return {
-    title: phaseTitles[updater.phase],
-    detail: updater.phase === "error" ? (updater.error ?? t`Check your connection and try again`) : undefined,
-  };
-}
-
 function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }: SettingsDialogProps & {
   projectWordDraft: string;
   setProjectWordDraft: (draft: string) => void;
 }) {
   const { t } = useLingui();
-  const updater = useUpdater();
-  const updateStatus = useUpdateStatus(updater);
+  const versionDescription: Record<HostPlatform, string> = {
+    mac: t`Download new versions from GitHub Releases.`,
+    windows: t`Automatic updates aren’t available in this experimental Windows build.`,
+    linux: t`Lattice on Linux doesn’t update itself. Download new versions from GitHub Releases.`,
+  };
   const projectSpellingWords = props.project?.manifest.spellingWords ?? [];
-  const updateBusy = ["checking", "downloading", "installing", "restarting"].includes(updater.phase);
   const addProjectSpellingWord = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const word = projectWordDraft.trim();
@@ -543,37 +520,16 @@ function EditorSettingsPane({ projectWordDraft, setProjectWordDraft, ...props }:
         )}
       </SettingsGroup>
       <SettingsGroup title={t`App updates`}>
-        {updatesItself() ? (
-          <>
-            <SelectRow
-              data-setting="auto-updates"
-              label={t`Automatic updates`}
-              description={updateStatus.detail}
-              value={updater.mode}
-              options={{ manual: t`Notify me`, auto: t`Install automatically` }}
-              onChange={updater.setMode}
-            />
-            <SettingsRow data-setting="version" label={t`Version`} description={updateStatus.title}>
-              {updater.phase === "ready" ? (
-                <Button size="compact" onClick={() => void updater.restart()}>{t`Restart now`}</Button>
-              ) : (
-                <ReloadButton size="compact" busy={updateBusy} disabled={updateBusy} onClick={() => void updater.check(false)}>
-                  {updater.phase === "checking" ? t`Checking…` : t`Check for updates`}
-                </ReloadButton>
-              )}
-            </SettingsRow>
-          </>
-        ) : (
-          <SettingsRow
-            data-setting="version"
-            label={t`Version`}
-            description={isWindowsHost() ? t`Automatic updates aren’t available in this experimental Windows build.` : t`Lattice on Linux doesn’t update itself. Download new versions from GitHub Releases.`}
-          >
-            <Button variant="ghost" size="compact" onClick={() => void openUrl(LATEST_RELEASE_URL)}>
-              {t`GitHub Releases`} <ExternalLink size={12} />
-            </Button>
-          </SettingsRow>
-        )}
+        {/* A Mac is only a browser here (the website demo, a phone): the Mac desktop runs the native app. */}
+        <SettingsRow
+          data-setting="version"
+          label={t`Version`}
+          description={versionDescription[hostPlatform()]}
+        >
+          <Button variant="ghost" size="compact" onClick={() => void openUrl(LATEST_RELEASE_URL)}>
+            {t`GitHub Releases`} <ExternalLink size={12} />
+          </Button>
+        </SettingsRow>
       </SettingsGroup>
     </div>
   );

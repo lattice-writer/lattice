@@ -91,7 +91,6 @@ const CEILINGS: Record<string, number> = {
   // layout effects (model: src/editor/codemirror-host.tsx). Pinned at 0 so the
   // pattern cannot creep back.
   "src/project/project-find-dialog.tsx": 0,
-  "src/telemetry/app-updater.tsx": 1,
 };
 
 /**

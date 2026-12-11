@@ -34,7 +34,6 @@ import { usePreviewPrewarm } from "./app/use-preview-prewarm";
 import { useSettledSource } from "./app/use-settled-source";
 import {
   useFullscreen,
-  useTrafficLightAlignment,
   useWindowMinimumSize,
 } from "./app/use-native-window";
 import { useRefState, useStableHandlers } from "./app/effect-helpers";
@@ -540,7 +539,6 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     launching, createForm, updateCreateForm, chooseExisting, createProject, moveWorkspace, movingWorkspace,
   } = lifecycle;
 
-  useTrafficLightAlignment(shellRef, !browserHosted && !isFullscreen, appearance.interfaceScale, project?.manifest.name);
 
   const referenceImport = useReferenceImport({
     project, projectRootRef, refreshProject, refreshHistory, onExternalEdits: externalOverleafEditsRef,

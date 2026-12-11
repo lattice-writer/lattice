@@ -75,7 +75,6 @@ export default defineConfig({
   // chunks at `bundle/assets/…`.
   base: "./",
   define: {
-    "import.meta.env.LATTICE_FLAVOR": JSON.stringify(""),
     "import.meta.env.LATTICE_WEB_DEMO": JSON.stringify(false),
   },
   plugins: [

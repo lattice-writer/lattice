@@ -10,7 +10,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { BROWSER_ENTRY_PORT } from "../platform/flavor";
 import { isHeadlessHost } from "../platform/headless-host";
 import { requestMarginReviewHere, setMarginReviewMode } from "../overleaf/margin-review-mode";
-import { openRecentProjects, otherProjects } from "../project/first-pages";
 import type { NewEntryType } from "../project/project-new-entries";
 import { loadRecentCommands, rememberRecentCommand, type ThemePreference } from "../settings/app-settings";
 import type { SettingsSearchEntry } from "../settings/settings-search-index";
@@ -36,9 +35,6 @@ import { projectSwitchCommands } from "./project-switch-commands";
 import { workspaceEditCommands, workspaceSwitchCommands } from "./workspace-commands";
 import type { SearchDialog } from "./app-search-dialogs";
 import { collectFilePaths } from "./workspace-restore";
-import { subscribeTauriEvent } from "./effect-helpers";
-import { listenInThisWindow } from "./window-events";
-import { setNativeFileMenu, type NativeFileMenu } from "./native-locale";
 import { RUNNING_VERSION } from "./whats-new";
 import { commandCombo, commandShortcutText, useAppCommands, type AppCommand } from "./use-app-commands";
 import type { useAgentContext } from "./use-agent-context";
@@ -64,12 +60,6 @@ import { isDocumentPath } from "../terminal/run-file";
 const loadFormatDocument = () => import("./format-document");
 const loadReportProblem = () => import("./report-problem");
 
-/** What File ▸ Close Tab (⌘W) sends the window it was used in (native_locale.rs). */
-const CLOSE_TAB_EVENT = "close-tab";
-/** What File's project items send: the id of the command here to run. */
-const FILE_COMMAND_EVENT = "file-command";
-/** What File ▸ Open Recent sends: the project's path. */
-const OPEN_RECENT_EVENT = "open-recent";
 
 /** No revision in flight, for counting what the palette's Revise would ask about. */
 const NO_RUNNING_REVISIONS: ReadonlySet<string> = new Set();
@@ -95,7 +85,7 @@ export type CommandTableDeps = {
   lifecycle: Pick<
     ReturnType<typeof useProjectLifecycle>,
     | "recentProjects" | "unopenedProject" | "createForm" | "updateCreateForm" | "busyLabel" | "chooseExisting"
-    | "chooseRecentProject" | "exportProjectZip" | "importOverleafZip" | "openTutorialProject" | "moveWorkspace" | "clone"
+    | "exportProjectZip" | "importOverleafZip" | "openTutorialProject" | "moveWorkspace" | "clone"
     | "openInThisWindow" | "recentFinder"
   >;
   overleaf: Pick<
@@ -141,7 +131,7 @@ export function useCommandTable({
   const { revealSourceInPdf } = syncTex;
   const { openFind: openProjectFind, openFindFor: openProjectFindFor, openReplace: openProjectReplace } = projectSearch;
   const {
-    recentProjects, createForm, updateCreateForm, busyLabel, chooseExisting, chooseRecentProject,
+    createForm, updateCreateForm, busyLabel, chooseExisting,
     exportProjectZip, importOverleafZip, openTutorialProject, moveWorkspace, clone,
   } = lifecycle;
   const { overleafLink, overleafSyncing, overleafPickerOpen, setOverleafPickerOpen, openCurrentOverleafProject } = overleaf;
@@ -222,7 +212,7 @@ export function useCommandTable({
     { id: "previous-problem", label: t`Previous build problem`, group: "navigate", key: "f8", shift: true, mod: false, repeat: true, palette: false, run: () => cycleDiagnostic(-1) },
     { id: "reopen-tab", when: inProject, label: t`Reopen the closed tab`, group: "navigate", key: "t", shift: true, palette: false, run: documents.reopenClosed },
     // ⌘W closes a document tab, as in an editor or a browser, and the window
-    // once none is open; ⇧⌘W (File ▸ Close Window) closes the window outright.
+    // once none is open; ⇧⌘W closes the window outright.
     // In the focused Terminal panel it closes a terminal instead, never the window.
     // A browser tab's ⌘W is the browser's own, and Settings, over the
     // documents, leaves them alone.
@@ -330,7 +320,7 @@ export function useCommandTable({
     { id: "overleaf-open", label: t`Open an Overleaf project`, group: "overleaf", run: () => setOverleafPickerOpen(true) },
     { id: "overleaf-sync", when: inProject && overleafLink !== null && !overleafSyncing, label: t`Sync with Overleaf`, group: "overleaf", run: syncOverleaf },
     { id: "overleaf-web", when: inProject && overleafLink !== null, label: t`Open this project on Overleaf`, group: "overleaf", run: () => void openCurrentOverleafProject() },
-    // Margin review, as the View menu offers it (overleaf-margin-review.tsx); kept per window.
+    // Margin review (overleaf-margin-review.tsx); kept per window.
     { id: "margin-review-auto", when: inProject && overleafLink !== null, label: t`Margin review: Auto`, group: "view", run: () => setMarginReviewMode("auto") },
     { id: "margin-review-markers", when: inProject && overleafLink !== null, label: t`Margin review: Markers only`, group: "view", run: () => setMarginReviewMode("markers") },
     { id: "margin-review-off", when: inProject && overleafLink !== null, label: t`Margin review: Off`, group: "view", run: () => setMarginReviewMode("off") },
@@ -338,7 +328,6 @@ export function useCommandTable({
     { id: "whats-new", label: t`What’s new in Lattice`, detail: RUNNING_VERSION, group: "project", run: () => whatsNew.setOpen(true) },
     { id: "tutorial", label: t`Open guided tutorial`, group: "project", run: () => void openTutorialProject() },
     { id: "doctor", label: t`Run TeX doctor`, group: "project", run: () => openSettings("doctor") },
-    // Help ▸ Report a Problem… runs it too (native_locale.rs).
     { id: "report-problem", when: !browserHosted, label: t`Report a problem`, group: "project", run: () => void loadReportProblem().then(({ reportProblem }) => reportProblem()) },
     {
       // A headless host's tab has no Lattice app to go back to (browser_host.rs).
@@ -361,35 +350,9 @@ export function useCommandTable({
     { id: "settings", label: t`Open settings`, group: "project", key: ",", run: () => openSettings() },
   ];
   const runCommand = useAppCommands(commands);
-  // The menu's ⌘W, for a click or a key nothing in the page took (focus in a
-  // frame that was never told the window's keys).
   const runCommandRef = useLatestRef(runCommand);
-  useEffect(() => subscribeTauriEvent<string>(
-    (handler) => listenInThisWindow(CLOSE_TAB_EVENT, handler),
-    () => runCommandRef.current("close-tab"),
-  ), [runCommandRef]);
-  // File's project items, Lattice ▸ Settings… and Help ▸ Report a Problem…
-  // (native_locale.rs) run the commands above, so the menu, the palette and
-  // the keys do one thing; Open Recent opens a project
-  // as the title's switcher does, and lists the same ones.
-  useEffect(() => subscribeTauriEvent<string>(
-    (handler) => listenInThisWindow(FILE_COMMAND_EVENT, handler),
-    (command) => runCommandRef.current(command),
-  ), [runCommandRef]);
   // Vim's :w runs Save above, and :q vim-quit (canvas/vim-ex-commands.ts).
   useEffect(() => setVimExRunner((command) => runCommandRef.current(command === "quit" ? "vim-quit" : command)), [runCommandRef]);
-  const chooseRecentProjectRef = useLatestRef(chooseRecentProject);
-  useEffect(() => subscribeTauriEvent<string>(
-    (handler) => listenInThisWindow(OPEN_RECENT_EVENT, handler),
-    (path) => void chooseRecentProjectRef.current(path),
-  ), [chooseRecentProjectRef]);
-  // Keyed by what the menu shows: the table is rebuilt at every render.
-  const fileMenuKey = JSON.stringify({
-    projectOpen: inProject,
-    recentProjects: openRecentProjects(recentProjects, project?.root).map(({ name, path }) => ({ name, path })),
-    moreRecentProjects: otherProjects(recentProjects, project?.root).length > openRecentProjects(recentProjects, project?.root).length,
-  });
-  useEffect(() => setNativeFileMenu(JSON.parse(fileMenuKey) as NativeFileMenu), [fileMenuKey]);
   // The titlebar's search field is the palette's visible home. The titlebar
   // only re-renders with the workspace, so it gets one stable opener.
   const openCommandPaletteRef = useLatestRef(openCommandPalette);

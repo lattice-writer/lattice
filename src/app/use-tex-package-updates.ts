@@ -131,8 +131,6 @@ export function useWeeklyTexPackageCheck(
   onChecked: (report: TexPackageUpdatesReport | null) => void,
 ) {
   useEffect(() => {
-    // A perf-lab run measures the editor, not tlmgr.
-    if (import.meta.env.VITE_PERF_LAB === "1" && window.__latticeLab) return;
     if (Date.now() - lastCheck() < PACKAGE_CHECK_INTERVAL_MS) return;
     let disposed = false;
     const timer = globalThis.setTimeout(() => {

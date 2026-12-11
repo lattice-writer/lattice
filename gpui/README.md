@@ -132,7 +132,6 @@ On every platform, Vim's normal and visual modes keep ⌃M as their next-line st
 It signs with the Developer ID in `APPLE_SIGNING_IDENTITY` (ad hoc without one), notarizes with the App Store Connect key release.yml uses when `APPLE_API_KEY`, `APPLE_API_ISSUER` and `APPLE_API_KEY_PATH` are set, and writes a `.dmg`, a `.zip` and the updater's archive, signed for the GPUI channel with `TAURI_SIGNING_PRIVATE_KEY` ([App updater](docs/updater.md)).
 `../.github/workflows/gpui-package.yml` (Actions › GPUI package › Run workflow) does the same with the release secrets and keeps the files as the run's artifact; it publishes nothing.
 Lattice.app keeps its data in `~/Library/Application Support/app.leo1oel.lattice` (and the same name under Caches); Lattice Beta keeps its own in `lattice-gpui` beside it.
-The Tauri app's local Beta flavor is named Lattice Tauri Beta (`../docs/release-process.md`), so the two install side by side.
 Apple silicon and Intel Macs are both packaged (`release.yml`, `macos-intel.yml`); Windows and Linux run the classic app.
 
 ## CI

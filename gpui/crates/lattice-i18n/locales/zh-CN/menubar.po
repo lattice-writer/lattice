@@ -1,0 +1,229 @@
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "About {name}"
+msgstr "关于 {name}"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Actual Size"
+msgstr "实际大小"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "All Recent Projects…"
+msgstr "所有最近使用的项目…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Auto"
+msgstr "自动"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Bigger"
+msgstr "放大"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Check for Updates…"
+msgstr "检查更新…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Clone Repository…"
+msgstr "克隆仓库…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Close Tab"
+msgstr "关闭标签页"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Close Window"
+msgstr "关闭窗口"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Copy"
+msgstr "拷贝"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Cut"
+msgstr "剪切"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Edit"
+msgstr "编辑"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Enter Full Screen"
+msgstr "进入全屏幕"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Export ZIP…"
+msgstr "导出 ZIP…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Export for arXiv…"
+msgstr "导出 arXiv 提交包…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "File"
+msgstr "文件"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Help"
+msgstr "帮助"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Hide Others"
+msgstr "隐藏其他"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Hide {name}"
+msgstr "隐藏 {name}"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Import Overleaf ZIP…"
+msgstr "导入 Overleaf ZIP…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Margin Review"
+msgstr "页边审阅"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Markers Only"
+msgstr "仅标记"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Minimize"
+msgstr "最小化"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "New Project…"
+msgstr "新建项目…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Off"
+msgstr "关闭"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Open Recent"
+msgstr "打开最近使用"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Open from Overleaf…"
+msgstr "从 Overleaf 打开…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Open…"
+msgstr "打开…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Paste"
+msgstr "粘贴"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Quit {name}"
+msgstr "退出 {name}"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Redo"
+msgstr "重做"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Report a Problem…"
+msgstr "报告问题…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Restart to Update…"
+msgstr "重新启动以更新…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Select All"
+msgstr "全选"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Services"
+msgstr "服务"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Settings…"
+msgstr "设置…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Show All"
+msgstr "全部显示"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Smaller"
+msgstr "缩小"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Undo"
+msgstr "撤销"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "User Guide"
+msgstr "使用指南"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "View"
+msgstr "显示"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "What’s New in {name}"
+msgstr "{name} 新功能"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Window"
+msgstr "窗口"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "Zoom"
+msgstr "缩放"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "{name} Website"
+msgstr "{name} 网站"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
+msgid "{name} on GitHub"
+msgstr "{name} 的 GitHub 仓库"

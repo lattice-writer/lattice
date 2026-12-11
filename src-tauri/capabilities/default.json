@@ -21,7 +21,6 @@
     "dialog:allow-message",
     "dialog:allow-open",
     "dialog:allow-save",
-    "updater:allow-check",
     "process:allow-restart",
     "log:default"
   ]

@@ -7,9 +7,9 @@ How a Lattice release is actually cut today. Everything below is derived from
 and `src-tauri/tauri.conf.json`; if you change one of those, change this
 document with it.
 
-Releases target **Apple silicon macOS** (`--target aarch64-apple-darwin`,
-`minimumSystemVersion: 14.0`). An **Intel-based Mac** build of both apps, the
-classic and the native (`x86_64-apple-darwin`,
+Releases target **Apple silicon macOS** with the native app only
+(`minimumSystemVersion: 14.0`); from 0.30 no classic Tauri app ships for a Mac.
+An **Intel-based Mac** build of the native app (`x86_64-apple-darwin`,
 [below](#macos-intelyml)), and an **experimental x86_64 Linux AppImage**
 ([below](#linux-appimageyml)) are added to the release afterwards, each only
 when its own checks pass; neither ever delays or blocks the Apple silicon
@@ -121,99 +121,63 @@ guide as soon as the change reaches main.
 ## What `release.yml` does
 
 Three jobs, with `contents: write` so they can create the Release and upload
-assets: **release** builds the Tauri app on the Mac mini (Apple silicon; see
-[Where the macOS jobs run](#where-the-macos-jobs-run)) and creates the draft (steps 1 to 15 below); **gpui** builds the native app
-(the GPUI app as Lattice) through `.github/workflows/gpui-package.yml` with
-`flavor: main`, beside it; **publish** runs only when both succeeded and
-adds the native app to the draft before publishing it (steps 16 to 20).
+assets. From 0.30 macOS ships only the native app: the classic Tauri app is
+no longer built for any Mac, and keeps building and shipping on Windows and
+Linux (`windows-installer.yml`, `linux-appimage.yml`).
 
-1. **Checkout** with `fetch-depth: 0` — the release notes need the full tag
-   history.
-2. **Generate release notes.** Finds the nearest released ancestor tag with
-   `git describe --tags --abbrev=0 <tag>^`, lists every non-merge commit in that
-   range as `- <subject> (<short hash>)`, and skips the `Release v…` commit
-   itself. Falls back to "Maintenance release." when the range is empty. Puts
-   `.github/release-notes/<tag>.md` above that list, and fails when the tag
-   has no such file. Appends
-   the Apple silicon install blurb and a `**Full Changelog**` compare link, then
-   passes the whole thing to the build step through a heredoc-delimited
-   `$GITHUB_OUTPUT`.
-3. **Toolchains.** pnpm 10, Node 22, Bun 1.4.4, stable Rust with the `aarch64-apple-darwin` target. On the Mac mini a step before them checks the disk (below).
-4. **Rust cache** (GitHub's runners only). `Swatinem/rust-cache@v2` reads the warm dependency build produced by `release-cache.yml` on `main`.
-   Its shared key includes `bundle.macOS.minimumSystemVersion`, because Tauri exports that value as `MACOSX_DEPLOYMENT_TARGET` before compiling and Cargo cannot reuse artifacts warmed without it.
-   `save-if: false` prevents the tag build from writing a cache no later release could read.
-5. **`pnpm install --frozen-lockfile`.**
-6. **Fetch the pinned Synara source.** The workflow reads `repository` and `revision` from `scripts/synara-runtime.json`, shallow-fetches exactly that revision into `$RUNNER_TEMP/lattice-synara`, asserts `HEAD` equals the pin, and exports `SYNARA_SOURCE_DIR` and `BUN_BIN`.
-7. **Fetch the licensed interface fonts.** With the `LATTICE_FONTS_DEPLOY_KEY` secret, the workflow clones the private `leo1oel/lattice-fonts` repository (over SSH on port 443, `ssh.github.com`, since the Mac mini's network closes port 22) into `$RUNNER_TEMP/lattice-fonts` and exports `LATTICE_PRIVATE_FONTS_DIR` and `LATTICE_PRIVATE_FONTS_REQUIRED=1`, so a missing or incomplete copy fails the build; without the secret it builds with the open-licensed fonts. See [`design-system.md`, "Private interface fonts"](design-system.md#private-interface-fonts).
-8. **Import the Apple Developer ID certificate.** `scripts/release-macos-job.sh import-certificate` base64-decodes `APPLE_CERTIFICATE` into a `.p12`, creates a throwaway keychain, imports the certificate with `-T /usr/bin/codesign` and deletes the `.p12`, sets the key partition list so codesign can use it without prompting, puts it in front of the user's keychain search list (the login keychain stays listed), finds the `Developer ID Application` identity, and exports it as `APPLE_SIGNING_IDENTITY`.
-9. **Restore the prepared Synara runtime.** The restore-only cache is written on `main` and keyed by the target platform, `scripts/synara-runtime.json`, and `scripts/prepare-synara-sidecar.mjs`.
-   A miss runs `bun install --frozen-lockfile` and lets `pnpm prepare:build` build the runtime normally.
-   A hit lets the preparation script validate the source-derived manifest and re-sign the cached unsigned binaries with the current Developer ID certificate without rebuilding Synara's four-minute web bundle.
-10. **Prepare the App Store Connect API key.** `scripts/release-macos-job.sh api-key` writes `APPLE_API_PRIVATE_KEY` to `$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8` with mode 600 and exports `APPLE_API_KEY_PATH`.
-11. **Build, sign, and publish** with `tauri-apps/tauri-action@v1`:
-   - `args: --target aarch64-apple-darwin` (this is what makes the updater
-     platform key `darwin-aarch64`);
-   - `releaseDraft: true` — the Release stays a **draft** until verification
-     passes;
-   - `uploadUpdaterJson: true` — generates and uploads `latest.json`, which the
-     in-app updater reads from
-     `https://github.com/lattice-writer/lattice/releases/latest/download/latest.json`,
-     then from the same path under `leo1oel/lattice`, the repository's
-     address before the move (see `plugins.updater.endpoints` in
-     `tauri.conf.json`);
-   - `TAURI_SIGNING_PRIVATE_KEY` / `..._PASSWORD` sign the updater artifact
-     (`bundle.createUpdaterArtifacts` is on);
-   - `LATTICE_FIRECRAWL_KEY` is compiled into the binary here via `option_env!`
-     in `src-tauri/lattice-core/src/literature_credentials.rs`. It is extractable from the shipped app —
-     that is a known and accepted trade-off; rotate it on abuse.
-12. **Check the built app for loose font files** with
-    `node scripts/check-font-leaks.mjs app <Lattice.app>`, before it is packaged
-    any further.
-13. **Notarize.** `xcrun notarytool submit <dmg> --wait` with the API key, then
-    `xcrun stapler staple <dmg>`.
-14. **Verify before publishing.** On the DMG: `codesign --verify --strict`,
-    `spctl --assess --type open --context context:primary-signature`, and
-    `xcrun stapler validate`. Then it mounts the DMG and repeats on the `.app`
-    inside: `codesign --verify --deep --strict`, `spctl --assess --type
-    execute`, `xcrun stapler validate`.
-15. **Upload the stapled DMG** with `gh release upload --clobber` (the stapled
-    ticket is added after tauri-action's own upload, so the asset is replaced).
-    Then, with `if: always()`, `scripts/release-macos-job.sh cleanup` deletes
-    the keychain, takes it off the search list, deletes the key files and the
-    licensed fonts. `gpui-package.yml` ends the same way.
-16. **Use public download URLs in `latest.json`**
-    (`scripts/normalize-updater-manifest.mjs`) and upload it again.
-    Its Mac entries name the classic archive until step 18.
-17. **Upload the native app beside the Tauri app.**
-    `scripts/check-native-feed.mjs` checks the `gpui` job's artifact: the
-    files are all there, the archive's signature verifies against
-    `plugins.updater.pubkey`, and `latest-native.json` names this tag's
-    archive (under `darwin-aarch64` and `darwin-aarch64-app`) with that
-    signature. Then `Lattice-native_<version>_aarch64.dmg`, `.app.tar.gz`
-    and `.app.tar.gz.sig` go up with `--clobber`, and `latest-native.json`
-    last. A missing or failing native file fails the job, so the release
-    stays a draft rather than shipping without the native app. The Typst
-    helper, `Lattice-typst_<version>_aarch64.tar.gz` and its `.sig`, goes up
-    after `check-native-feed.mjs --typst` verifies it.
-18. **Hand Macs the native app.** `scripts/hand-macs-native.mjs` replaces
-    `latest.json`'s `darwin-aarch64` and `darwin-aarch64-app` entries with
-    `latest-native.json`'s for the same keys, refusing a native manifest for
-    another version, one that lacks a key, or an entry that is not this
-    version's `Lattice-native_<version>_aarch64.app.tar.gz`, and leaves every
-    other key (a `windows-*` or `linux-*` one, if any) as it was. Then
-    `latest.json` goes up again. From v0.20.0 every classic copy, 0.19.x and
-    older included, is offered the native archive as its update: the classic
-    updater installs whatever signed `.app.tar.gz` the feed names over
-    `Lattice.app` and relaunches the executable the new `Info.plist` names, and
-    the archive is signed with the same updater key. The classic Apple silicon
-    DMG is still attached for download.
-19. **Check the release assets for font files.** Downloads the draft's assets
-    and runs `node scripts/check-font-leaks.mjs assets <dir>`: only the signed
-    artifacts, `latest.json` and `latest-native.json`, none of them a font.
-20. **Publish** with `gh release edit "$GITHUB_REF_NAME" --draft=false`. A tag
-    with a suffix (`v0.19.0-rc.1`) rehearses the workflow: it uses its
-    version's release lead and its draft stays a draft. Delete the draft and
-    the tag afterwards.
+**draft** (`ubuntu-latest`) writes the release notes and creates the draft.
+**gpui** builds the native app (the GPUI app as Lattice) through
+`.github/workflows/gpui-package.yml` with `flavor: main`, beside it.
+**publish** runs only when both succeeded and adds the native app to the draft
+before publishing it.
+
+1. **Checkout** (draft) with `fetch-depth: 0` — the release notes need the full
+   tag history.
+2. **Generate release notes and create the draft.** Finds the nearest released
+   ancestor tag with `git describe`-style ancestry over the published releases,
+   lists every non-merge commit in that range as `- <subject> (<short hash>)`,
+   and skips the `Release v…` commit itself. Falls back to "Maintenance
+   release." when the range is empty. Puts `.github/release-notes/<tag>.md`
+   above that list, and fails when the tag has no such file. Appends the Apple
+   silicon install blurb (the native DMG) and a `**Full Changelog**` compare
+   link, then runs `gh release create --verify-tag --draft` with them.
+3. **Build the native app** (gpui). `gpui-package.yml` fetches the pinned Synara
+   source and the licensed interface fonts, imports the Developer ID
+   certificate, builds, signs and notarizes the DMG, signs the updater archive
+   with `TAURI_SIGNING_PRIVATE_KEY` and writes `latest-native.json`. See
+   [`gpui/docs/`](../gpui/README.md).
+4. **Upload the native app** (publish). `scripts/check-native-feed.mjs` checks
+   the `gpui` job's artifact: the files are all there, the archive's signature
+   verifies against `plugins.updater.pubkey`, and `latest-native.json` names
+   this tag's archive (under `darwin-aarch64` and `darwin-aarch64-app`) with
+   that signature. Then `Lattice-native_<version>_aarch64.dmg`, `.app.tar.gz`
+   and `.app.tar.gz.sig` go up with `--clobber`, and `latest-native.json`
+   last. A missing or failing native file fails the job, so the release stays
+   a draft rather than shipping without the native app. The Typst helper,
+   `Lattice-typst_<version>_aarch64.tar.gz` and its `.sig`, goes up after
+   `check-native-feed.mjs --typst` verifies it.
+5. **Generate `latest.json` from the native feed.**
+   `scripts/hand-macs-native.mjs --generate` builds the classic app's feed from
+   `latest-native.json` and the draft's notes: `darwin-aarch64` and
+   `darwin-aarch64-app` name this tag's signed native archive, and the
+   generator refuses a native manifest for another version, one that lacks a
+   key, an entry that is not this version's
+   `Lattice-native_<version>_aarch64.app.tar.gz` or one without a signature.
+   Every darwin key it writes passes the same check (`assertDarwinNative`), so
+   a published `latest.json` never names another archive. Copies of the classic app that
+   still run on a Mac, 0.19.x and older included, read `latest.json` and are
+   offered the native archive as their update: the classic updater installs
+   whatever signed `.app.tar.gz` the feed names over `Lattice.app` and
+   relaunches the executable the new `Info.plist` names, and the archive is
+   signed with the same updater key. `latest.json` is published with every
+   release.
+6. **Check the release assets for font files.** Downloads the draft's assets
+   and runs `node scripts/check-font-leaks.mjs assets <dir>`: only the signed
+   artifacts, `latest.json` and `latest-native.json`, none of them a font.
+7. **Publish** with `gh release edit "$GITHUB_REF_NAME" --draft=false`. A tag
+   with a suffix (`v0.19.0-rc.1`) rehearses the workflow: it uses its
+   version's release lead and its draft stays a draft. Delete the draft and
+   the tag afterwards.
 
 If any verification step fails, the Release simply stays a draft and nothing
 reaches users.
@@ -224,12 +188,12 @@ Every release carries two updater feeds:
 
 - `https://github.com/lattice-writer/lattice/releases/latest/download/latest.json`,
   the classic app's feed (`plugins.updater.endpoints` in `tauri.conf.json`),
-  read by every classic copy. From v0.20.0 its Mac entries name the native
-  archive: `release.yml` hands `darwin-aarch64` and `darwin-aarch64-app`
-  the native entries, `macos-intel.yml` adds `darwin-x86_64` and
+  read by every classic copy. Its Mac entries name the native archive:
+  `release.yml` generates it with `darwin-aarch64` and `darwin-aarch64-app`
+  from the native entries, `macos-intel.yml` adds `darwin-x86_64` and
   `darwin-x86_64-app` the same way, so a classic copy on either Mac updates
-  into the native app (`scripts/hand-macs-native.mjs`). It never lists the
-  classic Mac archives again. Windows and Linux are unchanged.
+  into the native app (`scripts/hand-macs-native.mjs`). It never lists a
+  classic Mac archive.
 - `https://github.com/lattice-writer/lattice/releases/latest/download/latest-native.json`,
   the native app's, on Apple silicon from `release.yml` and on Intel from
   `macos-intel.yml`, which merges its `darwin-x86_64` entries in.
@@ -239,15 +203,11 @@ Each app asks the lattice-writer address first and then the same path under
 depends on GitHub's redirect from the old name. The archive URLs inside a
 feed name the repository the release ran in (`GITHUB_REPOSITORY`).
 
-From v0.20.0 every Mac moves to the native app. A classic copy installs the
+Every Mac runs the native app. A classic copy of 0.19.x or older installs the
 native archive from `latest.json` as its next update, through the signed
-updater (same bundle name and identifier); a classic copy of 0.20.0 or later
-that still starts on a Mac moves itself at launch from `latest-native.json`,
-which only builds made with `LATTICE_MIGRATES_TO_NATIVE` set do (the
-Tauri build steps of `release.yml` and `macos-intel.yml` set it). The
-native app updates from its own feed and has no way back to the classic
-version. Windows and Linux never see the native files. See
-[`gpui/docs/updater.md`](../gpui/docs/updater.md).
+updater (same bundle name and identifier). The native app updates from its own
+feed and has no way back to the classic version. Windows and Linux never see
+the native files. See [`gpui/docs/updater.md`](../gpui/docs/updater.md).
 
 ### `linux-appimage.yml`
 
@@ -303,13 +263,12 @@ From the release's commit (`workflow_run.head_sha`), on GitHub's runners:
 `--config '{"bundle":{"createUpdaterArtifacts":false}}'`, so no updater
 artifact is made or signed for Linux, and `latest.json` has no Linux
 entry; the release notes tell Linux users to download each
-release. On Linux the app does not register the updater plugin
+release. The classic app registers no updater plugin on any platform since 0.30
 (`src-tauri/src/lib.rs`). A separate notice checks the latest release metadata
 for an AppImage and links to GitHub Releases; Settings → App updates also links
-to the latest release. Offering in-app updates on Linux would mean signing the
-AppImage
-with `TAURI_SIGNING_PRIVATE_KEY` and merging a `linux-x86_64` entry into
-`latest.json`, as `macos-intel.yml` does for `darwin-x86_64`.
+to the latest release. Offering in-app updates on Linux would mean bringing the
+updater plugin back, signing the AppImage with `TAURI_SIGNING_PRIVATE_KEY` and
+merging a `linux-x86_64` entry into `latest.json`.
 
 When a release's Linux checks fail, re-running the failed jobs of that tag's
 Linux AppImage run only retries a transient failure (a runner, the network, an
@@ -327,78 +286,52 @@ does a manual `workflow_dispatch` run.
 
 The Intel-based Mac build follows the Linux AppImage's pattern: `release.yml` does
 not mention it, and it starts from Release's `workflow_run` event only once a
-tag's Release run has **succeeded**. It builds both apps for Intel: the
-classic app (**build**, **smoke**) and the native app (**native**). An Intel
-failure, the native build's included, leaves the published release without
-its `_x64` assets and both feeds without `darwin-x86_64`:
+tag's Release run has **succeeded**. It builds the native app only; the classic
+app is not built for any Mac. An Intel failure leaves the published release
+without its `_x64` assets and both feeds without `darwin-x86_64`:
 Intel copies stay on their version until a release whose Intel build passes,
 and nothing changes for Apple silicon. It is a separate app rather than a
 universal binary, which would double the Apple silicon download.
 
 From the release's commit, on GitHub's runners:
 
-1. **build** (`macos-15-intel`): the native host is what makes the bundle
-   x86_64 throughout — `prepare-synara-sidecar.mjs` stages the Node release
-   for rustc's host triple, and the presentation runtime keeps the host's
-   native packages. `pnpm tauri build --target x86_64-apple-darwin --bundles app,dmg`
-   with the Developer ID, App Store Connect key and updater key that
-   `release.yml` uses (so the app is signed and notarized and its updater
-   archive signed), the licensed fonts and the Firecrawl key. Then
-   `check-font-leaks.mjs app`, `app-size-report.mjs`,
-   `.github/scripts/check-macos-arch.sh` (every Mach-O file in the bundle
-   must contain x86_64), DMG notarization and stapling, and the same
-   `codesign`/`spctl`/`stapler` verification as the Apple silicon release.
-   Each `stapler` call goes through `.github/scripts/retry-stapler.sh`,
-   which retries the CloudKit ticket lookup the Intel runners have dropped.
-   `tauri build` staples the app once and ignores a failure, so before the
-   DMG is notarized `.github/scripts/staple-dmg-app.sh` staples the app
-   inside it when its ticket is missing (v0.16.6's first attempt).
-   The app's own downloads follow its architecture: the managed `uv`
-   (`src-tauri/lattice-core/src/tex_setup/installer.rs`) and rtex for live preview
-   (`src-tauri/lattice-core/src/live_preview/install.rs`) pin one archive per CPU.
-2. **smoke** (a fresh `macos-15-intel`): `.github/scripts/smoke-macos-dmg.sh`
-   installs the app from the DMG, runs the bundled Node (which must report
-   `x64`), checks Gatekeeper accepts the app, launches it, and requires a
-   Lattice window on screen and the frontend's events in `lattice.log`. Its
-   screenshot and log are uploaded as `macos-intel-smoke-evidence`.
-3. **native**: `gpui-package.yml` with `flavor: main`, `arch: x86_64` and the
-   release's commit as `ref`, on `macos-15-intel` for the same reason as
-   **build** (the staged Synara runtime is the host's). It makes
-   `Lattice-native_<version>_x64.dmg`, `.app.tar.gz`, `.app.tar.gz.sig`, the
-   Typst helper `Lattice-typst_<version>_x64.tar.gz` with its `.sig`, and a
-   `latest-native.json` listing `darwin-x86_64` and `darwin-x86_64-app`, and
-   checks every Mach-O file in the app, and the helper, for x86_64. Its
-   artifact is `lattice-gpui-macos-x86_64-main`.
-4. **attach**, only after all three: `check-native-feed.mjs --arch x86_64`
+1. **native**: `gpui-package.yml` with `flavor: main`, `arch: x86_64` and the
+   release's commit as `ref`, on `macos-15-intel` so the staged Synara runtime
+   is the host's. It makes `Lattice-native_<version>_x64.dmg`, `.app.tar.gz`,
+   `.app.tar.gz.sig`, the Typst helper `Lattice-typst_<version>_x64.tar.gz`
+   with its `.sig`, and a `latest-native.json` listing `darwin-x86_64` and
+   `darwin-x86_64-app`, and checks every Mach-O file in the app, and the
+   helper, for x86_64. Its artifact is `lattice-gpui-macos-x86_64-main`.
+2. **native-smoke** (a fresh `macos-15-intel`):
+   `.github/scripts/smoke-macos-dmg.sh` installs the native app from the DMG,
+   checks Gatekeeper accepts it, launches it, and requires a Lattice window on
+   screen. Its screenshot and log are uploaded as
+   `macos-intel-native-smoke-evidence`.
+3. **attach**, only after both: `check-native-feed.mjs --arch x86_64`
    (and `--typst --arch x86_64`) checks the native files and their
    signatures, `check-font-leaks.mjs assets` the files to upload; it stops if
    `latest.json` or `latest-native.json` already lists a `darwin-x86_64`
    archive with a different signature (a full re-run's new build). Then it
-   uploads `Lattice_<version>_x64.dmg`, `Lattice_<version>_x64.app.tar.gz`
-   and its `.sig` (the classic app, still downloadable) and the native and
-   Typst files with `--clobber`. `scripts/add-updater-platform.mjs` verifies
-   the native archive's signature against `plugins.updater.pubkey` and adds
-   `darwin-x86_64` and `darwin-x86_64-app` to the release's
-   `latest-native.json`, and `scripts/hand-macs-native.mjs` hands
-   `latest.json` the same entries; `latest-native.json` goes up first. The
-   `darwin-aarch64` entries stay as they were. Finally it appends an
-   "Install (Intel-based Mac)" section naming the native DMG to the release
-   notes once.
+   uploads the native and Typst files with `--clobber`.
+   `scripts/add-updater-platform.mjs` verifies the native archive's signature
+   against `plugins.updater.pubkey` and adds `darwin-x86_64` and
+   `darwin-x86_64-app` to the release's `latest-native.json`, and
+   `scripts/hand-macs-native.mjs` hands `latest.json` the same entries;
+   `latest-native.json` goes up first. The `darwin-aarch64` entries stay as
+   they were. Finally it appends an "Install (Intel-based Mac)" section naming
+   the native DMG to the release notes once.
 
-The Apple silicon asset names are unchanged, so the website's main Download
-and the `darwin-aarch64` updater URLs keep working; the website links the
-`_x64.dmg` separately. As with Linux, a re-run uses the original workflow file
-and the tag's code, so a fix merged on `main` takes effect at the next release.
+The Apple silicon asset names are `Lattice-native_<version>_aarch64.*`; the
+website links the `_x64.dmg` separately. As with Linux, a re-run uses the
+original workflow file and the tag's code, so a fix merged on `main` takes
+effect at the next release.
 `macos-intel-retry.yml` re-runs a release's Intel run once when its first
 attempt fails: the failed jobs when one failed, or the whole run when GitHub
 failed it without creating smoke and attach (v0.16.4's "Internal server
 error", which `gh run rerun --failed` refuses). An attempt whose attach
 succeeded is left alone, and a second failure stays red.
-A pull request that changes this packaging, or a manual `workflow_dispatch`
-run, runs build and smoke with the open-licensed fonts, no baked-in keys and
-no updater key (so no updater archive) — signed and notarized when the
-repository's secrets are available — builds the native app as
-`gpui-package.yml` does, and attaches nothing.
+A manual `workflow_dispatch` run builds and launches the native app as
+`gpui-package.yml` does and attaches nothing.
 
 ### `web-demo.yml`
 
@@ -416,24 +349,22 @@ Run it by hand (`gh workflow run user-guide.yml --ref <ref>`) to publish another
 
 ### `release-cache.yml`
 
-A separate workflow on `main` warms two caches in parallel.
-Pushes to main run nothing on GitHub, so the weekly schedule and a manual run (`gh workflow run release-cache.yml --ref main`) warm both; after a Synara pin bump the first release builds the runtime on a miss unless someone runs it first.
-The Rust job compiles the release dependency graph with the same target and `MACOSX_DEPLOYMENT_TARGET` as Tauri, so a nominal cache hit does not trigger a second macOS dependency build inside the release.
-It deliberately does **not** set `LATTICE_FIRECRAWL_KEY`, and `rust-cache` removes the workspace crate before saving, so the key never lands in a cache artifact.
+A separate workflow on `main` warms the prepared Synara runtime cache.
+Pushes to main run nothing on GitHub, so the weekly schedule and a manual run (`gh workflow run release-cache.yml --ref main`) warm it; after a Synara pin bump the first release builds the runtime on a miss unless someone runs it first.
 
-The Synara job builds and stages the pinned runtime without a Developer ID certificate, then saves that unsigned directory on the default branch where tag workflows can restore it.
-The release re-signs the restored native binaries before Tauri packages them.
+The job builds and stages the pinned runtime without a Developer ID certificate, then saves that unsigned directory on the default branch where tag workflows can restore it.
+The native app's build re-signs the restored binaries before it packages them.
 Changing the Synara pin or preparation script creates a new cache key; the first release can still build on a miss, while later releases restore the warmed result.
 
 ## Where the macOS jobs run
 
-`release.yml`'s **release** job and `gpui-package.yml`'s **macos** job for
-Apple silicon (which `release.yml` calls as **gpui**) run on the Mac mini, through
+`gpui-package.yml`'s **macos** job for
+Apple silicon (which `release.yml` calls as **gpui**) runs on the Mac mini, through
 [runner-up](https://github.com/kunchenguid/runner-up), instead of waiting in
-GitHub's macOS queue. They ask for `runs-on: lattice-mac`, runner-up's pool
+GitHub's macOS queue. It asks for `runs-on: lattice-mac`, runner-up's pool
 label. So does `nightly-e2e.yml`, the nightly full gate on main
 (`docs/agent-validation.md`), which the same variable moves;
-with one place, a tag pushed while it runs waits for it to finish. **publish** stays on `ubuntu-latest`: it only edits the draft. The
+with one place, a tag pushed while it runs waits for it to finish. **draft** and **publish** stay on `ubuntu-latest`. The
 Intel (including `gpui-package.yml` with `arch: x86_64`), Windows and Linux
 workflows still run on GitHub.
 
@@ -486,12 +417,9 @@ leaving anything behind:
    place, and sets `RUSTC_WRAPPER` empty so no compiled-in key reaches the
    owner's shared sccache. It takes no in-app lock: building, signing,
    notarizing and publishing never open a window, so a release runs beside
-   an e2e or a `pnpm ci:local` gate and shares the CPU with it. For that,
-   the Tauri build step sets `TAURI_BUNDLER_DMG_IGNORE_CI=false` on the Mac
-   mini: Tauri's `bundle_dmg.sh` then skips the AppleScript that lays out
-   the dmg window in Finder (which would open a Finder window and wait on an
-   Automation prompt), and the dmg opens without the icon layout, as the
-   native app's (`gpui-bundle.mjs`, `hdiutil` alone) always has.
+   an e2e or a `pnpm ci:local` gate and shares the CPU with it. The native
+   app's dmg (`gpui-bundle.mjs`, `hdiutil` alone) opens no Finder window and
+   waits on no Automation prompt.
 2. **`import-certificate`** and **`api-key`** put the Developer ID
    certificate in a keychain of the job's own and the App Store Connect key in
    a mode-600 file, both under `$RUNNER_TEMP`. The updater key and the
@@ -531,48 +459,17 @@ certificate-import step (`security find-identity` finds no
 
 What a fork can do instead:
 
-- `pnpm tauri build --target aarch64-apple-darwin` locally. Without an Apple
-  Developer ID this produces an ad-hoc-signed app (`signingIdentity: "-"` in
-  `tauri.conf.json`), which macOS Gatekeeper will quarantine on first open.
+- Build the native app locally (`node scripts/gpui-bundle.mjs`, see
+  [`gpui/README.md`](../gpui/README.md)). Without an Apple Developer ID the
+  app is ad-hoc signed, which macOS Gatekeeper will quarantine on first open.
   Users must right-click → Open, or clear the flag with
   `xattr -dr com.apple.quarantine /Applications/Lattice.app`.
-- Ship without the in-app updater, or point
-  `plugins.updater.endpoints` at your own release host and sign updater
-  artifacts with your own key pair (see below). Updater artifacts built without
-  `TAURI_SIGNING_PRIVATE_KEY` are unsigned and the installed app will refuse
-  them.
+- Point the native app's updater at your own release host and sign its
+  updater archives with your own key pair (see below); the pinned key is
+  `plugins.updater.pubkey`. Archives built without `TAURI_SIGNING_PRIVATE_KEY`
+  are unsigned and the installed app will refuse them.
 - Set your own `LATTICE_FIRECRAWL_KEY`, or ship without one — webpage import
   then asks the user for a key.
-
-## Build Lattice Tauri Beta
-
-Lattice Tauri Beta is the same source built as a second app that installs and runs
-beside the release one. It is never published; `release.yml` builds only the
-release flavor, which `tauri-security-config.test.ts` checks.
-
-```bash
-pnpm build:beta                  # extra tauri build flags go after it, e.g. --bundles app
-```
-
-That is `LATTICE_FLAVOR=beta tauri build --config src-tauri/tauri.beta.conf.json`,
-and it needs both halves:
-
-- `src-tauri/tauri.beta.conf.json`, merged over `tauri.conf.json`, gives the
-  identity: identifier `app.leo1oel.researchwriter.beta`, product and binary
-  name `Lattice Tauri Beta`, and no updater endpoint or artifacts. App data, caches,
-  logs, WebKit data, managed tools and the literature keychain item all derive
-  from the identifier (`src-tauri/lattice-core/src/app_identity.rs`), so Beta never touches
-  the release app's.
-- `LATTICE_FLAVOR=beta`, read at build time by `src-tauri/build.rs` and
-  `vite.config.ts`, moves the browser host to `http://127.0.0.1:18472`
-  (`PREFERRED_PORT`, `src/platform/flavor.ts`), off the release app's 18452 and
-  the Trellis prototype's 18462.
-
-A build with one half and not the other exits at launch, since it would share
-the release app's data or contend for its port. Any other `LATTICE_FLAVOR`
-value fails the build. The app lands in
-`src-tauri/target/release/bundle/macos/Lattice Tauri Beta.app`, ad-hoc signed like a
-fork's build (above).
 
 ## Rotating the updater signing key
 

@@ -97,18 +97,11 @@ fn build(
         .focused(focus)
         .background_color(tauri::window::Color(0xF7, 0xF7, 0xF6, 0xFF))
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
-    // A click into the window while the editor has the keyboard reaches the
-    // page, so a double-click there jumps to the source at once.
-    #[cfg(target_os = "macos")]
-    let builder = builder.accept_first_mouse(true);
     let builder = match frame.and_then(|saved| placement(saved, &screens(app))) {
         Some(frame) => builder.position(frame.x, frame.y).inner_size(frame.width, frame.height),
         None => builder.inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1).center(),
     };
-    let window = builder.build()?;
-    crate::macos_window::render_at_display_refresh_rate(&window);
-    #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-    crate::perf_lab::tune_wkwebview(&window);
+    builder.build()?;
     Ok(())
 }
 

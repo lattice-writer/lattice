@@ -28,7 +28,6 @@ import {
 import { codeThemeProperties, resolveCodeThemeKind } from "./code-themes";
 import { PROSE_FONT_SIZE, PROSE_LINE_HEIGHT, SOURCE_LINE_HEIGHT, cssFontFamily, editorFontStack } from "./editor-fonts";
 import { activateAppLocale, i18n } from "../i18n";
-import { syncNativeLocaleIfChanged } from "../app/native-locale";
 
 export type Appearance = {
   /** The resolved light/dark value everything else renders against. */
@@ -205,7 +204,6 @@ export function useAppearance(): Appearance {
     if (faces.length) void Promise.all(faces).then(remeasure);
   }, [editorFontSize, sourceFont, sourceLineHeight, proseFont, proseFontSize, proseLineHeight]);
 
-  useEffect(() => { syncNativeLocaleIfChanged(); }, [appearance.interfaceLanguage]);
 
   useEffect(() => {
     void import("@tauri-apps/api/webview")

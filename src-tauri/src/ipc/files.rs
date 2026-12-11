@@ -194,7 +194,7 @@ pub async fn choose_import_entries(
     window: Window, title: String, prompt: String,
 ) -> Result<Option<Vec<String>>, String> {
     crate::browser_host::dialogs::require_file_picker()?;
-    crate::macos_window::choose_files_and_folders(&window, &title, &prompt).await
+    crate::window_chrome::choose_files_and_folders(&window, &title, &prompt).await
 }
 
 #[tauri::command]

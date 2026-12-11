@@ -1414,8 +1414,7 @@ describe("project tree and projects", () => {
     expect(within(panelControls).getByRole("button", { name: "Panels" })).toBeInTheDocument();
     // The Panels menu shows or hides each panel and keeps maximize and reset;
     // neither the whole-workspace overview nor the Trellis credit is there. The
-    // credit is kept in the native macOS About panel (src-tauri/src/native_locale.rs)
-    // and in NOTICE / THIRD_PARTY_NOTICES.
+    // credit is kept in NOTICE / THIRD_PARTY_NOTICES.
     fireEvent.pointerDown(within(panelControls).getByRole("button", { name: "Panels" }), { button: 0 });
     expect(await screen.findByRole("menuitemcheckbox", { name: /^Project/ })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("menuitem", { name: /Maximize focused panel/ })).toBeInTheDocument();

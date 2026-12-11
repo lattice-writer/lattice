@@ -371,7 +371,7 @@ export class LivePreviewSession {
     for (const [revision, typed] of [...this.typedAt]) {
       if (revision > shown) continue;
       this.typedAt.delete(revision);
-      // Read in the lab (perf-lab-harness.ts livePreview): keystroke to painted page.
+      // Keystroke to painted page.
       performance.measure("lattice-live-preview-paint", { start: typed, end: now, detail: { revision, page } });
     }
   }

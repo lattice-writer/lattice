@@ -1,19 +1,16 @@
-//! Saving a window's open edits before the window closes or Lattice quits.
+//! Saving a window's open edits before the window closes or Lattice restarts.
 //!
 //! Autosave is a timer in the page (about a second after typing stops), so a
 //! window that simply closed took the last second of typing with it. A page
 //! that can save on request says so (`enable_save_before_close`); closing its
-//! window, or quitting, then first asks it to save (`SAVE_BEFORE_CLOSE_EVENT`)
+//! window, or restarting, then first asks it to save (`SAVE_BEFORE_CLOSE_EVENT`)
 //! and waits for its answer (`finish_save_before_close`), or at most
 //! `SAVE_WAIT`, before going ahead. A page that never said so (a presenter
 //! popup, the browser bridge, a page still booting) closes at once.
 //!
-//! Every way out goes through here. Lattice ▸ Quit is a menu item of its own
-//! (see `native_locale::build_menu`); AppKit's `terminate:` (Dock ▸ Quit,
-//! logging out, restarting or shutting down the Mac) asks first through
-//! `app_terminate`; and restarting Lattice, after an update or from the crash
-//! page, is `restart_lattice` rather than Tauri's own restart, which replaces
-//! the process without any event a window could save on.
+//! Restarting Lattice, after an update or from the crash page, is
+//! `restart_lattice` rather than Tauri's own restart, which replaces the
+//! process without any event a window could save on.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
@@ -24,7 +21,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewWindow};
 /// The event a page saves on; its payload is the request id to answer with.
 pub const SAVE_BEFORE_CLOSE_EVENT: &str = "save-before-close";
 
-/// The longest a close or quit waits for the pages' answers. A local save
+/// The longest a close or restart waits for the pages' answers. A local save
 /// takes milliseconds; this only bounds a page that hung or went away.
 const SAVE_WAIT: Duration = Duration::from_secs(3);
 
@@ -32,14 +29,13 @@ const SAVE_WAIT: Duration = Duration::from_secs(3);
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     Close(String),
-    Quit,
     Restart,
 }
 
 impl Action {
-    /// Quitting and restarting both end every window.
+    /// A restart ends every window.
     fn ends_lattice(&self) -> bool {
-        matches!(self, Action::Quit | Action::Restart)
+        matches!(self, Action::Restart)
     }
 }
 
@@ -52,7 +48,7 @@ pub enum Outcome {
     Declined(Action),
 }
 
-/// What to do with a close or quit just requested.
+/// What to do with a close or restart just requested.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Decision {
     /// Nothing there to save: go ahead now.
@@ -69,9 +65,6 @@ struct Requests {
     guarded: HashSet<String>,
     pending: HashMap<u64, Pending>,
     next_id: u64,
-    /// AppKit is waiting to hear whether it may terminate (it was answered
-    /// `NSTerminateLater`); the quit or restart under way owes it the reply.
-    terminate_reply_owed: bool,
     /// The `restart_lattice` calls waiting to hear that a restart was declined.
     restart_waiters: Vec<tokio::sync::oneshot::Sender<()>>,
 }
@@ -81,7 +74,7 @@ struct Pending {
     waiting: HashSet<String>,
 }
 
-/// Which windows save before closing, and the closes and quits waiting on them.
+/// Which windows save before closing, and the closes and restarts waiting on them.
 #[derive(Default)]
 pub struct SaveBeforeClose {
     requests: Mutex<Requests>,
@@ -117,17 +110,13 @@ impl SaveBeforeClose {
             if !requests.guarded.contains(label) {
                 return Decision::Proceed;
             }
-            // A quit, or an earlier click on the close button, is already
+            // A restart, or an earlier click on the close button, is already
             // waiting for this page; asking again would only save twice.
             if requests.pending.values().any(|pending| pending.waiting.contains(label)) {
                 return Decision::Wait;
             }
             requests.ask(Action::Close(label.to_string()), vec![label.to_string()])
         })
-    }
-
-    pub fn request_quit(&self) -> Decision {
-        self.with(|requests| requests.end_lattice(Action::Quit))
     }
 
     /// Restart Lattice once every window has saved. `waiter` hears if a page
@@ -140,25 +129,6 @@ impl SaveBeforeClose {
             }
             decision
         })
-    }
-
-    /// AppKit asks whether Lattice may terminate. Unless it can go at once,
-    /// it waits for the reply this records as owed. Only macOS has that
-    /// request (`terminate`); its bookkeeping is tested everywhere.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn request_terminate(&self) -> Decision {
-        self.with(|requests| {
-            let decision = requests.end_lattice(Action::Quit);
-            if decision != Decision::Proceed {
-                requests.terminate_reply_owed = true;
-            }
-            decision
-        })
-    }
-
-    /// Whether AppKit is still waiting for its reply, which the caller now gives.
-    pub fn take_terminate_reply(&self) -> bool {
-        self.with(|requests| std::mem::take(&mut requests.terminate_reply_owed))
     }
 
     /// The restart was called off: every `restart_lattice` call returns.
@@ -184,10 +154,10 @@ impl SaveBeforeClose {
 }
 
 impl Requests {
-    /// Quit or restart: every window that saves on request is asked.
+    /// Restart: every window that saves on request is asked.
     fn end_lattice(&mut self, action: Action) -> Decision {
-        // A quit or restart is already waiting for the windows; asking again
-        // would only save twice, and whichever ends Lattice first ends it.
+        // A restart is already waiting for the windows; asking again would
+        // only save twice.
         if self.pending.values().any(|pending| pending.action.ends_lattice()) {
             return Decision::Wait;
         }
@@ -212,7 +182,7 @@ impl Requests {
             return None;
         }
         if !proceed {
-            // One window's unsaved edit keeps the whole quit from happening;
+            // One window's unsaved edit keeps the whole restart from happening;
             // the windows that did save stay open as they were.
             return self.pending.remove(&id).map(|pending| Outcome::Declined(pending.action));
         }
@@ -230,14 +200,7 @@ fn settle<R: Runtime>(app: &AppHandle<R>, outcome: Outcome) {
             if !action.ends_lattice() {
                 return;
             }
-            let state = app.state::<SaveBeforeClose>();
-            // Logging out or shutting down stops here too: AppKit names
-            // Lattice as the app that interrupted it.
-            if state.take_terminate_reply() {
-                crate::app_terminate::reply(app, false);
-            }
-            // A restart asked for while this quit was waiting is off too.
-            state.restart_declined();
+            app.state::<SaveBeforeClose>().restart_declined();
         }
     }
 }
@@ -251,12 +214,6 @@ fn perform<R: Runtime>(app: &AppHandle<R>, action: Action) {
                 let _ = window.destroy();
             }
         }
-        // AppKit, waiting to terminate, ends Lattice itself once told it may
-        // (and a restart asked for meanwhile gives way to the Mac logging out).
-        _ if app.state::<SaveBeforeClose>().take_terminate_reply() => {
-            crate::app_terminate::reply(app, true);
-        }
-        Action::Quit => app.exit(0),
         // Tauri's direct restart, on the main thread: `request_restart` goes
         // through the event loop, which a request forwarded from a browser
         // tab's bridge could leave stalled with the new app already on disk.
@@ -307,31 +264,7 @@ pub fn on_close_requested<R: Runtime>(app: &AppHandle<R>, label: &str) -> bool {
     }
 }
 
-/// Lattice ▸ Quit and ⌘Q: every window saves first.
-pub fn quit<R: Runtime>(app: &AppHandle<R>) {
-    match app.state::<SaveBeforeClose>().request_quit() {
-        Decision::Proceed => app.exit(0),
-        Decision::Wait => {}
-        Decision::Ask(id, labels) => ask(app, id, &labels),
-    }
-}
-
-/// AppKit's `terminate:` (Dock ▸ Quit, logging out, shutting down): returns
-/// whether Lattice may end now; otherwise every window saves first and
-/// `app_terminate::reply` answers AppKit once they have.
-#[cfg(target_os = "macos")]
-pub fn terminate<R: Runtime>(app: &AppHandle<R>) -> bool {
-    match app.state::<SaveBeforeClose>().request_terminate() {
-        Decision::Proceed => true,
-        Decision::Wait => false,
-        Decision::Ask(id, labels) => {
-            ask(app, id, &labels);
-            false
-        }
-    }
-}
-
-/// The page went away; a close or quit waiting on it goes ahead.
+/// The page went away; a close or restart waiting on it goes ahead.
 pub fn forget<R: Runtime>(app: &AppHandle<R>, label: &str) {
     // `try_state`: the first page starts loading before `setup` has run.
     let Some(state) = app.try_state::<SaveBeforeClose>() else { return };
@@ -347,7 +280,7 @@ pub fn enable_save_before_close(window: WebviewWindow, state: tauri::State<'_, S
 }
 
 /// The part of the page that saved on request is gone (the crash page took
-/// its place): closes and quits stop waiting for it.
+/// its place): closes and restarts stop waiting for it.
 #[tauri::command]
 pub fn disable_save_before_close(app: AppHandle, window: WebviewWindow) {
     forget(&app, window.label());
@@ -387,13 +320,17 @@ pub async fn restart_lattice(app: AppHandle) -> Result<(), String> {
 mod tests {
     use super::{Action, Decision, Outcome, SaveBeforeClose};
 
+    /// A restart request whose declined-call waiter nobody reads.
+    fn restart(guard: &SaveBeforeClose) -> Decision {
+        let (waiter, _) = tokio::sync::oneshot::channel();
+        guard.request_restart(waiter)
+    }
+
     #[test]
     fn a_window_whose_page_never_enabled_saving_closes_at_once() {
         let guard = SaveBeforeClose::default();
         assert_eq!(guard.request_close("main"), Decision::Proceed);
-        assert_eq!(guard.request_quit(), Decision::Proceed);
-        assert_eq!(guard.request_terminate(), Decision::Proceed);
-        assert!(!guard.take_terminate_reply());
+        assert_eq!(restart(&guard), Decision::Proceed);
     }
 
     #[test]
@@ -413,21 +350,6 @@ mod tests {
     }
 
     #[test]
-    fn quitting_waits_for_every_window() {
-        let guard = SaveBeforeClose::default();
-        guard.enable("main");
-        guard.enable("project-2");
-        let Decision::Ask(id, labels) = guard.request_quit() else { panic!("not asked") };
-        assert_eq!(labels, ["main", "project-2"]);
-        assert_eq!(guard.request_quit(), Decision::Wait);
-        assert_eq!(guard.request_close("main"), Decision::Wait);
-        assert_eq!(guard.answer(id, "main", true), None);
-        // Another window's answer cannot stand in for one asked.
-        assert_eq!(guard.answer(id, "presenter", true), None);
-        assert_eq!(guard.answer(id, "project-2", true), Some(Outcome::Proceed(Action::Quit)));
-    }
-
-    #[test]
     fn restarting_waits_for_every_window_and_hears_when_one_could_not_save() {
         // Before, an installed update restarted at once (`AppHandle::restart`),
         // and no window was asked to save its last edits.
@@ -437,9 +359,12 @@ mod tests {
         let (waiter, mut declined) = tokio::sync::oneshot::channel();
         let Decision::Ask(id, labels) = guard.request_restart(waiter) else { panic!("not asked") };
         assert_eq!(labels, ["main", "project-2"]);
-        // ⌘Q while the windows save does not ask them again.
-        assert_eq!(guard.request_quit(), Decision::Wait);
+        // A second restart while the windows save does not ask them again.
+        assert_eq!(restart(&guard), Decision::Wait);
+        assert_eq!(guard.request_close("main"), Decision::Wait);
         assert_eq!(guard.answer(id, "main", true), None);
+        // Another window's answer cannot stand in for one asked.
+        assert_eq!(guard.answer(id, "presenter", true), None);
         assert_eq!(guard.answer(id, "project-2", false), Some(Outcome::Declined(Action::Restart)));
         assert!(declined.try_recv().is_err());
         guard.restart_declined();
@@ -451,27 +376,12 @@ mod tests {
     }
 
     #[test]
-    fn appkit_terminating_waits_for_every_window_and_is_answered_once() {
-        // Dock ▸ Quit, logging out and shutting down: before, AppKit ended
-        // Lattice without asking, and the last second of typing went with it.
-        let guard = SaveBeforeClose::default();
-        guard.enable("main");
-        let Decision::Ask(id, labels) = guard.request_terminate() else { panic!("not asked") };
-        assert_eq!(labels, ["main"]);
-        // Logging out while ⌘Q's saves run: one reply covers both.
-        assert_eq!(guard.request_terminate(), Decision::Wait);
-        assert_eq!(guard.answer(id, "main", true), Some(Outcome::Proceed(Action::Quit)));
-        assert!(guard.take_terminate_reply());
-        assert!(!guard.take_terminate_reply());
-    }
-
-    #[test]
     fn a_failed_save_keeps_the_window_open() {
         let guard = SaveBeforeClose::default();
         guard.enable("main");
         guard.enable("project-2");
-        let Decision::Ask(id, _) = guard.request_quit() else { panic!("not asked") };
-        assert_eq!(guard.answer(id, "main", false), Some(Outcome::Declined(Action::Quit)));
+        let Decision::Ask(id, _) = restart(&guard) else { panic!("not asked") };
+        assert_eq!(guard.answer(id, "main", false), Some(Outcome::Declined(Action::Restart)));
         assert_eq!(guard.answer(id, "project-2", true), None);
         assert_eq!(guard.expire(id), None);
         // Closing again asks again.
@@ -492,9 +402,9 @@ mod tests {
         let guard = SaveBeforeClose::default();
         guard.enable("main");
         guard.enable("project-2");
-        let Decision::Ask(_, _) = guard.request_quit() else { panic!("not asked") };
+        let Decision::Ask(_, _) = restart(&guard) else { panic!("not asked") };
         assert_eq!(guard.forget("main"), []);
-        assert_eq!(guard.forget("project-2"), [Outcome::Proceed(Action::Quit)]);
+        assert_eq!(guard.forget("project-2"), [Outcome::Proceed(Action::Restart)]);
         assert_eq!(guard.request_close("main"), Decision::Proceed);
     }
 }

@@ -29,7 +29,7 @@ function expectSameSet(patterns: string[]) {
 }
 
 describe("the prepared Synara runtime cache", () => {
-  it.each(["release.yml", "release-cache.yml"])("keys %s on every file the sidecar build key hashes", (name) => {
+  it.each(["release-cache.yml", "gpui-package.yml"])("keys %s on every file the sidecar build key hashes", (name) => {
     const steps = Object.values(workflow(name).jobs).flatMap((job) => job.steps ?? []);
     const cache = steps.find((step) => step.id === "synara-runtime-cache");
     expect(cache?.with?.key).toBeDefined();

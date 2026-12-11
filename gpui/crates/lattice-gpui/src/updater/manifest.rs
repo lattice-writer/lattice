@@ -1,8 +1,7 @@
-//! What an update check reads: the release manifest the Tauri app's updater
-//! reads (`latest.json`, written by the release workflow beside the
+//! What an update check reads: the release manifest the classic app's updater
+//! read (`latest.json`, written by the release workflow beside the
 //! release's archives), its entry for this platform, and whether its version
-//! is a later release than the one running (`isNewerVersion` in
-//! `src/telemetry/outdated-version.ts`).
+//! is a later release than the one running.
 
 use std::collections::HashMap;
 
@@ -98,7 +97,6 @@ mod tests {
 
     #[test]
     fn versions_compare_as_releases() {
-        // outdated-version.test.tsx's expectations.
         assert!(is_newer("0.16.10", "0.16.9"));
         assert!(is_newer("v1.0.0", "0.99.0"));
         assert!(is_newer("0.17", "0.16.9"));

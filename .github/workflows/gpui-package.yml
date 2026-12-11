@@ -5,11 +5,11 @@ name: GPUI package
 # keeps the result as this run's artifact: the .dmg, the .zip, and the updater's
 # .app.tar.gz with its .sig and the flavor's manifest for it
 # (scripts/gpui-bundle.mjs, gpui/docs/updater.md). The flavor is Lattice Beta
-# (Lattice-Beta_* files, latest.json) or Lattice, the native app under the
-# Tauri app's identity (Lattice-native_* files, latest-native.json;
+# (Lattice-Beta_* files, latest.json) or Lattice, the native app, the only
+# Mac app from 0.30 (Lattice-native_* files, latest-native.json;
 # scripts/gpui-bundle.mjs FLAVORS). It runs on demand (Actions > GPUI package
 # > Run workflow) or from release.yml (aarch64) and macos-intel.yml (x86_64),
-# which publish the native app beside the Tauri app; this workflow itself
+# which publish the native app; this workflow itself
 # publishes nothing: no release, no tag, no upload. It reads the release
 # secrets the way release.yml does.
 on:
@@ -52,8 +52,8 @@ env:
   CARGO_INCREMENTAL: "0"
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
   ARCH: ${{ inputs.arch }}
-  # The file names' suffix for the arch, as tauri-action ends the Tauri
-  # app's (scripts/gpui-bundle.mjs ARCHES).
+  # The file names' suffix for the arch, as the classic app's installers
+  # ended theirs (scripts/gpui-bundle.mjs ARCHES).
   SUFFIX: ${{ inputs.arch == 'x86_64' && 'x64' || 'aarch64' }}
 
 jobs:
@@ -104,9 +104,9 @@ jobs:
         with:
           bun-version: 1.4.4
 
-      # As release.yml fetches them for the Tauri app: the Timeless faces
+      # The Timeless faces
       # lattice-ui's build.rs embeds in the binary, so Lattice draws its
-      # interface in the Tauri app's type. With no key (a fork) the build
+      # interface in that type. With no key (a fork) the build
       # keeps the open-licensed faces; with one, a failed fetch or an
       # incomplete copy fails the build instead.
       - name: Fetch the licensed interface fonts
@@ -245,8 +245,7 @@ jobs:
           codesign --display --verbose=2 "$helper_dir/lattice-typst" 2>&1 | grep -q 'flags=.*runtime'
 
           # The Intel app: every Mach-O file in the bundle, and the helper,
-          # must run natively on x86_64, as macos-intel.yml checks the
-          # Tauri app's.
+          # must run natively on x86_64.
           if [[ "$ARCH" == x86_64 ]]; then
             .github/scripts/check-macos-arch.sh "$app_path" x86_64
             lipo "$helper_dir/lattice-typst" -verify_arch x86_64

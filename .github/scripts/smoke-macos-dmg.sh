@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Usage: smoke-macos-dmg.sh <Lattice.dmg> <evidence dir> <signed: true|false> [classic|native]
+# Usage: smoke-macos-dmg.sh <Lattice.dmg> <evidence dir> <signed: true|false>
 #
-# Installs Lattice from its disk image the way a user does (mount, copy to a
-# folder, launch with `open`) on a fresh runner, then checks that it reached
-# its interface: the process stays up and it has a window on screen. For the
-# classic (Tauri) app the frontend's own events must also reach lattice.log
-# (only a running React app writes those, through the Tauri IPC); the native
-# (GPUI) app draws its window itself, so the window is its proof, and its
+# Installs the native (GPUI) Lattice from its disk image the way a user does
+# (mount, copy to a folder, launch with `open`) on a fresh runner, then checks
+# that it reached its interface: the process stays up and it has a window on
+# screen. The app draws its window itself, so the window is the proof, and its
 # data folder is kept as evidence. The bundled Node is run directly, since
 # Synara starts only when a Synara surface opens. A screenshot and the log
 # land in the evidence directory.
@@ -15,16 +13,10 @@ set -euo pipefail
 dmg="$1"
 evidence="$2"
 signed="$3"
-kind="${4:-classic}"
 mkdir -p "$evidence"
-bundle_id="app.leo1oel.researchwriter"
-if [[ "$kind" == "native" ]]; then
-  # flavor.rs MAIN.folder; app_log.rs writes logs/lattice.log there.
-  data="$HOME/Library/Application Support/app.leo1oel.lattice"
-  log="$data/logs/lattice.log"
-else
-  log="$HOME/Library/Logs/$bundle_id/lattice.log"
-fi
+# flavor.rs MAIN.folder; app_log.rs writes logs/lattice.log there.
+data="$HOME/Library/Application Support/app.leo1oel.lattice"
+log="$data/logs/lattice.log"
 
 mount_path="$(mktemp -d "${RUNNER_TEMP:-/tmp}/lattice-smoke-dmg.XXXXXX")"
 hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount_path" >/dev/null
@@ -51,9 +43,7 @@ open "$app"
 cleanup() {
   pkill -x "$executable" >/dev/null 2>&1 || true
   cp "$log" "$evidence/lattice.log" 2>/dev/null || true
-  if [[ "$kind" == "native" ]]; then
-    ls -laR "$data" >"$evidence/data-folder.txt" 2>&1 || true
-  fi
+  ls -laR "$data" >"$evidence/data-folder.txt" 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -69,8 +59,6 @@ for window in windows where (window[kCGWindowOwnerName as String] as? String) ==
 SWIFT
 swiftc -O -o "$evidence/windows" "$evidence/windows.swift" >/dev/null
 
-frontend=false
-[[ "$kind" == "native" ]] && frontend=true
 window=""
 for _ in $(seq 90); do
   sleep 2
@@ -78,19 +66,11 @@ for _ in $(seq 90); do
     echo "::error::Lattice exited before it showed its interface."
     exit 1
   fi
-  if [[ "$frontend" == "false" ]] && grep -q '"service":"lattice.frontend"' "$log" 2>/dev/null; then
-    frontend=true
-    echo "The frontend is logging to lattice.log."
-  fi
   window="$("$evidence/windows" | awk '$1 >= 640 && $2 >= 400 { print; exit }')"
-  if [[ "$frontend" == "true" && -n "$window" ]]; then break; fi
+  if [[ -n "$window" ]]; then break; fi
 done
 
 screencapture -x "$evidence/screen.png" || echo "::warning::screencapture failed"
-if [[ "$frontend" != "true" ]]; then
-  echo "::error::No frontend event reached $log within three minutes."
-  exit 1
-fi
 if [[ -z "$window" ]]; then
   echo "::error::Lattice has no window on screen."
   exit 1
@@ -100,9 +80,4 @@ echo "Lattice window on screen: ${window/ /x}."
 # It must stay up once its interface is there.
 sleep 10
 pgrep -x "$executable" >/dev/null || { echo "::error::Lattice exited after launch."; exit 1; }
-if [[ "$kind" == "classic" ]]; then
-  echo "First frontend events:"
-  grep '"service":"lattice.frontend"' "$log" | head -5 | cut -c1-300
-  grep -E '"event":"(project.open|app.start)' "$log" | head -3 | cut -c1-300 || true
-fi
 echo "Lattice runs on this $(uname -m) Mac."

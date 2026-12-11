@@ -1,5 +1,4 @@
-//! The e2e checks of Export ZIP, as the Tauri app has it (`exportProjectZip`,
-//! `native_locale.rs`'s File menu): File › Export ZIP… sits before Export for
+//! The e2e checks of Export ZIP, as the classic app had it (`exportProjectZip`): File › Export ZIP… sits before Export for
 //! arXiv… and is dimmed with it when no window shows a project (as a scenario's
 //! offscreen window is never the front one), the palette lists Export project
 //! ZIP, and the export saves what an editor holds before it writes the

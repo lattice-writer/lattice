@@ -14,11 +14,6 @@ Four tools, cheapest first:
   it, and it is the first tool to reach for.
 - **The `lattice-perf` probe** ([Measurement playbook](#measurement-playbook))
   times typing, switching and scrolling in the dev app by hand.
-- **The real-window lab** (`scripts/perf-lab.mjs`, described in
-  [`driving-the-app.md`](driving-the-app.md)) measures frame rates, input
-  latency and memory in the real WKWebView window with native input, and
-  compares two builds. Use it for numbers a pull request quotes about the real
-  app, so they stay comparable across pull requests.
 - **The A/B benchmark** (`scripts/ab-bench.mjs`, [`ab-benchmark.md`](ab-benchmark.md))
   drives two unmodified builds from outside, such as the classic v0.16.19 and
   the native Mac app, and compares cold start, opening files, compile, memory,
@@ -267,8 +262,8 @@ Run the report before planning any of this — a bailout's *cause* decides the
 recipe, and guessing from the file name has been wrong before. Remaining,
 in order of value:
 
-1. Render-phase ref access, the *sole* bailout of its function:
-   `telemetry/app-updater.tsx`. Where a ref is passed as an argument during
+1. Render-phase ref access, the *sole* bailout of its function
+   (`telemetry/app-updater.tsx`, removed with the classic updater, was the last). Where a ref is passed as an argument during
    render, the fix is to wrap it in a closure (`() => ref.current`) rather
    than to move a write. `project/project-find-dialog.tsx` had the same
    bailout and now compiles with 0.

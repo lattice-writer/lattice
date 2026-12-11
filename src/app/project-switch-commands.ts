@@ -44,7 +44,7 @@ export function projectSwitchCommands({ i18n, root, lifecycle, deskKeys }: {
   };
   return [
     { id: "open-folder-here", when: inProject, label: i18n._(msg`Open a folder in this window`), group: "project", run: () => void chooseExisting(true) },
-    // The finder over every recent project; File ▸ Open Recent ▸ All Recent Projects… runs it too.
+    // The finder over every recent project.
     {
       id: "open-recent-project", when: others.length > 0, label: i18n._(msg`Open recent project…`), group: "project",
       run: recentFinder.show,

@@ -1,52 +1,38 @@
 name: macOS Intel
 
-# The Intel-based Mac (x86_64) build of Lattice: the classic (Tauri) app and
-# the native (GPUI) app, each built natively on an Intel runner and signed and
-# notarized like the Apple silicon release; the classic DMG launched on a
-# second, fresh Intel runner; then both attached to the release the Release
-# workflow has already published, with the native app's updater entries
-# merged into that release's latest-native.json and handed to every classic
-# Intel copy through latest.json (scripts/hand-macs-native.mjs). From v0.20.0
-# every Mac runs the native app; the classic Intel DMG stays downloadable.
+# The Intel-based Mac (x86_64) build of Lattice: the native (GPUI) app, built
+# on an Intel runner, signed and notarized, launched on a second, fresh Intel
+# runner, then attached to the release the Release workflow has already
+# published. Its updater entries are merged into that release's
+# latest-native.json and handed to latest.json
+# (scripts/hand-macs-native.mjs), the feed classic copies read. From 0.30
+# macOS ships only the native app.
 #
 # Intel never holds up the Apple silicon release. release.yml does not know
 # this workflow exists: it builds, notarizes and publishes the Apple silicon
-# release exactly as before, and only once it has succeeded does this
-# workflow start, from its workflow_run event (as linux-appimage.yml does). An
-# Intel failure, the native app's included, leaves the published release
-# without its _x64 assets and both feeds without darwin-x86_64, nothing else: Intel copies then keep
-# their version until a release whose Intel build passes, while Apple silicon
-# copies update as before. macos-intel-retry.yml re-runs a release's failed
-# first attempt once.
+# release, and only once it has succeeded does this workflow start, from its
+# workflow_run event (as linux-appimage.yml does). An Intel failure leaves the
+# published release without its _x64 assets and both feeds without
+# darwin-x86_64, nothing else: Intel copies then keep their version until a
+# release whose Intel build passes, while Apple silicon copies update as
+# before. macos-intel-retry.yml re-runs a release's failed first attempt once.
 #
-# - build: on macos-15-intel, so every Mach-O in the bundle is built for the
-#   host (prepare-synara-sidecar.mjs stages Node for rustc's host triple, the
-#   presentation runtime keeps the host's native packages); checked for loose
-#   fonts, size and that every Mach-O file contains x86_64; the app and DMG
-#   notarized and verified;
-# - smoke: the DMG installed and launched on a fresh Intel runner
-#   (.github/scripts/smoke-macos-dmg.sh): it must show its window and its
-#   frontend must log;
 # - native: the native app for x86_64 through gpui-package.yml (flavor
 #   main, arch x86_64), on GitHub's Intel runner, checked that every Mach-O
 #   file contains x86_64;
 # - native-smoke: the native DMG installed and launched on a fresh Intel
-#   runner by the same script (its native mode): it must show its window and
+#   runner (.github/scripts/smoke-macos-dmg.sh): it must show its window and
 #   stay up. No Intel Mac in the project ever launches the native app, so
 #   this is its only run on Intel before every Intel copy installs it;
-# - attach: the classic DMG and archive, the native app's
-#   Lattice-native_<version>_x64.* and its Typst helper
-#   Lattice-typst_<version>_x64.* uploaded once check-native-feed.mjs has
-#   verified them, then darwin-x86_64 added to latest-native.json
+# - attach: the native app's Lattice-native_<version>_x64.* and its Typst
+#   helper Lattice-typst_<version>_x64.* uploaded once check-native-feed.mjs
+#   has verified them, then darwin-x86_64 added to latest-native.json
 #   (scripts/add-updater-platform.mjs verifies the archive's signature
 #   against the app's updater key first) and handed to latest.json.
 #
 # A run by hand (Actions > Run workflow, the way to prove a change to this
-# packaging; pull requests no longer run it) runs the same classic build,
-# signing, notarization and smoke with the open-licensed fonts, no baked-in
-# keys and no updater key (so no updater archive), builds the native app as
-# gpui-package.yml does, and publishes nothing. Without the signing secrets
-# the classic app builds ad hoc signed and skips notarization.
+# packaging; pull requests no longer run it) builds and launches the native
+# app as gpui-package.yml does and publishes nothing.
 on:
   workflow_run:
     workflows: [Release]
@@ -62,328 +48,7 @@ concurrency:
   group: macos-intel-${{ github.event.workflow_run.head_branch || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  # A Release run for a tag push: the one case that bakes in the release's
-  # secrets and attaches the result. Tags are the only pushes Release runs on.
-  IS_RELEASE: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v') }}
-  TARGET: x86_64-apple-darwin
-
 jobs:
-  build:
-    # A Release run that failed published nothing to attach to.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    runs-on: macos-15-intel
-    outputs:
-      dmg: ${{ steps.artifacts.outputs.dmg }}
-      archive: ${{ steps.artifacts.outputs.archive }}
-      signed: ${{ steps.signing.outputs.signed }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # workflow_run runs this file from main; build the release's own commit.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Check the release's version
-        if: env.IS_RELEASE == 'true'
-        env:
-          TAG: ${{ github.event.workflow_run.head_branch }}
-        run: |
-          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-          if [[ "v$version" != "$TAG" ]]; then
-            echo "::error::$TAG builds version $version."
-            exit 1
-          fi
-
-      - name: Read the minimum macOS version
-        id: macos-version
-        run: |
-          echo "value=$(node -p "require('./src-tauri/tauri.conf.json').bundle.macOS.minimumSystemVersion")" \
-            >> "$GITHUB_OUTPUT"
-
-      - uses: ./.github/actions/setup-pnpm
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-
-      # The pinned Rust release; on this host its default target is x86_64-apple-darwin.
-      - run: rustup toolchain install
-
-      # Release builds run in main's cache scope (workflow_run), so they save
-      # for the next release and for pull requests to restore. rust-cache drops
-      # the workspace crate before saving, so the baked-in keys never reach the
-      # cache. The key includes the deployment target for the reason
-      # release.yml gives.
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-          shared-key: x86_64-apple-darwin-release-macos${{ steps.macos-version.outputs.value }}
-          save-if: ${{ env.IS_RELEASE == 'true' }}
-
-      - name: Prepare pinned Synara source
-        run: |
-          synara_repository="$(
-            node -p "require('./scripts/synara-runtime.json').repository"
-          )"
-          synara_revision="$(
-            node -p "require('./scripts/synara-runtime.json').revision"
-          )"
-          synara_source="$RUNNER_TEMP/lattice-synara"
-
-          git init "$synara_source"
-          git -C "$synara_source" remote add origin "$synara_repository"
-          git -C "$synara_source" fetch --depth=1 origin "$synara_revision"
-          git -C "$synara_source" checkout --detach FETCH_HEAD
-          test "$(git -C "$synara_source" rev-parse HEAD)" = "$synara_revision"
-
-          echo "BUN_BIN=$(command -v bun)" >> "$GITHUB_ENV"
-          echo "SYNARA_SOURCE_DIR=$synara_source" >> "$GITHUB_ENV"
-
-      # No prepared-runtime cache: release-cache.yml prepares only the Apple
-      # silicon runtime, and this build is not the one a release waits on.
-      - name: Install pinned Synara dependencies
-        run: bun install --cwd "$SYNARA_SOURCE_DIR" --frozen-lockfile
-
-      # As release.yml fetches them, and for a release only: a pull request's
-      # build is not a release and keeps the open-licensed fonts.
-      - name: Fetch the licensed interface fonts
-        if: env.IS_RELEASE == 'true'
-        env:
-          LATTICE_FONTS_DEPLOY_KEY: ${{ secrets.LATTICE_FONTS_DEPLOY_KEY }}
-        run: |
-          set -euo pipefail
-
-          if [[ -z "$LATTICE_FONTS_DEPLOY_KEY" ]]; then
-            echo "No fonts deploy key: building with the open-licensed interface fonts."
-            exit 0
-          fi
-
-          ssh_dir="$(mktemp -d "$RUNNER_TEMP/lattice-fonts-ssh.XXXXXX")"
-          trap 'rm -rf "$ssh_dir"' EXIT
-          (umask 077 && printf '%s\n' "$LATTICE_FONTS_DEPLOY_KEY" > "$ssh_dir/deploy-key")
-          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" \
-            > "$ssh_dir/known_hosts"
-
-          fonts_checkout="$RUNNER_TEMP/lattice-fonts"
-          GIT_SSH_COMMAND="ssh -i $ssh_dir/deploy-key -o IdentitiesOnly=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes" \
-            git clone --quiet --depth=1 git@github.com:leo1oel/lattice-fonts.git "$fonts_checkout"
-
-          echo "LATTICE_PRIVATE_FONTS_DIR=$fonts_checkout/Timeless-Type-Family-1.094" >> "$GITHUB_ENV"
-          echo "LATTICE_PRIVATE_FONTS_REQUIRED=1" >> "$GITHUB_ENV"
-
-      # The same Developer ID and App Store Connect key as release.yml. A
-      # release must have them; a run without them (a fork's pull request)
-      # builds ad hoc signed and skips notarization. The updater key is passed
-      # to the build step for a release only.
-      - name: Import Apple Developer ID certificate
-        id: signing
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$APPLE_CERTIFICATE" || -z "$APPLE_API_KEY" ]]; then
-            if [[ "$IS_RELEASE" == "true" ]]; then
-              echo "::error::A release needs the Apple signing secrets."
-              exit 1
-            fi
-            echo "No signing secrets: building ad hoc signed, without notarization."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          certificate_path="$RUNNER_TEMP/apple-developer-certificate.p12"
-          keychain_path="$RUNNER_TEMP/lattice-signing.keychain-db"
-
-          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$certificate_path"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain_path"
-          security set-keychain-settings -lut 21600 "$keychain_path"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain_path"
-          security import "$certificate_path" \
-            -k "$keychain_path" \
-            -P "$APPLE_CERTIFICATE_PASSWORD" \
-            -T /usr/bin/codesign
-          security set-key-partition-list \
-            -S apple-tool:,apple:,codesign: \
-            -s \
-            -k "$KEYCHAIN_PASSWORD" \
-            "$keychain_path"
-          security list-keychains -d user -s "$keychain_path"
-
-          signing_identity="$(
-            security find-identity -v -p codesigning "$keychain_path" |
-              awk -F '"' '/Developer ID Application/ { print $2; exit }'
-          )"
-          test -n "$signing_identity"
-          echo "APPLE_SIGNING_IDENTITY=$signing_identity" >> "$GITHUB_ENV"
-
-          api_key_path="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
-          printf '%s' "$APPLE_API_PRIVATE_KEY" > "$api_key_path"
-          chmod 600 "$api_key_path"
-          echo "APPLE_API_KEY_PATH=$api_key_path" >> "$GITHUB_ENV"
-          echo "signed=true" >> "$GITHUB_OUTPUT"
-
-      # What tauri-action runs in release.yml: `tauri build` signs the app with
-      # APPLE_SIGNING_IDENTITY, notarizes it with the App Store Connect key,
-      # and, for a release only, signs the updater archive with the updater
-      # key. Tauri treats a set-but-empty variable as set, so the ones a run
-      # lacks are unset.
-      - name: Build and sign the Intel app
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-          SIGNED: ${{ steps.signing.outputs.signed }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ env.IS_RELEASE == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.IS_RELEASE == 'true' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
-          LATTICE_FIRECRAWL_KEY: ${{ env.IS_RELEASE == 'true' && secrets.LATTICE_FIRECRAWL_KEY || '' }}
-          # A release's classic copy moves itself to the native app on a Mac
-          # (src-tauri/src/native_app.rs), as release.yml's does.
-          LATTICE_MIGRATES_TO_NATIVE: ${{ env.IS_RELEASE == 'true' && '1' || '' }}
-        run: |
-          set -euo pipefail
-          args=(--target "$TARGET" --bundles "app,dmg")
-          if [[ "$SIGNED" != "true" ]]; then
-            unset APPLE_API_ISSUER APPLE_API_KEY
-          fi
-          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
-            if [[ "$IS_RELEASE" == "true" ]]; then
-              echo "::error::A release needs the updater signing key."
-              exit 1
-            fi
-            unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-            args+=(--config '{"bundle":{"createUpdaterArtifacts":false}}')
-          fi
-          pnpm tauri build "${args[@]}"
-
-      - name: Check the built app for loose font files
-        run: node scripts/check-font-leaks.mjs app "src-tauri/target/$TARGET/release/bundle/macos/Lattice.app"
-
-      - name: Check the installed app size
-        run: node scripts/app-size-report.mjs --app "src-tauri/target/$TARGET/release/bundle/macos/Lattice.app"
-
-      - name: Check that every binary is built for Intel
-        run: .github/scripts/check-macos-arch.sh "src-tauri/target/$TARGET/release/bundle/macos/Lattice.app" x86_64
-
-      # tauri build staples the app's ticket once and ignores a failure, which
-      # left v0.16.6's first Intel DMG holding an app without one; the script
-      # staples it in the image when it is missing.
-      - name: Staple the app inside the disk image
-        if: steps.signing.outputs.signed == 'true'
-        run: |
-          dmg_path="$(find "src-tauri/target/$TARGET/release/bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)"
-          test -n "$dmg_path"
-          .github/scripts/staple-dmg-app.sh "$dmg_path" "$APPLE_SIGNING_IDENTITY"
-
-      - name: Notarize the distributable disk image
-        if: steps.signing.outputs.signed == 'true'
-        env:
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-        run: |
-          dmg_path="$(
-            find "src-tauri/target/$TARGET/release/bundle/dmg" \
-              -maxdepth 1 -name '*.dmg' -print -quit
-          )"
-
-          test -n "$dmg_path"
-          xcrun notarytool submit "$dmg_path" \
-            --key "$APPLE_API_KEY_PATH" \
-            --key-id "$APPLE_API_KEY" \
-            --issuer "$APPLE_API_ISSUER" \
-            --wait
-          .github/scripts/retry-stapler.sh staple "$dmg_path"
-
-      - name: Verify signed and notarized artifacts
-        if: steps.signing.outputs.signed == 'true'
-        run: |
-          dmg_path="$(find "src-tauri/target/$TARGET/release/bundle/dmg" -maxdepth 1 -name '*.dmg' -print -quit)"
-          codesign --verify --strict --verbose=2 "$dmg_path"
-          spctl --assess \
-            --type open \
-            --context context:primary-signature \
-            --verbose=4 \
-            "$dmg_path"
-          .github/scripts/retry-stapler.sh validate "$dmg_path"
-
-          mount_path="$(mktemp -d "$RUNNER_TEMP/lattice-dmg.XXXXXX")"
-          hdiutil attach "$dmg_path" \
-            -nobrowse \
-            -readonly \
-            -mountpoint "$mount_path"
-          trap 'hdiutil detach "$mount_path"' EXIT
-
-          app_path="$(find "$mount_path" -maxdepth 1 -name '*.app' -print -quit)"
-          test -n "$app_path"
-          codesign --verify --deep --strict --verbose=2 "$app_path"
-
-          spctl --assess --type execute --verbose=4 "$app_path"
-          .github/scripts/retry-stapler.sh validate "$app_path"
-
-      # Release asset names: Tauri already names the DMG Lattice_<version>_x64.dmg;
-      # the updater archive gets the same suffix, next to tauri-action's
-      # Lattice_<version>_aarch64.app.tar.gz. Renaming leaves its signature
-      # valid: it covers the bytes, not the name.
-      - name: Name the release assets
-        id: artifacts
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
-          out="$RUNNER_TEMP/intel-assets"
-          mkdir -p "$out"
-          dmgs=("src-tauri/target/$TARGET/release/bundle/dmg/"*.dmg)
-          if ((${#dmgs[@]} != 1)) || [[ "$(basename "${dmgs[0]}")" != "Lattice_${version}_x64.dmg" ]]; then
-            echo "::error::Expected Lattice_${version}_x64.dmg, found: ${dmgs[*]}"
-            exit 1
-          fi
-          cp "${dmgs[0]}" "$out/"
-          echo "dmg=Lattice_${version}_x64.dmg" >> "$GITHUB_OUTPUT"
-          archive="src-tauri/target/$TARGET/release/bundle/macos/Lattice.app.tar.gz"
-          if [[ -f "$archive.sig" ]]; then
-            cp "$archive" "$out/Lattice_${version}_x64.app.tar.gz"
-            cp "$archive.sig" "$out/Lattice_${version}_x64.app.tar.gz.sig"
-            echo "archive=Lattice_${version}_x64.app.tar.gz" >> "$GITHUB_OUTPUT"
-          fi
-          node scripts/check-font-leaks.mjs assets "$out"
-          ls -la "$out"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: lattice-macos-intel
-          path: ${{ runner.temp }}/intel-assets
-          if-no-files-found: error
-          retention-days: 3
-
-  # The DMG on a fresh Intel runner, as a user installs it: nothing from the
-  # build machine (its keychain, Rust, Node, the staged runtimes) is there.
-  smoke:
-    needs: build
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          sparse-checkout: .github/scripts
-      - uses: actions/download-artifact@v8
-        with:
-          name: lattice-macos-intel
-          path: ${{ runner.temp }}/intel-assets
-      - name: Install and launch the DMG
-        env:
-          DMG: ${{ runner.temp }}/intel-assets/${{ needs.build.outputs.dmg }}
-          SIGNED: ${{ needs.build.outputs.signed }}
-        run: .github/scripts/smoke-macos-dmg.sh "$DMG" "$RUNNER_TEMP/smoke-evidence" "$SIGNED"
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: macos-intel-smoke-evidence
-          path: ${{ runner.temp }}/smoke-evidence
-          if-no-files-found: ignore
-
   # The native app for Intel, as release.yml's gpui job builds it for Apple
   # silicon: signed, notarized, its updater archive signed and its
   # latest-native.json written for darwin-x86_64, kept as the run's artifact
@@ -397,7 +62,8 @@ jobs:
       ref: ${{ github.event.workflow_run.head_sha || github.sha }}
     secrets: inherit
 
-  # The native DMG on a fresh Intel runner, as smoke does the classic one.
+  # The native DMG on a fresh Intel runner, as a user installs it: nothing from
+  # the build machine is there.
   native-smoke:
     needs: native
     runs-on: macos-15-intel
@@ -420,7 +86,7 @@ jobs:
             echo "::error::Expected one Lattice-native x64 DMG, found: ${dmgs[*]}"
             exit 1
           fi
-          .github/scripts/smoke-macos-dmg.sh "${dmgs[0]}" "$RUNNER_TEMP/smoke-evidence" true native
+          .github/scripts/smoke-macos-dmg.sh "${dmgs[0]}" "$RUNNER_TEMP/smoke-evidence" true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -437,7 +103,7 @@ jobs:
   # archive: a re-built archive has a new signature, and replacing the one a
   # feed vouches for would break every Intel copy's update.
   attach:
-    needs: [build, smoke, native, native-smoke]
+    needs: [native, native-smoke]
     if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v')
     runs-on: ubuntu-latest
     permissions:
@@ -446,8 +112,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.event.workflow_run.head_branch }}
-      DMG: ${{ needs.build.outputs.dmg }}
-      ARCHIVE: ${{ needs.build.outputs.archive }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -456,10 +120,6 @@ jobs:
             scripts
             src-tauri/tauri.conf.json
           sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: lattice-macos-intel
-          path: ${{ runner.temp }}/intel-assets
       - uses: actions/download-artifact@v8
         with:
           name: lattice-gpui-macos-x86_64-main
@@ -474,10 +134,6 @@ jobs:
           set -euo pipefail
           if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != "false" ]]; then
             echo "::error::$TAG is not a published release; the Intel assets attach only to one."
-            exit 1
-          fi
-          if [[ -z "$ARCHIVE" ]]; then
-            echo "::error::The build made no signed updater archive."
             exit 1
           fi
           mapfile -t native < <(node scripts/check-native-feed.mjs --arch x86_64 "$TAG" "$RUNNER_TEMP/native")
@@ -503,12 +159,11 @@ jobs:
               exit 1
             fi
           done
-          assets="$RUNNER_TEMP/intel-assets"
-          gh release upload "$TAG" "$assets/$DMG" "$assets/$ARCHIVE" "$assets/$ARCHIVE.sig" "${native[@]:0:3}" "${typst[@]}" --clobber
+          gh release upload "$TAG" "${native[@]:0:3}" "${typst[@]}" --clobber
       # The updater entries go in after the assets they point to are uploaded,
       # latest-native.json before latest.json, which hands Intel Macs its
-      # entry. latest.json keeps no classic Intel entry: from v0.20.0 every
-      # Mac runs the native app. A re-run adds the same entries again.
+      # entry. latest.json keeps no classic Intel entry: macOS ships only the
+      # native app. A re-run adds the same entries again.
       - name: Add darwin-x86_64 to the updater manifests
         run: |
           set -euo pipefail

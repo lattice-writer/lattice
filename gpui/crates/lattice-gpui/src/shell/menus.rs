@@ -1,5 +1,4 @@
-//! The menu bar, as the Tauri app lays it out (`src-tauri/src/native_locale.rs`,
-//! `src/app/native-locale.ts`): Lattice, File, Edit, View, Window and Help,
+//! The menu bar, as the classic app laid it out: Lattice, File, Edit, View, Window and Help,
 //! each item an action from the command table, so the menus show the same
 //! keys the keymap binds and run what the palette runs. The app-wide
 //! actions (quit, hide, About, the Help links) are handled here; the rest
@@ -12,7 +11,7 @@
 //!
 //! Lattice ▸ About Lattice is AppKit's About panel with the version, the
 //! attribution Trellis's license asks a shipped app to show, and the
-//! project's website and repository (`about_links.rs`, `macos_about.rs`).
+//! project's website and repository.
 
 use gpui::{App, AppContext, Global, Menu, MenuItem, OsAction, SystemMenuType, actions};
 use lattice_i18n::tc;
@@ -27,13 +26,12 @@ actions!(
     [OpenUserGuide, OpenWebsite, OpenRepository, EnterFullScreen]
 );
 
-/// The project's repository and website (`about_links.rs`).
+/// The project's repository and website.
 pub const REPOSITORY_URL: &str = "https://github.com/lattice-writer/lattice";
 pub const WEBSITE_URL: &str = "https://lattice-writer.github.io/lattice/";
 
 /// Help ▸ User Guide: the guide's pages on the website (docs/guide/), in the
-/// interface language, as the Tauri app opens them (`userGuideUrl` in
-/// src/app/native-locale.ts).
+/// interface language.
 fn user_guide_url(locale: lattice_i18n::Locale) -> &'static str {
     if locale.is_chinese() {
         "https://lattice-writer.github.io/lattice/guide/zh-CN/"
@@ -251,7 +249,7 @@ fn open_recent(cx: &App) -> MenuItem {
 
 /// What the menus need from the window in front: whether it shows a
 /// project, its margin review choice when its project is linked to
-/// Overleaf (the Tauri app's `marginReviewAvailable`), and whether it is in
+/// Overleaf, and whether it is in
 /// full screen.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Front {

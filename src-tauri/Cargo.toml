@@ -21,11 +21,6 @@ default-members = [".", "lattice-core"]
 name = "research_writer_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
-[features]
-# The real-app measurement lab (src/perf_lab.rs and the frontend harness it
-# drives). Only scripts/perf-lab.mjs turns it on; release builds never do.
-perf-lab = ["lattice-core/perf-lab"]
-
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -59,7 +54,7 @@ debug = false
 # Everything but the shell: projects, builds, Overleaf, papers, the sidecars
 # (lattice-core/Cargo.toml lists what it compiles in).
 lattice-core = { path = "lattice-core" }
-tauri = { version = "2", features = ["macos-private-api"] }
+tauri = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
@@ -68,7 +63,6 @@ base64 = "0.22"
 uuid = { version = "1", features = ["v4"] }
 libc = "0.2"
 tauri-plugin-clipboard-manager = "2"
-tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-log = "2"
@@ -82,57 +76,8 @@ futures-util = { version = "0.3.33", default-features = false, features = ["std"
 tokio = { version = "1", features = ["sync", "net", "time"] }
 axum = { version = "0.8", features = ["ws"] }
 
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = [
-  "std",
-  "NSArray",
-  "NSAttributedString",
-  "NSDictionary",
-  "NSRange",
-  "NSGeometry",
-  "NSString",
-  "NSURL",
-  "NSUserDefaults",
-] }
-objc2-app-kit = { version = "0.3", default-features = false, features = [
-  "std",
-  "block2",
-  "objc2-core-foundation",
-  "NSAccessibility",
-  "NSAppearance",
-  "NSApplication",
-  "NSAttributedString",
-  "NSButton",
-  "NSColor",
-  "NSColorSampler",
-  "NSColorSpace",
-  "NSControl",
-  "NSEvent",
-  "NSGraphics",
-  "NSOpenPanel",
-  "NSPanel",
-  "NSPrintInfo",
-  "NSPrintOperation",
-  "NSResponder",
-  "NSSavePanel",
-  "NSToolbar",
-  "NSView",
-  "NSVisualEffectView",
-  "NSWindow",
-  "NSWorkspace",
-] }
-objc2-web-kit = { version = "0.3", default-features = false, features = [
-  "std",
-  "objc2-app-kit",
-  "WKPreferences",
-  "WKWebView",
-  "WKWebViewConfiguration",
-] }
-block2 = "0.6"
-
 [dev-dependencies]
 lattice-core = { path = "lattice-core", features = ["test-support"] }
 # The mock runtime, to drive the terminal commands through real IPC requests.
-tauri = { version = "2", features = ["macos-private-api", "test"] }
+tauri = { version = "2", features = ["test"] }
 tiny_http = "0.12.0"

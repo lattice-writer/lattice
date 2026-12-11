@@ -123,7 +123,7 @@ export const WORKSPACE_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["pdf_window.rs", "Could not open the PDF in a new window: {error}", ([error]) => t`Could not open the PDF in a new window: ${error}`],
   ["ipc/windows.rs", "Could not open the log folder: {error}", ([error]) => t`Could not open the log folder: ${error}`],
   ["ipc/windows.rs", "This project is open in another browser tab. Close that tab, then open the project here.", () => t`This project is open in another browser tab. Close that tab, then open the project here.`],
-  // Help ▸ Report a Problem… (diagnostic_logs.rs)
+  // Report a problem (diagnostic_logs.rs)
   ["diagnostic_logs.rs", "The diagnostic log is too large to save.", () => t`The diagnostic log is too large to save.`],
   ["diagnostic_logs.rs", "Could not create the report folder: {error}", ([error]) => t`Could not create the report folder: ${error}`],
   ["diagnostic_logs.rs", "Could not save the diagnostic log: {error}", ([error]) => t`Could not save the diagnostic log: ${error}`],
