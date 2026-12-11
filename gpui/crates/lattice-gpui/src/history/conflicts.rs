@@ -8,6 +8,11 @@
 //!
 //! Everything works on lines, so an empty side (one side deleted the whole
 //! region) resolves to no lines at all instead of leaving a stray blank line.
+//!
+//! Lines are split on `\n` and keep any `\r`: git writes its markers in the
+//! file's own line endings, so a CRLF file has `=======\r`. Markers match
+//! with the `\r` ignored, and the kept lines carry theirs back, so a resolved
+//! file keeps its line endings.
 
 use std::collections::HashMap;
 
@@ -49,10 +54,15 @@ const MIDDLE: &str = "=======";
 const END: &str = ">>>>>>>";
 
 fn is_marker(line: &str, marker: &str) -> bool {
+    let line = without_cr(line);
     line == marker
         || line
             .strip_prefix(marker)
             .is_some_and(|rest| rest.starts_with(' '))
+}
+
+fn without_cr(line: &str) -> &str {
+    line.strip_suffix('\r').unwrap_or(line)
 }
 
 /// A file split into plain stretches and conflict blocks. Unterminated or
@@ -127,7 +137,8 @@ fn parse_blocks(content: &str) -> Vec<Block> {
     blocks
 }
 
-/// The spots `content` leaves to decide, in order.
+/// The spots `content` leaves to decide, in order, each side's lines as
+/// shown: their line endings dropped.
 pub fn conflict_hunks(content: &str) -> Vec<ConflictHunk> {
     parse_blocks(content)
         .into_iter()
@@ -140,8 +151,14 @@ pub fn conflict_hunks(content: &str) -> Vec<ConflictHunk> {
                 line,
             } => Some(ConflictHunk {
                 index,
-                ours,
-                theirs,
+                ours: ours
+                    .iter()
+                    .map(|line| without_cr(line).to_string())
+                    .collect(),
+                theirs: theirs
+                    .iter()
+                    .map(|line| without_cr(line).to_string())
+                    .collect(),
                 line,
                 rows: raw.len(),
             }),
@@ -210,6 +227,21 @@ mod tests {
             resolve_conflicts(content, &HashMap::from([(index, ConflictChoice::Ours)])),
             "a\nb"
         );
+    }
+
+    /// Git writes its markers in a CRLF file's own line endings, as a merge
+    /// through Overleaf's git bridge leaves them in a file edited on Windows.
+    #[test]
+    fn a_crlf_file_is_read_and_keeps_its_line_endings() {
+        let content = "a\r\n<<<<<<< HEAD\r\nmine\r\n=======\r\ntheirs\r\n>>>>>>> overleaf\r\nb\r\n";
+        let hunks = conflict_hunks(content);
+        assert_eq!(hunks.len(), 1);
+        assert_eq!(hunks[0].ours, vec!["mine"]);
+        assert_eq!(hunks[0].theirs, vec!["theirs"]);
+        let choose =
+            |choice| resolve_conflicts(content, &HashMap::from([(hunks[0].index, choice)]));
+        assert_eq!(choose(ConflictChoice::Theirs), "a\r\ntheirs\r\nb\r\n");
+        assert_eq!(choose(ConflictChoice::Both), "a\r\nmine\r\ntheirs\r\nb\r\n");
     }
 
     #[test]

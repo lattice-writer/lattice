@@ -134,6 +134,8 @@ enum Section {
 }
 
 fn marker(line: &str) -> Option<Section> {
+    // A CRLF file's markers end in `\r`, as git writes them there.
+    let line = line.strip_suffix('\r').unwrap_or(line);
     let (marker, rest) = (line.get(..7)?, line.get(7..)?);
     if !(rest.is_empty() || rest.starts_with(' ')) {
         return None;
