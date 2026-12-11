@@ -1,6 +1,5 @@
 import { isWindowsHost } from "../platform/host-platform";
-import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
 import { clearTimer, disposeWhenSettled, restartTimer, type TimerRef } from "./effect-helpers";
@@ -155,57 +154,4 @@ export function useFullscreen(): boolean {
     };
   }, [isFullscreen]);
   return isFullscreen;
-}
-
-/**
- * Center the macOS traffic lights on the rendered titlebar, and start the
- * project switcher right after them.
- */
-export function useTrafficLightAlignment(
-  shellRef: RefObject<HTMLDivElement | null>,
-  enabled: boolean,
-  interfaceScale: number,
-  projectName: string | undefined,
-) {
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    const align = () => {
-      if (!active) return;
-      const shell = shellRef.current;
-      const titlebar = shell?.querySelector<HTMLElement>(".titlebar");
-      if (!shell || !titlebar) return;
-      const rect = titlebar.getBoundingClientRect();
-      // WebKit reports unzoomed CSS pixels while AppKit consumes logical points,
-      // so apply the live webview zoom; the project switcher starts right of
-      // the green light.
-      const place = (greenRight: number) => {
-        if (active) shell.style.setProperty("--titlebar-traffic-space-width", `${greenRight}px`);
-      };
-      void invoke<number | null>("align_traffic_lights", {
-        // The geometric center, as AppKit's own compact toolbar centers the
-        // lights on its items; no optical lift.
-        centerFromTop: (rect.top + rect.height / 2) * interfaceScale,
-      }).then((clusterRightPoints) => {
-        if (!active) return;
-        place(clusterRightPoints != null && Number.isFinite(clusterRightPoints)
-          ? clusterRightPoints / interfaceScale
-          : 72);
-      }).catch(() => {
-        // Browser tests and non-macOS builds have no native traffic lights.
-        place(72);
-      });
-    };
-    const frame = window.requestAnimationFrame(align);
-    const initialTimer = window.setTimeout(align, 120);
-    const appWindow = getCurrentWindowSafely();
-    // Measure once AppKit's live-resize layout settles; every event would make the buttons jitter.
-    const stop = typeof appWindow?.onResized === "function" ? onSettled((handler) => appWindow.onResized(handler), 120, align) : undefined;
-    return () => {
-      active = false;
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(initialTimer);
-      stop?.();
-    };
-  }, [enabled, interfaceScale, projectName, shellRef]);
 }

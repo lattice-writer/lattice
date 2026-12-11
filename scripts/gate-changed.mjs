@@ -109,8 +109,7 @@ export const GPUI_FMT = { name: "gpui-fmt", command: "script/fmt", args: ["--che
 /**
  * Files outside src-tauri/ that the Rust crate compiles in through
  * `include_str!`/`include_bytes!`, mapped to the .rs files that do: editing
- * one changes what `cargo test` asserts (traffic_lights.rs pins the title-bar
- * stylesheets this way). A `concat!` path keeps only its literal prefix,
+ * one changes what `cargo test` asserts. A `concat!` path keeps only its literal prefix,
  * which then names a directory.
  */
 export function rustIncludes() {

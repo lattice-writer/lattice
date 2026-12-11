@@ -31,9 +31,6 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { i18n } from "../i18n";
 import { updatesItself } from "./updates-itself";
 import { restartLattice, runningWorkStoppedByRestart } from "./app-restart";
-import { subscribeTauriEvent } from "../app/effect-helpers";
-import { listenInThisWindow } from "../app/window-events";
-import { setNativeUpdateMenu } from "../app/native-locale";
 import { version as RUNNING_VERSION } from "../../package.json";
 import { useLinuxReleaseNotice } from "./linux-release-notice";
 import { publishKnownUpdate } from "./outdated-version";
@@ -134,11 +131,8 @@ async function recheckNewest(): Promise<TauriUpdate | null> {
   }
 }
 
-/** What Lattice ▸ Check for Updates… sends to the window it was used in (native_locale.rs). */
-const CHECK_MENU_EVENT = "check-for-updates";
-
 /** What the backend answers a window asking to install a release; see app_restart.rs. */
-export type UpdateClaim = "claimed" | "busy" | "installed";
+type UpdateClaim = "claimed" | "busy" | "installed";
 
 async function claimUpdateInstall(version: string): Promise<UpdateClaim> {
   // A backend without the command (no Tauri runtime, or a release before it)
@@ -473,23 +467,6 @@ function useAppUpdater(intervalMs = DEFAULT_CHECK_INTERVAL_MS, autoCheck = true)
 
   const check = useCallback((silent = true) => runCheck(silent, false), [runCheck]);
 
-  /**
-   * Lattice ▸ Check for Updates…: restart into an installed update (the item
-   * then reads Restart to Update…), offer a held one again, or check.
-   */
-  const checkFromMenu = useCallback(async () => {
-    if (installedRef.current) return restart();
-    if (installingRef.current) return;
-    const held = pendingRef.current;
-    if (held) showOffer(held.version);
-    else await runCheck(false, true);
-  }, [restart, runCheck, showOffer]);
-  useEffect(() => subscribeTauriEvent<string>(
-    (handler) => listenInThisWindow(CHECK_MENU_EVENT, handler),
-    () => void checkFromMenu(),
-  ), [checkFromMenu]);
-  const readyToRestart = state.phase === "ready";
-  useEffect(() => setNativeUpdateMenu(updatesItself() ? (readyToRestart ? "restart" : "check") : null), [readyToRestart]);
   // Retries waiting when this provider goes stop with it.
   useEffect(() => () => {
     checkRetriesRef.current?.abort();

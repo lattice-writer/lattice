@@ -241,12 +241,6 @@ pub(super) fn handoff_pending(
         .any(|session| !session.active && session.source_label.as_deref() == Some(source_label))
 }
 
-/// A browser tab holds a workspace a native window handed to it, so the app
-/// reappears when that workspace returns to a native window.
-pub(super) fn holds_native_handoff(sessions: &HashMap<String, BrowserSession>) -> bool {
-    sessions.values().any(|session| session.source_label.is_some())
-}
-
 /// An explicit entry address selects no workspace: it is unknown, used or
 /// expired.
 #[derive(Debug, PartialEq, Eq)]
@@ -743,7 +737,6 @@ mod tests {
     fn only_a_pending_native_handoff_blocks_its_window_label() {
         let sessions = sessions();
         let mut sessions = sessions.lock().unwrap();
-        assert!(!holds_native_handoff(&sessions), "a fixed-entry tab keeps the app visible");
         sessions.insert(
             "handoff".into(),
             BrowserSession {
@@ -752,13 +745,11 @@ mod tests {
                 ..BrowserSession::new("browser-handoff".into(), "http://127.0.0.1:18452".into())
             },
         );
-        assert!(holds_native_handoff(&sessions));
         assert!(handoff_pending(&sessions, "project-1"));
         assert!(!handoff_pending(&sessions, "project-2"));
 
         activate(sessions.get_mut("handoff").unwrap());
         assert!(!handoff_pending(&sessions, "project-1"), "a reused label may hand off again");
-        assert!(holds_native_handoff(&sessions));
     }
 
     #[test]

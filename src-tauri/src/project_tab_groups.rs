@@ -270,11 +270,6 @@ pub(crate) fn restore_windows(app: &AppHandle) -> bool {
     if roots.is_empty() {
         return false;
     }
-    #[cfg(target_os = "macos")]
-    if let Err(error) = app.set_activation_policy(tauri::ActivationPolicy::Regular) {
-        log::warn!(target: "lattice::app", "Could not show Lattice in the Dock: {error}");
-        return false;
-    }
     for (label, root) in &roots {
         if state.bind_window(label, root.clone()).is_err() {
             return false;

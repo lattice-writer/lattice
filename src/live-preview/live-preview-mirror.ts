@@ -166,7 +166,7 @@ export class LivePreviewMirror implements LivePreviewSurface {
     this.owner.waitForLayout();
   }
 
-  /** The paint measure is the workspace's (perf-lab-harness.ts); nothing to record here. */
+  /** The paint measure is the workspace's; nothing to record here. */
   painted(): void {}
 
   dispose(): void {

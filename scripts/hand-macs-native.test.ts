@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { nativeFiles } from "./check-native-feed.mjs";
 import { FLAVORS, updaterManifest } from "./gpui-bundle.mjs";
-import { handMacsNative } from "./hand-macs-native.mjs";
+import { assertDarwinNative, handMacsNative, latestFromNative } from "./hand-macs-native.mjs";
 
 // latest.json is what every classic copy reads, 0.19.x included; from this
 // release its Mac entries name the native archive from latest-native.json.
@@ -66,5 +66,41 @@ describe("handing Macs the native app in latest.json", () => {
     ["a feed with no Mac and none asked for", { ...classic, platforms: { "windows-x86_64": windows } }, nativeArm, [], /lists no Mac/],
   ])("refuses %s", (_name, latest, native, platforms, error) => {
     expect(() => handMacsNative(latest, native, platforms as string[])).toThrow(error);
+  });
+});
+
+// From 0.30 latest.json is generated from latest-native.json alone: macOS ships
+// only the native app, and every classic Mac copy reads this feed.
+describe("generating latest.json from latest-native.json", () => {
+  const keys = ["darwin-aarch64", "darwin-aarch64-app"];
+
+  it("lists only this tag's native archive under every darwin key, with its signature", () => {
+    const result = latestFromNative(nativeArm, keys, "notes");
+    expect(result).toEqual({ version: "1.2.3", notes: "notes", pub_date: nativeArm.pub_date, platforms: { "darwin-aarch64": arm, "darwin-aarch64-app": arm } });
+    expect(() => assertDarwinNative(result)).not.toThrow();
+  });
+
+  it("carries no classic entry for any platform", () => {
+    const platforms = Object.keys(latestFromNative(nativeArm, keys).platforms);
+    expect(platforms).toEqual(keys);
+    expect(platforms.every((key) => key.startsWith("darwin-"))).toBe(true);
+  });
+
+  it.each([
+    ["no Mac asked for", nativeArm, [], /at least one Mac/],
+    ["a classic archive", updaterManifest({ version: "1.2.3", signature: "s", url: classicUrl("aarch64") }), keys, /is not v1.2.3's Lattice-native/],
+    ["another version's archive", updaterManifest({ version: "1.2.3", signature: "s", url: arm.url.replace("v1.2.3", "v1.2.2") }), keys, /is not v1.2.3's/],
+    ["an unsigned entry", updaterManifest({ version: "1.2.3", signature: " ", url: arm.url }), keys, /no signature/],
+  ])("refuses %s", (_name, native, platforms, error) => {
+    expect(() => latestFromNative(native, platforms, "")).toThrow(error);
+  });
+
+  it("refuses a finished latest.json that names anything but this tag's native archive", () => {
+    const good = latestFromNative(nativeArm, keys);
+    for (const url of [classicUrl("aarch64"), arm.url.replace("v1.2.3", "v1.2.2"), `https://example.com/releases/download/v1.2.3/${nativeFiles("1.2.3").archive}`]) {
+      const bad = { ...good, platforms: { ...good.platforms, "darwin-aarch64-app": { signature: "x", url } } };
+      expect(() => assertDarwinNative(bad)).toThrow(/is not v1.2.3's/);
+    }
+    expect(() => assertDarwinNative({ ...good, platforms: { ...good.platforms, "darwin-aarch64": { url: arm.url, signature: "" } } })).toThrow(/no signature/);
   });
 });

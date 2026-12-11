@@ -132,8 +132,6 @@ export function useLivePreview({ project, activeFile, source, savedSource }: {
         setState(stopped);
       });
       buildHooks.current = session;
-      // The perf lab's harness reads the session (src/platform/perf-lab-harness.ts).
-      if (import.meta.env.VITE_PERF_LAB) Object.assign(window, { __latticeLiveSession: session });
       setState({ kind: "running", session });
       await session.start(flattenProjectPaths(projectRef.current?.files ?? []));
     })().catch((reason: unknown) => {

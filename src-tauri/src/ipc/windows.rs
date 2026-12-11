@@ -3,7 +3,7 @@
 use super::run_blocking;
 use crate::app_state::AppState;
 use crate::browser_host;
-use crate::{fs_watch, macos_window, native_locale, project, title_bar, traffic_lights};
+use crate::{fs_watch, project, title_bar, window_chrome};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, State, WebviewWindow, Window};
 use tauri_plugin_opener::OpenerExt;
@@ -187,54 +187,9 @@ pub fn open_app_log_dir(app: AppHandle) -> Result<(), String> {
 /// app's theme; answers what the window's backing became.
 #[tauri::command]
 pub fn set_window_material(
-    window: WebviewWindow, material: macos_window::WindowMaterial,
-) -> macos_window::WindowBacking {
-    macos_window::apply_window_material(&window, &material)
-}
-
-/// Follow the web UI's interface language natively: rebuild the menu bar with
-/// its translated `menu` labels (absent from browser-hosted pages, which show
-/// no native menu), and pin the bundle language AppKit and WebKit use from the
-/// next launch (`None` follows the system again).
-#[tauri::command]
-pub fn set_native_locale(
-    app: AppHandle, menu: Option<native_locale::MenuLabels>, bundle_language: Option<String>,
-) -> Result<(), String> {
-    let language = match bundle_language.as_deref() {
-        None => None,
-        Some(requested) => Some(
-            native_locale::bundle_language(requested)
-                .ok_or_else(|| format!("Unsupported interface language: {requested}"))?,
-        ),
-    };
-    native_locale::set_bundle_language(language);
-    // Only macOS has an app-wide menu bar; elsewhere `set_menu` would add a
-    // menu bar to every window, which Lattice never had.
-    #[cfg(target_os = "macos")]
-    if let Some(labels) = menu {
-        let menu = native_locale::build_menu(&app, &labels)
-            .map_err(|error| format!("Could not build the menu bar: {error}"))?;
-        app.set_menu(menu).map_err(|error| format!("Could not set the menu bar: {error}"))?;
-    }
-    #[cfg(not(target_os = "macos"))]
-    let _ = (app, menu);
-    Ok(())
-}
-
-/// Edit ▸ Undo or Redo that no editor of the page took: WebKit's own undo
-/// (`native_locale::send_native_edit_history`).
-#[tauri::command]
-pub fn native_edit_history(app: AppHandle, redo: bool) {
-    native_locale::send_native_edit_history(&app, redo);
-}
-
-#[tauri::command]
-pub fn align_traffic_lights(
-    window: WebviewWindow, center_from_top: f64,
-) -> Result<Option<f64>, String> {
-    // The window that measured its own titlebar, not "main" — a second
-    // window used to move the first window's buttons and never its own.
-    Ok(traffic_lights::align_traffic_lights_to(&window, center_from_top))
+    window: WebviewWindow, material: window_chrome::WindowMaterial,
+) -> window_chrome::WindowBacking {
+    window_chrome::apply_window_material(&window, &material)
 }
 
 /// A double-click on the web title bar: the system's title-bar action.
@@ -245,7 +200,7 @@ pub fn title_bar_double_click(window: WebviewWindow) {
 
 #[tauri::command]
 pub async fn sample_screen_color(app: AppHandle) -> Result<Option<String>, String> {
-    macos_window::sample_screen_color(&app).await
+    window_chrome::sample_screen_color(&app).await
 }
 
 #[cfg(test)]

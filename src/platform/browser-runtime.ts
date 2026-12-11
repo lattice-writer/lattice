@@ -437,9 +437,7 @@ async function requestBrowserSession(
 
 async function initializeBrowserRuntime(): Promise<void> {
   const stored = readStoredBrowserConfig();
-  // A perf-lab build serves its pages from the lab's own port so it never
-  // meets a real Lattice on 18452.
-  const entryPort = import.meta.env.VITE_PERF_LAB === "1" ? window.location.port : BROWSER_ENTRY_PORT;
+  const entryPort = BROWSER_ENTRY_PORT;
   // A page at a proxy's origin is that host's entry: nothing else serves it.
   const fixedEntry = !isLoopbackPage() || (window.location.hostname === "127.0.0.1"
     && window.location.port === entryPort);

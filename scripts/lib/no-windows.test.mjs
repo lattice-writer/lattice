@@ -45,7 +45,6 @@ describe("with the switch on", () => {
     ["gpui-main-baseline", ["scripts/gpui-main-baseline.mjs"]],
     ["gpui-e2e-light", ["scripts/gpui-e2e-light.mjs"]],
     ["perf-bench", ["scripts/perf-bench.mjs", "--smoke"]],
-    ["perf-lab", ["scripts/perf-lab.mjs", "run"]],
     ["shoot", ["scripts/shoot.mjs", "--out", path.join(scratch, "shots")]],
   ];
   for (const [name, [file, ...args]] of refusing) {

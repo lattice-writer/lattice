@@ -107,15 +107,6 @@ pub async fn initial_project(
     // window opened for a specific project (bound before it loads) find their
     // project here, so the frontend startup path is the same for either.
     let root = state.root_for(window.label())?;
-    // A lab run opens its fixture project in whichever window loads first.
-    #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-    let root = match (root, crate::perf_lab::project()) {
-        (None, Some(project)) => {
-            state.set_root(window.label(), project.clone()).await?;
-            Some(project)
-        }
-        (root, _) => root,
-    };
     let Some(root) = root else { return Ok(None) };
     let operation = wide_event::Operation::start("project.open", project::classify_open_error);
     operation.record("trigger", "launch");

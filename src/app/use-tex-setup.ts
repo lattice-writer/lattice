@@ -50,8 +50,6 @@ export function useTexSetup(rebuild: () => void) {
   // a build that cannot start opens setup, and a paper feature asks for the
   // paper tools when it needs them. No dialog lands on a window just opened.
   useEffect(() => {
-    // A perf-lab run measures the editor, not the toolchain probe.
-    if (import.meta.env.VITE_PERF_LAB === "1" && window.__latticeLab) return;
     const cancel = whenIdle(() => {
       const generation = ++doctorGenerationRef.current;
       void invoke<DoctorReport>("run_doctor")

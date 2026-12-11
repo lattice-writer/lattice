@@ -66,8 +66,7 @@ export function takeUpdatedFrom(running = RUNNING_VERSION): string | null {
 let thisLaunch: { updatedFrom: string | null } | null = null;
 
 /**
- * `takeUpdatedFrom`, asked once per page: the toast and the native app's offer
- * (native-app.ts) both want to know, and the first ask records the version.
+ * `takeUpdatedFrom`, asked once per page: the first ask records the version.
  */
 function updatedFromThisLaunch(): string | null {
   thisLaunch ??= { updatedFrom: takeUpdatedFrom() };

@@ -922,11 +922,6 @@ msgstr "{name} is still syncing with Overleaf, so your comment is not on it yet.
 msgid "{name} is too large to open in the editor"
 msgstr "{name} is too large to open in the editor"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "{name} on GitHub"
-msgstr "{name} on GitHub"
-
 #: src/editor/markdown/engine/views/component-views.tsx
 msgid "{name} properties"
 msgstr "{name} properties"
@@ -938,11 +933,6 @@ msgstr "{name} spelling is now checked"
 #: src/settings/theme-browse.tsx
 msgid "{name} was turned off: {reason}"
 msgstr "{name} was turned off: {reason}"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "{name} Website"
-msgstr "{name} Website"
 
 #: src/settings/spelling-languages-row.tsx
 msgid "{name}, licensed {license}"
@@ -1746,11 +1736,6 @@ msgstr "About {hours} h left"
 msgid "About {minutes} min left"
 msgstr "About {minutes} min left"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "About {name}"
-msgstr "About {name}"
-
 #: src/overleaf/overleaf-download-progress.ts
 msgid "About {rounded} s left"
 msgstr "About {rounded} s left"
@@ -1861,11 +1846,6 @@ msgstr "ACM paper ({name})"
 msgctxt "history tab"
 msgid "Activity"
 msgstr "Activity"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Actual Size"
-msgstr "Actual Size"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Acute accent example"
@@ -2283,11 +2263,6 @@ msgstr "All papers"
 msgid "All recent projects…"
 msgstr "All recent projects…"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "All Recent Projects…"
-msgstr "All Recent Projects…"
-
 #: src/papers/bib-entry-detail.tsx
 msgid "All references"
 msgstr "All references"
@@ -2516,10 +2491,6 @@ msgstr "Another compile repair is already starting for this project. Wait for it
 #: src/overleaf/overleaf-comments.tsx
 msgid "Another file in this project"
 msgstr "Another file in this project"
-
-#: src/app/native-app-dialog.tsx
-msgid "Another Lattice window is installing an update."
-msgstr "Another Lattice window is installing an update."
 
 #: src/telemetry/app-updater.tsx
 #: src/telemetry/update-recovery.ts
@@ -2784,11 +2755,6 @@ msgstr "Authors unavailable and unchecked"
 msgid "Authors unchecked"
 msgstr "Authors unchecked"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Auto"
-msgstr "Auto"
-
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Auto-detect"
 msgstr "Auto-detect"
@@ -3044,11 +3010,6 @@ msgstr "Big triangle down"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Big triangle up"
 msgstr "Big triangle up"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Bigger"
-msgstr "Bigger"
 
 #: src/history/file-diff-view.tsx
 #: src/overleaf/overleaf-review.tsx
@@ -3778,11 +3739,6 @@ msgstr "Check decimal places (0–8), label (letters, digits, colon, dot, dash o
 msgid "Check for updates"
 msgstr "Check for updates"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Check for Updates…"
-msgstr "Check for Updates…"
-
 #: src/papers/audit-messages.ts
 msgid "Check incomplete"
 msgstr "Check incomplete"
@@ -4374,16 +4330,10 @@ msgstr "Clone repository"
 msgid "Clone repository…"
 msgstr "Clone repository…"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Clone Repository…"
-msgstr "Clone Repository…"
-
 #: src/project/clone-repository-dialog.tsx
 msgid "Cloning…"
 msgstr "Cloning…"
 
-#: src/app/native-app-dialog.tsx
 #: src/app/project-tabs.tsx
 #: src/editor/codemirror-host.tsx
 #: src/overleaf/overleaf-margin-review.tsx
@@ -4436,11 +4386,6 @@ msgstr "Close search"
 msgid "Close settings"
 msgstr "Close settings"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Close Tab"
-msgstr "Close Tab"
-
 #: src/app/use-command-table.ts
 msgid "Close the document tab, or the window when none is open"
 msgstr "Close the document tab, or the window when none is open"
@@ -4460,11 +4405,6 @@ msgstr "Close the terminals?"
 #: src/agent/agent-visual-dialog.tsx
 msgid "Close visual"
 msgstr "Close visual"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Close Window"
-msgstr "Close Window"
 
 #: src/project/deadline-card.tsx
 msgid "Closed {span} ago"
@@ -4950,11 +4890,6 @@ msgstr "Copied"
 #: src/project/paper-library.tsx
 #: src/settings/mcp-host-section.tsx
 #: src/telemetry/toast-stack.tsx
-msgid "Copy"
-msgstr "Copy"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Copy"
 msgstr "Copy"
 
@@ -5765,11 +5700,6 @@ msgstr "Custom highlight colour"
 msgid "Custom…"
 msgstr "Custom…"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Cut"
-msgstr "Cut"
-
 #: src/components/ui/color-picker.tsx
 msgid "Cyan"
 msgstr "Cyan"
@@ -6350,14 +6280,6 @@ msgstr "Downloading TeX Live…"
 msgid "Downloading the {name} spelling dictionary"
 msgstr "Downloading the {name} spelling dictionary"
 
-#: src/app/native-app-dialog.tsx
-msgid "Downloading the native Lattice…"
-msgstr "Downloading the native Lattice…"
-
-#: src/app/native-app-dialog.tsx
-msgid "Downloading the native Lattice… {percent}%"
-msgstr "Downloading the native Lattice… {percent}%"
-
 #: src/settings/settings-dialog.tsx
 #: src/telemetry/app-updater.tsx
 msgid "Downloading update…"
@@ -6502,11 +6424,6 @@ msgstr "Earlier this month"
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/trellis/trellis-header-tools.tsx
 #: src/trellis/trellis-workspace.tsx
-msgid "Edit"
-msgstr "Edit"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Edit"
 msgstr "Edit"
 
@@ -6801,11 +6718,6 @@ msgstr "Enter an http(s) PDF URL."
 msgid "Enter an http(s) URL."
 msgstr "Enter an http(s) URL."
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Enter Full Screen"
-msgstr "Enter Full Screen"
-
 #: src/papers/add-papers-sheet.tsx
 #: src/papers/bib-entry-dialog.tsx
 msgid "Enter manually"
@@ -7005,11 +6917,6 @@ msgstr "Export for arXiv"
 msgid "Export for arXiv…"
 msgstr "Export for arXiv…"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Export for arXiv…"
-msgstr "Export for arXiv…"
-
 #: src/pdf/review-pdf-sheet.tsx
 msgid "Export notes…"
 msgstr "Export notes…"
@@ -7048,11 +6955,6 @@ msgstr "Export review PDF…"
 #: src/project/project-menu.tsx
 msgid "Export ZIP"
 msgstr "Export ZIP"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Export ZIP…"
-msgstr "Export ZIP…"
 
 #: src/telemetry/app-log.tsx
 msgid "Export…"
@@ -7155,11 +7057,6 @@ msgid "Figures"
 msgstr "Figures"
 
 #: src/editor/markdown/engine/list-zoom.ts
-msgid "File"
-msgstr "File"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "File"
 msgstr "File"
 
@@ -7641,10 +7538,6 @@ msgstr "From the macOS proxy settings"
 msgid "From the official conference author kits, bundled unmodified with their authors' credits"
 msgstr "From the official conference author kits, bundled unmodified with their authors' credits"
 
-#: src/app/native-app-dialog.tsx
-msgid "From this version, Lattice on the Mac is the native app: drawn by your Mac instead of as a web page, faster and lighter, with the same look and the same ways of working."
-msgstr "From this version, Lattice on the Mac is the native app: drawn by your Mac instead of as a web page, faster and lighter, with the same look and the same ways of working."
-
 #: src/settings/agent-environment-settings.tsx
 msgid "From your login shell"
 msgstr "From your login shell"
@@ -8022,11 +7915,6 @@ msgstr "Held back 1 edit that would change {changed}"
 msgid "Held back: {change}"
 msgstr "Held back: {change}"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Help"
-msgstr "Help"
-
 #: src/components/ui/color-picker.tsx
 msgid "Hex color"
 msgstr "Hex color"
@@ -8050,11 +7938,6 @@ msgstr "Hidden paths outside .research cannot be written."
 #: src/trellis/trellis-labels.ts
 msgid "Hide"
 msgstr "Hide"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Hide {name}"
-msgstr "Hide {name}"
 
 #: src/app/use-command-table.ts
 msgid "Hide {name} panel"
@@ -8080,11 +7963,6 @@ msgstr "Hide details"
 #: src/editor/markdown/engine/views/code-block-view.tsx
 msgid "Hide Mermaid preview"
 msgstr "Hide Mermaid preview"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Hide Others"
-msgstr "Hide Others"
 
 #: src/editor/latex/visual/visual-decorations.ts
 msgid "Hide preamble"
@@ -8348,11 +8226,6 @@ msgstr "Import images here"
 #: src/app/use-project-lifecycle.ts
 msgid "Import Overleaf ZIP"
 msgstr "Import Overleaf ZIP"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Import Overleaf ZIP…"
-msgstr "Import Overleaf ZIP…"
 
 #: src/project/project-dialogs.tsx
 msgid "Import ZIP"
@@ -8845,7 +8718,6 @@ msgstr "Installing TeX Live…"
 msgid "Installing update…"
 msgstr "Installing update…"
 
-#: src/app/native-app-dialog.tsx
 #: src/telemetry/app-updater.tsx
 msgid "Installing…"
 msgstr "Installing…"
@@ -9579,10 +9451,6 @@ msgstr "Lattice couldn’t write {file}"
 msgid "Lattice goes back to its own colors. Installing the file again brings the theme back."
 msgstr "Lattice goes back to its own colors. Installing the file again brings the theme back."
 
-#: src/app/native-app-dialog.tsx
-msgid "Lattice is moving to its native version"
-msgstr "Lattice is moving to its native version"
-
 #. placeholder {0}: props.host
 #: src/overleaf/overleaf-pasted-link.tsx
 msgid "Lattice is signed in to {0}. To open projects from another Overleaf server, sign in to it in Settings → Overleaf."
@@ -9617,10 +9485,6 @@ msgstr "Lattice runs the one it finds on your PATH, the way Terminal does. Insta
 #: src/settings/theme-file-actions.tsx
 msgid "Lattice theme"
 msgstr "Lattice theme"
-
-#: src/app/native-app-dialog.tsx
-msgid "Lattice tries again the next time it starts."
-msgstr "Lattice tries again the next time it starts."
 
 #: src/platform/host-errors-plugins.ts
 #: src/plugins/plugin-details.tsx
@@ -10327,11 +10191,6 @@ msgstr "Margin note on p. {0}"
 msgid "Margin review"
 msgstr "Margin review"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Margin Review"
-msgstr "Margin Review"
-
 #: src/app/use-command-table.ts
 msgid "Margin review: Auto"
 msgstr "Margin review: Auto"
@@ -10360,11 +10219,6 @@ msgstr "Markdown document editor"
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "Markdown source"
 msgstr "Markdown source"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Markers Only"
-msgstr "Markers Only"
 
 #: src/canvas/project-pdf-panel.tsx
 msgid "Marking changes…"
@@ -10553,11 +10407,6 @@ msgstr "Method"
 msgid "Middle table rule"
 msgstr "Middle table rule"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Minimize"
-msgstr "Minimize"
-
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Minimize image"
 msgstr "Minimize image"
@@ -10710,10 +10559,6 @@ msgstr "Move {title} to"
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "Move left"
 msgstr "Move left"
-
-#: src/app/native-app-dialog.tsx
-msgid "Move progress"
-msgstr "Move progress"
 
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "Move right"
@@ -10943,11 +10788,6 @@ msgstr "New presentation"
 msgid "New project"
 msgstr "New project"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "New Project…"
-msgstr "New Project…"
-
 #: src/trellis/trellis-labels.ts
 msgid "New split below"
 msgstr "New split below"
@@ -11159,10 +10999,6 @@ msgstr "No free name was found for the figure."
 #: src/papers/bib-entry-detail.tsx
 msgid "No full text to download"
 msgstr "No full text to download"
-
-#: src/app/native-app-dialog.tsx
-msgid "No grammar check and no dictionaries for other languages: spell check uses macOS’s own checker."
-msgstr "No grammar check and no dictionaries for other languages: spell check uses macOS’s own checker."
 
 #: src/project/paper-list-toolbar.tsx
 msgid "No grouping"
@@ -11677,10 +11513,6 @@ msgstr "Not saved"
 msgid "Not synced yet"
 msgstr "Not synced yet"
 
-#: src/app/native-app-dialog.tsx
-msgid "Not there yet"
-msgstr "Not there yet"
-
 #: src/app/project-index-load.ts
 msgid "Not UTF-8 text; convert to UTF-8 to include: {encoded}"
 msgstr "Not UTF-8 text; convert to UTF-8 to include: {encoded}"
@@ -11840,11 +11672,6 @@ msgid "of {maxLine}"
 msgstr "of {maxLine}"
 
 #: src/settings/theme-settings.tsx
-msgid "Off"
-msgstr "Off"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Off"
 msgstr "Off"
 
@@ -12140,11 +11967,6 @@ msgstr "Open folder"
 msgid "Open from Overleaf"
 msgstr "Open from Overleaf"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Open from Overleaf…"
-msgstr "Open from Overleaf…"
-
 #: src/app/use-command-table.ts
 msgid "Open guided tutorial"
 msgstr "Open guided tutorial"
@@ -12249,11 +12071,6 @@ msgstr "Open project history"
 #: src/settings/model-endpoint-settings.tsx
 msgid "Open Providers"
 msgstr "Open Providers"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Open Recent"
-msgstr "Open Recent"
 
 #: src/app/project-switch-commands.ts
 msgid "Open recent project…"
@@ -12374,11 +12191,6 @@ msgstr "Open this repository on GitHub"
 #: src/project/project-file-tree.tsx
 msgid "Open to the side"
 msgstr "Open to the side"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Open…"
-msgstr "Open…"
 
 #: src/settings/model-endpoint-settings.tsx
 msgid "OpenAI-compatible"
@@ -13038,11 +12850,6 @@ msgstr "pass {run}"
 #: src/settings/model-endpoint-settings.tsx
 msgid "Passed"
 msgstr "Passed"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Paste"
-msgstr "Paste"
 
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Paste cells or CSV"
@@ -13797,11 +13604,6 @@ msgstr "Quick open file"
 msgid "Quick open search"
 msgstr "Quick open search"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Quit {name}"
-msgstr "Quit {name}"
-
 #. Search words for the agent Usage & limits settings page, space-separated
 #: src/settings/settings-search-index.ts
 msgid "quota credits rate limit refresh"
@@ -14013,11 +13815,6 @@ msgid "Redefine a command"
 msgstr "Redefine a command"
 
 #: src/editor/editor-keymap.ts
-msgid "Redo"
-msgstr "Redo"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Redo"
 msgstr "Redo"
 
@@ -14544,11 +14341,6 @@ msgstr "Reply…"
 msgid "Report a problem"
 msgstr "Report a problem"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Report a Problem…"
-msgstr "Report a Problem…"
-
 #: src/app/report-problem.ts
 msgid "Report anyway"
 msgstr "Report anyway"
@@ -14737,7 +14529,6 @@ msgstr "Restart Lattice now?"
 msgid "Restart live preview"
 msgstr "Restart live preview"
 
-#: src/app/native-app-dialog.tsx
 #: src/settings/settings-dialog.tsx
 #: src/telemetry/app-updater.tsx
 msgid "Restart now"
@@ -14751,11 +14542,6 @@ msgstr "Restart to finish updating. Otherwise the update applies the next time L
 msgid "Restart to update"
 msgstr "Restart to update"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Restart to Update…"
-msgstr "Restart to Update…"
-
 #: src/telemetry/app-updater.tsx
 msgid "Restarting now stops {running}."
 msgstr "Restarting now stops {running}."
@@ -14764,7 +14550,6 @@ msgstr "Restarting now stops {running}."
 msgid "Restarting the agent stops any running turns."
 msgstr "Restarting the agent stops any running turns."
 
-#: src/app/native-app-dialog.tsx
 #: src/settings/settings-dialog.tsx
 #: src/telemetry/app-updater.tsx
 msgid "Restarting…"
@@ -15709,11 +15494,6 @@ msgstr "Select a paragraph, choose Annotate, write what should change, then Save
 msgid "Select all"
 msgstr "Select all"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Select All"
-msgstr "Select All"
-
 #: src/editor/latex/search-panel.ts
 msgid "Select all matches"
 msgstr "Select all matches"
@@ -15848,11 +15628,6 @@ msgstr "Sent to Crossref"
 msgid "Separator"
 msgstr "Separator"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Services"
-msgstr "Services"
-
 #: src/project/project-file-tree.tsx
 msgid "Set as main document"
 msgstr "Set as main document"
@@ -15884,11 +15659,6 @@ msgstr "Settings"
 #: src/settings/settings-dialog.tsx
 msgid "Settings sections"
 msgstr "Settings sections"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Settings…"
-msgstr "Settings…"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "Several matches"
@@ -15949,11 +15719,6 @@ msgstr "Show {0} automatic versions"
 #: src/app/use-command-table.ts
 msgid "Show {name} panel"
 msgstr "Show {name} panel"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Show All"
-msgstr "Show All"
 
 #: src/project/welcome-recent-list.tsx
 msgid "Show all {total} projects"
@@ -16233,11 +15998,6 @@ msgstr "Small capitals"
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Small section heading."
 msgstr "Small section heading."
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Smaller"
-msgstr "Smaller"
 
 #: src/app/interface-zoom-hud.tsx
 #: src/app/use-command-table.ts
@@ -17942,14 +17702,6 @@ msgstr "The model {model} is listed twice."
 msgid "The model answered but didn’t call the test tool. The agent may not manage to edit files with it."
 msgstr "The model answered but didn’t call the test tool. The agent may not manage to edit files with it."
 
-#: src/app/native-app-dialog.tsx
-msgid "The native Lattice is installed and opens the next time Lattice starts."
-msgstr "The native Lattice is installed and opens the next time Lattice starts."
-
-#: src/app/native-app-dialog.tsx
-msgid "The native Lattice is installed. Restarting now stops {running}; otherwise it opens the next time Lattice starts."
-msgstr "The native Lattice is installed. Restarting now stops {running}; otherwise it opens the next time Lattice starts."
-
 #: src/overleaf/use-overleaf-realtime-connection.ts
 msgid "the network became available"
 msgstr "the network became available"
@@ -19383,7 +19135,6 @@ msgstr "Triangle right"
 msgid "Try"
 msgstr "Try"
 
-#: src/app/native-app-dialog.tsx
 #: src/app/use-project-tree.ts
 #: src/build/tex-dependency-installer.tsx
 #: src/canvas/proofread-card.tsx
@@ -19562,11 +19313,6 @@ msgstr "Underline only"
 #: src/pdf/pdf-annotations.tsx
 #: src/trellis/delete-workspace.ts
 #: src/trellis/trellis-workspace.tsx
-msgid "Undo"
-msgstr "Undo"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Undo"
 msgstr "Undo"
 
@@ -20045,11 +19791,6 @@ msgstr "Use your agents with Lattice"
 msgid "Use your own OpenAI- or Anthropic-compatible API with an address, a key and model names. The agent runs it through Pi, with no command-line tool to install."
 msgstr "Use your own OpenAI- or Anthropic-compatible API with an address, a key and model names. The agent runs it through Pi, with no command-line tool to install."
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "User Guide"
-msgstr "User Guide"
-
 #: src/settings/literature-settings.tsx
 msgid "Using environment key"
 msgstr "Using environment key"
@@ -20229,11 +19970,6 @@ msgstr "Vertical space"
 msgid "View"
 msgstr "View"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "View"
-msgstr "View"
-
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
 msgid "View in source Markdown"
 msgstr "View in source Markdown"
@@ -20378,15 +20114,9 @@ msgstr "What the agent should do"
 msgid "What you leave unticked is not offered again."
 msgstr "What you leave unticked is not offered again."
 
-#: src/app/native-app-dialog.tsx
 #: src/app/whats-new-dialog.tsx
 msgid "What’s new"
 msgstr "What’s new"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "What’s New in {name}"
-msgstr "What’s New in {name}"
 
 #: src/app/use-command-table.ts
 msgid "What’s new in Lattice"
@@ -20443,11 +20173,6 @@ msgstr "Width of the text block"
 #: src/editor/markdown/engine/chrome/references.tsx
 msgid "Wiki link suggestions"
 msgstr "Wiki link suggestions"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Window"
-msgstr "Window"
 
 #: src/agent/synara-permission-picker.tsx
 msgid "With a model endpoint, Pi asks before it edits a file or runs a command in “Ask before outside edits and network”, and runs them without asking in “Never ask”. Its edits are checkpointed so you can undo them, and .bib files stay protected."
@@ -20672,10 +20397,6 @@ msgstr "Your comment on {name} did not reach Overleaf: {message}"
 msgid "Your comment on {name} did not reach Overleaf: its copy reads differently around the selected text, which changed here since the last sync. Try again once the file has synced."
 msgstr "Your comment on {name} did not reach Overleaf: its copy reads differently around the selected text, which changed here since the last sync. Try again once the file has synced."
 
-#: src/app/native-app-dialog.tsx
-msgid "Your data"
-msgstr "Your data"
-
 #: src/history/review-mode-store.ts
 msgid "Your edits stay in the files. The changes waiting for review are no longer marked."
 msgstr "Your edits stay in the files. The changes waiting for review are no longer marked."
@@ -20738,10 +20459,6 @@ msgstr "Your Overleaf session expired. Sign in again"
 msgid "Your project files are safe"
 msgstr "Your project files are safe"
 
-#: src/app/native-app-dialog.tsx
-msgid "Your recent projects, settings, themes, plugins, templates, Agent skills, Agent conversations and Overleaf links come along. Your projects stay where they are."
-msgstr "Your recent projects, settings, themes, plugins, templates, Agent skills, Agent conversations and Overleaf links come along. Your projects stay where they are."
-
 #: src/app/use-tex-update-reminder.ts
 msgid "Your TeX packages are out of date"
 msgstr "Your TeX packages are out of date"
@@ -20762,11 +20479,6 @@ msgid "ZIP archive"
 msgstr "ZIP archive"
 
 #: src/pdf/pdf-overflow-menu.tsx
-msgid "Zoom"
-msgstr "Zoom"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Zoom"
 msgstr "Zoom"
 

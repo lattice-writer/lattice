@@ -124,7 +124,7 @@ export function useFlashtexPreview({ project, activeFile, source }: {
           if (!cancelled) dispatch({ type: "session", session: null });
         },
       );
-      if (import.meta.env.DEV || import.meta.env.VITE_PERF_LAB) Object.assign(window, { __latticeFlashtex: running });
+      if (import.meta.env.DEV) Object.assign(window, { __latticeFlashtex: running });
       dispatch({ type: "session", session: running });
       debug(`started for ${mainFile} (${engine})`);
       await running.warm();

@@ -1,49 +1,15 @@
-//! Linux / non-macOS stand-ins for the AppKit window helpers.
-//!
-//! Keeps the same IPC surface so the frontend compiles; vibrancy, quarantine,
-//! and AppKit monitors are no-ops until Linux window chrome is implemented.
-
-use std::sync::{Mutex, PoisonError};
-
-static FOCUSED_WINDOW_LABEL: Mutex<Option<String>> = Mutex::new(None);
-
-pub fn install_magnify_monitor(_app: tauri::AppHandle) {}
+//! The window-chrome commands the web page calls: the native window material
+//! and the PDF copy text have nothing to draw or hold here (the page paints its
+//! own background), and the import panel is the cross-platform file dialog.
 
 #[tauri::command]
 pub fn set_pdf_copy_text(_window: tauri::WebviewWindow, _text: Option<String>) {}
-
-pub fn clear_pdf_copy_text(window_label: &str) {
-    set_window_focused(window_label, false);
-}
-
-pub fn focused_window_label() -> Option<String> {
-    FOCUSED_WINDOW_LABEL.lock().unwrap_or_else(PoisonError::into_inner).clone()
-}
-
-pub fn set_window_focused(window_label: &str, is_focused: bool) {
-    let mut focused = FOCUSED_WINDOW_LABEL.lock().unwrap_or_else(PoisonError::into_inner);
-    if is_focused {
-        *focused = Some(window_label.to_string());
-    } else if focused.as_deref() == Some(window_label) {
-        *focused = None;
-    }
-}
-
-pub fn install_copy_shortcut_monitor(_app: tauri::AppHandle) {}
-
-pub fn cap_attributed_substring_requests() {}
 
 /// The page's requested window material. No native material is drawn here,
 /// so the request's fields (appearance, background, translucent) are
 /// accepted and ignored: the webview paints its own background.
 #[derive(serde::Deserialize)]
 pub struct WindowMaterial {}
-
-impl WindowMaterial {
-    pub fn at_launch() -> Self {
-        Self {}
-    }
-}
 
 /// What `apply_window_material` reports to the page: always an opaque
 /// window, since there is no vibrancy to fall back from.
@@ -58,10 +24,6 @@ pub fn apply_window_material(
 ) -> WindowBacking {
     WindowBacking::Opaque
 }
-
-pub fn forget_window_material(_window_label: &str) {}
-
-pub fn render_at_display_refresh_rate(_window: &tauri::WebviewWindow) {}
 
 pub async fn sample_screen_color(_app: &tauri::AppHandle) -> Result<Option<String>, String> {
     Ok(None)
@@ -78,8 +40,6 @@ pub async fn choose_files_and_folders(
     }))
 }
 
-pub fn clear_launch_quarantine() {}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -90,7 +50,7 @@ mod tests {
             "appearance": "dark", "background": "#1E1E1E", "translucent": true,
         }))
         .unwrap();
-        let _ = (material, WindowMaterial::at_launch());
+        let _ = material;
         assert_eq!(serde_json::to_value(WindowBacking::Opaque).unwrap(), "opaque");
     }
 }

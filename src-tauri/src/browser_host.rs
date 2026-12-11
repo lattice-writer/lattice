@@ -49,10 +49,8 @@ use std::{
 use tauri::{Manager, WebviewUrl};
 use tauri_plugin_opener::OpenerExt;
 
-/// Lattice Tauri Beta never takes the release app's port (nor the Trellis
-/// prototype's 18462), so they run side by side without one tab attaching to
-/// another's host. src/platform/flavor.ts mirrors it.
-const PREFERRED_PORT: u16 = if cfg!(lattice_beta) { 18472 } else { 18452 };
+/// The release app's port; the Trellis prototype keeps 18462.
+const PREFERRED_PORT: u16 = 18452;
 
 /// Whether this process was launched as a browser host (`--browser-host`),
 /// which opens no desktop window of its own.
@@ -116,22 +114,6 @@ pub(crate) fn missing_display_message(display: Option<OsString>) -> String {
     )
 }
 
-/// Dock click with no window showing: bring back whichever surface this
-/// launch uses — the browser entry or the desktop window.
-#[cfg(target_os = "macos")]
-pub(crate) fn reopen(app: &tauri::AppHandle) {
-    match app.state::<BrowserHost>().reopen_entry(app) {
-        Ok(true) => {}
-        Ok(false) => {
-            if let Err(reason) = super::show_desktop_window(app) {
-                log::error!(target: "lattice::app", "could not reopen Lattice: {reason}");
-            }
-        }
-        Err(reason) => {
-            log::error!(target: "lattice::browser", "could not reopen browser entry: {reason}");
-        }
-    }
-}
 const SERVER_UNAVAILABLE: &str = "Browser server state is unavailable.";
 
 #[derive(Default)]
@@ -160,11 +142,6 @@ struct HostBridgeConfig<'a> {
 }
 
 fn bind_browser_listener() -> io::Result<TcpListener> {
-    #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-    if let Some(port) = crate::perf_lab::port() {
-        // A lab run has its own port, never the shipped app's.
-        return TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port));
-    }
     TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, PREFERRED_PORT))
 }
 
@@ -313,37 +290,6 @@ impl BrowserHost {
         }
     }
 
-    /// Once the last native window has handed its workspace to the browser,
-    /// the app is only a local service for the tab. Keep that hidden bridge
-    /// out of the Dock, Command-Tab and the Window menu instead of showing an
-    /// app with no windows.
-    pub(crate) fn hide_desktop_shell_if_browser_only(&self, app: &tauri::AppHandle) {
-        let Ok(sessions) = self.sessions() else {
-            return;
-        };
-        let app = app.clone();
-        tauri::async_runtime::spawn(async move {
-            // The Destroyed callback can run before Tauri removes the source
-            // from its window map. Let that lifecycle settle before deciding
-            // whether any native workspace remains.
-            tokio::time::sleep(Duration::from_millis(100)).await;
-            let has_session =
-                sessions.lock().is_ok_and(|sessions| session::holds_native_handoff(&sessions));
-            let windows = app.webview_windows();
-            let browser_only =
-                !windows.is_empty() && windows.keys().all(|label| label.starts_with("browser-"));
-            if has_session && browser_only {
-                #[cfg(target_os = "macos")]
-                if let Err(error) = app.set_activation_policy(tauri::ActivationPolicy::Accessory) {
-                    log::warn!(
-                        target: "lattice::browser",
-                        "could not hide browser host from the desktop: {error}"
-                    );
-                }
-            }
-        });
-    }
-
     fn workspace_config(
         &self, host_label: &str,
     ) -> Result<Option<(BrowserSessionConfig, String)>, String> {
@@ -359,26 +305,6 @@ impl BrowserHost {
                 )
             },
         ))
-    }
-
-    /// Reopen the workspace owned by the fixed entry in the default browser,
-    /// if one is still alive. This is the macOS reopen behavior of a
-    /// background browser host, which has no window of its own.
-    #[cfg(target_os = "macos")]
-    pub(crate) fn reopen_entry(&self, app: &tauri::AppHandle) -> Result<bool, String> {
-        let Some(server) = self.server()? else {
-            return Ok(false);
-        };
-        let config = server
-            .sessions
-            .lock()
-            .ok()
-            .and_then(|sessions| session::reusable_entry_config(&sessions, server.port, None));
-        let Some(config) = config else {
-            return Ok(false);
-        };
-        open_in_default_browser(app, &server.sessions, &config, &browser_origin(app, server.port))?;
-        Ok(true)
     }
 
     /// Start the small loopback listener without creating a workspace. The
@@ -541,9 +467,6 @@ fn destroy_window(app: &tauri::AppHandle, label: &str) {
 fn reopen_in_native_window(
     app: &tauri::AppHandle, state: &AppState, root: PathBuf,
 ) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    app.set_activation_policy(tauri::ActivationPolicy::Regular)
-        .map_err(|error| format!("Could not show Lattice in the Dock: {error}"))?;
     let (_, window) = crate::ipc::windows::open_desktop_window(app, state, root)?;
     let _ = window.set_focus();
     Ok(())

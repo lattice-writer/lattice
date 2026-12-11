@@ -492,8 +492,6 @@ jobs:
         run: |
           mkdir -p src-tauri/synara-runtime
           echo stub > src-tauri/synara-runtime/placeholder.txt
-      # Without --all-features: the only feature, perf-lab, drives AppKit and
-      # the measurement lab runs on macOS alone.
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml
         env:
@@ -524,7 +522,6 @@ jobs:
           New-Item -ItemType Directory -Force src-tauri/synara-runtime | Out-Null
           Set-Content src-tauri/synara-runtime/placeholder.txt 'stub'
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-      # perf-lab drives AppKit and is exercised on macOS only.
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 

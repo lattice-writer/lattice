@@ -262,10 +262,6 @@ export async function createAppSizeReport(workspace = process.cwd()) {
 // project in the tab that asked (1,475,707 -> 1,475,985 bytes locally),
 // leaving ~400 bytes for a release build's drift.
 const EAGER_JS_BUDGET_BYTES = Math.floor(1.4 * 1024 * 1024) + 8_381;
-// A perf-lab build (VITE_PERF_LAB=1, scripts/perf-lab.mjs) compiles in the
-// lab's hooks (~0.3 KB eager on 2026-11-04). They never ship, so they must not
-// spend the release budget: a release at its limit would fail every lab build.
-const PERF_LAB_EAGER_JS_ALLOWANCE_BYTES = 2 * 1024;
 const ROLLDOWN_RUNTIME_BUDGET_BYTES = 4 * 1024;
 const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
 // The Open Slide runtime is staged for the host it is built on. Its Linux
@@ -285,7 +281,7 @@ const PRESENTATION_RUNTIME_BUDGET_BYTES = {
 export async function checkAppSizeBudgets(
   workspace = process.cwd(),
   report = null,
-  { lab = process.env.VITE_PERF_LAB === "1", platform = process.platform, arch = process.arch } = {},
+  { platform = process.platform, arch = process.arch } = {},
 ) {
   const measuredReport = report ?? await createAppSizeReport(workspace);
   const dist = path.resolve(workspace, "dist");
@@ -330,10 +326,10 @@ export async function checkAppSizeBudgets(
       `Eager rolldown-runtime is ${runtimeBytes} bytes; budget is ${ROLLDOWN_RUNTIME_BUDGET_BYTES}`,
     );
   }
-  const eagerJsBudgetBytes = EAGER_JS_BUDGET_BYTES + (lab ? PERF_LAB_EAGER_JS_ALLOWANCE_BYTES : 0);
+  const eagerJsBudgetBytes = EAGER_JS_BUDGET_BYTES;
   if (eagerJsBytes > eagerJsBudgetBytes) {
     throw new Error(
-      `Eager JavaScript is ${eagerJsBytes} bytes; budget is ${eagerJsBudgetBytes}${lab ? " (with the perf-lab allowance)" : ""}`,
+      `Eager JavaScript is ${eagerJsBytes} bytes; budget is ${eagerJsBudgetBytes}`,
     );
   }
   for (const executable of measuredReport.claudeAgentSdkExecutables) {
@@ -362,7 +358,6 @@ export async function checkAppSizeBudgets(
   return {
     eagerJsBytes,
     eagerJsBudgetBytes,
-    lab,
     rolldownRuntimeBytes: runtimeBytes,
     rolldownRuntimeBudgetBytes: ROLLDOWN_RUNTIME_BUDGET_BYTES,
     claudePathLauncherBudgetBytes: CLAUDE_PATH_LAUNCHER_BUDGET_BYTES,
@@ -503,7 +498,7 @@ async function main() {
       ? `; rolldown runtime ${humanBytes(result.rolldownRuntimeBytes)}`
       : "";
     console.log(
-      `App size guard passed: eager JS ${humanBytes(result.eagerJsBytes)} / ${humanBytes(result.eagerJsBudgetBytes)}${result.lab ? " (perf-lab build)" : ""}${runtime}`,
+      `App size guard passed: eager JS ${humanBytes(result.eagerJsBytes)} / ${humanBytes(result.eagerJsBudgetBytes)}${runtime}`,
     );
   } else {
     const report = await createAppSizeReport();

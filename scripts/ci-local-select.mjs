@@ -125,7 +125,7 @@ export function touchesWebkitBench(files) {
 // apps, and the scripts that fetch, sign, package, prune or publish what a
 // release bundles.
 export const RELEASE_PATHS =
-  /^(\.github\/workflows\/(release|release-cache|gpui-package|windows-installer|macos-intel|macos-intel-retry|linux-appimage)\.yml$|src-tauri\/tauri[^/]*\.conf\.json$|src-tauri\/(Entitlements|Info)\.plist$|src-tauri\/(icons|macos)\/|gpui\/script\/fetch-pdfium$|gpui\/crates\/lattice-gpui\/src\/updater(\.rs$|\/)|src\/telemetry\/app-updater\.tsx$|scripts\/release-[^/]+\.sh$|scripts\/(add-updater-platform|normalize-updater-manifest|gpui-bundle|publish-windows-installer|bump-version|windows-package|release-notes)\.mjs$|scripts\/lib\/(codesign|windows-package|node-runtime|runtime-prune)\.mjs$)/;
+  /^(\.github\/workflows\/(release|release-cache|gpui-package|windows-installer|macos-intel|macos-intel-retry|linux-appimage)\.yml$|src-tauri\/tauri[^/]*\.conf\.json$|src-tauri\/(Entitlements|Info)\.plist$|src-tauri\/(icons|macos)\/|gpui\/script\/fetch-pdfium$|gpui\/crates\/lattice-gpui\/src\/updater(\.rs$|\/)|src\/telemetry\/app-updater\.tsx$|scripts\/release-[^/]+\.sh$|scripts\/(add-updater-platform|gpui-bundle|publish-windows-installer|bump-version|windows-package|release-notes)\.mjs$|scripts\/lib\/(codesign|windows-package|node-runtime|runtime-prune)\.mjs$)/;
 
 const MODULE_COVERS = readModules();
 // The modules that open a webview island: what a change to the Tauri

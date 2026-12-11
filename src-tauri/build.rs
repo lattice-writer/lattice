@@ -1,14 +1,4 @@
 fn main() {
-    // `LATTICE_FLAVOR=beta` builds Lattice Tauri Beta (docs/release-process.md):
-    // `cfg(lattice_beta)` moves the browser port off the release app's. Any
-    // other value is a typo that would silently build the release flavor.
-    println!("cargo:rerun-if-env-changed=LATTICE_FLAVOR");
-    println!("cargo::rustc-check-cfg=cfg(lattice_beta)");
-    match std::env::var("LATTICE_FLAVOR").as_deref() {
-        Err(_) | Ok("") => {}
-        Ok("beta") => println!("cargo:rustc-cfg=lattice_beta"),
-        Ok(other) => panic!("LATTICE_FLAVOR={other:?}: the only flavor is \"beta\""),
-    }
     let mut attributes = tauri_build::Attributes::default();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
         && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")

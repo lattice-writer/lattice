@@ -1,10 +1,8 @@
 //! The desktop window that shows Lattice's own page.
 
-#[cfg(all(feature = "perf-lab", target_os = "macos"))]
-use crate::perf_lab;
 #[cfg(windows)]
 use crate::window_placement;
-use crate::{macos_window, open_slide_presenter, saved_downloads, title_bar, traffic_lights};
+use crate::{open_slide_presenter, saved_downloads, title_bar};
 use tauri::{AppHandle, WebviewWindow, WebviewWindowBuilder};
 
 /// A desktop workspace window: the launch window (`center`) or a project
@@ -30,10 +28,5 @@ pub(crate) fn workspace_window(
     let window = title_bar::overlay(builder).build()?;
     #[cfg(windows)]
     window_placement::keep_reachable(&window);
-    traffic_lights::install_traffic_light_alignment(&window);
-    macos_window::apply_window_material(&window, &macos_window::WindowMaterial::at_launch());
-    macos_window::render_at_display_refresh_rate(&window);
-    #[cfg(all(feature = "perf-lab", target_os = "macos"))]
-    perf_lab::tune_wkwebview(&window);
     Ok(window)
 }

@@ -193,7 +193,6 @@ export function installDemoBackend(files: ProjectFiles): { tauri: MockTauri; unh
       case "enable_save_before_close":
       case "disable_save_before_close":
       case "overleaf_rt_disconnect":
-      case "align_traffic_lights":
       case "plugin:window|title":
       case "plugin:window|set_title":
       case "watch_project":

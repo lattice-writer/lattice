@@ -1,15 +1,11 @@
 name: Release cache
 
-# Keeps the expensive release inputs warm on the default branch so tag-scoped
-# Release runs can restore them: Rust dependencies and the prepared Synara
-# runtime.
+# Keeps the expensive release input warm on the default branch so tag-scoped
+# Release runs can restore it: the prepared Synara runtime.
 #
 # Why this exists: Actions scopes every cache entry to the ref that wrote it,
 # and Release runs on a tag. Each release is therefore a brand new scope that
-# can never see the previous release's cache — only the default branch's. The
-# only Rust cache main used to hold came from CI's `rust` job, which is a debug
-# build for the host under a different key, so every release recompiled ~500
-# dependencies from scratch: 17 minutes of a 23-minute release.
+# can never see the previous release's cache — only the default branch's.
 #
 # This is a cache warmer, not a gate. It fails open — a miss only costs the
 # next release the work it was already paying.
@@ -26,61 +22,6 @@ permissions:
   contents: read
 
 jobs:
-  warm:
-    runs-on: macos-latest
-    # One warm build at a time; a newer commit's cache supersedes an older
-    # one. Per job, so a pin bump's runtime build never cancels a dependency
-    # build still running for an earlier lockfile change, or the reverse.
-    concurrency:
-      group: release-cache-rust
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/setup-pnpm
-      - run: pnpm build
-
-      - name: Read the minimum macOS version
-        id: macos-version
-        run: |
-          echo "value=$(node -p "require('./src-tauri/tauri.conf.json').bundle.macOS.minimumSystemVersion")" \
-            >> "$GITHUB_OUTPUT"
-
-      # Installs the Rust release rust-toolchain.toml pins, with its components and target.
-      - run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-          # Must stay identical to the Release workflow's. shared-key replaces
-          # the job-name component of the key, which is exactly what kept these
-          # two apart (`v0-rust-release-…` vs `v0-rust-rust-…`).
-          shared-key: aarch64-apple-darwin-release-macos${{ steps.macos-version.outputs.value }}
-
-      # tauri-build compiles the resource list from tauri.conf.json, which names
-      # the bundled Synara runtime. Nothing here launches it.
-      - name: Stub bundled runtime resources for compilation
-        run: |
-          mkdir -p src-tauri/synara-runtime
-          echo stub > src-tauri/synara-runtime/placeholder.txt
-
-      # LATTICE_FIRECRAWL_KEY is deliberately absent. rust-cache prunes
-      # workspace crates from the target dir before saving (cache-workspace-
-      # crates defaults to false), so this crate's own artifacts — the only
-      # place an option_env! secret could land — never reach the cache. The
-      # release rebuilds them with the key.
-      - name: Warm the dependency graph
-        env:
-          # Tauri sets this from tauri.conf.json before its Cargo invocation.
-          # Without the same value here, the apparent cache hit still rebuilds
-          # the macOS/Tauri half of the dependency graph during every release.
-          MACOSX_DEPLOYMENT_TARGET: ${{ steps.macos-version.outputs.value }}
-        run: |
-          cargo build \
-            --release \
-            --target aarch64-apple-darwin \
-            --manifest-path src-tauri/Cargo.toml
-
   synara:
     runs-on: macos-latest
     concurrency:

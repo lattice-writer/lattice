@@ -115,11 +115,6 @@ it drops every event not stamped with the subscriber's current project — or a
 late chat message, tree or disconnect from the previous project lands in the
 next one.
 
-A fourth event, `trackpad-magnify`, is emitted from the macOS window layer
-(`src-tauri/src/macos_window.rs`) to the focused window and consumed in
-`src/pdf/use-pdf-zoom.ts` through `listenInThisWindow` (`src/app/window-events.ts`),
-the same window scoping.
-
 Every `listen()` call site follows the same cleanup shape (disposed flag +
 unlisten race). Follow the existing pattern; the async `listen()` promise can
 resolve after the effect has already been torn down.
@@ -327,9 +322,8 @@ core; `browser_host/` and `ipc/` in the shell.
 ### 2.1 `lib.rs` wires; `ipc/` handles; domain modules decide
 
 `lib.rs` (~700 lines) declares the shell's modules, sets up plugins, the window
-lifecycle and the child runtimes, and registers **259** commands in
-`tauri::generate_handler!`, plus 14 `perf_lab` commands that exist only in a
-`perf-lab` feature build. Every `#[tauri::command]` in the tree is
+lifecycle and the child runtimes, and registers its commands in
+`tauri::generate_handler!`. Every `#[tauri::command]` in the tree is
 registered, and every registered command has a caller in `src/`.
 
 The command handlers live in `src-tauri/src/ipc/`, one module per area of the
@@ -342,7 +336,7 @@ shell: resolve the calling window's project (`ipc::current_root`, or
 for), take the project lease the operation needs (`AppState::lease`), and run
 the domain call on the blocking pool (`ipc::run_blocking` / `in_project`).
 Behaviour belongs in the domain modules. A few shell services keep their
-commands beside their state: `browser_host/dialogs.rs`, `macos_window.rs`,
+commands beside their state: `browser_host/dialogs.rs`, `window_chrome.rs`,
 `pdf_window.rs`.
 
 Which project each window shows, and the per-project resources that must not be
@@ -391,7 +385,7 @@ under 1,000.
   directory fixture.
 
 **Leaves** include `firecrawl`, `harper`, `link_preview`, `pdf_fonts`, `export`
-and `macos_window`.
+and `window_chrome`.
 
 **Mutual dependencies:**
 

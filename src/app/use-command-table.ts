@@ -10,7 +10,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { BROWSER_ENTRY_PORT } from "../platform/flavor";
 import { isHeadlessHost } from "../platform/headless-host";
 import { requestMarginReviewHere, setMarginReviewMode } from "../overleaf/margin-review-mode";
-import { openRecentProjects, otherProjects } from "../project/first-pages";
 import type { NewEntryType } from "../project/project-new-entries";
 import { loadRecentCommands, rememberRecentCommand, type ThemePreference } from "../settings/app-settings";
 import type { SettingsSearchEntry } from "../settings/settings-search-index";
@@ -38,7 +37,6 @@ import type { SearchDialog } from "./app-search-dialogs";
 import { collectFilePaths } from "./workspace-restore";
 import { subscribeTauriEvent } from "./effect-helpers";
 import { listenInThisWindow } from "./window-events";
-import { setNativeFileMenu, type NativeFileMenu } from "./native-locale";
 import { RUNNING_VERSION } from "./whats-new";
 import { commandCombo, commandShortcutText, useAppCommands, type AppCommand } from "./use-app-commands";
 import type { useAgentContext } from "./use-agent-context";
@@ -141,7 +139,7 @@ export function useCommandTable({
   const { revealSourceInPdf } = syncTex;
   const { openFind: openProjectFind, openFindFor: openProjectFindFor, openReplace: openProjectReplace } = projectSearch;
   const {
-    recentProjects, createForm, updateCreateForm, busyLabel, chooseExisting, chooseRecentProject,
+    createForm, updateCreateForm, busyLabel, chooseExisting, chooseRecentProject,
     exportProjectZip, importOverleafZip, openTutorialProject, moveWorkspace, clone,
   } = lifecycle;
   const { overleafLink, overleafSyncing, overleafPickerOpen, setOverleafPickerOpen, openCurrentOverleafProject } = overleaf;
@@ -383,13 +381,6 @@ export function useCommandTable({
     (handler) => listenInThisWindow(OPEN_RECENT_EVENT, handler),
     (path) => void chooseRecentProjectRef.current(path),
   ), [chooseRecentProjectRef]);
-  // Keyed by what the menu shows: the table is rebuilt at every render.
-  const fileMenuKey = JSON.stringify({
-    projectOpen: inProject,
-    recentProjects: openRecentProjects(recentProjects, project?.root).map(({ name, path }) => ({ name, path })),
-    moreRecentProjects: otherProjects(recentProjects, project?.root).length > openRecentProjects(recentProjects, project?.root).length,
-  });
-  useEffect(() => setNativeFileMenu(JSON.parse(fileMenuKey) as NativeFileMenu), [fileMenuKey]);
   // The titlebar's search field is the palette's visible home. The titlebar
   // only re-renders with the workspace, so it gets one stable opener.
   const openCommandPaletteRef = useLatestRef(openCommandPalette);

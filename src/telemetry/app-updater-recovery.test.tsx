@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearAppLogs, writeLogFileLine } from "./app-log-store";
 import { UpdaterProvider, useUpdater, type DownloadEvent, type UpdaterApi } from "./app-updater";
 import { ToastStack } from "./toast-stack";
-import { setNativeUpdateMenu } from "../app/native-locale";
 
 /**
  * Issue #730: what the updater does after a check or a download fails —
@@ -40,7 +39,6 @@ vi.mock("./app-log-store", async (importOriginal) => ({
   ...await importOriginal<typeof import("./app-log-store")>(),
   writeLogFileLine: vi.fn(),
 }));
-vi.mock("../app/native-locale", () => ({ setNativeUpdateMenu: vi.fn() }));
 vi.mock("./update-recovery", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./update-recovery")>();
   return {
@@ -99,13 +97,6 @@ async function offered(installs: (Error | null)[] = []) {
   return api;
 }
 
-function chooseFromMenu(name: string) {
-  return act(async () => {
-    for (const handler of tauri.listeners.get(name) ?? []) handler({ payload: "" });
-    await Promise.resolve();
-  });
-}
-
 afterEach(cleanup);
 
 beforeEach(() => {
@@ -117,7 +108,6 @@ beforeEach(() => {
   tauri.listeners.clear();
   tauri.delays = [0, 0];
   vi.mocked(writeLogFileLine).mockClear();
-  vi.mocked(setNativeUpdateMenu).mockClear();
   backend();
 });
 
@@ -218,49 +208,5 @@ describe("a check that fails", () => {
 
     await waitFor(() => expect(api.current.phase).toBe("available"));
     expect(tauri.check).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("Lattice ▸ Check for Updates…", () => {
-  it("checks and says when Lattice is up to date", async () => {
-    renderUpdater();
-    await chooseFromMenu("check-for-updates");
-
-    await waitFor(() => expect(toast()).toHaveTextContent("Lattice is up to date"));
-    expect(tauri.check).toHaveBeenCalledOnce();
-  });
-
-  it("says when the check failed", async () => {
-    tauri.check.mockRejectedValue(new Error("network unreachable"));
-    renderUpdater();
-    await chooseFromMenu("check-for-updates");
-
-    await waitFor(() => expect(toast()).toHaveTextContent("Couldn’t check for Lattice updates"));
-  });
-
-  it("offers Update now again for an update held after a failed install", async () => {
-    const api = await offered([new Error("disk full")]);
-    await run(() => api.current.install());
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss notification", hidden: true }));
-    await waitFor(() => expect(toast()).toBeNull());
-
-    await chooseFromMenu("check-for-updates");
-
-    await waitFor(() => expect(toast()).toHaveTextContent("New version 0.16.1"));
-    // The menu offers the held update again without asking; the install looked for a newer one.
-    expect(tauri.check).toHaveBeenCalledTimes(2);
-    fireEvent.click(screen.getByRole("button", { name: "Update now", hidden: true }));
-    await waitFor(() => expect(api.current.phase).toBe("restarting"));
-  });
-
-  it("reads Restart to Update… once an update is installed, and restarts", async () => {
-    localStorage.setItem("lattice.update.mode.v1", "auto");
-    const api = await offered();
-    await waitFor(() => expect(api.current.phase).toBe("ready"));
-    expect(setNativeUpdateMenu).toHaveBeenLastCalledWith("restart");
-
-    await chooseFromMenu("check-for-updates");
-
-    await waitFor(() => expect(commands("restart_lattice")).toBe(1));
   });
 });

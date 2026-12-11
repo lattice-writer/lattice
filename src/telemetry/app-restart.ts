@@ -1,6 +1,5 @@
-// Restarting Lattice, shared by the updater (app-updater.tsx) and the switch to
-// the native app (app/native-app-dialog.tsx): what a restart would stop, and
-// the restart itself, which waits for every window to save first.
+// Restarting Lattice for the updater (app-updater.tsx): what a restart would
+// stop, and the restart itself, which waits for every window to save first.
 
 import { msg } from "@lingui/core/macro";
 import { invoke } from "@tauri-apps/api/core";

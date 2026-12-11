@@ -71,11 +71,6 @@ export function subscribeMarginReview(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Whether this window shows margin review now, which is when the View menu offers its switch. */
-export function marginReviewAvailable(): boolean {
-  return state.layers > 0;
-}
-
 /**
  * A margin layer is on screen: offer the switch in the View menu and take
  * the menu's choices in this window, until the returned function runs.

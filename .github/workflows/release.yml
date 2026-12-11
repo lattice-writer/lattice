@@ -1,49 +1,35 @@
 name: Release
 
-# Push a version tag (e.g. v0.1.38) to build, sign, and publish a GitHub
-# Release for Apple silicon macOS. tauri-action also generates latest.json,
-# which the in-app updater reads to offer updates to installed copies.
-#
-# Every release also carries the native app for Apple silicon (the GPUI app
-# as Lattice, gpui/docs/updater.md) beside the Tauri app, under its own names:
-# Lattice-native_<version>_aarch64.dmg, .app.tar.gz and .sig, and its own feed,
-# latest-native.json. From v0.20.0 every Mac runs the native app: the publish
-# job points latest.json's darwin-aarch64 entries, which every classic copy
-# reads, at the native archive (scripts/hand-macs-native.mjs). The classic
-# Apple silicon DMG is still built and attached. macos-intel.yml adds the
-# Intel native app and its darwin-x86_64 entries afterwards; Windows and
-# Linux keep the classic app.
+# Push a version tag (e.g. v0.30.0) to build, sign, and publish a GitHub
+# Release for macOS. From 0.30 macOS ships only the native app (the GPUI app
+# as Lattice, gpui/docs/updater.md), built by gpui-package.yml under its own
+# names: Lattice-native_<version>_aarch64.dmg, .app.tar.gz and .sig, and its
+# own feed, latest-native.json. The publish job also generates latest.json
+# from latest-native.json (scripts/hand-macs-native.mjs): copies of the classic
+# app that still run on a Mac read that feed and move to the native app.
+# macos-intel.yml adds the Intel native app and its darwin-x86_64 entries
+# afterwards; Windows and Linux keep the classic app, built and attached by
+# windows-installer.yml and linux-appimage.yml after this workflow.
 on:
   push:
     tags:
       - "v*"
 
-# tauri-action needs write access to create the Release and upload assets.
 permissions:
   contents: write
 
 jobs:
-  release:
-    # The Mac mini through runner-up (pool lattice-mac), Apple silicon like
-    # every build we ship. Setting the repository variable
-    # LATTICE_MACOS_RUNNER to macos-latest moves this job and gpui-package.yml's
-    # back to GitHub's runners (docs/release-process.md, "Where the macOS jobs
-    # run").
-    runs-on: ${{ vars.LATTICE_MACOS_RUNNER || 'lattice-mac' }}
-    timeout-minutes: 180
+  # Writes the release notes and creates the draft the other jobs upload to.
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           # Release notes compare this tag with its nearest released ancestor.
           fetch-depth: 0
 
-      # On the Mac mini: the disk floor and no sccache. Nothing on GitHub's
-      # runners.
-      - name: Prepare the Mac
-        run: scripts/release-macos-job.sh begin
-
-      - name: Prepare version-specific release notes
-        id: release-notes
+      - name: Write the release notes and create the draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -102,8 +88,8 @@ jobs:
 
           ## Install (Apple silicon Mac)
 
-          Download **Lattice-native_*_aarch64.dmg** below (the native app, which
-          every Mac runs from 0.20.0), open it, and drag Lattice to Applications.
+          Download **Lattice-native_*_aarch64.dmg** below (the native app, the
+          only app Lattice ships for Mac), open it, and drag Lattice to Applications.
 
           Lattice is signed with an Apple Developer ID and notarized by Apple.
 
@@ -117,250 +103,13 @@ jobs:
               >> "$notes_path"
           fi
 
-          delimiter="LATTICE_RELEASE_NOTES_${GITHUB_RUN_ID}"
-          {
-            printf 'body<<%s\n' "$delimiter"
-            cat "$notes_path"
-            printf '%s\n' "$delimiter"
-          } >> "$GITHUB_OUTPUT"
+          # The draft carries the notes from the start; the publish job makes
+          # it public once everything is verified.
+          gh release create "$GITHUB_REF_NAME" \
+            --verify-tag --draft \
+            --title "Lattice $GITHUB_REF_NAME" \
+            --notes-file "$notes_path"
 
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 10
-          # The default, ~/setup-pnpm, is the Mac mini owner's home.
-          dest: ${{ runner.temp }}/setup-pnpm
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          # On the Mac mini pnpm uses the owner's store, as every checkout
-          # there does; a restored tarball would be unpacked into it.
-          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
-
-      - name: Read the minimum macOS version
-        id: macos-version
-        run: |
-          echo "value=$(node -p "require('./src-tauri/tauri.conf.json').bundle.macOS.minimumSystemVersion")" \
-            >> "$GITHUB_OUTPUT"
-
-      # setup-bun installs into ~/.bun/bin; keep it in the job's own folder.
-      - uses: oven-sh/setup-bun@v2
-        env:
-          HOME: ${{ runner.temp }}/bun-home
-        with:
-          bun-version: 1.4.4
-
-      # Installs the Rust release rust-toolchain.toml pins, with its components and target.
-      - run: rustup toolchain install
-
-      # GitHub's runners only: the warm build it restores was compiled under
-      # /Users/runner, so on the Mac mini Cargo would rebuild it all anyway,
-      # and it would unpack the registry into the owner's ~/.cargo.
-      - uses: Swatinem/rust-cache@v2
-        if: runner.environment == 'github-hosted'
-        with:
-          workspaces: src-tauri
-          # Restores the warm dependency build from release-cache.yml. The key
-          # includes the deployment target because Tauri sets it for the real
-          # Cargo build and artifacts compiled without it are not reusable.
-          shared-key: aarch64-apple-darwin-release-macos${{ steps.macos-version.outputs.value }}
-          # Anything saved here lands in this tag's scope, which no later
-          # release can read. Skip the upload; release-cache.yml owns writing.
-          save-if: false
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Prepare pinned Synara source
-        run: |
-          synara_repository="$(
-            node -p "require('./scripts/synara-runtime.json').repository"
-          )"
-          synara_revision="$(
-            node -p "require('./scripts/synara-runtime.json').revision"
-          )"
-          synara_source="$RUNNER_TEMP/lattice-synara"
-
-          git init "$synara_source"
-          git -C "$synara_source" remote add origin "$synara_repository"
-          git -C "$synara_source" fetch --depth=1 origin "$synara_revision"
-          git -C "$synara_source" checkout --detach FETCH_HEAD
-          test "$(git -C "$synara_source" rev-parse HEAD)" = "$synara_revision"
-
-          echo "BUN_BIN=$(command -v bun)" >> "$GITHUB_ENV"
-          echo "SYNARA_SOURCE_DIR=$synara_source" >> "$GITHUB_ENV"
-
-      # The interface fonts (Timeless, docs/design-system.md "Private interface
-      # fonts") may be embedded in the app but never published on their own, so
-      # they live in a private repository that this job alone reads, through a
-      # read-only deploy key. They land in the runner's temp directory, outside
-      # the workspace, and the build embeds them in the app's web assets. With
-      # no key (a fork) the release keeps the open-licensed fonts; with one, a
-      # failed fetch or an incomplete copy fails the release instead.
-      - name: Fetch the licensed interface fonts
-        env:
-          LATTICE_FONTS_DEPLOY_KEY: ${{ secrets.LATTICE_FONTS_DEPLOY_KEY }}
-        run: |
-          set -euo pipefail
-
-          if [[ -z "$LATTICE_FONTS_DEPLOY_KEY" ]]; then
-            echo "No fonts deploy key: building with the open-licensed interface fonts."
-            echo "LATTICE_PRIVATE_FONTS_DIR=" >> "$GITHUB_ENV"
-            exit 0
-          fi
-
-          ssh_dir="$(mktemp -d "$RUNNER_TEMP/lattice-fonts-ssh.XXXXXX")"
-          trap 'rm -rf "$ssh_dir"' EXIT
-          (umask 077 && printf '%s\n' "$LATTICE_FONTS_DEPLOY_KEY" > "$ssh_dir/deploy-key")
-          # GitHub's published ed25519 host key, so the clone cannot be
-          # redirected to another host. SSH over port 443 (ssh.github.com,
-          # the same key): the Mac mini's network closes port 22 to GitHub.
-          echo "[ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" \
-            > "$ssh_dir/known_hosts"
-
-          fonts_checkout="$RUNNER_TEMP/lattice-fonts"
-          GIT_SSH_COMMAND="ssh -i $ssh_dir/deploy-key -o IdentitiesOnly=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile=$ssh_dir/known_hosts -o StrictHostKeyChecking=yes" \
-            git clone --quiet --depth=1 ssh://git@ssh.github.com:443/leo1oel/lattice-fonts.git "$fonts_checkout"
-
-          echo "LATTICE_PRIVATE_FONTS_DIR=$fonts_checkout/Timeless-Type-Family-1.094" >> "$GITHUB_ENV"
-          # scripts/private-fonts.ts fails the build rather than falling back.
-          echo "LATTICE_PRIVATE_FONTS_REQUIRED=1" >> "$GITHUB_ENV"
-
-      # The job's own keychain, put in front of the user's search list; the
-      # cleanup step at the end deletes it whatever happened.
-      - name: Import Apple Developer ID certificate
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-        run: scripts/release-macos-job.sh import-certificate
-
-      # Tag-scoped caches cannot be reused by later tags, so this is restore
-      # only. release-cache.yml builds and saves the unsigned runtime on main;
-      # prepare-synara-sidecar.mjs applies the current certificate after restore.
-      - name: Restore prepared Synara runtime
-        id: synara-runtime-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: src-tauri/synara-runtime
-          key: synara-runtime-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/synara-runtime.json', 'scripts/synara-runtime-inputs.mjs', 'scripts/prepare-synara-sidecar.mjs', 'scripts/synara-codex-host.mjs', 'scripts/lib/*.mjs') }}
-
-      - name: Install pinned Synara dependencies after a cache miss
-        if: steps.synara-runtime-cache.outputs.cache-hit != 'true'
-        run: bun install --cwd "$SYNARA_SOURCE_DIR" --frozen-lockfile
-
-      - name: Prepare App Store Connect API key
-        env:
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
-        run: scripts/release-macos-job.sh api-key
-
-      - name: Build, sign, and publish the release
-        uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_OPTIONS: --max-old-space-size=4096
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          # The updater signing key, stored as a repo secret (see setup guide).
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # Shared Firecrawl key for webpage imports, baked into the binary at
-          # compile time (option_env! in firecrawl.rs). Extractable from the
-          # shipped app — acceptable for small-scale use, rotate on abuse.
-          LATTICE_FIRECRAWL_KEY: ${{ secrets.LATTICE_FIRECRAWL_KEY }}
-          # From 0.20.0 a classic copy that starts on a Mac moves itself to
-          # the native app (src-tauri/src/native_app.rs); only release builds
-          # carry this, so no development build, e2e or perf lab does.
-          LATTICE_MIGRATES_TO_NATIVE: "1"
-          # tauri-action defaults this to true, so bundle_dmg.sh lays out the
-          # dmg window through Finder by AppleScript. On the Mac mini that
-          # opens a Finder window and waits on an Automation prompt nobody
-          # answers (AppleEvent timed out, -1712), so it builds the plain dmg
-          # (the Applications link without the icon layout), as gpui-bundle.mjs
-          # always does.
-          TAURI_BUNDLER_DMG_IGNORE_CI: ${{ runner.environment == 'github-hosted' && 'true' || 'false' }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "Lattice ${{ github.ref_name }}"
-          # Generated from the actual commit range so direct commits are listed
-          # too; GitHub's automatic notes only describe merged pull requests.
-          releaseBody: ${{ steps.release-notes.outputs.body }}
-          # Keep the release private until the signed artifacts pass Gatekeeper
-          # and notarization-ticket verification below.
-          releaseDraft: true
-          prerelease: false
-          # Generate and upload latest.json so the in-app updater can find updates.
-          uploadUpdaterJson: true
-          # Apple silicon only. This makes the updater platform key darwin-aarch64.
-          args: --target aarch64-apple-darwin
-
-      # The fonts may only reach users inside the app's web assets, which the
-      # binary embeds. Check the built app before it is packaged any further: no
-      # file named for Timeless or a byte copy of one of its fonts, and no font
-      # at all outside the bundled open-licensed runtimes. Failing here leaves
-      # the release a draft.
-      - name: Check the built app for loose font files
-        run: node scripts/check-font-leaks.mjs app src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Lattice.app
-
-      # Prints the signed app's installed size folder by folder and fails above
-      # the ceiling in scripts/app-size-report.mjs, so a runtime that grows
-      # leaves the release a draft instead of reaching users unnoticed.
-      - name: Check the installed app size
-        run: node scripts/app-size-report.mjs --app src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Lattice.app
-
-      - name: Notarize the distributable disk image
-        env:
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-        run: |
-          dmg_path="$(
-            find src-tauri/target/aarch64-apple-darwin/release/bundle/dmg \
-              -maxdepth 1 -name '*.dmg' -print -quit
-          )"
-
-          test -n "$dmg_path"
-          xcrun notarytool submit "$dmg_path" \
-            --key "$APPLE_API_KEY_PATH" \
-            --key-id "$APPLE_API_KEY" \
-            --issuer "$APPLE_API_ISSUER" \
-            --wait
-          xcrun stapler staple "$dmg_path"
-          echo "DMG_PATH=$dmg_path" >> "$GITHUB_ENV"
-
-      - name: Verify signed and notarized artifacts
-        run: |
-          codesign --verify --strict --verbose=2 "$DMG_PATH"
-          spctl --assess \
-            --type open \
-            --context context:primary-signature \
-            --verbose=4 \
-            "$DMG_PATH"
-          xcrun stapler validate "$DMG_PATH"
-
-          mount_path="$(mktemp -d "$RUNNER_TEMP/lattice-dmg.XXXXXX")"
-          hdiutil attach "$DMG_PATH" \
-            -nobrowse \
-            -readonly \
-            -mountpoint "$mount_path"
-          trap 'hdiutil detach "$mount_path"' EXIT
-
-          app_path="$(find "$mount_path" -maxdepth 1 -name '*.app' -print -quit)"
-          test -n "$app_path"
-          codesign --verify --deep --strict --verbose=2 "$app_path"
-
-          spctl --assess --type execute --verbose=4 "$app_path"
-          xcrun stapler validate "$app_path"
-
-      - name: Upload the stapled disk image
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "$GITHUB_REF_NAME" "$DMG_PATH" --clobber
-
-      # Deletes the signing keychain and the key files, on success, failure
-      # or cancellation alike.
-      - name: Remove signing material
-        if: always()
-        run: scripts/release-macos-job.sh cleanup
 
   # The native app for Apple silicon: the GPUI app under the Tauri app's
   # identity, built, signed and notarized as gpui-package.yml builds it, with
@@ -376,7 +125,7 @@ jobs:
   # release without the native app would leave its feed on the previous
   # version while the Tauri app moves on, so it does not ship half.
   publish:
-    needs: [release, gpui]
+    needs: [draft, gpui]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -392,22 +141,6 @@ jobs:
           name: lattice-gpui-macos-aarch64-main
           path: ${{ runner.temp }}/gpui
 
-      - name: Use public download URLs in the updater manifest
-        run: |
-          # tauri-action can emit REST asset URLs, which consume the user's
-          # anonymous API quota and return 403 when their IP is rate-limited.
-          manifest_dir="$(mktemp -d "$RUNNER_TEMP/lattice-updater.XXXXXX")"
-          gh release download "$GITHUB_REF_NAME" --pattern latest.json --dir "$manifest_dir"
-          # The REST tag lookup returns 404 for drafts; resolve the release ID
-          # through gh, which supports drafts, before fetching asset metadata.
-          release_id="$(gh release view "$GITHUB_REF_NAME" --json databaseId --jq .databaseId)"
-          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" > "$manifest_dir/release.json"
-          node scripts/normalize-updater-manifest.mjs "$manifest_dir/latest.json" "$manifest_dir/release.json"
-          echo "MANIFEST_DIR=$manifest_dir" >> "$GITHUB_ENV"
-
-      - name: Upload the updater manifest
-        run: gh release upload "$GITHUB_REF_NAME" "$MANIFEST_DIR/latest.json" --clobber
-
       # gpui-package.yml checked the dmg (stapled, notarized, Developer ID)
       # and the app inside it. check-native-feed.mjs fails the release when a
       # native file is missing, the archive's signature does not verify
@@ -415,7 +148,7 @@ jobs:
       # not name this tag's Lattice-native archive with that signature; it
       # prints the files to upload, latest-native.json last. Their names are
       # the native app's own, so nothing of the Tauri app's is replaced.
-      - name: Upload the native app beside the Tauri app
+      - name: Upload the native app
         run: |
           set -euo pipefail
           native="$(node scripts/check-native-feed.mjs "$GITHUB_REF_NAME" "$RUNNER_TEMP/gpui")"
@@ -436,21 +169,24 @@ jobs:
           test "${#files[@]}" -eq 2
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
 
-      # From v0.20.0 every Mac runs the native app: latest.json, the feed
-      # every classic copy reads (0.19.x and older included), names the
-      # native archive under darwin-aarch64 and darwin-aarch64-app, the entry
-      # latest-native.json carries for this tag. The classic updater installs
+      # latest.json is the feed every classic copy reads (0.19.x and older
+      # included, and the classic app on Windows and Linux, which lists no Mac
+      # entry of its own). Its darwin entries name this tag's native archive,
+      # the entry latest-native.json carries; the classic updater installs
       # whatever signed archive the feed names over Lattice.app and relaunches
-      # the executable its Info.plist names, so classic copies move on update.
-      # It runs after normalize-updater-manifest (the upload above) and after
-      # the native files and latest-native.json are up, so the feed never
-      # names an archive that is not there yet. Windows entries stay as they
-      # are; macos-intel.yml hands Intel Macs theirs the same way.
-      - name: Hand Macs the native app in latest.json
+      # the executable its Info.plist names, so classic Mac copies move on
+      # update. generate-latest refuses any darwin key that is not this tag's
+      # signed native archive. It runs after the native files and
+      # latest-native.json are up, so the feed never names an archive that is
+      # not there yet; macos-intel.yml hands Intel Macs theirs the same way.
+      - name: Generate latest.json from the native feed
         run: |
           set -euo pipefail
-          node scripts/hand-macs-native.mjs "$MANIFEST_DIR/latest.json" "$RUNNER_TEMP/gpui/latest-native.json" darwin-aarch64 darwin-aarch64-app
-          gh release upload "$GITHUB_REF_NAME" "$MANIFEST_DIR/latest.json" --clobber
+          gh release view "$GITHUB_REF_NAME" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+          node scripts/hand-macs-native.mjs --generate "$RUNNER_TEMP/latest.json" \
+            "$RUNNER_TEMP/gpui/latest-native.json" --notes-file "$RUNNER_TEMP/notes.md" \
+            darwin-aarch64 darwin-aarch64-app
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/latest.json" --clobber
 
       # Check what the release actually offers for download: only the signed
       # artifacts, none of them a font. Failing here leaves the release a draft.

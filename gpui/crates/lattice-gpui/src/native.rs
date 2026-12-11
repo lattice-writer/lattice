@@ -1,5 +1,4 @@
-//! Native macOS input for the scripted runs, built the way Lattice's perf lab
-//! builds it (`src-tauri/src/perf_lab.rs`): keyDown/keyUp `NSEvent`s and
+//! Native macOS input for the scripted runs, built from AppKit directly: keyDown/keyUp `NSEvent`s and
 //! continuous pixel scroll-wheel events sent through `-[NSWindow sendEvent:]`,
 //! so they take the same AppKit path, input method included, as real input.
 //!
@@ -130,7 +129,7 @@ pub const LEFT_ARROW: char = '\u{f702}';
 /// The ↓ key (`NSDownArrowFunctionKey`).
 pub const DOWN_ARROW: char = '\u{f701}';
 
-/// The ANSI virtual key code for a character, as Lattice's perf lab maps it.
+/// The ANSI virtual key code for a character, as macOS maps it.
 pub fn key_code(character: char) -> u16 {
     const CODES: [(char, u16); 53] = [
         ('a', 0x00),

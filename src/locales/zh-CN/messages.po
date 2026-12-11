@@ -922,11 +922,6 @@ msgstr "{name} 仍在与 Overleaf 同步，评论还没加上。请等同步完�
 msgid "{name} is too large to open in the editor"
 msgstr "{name} 太大，无法在编辑器中打开"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "{name} on GitHub"
-msgstr "{name} 的 GitHub 仓库"
-
 #: src/editor/markdown/engine/views/component-views.tsx
 msgid "{name} properties"
 msgstr "{name}设置"
@@ -938,11 +933,6 @@ msgstr "现已检查{name}拼写"
 #: src/settings/theme-browse.tsx
 msgid "{name} was turned off: {reason}"
 msgstr "{name} 已被停用：{reason}"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "{name} Website"
-msgstr "{name} 网站"
 
 #: src/settings/spelling-languages-row.tsx
 msgid "{name}, licensed {license}"
@@ -1746,11 +1736,6 @@ msgstr "约剩 {hours} 小时"
 msgid "About {minutes} min left"
 msgstr "约剩 {minutes} 分钟"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "About {name}"
-msgstr "关于 {name}"
-
 #: src/overleaf/overleaf-download-progress.ts
 msgid "About {rounded} s left"
 msgstr "约剩 {rounded} 秒"
@@ -1861,11 +1846,6 @@ msgstr "ACM 论文（{name}）"
 msgctxt "history tab"
 msgid "Activity"
 msgstr "动态"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Actual Size"
-msgstr "实际大小"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Acute accent example"
@@ -2283,11 +2263,6 @@ msgstr "全部论文"
 msgid "All recent projects…"
 msgstr "所有最近项目…"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "All Recent Projects…"
-msgstr "所有最近使用的项目…"
-
 #: src/papers/bib-entry-detail.tsx
 msgid "All references"
 msgstr "全部文献"
@@ -2516,10 +2491,6 @@ msgstr "已经在修复了，请等它完成"
 #: src/overleaf/overleaf-comments.tsx
 msgid "Another file in this project"
 msgstr "项目里另一个文件"
-
-#: src/app/native-app-dialog.tsx
-msgid "Another Lattice window is installing an update."
-msgstr "另一个 Lattice 窗口正在安装更新。"
 
 #: src/telemetry/app-updater.tsx
 #: src/telemetry/update-recovery.ts
@@ -2784,11 +2755,6 @@ msgstr "无作者信息，未核对"
 msgid "Authors unchecked"
 msgstr "作者未核对"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Auto"
-msgstr "自动"
-
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Auto-detect"
 msgstr "自动识别"
@@ -3044,11 +3010,6 @@ msgstr "大三角形（向下）"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Big triangle up"
 msgstr "大三角形（向上）"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Bigger"
-msgstr "放大"
 
 #: src/history/file-diff-view.tsx
 #: src/overleaf/overleaf-review.tsx
@@ -3778,11 +3739,6 @@ msgstr "请检查小数位数（0–8）、标签（字母、数字、冒号、�
 msgid "Check for updates"
 msgstr "检查更新"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Check for Updates…"
-msgstr "检查更新…"
-
 #: src/papers/audit-messages.ts
 msgid "Check incomplete"
 msgstr "没查完"
@@ -4374,16 +4330,10 @@ msgstr "克隆仓库"
 msgid "Clone repository…"
 msgstr "克隆仓库…"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Clone Repository…"
-msgstr "克隆仓库…"
-
 #: src/project/clone-repository-dialog.tsx
 msgid "Cloning…"
 msgstr "正在克隆…"
 
-#: src/app/native-app-dialog.tsx
 #: src/app/project-tabs.tsx
 #: src/editor/codemirror-host.tsx
 #: src/overleaf/overleaf-margin-review.tsx
@@ -4436,11 +4386,6 @@ msgstr "关闭"
 msgid "Close settings"
 msgstr "关闭"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Close Tab"
-msgstr "关闭标签页"
-
 #: src/app/use-command-table.ts
 msgid "Close the document tab, or the window when none is open"
 msgstr "关闭文档标签，没有标签时关闭窗口"
@@ -4460,11 +4405,6 @@ msgstr "关闭这些终端？"
 #: src/agent/agent-visual-dialog.tsx
 msgid "Close visual"
 msgstr "关闭可视化内容"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Close Window"
-msgstr "关闭窗口"
 
 #: src/project/deadline-card.tsx
 msgid "Closed {span} ago"
@@ -4952,11 +4892,6 @@ msgstr "已复制"
 #: src/telemetry/toast-stack.tsx
 msgid "Copy"
 msgstr "复制"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Copy"
-msgstr "拷贝"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "Copy {command}"
@@ -5765,11 +5700,6 @@ msgstr "自定义高亮颜色"
 msgid "Custom…"
 msgstr "自定义…"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Cut"
-msgstr "剪切"
-
 #: src/components/ui/color-picker.tsx
 msgid "Cyan"
 msgstr "青色"
@@ -6350,14 +6280,6 @@ msgstr "正在下载 TeX Live…"
 msgid "Downloading the {name} spelling dictionary"
 msgstr "正在下载{name}拼写词典"
 
-#: src/app/native-app-dialog.tsx
-msgid "Downloading the native Lattice…"
-msgstr "正在下载原生 Lattice…"
-
-#: src/app/native-app-dialog.tsx
-msgid "Downloading the native Lattice… {percent}%"
-msgstr "正在下载原生 Lattice… {percent}%"
-
 #: src/settings/settings-dialog.tsx
 #: src/telemetry/app-updater.tsx
 msgid "Downloading update…"
@@ -6502,11 +6424,6 @@ msgstr "本月早些时候"
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/trellis/trellis-header-tools.tsx
 #: src/trellis/trellis-workspace.tsx
-msgid "Edit"
-msgstr "编辑"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Edit"
 msgstr "编辑"
 
@@ -6801,11 +6718,6 @@ msgstr "请输入 http(s) 开头的 PDF 网址"
 msgid "Enter an http(s) URL."
 msgstr "请输入 http(s) 开头的网址"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Enter Full Screen"
-msgstr "进入全屏幕"
-
 #: src/papers/add-papers-sheet.tsx
 #: src/papers/bib-entry-dialog.tsx
 msgid "Enter manually"
@@ -7005,11 +6917,6 @@ msgstr "导出 arXiv 提交包"
 msgid "Export for arXiv…"
 msgstr "导出 arXiv 提交包…"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Export for arXiv…"
-msgstr "导出 arXiv 提交包…"
-
 #: src/pdf/review-pdf-sheet.tsx
 msgid "Export notes…"
 msgstr "导出批注…"
@@ -7048,11 +6955,6 @@ msgstr "导出评阅 PDF…"
 #: src/project/project-menu.tsx
 msgid "Export ZIP"
 msgstr "导出 ZIP"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Export ZIP…"
-msgstr "导出 ZIP…"
 
 #: src/telemetry/app-log.tsx
 msgid "Export…"
@@ -7155,11 +7057,6 @@ msgid "Figures"
 msgstr "图片"
 
 #: src/editor/markdown/engine/list-zoom.ts
-msgid "File"
-msgstr "文件"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "File"
 msgstr "文件"
 
@@ -7641,10 +7538,6 @@ msgstr "来自 macOS 代理设置"
 msgid "From the official conference author kits, bundled unmodified with their authors' credits"
 msgstr "取自会议官方作者模板包，原样内置，保留作者署名"
 
-#: src/app/native-app-dialog.tsx
-msgid "From this version, Lattice on the Mac is the native app: drawn by your Mac instead of as a web page, faster and lighter, with the same look and the same ways of working."
-msgstr "从这个版本起，Mac 上的 Lattice 就是原生 Lattice：由 Mac 直接绘制，而不是网页，更快更轻，外观和用法都和以前一样。"
-
 #: src/settings/agent-environment-settings.tsx
 msgid "From your login shell"
 msgstr "来自登录 shell"
@@ -8022,11 +7915,6 @@ msgstr "有 1 处会改到{changed}，已跳过"
 msgid "Held back: {change}"
 msgstr "已跳过：{change}"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Help"
-msgstr "帮助"
-
 #: src/components/ui/color-picker.tsx
 msgid "Hex color"
 msgstr "十六进制颜色"
@@ -8050,11 +7938,6 @@ msgstr "不能写入 .research 以外的隐藏路径"
 #: src/trellis/trellis-labels.ts
 msgid "Hide"
 msgstr "隐藏"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Hide {name}"
-msgstr "隐藏 {name}"
 
 #: src/app/use-command-table.ts
 msgid "Hide {name} panel"
@@ -8080,11 +7963,6 @@ msgstr "收起详情"
 #: src/editor/markdown/engine/views/code-block-view.tsx
 msgid "Hide Mermaid preview"
 msgstr "隐藏预览"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Hide Others"
-msgstr "隐藏其他"
 
 #: src/editor/latex/visual/visual-decorations.ts
 msgid "Hide preamble"
@@ -8348,11 +8226,6 @@ msgstr "导入图片"
 #: src/app/use-project-lifecycle.ts
 msgid "Import Overleaf ZIP"
 msgstr "导入 ZIP"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Import Overleaf ZIP…"
-msgstr "导入 Overleaf ZIP…"
 
 #: src/project/project-dialogs.tsx
 msgid "Import ZIP"
@@ -8845,7 +8718,6 @@ msgstr "正在安装 TeX Live…"
 msgid "Installing update…"
 msgstr "正在安装更新…"
 
-#: src/app/native-app-dialog.tsx
 #: src/telemetry/app-updater.tsx
 msgid "Installing…"
 msgstr "正在安装…"
@@ -9579,10 +9451,6 @@ msgstr "Lattice 无法写入 {file}"
 msgid "Lattice goes back to its own colors. Installing the file again brings the theme back."
 msgstr "Lattice 会恢复自己的配色。再次安装该文件即可找回这个主题。"
 
-#: src/app/native-app-dialog.tsx
-msgid "Lattice is moving to its native version"
-msgstr "Lattice 正在换成原生版本"
-
 #. placeholder {0}: props.host
 #: src/overleaf/overleaf-pasted-link.tsx
 msgid "Lattice is signed in to {0}. To open projects from another Overleaf server, sign in to it in Settings → Overleaf."
@@ -9617,10 +9485,6 @@ msgstr "Lattice 会像终端一样在 PATH 里找到它并运行。装在别处�
 #: src/settings/theme-file-actions.tsx
 msgid "Lattice theme"
 msgstr "Lattice 主题"
-
-#: src/app/native-app-dialog.tsx
-msgid "Lattice tries again the next time it starts."
-msgstr "下次启动时 Lattice 会再试一次。"
 
 #: src/platform/host-errors-plugins.ts
 #: src/plugins/plugin-details.tsx
@@ -10327,11 +10191,6 @@ msgstr "第 {0} 页的页边批注"
 msgid "Margin review"
 msgstr "页边审阅"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Margin Review"
-msgstr "页边审阅"
-
 #: src/app/use-command-table.ts
 msgid "Margin review: Auto"
 msgstr "页边审阅：自动"
@@ -10360,11 +10219,6 @@ msgstr "Markdown 文档编辑器"
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "Markdown source"
 msgstr "Markdown 源码"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Markers Only"
-msgstr "仅标记"
 
 #: src/canvas/project-pdf-panel.tsx
 msgid "Marking changes…"
@@ -10553,11 +10407,6 @@ msgstr "方法"
 msgid "Middle table rule"
 msgstr "表格中线"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Minimize"
-msgstr "最小化"
-
 #: src/editor/markdown/engine/views/image-view.tsx
 msgid "Minimize image"
 msgstr "缩小"
@@ -10710,10 +10559,6 @@ msgstr "把{title}移到"
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "Move left"
 msgstr "左移"
-
-#: src/app/native-app-dialog.tsx
-msgid "Move progress"
-msgstr "切换进度"
 
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "Move right"
@@ -10943,11 +10788,6 @@ msgstr "新建幻灯片"
 msgid "New project"
 msgstr "新建项目"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "New Project…"
-msgstr "新建项目…"
-
 #: src/trellis/trellis-labels.ts
 msgid "New split below"
 msgstr "向下分屏"
@@ -11159,10 +10999,6 @@ msgstr "找不到可用于该图形的文件名。"
 #: src/papers/bib-entry-detail.tsx
 msgid "No full text to download"
 msgstr "没有可下载的全文"
-
-#: src/app/native-app-dialog.tsx
-msgid "No grammar check and no dictionaries for other languages: spell check uses macOS’s own checker."
-msgstr "没有语法检查，也没有其他语言的词典：拼写检查使用 macOS 自带的检查器。"
 
 #: src/project/paper-list-toolbar.tsx
 msgid "No grouping"
@@ -11677,10 +11513,6 @@ msgstr "未保存"
 msgid "Not synced yet"
 msgstr "还没同步"
 
-#: src/app/native-app-dialog.tsx
-msgid "Not there yet"
-msgstr "暂时还没有"
-
 #: src/app/project-index-load.ts
 msgid "Not UTF-8 text; convert to UTF-8 to include: {encoded}"
 msgstr "不是 UTF-8 文本，转换为 UTF-8 后即可纳入检查：{encoded}"
@@ -11842,11 +11674,6 @@ msgstr "共 {maxLine} 行"
 #: src/settings/theme-settings.tsx
 msgid "Off"
 msgstr "关"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Off"
-msgstr "关闭"
 
 #. placeholder {0}: i18n._(reason)
 #: src/settings/grammar-settings.tsx
@@ -12140,11 +11967,6 @@ msgstr "打开文件夹"
 msgid "Open from Overleaf"
 msgstr "从 Overleaf 打开"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Open from Overleaf…"
-msgstr "从 Overleaf 打开…"
-
 #: src/app/use-command-table.ts
 msgid "Open guided tutorial"
 msgstr "新手教程"
@@ -12249,11 +12071,6 @@ msgstr "项目历史"
 #: src/settings/model-endpoint-settings.tsx
 msgid "Open Providers"
 msgstr "打开模型设置"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Open Recent"
-msgstr "打开最近使用"
 
 #: src/app/project-switch-commands.ts
 msgid "Open recent project…"
@@ -12374,11 +12191,6 @@ msgstr "在 GitHub 打开"
 #: src/project/project-file-tree.tsx
 msgid "Open to the side"
 msgstr "在侧边打开"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Open…"
-msgstr "打开…"
 
 #: src/settings/model-endpoint-settings.tsx
 msgid "OpenAI-compatible"
@@ -13038,11 +12850,6 @@ msgstr "第 {run} 遍"
 #: src/settings/model-endpoint-settings.tsx
 msgid "Passed"
 msgstr "通过"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Paste"
-msgstr "粘贴"
 
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Paste cells or CSV"
@@ -13797,11 +13604,6 @@ msgstr "快速打开"
 msgid "Quick open search"
 msgstr "快速打开搜索"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Quit {name}"
-msgstr "退出 {name}"
-
 #. Search words for the agent Usage & limits settings page, space-separated
 #: src/settings/settings-search-index.ts
 msgid "quota credits rate limit refresh"
@@ -14013,11 +13815,6 @@ msgid "Redefine a command"
 msgstr "重新定义命令"
 
 #: src/editor/editor-keymap.ts
-msgid "Redo"
-msgstr "重做"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Redo"
 msgstr "重做"
 
@@ -14544,11 +14341,6 @@ msgstr "回复…"
 msgid "Report a problem"
 msgstr "报告问题"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Report a Problem…"
-msgstr "报告问题…"
-
 #: src/app/report-problem.ts
 msgid "Report anyway"
 msgstr "仍然报告"
@@ -14737,7 +14529,6 @@ msgstr "现在重启 Lattice？"
 msgid "Restart live preview"
 msgstr "重新启动实时预览"
 
-#: src/app/native-app-dialog.tsx
 #: src/settings/settings-dialog.tsx
 #: src/telemetry/app-updater.tsx
 msgid "Restart now"
@@ -14751,11 +14542,6 @@ msgstr "重启即可完成更新；不重启的话，下次打开 Lattice 时生
 msgid "Restart to update"
 msgstr "重启以完成更新"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Restart to Update…"
-msgstr "重新启动以更新…"
-
 #: src/telemetry/app-updater.tsx
 msgid "Restarting now stops {running}."
 msgstr "现在重启会中断 {running}。"
@@ -14764,7 +14550,6 @@ msgstr "现在重启会中断 {running}。"
 msgid "Restarting the agent stops any running turns."
 msgstr "重启 AI 助手会中断正在进行的对话。"
 
-#: src/app/native-app-dialog.tsx
 #: src/settings/settings-dialog.tsx
 #: src/telemetry/app-updater.tsx
 msgid "Restarting…"
@@ -15709,11 +15494,6 @@ msgstr "选中一段，点「批注」，写下要改什么，再点「保存并
 msgid "Select all"
 msgstr "全选"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Select All"
-msgstr "全选"
-
 #: src/editor/latex/search-panel.ts
 msgid "Select all matches"
 msgstr "全部选中"
@@ -15848,11 +15628,6 @@ msgstr "会发送给 Crossref"
 msgid "Separator"
 msgstr "分隔线"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Services"
-msgstr "服务"
-
 #: src/project/project-file-tree.tsx
 msgid "Set as main document"
 msgstr "设为主文档"
@@ -15884,11 +15659,6 @@ msgstr "设置"
 #: src/settings/settings-dialog.tsx
 msgid "Settings sections"
 msgstr "设置分区"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Settings…"
-msgstr "设置…"
 
 #: src/papers/add-papers-sheet.tsx
 msgid "Several matches"
@@ -15949,11 +15719,6 @@ msgstr "显示 {0} 个自动版本"
 #: src/app/use-command-table.ts
 msgid "Show {name} panel"
 msgstr "显示{name}"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Show All"
-msgstr "全部显示"
 
 #: src/project/welcome-recent-list.tsx
 msgid "Show all {total} projects"
@@ -16233,11 +15998,6 @@ msgstr "小型大写字母"
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Small section heading."
 msgstr "小标题"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Smaller"
-msgstr "缩小"
 
 #: src/app/interface-zoom-hud.tsx
 #: src/app/use-command-table.ts
@@ -17942,14 +17702,6 @@ msgstr "模型 {model} 重复了。"
 msgid "The model answered but didn’t call the test tool. The agent may not manage to edit files with it."
 msgstr "模型回复了，但没有调用测试工具。AI 助手可能无法用它修改文件。"
 
-#: src/app/native-app-dialog.tsx
-msgid "The native Lattice is installed and opens the next time Lattice starts."
-msgstr "原生 Lattice 已安装，下次启动 Lattice 时打开。"
-
-#: src/app/native-app-dialog.tsx
-msgid "The native Lattice is installed. Restarting now stops {running}; otherwise it opens the next time Lattice starts."
-msgstr "原生 Lattice 已安装。现在重启会中断 {running}；不重启的话，下次启动 Lattice 时打开。"
-
 #: src/overleaf/use-overleaf-realtime-connection.ts
 msgid "the network became available"
 msgstr "网络已恢复"
@@ -19383,7 +19135,6 @@ msgstr "右三角形"
 msgid "Try"
 msgstr "试试"
 
-#: src/app/native-app-dialog.tsx
 #: src/app/use-project-tree.ts
 #: src/build/tex-dependency-installer.tsx
 #: src/canvas/proofread-card.tsx
@@ -19562,11 +19313,6 @@ msgstr "仅下划线"
 #: src/pdf/pdf-annotations.tsx
 #: src/trellis/delete-workspace.ts
 #: src/trellis/trellis-workspace.tsx
-msgid "Undo"
-msgstr "撤销"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Undo"
 msgstr "撤销"
 
@@ -20045,11 +19791,6 @@ msgstr "让你的 agent 使用 Lattice"
 msgid "Use your own OpenAI- or Anthropic-compatible API with an address, a key and model names. The agent runs it through Pi, with no command-line tool to install."
 msgstr "填写地址、密钥和模型名称，使用你自己的兼容 OpenAI 或 Anthropic 的 API。AI 助手通过 Pi 运行它，无需安装命令行工具。"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "User Guide"
-msgstr "使用指南"
-
 #: src/settings/literature-settings.tsx
 msgid "Using environment key"
 msgstr "使用系统环境的密钥"
@@ -20229,11 +19970,6 @@ msgstr "垂直间距"
 msgid "View"
 msgstr "视图"
 
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "View"
-msgstr "显示"
-
 #: src/editor/markdown/engine/chrome/selection-toolbar.tsx
 msgid "View in source Markdown"
 msgstr "查看源码"
@@ -20378,15 +20114,9 @@ msgstr "要 AI 助手做什么"
 msgid "What you leave unticked is not offered again."
 msgstr "未勾选的更改以后不会再次提示。"
 
-#: src/app/native-app-dialog.tsx
 #: src/app/whats-new-dialog.tsx
 msgid "What’s new"
 msgstr "新功能"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "What’s New in {name}"
-msgstr "{name} 新功能"
 
 #: src/app/use-command-table.ts
 msgid "What’s new in Lattice"
@@ -20443,11 +20173,6 @@ msgstr "版心宽度"
 #: src/editor/markdown/engine/chrome/references.tsx
 msgid "Wiki link suggestions"
 msgstr "Wiki 链接建议"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
-msgid "Window"
-msgstr "窗口"
 
 #: src/agent/synara-permission-picker.tsx
 msgid "With a model endpoint, Pi asks before it edits a file or runs a command in “Ask before outside edits and network”, and runs them without asking in “Never ask”. Its edits are checkpointed so you can undo them, and .bib files stay protected."
@@ -20672,10 +20397,6 @@ msgstr "你在 {name} 上的评论没有发到 Overleaf：{message}"
 msgid "Your comment on {name} did not reach Overleaf: its copy reads differently around the selected text, which changed here since the last sync. Try again once the file has synced."
 msgstr "你在 {name} 上的评论没有发到 Overleaf：所选文字在上次同步后改过，Overleaf 上的这份文件这里和本地不一样。等文件同步后再试。"
 
-#: src/app/native-app-dialog.tsx
-msgid "Your data"
-msgstr "你的数据"
-
 #: src/history/review-mode-store.ts
 msgid "Your edits stay in the files. The changes waiting for review are no longer marked."
 msgstr "你的编辑会保留在文件中，待审阅的改动将不再标记。"
@@ -20738,10 +20459,6 @@ msgstr "登录已过期，请重新登录"
 msgid "Your project files are safe"
 msgstr "你的文件都在，没有丢失"
 
-#: src/app/native-app-dialog.tsx
-msgid "Your recent projects, settings, themes, plugins, templates, Agent skills, Agent conversations and Overleaf links come along. Your projects stay where they are."
-msgstr "最近项目、设置、主题、插件、模板、Agent 技能、Agent 对话和 Overleaf 关联都会一起带过去。你的项目留在原处。"
-
 #: src/app/use-tex-update-reminder.ts
 msgid "Your TeX packages are out of date"
 msgstr "TeX 组件已过时"
@@ -20762,11 +20479,6 @@ msgid "ZIP archive"
 msgstr "ZIP 压缩包"
 
 #: src/pdf/pdf-overflow-menu.tsx
-msgid "Zoom"
-msgstr "缩放"
-
-#: src/app/native-locale.ts
-msgctxt "macOS menu bar"
 msgid "Zoom"
 msgstr "缩放"
 

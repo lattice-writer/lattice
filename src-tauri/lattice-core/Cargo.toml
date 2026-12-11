@@ -17,9 +17,6 @@ default = ["spellcheck"]
 # dictionaries for other languages (spelling/). The Tauri app checks prose
 # with them; the GPUI app has no spell check and builds without them.
 spellcheck = ["dep:harper-core", "dep:spellbook"]
-# The real-app measurement lab's TexLab probe (texlab.rs); the shell's own
-# `perf-lab` feature turns it on.
-perf-lab = []
 # `test_support`'s fixtures for a shell's own unit tests (its dev-dependency
 # turns this on); the core's tests always have them.
 test-support = []
