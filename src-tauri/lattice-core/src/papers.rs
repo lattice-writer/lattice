@@ -37,8 +37,8 @@ mod ids;
 mod import;
 mod import_pdf;
 mod library;
-mod local_pdf;
 mod library_search;
+mod local_pdf;
 mod markdown;
 mod reference_search;
 mod search_index;
@@ -61,10 +61,10 @@ pub use library::{
     list_bibliography_downloads, list_papers, read_paper, read_paper_blog_local,
     refresh_citation_health,
 };
+pub use library_search::{refresh_search_index, search_library, search_library_text};
 pub use local_pdf::{
     add_local_pdf, inspect_local_pdf, local_pdf_path, LocalPdfFound, LocalPdfProbe,
 };
-pub use library_search::{refresh_search_index, search_library, search_library_text};
 pub use search_index::{LineHit, PaperTextMatch};
 pub use upgrade::upgrade_bibliography;
 pub(crate) use web_citation::alphaxiv_bibtex;

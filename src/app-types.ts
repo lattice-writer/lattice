@@ -316,6 +316,8 @@ export type PaperSummary = {
   hasBlog: boolean;
   /** The bundle keeps the PDF its text came from (a Zotero attachment), at `localPdfPath`. */
   hasLocalPdf?: boolean;
+  /** The PDF was added from a file and no public record of the paper was found. */
+  localOnly?: boolean;
   /** Converter-owned files needed to render figures in the paper reader. */
   assetPaths?: string[];
   /** Advisory DOI-exact update metadata from Crossref. */

@@ -273,7 +273,9 @@ msgid "{0} people on Overleaf now"
 msgstr "{0} 人正在 Overleaf 上"
 
 #. placeholder {0}: candidates.length
+#. placeholder {0}: card.candidates.length
 #: src/papers/add-papers-sheet.tsx
+#: src/papers/pdf-card.ts
 msgid "{0} records match"
 msgstr "{0} 条记录匹配"
 
@@ -2094,6 +2096,10 @@ msgstr "正在添加…"
 #: src/settings/settings-search-index.ts
 msgid "Address"
 msgstr "地址"
+
+#: src/papers/pdf-card.ts
+msgid "Adds its PDF to the paper in Papers"
+msgstr "PDF 会附到论文库里已有的这篇"
 
 #: src/settings/theme-settings.tsx
 msgid "Adjusted so links and selected text read at {ratio}:1"
@@ -4182,6 +4188,10 @@ msgstr "本文引用 {times} 次"
 #: src/papers/bib-row.tsx
 msgid "Cited ×{citedCount}"
 msgstr "引用 ×{citedCount}"
+
+#: src/papers/pdf-card.ts
+msgid "Cited as {repository} cites it in its {origin}"
+msgstr "引用来自 {repository} 的 {origin}"
 
 #: src/papers/bib-entry-detail.tsx
 msgid "Cited in"
@@ -7369,6 +7379,18 @@ msgctxt "Document history"
 msgid "Forward"
 msgstr "前进"
 
+#: src/papers/pdf-card.ts
+msgid "Found by the arXiv number in the PDF"
+msgstr "按 PDF 里印的 arXiv 编号找到"
+
+#: src/papers/pdf-card.ts
+msgid "Found by the DOI in the PDF"
+msgstr "按 PDF 里印的 DOI 找到"
+
+#: src/papers/pdf-card.ts
+msgid "Found by the PDF’s title"
+msgstr "按标题搜到"
+
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Fourth-level heading."
 msgstr "四级标题"
@@ -7392,6 +7414,10 @@ msgstr "从文件夹"
 #: src/onboarding/get-started-panel.tsx
 msgid "From Overleaf"
 msgstr "从 Overleaf"
+
+#: src/papers/add-papers-sheet.tsx
+msgid "From PDF file…"
+msgstr "从 PDF 文件添加…"
 
 #: src/settings/agent-environment-settings.tsx
 msgid "From the environment Lattice was opened with"
@@ -8267,6 +8293,10 @@ msgstr "包含回复"
 #: src/papers/zotero-browser.tsx
 msgid "Include subfolders"
 msgstr "包含子分类"
+
+#: src/papers/pdf-card.ts
+msgid "Incomplete details"
+msgstr "信息不全"
 
 #: src/telemetry/app-log.tsx
 msgid "Incomplete history"
@@ -9873,6 +9903,11 @@ msgstr "正在把导言区载入 LuaLaTeX。"
 msgid "Loading…"
 msgstr "正在加载…"
 
+#: src/papers/pdf-card.ts
+#: src/project/paper-row.tsx
+msgid "Local only · no public record"
+msgstr "仅本地 · 无公开记录"
+
 #: src/papers/linked-library-sheet.tsx
 msgid "Locate the file…"
 msgstr "重新定位文件…"
@@ -11157,6 +11192,10 @@ msgstr "没有打开的终端"
 msgid "No TeX Live package provides {file}. It may be a custom project or conference-template file; sync or copy it from Overleaf into the project folder."
 msgstr "TeX Live 中没有提供 {file} 的组件。它可能是项目或会议模板自带的文件，请从 Overleaf 同步，或复制到项目文件夹中"
 
+#: src/papers/pdf-card.ts
+msgid "No text layer, so only the PDF is kept"
+msgstr "没有文字层，只保存 PDF"
+
 #: src/history/compare-versions.tsx
 #: src/history/file-diff-view.tsx
 #: src/history/versions-timeline.tsx
@@ -11574,6 +11613,7 @@ msgid "On. Connected agents reach the projects open in Lattice while Lattice run
 msgstr "已打开。Lattice 运行时，连上的 agent 可以访问打开的项目。关掉后所有 agent 立刻断开。"
 
 #: src/papers/add-papers-sheet.tsx
+#: src/papers/pdf-card.ts
 msgid "One record matches"
 msgstr "1 条记录匹配"
 
@@ -11621,6 +11661,10 @@ msgstr "只含操作记录和计数。复制或下载前不会离开这台 Mac"
 #: src/history/export-changes-dialog.tsx
 msgid "Only pages with changes"
 msgstr "只含有改动的页"
+
+#: src/app/use-project-tree.ts
+msgid "Only PDF files can be added"
+msgstr "只能添加 PDF 文件"
 
 #: src/platform/host-errors-project.ts
 msgid "Only project PDFs are read in ranges."
@@ -17586,6 +17630,10 @@ msgstr "论文又引用了 {key}，因此保留了这条文献。"
 msgid "The paper has no figures"
 msgstr "论文中没有图片"
 
+#: src/papers/pdf-card.ts
+msgid "The paper services could not be reached"
+msgstr "没能连上文献服务，也许有公开记录"
+
 #: src/live-preview/live-preview-status.tsx
 msgid "The paragraph you typed is shown. Page breaks and what follows it catch up in a moment."
 msgstr "已显示你输入的段落。分页和其后的内容稍后跟上。"
@@ -17613,6 +17661,10 @@ msgstr "PDF 里缺了 {count} 个汉字（{sample}）：这篇文档用的字体
 #: src/build/build-log-messages.ts
 msgid "The PDF is missing {count} Chinese, Japanese or Korean characters ({sample}): this document's fonts have none. Add {command} to the preamble, or start from the Chinese article template."
 msgstr "PDF 里缺了 {count} 个中日韩文字（{sample}）：这篇文档用的字体里没有这些字。在导言区加上 {command}，或改用“中文文章”模板新建项目。"
+
+#: src/platform/host-errors-papers.ts
+msgid "The PDF is no longer checked. Add it again."
+msgstr "这个 PDF 的检查结果已失效，请重新添加。"
 
 #: src/app/use-synctex-navigation.ts
 msgid "The PDF is not compiled from this source yet, so Lattice cannot find the line in it. Fix the build, then try again."

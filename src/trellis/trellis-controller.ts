@@ -203,6 +203,12 @@ function createHost({ className }: { className: string }): HTMLDivElement {
   return host;
 }
 
+/** A Finder drop of PDF files here adds them as papers (use-project-tree.ts). */
+function markPapersDrop(host: HTMLDivElement) {
+  host.setAttribute("data-papers-drop", "");
+  return host;
+}
+
 /** Pinch and Ctrl/Alt+wheel inside this host zoom its content, not the workspace (see the Trellis patch). */
 function ownsGestures(host: HTMLDivElement) {
   host.setAttribute("data-trellis-owns-gestures", "");
@@ -215,7 +221,7 @@ export class TrellisController {
     editor: createHost({ className: "canvas-body trellis-editor-host" }),
     pdf: ownsGestures(createHost({ className: "canvas-body trellis-pdf-host" })),
     project: createHost({ className: "trellis-host trellis-navigator-host" }),
-    papers: createHost({ className: "trellis-host trellis-navigator-host" }),
+    papers: markPapersDrop(createHost({ className: "trellis-host trellis-navigator-host" })),
     agent: createHost({ className: "trellis-host trellis-agent-host" }),
     projectActions: createHost({ className: "trellis-accessory-host" }),
     papersActions: createHost({ className: "trellis-accessory-host" }),

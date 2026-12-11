@@ -2066,6 +2066,16 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The citation would carry a local path ({trace}), so nothing was added.", &[("trace", Arg::Param(0))]),
     },
     Entry {
+        file: "ipc/papers.rs",
+        literal: "The PDF is no longer checked. Add it again.",
+        text: Text::Message("The PDF is no longer checked. Add it again.", &[]),
+    },
+    Entry {
+        file: "ipc/papers.rs",
+        literal: "Choose which record this paper is.",
+        text: Text::Message("Choose which record this paper is.", &[]),
+    },
+    Entry {
         file: "papers/web_citation.rs",
         literal: "The page has no readable citation metadata; it may require JavaScript.",
         text: Text::Message("The page has no readable citation metadata; it may require JavaScript.", &[]),

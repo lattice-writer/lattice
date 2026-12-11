@@ -37,18 +37,27 @@ fn nothing_found(_: &str) -> Result<ResolvedCitation, String> {
 fn a_pasted_line_names_a_local_pdf_only_when_it_is_a_path_to_one() {
     let home = std::env::var("HOME").unwrap();
     for (line, expected) in [
-        ("/Users/leonardo/Downloads/Qwen-SVG-tech-report.pdf", "/Users/leonardo/Downloads/Qwen-SVG-tech-report.pdf"),
+        (
+            "/Users/leonardo/Downloads/Qwen-SVG-tech-report.pdf",
+            "/Users/leonardo/Downloads/Qwen-SVG-tech-report.pdf",
+        ),
         ("  '/tmp/My Paper.PDF' ", "/tmp/My Paper.PDF"),
         ("/tmp/My\\ Paper.pdf", "/tmp/My Paper.pdf"),
         ("file:///tmp/My%20Paper.pdf", "/tmp/My Paper.pdf"),
+        ("C:\\Users\\lee\\My Paper.pdf", "C:\\Users\\lee\\My Paper.pdf"),
+        ("\"D:/papers/a.PDF\"", "D:/papers/a.PDF"),
     ] {
         assert_eq!(local_pdf_path(line), Some(PathBuf::from(expected)), "{line}");
     }
-    assert_eq!(local_pdf_path("~/Downloads/a.pdf"), Some(PathBuf::from(format!("{home}/Downloads/a.pdf"))));
+    assert_eq!(
+        local_pdf_path("~/Downloads/a.pdf"),
+        Some(PathBuf::from(format!("{home}/Downloads/a.pdf")))
+    );
     for line in [
         "https://example.com/a.pdf",
         "/tmp/notes.txt",
         "Downloads/a.pdf",
+        "C:\\Users\\lee\\notes.txt",
         "Attention is all you need",
         "https://github.com/QwenLM/Qwen-SVG/blob/main/a.pdf",
         "",
@@ -66,7 +75,10 @@ fn a_pdf_prints_its_arxiv_number_doi_and_repository_on_the_first_page() {
     assert_eq!(printed_doi(page).as_deref(), Some("10.1145/3442188.3445922"));
     let repositories = printed_repositories(page);
     assert_eq!(repositories.len(), 1);
-    assert_eq!((repositories[0].owner.as_str(), repositories[0].name.as_str()), ("QwenLM", "Qwen-SVG"));
+    assert_eq!(
+        (repositories[0].owner.as_str(), repositories[0].name.as_str()),
+        ("QwenLM", "Qwen-SVG")
+    );
 }
 
 /// Formal verification rule: no field of an entry written from a PDF holds a
@@ -88,11 +100,13 @@ fn an_entry_written_from_a_pdf_never_holds_a_local_path() {
         "Notes in /Users/leonardo/Documents",
         "",
     ];
-    let authors = ["Ada Zhang; Bo Li", "Zhang, Ada", "/Users/leonardo", "leonardo", "C:\\Users\\leo"];
+    let authors =
+        ["Ada Zhang; Bo Li", "Zhang, Ada", "/Users/leonardo", "leonardo", "C:\\Users\\leo"];
     let mut cases = 0;
     for title in titles {
         for author in authors {
-            let title = clean_info(Some(title.to_string())).unwrap_or_else(|| "Qwen-SVG-tech-report".into());
+            let title = clean_info(Some(title.to_string()))
+                .unwrap_or_else(|| "Qwen-SVG-tech-report".into());
             let bibtex = own_bibtex(&title, clean_info(Some(author.to_string())).as_deref());
             assert_eq!(local_traces(&bibtex, path), None, "{bibtex}");
             cases += 1;
@@ -158,7 +172,8 @@ fn a_pdf_naming_its_repository_is_cited_as_the_readme_cites_it() {
     fs::write(&file, qwen_pdf()).unwrap();
     let cancel = AtomicBool::new(false);
 
-    let probe = inspect_with(&project.root, &file, &github_endpoints(), &nothing_found, &cancel).unwrap();
+    let probe =
+        inspect_with(&project.root, &file, &github_endpoints(), &nothing_found, &cancel).unwrap();
     assert_eq!(
         probe.found,
         LocalPdfFound::Github { repository: "QwenLM/Qwen-SVG".into(), origin: "README" }
@@ -169,9 +184,11 @@ fn a_pdf_naming_its_repository_is_cited_as_the_readme_cites_it() {
     assert!(probe.existing_key.is_none() && !probe.local_only());
     // Looking writes nothing.
     assert_eq!(project.bibliography(), "@misc{other, title={Keep me}}\n");
-    assert!(fs::read_dir(project.root.join(".research/papers")).is_ok_and(|mut dir| dir.next().is_none()));
+    assert!(fs::read_dir(project.root.join(".research/papers"))
+        .is_ok_and(|mut dir| dir.next().is_none()));
 
-    let added = add_local_pdf(&project.root, &probe, HistoryMode::Record, &|_| {}, &cancel).unwrap();
+    let added =
+        add_local_pdf(&project.root, &probe, HistoryMode::Record, &|_| {}, &cancel).unwrap();
     assert!(!added.already_imported);
     let key = added.citation_key.clone().unwrap();
     let bibliography = project.bibliography();
@@ -184,14 +201,20 @@ fn a_pdf_naming_its_repository_is_cited_as_the_readme_cites_it() {
     assert_eq!(local_traces(&bibliography, &file), None, "{bibliography}");
     let kept = project.root.join(format!(".research/papers/{}/original.pdf", added.arxiv_id));
     assert_eq!(fs::read(kept).unwrap(), qwen_pdf());
-    let row = list_papers(&project.root).unwrap().into_iter().find(|paper| paper.citation_key.as_deref() == Some(&key)).unwrap();
+    let row = list_papers(&project.root)
+        .unwrap()
+        .into_iter()
+        .find(|paper| paper.citation_key.as_deref() == Some(&key))
+        .unwrap();
     assert!(row.has_local_pdf && row.has_full_text && !row.local_only);
 
     // The same file again is already there; nothing is added.
-    let again = inspect_with(&project.root, &file, &github_endpoints(), &nothing_found, &cancel).unwrap();
+    let again =
+        inspect_with(&project.root, &file, &github_endpoints(), &nothing_found, &cancel).unwrap();
     assert!(again.same_file);
     assert_eq!(again.existing_key.as_deref(), Some(key.as_str()));
-    let second = add_local_pdf(&project.root, &again, HistoryMode::Record, &|_| {}, &cancel).unwrap();
+    let second =
+        add_local_pdf(&project.root, &again, HistoryMode::Record, &|_| {}, &cancel).unwrap();
     assert!(second.already_imported);
     assert_eq!(second.citation_key.as_deref(), Some(key.as_str()));
     assert_eq!(project.bibliography(), bibliography);
@@ -208,14 +231,23 @@ fn a_pdf_found_nowhere_is_written_from_itself_and_marked_local_only() {
     let folder = project.parent.join("Secret Folder");
     fs::create_dir_all(&folder).unwrap();
     let file = folder.join("internal-notes.pdf");
-    fs::write(&file, pdf_lines("A Study Nobody Published Online", &["Body text of the study that is long enough to count as text. "; 8])).unwrap();
+    fs::write(
+        &file,
+        pdf_lines(
+            "A Study Nobody Published Online",
+            &["Body text of the study that is long enough to count as text. "; 8],
+        ),
+    )
+    .unwrap();
     let cancel = AtomicBool::new(false);
     let unreachable = |_: &str| Err("Could not reach Crossref: timed out".to_string());
-    let probe = inspect_with(&project.root, &file, &Endpoints::public(), &unreachable, &cancel).unwrap();
+    let probe =
+        inspect_with(&project.root, &file, &Endpoints::public(), &unreachable, &cancel).unwrap();
     assert!(probe.local_only());
     assert_eq!(probe.title, "A Study Nobody Published Online");
     assert!(probe.lookup_error.as_deref().is_some_and(|error| error.contains("timed out")));
-    let added = add_local_pdf(&project.root, &probe, HistoryMode::Record, &|_| {}, &cancel).unwrap();
+    let added =
+        add_local_pdf(&project.root, &probe, HistoryMode::Record, &|_| {}, &cancel).unwrap();
     let bibliography = project.bibliography();
     assert!(bibliography.contains("@misc"), "{bibliography}");
     assert!(bibliography.contains("A Study Nobody Published Online"));
@@ -238,7 +270,8 @@ fn a_scanned_pdf_is_kept_without_text_and_titled_by_its_file_name() {
     let file = project.parent.join("Scanned Report 1987.pdf");
     fs::write(&file, pdf_lines("", &["p. 1"])).unwrap();
     let cancel = AtomicBool::new(false);
-    let probe = inspect_with(&project.root, &file, &Endpoints::public(), &nothing_found, &cancel).unwrap();
+    let probe =
+        inspect_with(&project.root, &file, &Endpoints::public(), &nothing_found, &cancel).unwrap();
     assert!(probe.scanned && probe.local_only());
     assert_eq!(probe.title, "Scanned Report 1987");
     add_local_pdf(&project.root, &probe, HistoryMode::Record, &|_| {}, &cancel).unwrap();
@@ -263,11 +296,13 @@ fn a_printed_arxiv_number_cites_the_official_record_and_keeps_the_writers_pdf() 
         Ok(record(official))
     };
     let cancel = AtomicBool::new(false);
-    let probe = inspect_with(&project.root, &file, &Endpoints::public(), &resolve, &cancel).unwrap();
+    let probe =
+        inspect_with(&project.root, &file, &Endpoints::public(), &resolve, &cancel).unwrap();
     assert_eq!(probe.found, LocalPdfFound::Arxiv("1706.03762v7".into()));
     assert_eq!(asked.lock().unwrap().as_slice(), ["https://arxiv.org/abs/1706.03762"]);
     assert_eq!(probe.year, "2017");
-    let added = add_local_pdf(&project.root, &probe, HistoryMode::Record, &|_| {}, &cancel).unwrap();
+    let added =
+        add_local_pdf(&project.root, &probe, HistoryMode::Record, &|_| {}, &cancel).unwrap();
     let row = list_papers(&project.root).unwrap().remove(0);
     assert_eq!(row.citation_key, added.citation_key);
     assert!(row.has_local_pdf && !row.local_only);
@@ -276,7 +311,8 @@ fn a_printed_arxiv_number_cites_the_official_record_and_keeps_the_writers_pdf() 
     let mut bytes = fs::read(&file).unwrap();
     bytes.extend_from_slice(b"\n%padding\n");
     fs::write(&other, bytes).unwrap();
-    let again = inspect_with(&project.root, &other, &Endpoints::public(), &resolve, &cancel).unwrap();
+    let again =
+        inspect_with(&project.root, &other, &Endpoints::public(), &resolve, &cancel).unwrap();
     assert!(!again.same_file);
     assert_eq!(again.existing_key, added.citation_key);
 }
@@ -287,7 +323,14 @@ fn several_title_matches_wait_for_a_choice_and_the_chosen_record_is_cited() {
     let _lock = tool_lock();
     let project = TestProject::new("");
     let file = project.parent.join("x.pdf");
-    fs::write(&file, pdf_lines("Same Title Different Works Entirely", &["Body text of the study that is long enough to count as text. "; 8])).unwrap();
+    fs::write(
+        &file,
+        pdf_lines(
+            "Same Title Different Works Entirely",
+            &["Body text of the study that is long enough to count as text. "; 8],
+        ),
+    )
+    .unwrap();
     let one = "@article{a2020same,\n  title = {Same Title Different Works Entirely},\n  author = {Alpha, A},\n  year = {2020},\n  doi = {10.1000/one}\n}\n";
     let two = "@article{b2021same,\n  title = {Same Title Different Works Entirely},\n  author = {Beta, B},\n  year = {2021},\n  doi = {10.1000/two}\n}\n";
     let resolve = |_: &str| {
@@ -296,12 +339,14 @@ fn several_title_matches_wait_for_a_choice_and_the_chosen_record_is_cited() {
         Ok(several)
     };
     let cancel = AtomicBool::new(false);
-    let probe = inspect_with(&project.root, &file, &Endpoints::public(), &resolve, &cancel).unwrap();
+    let probe =
+        inspect_with(&project.root, &file, &Endpoints::public(), &resolve, &cancel).unwrap();
     assert_eq!(probe.found, LocalPdfFound::Title);
     assert_eq!(probe.candidates.len(), 2);
     assert!(add_local_pdf(&project.root, &probe, HistoryMode::Record, &|_| {}, &cancel).is_err());
     let chosen = probe.choosing(&probe.candidates[1]);
-    let added = add_local_pdf(&project.root, &chosen, HistoryMode::Record, &|_| {}, &cancel).unwrap();
+    let added =
+        add_local_pdf(&project.root, &chosen, HistoryMode::Record, &|_| {}, &cancel).unwrap();
     assert!(project.bibliography().contains("Beta"));
     assert!(!project.bibliography().contains("Alpha"));
     assert!(added.citation_key.is_some());
@@ -311,7 +356,9 @@ fn several_title_matches_wait_for_a_choice_and_the_chosen_record_is_cited() {
 fn only_a_readable_pdf_within_the_limit_is_looked_at() {
     let project = TestProject::new("");
     let cancel = AtomicBool::new(false);
-    let look = |file: &Path| inspect_with(&project.root, file, &Endpoints::public(), &nothing_found, &cancel);
+    let look = |file: &Path| {
+        inspect_with(&project.root, file, &Endpoints::public(), &nothing_found, &cancel)
+    };
     assert!(look(&project.parent.join("gone.pdf")).unwrap_err().contains("not on this Mac"));
     let notes = project.parent.join("notes.txt");
     fs::write(&notes, "text").unwrap();

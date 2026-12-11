@@ -129,7 +129,7 @@ export function PaperRow(props: PaperRowProps) {
   const titleId = `${rowId}-${index}-title`;
   const bylineId = `${rowId}-${index}-byline`;
   const factsId = `${rowId}-${index}-facts`;
-  const byline = Boolean(authors || year || venue || source);
+  const byline = Boolean(authors || year || venue || source || paper.localOnly);
   // What the glyph and the count at the end say, for a screen reader.
   const stateText = webPagePaper(paper)
     ? t`Web page`
@@ -209,6 +209,7 @@ export function PaperRow(props: PaperRowProps) {
             {year && <span className="paper-year">{year}</span>}
             {venue && <span className="paper-venue">{venue}</span>}
             {source && <span className="paper-source">{source}</span>}
+            {paper.localOnly && <span className="paper-source">{t`Local only · no public record`}</span>}
           </small>
         )}
         <div className="paper-row-actions">

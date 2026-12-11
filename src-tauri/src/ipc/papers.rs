@@ -7,9 +7,10 @@ use crate::literature::LiteraturePage;
 use crate::papers::{ImportResult, PaperSummary, PaperTextMatch};
 use crate::zotero::{self, ZoteroAnnotation, ZoteroLibrary};
 use crate::{literature, paper_pdf_proxy, papers};
+use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, Mutex};
 use tauri::{AppHandle, Emitter, State, Window};
 
 /// Announce a literature pipeline stage to the window. Best-effort: a stage
@@ -64,6 +65,140 @@ pub async fn import_reference(
     .await;
     if let Ok(mut imports) = state.paper_imports.lock() {
         imports.remove(&key);
+    }
+    result
+}
+
+/// PDFs looked at and not yet added, by window and card id, oldest first.
+/// A card carries only what it shows: the file's path stays in the host.
+/// Capped, so cards the writer abandoned cannot pile up.
+static LOCAL_PDF_PROBES: LazyLock<Mutex<Vec<((String, String), papers::LocalPdfProbe)>>> =
+    LazyLock::new(Mutex::default);
+const LOCAL_PDF_PROBES_KEPT: usize = 64;
+
+/// What a PDF's card shows, and the id that adds it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalPdfCard {
+    probe_id: String,
+    file_name: String,
+    title: String,
+    authors: String,
+    year: String,
+    /// How the record was found: `arxiv`, `doi`, `github`, `title` or `ownInfo`.
+    found: &'static str,
+    /// The identifier (`arxiv`, `doi`) or repository (`github`) behind it.
+    found_value: Option<String>,
+    /// Where the repository cites the paper: `CITATION.cff` or `README`.
+    found_origin: Option<&'static str>,
+    candidates: Vec<crate::models::ResolvedCitation>,
+    existing_key: Option<String>,
+    same_file: bool,
+    scanned: bool,
+    local_only: bool,
+    lookup_error: Option<String>,
+}
+
+fn local_pdf_card(probe_id: String, probe: &papers::LocalPdfProbe) -> LocalPdfCard {
+    let (found, found_value, found_origin) = match &probe.found {
+        papers::LocalPdfFound::Arxiv(id) => ("arxiv", Some(id.clone()), None),
+        papers::LocalPdfFound::Doi(doi) => ("doi", Some(doi.clone()), None),
+        papers::LocalPdfFound::Github { repository, origin } => {
+            ("github", Some(repository.clone()), Some(*origin))
+        }
+        papers::LocalPdfFound::Title => ("title", None, None),
+        papers::LocalPdfFound::OwnInfo => ("ownInfo", None, None),
+    };
+    LocalPdfCard {
+        probe_id,
+        file_name: probe.file_name.clone(),
+        title: probe.title.clone(),
+        authors: probe.authors.clone(),
+        year: probe.year.clone(),
+        found,
+        found_value,
+        found_origin,
+        candidates: probe.candidates.clone(),
+        existing_key: probe.existing_key.clone(),
+        same_file: probe.same_file,
+        scanned: probe.scanned,
+        local_only: probe.local_only(),
+        lookup_error: probe.lookup_error.clone(),
+    }
+}
+
+/// Look at the PDF a pasted line, a picked file or a drop names, and say
+/// which citation it would be added under. Nothing is written.
+#[tauri::command]
+pub async fn inspect_local_pdf(
+    state: State<'_, AppState>, window: Window, input: String,
+) -> Result<LocalPdfCard, String> {
+    let root = current_root(&state, &window)?;
+    let label = window.label().to_string();
+    run_blocking("The PDF check", move || {
+        let path = papers::local_pdf_path(&input).ok_or_else(|| "Not a PDF.".to_string())?;
+        let probe = papers::inspect_local_pdf(&root, &path, &AtomicBool::new(false))?;
+        let probe_id = uuid::Uuid::new_v4().to_string();
+        let card = local_pdf_card(probe_id.clone(), &probe);
+        let mut probes =
+            LOCAL_PDF_PROBES.lock().map_err(|_| "PDF check state is unavailable.".to_string())?;
+        probes.push(((label, probe_id), probe));
+        if probes.len() > LOCAL_PDF_PROBES_KEPT {
+            probes.remove(0);
+        }
+        Ok(card)
+    })
+    .await
+}
+
+/// Add the PDF `probe_id` looked at, under the record `candidate` names when
+/// the title matched several. Stopped like an import, by `request_id`.
+#[tauri::command]
+pub async fn add_local_pdf(
+    app: AppHandle, state: State<'_, AppState>, window: Window, probe_id: String,
+    candidate: Option<usize>, request_id: String,
+) -> Result<ImportResult, String> {
+    let root = current_root(&state, &window)?;
+    let window_label = window.label().to_string();
+    let probe_key = (window_label.clone(), probe_id);
+    let probe = LOCAL_PDF_PROBES
+        .lock()
+        .map_err(|_| "PDF check state is unavailable.".to_string())?
+        .iter()
+        .find(|(key, _)| *key == probe_key)
+        // A card the host no longer holds (the app restarted, or the card
+        // aged out) is checked again by adding it again.
+        .map(|(_, probe)| probe.clone())
+        .ok_or_else(|| "The PDF is no longer checked. Add it again.".to_string())?;
+    let probe = match candidate {
+        Some(at) => {
+            let chosen = probe.candidates.get(at).cloned();
+            chosen
+                .map(|record| probe.choosing(&record))
+                .ok_or_else(|| "Choose which record this paper is.".to_string())?
+        }
+        None => probe,
+    };
+    let key = (window_label.clone(), request_id);
+    let cancel = Arc::new(AtomicBool::new(false));
+    state
+        .paper_imports
+        .lock()
+        .map_err(|_| "Paper import state is unavailable.".to_string())?
+        .insert(key.clone(), Arc::clone(&cancel));
+    let result = run_blocking("The PDF import task", move || {
+        let progress = |stage: &str| emit_paper_progress(&app, &window_label, stage);
+        papers::add_local_pdf(&root, &probe, papers::HistoryMode::Record, &progress, &cancel)
+    })
+    .await;
+    if let Ok(mut imports) = state.paper_imports.lock() {
+        imports.remove(&key);
+    }
+    // A failed or stopped add keeps its card checked, so Try again works.
+    if result.as_ref().is_ok_and(|added| !added.cancelled) {
+        if let Ok(mut probes) = LOCAL_PDF_PROBES.lock() {
+            probes.retain(|(held, _)| *held != probe_key);
+        }
     }
     result
 }

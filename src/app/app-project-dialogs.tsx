@@ -62,6 +62,7 @@ export function AppProjectDialogs({
           papers={papers}
           importing={references.importing}
           onResolve={references.resolveBibQuery}
+          onInspectPdf={references.inspectLocalPdf}
           onAdd={references.addPapers}
           onStop={references.cancelImport}
           onEnterManually={() => {

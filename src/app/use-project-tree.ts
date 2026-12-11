@@ -6,10 +6,11 @@ import { useTreeReveal } from "./use-tree-reveal";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import type { OverleafLink, ProjectSnapshot } from "../app-types";
 import {
-  absoluteProjectPath, applyProjectPathChanges, classifyExternalProjectDrop, confirmAction, dropAgentPanelAt,
+  absoluteProjectPath, applyProjectPathChanges, classifyExternalProjectDrop, confirmAction, dropAgentPanelAt, dropPapersAt,
   dropCanvasAt, dropDirectoryAt, dropEditorAt, nativeDragClientPoint, projectItemPath, remapProjectPath, toMessage,
   type ProjectPathChange,
 } from "../app-utils";
+import { isPdfFile, offerPdfPaths } from "../papers/pdf-paths";
 import { buildAgentComposerFilesMessage, type AgentComposerFilePayload } from "../agent/agent-composer-files";
 import { waitForAgentCanvasAdapter } from "../agent/agent-canvas-tools";
 import type { AgentProjectDocumentToolRequest } from "../agent/agent-project-document-tools";
@@ -386,6 +387,12 @@ export function useProjectTree(deps: ProjectTreeDeps) {
         if (event.payload.type !== "drop") return;
         clearDropHighlights();
         if (!event.payload.paths.length) return;
+        // The Papers panel and the Add papers sheet take PDF files as papers to add.
+        if (dropPapersAt(point)) {
+          if (event.payload.paths.every(isPdfFile)) offerPdfPaths(event.payload.paths);
+          else showError(t`Only PDF files can be added`);
+          return;
+        }
         if (editorPosition && dropDrawingFile(event.payload.paths, editorPosition, project.root)) return;
         if (agentPanelTarget && dropKind !== "unsupported") {
           // The agent iframe never sees native drops (Tauri intercepts

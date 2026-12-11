@@ -404,6 +404,11 @@ export function dropAgentPanelAt(point: { x: number; y: number }): boolean {
   return closestAt(point, ".synara-frame-shell")?.dataset.ready === "true";
 }
 
+/** Whether the drop point is over the Papers panel or the Add papers sheet, which take PDF files as papers to add. */
+export function dropPapersAt(point: { x: number; y: number }): boolean {
+  return closestAt(point, "[data-papers-drop], .add-papers-sheet") !== null;
+}
+
 export type ProjectPathChange = { previousPath: string; nextPath: string };
 
 export function remapProjectPath(path: string, changes: readonly ProjectPathChange[]): string {

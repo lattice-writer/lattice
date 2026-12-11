@@ -54,6 +54,9 @@ export const PAPERS_HOST_ERRORS: readonly HostErrorEntry[] = [
   ["papers/local_pdf.rs", "{} changed after it was checked. Add it again.", ([name]) => t`${name} changed after it was checked. Add it again.`],
   ["papers/local_pdf.rs", "The citation would carry a local path ({trace}), so nothing was added.", ([trace]) => t`The citation would carry a local path (${trace}), so nothing was added.`],
 
+  ["ipc/papers.rs", "The PDF is no longer checked. Add it again.", () => t`The PDF is no longer checked. Add it again.`],
+  ["ipc/papers.rs", "Choose which record this paper is.", () => t`Choose which record this paper is.`],
+
   // Citing a web page (papers/web_citation.rs)
   ["papers/web_citation.rs", "The page has no readable citation metadata; it may require JavaScript.", () => t`The page has no readable citation metadata; it may require JavaScript.`],
   ["papers/web_citation.rs", "The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.", () => t`The rendered page still has no reliable citation metadata. Supply its official BibTeX or DOI instead.`],
