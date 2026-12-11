@@ -351,7 +351,7 @@ only for its own windowed stages (the e2e, its main baseline and the WebKit
 benchmark). Those builds run as `scripts/inapp-lock build`, and a quiet
 holder (anything not `--kind e2e`) that takes the lock after that e2e waits
 for them to end before its command starts, so a measurement never runs
-beside a build. Two GPUI e2e hold the lock at once; a quiet holder waits for both. Run `gpui/script/e2e` directly only under `scripts/inapp-lock --kind e2e -- gpui/script/e2e ...`, never bare. The main baseline builds main while it holds the lock, so a
+beside a build. Up to two GPUI e2e hold the lock at once; a quiet holder waits for both. Run `gpui/script/e2e`, `node scripts/gpui-e2e-light.mjs` and `pnpm signoff` only under `scripts/inapp-lock --kind e2e -- ...`, never bare; a speed measurement (`--only open_timing`) takes the default quiet kind instead. The main baseline builds main while it holds the lock, so a
 gate's build beside it can stretch its hold. The literature
 Worker, the Open Slide runtime, the research environment, the Chromium
 benchmark, Linux and Windows run in CI only.

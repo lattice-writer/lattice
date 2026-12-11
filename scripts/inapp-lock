@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One in-app session at a time on this Mac: the GPUI e2e, perf, memcmp and
+"""One quiet in-app session, or up to two GPUI e2e, at a time on this Mac: the GPUI e2e, perf, memcmp and
 lab runs, in-app screenshots and recordings (docs/driving-the-app.md).
 
 The lock is flock(2) on /tmp/lattice-inapp-test.lock, the file every crew tool
@@ -31,11 +31,12 @@ still held, some other process holds it, and `status` names it from lsof.
 The holder also says what kind of session it is (--kind, default quiet). A
 GPUI e2e (--kind e2e) drives only its own windows (and takes the e2e scenario's
 own front-window lock around the steps that need the key window,
-gpui/script/e2e), so up to E2E_SLOTS of them hold this lock at once, and
+gpui/script/e2e), so two of them hold this lock at once, and
 ci:local builds beside them. The first e2e holds the lock file itself; the
-second holds the companion <lock>.slot1 and moves onto the lock file, a
-second at most later, when the first ends, so the lock file stays held for as
-long as any e2e runs (a plain lockf -k taker still sees it held). A second e2e
+second holds the companion <lock>.slot1 and, blocked in flock, moves onto
+the lock file when the first ends. Take this lock only through this script:
+a taker that goes by lockf -k, or an older copy that knows no slot, can win
+the lock file at that instant and start beside the running e2e. A second e2e
 joins only while the lock file's holder says --kind e2e. Any other holder
 wants the whole screen: it takes the lock file, then <lock>.slot1 too, which
 waits for an e2e running in it to end, and then, before its command starts,
@@ -88,8 +89,6 @@ LOCK = os.environ.get("INAPP_LOCK_FILE", "/tmp/lattice-inapp-test.lock")
 BUILDS = LOCK + ".builds"
 # The second e2e's place; see the header. Never deleted, like the lock file.
 SLOT1 = LOCK + ".slot1"
-# How many e2e holders share the lock. A third waits for one to end.
-E2E_SLOTS = 2
 QUEUE = LOCK + ".queue"
 # A waiter touches its ticket each time it polls; a live one untouched this
 # long (a stopped process) is passed over, so it cannot hold up the line.
@@ -259,19 +258,27 @@ class Hold:
         threading.Thread(target=watch, daemon=True).start()
 
     def promote(self):
-        """A second e2e takes the lock file as soon as the first lets go, and
-        only then lets go of the slot, so the lock file is held whenever an e2e
-        runs: a taker that goes by lockf -k or an older copy of this script
-        never finds it free beside a running e2e."""
+        """A second e2e moves onto the lock file, blocked in flock rather than
+        polling, so it is the first to get it when the first e2e lets go; only
+        then does it let go of the slot. The kernel hands the file to one
+        blocked taker, so the gap is never long enough to poll, but a taker
+        that is not this script (lockf, an older copy that knows no slot)
+        still races for it at that instant; take this lock only through this
+        script."""
 
         def move():
             while True:
-                time.sleep(1)
+                fd = os.open(LOCK, os.O_RDWR | os.O_CREAT, 0o666)
+                fcntl.flock(fd, fcntl.LOCK_EX)
                 with self.guard:
-                    if self.closed:
-                        return
-                    fd = lock_at_path()
-                    if fd is None:
+                    try:
+                        same = os.stat(LOCK).st_ino == os.fstat(fd).st_ino
+                    except FileNotFoundError:
+                        same = False
+                    if self.closed or not same:
+                        os.close(fd)
+                        if self.closed:
+                            return
                         continue
                     self.adopt(fd)
                     os.ftruncate(self.slot, 0)
@@ -338,7 +345,7 @@ def take(thread, command, kind):
         hold.adopt(fd)
         hold.keep_at_path()
         return hold
-    if kind != "e2e" or E2E_SLOTS < 2 or not running_e2e():
+    if kind != "e2e" or not running_e2e():
         return None
     slot = os.open(SLOT1, os.O_RDWR | os.O_CREAT, 0o666)
     try:
