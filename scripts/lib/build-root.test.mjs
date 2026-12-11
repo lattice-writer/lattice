@@ -8,11 +8,11 @@ const root = "/ssd/targets/LATA-1";
 
 describe("outputPaths", () => {
   it("keeps today's in-checkout paths without LATTICE_BUILD_ROOT", () => {
-    expect(outputPaths(repo, {})).toEqual({ root: null, tmp: path.join(repo, ".tmp") });
+    expect(outputPaths(repo, {})).toEqual({ root: null, handover: path.join(repo, ".tmp", "handover"), tmp: path.join(repo, ".tmp") });
   });
 
   it("puts every output under the root", () => {
-    expect(outputPaths(repo, { LATTICE_BUILD_ROOT: root })).toEqual({ root, tmp: path.join(root, "tmp") });
+    expect(outputPaths(repo, { LATTICE_BUILD_ROOT: root })).toEqual({ root, handover: path.join(root, "handover"), tmp: path.join(root, "tmp") });
   });
 
   it("treats an empty LATTICE_BUILD_ROOT as unset", () => {

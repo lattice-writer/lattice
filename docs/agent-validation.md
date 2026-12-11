@@ -411,8 +411,8 @@ baseline within 30 commits, or an e2e that fails beyond an older baseline while
 the merge base's own is missing); the whole `pnpm ci:local` records one.
 It also stops with "nothing to run" when no stage that opens a
 window is left for the change; `--headless` then prints the trailer itself.
-Record and binary live on one Mac and in one checkout, so run both steps in the
-same checkout, on the same commit. After both pass, `--windowed` prints the same
+Record and binary live where they were made, so run both steps in the same
+checkout on the same commit, or hand the pass to another Mac as below. After both pass, `--windowed` prints the same
 `CI-local:` trailer a single `pnpm ci:local` prints. Any edit makes a new tree,
 so run `--headless` again.
 
@@ -422,8 +422,31 @@ tests, as before. `--windowed` is light: one measured run peaked at about 3 core
 1,300 MiB (1,243 MiB), and it
 takes the in-app lock and opens windows, so run it on a Mac where that is
 allowed: with the no-windows switch on, `--windowed` refuses before any stage and a
-whole `pnpm ci:local` runs as `--headless`. On such a Mac its messages send you to the Mac mini for the windowed stages and the trailer: run `pnpm ci:local` there, or `--headless` and then `--windowed` in one checkout on that Mac, since the record and the binary hold only where they were made. `pnpm ci:local` with neither option still runs every stage in one
+whole `pnpm ci:local` runs as `--headless`. On such a Mac its messages send you to the Mac mini for the windowed stages and the trailer: run `pnpm ci:local` there, or `--headless` and then `--windowed` in one checkout on that Mac, or hand the `--headless` pass over as below. `pnpm ci:local` with neither option still runs every stage in one
 command, unchanged.
+
+#### Two computers: the background step on the MacBook, the windowed step on the Mac mini
+
+A Mac with the no-windows switch on (the MacBook) can still build and test; only the Mac mini opens windows. A passing `--headless` there leaves a handover folder under the build root, `<LATTICE_BUILD_ROOT>/handover/<tree>` (`.tmp/handover/<tree>` in the checkout when no root is set), beside the record it keeps for itself (only the newest tree's folder is kept):
+
+| File | Holds |
+| --- | --- |
+| `record.json` | the commit's full tree and head, the `CI-local:` trailer, each stage and whether it passed or was skipped, the SHA-256 of the three binaries, `rustc -V` and the target triple |
+| `bin/lattice-gpui`, `bin/lattice-typst`, `bin/lattice-mcp-bridge` | the release binaries built with `offscreen-shots`, the three the e2e runs from beside the app (the bridge in its `mcp_projects` module) |
+
+The two-computer flow:
+
+```bash
+# MacBook, in the branch's checkout, commit made, working tree clean
+pnpm ci:local --headless
+# prints "handover folder for another Mac: <folder>"; copy it to the Mac mini
+# (rsync, scp or a shared volume), at any path
+
+# Mac mini, in a checkout of the same commit (git fetch, git checkout <sha>)
+pnpm ci:local --windowed --from <folder>
+```
+
+`--from` accepts the folder only when all of these hold, and refuses with the failing one named, before it installs or opens anything: the folder's tree is `HEAD`'s tree; the working tree is clean; its trailer is the one this run would print (the same `--full` and `--base`); `rustc -V` and the target triple match this Mac's; and the digests of the three binaries match the record. It then copies the three binaries into this checkout's `gpui/target/release/`, checking each copy's digest again, writes the record into this Mac's own `ci-local-headless` folder, runs `pnpm install --frozen-lockfile` and `gpui/script/fetch-pdfium` (a no-op when PDFium is already there), points `PDFIUM_LIBRARY_PATH` at this checkout's `gpui/vendor/pdfium/<platform>/lib` and `LATTICE_GPUI_ISLANDS_DIR` at its `gpui/islands/dist`, and runs only the windowed stages. A binary built on the other Mac records the build tree's path for PDFium, which does not exist here, and so the variables are needed. The main baseline is this Mac's own: `--windowed` records none, so a whole-scenario e2e needs one this Mac already has. The trailer it prints is the one a whole `pnpm ci:local` on the Mac mini prints. `pnpm ci:local --windowed --from <folder> --plan` runs only the acceptance check.
 
 When the Mac mini's screen line runs past about 30 minutes, you can run the windowed e2e on a GitHub macOS runner instead (up to 5 macOS jobs run at once there).
 After `pnpm ci:local --headless` passed on the pushed head, dispatch the macOS job alone with the modules your diff picks:

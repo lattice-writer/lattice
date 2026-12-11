@@ -88,13 +88,22 @@
  *                baseline and the WebKit benchmark), for a Mac someone is
  *                using; it prints no trailer. When every stage passes on a
  *                clean commit it records the pass for the commit's tree and
- *                the GPUI binary it built (scripts/lib/ci-local-headless.mjs)
+ *                the GPUI binary it built (scripts/lib/ci-local-headless.mjs),
+ *                and leaves a handover folder under the build root for another
+ *                Mac (the record, three binaries' digests, rustc and the triple)
  *   --windowed   run only those windowed stages, on the binary --headless
  *                copied back: it builds no GPUI binary and records no main
  *                baseline (script/e2e still builds the island pages and the
  *                WebKit benchmark its bench page), and refuses a tree with no
  *                headless record, or a binary that is not that one. When both
  *                steps have passed it prints the trailer a whole run prints
+ *   --from DIR   with --windowed: take the handover folder another Mac's
+ *                --headless wrote (scripts/lib/ci-local-handover.mjs) instead
+ *                of this checkout's own binary, only when its tree, this
+ *                checkout's clean working tree, the trailer, rustc, the target
+ *                triple and the three binaries' digests all match; it installs the
+ *                binaries, points the app at this checkout's PDFium and island
+ *                pages, keeps the record on this Mac and runs the windowed stages
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -112,6 +121,7 @@ import { outputPaths } from "./lib/build-root.mjs";
 import { MAC_MINI_STEP, WINDOWED, coverFor, finish, modeStages, noWindowsGate, trailerFor, windowedLeft } from "./ci-local-mode.mjs";
 import { noWindows } from "./lib/no-windows.mjs";
 import { fileDigest, readRecord, windowedAllowed, writeRecord } from "./lib/ci-local-headless.mjs";
+import { fromStages, leaveHandover, takeHandover } from "./ci-local-from.mjs";
 import { isMain } from "./lib/util.mjs";
 import { extraStages } from "./signoff.mjs";
 
@@ -353,9 +363,12 @@ async function main() {
     else if (argv[index] === "--plan") options.plan = true;
     else if (argv[index] === "--headless") options.headless = true;
     else if (argv[index] === "--windowed") options.windowed = true;
+    else if (argv[index] === "--from") options.from = path.resolve(argv[++index] ?? "");
     else throw new Error(`Unknown option ${argv[index]}`);
   }
   if (options.headless && options.windowed) throw new Error("--headless and --windowed are the two halves of one run; pass one");
+  if (options.from && !options.windowed) throw new Error("--from names the folder another Mac's --headless left; it goes with --windowed");
+  if (argv.includes("--from") && !argv[argv.indexOf("--from") + 1]) throw new Error("--from needs the handover folder");
   const gate = noWindowsGate(options);
   if (gate.refusal) {
     console.error(gate.refusal);
@@ -426,8 +439,18 @@ async function main() {
   const cover = coverFor(tier, needs, regate);
   const all = [install, ...localStages(tier, files, mergeBase, needs.e2e, { recordBaseline: mode !== "windowed" })].filter((stage) => !regate || !WINDOWED.has(stage.name));
   const left = windowedLeft(all);
+  const trailerNow = trailerFor(startTree.tree, cover);
+  let taken = {};
+  if (mode === "windowed" && options.from) {
+    taken = await takeHandover({ repo, binary: GPUI_BINARY, dir: options.from, start: startTree, trailer: trailerNow, all, left, plan: options.plan });
+    if (taken.refusal) {
+      console.log(`ci:local: --windowed --from refused: ${taken.refusal}`);
+      process.exitCode = 1;
+      return;
+    }
+  }
   if (mode === "windowed") {
-    const refusal = await windowedRefusal({ start: startTree, trailer: trailerFor(startTree.tree, cover), all, left });
+    const refusal = await windowedRefusal({ start: startTree, trailer: trailerNow, all, left, planned: taken.accepted });
     if (refusal) {
       console.log(`ci:local: --windowed ${left ? "refused" : "has nothing to run"}: ${refusal}`);
       process.exitCode = 1;
@@ -435,6 +458,7 @@ async function main() {
     }
   }
   const stages = modeStages(all, mode, holdingInappLock);
+  if (mode === "windowed" && options.from) stages.unshift(...fromStages(repo, all));
   if (options.plan) {
     for (const stage of stages) console.log(`  ${stage.name.padEnd(12)} ${stage.skip ? `skip (${stage.skip})` : stage.why}`);
     return;
@@ -464,8 +488,11 @@ async function main() {
   }
   const trailer = trailerFor(end.tree, cover);
   if (outcome === "record") {
-    const file = writeRecord({ tree: end.tree, head: git("rev-parse", "HEAD"), trailer, binary: await fileDigest(GPUI_BINARY), recordedAt: new Date().toISOString() });
-    console.log(`ci:local: --headless passed for tree ${end.tree} and recorded it (${file}); ${noWindows() ? MAC_MINI_STEP : "run pnpm ci:local --windowed on this commit, in this checkout, for the windowed stages and the CI-local trailer"}`);
+    const head = git("rev-parse", "HEAD");
+    const file = writeRecord({ tree: end.tree, head, trailer, binary: await fileDigest(GPUI_BINARY), recordedAt: new Date().toISOString() });
+    const folder = await leaveHandover({ repo, tree: end.tree, head, trailer, stages, binaryDir: path.dirname(GPUI_BINARY) });
+    console.log(`ci:local: --headless passed for tree ${end.tree} and recorded it (${file}); handover folder for another Mac: ${folder}`);
+    console.log(`ci:local: ${noWindows() ? MAC_MINI_STEP : "run pnpm ci:local --windowed on this commit, in this checkout, for the windowed stages and the CI-local trailer"}; on the Mac mini, at this commit: pnpm ci:local --windowed --from <that folder, copied there>`);
     return;
   }
   const head = git("rev-parse", "HEAD").slice(0, 9);
@@ -478,11 +505,13 @@ async function main() {
 }
 
 /** Why the windowed step may not run on this tree, or null (scripts/lib/ci-local-headless.mjs). */
-async function windowedRefusal({ start, trailer, all, left }) {
+export async function windowedRefusal({ start, trailer, all, left, planned }) {
   if (!left) return "no stage that opens a window is left for this change, so pnpm ci:local --headless already prints the trailer";
   const blocked = all.find((stage) => stage.blocked);
   if (blocked) return blocked.blocked;
   if (!start.clean) return "the working tree has uncommitted changes; the headless record names a commit's tree";
+  // A handover accepted under --plan installs nothing, so there is no local record yet; the acceptance was the check.
+  if (planned) return null;
   const e2e = all.some((stage) => stage.name === "gpui-e2e" && !stage.skip);
   const check = windowedAllowed({ record: readRecord(start.tree), tree: start.tree, trailer, binary: await fileDigest(GPUI_BINARY), needsBinary: e2e });
   return check.ok ? null : check.reason;
