@@ -643,7 +643,7 @@ mod tests {
             let mut name = String::new();
             for _ in 0..1 + self.next() % 8 {
                 let pick = self.next() as usize;
-                if controls && pick % 7 == 0 {
+                if controls && pick.is_multiple_of(7) {
                     name.push_str(CONTROLS[(pick / 7) % CONTROLS.len()]);
                 } else {
                     name.push_str(PARTS[pick % PARTS.len()]);
