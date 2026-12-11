@@ -46,6 +46,7 @@ const EDITOR = ".cm-editor .cm-content";
 const WELCOME_TUTORIAL = ".welcome-screen button.welcome-tutorial";
 const PDF_PAGE = ".pdfViewer .page[data-page-number=\"1\"] canvas";
 // The panel's line saying the Agent runs without its sandbox, and why.
+const AGENT_STEP = "[data-step=\"agent\"]";
 const AGENT_UNGUARDED = ".agent-guard-notice";
 // The Agent panel's frame (trellis-agent-surface.tsx), once the Agent answered in it.
 const AGENT_PANEL = ".synara-frame-shell";
@@ -174,6 +175,10 @@ export async function runChecks(session, log = console.log, expect = "any") {
   }
   await waitFor(session, "the tutorial open in the editor", `return ${editorReady};`, 120_000);
   log("ok: the app started and opened the tutorial");
+  // The tutorial opens the Get started list, which lists the Agent step
+  // wherever the Agent can run, with or without its sandbox.
+  await waitFor(session, "the Agent step in the Get started list", present(AGENT_STEP), 30_000);
+  log("ok: the Get started list shows the Agent step");
 
   await waitForBuild(session, "the tutorial's first build");
   await waitFor(session, "the PDF preview's first page", present(PDF_PAGE), 60_000);

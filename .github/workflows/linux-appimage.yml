@@ -417,8 +417,10 @@ jobs:
           `--appimage-extract-and-run`.
 
           On Linux, Lattice does not update itself — download each new release
-          here. The built-in Agent runs in a sandbox when bubblewrap and
-          fuse3 are installed, and otherwise without one, putting back its
+          here. The built-in Agent runs in a sandbox where bubblewrap, fuse3
+          and unprivileged user namespaces are available (and Linux 6.12 or
+          later, or reduced isolation in Settings); otherwise it runs
+          without one and its panel says what is missing, putting back its
           .bib changes for you to keep or discard.
           EOF
           gh release edit "$TAG" --notes-file "$notes"
