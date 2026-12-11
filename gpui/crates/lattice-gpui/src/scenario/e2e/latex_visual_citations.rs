@@ -115,11 +115,19 @@ fn centre_of(find: &str) -> String {
     )
 }
 
-/// The `nth` chip of the key.
+/// The `nth` chip of the key, once the page draws a chip for each of its
+/// cites. A chip the caret is in shows its source instead, and Visual mode
+/// keeps drawing it so until the press that moved the caret out is released
+/// (`latex-visual.ts`'s `frozen`). A native click's release can reach the
+/// page after the next script: the first chip drawn then is the page-noted
+/// cite's, and a pointer resting there opens that cite's card.
 fn chip(nth: usize) -> String {
+    let cites = super::latex_visual::PAPER
+        .matches(&format!("{{{KEY}}}"))
+        .count();
     centre_of(&format!(
-        "[...document.querySelectorAll('.cm-latex-visual .lx-tex-cite')].filter((chip) => \
-         chip.querySelector('[data-key={KEY:?}]'))[{nth}]"
+        "(() => {{ const chips = [...document.querySelectorAll('.cm-latex-visual .lx-tex-cite')].filter((chip) => \
+         chip.querySelector('[data-key={KEY:?}]')); return chips.length === {cites} ? chips[{nth}] : null; }})()"
     ))
 }
 
