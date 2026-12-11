@@ -305,9 +305,10 @@ function replaceUnusedClaudeBinary(stageRoot) {
     const source = join(dirname(stageRoot), `.claude-launcher-${process.pid}.rs`);
     writeFileSync(source, WINDOWS_CLAUDE_LAUNCHER);
     try {
+      // The source file's name is a dot-file, which rustc would take as the crate name.
       // The host build already needs rustc; opt-level and abort-on-panic keep
       // the program near 150 KB, well inside the budget the size check holds it to.
-      run("rustc", ["--edition", "2021", "-C", "opt-level=s", "-C", "panic=abort", "-C", "strip=symbols", "-o", executable, source]);
+      run("rustc", ["--edition", "2021", "-C", "opt-level=s", "-C", "panic=abort", "-C", "strip=symbols", "--crate-name", "claude_launcher", "-o", executable, source]);
     } finally {
       rmSync(source, { force: true });
     }
