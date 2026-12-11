@@ -188,6 +188,8 @@
   --motion-flourish: var(--duration-flourish) var(--ease-moderate);
   /* Held, then let go: the keyframes hold the mark, and the tween fades it. */
   --motion-linger: var(--duration-linger) var(--ease-exit);
+  /* A control the pointer's arrival draws in (a block's grip and plus, a list item's focus icon, a table's handles): an ease-out tween, since a spring this size would land before the eye saw it start. */
+  --motion-reveal: 200ms cubic-bezier(0, 0, 0.58, 1);
 
   /* Radius: four steps and the pill. 4 for a chip, 6 for anything a pointer
      lands on (a control, a row, a tab, an icon button), 10 for a surface (a

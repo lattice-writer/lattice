@@ -224,4 +224,66 @@ describe("list zoom", () => {
     fireEvent.click(screen.getByRole("button", { name: "Search the whole file" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/ of 3$/));
   });
+
+  // The captain's "点击空白处新建：进入到一个列表中，点击下面空白的地方应该自动出来一个圆点。要不然每次都得按回车".
+  describe("a press on the empty page below the zoomed item", () => {
+    const pressBelow = (root: HTMLElement) => {
+      vi.spyOn(root, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 400, 60));
+      act(() => { fireEvent.mouseDown(surface(), { button: 0, clientX: 300, clientY: 400 }); });
+    };
+    const zoomInto = async (text: string, options: Parameters<typeof renderEditor>[1] = {}, doc = DOC) => {
+      const view = renderEditor(doc, options);
+      await waitFor(() => expect(item("a")).toBeTruthy());
+      caret(view.editor, textEnd(view.editor, text));
+      zoomIn();
+      await waitFor(() => expect(item(text).classList.contains("lx-zoom-root")).toBe(true));
+      return view;
+    };
+
+    it("starts the first child of an item that has none, in one transaction so one undo takes it away", async () => {
+      const { editor, onChange } = await zoomInto("c");
+      const changes: number[] = [];
+      editor.on("transaction", ({ transaction }) => { if (transaction.docChanged) changes.push(transaction.steps.length); });
+      pressBelow(item("c"));
+      await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n- c\n  -\n"));
+      expect(editor.state.selection.$from.parent.textContent).toBe("");
+      expect(editor.state.selection.$from.depth).toBeGreaterThan(3);
+      expect(changes).toHaveLength(1);
+      expect(editor.state.doc.childCount).toBe(1);
+    });
+
+    it("ends the child list with a new empty child when the last child has text", async () => {
+      const { editor, onChange } = await zoomInto("b");
+      pressBelow(item("b"));
+      await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n  -\n- c\n"));
+      expect(editor.state.selection.$from.parent.textContent).toBe("");
+      expect(zoomed()).not.toBeNull();
+    });
+
+    it("puts the caret in the last drawn child when it is already empty, adding nothing", async () => {
+      const { editor, onChange } = await zoomInto("b", {}, "- a\n- b\n  - b1\n  -\n- c\n");
+      pressBelow(item("b"));
+      expect(editor.state.selection.$from.parent.textContent).toBe("");
+      expect(editor.state.doc.childCount).toBe(1);
+      expect(editor.state.selection.$from.parent.type.name).toBe("paragraph");
+      expect(editor.state.selection.$from.node(editor.state.selection.$from.depth - 1).childCount).toBe(1);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("leaves a press beside the item's own rows, and a page that is not zoomed, alone", async () => {
+      // ProseMirror's own press handling asks where the point is; jsdom has no layout to tell.
+      Object.assign(document, { elementFromPoint: () => null });
+      const { editor, onChange } = renderEditor(DOC);
+      await waitFor(() => expect(item("a")).toBeTruthy());
+      act(() => { fireEvent.mouseDown(surface(), { button: 0, clientX: 300, clientY: 400 }); });
+      expect(editor.state.doc.textContent).toBe("aa1xa2bb1c");
+      expect(onChange).not.toHaveBeenCalled();
+      caret(editor, textEnd(editor, "c"));
+      zoomIn();
+      await waitFor(() => expect(item("c").classList.contains("lx-zoom-root")).toBe(true));
+      vi.spyOn(item("c"), "getBoundingClientRect").mockReturnValue(new DOMRect(100, 100, 400, 60));
+      act(() => { fireEvent.mouseDown(surface(), { button: 0, clientX: 300, clientY: 130 }); });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
 });

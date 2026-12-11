@@ -585,6 +585,7 @@
   color: var(--text-secondary);
   cursor: pointer;
   pointer-events: auto;
+  animation: lx-md-fade-in var(--motion-reveal);
   transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 .lx-md-editor .lx-md-table-handle:hover,

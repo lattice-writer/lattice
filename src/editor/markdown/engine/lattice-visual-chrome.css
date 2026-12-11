@@ -260,7 +260,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   display: flex;
   gap: var(--gap-hairline);
   transform: translateX(calc(-100% - var(--space-3)));
-  animation: lx-md-fade-in var(--motion-moderate);
+  animation: lx-md-fade-in var(--motion-reveal);
 }
 .lx-md-editor .lx-md-block-controls[data-kind="item"] { transform: translateX(calc(-100% - 1.6em)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"] { flex-direction: row-reverse; transform: translateX(var(--space-3)); }
@@ -489,7 +489,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   cursor: pointer;
   font-size: var(--lx-md-font-size);
   transform: translateX(calc(-100% - var(--lx-fold-center) - 7.5px - 3px));
-  animation: lx-md-fade-in var(--motion-moderate);
+  animation: lx-md-fade-in var(--motion-reveal);
   transition: color var(--motion-fast);
 }
 .lx-md-editor .lx-md-zoom-focus:hover { color: var(--text-primary); }
@@ -503,3 +503,18 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-block-controls[data-kind="item"][data-list="ordered"] { transform: translateX(calc(-100% - 3.1em)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"][data-list] { transform: translateX(2.6em); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"][data-list="ordered"] { transform: translateX(3.1em); }
+
+/* A list's controls and the hovered row's focus icon show together. On the first item's row the icon stands where the
+   controls would, so they step left of it with 3 px between (a task item's own grip goes between too). The offsets are
+   those of the icon above, in the body's font size; the list starts 1.45em before its items (lattice-visual-editor.css). */
+.lx-md-editor .lx-md-block-controls[data-clear] { font-size: var(--lx-md-font-size); }
+.lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 0.83em - 27.5px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="ordered"] { transform: translateX(calc(-100% - 0.45em - 17px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="task"] { transform: translateX(calc(-100% - 2.4em - 23px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="grip"] { transform: translateX(calc(-100% - 0.15em - 23px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="grip-task"] { transform: translateX(calc(-100% - 1.4em - 23px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="grip"] { transform: translateX(calc(0.15em + 23px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="grip-task"] { transform: translateX(calc(1.4em + 23px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="bullet"] { transform: translateX(calc(-0.83em + 27.5px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="ordered"] { transform: translateX(calc(0.45em + 17px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="task"] { transform: translateX(calc(2.4em + 23px)); }

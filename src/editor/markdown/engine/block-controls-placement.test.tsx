@@ -9,6 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import type { NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { VisualMarkdownEditorProps } from "../visual-editor-props";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -21,8 +22,8 @@ const pressGrip = (grip: HTMLElement) => {
   fireEvent.pointerUp(window, { clientY: 0 });
 };
 
-function renderEditor(text: string) {
-  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
+function renderEditor(text: string, listFolds?: VisualMarkdownEditorProps["listFolds"]) {
+  render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} listFolds={listFolds} />);
   return { get editor() { return surface().editor; } };
 }
 
@@ -59,5 +60,72 @@ describe("block controls placement (R-CHR-5)", () => {
     expect(controls.style.top).toBe("108px");
     fireEvent.mouseMove(math!, { clientX: 150, clientY: 210 });
     await waitFor(() => expect(screen.getByRole("button", { name: "Select block" }).parentElement!.style.top).toBe("206px"));
+  });
+
+  // The captain's "一些标题文字好像和左边+和拖动按钮没有横向对齐, 要低一点, 比如三级标题, 四级等等".
+  it.each([
+    // heading, first line's height in px, then the controls' top worked out by hand: the first line's middle (box top 100 + half the
+    // line) less half the controls' 24px, so their middle is the line's middle.
+    ["# One", 36, 100 + 18 - 12],
+    ["### Three", 24.6, 100 + 12.3 - 12],
+    ["#### Four", 20.8, 100 + 10.4 - 12],
+    ["Body text", 28, 100 + 14 - 12],
+    ["> Quote", 28, 100 + 14 - 12],
+  ])("centres the controls on the first line of %s", async (markdown, lineHeight, top) => {
+    renderEditor(markdown);
+    const block = surface().children[0] as HTMLElement;
+    setRect(block, new DOMRect(100, 100, 400, lineHeight * 2));
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = computed(element, pseudo);
+      if (element === block) Object.assign(style, { lineHeight: `${lineHeight}px` });
+      return style;
+    });
+    fireEvent.mouseMove(block, { clientX: 150, clientY: 105 });
+    const grip = await screen.findByRole("button", { name: "Select block" });
+    expect(parseFloat(grip.parentElement!.style.top)).toBeCloseTo(top, 5);
+    expect(parseFloat(grip.parentElement!.style.top) + 12).toBeCloseTo(100 + lineHeight / 2, 5);
+  });
+
+  // The captain's "鼠标 hover 到哪里具体显示哪个功能，感觉需要再优化一下": on a list the plus and grip stay on its first line while the
+  // hovered row's focus icon stands before its own bullet; nothing swaps at a boundary.
+  describe("a list under the pointer", () => {
+    const folds = { folds: [], onChange: vi.fn(), onZoom: vi.fn() };
+    const place = () => {
+      renderEditor("- a\n  - a1\n- b\n- c", folds);
+      const list = surface().querySelector("ul")!;
+      const [a, a1, b, c] = [...list.querySelectorAll("li")] as HTMLElement[];
+      setRect(list, new DOMRect(100, 100, 400, 120));
+      setRect(a!, new DOMRect(123, 100, 377, 56));
+      setRect(a1!, new DOMRect(160, 128, 340, 28));
+      setRect(b!, new DOMRect(123, 160, 377, 28));
+      setRect(c!, new DOMRect(123, 192, 377, 28));
+      return { list, a: a!, a1: a1!, b: b!, c: c! };
+    };
+
+    it.each([
+      ["from the third row's left margin", 60, 205, 192],
+      ["from the nested row", 300, 140, 128],
+      ["from the first row's text", 300, 110, 100],
+    ])("shows the list's plus and grip on its first line and the focus icon on the pointer's row, %s", async (_name, x, y, rowTop) => {
+      place();
+      fireEvent.mouseMove(surface(), { clientX: x, clientY: y });
+      const grip = await screen.findByRole("button", { name: "Select bulleted list" });
+      expect(screen.getByRole("button", { name: "Add block below" })).toBeInTheDocument();
+      expect(grip.parentElement!.style.top).toBe("100px");
+      expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe(`${rowTop}px`);
+      expect(screen.queryByRole("button", { name: "Select list item" })).toBeNull();
+    });
+
+    it("steps the plus and grip left of the focus icon only on the first row", async () => {
+      const { list } = place();
+      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 110 });
+      const controls = (await screen.findByRole("button", { name: "Select bulleted list" })).parentElement!;
+      expect(controls.dataset.clear).toBe("bullet");
+      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 205 });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("192px"));
+      expect(screen.getByRole("button", { name: "Select bulleted list" }).parentElement!.dataset.clear).toBeUndefined();
+      expect(list).toBeTruthy();
+    });
   });
 });

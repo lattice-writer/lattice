@@ -184,6 +184,52 @@ function enterInTitle(editor: Editor): boolean {
   return true;
 }
 
+/**
+ * A press on the empty page below the zoomed item's last child: the caret goes into that child when it is empty
+ * (the last one drawn, folded children's hidden ones left out), else a new empty child ends the item's list, and an
+ * item with no children gets its first. One transaction, so one undo takes the new child away.
+ */
+function appendChild(view: EditorView): boolean {
+  const { state } = view;
+  const zoomed = zoomedPos(state);
+  const node = zoomed === null ? null : state.doc.nodeAt(zoomed);
+  if (zoomed === null || !node || !node.firstChild?.isTextblock) return false;
+  const list = node.lastChild;
+  if (!list || !isList(list) || list.childCount === 0) {
+    const parent = state.doc.resolve(zoomed).parent;
+    const listType = isList(parent) ? parent.type : state.schema.nodes.bulletList;
+    const child = node.type.createAndFill();
+    const created = child && listType?.createAndFill(null, child);
+    if (!created) return false;
+    const at = zoomed + node.nodeSize - 1;
+    const transaction = state.tr.insert(at, created);
+    transaction.setSelection(TextSelection.create(transaction.doc, at + 3));
+    view.dispatch(transaction.scrollIntoView());
+    return true;
+  }
+  const folded = foldedItems(state);
+  // The last item drawn: the last child, then the last of its own children while it is open.
+  let last = zoomed + node.nodeSize - 2 - list.lastChild!.nodeSize;
+  for (;;) {
+    const item = state.doc.nodeAt(last)!;
+    const nested = item.lastChild;
+    if (folded.includes(last) || !nested || !isList(nested) || nested.childCount === 0) break;
+    last = last + item.nodeSize - 1 - nested.lastChild!.nodeSize - 1;
+  }
+  const lastItem = state.doc.nodeAt(last)!;
+  if (lastItem.childCount === 1 && lastItem.firstChild!.isTextblock && lastItem.textContent === "") {
+    view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, last + 2)).scrollIntoView());
+    return true;
+  }
+  const child = list.lastChild!.type.createAndFill();
+  if (!child) return false;
+  const at = zoomed + node.nodeSize - 2;
+  const transaction = state.tr.insert(at, child);
+  transaction.setSelection(TextSelection.create(transaction.doc, at + 2));
+  view.dispatch(transaction.scrollIntoView());
+  return true;
+}
+
 function setFrameAttribute(view: EditorView, name: string, on: boolean) {
   view.dom.closest<HTMLElement>(".lx-md-editor")?.toggleAttribute(name, on);
 }
@@ -339,6 +385,17 @@ export const ListZoomExtension = Extension.create<{ source: () => ListFolds | un
       },
       props: {
         decorations: (state) => listZoomKey.getState(state)?.decorations,
+        handleDOMEvents: {
+          // The page's empty space under the zoomed item is the surface itself; a press there is a press "below the last child".
+          mousedown: (view, event) => {
+            const root = view.dom.querySelector<HTMLElement>(":scope .lx-zoom-root");
+            if (!source()?.onZoom || !view.editable || event.button !== 0 || event.target !== view.dom || !root) return false;
+            if (event.clientY < root.getBoundingClientRect().bottom) return false;
+            event.preventDefault();
+            view.focus();
+            return appendChild(view);
+          },
+        },
       },
       view: (view) => {
         const nav = view.dom.ownerDocument.createElement("nav");
