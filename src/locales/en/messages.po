@@ -7108,6 +7108,10 @@ msgstr "Figure ready: {0}. Open a LaTeX file to include it."
 msgid "Figures"
 msgstr "Figures"
 
+#: src/editor/markdown/engine/list-zoom.ts
+msgid "File"
+msgstr "File"
+
 #: src/app/native-locale.ts
 msgctxt "macOS menu bar"
 msgid "File"

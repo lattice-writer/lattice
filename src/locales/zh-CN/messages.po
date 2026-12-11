@@ -7108,6 +7108,10 @@ msgstr "图已就绪：{0}。请打开 LaTeX 文件以插入。"
 msgid "Figures"
 msgstr "图片"
 
+#: src/editor/markdown/engine/list-zoom.ts
+msgid "File"
+msgstr "文件"
+
 #: src/app/native-locale.ts
 msgctxt "macOS menu bar"
 msgid "File"
