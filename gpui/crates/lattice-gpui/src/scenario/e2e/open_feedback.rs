@@ -56,16 +56,19 @@ fn new_content_footprint_mb(before: &std::collections::HashSet<u32>) -> Value {
             continue;
         };
         let text = String::from_utf8_lossy(&output.stdout);
-        let reading = text.lines().find_map(|line| line.split("Footprint:").nth(1)).and_then(|rest| {
-            let mut fields = rest.split_whitespace();
-            let number: f64 = fields.next()?.parse().ok()?;
-            Some(match fields.next()? {
-                "GB" => number * 1024.,
-                "KB" => number / 1024.,
-                "B" => number / (1024. * 1024.),
-                _ => number,
-            })
-        });
+        let reading = text
+            .lines()
+            .find_map(|line| line.split("Footprint:").nth(1))
+            .and_then(|rest| {
+                let mut fields = rest.split_whitespace();
+                let number: f64 = fields.next()?.parse().ok()?;
+                Some(match fields.next()? {
+                    "GB" => number * 1024.,
+                    "KB" => number / 1024.,
+                    "B" => number / (1024. * 1024.),
+                    _ => number,
+                })
+            });
         if let Some(mb) = reading {
             total += mb;
             count += 1;
@@ -178,12 +181,19 @@ impl Run {
                         .and_then(|document| document.read(cx).island().cloned())
                         .map_or("none".to_string(), |island| {
                             let island = island.read(cx);
-                            format!("{:?} hibernations={}", island.state(), island.stats().hibernations)
+                            format!(
+                                "{:?} hibernations={}",
+                                island.state(),
+                                island.stats().hibernations
+                            )
                         })
                 })
                 .collect()
         });
-        let built = states.iter().filter(|state| !state.starts_with("Hibernated")).count();
+        let built = states
+            .iter()
+            .filter(|state| !state.starts_with("Hibernated"))
+            .count();
         let memory_five = new_content_footprint_mb(&baseline);
         steps.check(
             "of five Markdown tabs opened in a row, the shown one and the three most recently hidden stay built",
@@ -246,7 +256,7 @@ impl Run {
     /// open that differ from the pane's ground: the skeleton's lines, or none
     /// in an empty pane. The frame is drawn and read back at once, with no
     /// wait (`capture` waits for the PDF and would show the page already
-    /// drawn), and kept as `open-timing-<name>-first.png` under
+    /// drawn), and kept as `open-feedback-<name>-first.png` under
     /// `LATTICE_E2E_SHOTS`.
     async fn first_frame_ink(&self, cx: &mut AsyncApp, name: &str) -> Option<usize> {
         #[cfg(feature = "offscreen-shots")]
@@ -316,3 +326,6 @@ pub(super) const MODULE: super::registry::Module = super::registry::Module {
         "gpui/crates/lattice-gpui/src/html_preview.rs",
         "gpui/crates/lattice-webview/",
         "gpui/islands/",
+    ],
+    run: |run, cx, steps, fixture| Box::pin(run.open_feedback(cx, steps, &fixture.root)),
+};
