@@ -905,6 +905,10 @@ msgid "{name} is not on this computer yet. Download it from your cloud drive and
 msgstr "{name} is not on this computer yet. Download it from your cloud drive and try again."
 
 #: src/terminal/terminal-window.ts
+msgid "{name} is still running in its terminal. Stop it first."
+msgstr "{name} is still running in its terminal. Stop it first."
+
+#: src/terminal/terminal-window.ts
 msgid "{name} is still running. Closing stops it."
 msgstr "{name} is still running. Closing stops it."
 
@@ -1573,6 +1577,10 @@ msgstr "A folder cannot be moved inside itself."
 #: src/platform/host-errors-project.ts
 msgid "A folder named “{name}” already exists in Lattice Tutorials. Move it, then try again."
 msgstr "A folder named “{name}” already exists in Lattice Tutorials. Move it, then try again."
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "A folder that is not there opens the project’s."
+msgstr "A folder that is not there opens the project’s."
 
 #: src/build/compile-explain.ts
 msgid "A group opened before this point is still open. Add the {BRACE_CLOSE} it is missing."
@@ -2574,6 +2582,7 @@ msgstr "App updates"
 #: src/settings/appearance-settings-pane.tsx
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 msgid "Appearance"
 msgstr "Appearance"
 
@@ -2588,6 +2597,10 @@ msgstr "Applied"
 #: src/papers/bibliography-audit.tsx
 msgid "Applied. The entry now matches the verified record."
 msgstr "Applied. The entry now matches the verified record."
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Applies to terminals you open from now on."
+msgstr "Applies to terminals you open from now on."
 
 #: src/components/ui/color-picker.tsx
 #: src/editor/latex/latex-selection-toolbar.tsx
@@ -2659,6 +2672,10 @@ msgstr "Archived threads"
 #: src/editor/latex/latex-command-completions.ts
 msgid "Argument"
 msgstr "Argument"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Arguments"
+msgstr "Arguments"
 
 #: src/papers/bib-entry-dialog.tsx
 msgid "Article"
@@ -2857,6 +2874,10 @@ msgctxt "why a passage cites a paper"
 msgid "Background"
 msgstr "Background"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Bar"
+msgstr "Bar"
+
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Bar over an expression"
 msgstr "Bar over an expression"
@@ -2941,6 +2962,10 @@ msgstr "Before the first section"
 #: src/settings/model-endpoint-settings.tsx
 msgid "Before you start"
 msgstr "Before you start"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Behaviour"
+msgstr "Behaviour"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Beta"
@@ -3050,6 +3075,14 @@ msgstr "Black text reads clearly"
 #: src/project/create-project-dialog.tsx
 msgid "Blank article"
 msgstr "Blank article"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Block"
+msgstr "Block"
+
+#: src/settings/settings-search-index.ts
+msgid "block bar underline"
+msgstr "block bar underline"
 
 #: src/editor/markdown/engine/chrome/slash-items.ts
 msgid "Block math equation rendered with KaTeX from a LaTeX source string."
@@ -3436,6 +3469,7 @@ msgstr "Can't find {0}. It may have been moved or renamed, or its drive is not c
 #: src/project/submission-items.tsx
 #: src/telemetry/app-log.tsx
 #: src/telemetry/update-recovery.ts
+#: src/terminal/run-command-dialog.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -4492,6 +4526,10 @@ msgid "color"
 msgstr "color"
 
 #: src/settings/settings-search-index.ts
+msgid "Color scheme theme"
+msgstr "Color scheme theme"
+
+#: src/settings/settings-search-index.ts
 #: src/settings/theme-settings.tsx
 msgid "Color theme"
 msgstr "Color theme"
@@ -4499,6 +4537,11 @@ msgstr "Color theme"
 #: src/editor/latex/latex-command-completions.ts
 msgid "Colored text"
 msgstr "Colored text"
+
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Colour scheme"
+msgstr "Colour scheme"
 
 #. placeholder {0}: c + 1
 #: src/editor/insert/table-generator-dialog.tsx
@@ -4525,6 +4568,10 @@ msgstr "Coming from Overleaf"
 #: src/canvas/proofread-card.tsx
 msgid "command"
 msgstr "command"
+
+#: src/terminal/run-command-dialog.tsx
+msgid "Command"
+msgstr "Command"
 
 #: src/app/command-palette.tsx
 #: src/app/use-command-table.ts
@@ -4962,6 +5009,11 @@ msgstr "Copy key"
 #: src/project/arxiv-export-dialog.tsx
 msgid "Copy log"
 msgstr "Copy log"
+
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Copy on select"
+msgstr "Copy on select"
 
 #: src/project/project-file-tree.tsx
 #: src/trellis/trellis-document-tabs.tsx
@@ -5638,6 +5690,19 @@ msgstr "Current project"
 msgid "Current text"
 msgstr "Current text"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Cursor"
+msgstr "Cursor"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Cursor blinks"
+msgstr "Cursor blinks"
+
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Cursor shape"
+msgstr "Cursor shape"
+
 #: src/settings/settings-search-index.ts
 msgid "Custom"
 msgstr "Custom"
@@ -5659,9 +5724,17 @@ msgstr "Custom accent color"
 msgid "Custom colour…"
 msgstr "Custom colour…"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Custom folder…"
+msgstr "Custom folder…"
+
 #: src/editor/latex/highlight-palette.tsx
 msgid "Custom highlight colour"
 msgstr "Custom highlight colour"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Custom…"
+msgstr "Custom…"
 
 #: src/app/native-locale.ts
 msgctxt "macOS menu bar"
@@ -5686,6 +5759,7 @@ msgstr "Daleth"
 
 #: src/settings/code-theme-settings.tsx
 #: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 #: src/settings/theme-settings.tsx
 msgid "Dark"
 msgstr "Dark"
@@ -6261,6 +6335,10 @@ msgstr "DPI unknown"
 msgid "draft pass {run}"
 msgstr "draft pass {run}"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Draws with the slower text renderer, since the GPU one cannot join letters."
+msgstr "Draws with the slower text renderer, since the GPU one cannot join letters."
+
 #: src/app/use-project-tree.ts
 msgid "Drop figures onto a TeX or Markdown editor, or the Project pane"
 msgstr "Drop figures onto a TeX or Markdown editor, or the Project pane"
@@ -6454,6 +6532,15 @@ msgstr "Edit message"
 msgid "Edit message text"
 msgstr "Edit message text"
 
+#: src/terminal/run-command-dialog.tsx
+msgid "Edit run command"
+msgstr "Edit run command"
+
+#: src/app/use-command-table.ts
+#: src/trellis/trellis-workspace.tsx
+msgid "Edit run command…"
+msgstr "Edit run command…"
+
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Edit table"
 msgstr "Edit table"
@@ -6504,6 +6591,10 @@ msgstr "Editor"
 #: src/settings/settings-search-index.ts
 msgid "Editor & builds"
 msgstr "Editor & builds"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Editor font"
+msgstr "Editor font"
 
 #: src/settings/settings-search-index.ts
 msgid "Editor font size"
@@ -6573,6 +6664,10 @@ msgstr "Empty file added"
 #: src/history/file-diff-view.tsx
 msgid "Empty file deleted"
 msgstr "Empty file deleted"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Empty follows the source editor’s font."
+msgstr "Empty follows the source editor’s font."
 
 #: src/project/figure-inventory-dialog.tsx
 msgid "Empty or unresolved caption"
@@ -7321,18 +7416,40 @@ msgstr "folded code"
 msgid "Folded lines"
 msgstr "Folded lines"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Folder"
+msgstr "Folder"
+
 #: src/plugins/plugin-settings.tsx
 msgid "Folder {source}"
 msgstr "Folder {source}"
+
+#: src/settings/settings-search-index.ts
+msgid "folder directory"
+msgstr "folder directory"
 
 #: src/papers/zotero-browser.tsx
 msgid "Folders"
 msgstr "Folders"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Follow the code theme"
+msgstr "Follow the code theme"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Following the code theme, a form the theme has no terminal colours for uses VS Code’s."
+msgstr "Following the code theme, a form the theme has no terminal colours for uses VS Code’s."
+
 #: src/settings/editor-font-settings.tsx
 #: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 msgid "Font"
 msgstr "Font"
+
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Font family"
+msgstr "Font family"
 
 #: src/settings/editor-font-settings.tsx
 msgid "Font name"
@@ -7340,8 +7457,13 @@ msgstr "Font name"
 
 #: src/settings/editor-font-settings.tsx
 #: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 msgid "Font size"
 msgstr "Font size"
+
+#: src/settings/settings-search-index.ts
+msgid "font typeface"
+msgstr "font typeface"
 
 #. Search words for the editor font settings, space-separated
 #: src/settings/settings-search-index.ts
@@ -7919,6 +8041,10 @@ msgstr "Hide preamble"
 msgid "Hide the PDF"
 msgstr "Hide the PDF"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Higher contrast"
+msgstr "Higher contrast"
+
 #: src/editor/latex/highlight-palette.tsx
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 msgid "Highlight"
@@ -7969,9 +8095,17 @@ msgstr "Highlights"
 msgid "History"
 msgstr "History"
 
+#: src/settings/settings-search-index.ts
+msgid "history lines"
+msgstr "history lines"
+
 #: src/platform/host-errors-project.ts
 msgid "History records cannot edit themselves."
 msgstr "History records cannot edit themselves."
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Home folder"
+msgstr "Home folder"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Hook left arrow"
@@ -8000,6 +8134,10 @@ msgstr "How the endpoint expects requests."
 #: src/papers/bib-entry-dialog.tsx
 msgid "How the entry reads"
 msgstr "How the entry reads"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "How the Terminal panel looks, which shell it starts and how it behaves."
+msgstr "How the Terminal panel looks, which shell it starts and how it behaves."
 
 #: src/onboarding/get-started-panel.tsx
 msgid "How to connect Claude Code or Codex"
@@ -9559,8 +9697,18 @@ msgstr "Licence: {license}"
 msgid "License text"
 msgstr "License text"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Lift a program’s colours until they read clearly on the background."
+msgstr "Lift a program’s colours until they read clearly on the background."
+
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Ligatures"
+msgstr "Ligatures"
+
 #: src/settings/code-theme-settings.tsx
 #: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 #: src/settings/theme-settings.tsx
 msgid "Light"
 msgstr "Light"
@@ -9579,6 +9727,7 @@ msgstr "Light only"
 
 #: src/settings/code-theme-settings.tsx
 #: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 msgid "Light or dark"
 msgstr "Light or dark"
 
@@ -9658,6 +9807,7 @@ msgstr "Line {line}: the entry “{key}” is never closed."
 
 #: src/settings/editor-font-settings.tsx
 #: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 msgid "Line height"
 msgstr "Line height"
 
@@ -9672,6 +9822,10 @@ msgstr "Line numbers may be drawn over the text: your TeX has lineno 5.7, which 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Line under an expression"
 msgstr "Line under an expression"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Lines kept above the screen. {appliesToNew}"
+msgstr "Lines kept above the screen. {appliesToNew}"
 
 #: src/editor/latex/latex-selection-toolbar.tsx
 #: src/editor/markdown/engine/chrome/slash-items.ts
@@ -9987,6 +10141,15 @@ msgstr "Logical and"
 msgid "Logical or"
 msgstr "Logical or"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Login shell"
+msgstr "Login shell"
+
+#. placeholder {0}: shells.loginShell
+#: src/settings/terminal-settings-pane.tsx
+msgid "Login shell ({0})"
+msgstr "Login shell ({0})"
+
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
 #: src/telemetry/app-log.tsx
@@ -10127,6 +10290,7 @@ msgstr "Marking changes…"
 
 #: src/settings/code-theme-settings.tsx
 #: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 msgid "Match app"
 msgstr "Match app"
 
@@ -12174,6 +12338,10 @@ msgstr "Opens your local copy at {0}"
 msgid "Operation metadata"
 msgstr "Operation metadata"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Option as Meta"
+msgstr "Option as Meta"
+
 #: src/app/shortcut-sheet.tsx
 msgid "or"
 msgstr "or"
@@ -13335,6 +13503,10 @@ msgstr "Project files"
 msgid "Project find and replace"
 msgstr "Project find and replace"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Project folder"
+msgstr "Project folder"
+
 #: src/app/app-history-drawers.tsx
 #: src/canvas/canvas-toolbar.tsx
 #: src/history/history-drawer.tsx
@@ -13509,6 +13681,10 @@ msgstr "punctuation"
 msgid "Purple"
 msgstr "Purple"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Puts every terminal setting back as it was."
+msgstr "Puts every terminal setting back as it was."
+
 #: src/build/tex-doctor-messages.ts
 msgid "Python tooling used for literature and bibliography tools"
 msgstr "Python tooling used for literature and bibliography tools"
@@ -13620,6 +13796,10 @@ msgstr "Reading the rounds…"
 #: src/settings/acknowledgements-settings.tsx
 msgid "Reading the third-party notices…"
 msgstr "Reading the third-party notices…"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Reads your profile, so tools such as conda and pyenv are on the path. Applies to terminals you open from now on."
+msgstr "Reads your profile, so tools such as conda and pyenv are on the path. Applies to terminals you open from now on."
 
 #: src/onboarding/get-started-panel.tsx
 #: src/project/arxiv-export-dialog.tsx
@@ -14497,6 +14677,7 @@ msgstr "Restarting…"
 
 #: src/components/ui/confirm-action-dialog.tsx
 #: src/overleaf/overleaf-history.tsx
+#: src/settings/terminal-settings-pane.tsx
 msgid "Restore"
 msgstr "Restore"
 
@@ -14518,6 +14699,14 @@ msgstr "Restore {path} to this version? The current state is saved as a local ve
 #: src/history/use-git-versions.ts
 msgid "Restore {path} to this version? The current state is saved as a version first."
 msgstr "Restore {path} to this version? The current state is saved as a version first."
+
+#: src/terminal/run-command-dialog.tsx
+msgid "Restore default"
+msgstr "Restore default"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Restore defaults"
+msgstr "Restore defaults"
 
 #: src/editor/markdown/engine/lattice-visual-editor.tsx
 msgid "Restore draft and retry"
@@ -14837,6 +15026,10 @@ msgstr "Right normal subgroup eq"
 msgid "Right vertical bar"
 msgstr "Right vertical bar"
 
+#: src/trellis/trellis-header-tools.tsx
+msgid "Right-click to edit the command"
+msgstr "Right-click to edit the command"
+
 #: src/editor/latex/citation-reason-editor.ts
 msgid "Role"
 msgstr "Role"
@@ -14919,9 +15112,19 @@ msgstr "rtex stopped. The PDF still updates with each build."
 msgid "rtex was ended by signal {signal}."
 msgstr "rtex was ended by signal {signal}."
 
+#: src/terminal/terminal-window.ts
+#: src/trellis/trellis-header-tools.tsx
+#: src/trellis/trellis-workspace.tsx
+msgid "Run"
+msgstr "Run"
+
 #: src/trellis/trellis-build-sequence.tsx
 msgid "run {run}"
 msgstr "run {run}"
+
+#: src/app/use-command-table.ts
+msgid "Run current file"
+msgstr "Run current file"
 
 #: src/app/use-command-table.ts
 #: src/settings/doctor-settings.tsx
@@ -14981,6 +15184,7 @@ msgstr "Saturation and brightness"
 #: src/plugins/plugin-settings.tsx
 #: src/settings/literature-settings.tsx
 #: src/settings/model-endpoint-settings.tsx
+#: src/terminal/run-command-dialog.tsx
 msgid "Save"
 msgstr "Save"
 
@@ -15224,6 +15428,11 @@ msgstr "Script letters"
 msgid "scroll area"
 msgstr "scroll area"
 
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Scrollback"
+msgstr "Scrollback"
+
 #: src/papers/literature-discovery-panel.tsx
 #: src/settings/settings-search.tsx
 #: src/trellis/trellis-titlebar.tsx
@@ -15465,6 +15674,10 @@ msgstr "Select the text to proofread first."
 msgid "Selected passage"
 msgstr "Selected passage"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "Selecting text copies it."
+msgstr "Selecting text copies it."
+
 #: src/canvas/editor-status-bar.tsx
 msgid "Selection"
 msgstr "Selection"
@@ -15597,6 +15810,15 @@ msgstr "SHA-256 checksum"
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Sharp"
 msgstr "Sharp"
+
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Shell"
+msgstr "Shell"
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "Shell program"
+msgstr "Shell program"
 
 #. Search words for the Editor keymap setting, space-separated
 #: src/settings/settings-search-index.ts
@@ -16180,6 +16402,11 @@ msgstr "Start a new page"
 msgid "Start an environment"
 msgstr "Start an environment"
 
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Start as a login shell"
+msgstr "Start as a login shell"
+
 #: src/onboarding/get-started-steps.ts
 msgid "Start from a venue template, open a folder on this computer, or bring a project from Overleaf."
 msgstr "Start from a venue template, open a folder on this computer, or bring a project from Overleaf."
@@ -16187,6 +16414,11 @@ msgstr "Start from a venue template, open a folder on this computer, or bring a 
 #: src/onboarding/get-started-steps.ts
 msgid "Start from a venue template, open a folder on this Mac, or bring a project from Overleaf."
 msgstr "Start from a venue template, open a folder on this Mac, or bring a project from Overleaf."
+
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
+msgid "Start in"
+msgstr "Start in"
 
 #: src/editor/latex/latex-command-completions.ts
 msgid "Start the appendices"
@@ -16251,6 +16483,7 @@ msgstr "Still waiting. Cancel this attempt, close the Overleaf window, and try c
 
 #: src/app/use-build-pipeline.ts
 #: src/papers/add-papers-sheet.tsx
+#: src/trellis/trellis-header-tools.tsx
 msgid "Stop"
 msgstr "Stop"
 
@@ -16262,6 +16495,11 @@ msgstr "Stop build"
 #: src/settings/settings-search-index.ts
 msgid "Stop on first error"
 msgstr "Stop on first error"
+
+#: src/app/use-command-table.ts
+#: src/trellis/trellis-workspace.tsx
+msgid "Stop run"
+msgstr "Stop run"
 
 #: src/trellis/trellis-workspace.tsx
 msgid "Stop the build"
@@ -16664,6 +16902,9 @@ msgstr "Template paths must be UTF-8."
 msgid "Templates are limited to 2,000 files and 100 MB."
 msgstr "Templates are limited to 2,000 files and 100 MB."
 
+#: src/settings/settings-dialog.tsx
+#: src/settings/settings-search-index.ts
+#: src/settings/terminal-settings-pane.tsx
 #: src/trellis/trellis-titles.ts
 msgid "Terminal"
 msgstr "Terminal"
@@ -17508,6 +17749,10 @@ msgstr "The folder is not empty."
 msgid "The folder to clone into doesn’t exist"
 msgstr "The folder to clone into doesn’t exist"
 
+#: src/settings/terminal-settings-pane.tsx
+msgid "The full path of a shell."
+msgstr "The full path of a shell."
+
 #: src/live-preview/live-preview-status.tsx
 msgid "The full PDF is rebuilding in the background. Page breaks, references and jumps to the source catch up when it finishes."
 msgstr "The full PDF is rebuilding in the background. Page breaks, references and jumps to the source catch up when it finishes."
@@ -17617,6 +17862,10 @@ msgstr "The network changed, so the connection is joined again."
 #: src/platform/host-errors-workspace.ts
 msgid "The operation is not permitted."
 msgstr "The operation is not permitted."
+
+#: src/settings/terminal-settings-pane.tsx
+msgid "The Option key sends Escape-prefixed keys, as shells and editors in the terminal expect."
+msgstr "The Option key sends Escape-prefixed keys, as shells and editors in the terminal expect."
 
 #: src/platform/host-errors-overleaf.ts
 msgid "The Overleaf connection changed during the document join."
@@ -19115,6 +19364,10 @@ msgstr "Type family by Timeless Ventures Private Limited, Chennai, used under th
 msgid "Type, icons and sound"
 msgstr "Type, icons and sound"
 
+#: src/terminal/run-command-dialog.tsx
+msgid "Typed into your shell when you run {path}. {FILE} is the file’s quoted path, {PATH} is ./path and {DIR} is its folder."
+msgstr "Typed into your shell when you run {path}. {FILE} is the file’s quoted path, {PATH} is ./path and {DIR} is its folder."
+
 #: src/editor/latex/latex-command-completions.ts
 msgid "Typeset a URL"
 msgstr "Typeset a URL"
@@ -19179,6 +19432,7 @@ msgstr "Under arXiv’s size limit"
 #: src/editor/latex/visual/visual-selection-toolbar.ts
 #: src/editor/markdown/engine/chrome/selection-toolbar-items.ts
 #: src/editor/markdown/engine/engine-shortcuts.ts
+#: src/settings/terminal-settings-pane.tsx
 msgid "Underline"
 msgstr "Underline"
 
