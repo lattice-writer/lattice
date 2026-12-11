@@ -150,6 +150,12 @@ pub fn present_tabs(cx: &mut App) {
             look(Icon::LEAF, Surface::Sheet)
         } else if let Ok(plugin) = view.clone().downcast::<crate::plugin_panel::PluginPanel>() {
             look(plugin.read(cx).icon(), Surface::Sheet)
+        } else if view
+            .clone()
+            .downcast::<crate::browser_panel::BrowserPanel>()
+            .is_ok()
+        {
+            look(Icon::GLOBE, Surface::Sheet)
         } else if view.downcast::<EmptySlotPanel>().is_ok() {
             // A document's place: a document's tab, with the empty state's icon.
             TabLook {

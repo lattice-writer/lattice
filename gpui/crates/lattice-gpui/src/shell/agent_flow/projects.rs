@@ -11,7 +11,9 @@
 //! - What it asks of the window is the front project's to give: a sheet is
 //!   read and written on disk, a page preview goes through Open Slide
 //!   itself, and the canvas, annotation and create-document tools are
-//!   refused with a message saying how to bring the project forward.
+//!   refused with a message saying how to bring the project forward; a web
+//!   link it opens goes to the default browser, since the window's Browser
+//!   panel is the front project's.
 //! - Closing its tab, moving it to another window, closing the window or
 //!   quitting asks first while its Agent works or waits.
 
@@ -160,6 +162,12 @@ impl Shell {
             | SurfaceEvent::AnnotationTool { id, .. }
             | SurfaceEvent::CreateDocument { id, .. } => {
                 (*id, Err(self.in_background(surface, cx)))
+            }
+            SurfaceEvent::OpenLink { url, .. } => {
+                if let Err(error) = crate::opener::open_url(url, cx) {
+                    log::warn!("agent: could not open a link: {error}");
+                }
+                return;
             }
             // The rest is the front project's to follow: the page keeps its
             // own turn and checkpoints for when its project comes back.

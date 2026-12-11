@@ -40,7 +40,11 @@ function frameUrl({ projectRoot, ...frame }: SynaraFrameContext, surface: "chrom
   return synaraFrameUrl({ ...frame, path, workspaceRoot: projectRoot, surface, hostOrigin: window.location.origin });
 }
 
-export function synaraEmbedUrl(frame: SynaraFrameContext): string {
+/**
+ * `browserPanel` asks Synara for its Open link in menu, for a host that can
+ * open a chat link in a Browser panel of its own (the native Mac app).
+ */
+export function synaraEmbedUrl(frame: SynaraFrameContext, options: { browserPanel?: boolean } = {}): string {
   let path = "/";
   try {
     const threadId = localStorage.getItem(THREAD_KEY_PREFIX + frame.projectRoot);
@@ -50,7 +54,11 @@ export function synaraEmbedUrl(frame: SynaraFrameContext): string {
   } catch {
     // Let Synara choose its normal landing page when storage is unavailable.
   }
-  return frameUrl(frame, "chrome", path);
+  const url = frameUrl(frame, "chrome", path);
+  if (!options.browserPanel) return url;
+  const withPanel = new URL(url);
+  withPanel.searchParams.set("browserPanel", "1");
+  return withPanel.toString();
 }
 
 export function synaraSourceControlUrl(frame: SynaraFrameContext, view: AgentGitWorkspaceView): string {

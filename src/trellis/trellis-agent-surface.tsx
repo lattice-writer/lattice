@@ -11,12 +11,14 @@ import { synaraEmbedUrl } from "../app/app-synara-embed";
 import type { SynaraHost } from "../app/use-synara-host";
 import type { AppLocale, Theme } from "../settings/app-settings";
 
-function TrellisAgentSurface({ synara, projectRoot, theme, appLocale, dropActive }: {
+function TrellisAgentSurface({ synara, projectRoot, theme, appLocale, dropActive, browserPanel = false }: {
   synara: SynaraHost;
   projectRoot: string;
   theme: Theme;
   appLocale: AppLocale;
   dropActive: boolean;
+  /** The host can open a chat link in a Browser panel of its own (`synaraEmbedUrl`). */
+  browserPanel?: boolean;
 }) {
   const { t } = useLingui();
   const {
@@ -24,9 +26,9 @@ function TrellisAgentSurface({ synara, projectRoot, theme, appLocale, dropActive
   } = synara;
   // Recording navigation must not change src and reload an in-progress turn.
   const src = useMemo(() => origin
-    ? synaraEmbedUrl({ origin, authToken: runtime.authToken, projectRoot, theme, locale: appLocale })
+    ? synaraEmbedUrl({ origin, authToken: runtime.authToken, projectRoot, theme, locale: appLocale }, { browserPanel })
     : undefined,
-  [origin, runtime.authToken, projectRoot, theme, appLocale]);
+  [origin, runtime.authToken, projectRoot, theme, appLocale, browserPanel]);
   // A new src (or a new or removed iframe) is a document still loading; the
   // host holds what it sends until that document says embed-ready.
   const loading = frameMounted && src !== undefined;

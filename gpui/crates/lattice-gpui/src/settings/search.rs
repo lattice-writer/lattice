@@ -333,6 +333,23 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             .terms(t!("text size zoom larger smaller chat"))
             .description(t!("The Agent’s conversation and composer, in the panel and in its own window. The editors keep their own size.")),
     ]);
+    // The Browser panel's rows (`agent_display_pane.rs`'s `links`): macOS only.
+    if cfg!(target_os = "macos") {
+        out.push(
+            Entry::row(AgentDisplay, display, "link-destination", t!("Open links in"))
+                .terms(t!("browser panel web links url default safari chrome open"))
+                .description(t!("Where a web link in the Agent’s conversation opens. A link’s own menu can send that one link elsewhere.")),
+        );
+        out.push(
+            Entry::row(
+                AgentDisplay,
+                display,
+                "browser-clear-data",
+                t!("Website data"),
+            )
+            .terms(t!("clear cookies sign in sign out browser panel cache")),
+        );
+    }
     if has_project {
         out.push(
             Entry::row(AgentDisplay, display, "agent-folder", t!("Agent’s folder"))
@@ -640,6 +657,18 @@ mod tests {
         }
         // The MCP host is a section of MCP's page, revealed there.
         assert_eq!(search(&all, "bridge")[0].id, Some("mcp-host"));
+    }
+
+    /// The Browser panel's rows (`gpui/docs/browser.md`, Platforms): Settings
+    /// search finds them where the panel is offered, on macOS, and nowhere
+    /// else.
+    #[test]
+    fn search_finds_the_browser_panels_rows_only_where_the_panel_is_offered() {
+        let all = entries(false, None);
+        let first = |query: &str| search(&all, query).first().and_then(|entry| entry.id);
+        let offered = cfg!(target_os = "macos");
+        assert_eq!(first("open links") == Some("link-destination"), offered);
+        assert_eq!(first("cookies") == Some("browser-clear-data"), offered);
     }
 
     #[test]

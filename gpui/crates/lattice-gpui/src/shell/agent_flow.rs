@@ -332,6 +332,9 @@ impl Shell {
             }
             SurfaceEvent::Light => cx.notify(),
             SurfaceEvent::BringForward => self.bring_agent_forward(surface, window, cx),
+            SurfaceEvent::OpenLink { url, destination } => {
+                self.open_agent_link(url, *destination, window, cx)
+            }
         }
     }
 }

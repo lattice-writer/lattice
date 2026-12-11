@@ -50,6 +50,19 @@ impl Registry {
         }
     }
 
+    /// Every island still alive.
+    pub(crate) fn islands(cx: &App) -> Vec<Entity<Island>> {
+        cx.try_global::<Registry>()
+            .map(|registry| {
+                registry
+                    .islands
+                    .iter()
+                    .filter_map(WeakEntity::upgrade)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     pub(crate) fn hibernate_after(cx: &App) -> Option<Duration> {
         cx.try_global::<Registry>()
             .and_then(|registry| registry.hibernate_after)

@@ -69,6 +69,10 @@
 //!   island frames the Open Slide runtime, a loopback server whose port is
 //!   known only after it starts.
 //!
+//! - **Outside pages.** An island may show websites instead of one of
+//!   Lattice's pages ([`Island::web`], `island/web.rs`): no bridge, no
+//!   protocol, and a website data store of its own, for the Browser panel.
+//!
 //! The sheet island writes nothing through the bridge: its owner
 //! holds the file's text and saves it as every document is saved
 //! (lattice-core's editor transaction), and the slides island's saves are
@@ -106,9 +110,13 @@ mod file_drops;
 mod hibernation;
 mod page_focus;
 mod spare;
+mod web;
 mod windows;
 
 pub use spare::{drop_spares, prewarm, spares_in};
+#[cfg(target_os = "macos")]
+pub use web::remove_web_store;
+pub use web::{LinkKind, WebEvent, WebPage, WebState, clear_web_data, link_kind};
 
 use above::Above;
 pub use config::{IslandConfig, Sandbox};
@@ -230,6 +238,8 @@ pub struct Island {
     shape: Rc<RefCell<Option<IslandShape>>>,
     /// The GPUI surface over the page ([`Island::surface_above`]).
     above: Option<Above>,
+    /// An outside page's own state ([`Island::web`]).
+    browsing: web::Browsing,
     _inbox: Option<Task<()>>,
     _drops: Option<Task<()>>,
     /// The page's view taking AppKit's keyboard (`native::watch_keyboard`).
@@ -288,6 +298,7 @@ impl Island {
             page_zoom: 1.,
             shape: Rc::default(),
             above: None,
+            browsing: web::Browsing::default(),
             _inbox: None,
             _drops: None,
             _keyboard: None,
@@ -553,6 +564,10 @@ impl Island {
     /// Posting needs no borrow of the app: an island posts from inside its
     /// own updates and its owner's, so it keeps the raw page beside the entity.
     fn deliver(&self, message: Outbound) {
+        // An outside page has no bridge to hear it, and is told nothing.
+        if self.is_web() {
+            return;
+        }
         if let Some(handle) = &self.handle
             && let Err(error) = handle.raw().evaluate_script(&message.script())
         {

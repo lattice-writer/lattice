@@ -1,13 +1,16 @@
 //! The page's `invoke`s (`tauri:invoke`): those that need a window or the
-//! app here (the save panel, the browser, the clipboard, the dropped files'
+//! app here (the save panel, web links, the clipboard, the dropped files'
 //! bytes, the annotations' store and rounds), the page preview's through its deck, the rest by `commands.rs`.
 
 use std::path::Path;
 
 use gpui::{Context, Window};
+use lattice_settings::LinkDestination;
 use serde_json::{Value, json};
 
-use super::{super::commands, SynaraSurface, documents};
+use super::{
+    super::commands, SurfaceEvent, SurfaceKind, SynaraSurface, documents, events::is_web_link,
+};
 
 impl SynaraSurface {
     pub(super) fn invoke(
@@ -52,9 +55,8 @@ impl SynaraSurface {
             // `_blank` navigation to the browser, so the host does.
             "plugin:opener|open_url" => {
                 let url = text("url").unwrap_or_default();
-                let lower = url.to_ascii_lowercase();
-                if lower.starts_with("https://") || lower.starts_with("http://") {
-                    cx.open_url(&url);
+                if is_web_link(&url) {
+                    self.open_link(url, None, cx);
                     self.respond(id, Ok(Value::Null), cx);
                 } else {
                     self.respond(id, Err("Only web links open in the browser.".into()), cx);
@@ -123,6 +125,27 @@ impl SynaraSurface {
                 );
             }
         }
+    }
+}
+
+impl SynaraSurface {
+    /// Open the web link `url` the page sent, `destination` being where the
+    /// link's own Open link in menu sent it. The window decides
+    /// (`shell/browser_flow.rs`), except for Settings › Providers, whose
+    /// dialog stands over the window: its links go to the default browser.
+    pub(super) fn open_link(
+        &mut self,
+        url: String,
+        destination: Option<LinkDestination>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.kind == SurfaceKind::Settings {
+            if let Err(error) = crate::opener::open_url(&url, cx) {
+                log::warn!("settings: could not open a link: {error}");
+            }
+            return;
+        }
+        cx.emit(SurfaceEvent::OpenLink { url, destination });
     }
 }
 

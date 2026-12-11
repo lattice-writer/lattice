@@ -60,6 +60,7 @@ pub const VIEW_TYPES: &[&str] = &[
     "floats",
     "start",
     "plugin-panel",
+    "browser",
 ];
 
 /// The navigators' views, which documents get a panel beside.

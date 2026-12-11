@@ -3,7 +3,9 @@
 # on a scratch copy of fixtures/e2e and with a scratch HOME, so nothing it
 # writes (the project, settings, caches, recent projects) touches a real
 # home directory or checkout. Then check what the scenario cannot check from
-# inside: once the app has quit, the file holds the text typed just before.
+# inside: once the app has quit, the file holds the text typed just before,
+# and, on a Mac whose run checked the Browser panel, a second launch on the
+# same HOME finds the panel still signed in (`--scenario browser-relaunch`).
 #
 # Usage: script/e2e [--only MODULES] [result.json]
 #   (result default: a file in the scratch folder). --only runs the smoke flow
@@ -94,6 +96,21 @@ fi
 LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
 GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/home" "$app" "$project" --scenario e2e --out "$out" ${only[@]+"${only[@]}"}
 cat "$out"
+# The Browser panel's sign-in through a quit (scenario/e2e/browser/): its
+# website data store is named after this run's HOME, so the app launched
+# again on it finds the cookie the e2e's test site set, then deletes the
+# store. Only when the run checked the panel, which only macOS offers.
+relaunch=ok
+if [ "$(uname)" = Darwin ] && jq -e 'any(.steps[]?; .module == "browser")' "$out" >/dev/null 2>&1; then
+  relaunched="$scratch/browser-relaunch.json"
+  LATTICE_GPUI_E2E_LOCK_LABEL="${LATTICE_GPUI_E2E_LOCK_LABEL:-$(cd "$root/.." && pwd)}" \
+  GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/home" "$app" "$project" --scenario browser-relaunch --out "$relaunched" || true
+  cat "$relaunched" 2>/dev/null || true
+  jq -e '.passed == true' "$relaunched" >/dev/null 2>&1 || relaunch=failed
+fi
+relaunch_passed() {
+  [ "$relaunch" = ok ] || { echo "e2e: the Browser panel's relaunch failed (browser-relaunch)" >&2; exit 1; }
+}
 # LATTICE_E2E_VERDICT=1 (pnpm ci:local) judges the run as CI does: only a step
 # main passes fails it (../scripts/gpui-e2e-verdict.mjs), plus the save check.
 # A step that fails once is rerun with its module on a fresh copy of the
@@ -105,6 +122,7 @@ if [ "${LATTICE_E2E_VERDICT:-}" = 1 ]; then
     GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1 LATTICE_E2E_FRAME_PROBE=1 PATH="$PATH:/Library/TeX/texbin" HOME="$scratch/rerun-home" \
     node "$root/../scripts/gpui-e2e-verdict.mjs" --platform macos --check-quit ${LATTICE_E2E_BASELINE:+--baseline "$LATTICE_E2E_BASELINE"} \
     --rerun-app "$app" --fixture "$root/fixtures/e2e" "$out"; then
+    relaunch_passed
     echo "e2e: passed (known failures aside)"
     exit 0
   fi
@@ -113,4 +131,5 @@ fi
 jq -e '.passed == true' "$out" >/dev/null || { echo "e2e: the scenario failed" >&2; exit 1; }
 file="$(jq -r '.after_quit.file' "$out")"
 grep -qF "$(jq -r '.after_quit.text' "$out")" "$file" || { echo "e2e: quitting did not save $file" >&2; exit 1; }
+relaunch_passed
 echo "e2e: passed"

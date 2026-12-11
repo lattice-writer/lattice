@@ -17,7 +17,7 @@ use crate::shell::{
     trellis_layout::Preset,
     workspaces::{Workspaces, shown_name},
 };
-use crate::terminal::ToggleTerminalPanel;
+use crate::{browser_panel::ToggleBrowserPanel, terminal::ToggleTerminalPanel};
 
 /// The Panels menu: each panel's toggle (checked while on screen), the
 /// workspaces and the presets, focus mode, then maximize or restore and
@@ -31,6 +31,8 @@ pub(super) fn panels_menu(
         .iter()
         .map(|kind| shell.view_on_screen(kind, cx))
         .collect();
+    // macOS only (`shell/browser_flow.rs`).
+    let browser = cfg!(target_os = "macos").then(|| shell.view_on_screen("browser", cx));
     // The plugins' panels, below the app's own: one row each, checked while
     // it is on screen.
     let plugin_panels: Vec<(String, String, String, Icon, bool)> = crate::plugins::panels(cx)
@@ -95,6 +97,14 @@ pub(super) fn panels_menu(
                     on_screen[4],
                     Box::new(ToggleTerminalPanel),
                 ));
+            if let Some(on_screen) = browser {
+                menu = menu.item(toggle_item(
+                    t!("Browser"),
+                    Icon::GLOBE,
+                    on_screen,
+                    Box::new(ToggleBrowserPanel),
+                ));
+            }
             for (plugin, panel, title, icon, on_screen) in &plugin_panels {
                 let (weak, plugin, panel) = (weak.clone(), plugin.clone(), panel.clone());
                 menu = menu.item(

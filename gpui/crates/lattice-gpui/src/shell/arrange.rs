@@ -347,6 +347,8 @@ impl Shell {
             // Beside the document they are about, not over it: a float's row
             // is dragged into the source it lists.
             "floats" => beside_documents(Edge::Right, 0.34),
+            // Between the documents and the PDF right of them.
+            "browser" => beside_documents(Edge::Right, 0.4),
             // Beside the document it is about, never over it: a comment is
             // made on the file in front.
             "comments" => into("pdf")
