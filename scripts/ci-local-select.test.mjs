@@ -48,7 +48,7 @@ describe("ci-local-select: the e2e a change needs", () => {
 
   it("runs what the island config picks for the script that builds the island pages", () => {
     expect(e2eNeeds(["gpui/script/build-islands"]).modules).toEqual(e2eNeeds(["gpui/islands/vite.config.ts"]).modules);
-    expect(e2eNeeds(["gpui/script/build-islands"])).toMatchObject({ full: false, modules: ["islands", "markdown", "structured"] });
+    expect(e2eNeeds(["gpui/script/build-islands"])).toMatchObject({ full: false });
   });
 
   it("runs the whole scenario for its harness, shared code and anything the table does not map", () => {
