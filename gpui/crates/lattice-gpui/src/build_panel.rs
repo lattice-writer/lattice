@@ -168,6 +168,8 @@ pub enum OutputTab {
 
 pub struct BuildPanel {
     focus_handle: FocusHandle,
+    /// The code files whose runs are going in the Terminal (the chip's Stop).
+    running_files: std::collections::BTreeSet<String>,
     status: Status,
     /// How the last finished build ended; `None` before one, while one the
     /// writer sees runs, and after one the writer stopped.
@@ -221,6 +223,7 @@ impl BuildPanel {
     pub fn new(cx: &mut Context<Self>) -> Self {
         Self {
             focus_handle: cx.focus_handle(),
+            running_files: Default::default(),
             status: Status::Idle,
             outcome: None,
             root: PathBuf::new(),
@@ -249,6 +252,22 @@ impl BuildPanel {
     /// How many builds have finished, for a scenario.
     pub fn builds(&self) -> usize {
         self.builds
+    }
+
+    /// A run of `relative` is going in the Terminal.
+    pub fn is_file_running(&self, relative: &str) -> bool {
+        self.running_files.contains(relative)
+    }
+
+    pub fn set_running_files(
+        &mut self,
+        files: std::collections::BTreeSet<String>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.running_files != files {
+            self.running_files = files;
+            cx.notify();
+        }
     }
 
     pub fn is_running(&self) -> bool {

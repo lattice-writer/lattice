@@ -51,6 +51,9 @@ pub fn bind_keys(cx: &mut App) {
 fn default_bindings() -> Vec<KeyBinding> {
     let mut bindings = vec![
         KeyBinding::new(m!("o"), OpenFolder, beside_vim("!(vim_mode == insert)")),
+        // Run (the chip's, for a code file; a document builds). ⌘R is free in
+        // Lattice's keymaps and Zed's Vim and Emacs ones.
+        KeyBinding::new(m!("r"), RunCurrentFile, beside_vim("!(vim_mode == insert)")),
         // The source editor's base keys where Zed's differ, as CodeMirror's
         // `defaultKeymap` and `foldKeymap` bind them in the Tauri app
         // (`editor-keymap.ts`). ⌘I selects the enclosing syntax node; it is

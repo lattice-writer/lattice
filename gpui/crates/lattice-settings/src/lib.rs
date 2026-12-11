@@ -14,6 +14,7 @@ pub mod import;
 pub mod interface;
 pub mod migrate;
 mod model;
+mod run_commands;
 
 use std::path::{Path, PathBuf};
 
@@ -21,6 +22,7 @@ pub use accent::*;
 pub use editor_type::*;
 mod tab_limit;
 pub use model::*;
+pub use run_commands::RunCommands;
 pub use tab_limit::OPEN_TAB_LIMIT_RANGE;
 
 /// The settings file's name in the app's state directory.

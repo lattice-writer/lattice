@@ -69,6 +69,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         match event {
+            TerminalPanelEvent::RunsChanged(files) => {
+                let files = files.clone();
+                self.build_panel
+                    .update(cx, |build, cx| build.set_running_files(files, cx));
+            }
             // Nothing is left to ask about.
             TerminalPanelEvent::LastExited | TerminalPanelEvent::ClosePanel => {
                 if self.document(cx).views.contains_key("terminal") {
@@ -220,7 +225,7 @@ impl Shell {
     }
 
     /// The keyboard in the terminal in front once the panel is laid out.
-    fn focus_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn focus_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let terminal = self.terminal.clone();
         window.defer(cx, move |window, cx| {
             let handle = gpui::Focusable::focus_handle(terminal.read(cx), cx);

@@ -70,6 +70,7 @@ mod project_fs;
 pub mod registry;
 pub mod research_env;
 pub mod review_pdf;
+pub mod run_file;
 pub mod runtime;
 mod sidecar;
 #[cfg(feature = "spellcheck")]

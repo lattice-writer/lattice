@@ -27,6 +27,8 @@
 
 pub(crate) mod save_state;
 
+use gpui_kit::component::menu::ContextMenuExt as _;
+
 use gpui::{
     AnyElement, App, BoxShadow, Edges, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, canvas,
@@ -35,7 +37,7 @@ use gpui::{
 use language::Rope;
 use lattice_i18n::t;
 use lattice_ui::{
-    ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
+    ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _,
     components::StatusItem,
     dock::PANEL_RADIUS,
     elevation::ring,
@@ -53,8 +55,19 @@ use crate::{
     },
     build_panel::{BuildPanel, ChipState},
     editor_panel::EditorPanel,
-    shell::{Build, BuildCurrentDocument, CleanRebuild},
+    shell::{
+        Build, BuildCurrentDocument, CleanRebuild,
+        commands::{EditRunCommand, RunCurrentFile, StopRun},
+    },
 };
+
+/// The file in front when it is one the chip runs instead of building: the
+/// chip reads Run (Stop while it runs) and the hover card shows its command.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RunFace {
+    pub root: std::path::PathBuf,
+    pub relative: String,
+}
 
 /// What the status bar leaves out as it narrows, as the Tauri app's
 /// container queries fold `.editor-status-bar` (`app-shell.css`): the
@@ -316,10 +329,23 @@ fn word_count(panel: &EditorPanel, file_words: usize, scoped: bool, cx: &App) ->
 
 /// The build chip's labels' widths in each of its states, at least, so it
 /// is as wide as its widest whatever it shows.
-fn chip_label_width(label: Option<&str>, window: &Window, cx: &App) -> gpui::Pixels {
+fn chip_label_width(
+    label: Option<&str>,
+    running_file: bool,
+    window: &Window,
+    cx: &App,
+) -> gpui::Pixels {
     let seconds = format!("{:.1} s", 999.9f32);
-    [t!("Build"), t!("Failed"), seconds.as_str()]
-        .into_iter()
+    let build_labels = [t!("Build"), t!("Failed"), seconds.as_str()];
+    let run_labels = [t!("Run"), t!("Stop")];
+    let labels: &[&str] = if running_file {
+        &run_labels
+    } else {
+        &build_labels
+    };
+    labels
+        .iter()
+        .copied()
         .chain(label)
         .map(|text| {
             shaped_width_with(
@@ -336,8 +362,18 @@ fn chip_label_width(label: Option<&str>, window: &Window, cx: &App) -> gpui::Pix
 
 /// The build chip's width with its label: 8px in, the mark, 6px, the
 /// widest label, 10px.
-fn chip_full_width(label: Option<&str>, window: &Window, cx: &App) -> gpui::Pixels {
-    (px(8.) + chip_mark::MARK + px(6.) + chip_label_width(label, window, cx) + px(10.)).ceil()
+fn chip_full_width(
+    label: Option<&str>,
+    running_file: bool,
+    window: &Window,
+    cx: &App,
+) -> gpui::Pixels {
+    (px(8.)
+        + chip_mark::MARK
+        + px(6.)
+        + chip_label_width(label, running_file, window, cx)
+        + px(10.))
+    .ceil()
 }
 
 /// The build chip with its mark alone (`padding-inline: var(--space-4)`).
@@ -347,7 +383,7 @@ fn chip_icon_width() -> gpui::Pixels {
 
 /// How much narrower the build chip draws with its mark alone.
 pub fn build_chip_icon_saving(window: &Window, cx: &App) -> gpui::Pixels {
-    chip_full_width(None, window, cx) - chip_icon_width()
+    chip_full_width(None, false, window, cx) - chip_icon_width()
 }
 
 /// The chip's mark and label for the build's state.
@@ -370,6 +406,7 @@ fn chip_face(panel: &BuildPanel) -> (Option<Mark>, String) {
 /// or its mark alone.
 pub fn build_chip_width(
     build: &Entity<BuildPanel>,
+    run: Option<&RunFace>,
     icon_only: bool,
     window: &Window,
     cx: &App,
@@ -377,8 +414,11 @@ pub fn build_chip_width(
     if icon_only {
         return chip_icon_width();
     }
+    if run.is_some() {
+        return chip_full_width(None, true, window, cx);
+    }
     let (_, label) = chip_face(build.read(cx));
-    chip_full_width(Some(&label), window, cx)
+    chip_full_width(Some(&label), false, window, cx)
 }
 
 /// The build chip as a view of its own, drawn cached in the panel's strip.
@@ -387,6 +427,7 @@ pub fn build_chip_width(
 /// strip's owner, that view is the shell, for the length of each build.
 pub struct BuildChip {
     build: Entity<BuildPanel>,
+    run: Option<RunFace>,
     icon_only: bool,
     _build: gpui::Subscription,
 }
@@ -396,7 +437,16 @@ impl BuildChip {
         Self {
             _build: cx.observe(&build, |_, _, cx| cx.notify()),
             build,
+            run: None,
             icon_only: false,
+        }
+    }
+
+    /// The file in front runs (`Some`) or builds (`None`).
+    pub fn set_run(&mut self, run: Option<RunFace>, cx: &mut gpui::Context<Self>) {
+        if self.run != run {
+            self.run = run;
+            cx.notify();
         }
     }
 
@@ -410,12 +460,13 @@ impl BuildChip {
 
 impl gpui::Render for BuildChip {
     fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
-        build_chip(&self.build, self.icon_only, window, cx)
+        build_chip(&self.build, self.run.as_ref(), self.icon_only, window, cx)
     }
 }
 
 pub fn build_chip(
     build: &Entity<BuildPanel>,
+    run: Option<&RunFace>,
     icon_only: bool,
     window: &mut Window,
     cx: &mut App,
@@ -424,13 +475,19 @@ pub fn build_chip(
     let panel = build.read(cx);
     let state = panel.chip();
     let moment = panel.chip_moment();
-    let (mark, label) = chip_face(panel);
-    let label_ink = if matches!(state, ChipState::Failed(_)) {
+    // A code file in front: the chip runs it, and reads Stop while it runs.
+    let file_running = run.is_some_and(|run| panel.is_file_running(&run.relative));
+    let (mark, label) = match run {
+        Some(_) if file_running => (None, t!("Stop").to_string()),
+        Some(_) => (None, t!("Run").to_string()),
+        None => chip_face(panel),
+    };
+    let label_ink = if run.is_none() && matches!(state, ChipState::Failed(_)) {
         palette.danger
     } else {
         palette.text
     };
-    let width = build_chip_width(build, icon_only, window, cx);
+    let width = build_chip_width(build, run, icon_only, window, cx);
     // `.trellis-build-button`: the ink at 9% on the sheet, 14% under the
     // pointer, the fill easing on the fast tier; a press shrinks it to 96%
     // on the same tier (`scale` is in its transition too).
@@ -442,6 +499,15 @@ pub fn build_chip(
         ..ring(palette.line)
     };
     let glyph = match mark {
+        // Stop: a filled square, 9px in the 13px slot.
+        None if file_running => div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(chip_mark::MARK)
+            .child(div().size(px(9.)).rounded(px(2.)).bg(palette.text))
+            .into_any_element(),
         // Idle: the filled play mark, 11px in the 13px slot.
         None => div()
             .flex()
@@ -454,6 +520,7 @@ pub fn build_chip(
         Some(mark) => chip_mark::mark(mark, moment, &palette),
     };
     let wash = mark.and_then(|mark| chip_mark::wash(mark, moment, &palette));
+    let runs = run.is_some();
     let chip = track_pointer(
         div()
             .id("build-chip")
@@ -489,8 +556,14 @@ pub fn build_chip(
     .children(parity::probe("build-chip"))
     // ⇧-click is the clean rebuild, as the Tauri app's Build button has it;
     // ⌥-click builds the file in front once as its own root.
-    .on_click(|event, window, cx| {
-        if event.modifiers().shift {
+    .on_click(move |event, window, cx| {
+        if runs {
+            if file_running {
+                window.dispatch_action(Box::new(StopRun), cx);
+            } else {
+                window.dispatch_action(Box::new(RunCurrentFile), cx);
+            }
+        } else if event.modifiers().shift {
             window.dispatch_action(Box::new(CleanRebuild), cx);
         } else if event.modifiers().alt {
             window.dispatch_action(Box::new(BuildCurrentDocument), cx);
@@ -499,9 +572,88 @@ pub fn build_chip(
         }
     });
     let chip = gpui::scaled(chip).scale(1. - 0.04 * interaction.press);
+    if let Some(run) = run {
+        let run = run.clone();
+        let card = HoverCard::new("build-card", chip, move |_, cx| {
+            run_card(&run, file_running, cx)
+        });
+        // Right-click: change the command, as the card says.
+        return div()
+            .id("run-chip-menu")
+            .context_menu(|menu, _, _| {
+                menu.item(
+                    gpui_kit::component::menu::PopupMenuItem::new(t!("Edit run command…"))
+                        .on_click(|_, window, cx| {
+                            window.dispatch_action(Box::new(EditRunCommand), cx)
+                        }),
+                )
+            })
+            .child(card)
+            .into_any_element();
+    }
     // The build as the sequence it was, in a card under the chip's end.
     let build = build.clone();
     HoverCard::new("build-card", chip, move |_, cx| sequence::card(&build, cx)).into_any_element()
+}
+
+/// The Run chip's card: what Run types for this file, and how to change it.
+fn run_card(run: &RunFace, running: bool, cx: &mut App) -> AnyElement {
+    let palette = cx.palette().clone();
+    crate::run_file::look_for_uv(cx);
+    let stored = crate::run_file::stored_command(&run.root, &run.relative, cx);
+    let template = stored
+        .clone()
+        .or_else(|| crate::run_file::default_command(&run.root, &run.relative));
+    let family = crate::run_file::shell_family();
+    // The command as the shell is given it, the path quoted.
+    let typed = template.as_deref().map(|template| {
+        lattice_core::run_file::expand(template, &run.relative, family)
+            .unwrap_or_else(|_| template.to_string())
+    });
+    let name = run
+        .relative
+        .rsplit('/')
+        .next()
+        .unwrap_or(&run.relative)
+        .to_string();
+    let mono = cx.lattice().fonts.editor.clone();
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .p(px(10.))
+        .max_w(px(360.))
+        .rounded(px(10.))
+        .bg(palette.raised)
+        .shadow(Elevation::Popover.shadows(&palette))
+        .text_role(TextRole::Body, cx)
+        .text_color(palette.text)
+        .child(div().font_weight(FONT_WEIGHT_SEMIBOLD).child(if running {
+            t!("Running {file}", file = name)
+        } else {
+            t!("Run {file}", file = name)
+        }))
+        .children(typed.map(|typed| {
+            div()
+                .font_family(mono)
+                .text_role(TextRole::Caption, cx)
+                .px(px(6.))
+                .py(px(3.))
+                .rounded(px(5.))
+                .bg(palette.ink_on(0.06, palette.raised_srgb))
+                .child(typed)
+        }))
+        .child(
+            div()
+                .text_role(TextRole::Caption, cx)
+                .text_color(palette.text_secondary)
+                .child(if stored.is_some() {
+                    t!("Your command for this file. Right-click the button to change it.")
+                } else {
+                    t!("Typed into your terminal. Right-click the button to change it.")
+                }),
+        )
+        .into_any_element()
 }
 
 /// The file's word count, as the Tauri app counts it
