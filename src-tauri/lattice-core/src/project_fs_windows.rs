@@ -1,6 +1,6 @@
 //! Capability-relative project writes on Windows. Directory handles remain
 //! anchored to the selected root even when another process renames a parent.
-use crate::util::{atomic_write_temporary, err};
+use crate::util::{atomic_write_temporary, err, same_folder_case_change};
 use cap_std::fs::{Dir, OpenOptions};
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
@@ -110,11 +110,23 @@ impl ProjectDir {
         self.rename_into(source, destination, true)
     }
 
-    fn rename_into(&self, source: &str, destination: &str, create: bool) -> Result<(), String> {
-        let (from, source) = self.parent(source, false)?;
-        let (to, destination) = self.parent(destination, create)?;
+    fn rename_into(
+        &self, source_relative: &str, destination_relative: &str, create: bool,
+    ) -> Result<(), String> {
+        let (from, source) = self.parent(source_relative, false)?;
+        let (to, destination) = self.parent(destination_relative, create)?;
         Self::reject_link(&from, &source)?;
         match to.symlink_metadata(&destination) {
+            // The disk ignores case, so `readme.md` → `README.md` finds the
+            // file being renamed; a direct rename keeps the old spelling.
+            Ok(_) if same_folder_case_change(source_relative, destination_relative) => {
+                let temporary = atomic_write_temporary(&destination);
+                from.rename(&source, &from, &temporary).map_err(err)?;
+                return from.rename(&temporary, &to, &destination).map_err(|error| {
+                    let _ = from.rename(&temporary, &from, &source);
+                    err(error)
+                });
+            }
             Ok(_) => return Err("A file or folder already exists with that name.".into()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(err(error)),

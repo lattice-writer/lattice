@@ -283,3 +283,19 @@ mod tests {
         }
     }
 }
+
+/// Whether `destination` names `source` again in the same folder, spelled
+/// with different letter case: the one rename a disk that ignores case
+/// reports as taken.
+pub(crate) fn same_folder_case_change(source: &str, destination: &str) -> bool {
+    let (source_path, destination_path) = (Path::new(source), Path::new(destination));
+    let name = |path: &Path| path.file_name().map(|name| name.to_string_lossy().into_owned());
+    match (name(source_path), name(destination_path)) {
+        (Some(from), Some(to)) => {
+            source_path.parent() == destination_path.parent()
+                && from != to
+                && from.to_lowercase() == to.to_lowercase()
+        }
+        _ => false,
+    }
+}

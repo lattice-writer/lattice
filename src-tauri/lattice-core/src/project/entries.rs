@@ -12,7 +12,7 @@ use super::paths::{
 use super::tree::{has_revtex_control_entry, tex_build_outputs};
 use crate::models::FileChange;
 use crate::project_fs::ProjectDir;
-use crate::util::err;
+use crate::util::{err, same_folder_case_change};
 use std::fs;
 use std::path::Path;
 
@@ -158,7 +158,11 @@ fn relocate_entry(
     if source.is_dir() && Path::new(destination_relative).starts_with(Path::new(relative)) {
         return Err("A folder cannot be moved inside itself.".to_string());
     }
-    if safe_path(root, destination_relative)?.exists() {
+    // A case-only rename finds itself at the destination on a disk that
+    // ignores case; `ProjectDir::rename` tells it from a different file.
+    if safe_path(root, destination_relative)?.exists()
+        && !same_folder_case_change(relative, destination_relative)
+    {
         return Err("A file or folder already exists with that name.".to_string());
     }
     let original_manifest = read_manifest(root)?;
@@ -321,6 +325,25 @@ mod tests {
             assert_eq!(tree_kind(root, path).as_deref(), Some(kind), "{path}");
             assert!(inventory_has(root, path, "text"), "{path}");
         }
+    }
+
+    #[test]
+    fn a_case_only_rename_works_where_the_disk_ignores_case() {
+        let fixture = Fixture::project("project-case-rename");
+        let root = &fixture.root;
+        fixture.write("notes/readme.md", "# Notes\n");
+        assert_eq!(rename_entry(root, "notes/readme.md", "README.md").unwrap(), "notes/README.md");
+        assert_eq!(fixture.read("notes/README.md"), "# Notes\n");
+        let names: Vec<_> = fs::read_dir(fixture.path("notes"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, vec!["README.md"], "the new spelling is the one on disk");
+        // A folder takes the same route, and a different file still blocks.
+        create_entry(root, "Drafts", "folder").unwrap();
+        assert_eq!(rename_entry(root, "Drafts", "drafts").unwrap(), "drafts");
+        fixture.write("notes/other.md", "x");
+        assert!(rename_entry(root, "notes/other.md", "README.md").is_err());
     }
 
     fn default_root(root: &Path) -> Option<String> {

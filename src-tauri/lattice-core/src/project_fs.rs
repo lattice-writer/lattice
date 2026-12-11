@@ -5,7 +5,7 @@
 //! makes replacing a pathname with a symlink harmless: the operation remains
 //! attached to the directory that was opened.
 
-use crate::util::{atomic_write_temporary, err};
+use crate::util::{atomic_write_temporary, err, same_folder_case_change};
 use rustix::fd::{AsFd, OwnedFd};
 use rustix::fs::{self, AtFlags, FileType, Mode, OFlags};
 use rustix::io::Errno;
@@ -137,8 +137,30 @@ impl ProjectDir {
         if file_type_at(&source_parent, &source_name).map_err(err)? == FileType::Symlink {
             return Err("Symbolic links cannot be moved or renamed.".into());
         }
-        match file_type_at(&destination_parent, &destination_name) {
-            Ok(_) => return Err("A file or folder already exists with that name.".into()),
+        match fs::statat(&destination_parent, &destination_name, AtFlags::SYMLINK_NOFOLLOW) {
+            Ok(existing) => {
+                // On a disk that ignores case, `readme.md` → `README.md` finds
+                // the file being renamed at its destination.
+                let itself = same_folder_case_change(source, destination)
+                    && fs::statat(&source_parent, &source_name, AtFlags::SYMLINK_NOFOLLOW)
+                        .is_ok_and(|stat| {
+                            stat.st_dev == existing.st_dev && stat.st_ino == existing.st_ino
+                        });
+                if !itself {
+                    return Err("A file or folder already exists with that name.".into());
+                }
+                // A direct rename keeps the old spelling there, so it goes
+                // through a temporary name, as `respell` does.
+                let temporary = atomic_write_temporary(&destination_name);
+                fs::renameat(&source_parent, &source_name, &source_parent, &temporary)
+                    .map_err(err)?;
+                return fs::renameat(&source_parent, &temporary, &source_parent, &destination_name)
+                    .map_err(|error| {
+                        let _ =
+                            fs::renameat(&source_parent, &temporary, &source_parent, &source_name);
+                        err(error)
+                    });
+            }
             Err(Errno::NOENT) => {}
             Err(error) => return Err(err(error)),
         }
