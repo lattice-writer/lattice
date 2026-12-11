@@ -861,6 +861,10 @@ msgstr "{name} {version} 已被屏蔽：{reason}"
 msgid "{name} can't be read. {reason}"
 msgstr "无法读取 {name}。{reason}"
 
+#: src/platform/host-errors-papers.ts
+msgid "{name} changed after it was checked. Add it again."
+msgstr "{name} 在检查之后被改动过，请重新添加。"
+
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "{name} copy"
 msgstr "{name} 副本"
@@ -4001,6 +4005,10 @@ msgstr "请选择可视化内容的保存位置"
 #: src/platform/host-errors-papers.ts
 msgid "Choose whether to keep or remove manuscript citations."
 msgstr "请选择保留还是删除正文中的引用"
+
+#: src/platform/host-errors-papers.ts
+msgid "Choose which record this paper is."
+msgstr "请先选定这篇论文对应哪条记录。"
 
 #: src/papers/linked-library-sheet.tsx
 msgid "Choose your library's .bib file"
@@ -11166,6 +11174,10 @@ msgstr "左上箭头"
 msgid "Not a PDF: {path}"
 msgstr "不是 PDF：{path}"
 
+#: src/platform/host-errors-papers.ts
+msgid "Not a PDF."
+msgstr "不是 PDF。"
+
 #: src/platform/host-errors-plugins.ts
 msgid "Not a zip archive: {error}"
 msgstr "不是 zip 压缩包：{error}"
@@ -17012,6 +17024,10 @@ msgstr "引用中的 arXiv 编号相互冲突"
 #: src/platform/host-errors-papers.ts
 msgid "The citation DOI conflicts with its DOI URL."
 msgstr "引用的 DOI 与 DOI 链接不一致"
+
+#: src/platform/host-errors-papers.ts
+msgid "The citation would carry a local path ({trace}), so nothing was added."
+msgstr "这条引用会带上本地路径（{trace}），所以没有添加任何内容。"
 
 #: src/platform/host-errors-project.ts
 msgid "The clipboard data is not a valid image."

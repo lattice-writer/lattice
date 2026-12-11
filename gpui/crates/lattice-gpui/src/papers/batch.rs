@@ -61,6 +61,8 @@ pub struct BatchRequest {
     /// A Zotero paper's PDF attachment and annotations, and the paper
     /// Papers already holds of it.
     pub zotero: Option<ZoteroExtras>,
+    /// A PDF file looked at and its record chosen: added as it is.
+    pub pdf: Option<core_papers::LocalPdfProbe>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -235,6 +237,10 @@ fn import_one(
     request: &BatchRequest,
     cancel: &AtomicBool,
 ) -> Result<(core_papers::ImportResult, Option<String>), String> {
+    if let Some(probe) = &request.pdf {
+        return core_papers::add_local_pdf(&run.root, probe, HistoryMode::Record, &|_| {}, cancel)
+            .map(|imported| (imported, None));
+    }
     // A paper Papers holds is not imported again.
     let imported = match request
         .zotero

@@ -22,7 +22,10 @@ use gpui::{
     Task, Window,
 };
 use gpui_kit::component::input::{InputEvent, TextareaState};
-use lattice_core::{models::ResolvedCitation, papers::PaperSummary};
+use lattice_core::{
+    models::ResolvedCitation,
+    papers::{LocalPdfFound, LocalPdfProbe, PaperSummary},
+};
 
 use super::{
     PapersPanel,
@@ -30,6 +33,8 @@ use super::{
     model::{self, PastedReference, ReferenceKind},
 };
 
+mod pdf;
+pub use pdf::is_pdf;
 mod tools;
 mod view;
 
@@ -51,6 +56,8 @@ pub enum AddPapersEvent {
 
 enum Lookup {
     Done(Box<ResolvedCitation>),
+    /// A PDF file looked at (`lattice_core::papers::inspect_local_pdf`).
+    Pdf(Box<LocalPdfProbe>),
     Failed(String),
 }
 
@@ -105,6 +112,8 @@ pub struct Row {
     pub candidates: Vec<ResolvedCitation>,
     pub import_input: Option<String>,
     pub error: Option<String>,
+    /// A PDF file's lookup with the record chosen, which adding is given.
+    pub pdf: Option<LocalPdfProbe>,
 }
 
 impl Row {
@@ -114,7 +123,9 @@ impl Row {
     pub fn addable(&self) -> Option<String> {
         match self.state {
             RowState::New => self.import_input.clone(),
-            RowState::Resolving if self.reference.kind != ReferenceKind::Title => {
+            RowState::Resolving
+                if !matches!(self.reference.kind, ReferenceKind::Title | ReferenceKind::Pdf) =>
+            {
                 Some(self.reference.input.clone())
             }
             _ => None,
@@ -246,8 +257,21 @@ impl AddPapers {
         for reference in waiting.into_iter().take(room) {
             self.pending.insert(reference.id.clone());
             let input = reference.input.clone();
+            let root = self.papers.read(cx).root.clone();
             let lookup = cx.background_spawn(async move {
+                if let Some(path) = lattice_core::papers::local_pdf_path(&input) {
+                    let Some(root) = root else {
+                        return Err("Open a project first.".to_string());
+                    };
+                    return lattice_core::papers::inspect_local_pdf(
+                        &root,
+                        &path,
+                        &std::sync::atomic::AtomicBool::new(false),
+                    )
+                    .map(|probe| Lookup::Pdf(Box::new(probe)));
+                }
                 lattice_core::project::resolve_citation_query(&input)
+                    .map(|resolved| Lookup::Done(Box::new(resolved)))
             });
             let id = reference.id.clone();
             let task = cx.spawn(async move |this, cx| {
@@ -258,7 +282,7 @@ impl AddPapers {
                     this.lookups.insert(
                         id,
                         match found {
-                            Ok(resolved) => Lookup::Done(Box::new(resolved)),
+                            Ok(lookup) => lookup,
                             Err(error) => Lookup::Failed(error),
                         },
                     );
@@ -294,6 +318,7 @@ impl AddPapers {
                     candidates: Vec::new(),
                     import_input: None,
                     error: None,
+                    pdf: None,
                 };
                 let row = |state, title: String, byline: String| Row {
                     reference: reference.clone(),
@@ -304,6 +329,7 @@ impl AddPapers {
                     candidates: Vec::new(),
                     import_input: None,
                     error: None,
+                    pdf: None,
                 };
                 if let Some(record) = &reference.record {
                     if let Some(existing) = model::find_in_library(library, &record.identity) {
@@ -315,7 +341,7 @@ impl AddPapers {
                     };
                 }
                 // An identifier the library already holds needs no lookup.
-                if reference.kind != ReferenceKind::Title
+                if !matches!(reference.kind, ReferenceKind::Title | ReferenceKind::Pdf)
                     && let Some(known) =
                         model::find_in_library(library, &model::identity_of_input(&reference.input))
                 {
@@ -327,6 +353,7 @@ impl AddPapers {
                         reference.label.clone(),
                         t!("Looking up…").into(),
                     ),
+                    Some(Lookup::Pdf(probe)) => self.pdf_row(reference, probe, library),
                     Some(Lookup::Failed(error)) => Row {
                         error: Some(error.clone()),
                         ..row(
@@ -465,6 +492,7 @@ impl AddPapers {
                         row.byline
                     },
                     zotero: None,
+                    pdf: row.pdf,
                 })
             })
             .collect();
@@ -520,6 +548,7 @@ impl AddPapers {
                                     annotations: (paper.annotations > 0).then(|| item.key.clone()),
                                     data_dir: data_dir.clone(),
                                 }),
+                                pdf: None,
                             }
                         })
                         .collect();

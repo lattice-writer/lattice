@@ -169,9 +169,15 @@ pub(super) fn serve_once(body: Vec<u8>) -> (String, JoinHandle<()>) {
 /// distinguish successful conversion from an empty placeholder.
 #[cfg(unix)]
 pub(super) fn one_page_pdf() -> Vec<u8> {
+    pdf_lines("Direct PDF Study", &["Evidence from the imported report remains readable."; 8])
+}
+
+/// A one-page PDF with `title` in large type, then `lines` below it.
+#[cfg(unix)]
+pub(super) fn pdf_lines(title: &str, lines: &[&str]) -> Vec<u8> {
     let stream = format!(
-        "BT /F1 22 Tf 50 750 Td (Direct PDF Study) Tj /F1 12 Tf {} ET",
-        "0 -18 Td (Evidence from the imported report remains readable.) Tj ".repeat(8)
+        "BT /F1 22 Tf 50 750 Td ({title}) Tj /F1 12 Tf {} ET",
+        lines.iter().map(|line| format!("0 -18 Td ({line}) Tj ")).collect::<String>()
     );
     let objects = [
             "<< /Type /Catalog /Pages 2 0 R >>".to_string(),

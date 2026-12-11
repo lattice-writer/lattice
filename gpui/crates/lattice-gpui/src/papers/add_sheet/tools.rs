@@ -2,7 +2,7 @@
 //! library, Zotero, and the switch for whether the batch saves full text;
 //! and the drawing that stands in for the list before anything is pasted.
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement as _, Styled as _, div, px};
+use gpui::{AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement as _, Styled as _, div, px};
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, Icon,
@@ -17,6 +17,12 @@ impl AddPapers {
     /// first button 8px out so its label lines up with the box's edge.
     pub(super) fn tools_row(&self, cx: &mut Context<Self>) -> AnyElement {
         div()
+            .on_drop(cx.listener(
+                |this, paths: &gpui::ExternalPaths, window, cx: &mut Context<Self>| {
+                    cx.stop_propagation();
+                    this.add_pdf_paths(paths.paths(), window, cx);
+                },
+            ))
             .flex()
             .flex_wrap()
             .gap(px(4.))
@@ -46,6 +52,13 @@ impl AddPapers {
                     .icon(Icon::LIBRARY)
                     .on_click(cx.listener(|this, _, window, cx| this.open_zotero(window, cx))),
             )
+            .child(
+                Button::new("add-papers-pdf", t!("From PDF file…"))
+                    .compact()
+                    .ghost()
+                    .icon(Icon::FILE_TEXT)
+                    .on_click(cx.listener(|this, _, window, cx| this.choose_pdf_files(window, cx))),
+            )
             // The full-text switch sits at the end of the tools row
             // (`margin-inline-start: auto`), the last choice sticking for
             // every window.
@@ -72,6 +85,12 @@ impl AddPapers {
     pub(super) fn empty_art(&self, cx: &mut Context<Self>) -> AnyElement {
         let palette = cx.palette().clone();
         div()
+            .on_drop(cx.listener(
+                |this, paths: &gpui::ExternalPaths, window, cx: &mut Context<Self>| {
+                    cx.stop_propagation();
+                    this.add_pdf_paths(paths.paths(), window, cx);
+                },
+            ))
             .flex_1()
             .flex()
             .items_center()

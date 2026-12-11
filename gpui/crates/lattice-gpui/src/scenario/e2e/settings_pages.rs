@@ -392,6 +392,7 @@ impl Run {
                             pdf: Some("E2EPDF01".into()),
                             ..ZoteroExtras::default()
                         }),
+                        pdf: None,
                     }],
                     cx,
                 )
