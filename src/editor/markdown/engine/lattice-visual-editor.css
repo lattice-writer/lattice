@@ -370,4 +370,4 @@
   cursor: pointer;
 }
 .lx-md-editor .lx-md-find-scope:hover { background: var(--control-hover-surface); }
-.lx-md-editor .lx-md-find-scope[aria-pressed="true"] { background: var(--control-active-surface, var(--control-hover-surface)); color: var(--text-primary); }
+.lx-md-editor .lx-md-find-scope[aria-pressed="true"] { background: var(--toolbar-active-surface); color: var(--text-primary); }
