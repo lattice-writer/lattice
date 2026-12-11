@@ -194,7 +194,7 @@ impl SynaraSurface {
             Ok(scope) => {
                 let config = IslandConfig {
                     name: kind.name().into(),
-                    entry: "agent/index.html",
+                    entry: "agent/index.html".into(),
                     bundle: Bundle::Directory(scope),
                     files: None,
                     ground: Some(ground(kind)),
@@ -202,6 +202,7 @@ impl SynaraSurface {
                     theme: IslandTheme::Document,
                     hibernates: true,
                     prewarm: false,
+                    sandbox: None,
                 };
                 let island = cx.new(|cx| {
                     let mut island = Island::new(config, window, cx);

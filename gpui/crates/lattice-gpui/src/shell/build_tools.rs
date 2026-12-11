@@ -272,3 +272,23 @@ impl Shell {
         }
     }
 }
+
+impl Shell {
+    /// Whether the build log is on screen.
+    pub fn build_panel_shown(&self, cx: &gpui::App) -> bool {
+        self.view_on_screen("build", cx)
+    }
+
+    /// Show the build log under the documents, or put it away.
+    pub fn show_build_panel(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if shown == self.build_panel_shown(cx) {
+            return;
+        }
+        if shown {
+            self.show_view("build", true, window, cx);
+        } else {
+            self.hide_view("build", cx);
+        }
+        cx.notify();
+    }
+}

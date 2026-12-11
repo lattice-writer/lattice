@@ -31,6 +31,21 @@ pub(super) fn panels_menu(
         .iter()
         .map(|kind| shell.view_on_screen(kind, cx))
         .collect();
+    // The plugins' panels, below the app's own: one row each, checked while
+    // it is on screen.
+    let plugin_panels: Vec<(String, String, String, Icon, bool)> = crate::plugins::panels(cx)
+        .iter()
+        .map(|entry| {
+            let view = crate::plugin_panel::view_id(&entry.plugin_id, &entry.id);
+            (
+                entry.plugin_id.clone(),
+                entry.id.clone(),
+                entry.title.clone(),
+                crate::plugin_panel::icon_of(entry.icon.as_deref()),
+                shell.view_on_screen(&view, cx),
+            )
+        })
+        .collect();
     let workspaces: Vec<(String, String)> = Workspaces::global(cx)
         .list()
         .iter()
@@ -79,9 +94,21 @@ pub(super) fn panels_menu(
                     Icon::SQUARE_TERMINAL,
                     on_screen[4],
                     Box::new(ToggleTerminalPanel),
-                ))
-                .separator()
-                .label(t!("Layout"));
+                ));
+            for (plugin, panel, title, icon, on_screen) in &plugin_panels {
+                let (weak, plugin, panel) = (weak.clone(), plugin.clone(), panel.clone());
+                menu = menu.item(
+                    MenuAction::new(title.clone(), move |window, cx| {
+                        weak.update(cx, |shell, cx| {
+                            shell.toggle_plugin_panel(&plugin, &panel, window, cx)
+                        })
+                        .ok();
+                    })
+                    .icon(*icon)
+                    .checked(*on_screen),
+                );
+            }
+            let mut menu = menu.separator().label(t!("Layout"));
             for (ix, (id, name)) in workspaces.iter().enumerate() {
                 let chosen = preset.is_none() && current.as_deref() == Some(id.as_str());
                 let weak = weak.clone();

@@ -15,7 +15,7 @@ use crate::{
         keep_drawing_when_occluded, lab_frame_probe, lab_ignore_occlusion, leave_typed_text_alone,
         refuse_keyboard_while_hidden, watch_keyboard,
     },
-    navigation::{FrameOrigins, navigable, origin_of},
+    navigation::{FrameOrigins, navigable_in, origin_of},
     protocol::{self, Served},
 };
 
@@ -233,8 +233,9 @@ pub(super) fn builder_for(
     let frame_origins = frame_origins.clone();
     let token = bridge::new_token()?;
     leave_typed_text_alone();
+    let own_origin = config.origin();
     let mut builder = wry::WebViewBuilder::new()
-        .with_url(protocol::url(&format!("bundle/{}", config.entry)))
+        .with_url(format!("{own_origin}/bundle/{}", config.entry))
         .with_custom_protocol(protocol::SCHEME.into(), move |_, request| {
             protocol::respond(&served, &request)
         })
@@ -258,7 +259,7 @@ pub(super) fn builder_for(
         // bridge to the system browser. No frame loads a project file as
         // a document either: one would have an island URL.
         .with_navigation_handler(move |url| {
-            navigable(&url)
+            navigable_in(&own_origin, &url)
                 || frame_origins
                     .lock()
                     .is_ok_and(|origins| origins.contains(&origin_of(&url)))
@@ -274,6 +275,10 @@ pub(super) fn builder_for(
     {
         use wry::WebViewBuilderExtWindows as _;
         builder = builder.with_https_scheme(true);
+    }
+    if let Some(sandbox) = &config.sandbox {
+        builder =
+            builder.with_initialization_script_for_main_only(sandbox.script.to_string(), true);
     }
     if let Some(ground) = ground {
         let rgba = Rgba::from(ground);

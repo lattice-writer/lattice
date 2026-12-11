@@ -17,9 +17,15 @@ pub(crate) type FrameOrigins = Arc<Mutex<BTreeSet<String>>>;
 /// Whether a frame may navigate to `url`: the island's own bundle, or an
 /// empty or srcdoc document, its fragment included (an authored page's hash
 /// routing).
+#[cfg(test)]
 pub(crate) fn navigable(url: &str) -> bool {
+    navigable_in(&protocol::origin(), url)
+}
+
+/// [`navigable`] for an island served under the origin `origin`.
+pub(crate) fn navigable_in(origin: &str, url: &str) -> bool {
     let document = url.split('#').next().unwrap_or_default();
-    document.starts_with(&protocol::url("bundle/"))
+    document.starts_with(&format!("{origin}/bundle/"))
         || matches!(document, "about:blank" | "about:srcdoc")
 }
 

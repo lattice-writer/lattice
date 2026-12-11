@@ -117,6 +117,40 @@ fn places(
                 .render(width, cx),
             );
         }
+        // The buttons plugins add to the title bar, named by what they say.
+        if kind == Kind::Titlebar {
+            for entry in crate::plugins::buttons(cx).iter() {
+                let id = lattice_settings::interface::plugin_button_id(
+                    &entry.plugin_id,
+                    &entry.button.id,
+                );
+                let shown = !interface::model(cx).hidden(&id);
+                let this = cx.entity();
+                let switch_id = controls::row_id("interface-plugin-button", &id);
+                rows.push(
+                    Row::new(
+                        switch_id,
+                        format!(
+                            "{} · {}: {}",
+                            kind_title(kind),
+                            entry.plugin_name,
+                            entry.button.tooltip
+                        ),
+                    )
+                    .control(controls::switch(
+                        switch_id,
+                        shown,
+                        false,
+                        move |on, _, cx| {
+                            interface::set_hidden(&id, !on, Actor::Settings, cx);
+                            this.update(cx, |_, cx| cx.notify());
+                        },
+                    ))
+                    .wrap(Wrap::Never)
+                    .render(width, cx),
+                );
+            }
+        }
     }
     div()
         .relative()

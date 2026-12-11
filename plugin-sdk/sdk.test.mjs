@@ -48,7 +48,7 @@ function scratchPlugin(source) {
 
 describe("plugin SDK", () => {
   it("api.d.ts is generated from the committed schema", () => {
-    const schema = JSON.parse(readFileSync("plugin-api/schema/level-1.json", "utf8"));
+    const schema = JSON.parse(readFileSync("plugin-api/schema/level-2.json", "utf8"));
     expect(readFileSync("plugin-sdk/api.d.ts", "utf8")).toBe(generate(schema));
   });
 

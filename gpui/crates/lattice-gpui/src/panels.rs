@@ -148,6 +148,8 @@ pub fn present_tabs(cx: &mut App) {
         {
             // The Tauri app's `overleaf` view (trellis-icons.tsx).
             look(Icon::LEAF, Surface::Sheet)
+        } else if let Ok(plugin) = view.clone().downcast::<crate::plugin_panel::PluginPanel>() {
+            look(plugin.read(cx).icon(), Surface::Sheet)
         } else if view.downcast::<EmptySlotPanel>().is_ok() {
             // A document's place: a document's tab, with the empty state's icon.
             TabLook {

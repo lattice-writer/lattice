@@ -56,6 +56,7 @@ mod paint_probe;
 mod panels;
 mod papers;
 mod pdf;
+mod plugin_panel;
 mod plugins;
 mod project;
 mod recents;

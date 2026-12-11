@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 
 /// The newest API level this host speaks. Bump it with every addition, and
 /// freeze the previous schema file beside the new one.
-pub const API_LEVEL: u32 = 1;
+pub const API_LEVEL: u32 = 2;
 /// The oldest API level this host still serves. Only a deliberate, announced
 /// removal (see the deprecation register in docs/plugins.md) raises it.
 pub const API_COMPAT: u32 = 1;
@@ -36,6 +36,33 @@ pub enum ProjectRead {
     /// Parsed entries of the project's .bib files, through
     /// `bibliography/entries`.
     Bibliography,
+}
+
+/// App data a panel may read, beyond the project (`since` level 2). Each
+/// needs the manifest's `app-read` to name it and the writer's grant.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum AppRead {
+    /// Whether the last build ran, passed or failed, and its messages.
+    BuildStatus,
+    /// The agent's provider usage and limits.
+    AgentUsage,
+}
+
+impl AppRead {
+    /// The manifest's and the wire's name.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::BuildStatus => "build-status",
+            Self::AgentUsage => "agent-usage",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Self> {
+        [Self::BuildStatus, Self::AgentUsage].into_iter().find(|read| read.name() == name)
+    }
 }
 
 /// What a plugin was granted. The host enforces each one: the sandbox for
@@ -55,6 +82,9 @@ pub struct Permissions {
     /// Names of secrets the writer stores for this plugin in Settings.
     #[serde(default)]
     pub secrets: Vec<String>,
+    /// App data the plugin's panels may read (`since` level 2).
+    #[serde(default)]
+    pub app_read: Vec<AppRead>,
 }
 
 impl Permissions {
@@ -64,6 +94,7 @@ impl Permissions {
             && self.network_local.iter().all(|p| granted.network_local.contains(p))
             && self.network.iter().all(|o| granted.network.contains(o))
             && self.secrets.iter().all(|s| granted.secrets.contains(s))
+            && self.app_read.iter().all(|r| granted.app_read.contains(r))
     }
 
     pub fn reads(&self, what: ProjectRead) -> bool {

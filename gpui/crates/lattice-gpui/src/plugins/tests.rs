@@ -20,6 +20,7 @@ fn permissions_read_as_plain_sentences_in_the_manifests_order() {
         network_local: vec![23119],
         network: vec!["https://api.crossref.org".into()],
         secrets: vec!["api-key".into()],
+        app_read: Vec::new(),
     };
     assert_eq!(
         text::permission_lines(&permissions),

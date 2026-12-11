@@ -4,13 +4,17 @@ Plugins add commands to Lattice. Each plugin is a separate process that
 Lattice starts when the writer runs one of its commands. Lattice and the
 plugin talk over a small, versioned JSON-RPC protocol. The plugin returns a
 typed result (a message, a list of items, or diagnostics) and Lattice renders
-it natively in both the Tauri and the GPUI app. A plugin never draws UI and
-never writes a file: a change such as a new `.bib` entry comes back as an
-action the writer confirms in Lattice's own UI.
+it natively in both the Tauri and the GPUI app. A plugin's process never
+draws UI and never writes a file: a change such as a new `.bib` entry comes
+back as an action the writer confirms in Lattice's own UI. From API level 2 a
+plugin may also ship **panels** and **title bar buttons**, which only the
+macOS GPUI app shows (see "Panels and title bar buttons"); a panel is a page
+in a sandboxed webview, never code in Lattice's process.
 
 This page is the contract for plugin authors and for anyone changing the host.
 The host is `src-tauri/lattice-core/src/plugins/` (shared by both apps); the
-machine-readable API is [`plugin-api/schema/level-1.json`](../plugin-api/schema/level-1.json).
+machine-readable API is [`plugin-api/schema/level-2.json`](../plugin-api/schema/level-2.json)
+(level 1's file stays beside it, unchanged).
 
 ## What a plugin can access
 
@@ -25,6 +29,7 @@ granted. Lattice enforces this; it is not a promise the plugin makes.
 | Secrets | None | `secrets = ["api-key"]`: values the writer saves in Settings, stored in the Keychain, read through `secrets/get` |
 | Environment | `PATH=/usr/bin:/bin`, `HOME` and `TMPDIR` in the data folder, `LANG`, `LATTICE_PLUGIN_ID`, `LATTICE_PLUGIN_API_LEVEL`, `LATTICE_PLUGIN_DATA_DIR` | The same: the writer's environment (and any API key in it) never reaches a plugin |
 | Processes | Its entry point only (`exec` plugins: any executable in their own folder) | — |
+| App data (panels) | Nothing | `app-read = ["build-status", "agent-usage"]`: what a panel's page may read of the app, over `lattice.read` and `lattice.subscribe` (level 2) |
 
 How it is enforced:
 
@@ -105,7 +110,7 @@ schema = 1                           # manifest format
 id = "dev.example.zotero-search"     # reverse-domain, lowercase, unique
 name = "Zotero search"
 version = "0.1.0"                    # the plugin's own version
-api = 1                              # the lowest plugin API level it needs
+api = 1                              # the lowest plugin API level it needs (2 for panels, buttons and app-read)
 license = "MIT"                      # SPDX
 description = "Search your Zotero library and cite from it."
 repository = "https://github.com/example/zotero-search"
@@ -118,6 +123,7 @@ main = "main.js"                     # node: the entry script
 
 [permissions]
 project-read = ["bibliography"]      # "context", "bibliography"
+app-read = []                        # level 2: "build-status", "agent-usage"
 network-local = [23119]              # loopback ports
 network = []                         # https origins, through http/fetch
 secrets = []                         # names; values entered in Settings
@@ -129,15 +135,115 @@ description = "Find an item and cite it."
 input = { kind = "text", placeholder = "Title, author or citation key" }
 ```
 
+A plugin with panels and no commands sets `runtime = "none"` (level 2): it has
+no process, so it needs no `main` and no Node, and `commands` may be empty.
+
 Unknown top-level keys are ignored, so a manifest written for a newer Lattice
 still loads. An unknown key under `[permissions]` is an error: it asks for
 something this Lattice cannot enforce.
+
+### Panels and title bar buttons
+
+API level 2 adds two manifest tables. Both are shown only by the macOS GPUI
+app; the Tauri app lists a plugin that has them and ignores them.
+
+```toml
+api = 2
+runtime = "none"                     # a panel needs no process
+
+[permissions]
+app-read = ["build-status"]
+network = ["https://api.example.org"]
+
+[[panels]]
+id = "status"                        # unique in the plugin
+title = "Build status"               # the tab's name
+icon = "gauge"                       # a Lucide icon name; a puzzle piece if unknown
+entry = "panel/index.html"           # a page in the plugin's folder
+place = "right"                      # where it opens first: left, right (default), bottom
+
+[[titlebar]]
+id = "status-button"
+icon = "gauge"
+tooltip = "Build status"
+opens = "status"                     # a panel's id, or:
+# command = "search"                 # a command's id, started in the palette
+```
+
+A panel is a page of the plugin's own folder shown in a webview island, in a
+panel that docks, floats, hides and is saved with the layout like any other.
+Each plugin's pages are served on an origin of their own
+(`lattice://p-<hash>`), so one plugin's page cannot read another's, nor
+Lattice's own. The page gets Lattice's theme as CSS variables on its root
+element (`--panel`, `--text`, `--muted`, `--line`, `--accent`, `--success`,
+`--danger`, … as the HTML preview takes them) and the root's `data-theme`.
+
+What a page can reach is bounded by the policy Lattice sets, not by its code:
+
+- **Content-Security-Policy.** `default-src 'none'`; scripts, styles, images,
+  fonts and media from its own origin (inline scripts and styles are allowed,
+  so a one-file panel works); `data:` and `blob:` images; `connect-src` its own
+  origin plus the manifest's `network` origins that the writer granted; no
+  frames, forms, objects or `<base>`.
+- **Its own folder only.** The protocol serves files inside the plugin's
+  folder and refuses `..` and symlinks that leave it.
+- **No navigation.** The page cannot navigate away, and opens no windows.
+- **Data through a broker.** The page reaches Lattice only through
+  `window.lattice`, over the island bridge:
+
+  ```js
+  const status = await lattice.read("app.build-status");
+  const stop = lattice.subscribe("app.build-status", (value, error) => { /* … */ });
+  ```
+
+  `read` returns the topic's value now; `subscribe` calls back with it now and
+  again whenever it changes, and returns a function that stops it. A refusal
+  rejects (or calls back with `error`) with a `code`: `notDeclared`,
+  `notGranted`, `unknownTopic`, `unavailable` or `failed`.
+
+| Topic | Needs | Value |
+|---|---|---|
+| `project.context` | `project-read = ["context"]` | As `context`: name, main document, active file, bibliography paths, selection, cursor |
+| `project.bibliography` | `project-read = ["bibliography"]` | The parsed `.bib` entries |
+| `app.build-status` | `app-read = ["build-status"]` | `{ state: "idle" \| "running" \| "succeeded" \| "failed", errors, durationMs }` |
+| `app.agent-usage` | `app-read = ["agent-usage"]` | `{ available: false }` until Lattice has a usage feed of its own to read |
+
+**The rule:** a panel's request succeeds exactly when its manifest declares
+that data and the writer granted it. Both must hold; either missing refuses it
+and says which. The host reads the store on every request, so turning the
+plugin off, or an update that asks for more than was granted, refuses the next
+request at once. The rule is one function (`plugins::panels::allowed`), checked
+for every combination of declared and granted topics by a bounded test.
+
+Turning on a plugin that runs commands asks first, as always. A plugin that
+only draws panels asks only for new access: `network`, `project-read =
+["bibliography"]` and `secrets`. A panel that reads only the project's context
+(`project-read = ["context"]`) or the app's state (`app-read`) appears as soon
+as the plugin is turned on. A panel adds no permission of its own.
+
+**Failures stay in the panel.** A page that throws while loading, never reports
+ready, is missing its entry file, or stops answering shows a placeholder with
+**Reload** and **Show error**; the window is unaffected. A hidden panel's page
+is torn down like any island's and built again when shown. A plugin installed
+from a folder reloads its open panels when a file in the folder changes.
+
+**Title bar buttons** appear next to the app's own tools while their plugin is
+on. Each is an anchor in the interface map
+(`titlebar.plugin:<plugin>:<button>`), so Settings › Appearance lists it and
+the writer can hide it; the change is in the history and can be undone. A
+button whose panel or command does not exist is not drawn. A panel is always
+also in the Panels menu and has a "Show or hide" row in the command palette,
+so hiding its button or the Panels menu never makes it unreachable.
+
+Nothing in a project folder can add a panel or a button: the host lists the
+installed plugins' only.
 
 ### Runtimes
 
 - `node`: Lattice runs `main` with the Node it ships (Node 24). Lattice
   keeps a Node of at least this major version for plugins even if the agent
   stops needing it (decision D3).
+- `none` (level 2): no process. For a plugin that is only panels and buttons.
 - `exec`: a native executable for the target triple Lattice runs on
   (`aarch64-apple-darwin`, `x86_64-apple-darwin`). Interpreted plugins
   (Python, a shell script) cannot rely on a system interpreter: the sandbox
@@ -242,6 +348,11 @@ Unstable APIs, when there are any, live under `unstable/*` and require
 `unstable = [...]` in the manifest; plugins using them are not accepted in
 the registry.
 
+Level 2 added `[[panels]]`, `[[titlebar]]`, `runtime = "none"` and
+`app-read`; it adds no JSON-RPC method, and a level-1 manifest loads
+unchanged. A plugin that uses any of them says `api = 2`; one that does not
+still runs on a Lattice older than level 2 if it says `api = 1`.
+
 The schema is generated from the Rust types (`plugins::schema`) and committed
 per level. `cargo test -p lattice-core plugins::schema` fails when the file
 is out of date (`LATTICE_UPDATE_PLUGIN_SCHEMA=1` regenerates it), and
@@ -280,3 +391,9 @@ Leo approved §9 of the design (2026-11-17) as recommended:
 - **D8** Lattice builds the host; the reference plugins and SDK are
   templates contributors can take over.
 - **D9** Results are machine-readable now.
+- **D10** (LATT-138) Plugins may add panels and title bar buttons, as pages in
+  sandboxed webview islands (API level 2), not as code in Lattice's process:
+  the page can reach only its own folder, the origins the writer granted and
+  the data its manifest declares and the writer granted. Consent is by new
+  access only: a panel that asks for nothing new shows without a question.
+  macOS GPUI only, like plugins themselves (D1).

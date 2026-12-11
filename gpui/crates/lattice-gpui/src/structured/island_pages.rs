@@ -13,7 +13,7 @@ impl StructuredKind {
     pub(super) fn island_config(self, bundle: FileScope, files: Option<FileScope>) -> IslandConfig {
         IslandConfig {
             name: self.island().into(),
-            entry: self.entry(),
+            entry: self.entry().into(),
             bundle: Bundle::Directory(bundle),
             files,
             // The editor's ground, as the canvas lays a structured editor on it.
@@ -24,6 +24,7 @@ impl StructuredKind {
             // A file's visual editor is what a writer opens most, one file
             // after another: the next one's page is built ahead.
             prewarm: self.is_visual_editor(),
+            sandbox: None,
         }
     }
 }

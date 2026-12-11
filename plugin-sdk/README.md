@@ -66,7 +66,47 @@ Return a `message`, `items` or `diagnostics` result; throw `PluginError` to
 show the writer an error. `console.log` goes to stderr, because stdout carries
 the protocol.
 
+## Panels and title bar buttons
+
+API level 2 lets a plugin show a docked panel, and a title bar button that
+opens it or runs a command, in the macOS app. A panel is an HTML page in the
+plugin's folder; it has no process and talks to Lattice only through
+`window.lattice` (typed in [`panel.d.ts`](panel.d.ts)):
+
+```toml
+api = 2
+runtime = "none"                 # a plugin of panels alone has no process
+
+[permissions]
+app-read = ["build-status"]      # what the page may read of the app
+
+[[panels]]
+id = "status"
+title = "Build status"
+entry = "panel/index.html"
+place = "right"                  # left, right or bottom
+
+[[titlebar]]
+id = "status"
+icon = "gauge"
+tooltip = "Build status"
+opens = "status"                 # or command = "<a command's id>"
+```
+
+```js
+lattice.subscribe("app.build-status", (status, error) => { /* … */ });
+```
+
+A request succeeds exactly when the manifest declares the data and the writer
+granted it. The page is served from its own folder on an origin of its own and
+can fetch only the `network` origins you declared and the writer granted.
+Installed from a folder, a panel reloads when you save a file. See
+[docs/plugins.md](../docs/plugins.md#panels-and-title-bar-buttons).
+
 ## Examples
+
+- [`examples/plugins/build-status`](../examples/plugins/build-status): a panel
+  and a title bar button showing the project's build state; no process.
 
 - [`examples/plugins/zotero-search`](../examples/plugins/zotero-search): search
   the Zotero on this Mac (Better BibTeX's JSON-RPC, or Zotero 7's local API) and
@@ -77,9 +117,10 @@ the protocol.
   malformed years) with "Show" and a confirmed "Normalize DOI" fix. Uses only
   `project-read = ["bibliography"]`.
 
-Both are templates: copy one, change the id, and keep its copy of
-`lattice-plugin.mjs` current (`node plugin-sdk/scripts/sync-examples.mjs` does
-it for the examples here).
+These are templates: copy one, change the id, and keep its copy of
+`lattice-plugin.mjs` current if it runs a process (`node
+plugin-sdk/scripts/sync-examples.mjs` does it for the examples here; a
+panel-only example with `runtime = "none"` carries none).
 
 ## Publishing
 

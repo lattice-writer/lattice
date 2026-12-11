@@ -20,6 +20,7 @@
 
 pub(crate) mod broker;
 pub mod manifest;
+pub mod panels;
 pub mod protocol;
 pub mod results;
 mod run;
@@ -154,6 +155,8 @@ pub struct PluginInfo {
     /// Enabled once, but the manifest now asks for more than was granted.
     pub needs_review: bool,
     pub commands: Vec<CommandSpec>,
+    pub panels: Vec<manifest::PanelSpec>,
+    pub titlebar: Vec<manifest::TitlebarButton>,
     /// Each declared secret and whether one is saved.
     pub secrets: Vec<SecretState>,
     /// Why the plugin cannot run (its folder is gone, its manifest broke).
@@ -384,6 +387,8 @@ impl PluginHost {
             permissions,
             granted: record.granted,
             commands: m.commands.clone(),
+            panels: m.panels.clone(),
+            titlebar: m.titlebar.clone(),
             error,
             blocked,
         }
@@ -433,6 +438,7 @@ impl PluginHost {
                 (self.node.clone(), vec![OsString::from(&entry)], self.node_reads.clone())
             }
             Runtime::Exec => (entry, Vec::new(), Vec::new()),
+            Runtime::None => return Err(PluginError::UnknownCommand),
         };
         let data_dir = self.store.data_dir(&record.id);
         std::fs::create_dir_all(&data_dir)

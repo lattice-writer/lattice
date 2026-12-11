@@ -59,6 +59,7 @@ pub const VIEW_TYPES: &[&str] = &[
     "checklist",
     "floats",
     "start",
+    "plugin-panel",
 ];
 
 /// The navigators' views, which documents get a panel beside.

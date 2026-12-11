@@ -10,7 +10,7 @@ An agent drives it through four tools (below); this page covers the configuratio
 
 `lattice_settings::interface::ANCHORS` names every place by a stable id, with whether it may be hidden:
 
-- the title bar: `titlebar.project`, `.panels`, `.workspaces`, `.search`, `.hidden_chips`, `.review`, `.annotations`, `.overleaf`, `.git`, `.history`, `.mcp_clients`;
+- the title bar: `titlebar.project`, `.panels`, `.workspaces`, `.search`, `.hidden_chips`, `.review`, `.annotations`, `.overleaf`, `.git`, `.history`, `.mcp_clients`, and one `titlebar.plugin:<plugin>:<button>` for each button a plugin adds (hideable, and listed in Settings only while the plugin is on);
 - the status bar: `status.position`, `.save`, `.annotations`, `.todos`, `.words`;
 - panel headers: `panel.tools` (the header's tool buttons) and `panel.menu` (the ⋯ menu);
 - regions, which are colored and never hidden: `region.titlebar`, `.project_tree`, `.papers`, `.agent`, `.editor`, `.pdf_ground`;

@@ -330,6 +330,10 @@ impl Shell {
                 .unwrap_or_else(|| beside_documents(Edge::Left, 0.25)),
             "pdf" => any_root_pdf().unwrap_or_else(|| beside_documents(Edge::Right, 0.42)),
             "build" => beside_documents(Edge::Bottom, 0.25),
+            // A plugin's panel by its manifest's default place.
+            "plugin-left" => beside_documents(Edge::Left, 0.28),
+            "plugin-right" => beside_documents(Edge::Right, 0.32),
+            "plugin-bottom" => beside_documents(Edge::Bottom, 0.25),
             // Across the foot of the whole workspace, under every other
             // panel, as a terminal sits below an editor (`terminalHome`).
             "terminal" => match self.document(cx).root.as_ref() {
@@ -365,8 +369,24 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.show_view_as(kind, kind, None, focus, window, cx);
+    }
+
+    /// [`Shell::show_view`] for the view `id`, which comes back where a
+    /// closed `home` panel would, and is opened as `open` (its kind and
+    /// parameters) when the layout holds no such view: a plugin's panel
+    /// shares a kind with the others and is told apart by its parameters.
+    pub(crate) fn show_view_as(
+        &mut self,
+        id: &str,
+        home: &str,
+        open: Option<(&str, trellis::model::Params)>,
+        focus: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.layout.focus.is_some() {
-            if kind == "pdf" {
+            if id == "pdf" {
                 self.set_focus_pdf(true, window, cx);
                 return;
             }
@@ -375,22 +395,27 @@ impl Shell {
         // A panel the writer asks for is theirs to keep, even one a preset
         // brought in.
         if let Some(active) = &mut self.layout.preset {
-            active.supplied.retain(|id| id != kind);
+            active.supplied.retain(|supplied| supplied != id);
         }
-        match self.placement(kind, cx) {
-            Some((ViewPlacement::Hidden, panel, _)) => self.restore_hidden(kind, &panel, cx),
+        match self.placement(id, cx) {
+            Some((ViewPlacement::Hidden, panel, _)) => self.restore_hidden(id, &panel, cx),
             Some((_, _, visible)) => {
                 if focus || !visible {
-                    self.engine_do(cx, |engine| engine.focus(kind));
+                    self.engine_do(cx, |engine| engine.focus(id));
                 }
             }
             None => {
-                let placement = self.home_of(kind, cx);
+                let placement = self.home_of(home, cx);
+                let (kind, params) = match open {
+                    Some((kind, params)) => (kind, Some(params)),
+                    None => (id, None),
+                };
                 self.engine_do(cx, |engine| {
                     engine.open(
                         kind,
                         OpenOptions {
-                            id: Some(kind.into()),
+                            id: Some(id.into()),
+                            params,
                             placement: Some(placement),
                             focus: Some(focus),
                             ..OpenOptions::default()

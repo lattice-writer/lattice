@@ -14,7 +14,10 @@ mod registry;
 mod state;
 
 pub use config::{InterfaceConfig, RegionColor, SCHEMA, hex, parse_hex};
-pub use registry::{ANCHORS, Anchor, Kind, REGIONS, anchor, anchor_of_tool, is_region, may_hide};
+pub use registry::{
+    ANCHORS, Anchor, Kind, PLUGIN_BUTTON_PREFIX, REGIONS, anchor, anchor_of_tool, is_region,
+    may_hide, plugin_button_id, plugin_button_of,
+};
 pub use state::{
     Actor, CONFIG_FILE, Delta, Entry, HISTORY_FILE, HISTORY_LIMIT, Interface, Setting,
     color_target, hide_target,

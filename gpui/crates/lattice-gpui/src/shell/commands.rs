@@ -125,6 +125,16 @@ pub struct OpenRecentProject {
     pub here: bool,
 }
 
+/// Show a plugin's panel, or hide it while it is on screen: the palette lists
+/// one per panel plugins add, as it does for the app's own, so hiding the
+/// Panels menu and a panel's button never leaves it out of reach.
+#[derive(Clone, Debug, PartialEq, Eq, gpui::Action)]
+#[action(namespace = lattice, no_json)]
+pub struct TogglePluginPanel {
+    pub plugin: String,
+    pub panel: String,
+}
+
 /// Switch to the workspace with this id: the palette lists one per
 /// workspace, however many there are.
 #[derive(Clone, Debug, PartialEq, Eq, gpui::Action)]
@@ -153,6 +163,8 @@ pub struct CommandContext {
     pub preset: Option<Preset>,
     /// The workspaces' ids and names, in order.
     pub workspaces: Vec<(String, SharedString)>,
+    /// The panels plugins add: plugin id, panel id and the panel's title.
+    pub plugin_panels: Vec<(String, String, SharedString)>,
     pub projects: usize,
     /// The recent projects other than this window's, newest first: name and
     /// folder.
@@ -588,6 +600,22 @@ pub fn commands(context: &CommandContext) -> Vec<Command> {
                 action,
                 palette: true,
                 keywords: "panel",
+                detail: None,
+                recent: true,
+                keys_of: None,
+            });
+        }
+        for (plugin, panel, title) in &context.plugin_panels {
+            out.push(Command {
+                id: format!("panel-plugin:{plugin}:{panel}").into(),
+                label: space_mixed_script(&t!("Show or hide {panel}", panel = title)).into(),
+                section: Section::Layout,
+                action: Box::new(TogglePluginPanel {
+                    plugin: plugin.clone(),
+                    panel: panel.clone(),
+                }),
+                palette: true,
+                keywords: "panel plugin",
                 detail: None,
                 recent: true,
                 keys_of: None,

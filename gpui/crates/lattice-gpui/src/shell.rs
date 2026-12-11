@@ -74,6 +74,7 @@ mod pdf_notes;
 mod pdf_sync;
 mod pdfs;
 pub(crate) mod plugin_actions;
+mod plugin_panels;
 pub(crate) mod project_tab_drag;
 mod references_flow;
 mod render;
@@ -785,24 +786,6 @@ impl Shell {
 
     fn toggle_vim_mode(&mut self, _: &ToggleVimMode, _: &mut Window, cx: &mut Context<Self>) {
         crate::app::set_vim_mode(!crate::settings::vim_mode(cx), cx);
-        cx.notify();
-    }
-
-    /// Whether the build log is on screen.
-    pub fn build_panel_shown(&self, cx: &App) -> bool {
-        self.view_on_screen("build", cx)
-    }
-
-    /// Show the build log under the documents, or put it away.
-    pub fn show_build_panel(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if shown == self.build_panel_shown(cx) {
-            return;
-        }
-        if shown {
-            self.show_view("build", true, window, cx);
-        } else {
-            self.hide_view("build", cx);
-        }
         cx.notify();
     }
 }

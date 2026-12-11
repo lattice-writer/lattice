@@ -4,7 +4,9 @@
 //! label. The Tauri app words them the same (`src/plugins/plugin-text.ts`),
 //! from the same catalog entries.
 
-use lattice_core::plugins::{Action, ActionKind, Permissions, PluginError, ProjectRead};
+use lattice_core::plugins::{
+    Action, ActionKind, Permissions, PluginError, ProjectRead, protocol::AppRead,
+};
 use lattice_i18n::t;
 
 /// Each permission as a sentence a writer can judge, in the order
@@ -19,6 +21,15 @@ pub fn permission_lines(permissions: &Permissions) -> Vec<String> {
         .contains(&ProjectRead::Bibliography)
     {
         lines.push(t!("Read the project’s bibliography").to_string());
+    }
+    for read in &permissions.app_read {
+        lines.push(
+            match read {
+                AppRead::BuildStatus => t!("Read whether the project’s build is running or failed"),
+                AppRead::AgentUsage => t!("Read the Agent’s usage and limits"),
+            }
+            .to_string(),
+        );
     }
     for port in &permissions.network_local {
         lines.push(t!("Connect to localhost:{port}", port = port).to_string());

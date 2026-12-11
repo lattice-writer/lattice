@@ -34,7 +34,7 @@ mod pool {
     use std::{collections::HashMap, time::Duration};
 
     use anyhow::Context as _;
-    use gpui::{AnyWindowHandle, App, Hsla, Subscription, Window};
+    use gpui::{AnyWindowHandle, App, Hsla, SharedString, Subscription, Window};
     use gpui_webview::WebView;
     use lattice_ui::ActiveLattice as _;
 
@@ -64,7 +64,7 @@ mod pool {
         pages: Vec<Spare>,
         /// Bumped by [`drop_spares`], so a spare started before it is not
         /// built after it.
-        generations: HashMap<&'static str, u64>,
+        generations: HashMap<SharedString, u64>,
         _closed: Option<Subscription>,
     }
 
@@ -125,20 +125,21 @@ mod pool {
     /// Drop every window's spare of `entry` (`latex/index.html`): what it
     /// stands ready for will not be opened.
     pub fn drop_spares(entry: &'static str, cx: &mut App) {
+        let entry = SharedString::from(entry);
         let spares = cx.default_global::<Spares>();
         spares.pages.retain(|spare| spare.config.entry != entry);
         *spares.generations.entry(entry).or_default() += 1;
     }
 
     /// The entries `window` keeps a page built ahead for.
-    pub fn spares_in(window: AnyWindowHandle, cx: &App) -> Vec<&'static str> {
+    pub fn spares_in(window: AnyWindowHandle, cx: &App) -> Vec<SharedString> {
         cx.try_global::<Spares>()
             .map(|spares| {
                 spares
                     .pages
                     .iter()
                     .filter(|spare| spare.window == window)
-                    .map(|spare| spare.config.entry)
+                    .map(|spare| spare.config.entry.clone())
                     .collect()
             })
             .unwrap_or_default()
@@ -167,13 +168,13 @@ mod pool {
     /// Build `window`'s next spare of `config`'s entry a moment from now.
     pub(in crate::island) fn replenish(config: IslandConfig, window: &mut Window, cx: &mut App) {
         let handle = window.window_handle();
-        let entry = config.entry;
-        let generation = cx.default_global::<Spares>().generation(entry);
+        let entry = config.entry.clone();
+        let generation = cx.default_global::<Spares>().generation(&entry);
         cx.spawn(async move |cx| {
             cx.background_executor().timer(REPLENISH_AFTER).await;
             handle
                 .update(cx, |_, window, cx| {
-                    if cx.default_global::<Spares>().generation(entry) == generation {
+                    if cx.default_global::<Spares>().generation(&entry) == generation {
                         prewarm(config, window, cx);
                     }
                 })

@@ -10,7 +10,7 @@
 //! an unknown key under `[permissions]` is refused: it asks for something
 //! this host cannot enforce, and running without it would be a silent grant.
 
-use super::protocol::{Permissions, ProjectRead, API_LEVEL};
+use super::protocol::{AppRead, Permissions, ProjectRead, API_LEVEL};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -28,6 +28,9 @@ pub enum Runtime {
     Node,
     /// A native executable per target triple.
     Exec,
+    /// No process: the plugin only adds panels and title bar buttons
+    /// (`since` level 2).
+    None,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -60,6 +63,51 @@ pub struct CommandSpec {
     pub input: CommandInput,
 }
 
+/// Where a panel opens the first time, before the writer moves it
+/// (`since` level 2).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Place {
+    Left,
+    #[default]
+    Right,
+    Bottom,
+}
+
+/// `[[panels]]`: a page of the plugin's folder shown in a panel that docks,
+/// floats, hides and saves with the layout (`since` level 2).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub struct PanelSpec {
+    pub id: String,
+    pub title: String,
+    /// A Lucide icon name (`gauge`); one Lattice does not know draws as a
+    /// puzzle piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// The page, an `.html` file relative to the plugin folder.
+    pub entry: String,
+    #[serde(default)]
+    pub place: Place,
+}
+
+/// `[[titlebar]]`: a button at the title bar's right end that opens one of
+/// the plugin's panels or runs one of its commands (`since` level 2). Each
+/// is a place in the interface map, so the writer can hide it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub struct TitlebarButton {
+    pub id: String,
+    pub icon: String,
+    pub tooltip: String,
+    /// The id of the panel it opens; exactly one of `opens` and `command`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opens: Option<String>,
+    /// The id of the command it runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+}
+
 /// `[permissions]` as written: kebab-case, every key known.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -73,6 +121,9 @@ pub struct ManifestPermissions {
     pub network: Vec<String>,
     #[serde(default)]
     pub secrets: Vec<String>,
+    /// `"build-status"`, `"agent-usage"`: app data the plugin's panels read.
+    #[serde(default)]
+    pub app_read: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -101,7 +152,14 @@ pub struct Manifest {
     pub targets: BTreeMap<String, String>,
     #[serde(default)]
     pub permissions: ManifestPermissions,
+    #[serde(default)]
     pub commands: Vec<CommandSpec>,
+    /// Panels (`since` level 2; needs `api = 2`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub panels: Vec<PanelSpec>,
+    /// Title bar buttons (`since` level 2; needs `api = 2`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub titlebar: Vec<TitlebarButton>,
 }
 
 /// SPDX identifiers accepted for a plugin installed from a URL, after Zed's
@@ -138,8 +196,12 @@ impl Manifest {
         let mut project_read: Vec<_> = p.project_read.iter().filter_map(read).collect();
         project_read.sort();
         project_read.dedup();
+        let mut app_read: Vec<_> = p.app_read.iter().filter_map(|n| AppRead::parse(n)).collect();
+        app_read.sort();
+        app_read.dedup();
         Permissions {
             project_read,
+            app_read,
             network_local: sorted(&p.network_local),
             network: sorted(
                 &p.network
@@ -155,10 +217,15 @@ impl Manifest {
         self.commands.iter().find(|c| c.id == id)
     }
 
+    pub fn panel(&self, id: &str) -> Option<&PanelSpec> {
+        self.panels.iter().find(|p| p.id == id)
+    }
+
     /// The file the runtime starts: the entry script for `node`, the
     /// executable for `exec` on this machine.
     pub fn entry(&self, root: &Path) -> Result<PathBuf, String> {
         let relative = match self.runtime {
+            Runtime::None => return Err("This plugin runs no process.".into()),
             Runtime::Node => self.main.as_deref().ok_or("The manifest has no `main`.")?,
             Runtime::Exec => {
                 self.targets.get(current_target()).map(String::as_str).ok_or_else(|| {
@@ -200,7 +267,15 @@ pub fn read(root: &Path) -> Result<Manifest, String> {
     let text =
         std::fs::read_to_string(&path).map_err(|e| format!("Cannot read {FILE_NAME}: {e}"))?;
     let manifest = parse(&text)?;
-    manifest.entry(root)?;
+    if manifest.runtime != Runtime::None {
+        manifest.entry(root)?;
+    }
+    for panel in &manifest.panels {
+        let page = inside(root, &panel.entry)?;
+        if !is_html(&page) {
+            return Err(format!("The panel `{}`'s entry must be an .html file.", panel.id));
+        }
+    }
     Ok(manifest)
 }
 
@@ -241,11 +316,20 @@ fn validate(m: &Manifest) -> Result<(), String> {
         Runtime::Exec if m.targets.is_empty() => {
             return Err("An exec plugin needs `[targets]`.".into())
         }
+        Runtime::None if m.api < 2 => {
+            return Err("`runtime = \"none\"` needs `api = 2` or later.".into())
+        }
+        Runtime::None if !m.commands.is_empty() => {
+            return Err("A plugin with no process has no commands.".into())
+        }
         _ => {}
     }
-    validate_permissions(&m.permissions)?;
-    if m.commands.is_empty() || m.commands.len() > 32 {
-        return Err("A plugin declares between 1 and 32 commands.".into());
+    validate_permissions(&m.permissions, m.api)?;
+    if m.commands.len() > 32 {
+        return Err("A plugin declares at most 32 commands.".into());
+    }
+    if m.commands.is_empty() && m.panels.is_empty() {
+        return Err("A plugin declares a command or a panel.".into());
     }
     let mut ids = HashSet::new();
     for command in &m.commands {
@@ -254,10 +338,76 @@ fn validate(m: &Manifest) -> Result<(), String> {
         }
         text_field("command title", &command.title, 80)?;
     }
+    validate_surfaces(m)
+}
+
+/// `[[panels]]` and `[[titlebar]]`: level 2, and each button names a panel
+/// or command the plugin has, so none is drawn that cannot act.
+fn validate_surfaces(m: &Manifest) -> Result<(), String> {
+    if (!m.panels.is_empty() || !m.titlebar.is_empty()) && m.api < 2 {
+        return Err("`[[panels]]` and `[[titlebar]]` need `api = 2` or later.".into());
+    }
+    if m.panels.len() > 8 || m.titlebar.len() > 8 {
+        return Err("A plugin declares at most 8 panels and 8 title bar buttons.".into());
+    }
+    let mut panels = HashSet::new();
+    for panel in &m.panels {
+        if !valid_name(&panel.id, 40) || !panels.insert(panel.id.as_str()) {
+            return Err(format!("Invalid or repeated panel id `{}`.", panel.id));
+        }
+        text_field("panel title", &panel.title, 60)?;
+        if let Some(icon) = &panel.icon {
+            if !valid_name(icon, 40) {
+                return Err(format!("`{icon}` is not an icon name like `gauge`."));
+            }
+        }
+        if !panel.entry.ends_with(".html") && !panel.entry.ends_with(".htm") {
+            return Err(format!("The panel `{}`'s entry must be an .html file.", panel.id));
+        }
+    }
+    let mut buttons = HashSet::new();
+    for button in &m.titlebar {
+        if !valid_name(&button.id, 40) || !buttons.insert(button.id.as_str()) {
+            return Err(format!("Invalid or repeated title bar button id `{}`.", button.id));
+        }
+        text_field("tooltip", &button.tooltip, 80)?;
+        if !valid_name(&button.icon, 40) {
+            return Err(format!("`{}` is not an icon name like `gauge`.", button.icon));
+        }
+        match (&button.opens, &button.command) {
+            (Some(panel), None) if m.panel(panel).is_some() => {}
+            (None, Some(command)) if m.command(command).is_some() => {}
+            (Some(_), None) => {
+                return Err(format!("The button `{}` opens a panel the plugin lacks.", button.id))
+            }
+            (None, Some(_)) => {
+                return Err(format!("The button `{}` runs a command the plugin lacks.", button.id))
+            }
+            _ => {
+                return Err(format!(
+                    "The button `{}` sets exactly one of `opens` and `command`.",
+                    button.id
+                ))
+            }
+        }
+    }
     Ok(())
 }
 
-fn validate_permissions(p: &ManifestPermissions) -> Result<(), String> {
+fn is_html(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"))
+}
+
+fn validate_permissions(p: &ManifestPermissions, api: u32) -> Result<(), String> {
+    if !p.app_read.is_empty() && api < 2 {
+        return Err("`app-read` needs `api = 2` or later.".into());
+    }
+    for read in &p.app_read {
+        if AppRead::parse(read).is_none() {
+            return Err(format!("Unknown `app-read` value `{read}`."));
+        }
+    }
     for read in &p.project_read {
         match read.as_str() {
             "context" | "bibliography" => {}
@@ -383,10 +533,79 @@ mod tests {
         );
         assert!(with("https://api.crossref.org/", "https://api.crossref.org/v1")
             .contains("not an origin"));
-        assert!(with("api = 1", "api = 2").contains("API level 2"));
+        assert!(with("api = 1", "api = 3").contains("API level 3"));
         assert!(with("schema = 1", "schema = 2").contains("newer Lattice"));
         assert!(with("dev.lattice.hello", "hello").contains("reverse-domain"));
         assert!(with("id = \"greet\"", "id = \"Greet\"").contains("command id"));
+    }
+
+    /// A level 2 panel plugin: no process, a panel, a button that opens it.
+    const PANEL: &str = r#"
+        schema = 1
+        id = "dev.lattice.panel"
+        name = "Panel"
+        version = "0.1.0"
+        api = 2
+        license = "MIT"
+        runtime = "none"
+
+        [permissions]
+        app-read = ["build-status"]
+        network = ["https://api.example.org"]
+
+        [[panels]]
+        id = "status"
+        title = "Status"
+        icon = "gauge"
+        entry = "panel.html"
+        place = "left"
+
+        [[titlebar]]
+        id = "open"
+        icon = "gauge"
+        tooltip = "Open status"
+        opens = "status"
+    "#;
+
+    #[test]
+    fn reads_a_panel_plugin_with_no_process() {
+        let manifest = parse(PANEL).unwrap();
+        assert_eq!(manifest.runtime, Runtime::None);
+        assert_eq!(manifest.panels[0].place, Place::Left);
+        assert_eq!(manifest.titlebar[0].opens.as_deref(), Some("status"));
+        assert_eq!(manifest.permissions().app_read, [AppRead::BuildStatus]);
+        // Without a place a panel opens on the right.
+        let default = parse(&PANEL.replace("place = \"left\"", "")).unwrap();
+        assert_eq!(default.panels[0].place, Place::Right);
+    }
+
+    #[test]
+    fn level_two_surfaces_need_level_two_and_must_be_able_to_act() {
+        let with = |from: &str, to: &str| parse(&PANEL.replace(from, to)).unwrap_err();
+        assert!(with("api = 2", "api = 1").contains("api = 2"));
+        assert!(with("opens = \"status\"", "opens = \"nope\"").contains("a panel the plugin lacks"));
+        assert!(
+            with("opens = \"status\"", "command = \"run\"").contains("a command the plugin lacks")
+        );
+        assert!(with("opens = \"status\"", "").contains("exactly one"));
+        assert!(with("\"build-status\"", "\"secrets\"").contains("Unknown `app-read`"));
+        assert!(with("panel.html", "panel.js").contains(".html"));
+        assert!(with("icon = \"gauge\"\n        entry", "icon = \"../x\"\n        entry")
+            .contains("icon name"));
+        // A plugin with neither a command nor a panel does nothing.
+        let nothing = PANEL.split("[[panels]]").next().unwrap().to_string();
+        assert!(parse(&nothing).unwrap_err().contains("a command or a panel"));
+    }
+
+    #[test]
+    fn a_panel_page_stays_inside_the_plugin_folder() {
+        let root = crate::test_support::TempDir::new("plugin-panel-manifest");
+        root.write(FILE_NAME, PANEL.replace("panel.html", "../panel.html"));
+        assert!(read(&root).unwrap_err().contains("inside the plugin folder"));
+        root.write(FILE_NAME, PANEL);
+        assert!(read(&root).unwrap_err().contains("no file `panel.html`"));
+        root.write("panel.html", "<!doctype html>");
+        assert!(read(&root).is_ok());
     }
 
     #[test]

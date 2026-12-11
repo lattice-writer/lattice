@@ -325,6 +325,7 @@ pub fn render(shell: &Shell, window: &mut Window, cx: &mut Context<Shell>) -> im
         .children(shell.overleaf_tools(cx))
         .children((!hide_git).then(|| shell.git_button(cx)))
         .children((!hide_history).then(|| shell.history_button(cx)))
+        .children(shell.plugin_titlebar_buttons(cx))
         .child(edge_probe(
             room_cell,
             |room, left, _| room.tools_start = Some(left),
