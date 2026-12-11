@@ -197,6 +197,7 @@ pub(super) fn one_page_pdf() -> Vec<u8> {
 
 /// A local stand-in for GitHub's hosts: serves `(path, status, body)` routes
 /// to any number of requests, `404` for the rest.
+#[cfg(unix)]
 pub(super) fn serve_routes(routes: Vec<(String, u16, Vec<u8>)>) -> String {
     let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
     let base = format!("http://{}", server.server_addr());

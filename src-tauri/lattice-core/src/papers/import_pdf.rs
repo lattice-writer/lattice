@@ -69,11 +69,11 @@ mod tests {
     #[cfg(unix)]
     use crate::papers::library::list_papers;
     use crate::papers::library::read_paper;
-    use crate::papers::test_support::{one_page_pdf, serve_once, TestProject};
+    use crate::papers::test_support::{serve_once, TestProject};
     #[cfg(unix)]
     use crate::{
         commands,
-        papers::test_support::{fake_raw_bibcite, tool_lock, ToolOverride},
+        papers::test_support::{fake_raw_bibcite, one_page_pdf, tool_lock, ToolOverride},
     };
 
     fn import(root: &Path, input: &str) -> Result<ImportResult, String> {
