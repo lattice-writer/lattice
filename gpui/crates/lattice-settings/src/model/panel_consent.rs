@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use super::{Choice, choice};
+use super::Choice;
 
 choice!(
     /// When Lattice asks before turning on a panel an agent wrote. `NewAccess`

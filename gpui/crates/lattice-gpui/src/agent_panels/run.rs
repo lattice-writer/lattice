@@ -9,7 +9,7 @@
 
 use std::{path::PathBuf, time::Duration};
 
-use gpui::{AnyWindowHandle, App, AsyncApp, Entity};
+use gpui::{AnyWindowHandle, App, AppContext as _, AsyncApp, Entity};
 use lattice_core::plugins::{PluginInfo, manifest};
 use lattice_settings::PanelConsent;
 use serde_json::{Value, json};
