@@ -9,34 +9,38 @@
  *                                     [--a-local DIR] [--b-local DIR] [--dir DIR] [--out FILE]
  *   node scripts/ab-bench.mjs fixture --dir EMPTY_DIR
  *   node scripts/ab-bench.mjs run     --a-app PATH --b-app PATH --fixture DIR --out DIR
- *                                     [--runs 8] [--scenario FILE] [--lab-user latticeab]
- *                                     [--screen-device N] [--no-purge] [--updates-disabled] [--keep-raw] [--light]
+ *                                     [--runs 8] [--scenario FILE] [--screen-device N] [--no-purge]
+ *                                     [--keep-raw] [--warmup-only] [--light]
  *   node scripts/ab-bench.mjs schedule [--runs 8]
- *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check)
+ *   node scripts/ab-bench.mjs compare RESULT_1.json RESULT_2.json   (the 10% repeat check: exits 3 when
+ *                                     medians differ, 2 when the runs cannot be compared)
  *   node scripts/ab-bench.mjs table   RESULT.json [SIZES.json]      (Markdown table)
  *
  * `sizes` needs the network and `gh`, or a local folder of gpui-bundle output
  * (the same Lattice-native_* file names) for an unreleased build.
- * `run` launches the two apps. Without --light it refuses to start anywhere but the
- * isolated lab account (see preflight) and needs screen and keystroke grants. --light
- * runs in the current account with no grants (launch to first window from the window
- * list, memory, idle CPU) and deletes that account's Lattice data. Both apps carry one
- * bundle identifier, so only one runs at a time.
+ * `run` launches the two apps and deletes the account's Lattice data. Without --light
+ * (the full mode) it records the screen and types into the apps, so it refuses to start
+ * anywhere but a GitHub-hosted runner: .github/workflows/ab-bench.yml runs it there.
+ * --light runs in the current account with no grants (launch to first window from the
+ * window list, memory, idle CPU). Both apps carry one bundle identifier, so only one
+ * runs at a time.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { outputPaths } from "./lib/build-root.mjs";
-import { listScreenDevice, readRecording, screenInput, startRecorder } from "./ab-bench/recording.mjs";
-import { appProcesses, cpuPercent, pidSet, schedule, totalRssMb, visualEvents, webkitServicePids } from "./ab-bench/stats.mjs";
-import { compareCommand, summaryOf, tableOf } from "./ab-bench/report.mjs";
+import { appInfo, plistValue } from "./ab-bench/apps.mjs";
+import { DEFAULT_STEPS, session, unmeasuredSteps } from "./ab-bench/full.mjs";
+import { buildWindowHelper, lightSession } from "./ab-bench/light.mjs";
+import { listScreenDevice } from "./ab-bench/recording.mjs";
+import { compareCommand, tableOf, summaryOf } from "./ab-bench/report.mjs";
+import { resolveTag, sizesFor } from "./ab-bench/sizes.mjs";
+import { schedule } from "./ab-bench/stats.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const REPO = "lattice-writer/lattice";
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sh = (cmd, args, options = {}) => execFileSync(cmd, args, { encoding: "utf8", ...options });
 
 function parseArgs(argv) {
@@ -50,57 +54,13 @@ function parseArgs(argv) {
   return { positional, flags };
 }
 
-/* ------------------------------------------------------------------ sizes */
-
-function folderBytes(dir) {
-  // du counts allocated blocks, which is what Finder's Get Info reports as "on disk".
-  return Number(sh("du", ["-sk", dir]).split(/\s+/)[0]) * 1024;
-}
-
-// `prefix` picks the asset family: a release carries both the classic app
-// ("Lattice_<v>_aarch64...") and the native app ("Lattice-native_<v>_aarch64...").
-// `local` is a folder of gpui-bundle output, for a build that is not released yet.
-function sizesFor(tag, dir, prefix, local) {
-  const target = local ?? path.join(dir, tag, prefix);
-  if (local && !existsSync(local)) throw new Error(`${local} does not exist`);
-  mkdirSync(target, { recursive: true });
-  const have = (suffix) => readdirSync(target).find((name) => name.startsWith(`${prefix}_`) && name.endsWith(suffix));
-  if (!local && (!have("_aarch64.dmg") || !have("_aarch64.app.tar.gz"))) {
-    const args = ["release", "download", tag, "-R", REPO, "--dir", target, "--clobber", "-p", `${prefix}_*_aarch64.dmg`, "-p", `${prefix}_*_aarch64.app.tar.gz`];
-    sh("gh", args, { stdio: "inherit" });
-  }
-  if (!have("_aarch64.dmg") || !have("_aarch64.app.tar.gz")) throw new Error(`${target} lacks ${prefix}_*_aarch64.dmg or .app.tar.gz`);
-  const dmg = path.join(target, have("_aarch64.dmg"));
-  const archive = path.join(target, have("_aarch64.app.tar.gz"));
-  const unpacked = path.join(path.join(dir, tag, prefix), "unpacked");
-  rmSync(unpacked, { recursive: true, force: true });
-  mkdirSync(unpacked, { recursive: true });
-  sh("tar", ["-xzf", archive, "-C", unpacked]);
-  const app = readdirSync(unpacked).find((name) => name.endsWith(".app"));
-  return {
-    tag,
-    prefix,
-    version: sh("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleShortVersionString", path.join(unpacked, app, "Contents/Info.plist")]).trim(),
-    installedMiB: folderBytes(path.join(unpacked, app)) / 1048576,
-    dmgMB: statSync(dmg).size / 1e6,
-    updateMB: statSync(archive).size / 1e6,
-    local: Boolean(local),
-    files: { dmg: path.basename(dmg), archive: path.basename(archive) },
-  };
-}
-
-function resolveTag(tag) {
-  return tag === "latest" ? JSON.parse(sh("gh", ["release", "view", "-R", REPO, "--json", "tagName"])).tagName : tag;
-}
-
 /* -------------------------------------------------------------- preflight */
-
-const plistValue = (app, key) => sh("/usr/libexec/PlistBuddy", ["-c", `Print :${key}`, path.join(app, "Contents/Info.plist")]).trim();
 
 function preflight(opts) {
   const problems = [];
-  const user = os.userInfo().username;
-  if (!opts.light && user !== opts.labUser) problems.push(`must run as the isolated account "${opts.labUser}", not "${user}": it records that account's console screen, can cut only that account off from the update feed, and kills any TeX or WebKit process the account owns`);
+  if (!opts.light && !(process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted")) {
+    problems.push("the full mode runs only on a GitHub-hosted macOS runner (.github/workflows/ab-bench.yml): it types into whatever window is in front, purges the disk cache and kills any TeX or WebKit process the account owns; use --light on a Mac someone uses");
+  }
   for (const [name, app] of [["A", opts.aApp], ["B", opts.bApp]]) {
     if (!app || !existsSync(path.join(app, "Contents/Info.plist"))) problems.push(`app ${name} is not an .app bundle: ${app}`);
   }
@@ -110,15 +70,13 @@ function preflight(opts) {
     opts.bundleId = idA;
   }
   if (!/AC Power/.test(sh("pmset", ["-g", "batt"]))) problems.push("not on AC power");
-  if (!opts.updatesDisabled && !opts.light) {
-    const online = spawnSync("/usr/bin/nc", ["-z", "-G", "3", "github.com", "443"]).status === 0;
-    if (online) problems.push("network is up and --updates-disabled was not given: 0.16.19 would update itself to the native build");
-  }
   if (!opts.light && !opts.noPurge && spawnSync("sudo", ["-n", "purge"]).status !== 0) problems.push("sudo -n purge fails; cold starts need it (or pass --no-purge and say so in the results)");
   if (!opts.light && spawnSync("ffmpeg", ["-version"]).status !== 0) problems.push("ffmpeg not found");
-  // The first System Events request makes macOS ask for Automation consent now, not in the middle of a run.
+  // An app that finds no TeX covers its window with an install prompt on launch, which then takes every key the steps press.
+  if (!opts.light && !existsSync("/Library/TeX/texbin/latexmk")) problems.push("no latexmk in /Library/TeX/texbin, one of the folders both apps search for TeX; link TeX Live's bin folder there");
+  // The runner image grants osascript Automation of System Events; a refusal here means the image changed.
   if (!opts.light && spawnSync("osascript", ["-e", 'tell application "System Events" to get name of first process'], { timeout: 30_000 }).status !== 0) {
-    problems.push("System Events refused or did not answer: grant Automation, Accessibility and Screen Recording to the app that starts the run");
+    problems.push("System Events refused or did not answer: the runner image no longer grants osascript Automation and Accessibility");
   }
   // Creating the folder and writing a probe now raises any volume-access prompt before the run starts.
   try {
@@ -127,7 +85,7 @@ function preflight(opts) {
   } catch (error) {
     problems.push(`cannot write --out ${opts.out}: ${error.message}`);
   }
-  for (const file of opts.light ? ["main.tex", "large.md", "big.pdf"] : ["main.pdf", "main.tex", "large.md", "big.pdf"]) {
+  for (const file of opts.light ? ["main.tex", "large.md", "big.pdf"] : ["main.pdf", "main.tex", "notes.md", "large.md", "big.pdf"]) {
     if (!existsSync(path.join(opts.fixture, file))) problems.push(`fixture lacks ${file} (make it with: node scripts/ab-bench.mjs fixture --dir DIR)`);
   }
   const running = sh("ps", ["-axo", "comm="]);
@@ -136,265 +94,6 @@ function preflight(opts) {
     console.error(`refusing to run:\n- ${problems.join("\n- ")}`);
     process.exit(2);
   }
-}
-
-/* ---------------------------------------------------------------- driving */
-
-// One AppleScript, so ⌘S lands right after the edit: both apps autosave 1.2 s after
-// a change and build, and a separate later ⌘S would race that second build.
-const EDIT_AND_SAVE = [
-  "osascript", "-e", 'tell application "System Events"', "-e", 'keystroke " "', "-e", 'keystroke "s" using {command down}', "-e", "end tell",
-];
-
-/**
- * What a person does, one step at a time. `{app}`, `{project}` and `{fixture}`
- * are filled in. A step whose trigger is null is skipped and reported
- * untested: the Markdown Visual toggle has no shortcut that both apps share,
- * so a scenario file supplies it (docs/ab-benchmark.md). The compile step
- * opens main.tex, then types a space and saves in one script so there is
- * something to rebuild, and ends at the last write of main.pdf rather than the first.
- */
-export const DEFAULT_STEPS = [
-  { id: "launch", kind: "visual", trigger: ["open", "-n", "{app}"], waitSeconds: 8 },
-  { id: "openProject", kind: "visual", trigger: ["open", "-a", "{app}", "{project}"], waitSeconds: 10 },
-  { id: "markdownSource", kind: "visual", trigger: ["open", "-a", "{app}", "{project}/large.md"], waitSeconds: 8 },
-  { id: "markdownVisual", kind: "visual", trigger: null, waitSeconds: 8 },
-  { id: "bigPdf", kind: "visual", trigger: ["open", "-a", "{app}", "{project}/big.pdf"], waitSeconds: 8 },
-  {
-    id: "compile",
-    kind: "file",
-    watch: "main.pdf",
-    prepare: [{ trigger: ["open", "-a", "{app}", "{project}/main.tex"], waitSeconds: 4 }],
-    trigger: EDIT_AND_SAVE,
-    waitSeconds: 90,
-    quietSeconds: 2,
-  },
-];
-
-const fill = (words, vars) => words.map((word) => word.replace(/\{(\w+)\}/g, (_, key) => vars[key]));
-const run = (words, vars) => {
-  const [program, ...programArgs] = fill(words, vars);
-  // A failed trigger (a missing Accessibility grant, a refused open) must stop the session, not read as "not measured".
-  const result = spawnSync(program, programArgs, { encoding: "utf8" });
-  if (result.status !== 0) throw new Error(`${program} exited ${result.status ?? result.signal}: ${(result.stderr ?? "").trim()}`);
-};
-
-const userRows = (columns, user) => sh("ps", ["-u", user, "-ww", "-o", columns]);
-
-// What the app runs: pid, a value column and the command line, for appProcesses.
-const appRows = (value, user) => userRows(`pid=,ppid=,${value}=,command=`, user);
-
-/** The app's own processes plus the WebKit services launchd runs for them, which `ps` shows only as children of launchd. */
-function ownedBy(app, before, user, value) {
-  const rows = appRows(value, user);
-  const services = new Set();
-  for (const line of rows.split("\n")) {
-    const match = line.trim().match(/^(\d+)\s+\d+\s+\S+\s+(.*)$/);
-    if (!match || before.has(match[1]) || !match[2].startsWith(`${app}/Contents/MacOS/`)) continue;
-    const listing = spawnSync("launchctl", ["print", `pid/${match[1]}`], { encoding: "utf8" }).stdout ?? "";
-    for (const pid of webkitServicePids(listing)) services.add(pid);
-  }
-  return appProcesses(rows, before, app, services);
-}
-
-// The native app keeps its state under its own identifier, beside the classic one.
-const STATE_PREFIXES = (bundleId) => [bundleId, "app.leo1oel.lattice"];
-
-function cleanState(bundleId) {
-  const lib = path.join(os.homedir(), "Library");
-  const leftovers = [];
-  // Through cfprefsd, which caches preferences: deleting only the plist file would let it write the old values back.
-  for (const domain of STATE_PREFIXES(bundleId)) spawnSync("defaults", ["delete", domain]);
-  for (const sub of ["Application Support", "Caches", "WebKit", "HTTPStorages", "Saved Application State", "Logs", "Preferences"]) {
-    const dir = path.join(lib, sub);
-    for (const entry of existsSync(dir) ? readdirSync(dir) : []) {
-      // Exact names: other builds keep their own folders beside these (such as app.leo1oel.researchwriter.beta).
-      const ours = (prefix) => entry === prefix || entry === `${prefix}.plist` || entry === `${prefix}.savedState`;
-      if (!STATE_PREFIXES(bundleId).some(ours)) continue;
-      rmSync(path.join(dir, entry), { recursive: true, force: true });
-      if (existsSync(path.join(dir, entry))) leftovers.push(path.join(dir, entry));
-    }
-  }
-  if (leftovers.length) throw new Error(`state from an earlier session could not be removed, so this run would start warm:\n${leftovers.join("\n")}`);
-}
-
-/** From the keystroke to the last write of the file: the build's first write is only the start of TeX's output. */
-async function lastWrite(file, before, step) {
-  const deadline = Date.now() + step.waitSeconds * 1000;
-  while (Date.now() < deadline && statSync(file).mtimeMs === before) await sleep(20);
-  if (statSync(file).mtimeMs === before) return null;
-  let last = statSync(file).mtimeMs;
-  let quietSince = Date.now();
-  while (Date.now() < deadline && Date.now() - quietSince < step.quietSeconds * 1000) {
-    await sleep(50);
-    const now = statSync(file).mtimeMs;
-    if (now !== last) { last = now; quietSince = Date.now(); }
-  }
-  return last;
-}
-
-function appInfo(app) {
-  return { path: app, version: plistValue(app, "CFBundleShortVersionString"), build: plistValue(app, "CFBundleVersion") };
-}
-
-/** Ends the app and what it started, and waits until none of it remains, so the next session's state reset does not race a dying app. */
-async function stopApp(app, before, user) {
-  const deadline = Date.now() + 30_000;
-  for (;;) {
-    const left = ownedBy(app, before, user, "rss").processes;
-    if (left.length === 0) return;
-    for (const process of left) spawnSync("kill", [process.pid]);
-    if (Date.now() > deadline) throw new Error(`still running 30 s after the app was stopped: ${left.map((p) => `${p.pid} ${p.command}`).join(", ")}`);
-    await sleep(500);
-  }
-}
-
-async function session(which, app, opts, steps, tag) {
-  // One-minute load average before the session's own work: a session that ran beside another build shows here.
-  const loadAverageAtStart = Number(os.loadavg()[0].toFixed(2));
-  cleanState(opts.bundleId);
-  const project = path.join(opts.work, `project-${which}`);
-  rmSync(project, { recursive: true, force: true });
-  cpSync(opts.fixture, project, { recursive: true });
-  if (!opts.noPurge) sh("sudo", ["-n", "purge"]);
-  await sleep(3000);
-  const stem = path.join(opts.out, "video", `${tag}-${which}`);
-  mkdirSync(path.dirname(stem), { recursive: true });
-  const [rawFile, logFile] = [`${stem}.gray`, `${stem}.log`];
-  const recorder = startRecorder(screenInput(opts.screenDevice), rawFile, logFile, { writeLog: (buffer) => writeFileSync(logFile, buffer) });
-  await sleep(1500);
-  if (recorder.exitedEarly()) throw new Error(`the screen recorder exited at start; see ${logFile}`);
-  // Taken after the recorder starts and before the app launches: what the app runs afterwards is new.
-  const before = pidSet(userRows("pid=", opts.labUser));
-  const vars = { app, project, fixture: opts.fixture };
-  const marks = [];
-  const measured = {};
-  for (const step of steps) {
-    if (!step.trigger) { measured[step.id] = null; continue; }
-    for (const prep of step.prepare ?? []) { run(prep.trigger, vars); await sleep(prep.waitSeconds * 1000); }
-    const file = step.watch ? path.join(project, step.watch) : null;
-    const mtime = file ? statSync(file).mtimeMs : 0;
-    const at = Date.now() / 1000;
-    run(step.trigger, vars);
-    if (file) {
-      const last = await lastWrite(file, mtime, step);
-      measured[step.id] = last === null ? null : { ms: last - at * 1000 };
-    } else {
-      marks.push({ id: step.id, at, until: at + step.waitSeconds });
-      await sleep(step.waitSeconds * 1000);
-    }
-  }
-  const owned = (value) => ownedBy(app, before, opts.labUser, value);
-  const working = owned("rss");
-  const workingMemoryMiB = totalRssMb(working.text);
-  // Stopped before the idle window so its encoding does not count as the app's CPU.
-  await recorder.stop();
-  const stoppedAt = Date.now() / 1000;
-  const cpuBefore = owned("time").text;
-  await sleep(60_000);
-  const cpuAfter = owned("time").text;
-  const idle = owned("rss");
-  const idleMemoryMiB = totalRssMb(idle.text);
-  await stopApp(app, before, opts.labUser);
-  const { frames, times } = readRecording(rawFile, logFile, { wallClockNow: marks[0]?.at });
-  for (const mark of marks) measured[mark.id] = visualEvents(frames, times, mark.at, { until: mark.until, recordedUntil: stoppedAt });
-  if (!opts.keepRaw) rmSync(rawFile, { force: true });
-  const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, loadAverageAtStart, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
-}
-
-/**
- * Window-list helper: prints the epoch seconds at which the process first has an on-screen window of
- * normal size, or "none" at the deadline. Reading the window list needs no Screen Recording grant.
- */
-const WINDOW_HELPER = `
-import CoreGraphics
-import Foundation
-let pid = Int32(CommandLine.arguments[1])!
-let deadline = Date().timeIntervalSince1970 + Double(CommandLine.arguments[2])!
-while Date().timeIntervalSince1970 < deadline {
-  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-  for w in list where (w["kCGWindowOwnerPID"] as? Int32) == pid && (w["kCGWindowLayer"] as? Int) == 0 {
-    let b = w["kCGWindowBounds"] as? [String: Double] ?? [:]
-    if (b["Width"] ?? 0) >= 300 && (b["Height"] ?? 0) >= 200 {
-      print(Date().timeIntervalSince1970); exit(0)
-    }
-  }
-  usleep(5000)
-}
-print("none")
-`;
-
-/** One launch through each release's own binding, which needs no grant: the classic app opens $LATTICE_PROJECT in its first window,
- * the native app takes the project as its first argument. `open -a` reaches neither (no file types, no open-URLs handler). */
-function launchLight(which, app, project) {
-  const user = os.userInfo().username;
-  const exe = path.join(app, "Contents/MacOS", plistValue(app, "CFBundleExecutable"));
-  // A proxy that refuses connections keeps the updater from reaching its feed; loopback stays direct for the sidecar.
-  const blackhole = "http://127.0.0.1:9";
-  // What launchd gives an app, plus the proxy: the driver's own environment holds session secrets and a PATH that decides which tools the sidecar finds.
-  const env = { HOME: os.homedir(), USER: user, LOGNAME: user, TMPDIR: process.env.TMPDIR ?? "/tmp/", SHELL: "/bin/zsh", PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HTTPS_PROXY: blackhole, https_proxy: blackhole, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
-  const child = spawn(exe, which === "A" ? [] : [project], { env: which === "A" ? { ...env, LATTICE_PROJECT: project } : env, stdio: "ignore", detached: true, cwd: "/" });
-  child.unref();
-  return child;
-}
-
-/** Without a screen grant or a second account: the time to the first window from the window list, and memory and CPU by process. */
-async function lightSession(which, app, opts) {
-  const user = os.userInfo().username;
-  const project = path.join(opts.work, `project-${which}`);
-  // The native app's first window came 570-700 ms after a classic session but 300-500 ms after its own, so the pages
-  // and libraries the app last touched decide the time. One unmeasured launch and stop of the same app right before
-  // the measured one makes every measured launch follow the same app, whatever the schedule put before it.
-  cleanState(opts.bundleId);
-  rmSync(project, { recursive: true, force: true });
-  cpSync(opts.fixture, project, { recursive: true });
-  const primeBefore = pidSet(userRows("pid=", user));
-  const prime = launchLight(which, app, project);
-  spawnSync(opts.windowHelper, [String(prime.pid), "20"], { encoding: "utf8" });
-  await sleep(3000);
-  await stopApp(app, primeBefore, user);
-  const loadAverageAtStart = Number(os.loadavg()[0].toFixed(2));
-  cleanState(opts.bundleId);
-  rmSync(project, { recursive: true, force: true });
-  cpSync(opts.fixture, project, { recursive: true });
-  await sleep(3000);
-  const before = pidSet(userRows("pid=", user));
-  const at = Date.now() / 1000;
-  const child = launchLight(which, app, project);
-  let sample;
-  try {
-    sample = await measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart });
-  } catch (error) {
-    // The measurement's own error is the one to report; a process that outlives this stop is not worth hiding it.
-    await stopApp(app, before, user).catch(() => {});
-    throw error;
-  }
-  // A leftover process must stop the run, or the next session starts beside it.
-  await stopApp(app, before, user);
-  return sample;
-}
-
-async function measureLight(which, app, opts, { child, at, before, user, project, loadAverageAtStart }) {
-  const found = spawnSync(opts.windowHelper, [String(child.pid), "20"], { encoding: "utf8" }).stdout.trim();
-  const measured = {};
-  measured.launch = found === "none" || found === "" ? null : { firstChangeMs: (Number(found) - at) * 1000, settledMs: null };
-  if (measured.launch === null) throw new Error(`${which}: no window of the app appeared within 20 s of its launch; the run stops`);
-  await sleep(12_000);
-  // The app's own state or log names the project once it has opened it; no process or window title shows that without a grant.
-  const stateDirs = [path.join(os.homedir(), "Library/Application Support", opts.bundleId), path.join(os.homedir(), "Library/Application Support/app.leo1oel.lattice"), path.join(os.homedir(), "Library/Logs", opts.bundleId)].filter((dir) => existsSync(dir));
-  const openedBy = stateDirs.map((dir) => spawnSync("grep", ["-rlFm1", project, dir], { encoding: "utf8" }).stdout.split("\n")[0]).find(Boolean);
-  if (!openedBy) throw new Error(`${which}: the app left no trace of opening ${project}; the run stops`);
-  const owned = (value) => ownedBy(app, before, user, value);
-  const working = owned("rss");
-  const workingMemoryMiB = totalRssMb(working.text);
-  const cpuBefore = owned("time").text;
-  await sleep(60_000);
-  const cpuAfter = owned("time").text;
-  const idle = owned("rss");
-  const idleMemoryMiB = totalRssMb(idle.text);
-  const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, loadAverageAtStart, projectOpenedBy: openedBy, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }
 
 function fixtureCommand(flags) {
@@ -416,10 +115,21 @@ function fixtureCommand(flags) {
   console.log(`fixture ready at ${dir}`);
 }
 
-function writeResults(opts, samples, complete) {
+/** What the numbers were measured on: the full mode's run on a GitHub-hosted runner is a small virtual Mac, slower and noisier than a person's. */
+function machineInfo() {
+  const sysctl = (name) => spawnSync("sysctl", ["-n", name], { encoding: "utf8" }).stdout.trim();
+  const hosted = process.env.RUNNER_ENVIRONMENT === "github-hosted";
+  return {
+    model: sysctl("hw.model"), chip: sysctl("machdep.cpu.brand_string"), cores: Number(sysctl("hw.ncpu")),
+    memoryGiB: Number((Number(sysctl("hw.memsize")) / 2 ** 30).toFixed(1)), virtual: sysctl("kern.hv_vmm_present") === "1",
+    runner: hosted ? { image: process.env.ImageOS ?? null, imageVersion: process.env.ImageVersion ?? null } : null,
+  };
+}
+
+function writeResults(opts, samples, warmups, complete) {
   const result = {
-    generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), complete, macos: sh("sw_vers", ["-productVersion"]).trim(),
-    runs: opts.runs, mode: opts.light ? "light" : "full", noPurge: opts.noPurge || opts.light, apps: opts.appInfo, summary: summaryOf(samples), samples,
+    generatedBy: "scripts/ab-bench.mjs", when: new Date().toISOString(), complete, macos: sh("sw_vers", ["-productVersion"]).trim(), machine: opts.machine,
+    runs: opts.runs, mode: opts.light ? "light" : "full", noPurge: opts.noPurge || opts.light, apps: opts.appInfo, summary: summaryOf(samples), samples, warmup: warmups,
   };
   writeFileSync(path.join(opts.out, "results.json"), JSON.stringify(result, null, 2));
   return result;
@@ -428,11 +138,9 @@ function writeResults(opts, samples, complete) {
 async function runCommand(flags) {
   const opts = {
     aApp: flags["a-app"], bApp: flags["b-app"], fixture: flags.fixture, out: flags.out, runs: Number(flags.runs ?? 8),
-    labUser: flags["lab-user"] ?? "latticeab", screenDevice: flags["screen-device"] ?? null,
-    noPurge: Boolean(flags["no-purge"]), updatesDisabled: Boolean(flags["updates-disabled"]), keepRaw: Boolean(flags["keep-raw"]),
-    light: Boolean(flags.light),
+    screenDevice: flags["screen-device"] ?? null, noPurge: Boolean(flags["no-purge"]), keepRaw: Boolean(flags["keep-raw"]),
+    light: Boolean(flags.light), warmupOnly: Boolean(flags["warmup-only"]),
   };
-  if (opts.light) opts.labUser = os.userInfo().username;
   if (!opts.out || !opts.fixture || !opts.aApp || !opts.bApp) {
     console.error("run needs --a-app, --b-app, --fixture and --out");
     process.exit(2);
@@ -440,29 +148,30 @@ async function runCommand(flags) {
   const rounds = schedule(opts.runs);
   preflight(opts);
   opts.appInfo = { A: appInfo(opts.aApp), B: appInfo(opts.bApp) };
+  opts.machine = machineInfo();
   if (!opts.light) opts.screenDevice ??= listScreenDevice();
   // The project copy stays on the internal disk, so open and compile times are not read off an external drive.
   opts.work = mkdtempSync(path.join(os.tmpdir(), "ab-bench-"));
   process.on("exit", () => rmSync(opts.work, { recursive: true, force: true }));
   // Keeps the display awake through the run; it ends with this process.
   spawn("caffeinate", ["-d", "-i", "-w", String(process.pid)], { stdio: "ignore", detached: true }).unref();
-  if (opts.light) {
-    opts.windowHelper = path.join(opts.work, "window-helper");
-    const source = path.join(opts.work, "window-helper.swift");
-    writeFileSync(source, WINDOW_HELPER);
-    sh("swiftc", ["-O", source, "-o", opts.windowHelper]);
-  }
+  if (opts.light) opts.windowHelper = buildWindowHelper(opts.work);
   const steps = opts.light ? [{ id: "launch", light: true }] : flags.scenario ? JSON.parse(readFileSync(flags.scenario, "utf8")) : DEFAULT_STEPS;
   const samples = [];
+  const warmups = [];
   for (const { round, warmup, order } of rounds) {
+    if (opts.warmupOnly && !warmup) break;
+    const unmeasured = [];
     for (const which of order) {
       const app = which === "A" ? opts.aApp : opts.bApp;
       const sample = opts.light ? await lightSession(which, app, opts) : await session(which, app, opts, steps, `r${round}`);
       console.error(`round ${round}${warmup ? " (warm-up, dropped)" : ""} ${which}: ${JSON.stringify(sample.measured)}`);
       if (warmup) {
-        const reading = (value) => (value && typeof value === "object" ? (value.firstChangeMs ?? value.ms ?? null) : value ?? null);
-        const dead = steps.filter((step) => (step.trigger || step.light) && reading(sample.measured[step.id]) === null).map((step) => step.id);
-        if (dead.length) throw new Error(`warm-up session ${which} measured nothing for ${dead.join(", ")}: check the Accessibility and Screen Recording grants and that the display is awake (full mode)`);
+        warmups.push({ round, ...sample });
+        writeResults(opts, samples, warmups, false);
+        // The light session stops by itself when it finds no window or no trace of the project.
+        const dead = opts.light ? [] : unmeasuredSteps(steps, sample.measured, which);
+        if (dead.length) unmeasured.push(`${which}: ${dead.join(", ")}`);
       } else samples.push({ round, ...sample });
       // An app that updated itself mid-run (the feed is cut by a proxy, not by being offline) would leave its later sessions in the wrong median.
       for (const [name, info] of Object.entries(opts.appInfo)) {
@@ -470,11 +179,17 @@ async function runCommand(flags) {
         if (now.version !== info.version || now.build !== info.build) throw new Error(`app ${name} changed from ${info.version} (${info.build}) to ${now.version} (${now.build}) during the run`);
       }
       // Saved after every session, so a failure later keeps what was measured.
-      writeResults(opts, samples, false);
+      writeResults(opts, samples, warmups, false);
     }
+    // After both apps' warm-up, so one failed run shows what each app's steps did.
+    if (unmeasured.length) throw new Error(`the warm-up round did not measure ${unmeasured.join("; ")} (a visual step needs a first change, and a settled screen inside its window unless its end screenshot showed a screen the recording missed): see the screenshots under ${path.join(opts.out, "shots")}`);
   }
   rmSync(opts.work, { recursive: true, force: true });
-  console.log(tableOf(writeResults(opts, samples, true)));
+  if (opts.warmupOnly) {
+    console.log(`warm-up only: both apps measured every step once; see ${path.join(opts.out, "results.json")} and the screenshots beside it`);
+    return;
+  }
+  console.log(tableOf(writeResults(opts, samples, warmups, true)));
 }
 
 async function main() {

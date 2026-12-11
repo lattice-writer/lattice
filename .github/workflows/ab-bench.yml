@@ -1,0 +1,170 @@
+name: ab-bench
+
+# The A/B benchmark's full mode (scripts/ab-bench.mjs, docs/ab-benchmark.md):
+# the classic app against the native app, each launched into the same
+# fixture project and driven by keystrokes while the screen is recorded.
+# It runs only here, by hand. The hosted macOS image grants bash and
+# osascript Screen Recording, Accessibility and Automation of System Events,
+# and gives passwordless sudo for purge, so nothing asks a person; the full
+# mode refuses to start anywhere else, because it types into whatever window
+# is in front.
+#
+# The runner is a virtual Mac with 3 M1 cores, 7 GiB of memory and virtual
+# graphics, so its times are slower and noisier than a person's Mac would
+# give. Both apps run one at a time on the same machine, so the comparison is
+# fair, and every result says which machine it came from.
+#
+# Two jobs measure the same schedule on two machines; the compare job writes
+# both machines' tables to the run's summary and warns where their medians
+# differ by more than 10%. warmup_only runs one job's warm-up round: one session of each app,
+# with a screenshot of every step, to check a scenario before a full run.
+on:
+  workflow_dispatch:
+    inputs:
+      a:
+        description: "Release tag of app A, the classic app"
+        default: v0.16.19
+      b:
+        description: "Release tag of app B, the native app (latest: the newest release)"
+        default: latest
+      b_run:
+        description: "Instead of b's release: the ID of a gpui-package (flavor main) or release run, whose lattice-gpui-macos-aarch64-main artifact is app B"
+        default: ""
+      runs:
+        description: "Kept sessions of each app in each job (even, 8 or more)"
+        default: "8"
+      warmup_only:
+        description: "Only the warm-up round, on one machine"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  # gh run download reads another run's artifact.
+  actions: read
+
+jobs:
+  measure:
+    name: measure (machine ${{ matrix.machine }})
+    runs-on: macos-15
+    # About 3 minutes a session (the steps, then a minute of idle CPU), and
+    # 18 sessions at the default 8 runs.
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(inputs.warmup_only && '[1]' || '[1, 2]') }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # Matches mise.toml's `node`.
+          node-version: 22
+      # ffmpeg records the screen; TexLab gives the native app its LaTeX
+      # diagnostics, as on a person's Mac.
+      - run: brew install ffmpeg texlab
+      # Enough of TeX Live to build the fixture (the tutorial project with the
+      # NeurIPS style, whose Times and Helvetica come from times, helvetic and
+      # urw-base35) and for both apps' builds.
+      - name: Install TeX Live
+        uses: TeX-Live/setup-texlive-action@v4
+        with:
+          cache: false
+          packages: |
+            scheme-basic
+            latexmk
+            synctex
+            environ
+            trimspaces
+            lineno
+            booktabs
+            microtype
+            xcolor
+            cm-super
+            times
+            helvetic
+            urw-base35
+      # Both apps search MacTeX's folder for TeX, as they would on a person's
+      # Mac; the apps start with launchd's PATH, which has no TeX Live.
+      - name: Link TeX Live where MacTeX puts it
+        run: |
+          sudo mkdir -p /Library/TeX
+          sudo ln -sfn "$(dirname "$(command -v latexmk)")" /Library/TeX/texbin
+          /Library/TeX/texbin/latexmk -v | head -2
+      - name: Fixture
+        run: node scripts/ab-bench.mjs fixture --dir "$RUNNER_TEMP/fixture"
+      - name: App B from a build
+        if: ${{ inputs.b_run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          B_RUN: ${{ inputs.b_run }}
+        run: gh run download "$B_RUN" -R "$GITHUB_REPOSITORY" -n lattice-gpui-macos-aarch64-main -D "$RUNNER_TEMP/b-build"
+      - name: Download and size both apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+          A_TAG: ${{ inputs.a }}
+          B_TAG: ${{ inputs.b }}
+          B_RUN: ${{ inputs.b_run }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          node scripts/ab-bench.mjs sizes --a "$A_TAG" --b "$B_TAG" ${B_RUN:+--b-local "$RUNNER_TEMP/b-build"} \
+            --dir "$RUNNER_TEMP/apps" --out "$RUNNER_TEMP/results/sizes.json"
+      - name: Measure
+        env:
+          RUNS: ${{ inputs.runs }}
+          WARMUP_ONLY: ${{ inputs.warmup_only && '1' || '' }}
+        run: |
+          sizes="$RUNNER_TEMP/results/sizes.json"
+          node scripts/ab-bench.mjs run --a-app "$(jq -r '.[0].app' "$sizes")" --b-app "$(jq -r '.[1].app' "$sizes")" \
+            --fixture "$RUNNER_TEMP/fixture" --out "$RUNNER_TEMP/results" --runs "$RUNS" ${WARMUP_ONLY:+--warmup-only}
+      - name: Table
+        if: ${{ !inputs.warmup_only }}
+        run: node scripts/ab-bench.mjs table "$RUNNER_TEMP/results/results.json" "$RUNNER_TEMP/results/sizes.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: ab-bench-machine-${{ matrix.machine }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
+
+  compare:
+    needs: measure
+    if: ${{ !inputs.warmup_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ab-bench-machine-*
+          path: results
+      # Hosted machines of the same label have run the same steps up to twice as fast as each other, so medians
+      # that differ between the two machines (compare's exit 3) are a warning beside both tables, not a failed run.
+      # A run that cannot be compared still fails.
+      - name: Tables and repeat check
+        run: |
+          {
+            for machine in 1 2; do
+              echo "## Machine $machine"
+              node scripts/ab-bench.mjs table "results/ab-bench-machine-$machine/results.json" "results/ab-bench-machine-$machine/sizes.json"
+              echo
+            done
+            echo "## Repeat check: machine 1 against machine 2"
+          } >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          node scripts/ab-bench.mjs compare results/ab-bench-machine-1/results.json results/ab-bench-machine-2/results.json > compare.txt
+          status=$?
+          set -e
+          cat compare.txt
+          { echo '```'; cat compare.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" = 3 ]; then
+            echo "::warning title=Repeat check::$(grep -c '^FAIL' compare.txt) of $(grep -cE '^(ok  |FAIL)' compare.txt) medians differ by more than 10% between the two machines; compare the apps within one machine's table"
+            exit 0
+          fi
+          exit "$status"

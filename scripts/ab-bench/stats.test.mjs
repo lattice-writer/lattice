@@ -3,7 +3,7 @@
 // range, and accepts two repeats only when their medians agree within 10%, or, for idle CPU, within two ticks of ps's CPU clock.
 // Expected values below are worked by hand.
 import { assert, test } from "vitest";
-import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, IDLE_CPU_FLOOR, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, webkitServicePids } from "./stats.mjs";
+import { appProcesses, cpuPercent, median, pidSet, psTimeSeconds, IDLE_CPU_FLOOR, repeatsAgree, schedule, summarize, totalRssMb, visualEvents, visualFrames, webkitServicePids } from "./stats.mjs";
 
 test("schedule alternates which app goes first and marks only round 0 as warm-up", () => {
   const rounds = schedule(8);
@@ -68,6 +68,63 @@ test("a pause shorter than the still period does not settle the screen", () => {
   for (let i = 47; i < frames.length; i += 1) frames[i] = second;
   const { settledMs } = visualEvents(frames, times, 100 + 30 / 60);
   assert.ok(Math.abs(settledMs - (17 / 60) * 1000) < 0.01, `settled ${settledMs}`);
+});
+
+// The bug this guards: on the runner, Return closed the palette, the screen held
+// still for over 0.5 s, and only then did the Visual view or the PDF appear; the
+// first pause was read as settled, so the reading named the palette closing.
+test("settled is the screen the step ends on, not a pause before the result", () => {
+  const { frames, times } = recording();
+  // The palette closes at frame 35 (grey 120) and the result appears 1 s later, at frame 95 (grey 200).
+  for (let i = 0; i < 150; i += 1) {
+    if (i >= times.length) times.push(100 + i / 60);
+    frames[i] = new Uint8Array(100).fill(i < 35 ? 20 : i < 95 ? 120 : 200);
+  }
+  const { firstChangeMs, settledMs } = visualEvents(frames, times, 100 + 30 / 60);
+  assert.ok(Math.abs(firstChangeMs - (5 / 60) * 1000) < 0.01, `first change ${firstChangeMs}`);
+  assert.ok(Math.abs(settledMs - (65 / 60) * 1000) < 0.01, `settled ${settledMs}`);
+});
+
+// The bug this guards: launching an app adds its icon to the Dock, which shifts the
+// Dock's other icons, and that change was read as the native app's first window.
+test("a change outside the compared area is not a change", () => {
+  const { frames, times } = recording();
+  // Rows 8 and 9 of the 10 x 10 screen are the Dock: it changes at frame 32; the window, in rows 0 to 7, at frame 35.
+  for (let i = 32; i < frames.length; i += 1) {
+    frames[i] = new Uint8Array(frames[i]);
+    frames[i].fill(250, 80, 100);
+  }
+  const trigger = 100 + 30 / 60;
+  const { firstChangeMs } = visualEvents(frames, times, trigger, { area: { from: 0, to: 80 } });
+  assert.ok(Math.abs(firstChangeMs - (5 / 60) * 1000) < 0.01, `first change ${firstChangeMs}`);
+});
+
+// Full mode keeps the frames named here beside each reading. Found again by the
+// reading's time within a millisecond, the classic app's first-change picture was the
+// frame before the change: the runner's capture sometimes sends two frames under a millisecond apart.
+test("a reading's frames are the frames it compared, even under a millisecond apart", () => {
+  const { frames, times } = recording();
+  // The window's first frame arrives 0.7 ms after the last dark one.
+  times[35] = times[34] + 0.0007;
+  assert.deepStrictEqual(visualFrames(frames, times, 100 + 30 / 60), { reference: 29, first: 35, last: 89, settled: 37, screenDiffers: false });
+});
+
+// The bug this guards: on the runner, the recordings of four native-app sessions in sixteen showed a placeholder page
+// from 0.25 s to the end of big.pdf's window, and settled read the placeholder, while the screenshot taken as the window
+// ended showed the page. The same screen captured both ways differed by up to 1%, the placeholder and the page by 17%.
+test("settled is not read when the screenshot at the window's end shows a screen the recording did not end on", () => {
+  const { frames, times } = recording();
+  const trigger = 100 + 30 / 60;
+  const sameScreen = new Uint8Array(frames[89]);
+  sameScreen[0] = 0;
+  const page = new Uint8Array(frames[89]);
+  page.fill(40, 0, 17);
+  assert.deepStrictEqual(visualFrames(frames, times, trigger, { endFrame: sameScreen }), { reference: 29, first: 35, last: 89, settled: 37, screenDiffers: false });
+  assert.deepStrictEqual(visualFrames(frames, times, trigger, { endFrame: page }), { reference: 29, first: 35, last: 89, settled: null, screenDiffers: true });
+  const { firstChangeMs, settledMs, endScreenDiffers } = visualEvents(frames, times, trigger, { endFrame: page });
+  assert.ok(Math.abs(firstChangeMs - (5 / 60) * 1000) < 0.01, `first change ${firstChangeMs}`);
+  assert.strictEqual(settledMs, null);
+  assert.strictEqual(endScreenDiffers, true);
 });
 
 test("pidSet reads the pids of ps rows and ignores anything else", () => {
