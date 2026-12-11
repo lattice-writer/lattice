@@ -111,6 +111,13 @@ main blockquote { margin: 12px 0; padding: 2px 16px; border-left: 3px solid var(
 <li><code>wait_for_activity</code>——一直等到你在该程序关注的批注上有了动作(它自己写的, 以及它回复过、提问过、提议过的): 你的回复、你对它问题的回答、你接受或拒绝它的提议。每次回答都带一个 <code>since</code> 标记, 程序把它带回来就只会得到更晚的内容, 重新连接也不会重复或漏掉; 没有新内容时, 超时后返回空(默认 60 秒, 最长 120 秒)。</li>
 </ul>
 <p>这些只改你的批注列表, 不改任何项目文件。批注只留在你的 Mac 上, 关联了 Overleaf 的项目也一样, 不会发到那边。在 Overleaf 面板的 <strong>本地批注</strong> 标签页里回复和回答它们。<code>ask</code> 和 <code>propose</code> 要求该项目正显示在屏幕上, 因为记录它们的修订轮属于那个窗口; <code>comment</code> 和 <code>reply</code> 对后台标签页里的项目也可用。对 <code>.bib</code> 文件提出替换会被拒绝; 你对程序提问的回答交给提问的程序, 而不是 Lattice 自己的 AI 助手。</p>
+<p>改 Lattice 自己的界面:</p>
+<ul>
+<li><code>interface_map</code>——窗口里所有可以隐藏的位置, 各带 id、名称、是否已隐藏或受保护, 各区域的浅色和深色颜色, 以及最近的改动和改动者。</li>
+<li><code>interface_change</code>——隐藏或重新显示位置、给区域改色, 作为一次改动立刻应用到所有窗口。受保护的位置(设置、命令面板、<strong>重置界面</strong>)或不在地图里的 id 会让整次调用被拒绝。答复说明改了什么, 能截取窗口时还附一张窗口图, 程序可据此检查结果。</li>
+<li><code>interface_undo</code>、<code>interface_reset</code>——撤回最近一次改动, 或显示全部位置并去掉所有颜色。</li>
+</ul>
+<p>这四个工具也是 AI 助手面板自己的, 所以你也可以直接对面板说(&quot;把 Git 和历史按钮隐藏&quot;, &quot;去掉工作区&quot;)。每次改动都列在<strong>设置 › 外观 › 改动</strong>里, 署名是助手面板或做出改动的程序, 并带<strong>撤回</strong>。这些工具只在 Mac 原生版里有。</p>
 <p>其他都碰不到。项目外的路径会被拒绝, 想用 <code>..</code> 离开项目也一样。参考文献的 <code>.bib</code> 文件不可写: 条目只能通过 <code>cite</code> 和 <code>upgrade_bibliography</code> 加入, 这两个会解析并核实。图片、幻灯片和 Overleaf 都没有工具, 也打不开尚未打开的项目。写入不需要确认, 也不会离开项目或改动 <code>.bib</code> 文件。没有工具会写 <code>.research</code> 下的文件; 批注类工具只改批注列表, 它由 Lattice 自己保管在那里。</p>
 <p>可以同时连接多个程序, 最多 16 个。标题栏里的插头按钮按各自报上的名字列出它们, 每个都有 <strong>断开</strong>; 断开的程序要重新启动才会再连上。日志里会记下每次调用是哪个程序发起的。</p>
 <h2 id="日志">日志</h2>
