@@ -24,7 +24,7 @@ mod agent_turn;
 mod annotations_flow;
 mod arrange;
 mod assets;
-mod browser_flow;
+pub(crate) mod browser_flow;
 mod build;
 mod build_repair;
 mod build_tools;

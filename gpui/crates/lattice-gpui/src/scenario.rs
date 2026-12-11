@@ -2,7 +2,7 @@
 //! writing flow (macOS and Windows), and the measurements the pass criteria
 //! ask for (macOS).
 //!
-//! `lattice-gpui PROJECT --scenario e2e|islands|overleaf|perf|memory|ime|ime-protocol|shot|parity|pdf-shots --out RESULT.json`
+//! `lattice-gpui PROJECT --scenario e2e|browser-relaunch|islands|overleaf|perf|memory|ime|ime-protocol|shot|parity|pdf-shots --out RESULT.json`
 
 use std::{
     path::{Path, PathBuf},
@@ -114,6 +114,8 @@ pub fn start(shell: Entity<Shell>, window: AnyWindowHandle, args: ScenarioArgs, 
             "live-preview" => run.live_preview_scenario(cx).await,
             #[cfg(target_os = "macos")]
             "terminal" => run.terminal(cx).await,
+            #[cfg(target_os = "macos")]
+            "browser-relaunch" => run.browser_relaunch(cx).await,
             #[cfg(target_os = "macos")]
             "islands" => run.islands(cx).await,
             #[cfg(target_os = "macos")]

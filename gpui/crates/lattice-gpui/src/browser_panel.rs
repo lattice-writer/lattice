@@ -93,12 +93,12 @@ impl BrowserPanel {
         &self.island
     }
 
-    fn step_history(&mut self, forward: bool, cx: &mut Context<Self>) {
+    pub(crate) fn step_history(&mut self, forward: bool, cx: &mut Context<Self>) {
         self.island
             .update(cx, |island, cx| island.step_history(forward, cx));
     }
 
-    fn reload(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn reload(&mut self, cx: &mut Context<Self>) {
         self.island.update(cx, |island, cx| island.reload(cx));
     }
 }
