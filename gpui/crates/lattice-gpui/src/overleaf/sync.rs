@@ -15,7 +15,7 @@ use std::{
 use lattice_core::{
     overleaf::{
         self, CloneTarget, LocalCopy, OverleafLink, OverleafPreview, OverleafProbe,
-        OverleafProjectList, OverleafSyncResult, PastedLink, RemoteDelete,
+        OverleafProjectList, OverleafSyncResult, PastedLink, RemoteDelete, SyncVia,
     },
     overleaf_rt::EntityEntry,
 };
@@ -162,8 +162,16 @@ pub fn publish(root: &Path, name: &str) -> Settled<OverleafLink> {
 }
 
 /// Has Overleaf's history moved since the last sync; with `local`, have the
-/// files here (less `live`, which the channel carries) changed too.
+/// files here (less `live`, which the channel carries) changed too. A
+/// project that syncs through git has no web version to compare: the git
+/// remote is asked whether it holds commits not fetched yet.
 pub fn probe(root: &Path, local: Option<&BTreeSet<String>>) -> Settled<OverleafProbe> {
+    if via_git(root) {
+        return (
+            git_token().and_then(|token| overleaf::git_probe(root, token)),
+            false,
+        );
+    }
     settled(overleaf::probe(&config_dir(), root, local))
 }
 
@@ -173,6 +181,37 @@ pub fn preview(root: &Path, live: &BTreeSet<String>) -> Settled<OverleafPreview>
 
 pub fn set_paused(root: &Path, paused: bool) -> Result<(), String> {
     overleaf::set_paused(root, paused)
+}
+
+/// Whether the project's files travel through Overleaf's git bridge rather
+/// than its web API (Settings › Overleaf).
+fn via_git(root: &Path) -> bool {
+    overleaf::sync_via(root) == SyncVia::Git
+}
+
+pub fn set_sync_via(root: &Path, via: SyncVia) -> Result<(), String> {
+    overleaf::set_sync_via(root, via)
+}
+
+/// The git token in the system keychain. Git sync needs no web session, so
+/// nothing here is checked against Overleaf's dashboard.
+fn git_token() -> Result<Option<String>, String> {
+    lattice_core::overleaf_git_token::token()
+}
+
+/// Conclude the merge a git sync stopped on, once every marked spot is
+/// resolved, and send it up: answered as a sync is.
+pub fn finish_merge(root: &Path) -> Settled<OverleafSyncResult> {
+    (
+        git_token().and_then(|token| overleaf::git_finish_merge(root, token)),
+        false,
+    )
+}
+
+/// Cancel the merge a git sync stopped on: the folder goes back to how it
+/// was before that sync.
+pub fn abort_merge(root: &Path) -> Result<(), String> {
+    overleaf::git_abort_merge(root)
 }
 
 /// Remove a file deleted here from Overleaf. With `path` (a writer's
@@ -223,6 +262,14 @@ pub fn sync(
     observed_remote_version: Option<i64>,
     entities: Option<Vec<EntityEntry>>,
 ) -> Settled<OverleafSyncResult> {
+    // A project set to sync through git fetches, merges and pushes its own
+    // repository; none of the web sync below applies to it.
+    if via_git(root) {
+        return (
+            git_token().and_then(|token| overleaf::git_sync(root, token)),
+            false,
+        );
+    }
     let config = config_dir();
     let gate: &(dyn Fn() + Sync) = &wait_for_download_gap;
     let mut round = 0;

@@ -20,6 +20,8 @@
 //!   (`OVERLEAF_WHOLE_FILE_*` in `use-overleaf-workspace.ts`).
 //! - Manual mode never syncs on its own: it probes every 30 s and badges the
 //!   toolbar's button when Overleaf has work this project has not pulled.
+//! - A project that syncs through Overleaf's git bridge opens no channel and
+//!   is always manual (`git`).
 //! - A sync's files changed on disk reach the editors, the tree and the PDF
 //!   through the project's watcher, as any outside edit does; the bridge
 //!   tells the window to build, opens the conflict resolver on a file left
@@ -53,6 +55,7 @@ mod chat;
 mod documents;
 pub use documents::OverleafSaveState;
 mod finished;
+mod git;
 mod hosts;
 pub use hosts::{link_matches_session, open_on_overleaf};
 mod ignore;
@@ -112,6 +115,10 @@ pub enum OverleafBridgeEvent {
     /// The project's `.overleafignore` or its link changed: what the tree
     /// badges as not syncing may have too (`ignore`).
     RulesChanged,
+    /// The open git merge's Finish merge: save the editors, then finish it.
+    FinishMerge,
+    /// The open git merge's Cancel merge: ask, save, then cancel it.
+    CancelMerge,
 }
 
 #[derive(Clone, Default)]
@@ -124,6 +131,8 @@ pub struct SyncOptions {
     /// Whole-file documents still being edited that this automatic sync may
     /// take up all the same (they are ready to go).
     pub include_whole_files: BTreeSet<String>,
+    /// Git sync: conclude the merge a sync stopped on, instead of a sync.
+    pub finish_merge: bool,
 }
 
 pub struct OverleafBridge {
@@ -217,7 +226,7 @@ impl EventEmitter<OverleafBridgeEvent> for OverleafBridge {}
 impl OverleafBridge {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let settings = cx.observe_global::<crate::settings::AppSettings>(|this, cx| {
-            let mode = crate::settings::get(cx).overleaf_sync_mode;
+            let mode = this.wanted_mode(cx);
             if mode != this.mode {
                 this.mode = mode;
                 this.apply(cx);
@@ -391,14 +400,7 @@ impl OverleafBridge {
         self.push_waiting = false;
         self.cooldown_task = None;
         self.badge_task = None;
-        self.channel_task = None;
-        self.channel_retry = None;
-        self.channel = ChannelStatus::Off;
-        self.channel_detail = None;
-        // Closing the project: what is unanswered syncs when it opens again.
-        self.documents_dropped(false, cx);
-        self.client = None;
-        self.presence_dropped(cx);
+        self.leave_channel(cx);
         cx.notify();
     }
 
@@ -458,13 +460,22 @@ impl OverleafBridge {
                     if link.host.trim().is_empty() {
                         link.host = session_host.clone();
                     }
-                    let active = status.as_ref().is_some_and(|status| status.connected)
-                        && !link.paused
-                        && link_matches_session(&session_host, &link.host);
+                    // Git sync needs no web session: its token is the
+                    // credential.
+                    let active = !link.paused
+                        && (link.sync_via == lattice_core::overleaf::SyncVia::Git
+                            || (status.as_ref().is_some_and(|status| status.connected)
+                                && link_matches_session(&session_host, &link.host)));
                     LinkFor { link, active }
                 });
                 this.status = status;
+                let mode = this.wanted_mode(cx);
+                let mode_changed = mode != this.mode;
+                this.mode = mode;
                 this.apply(cx);
+                if mode_changed {
+                    this.reconsider_live(cx);
+                }
                 if let Some(resumed) = this.resuming.take()
                     && this.is_current(&resumed)
                     && this.link().is_some()
@@ -500,8 +511,14 @@ impl OverleafBridge {
             self.remote_changes = false;
             return;
         };
-        // The channel joins in either mode: it is what uploads need.
-        if self.channel_task.is_none() {
+        // The channel joins in either mode: it is what uploads need. Git
+        // opens none, and leaves one a switch to it found open, so nothing
+        // writes Overleaf's edits behind the repository.
+        if self.git_sync() {
+            if self.channel_task.is_some() {
+                self.leave_channel(cx);
+            }
+        } else if self.channel_task.is_none() {
             self.channel = ChannelStatus::Connecting;
             self.channel_detail = None;
             let this = cx.entity().downgrade();
@@ -704,7 +721,7 @@ impl OverleafBridge {
         cx.notify();
         let trace = crate::app_log::trace::Trace::start(
             "Overleaf",
-            t!("Sync"),
+            options.action(),
             Some(if options.automatic {
                 t!("automatic").to_string()
             } else {
@@ -721,14 +738,17 @@ impl OverleafBridge {
         let run_live = self.sync_live_paths(&options, cx);
         self.whole_files.sync_started(&run_live);
         let observed = options.observed_remote_version;
+        let finish = options.finish_merge;
         let reviewing = crate::history::review_mode::store::reviewing(&root, cx);
         let run = cx.background_spawn(async move {
             // Track changes reads the files the sync may change, first.
             let reviewed = crate::history::review_mode::store::before_sync(&run_root, reviewing);
-            (
-                sync::sync(&run_root, &run_live, observed, entities),
-                reviewed,
-            )
+            let result = if finish {
+                sync::finish_merge(&run_root)
+            } else {
+                sync::sync(&run_root, &run_live, observed, entities)
+            };
+            (result, reviewed)
         });
         self.sync_task = Some(cx.spawn(async move |this, cx| {
             let ((result, expired), reviewed) = run.await;

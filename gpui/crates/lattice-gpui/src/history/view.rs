@@ -714,6 +714,10 @@ impl HistoryPanel {
             } else {
                 t!("{0} files", format_count(count as i64))
             }))
+            // Fetched by a git sync: Overleaf's, not this branch's yet.
+            .when(entry.remote_only, |this| {
+                this.child(div().flex_none().child(t!("On Overleaf, not merged yet")))
+            })
             .into_any_element();
         let weight = if messages::is_automatic(&entry.message) {
             Weight::Quiet
@@ -738,7 +742,7 @@ impl HistoryPanel {
                 Icon::ROTATE_CCW,
                 t!("Restore project to this version"),
             )
-            .disabled(self.versions.busy)
+            .disabled(self.versions.busy || entry.remote_only)
             .on_click(cx.listener(move |this, _, _, cx| this.restore_project(hash.clone(), cx)))
             .into_any_element(),
         ];

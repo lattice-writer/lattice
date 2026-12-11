@@ -278,7 +278,7 @@ fn front(cx: &App) -> Front {
     let context = shell.command_context(cx);
     Front {
         project_open: context.in_project,
-        margin: (context.in_project && context.overleaf_linked).then_some(shell.margin_mode),
+        margin: (context.in_project && context.overleaf_collaborates).then_some(shell.margin_mode),
         fullscreen,
     }
 }

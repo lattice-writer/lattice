@@ -57,3 +57,19 @@ When a file your main document needs to build, such as an `\input` chapter, a fi
 Comments and suggestions from Overleaf appear in the margin of the source and in the Overleaf panel (**Comments**, **Suggestions**, **Chat** and **Local notes**, the notes kept on this computer, such as those an outside program leaves). For a linked project, **View › Margin Review** chooses how much the margin shows: **Auto**, **Markers Only** or **Off**.
 
 To comment for your co-authors, select a passage in the source and choose **Comment on Overleaf** in the toolbar beside it. You write the comment in a small box beside the passage, so the sentence stays in view; send it with `⌘↵` and you are back in the text where you left off. The comment is anchored on that passage on Overleaf. If you cut or delete a commented passage, its comment loses its place, as on Overleaf: the margin no longer marks it and the Comments panel shows it as **(this comment's text was removed)**. Undo, or pasting the same text back where it was, puts the comment back on it. **Annotate** in the same toolbar saves a note only you see. A saved note's card has **Share to Overleaf**, which posts the note as an Overleaf comment on its passage. The text of a note and its replies can be selected and copied with `⌘C`.
+
+## Sync through git
+
+If your Overleaf plan includes the git integration, a linked project can sync through Overleaf's git bridge instead. Lattice then syncs the project's own git repository, so your commits and their history reach Overleaf.
+
+1. In Overleaf, create a git token under **Account Settings › Git integration**.
+2. With the project open, go to **Settings › Overleaf › Git sync**, set **Sync files with** to **Git bridge**, paste the token into **Git token** and choose **Save**. The token is kept in the macOS keychain; **Remove token** deletes it from there.
+
+In this mode you commit your own work, and **Sync with Overleaf** fetches Overleaf's commits, merges them and pushes yours, without opening **Review changes** first. Lattice never commits your edits for you: files with uncommitted changes are listed after a sync, and they don't go to Overleaf. Live editing, chat and Overleaf comments are off, and syncing is always manual; **Annotate** still keeps notes on this Mac. In the history's **Versions** view, commits that are on Overleaf but not yet merged are marked **On Overleaf, not merged yet**.
+
+When you and a co-author changed the same lines, the merge stops and the file opens in the editor at the first marked spot. Each spot offers **Keep mine**, **Keep theirs** and **Keep both**. A notice then stays up until you choose one of its two buttons:
+
+- **Finish merge** commits the merge and sends it to Overleaf. It refuses while a file still has conflict markers. A figure or PDF that changed on both sides keeps your version.
+- **Cancel merge** asks first, then puts the project back as it was before the sync and drops the spots you resolved. Overleaf keeps its changes, and the next sync merges them again.
+
+To find the marked spots again later, choose **Sync with Overleaf**: it opens the file at the first spot still marked.

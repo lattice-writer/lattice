@@ -320,7 +320,7 @@ pub fn version_body(
             t!("Restore project to this version"),
         )
         .icon(Icon::ROTATE_CCW, px(12.))
-        .disabled(busy)
+        .disabled(busy || entry.remote_only)
         .on_click(cx.listener(move |this, _, _, cx| this.restore_project(hash.clone(), cx))),
     );
     body.child(actions).into_any_element()

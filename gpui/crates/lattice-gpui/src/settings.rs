@@ -42,6 +42,7 @@ pub(crate) mod mcp_host_pane;
 mod model_endpoint_pane;
 mod nav;
 mod over_synara;
+mod overleaf_git;
 pub(crate) mod overleaf_pane;
 mod pages;
 pub(crate) mod plugins_pane;

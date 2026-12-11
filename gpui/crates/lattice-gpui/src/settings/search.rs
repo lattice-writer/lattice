@@ -433,7 +433,31 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             t!("Keep it on Overleaf")
         ))
         .description(t!("Overleaf history keeps a copy")),
+        Entry::row(Overleaf, overleaf, "overleaf-git-token", t!("Git token"))
+            .terms(format!(
+                "{} {} olp keychain",
+                t!("Git sync"),
+                t!("Remove token")
+            ))
+            .description(t!("Saved in the system keychain")),
     ]);
+    // How the open project syncs is drawn only while a linked one is open.
+    if has_project {
+        out.push(
+            Entry::row(
+                Overleaf,
+                overleaf,
+                "overleaf-sync-via",
+                t!("Sync files with"),
+            )
+            .terms(format!(
+                "{} {} {} git",
+                t!("Git sync"),
+                t!("Overleaf sync"),
+                t!("Git bridge")
+            )),
+        );
+    }
     let literature = t!("Literature services");
     out.push(Entry::page(Literature, literature, t!("Integrations")));
     out.push(

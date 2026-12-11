@@ -1,6 +1,7 @@
 //! Overleaf in the window (`crate::overleaf`): "Open from Overleaf",
 //! syncing (the window's editors saved first), manual mode's Review
-//! changes, the Overleaf commands, and what a sync asks of the window (a
+//! changes, finishing or cancelling a git sync's merge, the Overleaf
+//! commands, and what a sync asks of the window (a
 //! build, the conflict resolver, Settings › Overleaf to sign in again). The
 //! titlebar's control is `control`.
 //!
@@ -18,6 +19,7 @@ use lattice_i18n::t;
 use lattice_settings::{OverleafSyncMode, SettingsTab};
 
 use super::Shell;
+use crate::confirm::{self, Confirm};
 use crate::overleaf::{
     OverleafBridge, OverleafBridgeEvent,
     bridge::SyncOptions,
@@ -193,6 +195,7 @@ impl Shell {
             OverleafBridgeEvent::Resumed => {
                 let bridge = self.overleaf.read(cx);
                 let opens_review = bridge.mode() == OverleafSyncMode::Manual
+                    && !bridge.git_sync()
                     && bridge.link().is_some()
                     && !bridge.syncing();
                 if opens_review && self.settings.is_some() {
@@ -200,6 +203,8 @@ impl Shell {
                 }
                 self.sync_overleaf(window, cx)
             }
+            OverleafBridgeEvent::FinishMerge => self.finish_overleaf_merge(cx),
+            OverleafBridgeEvent::CancelMerge => self.cancel_overleaf_merge(cx),
         }
     }
 
@@ -341,16 +346,18 @@ impl Shell {
     }
 
     /// The toolbar's sync: in manual mode a review of what would change,
-    /// else a sync after the window's editors are saved.
+    /// else a sync after the window's editors are saved. A project that
+    /// syncs through git has no Overleaf preview (git itself is the
+    /// review), so it syncs at once.
     pub(crate) fn sync_overleaf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let bridge = self.overleaf.read(cx);
         if bridge.link().is_none() || bridge.syncing() {
             return;
         }
-        if bridge.mode() == OverleafSyncMode::Manual {
+        if bridge.mode() == OverleafSyncMode::Manual && !bridge.git_sync() {
             self.open_overleaf_review(window, cx);
         } else {
-            self.run_overleaf_sync(cx);
+            self.run_overleaf_sync(SyncOptions::default(), cx);
         }
     }
 
@@ -410,7 +417,7 @@ impl Shell {
     }
 
     /// Save the window's editors, then sync.
-    fn run_overleaf_sync(&mut self, cx: &mut Context<Self>) {
+    fn run_overleaf_sync(&mut self, options: SyncOptions, cx: &mut Context<Self>) {
         let saved = self.save_before_leaving(cx);
         self.overleaf_layers.pending = Some(cx.spawn(async move |this, cx| {
             if let Some(saved) = saved
@@ -420,10 +427,63 @@ impl Shell {
             }
             this.update(cx, |this, cx| {
                 this.overleaf
-                    .update(cx, |bridge, cx| bridge.sync(SyncOptions::default(), cx));
+                    .update(cx, |bridge, cx| bridge.sync(options, cx));
             })
             .ok();
         }));
+    }
+
+    /// The open git merge's Finish merge: the editors, where its marked
+    /// spots were resolved, are saved, then it is finished and sent up.
+    fn finish_overleaf_merge(&mut self, cx: &mut Context<Self>) {
+        if self.overleaf.read(cx).syncing() {
+            return;
+        }
+        self.run_overleaf_sync(
+            SyncOptions {
+                finish_merge: true,
+                ..SyncOptions::default()
+            },
+            cx,
+        );
+    }
+
+    /// The open git merge's Cancel merge, asked first: the spots already
+    /// resolved are discarded with it. The editors are saved before, so a
+    /// stale buffer cannot write the merge's text back over the restored
+    /// files.
+    fn cancel_overleaf_merge(&mut self, cx: &mut Context<Self>) {
+        let this = cx.entity().downgrade();
+        confirm::ask(
+            Confirm::new(t!("Cancel the merge with Overleaf?"))
+                .body(t!("The project goes back to how it was before this sync, and the spots you resolved are discarded. Overleaf keeps its changes; the next sync brings them in again."))
+                .confirm_label(t!("Cancel merge"))
+                .cancel_label(t!("Keep merging"))
+                .destructive()
+                .on_confirm(move |_, cx| {
+                    this.update(cx, |this, cx| {
+                        let root = this.root(cx);
+                        let saved = this.save_before_leaving(cx);
+                        this.overleaf_layers.pending = Some(cx.spawn(async move |this, cx| {
+                            if let Some(saved) = saved
+                                && !saved.await
+                            {
+                                return;
+                            }
+                            this.update(cx, |this, cx| {
+                                // Switched to another project meanwhile: the
+                                // cancel was asked of this one.
+                                if this.root(cx) == root {
+                                    this.overleaf.update(cx, |bridge, cx| bridge.cancel_merge(cx));
+                                }
+                            })
+                            .ok();
+                        }));
+                    })
+                    .ok();
+                }),
+            cx,
+        );
     }
 
     fn open_overleaf_review(&mut self, window: &mut Window, cx: &mut Context<Self>) {

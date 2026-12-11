@@ -172,6 +172,9 @@ pub struct CommandContext {
     pub recent: Vec<(SharedString, std::path::PathBuf)>,
     /// The project is linked to Overleaf, and the session may sync it.
     pub overleaf_linked: bool,
+    /// Linked, and not syncing through git: Overleaf's comments and review
+    /// reach it.
+    pub overleaf_collaborates: bool,
     pub overleaf_syncing: bool,
     /// The project's link is paused: Resume, not Sync, is offered.
     pub overleaf_paused: bool,

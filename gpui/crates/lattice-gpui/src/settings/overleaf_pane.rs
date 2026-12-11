@@ -1,8 +1,9 @@
 //! Settings › Overleaf (`OverleafSettingsSection` in `overleaf-connect.tsx`):
 //! the account's connection (signed in as whom, or the sign-in), the open
 //! project's link (syncing, paused, or waiting on a sign-in to its host)
-//! with Pause and Resume, and the sync behaviour every window shares: Live
-//! sync or Manual, and what deleting a file here does on Overleaf.
+//! with Pause and Resume, the sync behaviour every window shares: Live
+//! sync or Manual, and what deleting a file here does on Overleaf, and git
+//! sync (`overleaf_git`).
 //!
 //! Pausing keeps the link and everything it needs to start again, so
 //! resuming is an ordinary sync: whatever changed on either side while it
@@ -12,7 +13,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, IntoElement, ParentElement as _,
     SharedString, Styled as _, Subscription, Task, Window, div, px,
 };
-use lattice_core::overleaf::{OverleafLink, OverleafStatus};
+use lattice_core::overleaf::{OverleafLink, OverleafStatus, SyncVia};
 use lattice_i18n::t;
 use lattice_settings::{OverleafRemoteDelete, OverleafSyncMode};
 use lattice_ui::{
@@ -118,7 +119,7 @@ impl OverleafConnection {
         cx.notify();
     }
 
-    fn load(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn load(&mut self, cx: &mut Context<Self>) {
         self.loading = true;
         self.session_seen = crate::overleaf::session_generation(cx);
         cx.notify();
@@ -303,9 +304,28 @@ pub fn render(
         .get_or_insert_with(|| cx.new(|cx| OverleafConnection::new(root, cx)))
         .clone();
     let shell = dialog.shell();
+    let link = connection.read(cx).link.clone();
+    let git = dialog
+        .pages
+        .overleaf_git
+        .get_or_insert_with(|| cx.new(|cx| super::overleaf_git::OverleafGit::new(window, cx)))
+        .clone();
+    let marks = super::pages::marks(dialog);
+    let git_group = git.update(cx, |git, cx| {
+        git.render_group(
+            link.as_ref(),
+            &connection,
+            shell.clone(),
+            width,
+            &marks,
+            window,
+            cx,
+        )
+    });
     let groups = vec![
         connection_group(&connection, shell, window, cx),
         behaviour_group(dialog, width, cx),
+        git_group,
     ];
     controls::page("Overleaf", width, groups, cx)
 }
@@ -449,10 +469,18 @@ fn connection_group(
         } else {
             t!("the linked Overleaf host").into()
         };
-        let connected_to_host = known.as_ref().is_some_and(|status| {
-            status.connected && link_matches_session(&status.host, &link.host)
-        });
-        let detail: String = if error.is_some() {
+        // Git sync needs no web session: its token is the credential.
+        let via_git = link.sync_via == SyncVia::Git;
+        let may_sync = via_git
+            || known.as_ref().is_some_and(|status| {
+                status.connected && link_matches_session(&status.host, &link.host)
+            });
+        let detail: String = if via_git {
+            match &link.last_sync {
+                Some(at) => t!("Last synced {0}", relative_time(at)),
+                None => t!("Not synced yet").into(),
+            }
+        } else if error.is_some() {
             t!(
                 "Couldn’t check the connection. Still linked to {linkedHost}",
                 linkedHost = &linked_host
@@ -474,7 +502,7 @@ fn connection_group(
                     linkedHost = &linked_host
                 )
             }
-        } else if !connected_to_host {
+        } else if !may_sync {
             t!(
                 "This project uses {linkedHost}. Sign out and connect to it to resume",
                 linkedHost = &linked_host
@@ -485,7 +513,7 @@ fn connection_group(
                 None => t!("Not synced yet").into(),
             }
         };
-        let title: String = if !connected_to_host {
+        let title: String = if !may_sync {
             t!("“{0}” stays linked", &link.project_name)
         } else if link.paused {
             t!("Syncing with “{0}” is paused", &link.project_name)
@@ -495,7 +523,7 @@ fn connection_group(
         let paused = link.paused;
         let shell = shell.clone();
         let reload = connection.clone();
-        let action = connected_to_host.then(|| {
+        let action = may_sync.then(|| {
             Button::new(
                 "overleaf-pause",
                 if paused {
@@ -539,7 +567,7 @@ fn connection_group(
             "overleaf/settings/link",
             if after_status { px(8.) } else { px(12.) },
             Icon::LINK_2,
-            connected_to_host && !paused,
+            may_sync && !paused,
             title.into(),
             detail.into(),
             action,

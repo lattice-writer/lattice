@@ -2020,6 +2020,10 @@ msgstr "请在主文档的导言区添加：{lines}"
 msgid "Add your first paper"
 msgstr "添加第一篇论文"
 
+#: src/platform/host-errors-overleaf.ts
+msgid "Add your Overleaf git token in Settings → Overleaf to sync through git."
+msgstr "请先在“设置 → Overleaf”中添加 Overleaf Git 令牌，才能通过 Git 同步。"
+
 #: src/history/versions-timeline.tsx
 #: src/overleaf/overleaf-history.tsx
 msgid "added"
@@ -4858,6 +4862,7 @@ msgstr "改成公式"
 #: src/app/plugin-palette-host.ts
 #: src/editor/latex/latex-hover-cards.ts
 #: src/editor/markdown/engine/views/code-block-view.tsx
+#: src/settings/mcp-host-section.tsx
 msgid "Copied"
 msgstr "已复制"
 
@@ -7550,6 +7555,10 @@ msgstr "未安装 Git。请先安装 Xcode 命令行工具，再重试"
 #: src/settings/appearance-settings-pane.tsx
 msgid "Git status and commit"
 msgstr "Git 提交"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Git sync needs the project folder to be its own git repository, not a folder inside another one."
+msgstr "Git 同步要求项目文件夹本身是一个 Git 仓库，而不是另一个仓库里的子文件夹。"
 
 #: src/app/app-history-drawers.tsx
 msgid "Git workspace"
@@ -12198,6 +12207,10 @@ msgstr "Overleaf 确认了版本 {version}，但此文档当前为版本 {curren
 msgid "Overleaf can't store emoji and some other special characters, so they were replaced with � — the same thing everyone else in the project sees."
 msgstr "Overleaf 存不了表情和部分特殊字符，已换成 �（大家看到的一样）"
 
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf changed while this was syncing. Sync again to merge those changes."
+msgstr "同步期间 Overleaf 上有了新改动。请再同步一次以合并这些改动。"
+
 #: src/overleaf/overleaf-collab.tsx
 msgid "Overleaf chat messages"
 msgstr "Overleaf 聊天消息"
@@ -12234,6 +12247,10 @@ msgstr "Overleaf 无法从可信版本恢复"
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf created {host}/project/{id}, but Lattice could not link this folder: {error}"
 msgstr "Overleaf 已创建 {host}/project/{id}，但 Lattice 无法关联这个文件夹：{error}"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf did not accept the git token. Check it in Settings → Overleaf. Git access needs an Overleaf plan that includes the git integration."
+msgstr "Overleaf 不接受这个 Git 令牌。请在“设置 → Overleaf”中检查。使用 Git 需要包含 Git 集成的 Overleaf 套餐。"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf did not report that document in this project."
@@ -12480,6 +12497,14 @@ msgstr "Overleaf 上的 {name} 这里和本地不一样，已在 PDF 旁打开�
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf's full history needs a paid plan on this project."
 msgstr "这个项目需要 Overleaf 付费方案才能查看完整历史"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf's git bridge has no branch for this project yet."
+msgstr "Overleaf 的 Git 桥里这个项目还没有分支。"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Overleaf's git bridge has no such project. It may not be available for this account or host."
+msgstr "Overleaf 的 Git 桥里没有这个项目。该账户或主机可能不支持。"
 
 #: src/platform/host-errors-overleaf.ts
 msgid "Overleaf's history since the last sync is longer than Lattice reads at once."
@@ -14341,6 +14366,10 @@ msgstr "处理 {path} 的冲突"
 #: src/platform/host-errors-overleaf.ts
 msgid "Resolve the conflict markers before publishing: {files}."
 msgstr "请先处理这些文件中的冲突标记再发布：{files}"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "Resolve the conflicts in {files} first, then finish the merge."
+msgstr "请先解决 {files} 中的冲突，然后再完成合并。"
 
 #: src/editor/comments/editor-comments-panel.tsx
 #: src/overleaf/overleaf-comments.tsx
@@ -16781,6 +16810,10 @@ msgstr "这个 Cookie 打不开 Overleaf 项目列表。请从已登录的浏览
 msgid "That didn’t work. Check the input and keychain access"
 msgstr "没成功，请检查输入和钥匙串权限"
 
+#: src/platform/host-errors-overleaf.ts
+msgid "That does not look like an Overleaf git token."
+msgstr "这看起来不是 Overleaf 的 Git 令牌。"
+
 #: src/platform/host-errors-workspace.ts
 msgid "That file is not part of this history entry."
 msgstr "该文件不属于这条历史记录"
@@ -17429,6 +17462,10 @@ msgstr "要克隆到的文件夹不存在"
 #: src/live-preview/live-preview-status.tsx
 msgid "The full PDF is rebuilding in the background. Page breaks, references and jumps to the source catch up when it finishes."
 msgstr "完整 PDF 正在后台重新编译。完成后，分页、引用和跳转到源码会随之更新。"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "The git token is empty."
+msgstr "Git 令牌是空的。"
 
 #: src/papers/audit-messages.ts
 msgid "The inline reference agrees with the verified record."
@@ -18178,6 +18215,10 @@ msgstr "{file} 中没有条目“{key}”。"
 msgid "There is no entry “{key}” to update any more."
 msgstr "条目“{key}”已不存在，无法更新。"
 
+#: src/platform/host-errors-overleaf.ts
+msgid "There is no merge with Overleaf to finish. Sync to bring in Overleaf's changes."
+msgstr "没有需要完成的 Overleaf 合并。同步即可合并 Overleaf 上的更改。"
+
 #: src/canvas/pdf-annotation-composer.tsx
 msgid "There is no text to comment on in this selection."
 msgstr "选中的内容里没有可评论的文字"
@@ -18584,9 +18625,17 @@ msgstr "这个项目不在 Git 仓库中"
 msgid "This project is not linked to an Overleaf project."
 msgstr "这个项目没有关联 Overleaf 项目"
 
+#: src/platform/host-errors-overleaf.ts
+msgid "This project is not set to sync through git."
+msgstr "这个项目没有设为通过 Git 同步。"
+
 #: src/platform/host-errors-workspace.ts
 msgid "This project is open in another browser tab. Close that tab, then open the project here."
 msgstr "此项目已在另一个浏览器标签页中打开。请先关闭那个标签页，再在这里打开项目。"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This project syncs through git, which has no live editing. Switch back to Overleaf sync in Settings → Overleaf to edit live."
+msgstr "这个项目通过 Git 同步，没有实时编辑。要实时编辑，请在“设置 → Overleaf”中切回 Overleaf 同步。"
 
 #. placeholder {0}: link.projectName
 #: src/overleaf/overleaf-connect.tsx
@@ -18604,6 +18653,10 @@ msgstr "正在读取此项目的批注，请稍后再试。"
 #: src/app/use-editor-comments.ts
 msgid "This project's annotations could not be read, so changes to them are not saved: {error}"
 msgstr "无法读取此项目的批注，因此对批注的修改不会保存：{error}"
+
+#: src/platform/host-errors-overleaf.ts
+msgid "This project's Overleaf id is not valid for git."
+msgstr "这个项目的 Overleaf ID 不能用于 Git。"
 
 #: src/canvas/annotation-review.tsx
 msgid "This proposal has been decided."
