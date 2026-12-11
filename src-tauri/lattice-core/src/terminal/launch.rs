@@ -291,9 +291,30 @@ mod preference_tests {
             split_args("  --no-config  -c 'echo hi there' "),
             ["--no-config", "-c", "echo hi there"]
         );
-        assert_eq!(split_args(r#"-e "a \"b\" c" d\ e"#), ["-e", "a \"b\" c", "d e"]);
         assert_eq!(split_args(r#"'' x"#), ["", "x"]);
         assert!(split_args("   ").is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn on_unix_a_backslash_escapes_the_next_character() {
+        assert_eq!(split_args(r#"-e "a \"b\" c" d\ e"#), ["-e", "a \"b\" c", "d e"]);
+    }
+
+    // As split_args documents: a folder typed with a trailing backslash keeps
+    // it, and the quote right after it still closes, unlike the C runtime's
+    // rule where `\"` is a literal quote.
+    #[cfg(windows)]
+    #[test]
+    fn on_windows_a_backslash_is_a_path_separator() {
+        assert_eq!(
+            split_args(r#"-File "C:\Program Files\Lattice\init.ps1" C:\Users\Ada\"#),
+            ["-File", r"C:\Program Files\Lattice\init.ps1", r"C:\Users\Ada\"]
+        );
+        assert_eq!(
+            split_args(r#"-WorkingDirectory "C:\Users\Ada\My Papers\" -NoLogo"#),
+            ["-WorkingDirectory", r"C:\Users\Ada\My Papers\", "-NoLogo"]
+        );
     }
 
     #[test]
