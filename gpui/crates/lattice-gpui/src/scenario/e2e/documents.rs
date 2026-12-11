@@ -121,9 +121,10 @@ impl Run {
         steps.check(
             "⌘P lists the files visited this session first, without the one on screen",
             // Recent first (newest first, never main.tex), then All files,
-            // where main.tex is tagged as the one on screen.
+            // where main.tex is tagged as the one on screen: so it is listed
+            // once, whatever other modules left in the project.
             recent.first().map(String::as_str) == Some("chapters/intro.tex")
-                && recent.last().map(String::as_str) == Some("main.tex"),
+                && recent.iter().filter(|row| *row == "main.tex").count() == 1,
             json!({ "rows": recent.iter().take(8).collect::<Vec<_>>() }),
         );
 

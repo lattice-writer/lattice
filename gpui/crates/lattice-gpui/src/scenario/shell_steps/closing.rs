@@ -80,7 +80,18 @@ impl Run {
         });
 
         let pdf_panel = panel_with(&doc, "pdf");
-        let pdf_in_update = close(cx, "pdf".to_string());
+        // Every tab of the PDF panel closes, the live one and any root PDF tab
+        // an earlier module's build left beside it: the panel goes with its
+        // last tab.
+        let pdf_tabs: Vec<String> = trellis::model::panels_of(doc.root.as_ref())
+            .iter()
+            .filter(|panel| Some(&panel.id) == pdf_panel.as_ref())
+            .flat_map(|panel| panel.views.clone())
+            .collect();
+        let mut pdf_in_update = Vec::new();
+        for tab in pdf_tabs {
+            pdf_in_update.extend(close(cx, tab));
+        }
         self.frame_after_input(cx).await?;
         let doc = self.document(cx);
         let pdf_after_frame = empty_panels(&doc);
