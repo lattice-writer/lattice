@@ -505,7 +505,7 @@ async function main() {
 }
 
 /** Why the windowed step may not run on this tree, or null (scripts/lib/ci-local-headless.mjs). */
-async function windowedRefusal({ start, trailer, all, left, planned }) {
+export async function windowedRefusal({ start, trailer, all, left, planned }) {
   if (!left) return "no stage that opens a window is left for this change, so pnpm ci:local --headless already prints the trailer";
   const blocked = all.find((stage) => stage.blocked);
   if (blocked) return blocked.blocked;

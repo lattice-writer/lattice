@@ -2,7 +2,7 @@
 // Intent: the two steps of ci:local together run exactly what one whole run runs and print the same trailer.
 import { describe, expect, it } from "vitest";
 import { finish, modeStages, noWindowsGate, windowedLeft, coverFor, trailerFor } from "./ci-local-mode.mjs";
-import { localStages } from "./ci-local.mjs";
+import { localStages, windowedRefusal } from "./ci-local.mjs";
 import { ciTier } from "./ci-tier.mjs";
 
 // A GPUI source change whose e2e picks the smoke flow and the pdf module.
@@ -77,5 +77,16 @@ describe("noWindowsGate", () => {
   });
   it("changes nothing while the switch is off", () => {
     expect(noWindowsGate({ headless: false, windowed: true }, { LATTICE_NO_WINDOWS: "0" })).toEqual({ headless: false });
+  });
+});
+
+describe("windowedRefusal under --windowed --from --plan", () => {
+  // Intent: --plan on an accepted handover folder runs only the acceptance check (docs/agent-validation.md).
+  const args = { start: { clean: true, tree: "ffffffffffff" }, trailer: "CI-local: macos ffffffffffff rust gpui e2e=smoke", all, left: true };
+  it("does not ask for the local record that only the install writes", async () => {
+    expect(await windowedRefusal({ ...args, planned: true })).toBeNull();
+  });
+  it("still refuses a tree with no local record when nothing was accepted", async () => {
+    expect(await windowedRefusal(args)).toMatch(/no headless pass is recorded for tree ffffffffffff/);
   });
 });
