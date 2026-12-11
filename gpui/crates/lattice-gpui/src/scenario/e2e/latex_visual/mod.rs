@@ -49,7 +49,7 @@ use crate::{
     structured::{MarkdownEvent, StructuredEvent},
 };
 
-const PAPER: &str = "\\documentclass{article}
+pub(super) const PAPER: &str = "\\documentclass{article}
 \\usepackage{amsmath}
 \\begin{document}
 

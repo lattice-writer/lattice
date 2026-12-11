@@ -327,14 +327,6 @@
       "followup": "LEO-14"
     },
     {
-      "step": "the Visual card's Open paper opens the library's paper for the key in its reader, as the source card's does",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"read\":[]}",
-      "followup": "LEO-14"
-    },
-    {
       "step": "narrowing the window from 1015px to its least with four documents in a strip: the build chip keeps its mark alone before the strip drops it, and nothing in the titlebar overlaps on the way",
       "platforms": [
         "macos",
