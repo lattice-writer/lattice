@@ -583,7 +583,7 @@ fn yaml_child(
     Some((first, last))
 }
 
-fn yaml_entry(indent: &str, name: &str, command: &str) -> String {
+pub fn yaml_entry(indent: &str, name: &str, command: &str) -> String {
     let command = quoted(command);
     format!(
         "{indent}{name}:\n{indent}  enabled: true\n{indent}  type: stdio\n{indent}  name: {name}\n{indent}  cmd: {command}\n{indent}  args: []\n{indent}  envs: {{}}\n{indent}  timeout: 300\n"

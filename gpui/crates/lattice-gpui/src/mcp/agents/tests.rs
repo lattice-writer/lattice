@@ -1,4 +1,8 @@
-use std::os::unix::fs::PermissionsExt as _;
+use std::{
+    os::unix::fs::PermissionsExt as _,
+    process::Command,
+    time::{Duration, Instant},
+};
 
 use super::*;
 
@@ -91,9 +95,8 @@ fn a_registration_pointing_elsewhere_is_replaced() {
     assert_eq!(claude.status(&scratch.env), Status::Connected);
 }
 
-// Review finding: the link resolves to the bundle's bridge, so a registration
-// that names the bundle's copy (what the first setup command had people run)
-// must not read as connected, or it is never moved to the link.
+// The link resolves to the bundle's bridge, so a registration that names the
+// bundle's copy must not read as connected, or it is never moved to the link.
 #[test]
 fn a_registration_naming_the_apps_own_copy_is_moved_to_the_link() {
     let scratch = scratch();
@@ -117,7 +120,7 @@ fn a_registration_naming_the_apps_own_copy_is_moved_to_the_link() {
     assert!(text.contains(&*scratch.env.bridge.to_string_lossy()), "{text}");
 }
 
-// Review finding: a config that exists and cannot be read is not an empty one.
+// A config that exists and cannot be read is not an empty one.
 #[test]
 fn a_config_that_cannot_be_read_as_text_is_not_overwritten() {
     let scratch = scratch();
@@ -129,7 +132,8 @@ fn a_config_that_cannot_be_read_as_text_is_not_overwritten() {
     assert_eq!(fs::read(&path).unwrap(), [0xff, 0xfe, 0x00]);
 }
 
-// Review finding: a refused edit says what to paste in.
+// A refused edit says what to paste in: the named entry, in the file's own
+// language.
 #[test]
 fn a_refused_edit_gives_the_entry_to_paste() {
     let scratch = scratch();
@@ -140,7 +144,7 @@ fn a_refused_edit_gives_the_entry_to_paste() {
     assert!(error.contains("\"lattice\": { \"command\": \""), "{error}");
 }
 
-// Review finding: a background process that keeps the output open does not
+// A background process that keeps the output open does not
 // hold a command up past its own end.
 #[test]
 fn a_leftover_process_holding_the_output_does_not_hang_a_command() {
@@ -160,7 +164,7 @@ fn a_command_past_its_limit_is_stopped() {
     assert!(error.contains("did not finish"), "{error}");
 }
 
-// Review finding: Codex starts a server with a short list of variables, so
+// Codex starts a server with a short list of variables, so
 // the table Lattice adds names the one that marks the Agent panel's own run.
 #[test]
 fn codex_is_told_to_hand_the_panel_variable_to_the_bridge() {
@@ -269,4 +273,40 @@ fn the_link_follows_the_app() {
     let known = dir.path().join(DATA_FOLDERS[0]);
     repoint(&known, &second).unwrap();
     assert_eq!(data_folder_for(&second, dir.path()), Some(known));
+}
+
+// A Codex registered before the variable was named still gets it on the next
+// Connect, and the file is left alone once it has it.
+#[test]
+fn a_codex_registered_without_the_panel_variable_gets_it() {
+    let scratch = scratch();
+    script(&scratch.env.path[0], "codex", "exit 9");
+    let path = scratch.env.home.join(".codex/config.toml");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, format!("[mcp_servers.lattice]\ncommand = \"{}\"\n", scratch.env.bridge.display())).unwrap();
+    let codex = find("codex").unwrap();
+    assert_eq!(codex.status(&scratch.env), Status::Connected);
+    codex.connect(&scratch.env).unwrap();
+    let once = fs::read_to_string(&path).unwrap();
+    assert!(once.contains("env_vars = [\"LATTICE_AGENT_PANEL\"]"), "{once}");
+    codex.connect(&scratch.env).unwrap();
+    assert_eq!(fs::read_to_string(&path).unwrap(), once);
+}
+
+// What is copied for an agent Lattice has no entry for pastes under its
+// servers object as it is.
+#[test]
+fn the_entry_to_copy_is_a_named_member() {
+    let entry = generic_entry(Path::new("/a b/lattice-mcp-bridge"));
+    let parsed: Value = serde_json::from_str(&format!("{{{entry}}}")).unwrap();
+    assert_eq!(parsed["lattice"]["command"], "/a b/lattice-mcp-bridge");
+}
+
+#[test]
+fn what_to_paste_is_in_the_files_own_language() {
+    let json = paste_in(Format::Json, "mcpServers", STDIO, "/a b/bridge");
+    assert!(json.ends_with(r#"under "mcpServers": "lattice": { "command": "/a b/bridge", "args": [] }"#), "{json}");
+    let yaml = paste_in(Format::Yaml, "extensions", "", "/a b/bridge");
+    assert!(yaml.starts_with("under extensions:\n  lattice:\n    enabled: true"), "{yaml}");
+    assert!(yaml.contains("cmd: \"/a b/bridge\""), "{yaml}");
 }

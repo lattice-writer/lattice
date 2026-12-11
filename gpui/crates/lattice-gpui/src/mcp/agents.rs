@@ -19,16 +19,18 @@
 
 use std::{
     fs,
-    io::Read as _,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    time::{Duration, Instant},
+    process::Command,
 };
 
 use serde_json::Value;
 
 #[path = "agents/edit.rs"]
 pub mod edit;
+#[path = "agents/command.rs"]
+mod command;
+
+use command::{COMMAND_TIMEOUT, login_env, run_command};
 
 /// Set by the Agent panel on the agents it starts, so the bridge they start
 /// offers no tools (the panel has Lattice's own).
@@ -39,9 +41,6 @@ pub const NAME: &str = "lattice";
 
 /// The bridge's file name, in the app's `bin` folder and in its bundle.
 pub const BRIDGE: &str = "lattice-mcp-bridge";
-
-/// How long an agent's own command may run.
-const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// What the agents' paths and commands are read against: the account's home,
 /// where commands are looked for, and the bridge path every registration
@@ -112,92 +111,6 @@ impl Env {
         let mut all = self.path.clone();
         all.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
         std::env::join_paths(all).unwrap_or_default()
-    }
-}
-
-/// The environment the login shell sets, as `(name, value)` pairs; empty when
-/// there is no shell to ask or it does not answer in time.
-pub fn login_env() -> Vec<(String, String)> {
-    let Some(shell) = std::env::var_os("SHELL").map(PathBuf::from) else {
-        return Vec::new();
-    };
-    // Interactive too: `PATH` is set in `.zshrc` as often as in `.zprofile`.
-    let mut command = Command::new(shell);
-    command.args(["-l", "-i", "-c", "env"]);
-    match run_command(command, Duration::from_secs(5)) {
-        Ok(output) => output
-            .lines()
-            .filter_map(|line| line.split_once('='))
-            .map(|(key, value)| (key.to_string(), value.to_string()))
-            .collect(),
-        Err(_) => Vec::new(),
-    }
-}
-
-/// Run `command`; its output on success, its error text on failure. Nothing
-/// it does, a background process holding its output open included, keeps this
-/// past `limit`, plus a second to collect what the finished command wrote.
-fn run_command(mut command: Command, limit: Duration) -> Result<String, String> {
-    let mut child = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| error.to_string())?;
-    let (sender, receiver) = std::sync::mpsc::channel::<(bool, Vec<u8>)>();
-    for (is_err, stream) in [
-        (false, child.stdout.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)),
-        (true, child.stderr.take().map(|s| Box::new(s) as Box<dyn std::io::Read + Send>)),
-    ] {
-        let Some(mut stream) = stream else { continue };
-        let sender = sender.clone();
-        std::thread::spawn(move || {
-            let mut buffer = [0u8; 4096];
-            while let Ok(read @ 1..) = stream.read(&mut buffer) {
-                if sender.send((is_err, buffer[..read].to_vec())).is_err() {
-                    break;
-                }
-            }
-        });
-    }
-    drop(sender);
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    let until = Instant::now() + limit;
-    let mut status = None;
-    let mut finished_at = None;
-    loop {
-        match receiver.recv_timeout(Duration::from_millis(30)) {
-            Ok((is_err, chunk)) => {
-                if is_err { &mut err } else { &mut out }.extend(chunk);
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) if status.is_some() => break,
-            Err(_) => {}
-        }
-        if status.is_none() {
-            match child.try_wait() {
-                Ok(Some(done)) => {
-                    status = Some(done);
-                    finished_at = Some(Instant::now());
-                }
-                Ok(None) if Instant::now() >= until => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err("The command did not finish in time.".to_string());
-                }
-                Ok(None) => {}
-                Err(error) => return Err(error.to_string()),
-            }
-        } else if finished_at.is_some_and(|at| at.elapsed() > Duration::from_secs(1)) {
-            break;
-        }
-    }
-    let status = status.expect("the loop ends only once the child has");
-    let (out, err) = (String::from_utf8_lossy(&out).into_owned(), String::from_utf8_lossy(&err).into_owned());
-    if status.success() {
-        Ok(out)
-    } else {
-        let message = if err.trim().is_empty() { out } else { err };
-        Err(message.trim().to_string())
     }
 }
 
@@ -638,7 +551,8 @@ impl Agent {
     pub fn connect(&self, env: &Env) -> Result<(), String> {
         let status = self.status(env);
         if status == Status::Connected {
-            return Ok(());
+            // A registration made before the variable was added gets it too.
+            return self.pass_panel_env(env);
         }
         match self.setup {
             Setup::Command { add, remove, state } => {
@@ -651,15 +565,8 @@ impl Agent {
                 }
                 self.run(&program, add, env)
                     .map_err(|error| format!("{}: {error}", self.name))?;
-                // Codex starts a server with only a short list of variables;
-                // this one has to be named for the bridge to learn it was
-                // started inside Lattice's own Agent panel.
-                if let State::Toml(path, table) = state {
-                    let path = path(env);
-                    if let Ok(text) = fs::read_to_string(&path) {
-                        write_config(&path, &text, &edit::toml_pass_env(&text, table, PANEL_ENV))?;
-                    }
-                }
+                let _ = state;
+                self.pass_panel_env(env)?;
             }
             Setup::File { path, format, servers, entry } => {
                 let path = path(env);
@@ -680,11 +587,11 @@ impl Agent {
                     Format::Yaml => edit::yaml_set(&text, servers, NAME, &bridge),
                 }
                 .map_err(|error| {
+                    let paste = paste_in(format, servers, entry, &bridge);
                     format!(
-                        "{}: {} can't be edited safely ({error}). Add this under \"{servers}\" yourself: \"{NAME}\": {}",
+                        "{}: {} can't be edited safely ({error}). Add this {paste}",
                         self.name,
                         path.display(),
-                        entry.replace("{bridge}", &json_escape(&bridge)),
                     )
                 })?;
                 write_config(&path, &text, &edited)?;
@@ -698,6 +605,20 @@ impl Agent {
                 other.word()
             )),
         }
+    }
+
+    /// Codex starts a server with only a short list of variables; this one
+    /// has to be named for the bridge to learn it was started inside
+    /// Lattice's own Agent panel. Nothing happens when it already is, or for
+    /// an agent that is not Codex.
+    fn pass_panel_env(&self, env: &Env) -> Result<(), String> {
+        if let Setup::Command { state: State::Toml(path, table), .. } = self.setup {
+            let path = path(env);
+            if let Ok(text) = fs::read_to_string(&path) {
+                write_config(&path, &text, &edit::toml_pass_env(&text, table, PANEL_ENV))?;
+            }
+        }
+        Ok(())
     }
 
     /// Take Lattice out. An agent without it is left alone.
@@ -729,6 +650,18 @@ impl Agent {
     }
 }
 
+/// What to add by hand to a config Lattice will not edit: the entry in that
+/// file's own language.
+fn paste_in(format: Format, servers: &str, entry: &str, bridge: &str) -> String {
+    match format {
+        Format::Json => format!(
+            "under \"{servers}\": \"{NAME}\": {}",
+            entry.replace("{bridge}", &json_escape(bridge))
+        ),
+        Format::Yaml => format!("under {servers}:\n{}", edit::yaml_entry("  ", NAME, bridge)),
+    }
+}
+
 fn json_escape(text: &str) -> String {
     let quoted = serde_json::to_string(text).unwrap_or_default();
     quoted[1..quoted.len() - 1].to_string()
@@ -747,9 +680,13 @@ fn same_program(registered: &str, bridge: &Path) -> bool {
         || matches!((place(registered), place(bridge)), (Some(a), Some(b)) if a == b)
 }
 
-/// The JSON an agent that is not in the list takes: the bridge, no arguments.
+/// The JSON an agent that is not in the list takes under its servers object:
+/// the bridge, no arguments, as a named entry ready to paste.
 pub fn generic_entry(bridge: &Path) -> String {
-    format!(r#"{{ "command": "{}", "args": [] }}"#, json_escape(&bridge.to_string_lossy()))
+    format!(
+        r#""{NAME}": {{ "command": "{}", "args": [] }}"#,
+        json_escape(&bridge.to_string_lossy())
+    )
 }
 
 /// Write `after` over the file whose text is `before`, leaving a copy of
