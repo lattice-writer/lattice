@@ -24,7 +24,7 @@ pub(crate) struct AgentWindow {
     /// (`projects.rs`).
     pub(super) projects: Vec<Entity<SynaraSurface>>,
     /// The project a notice is bringing forward, whose Agent shows once it
-    /// is in front.
+    /// is in front; the next switch asked for drops it (`projects.rs`).
     forward: Option<std::path::PathBuf>,
     pub(super) state: AgentState,
 }
