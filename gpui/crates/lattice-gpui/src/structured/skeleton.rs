@@ -63,8 +63,14 @@ fn prose_type(window: &Window, cx: &App) -> (f32, f32) {
     let size = appearance.prose_font_size.max(1.);
     let named = !matches!(
         appearance.prose_font.as_str(),
-        "" | "ui-serif" | "ui-sans-serif" | "ui-monospace" | "ui-rounded" | "system-ui"
-            | "serif" | "sans-serif" | "monospace"
+        "" | "ui-serif"
+            | "ui-sans-serif"
+            | "ui-monospace"
+            | "ui-rounded"
+            | "system-ui"
+            | "serif"
+            | "sans-serif"
+            | "monospace"
     );
     let family = if named {
         appearance.prose_font.clone().into()
