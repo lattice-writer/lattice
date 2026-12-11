@@ -2,8 +2,8 @@
 //! parsed message, as the Tauri host's `useSynaraNotificationBridge` shows
 //! them), with their buttons answering the frame. A project in the
 //! background of its window (`away.rs`) is named in its notifications'
-//! titles, and each of their buttons brings it forward first, a Show button
-//! where Synara gave none.
+//! titles, with a Show button where Synara gave none, and their buttons
+//! bring it forward first, as do those of one shown before it went there.
 
 use gpui::Context;
 use lattice_i18n::t;
@@ -89,10 +89,12 @@ impl SynaraSurface {
             answered = true;
             let this = cx.entity().downgrade();
             let id = id.clone();
-            let forward = away.is_some();
             notice = notice.action(NoticeAction::new(label, move |_, cx| {
                 this.update(cx, |this, cx| {
-                    if forward {
+                    // Asked when pressed: a notification shown while the
+                    // project was in front stays up after it goes behind
+                    // another tab, and what its button opens is in the page.
+                    if this.is_away() {
                         cx.emit(SurfaceEvent::BringForward);
                     }
                     this.post(
