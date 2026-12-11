@@ -31,7 +31,7 @@ impl Run {
         let restored = self
             .resize_to(cx, f32::from(before.width), f32::from(before.height))
             .await;
-        outcome.and(restored)
+        outcome.and(restored.map(|_| ()))
     }
 
     async fn tooltip_clear_checks(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
