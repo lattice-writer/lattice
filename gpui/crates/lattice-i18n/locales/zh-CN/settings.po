@@ -39,20 +39,12 @@ msgid "Applies to new terminals."
 msgstr "对新终端生效。"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Bar"
-msgstr "竖线"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Behavior"
 msgstr "行为"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Beta updates"
 msgstr "Beta 版更新"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Block"
-msgstr "方块"
 
 #: lattice-gpui/src/settings/search.rs
 #: lattice-gpui/src/shell/commands/appearance.rs
@@ -70,10 +62,6 @@ msgstr "正在检查钥匙串…"
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Color scheme"
 msgstr "配色方案"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Copy on select"
-msgstr "选中即复制"
 
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Could not change how this project syncs"
@@ -96,20 +84,8 @@ msgid "Curly quotes dashes ellipsis typography"
 msgstr "弯引号 破折号 省略号 排版 智能标点"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Cursor"
-msgstr "光标"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Cursor blink"
 msgstr "光标闪烁"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Cursor shape"
-msgstr "光标形状"
-
-#: lattice-gpui/src/settings/search.rs
-msgid "Custom…"
-msgstr "自定义…"
 
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Display"
@@ -171,14 +147,6 @@ msgstr "需要先在下方填写令牌，Git 同步才能工作"
 msgid "Git token"
 msgstr "Git 令牌"
 
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Higher contrast"
-msgstr "提高对比度"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Home folder"
-msgstr "主文件夹"
-
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Installed ({size} MB). Typst documents compile in Lattice."
 msgstr "已安装（{size} MB）。Typst 文档可在 Lattice 中编译。"
@@ -195,10 +163,6 @@ msgstr "允许 AI 助手读取"
 msgid "Lifts a program’s color to a 4.5:1 contrast ratio on the terminal’s background, unless it asked for an exact color."
 msgstr "把程序输出的颜色提亮到与终端背景 4.5:1 的对比度，程序指定精确颜色时除外。"
 
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Ligatures"
-msgstr "连字"
-
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Line width"
 msgstr "行宽"
@@ -210,10 +174,6 @@ msgstr "屏幕上方保留的行数。对新终端生效。"
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Live editing, chat and comments are off. You commit your own changes; Sync fetches, merges and pushes them"
 msgstr "实时编辑、聊天和评论已关闭。你自己提交修改；同步会拉取、合并并推送"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Login shell"
-msgstr "登录 shell"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Not available on this computer."
@@ -251,10 +211,6 @@ msgstr "超过上限时，会关闭最久未使用的标签页。固定的标签
 msgid "Paste your Overleaf git token"
 msgstr "粘贴你的 Overleaf Git 令牌"
 
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Project folder"
-msgstr "项目文件夹"
-
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Project folder ({name}/)"
 msgstr "项目文件夹（{name}/）"
@@ -267,17 +223,9 @@ msgstr "会读取你的配置文件，所以 conda、pyenv 等工具已就绪。
 msgid "Remove token"
 msgstr "移除令牌"
 
-#: lattice-gpui/src/settings/appearance_pane.rs
-msgid "Restore defaults"
-msgstr "恢复默认"
-
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Saved in the system keychain"
 msgstr "已保存在系统钥匙串中"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Scrollback"
-msgstr "回滚行数"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Selecting text copies it to the clipboard."
@@ -298,10 +246,6 @@ msgstr "智能标点"
 #: lattice-gpui/src/settings.rs
 msgid "Source editor restored to defaults"
 msgstr "源码编辑器已恢复默认设置"
-
-#: lattice-gpui/src/settings/terminal_pane.rs
-msgid "Start as a login shell"
-msgstr "以登录方式启动"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Starting folder"
