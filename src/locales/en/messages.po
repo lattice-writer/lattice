@@ -4418,6 +4418,10 @@ msgstr "Collapse"
 msgid "Collapse {name}"
 msgstr "Collapse {name}"
 
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Collapsed, expand"
+msgstr "Collapsed, expand"
+
 #: src/editor/markdown/engine/views/component-views.tsx
 msgid "Collapsible"
 msgstr "Collapsible"
@@ -6797,10 +6801,6 @@ msgstr "Excel workbook exported"
 #: src/app/focus-mode-bar.tsx
 msgid "Exit focus"
 msgstr "Exit focus"
-
-#: src/editor/markdown/engine/list-folds.ts
-msgid "Collapsed, expand"
-msgstr "Collapsed, expand"
 
 #: src/editor/markdown/engine/list-folds.ts
 msgid "Expand"
