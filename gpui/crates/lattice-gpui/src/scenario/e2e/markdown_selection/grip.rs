@@ -19,31 +19,60 @@ use super::super::Steps;
 use super::num;
 use crate::{native, scenario::Run};
 
-/// Where to hover to reveal a block's own grip (`block-controls.tsx`): a
-/// point inside the top-level block at `tag` holding text `needle`, found by
-/// climbing from the matched element to the surface's own child (a code
-/// block or table nests `tag` inside a wrapper, the surface's real
-/// top-level child).
+/// The editor's own scroll container's `scrollTop` (`revealBelow` in
+/// `block-controls.tsx` finds it the same way): read until two reads agree,
+/// to settle `scrollIntoView` before trusting a rect measured against it. A
+/// rect read in the same script as the `scrollIntoView` call that moved it
+/// can predate the scroll actually landing, so a hover point computed from it
+/// goes stale, and a later press lands on whatever block the page scrolled
+/// under the frozen window coordinate by then.
+const SCROLL_TOP: &str = "(() => { const scroller = document.querySelector('.markdown-preview-content, .editor-doc-scroll'); return scroller ? scroller.scrollTop : null; })()";
+
+/// Scrolls the top-level block at `tag` holding text `needle` into view
+/// (`block-controls.tsx`), without reading its rect: the caller settles
+/// `SCROLL_TOP` before measuring where to hover.
+fn scroll_block_into_view(tag: &str, needle: &str) -> String {
+    format!(
+        "(() => {{ const surface = document.querySelector('.lx-md-surface'); if (!surface) return false; \
+         const found = [...surface.querySelectorAll({tag:?})].find((el) => el.textContent.includes({needle:?})); if (!found) return false; \
+         const top = found.closest('.lx-md-surface > *'); if (!top) return false; \
+         top.scrollIntoView({{ block: 'center' }}); return true; }})()"
+    )
+}
+
+/// Where to hover to reveal a block's own grip (`block-controls.tsx`), once
+/// its scroll has settled: a point inside the top-level block at `tag`
+/// holding text `needle`, found by climbing from the matched element to the
+/// surface's own child (a code block or table nests `tag` inside a wrapper,
+/// the surface's real top-level child).
 fn hover_block_point(tag: &str, needle: &str) -> String {
     format!(
         "(() => {{ const surface = document.querySelector('.lx-md-surface'); if (!surface) return null; \
          const found = [...surface.querySelectorAll({tag:?})].find((el) => el.textContent.includes({needle:?})); if (!found) return null; \
          const top = found.closest('.lx-md-surface > *'); if (!top) return null; \
-         top.scrollIntoView({{ block: 'center' }}); const r = top.getBoundingClientRect(); \
-         return JSON.stringify({{ hover: [r.left + 8, r.top + 8] }}); }})()"
+         const r = top.getBoundingClientRect(); return JSON.stringify({{ hover: [r.left + 8, r.top + 8] }}); }})()"
     )
 }
 
-/// Where to hover to reveal a whole list's own grip, not one of its items':
-/// left of the list item holding text `needle`, past the gutter width that
-/// would otherwise target the item (`besideItem` in `block-controls.tsx`).
+/// Scrolls the list item holding text `needle` into view, without reading
+/// its rect: the caller settles `SCROLL_TOP` before measuring where to hover.
+fn scroll_list_into_view(needle: &str) -> String {
+    format!(
+        "(() => {{ const surface = document.querySelector('.lx-md-surface'); if (!surface) return false; \
+         const item = [...surface.querySelectorAll('li')].find((el) => el.textContent.includes({needle:?})); if (!item) return false; \
+         item.scrollIntoView({{ block: 'center' }}); return true; }})()"
+    )
+}
+
+/// Where to hover to reveal a whole list's own grip, not one of its items',
+/// once its scroll has settled: left of the list item holding text `needle`,
+/// past the gutter width that would otherwise target the item (`besideItem`
+/// in `block-controls.tsx`).
 fn hover_list_point(needle: &str) -> String {
     format!(
         "(() => {{ const surface = document.querySelector('.lx-md-surface'); if (!surface) return null; \
          const item = [...surface.querySelectorAll('li')].find((el) => el.textContent.includes({needle:?})); if (!item) return null; \
-         const list = item.closest('.lx-md-surface > ol, .lx-md-surface > ul'); if (!list) return null; \
-         item.scrollIntoView({{ block: 'center' }}); const r = item.getBoundingClientRect(); \
-         return JSON.stringify({{ hover: [r.left - 20, r.top + r.height / 2] }}); }})()"
+         const r = item.getBoundingClientRect(); return JSON.stringify({{ hover: [r.left - 20, r.top + r.height / 2] }}); }})()"
     )
 }
 
@@ -382,13 +411,27 @@ impl Run {
             for (appearance, label) in [(Appearance::Light, "light"), (Appearance::Dark, "dark")] {
                 cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
                 self.pause(cx, Duration::from_millis(300)).await;
+                // Scroll the block (or, for a whole list, one of its items)
+                // into view, and settle the editor's own scroll position
+                // before measuring where to hover: a rect read in the same
+                // script as the scrollIntoView that moved it can predate the
+                // scroll actually landing.
+                let scroll_script = match case.target {
+                    NodeTarget::Block(tag) => scroll_block_into_view(tag, case.needle),
+                    NodeTarget::List => scroll_list_into_view(case.needle),
+                };
+                self.evaluate(cx, island, &scroll_script).await;
+                let scroll_top = self.measure_settled(cx, island, SCROLL_TOP, None).await;
                 // Hover the block (or, for a whole list, left of one of its
                 // items) to reveal its own grip, exactly as a person would.
                 let hover_script = match case.target {
                     NodeTarget::Block(tag) => hover_block_point(tag, case.needle),
                     NodeTarget::List => hover_list_point(case.needle),
                 };
-                let hovered = self.evaluate(cx, island, &hover_script).await;
+                let mut hovered = self.evaluate(cx, island, &hover_script).await;
+                if let Some(map) = hovered.as_object_mut() {
+                    map.insert("scrollTop".into(), scroll_top);
+                }
                 if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &hovered["hover"]))
                 {
                     native::send_mouse(native, native::Mouse::Moved, point)?;
