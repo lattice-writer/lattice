@@ -22,8 +22,11 @@
 }
 /* 52px clears the 40px title bar with the same 12px the cards keep from the edge. */
 .app-toast-viewport[data-position^="top"] { top: 52px; }
-/* 44px at the bottom keeps the cards off the panels' status row. */
-.app-toast-viewport[data-position^="bottom"] { bottom: 44px; }
+/* The same distance from the bottom as from the side, so a card sits square in
+   its corner; it stands over an editor's status bar when an editor fills that
+   corner, since clearing that 28px bar left 44px under every other corner,
+   beside 16px at the side. */
+.app-toast-viewport[data-position^="bottom"] { bottom: var(--space-8); }
 .app-toast-viewport[data-position$="right"] { right: var(--space-8); }
 .app-toast-viewport[data-position$="center"] { right: 0; left: 0; margin-inline: auto; }
 

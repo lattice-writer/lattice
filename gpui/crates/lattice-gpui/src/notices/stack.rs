@@ -512,9 +512,8 @@ impl Render for NoticeStack {
             self.set_hovered(false, cx);
         }
         // Settings › Appearance › Notification position (toast-stack.css):
-        // 52px clears the 40px title bar at the top, 44px keeps the cards
-        // off the panels' status row at the bottom; 16px in at the right,
-        // or centred.
+        // 52px clears the 40px title bar at the top; 16px from the bottom,
+        // as from the right, even over an editor's status bar; or centred.
         let position = crate::settings::get(cx).appearance.toast_position;
         let (top, centered) = match position {
             ToastPosition::TopRight => (true, false),
@@ -666,7 +665,7 @@ impl Render for NoticeStack {
         div()
             .absolute()
             .when(top, |this| this.top(px(52.)))
-            .when(!top, |this| this.bottom(px(44.)))
+            .when(!top, |this| this.bottom(px(16.)))
             .map(|this| {
                 if centered {
                     this.left_0().right_0().flex().justify_center()
