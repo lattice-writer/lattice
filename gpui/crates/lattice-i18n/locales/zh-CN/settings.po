@@ -128,10 +128,6 @@ msgid "Follow the editor uses the source editor’s font. The list shows the mon
 msgstr "“跟随编辑器”使用源码编辑器的字体。列表里是这台电脑上的等宽字体。"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
-msgid "Narrow column"
-msgstr "窄栏"
-
-#: lattice-gpui/src/settings/appearance_pane.rs
 msgid "Full width"
 msgstr "全宽"
 
@@ -178,6 +174,10 @@ msgstr "屏幕上方保留的行数。对新终端生效。"
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Live editing, chat and comments are off. You commit your own changes; Sync fetches, merges and pushes them"
 msgstr "实时编辑、聊天和评论已关闭。你自己提交修改；同步会拉取、合并并推送"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Narrow column"
+msgstr "窄栏"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Not available on this computer."
