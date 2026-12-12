@@ -7,8 +7,11 @@
 //! which would fetch bibcite from PyPI mid-step if it did). Lattice runs
 //! whatever `LATTICE_BIBCITE_BIN` names instead, so `serve` points that at this
 //! binary, and `serve_if_requested` (from `main`, before anything starts GPUI)
-//! answers the one call a supplied entry makes as bibcite does: the entry
-//! appended to the bibliography it names and a JSON report on stdout.
+//! answers as bibcite. A supplied entry makes two calls: the add that
+//! validates it, answered as bibcite does (the entry appended to the
+//! bibliography it names and a JSON report on stdout), and then the citation
+//! check's lookup of its title (`get`), refused, which leaves that check
+//! incomplete and the entry written as the repository gives it.
 //! A script cannot stand in on Windows: std refuses to pass the entry's
 //! newlines to a `.cmd` file, while an `.exe` takes them.
 
@@ -53,19 +56,23 @@ impl Drop for Serving {
 
 /// Answer as bibcite when started as the e2e's stand-in; true when this
 /// process did, and has nothing more to do.
+///
+/// Every call is answered here, refused or not. A call that went on to start
+/// the app would open a second Lattice window and hold its caller until
+/// bibcite's 60-second timeout, past the step's wait for the paper to land.
 pub fn serve_if_requested() -> bool {
     if std::env::var_os(ENV).is_none() {
         return false;
     }
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let text = |index: usize| args.get(index).and_then(|arg| arg.to_str());
-    if text(0) != Some("add") || text(1) != Some("--no-tidy") {
-        return false;
-    }
-    // The only call it answers: a resolver's lookup (`add --no-tidy PATH
-    // QUERY`) needs the real tool, so it fails as a missing tool would.
-    let answered = match (args.get(2), text(3), text(4), args.len()) {
-        (Some(path), Some("--bibtex"), Some(raw), 5) => add(Path::new(path), raw),
+    // The only call it answers. Any other (the check's `get`, a resolver's
+    // `add --no-tidy PATH QUERY`) needs the real tool and its providers, so
+    // it fails.
+    let answered = match (text(0), text(1), args.get(2), text(3), text(4), args.len()) {
+        (Some("add"), Some("--no-tidy"), Some(path), Some("--bibtex"), Some(raw), 5) => {
+            add(Path::new(path), raw)
+        }
         _ => Err(
             "the e2e's bibcite stand-in answers only `add --no-tidy PATH --bibtex ENTRY`".into(),
         ),
