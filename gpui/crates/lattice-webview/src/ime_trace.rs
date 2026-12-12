@@ -265,15 +265,17 @@ mod macos {
         // SAFETY: main thread; the original is the method this replaced.
         unsafe {
             let original = ORIGINAL_HANDLE_EVENT.load(Ordering::Relaxed);
+            if original == 0 {
+                return Bool::NO;
+            }
             let original: extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> Bool =
                 std::mem::transmute(original);
             let handled = original(this, sel, event);
             if enabled() {
                 let client: *mut AnyObject = msg_send![this, client];
-                let page: Bool = if client.is_null() {
-                    Bool::NO
-                } else {
-                    msg_send![client, isKindOfClass: AnyClass::get(c"WryWebView")]
+                let page: Bool = match AnyClass::get(c"WryWebView") {
+                    Some(wry) if !client.is_null() => msg_send![client, isKindOfClass: wry],
+                    _ => Bool::NO,
                 };
                 if page.as_bool() {
                     let key_code: u16 = msg_send![event, keyCode];
@@ -375,8 +377,13 @@ mod macos {
                         extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> Bool,
                         Imp,
                     >(handle_event);
-                    let original = ffi::method_setImplementation(method.cast_mut(), wrapper);
-                    ORIGINAL_HANDLE_EVENT.store(original as usize, Ordering::Relaxed);
+                    let original = ffi::method_setImplementation(method, wrapper);
+                    // `Imp` is an `Option` of a function pointer; a method that
+                    // had no implementation stays 0 and is passed over.
+                    ORIGINAL_HANDLE_EVENT.store(
+                        original.map_or(0, |original| original as usize),
+                        Ordering::Relaxed,
+                    );
                 }
             }
         }
