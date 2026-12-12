@@ -569,14 +569,16 @@ try {
     upstreamRepository: runtimeConfig.upstream,
   });
   rmSync(runtimeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-  // Windows scanners and the just-exited smoke processes can hold the staged tree
-  // for a moment, which fails the rename with EPERM or EBUSY (run 48939768656).
-  for (let attempt = 1; ; attempt += 1) {
+  // Windows scanners can lock a freshly written tree for up to a minute, and
+  // the just-exited smoke processes can hold it too, which fails the rename
+  // with EPERM or EBUSY (run 48939768656). Retry against graceful-fs's window.
+  const renameDeadline = Date.now() + 60_000;
+  for (;;) {
     try {
       renameSync(stageRoot, runtimeRoot);
       break;
     } catch (error) {
-      if (attempt === 10 || !["EPERM", "EBUSY", "EACCES"].includes(error.code)) throw error;
+      if (Date.now() > renameDeadline || !["EPERM", "EBUSY", "EACCES"].includes(error.code)) throw error;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
     }
   }
