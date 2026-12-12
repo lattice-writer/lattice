@@ -7,6 +7,9 @@ afterEach(async () => {
   await activateAppLocale("en");
 });
 
+const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36";
+const LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+
 function search(query: string, hasProject = true, knownAuthorName: string | null = null) {
   const { result } = renderHook(() => useSettingsSearchIndex(hasProject, knownAuthorName));
   return searchSettings(result.current, query).map((entry) => entry.id ?? `page:${entry.tab}`);
@@ -88,21 +91,24 @@ describe("settings search", () => {
     expect(find("实时预览", true)).toEqual(["live-preview"]);
   });
 
-  it("finds Automatic updates only where Lattice updates itself, which Linux does not", () => {
-    expect(search("automatic updates")).toEqual(["auto-updates"]);
-    const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)");
-    try {
-      expect(search("automatic updates")).toEqual([]);
-      expect(search("check for updates")).toEqual(["version"]);
-    } finally {
-      userAgent.mockRestore();
+  it("finds no Automatic updates on any host, only Version by Check for updates", () => {
+    // The classic app has no updater: every host's Version row links to
+    // GitHub Releases instead (settings-dialog.tsx).
+    for (const userAgent of [navigator.userAgent, WINDOWS, LINUX]) {
+      const host = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+      try {
+        expect(search("automatic updates"), userAgent).toEqual([]);
+        expect(search("check for updates"), userAgent).toEqual(["version"]);
+      } finally {
+        host.mockRestore();
+      }
     }
   });
 
   it("finds the agent sandbox's opt-ins only on Linux, the one host whose sandbox has them", () => {
     expect(search("ssh agent")).toEqual([]);
     expect(search("reduced isolation")).toEqual([]);
-    const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)");
+    const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(LINUX);
     try {
       expect(search("ssh agent")).toEqual(["agent-forward-ssh-agent"]);
       expect(search("reduced isolation")).toEqual(["agent-reduced-isolation"]);
