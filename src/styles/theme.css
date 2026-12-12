@@ -52,7 +52,7 @@ textarea {
   /* The visual Markdown editor's text column; the GPUI app's Line width
      setting changes it (gpui/islands/shared/editor-type.ts). */
   --prose-measure: 760px;
-  /* Shared by source CodeMirror and the visual Markdown drawn caret (drawn-caret.ts); the blink is CodeMirror's default rate, on for half of it. */
+  /* Shared by source CodeMirror and the visual Markdown drawn caret (drawn-caret.ts); the blink is CodeMirror's default rate, on for half of it. The native app's pages set the system caret's instead (gpui/islands/shared/editor-type.ts). */
   --editor-caret-width: 1.4px;
   --editor-caret-blink: 1.2s;
   font-family: var(--ui-font);

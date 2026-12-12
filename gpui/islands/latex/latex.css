@@ -8,6 +8,14 @@
   height: 100%;
 }
 
+/* The caret blinks over the system caret's cycle, which the host sends
+   (`--editor-caret-blink`, editor-type.ts), on for half of it and off for
+   half; CodeMirror writes its own 1.2s on the layer's style, which this
+   outranks. */
+.cm-cursorLayer {
+  animation-duration: var(--editor-caret-blink) !important;
+}
+
 /* A `\colorbox` on the page is the box TeX sets (lattice#1327): its command
    never breaks across lines, and its argument is filled square, `\fboxsep`
    (3pt) wider either side, rather than the source's rounded, wrapping

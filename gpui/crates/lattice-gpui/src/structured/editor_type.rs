@@ -5,12 +5,15 @@ use serde_json::{Value, json};
 
 use super::StructuredDocument;
 
+#[cfg(any(target_os = "macos", test))]
+mod caret_blink;
+
 impl StructuredDocument {
     /// Settings › Appearance's editor type reaches a visual editor's page as
     /// it changes, as the Tauri app's root tokens do.
     pub(super) fn watch_editor_type(cx: &mut Context<Self>) -> Subscription {
         cx.observe_global::<crate::settings::AppSettings>(|this, cx| {
-            let now = editor_type(&crate::settings::get(cx).appearance);
+            let now = page_editor_type(&crate::settings::get(cx).appearance);
             if now != this.editor_type {
                 this.editor_type = now.clone();
                 this.post("doc:editor-type", now, cx);
@@ -21,10 +24,26 @@ impl StructuredDocument {
     /// `doc:open`'s `editorType`, for a visual editor's page.
     pub(super) fn open_editor_type(&mut self, payload: &mut Value, cx: &mut Context<Self>) {
         if self.kind.is_visual_editor() {
-            self.editor_type = editor_type(&crate::settings::get(cx).appearance);
+            self.editor_type = page_editor_type(&crate::settings::get(cx).appearance);
             payload["editorType"] = self.editor_type.clone();
         }
     }
+}
+
+/// The editor type a page gets: Settings › Appearance's, and on macOS the
+/// system caret's blink (`caretBlink`), which the page's carets keep
+/// (editor-type.ts). Elsewhere the page keeps its own (theme.css).
+#[cfg(target_os = "macos")]
+fn page_editor_type(appearance: &lattice_settings::Appearance) -> Value {
+    let mut page = editor_type(appearance);
+    let blink = caret_blink::system();
+    page["caretBlink"] = json!({ "on": blink.on, "off": blink.off });
+    page
+}
+
+#[cfg(not(target_os = "macos"))]
+fn page_editor_type(appearance: &lattice_settings::Appearance) -> Value {
+    editor_type(appearance)
 }
 
 /// The editors' type from Settings › Appearance as a visual editor's page

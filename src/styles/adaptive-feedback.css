@@ -59,8 +59,6 @@
      and a suggestion's edits show with its passage. */
   html .source-editor .cm-accept-ghost { display: none; }
   html .proofread-card-text .inline-edit { animation-delay: 0s; }
-  /* The visual editor's smooth caret holds still and solid: no glide, no fade. */
-  html [data-smooth-caret] .lx-md-editor .lx-md-caret { animation: none; transition: none; }
   /* Get started's "Show me" ring holds still instead of pulsing. */
   html .get-started-ring { animation: none; }
   /* An indeterminate toast bar holds a still segment instead of strobing. */
