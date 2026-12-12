@@ -20,16 +20,16 @@ The app's lifecycle (`scenario/e2e/shell_lifecycle.rs`): an error logged in the 
 
 Lattice Beta logs what an input method says to a page's view, to chase a text doubling (typing `abc` in Pinyin giving `abcabc`) that only a real input method shows.
 It is off in Lattice itself and in scripted runs (`flavor::traces_input_method`), and it is turned on once at startup, before the first page is built (`lattice_webview::ime_trace`, installed with the page view's other methods in `native.rs`).
-Each call is one entry in Settings › Logs and one line in `logs/lattice.log` in the state folder, a warning from `lattice_webview::ime_trace` whose text starts `ime trace:`.
-A line holds the method, its ranges as `location+length` (`none` for no range) and a length in UTF-16 units; never a typed character.
+Read it in `logs/lattice.log` in the state folder, not in Settings › Logs: that list folds a repeated line into its earlier entry, so it cannot show the calls in order.
+Each line is a warning from `lattice_webview::ime_trace` starting `ime trace:`, with the method, its ranges as `location+length` (`none` for no range) and a length in UTF-16 units; never a typed character and never a key code.
+Calls are logged only while a composition is open (from the first `setMarkedText` to the commit, `unmarkText` or an empty `setMarkedText`) and for the next four calls after it, so ordinary typing leaves no lines and a second insert of the same text still shows.
 
 Read one composition top to bottom:
 
-- `keyDown keyCode=… marked a -> b`: a key reached the view, with whether text was marked before and after.
-- `handleEvent keyCode=… -> true|false`: the input context's answer for that key; `true` means the input method took it.
 - `setMarkedText length= selected= replacement=`: the input method set the composing text.
-- `markedRange`, `selectedRange`, `hasMarkedText`, `attributedSubstringForProposedRange`, `firstRectForCharacterRange`: the view's answers while a composition is open (they are not logged otherwise). The ranges should lie inside the marked text.
-- `insertText length= replacement=`: the commit. After `insertText` the composition is closed; a `replacement` of `none` means the text goes at the selection.
+- `markedRange`, `selectedRange`, `hasMarkedText`, `attributedSubstringForProposedRange`, `firstRectForCharacterRange`: the page view's answers to the input method's queries. They are the completion-handler variants WebKit answers (its synchronous ones are stubs), and each line is the answer given. The marked range should cover the marked text, and the substring of that range should have its length.
+- `insertText length= replacement=`: the commit. A `replacement` of `none` puts the text at the selection; a range replaces it. After it the composition is closed.
+- `doCommandBySelector insertNewline:` and the like: a key the input method passed on rather than took, by the command's name.
 - `unmarkText`: the composition ended without a replacement.
 
-A doubling shows as a commit whose `replacement` does not cover the marked range while the marked text stays in the page.
+A doubling shows as a commit after which the marked text is still in the page, or a second `insertText` of the same length in the four calls after the first.

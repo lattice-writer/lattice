@@ -1,17 +1,22 @@
 //! A trace of what the input method says to a page's view, for chasing a
 //! text doubling that only a real input method (Pinyin) shows. Off unless
-//! the app turns it on ([`set_enabled`]; the Beta build does).
+//! the app turns it on ([`set_enabled`]; the unscripted Beta build does).
 //!
-//! The page's view (Wry's class, a `WKWebView`) is AppKit's text-input client:
-//! the input method calls `setMarkedText:`, `insertText:`, `unmarkText` and
-//! asks for `markedRange`, `selectedRange`, the text and rectangle of a
-//! range. Each call goes to the app's log (a warning of this crate, which the
-//! log keeps) as the method, its ranges and a length. Never a character: a
-//! trace of someone's typing must be safe to send.
+//! The page's view (Wry's class, a `WKWebView`) is AppKit's text-input
+//! client. The input method calls `setMarkedText:`, `insertText:` and
+//! `unmarkText`, and asks where the marked text is through the
+//! completion-handler variants `WKWebView` adopts from AppKit's private
+//! `NSTextInputClient_Async` (`markedRangeWithCompletionHandler:` and its
+//! siblings); WebKit's synchronous `markedRange` and the like are stubs that
+//! answer "nothing" and are never what the input method reads, so they are
+//! not wrapped. Each call goes to `logs/lattice.log` (a warning of this
+//! crate) as the method, its ranges and a length. Never a character, and no
+//! key code, which maps one to one to a letter.
 //!
-//! Range queries are logged only while a composition is open (from
-//! `setMarkedText:` to `insertText:` or `unmarkText`); AppKit asks for them
-//! on every selection change, which would drown the trace.
+//! Only while a composition is open (from `setMarkedText:` to the commit,
+//! `unmarkText` or an empty `setMarkedText:`) and for a few calls after it,
+//! so a second insert of the same text is still seen. Outside that, typing
+//! logs nothing: the log keeps 300 entries and cuts `lattice.log` past 1 MB.
 
 use std::{
     cell::Cell,
@@ -20,8 +25,64 @@ use std::{
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
+/// How many calls are still logged after a composition ends.
+const TAIL: u8 = 4;
+
+/// Whether a composition is open, and how many calls after one ended are
+/// still to be logged.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Tracker {
+    composing: bool,
+    tail: u8,
+}
+
+impl Tracker {
+    /// Whether the next call is logged; a call after the composition uses up
+    /// one of the tail.
+    fn takes(&mut self) -> bool {
+        if self.composing {
+            return true;
+        }
+        if self.tail > 0 {
+            self.tail -= 1;
+            return true;
+        }
+        false
+    }
+
+    /// `setMarkedText:` of `length` UTF-16 units: an empty one cancels.
+    fn marked(&mut self, length: usize) {
+        if length > 0 {
+            *self = Tracker {
+                composing: true,
+                tail: 0,
+            };
+        } else {
+            self.ended();
+        }
+    }
+
+    fn ended(&mut self) {
+        if self.composing {
+            *self = Tracker {
+                composing: false,
+                tail: TAIL,
+            };
+        }
+    }
+}
+
 thread_local! {
-    static COMPOSING: Cell<bool> = const { Cell::new(false) };
+    static TRACKER: Cell<Tracker> = const { Cell::new(Tracker { composing: false, tail: 0 }) };
+}
+
+fn with_tracker<R>(f: impl FnOnce(&mut Tracker) -> R) -> R {
+    TRACKER.with(|cell| {
+        let mut tracker = cell.get();
+        let result = f(&mut tracker);
+        cell.set(tracker);
+        result
+    })
 }
 
 /// Turn the trace on or off for the process.
@@ -34,45 +95,47 @@ pub(crate) fn enabled() -> bool {
 }
 
 /// A range as `location+length`, or `none` for AppKit's "no range"
-/// (`NSNotFound`, which a request for the whole selection uses).
+/// (`NSNotFound`, `NSIntegerMax`).
 pub fn describe_range(location: usize, length: usize) -> String {
-    if location == isize::MAX as usize || location == usize::MAX {
+    if location == isize::MAX as usize {
         "none".to_string()
     } else {
         format!("{location}+{length}")
     }
 }
 
-pub(crate) fn trace(line: std::fmt::Arguments) {
-    if enabled() {
+/// Log one call, if the trace is on and a composition is, or just was, open.
+fn trace(line: std::fmt::Arguments) {
+    if enabled() && with_tracker(Tracker::takes) {
         log::warn!("ime trace: {line}");
     }
+}
+
+/// The commit, `insertText:replacementRange:`: it ends the composition.
+pub(crate) fn inserted_text(length: usize, replacement: (usize, usize)) {
+    if !enabled() {
+        return;
+    }
+    trace(format_args!(
+        "insertText length={length} replacement={}",
+        describe_range(replacement.0, replacement.1)
+    ));
+    with_tracker(Tracker::ended);
 }
 
 #[cfg(target_os = "macos")]
 pub(crate) use macos::install;
 
-/// A commit: `insertText:replacementRange:` ends the composition.
-pub(crate) fn inserted_text(length: usize, replacement: (usize, usize)) {
-    if enabled() {
-        COMPOSING.with(|c| c.set(false));
-        trace(format_args!(
-            "insertText length={length} replacement={}",
-            describe_range(replacement.0, replacement.1)
-        ));
-    }
-}
-
 #[cfg(target_os = "macos")]
 mod macos {
     use super::*;
+    use block2::{Block, RcBlock};
     use objc2::{
         ffi, msg_send,
         runtime::{AnyClass, AnyObject, Bool, Imp, Sel},
         sel,
     };
     use objc2_foundation::{NSRange, NSRect};
-    use std::sync::atomic::AtomicUsize;
 
     fn superclass() -> Option<&'static AnyClass> {
         AnyClass::get(c"WryWebView").and_then(AnyClass::superclass)
@@ -92,10 +155,6 @@ mod macos {
         unsafe { msg_send![text, length] }
     }
 
-    fn composing() -> bool {
-        COMPOSING.with(Cell::get)
-    }
-
     extern "C-unwind" fn set_marked_text(
         this: &AnyObject,
         _: Sel,
@@ -106,10 +165,10 @@ mod macos {
         // SAFETY: main thread; `text` is what AppKit passes.
         unsafe {
             if enabled() {
-                COMPOSING.with(|c| c.set(true));
+                let length = length_of(text);
+                with_tracker(|tracker| tracker.marked(length));
                 trace(format_args!(
-                    "setMarkedText length={} selected={} replacement={}",
-                    length_of(text),
+                    "setMarkedText length={length} selected={} replacement={}",
                     describe(selected),
                     describe(replacement)
                 ));
@@ -123,53 +182,93 @@ mod macos {
     extern "C-unwind" fn unmark_text(this: &AnyObject, _: Sel) {
         // SAFETY: main thread.
         unsafe {
-            trace(format_args!("unmarkText"));
-            COMPOSING.with(|c| c.set(false));
+            if enabled() {
+                trace(format_args!("unmarkText"));
+                with_tracker(Tracker::ended);
+            }
             if let Some(superclass) = superclass() {
                 let _: () = msg_send![super(this, superclass), unmarkText];
             }
         }
     }
 
-    extern "C-unwind" fn has_marked_text(this: &AnyObject, _: Sel) -> Bool {
+    /// A key the input method passed on instead of taking, such as
+    /// `insertNewline:` for Return once the marked text is committed. The
+    /// selector's name, never the key.
+    extern "C-unwind" fn do_command(this: &AnyObject, _: Sel, selector: Sel) {
         // SAFETY: main thread.
         unsafe {
-            let Some(superclass) = superclass() else {
-                return Bool::NO;
-            };
-            let has: Bool = msg_send![super(this, superclass), hasMarkedText];
-            if composing() {
-                trace(format_args!("hasMarkedText -> {}", has.as_bool()));
+            trace(format_args!("doCommandBySelector {selector:?}"));
+            if let Some(superclass) = superclass() {
+                let _: () = msg_send![super(this, superclass), doCommandBySelector: selector];
             }
-            has
         }
     }
 
-    extern "C-unwind" fn marked_range(this: &AnyObject, _: Sel) -> NSRange {
-        // SAFETY: main thread.
+    extern "C-unwind" fn marked_range(
+        this: &AnyObject,
+        _: Sel,
+        handler: *mut Block<dyn Fn(NSRange)>,
+    ) {
+        // SAFETY: main thread; `handler` is the block AppKit passes, copied
+        // so the wrapper may outlive this call.
         unsafe {
             let Some(superclass) = superclass() else {
-                return NSRange::new(isize::MAX as usize, 0);
+                return;
             };
-            let range: NSRange = msg_send![super(this, superclass), markedRange];
-            if composing() {
+            let Some(original) = RcBlock::copy(handler) else {
+                return;
+            };
+            let wrapper: RcBlock<dyn Fn(NSRange)> = RcBlock::new(move |range: NSRange| {
                 trace(format_args!("markedRange -> {}", describe(range)));
-            }
-            range
+                original.call((range,));
+            });
+            let _: () =
+                msg_send![super(this, superclass), markedRangeWithCompletionHandler: &*wrapper];
         }
     }
 
-    extern "C-unwind" fn selected_range(this: &AnyObject, _: Sel) -> NSRange {
-        // SAFETY: main thread.
+    extern "C-unwind" fn selected_range(
+        this: &AnyObject,
+        _: Sel,
+        handler: *mut Block<dyn Fn(NSRange)>,
+    ) {
+        // SAFETY: as `marked_range`.
         unsafe {
             let Some(superclass) = superclass() else {
-                return NSRange::new(isize::MAX as usize, 0);
+                return;
             };
-            let range: NSRange = msg_send![super(this, superclass), selectedRange];
-            if composing() {
+            let Some(original) = RcBlock::copy(handler) else {
+                return;
+            };
+            let wrapper: RcBlock<dyn Fn(NSRange)> = RcBlock::new(move |range: NSRange| {
                 trace(format_args!("selectedRange -> {}", describe(range)));
-            }
-            range
+                original.call((range,));
+            });
+            let _: () =
+                msg_send![super(this, superclass), selectedRangeWithCompletionHandler: &*wrapper];
+        }
+    }
+
+    extern "C-unwind" fn has_marked_text(
+        this: &AnyObject,
+        _: Sel,
+        handler: *mut Block<dyn Fn(Bool)>,
+    ) {
+        // SAFETY: as `marked_range`.
+        unsafe {
+            let Some(superclass) = superclass() else {
+                return;
+            };
+            let Some(original) = RcBlock::copy(handler) else {
+                return;
+            };
+            let wrapper: RcBlock<dyn Fn(Bool)> = RcBlock::new(move |has: Bool| {
+                trace(format_args!("hasMarkedText -> {}", has.as_bool()));
+                original.call((has,));
+            });
+            let _: () =
+                msg_send![super(this, superclass), hasMarkedTextWithCompletionHandler: &*wrapper];
         }
     }
 
@@ -177,28 +276,27 @@ mod macos {
         this: &AnyObject,
         _: Sel,
         proposed: NSRange,
-        actual: *mut NSRange,
-    ) -> *mut AnyObject {
-        // SAFETY: main thread; `actual` is nil or AppKit's out-pointer.
+        handler: *mut Block<dyn Fn(*mut AnyObject, NSRange)>,
+    ) {
+        // SAFETY: as `marked_range`; the string is only measured.
         unsafe {
             let Some(superclass) = superclass() else {
-                return std::ptr::null_mut();
+                return;
             };
-            let text: *mut AnyObject = msg_send![super(this, superclass), attributedSubstringForProposedRange: proposed, actualRange: actual];
-            if composing() {
-                let actual = if actual.is_null() {
-                    "none".to_string()
-                } else {
-                    describe(*actual)
-                };
-                trace(format_args!(
-                    "attributedSubstringForProposedRange proposed={} actual={} -> length={}",
-                    describe(proposed),
-                    actual,
-                    length_of(text)
-                ));
-            }
-            text
+            let Some(original) = RcBlock::copy(handler) else {
+                return;
+            };
+            let wrapper: RcBlock<dyn Fn(*mut AnyObject, NSRange)> =
+                RcBlock::new(move |text: *mut AnyObject, actual: NSRange| {
+                    trace(format_args!(
+                        "attributedSubstringForProposedRange proposed={} actual={} -> length={}",
+                        describe(proposed),
+                        describe(actual),
+                        length_of(text)
+                    ));
+                    original.call((text, actual));
+                });
+            let _: () = msg_send![super(this, superclass), attributedSubstringForProposedRange: proposed, completionHandler: &*wrapper];
         }
     }
 
@@ -206,98 +304,41 @@ mod macos {
         this: &AnyObject,
         _: Sel,
         range: NSRange,
-        actual: *mut NSRange,
-    ) -> NSRect {
-        // SAFETY: main thread; `actual` is nil or AppKit's out-pointer.
-        unsafe {
-            let Some(superclass) = superclass() else {
-                return NSRect::default();
-            };
-            let rect: NSRect = msg_send![super(this, superclass), firstRectForCharacterRange: range, actualRange: actual];
-            if composing() {
-                let actual = if actual.is_null() {
-                    "none".to_string()
-                } else {
-                    describe(*actual)
-                };
-                trace(format_args!(
-                    "firstRectForCharacterRange range={} actual={} -> origin=({:.0},{:.0}) size=({:.0},{:.0})",
-                    describe(range),
-                    actual,
-                    rect.origin.x,
-                    rect.origin.y,
-                    rect.size.width,
-                    rect.size.height
-                ));
-            }
-            rect
-        }
-    }
-
-    extern "C-unwind" fn key_down(this: &AnyObject, _: Sel, event: *mut AnyObject) {
-        // SAFETY: main thread; `event` is the NSEvent AppKit delivers.
+        handler: *mut Block<dyn Fn(NSRect, NSRange)>,
+    ) {
+        // SAFETY: as `marked_range`.
         unsafe {
             let Some(superclass) = superclass() else {
                 return;
             };
-            if !enabled() {
-                let _: () = msg_send![super(this, superclass), keyDown: event];
+            let Some(original) = RcBlock::copy(handler) else {
                 return;
-            }
-            let key_code: u16 = msg_send![event, keyCode];
-            let modifiers: usize = msg_send![event, modifierFlags];
-            let before: Bool = msg_send![this, hasMarkedText];
-            let _: () = msg_send![super(this, superclass), keyDown: event];
-            let after: Bool = msg_send![this, hasMarkedText];
-            trace(format_args!(
-                "keyDown keyCode={key_code} modifiers={:#x} marked {} -> {}",
-                modifiers >> 16,
-                before.as_bool(),
-                after.as_bool()
-            ));
-        }
-    }
-
-    /// The `-[NSTextInputContext handleEvent:]` this process started with.
-    static ORIGINAL_HANDLE_EVENT: AtomicUsize = AtomicUsize::new(0);
-
-    extern "C-unwind" fn handle_event(this: &AnyObject, sel: Sel, event: *mut AnyObject) -> Bool {
-        // SAFETY: main thread; the original is the method this replaced.
-        unsafe {
-            let original = ORIGINAL_HANDLE_EVENT.load(Ordering::Relaxed);
-            if original == 0 {
-                return Bool::NO;
-            }
-            let original: extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> Bool =
-                std::mem::transmute(original);
-            let handled = original(this, sel, event);
-            if enabled() {
-                let client: *mut AnyObject = msg_send![this, client];
-                let page: Bool = match AnyClass::get(c"WryWebView") {
-                    Some(wry) if !client.is_null() => msg_send![client, isKindOfClass: wry],
-                    _ => Bool::NO,
-                };
-                if page.as_bool() {
-                    let key_code: u16 = msg_send![event, keyCode];
+            };
+            let wrapper: RcBlock<dyn Fn(NSRect, NSRange)> = RcBlock::new(
+                move |rect: NSRect, actual: NSRange| {
                     trace(format_args!(
-                        "handleEvent keyCode={key_code} -> {}",
-                        handled.as_bool()
+                        "firstRectForCharacterRange range={} actual={} -> origin=({:.0},{:.0}) size=({:.0},{:.0})",
+                        describe(range),
+                        describe(actual),
+                        rect.origin.x,
+                        rect.origin.y,
+                        rect.size.width,
+                        rect.size.height
                     ));
-                }
-            }
-            handled
+                    original.call((rect, actual));
+                },
+            );
+            let _: () = msg_send![super(this, superclass), firstRectForCharacterRange: range, completionHandler: &*wrapper];
         }
     }
 
     /// Put the traced methods on Wry's page view class, which overrides none
-    /// of them, and wrap the input context's `handleEvent:` once. Each is a
-    /// pass-through to WKWebView's own while the trace is off.
+    /// of them. Each passes to WKWebView's own after logging.
     ///
     /// SAFETY: on the main thread, once per process; each function matches
     /// its selector's signature.
     pub(crate) unsafe fn install(class: *mut AnyClass) {
         let range = <NSRange as objc2::Encode>::ENCODING.to_string();
-        let rect = <NSRect as objc2::Encode>::ENCODING.to_string();
         unsafe {
             let methods: [(Sel, Imp, String); 8] = [
                 (
@@ -314,76 +355,66 @@ mod macos {
                     "v@:\0".to_string(),
                 ),
                 (
-                    sel!(hasMarkedText),
-                    std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel) -> Bool, Imp>(
-                        has_marked_text,
+                    sel!(doCommandBySelector:),
+                    std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel, Sel), Imp>(
+                        do_command,
                     ),
-                    "B@:\0".to_string(),
+                    "v@::\0".to_string(),
                 ),
                 (
-                    sel!(markedRange),
-                    std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel) -> NSRange, Imp>(
-                        marked_range,
-                    ),
-                    format!("{range}@:\0"),
+                    sel!(markedRangeWithCompletionHandler:),
+                    std::mem::transmute::<
+                        extern "C-unwind" fn(&AnyObject, Sel, *mut Block<dyn Fn(NSRange)>),
+                        Imp,
+                    >(marked_range),
+                    "v@:@?\0".to_string(),
                 ),
                 (
-                    sel!(selectedRange),
-                    std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel) -> NSRange, Imp>(
-                        selected_range,
-                    ),
-                    format!("{range}@:\0"),
+                    sel!(selectedRangeWithCompletionHandler:),
+                    std::mem::transmute::<
+                        extern "C-unwind" fn(&AnyObject, Sel, *mut Block<dyn Fn(NSRange)>),
+                        Imp,
+                    >(selected_range),
+                    "v@:@?\0".to_string(),
                 ),
                 (
-                    sel!(attributedSubstringForProposedRange:actualRange:),
+                    sel!(hasMarkedTextWithCompletionHandler:),
+                    std::mem::transmute::<
+                        extern "C-unwind" fn(&AnyObject, Sel, *mut Block<dyn Fn(Bool)>),
+                        Imp,
+                    >(has_marked_text),
+                    "v@:@?\0".to_string(),
+                ),
+                (
+                    sel!(attributedSubstringForProposedRange:completionHandler:),
                     std::mem::transmute::<
                         extern "C-unwind" fn(
                             &AnyObject,
                             Sel,
                             NSRange,
-                            *mut NSRange,
-                        ) -> *mut AnyObject,
+                            *mut Block<dyn Fn(*mut AnyObject, NSRange)>,
+                        ),
                         Imp,
                     >(attributed_substring),
-                    format!("@@:{range}^{range}\0"),
+                    format!("v@:{range}@?\0"),
                 ),
                 (
-                    sel!(firstRectForCharacterRange:actualRange:),
+                    sel!(firstRectForCharacterRange:completionHandler:),
                     std::mem::transmute::<
-                        extern "C-unwind" fn(&AnyObject, Sel, NSRange, *mut NSRange) -> NSRect,
+                        extern "C-unwind" fn(
+                            &AnyObject,
+                            Sel,
+                            NSRange,
+                            *mut Block<dyn Fn(NSRect, NSRange)>,
+                        ),
                         Imp,
                     >(first_rect),
-                    format!("{rect}@:{range}^{range}\0"),
-                ),
-                (
-                    sel!(keyDown:),
-                    std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject), Imp>(
-                        key_down,
-                    ),
-                    "v@:@\0".to_string(),
+                    format!("v@:{range}@?\0"),
                 ),
             ];
             for (selector, imp, types) in methods {
                 if !ffi::class_addMethod(class, selector, imp, types.as_ptr().cast()).as_bool() {
                     log::warn!("WryWebView already answers {selector:?}; its input is not traced");
-                }
-            }
-            let context = AnyClass::get(c"NSTextInputContext").map(|c| c as *const AnyClass);
-            if let Some(context) = context {
-                let selector = sel!(handleEvent:);
-                let method = ffi::class_getInstanceMethod(context.cast_mut(), selector);
-                if !method.is_null() {
-                    let wrapper: Imp = std::mem::transmute::<
-                        extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> Bool,
-                        Imp,
-                    >(handle_event);
-                    let original = ffi::method_setImplementation(method, wrapper);
-                    // `Imp` is an `Option` of a function pointer; a method that
-                    // had no implementation stays 0 and is passed over.
-                    ORIGINAL_HANDLE_EVENT.store(
-                        original.map_or(0, |original| original as usize),
-                        Ordering::Relaxed,
-                    );
                 }
             }
         }
@@ -403,6 +434,39 @@ mod tests {
     #[test]
     fn no_range_reads_none() {
         assert_eq!(describe_range(isize::MAX as usize, 0), "none");
-        assert_eq!(describe_range(usize::MAX, 0), "none");
+    }
+
+    #[test]
+    fn typing_outside_a_composition_logs_nothing() {
+        let mut tracker = Tracker::default();
+        assert!(!tracker.takes());
+        assert!(!tracker.takes());
+    }
+
+    #[test]
+    fn a_composition_logs_until_it_ends_and_then_four_more_calls() {
+        let mut tracker = Tracker::default();
+        tracker.marked(3);
+        assert!(tracker.takes());
+        assert!(tracker.takes());
+        tracker.ended();
+        let after: Vec<bool> = (0..6).map(|_| tracker.takes()).collect();
+        assert_eq!(after, [true, true, true, true, false, false]);
+    }
+
+    #[test]
+    fn an_empty_marked_text_cancels_the_composition() {
+        let mut tracker = Tracker::default();
+        tracker.marked(2);
+        tracker.marked(0);
+        assert!(!tracker.composing);
+        assert_eq!(tracker.tail, TAIL);
+    }
+
+    #[test]
+    fn ending_when_nothing_was_open_starts_no_tail() {
+        let mut tracker = Tracker::default();
+        tracker.ended();
+        assert_eq!(tracker, Tracker::default());
     }
 }
