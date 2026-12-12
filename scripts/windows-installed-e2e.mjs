@@ -140,6 +140,10 @@ try {
     }, 120_000);
     // Pi is installed on demand from npm, as a writer's first use would.
     await synaraRequest({ origin: agent.origin, token: agent.authToken }, "server.installProviderRuntime", { provider: "pi" }, { timeoutMs: 300_000 });
+    // Pi has no default model, so the compile-repair choice (Codex until a writer picks another) finds
+    // no runnable provider; the writer's step is choosing the endpoint's model, `lattice/<model id>`.
+    await synaraRequest({ origin: agent.origin, token: agent.authToken }, "server.updateSettings",
+      { compileRepairModelSelection: { provider: "pi", model: `lattice/${FAKE_MODEL_ID}` } });
 
     assert.equal(await invoke("agent_bib_guard_begin", { projectRoot: project.root }), true, "review mode must guard the project");
     const started = await invoke("compile_repair", {
