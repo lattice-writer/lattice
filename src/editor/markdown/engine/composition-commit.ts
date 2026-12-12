@@ -11,9 +11,11 @@
  * `deleteCompositionText` that removes the list, the list drawn again, then an
  * `insertFromComposition` that grows the text node from 3 to 6 characters.
  *
- * A composition's result is exactly its final text, so when the document
- * holds the last marked text followed by the final text where the
- * composition began, the marked text is the duplicate and is deleted.
+ * A clean commit grows the document by the final text alone, from an empty
+ * selection. A doubled one grows it by the last marked text plus the final
+ * text. So the marked text is deleted only when the document grew by exactly
+ * that much and reads marked text then final text where the composition began;
+ * the same letters already standing after the caret do not look like a double.
  */
 import { Extension } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
@@ -25,12 +27,16 @@ export const CompositionCommit = Extension.create({
   name: "compositionCommit",
   addProseMirrorPlugins() {
     let started = 0;
+    let startSize = 0;
+    let replacing = false;
     let marked = "";
     return [new Plugin({
       props: {
         handleDOMEvents: {
           compositionstart: (view) => {
             started = view.state.selection.from;
+            startSize = view.state.doc.content.size;
+            replacing = !view.state.selection.empty;
             marked = "";
             return false;
           },
@@ -43,10 +49,13 @@ export const CompositionCommit = Extension.create({
             const start = started;
             const duplicate = marked;
             marked = "";
-            if (!duplicate || !final) return false;
+            const wasReplacing = replacing;
+            const size = startSize;
+            if (!duplicate || !final || wasReplacing) return false;
             setTimeout(() => {
               if (view.isDestroyed || view.composing) return;
               const { doc } = view.state;
+              if (doc.content.size - size !== duplicate.length + final.length) return;
               const end = start + duplicate.length + final.length;
               if (end > doc.content.size) return;
               if (doc.textBetween(start, end, "", "") !== duplicate + final) return;
