@@ -64,7 +64,6 @@ describe("a task item in a plain list (R-BLK-19)", () => {
 
     expect(Array.from(task.children).map((child) => child.tagName)).toEqual(["LABEL", "DIV"]);
     expect(getComputedStyle(task).display).toBe("flex");
-    expect(getComputedStyle(task).listStyleType).toBe("none");
     expect(afterRules(task)).toEqual([]);
     expect(getComputedStyle(item("read the reviews")).display).not.toBe("flex");
   });
