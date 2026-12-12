@@ -604,26 +604,26 @@
     {
       "name": "--color-control-hover-border",
       "type": "color",
-      "value": "rgb(45 45 48 / 51.9%)",
-      "description": "Checkbox border on hover · app: --control-hover-border (light)"
+      "value": "rgb(70 82 29 / 51.8%)",
+      "description": "Checkbox border on hover, accent 44% over the strong line · app: --control-hover-border (light)"
     },
     {
       "name": "--color-dark-control-hover-border",
       "type": "color",
-      "value": "rgb(234 234 232 / 50.8%)",
-      "description": "Checkbox border on hover · app: --control-hover-border (dark)"
+      "value": "rgb(154 169 88 / 50.7%)",
+      "description": "Checkbox border on hover, accent 44% over the strong line · app: --control-hover-border (dark)"
     },
     {
       "name": "--color-control-active-border",
       "type": "color",
-      "value": "rgb(45 45 48 / 40.9%)",
-      "description": "Border of a selected compact chip or card · app: --control-active-border (light)"
+      "value": "rgb(71 83 29 / 40.9%)",
+      "description": "Border of a selected compact chip or card, accent 35% over the line · app: --control-active-border (light)"
     },
     {
       "name": "--color-dark-control-active-border",
       "type": "color",
-      "value": "rgb(234 234 231 / 39.8%)",
-      "description": "Border of a selected compact chip or card · app: --control-active-border (dark)"
+      "value": "rgb(152 168 86 / 39.9%)",
+      "description": "Border of a selected compact chip or card, accent 35% over the line · app: --control-active-border (dark)"
     },
     {
       "name": "--color-disabled-surface",
@@ -772,7 +772,7 @@
     {
       "name": "--color-settings-control-hover",
       "type": "color",
-      "value": "#F4F4F4",
+      "value": "#EFEFEF",
       "description": "Settings control hover, ink 5% over the lift · app: --settings-control-hover-surface (light)"
     },
     {

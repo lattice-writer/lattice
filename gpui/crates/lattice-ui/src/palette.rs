@@ -11,6 +11,9 @@
 //!   dark.
 //! - An accent preset becomes the accent, the focus ring (Graphite keeps the
 //!   blue ring) and a 10% wash (14% in dark).
+//! - The accent, a preset's or a theme's, tints a checkbox's hover edge (44%
+//!   over the strong line) and a selected chip or card's edge (35% over the
+//!   line).
 //! - A selected panel tab is the ink at 10% laid opaque on the surface the
 //!   tab stands on, which is why the running app draws `#DBDBDC` on the
 //!   chrome-coloured Project panel and `#E5E5E5` on the editor's sheet.
@@ -358,6 +361,9 @@ impl Palette {
             accent_srgb.hsla()
         };
         let line = get(COLOR_LINE);
+        let line_strong = get(COLOR_LINE_STRONG);
+        let (control_hover_border, control_active_border) =
+            control_borders(accent_srgb, line, line_strong);
 
         Self {
             appearance,
@@ -383,13 +389,13 @@ impl Palette {
             line_number: paint(COLOR_LINE_NUMBER),
 
             line: line.hsla(),
-            line_strong: paint(COLOR_LINE_STRONG),
+            line_strong: line_strong.hsla(),
             panel_ring: line.alpha(0.7),
             ring: paint(COLOR_RING),
             field_border: paint(COLOR_FIELD_BORDER),
             field_border_hover: paint(COLOR_FIELD_BORDER_HOVER),
-            control_hover_border: paint(COLOR_CONTROL_HOVER_BORDER),
-            control_active_border: paint(COLOR_CONTROL_ACTIVE_BORDER),
+            control_hover_border,
+            control_active_border,
 
             accent: accent_srgb.hsla(),
             accent_soft,
@@ -584,6 +590,12 @@ impl Palette {
             self.tinted_pressed = accent.alpha(0.24);
             self.toolbar_active = accent.alpha(0.14);
         }
+        // After both the lines and the accent, since a theme may move either.
+        (self.control_hover_border, self.control_active_border) = control_borders(
+            Srgb::from_hsla(self.accent),
+            Srgb::from_hsla(self.line),
+            Srgb::from_hsla(self.line_strong),
+        );
         if let Some(focus) = get("focus") {
             self.focus = focus.hsla();
         }
@@ -655,6 +667,16 @@ fn srgb_from(color: lattice_theme::Color) -> Srgb {
     hex(color.rgb).with_alpha(f32::from(color.alpha) / 255.)
 }
 
+/// A checkbox's hover edge and a selected chip or card's edge, as
+/// foundations.css mixes `--control-hover-border` and
+/// `--control-active-border`. Their tokens hold what the default accent gives.
+fn control_borders(accent: Srgb, line: Srgb, line_strong: Srgb) -> (Hsla, Hsla) {
+    (
+        accent.color_mix(0.44, line_strong).hsla(),
+        accent.color_mix(0.35, line).hsla(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -715,6 +737,43 @@ mod tests {
         let teal = Palette::new(Appearance::Light, Tint::Graphite, Accent::Teal);
         assert_eq!(teal.focus, COLOR_ACCENT_TEAL.light.hsla());
         assert_eq!(teal.accent, COLOR_ACCENT_TEAL.light.hsla());
+    }
+
+    #[test]
+    fn the_control_borders_follow_the_accent() {
+        // Within one 8-bit step and Paper's one-decimal percentage: the
+        // tokens are the mix rounded.
+        let near = |painted: Hsla, token: Srgb| {
+            let painted = Srgb::from_hsla(painted);
+            let step = |a: u8, b: u8| a.abs_diff(b) <= 1;
+            step(painted.r, token.r)
+                && step(painted.g, token.g)
+                && step(painted.b, token.b)
+                && (painted.a - token.a).abs() <= 0.002
+        };
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            let palette = Palette::new(appearance, Tint::Graphite, Accent::Graphite);
+            assert!(
+                near(
+                    palette.control_hover_border,
+                    COLOR_CONTROL_HOVER_BORDER.get(appearance)
+                ),
+                "{appearance:?}"
+            );
+            assert!(
+                near(
+                    palette.control_active_border,
+                    COLOR_CONTROL_ACTIVE_BORDER.get(appearance)
+                ),
+                "{appearance:?}"
+            );
+        }
+        // Teal, #007777, 44% over rgb(28 28 31 / 14%).
+        let teal = Palette::new(Appearance::Light, Tint::Graphite, Accent::Teal);
+        assert!(near(
+            teal.control_hover_border,
+            crate::token_types::rgba8(4, 105, 106, 0.518)
+        ));
     }
 
     #[test]
