@@ -562,8 +562,8 @@ describe("block controls (R-CHR-5)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Add block below" })).toBeNull());
   });
 
-  it.each(["ltr", "rtl"])("keeps a list item's grip reachable across its marker gutter (%s)", async (direction) => {
-    const { editor } = renderEditor("Before\n\n98. Alpha\n99. Bravo\n100. Charlie\n\nAfter");
+  it.each(["ltr", "rtl"])("offers the whole list from its marker gutter, on any of its rows (%s)", async (direction) => {
+    const { editor } = renderEditor({ text: "Before\n\n98. Alpha\n99. Bravo\n100. Charlie\n\nAfter", listFolds: { folds: [], onChange: vi.fn(), onZoom: vi.fn() } });
     surface().style.direction = direction;
     const list = surface().querySelector("ol")!;
     const items = [...list.children];
@@ -571,19 +571,15 @@ describe("block controls (R-CHR-5)", () => {
     setRect(list, new DOMRect(100, 120, 400, 120));
     setRect(surface().children[2]!, new DOMRect(100, 260, 400, 28));
     items.forEach((item, index) => setRect(item, new DOMRect(140, 120 + index * 36, 320, 28)));
-    fireEvent.mouseMove(items[1]!.querySelector("p")!, { clientX: 250, clientY: 170 });
-    const grip = await screen.findByRole("button", { name: "Select list item" });
-    expect(screen.queryByRole("button", { name: "Add block below" })).toBeNull();
-    // On the way to the grip the pointer crosses the marker gutter on the item's row.
     const gutterX = direction === "rtl" ? 480 : 120;
-    fireEvent.mouseMove(list, { clientX: gutterX, clientY: 170 });
-    expect(screen.getByRole("button", { name: "Select list item" })).toBe(grip);
-    pressGrip(grip);
-    expect((editor.state.selection as NodeSelection).node?.textContent).toBe("Bravo");
-    // Off that row, the gutter offers the whole list.
-    fireEvent.mouseMove(list, { clientX: gutterX, clientY: 130 });
-    expect(await screen.findByRole("button", { name: "Select numbered list" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add block below" })).toBeInTheDocument();
+    for (const y of [130, 170, 210]) {
+      fireEvent.mouseMove(list, { clientX: gutterX, clientY: y });
+      const grip = await screen.findByRole("button", { name: "Select numbered list" });
+      expect(screen.getByRole("button", { name: "Add block below" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Select list item" })).toBeNull();
+      pressGrip(grip);
+      expect((editor.state.selection as NodeSelection).node?.type.name).toBe("orderedList");
+    }
   });
 
   it("drags a list item as a ghost in its own type, dropping only within its list and end gap", async () => {

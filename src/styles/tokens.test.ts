@@ -277,6 +277,23 @@ describe("design token contract", () => {
     }
   })
 
+  // The captain's "鼠标 hover 到上面时，显示"加一段"和"选中段落"有点太快了，没有渐变出来的过程。可以稍微慢一点点，但也不要慢太多".
+  it("draws the hover-revealed editor controls in on the reveal token, and only those", () => {
+    expect(/--motion-reveal:\s*([^;]+);/.exec(foundations)?.[1]).toBe("200ms cubic-bezier(0, 0, 0.58, 1)")
+    expect(read("docs/design-system.md")).toContain("`--motion-reveal`")
+    const users = sources.filter(({ rules }) => rules.includes("var(--motion-reveal)")).map(({ file }) => file).sort()
+    expect(users).toEqual([
+      "src/editor/markdown/engine/lattice-visual-blocks.css",
+      "src/editor/markdown/engine/lattice-visual-chrome.css",
+    ])
+    const chrome = stripComments(read("src/editor/markdown/engine/lattice-visual-chrome.css"))
+    for (const selector of [".lx-md-block-controls {", ".lx-md-zoom-focus {"]) {
+      const rule = chrome.slice(chrome.indexOf(selector), chrome.indexOf("}", chrome.indexOf(selector)))
+      expect(rule, selector).toContain("animation: lx-md-fade-in var(--motion-reveal)")
+      expect(rule, selector).not.toMatch(/animation-delay|transition-delay/)
+    }
+  })
+
   it("sizes interface text through the shared type scale", () => {
     const RAW_SIZE =
       /(?:font-size:\s*|font:\s*["'`]?(?:\d+\s+)?|text-\[)(\d*\.?\d+)px/g

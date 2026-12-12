@@ -33,8 +33,15 @@ export const BlockMoveKeymap = Extension.create({
   }),
 });
 
-/** A block the controls act on: its DOM, its position, and what kind it is. */
-type Target = { element: HTMLElement; position: number; kind: "block" | "item" | "list"; listKind?: string };
+/** The list item under the pointer: where its focus icon goes, and (for a task item) its own grip. */
+type Row = { element: HTMLElement; position: number; kind: "bullet" | "ordered" | "task" };
+
+/**
+ * A block the controls act on: its DOM, its position, and what kind it is. A list is the target wherever the
+ * pointer is over it, and `row` is the item at the pointer's height; only a zoomed page (list-zoom.ts), where the
+ * list around the zoom is not drawn, targets the item alone (`kind` "item").
+ */
+type Target = { element: HTMLElement; position: number; kind: "block" | "item" | "list"; listKind?: string; row?: Row };
 
 /** How the host keeps its view still around a change: the block to hold in place, where it was, and one to reveal. */
 type ViewportLock = (anchor: HTMLElement | null, anchorTop: number | null, reveal: HTMLElement | null) => void;
@@ -96,48 +103,44 @@ function topLevelAt(surface: HTMLElement, y: number): HTMLElement | null {
   return below.getBoundingClientRect().top - y < y - above.getBoundingClientRect().bottom ? below : above;
 }
 
-function targetAt(editor: Editor, x: number, y: number): Target | null {
+const rowKind = (item: HTMLElement): Row["kind"] =>
+  item.getAttribute("data-type") === "taskItem" || item.hasAttribute("data-checked") ? "task" : item.parentElement?.tagName === "OL" ? "ordered" : "bullet";
+
+/** The innermost item whose box holds height `y`, else the item nearest to it (the margin between two rows belongs to one of them). */
+function rowAt(list: HTMLElement, y: number): HTMLElement | null {
+  let inside: HTMLElement | null = null;
+  let nearest: HTMLElement | null = null;
+  let distance = Infinity;
+  for (const item of list.querySelectorAll<HTMLElement>(":scope li")) {
+    const rect = item.getBoundingClientRect();
+    if (y >= rect.top && y < rect.bottom) inside = item;
+    const away = y < rect.top ? rect.top - y : Math.max(0, y - rect.bottom);
+    if (away <= distance) {
+      distance = away;
+      nearest = item;
+    }
+  }
+  return inside ?? nearest;
+}
+
+function targetAt(editor: Editor, y: number): Target | null {
   const surface = editor.view.dom;
   const block = topLevelAt(surface, y);
   if (!block) return null;
   const resolved = resolveTopLevel(editor, editor.view.posAtDOM(block, 0));
   if (resolved == null) return null;
-  const list = block.matches("ul, ol") ? block : null;
+  if (!block.matches("ul, ol")) return { element: block, position: resolved, kind: "block" };
+  const item = rowAt(block, y);
+  const row: Row | undefined = item ? { element: item, position: editor.state.doc.resolve(editor.view.posAtDOM(item, 0)).before(), kind: rowKind(item) } : undefined;
   // Zoomed into a list item (list-zoom.ts): its title is the heading of the page and needs no grip or plus,
-  // and the whole list around it is hidden, so the empty margin beside it points at nothing.
-  const zoomed = zoomedPos(editor.state);
-  if (list) {
-    const items = [...list.querySelectorAll<HTMLElement>(":scope li")].filter((item) => {
-      const rect = item.getBoundingClientRect();
-      return y >= rect.top && y < rect.bottom;
-    });
-    // The innermost item under the pointer, unless the pointer is in the list's
-    // marker gutter (left of the item, or right of it in right-to-left text).
-    const item = items[items.length - 1];
-    const itemRect = item?.getBoundingClientRect();
-    if (item && itemRect && (isRtl(item) ? x <= itemRect.right + 4 : x >= itemRect.left - 4)) {
-      const inside = editor.view.posAtDOM(item, 0);
-      const itemPosition = editor.state.doc.resolve(inside).before();
-      return itemPosition === zoomed ? null : { element: item, position: itemPosition, kind: "item" };
-    }
-    if (zoomed !== null) return null;
-    return { element: list, position: resolved, kind: "list", listKind: editor.state.doc.nodeAt(resolved)?.type.name };
+  // and the whole list around it is hidden, so only the rows under it have anything to offer.
+  if (zoomedPos(editor.state) !== null) {
+    return !row || row.position === zoomedPos(editor.state) ? null : { element: row.element, position: row.position, kind: "item", row };
   }
-  return { element: block, position: resolved, kind: "block" };
+  return { element: block, position: resolved, kind: "list", listKind: editor.state.doc.nodeAt(resolved)?.type.name, row };
 }
 
 const isRtl = (element: HTMLElement) => getComputedStyle(element).direction === "rtl";
-
-/**
- * Whether the pointer is still on a hovered list item's row, out in its marker
- * gutter: the path from the item's text to its grip, which keeps the item
- * targeted there. Anywhere else in the gutter targets the whole list.
- */
-function besideItem(target: Target | null, x: number, y: number): boolean {
-  if (target?.kind !== "item" || !target.element.isConnected) return false;
-  const rect = target.element.getBoundingClientRect();
-  return y >= rect.top && y < rect.bottom && (isRtl(target.element) ? x > rect.right : x < rect.left);
-}
 
 /** The start of the top-level node containing `position`. */
 function resolveTopLevel(editor: Editor, position: number): number | null {
@@ -170,6 +173,11 @@ function firstLineOf(editor: Editor, target: Target): { top: number; height: num
   return caret.bottom > caret.top ? { top: caret.top, height: caret.bottom - caret.top } : null;
 }
 
+/** The plus and grip side by side (`.lx-md-block-control`, lattice-visual-chrome.css): 24px, the hairline between, 20px. */
+const CONTROLS_WIDTH = 45;
+/** The room a task item's own grip, its 3px and the plus and grip take left of its list, beyond 2.4em (lattice-visual-chrome.css). */
+const TASK_GRIP_ROOM = 20 + 3 + CONTROLS_WIDTH;
+
 /** The controls' height (`.lx-md-block-control`, lattice-visual-chrome.css): the band they centre on. */
 const CONTROLS_HEIGHT = 24;
 /** A leaf block at most this tall (a rule, a line of display math) centres the controls on its box; a taller one (an image) keeps them at its top. */
@@ -200,7 +208,9 @@ function controlsTop(editor: Editor, target: Target, origin: DOMRect): number {
   if (band) return band.top - origin.top + (band.height - CONTROLS_HEIGHT) / 2;
   const rect = target.element.getBoundingClientRect();
   const firstLine = Math.min(rect.height, parseFloat(getComputedStyle(target.element).lineHeight) || CONTROLS_HEIGHT);
-  return rect.top - origin.top + Math.max(0, (firstLine - CONTROLS_HEIGHT) / 2);
+  // The buttons' middle on the first line's middle, so a line shorter than they are (a body line, a heading
+  // under 24px) has them hang a little above its box rather than sit low.
+  return rect.top - origin.top + (firstLine - CONTROLS_HEIGHT) / 2;
 }
 
 export function BlockControls({ editor, layer, host }: { editor: Editor; layer: HTMLElement | null; host: ChromeHost }) {
@@ -223,9 +233,8 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
         return;
       }
       setTarget((current) => {
-        if (besideItem(current, event.clientX, event.clientY)) return current;
-        const next = targetAt(editor, event.clientX, event.clientY);
-        return current?.element === next?.element && current?.kind === next?.kind ? current : next;
+        const next = targetAt(editor, event.clientY);
+        return current?.element === next?.element && current?.kind === next?.kind && current?.row?.element === next?.row?.element ? current : next;
       });
     };
     const onLeave = () => {
@@ -254,11 +263,15 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
 
   if (!target || !layer || !target.element.isConnected) return null;
   const origin = layer.getBoundingClientRect();
-  const rect = target.element.getBoundingClientRect();
-  const top = controlsTop(editor, target, origin);
+  const row = target.row?.element.isConnected ? target.row : undefined;
   // Controls sit before the block: on its left, or its right in right-to-left text.
   const rtl = isRtl(target.element);
-  const left = (rtl ? rect.right : rect.left) - origin.left;
+  const placeAt = (element: HTMLElement, kind: Target["kind"], position: number) => {
+    const rect = element.getBoundingClientRect();
+    return { top: controlsTop(editor, { element, kind, position }, origin), left: (rtl ? rect.right : rect.left) - origin.left };
+  };
+  const rowPlace = row ? placeAt(row.element, "item", row.position) : null;
+  const ownPlace = target.kind === "item" && rowPlace ? rowPlace : placeAt(target.element, target.kind, target.position);
 
   const select = () => {
     editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, target.position)));
@@ -272,45 +285,66 @@ export function BlockControls({ editor, layer, host }: { editor: Editor; layer: 
       if (!dragged) select();
     });
   };
+  const startRowDrag = (event: ReactPointerEvent) => {
+    if (event.button !== 0 || !row) return;
+    event.preventDefault();
+    const dragged = { element: row.element, position: row.position, kind: "item" as const };
+    beginItemDrag(editor.view, dragged, event, (moved) => {
+      if (!moved) {
+        editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, row.position)));
+        editor.view.focus();
+      }
+    });
+  };
 
   const gripLabel = target.kind === "item" ? t`Select list item`
     : target.kind === "list" ? (target.listKind === "orderedList" ? t`Select numbered list` : target.listKind === "taskList" ? t`Select task list` : t`Select bulleted list`)
       : t`Select block`;
-  // The focus icon, left of an item's bullet (list-zoom.ts): any item but the one the page is zoomed into.
-  const focusable = target.kind === "item" && !!host.props().listFolds?.onZoom && editor.isEditable && zoomedPos(editor.state) !== target.position;
-  const listKind = target.kind !== "item" ? undefined
-    : target.element.getAttribute("data-type") === "taskItem" ? "task"
-      : target.element.parentElement?.tagName === "OL" ? "ordered" : "bullet";
+  // The focus icon, left of the hovered row's bullet (list-zoom.ts): any item but the one the page is zoomed into.
+  // It shows together with the list's own controls, which stay on the list's first line.
+  const focusable = !!row && !!host.props().listFolds?.onZoom && editor.isEditable && zoomedPos(editor.state) !== row.position;
   // A bulleted or numbered item is moved by its bullet or number (list-folds.ts), so it has no grip of its own;
-  // a task item's checkbox ticks it, so its grip stays.
-  const movedByBullet = target.kind === "item" && listKind !== "task" && !!host.props().listFolds;
+  // a task item's checkbox ticks it, so its grip stays, and so does every item's where the host keeps no folds.
+  // On the first item's row the icon or grip stands where the list's controls would, so they step left of it.
+  const firstRow = target.kind === "list" && !!row && row.element === target.element.firstElementChild;
+  // A first task row in a window too narrow for the grip, the icon and the list's controls side by side gives the grip up:
+  // the list's own is beside it, and none of the three is cut off at the window's edge.
+  const fontSize = parseFloat(getComputedStyle(target.element).fontSize) || 16;
+  const crowded = firstRow && focusable && row?.kind === "task" && (rtl ? origin.right - target.element.getBoundingClientRect().right : target.element.getBoundingClientRect().left - origin.left) < 2.4 * fontSize + TASK_GRIP_ROOM;
+  const rowGrip = !!row && !crowded && (row.kind === "task" || !host.props().listFolds);
+  const clear = !firstRow || !row ? undefined : crowded ? "task-focus" : focusable ? row.kind : rowGrip ? (row.kind === "task" ? "grip-task" : "grip") : undefined;
   return (
     <>
-    {focusable && (
+    {focusable && row && rowPlace && (
       <button
-        key={`focus:${target.kind}:${target.position}`}
+        key={`focus:${row.position}`}
         type="button"
         className="lx-md-zoom-focus"
-        data-list={listKind}
+        data-list={row.kind}
         data-direction={rtl ? "rtl" : undefined}
-        style={{ top, left }}
+        style={rowPlace}
         aria-label={t`Focus on this item`}
         title={t`Focus ⌘]`}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
-          zoomTo(editor.view, target.position, { caret: true });
+          zoomTo(editor.view, row.position, { caret: true });
           editor.view.focus();
         }}
       >
         <Focus aria-hidden="true" />
       </button>
     )}
-    {!movedByBullet && <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-list={focusable ? listKind : undefined} data-direction={rtl ? "rtl" : undefined} style={{ top, left }} contentEditable={false}>
-      {target.kind !== "item" && (
-        <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below`} onMouseDown={(event) => event.preventDefault()} onClick={() => addBlockBelow(editor, target.position, host.props().onRequestViewportLock)}>
-          <Plus aria-hidden="true" />
+    {rowGrip && row && rowPlace && (
+      <div key={`grip:${row.position}`} className="lx-md-block-controls" data-kind="item" data-list={focusable ? row.kind : undefined} data-direction={rtl ? "rtl" : undefined} style={rowPlace} contentEditable={false}>
+        <button type="button" className="lx-md-block-control is-grip" aria-label={t`Select list item`} title={t`Select list item`} onPointerDown={startRowDrag} onClick={(event) => event.preventDefault()}>
+          <GripVertical aria-hidden="true" />
         </button>
-      )}
+      </div>
+    )}
+    {target.kind !== "item" && <div key={`${target.kind}:${target.position}`} className="lx-md-block-controls" data-kind={target.kind} data-clear={clear} data-direction={rtl ? "rtl" : undefined} style={ownPlace} contentEditable={false}>
+      <button type="button" className="lx-md-block-control" aria-label={t`Add block below`} title={t`Add block below`} onMouseDown={(event) => event.preventDefault()} onClick={() => addBlockBelow(editor, target.position, host.props().onRequestViewportLock)}>
+        <Plus aria-hidden="true" />
+      </button>
       <button type="button" className="lx-md-block-control is-grip" aria-label={gripLabel} title={gripLabel} onPointerDown={startDrag} onClick={(event) => event.preventDefault()}>
         <GripVertical aria-hidden="true" />
       </button>

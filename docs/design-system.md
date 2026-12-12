@@ -805,11 +805,14 @@ moves, the slower the tier.
   frames, so it reads at once; it leaves on the pop exit. CodeMirror's
   tooltips (completions, hover cards, diagnostics) leave as a picture of
   themselves, since CodeMirror removes them at once.
-- **Three moments sit off the tiers:** `--motion-draw` (560ms, a stroke
+- **Four moments sit off the tiers:** `--motion-draw` (560ms, a stroke
   drawing itself or an icon turning once), `--motion-flourish` (720ms, a
   ripple or burst) and `--motion-linger` (1600ms: a mark held on what just
   changed, then faded, as a jump's target, an edit that landed or a new
-  comment thread). Things that arrive in turn (a suggestion's edits, an
+  comment thread) and `--motion-reveal` (200ms ease-out, `cubic-bezier(0, 0, 0.58, 1)`: a
+  control the pointer's arrival draws in, with no hover delay before it, used
+  only by the visual editor's `.lx-md-block-controls`, `.lx-md-zoom-focus` and
+  table handles; reduced motion cuts it through `adaptive-feedback.css`'s one rule). Things that arrive in turn (a suggestion's edits, an
   accepted suggestion's strikes) wait `--duration-stagger` (40ms) each, at
   most eight turns. Ambient loops time themselves.
 - `tokens.test.ts` fails on a raw time or curve in a transition, a bare
