@@ -180,6 +180,28 @@ describe("changing the type of a selected block", () => {
     expect(node.type.name).toBe("paragraph");
     expect(node.textContent).toBe("one");
   });
+
+  it("selects the list a selected paragraph turns into, not its own inner paragraph", async () => {
+    const { editor, onChange } = renderEditor("Hello world", { onCreateComment: vi.fn() });
+    selectBlock(editor, "paragraph");
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Block type" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Bullet List" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("- Hello world", "Hello world"));
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect((editor.state.selection as NodeSelection).node.type.name).toBe("bulletList");
+  });
+
+  it("keeps a one-paragraph quote selected when it turns into a heading", async () => {
+    const { editor, onChange } = renderEditor("> Hello world", { onCreateComment: vi.fn() });
+    selectBlock(editor, "blockquote");
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Block type" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Heading 2" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("> ## Hello world", "> Hello world"));
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect((editor.state.selection as NodeSelection).node.type.name).toBe("blockquote");
+  });
 });
 
 describe("commenting on a selected block below the top level", () => {

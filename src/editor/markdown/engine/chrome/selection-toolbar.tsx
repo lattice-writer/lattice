@@ -101,25 +101,42 @@ function takesTextStyle(node: ProseNode): boolean {
 }
 
 /**
- * The smallest selectable block ancestor containing both `from` and `to`
- * (the single block the command's result stayed, or the list it was joined
- * into), its own start position, to pass to `NodeSelection.create`. `null`
- * when the result has no such ancestor (it dissolved into several sibling
- * blocks at the top level, which share none but the unselectable doc): the
- * caller keeps a text selection over everything the change produced.
+ * The block the command's result stayed, or the list or quote it was
+ * joined into, to reselect with `NodeSelection.create`: the smallest
+ * selectable block ancestor containing both `from` and `to`, then every
+ * further ancestor that holds nothing else (a type change that wrapped the
+ * text, such as a paragraph turned into a list, or kept it wrapped, such as
+ * a quote turned into a heading, so the innermost holder alone is only the
+ * list item's or quote's own content, not what the person converted).
+ * `null` when the innermost holder itself has no such ancestor (it
+ * dissolved into several sibling blocks at the top level, which share none
+ * but the unselectable doc): the caller keeps a text selection over
+ * everything the change produced.
  */
 function wholeBlockAt(doc: ProseNode, from: number, to: number): { pos: number; node: ProseNode } | null {
   if (from > to) return null;
   // Resolve a position strictly inside the range, never `from` itself (which
-  // can sit at a depth-0 boundary, outside every ancestor but the doc).
-  const $inside = doc.resolve(Math.min(from + 1, doc.content.size));
+  // can sit at a depth-0 boundary, outside every ancestor but the doc); an
+  // empty range (an emptied block) has no inside to resolve, so its own
+  // position is used, still strictly inside the block on either side of it.
+  const $inside = doc.resolve(from === to ? from : Math.min(from + 1, doc.content.size));
+  let result: { pos: number; node: ProseNode; depth: number } | null = null;
   for (let depth = $inside.depth; depth >= 1; depth--) {
     const node = $inside.node(depth);
     if (!node.isBlock || !NodeSelection.isSelectable(node)) continue;
     const pos = $inside.before(depth);
-    if (pos <= from && pos + node.nodeSize >= to) return { pos, node };
+    if (pos <= from && pos + node.nodeSize >= to) {
+      result = { pos, node, depth };
+      break;
+    }
   }
-  return null;
+  if (!result) return null;
+  for (let depth = result.depth - 1; depth >= 1; depth--) {
+    const parent = $inside.node(depth);
+    if (parent.childCount !== 1 || !parent.isBlock || !NodeSelection.isSelectable(parent)) break;
+    result = { pos: $inside.before(depth), node: parent, depth };
+  }
+  return result;
 }
 
 /**
@@ -134,11 +151,12 @@ function wholeBlockAt(doc: ProseNode, from: number, to: number): { pos: number; 
  * the command's steps: the outer edges sit on wrapper boundaries a lift or
  * a merge removes or restructures, where position mapping has no single
  * right answer, while the inner edges stay inside surviving text and map
- * cleanly. The smallest selectable block ancestor spanning the mapped
- * edges afterward is the single block the result stayed, or the list it
- * was joined into; with no such ancestor (it dissolved into several
- * sibling blocks), a text selection over everything the change produced
- * takes its place.
+ * cleanly. `wholeBlockAt` on the mapped edges afterward finds the block the
+ * result stayed, or the list or quote it was joined into or wrapped in,
+ * even when that wrapping leaves the mapped edges inside an inner block
+ * (a paragraph turned into a list, a quote turned into a heading); with no
+ * such ancestor (it dissolved into several sibling blocks), a text
+ * selection over everything the change produced takes its place.
  */
 function applyToWholeBlock(editor: Editor, command: (editor: Editor) => void) {
   const { selection, doc } = editor.state;

@@ -60,35 +60,47 @@ pub(super) fn to_window(bounds: gpui::Bounds<Pixels>, xy: &Value) -> Option<Poin
 
 /// What the page shows once a block is NodeSelected: no text highlight drawn
 /// inside it, the selection box (outset `NODE_OUTSET` past the block's own
-/// border box), whether a table's box reaches its header, and the toolbar's
-/// button labels (R-CHR-2 extended to NodeSelection).
-pub(super) const MEASURE_NODE: &str = "(() => { const surface = document.querySelector('.lx-md-surface'); \
-    const box = document.querySelector('.lx-md-selection-node'); \
-    const rect = box && !box.hidden ? box.getBoundingClientRect() : null; \
-    const selected = surface?.querySelector('.ProseMirror-selectednode'); \
-    const block = selected ? selected.getBoundingClientRect() : null; \
-    const toolbar = document.querySelector('[role=toolbar]'); \
-    const labels = toolbar ? [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')) : null; \
-    const header = surface?.querySelector('th'); \
-    return JSON.stringify({ drawnNode: surface?.hasAttribute('data-drawn-node'), drawnSelection: surface?.hasAttribute('data-drawn-selection'), \
-      box: rect ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } : null, \
-      block: block ? { left: block.left, right: block.right, top: block.top, bottom: block.bottom } : null, \
-      selectedTag: selected ? selected.tagName.toLowerCase() : null, \
-      headerTop: header ? header.getBoundingClientRect().top : null, toolbarLabels: labels }); })()";
+/// border box), whether a table's box reaches its header, the toolbar's
+/// button labels (R-CHR-2 extended to NodeSelection), and whether the
+/// selected element matches `selector`. `.ProseMirror-selectednode` lands on
+/// a node view's own DOM root, which for a custom node view is its wrapper
+/// (`div.react-renderer` for the code block's `ReactNodeViewRenderer`,
+/// `div.tableWrapper` for the table's `SizedTableView`), never the semantic
+/// tag it renders (`pre`, `table`); a case names the selector that wrapper
+/// or tag matches, not a bare tag that element would never have.
+fn measure_node_script(selector: &str) -> String {
+    format!(
+        "(() => {{ const surface = document.querySelector('.lx-md-surface'); \
+         const box = document.querySelector('.lx-md-selection-node'); \
+         const rect = box && !box.hidden ? box.getBoundingClientRect() : null; \
+         const selected = surface?.querySelector('.ProseMirror-selectednode'); \
+         const block = selected ? selected.getBoundingClientRect() : null; \
+         const toolbar = document.querySelector('[role=toolbar]'); \
+         const labels = toolbar ? [...toolbar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')) : null; \
+         const header = surface?.querySelector('th'); \
+         return JSON.stringify({{ drawnNode: surface?.hasAttribute('data-drawn-node'), drawnSelection: surface?.hasAttribute('data-drawn-selection'), \
+           box: rect ? {{ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }} : null, \
+           block: block ? {{ left: block.left, right: block.right, top: block.top, bottom: block.bottom }} : null, \
+           selectedTag: selected ? selected.tagName.toLowerCase() : null, \
+           selectedMatches: selected ? selected.matches({selector:?}) : false, \
+           headerTop: header ? header.getBoundingClientRect().top : null, toolbarLabels: labels }}); }})()"
+    )
+}
 
 /// What is wrong with a NodeSelection's drawing and toolbar: the box must be
 /// shown, outset `NODE_OUTSET` (4px) past the selected block's own rect on
 /// every side, no text highlight drawn, and, for a table, the box must reach
 /// its header. A list's own box may reach further left, over its items'
 /// bullets or numbers (`selectedBlockBox`), so only its left side accepts
-/// more than 4px. The selected element's own tag must be `expected_tag`, so
-/// a case meant for a whole list (or table) cannot pass on an item (or a
-/// cell) alone, whose own box can happen to measure the same.
+/// more than 4px. The selected element must match `expected_selector`, so a
+/// case meant for a whole list (or table, or code block) cannot pass on an
+/// item (or a cell, or the bare `pre`) alone, whose own box can happen to
+/// measure the same.
 pub(super) fn node_faults(
     page: &Value,
     expects_header: bool,
     allow_wider_left: bool,
-    expected_tag: &str,
+    expected_selector: &str,
 ) -> Vec<String> {
     let mut faults = Vec::new();
     if page["drawnNode"] != true {
@@ -97,12 +109,15 @@ pub(super) fn node_faults(
     if page["drawnSelection"] == true {
         faults.push("the text-selection layer is also drawn over a NodeSelection".into());
     }
-    match page["selectedTag"].as_str() {
-        Some(tag) if tag == expected_tag => {}
-        Some(tag) => faults.push(format!(
-            "the selected element is a <{tag}>, expected <{expected_tag}>"
+    match (
+        page["selectedMatches"].as_bool(),
+        page["selectedTag"].as_str(),
+    ) {
+        (Some(true), _) => {}
+        (_, Some(tag)) => faults.push(format!(
+            "the selected element is a <{tag}>, not matching `{expected_selector}`"
         )),
-        None => faults.push("no selected element found".into()),
+        _ => faults.push("no selected element found".into()),
     }
     let (Some(box_), Some(block)) = (page["box"].as_object(), page["block"].as_object()) else {
         faults.push("no selection box or no selected block found".into());
@@ -232,9 +247,11 @@ pub(super) enum NodeTarget {
 /// its step, shot name, how it is hovered, a needle to find it by, whether
 /// its box must reach a table header, whether its box may be wider than 4px
 /// past the block's own left edge (a list's, over its items' bullets or
-/// numbers), the toolbar's expected button labels, and the selected
-/// element's own tag (so a whole-list or whole-table case cannot pass on
-/// one item or cell alone).
+/// numbers), the toolbar's expected button labels, and the CSS selector the
+/// selected element must match (so a whole-list or whole-table case cannot
+/// pass on one item or cell alone, and a code block or table's own node
+/// view wrapper, not its semantic tag, is what `.ProseMirror-selectednode`
+/// actually lands on).
 pub(super) struct NodeCase {
     pub name: &'static str,
     pub shot: &'static str,
@@ -243,7 +260,7 @@ pub(super) struct NodeCase {
     pub expects_header: bool,
     pub allow_wider_left: bool,
     pub toolbar_labels: &'static [&'static str],
-    pub expected_tag: &'static str,
+    pub expected_selector: &'static str,
 }
 
 const TEXT_BLOCK_TOOLBAR: &[&str] = &[
@@ -266,7 +283,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         expects_header: false,
         allow_wider_left: false,
         toolbar_labels: TEXT_BLOCK_TOOLBAR,
-        expected_tag: "p",
+        expected_selector: "p",
     },
     NodeCase {
         name: "pressing a whole numbered list's own grip (hovered left of an item, not the item itself) selects the list itself, as one box reaching left over the numbers, never narrower, with no text highlight",
@@ -276,7 +293,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         expects_header: false,
         allow_wider_left: true,
         toolbar_labels: TEXT_BLOCK_TOOLBAR,
-        expected_tag: "ol",
+        expected_selector: "ol",
     },
     NodeCase {
         name: "pressing a code block's own grip draws one box around it, 4px past its own edges, with no text highlight, and the toolbar offers only what code can take",
@@ -286,7 +303,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         expects_header: false,
         allow_wider_left: false,
         toolbar_labels: &["View in source Markdown"],
-        expected_tag: "pre",
+        expected_selector: ".react-renderer:has(pre)",
     },
     NodeCase {
         name: "pressing a table's own grip draws one box around the whole table, its header included, with no text highlight, and the toolbar offers only what a table can take",
@@ -296,7 +313,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         expects_header: true,
         allow_wider_left: false,
         toolbar_labels: &["View in source Markdown"],
-        expected_tag: "table",
+        expected_selector: ".tableWrapper",
     },
 ];
 
@@ -324,8 +341,10 @@ impl Run {
         &self,
         cx: &mut AsyncApp,
         island: &gpui::Entity<lattice_webview::Island>,
+        selector: &str,
     ) -> Value {
-        self.measure_settled(cx, island, MEASURE_NODE, None).await
+        self.measure_settled(cx, island, &measure_node_script(selector), None)
+            .await
     }
 
     /// Pressing each `NODE_CASES` block's own grip, then the table row and
@@ -370,12 +389,14 @@ impl Run {
                     } else {
                         false
                     };
-                let page = self.node_selection_settled(cx, island).await;
+                let page = self
+                    .node_selection_settled(cx, island, case.expected_selector)
+                    .await;
                 let mut found = node_faults(
                     &page,
                     case.expects_header,
                     case.allow_wider_left,
-                    case.expected_tag,
+                    case.expected_selector,
                 );
                 if !pressed {
                     found.push("the block's own grip never appeared to press".into());
