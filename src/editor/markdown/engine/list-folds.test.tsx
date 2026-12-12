@@ -33,6 +33,15 @@ function textEnd(editor: Editor, text: string) {
   return found;
 }
 const textStart = (editor: Editor, text: string) => textEnd(editor, text) - text.length;
+/** The caret position inside the first item whose text is empty. */
+function emptyItemText(editor: Editor) {
+  let found = -1;
+  editor.state.doc.descendants((node, pos) => {
+    if (found < 0 && node.type.name === "listItem" && node.textContent === "") found = pos + 2;
+    return found < 0;
+  });
+  return found;
+}
 function caret(editor: Editor, pos: number) {
   act(() => {
     editor.view.focus();
@@ -216,6 +225,41 @@ describe("list folds", () => {
     const before = editor.state.doc;
     expect(joinIntoPrevious(editor)).toBe(false);
     expect(editor.state.doc.eq(before)).toBe(true);
+  });
+
+  // Rule, from a reported bug: Backspace in an empty item removes only that item and puts the caret at the end of the
+  // line above; it lifted the item a level out instead, taking the items after it along as its children.
+  it("remove only an empty item on Backspace, the caret going to the end of the line above", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - a1\n  -\n  - a2\n- b\n");
+    await waitFor(() => expect(item("a2")).toBeTruthy());
+    caret(editor, emptyItemText(editor));
+    key("Backspace");
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(markdownOf(onChange)).toBe("- a\n  - a1\n  - a2\n- b\n");
+    expect(editor.state.selection.head).toBe(textEnd(editor, "a1"));
+  });
+
+  it("remove an empty only child with its list on Backspace, the caret going to the end of its parent's text", async () => {
+    // Written as Markdown, `  -` right under `- a` underlines `a` as a heading, so Tab makes the empty child here.
+    const { editor, onChange } = renderEditor("- a\n-\n- b\n");
+    await waitFor(() => expect(item("b")).toBeTruthy());
+    caret(editor, emptyItemText(editor));
+    key("Tab");
+    await waitFor(() => expect(item("a").querySelector("li")).toBeTruthy());
+    key("Backspace");
+    await waitFor(() => expect(markdownOf(onChange)).toBe("- a\n- b\n"));
+    expect(editor.state.selection.head).toBe(textEnd(editor, "a"));
+  });
+
+  it("put the caret at the end of a folded item's own text, not its hidden children, when the empty item after it goes", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - a1\n-\n- b\n", [{ text: "a", ancestors: ROOT, n: 0 }]);
+    await waitFor(() => expect(item("a").getAttribute("data-lx-fold")).toBe("folded"));
+    caret(editor, emptyItemText(editor));
+    key("Backspace");
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(markdownOf(onChange)).toBe("- a\n  - a1\n- b\n");
+    expect(editor.state.selection.head).toBe(textEnd(editor, "a"));
+    expect(item("a").getAttribute("data-lx-fold")).toBe("folded");
   });
 
   it("revert an input rule on Backspace and take the key, so the browser deletes nothing more (f1)", async () => {

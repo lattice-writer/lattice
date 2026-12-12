@@ -1,11 +1,11 @@
 /**
  * The outline keys that go with folding (list-folds.ts): Enter at the end of a
- * parent, and Backspace at the start of one.
+ * parent, Backspace at the start of one, and Backspace in an empty item.
  */
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode, NodeType } from "@tiptap/pm/model";
 import { TextSelection, type EditorState } from "@tiptap/pm/state";
-import { childOffset, foldedItems, hasNestedList, isItem, isList, itemAt, listFoldsKey } from "./list-fold-model";
+import { childOffset, foldedItems, hasNestedList, isHidden, isItem, isList, itemAt, listFoldsKey } from "./list-fold-model";
 
 
 function emptyItem(type: NodeType): PmNode | null {
@@ -152,3 +152,42 @@ export function joinIntoPrevious(editor: Editor): boolean {
   return true;
 }
 
+/** The end of the last line drawn before `pos`: the nearest textblock that ends there or earlier and no fold hides. */
+function lineEndBefore(doc: PmNode, pos: number, folded: ReadonlySet<number>): number | null {
+  let end: number | null = null;
+  doc.nodesBetween(0, pos, (node, at) => {
+    if (!node.isTextblock) return true;
+    if (at + node.nodeSize <= pos && !isHidden(doc, at + 1, folded)) end = at + node.nodeSize - 1;
+    return false;
+  });
+  return end;
+}
+
+/**
+ * Backspace in an empty item with nothing nested: only that item goes (with its list when it was the list's one
+ * item), and the caret goes to the end of the line drawn above it. The editor's own Backspace lifts the item a level
+ * out instead and takes the items after it along as its children; in a zoom that carries them and the caret out of
+ * the zoomed item, so the page shows them gone and the caret on the title.
+ */
+export function removeEmptyItem(editor: Editor): boolean {
+  const { state } = editor;
+  const { selection } = state;
+  const { $from } = selection;
+  if (!selection.empty || $from.depth < 3 || $from.parent.type.name !== "paragraph" || $from.parent.content.size) return false;
+  const depth = $from.depth - 1;
+  const item = $from.node(depth);
+  if (!isItem(item) || item.childCount !== 1) return false;
+  const listDepth = depth - 1;
+  const alone = $from.node(listDepth).childCount === 1;
+  // A list that is all its container holds stays for the editor to turn into a paragraph: no container is left empty.
+  if (alone && $from.node(listDepth - 1).childCount === 1) return false;
+  const from = alone ? $from.before(listDepth) : $from.before(depth);
+  const to = alone ? $from.after(listDepth) : $from.after(depth);
+  // Nothing above it (a list that opens the file) leaves the item to the editor, which turns it into a paragraph.
+  const end = lineEndBefore(state.doc, from, new Set(foldedItems(state)));
+  if (end === null) return false;
+  const transaction = state.tr.delete(from, to);
+  transaction.setSelection(TextSelection.create(transaction.doc, end));
+  editor.view.dispatch(transaction.scrollIntoView());
+  return true;
+}

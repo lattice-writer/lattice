@@ -175,6 +175,30 @@ describe("list zoom", () => {
     expect(zoomed()).not.toBeNull();
   });
 
+  // Rule, from a reported bug: Backspace in an empty child of the zoomed item removes only that child and puts the
+  // caret at the end of the line above. It lifted the child out of the zoom with the children after it, so the page
+  // showed them deleted and the caret jumped to the title.
+  it("remove only an empty child on Backspace, keeping the children after it in the zoom and the caret off the title", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - a1\n  -\n  - a2\n  - a3\n- b\n");
+    await waitFor(() => expect(item("a2")).toBeTruthy());
+    caret(editor, textEnd(editor, "a"));
+    zoomIn();
+    await waitFor(() => expect(item("a").classList.contains("lx-zoom-root")).toBe(true));
+    let empty = -1;
+    editor.state.doc.descendants((node, pos) => {
+      if (empty < 0 && node.type.name === "listItem" && node.textContent === "") empty = pos + 2;
+      return empty < 0;
+    });
+    caret(editor, empty);
+    key("Backspace");
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n  - a2\n  - a3\n- b\n");
+    expect(editor.state.selection.head).toBe(textEnd(editor, "a1"));
+    expect(item("a").classList.contains("lx-zoom-root")).toBe(true);
+    expect(item("a").contains(item("a2"))).toBe(true);
+    expect(item("a").contains(item("a3"))).toBe(true);
+  });
+
   it("leave the zoom for the nearest item left when the zoomed one is deleted", async () => {
     const { editor } = renderEditor(DOC);
     await waitFor(() => expect(item("a1")).toBeTruthy());
