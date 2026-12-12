@@ -19,54 +19,76 @@ use super::super::Steps;
 use super::num;
 use crate::{native, scenario::Run};
 
-/// Where to hover to reveal a block's own grip (`block-controls.tsx`): a
-/// point inside the top-level block at `tag` holding text `needle`, found by
-/// climbing from the matched element to the surface's own child (a code
-/// block or table nests `tag` inside a wrapper, the surface's real
-/// top-level child). Centres the block on every read (`measure_settled`),
-/// not only the first: the typewriter glide and the island's scroll-restore
-/// frames can still move the page after `scrollIntoView`, so the caller
-/// trusts this point only once two reads agree.
-fn hover_block_point(tag: &str, needle: &str) -> String {
+/// JS statements binding the case's block to `top`, the surface's own child
+/// (a code block or table nests `tag` inside a wrapper, the surface's real
+/// top-level child; a whole list is the list around the item), and the
+/// element to hover beside to `item` (the list item holding `needle`, else
+/// the block itself); they return `null` from the enclosing function when
+/// the page has no such block. The hover point and the grip check both find the
+/// block here, so the grip is judged against the block that was hovered.
+fn find_block(target: &NodeTarget, needle: &str) -> String {
+    let surface =
+        "const surface = document.querySelector('.lx-md-surface'); if (!surface) return null;";
+    match target {
+        NodeTarget::Block(tag) => format!(
+            "{surface} const found = [...surface.querySelectorAll({tag:?})].find((el) => el.textContent.includes({needle:?})); if (!found) return null; \
+             const top = found.closest('.lx-md-surface > *'); if (!top) return null; const item = top;"
+        ),
+        NodeTarget::List => format!(
+            "{surface} const item = [...surface.querySelectorAll('li')].find((el) => el.textContent.includes({needle:?})); if (!item) return null; \
+             const top = item.closest('.lx-md-surface > ol, .lx-md-surface > ul'); if (!top) return null;"
+        ),
+    }
+}
+
+/// Where to hover to reveal the case's own grip (`block-controls.tsx`): a
+/// point inside the block, or, for a whole list, left of the list item
+/// holding `needle`, past the gutter width that would otherwise target the
+/// item (`besideItem` in `block-controls.tsx`). Centres the block (or item)
+/// on every read (`measure_settled`), not only the first: the typewriter
+/// glide and the island's scroll-restore frames can still move the page
+/// after `scrollIntoView`, so the caller trusts this point only once two
+/// reads agree.
+fn hover_point(target: &NodeTarget, needle: &str) -> String {
+    let find = find_block(target, needle);
+    let point = match target {
+        NodeTarget::Block(_) => "[r.left + 8, r.top + 8]",
+        NodeTarget::List => "[r.left - 20, r.top + r.height / 2]",
+    };
     format!(
-        "(() => {{ const surface = document.querySelector('.lx-md-surface'); if (!surface) return null; \
-         const found = [...surface.querySelectorAll({tag:?})].find((el) => el.textContent.includes({needle:?})); if (!found) return null; \
-         const top = found.closest('.lx-md-surface > *'); if (!top) return null; \
-         top.scrollIntoView({{ block: 'center' }}); const r = top.getBoundingClientRect(); \
-         return JSON.stringify({{ hover: [r.left + 8, r.top + 8] }}); }})()"
+        "(() => {{ {find} item.scrollIntoView({{ block: 'center' }}); const r = item.getBoundingClientRect(); \
+         return JSON.stringify({{ hover: {point} }}); }})()"
     )
 }
 
-/// Where to hover to reveal a whole list's own grip, not one of its items':
-/// left of the list item holding text `needle`, past the gutter width that
-/// would otherwise target the item (`besideItem` in `block-controls.tsx`).
-/// Centres the item on every read (`measure_settled`), not only the first,
-/// for the same reason `hover_block_point` does.
-fn hover_list_point(needle: &str) -> String {
+/// The hovered block's own grip (`block-controls.tsx`'s `.lx-md-block-control.is-grip`
+/// in the block's or whole list's controls, not a list item's): `{ grip: [x, y] }`
+/// in the page's coordinates when the grip's middle lies within the block's
+/// height, else `{ grip: null, other }`, `other` being the grip shown for
+/// another block, if any. The page shows one set of controls, for the block
+/// under its last pointer move, and that is not always the hovered one (see
+/// the caller).
+fn own_grip(target: &NodeTarget, needle: &str) -> String {
+    let find = find_block(target, needle);
     format!(
-        "(() => {{ const surface = document.querySelector('.lx-md-surface'); if (!surface) return null; \
-         const item = [...surface.querySelectorAll('li')].find((el) => el.textContent.includes({needle:?})); if (!item) return null; \
-         const list = item.closest('.lx-md-surface > ol, .lx-md-surface > ul'); if (!list) return null; \
-         item.scrollIntoView({{ block: 'center' }}); const r = item.getBoundingClientRect(); \
-         return JSON.stringify({{ hover: [r.left - 20, r.top + r.height / 2] }}); }})()"
+        "(() => {{ {find} \
+         const grip = document.querySelector('.lx-md-block-controls:not([data-kind=\"item\"]) .lx-md-block-control.is-grip'); \
+         if (!grip) return JSON.stringify({{ grip: null, other: null }}); \
+         const g = grip.getBoundingClientRect(); const b = top.getBoundingClientRect(); const point = [g.left + g.width / 2, g.top + g.height / 2]; \
+         return JSON.stringify(point[1] >= b.top && point[1] < b.bottom ? {{ grip: point }} : {{ grip: null, other: point }}); }})()"
     )
 }
-
-/// The grip revealed by hovering, as a window point (`block-controls.tsx`'s
-/// `.lx-md-block-control.is-grip`), or `None` while nothing is hovered yet.
-const GRIP_POINT: &str = "(() => { const grip = document.querySelector('.lx-md-block-control.is-grip'); if (!grip) return null; \
-    const r = grip.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()";
 
 /// A synthetic DOM `mousemove` at `(x, y)` (the page's own coordinates): a
-/// native mouse-moved event sent to the window does not always reach the
-/// page's view, because WebKit hears moves through its own tracking areas
+/// native mouse-moved event goes to GPUI's view (`native::send_mouse`), not
+/// to the page's, which hears moves through WebKit's own tracking areas
 /// (`markdown_table_widths.rs` works around the same gap for its resize
-/// cursor), so this dispatches the move directly once the first native move
-/// did not reveal the grip. It only dispatches the move: `block-controls.tsx`
-/// reveals the grip through React state set from this listener, and React 19
-/// renders that update at continuous priority in a later Scheduler task, not
-/// before this script returns, so the caller must pause (as it does for the
-/// native path) before reading `GRIP_POINT`.
+/// cursor), so this dispatches the move directly once the native move left
+/// no grip on the hovered block. It only dispatches the move:
+/// `block-controls.tsx` reveals the grip through React state set from this
+/// listener, and React 19 renders that update at continuous priority in a
+/// later Scheduler task, not before this script returns, so the caller must
+/// pause (as it does for the native path) before reading `own_grip`.
 fn dispatch_hover(x: f64, y: f64) -> String {
     format!(
         "(() => {{ const target = document.elementFromPoint({x}, {y}); \
@@ -212,7 +234,7 @@ pub(super) fn node_faults(
 /// handles show (`tableContext` needs a cell, which a whole-table
 /// NodeSelection does not resolve to). Centres the cell on every read
 /// (`measure_settled`), not only the first, for the same reason
-/// `hover_block_point` does.
+/// `hover_point` does.
 fn cell_point(needle: &str) -> String {
     format!(
         "(() => {{ const surface = document.querySelector('.lx-md-surface'); if (!surface) return null; \
@@ -261,7 +283,7 @@ fn handle_faults(page: &Value) -> Vec<String> {
 
 /// How a case's grip is revealed: hovering a block found by its DOM tag, or
 /// hovering left of a list item to target its whole list instead of the
-/// item (`hover_block_point`, `hover_list_point`).
+/// item (`hover_point`).
 pub(super) enum NodeTarget {
     Block(&'static str),
     List,
@@ -390,42 +412,50 @@ impl Run {
                 cx.update(|cx| LatticeTheme::set_appearance(appearance, cx));
                 self.pause(cx, Duration::from_millis(300)).await;
                 // Hover the block (or, for a whole list, left of one of its
-                // items) to reveal its own grip, exactly as a person would.
+                // items) to reveal its own grip.
                 // Each read re-centres the block (scrollIntoView), and the
                 // point is trusted only once two reads agree: the typewriter
                 // glide and the island's scroll-restore frames can still move
                 // the page after a single scrollIntoView lands.
-                let hover_script = match case.target {
-                    NodeTarget::Block(tag) => hover_block_point(tag, case.needle),
-                    NodeTarget::List => hover_list_point(case.needle),
-                };
-                let hovered = self.measure_settled(cx, island, &hover_script, None).await;
+                let hovered = self
+                    .measure_settled(cx, island, &hover_point(&case.target, case.needle), None)
+                    .await;
                 if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &hovered["hover"]))
                 {
                     native::send_mouse(native, native::Mouse::Moved, point)?;
                 }
                 self.pause(cx, Duration::from_millis(200)).await;
-                let mut grip = self.evaluate(cx, island, GRIP_POINT).await;
-                if grip.is_null() {
+                // The grip shown may be another block's: after a scroll
+                // WebKit sends the page a mouse move of its own at the last
+                // point it was pressed (the previous case's grip), and the
+                // block the scroll brought under that point takes the
+                // controls. The native move above never reaches WebKit, so
+                // only a grip on the hovered block counts; otherwise the page
+                // is given the move itself.
+                let grip_script = own_grip(&case.target, case.needle);
+                let shown = self.evaluate(cx, island, &grip_script).await;
+                let mut grip = shown.clone();
+                if grip["grip"].is_null() {
                     if let (Some(x), Some(y)) =
                         (hovered["hover"][0].as_f64(), hovered["hover"][1].as_f64())
                     {
                         self.evaluate(cx, island, &dispatch_hover(x, y)).await;
                         self.pause(cx, Duration::from_millis(200)).await;
-                        grip = self.evaluate(cx, island, GRIP_POINT).await;
+                        grip = self.evaluate(cx, island, &grip_script).await;
                     }
                 }
-                let pressed =
-                    if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &grip)) {
-                        native::send_mouse(native, native::Mouse::Moved, point)?;
-                        self.pause(cx, Duration::from_millis(80)).await;
-                        native::send_mouse(native, native::Mouse::Down, point)?;
-                        self.pause(cx, Duration::from_millis(50)).await;
-                        native::send_mouse(native, native::Mouse::Up, point)?;
-                        true
-                    } else {
-                        false
-                    };
+                let pressed = if let Some(point) =
+                    bounds.and_then(|bounds| to_window(bounds, &grip["grip"]))
+                {
+                    native::send_mouse(native, native::Mouse::Moved, point)?;
+                    self.pause(cx, Duration::from_millis(80)).await;
+                    native::send_mouse(native, native::Mouse::Down, point)?;
+                    self.pause(cx, Duration::from_millis(50)).await;
+                    native::send_mouse(native, native::Mouse::Up, point)?;
+                    true
+                } else {
+                    false
+                };
                 let page = self
                     .node_selection_settled(cx, island, case.expected_selector)
                     .await;
@@ -436,13 +466,20 @@ impl Run {
                     case.expected_selector,
                 );
                 if !pressed {
-                    found.push("the block's own grip never appeared to press".into());
+                    let other = &grip["other"];
+                    found.push(if other.is_array() {
+                        format!(
+                            "the hovered block's own grip never appeared to press; another block's grip stayed at {other}"
+                        )
+                    } else {
+                        "the hovered block's own grip never appeared to press".into()
+                    });
                 }
                 let toolbar_found = toolbar_faults(&page, case.toolbar_labels);
                 passed &= found.is_empty() && toolbar_found.is_empty();
                 detail.insert(
                     label.into(),
-                    json!({ "hovered": hovered, "pressed": pressed, "faults": found, "toolbarFaults": toolbar_found, "page": page }),
+                    json!({ "hovered": hovered, "shown": shown, "grip": grip, "pressed": pressed, "faults": found, "toolbarFaults": toolbar_found, "page": page }),
                 );
                 self.composited_shot(cx, &format!("markdown-selection-{}-{label}", case.shot))
                     .await?;
