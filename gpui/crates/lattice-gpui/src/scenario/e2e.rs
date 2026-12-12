@@ -521,10 +521,14 @@ impl Run {
         self.open(cx, chapter, Some(1))?;
         self.pause(cx, Duration::from_millis(200)).await;
         self.type_text(cx, "Typed here.\n").await?;
-        let outside = std::fs::read_to_string(chapter)?.replace(
+        let before = std::fs::read_to_string(chapter)?;
+        let outside = before.replace(
             "A second line of the introduction.",
             "A second line, changed outside.",
         );
+        // An earlier module that left the line changed on disk leaves this
+        // edit nothing to change: the detail says so apart from a lost merge.
+        let edited = outside != before;
         std::fs::write(chapter, &outside)?;
         // The poll sees the outside edit and leaves the edited buffer alone.
         self.pause(cx, Duration::from_millis(400)).await;
@@ -541,7 +545,7 @@ impl Run {
         steps.check(
             "an outside edit made while the buffer holds edits is merged by the save, not lost",
             merged,
-            json!({ "disk": std::fs::read_to_string(chapter).unwrap_or_default() }),
+            json!({ "edited": edited, "disk": std::fs::read_to_string(chapter).unwrap_or_default() }),
         );
         self.wait_for(cx, Duration::from_secs(120), |shell, cx| {
             !shell.read(cx).building()
