@@ -398,6 +398,28 @@ const listBelowText: Join = (left, right, parent) => (
   parent.type === "listItem" && left.type === "paragraph" && right.type === "list" && standsBelowText(right) ? 1 : undefined
 );
 
+/** A block CommonMark reads as an HTML block: raw HTML, or a paragraph that opens with a tag, such as an image written as `<img>`. */
+function opensHtml(block: { type: string; children?: unknown[] }): boolean {
+  if (block.type === "html") return true;
+  const first = block.type === "paragraph" ? block.children?.[0] as { type: string; value?: unknown } | undefined : undefined;
+  return (first?.type === "latticeRaw" || first?.type === "html") && typeof first.value === "string" && first.value.startsWith("<");
+}
+
+/**
+ * A blank line between two blocks of a tight list item that would read back as one on consecutive lines: an HTML
+ * block (an image written as `<img>` on a line of its own) runs on to the next blank line, text right after a
+ * quote, a table or a nested list is read as more of that block's last line, and a `---` right under text
+ * underlines it as a heading. The reader then counts the item as loose, which changes nothing it shows.
+ */
+const tightItemMisreads: Join = (left, right, parent) => {
+  if (parent.type !== "listItem") return undefined;
+  const first = left as { type: string; children?: unknown[] };
+  const second = (right as { type: string }).type;
+  if (opensHtml(first)) return 1;
+  if (second === "paragraph" && (first.type === "blockquote" || first.type === "table" || first.type === "list")) return 1;
+  return first.type === "paragraph" && second === "thematicBreak" ? 1 : undefined;
+};
+
 const notInPhrasingText: ConstructName[] = ["autolink", "destinationLiteral", "destinationRaw", "reference", "titleQuote", "titleApostrophe", "image", "imageReference"];
 
 const baseOptions: Options = {
@@ -468,7 +490,7 @@ function processorFor(mode: SerializeMode): Processor {
   const probe = unified().use(remarkGfm, gfmOptions).use(remarkMath).freeze();
   ((probe.data("toMarkdownExtensions") ?? []) as Extension[]).forEach(collect);
   const built = unified()
-    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [listBelowText] })
+    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [listBelowText, tightItemMisreads] })
     .use(remarkGfm, gfmOptions)
     .use(remarkMath)
     .use(remarkPlainAutolinkLiterals)
