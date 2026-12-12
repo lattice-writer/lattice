@@ -24,13 +24,16 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { animationTiming } from "../../../components/ui/motion-values";
+import { selectedGroup } from "./block-moves";
 import { CANONICAL } from "./canonical-meta";
 import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
 import { motionAllowed } from "./list-folds";
+import { indentRange } from "./list-indent";
 import {
-  endOfText, firstLine, foldedItems, hasNestedList, isItem, isList, itemAt, listFoldsKey, namedItems, sameFold, textOnly,
-  type FoldMeta, type ListFold, type ListFolds,
+  endOfText, firstLine, foldedItems, hasNestedList, isItem, isList, itemAt, listFoldsKey, namedItems, sameFold,
+  textOnly, type FoldMeta, type ListFold, type ListFolds,
 } from "./list-fold-model";
+import { joinItemBackward } from "./outline-keys";
 
 export type ZoomState = {
   active: boolean;
@@ -154,7 +157,7 @@ function zoomOut(view: EditorView): boolean {
   return zoomTo(view, chain.length > 1 ? chain[chain.length - 2]! : null);
 }
 
-/** The zoomed item when the caret is in its title: where the keys that would leave its subtree or its place in the list are the title's own. */
+/** The zoomed item when the caret is in its title, where Enter and Backspace at its start are the title's own. */
 function onTitle(state: EditorState): { pos: number; node: PmNode } | null {
   const zoomed = zoomedPos(state);
   if (zoomed === null || !state.selection.empty) return null;
@@ -163,6 +166,58 @@ function onTitle(state: EditorState): { pos: number; node: PmNode } | null {
   if (!node || !first?.isTextblock) return null;
   const { $from } = state.selection;
   return $from.parent === first && $from.before() === zoomed + 1 ? { pos: zoomed, node } : null;
+}
+
+/** The depth of the zoomed item, which holds the selection while zoomed; null when not zoomed. */
+function zoomDepth(state: EditorState): number | null {
+  const zoomed = zoomedPos(state);
+  if (zoomed === null) return null;
+  const { $from } = state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    if ($from.before(depth) === zoomed) return depth;
+  }
+  return null;
+}
+
+/**
+ * Whether Tab (`outdent` false) or Shift-Tab would move items across the zoom's edge. Both act in the list
+ * list-indent.ts's `indentRange` names, and Shift-Tab moves its items out to the list that holds their parent: from the
+ * zoomed item's own list, they and the children after them would leave the zoom. Either key acting in a list the zoomed
+ * item is in (a selection from its title) would move the zoomed item.
+ */
+function indentLeavesZoom(state: EditorState, outdent: boolean): boolean {
+  const zoomed = zoomDepth(state);
+  const list = zoomed === null ? null : indentRange(state)?.depth ?? null;
+  if (zoomed === null || list === null) return false;
+  return outdent ? list <= zoomed + 1 : list < zoomed;
+}
+
+/**
+ * Whether ⌘⇧↑ (`direction` -1) or ⌘⇧↓ would move items across the zoom's edge: past either end of a nested list,
+ * block-moves.ts steps them into the item beside the one that holds the list, which for the zoomed item's own children
+ * is outside the zoom; and a selection from the title would move the zoomed item.
+ */
+function moveLeavesZoom(state: EditorState, direction: -1 | 1): boolean {
+  const zoomed = zoomDepth(state);
+  const group = zoomed === null ? null : selectedGroup(state);
+  if (zoomed === null || !group || group.depth > zoomed + 1) return false;
+  if (group.depth < zoomed + 1) return true;
+  return direction < 0 ? group.first === 0 : group.last === group.parent.childCount - 1;
+}
+
+/**
+ * Backspace at the start of a child of the zoomed item. The editor's own Backspace lifts the child a level out with
+ * the children after it as its own, which takes them all out of the zoom (the page shows them gone and the caret goes
+ * to the title), so the child joins the line above it instead, as an item with children does anywhere. A task item's
+ * input rule still takes the Backspace right after it first, to give the typed text back.
+ */
+function joinAtZoomEdge(editor: Editor): boolean {
+  const zoomed = zoomDepth(editor.state);
+  if (zoomed === null) return false;
+  const { $from } = editor.state.selection;
+  const child = $from.depth === zoomed + 3 && $from.parentOffset === 0 && $from.index(zoomed + 2) === 0;
+  if (!child || !isItem($from.node(zoomed + 2))) return false;
+  return editor.commands.undoInputRule() || joinItemBackward(editor, () => true);
 }
 
 /** Enter at the end of the title: a first child, with a nested list made when the item has none. */
@@ -296,17 +351,17 @@ export const ListZoomExtension = Extension.create<{ source: () => ListFolds | un
     const live = () => !!this.options.source()?.onZoom;
     const guarded = (run: (editor: Editor) => boolean) => ({ editor }: { editor: Editor }) =>
       live() && editor.isEditable && !editor.view.composing && run(editor);
-    const keep = guarded((editor) => !!onTitle(editor.state));
+    // The keys that would move the zoomed item, or carry items out of it, are the zoom's own and do nothing.
     return {
       [ENGINE_SHORTCUTS.zoomIn.keys[0]]: ({ editor }) => live() && zoomIntoCaret(editor.view),
       [ENGINE_SHORTCUTS.zoomOut.keys[0]]: ({ editor }) => live() && zoomOut(editor.view),
       Enter: guarded((editor) => !editor.view.dom.hasAttribute("aria-controls") && enterInTitle(editor)),
       // Backspace at the start of the title would join it to the hidden item before it.
-      Backspace: guarded((editor) => !!onTitle(editor.state) && editor.state.selection.$from.parentOffset === 0),
-      Tab: keep,
-      "Shift-Tab": keep,
-      "Mod-Shift-ArrowUp": keep,
-      "Mod-Shift-ArrowDown": keep,
+      Backspace: guarded((editor) => (!!onTitle(editor.state) && editor.state.selection.$from.parentOffset === 0) || joinAtZoomEdge(editor)),
+      Tab: guarded((editor) => indentLeavesZoom(editor.state, false)),
+      "Shift-Tab": guarded((editor) => indentLeavesZoom(editor.state, true)),
+      "Mod-Shift-ArrowUp": guarded((editor) => moveLeavesZoom(editor.state, -1)),
+      "Mod-Shift-ArrowDown": guarded((editor) => moveLeavesZoom(editor.state, 1)),
     };
   },
   addProseMirrorPlugins() {

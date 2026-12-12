@@ -51,7 +51,7 @@ function press(name: string, keyCode: number) {
 }
 const zoomIn = () => press("]", 221);
 const zoomOut = () => press("[", 219);
-const key = (name: string) => act(() => { fireEvent.keyDown(surface(), { key: name }); });
+const key = (name: string, modifiers: { shiftKey?: boolean; ctrlKey?: boolean } = {}) => act(() => { fireEvent.keyDown(surface(), { key: name, ...modifiers }); });
 const item = (text: string) => Array.from(surface().querySelectorAll("li")).find((li) => li.querySelector(":scope > p")?.textContent === text) as HTMLElement;
 const zoomed = () => listZoomKey.getState(surface().editor.state)?.zoomed ?? null;
 const DOC = "- a\n  - a1\n    - x\n  - a2\n- b\n  - b1\n- c\n";
@@ -163,15 +163,15 @@ describe("list zoom", () => {
   });
 
   it("keep the title where it is on Backspace at its start and Tab", async () => {
-    const { editor, onChange } = renderEditor(DOC);
+    const { editor } = renderEditor(DOC);
     await waitFor(() => expect(item("b")).toBeTruthy());
     caret(editor, textEnd(editor, "b") - 1);
     zoomIn();
     await waitFor(() => expect(item("b").classList.contains("lx-zoom-root")).toBe(true));
+    const before = editor.state.doc;
     key("Backspace");
     key("Tab");
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(onChange).not.toHaveBeenCalled();
+    expect(editor.state.doc.eq(before)).toBe(true);
     expect(zoomed()).not.toBeNull();
   });
 
@@ -197,6 +197,113 @@ describe("list zoom", () => {
     expect(item("a").classList.contains("lx-zoom-root")).toBe(true);
     expect(item("a").contains(item("a2"))).toBe(true);
     expect(item("a").contains(item("a3"))).toBe(true);
+  });
+
+  // Rule, from a reported bug: no key takes a child out of the zoomed item, or moves the zoomed item. Shift-Tab and
+  // Backspace lifted a child a level out with the children after it as its own, ⌘⇧↑↓ stepped one into the hidden item
+  // beside the zoomed one, and the page showed them gone with the caret on the title. list-zoom.bounded.test.tsx checks
+  // the rule over every small outline; these are the cases as they were reported, with where the caret lands.
+  describe("at the edge of the zoomed item", () => {
+    const EDGE = "- a\n  - a1\n- b\n  - b1\n  - b2\n  - b3\n- c\n  - c1\n";
+    const zoomIntoB = async () => {
+      const view = renderEditor(EDGE);
+      await waitFor(() => expect(item("b")).toBeTruthy());
+      caret(view.editor, textEnd(view.editor, "b"));
+      zoomIn();
+      await waitFor(() => expect(item("b").classList.contains("lx-zoom-root")).toBe(true));
+      return view;
+    };
+
+    it("leave a child where it is on Shift-Tab, the children after it included", async () => {
+      const { editor } = await zoomIntoB();
+      const before = editor.state.doc;
+      caret(editor, textEnd(editor, "b2"));
+      key("Tab", { shiftKey: true });
+      expect(editor.state.doc.eq(before)).toBe(true);
+      expect(item("b").classList.contains("lx-zoom-root")).toBe(true);
+      expect(editor.state.selection.head).toBe(textEnd(editor, "b2"));
+    });
+
+    it("leave a child where it is on ⌘⇧↑ at the top of the zoomed item's list and ⌘⇧↓ at its bottom", async () => {
+      const { editor } = await zoomIntoB();
+      const before = editor.state.doc;
+      caret(editor, textEnd(editor, "b1"));
+      key("ArrowUp", { ctrlKey: true, shiftKey: true });
+      expect(editor.state.doc.eq(before)).toBe(true);
+      caret(editor, textEnd(editor, "b3"));
+      key("ArrowDown", { ctrlKey: true, shiftKey: true });
+      expect(editor.state.doc.eq(before)).toBe(true);
+      expect(editor.state.selection.head).toBe(textEnd(editor, "b3"));
+    });
+
+    it("leave the zoomed item where it is on Shift-Tab, Tab and ⌘⇧↓ over a selection from the title into a child", async () => {
+      const { editor } = await zoomIntoB();
+      const before = editor.state.doc;
+      const select = () => act(() => {
+        editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, textEnd(editor, "b") - 1, textEnd(editor, "b1"))));
+      });
+      select();
+      key("Tab", { shiftKey: true });
+      expect(editor.state.doc.eq(before)).toBe(true);
+      select();
+      key("Tab");
+      expect(editor.state.doc.eq(before)).toBe(true);
+      select();
+      key("ArrowDown", { ctrlKey: true, shiftKey: true });
+      expect(editor.state.doc.eq(before)).toBe(true);
+    });
+
+    it("lift a grandchild under a task item one level on Shift-Tab, to a child of the zoomed item", async () => {
+      const { editor, onChange } = renderEditor("- z\n  - [ ] t\n    - [ ] u\n    - g\n- after\n");
+      await waitFor(() => expect(item("z")).toBeTruthy());
+      caret(editor, textEnd(editor, "z"));
+      zoomIn();
+      await waitFor(() => expect(item("z").classList.contains("lx-zoom-root")).toBe(true));
+      caret(editor, textEnd(editor, "g"));
+      key("Tab", { shiftKey: true });
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(String(onChange.mock.lastCall?.[0])).toBe("- z\n  - [ ] t\n    - [ ] u\n  - g\n- after\n");
+      expect(item("z").classList.contains("lx-zoom-root")).toBe(true);
+      expect(item("z").contains(item("g"))).toBe(true);
+      expect(editor.state.selection.head).toBe(textEnd(editor, "g"));
+    });
+
+    it("join a child into the line above on Backspace at its start, keeping the children after it in the zoom", async () => {
+      const { editor, onChange } = await zoomIntoB();
+      caret(editor, textEnd(editor, "b2") - 2);
+      key("Backspace");
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n- b\n  - b1b2\n  - b3\n- c\n  - c1\n");
+      expect(editor.state.selection.head).toBe(textEnd(editor, "b1b2") - 2);
+      expect(item("b").classList.contains("lx-zoom-root")).toBe(true);
+      expect(item("b").contains(item("b3"))).toBe(true);
+    });
+
+    it("join the first child into the end of the title on Backspace at its start", async () => {
+      const { editor, onChange } = await zoomIntoB();
+      caret(editor, textEnd(editor, "b1") - 2);
+      key("Backspace");
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - a1\n- bb1\n  - b2\n  - b3\n- c\n  - c1\n");
+      expect(editor.state.selection.head).toBe(textEnd(editor, "bb1") - 2);
+      expect(item("bb1").classList.contains("lx-zoom-root")).toBe(true);
+      expect(item("bb1").contains(item("b2"))).toBe(true);
+    });
+
+    it("join a child into the last line drawn above it, past a folded sibling's hidden children", async () => {
+      const { editor, onChange } = renderEditor("- b\n  - b1\n    - x\n  - b2\n- c\n");
+      await waitFor(() => expect(item("b")).toBeTruthy());
+      caret(editor, textEnd(editor, "b"));
+      zoomIn();
+      await waitFor(() => expect(item("b").classList.contains("lx-zoom-root")).toBe(true));
+      caret(editor, textEnd(editor, "b1"));
+      press(".", 190);
+      await waitFor(() => expect(item("b1").getAttribute("data-lx-fold")).toBe("folded"));
+      caret(editor, textEnd(editor, "b2") - 2);
+      key("Backspace");
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(String(onChange.mock.lastCall?.[0])).toBe("- b\n  - b1b2\n    - x\n- c\n");
+    });
   });
 
   it("leave the zoom for the nearest item left when the zoomed one is deleted", async () => {
