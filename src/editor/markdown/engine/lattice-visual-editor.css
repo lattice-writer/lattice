@@ -236,7 +236,7 @@
 .lx-md-editor .lx-md-surface .ProseMirror-gapcursor::after { border-top-color: var(--text-primary); }
 
 /*
- * The bullet of every bulleted item, at every depth: the same solid 0.34em dot
+ * The bullet of every bulleted item, at every depth: the same solid 0.40em dot
  * (the native marker draws a ring at the second depth and a square from the
  * third on, and keeps only its room). The dot sits --lx-fold-center before the
  * item, concentric with the fold ring below.
@@ -248,12 +248,12 @@
   content: "";
   position: absolute;
   pointer-events: none;
-  width: 0.34em;
-  height: 0.34em;
+  width: 0.40em;
+  height: 0.40em;
   border-radius: 999px;
   background: var(--text-tertiary);
-  top: calc((var(--lx-md-line-height) * 1em - 0.34em) / 2);
-  inset-inline-start: calc(0px - var(--lx-fold-center) - 0.17em);
+  top: calc((var(--lx-md-line-height) * 1em - 0.40em) / 2);
+  inset-inline-start: calc(0px - var(--lx-fold-center) - 0.20em);
 }
 
 /*
@@ -261,8 +261,9 @@
  * ([data-list-folds] on the editor's frame). Every item's bullet or number is
  * its handle: the 20 px box around it is where a press lands (list-folds.ts
  * reads it back from here) and stays transparent. A folded item, or one under
- * the pointer, draws a ring on its bullet: 13 px across with a 1 px line,
- * the way Dynalist rings a collapsed bullet. A number gets a capsule instead.
+ * the pointer, draws a ring on its bullet: 14 px across with a 1 px line,
+ * the way Dynalist rings a collapsed bullet. A number gets no ring: it reads as usual and a folded
+ * item ends its first line with a small "⋯" tag (list-folds.ts) that unfolds it.
  */
 .lx-md-editor[data-list-folds] { --lx-fold-hit: 20px; }
 /* The controls of a list's first row stand left of the focus icon too, which a window narrow enough to need the gutter would cut off: 16px more. */
@@ -290,25 +291,32 @@
   width: auto;
   min-width: calc(var(--lx-fold-hit) + 0.6em);
   inset-inline-start: auto;
-  /* Ends where the item begins, past the number's period and before its first letter: the capsule stays on the number and never covers the text. */
+  /* Ends where the item begins, past the number's period and before its first letter: the press box stays on the number and never covers the text. */
   inset-inline-end: 100%;
 }
-/* A folded bullet, or one under the pointer, gets a 1 px line around its dot, 13 px across and unfilled; the pointer's is the lighter. */
+/* A folded bullet, or one under the pointer, gets a 1 px line around its dot, 14 px across and unfilled; the pointer's is the lighter. */
 .lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::after,
 .lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold="folded"]:not([data-type="taskItem"])::after {
   outline: 1px solid color-mix(in srgb, var(--text-tertiary) 40%, var(--editor-bg));
-  outline-offset: calc((13px - 2px - 0.34em) / 2);
+  outline-offset: calc((14px - 2px - 0.40em) / 2);
 }
 .lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold="folded"]:not([data-type="taskItem"])::after {
   outline-color: color-mix(in srgb, var(--text-tertiary) 75%, var(--editor-bg));
 }
-.lx-md-editor[data-list-folds] .lx-md-surface ol > li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::before,
-.lx-md-editor[data-list-folds] .lx-md-surface ol > li[data-lx-fold="folded"]:not([data-type="taskItem"])::before {
-  border: 1px solid color-mix(in srgb, var(--text-tertiary) 40%, var(--editor-bg));
+/* The "⋯" tag at the end of a folded numbered item's first line (a widget decoration in list-folds.ts, not document text). */
+.lx-md-editor[data-list-folds] .lx-md-surface .lx-fold-tag {
+  display: inline-block;
+  margin-inline-start: 0.5em;
+  padding: 0 0.5em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-tertiary) 12%, transparent);
+  color: var(--text-tertiary);
+  font-size: 0.85em;
+  line-height: 1.3;
+  cursor: pointer;
+  user-select: none;
 }
-.lx-md-editor[data-list-folds] .lx-md-surface ol > li[data-lx-fold="folded"]:not([data-type="taskItem"])::before {
-  border-color: color-mix(in srgb, var(--text-tertiary) 75%, var(--editor-bg));
-}
+.lx-md-editor[data-list-folds] .lx-md-surface .lx-fold-tag:hover { background: color-mix(in srgb, var(--text-tertiary) 20%, transparent); }
 
 /* The line under an unfolded parent: a press on it folds the parent. */
 .lx-md-editor[data-list-folds] .lx-md-surface li[data-lx-fold="open"] > :is(ul, ol),

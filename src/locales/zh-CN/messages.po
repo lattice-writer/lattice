@@ -4418,6 +4418,10 @@ msgstr "收起"
 msgid "Collapse {name}"
 msgstr "收起 {name}"
 
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Collapsed, expand"
+msgstr "已收起，展开"
+
 #: src/editor/markdown/engine/views/component-views.tsx
 msgid "Collapsible"
 msgstr "可折叠"
@@ -6797,6 +6801,10 @@ msgstr "已导出 Excel"
 #: src/app/focus-mode-bar.tsx
 msgid "Exit focus"
 msgstr "退出专注"
+
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Expand"
+msgstr "展开"
 
 #. placeholder {0}: parent.descendants
 #: src/editor/markdown/engine/list-folds.ts

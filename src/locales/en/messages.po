@@ -6798,6 +6798,14 @@ msgstr "Excel workbook exported"
 msgid "Exit focus"
 msgstr "Exit focus"
 
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Collapsed, expand"
+msgstr "Collapsed, expand"
+
+#: src/editor/markdown/engine/list-folds.ts
+msgid "Expand"
+msgstr "Expand"
+
 #. placeholder {0}: parent.descendants
 #: src/editor/markdown/engine/list-folds.ts
 msgid "Expand · {0} items"
