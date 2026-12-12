@@ -24,6 +24,7 @@ import { parseMarkdownTree, UPPERCASE_CHECK } from "./markdown-syntax";
 import { extendPhrasing, PAPER_HREF, type Phrasing } from "./inline-syntax";
 import { spanColor } from "./inline-color";
 import { alignTextSource } from "./text-source-alignment";
+import { itemWithEmptyItems } from "./list-empty-items";
 import { inferPaperSpans, looksLikeLayoutMarker, readLayoutMarker, spansFit, type Span } from "./table-spans";
 
 /** Thrown inside a block the engine cannot model; the block is kept raw. */
@@ -40,6 +41,8 @@ export type ParseOptions = {
   parseBody: (body: string) => JSONContent[];
   /** The meaning of a table cell's content, to compare cells for spans. */
   cellKey: (paragraph: JSONContent) => string;
+  /** Definitions to append to a piece of the source read again on its own, so its references resolve as in the whole file. */
+  definitions: string;
 };
 
 type Context = ParseOptions & {
@@ -375,14 +378,14 @@ function legacyCallout(node: Code, source: string, context: Context): JSONConten
 
 function list(node: List, context: Context): JSONContent {
   const items = node.children;
-  const checked = items.map((item) => item.checked);
-  // A list of only task items is a task list; GFM also lets tasks sit among plain items.
-  const taskList = !node.ordered && checked.every((value) => value != null);
   const markers = items.map((item) => sliceOf(item, context).match(/^(\d{1,9})?([-+*.)])/));
   const first = markers[0];
   if (!first) throw new Unmodelled();
   const nested = { ...context, nested: true };
   const content = items.map((item) => listItem(item, nested));
+  // A list of only task items is a task list; GFM also lets tasks sit among plain items. Read from the items as
+  // modelled: an item read again (itemWithEmptyItems) finds its box only then.
+  const taskList = !node.ordered && content.every((item) => item.type === "taskItem");
   const spread = Boolean(node.spread);
   if (taskList) return { type: "taskList", attrs: { bullet: first[2], spread }, content };
   if (!node.ordered) return { type: "bulletList", attrs: { bullet: first[2], spread }, content };
@@ -400,21 +403,21 @@ function list(node: List, context: Context): JSONContent {
 }
 
 function listItem(item: ListItem, context: Context): JSONContent {
+  const again = itemWithEmptyItems(item, context.source, context.definitions);
+  if (again) {
+    const json = listItem(again.item, { ...context, source: again.source, nested: true });
+    // The blank line added for reading makes the item loose; it keeps its own spacing.
+    return { ...json, attrs: { ...json.attrs, spread: Boolean(item.spread) } };
+  }
   const [head, ...rest] = item.children;
-  // A lone "-" under the item's text is not a heading: CommonMark reads it as a
-  // setext underline because an empty item cannot interrupt a paragraph, but the
-  // editor writes exactly this for an empty first nested item (R-FMT: bytes kept).
-  const emptyChild = head?.type === "heading" && head.depth === 2 && /\n[ \t]*-[ \t]*$/.test(sliceOf(head, context)) && rest[0]?.type !== "list";
-  if (head && head.type !== "paragraph" && !emptyChild) throw new Unmodelled();
-  const content = head
-    ? emptyChild
-      ? [
-          withContent({ type: "paragraph" }, inline((head as Extract<RootContent, { type: "heading" }>).children, [], context)),
-          { type: "bulletList", attrs: { bullet: "-", spread: false }, content: [{ type: "listItem", attrs: { spread: false }, content: [{ type: "paragraph" }] }] },
-          ...nestedBlocks(rest, context),
-        ]
-      : [block(head, context), ...nestedBlocks(rest, context)]
-    : [{ type: "paragraph" }];
+  // An item that starts with another block (a list, a quote, code) has no text of its own: the editor writes an item
+  // whose text is empty without it ("- - b", the child list on the item's line), so the empty text comes back before
+  // those blocks. A heading stays unmodelled: an item's text is never one.
+  const textless = head != null && head.type !== "paragraph" && head.type !== "heading";
+  if (head && head.type !== "paragraph" && !textless) throw new Unmodelled();
+  const content = !head
+    ? [{ type: "paragraph" }]
+    : textless ? [{ type: "paragraph" }, ...nestedBlocks(item.children, context)] : [block(head, context), ...nestedBlocks(rest, context)];
   if (item.checked == null) return { type: "listItem", attrs: { spread: Boolean(item.spread) }, content };
   // An authored `[X]` is written back as typed (R-FMT-14).
   const marker = /^\s*(?:\d{1,9}[.)]|[-+*])\s+\[X\]/.test(sliceOf(item, context)) ? UPPERCASE_CHECK : null;
