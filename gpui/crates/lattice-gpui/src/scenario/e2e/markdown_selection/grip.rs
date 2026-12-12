@@ -52,18 +52,20 @@ fn hover_list_point(needle: &str) -> String {
 const GRIP_POINT: &str = "(() => { const grip = document.querySelector('.lx-md-block-control.is-grip'); if (!grip) return null; \
     const r = grip.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); })()";
 
-/// A synthetic DOM `mousemove` at `(x, y)` (the page's own coordinates),
-/// then the grip's point: a native mouse-moved event sent to the window
-/// does not always reach the page's view, because WebKit hears moves
-/// through its own tracking areas (`markdown_table_widths.rs` works around
-/// the same gap for its resize cursor), so this dispatches the move
-/// directly once the first native move did not reveal the grip.
-fn dispatch_hover_then_grip(x: f64, y: f64) -> String {
+/// A synthetic DOM `mousemove` at `(x, y)` (the page's own coordinates): a
+/// native mouse-moved event sent to the window does not always reach the
+/// page's view, because WebKit hears moves through its own tracking areas
+/// (`markdown_table_widths.rs` works around the same gap for its resize
+/// cursor), so this dispatches the move directly once the first native move
+/// did not reveal the grip. It only dispatches the move: `block-controls.tsx`
+/// reveals the grip through React state set from this listener, and React 19
+/// renders that update at continuous priority in a later Scheduler task, not
+/// before this script returns, so the caller must pause (as it does for the
+/// native path) before reading `GRIP_POINT`.
+fn dispatch_hover(x: f64, y: f64) -> String {
     format!(
         "(() => {{ const target = document.elementFromPoint({x}, {y}); \
-         target?.dispatchEvent(new MouseEvent('mousemove', {{ bubbles: true, clientX: {x}, clientY: {y} }})); \
-         const grip = document.querySelector('.lx-md-block-control.is-grip'); if (!grip) return null; \
-         const r = grip.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 2, r.top + r.height / 2]); }})()"
+         target?.dispatchEvent(new MouseEvent('mousemove', {{ bubbles: true, clientX: {x}, clientY: {y} }})); }})()"
     )
 }
 
@@ -397,9 +399,9 @@ impl Run {
                     if let (Some(x), Some(y)) =
                         (hovered["hover"][0].as_f64(), hovered["hover"][1].as_f64())
                     {
-                        grip = self
-                            .evaluate(cx, island, &dispatch_hover_then_grip(x, y))
-                            .await;
+                        self.evaluate(cx, island, &dispatch_hover(x, y)).await;
+                        self.pause(cx, Duration::from_millis(200)).await;
+                        grip = self.evaluate(cx, island, GRIP_POINT).await;
                     }
                 }
                 let pressed =
