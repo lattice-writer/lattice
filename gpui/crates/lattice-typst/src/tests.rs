@@ -126,15 +126,20 @@ fn a_rebuild_after_a_small_edit_reuses_the_session() {
     let before = heading_spans(&compiled_main());
     assert_eq!(before.len(), 40);
 
-    // A word typed into the first section.
-    let edited = HashMap::from([(
-        "main.typ".to_string(),
-        body.replacen("Lorem", "Lorem lorem", 1),
-    )]);
+    // A paragraph typed at the top of the first section. It has to add
+    // syntax nodes: a typed word only lengthens a text node, and a fresh
+    // parse of a tree of the same shape gives every node its old span.
+    let text = body.replacen("Lorem", "A new paragraph.\n\nLorem", 1);
+    let edited = HashMap::from([("main.typ".to_string(), text.clone())]);
     let second = build(root.path(), "main.typ", &edited);
     assert!(second.success, "{:?}", second.diagnostics);
     let after = compiled_main();
-    assert!(after.text().starts_with("== Section 0\nLorem lorem ipsum"));
+    assert_eq!(after.text(), text);
+    assert_ne!(
+        heading_spans(&Source::new(after.id(), text)),
+        before,
+        "a fresh parse of the edit must number the headings anew"
+    );
     assert_eq!(heading_spans(&after), before);
 }
 
