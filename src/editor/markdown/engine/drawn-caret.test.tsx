@@ -9,7 +9,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CARET_EM, caretPlacement } from "./drawn-caret";
+import { CARET_EM, caretPlacement, systemBlinkKeyframes } from "./drawn-caret";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
 
 const invoke = vi.hoisted(() => vi.fn());
@@ -46,11 +46,29 @@ describe("caretPlacement", () => {
   });
 });
 
+// The ask: the caret blinks as the system caret does. An NSTextView's caret
+// on macOS 27, its layer sampled every 20 ms: solid for 500 ms, then 0.75,
+// 0.5 and 0.25 for 37.5 ms each, hidden for 237.5 ms, then 0.25, 0.5 and 0.75
+// back to solid, a 650 ms on phase and a 350 ms off phase.
+describe("systemBlinkKeyframes", () => {
+  it("holds, steps out, stays hidden and steps back in, as AppKit's caret does", () => {
+    expect(systemBlinkKeyframes(650, 350)).toEqual([
+      { offset: 0, opacity: 1 },
+      { offset: 0.5, opacity: 1, easing: "steps(4, end)" },
+      { offset: 0.65, opacity: 0 },
+      { offset: 0.85, opacity: 0, easing: "steps(4, end)" },
+      { offset: 1, opacity: 1 },
+    ]);
+  });
+
+  it("keeps the phases a writer set in their defaults, each opening with the same fade", () => {
+    expect(systemBlinkKeyframes(300, 700).map((frame) => frame.offset)).toEqual([0, 0.15, 0.3, 0.85, 1]);
+  });
+});
+
 describe("the drawn caret in the editor", () => {
-  function renderFocused(text: string, { smooth = false } = {}) {
-    const container = document.body.appendChild(document.createElement("div"));
-    if (smooth) container.setAttribute("data-smooth-caret", "");
-    render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />, { container });
+  function renderFocused(text: string) {
+    render(<LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
     const { editor } = surface();
     const computed = window.getComputedStyle.bind(window);
     vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
@@ -117,65 +135,65 @@ describe("the drawn caret in the editor", () => {
     expect(rewound).toEqual([0]);
   });
 
-  it("takes its new place before it shows, so a smooth caret never glides in from its last one", async () => {
+  it("blinks to the system caret's phases where the host sends them, and takes new ones as it shows again", async () => {
+    const root = document.documentElement.style;
+    const phases = (on: string, off: string) => {
+      root.setProperty("--editor-caret-blink-on", on);
+      root.setProperty("--editor-caret-blink-off", off);
+    };
+    phases("650ms", "350ms");
+    try {
+      const editor = renderFocused("Body text");
+      // jsdom runs no animations: the caret's blinks are recorded instead.
+      const first = { cancel: vi.fn() };
+      const animate = vi.fn(() => first as unknown as Animation);
+      caret().animate = animate;
+      place(editor, 2);
+      await waitFor(() => expect(caret().hidden).toBe(false));
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate).toHaveBeenLastCalledWith(expect.any(Array), { duration: 1000, iterations: Infinity });
+      expect(caret()).toHaveAttribute("data-system-blink");
+      // The writer set their own blink and the host sent it with a settings change.
+      phases("400ms", "800ms");
+      act(() => editor.view.dom.blur());
+      await waitFor(() => expect(caret().hidden).toBe(true));
+      act(() => editor.view.focus());
+      await waitFor(() => expect(caret().hidden).toBe(false));
+      expect(first.cancel).toHaveBeenCalledTimes(1);
+      expect(animate).toHaveBeenCalledTimes(2);
+      expect(animate).toHaveBeenLastCalledWith(expect.any(Array), { duration: 1200, iterations: Infinity });
+    } finally {
+      root.removeProperty("--editor-caret-blink-on");
+      root.removeProperty("--editor-caret-blink-off");
+    }
+  });
+
+  it("keeps the stylesheet's blink where no host sends the system's", async () => {
     const editor = renderFocused("Body text");
-    vi.mocked(editor.view.coordsAtPos).mockImplementation((at) => ({ left: 10 * at, right: 10 * at + 1, top: 100, bottom: 120 }));
+    const animate = vi.fn();
+    caret().animate = animate;
     place(editor, 2);
     await waitFor(() => expect(caret().hidden).toBe(false));
-    act(() => editor.view.dom.blur());
-    await waitFor(() => expect(caret().hidden).toBe(true));
-    const records: MutationRecord[] = [];
-    const observer = new MutationObserver((batch) => records.push(...batch));
-    observer.observe(caret(), { attributes: true });
-    place(editor, 5);
-    act(() => editor.view.focus());
-    await waitFor(() => expect(caret().hidden).toBe(false));
-    records.push(...observer.takeRecords());
-    observer.disconnect();
-    expect(caret().style.transform).toContain("translate(50px");
-    expect(records.map((record) => record.attributeName)).toEqual(["style", "hidden"]);
+    expect(animate).not.toHaveBeenCalled();
+    expect(caret()).not.toHaveAttribute("data-system-blink");
   });
 
-  it("marks a move made by typing, which a smooth caret follows at once, and clears it for a move by keys", async () => {
-    const editor = renderFocused("Body text", { smooth: true });
-    vi.mocked(editor.view.coordsAtPos).mockImplementation((at) => ({ left: 10 * at, right: 10 * at + 1, top: 100, bottom: 120 }));
-    place(editor, 2);
-    await waitFor(() => expect(caret().hidden).toBe(false));
-    expect(caret()).not.toHaveAttribute("data-typed");
-    act(() => {
-      editor.view.dispatch(editor.state.tr.insertText("x"));
-    });
-    await waitFor(() => expect(caret().style.transform).toContain("translate(30px"));
-    expect(caret()).toHaveAttribute("data-typed");
-    place(editor, 6);
-    await waitFor(() => expect(caret().style.transform).toContain("translate(60px"));
-    expect(caret()).not.toHaveAttribute("data-typed");
-  });
-
-  it("does not carry a typed move that left the caret in place over to a later move by keys", async () => {
-    const editor = renderFocused("Body text", { smooth: true });
-    vi.mocked(editor.view.coordsAtPos).mockImplementation(() => ({ left: 20, right: 21, top: 100, bottom: 120 }));
-    place(editor, 2);
-    await waitFor(() => expect(caret().hidden).toBe(false));
-    act(() => {
-      editor.view.dispatch(editor.state.tr.insertText("x", 8));
-    });
-    await act(() => new Promise((done) => requestAnimationFrame(() => done(undefined))));
-    vi.mocked(editor.view.coordsAtPos).mockImplementation((at) => ({ left: 10 * at, right: 10 * at + 1, top: 100, bottom: 120 }));
-    place(editor, 5);
-    await waitFor(() => expect(caret().style.transform).toContain("translate(50px"));
-    expect(caret()).not.toHaveAttribute("data-typed");
-  });
-
-  it("leaves a caret outside a smooth host unmarked, so typing there writes nothing new", async () => {
+  it("stays drawn, at its block's height, while an input method composes", async () => {
     const editor = renderFocused("Body text");
     vi.mocked(editor.view.coordsAtPos).mockImplementation((at) => ({ left: 10 * at, right: 10 * at + 1, top: 100, bottom: 120 }));
     place(editor, 2);
     await waitFor(() => expect(caret().hidden).toBe(false));
     act(() => {
-      editor.view.dispatch(editor.state.tr.insertText("x"));
+      surface().dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
     });
-    await waitFor(() => expect(caret().style.transform).toContain("translate(30px"));
-    expect(caret()).not.toHaveAttribute("data-typed");
+    expect(editor.view.composing).toBe(true);
+    // Pinyin's marked text, typed in at the caret until the writer commits it.
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText("ni").setMeta("composition", 1));
+    });
+    await waitFor(() => expect(caret().style.transform).toContain("translate(40px"));
+    expect(caret().hidden).toBe(false);
+    expect(surface()).toHaveAttribute("data-drawn-caret");
+    expect(caret().style.height).toBe(`${16 * CARET_EM}px`);
   });
 });

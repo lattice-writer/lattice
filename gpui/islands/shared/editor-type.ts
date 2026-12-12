@@ -10,6 +10,8 @@
  * and LaTeX Visual's `latex-visual.css`). A width in characters is set in pixels of the prose face: a `ch`
  * token would resolve in the font of each element that reads it, and the
  * header and the eligibility notice beside the text are in the interface face.
+ * The host also sends the system caret's blink (`caretBlink`, macOS only),
+ * which the page's carets keep (`--editor-caret-blink` and its phases).
  */
 import { editorFontStack, cssFontFamily, PROSE_FONT_SIZE, PROSE_LINE_HEIGHT, SOURCE_LINE_HEIGHT } from "../../../src/settings/editor-fonts";
 import { useSyncExternalStore } from "react";
@@ -34,12 +36,32 @@ export type EditorType = {
    * turns them off for itself, Harper drawing its own.
    */
   spellcheck?: boolean;
+  /**
+   * How long the system's caret shows and hides, in milliseconds (macOS's
+   * `NSTextInsertionPointBlinkPeriodOn` and `…Off`, else AppKit's own), each
+   * phase opening with AppKit's 150 ms fade.
+   */
+  caretBlink?: { on: number; off: number };
 };
 
 /** The measure a line width stands for, or null to keep the editor's own. */
 export function proseMeasure(width: string): string | null {
   if (width === "full") return "100%";
   return /^\d{2,3}ch$/.test(width) ? width : null;
+}
+
+/**
+ * The root tokens for the system caret's blink, null to keep theme.css's:
+ * each phase, which the visual editor's drawn caret blinks to
+ * (drawn-caret.ts), and the cycle they make, which CodeMirror's caret blinks
+ * over, half on and half off.
+ */
+export function caretBlinkTokens(blink: EditorType["caretBlink"]): Record<string, string | null> {
+  const phase = (ms: number | undefined) => (ms !== undefined && Number.isFinite(ms) && ms > 0 ? ms : null);
+  const on = phase(blink?.on);
+  const off = phase(blink?.off);
+  if (on === null || off === null) return { "--editor-caret-blink": null, "--editor-caret-blink-on": null, "--editor-caret-blink-off": null };
+  return { "--editor-caret-blink": `${on + off}ms`, "--editor-caret-blink-on": `${on}ms`, "--editor-caret-blink-off": `${off}ms` };
 }
 
 /**
@@ -56,6 +78,7 @@ export function editorTypeTokens(type: EditorType): Record<string, string | null
     "--prose-line-height": type.proseLineHeight !== PROSE_LINE_HEIGHT ? String(type.proseLineHeight) : null,
     "--prose-reading-line-height": type.proseLineHeight !== PROSE_LINE_HEIGHT ? String(type.proseLineHeight) : null,
     "--prose-measure": proseMeasure(type.proseLineWidth),
+    ...caretBlinkTokens(type.caretBlink),
   };
 }
 

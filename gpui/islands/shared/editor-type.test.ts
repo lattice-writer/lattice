@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { applyEditorType, editorTypeTokens, proseMeasure, type EditorType } from "./editor-type";
+import { applyEditorType, caretBlinkTokens, editorTypeTokens, proseMeasure, type EditorType } from "./editor-type";
 
 const defaults: EditorType = {
   editorFontSize: 14, sourceFont: "", sourceLineHeight: 1.6,
@@ -17,6 +17,9 @@ describe("editorTypeTokens", () => {
       "--prose-line-height": null,
       "--prose-reading-line-height": null,
       "--prose-measure": null,
+      "--editor-caret-blink": null,
+      "--editor-caret-blink-on": null,
+      "--editor-caret-blink-off": null,
     });
   });
 
@@ -24,6 +27,7 @@ describe("editorTypeTokens", () => {
     expect(editorTypeTokens({
       editorFontSize: 17, sourceFont: "Fira Code", sourceLineHeight: 1.8,
       proseFont: "ui-serif", proseFontSize: 18, proseLineHeight: 1.9, proseLineWidth: "120ch",
+      caretBlink: { on: 650, off: 350 },
     })).toEqual({
       "--editor-font-size": "17px",
       "--source-font": "\"Fira Code\", var(--editor-font)",
@@ -33,7 +37,24 @@ describe("editorTypeTokens", () => {
       "--prose-line-height": "1.9",
       "--prose-reading-line-height": "1.9",
       "--prose-measure": "120ch",
+      "--editor-caret-blink": "1000ms",
+      "--editor-caret-blink-on": "650ms",
+      "--editor-caret-blink-off": "350ms",
     });
+  });
+});
+
+// The ask: the native app's carets blink as the system caret does.
+describe("caretBlinkTokens", () => {
+  it("keeps the system's phases and their cycle, and theme.css's blink without both", () => {
+    expect(caretBlinkTokens({ on: 300, off: 700 })).toEqual({
+      "--editor-caret-blink": "1000ms",
+      "--editor-caret-blink-on": "300ms",
+      "--editor-caret-blink-off": "700ms",
+    });
+    const themes = { "--editor-caret-blink": null, "--editor-caret-blink-on": null, "--editor-caret-blink-off": null };
+    expect(caretBlinkTokens(undefined)).toEqual(themes);
+    expect(caretBlinkTokens({ on: 650, off: 0 })).toEqual(themes);
   });
 });
 

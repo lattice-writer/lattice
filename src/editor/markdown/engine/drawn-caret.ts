@@ -6,23 +6,52 @@
  * the text block it is in (the block's font size, never more than its line),
  * so every line of a paragraph has the same caret and a heading's is scaled
  * to its type, and it is drawn and blinks like the source editor's
- * (`--editor-caret-width`, `--code-caret`, CodeMirror's 1.2s blink). Where
- * the host asks for a smooth caret (`[data-smooth-caret]`, the native app's
- * editor), it glides to a place keys or a click move it to, follows typing
- * at once, and fades instead of blinking.
+ * (`--editor-caret-width`, `--code-caret`, `--editor-caret-blink`). Where the
+ * host sends the system caret's phases (the native app's pages), it blinks
+ * as the system caret does instead. Either way it jumps to each new place.
  *
- * It shows only for an empty text selection in the focused, editable surface;
- * otherwise (a range, a node or gap selection, IME composition, another
- * field) the native caret and selection paint as usual.
+ * It shows for an empty text selection in the focused, editable surface,
+ * while an input method composes too: handing the caret back to WebKit
+ * then showed WebKit's taller one until the composition was committed.
+ * Otherwise (a range, a node or gap selection, another field) the native
+ * caret and selection paint as usual.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 /** A caret's height in its block's font size: about a line's ascent and descent. */
 export const CARET_EM = 1.2;
+
+/** How long AppKit's caret takes to fade in or out, in four even steps (macOS 27). */
+const SYSTEM_FADE_MS = 150;
+
+/**
+ * The system caret's blink as keyframes over one cycle of its phases (ms).
+ * AppKit opens the on phase with a fade in and the off phase with a fade
+ * out; this cycle starts where the caret is solid, so a caret just placed or
+ * moved shows at once, as the system's does.
+ */
+export function systemBlinkKeyframes(on: number, off: number): Keyframe[] {
+  const cycle = on + off;
+  const fade = Math.min(SYSTEM_FADE_MS, on, off);
+  return [
+    { offset: 0, opacity: 1 },
+    { offset: (on - fade) / cycle, opacity: 1, easing: "steps(4, end)" },
+    { offset: on / cycle, opacity: 0 },
+    { offset: (cycle - fade) / cycle, opacity: 0, easing: "steps(4, end)" },
+    { offset: 1, opacity: 1 },
+  ];
+}
+
+/** A CSS time in milliseconds, or null for none or one that is not positive. */
+function milliseconds(time: string): number | null {
+  const match = /^\s*(\d*\.?\d+)(ms|s)\s*$/.exec(time);
+  const ms = match ? Number(match[1]) * (match[2] === "s" ? 1000 : 1) : 0;
+  return ms > 0 ? ms : null;
+}
 
 type Coords = { top: number; bottom: number; left: number };
 type Metrics = { fontSize: number; lineHeight: number };
@@ -57,10 +86,9 @@ class DrawnCaretView {
   private readonly resize: ResizeObserver | null;
   private frame: number | null = null;
   private placed = "";
-  /** The document changed since the caret was last placed: it moved because the writer typed. */
-  private typed = false;
-  /** Under a host that asks for the smooth caret (`[data-smooth-caret]`), read once it shows. */
-  private smooth: boolean | null = null;
+  /** The system caret's phases the blink was made for, `on:off` in ms; "" for the stylesheet's blink. */
+  private phases = "";
+  private blink: Animation | null = null;
   private readonly schedule = () => {
     this.frame ??= requestAnimationFrame(() => {
       this.frame = null;
@@ -77,7 +105,7 @@ class DrawnCaretView {
     this.caret.setAttribute("aria-hidden", "true");
     this.caret.hidden = true;
     this.host.append(this.caret);
-    for (const type of ["focus", "blur", "compositionstart", "compositionend"]) view.dom.addEventListener(type, this.schedule);
+    for (const type of ["focus", "blur"]) view.dom.addEventListener(type, this.schedule);
     // A code block or table scrolled sideways moves the text under the caret;
     // the panel's own scroller moves both together.
     view.dom.addEventListener("scroll", this.schedule, true);
@@ -89,21 +117,41 @@ class DrawnCaretView {
     this.schedule();
   }
 
-  update(view: EditorView, previous: EditorState) {
-    if (view.state.doc !== previous.doc) this.typed = true;
+  update() {
     this.schedule();
   }
 
   destroy() {
     if (this.frame != null) cancelAnimationFrame(this.frame);
-    for (const type of ["focus", "blur", "compositionstart", "compositionend"]) this.view.dom.removeEventListener(type, this.schedule);
+    for (const type of ["focus", "blur"]) this.view.dom.removeEventListener(type, this.schedule);
     this.view.dom.removeEventListener("scroll", this.schedule, true);
     window.removeEventListener("focus", this.schedule);
     window.removeEventListener("blur", this.schedule);
     this.resize?.disconnect();
+    this.blink?.cancel();
     this.view.dom.removeAttribute("data-drawn-caret");
     this.host.removeAttribute("data-lx-md-caret-host");
     this.caret.remove();
+  }
+
+  /**
+   * The system caret's blink, where the host sends its phases
+   * (`--editor-caret-blink-on` and `-off`): a script animation, since where
+   * its keyframes fall depends on the phases, which no stylesheet can
+   * compute. Read each time the caret shows, which follows a settings change.
+   */
+  private syncBlink() {
+    const style = getComputedStyle(this.caret);
+    const on = milliseconds(style.getPropertyValue("--editor-caret-blink-on"));
+    const off = milliseconds(style.getPropertyValue("--editor-caret-blink-off"));
+    const system = on !== null && off !== null && typeof this.caret.animate === "function" ? { on, off } : null;
+    const phases = system ? `${system.on}:${system.off}` : "";
+    if (phases === this.phases) return;
+    this.phases = phases;
+    this.blink?.cancel();
+    this.blink = system && this.caret.animate(systemBlinkKeyframes(system.on, system.off), { duration: system.on + system.off, iterations: Infinity });
+    // The stylesheet's blink stops while this one runs (lattice-visual-editor.css).
+    this.caret.toggleAttribute("data-system-blink", system !== null);
   }
 
   private hide() {
@@ -115,7 +163,7 @@ class DrawnCaretView {
   private refresh() {
     const { view } = this;
     const { selection } = view.state;
-    const shown = view.editable && !view.composing && document.hasFocus() && document.activeElement === view.dom
+    const shown = view.editable && document.hasFocus() && document.activeElement === view.dom
       && selection instanceof TextSelection && selection.empty;
     if (!shown) {
       this.hide();
@@ -139,26 +187,19 @@ class DrawnCaretView {
     // mutation (perf:bench's markdown-visual-typing budgets them), so only a
     // change is written: typing along a line moves the caret's x and nothing else.
     if (!view.dom.hasAttribute("data-drawn-caret")) view.dom.setAttribute("data-drawn-caret", "");
-    // Placed before it shows: a hidden caret has no style to transition from,
-    // so a smooth caret appears where it belongs instead of gliding in.
-    const typed = this.typed;
-    this.typed = false;
     if (key !== this.placed) {
       this.placed = key;
-      // A smooth caret follows typing at once and glides only when it is
-      // moved: a glide on every keystroke repainted the window for its whole
-      // length (keylat's p90 rose 11ms). Written only when the kind of move
-      // changes, so a run of typing adds no mutation.
-      this.smooth ??= this.host.closest("[data-smooth-caret]") !== null;
-      if (this.smooth && typed !== this.caret.hasAttribute("data-typed")) this.caret.toggleAttribute("data-typed", typed);
       const height = `${place.height}px`;
       this.caret.style.transform = `translate(${place.left}px, ${place.top}px)`;
       if (this.caret.style.height !== height) this.caret.style.height = height;
     } else if (!this.caret.hidden) return;
-    if (this.caret.hidden) this.caret.hidden = false;
-    // A caret that moved shows solid for a full beat before it blinks again.
-    // Rewinding the blink's CSS animation restarts it without a style write;
-    // a caret that has just been shown starts its blink from the top anyway.
+    if (this.caret.hidden) {
+      this.syncBlink();
+      this.caret.hidden = false;
+    }
+    // A caret that moved shows solid for a full beat before it blinks again,
+    // so it stays solid while the writer types. Rewinding the blink restarts
+    // it without a style write.
     for (const animation of this.caret.getAnimations?.() ?? []) animation.currentTime = 0;
   }
 }

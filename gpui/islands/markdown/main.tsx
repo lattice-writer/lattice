@@ -575,8 +575,6 @@ function Markdown() {
         "data-testid": "editor-scroll-container",
         // Typewriter mode's room (lattice-visual-editor.css); a paper is read, not written.
         "data-typewriter": typewriter ? "" : undefined,
-        // The caret glides and fades rather than blinking (lattice-visual-editor.css).
-        "data-smooth-caret": "",
         // A paper is read, not written: no misspelling marks over it.
         spellCheck: paper ? false : undefined,
         // Split follows the source itself; native anchoring would be a second writer.
