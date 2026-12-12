@@ -253,16 +253,19 @@ describe("list zoom", () => {
       expect(editor.state.doc.eq(before)).toBe(true);
     });
 
-    it("leave a grandchild under a task item where it is on Shift-Tab, where the editor would lift it two levels out", async () => {
-      const { editor } = renderEditor("- z\n  - [ ] t\n    - [ ] u\n    - g\n- after\n");
+    it("lift a grandchild under a task item one level on Shift-Tab, to a child of the zoomed item", async () => {
+      const { editor, onChange } = renderEditor("- z\n  - [ ] t\n    - [ ] u\n    - g\n- after\n");
       await waitFor(() => expect(item("z")).toBeTruthy());
       caret(editor, textEnd(editor, "z"));
       zoomIn();
       await waitFor(() => expect(item("z").classList.contains("lx-zoom-root")).toBe(true));
-      const before = editor.state.doc;
       caret(editor, textEnd(editor, "g"));
       key("Tab", { shiftKey: true });
-      expect(editor.state.doc.eq(before)).toBe(true);
+      await waitFor(() => expect(onChange).toHaveBeenCalled());
+      expect(String(onChange.mock.lastCall?.[0])).toBe("- z\n  - [ ] t\n    - [ ] u\n  - g\n- after\n");
+      expect(item("z").classList.contains("lx-zoom-root")).toBe(true);
+      expect(item("z").contains(item("g"))).toBe(true);
+      expect(editor.state.selection.head).toBe(textEnd(editor, "g"));
     });
 
     it("join a child into the line above on Backspace at its start, keeping the children after it in the zoom", async () => {

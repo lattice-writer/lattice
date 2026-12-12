@@ -28,8 +28,9 @@ import { selectedGroup } from "./block-moves";
 import { CANONICAL } from "./canonical-meta";
 import { ENGINE_SHORTCUTS } from "./engine-shortcuts";
 import { motionAllowed } from "./list-folds";
+import { indentRange } from "./list-indent";
 import {
-  ITEM_TYPES, endOfText, firstLine, foldedItems, hasNestedList, isItem, isList, itemAt, listFoldsKey, namedItems, sameFold,
+  endOfText, firstLine, foldedItems, hasNestedList, isItem, isList, itemAt, listFoldsKey, namedItems, sameFold,
   textOnly, type FoldMeta, type ListFold, type ListFolds,
 } from "./list-fold-model";
 import { joinItemBackward } from "./outline-keys";
@@ -179,29 +180,14 @@ function zoomDepth(state: EditorState): number | null {
 }
 
 /**
- * The depth of the outermost list Tab or Shift-Tab would act in. TipTap's commands take the nearest list around the
- * selection whose first item has the type of the item they run for, which in a list that mixes task items with plain
- * ones can be a list further out than the caret's own; each item type gets its own command, so each is asked.
- */
-function indentListDepth(state: EditorState): number | null {
-  const { $from, $to } = state.selection;
-  let outermost: number | null = null;
-  for (const name of ITEM_TYPES) {
-    const type = state.schema.nodes[name];
-    const range = type && $from.blockRange($to, (node) => node.childCount > 0 && node.firstChild!.type === type);
-    if (range && (outermost === null || range.depth < outermost)) outermost = range.depth;
-  }
-  return outermost;
-}
-
-/**
- * Whether Tab (`outdent` false) or Shift-Tab would move items across the zoom's edge. Shift-Tab lifts the items of a
- * list into the item that holds it: from the zoomed item's own list, they and the children after them would leave the
- * zoom. Either key acting in a list the zoomed item is in (a selection from its title) would move the zoomed item.
+ * Whether Tab (`outdent` false) or Shift-Tab would move items across the zoom's edge. Both act in the list
+ * list-indent.ts's `indentRange` names, and Shift-Tab moves its items out to the list that holds their parent: from the
+ * zoomed item's own list, they and the children after them would leave the zoom. Either key acting in a list the zoomed
+ * item is in (a selection from its title) would move the zoomed item.
  */
 function indentLeavesZoom(state: EditorState, outdent: boolean): boolean {
   const zoomed = zoomDepth(state);
-  const list = zoomed === null ? null : indentListDepth(state);
+  const list = zoomed === null ? null : indentRange(state)?.depth ?? null;
   if (zoomed === null || list === null) return false;
   return outdent ? list <= zoomed + 1 : list < zoomed;
 }
