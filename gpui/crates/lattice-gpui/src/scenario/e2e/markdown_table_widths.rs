@@ -173,10 +173,10 @@ impl Run {
             let y = xy.get(1)?.as_f64()?;
             Some(bounds.origin + gpui::point(gpui::px(x as f32), gpui::px(y as f32)))
         };
-        let bounds = cx.update(|cx| island.read(cx).bounds(cx));
 
         // Hover, then drag the first table's first border.
         let before = self.settled_page(cx, &island, &table_facts(0)).await?;
+        let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         let edge = bounds.and_then(|bounds| to_window(bounds, &before["edge"]));
         let mut hover = Value::Null;
         let mut built = false;
@@ -522,33 +522,48 @@ impl Run {
     }
 
     /// `script`'s value once the page has drawn a frame and two reads a
-    /// frame apart agree on where its table is: a pane still resizing between
-    /// the read and the press moves a border out from under it.
+    /// frame apart agree on where its table is and where the page sits in the
+    /// window: a pane still moving between the read and the press moves a
+    /// border out from under it. A file opened in Split slides its page in
+    /// for most of a second once the window is in front, out some 16 points
+    /// and back; a press placed by where the page stood partway through
+    /// landed 13 points into the next column.
     async fn settled_page(
         &self,
         cx: &mut AsyncApp,
         island: &Entity<Island>,
         script: &str,
     ) -> Result<Value> {
-        let geometry = |facts: &Value| {
+        let geometry = |facts: &Value, cx: &mut AsyncApp| {
+            let place = cx.update(|cx| {
+                island
+                    .read(cx)
+                    .bounds(cx)
+                    .map(|bounds| format!("{bounds:?}"))
+            });
             json!([
                 facts["edge"],
                 facts["width"],
                 facts["content"],
-                facts["frame"]
+                facts["frame"],
+                place
             ])
         };
         let mut facts = self.evaluate(cx, island, script).await;
-        for _ in 0..20 {
+        let mut at = geometry(&facts, cx);
+        // Bounded by time, not frames: the slide outlasts 20 frames.
+        let started = std::time::Instant::now();
+        while started.elapsed() < Duration::from_secs(3) {
             self.frame_after_input(cx).await?;
             let next = self.evaluate(cx, island, script).await;
             if next.is_null() && facts.is_null() {
                 return Ok(next);
             }
-            if !next.is_null() && geometry(&next) == geometry(&facts) {
+            let next_at = geometry(&next, cx);
+            if !next.is_null() && next_at == at {
                 return Ok(next);
             }
-            facts = next;
+            (facts, at) = (next, next_at);
         }
         Ok(facts)
     }
