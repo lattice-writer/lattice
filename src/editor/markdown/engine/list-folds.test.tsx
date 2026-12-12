@@ -240,12 +240,14 @@ describe("list folds", () => {
   });
 
   it("remove an empty only child with its list on Backspace, the caret going to the end of its parent's text", async () => {
-    const { editor, onChange } = renderEditor("- a\n  -\n- b\n");
+    // Written as Markdown, `  -` right under `- a` underlines `a` as a heading, so Tab makes the empty child here.
+    const { editor, onChange } = renderEditor("- a\n-\n- b\n");
     await waitFor(() => expect(item("b")).toBeTruthy());
     caret(editor, emptyItemText(editor));
+    key("Tab");
+    await waitFor(() => expect(item("a").querySelector("li")).toBeTruthy());
     key("Backspace");
-    await waitFor(() => expect(onChange).toHaveBeenCalled());
-    expect(markdownOf(onChange)).toBe("- a\n- b\n");
+    await waitFor(() => expect(markdownOf(onChange)).toBe("- a\n- b\n"));
     expect(editor.state.selection.head).toBe(textEnd(editor, "a"));
   });
 
