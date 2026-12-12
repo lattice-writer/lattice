@@ -407,11 +407,14 @@ function listExtensions(): AnyExtension[] {
     }),
     TaskList.extend({ addAttributes() { return { ...this.parent?.(), ...style({ bullet: "-", spread: false }) }; } }),
     // `marker` keeps an authored `[X]` (R-FMT-14); the engine's own input rules create task items.
+    // TipTap's node view writes only `HTMLAttributes` and the node's own attributes onto the editor's
+    // `<li>`, never the `data-type` its renderHTML adds, and the visual editor's styles, list folds and block controls
+    // tell a task item from a plain one by that attribute: without it, one in a plain list draws a bullet.
     TaskItem.extend({
       addAttributes() { return { ...this.parent?.(), ...style({ spread: false, marker: null }) }; },
       addInputRules: () => [],
       addKeyboardShortcuts() { return withoutIndentKeys(this.parent?.()); },
-    }).configure({ nested: true }),
+    }).configure({ nested: true, HTMLAttributes: { "data-type": "taskItem" } }),
     // Tab and Shift-Tab for both item types, in the place the item types' own had among the editor's keys.
     ListIndent,
   ];
