@@ -193,6 +193,10 @@ pub(crate) fn refuse_keyboard_while_hidden(webview: &WebView, window: &gpui::Win
                 c"v@:".as_ptr(),
             );
             add_key_control_text_filter(class);
+            // Only when the app turned the trace on before its first page.
+            if crate::ime_trace::enabled() {
+                crate::ime_trace::install(class);
+            }
             let refuses = returns.as_bool()
                 && ffi::class_addMethod(
                     class,
@@ -297,6 +301,10 @@ unsafe fn add_key_control_text_filter(class: *mut objc2::runtime::AnyClass) {
         // subclass of it; `text` is the NSString or NSAttributedString AppKit
         // passes, and WKWebView takes either.
         unsafe {
+            if !text.is_null() && crate::ime_trace::enabled() {
+                let length: usize = msg_send![text, length];
+                crate::ime_trace::inserted_text(length, (replacement.location, replacement.length));
+            }
             let Some(superclass) = AnyClass::get(c"WryWebView").and_then(AnyClass::superclass)
             else {
                 return;

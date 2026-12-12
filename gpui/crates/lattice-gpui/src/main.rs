@@ -114,6 +114,10 @@ fn main() {
     let scripted = scenario.is_some();
     #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
     let scripted = false;
+    lattice_webview::ime_trace::set_enabled(flavor::traces_input_method(
+        flavor::current(),
+        scripted,
+    ));
     // From here a panic is logged and the open edits are written before
     // the app ends (`crash.rs`).
     crash::install(shell::workspaces::state_dir(scripted));

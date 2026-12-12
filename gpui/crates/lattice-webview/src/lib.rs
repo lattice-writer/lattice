@@ -17,6 +17,7 @@ pub mod bridge;
 pub mod detached;
 pub mod files;
 mod held;
+pub mod ime_trace;
 pub mod island;
 pub mod keys;
 mod masked;
