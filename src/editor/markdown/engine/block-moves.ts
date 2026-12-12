@@ -28,7 +28,7 @@ function listItemDepth($position: ResolvedPos): number {
   return -1;
 }
 
-function selectedGroup(state: EditorState): Group | null {
+export function selectedGroup(state: EditorState): Group | null {
   const { selection } = state;
   if (selection instanceof NodeSelection && selection.node.isBlock) {
     const $at = state.doc.resolve(selection.from);

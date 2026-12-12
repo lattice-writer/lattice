@@ -33,7 +33,8 @@ const MAX_TEXT = 200;
 export const MAX_FOLDS = 2000;
 const SEPARATOR = "\u001f";
 
-const ITEMS = new Set(["listItem", "taskItem"]);
+export const ITEM_TYPES: readonly string[] = ["listItem", "taskItem"];
+const ITEMS = new Set(ITEM_TYPES);
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 export const isItem = (node: PmNode | null | undefined): boolean => !!node && ITEMS.has(node.type.name);
 export const isList = (node: PmNode | null | undefined): boolean => !!node && LISTS.has(node.type.name);

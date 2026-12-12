@@ -83,14 +83,21 @@ function lastVisible(item: PmNode, pos: number, folded: ReadonlySet<number>): { 
 }
 
 /** Backspace at the start of an item with children: join its text to the previous visible item, and the children follow. */
-export function joinIntoPrevious(editor: Editor): boolean {
+export const joinIntoPrevious = (editor: Editor): boolean => joinItemBackward(editor, hasNestedList);
+
+/**
+ * Backspace at the start of an item that `wanted` takes: join its text to the end of the line drawn above it (the
+ * previous sibling's last visible item, or for a first item its parent's own line), and its children follow. The
+ * editor's own Backspace lifts the item a level out instead, taking the items after it along as its children.
+ */
+export function joinItemBackward(editor: Editor, wanted: (item: PmNode) => boolean): boolean {
   const { state } = editor;
   const { selection } = state;
   const { $from } = selection;
   if (!selection.empty || $from.parentOffset !== 0 || $from.depth < 2 || $from.parent.type.name !== "paragraph") return false;
   const depth = $from.depth - 1;
   const item = $from.node(depth);
-  if (!isItem(item) || $from.index(depth) !== 0 || !hasNestedList(item)) return false;
+  if (!isItem(item) || $from.index(depth) !== 0 || !wanted(item)) return false;
   const itemPos = $from.before(depth);
   const folded = new Set(foldedItems(state));
   const listDepth = depth - 1;
