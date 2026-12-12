@@ -10,8 +10,8 @@ import { hostPlatform } from "../platform/host-platform";
  * extra words people search for that the label does not say (its option
  * names, the tool it drives), localized like the label. `description` is
  * every description the row can show, one per state it switches between, so
- * a search for either wording finds it. Live statuses (the updater's and the
- * Overleaf live-editing connection's) are left out.
+ * a search for either wording finds it. A live status, such as the Overleaf
+ * live-editing connection's, is left out.
  */
 export type SettingsSearchEntry = {
   tab: SettingsTab;

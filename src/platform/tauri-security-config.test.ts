@@ -117,11 +117,10 @@ describe("Tauri security boundary", () => {
       "dialog:allow-message",
       "dialog:allow-open",
       "dialog:allow-save",
-      "updater:allow-check",
       "process:allow-restart",
       "log:default",
     ]);
-    for (const broad of ["opener:default", "opener:allow-open-path", "dialog:default", "updater:default"]) {
+    for (const broad of ["opener:default", "opener:allow-open-path", "dialog:default"]) {
       expect(capability.permissions).not.toContain(broad);
     }
   });
