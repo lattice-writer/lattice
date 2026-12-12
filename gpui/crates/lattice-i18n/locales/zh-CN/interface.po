@@ -44,6 +44,10 @@ msgstr "本次使用默认界面"
 msgid "Default interface for this session"
 msgstr "本次使用默认界面"
 
+#: lattice-gpui/src/interface/names.rs
+msgid "Editor (including Visual)"
+msgstr "编辑器（含 Visual）"
+
 #: lattice-gpui/src/interface.rs
 msgid "Hid {name}"
 msgstr "隐藏了{name}"
@@ -67,10 +71,6 @@ msgstr "还没有更改。隐藏某个位置或给某个区域着色后，会在
 #: lattice-gpui/src/interface.rs
 msgid "No interface change to undo"
 msgstr "没有可撤销的界面更改"
-
-#: lattice-gpui/src/interface/names.rs
-msgid "Editor (including Visual)"
-msgstr "编辑器（含 Visual）"
 
 #: lattice-gpui/src/interface.rs
 msgid "Other"
