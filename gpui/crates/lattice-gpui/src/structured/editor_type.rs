@@ -83,7 +83,7 @@ mod tests {
         );
         assert_eq!(
             editor_type(&Default::default())["proseLineWidth"],
-            json!("default")
+            json!("full")
         );
     }
 }
