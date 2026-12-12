@@ -3,6 +3,8 @@
 //! hosts) gives the citation. The card says where the citation came from,
 //! nothing is written before Add, and adding writes the repository's entry
 //! and keeps the file as `original.pdf`, with no local path in the `.bib`.
+//! The bibcite that checks the entry on its way in is a stand-in too
+//! (`scenario/stand_in_bibcite.rs`).
 
 use std::{
     io::{Read, Write},
@@ -158,6 +160,7 @@ impl Run {
             }),
         );
 
+        let bibcite = crate::scenario::stand_in_bibcite::serve()?;
         let adder = sheet.clone();
         cx.update(|cx| adder.update(cx, |sheet, cx| sheet.add(cx)));
         let landed = self
@@ -199,6 +202,8 @@ impl Run {
                     .collect::<Vec<_>>()),
             }),
         );
+
+        drop(bibcite);
 
         // The steps after this find the project as it was.
         // SAFETY: as above.
