@@ -81,6 +81,8 @@ enum Outcome {
     Reopened,
     Saved,
     Replied,
+    /// An answer saved for the outside agent that asked.
+    Answered,
 }
 
 impl Outcome {
@@ -90,6 +92,7 @@ impl Outcome {
             Outcome::Reopened => t!("Reopened"),
             Outcome::Saved => t!("Saved"),
             Outcome::Replied => t!("Reply sent"),
+            Outcome::Answered => t!("Answer sent"),
         }
     }
 }
