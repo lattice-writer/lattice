@@ -1085,35 +1085,34 @@ pub(crate) fn set_composition_order(
                 .iter()
                 .map(|(_, view, parent)| (*view, *parent))
                 .collect::<Vec<_>>();
-            match mount::plan(&order, subviews_of) {
-                Some(insertions) => {
-                    for mount::Insertion {
-                        view,
-                        parent,
-                        place,
-                    } in insertions
-                    {
-                        match place {
-                            mount::Place::Top => {
-                                let _: () = msg_send![parent as Id, addSubview: view as Id];
-                            }
-                            mount::Place::Below(above) => {
-                                let _: () = msg_send![
-                                    parent as Id,
-                                    addSubview: view as Id,
-                                    positioned: NSWindowOrderingMode::Below,
-                                    relativeTo: above as Id
-                                ];
-                            }
-                        }
-                    }
+            let mounted = lock
+                .fast_composition
+                .view_order
+                .iter()
+                .map(|(_, view, _)| *view)
+                .collect::<Vec<_>>();
+            for mount::Insertion {
+                view,
+                parent,
+                place,
+            } in mount::plan(&order, &mounted, subviews_of)
+            {
+                let view = view as Id;
+                let superview: Id = msg_send![view, superview];
+                if !superview.is_null() {
+                    let _: () = msg_send![view, removeFromSuperview];
                 }
-                None => {
-                    for (_, view, _) in &view_order {
-                        let _: () = msg_send![*view as Id, removeFromSuperview];
+                match place {
+                    mount::Place::Top => {
+                        let _: () = msg_send![parent as Id, addSubview: view];
                     }
-                    for (_, view, parent) in &view_order {
-                        let _: () = msg_send![*parent as Id, addSubview: *view as Id];
+                    mount::Place::Below(above) => {
+                        let _: () = msg_send![
+                            parent as Id,
+                            addSubview: view,
+                            positioned: NSWindowOrderingMode::Below,
+                            relativeTo: above as Id
+                        ];
                     }
                 }
             }
