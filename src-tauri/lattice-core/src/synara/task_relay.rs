@@ -104,9 +104,6 @@ pub fn task_relay_request(
     if !status.is_success() {
         return Err(value["error"].as_str().unwrap_or("The agent request failed.").to_string());
     }
-    // The service that took the repair, which can be one this request had to
-    // start: its windows hear of that restart, and must not take it for the
-    // loss of this task (useCompileRepair).
     if route == COMPILE_REPAIR_ROUTE && action == "status" {
         if let Some(id) = task_id {
             mask_turn_start_gap(&mut value, id, Instant::now());
@@ -119,6 +116,9 @@ pub fn task_relay_request(
                 map.insert(id.to_string(), Instant::now());
             }
         }
+        // The service that took the repair, which can be one this request had to
+        // start: its windows hear of that restart, and must not take it for the
+        // loss of this task (useCompileRepair).
         if let Some(answer) = value.as_object_mut() {
             answer.insert("runtimeSession".into(), serde_json::json!(info.auth_token));
         }
