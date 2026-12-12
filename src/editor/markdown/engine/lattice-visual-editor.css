@@ -303,9 +303,13 @@
 .lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold="folded"]:not([data-type="taskItem"])::after {
   outline-color: color-mix(in srgb, var(--text-tertiary) 75%, var(--editor-bg));
 }
-/* The "⋯" tag at the end of a folded numbered item's first line (a widget decoration in list-folds.ts, not document text). */
+/*
+ * The "⋯" tag at the end of a folded numbered item's first line (a widget decoration in list-folds.ts, not document text).
+ * Inline, never inline-block: a browser may wrap a line before any atomic inline, which in a narrow pane left the tag on a line of its own.
+ * As an inline it wraps with the item's last word, because "⋯" (U+22EF) is inseparable in Unicode line breaking (class IN) and never starts a line, after Chinese text too.
+ */
 .lx-md-editor[data-list-folds] .lx-md-surface .lx-fold-tag {
-  display: inline-block;
+  display: inline;
   margin-inline-start: 0.5em;
   padding: 0 0.5em;
   border-radius: 999px;
