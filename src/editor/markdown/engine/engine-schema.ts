@@ -20,6 +20,7 @@ import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
 import { foregroundColor } from "./inline-color";
 import { ListIndent } from "./list-indent";
+import { ListNumbers } from "./list-numbers";
 import { colorMarkView, shownColor } from "./inline-color-view";
 import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import Strike from "@tiptap/extension-strike";
@@ -417,6 +418,7 @@ function listExtensions(): AnyExtension[] {
     }).configure({ nested: true, HTMLAttributes: { "data-type": "taskItem" } }),
     // Tab and Shift-Tab for both item types, in the place the item types' own had among the editor's keys.
     ListIndent,
+    ListNumbers,
   ];
 }
 
