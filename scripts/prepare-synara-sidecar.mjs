@@ -568,8 +568,18 @@ try {
     sourceRepository: runtimeConfig.repository,
     upstreamRepository: runtimeConfig.upstream,
   });
-  rmSync(runtimeRoot, { recursive: true, force: true });
-  renameSync(stageRoot, runtimeRoot);
+  rmSync(runtimeRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // Windows scanners and the just-exited smoke processes can hold the staged tree
+  // for a moment, which fails the rename with EPERM or EBUSY (run 48939768656).
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      renameSync(stageRoot, runtimeRoot);
+      break;
+    } catch (error) {
+      if (attempt === 10 || !["EPERM", "EBUSY", "EACCES"].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
   console.log(`Pruned ${((prunedBytes + smokeDependencyBytes) / 1024 / 1024).toFixed(1)} MB of unused runtime artifacts.`);
 } catch (error) {
   rmSync(stageRoot, { recursive: true, force: true });
