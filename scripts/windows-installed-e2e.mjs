@@ -161,7 +161,9 @@ try {
     assert.ok(started?.threadId, "repair must return a task");
     const settled = await until("Agent turn settles", async () => {
       const status = await invoke("compile_repair", { action: "status", projectRoot: project.root, threadId: started.threadId });
-      if (status.status === "failed") throw Object.assign(new Error(`Agent turn failed: ${status.message ?? "no message"}`), { terminal: true });
+      // The repair turn is queued, so the first reads can find the thread with no turn yet and answer
+      // "Repair has no active turn."; that stays retryable and reaches the timeout if the turn never starts.
+      if (status.status === "failed") throw Object.assign(new Error(`Agent turn failed: ${status.message ?? "no message"}`), { terminal: status.message !== "Repair has no active turn." });
       return status.status === "completed" ? status : null;
     }, 240_000);
     assert.equal(settled.status, "completed");
