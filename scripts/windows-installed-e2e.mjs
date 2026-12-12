@@ -188,9 +188,9 @@ try {
     assert.equal(change.agent, agentBib);
     assert.equal(await invoke("read_project_file", { projectRoot: project.root, path: bibPath }), baseline);
     assert.deepEqual((await invoke("agent_bib_guard_pending", { projectRoot: project.root })).map((entry) => entry.id), held.map((entry) => entry.id));
-    // Reopening runs the LaTeX doctor, and this runner has no LaTeX installed,
-    // so the install wizard can open a few seconds after the review sheet and
-    // its backdrop then intercepts clicks meant for Discard all (run
+    // Reopening builds the project, and with no LaTeX on this runner the
+    // failed build opens the install wizard over the review sheet, whose
+    // backdrop then intercepts clicks meant for Discard all (run
     // 48941540830). Registering a handler runs it before every click retry,
     // whenever the wizard shows; its own missing-LaTeX state is not this
     // scenario's concern.
