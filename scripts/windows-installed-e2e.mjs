@@ -28,14 +28,14 @@ const policy = (mode) => execFileSync("pwsh.exe", ["-NoProfile", "-NonInteractiv
   join(projectRoot, "scripts/windows-webview2-test-policy.ps1"), "-Mode", mode, "-Port", String(port)], { stdio: "inherit", windowsHide: true });
 let output = "";
 const checks = [];
-async function until(label, action, timeout = 60_000) {
+async function until(label, action, timeout = 60_000, interval = 250) {
   const deadline = Date.now() + timeout;
   let error;
   while (Date.now() < deadline) {
     if (startupError) throw startupError;
     if (child && child.exitCode !== null) throw new Error(`Lattice exited with ${child.exitCode}`);
     try { const value = await action(); if (value) return value; } catch (caught) { if (caught.terminal) throw caught; error = caught; }
-    await new Promise((done) => setTimeout(done, 250));
+    await new Promise((done) => setTimeout(done, interval));
   }
   throw new Error(`Timed out: ${label}${error ? `: ${error.message}` : ""}`);
 }
@@ -147,7 +147,7 @@ try {
       const pi = providers.find((status) => (status.driver ?? status.provider) === "pi");
       if (pi?.runtimeInstall?.status === "failed") throw Object.assign(new Error(`Pi install failed: ${pi.runtimeInstall.message ?? pi.runtimeInstall.failure}`), { terminal: true });
       return pi && !pi.runtimeInstall ? pi : null;
-    }, 300_000);
+    }, 300_000, 1000);
     // Pi has no default model, so the compile-repair choice (Codex until a writer picks another) finds
     // no runnable provider; the writer's step is choosing the endpoint's model, `lattice/<model id>`.
     await synaraRequest({ origin: agent.origin, token: agent.authToken }, "server.updateSettings",
@@ -161,11 +161,20 @@ try {
     assert.ok(started?.threadId, "repair must return a task");
     const settled = await until("Agent turn settles", async () => {
       const status = await invoke("compile_repair", { action: "status", projectRoot: project.root, threadId: started.threadId });
-      // The repair turn is queued, so the first reads can find the thread with no turn yet and answer
-      // "Repair has no active turn."; that stays retryable and reaches the timeout if the turn never starts.
-      if (status.status === "failed") throw Object.assign(new Error(`Agent turn failed: ${status.message ?? "no message"}`), { terminal: status.message !== "Repair has no active turn." });
+      if (status.status === "failed") {
+        // The service's answer alone does not say whether the turn never started or ended early, so the
+        // repair thread's own session and turns are kept beside the failure, with the next few reads.
+        const later = [];
+        for (let read = 0; read < 3; read += 1) {
+          await new Promise((done) => setTimeout(done, 1000));
+          later.push(await invoke("compile_repair", { action: "status", projectRoot: project.root, threadId: started.threadId }).catch((error) => String(error)));
+        }
+        const detail = await synaraRequest(service, "orchestration.getThreadDetailSnapshot", { threadId: started.threadId }).catch((error) => String(error));
+        writeFileSync(join(artifacts, "repair-thread.json"), JSON.stringify({ status, later, detail }, null, 2));
+        throw Object.assign(new Error(`Agent turn failed: ${status.message ?? "no message"}`), { terminal: true });
+      }
       return status.status === "completed" ? status : null;
-    }, 240_000);
+    }, 240_000, 1000);
     assert.equal(settled.status, "completed");
     const sawToolResult = endpoint.requests.some((request) => request.messages?.some((message) => message.role === "tool"));
     assert.ok(sawToolResult, `The turn must run to its closing answer; requests: ${JSON.stringify(endpoint.requests.map((request) => request.path))}`);
