@@ -54,8 +54,8 @@
   --color-toolbar-active: rgb(78 92 29 / 14%);
   --color-field-border: #E0E0E1;
   --color-field-border-hover: #C7C7C7;
-  --color-control-hover-border: rgb(45 45 48 / 51.9%);
-  --color-control-active-border: rgb(45 45 48 / 40.9%);
+  --color-control-hover-border: rgb(70 82 29 / 51.8%);
+  --color-control-active-border: rgb(71 83 29 / 40.9%);
   --color-disabled-surface: rgb(36 36 38 / 4%);
   --color-disabled-border: rgb(28 28 31 / 7.2%);
   --color-disabled-ink: rgb(95 95 100 / 62%);
@@ -68,7 +68,7 @@
   --color-scrim: rgb(10 10 12 / 28%);
   --color-drop-target: rgb(231 234 246 / 81.6%);
   --color-nav-text-strong: #404042;
-  --color-settings-control-hover: #F4F4F4;
+  --color-settings-control-hover: #EFEFEF;
   --color-line-number: #8A8A8E;
   --color-primary-hover: #626F37;
   --color-primary-pressed: #6C7844;
@@ -315,8 +315,8 @@
   --color-toolbar-active: rgb(138 156 62 / 14%);
   --color-field-border: #37373A;
   --color-field-border-hover: #4F4F51;
-  --color-control-hover-border: rgb(234 234 232 / 50.8%);
-  --color-control-active-border: rgb(234 234 231 / 39.8%);
+  --color-control-hover-border: rgb(154 169 88 / 50.7%);
+  --color-control-active-border: rgb(152 168 86 / 39.9%);
   --color-disabled-surface: rgb(233 233 231 / 4%);
   --color-disabled-border: rgb(255 255 255 / 6%);
   --color-disabled-ink: rgb(160 160 167 / 62%);

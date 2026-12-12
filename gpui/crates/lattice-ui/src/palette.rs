@@ -11,6 +11,9 @@
 //!   dark.
 //! - An accent preset becomes the accent, the focus ring (Graphite keeps the
 //!   blue ring) and a 10% wash (14% in dark).
+//! - The accent, a preset's or a theme's, tints a checkbox's hover edge (44%
+//!   over the strong line) and a selected chip or card's edge (35% over the
+//!   line).
 //! - A selected panel tab is the ink at 10% laid opaque on the surface the
 //!   tab stands on, which is why the running app draws `#DBDBDC` on the
 //!   chrome-coloured Project panel and `#E5E5E5` on the editor's sheet.
@@ -136,103 +139,6 @@ impl Accent {
             Accent::Green => COLOR_ACCENT_GREEN,
             Accent::Teal => COLOR_ACCENT_TEAL,
         }
-    }
-}
-
-/// The kinds of file the tree, tabs and pickers draw a glyph for
-/// (`src/components/ui/file-glyphs.ts`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum GlyphKind {
-    Tex,
-    Style,
-    Bib,
-    Markdown,
-    Pdf,
-    Image,
-    Board,
-    Sheet,
-    Slides,
-    Code,
-    Config,
-    Text,
-    Folder,
-}
-
-impl GlyphKind {
-    /// A file's kind by its extension, the longest first (`synctex.gz` before
-    /// `gz`), as the app's tree resolves it.
-    pub fn for_name(name: &str) -> GlyphKind {
-        const KINDS: &[(GlyphKind, &[&str])] = &[
-            (
-                GlyphKind::Tex,
-                &[
-                    "tex",
-                    "ltx",
-                    "latex",
-                    "tikz",
-                    "aux",
-                    "synctex",
-                    "synctex.gz",
-                    "dtx",
-                    "ins",
-                ],
-            ),
-            (
-                GlyphKind::Style,
-                &["sty", "sty.txt", "cls", "clo", "bst", "bbx", "cbx", "lbx"],
-            ),
-            (GlyphKind::Bib, &["bib", "bbl", "bcf", "blg"]),
-            (GlyphKind::Markdown, &["md", "markdown", "mdx"]),
-            (GlyphKind::Pdf, &["pdf"]),
-            (
-                GlyphKind::Image,
-                &[
-                    "png", "jpg", "jpeg", "gif", "svg", "eps", "webp", "tif", "tiff",
-                ],
-            ),
-            (GlyphKind::Board, &["excalidraw", "tldr"]),
-            (GlyphKind::Sheet, &["lattice-sheet", "csv", "tsv", "xlsx"]),
-            (
-                GlyphKind::Code,
-                &[
-                    "html", "htm", "js", "mjs", "ts", "tsx", "jsx", "py", "r", "jl", "sh", "css",
-                ],
-            ),
-            (
-                GlyphKind::Config,
-                &["json", "toml", "yaml", "yml", "ini", "cfg", "xml", "lock"],
-            ),
-        ];
-        let name = name.rsplit(['/', '\\']).next().unwrap_or(name);
-        let lower = name.to_lowercase();
-        let segments: Vec<&str> = lower.split('.').collect();
-        for start in 1..segments.len() {
-            let extension = segments[start..].join(".");
-            for (kind, extensions) in KINDS {
-                if extensions.contains(&extension.as_str()) {
-                    return *kind;
-                }
-            }
-        }
-        GlyphKind::Text
-    }
-
-    fn token(self) -> Option<ColorToken> {
-        Some(match self {
-            GlyphKind::Tex => COLOR_GLYPH_TEX,
-            GlyphKind::Style => COLOR_GLYPH_STYLE,
-            GlyphKind::Bib => COLOR_GLYPH_BIB,
-            GlyphKind::Markdown => COLOR_GLYPH_MARKDOWN,
-            GlyphKind::Pdf => COLOR_GLYPH_PDF,
-            GlyphKind::Image => COLOR_GLYPH_IMAGE,
-            GlyphKind::Board => COLOR_GLYPH_BOARD,
-            GlyphKind::Sheet => COLOR_GLYPH_SHEET,
-            GlyphKind::Slides => COLOR_GLYPH_SLIDES,
-            GlyphKind::Code => COLOR_GLYPH_CODE,
-            GlyphKind::Config => COLOR_GLYPH_CONFIG,
-            GlyphKind::Folder => COLOR_GLYPH_FOLDER,
-            GlyphKind::Text => return None,
-        })
     }
 }
 
@@ -389,7 +295,10 @@ impl Glass {
 
 const WHITE: Srgb = hex(0xFFFFFF);
 
+mod glyph_kind;
 mod region_fit;
+
+pub use glyph_kind::GlyphKind;
 
 impl Palette {
     /// This palette's tint, accent, theme and window material in the other
@@ -452,6 +361,9 @@ impl Palette {
             accent_srgb.hsla()
         };
         let line = get(COLOR_LINE);
+        let line_strong = get(COLOR_LINE_STRONG);
+        let (control_hover_border, control_active_border) =
+            control_borders(accent_srgb, line, line_strong);
 
         Self {
             appearance,
@@ -477,13 +389,13 @@ impl Palette {
             line_number: paint(COLOR_LINE_NUMBER),
 
             line: line.hsla(),
-            line_strong: paint(COLOR_LINE_STRONG),
+            line_strong: line_strong.hsla(),
             panel_ring: line.alpha(0.7),
             ring: paint(COLOR_RING),
             field_border: paint(COLOR_FIELD_BORDER),
             field_border_hover: paint(COLOR_FIELD_BORDER_HOVER),
-            control_hover_border: paint(COLOR_CONTROL_HOVER_BORDER),
-            control_active_border: paint(COLOR_CONTROL_ACTIVE_BORDER),
+            control_hover_border,
+            control_active_border,
 
             accent: accent_srgb.hsla(),
             accent_soft,
@@ -678,6 +590,12 @@ impl Palette {
             self.tinted_pressed = accent.alpha(0.24);
             self.toolbar_active = accent.alpha(0.14);
         }
+        // After both the lines and the accent, since a theme may move either.
+        (self.control_hover_border, self.control_active_border) = control_borders(
+            Srgb::from_hsla(self.accent),
+            Srgb::from_hsla(self.line),
+            Srgb::from_hsla(self.line_strong),
+        );
         if let Some(focus) = get("focus") {
             self.focus = focus.hsla();
         }
@@ -739,21 +657,6 @@ impl Palette {
         .over(surface)
         .hsla()
     }
-
-    /// A file glyph's stroke, and the tint its body is filled with: 16% of
-    /// the hue in light, 20% in dark (18% for a folder in the tree).
-    pub fn glyph(&self, kind: GlyphKind) -> (Hsla, Hsla) {
-        let hue = match kind.token() {
-            Some(token) => token.get(self.appearance),
-            None => COLOR_TEXT_SECONDARY.get(self.appearance),
-        };
-        let tint = match (kind, self.appearance) {
-            (GlyphKind::Folder, _) => 0.18,
-            (_, Appearance::Light) => 0.16,
-            (_, Appearance::Dark) => 0.20,
-        };
-        (hue.hsla(), hue.alpha(tint))
-    }
 }
 
 fn rgb_of(color: Srgb) -> u32 {
@@ -762,6 +665,16 @@ fn rgb_of(color: Srgb) -> u32 {
 
 fn srgb_from(color: lattice_theme::Color) -> Srgb {
     hex(color.rgb).with_alpha(f32::from(color.alpha) / 255.)
+}
+
+/// A checkbox's hover edge and a selected chip or card's edge, as
+/// foundations.css mixes `--control-hover-border` and
+/// `--control-active-border`. Their tokens hold what the default accent gives.
+fn control_borders(accent: Srgb, line: Srgb, line_strong: Srgb) -> (Hsla, Hsla) {
+    (
+        accent.color_mix(0.44, line_strong).hsla(),
+        accent.color_mix(0.35, line).hsla(),
+    )
 }
 
 #[cfg(test)]
@@ -827,6 +740,43 @@ mod tests {
     }
 
     #[test]
+    fn the_control_borders_follow_the_accent() {
+        // Within one 8-bit step and Paper's one-decimal percentage: the
+        // tokens are the mix rounded.
+        let near = |painted: Hsla, token: Srgb| {
+            let painted = Srgb::from_hsla(painted);
+            let step = |a: u8, b: u8| a.abs_diff(b) <= 1;
+            step(painted.r, token.r)
+                && step(painted.g, token.g)
+                && step(painted.b, token.b)
+                && (painted.a - token.a).abs() <= 0.002
+        };
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            let palette = Palette::new(appearance, Tint::Graphite, Accent::Graphite);
+            assert!(
+                near(
+                    palette.control_hover_border,
+                    COLOR_CONTROL_HOVER_BORDER.get(appearance)
+                ),
+                "{appearance:?}"
+            );
+            assert!(
+                near(
+                    palette.control_active_border,
+                    COLOR_CONTROL_ACTIVE_BORDER.get(appearance)
+                ),
+                "{appearance:?}"
+            );
+        }
+        // Teal, #007777, 44% over rgb(28 28 31 / 14%).
+        let teal = Palette::new(Appearance::Light, Tint::Graphite, Accent::Teal);
+        assert!(near(
+            teal.control_hover_border,
+            crate::token_types::rgba8(4, 105, 106, 0.518)
+        ));
+    }
+
+    #[test]
     fn a_tint_moves_the_surfaces_and_leaves_the_inks() {
         let paper = Palette::new(Appearance::Light, Tint::Paper, Accent::Graphite);
         let graphite = Palette::new(Appearance::Light, Tint::Graphite, Accent::Graphite);
@@ -834,18 +784,5 @@ mod tests {
         assert_eq!(paper.editor, COLOR_TINT_PAPER_RAISED.light.hsla());
         assert_eq!(paper.text, graphite.text);
         assert_eq!(paper.line, graphite.line);
-    }
-
-    #[test]
-    fn file_kinds_resolve_by_their_longest_extension() {
-        assert_eq!(GlyphKind::for_name("main.tex"), GlyphKind::Tex);
-        assert_eq!(GlyphKind::for_name("main.synctex.gz"), GlyphKind::Tex);
-        assert_eq!(
-            GlyphKind::for_name("attention-results.lattice-sheet"),
-            GlyphKind::Sheet
-        );
-        assert_eq!(GlyphKind::for_name("project.toml"), GlyphKind::Config);
-        assert_eq!(GlyphKind::for_name("README"), GlyphKind::Text);
-        assert_eq!(GlyphKind::for_name("dir/Figure.PNG"), GlyphKind::Image);
     }
 }

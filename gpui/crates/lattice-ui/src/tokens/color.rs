@@ -150,14 +150,14 @@ pub const COLOR_FIELD_BORDER: ColorToken = ColorToken::new(hex(0xE0E0E1), hex(0x
 ///
 /// App: `--field-control-interactive-border-color`.
 pub const COLOR_FIELD_BORDER_HOVER: ColorToken = ColorToken::new(hex(0xC7C7C7), hex(0x4F4F51));
-/// Checkbox border on hover
+/// Checkbox border on hover, accent 44% over the strong line
 ///
 /// App: `--control-hover-border`.
-pub const COLOR_CONTROL_HOVER_BORDER: ColorToken = ColorToken::new(rgba8(45, 45, 48, 0.519), rgba8(234, 234, 232, 0.508));
-/// Border of a selected compact chip or card
+pub const COLOR_CONTROL_HOVER_BORDER: ColorToken = ColorToken::new(rgba8(70, 82, 29, 0.518), rgba8(154, 169, 88, 0.507));
+/// Border of a selected compact chip or card, accent 35% over the line
 ///
 /// App: `--control-active-border`.
-pub const COLOR_CONTROL_ACTIVE_BORDER: ColorToken = ColorToken::new(rgba8(45, 45, 48, 0.409), rgba8(234, 234, 231, 0.398));
+pub const COLOR_CONTROL_ACTIVE_BORDER: ColorToken = ColorToken::new(rgba8(71, 83, 29, 0.409), rgba8(152, 168, 86, 0.399));
 /// Disabled Button slab, every variant
 ///
 /// App: `--control-disabled-surface`.
@@ -209,7 +209,7 @@ pub const COLOR_NAV_TEXT_STRONG: ColorToken = ColorToken::new(hex(0x404042), hex
 /// Settings control hover, ink 5% over the lift
 ///
 /// App: `--settings-control-hover-surface`.
-pub const COLOR_SETTINGS_CONTROL_HOVER: ColorToken = ColorToken::new(hex(0xF4F4F4), hex(0x2F2F32));
+pub const COLOR_SETTINGS_CONTROL_HOVER: ColorToken = ColorToken::new(hex(0xEFEFEF), hex(0x2F2F32));
 /// Editor gutter line numbers
 ///
 /// App: `--lattice-code-line-number`.

@@ -183,8 +183,8 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 | `--color-toolbar-active` | `rgb(78 92 29 / 14%)` | `rgb(138 156 62 / 14%)` | Toolbar icon that is on, accent 14% |
 | `--color-field-border` | `#E0E0E1` | `#37373A` | Field, select and search border at rest: ink 12% over the input surface |
 | `--color-field-border-hover` | `#C7C7C7` | `#4F4F51` | Field border on hover and focus: ink 24% over the input surface |
-| `--color-control-hover-border` | `rgb(45 45 48 / 51.9%)` | `rgb(234 234 232 / 50.8%)` | Checkbox border on hover |
-| `--color-control-active-border` | `rgb(45 45 48 / 40.9%)` | `rgb(234 234 231 / 39.8%)` | Border of a selected compact chip or card |
+| `--color-control-hover-border` | `rgb(70 82 29 / 51.8%)` | `rgb(154 169 88 / 50.7%)` | Checkbox border on hover, accent 44% over the strong line |
+| `--color-control-active-border` | `rgb(71 83 29 / 40.9%)` | `rgb(152 168 86 / 39.9%)` | Border of a selected compact chip or card, accent 35% over the line |
 | `--color-disabled-surface` | `rgb(36 36 38 / 4%)` | `rgb(233 233 231 / 4%)` | Disabled Button slab, every variant |
 | `--color-disabled-border` | `rgb(28 28 31 / 7.2%)` | `rgb(255 255 255 / 6%)` | Disabled Button edge, every variant |
 | `--color-disabled-ink` | `rgb(95 95 100 / 62%)` | `rgb(160 160 167 / 62%)` | Disabled Button label, every variant |
@@ -197,7 +197,7 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 | `--color-scrim` | `rgb(10 10 12 / 28%)` | `rgb(0 0 0 / 50%)` | Backdrop behind a modal dialog |
 | `--color-drop-target` | `rgb(231 234 246 / 81.6%)` | `rgb(36 38 50 / 81.6%)` | Trellis drop slot wash; its edge is the focus colour |
 | `--color-nav-text-strong` | `#404042` | `#CBCBCA` | Selected row and typed filter in the navigator, a step under the primary ink |
-| `--color-settings-control-hover` | `#F4F4F4` | `#2F2F32` | Settings control hover, ink 5% over the lift |
+| `--color-settings-control-hover` | `#EFEFEF` | `#2F2F32` | Settings control hover, ink 5% over the lift |
 | `--color-line-number` | `#8A8A8E` | `#7C7C82` | Editor gutter line numbers |
 | `--color-primary-hover` | `#626F37` | `#7C8C39` | Primary Button hover: accent 88% over the app ground |
 | `--color-primary-pressed` | `#6C7844` | `#758437` | Primary Button press: accent 82% over the app ground |

@@ -53,13 +53,13 @@
 }
 
 .ui-icon-button[data-tone="primary"] {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--control-active);
+  color: var(--control-active-contrast);
 }
 
 .ui-icon-button[data-tone="primary"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--surface-app));
-  color: var(--accent-contrast);
+  background: color-mix(in srgb, var(--control-active) 88%, var(--surface-app));
+  color: var(--control-active-contrast);
 }
 
 .ui-button {
@@ -105,8 +105,8 @@
 }
 
 .ui-button--primary {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--control-active);
+  color: var(--control-active-contrast);
 }
 
 .ui-button--secondary {
@@ -135,7 +135,7 @@
 }
 
 .ui-button--primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, var(--surface-app));
+  background: color-mix(in srgb, var(--control-active) 88%, var(--surface-app));
 }
 
 .ui-button--secondary:hover:not(:disabled),
@@ -160,7 +160,7 @@
 }
 
 .ui-button--primary:active:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 82%, var(--surface-app));
+  background: color-mix(in srgb, var(--control-active) 82%, var(--surface-app));
 }
 
 .ui-button--secondary:active:not(:disabled),
