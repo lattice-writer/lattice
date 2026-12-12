@@ -7,8 +7,8 @@
 
 use std::time::Duration;
 
-use anyhow::Result;
-use gpui::{AsyncApp, point, px};
+use anyhow::{Context as _, Result};
+use gpui::{AsyncApp, Bounds, Pixels, point, px};
 use lattice_ui::components::{ToastLevel, ToastProgress};
 use serde_json::json;
 
@@ -77,14 +77,23 @@ impl Run {
             json!({ "cards": cards }),
         );
 
-        // Fan out under the pointer: every card at its own height, 8px apart.
+        // Asked for: the card as far from the window's bottom edge as from
+        // its right edge, at the default bottom-right place.
         let native = self.native(cx)?;
         let _front = self.focused(cx, "notices").await?;
         let viewport = self.with_window(cx, |_, window, _| window.viewport_size())?;
-        let front_height = cards.first().map_or(40., |card| card.natural);
-        let x = viewport.width - px(16. + 160.);
-        let front = point(x, viewport.height - px(44. + front_height / 2.));
-        native::send_mouse(native, native::Mouse::Moved, front)?;
+        let card = self.drawn_front(cx).await?;
+        let right = f32::from(viewport.width - card.right());
+        let bottom = f32::from(viewport.height - card.bottom());
+        steps.check(
+            "the front card stands as far from the window's bottom edge as from its right edge",
+            (right - bottom).abs() < 0.5,
+            json!({ "right": right, "bottom": bottom, "card": format!("{card:?}") }),
+        );
+        self.snapshot(cx, "notice-stack").await;
+
+        // Fan out under the pointer: every card at its own height, 8px apart.
+        native::send_mouse(native, native::Mouse::Moved, card.center())?;
         self.pause(cx, SETTLE).await;
         let (expanded, cards) = cx.update(|cx| (stack.read(cx).expanded(), stack.read(cx).cards()));
         let fanned = expanded
@@ -138,8 +147,7 @@ impl Run {
         self.pause(cx, SETTLE).await;
         let cards = cx.update(|cx| stack.read(cx).cards());
         let front_title = cards.first().map(|card| card.title.clone());
-        let height = cards.first().map_or(40., |card| card.natural);
-        let start = point(x, viewport.height - px(44. + height / 2.));
+        let start = self.drawn_front(cx).await?.center();
         native::send_mouse(native, native::Mouse::Moved, start)?;
         self.pause(cx, Duration::from_millis(100)).await;
         // The press lands on the cards' hitboxes as last drawn, and the
@@ -334,7 +342,28 @@ impl Run {
         cx.update(|cx| stack.update(cx, |stack, cx| stack.clear(cx)));
         Ok(())
     }
+
+    /// The front card's bounds in the window as the next frame draws them,
+    /// from the card's parity probe.
+    pub(super) async fn drawn_front(&self, cx: &mut AsyncApp) -> Result<Bounds<Pixels>> {
+        lattice_ui::parity::enable();
+        // A card no longer in front keeps its last bounds until forgotten.
+        lattice_ui::parity::forget(FRONT);
+        self.with_window(cx, |_, window, _| window.refresh())?;
+        let front = |_: &mut gpui::App| {
+            lattice_ui::parity::regions()
+                .get(FRONT)
+                .and_then(|region| region.bounds)
+        };
+        self.wait_for(cx, Duration::from_secs(3), move |_, cx| front(cx).is_some())
+            .await;
+        cx.update(front)
+            .context("the front notice card was not drawn")
+    }
 }
+
+/// The front card's parity region (`notices/stack.rs`).
+const FRONT: &str = "toast/front";
 
 /// This file's registration as the e2e module `notices` (`registry.rs`).
 pub(super) const MODULE: super::registry::Module = super::registry::Module {

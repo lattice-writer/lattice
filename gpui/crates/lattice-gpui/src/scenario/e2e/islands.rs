@@ -463,10 +463,12 @@ impl Run {
         self.pause(cx, Duration::from_millis(700)).await;
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         let viewport = self.with_window(cx, |_, window, _| window.viewport_size())?;
-        // The toast stands 32px in from the right and 44px up, 320px wide.
+        // Over the page, above the status bar the card's bottom may cover.
+        let card = self.drawn_front(cx).await?;
+        let page = bounds.map_or(card.bottom(), |page| page.bottom());
         let probe = point(
-            viewport.width - px(32. + 160.),
-            viewport.height - px(44. + 20.),
+            card.center().x,
+            (card.top() + page.min(card.bottom())) * 0.5,
         );
         let over_page = bounds.is_some_and(|bounds| bounds.contains(&probe));
         let out =
