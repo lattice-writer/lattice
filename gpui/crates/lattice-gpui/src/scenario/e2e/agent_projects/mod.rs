@@ -454,8 +454,6 @@ impl Run {
         self.agent_notice_steps(cx, steps, &tabs).await
     }
 
-    /// Run `ask` on the shell and hand back the question it put up, answered
-    /// No.
     /// Waits for a build in the project in front to end: leaving a project
     /// while it builds asks first (`Shell::confirm_leaving`) whatever its
     /// Agent does, so a build an earlier step started would be the question
@@ -467,6 +465,8 @@ impl Run {
         .await
     }
 
+    /// Run `ask` on the shell and hand back the question it put up, answered
+    /// No.
     fn answered_question(
         &self,
         cx: &mut AsyncApp,
