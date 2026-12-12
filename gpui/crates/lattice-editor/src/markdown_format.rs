@@ -189,8 +189,9 @@ static WHOLE_LINK: LazyLock<Regex> =
 /// `[text](url)` around the selection (or selected whole).
 fn link_markers(text: &str, from: usize, to: usize) -> Option<Markers> {
     let line_end = text[to..].find('\n').map_or(text.len(), |at| to + at);
-    if from > 0
-        && &text[from - 1..from] == "["
+    // The character before `from` may be several bytes (`证`), so one byte
+    // back can fall inside it: ask what the text ends with instead.
+    if text[..from].ends_with('[')
         && let Some(found) = DESTINATION.find(&text[to..line_end])
     {
         return Some((from - 1..from, to..to + found.end()));
