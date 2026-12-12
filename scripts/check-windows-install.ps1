@@ -76,6 +76,12 @@ setTimeout(() => { console.log("pty timed out"); process.exit(2); }, 20000);
             Get-ChildItem -LiteralPath $sidecarLogs -File -Filter 'sidecar*.log' |
                 Copy-Item -Destination $Artifacts -Force -ErrorAction SilentlyContinue
         }
+        # The service's own log holds the repair thread's session events that the app log never sees.
+        $synaraRoot = Join-Path $base 'app.leo1oel.researchwriter/synara'
+        if (Test-Path -LiteralPath $synaraRoot) {
+            Get-ChildItem -LiteralPath $synaraRoot -File -Filter 'server.log' -Recurse -ErrorAction SilentlyContinue |
+                Select-Object -First 1 | Copy-Item -Destination (Join-Path $Artifacts 'synara-server.log') -Force -ErrorAction SilentlyContinue
+        }
         $logs = Join-Path $base 'app.leo1oel.researchwriter/logs'
         if (Test-Path -LiteralPath $logs) {
             Get-ChildItem -LiteralPath $logs -File -Filter '*.log' -Recurse |
