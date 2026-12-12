@@ -22,14 +22,14 @@ Lattice Beta logs what an input method says to a page's view, to chase a text do
 It is off in Lattice itself and in scripted runs (`flavor::traces_input_method`), and it is turned on once at startup, before the first page is built (`lattice_webview::ime_trace`, installed with the page view's other methods in `native.rs`).
 Read it in `logs/lattice.log` in the state folder, not in Settings › Logs: that list folds a repeated line into its earlier entry, so it cannot show the calls in order.
 Each line is a warning from `lattice_webview::ime_trace` starting `ime trace:`, with the method, its ranges as `location+length` (`none` for no range) and a length in UTF-16 units; never a typed character and never a key code.
-Calls are logged only while a composition is open (from the first `setMarkedText` to the commit, `unmarkText` or an empty `setMarkedText`) and for the next four calls after it, so ordinary typing leaves no lines and a second insert of the same text still shows.
+Calls are logged only while a composition is open (from the first `setMarkedText` to the commit, `unmarkText` or an empty `setMarkedText`) and for the next four of the input method's own calls after it (`setMarkedText`, `insertText`, `unmarkText`, `doCommandBySelector`), so ordinary typing leaves no lines and a second insert of the same text still shows. A query's ask is logged when it is made and its answer only for a logged ask; queries do not use up the four.
 
 Read one composition top to bottom:
 
 - `setMarkedText length= selected= replacement=`: the input method set the composing text.
-- `markedRange`, `selectedRange`, `hasMarkedText`, `attributedSubstringForProposedRange`, `firstRectForCharacterRange`: the page view's answers to the input method's queries. They are the completion-handler variants WebKit answers (its synchronous ones are stubs), and each line is the answer given. The marked range should cover the marked text, and the substring of that range should have its length.
+- `markedRange`, `selectedRange`, `hasMarkedText`, `attributedSubstringForProposedRange`, `firstRectForCharacterRange`: the input method's queries, each as `… asked` (with the range it asks about) when it is made and `… answered …` when WebKit replies. They are the completion-handler variants WebKit answers (its synchronous ones are stubs). WebKit answers from the web process, so an answer can arrive after a later `setMarkedText`; compare where its ask sits. The marked range should cover the marked text, and the substring of that range should have its length.
 - `insertText length= replacement=`: the commit. A `replacement` of `none` puts the text at the selection; a range replaces it. After it the composition is closed.
 - `doCommandBySelector insertNewline:` and the like: a key the input method passed on rather than took, by the command's name.
 - `unmarkText`: the composition ended without a replacement.
 
-A doubling shows as a commit after which the marked text is still in the page, or a second `insertText` of the same length in the four calls after the first.
+A doubling shows as a commit after which the marked text is still in the page, or a second `insertText` of the same length in the four own calls after the first.

@@ -9,13 +9,13 @@
 //! `NSTextInputClient_Async` (`markedRangeWithCompletionHandler:` and its
 //! siblings); WebKit's synchronous `markedRange` and the like are stubs that
 //! answer "nothing" and are never what the input method reads, so they are
-//! not wrapped. Each call goes to `logs/lattice.log` (a warning of this
+//! not wrapped. Each call, and each ask and answer of a query, goes to `logs/lattice.log` (a warning of this
 //! crate) as the method, its ranges and a length. Never a character, and no
 //! key code, which maps one to one to a letter.
 //!
 //! Only while a composition is open (from `setMarkedText:` to the commit,
 //! `unmarkText` or an empty `setMarkedText:`) and for a few calls after it,
-//! so a second insert of the same text is still seen. Outside that, typing
+//! so a second insert of the same text is still seen. A query is logged when it is asked, with its range, and its answer only for a logged ask: WebKit answers from the web process, possibly after the composition moved on, so the order of asks, answers and the input method's own calls is what tells a stale answer from a fresh one. Queries use up none of the four calls; only the input method's own calls do. Outside that, typing
 //! logs nothing: the log keeps 300 entries and cuts `lattice.log` past 1 MB.
 
 use std::{
@@ -48,6 +48,13 @@ impl Tracker {
             return true;
         }
         false
+    }
+
+    /// Whether a query asked now is traced: the same window as [`takes`],
+    /// but asking uses up none of the tail, which counts the input method's
+    /// own calls only.
+    fn active(&self) -> bool {
+        self.composing || self.tail > 0
     }
 
     /// `setMarkedText:` of `length` UTF-16 units: an empty one cancels.
@@ -104,10 +111,28 @@ pub fn describe_range(location: usize, length: usize) -> String {
     }
 }
 
-/// Log one call, if the trace is on and a composition is, or just was, open.
+/// Log one call of the input method's own, if the trace is on and a
+/// composition is, or just was, open.
 fn trace(line: std::fmt::Arguments) {
     if enabled() && with_tracker(Tracker::takes) {
-        log::warn!("ime trace: {line}");
+        emit(line);
+    }
+}
+
+fn emit(line: std::fmt::Arguments) {
+    log::warn!("ime trace: {line}");
+}
+
+/// Whether a range query asked now is traced. The ask decides, so its answer
+/// (which WebKit may send after the composition moved on) is logged for a
+/// logged ask only, and a stale answer can be told from a fresh one by where
+/// its ask sits among `setMarkedText` and `insertText`.
+fn trace_ask(line: std::fmt::Arguments) -> bool {
+    if enabled() && with_tracker(|tracker| tracker.active()) {
+        emit(line);
+        true
+    } else {
+        false
     }
 }
 
@@ -216,11 +241,16 @@ mod macos {
             let Some(superclass) = superclass() else {
                 return;
             };
+            if !trace_ask(format_args!("markedRange asked")) {
+                let _: () =
+                    msg_send![super(this, superclass), markedRangeWithCompletionHandler: handler];
+                return;
+            }
             let Some(original) = RcBlock::copy(handler) else {
                 return;
             };
             let wrapper: RcBlock<dyn Fn(NSRange)> = RcBlock::new(move |range: NSRange| {
-                trace(format_args!("markedRange -> {}", describe(range)));
+                emit(format_args!("markedRange answered {}", describe(range)));
                 original.call((range,));
             });
             let _: () =
@@ -238,11 +268,16 @@ mod macos {
             let Some(superclass) = superclass() else {
                 return;
             };
+            if !trace_ask(format_args!("selectedRange asked")) {
+                let _: () =
+                    msg_send![super(this, superclass), selectedRangeWithCompletionHandler: handler];
+                return;
+            }
             let Some(original) = RcBlock::copy(handler) else {
                 return;
             };
             let wrapper: RcBlock<dyn Fn(NSRange)> = RcBlock::new(move |range: NSRange| {
-                trace(format_args!("selectedRange -> {}", describe(range)));
+                emit(format_args!("selectedRange answered {}", describe(range)));
                 original.call((range,));
             });
             let _: () =
@@ -260,11 +295,16 @@ mod macos {
             let Some(superclass) = superclass() else {
                 return;
             };
+            if !trace_ask(format_args!("hasMarkedText asked")) {
+                let _: () =
+                    msg_send![super(this, superclass), hasMarkedTextWithCompletionHandler: handler];
+                return;
+            }
             let Some(original) = RcBlock::copy(handler) else {
                 return;
             };
             let wrapper: RcBlock<dyn Fn(Bool)> = RcBlock::new(move |has: Bool| {
-                trace(format_args!("hasMarkedText -> {}", has.as_bool()));
+                emit(format_args!("hasMarkedText answered {}", has.as_bool()));
                 original.call((has,));
             });
             let _: () =
@@ -283,14 +323,20 @@ mod macos {
             let Some(superclass) = superclass() else {
                 return;
             };
+            if !trace_ask(format_args!(
+                "attributedSubstringForProposedRange asked proposed={}",
+                describe(proposed)
+            )) {
+                let _: () = msg_send![super(this, superclass), attributedSubstringForProposedRange: proposed, completionHandler: handler];
+                return;
+            }
             let Some(original) = RcBlock::copy(handler) else {
                 return;
             };
             let wrapper: RcBlock<dyn Fn(*mut AnyObject, NSRange)> =
                 RcBlock::new(move |text: *mut AnyObject, actual: NSRange| {
-                    trace(format_args!(
-                        "attributedSubstringForProposedRange proposed={} actual={} -> length={}",
-                        describe(proposed),
+                    emit(format_args!(
+                        "attributedSubstringForProposedRange answered actual={} length={}",
                         describe(actual),
                         length_of(text)
                     ));
@@ -311,14 +357,20 @@ mod macos {
             let Some(superclass) = superclass() else {
                 return;
             };
+            if !trace_ask(format_args!(
+                "firstRectForCharacterRange asked range={}",
+                describe(range)
+            )) {
+                let _: () = msg_send![super(this, superclass), firstRectForCharacterRange: range, completionHandler: handler];
+                return;
+            }
             let Some(original) = RcBlock::copy(handler) else {
                 return;
             };
             let wrapper: RcBlock<dyn Fn(NSRect, NSRange)> = RcBlock::new(
                 move |rect: NSRect, actual: NSRange| {
-                    trace(format_args!(
-                        "firstRectForCharacterRange range={} actual={} -> origin=({:.0},{:.0}) size=({:.0},{:.0})",
-                        describe(range),
+                    emit(format_args!(
+                        "firstRectForCharacterRange answered actual={} origin=({:.0},{:.0}) size=({:.0},{:.0})",
                         describe(actual),
                         rect.origin.x,
                         rect.origin.y,
@@ -452,6 +504,19 @@ mod tests {
         tracker.ended();
         let after: Vec<bool> = (0..6).map(|_| tracker.takes()).collect();
         assert_eq!(after, [true, true, true, true, false, false]);
+    }
+
+    #[test]
+    fn asking_a_query_uses_up_none_of_the_tail() {
+        let mut tracker = Tracker::default();
+        tracker.marked(3);
+        tracker.ended();
+        for _ in 0..10 {
+            assert!(tracker.active());
+        }
+        let own_calls: Vec<bool> = (0..5).map(|_| tracker.takes()).collect();
+        assert_eq!(own_calls, [true, true, true, true, false]);
+        assert!(!tracker.active());
     }
 
     #[test]
