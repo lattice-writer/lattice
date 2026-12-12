@@ -59,6 +59,12 @@ impl Run {
         std::fs::write(&bibliography, format!("{original}{ENTRY}"))?;
         let papers = cx.update(|cx| self.shell.read(cx).papers().clone());
 
+        // Native drags on the page make its window key: the module's
+        // pointer work runs in one foreground section, as sibling modules
+        // that send real pointer events do (`markdown_table_widths.rs`).
+        // Without it the window can be key but the app not active, so a
+        // drop lands off by the width the OS never actually moved.
+        let _front = self.foreground(cx, "paper drag").await?;
         let outcome = self.paper_drag_steps(cx, steps, root, &papers).await;
         std::fs::write(&bibliography, &original)?;
         // An editor still open on the bibliography (an earlier module's)
