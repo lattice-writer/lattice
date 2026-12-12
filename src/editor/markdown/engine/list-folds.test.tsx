@@ -346,7 +346,7 @@ describe("list folds", () => {
 
   // Rules: the captain's "编号的收起用一个圈来表示，感觉不是很好" and "所有的圆点都可以稍微再大一点点" (LATT-378).
   it("draw every bullet 0.40em across", () => {
-    const css = readFileSync(new URL("./lattice-visual-editor.css", import.meta.url), "utf8");
+    const css = readFileSync("src/editor/markdown/engine/lattice-visual-editor.css", "utf8");
     const rule = css.split("}").find((block) => block.includes("ul:not([data-type=\"taskList\"]) > li:not([data-type=\"taskItem\"], .lx-zoom-path, .lx-zoom-root)::after {"));
     expect(rule).toMatch(/width: 0\.40em;/);
     expect(rule).toMatch(/height: 0\.40em;/);
@@ -360,7 +360,7 @@ describe("list folds", () => {
     await waitFor(() => expect(tags()).toHaveLength(1));
     expect(tags()[0]!.textContent).toBe("⋯");
     expect(tags()[0]!.closest("li")!.querySelector(":scope > p")!.contains(tags()[0]!)).toBe(true);
-    const css = readFileSync(new URL("./lattice-visual-editor.css", import.meta.url), "utf8");
+    const css = readFileSync("src/editor/markdown/engine/lattice-visual-editor.css", "utf8");
     expect(css).not.toMatch(/ol > li\[data-lx-fold[^{]*\{[^}]*border:/);
   });
 
