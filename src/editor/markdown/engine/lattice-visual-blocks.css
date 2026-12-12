@@ -77,7 +77,6 @@
 .lx-md-editor .lx-md-callout[data-tone="important"] { --lx-md-tone: var(--lx-md-tone-important); }
 .lx-md-editor .lx-md-callout[data-tone="warning"] { --lx-md-tone: var(--lx-md-tone-warning); }
 .lx-md-editor .lx-md-callout[data-tone="caution"] { --lx-md-tone: var(--lx-md-tone-caution); }
-.lx-md-editor .lx-md-callout.is-selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--lx-md-tone) 45%, transparent); }
 
 .lx-md-editor .lx-md-callout-icon {
   display: flex;
@@ -127,7 +126,6 @@
   transition: box-shadow var(--motion-fast);
 }
 .lx-md-editor .lx-md-accordion:hover { box-shadow: var(--elevation-raised-shadow); }
-.lx-md-editor .lx-md-accordion.is-selected { box-shadow: 0 0 0 2px var(--control-active-border-strong); }
 .lx-md-editor .lx-md-accordion-header { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); }
 .lx-md-editor .lx-md-accordion-toggle {
   display: flex;
@@ -169,7 +167,6 @@
   border-radius: var(--lx-md-block-radius);
   background: var(--lx-md-block-surface);
 }
-.lx-md-editor .lx-md-code.is-selected { box-shadow: 0 0 0 2px var(--control-active-border-strong); }
 .lx-md-editor .lx-md-code-header {
   display: flex;
   align-items: center;
@@ -384,7 +381,6 @@
 .lx-md-editor .lx-md-math-block .lx-md-formula-anchor { display: block; }
 .lx-md-editor .lx-md-math-display { padding: var(--space-4) var(--space-8); overflow-x: auto; text-align: center; cursor: pointer; }
 .lx-md-editor .lx-md-math-block:hover { background: var(--lx-md-block-surface); }
-.lx-md-editor .lx-md-math-block.is-selected { background: var(--editor-selection-surface); }
 .lx-md-editor .lx-md-math-block .katex-display { margin: 0; }
 .lx-md-editor .lx-md-math-block > .lx-md-block-actions { position: absolute; top: var(--space-2); right: var(--space-2); }
 .lx-md-editor .lx-md-math-empty { color: var(--text-tertiary); font-size: 0.9em; }
@@ -404,7 +400,6 @@
 }
 .lx-md-editor .lx-md-image[data-image-size="auto"] img { width: auto; }
 .lx-md-editor .lx-md-image img.is-loaded { opacity: 1; }
-.lx-md-editor .lx-md-image.is-selected img { outline: 2px solid var(--control-active-border-strong); outline-offset: var(--space-1); }
 .lx-md-editor .lx-md-image-loading {
   display: block;
   width: min(420px, 100%);
@@ -562,7 +557,6 @@
 }
 .lx-md-editor .lx-md-surface :is(th, td) > p { margin: 0; }
 .lx-md-editor .lx-md-surface .selectedCell { background: var(--editor-selection-surface); }
-.lx-md-editor .lx-md-surface .tableWrapper.ProseMirror-selectednode > table { box-shadow: 0 0 0 2px var(--control-active-border-strong); }
 /* Columns the writer sized (table-column-widths.ts) keep their width: a long word breaks rather than spilling over. */
 .lx-md-editor .lx-md-surface table[data-sized] :is(th, td) { min-width: 0; overflow-wrap: anywhere; }
 /* A column's or a row's border under the pointer, or being dragged. */
@@ -602,7 +596,13 @@
 .lx-md-editor .lx-md-table-drop[data-axis="column"] { width: 2px; transform: translateX(-1px); }
 .lx-md-editor .lx-md-table-handle[data-axis="column"] { width: var(--space-12); height: var(--space-6); transform: translate(-50%, -50%); }
 .lx-md-editor .lx-md-table-handle[data-axis="row"] { width: var(--space-6); height: var(--space-12); transform: translate(-50%, -50%); }
-.lx-md-editor .lx-md-table-handle svg { width: 12px; height: 12px; }
+/* The handle's content box is 10px on its shorter axis (its 12px size minus
+   a 1px border on each side); a -1px margin shrinks the icon's margin box to
+   that 10px so the centred grid track fits it, while the icon itself stays
+   12px: it overflows its 10px margin box by 1px on every side, but overflows
+   the track itself only on the short axis (the long axis' 22px track has
+   5px to spare on each side of the 12px icon). */
+.lx-md-editor .lx-md-table-handle svg { width: 12px; height: 12px; margin: -1px; }
 .lx-md-editor .lx-md-table-span-toolbar {
   position: absolute;
   z-index: var(--z-editor-popover);
@@ -673,7 +673,6 @@
 .lx-md-editor .lx-md-raw[data-preview="true"] .lx-md-raw-header { position: absolute; inset: var(--space-2) var(--space-2) auto auto; z-index: 1; margin: 0; opacity: 0; }
 .lx-md-editor .lx-md-raw[data-preview="true"]:is(:hover, :focus-within) { border-color: var(--lx-md-block-border); }
 .lx-md-editor .lx-md-raw[data-preview="true"]:is(:hover, :focus-within) .lx-md-raw-header { opacity: 1; }
-.lx-md-editor :is(.ProseMirror-selectednode > .lx-md-raw, .lx-md-raw.ProseMirror-selectednode)[data-preview="true"] { border-color: var(--control-active-border); }
 .lx-md-editor .lx-md-html-preview { position: relative; overflow: auto; contain: layout paint; cursor: text; }
 .lx-md-editor .lx-md-html-preview[data-blank]::after { content: attr(data-empty-label); color: var(--lx-md-chrome-text); font: var(--type-micro-weight) var(--type-micro-size) / var(--type-micro-line-height) var(--ui-font); }
 .lx-md-editor .lx-md-anchor { height: 0; margin: 0; overflow: hidden; scroll-margin-top: var(--space-16); }

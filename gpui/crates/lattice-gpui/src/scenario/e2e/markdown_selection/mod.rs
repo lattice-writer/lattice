@@ -1,6 +1,7 @@
 //! The visual editor's text selection as drawn (`drawn-selection.ts`, LEO-272),
 //! on a scratch `e2e-selection.md` with an italic paragraph that wraps, a
-//! heading, a list, a quote and a CJK paragraph, on a light and a dark page:
+//! heading, a list, a quote, a CJK paragraph, a code block and a table, on a
+//! light and a dark page:
 //!
 //! - a selection on a paragraph's first line, and one from its first line to
 //!   the end of its last ("perception?"), draw one band per line, each as
@@ -10,7 +11,17 @@
 //!   nothing past that line's last glyph (no fill to the column's edge or
 //!   across the gap between blocks);
 //! - the whole document selected bands every heading, item, quote, CJK and
-//!   code line the same way, and paints nothing over a code block's header.
+//!   code line the same way, and paints nothing over a code block's header;
+//! - pressing a block's own grip (the real `.lx-md-block-control.is-grip`
+//!   button, hovered then clicked with native mouse events, as a person
+//!   would) selects the whole block as one box outset 4px past its own
+//!   border box, with no text highlight inside it, for a paragraph, a whole
+//!   numbered list (hovered left of its items, where the list itself, not
+//!   one of them, takes the grip), a code block and a table (its header
+//!   included); the toolbar over it offers only what the whole block can
+//!   take;
+//! - the table row and column handles' icon sits centred in its button, on
+//!   both axes, in both themes.
 //!
 //! Each band is judged against the selected glyphs measured one character at
 //! a time, apart from how the layer groups them. With `LATTICE_E2E_SHOTS`
@@ -29,6 +40,8 @@ use serde_json::{Value, json};
 use super::{Run, Steps};
 use crate::editor_panel::DocumentView;
 
+mod grip;
+
 const FILE: &str = "e2e-selection.md";
 
 const NOTES: &str = "# Selection
@@ -37,8 +50,8 @@ const NOTES: &str = "# Selection
 
 ## A heading long enough to wrap onto a second line in a narrow column of the visual editor
 
-- A list item long enough to wrap onto a second line in the visual editor's column, with a few more words to be sure.
-- A second item.
+1. A list item long enough to wrap onto a second line in the visual editor's column, with a few more words to be sure.
+2. A second item.
 
 > A quote long enough to wrap onto a second line in the visual editor's column, so that its lower line is checked as well.
 
@@ -48,6 +61,11 @@ const NOTES: &str = "# Selection
 def perceive(image):
     return model.read(image)
 ```
+
+| Surface | Cue |
+| --- | --- |
+| SVG | Vector |
+| Canvas | Raster |
 ";
 
 /// Select from `start`'s `start_at`th character to `end`'s `end_at`th, each
@@ -295,6 +313,9 @@ impl Run {
             }
             steps.check(case.name, passed, Value::Object(detail));
         }
+
+        self.markdown_selection_grip(cx, steps, &island).await?;
+
         cx.update(|cx| LatticeTheme::set_appearance(Appearance::Light, cx));
         Ok(())
     }
@@ -306,12 +327,22 @@ impl Run {
         island: &Entity<Island>,
         theme: &str,
     ) -> Value {
+        self.measure_settled(cx, island, MEASURE, Some(theme)).await
+    }
+
+    async fn measure_settled(
+        &self,
+        cx: &mut AsyncApp,
+        island: &Entity<Island>,
+        script: &str,
+        theme: Option<&str>,
+    ) -> Value {
         let mut last = Value::Null;
         let started = std::time::Instant::now();
         while started.elapsed() < Duration::from_secs(3) {
             self.pause(cx, Duration::from_millis(150)).await;
-            let page = self.evaluate(cx, island, MEASURE).await;
-            if page == last && page["theme"] == theme {
+            let page = self.evaluate(cx, island, script).await;
+            if page == last && theme.is_none_or(|theme| page["theme"] == theme) {
                 return page;
             }
             last = page;

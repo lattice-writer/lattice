@@ -10,14 +10,16 @@
  * their margin gap. The native highlight is made transparent while it shows. An empty block inside the
  * range gets a one-space band, so a selected blank line is still seen.
  *
- * It draws only a text (or whole-document) selection the page itself is
- * showing: a node, cell or gap selection, or a range moved out to another
- * field, paints as before.
+ * A selected block (a NodeSelection, from the grip beside it) is drawn as one
+ * box instead: the block's border box outset by NODE_OUTSET on every side
+ * (a list's reaching left over its bullets or numbers), with no text
+ * highlight inside it. Cell and gap selections, inline nodes and a range
+ * moved out to another field paint as before.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { Extension } from "@tiptap/core";
-import { AllSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { AllSelection, NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 
 /** A box on the page, in client pixels. */
@@ -33,6 +35,29 @@ export type BlockMetrics = { fontSize: number; lineHeight: number };
 const EMPTY_BAND_EM = 0.3;
 /** The elements a line of text belongs to. */
 const TEXT_BLOCKS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "td", "th", "li", "dt", "dd", "figcaption", "summary"].join();
+
+/** How far a selected block's box reaches past its border box on every side, in px. */
+export const NODE_OUTSET = 4;
+
+/** `box` grown by `by` on every side. */
+export function outsetBox(box: Box, by: number): Box {
+  return { left: box.left - by, right: box.right + by, top: box.top - by, bottom: box.bottom + by };
+}
+
+/**
+ * The box a selected block is drawn around: its border box, a list item's
+ * widened over the bullet or number its list's padding holds, then outset.
+ */
+export function selectedBlockBox(element: HTMLElement): Box {
+  const box = boxOf(element.getBoundingClientRect());
+  const list = element.tagName === "LI" ? element.parentElement : null;
+  if (list) {
+    const style = getComputedStyle(list);
+    if (style.direction === "rtl") box.right += parseFloat(style.paddingRight) || 0;
+    else box.left -= parseFloat(style.paddingLeft) || 0;
+  }
+  return outsetBox(box, NODE_OUTSET);
+}
 
 const centre = (box: Box) => (box.top + box.bottom) / 2;
 
@@ -206,6 +231,7 @@ function emptyBlockBands(view: EditorView, from: number, to: number): Box[] {
 
 class DrawnSelectionView {
   private readonly layer: HTMLElement;
+  private readonly nodeBox: HTMLElement;
   private readonly host: HTMLElement;
   private readonly resize: ResizeObserver | null;
   private frame: number | null = null;
@@ -224,6 +250,10 @@ class DrawnSelectionView {
     this.layer = document.createElement("div");
     this.layer.className = "lx-md-selection";
     this.layer.setAttribute("aria-hidden", "true");
+    this.nodeBox = document.createElement("div");
+    this.nodeBox.className = "lx-md-selection-node";
+    this.nodeBox.hidden = true;
+    this.layer.append(this.nodeBox);
     this.host.append(this.layer);
     // A drag extends the page's selection before ProseMirror reads it.
     document.addEventListener("selectionchange", this.schedule);
@@ -243,6 +273,7 @@ class DrawnSelectionView {
     this.view.dom.removeEventListener("scroll", this.schedule, true);
     this.resize?.disconnect();
     this.view.dom.removeAttribute("data-drawn-selection");
+    this.view.dom.removeAttribute("data-drawn-node");
     this.host.removeAttribute("data-lx-md-selection-host");
     this.layer.remove();
   }
@@ -259,7 +290,32 @@ class DrawnSelectionView {
     return this.view.dom.contains(range.startContainer) && this.view.dom.contains(range.endContainer) ? range : null;
   }
 
+  /** The block a NodeSelection holds, when the page has it drawn. */
+  private selectedBlock(): HTMLElement | null {
+    const { selection } = this.view.state;
+    if (!(selection instanceof NodeSelection) || !selection.node.isBlock) return null;
+    const dom = this.view.nodeDOM(selection.from);
+    return dom instanceof HTMLElement && !dom.closest("[data-lx-virtual]") ? dom : null;
+  }
+
+  private paintNode(element: HTMLElement | null) {
+    this.view.dom.toggleAttribute("data-drawn-node", !!element);
+    this.nodeBox.hidden = !element;
+    if (!element) return;
+    const host = this.host.getBoundingClientRect();
+    const box = selectedBlockBox(element);
+    this.nodeBox.style.transform = `translate(${Math.round((box.left - host.left) * 2) / 2}px, ${Math.round((box.top - host.top) * 2) / 2}px)`;
+    this.nodeBox.style.width = `${box.right - box.left}px`;
+    this.nodeBox.style.height = `${box.bottom - box.top}px`;
+  }
+
   private refresh() {
+    const block = this.selectedBlock();
+    this.paintNode(block);
+    if (block) {
+      if (this.drawn) this.paint([]);
+      return;
+    }
     const range = this.shownRange();
     if (!range) {
       if (this.drawn) this.paint([]);
@@ -292,9 +348,9 @@ class DrawnSelectionView {
     if (key === this.drawn) return;
     this.drawn = key;
     this.view.dom.toggleAttribute("data-drawn-selection", placed.length > 0);
-    const children = this.layer.children;
+    const children = this.layer.querySelectorAll<HTMLElement>(".lx-md-selection-band");
     placed.forEach((band, index) => {
-      let element = children[index] as HTMLElement | undefined;
+      let element = children[index];
       if (!element) {
         element = document.createElement("div");
         element.className = "lx-md-selection-band";
@@ -304,7 +360,7 @@ class DrawnSelectionView {
       element.style.width = `${band.width}px`;
       element.style.height = `${band.height}px`;
     });
-    while (children.length > placed.length) children[children.length - 1].remove();
+    for (let extra = placed.length; extra < children.length; extra++) children[extra].remove();
   }
 }
 
