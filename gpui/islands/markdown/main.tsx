@@ -88,9 +88,8 @@ import { useListFoldsProp } from "./list-folds-prop";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
-import { t as tGlobal } from "@lingui/core/macro";
-import type { PresenceCursor, TrackedChangeTooltipActions } from "../../../src/overleaf/overleaf-editor-extensions";
-import type { TrackedChange } from "../../../src/overleaf/overleaf-realtime-model";
+import type { PresenceCursor } from "../../../src/overleaf/overleaf-editor-extensions";
+import { NO_OVERLEAF, useOverleafChanges, type MarkdownOverleaf } from "./overleaf";
 import { restoreViewportAround } from "../../../src/canvas/viewport-restore";
 import {
   capturePreviewViewport, restorePreviewViewport, spliceMarkdownBody, useSettledPreviewText,
@@ -143,12 +142,6 @@ type State = {
   listFolds: ListFold[];
   listZoom: ListFold | null;
 };
-
-/** What the owner sends of Overleaf's suggestions (`md:overleaf`, `markdown_host.rs`). */
-type MarkdownOverleaf = { changes: TrackedChange[]; authors: [string, string][]; canAct: boolean };
-const NO_OVERLEAF: MarkdownOverleaf = { changes: [], authors: [], canAct: false };
-/** The editor's suggestions when the file has none, one array so typing keeps it. */
-const NO_CHANGES: TrackedChange[] = [];
 
 type Action =
   | { type: "open"; open: MarkdownOpen }
@@ -283,23 +276,7 @@ function Markdown() {
       .map((cursor) => ({ ...cursor, row: cursor.row - lineOffset })),
     [lineOffset, presence],
   );
-  // Suggestions within the body the editor renders, moved past the front
-  // matter it never shows (`markdownVisualChanges`). Keyed on the front
-  // matter's end, not the text: a new array on every keystroke reconfigures
-  // the editor mid-typing and splits its undo group. One past the text's end
-  // needs no check here, since the editor drops those itself.
-  const overleafChanges = useMemo(() => {
-    if (overleaf.changes.length === 0) return NO_CHANGES;
-    return overleaf.changes.flatMap((change) => (
-      change.position < start ? [] : [{ ...change, position: change.position - start }]
-    ));
-  }, [overleaf.changes, start]);
-  const overleafTrackChangeActions = useMemo((): TrackedChangeTooltipActions => ({
-    authorName: (userId) => overleaf.authors.find(([id]) => id === userId)?.[1] ?? tGlobal`Unknown`,
-    canAct: () => overleaf.canAct,
-    onAccept: (change) => host().post("md:overleaf-accept", { id: change.id }),
-    onReject: (change) => host().post("md:overleaf-reject", { id: change.id }),
-  }), [overleaf]);
+  const { overleafChanges, overleafTrackChangeActions } = useOverleafChanges(overleaf, start);
 
   useEffect(() => {
     const bridge = host();
