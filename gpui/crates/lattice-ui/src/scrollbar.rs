@@ -34,6 +34,12 @@
 //! Put it last in the positioned element that holds the scroll container,
 //! covering it ([`FluidScrollbar::vertical`] is laid out `absolute`,
 //! `inset_0`); the container itself draws no scrollbar of its own.
+//!
+//! The track, and the thumb in it, lie over the last [`TRACK`] of that
+//! element, so whatever the container draws there sits under the bar.
+//! Content that runs to the edge keeps clear of it by a padding of its own,
+//! or the bar stands in the gutter the parent's padding leaves beside the
+//! container ([`FluidScrollbar::gutter`]).
 
 use std::{
     cell::Cell,
@@ -42,10 +48,10 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, Bounds, Corners, DispatchPhase, ElementId, Entity, Hitbox, HitboxBehavior,
-    Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    AbsoluteLength, AnyElement, App, Bounds, Corners, DispatchPhase, ElementId, Entity, Hitbox,
+    HitboxBehavior, Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     ParentElement as _, Pixels, Point, ScrollEvent, Styled as _, Window, canvas, div, fill, point,
-    px, size,
+    prelude::FluentBuilder as _, px, size,
 };
 use gpui_kit::base::ScrollbarHandle;
 
@@ -239,6 +245,7 @@ pub struct FluidScrollbar {
     ink: Option<Hsla>,
     drawn: Option<Rc<Cell<f32>>>,
     drawn_thumb: Option<Rc<Cell<Option<DrawnThumb>>>>,
+    gutter: Option<AbsoluteLength>,
 }
 
 /// The thumb as it was last painted, and the track it stands in.
@@ -258,6 +265,7 @@ impl FluidScrollbar {
             ink: None,
             drawn: None,
             drawn_thumb: None,
+            gutter: None,
         }
     }
 
@@ -288,6 +296,16 @@ impl FluidScrollbar {
         self
     }
 
+    /// Stands the bar `gutter` past the far edge of the element it covers
+    /// (its right edge, or its bottom for a horizontal bar), in the padding
+    /// the parent leaves beside the scroll container, so the track runs
+    /// beside the content instead of over it. A gutter as wide as
+    /// [`TRACK`] puts the whole bar there.
+    pub fn gutter(mut self, gutter: impl Into<AbsoluteLength>) -> Self {
+        self.gutter = Some(gutter.into());
+        self
+    }
+
     pub fn horizontal(id: impl Into<ElementId>, handle: &(impl ScrollbarHandle + Clone)) -> Self {
         Self {
             axis: ScrollAxis::Horizontal,
@@ -315,10 +333,16 @@ impl IntoElement for FluidScrollbar {
             ink: thumb_ink,
             drawn,
             drawn_thumb,
+            gutter,
         } = self;
         div()
             .absolute()
             .inset_0()
+            .map(|bar| match (gutter, axis) {
+                (Some(gutter), ScrollAxis::Vertical) => bar.right(-gutter),
+                (Some(gutter), ScrollAxis::Horizontal) => bar.bottom(-gutter),
+                (None, _) => bar,
+            })
             .child(
                 canvas(
                     {
