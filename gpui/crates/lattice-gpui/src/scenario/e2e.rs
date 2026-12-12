@@ -272,6 +272,15 @@ impl Run {
         })
         .await;
         std::fs::remove_file(&scratch).ok();
+        // The disk check finds the file gone at its next poll and closes the
+        // tab a second later (`VANISH_CONFIRM`); waiting for that here keeps
+        // the close, and the panes easing back into the room it leaves, out of
+        // the steps that come next. A Markdown table measured while its page
+        // eased back took a press 13 points off the column border.
+        self.wait_for(cx, Duration::from_secs(8), |shell, cx| {
+            shell.read(cx).view_of_editor(&vim_editor).is_none()
+        })
+        .await;
         self.run_modules(After::Vim, cx, steps, &fixture).await?;
 
         // Repairing the file outside Lattice reloads the clean buffer.

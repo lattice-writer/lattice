@@ -524,10 +524,10 @@ impl Run {
     /// `script`'s value once the page has drawn a frame and two reads a
     /// frame apart agree on where its table is and where the page sits in the
     /// window: a pane still moving between the read and the press moves a
-    /// border out from under it. A file opened in Split slides its page in
-    /// for most of a second once the window is in front, out some 16 points
-    /// and back; a press placed by where the page stood partway through
-    /// landed 13 points into the next column.
+    /// border out from under it. A layout change eases the panes to their
+    /// new places over `trellis::runtime::motion::LAYOUT_MS` (460 ms); a
+    /// press placed by where the page stood partway through landed 13
+    /// points into the next column.
     async fn settled_page(
         &self,
         cx: &mut AsyncApp,
@@ -551,7 +551,7 @@ impl Run {
         };
         let mut facts = self.evaluate(cx, island, script).await;
         let mut at = geometry(&facts, cx);
-        // Bounded by time, not frames: the slide outlasts 20 frames.
+        // Bounded by time, not frames: an easing outlasts 20 frames.
         let started = std::time::Instant::now();
         while started.elapsed() < Duration::from_secs(3) {
             self.frame_after_input(cx).await?;
