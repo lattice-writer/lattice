@@ -236,24 +236,39 @@
 .lx-md-editor .lx-md-surface .ProseMirror-gapcursor::after { border-top-color: var(--text-primary); }
 
 /*
- * The bullet of every bulleted item, at every depth: the same solid 0.40em dot
- * (the native marker draws a ring at the second depth and a square from the
- * third on, and keeps only its room). The dot sits --lx-fold-center before the
- * item, concentric with the fold ring below.
+ * The bullet of every bulleted item, at every depth: the same solid dot, 0.40em
+ * rounded to a whole pixel (the native marker draws a ring at the second depth
+ * and a square from the third on, and keeps only its room). The dot sits
+ * --lx-fold-center before the item (0.95em from its text, with the item's
+ * 0.15em padding), concentric with the fold ring below.
+ *
+ * Whole pixels are whole device pixels at 1x and 2x, so the dot keeps one size
+ * wherever its line falls and the ring, a whole 3 px clear of it, is the same
+ * distance from it on every side. An unrounded 0.40em (6.4 px at 16 px text)
+ * snapped to 13 by 12 device pixels on a Retina screen: an oval dot with the
+ * ring 5 device pixels clear on its left and 6 on its right.
  */
-.lx-md-editor { --lx-fold-center: 0.62em; }
+.lx-md-editor {
+  --lx-fold-center: 0.8em;
+  --lx-bullet: 0.40em;
+  /* The fold ring's outer size: its 1 px line, 3 px clear of the dot (outline-offset below). */
+  --lx-fold-ring: calc(var(--lx-bullet) + 8px);
+}
+@supports (width: round(nearest, 1em, 1px)) {
+  .lx-md-editor { --lx-bullet: round(nearest, 0.40em, 1px); }
+}
 .lx-md-editor .lx-md-surface li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root) { position: relative; }
 .lx-md-editor .lx-md-surface ul:not([data-type="taskList"]) > li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::marker { color: transparent; }
 .lx-md-editor .lx-md-surface ul:not([data-type="taskList"]) > li:not([data-type="taskItem"], .lx-zoom-path, .lx-zoom-root)::after {
   content: "";
   position: absolute;
   pointer-events: none;
-  width: 0.40em;
-  height: 0.40em;
+  width: var(--lx-bullet);
+  height: var(--lx-bullet);
   border-radius: 999px;
   background: var(--text-tertiary);
-  top: calc((var(--lx-md-line-height) * 1em - 0.40em) / 2);
-  inset-inline-start: calc(0px - var(--lx-fold-center) - 0.20em);
+  top: calc((var(--lx-md-line-height) * 1em - var(--lx-bullet)) / 2);
+  inset-inline-start: calc(0px - var(--lx-fold-center) - var(--lx-bullet) / 2);
 }
 
 /*
@@ -261,8 +276,8 @@
  * ([data-list-folds] on the editor's frame). Every item's bullet or number is
  * its handle: the 20 px box around it is where a press lands (list-folds.ts
  * reads it back from here) and stays transparent. A folded item, or one under
- * the pointer, draws a ring on its bullet: 14 px across with a 1 px line,
- * the way Dynalist rings a collapsed bullet. A number gets no ring: it reads as usual and a folded
+ * the pointer, draws a ring on its bullet: a 1 px line 3 px clear of the dot,
+ * 14 px across at 14 to 16 px text, the way Dynalist rings a collapsed bullet. A number gets no ring: it reads as usual and a folded
  * item ends its first line with a small "⋯" tag (list-folds.ts) that unfolds it.
  */
 .lx-md-editor[data-list-folds] { --lx-fold-hit: 20px; }
@@ -294,11 +309,11 @@
   /* Ends where the item begins, past the number's period and before its first letter: the press box stays on the number and never covers the text. */
   inset-inline-end: 100%;
 }
-/* A folded bullet, or one under the pointer, gets a 1 px line around its dot, 14 px across and unfilled; the pointer's is the lighter. */
+/* A folded bullet, or one under the pointer, gets a 1 px line around its dot, --lx-fold-ring across and unfilled; the pointer's is the lighter. */
 .lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold][data-lx-fold-hover]:not([data-type="taskItem"])::after,
 .lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold="folded"]:not([data-type="taskItem"])::after {
   outline: 1px solid color-mix(in srgb, var(--text-tertiary) 40%, var(--editor-bg));
-  outline-offset: calc((14px - 2px - 0.40em) / 2);
+  outline-offset: 3px;
 }
 .lx-md-editor[data-list-folds] .lx-md-surface ul:not([data-type="taskList"]) > li[data-lx-fold="folded"]:not([data-type="taskItem"])::after {
   outline-color: color-mix(in srgb, var(--text-tertiary) 75%, var(--editor-bg));

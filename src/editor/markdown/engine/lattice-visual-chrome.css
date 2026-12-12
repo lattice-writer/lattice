@@ -472,7 +472,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 
 /* --- Focus icon of a list item (list-zoom.ts) ------------------------------------- */
 
-/* The icon is 14 px and sits 3 px before the item's fold ring (15 px across, centred --lx-fold-center before the item), which leaves the same 3 px to the guide line of the list above. Its offsets are in the body's font size, so they follow it as the bullet does. */
+/* The icon is 14 px and sits 3 px before the item's fold ring (--lx-fold-ring across, centred --lx-fold-center before the item), which leaves the same 3 px to the guide line of the list above. Its offsets are in the body's font size, so they follow it as the bullet does. */
 .lx-md-editor .lx-md-zoom-focus {
   position: absolute;
   z-index: var(--z-editor-overlay);
@@ -488,7 +488,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   color: var(--text-tertiary);
   cursor: pointer;
   font-size: var(--lx-md-font-size);
-  transform: translateX(calc(-100% - var(--lx-fold-center) - 7.5px - 3px));
+  transform: translateX(calc(-100% - var(--lx-fold-center) - var(--lx-fold-ring) / 2 - 3px));
   animation: lx-md-fade-in var(--motion-reveal);
   transition: color var(--motion-fast);
 }
@@ -496,7 +496,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-zoom-focus svg { width: 14px; height: 14px; }
 .lx-md-editor .lx-md-zoom-focus[data-list="ordered"] { transform: translateX(calc(-100% - 1.9em)); }
 .lx-md-editor .lx-md-zoom-focus[data-list="task"] { transform: translateX(calc(-100% - 0.36em)); }
-.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"] { transform: translateX(calc(var(--lx-fold-center) + 7.5px + 3px)); }
+.lx-md-editor .lx-md-zoom-focus[data-direction="rtl"] { transform: translateX(calc(var(--lx-fold-center) + var(--lx-fold-ring) / 2 + 3px)); }
 .lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="ordered"] { transform: translateX(1.9em); }
 .lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="task"] { transform: translateX(0.36em); }
 .lx-md-editor .lx-md-block-controls[data-kind="item"][data-list] { transform: translateX(calc(-100% - 2.6em)); }
@@ -508,7 +508,7 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
    controls would, so they step left of it with 3 px between (a task item's own grip goes between too). The offsets are
    those of the icon above, in the body's font size; the list starts 1.45em before its items (lattice-visual-editor.css). */
 .lx-md-editor .lx-md-block-controls[data-clear] { font-size: var(--lx-md-font-size); }
-.lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 0.83em - 27.5px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 1.45em - var(--lx-fold-center) - var(--lx-fold-ring) / 2 - 20px)); }
 .lx-md-editor .lx-md-block-controls[data-clear="ordered"] { transform: translateX(calc(-100% - 0.45em - 17px)); }
 .lx-md-editor .lx-md-block-controls[data-clear="task"] { transform: translateX(calc(-100% - 2.4em - 23px)); }
 .lx-md-editor .lx-md-block-controls[data-clear="task-focus"] { transform: translateX(calc(-100% - 0.16em - 17px)); }
@@ -517,6 +517,6 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-block-controls[data-clear="grip-task"] { transform: translateX(calc(-100% - 1.4em - 23px)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="grip"] { transform: translateX(calc(0.15em + 23px)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="grip-task"] { transform: translateX(calc(1.4em + 23px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="bullet"] { transform: translateX(calc(-0.83em + 27.5px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="bullet"] { transform: translateX(calc(-1.45em + var(--lx-fold-center) + var(--lx-fold-ring) / 2 + 20px)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="ordered"] { transform: translateX(calc(0.45em + 17px)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="task"] { transform: translateX(calc(2.4em + 23px)); }
