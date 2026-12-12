@@ -6,6 +6,8 @@
 //!   bullet (no drag grip: the bullet drags the item), and pressing it zooms into the item: its text becomes the
 //!   title under breadcrumbs, the rest of the file is not drawn, the file's
 //!   bytes stay as they were and the zoom is kept for the file;
+//! - the zoomed item's children draw their bullets as far in from its title
+//!   as a top-level list draws them from the text column;
 //! - ⌘[ while zoomed zooms out and is the page's, ⌘[ with no zoom goes back
 //!   to the file shown before, and ⌘] with the caret in an item zooms into it;
 //! - the tab closed and the file opened again is zoomed into the same item.
@@ -66,6 +68,17 @@ impl Run {
         let native = self.native(cx)?;
         let bounds = cx.update(|cx| island.read(cx).bounds(cx));
         self.zoom_shot(cx, "zoom-before").await?;
+
+        // How far in from the text column a top-level list draws its first bullet: the zoomed item's own list is checked against it below.
+        let top_bullet = self
+            .evaluate(
+                cx,
+                &island,
+                "(() => { const list = document.querySelector('.lx-md-surface > ul'); const item = list?.querySelector(':scope > li'); if (!item) return null; \
+                 const dot = getComputedStyle(item, '::after'); \
+                 return item.getBoundingClientRect().left + parseFloat(dot.left) + parseFloat(dot.width) / 2 - list.getBoundingClientRect().left; })()",
+            )
+            .await;
 
         // Hover the first item's text: the focus icon appears 3 px before its bullet's fold ring.
         // The ring is not drawn on a hovered text, so its left edge is read from the dot: 3 px clear and a 1 px line (lattice-visual-editor.css).
@@ -138,6 +151,26 @@ impl Run {
                 && saved["text"] == "Alpha"
                 && unchanged,
             json!({ "zoomed": zoomed, "saved": saved, "unchanged": unchanged }),
+        );
+
+        // The zoomed item's children are its page's list: their bullets sit as far in from the title as a top-level list's from the text column,
+        // not a nested list's further step (trial feedback: the bullet under a zoomed title sat too far right).
+        let child_bullet = self
+            .evaluate(
+                cx,
+                &island,
+                "(() => { const title = document.querySelector('.lx-zoom-root > p'); const child = document.querySelector('.lx-zoom-root > ul > li'); \
+                 if (!title || !child) return null; const dot = getComputedStyle(child, '::after'); \
+                 return child.getBoundingClientRect().left + parseFloat(dot.left) + parseFloat(dot.width) / 2 - title.getBoundingClientRect().left; })()",
+            )
+            .await;
+        steps.check(
+            "a zoomed Markdown list item's children draw their bullets as far in from its title as a top-level list draws them from the text column",
+            child_bullet
+                .as_f64()
+                .zip(top_bullet.as_f64())
+                .is_some_and(|(child, top)| (child - top).abs() < 0.6),
+            json!({ "child bullet from title": child_bullet, "top-level bullet from text column": top_bullet }),
         );
 
         self.zoom_shot(cx, "zoom-after").await?;
