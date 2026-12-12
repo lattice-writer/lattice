@@ -62,10 +62,25 @@ impl Run {
     ) -> Result<()> {
         cx.update(|cx| lattice_webview::set_hibernate_after(Some(Duration::from_millis(1500)), cx));
         let main = self.open(cx, &root.join("main.tex"), Some(1))?;
-        // The page may already have been built and hibernated before this
-        // module: an earlier module that shows the Agent view (pdf_two_columns)
-        // leaves its page alive, and the restore keeps that view placed. So
-        // the counts below are what this module adds to these.
+        // The page may already have been built before this module: an
+        // earlier module that shows the Agent view (pdf_two_columns) leaves
+        // its page alive, hidden but not yet hibernated (its own hidden-period
+        // timer runs for minutes, the Agent's own default). Hidden it stays
+        // alive for whichever module needs it next, which is the point for a
+        // person; for this module's own baseline below to be read clean
+        // rather than however much of that timer happened to elapse, tear it
+        // down now, as a scripted check may (`Island::hibernate`).
+        let leftover = cx.update(|cx| {
+            let surface = self.shell.read(cx).agent.panel.read(cx).surface().clone();
+            surface.read(cx).island().cloned()
+        });
+        if let Some(island) = &leftover {
+            cx.update(|cx| {
+                self.shell
+                    .update(cx, |shell, cx| shell.hide_view("agent", cx))
+            });
+            cx.update(|cx| island.update(cx, |island, cx| island.hibernate(cx)));
+        }
         let (builds_before, hibernations_before) = cx.update(|cx| {
             let surface = self.shell.read(cx).agent.panel.read(cx).surface().clone();
             let island = surface.read(cx).island().cloned();
