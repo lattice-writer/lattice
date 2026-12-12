@@ -1678,7 +1678,9 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1699,1710,172
   block-type selector, every text style, Comment and View in source, never a link, footnote or
   inline-math conversion; a block that is not text (code, a table, a formula) offers only Comment
   and View in source, and nothing when neither applies. Choosing a block type or a text style acts
-  on the whole block's text, and the selection stays the block.
+  on the whole block's text; the selection then covers everything the change produced: the single
+  resulting block, still a NodeSelection, when it stayed one block (or was joined into another),
+  and a text selection over all of it when it dissolved into several sibling blocks.
 
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1602 "shows an accessible contextual toolbar for a text selection"`, `:1639`, `:1660 "offers all Markdown heading levels in the contextual block menu"`, `:842`; `src/editor/markdown/engine/block-select.test.tsx`.
 

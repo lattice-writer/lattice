@@ -140,6 +140,46 @@ describe("changing the type of a selected block", () => {
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
     expect((editor.state.selection as NodeSelection).node.type.name).toBe("bulletList");
   });
+
+  it("selects every paragraph a whole list dissolves into, not only the first", async () => {
+    const { editor, onChange } = renderEditor("1. one\n2. two\n3. three", { onCreateComment: vi.fn() });
+    selectBlock(editor, "orderedList");
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Block type" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Text" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("one\n\ntwo\n\nthree", "1. one\n2. two\n3. three"));
+    // Dissolved into three sibling paragraphs: a text selection over all of them, not a node selection of only the first.
+    expect(editor.state.selection).not.toBeInstanceOf(NodeSelection);
+    const { from, to } = editor.state.selection;
+    expect(from).toBe(1);
+    expect(to).toBe(editor.state.doc.content.size - 1);
+    let paragraphs = 0;
+    editor.state.doc.forEach((node) => {
+      if (node.type.name === "paragraph") paragraphs += 1;
+    });
+    expect(paragraphs).toBe(3);
+  });
+
+  it("selects the lifted paragraph when the first task item turns into Text", async () => {
+    const { editor, onChange } = renderEditor("- [ ] one\n- [ ] two", { onCreateComment: vi.fn() });
+    let position = -1;
+    editor.state.doc.descendants((node, offset) => {
+      if (position < 0 && node.type.name === "taskItem") position = offset;
+    });
+    act(() => {
+      editor.view.focus();
+      editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, position)));
+    });
+    fireEvent.pointerDown(await screen.findByRole("button", { name: "Block type" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Text" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith("one\n\n- [ ] two", "- [ ] one\n- [ ] two"));
+    // A proper block node selection of the lifted paragraph, never a text-node selection.
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    const node = (editor.state.selection as NodeSelection).node;
+    expect(node.type.name).toBe("paragraph");
+    expect(node.textContent).toBe("one");
+  });
 });
 
 describe("commenting on a selected block below the top level", () => {
@@ -158,5 +198,20 @@ describe("commenting on a selected block below the top level", () => {
     // No "can't precisely locate" error: the draft landed on the item's own text.
     expect(screen.queryByRole("alert")).toBeNull();
     expect(editor.view.dom.querySelector(".lx-md-comment-draft")?.textContent).toBe("one");
+  });
+
+  it("anchors Comment and View in source to a selected formula's own text, not a neighbouring paragraph", async () => {
+    const text = "First paragraph.\n\n$$\nx = 1\n$$\n\nSecond paragraph.";
+    const formulaSource = "$$\nx = 1\n$$";
+    const onViewInSource = vi.fn();
+    const { editor } = renderEditor(text, { onCreateComment: vi.fn(), onViewInSource });
+    selectBlock(editor, "latticeMathBlock");
+    fireEvent.click(await screen.findByRole("button", { name: "View in source Markdown" }));
+    expect(onViewInSource).toHaveBeenCalledWith(text.indexOf(formulaSource));
+    fireEvent.click(await screen.findByRole("button", { name: "Comment" }));
+    await screen.findByRole("dialog", { name: "Add comment" });
+    // No "can't precisely locate" error, and the quoted text is the formula's own source, not a neighbour's.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.querySelector(".lx-md-comment-quote")?.textContent?.trim()).toBe(formulaSource);
   });
 });

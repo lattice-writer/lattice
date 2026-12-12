@@ -17,7 +17,7 @@
 import { useLayoutEffect, useState } from "react";
 import { useLingui } from "@lingui/react/macro";
 import type { Editor } from "@tiptap/core";
-import { NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import { useEditorState } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -101,12 +101,44 @@ function takesTextStyle(node: ProseNode): boolean {
 }
 
 /**
+ * The smallest selectable block ancestor containing both `from` and `to`
+ * (the single block the command's result stayed, or the list it was joined
+ * into), its own start position, to pass to `NodeSelection.create`. `null`
+ * when the result has no such ancestor (it dissolved into several sibling
+ * blocks at the top level, which share none but the unselectable doc): the
+ * caller keeps a text selection over everything the change produced.
+ */
+function wholeBlockAt(doc: ProseNode, from: number, to: number): { pos: number; node: ProseNode } | null {
+  if (from > to) return null;
+  // Resolve a position strictly inside the range, never `from` itself (which
+  // can sit at a depth-0 boundary, outside every ancestor but the doc).
+  const $inside = doc.resolve(Math.min(from + 1, doc.content.size));
+  for (let depth = $inside.depth; depth >= 1; depth--) {
+    const node = $inside.node(depth);
+    if (!node.isBlock || !NodeSelection.isSelectable(node)) continue;
+    const pos = $inside.before(depth);
+    if (pos <= from && pos + node.nodeSize >= to) return { pos, node };
+  }
+  return null;
+}
+
+/**
  * Run `command` over the whole of a selected block's text, as a text-range
  * selection already does for a list spanning several items (Tiptap's
  * `toggleList`/`setNode` find the parent list from the selection's own
  * start, which for a node selection sits outside the list, so they fall
  * back to `clearNodes` and act only on the block's first child); then
- * select the same top-level block again.
+ * select what the command produced. The block's own text-range edges
+ * (`selectionTextRange`, already computed to run the command over all of
+ * it), not the NodeSelection's outer edges, are what gets mapped through
+ * the command's steps: the outer edges sit on wrapper boundaries a lift or
+ * a merge removes or restructures, where position mapping has no single
+ * right answer, while the inner edges stay inside surviving text and map
+ * cleanly. The smallest selectable block ancestor spanning the mapped
+ * edges afterward is the single block the result stayed, or the list it
+ * was joined into; with no such ancestor (it dissolved into several
+ * sibling blocks), a text selection over everything the change produced
+ * takes its place.
  */
 function applyToWholeBlock(editor: Editor, command: (editor: Editor) => void) {
   const { selection, doc } = editor.state;
@@ -114,12 +146,23 @@ function applyToWholeBlock(editor: Editor, command: (editor: Editor) => void) {
     command(editor);
     return;
   }
-  const { from } = selection;
   const range = selectionTextRange(editor);
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(doc, range.from, range.to)));
+  let mappedFrom = range.from;
+  let mappedTo = range.to;
+  const track = ({ transaction }: { transaction: Transaction }) => {
+    mappedFrom = transaction.mapping.map(mappedFrom, -1);
+    mappedTo = transaction.mapping.map(mappedTo, 1);
+  };
+  editor.on("transaction", track);
   command(editor);
-  // `from` still marks the block's own start: nothing before it changed size.
-  if (editor.state.doc.nodeAt(from)) editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc, from)));
+  editor.off("transaction", track);
+  const after = editor.state.doc;
+  mappedFrom = Math.max(0, Math.min(mappedFrom, after.content.size));
+  mappedTo = Math.max(mappedFrom, Math.min(mappedTo, after.content.size));
+  const block = wholeBlockAt(after, mappedFrom, mappedTo);
+  const selectionAfter = block ? NodeSelection.create(after, block.pos) : TextSelection.between(after.resolve(mappedFrom), after.resolve(mappedTo), 1);
+  editor.view.dispatch(editor.state.tr.setSelection(selectionAfter));
 }
 
 function selectionShows(editor: Editor, host: ChromeHost): boolean {

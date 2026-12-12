@@ -73,6 +73,7 @@ pub(super) const MEASURE_NODE: &str = "(() => { const surface = document.querySe
     return JSON.stringify({ drawnNode: surface?.hasAttribute('data-drawn-node'), drawnSelection: surface?.hasAttribute('data-drawn-selection'), \
       box: rect ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } : null, \
       block: block ? { left: block.left, right: block.right, top: block.top, bottom: block.bottom } : null, \
+      selectedTag: selected ? selected.tagName.toLowerCase() : null, \
       headerTop: header ? header.getBoundingClientRect().top : null, toolbarLabels: labels }); })()";
 
 /// What is wrong with a NodeSelection's drawing and toolbar: the box must be
@@ -80,11 +81,14 @@ pub(super) const MEASURE_NODE: &str = "(() => { const surface = document.querySe
 /// every side, no text highlight drawn, and, for a table, the box must reach
 /// its header. A list's own box may reach further left, over its items'
 /// bullets or numbers (`selectedBlockBox`), so only its left side accepts
-/// more than 4px.
+/// more than 4px. The selected element's own tag must be `expected_tag`, so
+/// a case meant for a whole list (or table) cannot pass on an item (or a
+/// cell) alone, whose own box can happen to measure the same.
 pub(super) fn node_faults(
     page: &Value,
     expects_header: bool,
     allow_wider_left: bool,
+    expected_tag: &str,
 ) -> Vec<String> {
     let mut faults = Vec::new();
     if page["drawnNode"] != true {
@@ -92,6 +96,13 @@ pub(super) fn node_faults(
     }
     if page["drawnSelection"] == true {
         faults.push("the text-selection layer is also drawn over a NodeSelection".into());
+    }
+    match page["selectedTag"].as_str() {
+        Some(tag) if tag == expected_tag => {}
+        Some(tag) => faults.push(format!(
+            "the selected element is a <{tag}>, expected <{expected_tag}>"
+        )),
+        None => faults.push("no selected element found".into()),
     }
     let (Some(box_), Some(block)) = (page["box"].as_object(), page["block"].as_object()) else {
         faults.push("no selection box or no selected block found".into());
@@ -221,7 +232,9 @@ pub(super) enum NodeTarget {
 /// its step, shot name, how it is hovered, a needle to find it by, whether
 /// its box must reach a table header, whether its box may be wider than 4px
 /// past the block's own left edge (a list's, over its items' bullets or
-/// numbers), and the toolbar's expected button labels.
+/// numbers), the toolbar's expected button labels, and the selected
+/// element's own tag (so a whole-list or whole-table case cannot pass on
+/// one item or cell alone).
 pub(super) struct NodeCase {
     pub name: &'static str,
     pub shot: &'static str,
@@ -230,6 +243,7 @@ pub(super) struct NodeCase {
     pub expects_header: bool,
     pub allow_wider_left: bool,
     pub toolbar_labels: &'static [&'static str],
+    pub expected_tag: &'static str,
 }
 
 const TEXT_BLOCK_TOOLBAR: &[&str] = &[
@@ -252,15 +266,17 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         expects_header: false,
         allow_wider_left: false,
         toolbar_labels: TEXT_BLOCK_TOOLBAR,
+        expected_tag: "p",
     },
     NodeCase {
-        name: "pressing a whole numbered list's own grip (hovered left of an item, not the item itself) selects every item as one box reaching left over the numbers, never narrower, with no text highlight",
+        name: "pressing a whole numbered list's own grip (hovered left of an item, not the item itself) selects the list itself, as one box reaching left over the numbers, never narrower, with no text highlight",
         shot: "node-list",
         target: NodeTarget::List,
         needle: "second item",
         expects_header: false,
         allow_wider_left: true,
         toolbar_labels: TEXT_BLOCK_TOOLBAR,
+        expected_tag: "ol",
     },
     NodeCase {
         name: "pressing a code block's own grip draws one box around it, 4px past its own edges, with no text highlight, and the toolbar offers only what code can take",
@@ -270,6 +286,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         expects_header: false,
         allow_wider_left: false,
         toolbar_labels: &["View in source Markdown"],
+        expected_tag: "pre",
     },
     NodeCase {
         name: "pressing a table's own grip draws one box around the whole table, its header included, with no text highlight, and the toolbar offers only what a table can take",
@@ -279,6 +296,7 @@ pub(super) const NODE_CASES: [NodeCase; 4] = [
         expects_header: true,
         allow_wider_left: false,
         toolbar_labels: &["View in source Markdown"],
+        expected_tag: "table",
     },
 ];
 
@@ -353,7 +371,12 @@ impl Run {
                         false
                     };
                 let page = self.node_selection_settled(cx, island).await;
-                let mut found = node_faults(&page, case.expects_header, case.allow_wider_left);
+                let mut found = node_faults(
+                    &page,
+                    case.expects_header,
+                    case.allow_wider_left,
+                    case.expected_tag,
+                );
                 if !pressed {
                     found.push("the block's own grip never appeared to press".into());
                 }
