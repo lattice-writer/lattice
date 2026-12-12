@@ -5,7 +5,8 @@
 //! - the pointer resting on a column's border shows the resize cursor;
 //! - a drag of the first table's first border widens that column by the
 //!   distance dragged, the file's bytes as they were, and the widths are
-//!   kept for that table (saved at index 0);
+//!   kept for that table (saved at index 0), with the window's next
+//!   Markdown page built ahead halfway through the drag;
 //! - a double-click on the second table's first border fits that column to
 //!   its content (its long header), kept as table 1's;
 //! - a drag left without its mouse-up, a press on the second table's border
@@ -178,6 +179,7 @@ impl Run {
         let before = self.settled_page(cx, &island, &table_facts(0)).await?;
         let edge = bounds.and_then(|bounds| to_window(bounds, &before["edge"]));
         let mut hover = Value::Null;
+        let mut built = false;
         if let Some(edge) = edge {
             native::send_mouse(
                 native,
@@ -210,6 +212,23 @@ impl Run {
             self.evaluate(cx, &island, HEARD).await;
             native::send_mouse(native, native::Mouse::Down, edge)?;
             for step in 1..=8 {
+                if step == 5 {
+                    // Halfway, the window's next Markdown page is built
+                    // ahead, as the app builds it a few seconds after a page
+                    // opens: a new composition surface mounted mid-drag,
+                    // after which the drag's moves and release must still
+                    // reach the page (gpui-fast-composition-keeps-drag.diff).
+                    built = self
+                        .with_window(cx, |_, window, cx| {
+                            crate::structured::drop_markdown_pages(cx);
+                            crate::structured::prewarm_pages(window, cx);
+                            lattice_webview::spares_in(window.window_handle(), cx)
+                                .iter()
+                                .any(|entry| entry == "markdown/index.html")
+                        })
+                        .unwrap_or(false);
+                    self.pause(cx, Duration::from_millis(100)).await;
+                }
                 let dx = DRAG as f32 * step as f32 / 8.;
                 native::send_mouse(
                     native,
@@ -238,11 +257,6 @@ impl Run {
         let heard = self
             .evaluate(cx, &island, "JSON.stringify(window.__e2eHeard ?? null)")
             .await;
-        let active = self
-            .with_window(cx, |_, window, _| {
-                (native::app_is_active(), window.is_window_active())
-            })
-            .ok();
         let widths = px_widths(&after);
         let expected = before["width"].as_f64().unwrap_or_default() + DRAG;
         let saved = kept(cx);
@@ -253,8 +267,9 @@ impl Run {
                 && widths.first().is_some_and(|width| (width - expected).abs() <= 2.)
                 && kept_at(&saved, 0).len() == 2
                 && kept_at(&saved, 0).first().zip(widths.first()).is_some_and(|(kept, shown)| (kept - shown).abs() < 0.5)
-                && unchanged,
-            json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged, "heard": heard, "active": active }),
+                && unchanged
+                && built,
+            json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged, "heard": heard, "built": built }),
         );
 
         // Double-click the second table's first border: the column fits its long header.
