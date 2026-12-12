@@ -190,6 +190,12 @@ try {
     assert.deepEqual((await invoke("agent_bib_guard_pending", { projectRoot: project.root })).map((entry) => entry.id), held.map((entry) => entry.id));
     // The held change reaches the review sheet when the project opens.
     await page.reload();
+    // Reopening runs the LaTeX doctor, and this runner has no LaTeX installed,
+    // so the install wizard can open at the same time and its backdrop then
+    // intercepts clicks meant for the review sheet (run 48941540830). Close it
+    // first; its own missing-LaTeX state is not this scenario's concern.
+    const texWizard = page.getByRole("button", { name: "Install later" });
+    if (await texWizard.isVisible({ timeout: 15_000 }).catch(() => false)) await texWizard.click();
     await page.locator(".agent-bib-review").first().waitFor({ timeout: 90_000 });
     await page.screenshot({ path: join(artifacts, "bib-review.png") });
     // The sheet traps focus, so it is closed through its own Discard all, which resolves the hold.
