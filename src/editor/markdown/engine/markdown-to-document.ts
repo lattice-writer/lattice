@@ -529,6 +529,17 @@ function inline(children: PhrasingContent[], marks: Mark[], context: Context): J
 
 const marked = (node: JSONContent, marks: Mark[]): JSONContent => (marks.length ? { ...node, marks } : node);
 
+/**
+ * `marks` with `mark` added, unless a mark of its kind is already there.
+ * CommonMark can read a run inside a run of its own kind: a `**` after
+ * punctuation and before a letter can only open, so `**甲（乙）**与**丙（丁）**`
+ * is one bold run holding a bold 与. The inner run draws nothing more, and the
+ * schema holds one bold (italic, strike, highlight, underline) per text, so the
+ * outer mark stands; two would fail the schema and turn the whole top-level
+ * block into source.
+ */
+const withMark = (marks: Mark[], mark: Mark): Mark[] => (marks.some((held) => held.type === mark.type) ? marks : [...marks, mark]);
+
 function rawInline(node: Positioned, marks: Mark[], context: Context, source = sliceOf(node, context)): JSONContent[] {
   // A multi-line slice inside a container would carry that container's line
   // prefixes; written back inside the container, they would be doubled.
@@ -541,12 +552,12 @@ function phrasing(node: PhrasingContent, marks: Mark[], context: Context): JSONC
     case "text":
       return text(node.value, sliceOf(node, context), marks);
     case "emphasis":
-      return inline(node.children, [...marks, { type: "italic", attrs: { marker: context.source.charAt(start(node)!) } }], context);
+      return inline(node.children, withMark(marks, { type: "italic", attrs: { marker: context.source.charAt(start(node)!) } }), context);
     case "strong":
-      return inline(node.children, [...marks, { type: "bold", attrs: { marker: context.source.slice(start(node)!, start(node)! + 2) } }], context);
+      return inline(node.children, withMark(marks, { type: "bold", attrs: { marker: context.source.slice(start(node)!, start(node)! + 2) } }), context);
     case "delete": {
       const marker = context.source.startsWith("~~", start(node)!) ? "~~" : "~";
-      return inline(node.children, [...marks, { type: "strike", attrs: { marker } }], context);
+      return inline(node.children, withMark(marks, { type: "strike", attrs: { marker } }), context);
     }
     case "inlineCode":
       if (!node.value) return rawInline(node, marks, context);
@@ -585,9 +596,9 @@ function phrasing(node: PhrasingContent, marks: Mark[], context: Context): JSONC
 function extended(node: Phrasing, marks: Mark[], context: Context): JSONContent[] {
   switch (node.type) {
     case "latticeHighlight":
-      return inline((node.children ?? []) as unknown as PhrasingContent[], [...marks, { type: "highlight" }], context);
+      return inline((node.children ?? []) as unknown as PhrasingContent[], withMark(marks, { type: "highlight" }), context);
     case "latticeUnderline":
-      return inline((node.children ?? []) as unknown as PhrasingContent[], [...marks, { type: "underline" }], context);
+      return inline((node.children ?? []) as unknown as PhrasingContent[], withMark(marks, { type: "underline" }), context);
     case "latticeColor": {
       const { color, openTag, closeTag } = node;
       const outerMarks = marks.map((mark) => mark.type).join(" ") || null;
