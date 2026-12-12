@@ -60,6 +60,13 @@ function widen(transaction: Transaction, pos: number, incoming: Fragment): void 
 
 const numbered = (list: PmNode) => list.type.name === "orderedList";
 
+/** Children `first` up to `end` of `list`; Fragment's own `cutByIndex` is internal to ProseMirror and missing from its types. */
+function itemsBetween(list: PmNode, first: number, end: number): Fragment {
+  const items: PmNode[] = [];
+  for (let index = first; index < end; index += 1) items.push(list.child(index));
+  return Fragment.fromArray(items);
+}
+
 function childStart(listPos: number, list: PmNode, index: number): number {
   let pos = listPos + 1;
   for (let child = 0; child < index; child += 1) pos += list.child(child).nodeSize;
@@ -73,7 +80,7 @@ function childStart(listPos: number, list: PmNode, index: number): number {
  */
 function nestUnderPrevious(transaction: Transaction, listPos: number, first: number, end: number, attrs: PmNode["attrs"] | null): void {
   const list = transaction.doc.nodeAt(listPos)!;
-  const items = list.content.cutByIndex(first, end);
+  const items = itemsBetween(list, first, end);
   const previous = list.child(first - 1);
   const from = childStart(listPos, list, first);
   const to = from + items.size;
@@ -92,7 +99,7 @@ function nestUnderPrevious(transaction: Transaction, listPos: number, first: num
 }
 
 /** Tab: the selected items move under the item before them, the first in their list staying where it is. */
-export function indentItems(state: EditorState, dispatch?: Dispatch): boolean {
+function indentItems(state: EditorState, dispatch?: Dispatch): boolean {
   const range = indentRange(state);
   if (!range || range.startIndex === 0) return false;
   if (dispatch) {
@@ -110,7 +117,7 @@ export function indentItems(state: EditorState, dispatch?: Dispatch): boolean {
  * them in their list become their children. A list no item holds (at the top level, or in a quote, callout or
  * footnote) gives its selected items back as paragraphs.
  */
-export function outdentItems(state: EditorState, dispatch?: Dispatch): boolean {
+function outdentItems(state: EditorState, dispatch?: Dispatch): boolean {
   const range = indentRange(state);
   if (!range) return false;
   const { depth } = range;
@@ -121,7 +128,7 @@ export function outdentItems(state: EditorState, dispatch?: Dispatch): boolean {
   const listPos = range.$from.before(depth);
   const outerPos = range.$from.before(depth - 2);
   if (range.endIndex < list.childCount) nestUnderPrevious(transaction, listPos, range.endIndex, list.childCount, list.attrs);
-  widen(transaction, outerPos, list.content.cutByIndex(range.startIndex, range.endIndex));
+  widen(transaction, outerPos, itemsBetween(list, range.startIndex, range.endIndex));
   const kept = transaction.doc.nodeAt(listPos)!;
   const $first = transaction.doc.resolve(childStart(listPos, kept, range.startIndex) + 1);
   const $last = transaction.doc.resolve(childStart(listPos, kept, range.endIndex - 1) + 1);
