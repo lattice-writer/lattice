@@ -620,6 +620,14 @@ impl Island {
                 self.stats.rejected += 1;
                 log::warn!("{}: dropped a page-posted {kind}", self.config.name);
             }
+            // Lattice Beta's own pages trace their editors' compositions
+            // (`shared/ime-trace.ts`); a plugin's page is not told to, and
+            // what one posts under this name is not logged.
+            Inbound::Event { kind, payload } if kind == "island:ime-trace" => {
+                if self.config.sandbox.is_none() {
+                    crate::ime_trace::page::log(&self.config.name, &payload);
+                }
+            }
             Inbound::Event { kind, payload } => {
                 cx.emit(IslandEvent::Message { kind, payload });
             }

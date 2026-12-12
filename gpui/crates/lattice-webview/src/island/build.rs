@@ -278,6 +278,11 @@ pub(super) fn builder_for(
     if let Some(sandbox) = &config.sandbox {
         builder =
             builder.with_initialization_script_for_main_only(sandbox.script.to_string(), true);
+    } else if crate::ime_trace::enabled() {
+        // Lattice Beta's own pages trace their editors' compositions
+        // (`shared/ime-trace.ts`) for `ime_trace::page` to log.
+        builder = builder
+            .with_initialization_script_for_main_only("window.__latticeImeTrace = true;", true);
     }
     builder = grounded(builder, ground);
     if lab_frame_probe() {

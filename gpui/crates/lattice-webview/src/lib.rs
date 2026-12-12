@@ -17,9 +17,10 @@ pub mod bridge;
 pub mod detached;
 pub mod files;
 mod held;
-// Only the macOS page view calls the trace (`native.rs`), but the app turns
-// it on everywhere (`set_enabled`) and its tests run everywhere, so elsewhere
-// the tracker and the logging it feeds are unused.
+// Only the macOS page view reports what the input method says (`native.rs`),
+// but the app turns the trace on everywhere (`set_enabled`), the page's own
+// side (`ime_trace::page`) is logged everywhere, and the tests run everywhere,
+// so elsewhere the input method's tracker is unused.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub mod ime_trace;
 pub mod island;

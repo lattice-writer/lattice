@@ -33,3 +33,27 @@ Read one composition top to bottom:
 - `unmarkText`: the composition ended without a replacement.
 
 A doubling shows as a commit after which the marked text is still in the page, or a second `insertText` of the same length in the four own calls after the first.
+
+### What the page did
+
+Lattice Beta also logs what the page's own editor did meanwhile, on every system, so a doubling the input method's lines do not explain can be pinned on the page's code.
+The host's init script sets `window.__latticeImeTrace` in Lattice's own pages only (never a plugin's), and `gpui/islands/shared/ime-trace.ts` then records, from each composition's start to a second after its end, the composition and input events and every change to the editor's DOM.
+The page posts them as `island:ime-trace`, and `lattice_webview::ime_trace::page` writes each line from the fields it knows, so a field it does not know never reaches the log.
+Each line reads `ime trace: page <island> #<n> +<ms>ms …`, numbered and timed by the page (milliseconds since it loaded).
+The host writes a page line when the page's message arrives, so its place among the input method's lines is approximate; within the page's lines, the numbers give the order.
+
+A node is named by its kind: `#text:3` for a text node of 3 UTF-16 units, else its tag and classes (`li.lx-folded`), `[ce=false]` for a widget that is not text (`contenteditable="false"`), and `*` for the text node the marked text was last seen in or a node holding it.
+A name not shaped like the page code's own (a space, a quote, a character past ASCII, or past 48 characters) is logged as `?`, and a code block's `language-…` class, named after what was typed after its fence, as `language-*`.
+Only the nodes a change itself added or removed are named, not what they hold.
+A length is read when the page takes the change, so a text node can already be longer than the change left it.
+
+- `compositionstart`, `compositionupdate`, `compositionend data=`: the page's composition events, with the length of their text.
+- `beforeinput`, `input inputType= data= composing=`: its input events, with the length of their text (`none` for none).
+- `caret=<node>@<offset> position=`: the selection's anchor, and how many UTF-16 units of the editor's text come before it, which counts no line or block breaks, so it reads lower than the input method's ranges.
+- `childList target= depth= removed=[…] added=[…]`: nodes taken out of and put into `target`, `depth` levels under the editor (`detached` once it is out of it), with `more=` for those past the first eight on each side.
+- `characterData target= depth= old=`: a text node's text changed from `old` units.
+- `attributes target= depth= attribute=`: an attribute of `target` changed, by its name only.
+- `settled caret= marked=`: a second after the composition ended (or when the next one starts), whether the text node the marked text was last seen in is still in the editor (`kept`), was taken out (`removed`), or was never seen (`unseen`).
+- `cut dropped=`: a composition's trace stops at 300 lines, and this counts the rest.
+
+A doubling the page causes shows as a `childList` that removes a `*` node while composing and adds a copy, after which `settled` reports `marked=removed` and the commit's text lands in the copy.
