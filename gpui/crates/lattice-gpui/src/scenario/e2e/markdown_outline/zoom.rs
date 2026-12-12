@@ -232,8 +232,26 @@ impl Run {
             json!({ "reopened": reopened, "saved": list_folds::page_zoom(root, ZOOM_FILE) }),
         );
 
-        // ⌘[ while zoomed zooms out, and stays in the file.
+        // ⌘[ while zoomed zooms out, and stays in the file. ⌘[ is the page's
+        // only while the page has the keyboard, which a file opened again
+        // does not until it is pressed (with GPUI's view the first responder
+        // ⌘[ is the app's Back), so the caret goes into the title first.
         if let Some(island) = self.zoom_island(cx, &panel).await {
+            let reopened_focus = self.evaluate(cx, &island, "document.hasFocus()").await;
+            let title = self
+                .evaluate(
+                    cx,
+                    &island,
+                    "(() => { const t = document.querySelector('.lx-zoom-root > p')?.getBoundingClientRect(); \
+                     return t ? JSON.stringify({ at: [t.left + 12, t.top + t.height / 2] }) : null; })()",
+                )
+                .await;
+            let bounds = cx.update(|cx| island.read(cx).bounds(cx));
+            if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &title["at"])) {
+                native::send_mouse(native, native::Mouse::Down, point)?;
+                native::send_mouse(native, native::Mouse::Up, point)?;
+            }
+            self.pause(cx, Duration::from_millis(200)).await;
             native::send_chord(native, '[', true, false, false)?;
             self.pause(cx, Duration::from_millis(500)).await;
             let out = self.evaluate(cx, &island, "document.querySelector('.lx-zoom-root') === null && document.querySelectorAll('.lx-md-surface > ul > li').length").await;
@@ -241,7 +259,7 @@ impl Run {
             steps.check(
                 "⌘[ while zoomed zooms out one level and the file stays the front one",
                 out == 2 && front.as_deref().is_some_and(|name| name.ends_with(ZOOM_FILE)) && list_folds::page_zoom(root, ZOOM_FILE).is_null(),
-                json!({ "visible items": out, "front": front, "saved": list_folds::page_zoom(root, ZOOM_FILE) }),
+                json!({ "visible items": out, "front": front, "saved": list_folds::page_zoom(root, ZOOM_FILE), "reopened page focused": reopened_focus, "title": title }),
             );
             // ⌘[ with nothing zoomed is the app's Back: to the file shown before.
             if first.is_some() {
