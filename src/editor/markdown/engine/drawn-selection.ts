@@ -299,8 +299,13 @@ class DrawnSelectionView {
   }
 
   private paintNode(element: HTMLElement | null) {
-    this.view.dom.toggleAttribute("data-drawn-node", !!element);
-    this.nodeBox.hidden = !element;
+    // Written only when it flips: setting `hidden` to the value it already
+    // has still sets the attribute, a DOM mutation and a style recalc on
+    // every refresh, which runs on each keystroke.
+    if (this.nodeBox.hidden !== !element) {
+      this.view.dom.toggleAttribute("data-drawn-node", !!element);
+      this.nodeBox.hidden = !element;
+    }
     if (!element) return;
     const host = this.host.getBoundingClientRect();
     const box = selectedBlockBox(element);
