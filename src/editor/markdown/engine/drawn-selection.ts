@@ -37,10 +37,10 @@ const EMPTY_BAND_EM = 0.3;
 const TEXT_BLOCKS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "td", "th", "li", "dt", "dd", "figcaption", "summary"].join();
 
 /** How far a selected block's box reaches past its border box on every side, in px. */
-export const NODE_OUTSET = 4;
+const NODE_OUTSET = 4;
 
 /** `box` grown by `by` on every side. */
-export function outsetBox(box: Box, by: number): Box {
+function outsetBox(box: Box, by: number): Box {
   return { left: box.left - by, right: box.right + by, top: box.top - by, bottom: box.bottom + by };
 }
 

@@ -651,7 +651,7 @@ license named here is the one their upstream states:
 
 The production dependency closure of the root `package.json` — the superset of what Vite can bundle into the shipped web assets. Dev dependencies (Vite, ESLint, Vitest, Tauri CLI) are excluded: they build the app, they are not distributed in it.
 
-**788 packages.**
+**787 packages.**
 
 | Declared license | Packages |
 | --- | --- |
@@ -660,7 +660,7 @@ The production dependency closure of the root `package.json` — the superset of
 | `Apache-2.0` | 41 |
 | `BSD-3-Clause` | 23 |
 | `apache-2.0` | 5 |
-| `MIT OR Apache-2.0` | 5 |
+| `MIT OR Apache-2.0` | 4 |
 | `OFL-1.1` | 4 |
 | `(MIT AND Zlib)` | 2 |
 | `MPL-2.0` | 2 |
@@ -748,7 +748,7 @@ parent package listed beside it.
 
 </details>
 
-### License texts (80 distinct texts across 788 packages)
+### License texts (80 distinct texts across 787 packages)
 
 #### 1. MIT (+1 other declarations) — 312 package(s), from `license`
 
@@ -2364,38 +2364,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-#### 19. MIT OR Apache-2.0 — 5 package(s), from `LICENSE.spdx`
-
-<details><summary>Packages sharing this text</summary>
-
-`@tauri-apps/plugin-clipboard-manager@2.3.2`, `@tauri-apps/plugin-dialog@2.7.2`, `@tauri-apps/plugin-log@2.9.0`, `@tauri-apps/plugin-opener@2.5.4`, `@tauri-apps/plugin-process@2.3.1`
-
-</details>
-
-```text
-SPDXVersion: SPDX-2.1
-DataLicense: CC0-1.0
-PackageName: tauri
-DataFormat: SPDXRef-1
-PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
-PackageHomePage: https://tauri.app
-PackageLicenseDeclared: Apache-2.0
-PackageLicenseDeclared: MIT
-PackageCopyrightText: 2019-2022, The Tauri Programme in the Commons Conservancy
-PackageSummary: <text>Tauri is a rust project that enables developers to make secure
-and small desktop applications using a web frontend.
-                </text>
-PackageComment: <text>The package includes the following libraries; see
-Relationship information.
-                </text>
-Created: 2019-05-20T09:00:00Z
-PackageDownloadLocation: git://github.com/tauri-apps/tauri
-PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
-PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
-Creator: Person: Daniel Thompson-Yvetot
-```
-
-#### 20. MIT — 4 package(s), from `LICENSE`
+#### 19. MIT — 4 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -2460,7 +2429,7 @@ IN THE SOFTWARE.
 """
 ```
 
-#### 21. MIT — 4 package(s), from `LICENSE`
+#### 20. MIT — 4 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -2496,6 +2465,37 @@ FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+#### 21. MIT OR Apache-2.0 — 4 package(s), from `LICENSE.spdx`
+
+<details><summary>Packages sharing this text</summary>
+
+`@tauri-apps/plugin-clipboard-manager@2.3.2`, `@tauri-apps/plugin-dialog@2.7.2`, `@tauri-apps/plugin-log@2.9.0`, `@tauri-apps/plugin-opener@2.5.4`
+
+</details>
+
+```text
+SPDXVersion: SPDX-2.1
+DataLicense: CC0-1.0
+PackageName: tauri
+DataFormat: SPDXRef-1
+PackageSupplier: Organization: The Tauri Programme in the Commons Conservancy
+PackageHomePage: https://tauri.app
+PackageLicenseDeclared: Apache-2.0
+PackageLicenseDeclared: MIT
+PackageCopyrightText: 2019-2022, The Tauri Programme in the Commons Conservancy
+PackageSummary: <text>Tauri is a rust project that enables developers to make secure
+and small desktop applications using a web frontend.
+                </text>
+PackageComment: <text>The package includes the following libraries; see
+Relationship information.
+                </text>
+Created: 2019-05-20T09:00:00Z
+PackageDownloadLocation: git://github.com/tauri-apps/tauri
+PackageDownloadLocation: git+https://github.com/tauri-apps/tauri.git
+PackageDownloadLocation: git+ssh://github.com/tauri-apps/tauri.git
+Creator: Person: Daniel Thompson-Yvetot
 ```
 
 #### 22. OFL-1.1 — 3 package(s), from `LICENSE`

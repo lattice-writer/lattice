@@ -252,6 +252,7 @@ export function motionAllowed(view: EditorView): boolean {
  * block formatting context, which overflow: hidden does: the first item's top margin would then stop collapsing
  * through the list at the first frame and the text below would jump.
  */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS clip-path value
 const CLIP = "inset(0 -3em)";
 
 /** Run the nested lists' height and fade for the items that just began to move. */
