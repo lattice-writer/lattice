@@ -5,8 +5,10 @@
 //!
 //! - a selection on a paragraph's first line, and one from its first line to
 //!   the end of its last ("perception?"), draw one band per line, each as
-//!   tall as its line's glyphs: a lower line's band no taller than the
-//!   first's, and none reaching into the leading or the gap below;
+//!   tall as its line (the block's line height, not only its glyphs) and
+//!   covering its glyphs: the lines of one block meet with no seam and no
+//!   overlap, a lower line's band is as tall as the first's, and none reaches
+//!   out of its block into the gap between blocks;
 //! - a selection that runs past a line's end into the next block draws
 //!   nothing past that line's last glyph (no fill to the column's edge or
 //!   across the gap between blocks);
@@ -24,7 +26,8 @@
 //!   both axes, in both themes.
 //!
 //! Each band is judged against the selected glyphs measured one character at
-//! a time, apart from how the layer groups them. With `LATTICE_E2E_SHOTS`
+//! a time, apart from how the layer groups them, and the box of the block
+//! they are in. With `LATTICE_E2E_SHOTS`
 //! set it saves the window as the screen shows it for each case.
 
 #![cfg(target_os = "macos")]
@@ -88,20 +91,21 @@ fn select(start: &str, start_at: usize, end: &str, end_at: usize) -> String {
 /// The drawn bands, and the selected glyphs measured a character at a time
 /// (a code line's indentation is text):
 /// per text block and visual line, the leftmost and rightmost glyph edges
-/// and the glyphs' height, with the block's font size and line height.
+/// and the glyphs' height, with the block's font size, line height and the
+/// top and bottom of its border box.
 const MEASURE: &str = "(() => { const surface = document.querySelector('.lx-md-surface'); const page = getSelection(); \
     if (!surface || !page.rangeCount) return JSON.stringify(null); const range = page.getRangeAt(0); \
     const blocks = 'p, h1, h2, h3, h4, h5, h6, li, td, th, pre'; const all = [...surface.querySelectorAll(blocks)]; \
     const lines = []; const probe = document.createRange(); \
     const walker = document.createTreeWalker(surface, NodeFilter.SHOW_TEXT); \
     for (let node = walker.nextNode(); node; node = walker.nextNode()) { if (!range.intersectsNode(node)) continue; \
-      const block = node.parentElement.closest(blocks); if (!block) continue; const style = getComputedStyle(block); \
+      const block = node.parentElement.closest(blocks); if (!block) continue; const style = getComputedStyle(block); const frame = block.getBoundingClientRect(); \
       for (let i = 0; i < node.nodeValue.length; i += 1) { const ch = node.nodeValue[i]; if (ch === '\\n' || (block.tagName !== 'PRE' && /\\s/.test(ch))) continue; \
         probe.setStart(node, i); probe.setEnd(node, i + 1); \
         if (range.compareBoundaryPoints(Range.START_TO_START, probe) > 0 || range.compareBoundaryPoints(Range.END_TO_END, probe) < 0) continue; \
         for (const r of probe.getClientRects()) { if (r.width < 0.5) continue; const mid = (r.top + r.bottom) / 2; \
           let line = lines.find((l) => l.block === block && mid > l.top && mid < l.bottom); \
-          if (!line) { line = { block, tag: block.tagName.toLowerCase(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, size: parseFloat(style.fontSize), leading: parseFloat(style.lineHeight) }; lines.push(line); } \
+          if (!line) { line = { block, tag: block.tagName.toLowerCase(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, size: parseFloat(style.fontSize), leading: parseFloat(style.lineHeight), blockTop: frame.top, blockBottom: frame.bottom }; lines.push(line); } \
           else { line.left = Math.min(line.left, r.left); line.right = Math.max(line.right, r.right); line.top = Math.min(line.top, r.top); line.bottom = Math.max(line.bottom, r.bottom); } } } } \
     const bands = [...document.querySelectorAll('.lx-md-selection-band')].map((band) => { const r = band.getBoundingClientRect(); \
       return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, blend: getComputedStyle(band).mixBlendMode }; }); \
@@ -120,8 +124,10 @@ fn overlaps(band: &Value, line: &Value) -> bool {
 }
 
 /// What is wrong with the bands of `page`: none when every selected line has
-/// a band as tall as its glyphs that ends at its last glyph, one block's
-/// bands are all one height, and no band paints where no glyph is selected.
+/// a band as tall as its line that covers its glyphs and ends at its last
+/// one, one block's bands are all one height and its stacked lines meet with
+/// no seam and no overlap, no band leaves its block for the gap between
+/// blocks, and no band paints where no glyph is selected.
 fn faults(page: &Value) -> Vec<String> {
     let mut faults = Vec::new();
     if page["drawn"] != true {
@@ -154,12 +160,30 @@ fn faults(page: &Value) -> Vec<String> {
             continue;
         };
         let size = num(line, "size");
-        // A glyph box (ascent and descent) is about 1.2em; the block's line
-        // height bounds it.
-        if height > num(line, "leading") + 0.5 || height < 0.9 * size || height > 1.45 * size {
+        let leading = num(line, "leading");
+        // The layer draws each band its block's line height tall, its edges on
+        // whole pixels, and WebKit stacks lines a whole pixel apart (23px for
+        // a 23.8px line height): a band is within a pixel of the line height.
+        if (height - leading).abs() > 1. {
             faults.push(format!(
-                "a band {height:.1}px tall on a {:.1}px line of {size:.1}px type",
-                num(line, "leading")
+                "a band {height:.1}px tall on a {leading:.1}px line of {size:.1}px type"
+            ));
+        }
+        if num(band, "top") > num(line, "top") + 0.5
+            || num(band, "bottom") < num(line, "bottom") - 0.5
+        {
+            faults.push(format!(
+                "a band that leaves part of its line's glyphs out: band {band}, glyphs {line}"
+            ));
+        }
+        // A block's first and last bands are centred on their glyphs, so
+        // they may cross its edge by their rounding; past that they reach
+        // into the gap between blocks.
+        if num(band, "top") < num(line, "blockTop") - 1.5
+            || num(band, "bottom") > num(line, "blockBottom") + 1.5
+        {
+            faults.push(format!(
+                "a band out of its block, into the gap between blocks: band {band}, glyphs {line}"
             ));
         }
         // A selected space where the line wraps may show: a space's width at most.
@@ -168,13 +192,6 @@ fn faults(page: &Value) -> Vec<String> {
         {
             faults.push(format!(
                 "a band past its line's glyphs: band {band}, glyphs {line}"
-            ));
-        }
-        if num(band, "top") < num(line, "top") - 0.25 * size
-            || num(band, "bottom") > num(line, "bottom") + 0.25 * size
-        {
-            faults.push(format!(
-                "a band off its line's glyphs: band {band}, glyphs {line}"
             ));
         }
     }
@@ -194,13 +211,17 @@ fn faults(page: &Value) -> Vec<String> {
         .collect();
     indexes.dedup();
     for index in indexes {
-        let heights: Vec<f64> = bands
+        let mut own: Vec<&Value> = bands
             .iter()
             .filter(|band| {
                 lines
                     .iter()
                     .any(|line| line["index"].as_i64() == Some(index) && overlaps(band, line))
             })
+            .collect();
+        own.sort_by(|a, b| num(a, "top").total_cmp(&num(b, "top")));
+        let heights: Vec<f64> = own
+            .iter()
             .map(|band| num(band, "bottom") - num(band, "top"))
             .collect();
         let low = heights.iter().copied().fold(f64::MAX, f64::min);
@@ -209,6 +230,19 @@ fn faults(page: &Value) -> Vec<String> {
             faults.push(format!(
                 "block {index}'s bands differ in height: {heights:?}"
             ));
+        }
+        // Lines side by side (a first line's tail over a second line's head)
+        // need not meet; one over the other must, with no seam a pixel tall
+        // and no overlap that the blend would paint darker.
+        for pair in own.windows(2) {
+            let (upper, lower) = (pair[0], pair[1]);
+            let stacked = num(upper, "left") < num(lower, "right")
+                && num(lower, "left") < num(upper, "right");
+            if stacked && (num(lower, "top") - num(upper, "bottom")).abs() > 0.5 {
+                faults.push(format!(
+                    "block {index}'s lines do not meet: band {upper} above band {lower}"
+                ));
+            }
         }
     }
     faults
@@ -224,14 +258,14 @@ struct Case {
 
 const CASES: [Case; 4] = [
     Case {
-        name: "a selection on a paragraph's first line in the visual editor draws a band as tall as the line's glyphs, ending at its last selected glyph",
+        name: "a selection on a paragraph's first line in the visual editor draws a band as tall as the line, ending at its last selected glyph",
         shot: "first-line",
         from: ("images", 0),
         to: ("intermediate visual", 19),
     },
     // Leo's second screenshot: from line one to "perception?" on the last.
     Case {
-        name: "a selection from a paragraph's first line to the end of its last draws each lower line's band as tall as the first's, and nothing past a line's last glyph",
+        name: "a selection from a paragraph's first line to the end of its last draws each lower line's band as tall as the first's, meeting the band above with no seam, and nothing past a line's last glyph",
         shot: "to-last-line",
         from: ("images", 6),
         to: ("perception?", 11),
@@ -243,7 +277,7 @@ const CASES: [Case; 4] = [
         to: ("A heading", 6),
     },
     Case {
-        name: "the whole document selected in the visual editor bands every heading, list item, quote, CJK and code line as tall as its glyphs and no wider, and nothing over the code block's header",
+        name: "the whole document selected in the visual editor bands every heading, list item, quote, CJK and code line as tall as its line and no wider, and nothing over the code block's header",
         shot: "all",
         from: ("", 0),
         to: ("", 0),
