@@ -189,8 +189,9 @@ static WHOLE_LINK: LazyLock<Regex> =
 /// `[text](url)` around the selection (or selected whole).
 fn link_markers(text: &str, from: usize, to: usize) -> Option<Markers> {
     let line_end = text[to..].find('\n').map_or(text.len(), |at| to + at);
-    if from > 0
-        && &text[from - 1..from] == "["
+    // The character before `from` may be several bytes (`证`), so one byte
+    // back can fall inside it: ask what the text ends with instead.
+    if text[..from].ends_with('[')
         && let Some(found) = DESTINATION.find(&text[to..line_end])
     {
         return Some((from - 1..from, to..to + found.end()));
@@ -553,6 +554,111 @@ mod tests {
         let edit = toggle_inline(text, at(text, "this"), InlineFormat::Link).unwrap();
         assert_eq!(edit.apply(text), "see [this]()");
         assert_eq!(edit.anchor, "see [this](".len());
+    }
+
+    #[test]
+    fn a_selection_after_chinese_text_takes_a_link_and_gives_it_back() {
+        // The native app panicked reading this selection: the byte before
+        // "这" lies inside the three bytes of "证".
+        let text = "我们在附录 A 中验证这一结论。";
+        let range = at(text, "这一结论");
+        let plain = selection_format(text, range.clone());
+        assert!(plain.inline.is_empty());
+        assert_eq!(plain.block, BlockType::Text);
+        let edit = toggle_inline(text, range, InlineFormat::Link).unwrap();
+        let linked = edit.apply(text);
+        assert_eq!(linked, "我们在附录 A 中验证[这一结论]()。");
+        assert_eq!(edit.anchor, "我们在附录 A 中验证[这一结论](".len());
+        let label = at(&linked, "这一结论");
+        let link = selection_format(&linked, label.clone());
+        assert!(link.inline.contains(&InlineFormat::Link));
+        let off = toggle_inline(&linked, label, InlineFormat::Link).unwrap();
+        assert_eq!(off.apply(&linked), text);
+    }
+
+    /// Notes in Chinese with every syntax this module reads written beside
+    /// multibyte characters: three-byte CJK and full-width punctuation, a
+    /// four-byte emoji, a two-byte accent and a full-width indent.
+    const MULTIBYTE: [&str; 5] = [
+        "我们在附录 A 中验证这一结论。",
+        "见**证明**与*引理*、_推论_，<u>注</u>、~~旧证~~、`证`、==重点==和$证$。",
+        "参考[证据](https://example.com \"出处\")与[链接]()。\n\n结论🎉成立，café 证毕",
+        "# 第一章 证明\n- 证据一\n- [ ] 待验证\n1. 第一步\n> 引用：证毕\n\u{3000}缩进的证明",
+        "```\n代码块里的证明\n```\n正文**证**",
+    ];
+
+    const BLOCKS: [BlockType; 8] = [
+        BlockType::Text,
+        BlockType::Heading(1),
+        BlockType::Heading(6),
+        BlockType::BulletList,
+        BlockType::OrderedList,
+        BlockType::TaskList,
+        BlockType::Quote,
+        BlockType::CodeBlock,
+    ];
+
+    /// Every selection between characters of `text`, the empty ones too.
+    fn selections(text: &str) -> Vec<Range<usize>> {
+        let ends: Vec<usize> = text
+            .char_indices()
+            .map(|(index, _)| index)
+            .chain([text.len()])
+            .collect();
+        let mut out = Vec::new();
+        for (index, &from) in ends.iter().enumerate() {
+            for &to in &ends[index..] {
+                out.push(from..to);
+            }
+        }
+        out
+    }
+
+    /// `edit` falls between characters: its changes, and the selection
+    /// after it in the edited text.
+    fn assert_lands(text: &str, edit: Option<TextEdit>) {
+        let Some(edit) = edit else {
+            return;
+        };
+        for change in &edit.changes {
+            assert!(text.is_char_boundary(change.range.start));
+            assert!(text.is_char_boundary(change.range.end));
+        }
+        let after = edit.apply(text);
+        assert!(after.is_char_boundary(edit.anchor));
+        assert!(after.is_char_boundary(edit.head));
+    }
+
+    /// Runs `check`, failing with `case` when it panics: the panic's own
+    /// message names a byte offset, not the text and selection that led there.
+    fn named<T>(case: String, check: impl FnOnce() -> T + std::panic::UnwindSafe) {
+        if std::panic::catch_unwind(check).is_err() {
+            panic!("{case} panicked");
+        }
+    }
+
+    #[test]
+    fn every_selection_of_multibyte_text_formats_between_characters() {
+        // A bounded check, every selection of each text with every inline
+        // format and block type, for the panic on a selection after "证"
+        // and any other byte offset here that splits a character.
+        for text in MULTIBYTE {
+            for range in selections(text) {
+                let case =
+                    |what: &dyn std::fmt::Debug| format!("{what:?} on {range:?} of {text:?}");
+                named(case(&"reading"), || selection_format(text, range.clone()));
+                for format in InlineFormat::ALL {
+                    named(case(&format), || {
+                        assert_lands(text, toggle_inline(text, range.clone(), format))
+                    });
+                }
+                for block in BLOCKS {
+                    named(case(&block), || {
+                        assert_lands(text, set_block(text, range.clone(), block))
+                    });
+                }
+            }
+        }
     }
 
     #[test]
