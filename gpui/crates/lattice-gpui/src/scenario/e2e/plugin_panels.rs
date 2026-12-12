@@ -76,15 +76,13 @@ fn loopback() -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
 }
 
 impl Run {
-    fn panel_plugin(&self, folder: &str, manifest: &str, page: Option<&str>) -> Result<PathBuf> {
+    fn panel_plugin(&self, folder: &str, manifest: &str, page: &str) -> Result<PathBuf> {
         let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
         let dir = home.join("bench-plugins").join(folder);
         std::fs::create_dir_all(dir.join("panel"))?;
         std::fs::write(dir.join("lattice-plugin.toml"), manifest)?;
         std::fs::write(home.join("bench-plugins").join("outside.txt"), "outside")?;
-        if let Some(page) = page {
-            std::fs::write(dir.join("panel/index.html"), page)?;
-        }
+        std::fs::write(dir.join("panel/index.html"), page)?;
         Ok(dir)
     }
 
@@ -181,18 +179,21 @@ opens = "main"
         let ok = self.panel_plugin(
             "e2e-panel-ok",
             &Self::manifest(OK_ID, "app-read = [\"build-status\"]"),
-            Some(&page),
+            &page,
         )?;
         let net_permissions =
             format!("app-read = [\"build-status\"]\nnetwork = [\"http://127.0.0.1:{port}\"]");
         let net = self.panel_plugin(
             "e2e-panel-net",
             &Self::manifest(NET_ID, &net_permissions),
-            Some(&page),
+            &page,
         )?;
-        let bad =
-            self.panel_plugin("e2e-panel-bad", &Self::manifest(BAD_ID, ""), Some(BAD_PAGE))?;
-        let dead = self.panel_plugin("e2e-panel-dead", &Self::manifest(DEAD_ID, ""), None)?;
+        let bad = self.panel_plugin("e2e-panel-bad", &Self::manifest(BAD_ID, ""), BAD_PAGE)?;
+        let dead = self.panel_plugin(
+            "e2e-panel-dead",
+            &Self::manifest(DEAD_ID, ""),
+            "<!doctype html>",
+        )?;
         for (dir, id) in [
             (&ok, OK_ID),
             (&bad, BAD_ID),
@@ -202,6 +203,10 @@ opens = "main"
             host.install_folder(dir).map_err(anyhow::Error::msg)?;
             host.set_enabled(id, true).map_err(anyhow::Error::msg)?;
         }
+        // Installing and enabling refuse a manifest whose page is not there
+        // (manifest::read), so the missing page is one deleted afterwards: the
+        // panel stays listed from the stored manifest and its page fails to load.
+        std::fs::remove_file(dead.join("panel/index.html"))?;
         cx.update(crate::plugins::refresh).await;
         self.pause(cx, Duration::from_millis(300)).await;
 
