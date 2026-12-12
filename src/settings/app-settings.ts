@@ -543,10 +543,10 @@ export function loadAppearance(): AppearanceSettings {
     accent: "graphite",
     theme: "",
     translucency: "subtle",
-    // GitHub was the default before VS Code. A stored "github" stays: the whole
+    // VS Code was the default before GitHub. A stored "vscode" stays: the whole
     // object is written on any change, so a defaulted one cannot be told
     // from one the writer picked.
-    codeTheme: "vscode",
+    codeTheme: "github",
     codeThemeVariant: "auto",
   };
   return safely(() => {
