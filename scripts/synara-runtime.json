@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/leo1oel/synara.git",
   "upstream": "https://github.com/Emanuele-web04/synara.git",
-  "branch": "amp/lattice-v1.6.8-sync",
-  "revision": "9f5b07897c6e5c87e847250e5b14059193a979b9",
+  "branch": "inf/git-capacity-refetch",
+  "revision": "5efb2ba0a187900034b092a815f86b9d67466273",
   "sourceDirectory": "../synara-v168-sync",
   "nodeVersion": "24.20.0"
 }
