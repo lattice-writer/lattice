@@ -11,7 +11,9 @@
  *   (`island:confirm`), and its toasts, shown by GPUI's toast stack
  *   (`island:notify`), so both stay above every page;
  * - the pointer-focus convention (`data-pointer-focus`), so a click leaves no
- *   keyboard focus ring.
+ *   keyboard focus ring;
+ * - in Lattice Beta, the trace of what its editors do while an input method
+ *   composes (`ime-trace.ts`).
  */
 import "@fontsource-variable/inter";
 import "../../../src/assets/fonts/ioskeley-mono/ioskeley-mono.css";
@@ -30,6 +32,7 @@ import {
   dismissAppToast, useAppToastsSnapshot, type AppLogEntry, type AppToastAction,
 } from "../../../src/telemetry/app-log-store";
 import { host } from "./host";
+import { installImeTrace } from "./ime-trace";
 import { activateLocale } from "./locale";
 
 export { activateLocale };
@@ -96,6 +99,7 @@ function ToastRelay({ relay }: { relay?: (entry: AppLogEntry) => boolean }) {
  */
 export function mount(render: () => ReactNode, options: MountOptions = {}): void {
   installPointerFocus();
+  installImeTrace();
   registerConfirmActionHandler((options: ConfirmActionOptions) =>
     host().request<ConfirmActionChoice | boolean>("island:confirm", options).catch(() => false));
   const root = createRoot(document.getElementById("root")!);

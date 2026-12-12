@@ -17,11 +17,17 @@
 //! `unmarkText` or an empty `setMarkedText:`) and for a few calls after it,
 //! so a second insert of the same text is still seen. A query is logged when it is asked, with its range, and its answer only for a logged ask: WebKit answers from the web process, possibly after the composition moved on, so the order of asks, answers and the input method's own calls is what tells a stale answer from a fresh one. Queries use up none of the four calls; only the input method's own calls do. Outside that, typing
 //! logs nothing: the log keeps 300 entries and cuts `lattice.log` past 1 MB.
+//!
+//! What the page's own editor did meanwhile (its composition events and each
+//! change to its DOM) comes from the page and goes to the same log, on every
+//! system, as `page` says.
 
 use std::{
     cell::Cell,
     sync::atomic::{AtomicBool, Ordering},
 };
+
+pub(crate) mod page;
 
 static ENABLED: AtomicBool = AtomicBool::new(false);
 
