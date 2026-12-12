@@ -19,6 +19,7 @@ import Highlight from "@tiptap/extension-highlight";
 import Link from "@tiptap/extension-link";
 import Underline from "@tiptap/extension-underline";
 import { foregroundColor } from "./inline-color";
+import { ListIndent } from "./list-indent";
 import { colorMarkView, shownColor } from "./inline-color-view";
 import { BulletList, ListItem, OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import Strike from "@tiptap/extension-strike";
@@ -388,6 +389,11 @@ export const LatticeImage = Image.extend({
 // eslint-disable-next-line lingui/no-unlocalized-strings -- ProseMirror content expression
 const MIXED_ITEMS = "(listItem | taskItem)+";
 
+/** An item type's own keys without Tab and Shift-Tab: TipTap's act only in a list their own type leads, so list-indent.ts gives both for every item. */
+function withoutIndentKeys(keys: Record<string, KeyboardShortcutCommand> | undefined): Record<string, KeyboardShortcutCommand> {
+  return Object.fromEntries(Object.entries(keys ?? {}).filter(([key]) => key !== "Tab" && key !== "Shift-Tab"));
+}
+
 function listExtensions(): AnyExtension[] {
   return [
     BulletList.extend({ content: MIXED_ITEMS, addAttributes() { return { ...this.parent?.(), ...style({ bullet: "-", spread: false }) }; } }),
@@ -395,13 +401,19 @@ function listExtensions(): AnyExtension[] {
       content: MIXED_ITEMS,
       addAttributes() { return { ...this.parent?.(), ...style({ delimiter: ".", incrementListMarker: true, spread: false }) }; },
     }),
-    ListItem.extend({ addAttributes() { return { ...this.parent?.(), ...style({ spread: false }) }; } }),
+    ListItem.extend({
+      addAttributes() { return { ...this.parent?.(), ...style({ spread: false }) }; },
+      addKeyboardShortcuts() { return withoutIndentKeys(this.parent?.()); },
+    }),
     TaskList.extend({ addAttributes() { return { ...this.parent?.(), ...style({ bullet: "-", spread: false }) }; } }),
     // `marker` keeps an authored `[X]` (R-FMT-14); the engine's own input rules create task items.
     TaskItem.extend({
       addAttributes() { return { ...this.parent?.(), ...style({ spread: false, marker: null }) }; },
       addInputRules: () => [],
+      addKeyboardShortcuts() { return withoutIndentKeys(this.parent?.()); },
     }).configure({ nested: true }),
+    // Tab and Shift-Tab for both item types, in the place the item types' own had among the editor's keys.
+    ListIndent,
   ];
 }
 
