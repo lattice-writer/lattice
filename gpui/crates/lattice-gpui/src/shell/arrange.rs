@@ -766,13 +766,3 @@ pub(crate) fn on_screen(workspace: &TrellisWorkspace, view: &str) -> bool {
         .view_state(view)
         .is_some_and(|state| state.placement != ViewPlacement::Hidden && state.visible)
 }
-
-impl Shell {
-    /// Forgets every document ⌘⇧T can still reopen. The e2e reset calls
-    /// this when restoring a module's start: `closed_tabs` is in-memory,
-    /// grows for the life of the window, and otherwise carries a module's
-    /// closed tabs into a later one's `ReopenClosedTab` check.
-    pub(crate) fn forget_closed_tabs(&mut self) {
-        self.closed_tabs.clear();
-    }
-}

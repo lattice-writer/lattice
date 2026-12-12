@@ -233,12 +233,6 @@ impl Run {
         cx: &mut AsyncApp,
         baseline: &Baseline,
     ) -> Vec<String> {
-        // Forgets what ⌘⇧T can reopen before every module, win or lose: it
-        // is in-memory, has no setting to compare against the baseline, and
-        // otherwise carries a module's closed tabs into a later one's
-        // `ReopenClosedTab` check (`dock.rs`'s keyboard-after-close step,
-        // which failed with over a hundred entries left by earlier modules).
-        cx.update(|cx| self.shell.update(cx, |shell, _| shell.forget_closed_tabs()));
         let mut left = self.baseline_differences(cx, baseline);
         if left.is_empty() {
             return left;
