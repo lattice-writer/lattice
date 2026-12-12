@@ -102,20 +102,7 @@ try {
   await invoke("write_project_file", { projectRoot: project.root, path: "main.tex", content: `${main}\n% edited for the Git panel check\n` });
   await page.locator('[data-tour="git"]').first().click();
   const changes = page.frameLocator('iframe[data-git-view="changes"]').first();
-  // The Agent service refuses a read burst with "request capacity exceeded"
-  // while its model lists are still failing (no omp binary on the runner), and
-  // the panel then keeps that error until it reloads: reload it, as a writer
-  // pressing Refresh would, instead of waiting out a view that cannot recover.
-  for (let attempt = 1; ; attempt++) {
-    try {
-      await changes.locator("body").getByText(/main\.tex/).first().waitFor({ timeout: 20_000 });
-      break;
-    } catch (error) {
-      if (attempt === 3) throw error;
-      console.log(`note: Git panel had not listed main.tex after ${attempt * 20} s; reloading it`);
-      await page.locator('iframe[data-git-view="changes"]').first().evaluate((frame) => frame.contentWindow.location.reload());
-    }
-  }
+  await changes.locator("body").getByText(/main\.tex/).first().waitFor({ timeout: 60_000 });
   await page.screenshot({ path: join(artifacts, "git-changes.png") });
   await page.keyboard.press("Escape");
   ok("Git panel loads its Changes list on Windows");
