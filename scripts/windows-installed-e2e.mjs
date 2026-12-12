@@ -34,7 +34,7 @@ async function until(label, action, timeout = 60_000) {
   while (Date.now() < deadline) {
     if (startupError) throw startupError;
     if (child && child.exitCode !== null) throw new Error(`Lattice exited with ${child.exitCode}`);
-    try { const value = await action(); if (value) return value; } catch (caught) { error = caught; }
+    try { const value = await action(); if (value) return value; } catch (caught) { if (caught.terminal) throw caught; error = caught; }
     await new Promise((done) => setTimeout(done, 250));
   }
   throw new Error(`Timed out: ${label}${error ? `: ${error.message}` : ""}`);
@@ -145,7 +145,7 @@ try {
     await until("Pi installed", async () => {
       const { providers } = await synaraRequest(service, "server.getConfig", {});
       const pi = providers.find((status) => (status.driver ?? status.provider) === "pi");
-      if (pi?.runtimeInstall?.status === "failed") throw new Error(`Pi install failed: ${pi.runtimeInstall.message ?? pi.runtimeInstall.failure}`);
+      if (pi?.runtimeInstall?.status === "failed") throw Object.assign(new Error(`Pi install failed: ${pi.runtimeInstall.message ?? pi.runtimeInstall.failure}`), { terminal: true });
       return pi && !pi.runtimeInstall ? pi : null;
     }, 300_000);
     // Pi has no default model, so the compile-repair choice (Codex until a writer picks another) finds
@@ -161,7 +161,7 @@ try {
     assert.ok(started?.threadId, "repair must return a task");
     const settled = await until("Agent turn settles", async () => {
       const status = await invoke("compile_repair", { action: "status", projectRoot: project.root, threadId: started.threadId });
-      if (status.status === "failed") throw new Error(`Agent turn failed: ${status.message ?? "no message"}`);
+      if (status.status === "failed") throw Object.assign(new Error(`Agent turn failed: ${status.message ?? "no message"}`), { terminal: true });
       return status.status === "completed" ? status : null;
     }, 240_000);
     assert.equal(settled.status, "completed");
