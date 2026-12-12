@@ -139,7 +139,15 @@ try {
       return info.state === "ready" ? info : null;
     }, 120_000);
     // Pi is installed on demand from npm, as a writer's first use would.
-    await synaraRequest({ origin: agent.origin, token: agent.authToken }, "server.installProviderRuntime", { provider: "pi" }, { timeoutMs: 300_000 });
+    const service = { origin: agent.origin, token: agent.authToken };
+    await synaraRequest(service, "server.installProviderRuntime", { provider: "pi" });
+    // The request only starts the download; Pi's status drops its runtimeInstall once the files are in place.
+    await until("Pi installed", async () => {
+      const { providers } = await synaraRequest(service, "server.getConfig", {});
+      const pi = providers.find((status) => (status.driver ?? status.provider) === "pi");
+      if (pi?.runtimeInstall?.status === "failed") throw new Error(`Pi install failed: ${pi.runtimeInstall.message ?? pi.runtimeInstall.failure}`);
+      return pi && !pi.runtimeInstall ? pi : null;
+    }, 300_000);
     // Pi has no default model, so the compile-repair choice (Codex until a writer picks another) finds
     // no runnable provider; the writer's step is choosing the endpoint's model, `lattice/<model id>`.
     await synaraRequest({ origin: agent.origin, token: agent.authToken }, "server.updateSettings",
