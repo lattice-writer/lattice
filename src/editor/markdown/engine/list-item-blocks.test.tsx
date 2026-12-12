@@ -52,7 +52,7 @@ function type(editor: Editor, text: string) {
 async function chooseInItem(editor: Editor, query: string, option: RegExp) {
   let end = -1;
   editor.state.doc.descendants((node, pos) => {
-    if (end < 0 && node.isText && node.text === "Step one") end = pos + node.text.length;
+    if (end < 0 && node.isText && node.text === "Step one") end = pos + "Step one".length;
     return end < 0;
   });
   act(() => {

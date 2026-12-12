@@ -404,8 +404,9 @@ const listBelowText: Join = (left, right, parent) => (
  */
 function opensHtml(block: { type: string; children?: unknown[] }): boolean {
   if (block.type === "html") return true;
-  if (block.type !== "paragraph" || block.children?.length !== 1) return false;
-  const only = block.children[0] as { type: string; value?: unknown };
+  const children = block.type === "paragraph" ? block.children ?? [] : [];
+  if (children.length !== 1) return false;
+  const only = children[0] as { type: string; value?: unknown };
   return (only.type === "latticeRaw" || only.type === "html") && typeof only.value === "string" && only.value.startsWith("<");
 }
 
