@@ -24,6 +24,10 @@ const BAD_ID: &str = "dev.lattice.e2e-panel-bad";
 const DEAD_ID: &str = "dev.lattice.e2e-panel-dead";
 const NET_ID: &str = "dev.lattice.e2e-panel-net";
 
+/// The window's width for these steps, in logical pixels: twice the
+/// runners' 1024, where each of the seven columns has room for its page.
+const PANELS_WINDOW_WIDTH: f32 = 2048.;
+
 /// A panel that asks for the build state it declared, for the project it did
 /// not declare, and for an origin it was not granted.
 const OK_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>ok</title>
@@ -169,6 +173,35 @@ opens = "main"
     }
 
     async fn plugin_panels(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        fixture: &Fixture,
+    ) -> Result<()> {
+        // Each panel opened here takes a column of its own beside the files,
+        // the documents and the PDF. A column under 160 px shows only its
+        // icon and runs no page (trellis's `FRAME_ONLY`), which the four
+        // plugin columns are in a 1024 px window (GitHub's macOS runners), so
+        // the steps run in a window wide enough for all of them.
+        let window_was = self.with_window(cx, |_, window, _| window.viewport_size())?;
+        self.resize_to(
+            cx,
+            f32::from(window_was.width).max(PANELS_WINDOW_WIDTH),
+            f32::from(window_was.height),
+        )
+        .await?;
+        let result = self.plugin_panel_steps(cx, steps, fixture).await;
+        self.resize_to(
+            cx,
+            f32::from(window_was.width),
+            f32::from(window_was.height),
+        )
+        .await
+        .ok();
+        result
+    }
+
+    async fn plugin_panel_steps(
         &self,
         cx: &mut AsyncApp,
         steps: &mut Steps,
@@ -473,6 +506,17 @@ opens = "main"
             json!({ "unavailable": unavailable, "kept": kept }),
         );
 
+        // Out of the layout as well, as the Agent's own panel removal does: a
+        // removed plugin's panel otherwise stays as a placeholder column, and
+        // four of them leave the later modules' panels under 160 px in a
+        // 1024 px window, showing only their icons.
+        self.with_window(cx, |shell, _, cx| {
+            shell.update(cx, |shell, cx| {
+                for id in [OK_ID, BAD_ID, DEAD_ID, NET_ID] {
+                    shell.close_plugin_panel(id, "main", cx);
+                }
+            })
+        })?;
         for id in [OK_ID, BAD_ID, DEAD_ID, NET_ID] {
             let _ = host.remove(id);
         }
