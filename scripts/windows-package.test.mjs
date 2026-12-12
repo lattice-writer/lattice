@@ -56,7 +56,7 @@ describe("experimental Windows release publication", () => {
     expect(workflow.jobs.attach.permissions).toEqual({ contents: "write" });
     expect(workflow.jobs.attach.needs).toBe("build");
     expect(workflow.on.pull_request_target).toBeUndefined();
-    // Pull requests run no CI; this builds only for a release or by hand.
+    // This builds only for a release or by hand; pull requests run ci.yml and gpui.yml.
     expect(workflow.on.pull_request).toBeUndefined();
     const steps = workflow.jobs.build.steps;
     const check = steps.findIndex((step) => step.run?.includes("check-windows-install.ps1"));

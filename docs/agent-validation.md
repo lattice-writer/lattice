@@ -5,8 +5,11 @@ interrupted session, reads evidence, and reviews. Reached from `CLAUDE.md`.
 
 ## Prove the change
 
-An ordinary fix ships as a pull request. A pull request has no required
-check, local or remote, and no trigger of its own; CI runs on pushes (below).
+An ordinary fix ships as a pull request. Iterate on the pull request's GitHub
+checks (below): its macOS and Windows jobs run the GPUI e2e and keep the
+screenshots, so a change does not wait in the Mac mini's queue to be looked
+at. Nothing runs locally before a merge; the pre-release run on main is the
+Mac mini's last windowed check.
 Run only what directly proves your change:
 
 - the test file you added or changed: `pnpm vitest run <file>`;
@@ -14,7 +17,7 @@ Run only what directly proves your change:
 - a new or changed script, invoked once on a real input;
 - for UI work, the mock-backend page in [`driving-the-app.md`](driving-the-app.md).
 
-A pull request merges with no local check: nothing runs before the merge. Everything runs once on main before a release (see below). To see what a change breaks before you push, `pnpm gate:changed` is quick (2–5 min;
+A pull request merges with no local check: only GitHub's checks run on it. Everything runs once on main before a release (see below). To see what a change breaks before you push, `pnpm gate:changed` is quick (2–5 min;
 the App suites run for any change reachable from `App.tsx`): lint, knip,
 typecheck, the i18n catalogs, and, when their inputs changed, `perf:evidence`,
 `notices:check`, the GPUI host error catalog
@@ -140,14 +143,19 @@ The `--full` gate's bench harness stage (`pnpm test:e2e-harness`) times out on t
 
 ### CI tiers, and `pnpm ci:local`
 
-GitHub runs `ci.yml` and `gpui.yml` only for a release tag and by hand
-(Leo, 2026-11-26). Pull requests and pushes to branches or main run nothing
-there: `pnpm ci:local` on a Mac is the gate, and the nightly e2e
-(`nightly-e2e.yml`, on the Mac mini) runs the whole GPUI scenario on main
-every night. A tag runs every job. A dispatch (`gh workflow run ci.yml --ref
-<ref>`) runs only the jobs its ref's change needs against its merge base with
-`origin/main`; `scripts/ci-tier.mjs` decides, `pnpm ci:local` picks its
-stages from the same tier, and the header lists each job group's inputs:
+GitHub runs `ci.yml` and `gpui.yml` for every pull request that is ready for
+review (opened, pushed to, reopened or marked ready; a draft runs nothing),
+for every push to main, for a release tag and by hand. This replaces the rule
+of 2026-11-26 that ran CI only for releases. Iterate on the pull request's
+checks and screenshots; nothing runs locally before the merge, and the
+pre-release run on main is the Mac mini's last windowed check. The nightly e2e
+(`nightly-e2e.yml`, on the Mac mini) still runs the whole GPUI scenario on
+main every night, and a push to main only builds and runs the unit tests, to
+save the compile caches. A tag runs every job. A pull request, and a dispatch
+(`gh workflow run ci.yml --ref <ref>`), runs only the jobs its change needs
+against its merge base with `origin/main`; `scripts/ci-tier.mjs` decides,
+`pnpm ci:local` picks its stages from the same tier, and the header lists each
+job group's inputs:
 
 | The branch changes | A dispatch runs |
 | --- | --- |
@@ -172,15 +180,36 @@ scenario. `scripts/windows-e2e-tier.mjs` decides, and the `changes` job's
 summary says which and why; `node scripts/ci-tier.mjs` prints it for your
 branch as `windowsE2e`.
 
-A newer dispatch for a branch cancels its older run. Everything runs for a
+A newer push to a pull request cancels its older run. Everything runs for a
 release tag, a dispatch on main, `gh workflow run ci.yml --ref <branch> -f
 full=true`, a head commit with a `CI: full` trailer, or a pull request labelled
-`ci:full`. A dispatch's `-f base=<ref>` compares with another ref, such as the
+`ci:full` (the label is read when a push or a reopening starts the run). A dispatch's `-f base=<ref>` compares with another ref, such as the
 branch below yours in a stack. `-f platform=windows` (or `linux`, `macos`)
 runs that platform's job alone, in full: the Rust job for `ci.yml`, the GPUI
 job for `gpui.yml`, nothing else, for a port's pull request that needs a real
-Windows or Linux run. No weekly run warms main's Rust caches any more, so a
-dispatch on main before a release saves the tag's jobs a cold build.
+Windows or Linux run. Every merge into main saves the compile caches the next
+pull request reads (below).
+
+On a pull request GPUI's macOS job builds with `--features
+lattice-gpui/offscreen-shots`, sets `LATTICE_E2E_SHOTS`, and runs the smoke
+flow plus the modules `scripts/ci-local-select.mjs` picks for the diff (the
+whole scenario with `ci:full`). The run's `gpui-e2e-macos` artifact holds the
+screenshots and the result JSON for 14 days; Windows keeps its screenshots as
+`gpui-e2e-windows`. GPUI's Linux job does not run on a pull request. The two
+jobs' `changes` summary says what each runs and why, and a green `CI-local:`
+trailer on the head commit still skips a macOS job whose stages it covers.
+
+The macOS and Windows GPUI jobs compile through sccache on GitHub's Actions
+cache, keyed by content. Only a run on main writes it; pull requests and tags
+read it, and a branch dispatch saves nothing. The repository's Actions cache
+is limited to 10 GB, shared with the Tauri release, Vitest and MiKTeX caches:
+read `gh api repos/{owner}/{repo}/actions/cache/usage` after a change to a
+cache's key. When it no longer fits, say so; the choice of paying for GitHub
+Team's larger cache is the maintainer's.
+
+None of these checks is required for a merge: a red one shows on the pull
+request and does not stop it, and the pre-release run on main catches what
+slips through. A job skipped by the tier shows as skipped.
 
 The GPUI e2e jobs fail only on a step that passes on main. The steps main
 fails on the hosted runners are in `scripts/gpui-e2e-known-failures.json`, each
@@ -205,7 +234,7 @@ and tags (`--strict-flaky`), so a real regression still turns main red with the 
 that caused it. Add a flaky-tier entry only with runs that show the step both
 failing and passing on the same code.
 
-A pull request merges with no local check: no lint, typecheck, unit test, build or e2e runs before it merges.
+A pull request merges with no local check: only GitHub's checks run on it, and nothing runs locally.
 Before each release, everything runs once on main: lint, typecheck, the unit tests, the full release build and the whole e2e, which runs on the Mac mini.
 A failure is fixed on main then.
 A task that fixes an e2e scenario still runs the scenarios it fixes, on the Mac mini.
@@ -450,17 +479,15 @@ pnpm ci:local --windowed --from <folder>
 
 `--from` accepts the folder only when all of these hold, and refuses with the failing one named, before it installs or opens anything: the folder's tree is `HEAD`'s tree; the working tree is clean; its trailer is the one this run would print (the same `--full` and `--base`); `rustc -V` and the target triple match this Mac's; and the digests of the three binaries match the record. It then copies the three binaries into this checkout's `gpui/target/release/`, checking each copy's digest again, writes the record into this Mac's own `ci-local-headless` folder, runs `pnpm install --frozen-lockfile` and `gpui/script/fetch-pdfium` (a no-op when PDFium is already there), points `PDFIUM_LIBRARY_PATH` at this checkout's `gpui/vendor/pdfium/<platform>/lib` and `LATTICE_GPUI_ISLANDS_DIR` at its `gpui/islands/dist`, and runs only the windowed stages. A binary built on the other Mac records the build tree's path for PDFium, which does not exist here, and so the variables are needed. The main baseline is this Mac's own: `--windowed` records none, so a whole-scenario e2e needs one this Mac already has. The trailer it prints is the one a whole `pnpm ci:local` on the Mac mini prints. `pnpm ci:local --windowed --from <folder> --plan` runs only the acceptance check.
 
-When the Mac mini's screen line runs past about 30 minutes, you can run the windowed e2e on a GitHub macOS runner instead (up to 5 macOS jobs run at once there).
-After `pnpm ci:local --headless` passed on the pushed head, dispatch the macOS job alone with the modules your diff picks:
+A pull request's own macOS job already runs the smoke flow and the modules your diff picks on a GitHub runner (up to 5 macOS jobs run at once there), so iterate on that run and its screenshots instead of queueing for the Mac mini's screen.
+To rerun other modules on a runner, dispatch the macOS job alone:
 
 ```bash
 gh workflow run gpui.yml --ref <branch> -f platform=macos -f only=<modules, comma-separated>
 ```
 
 `only` runs the smoke flow and those modules (as `script/e2e --only` takes them) and skips the unit tests and the parity report.
-A run that passes on the branch's head commit counts as that branch's e2e; together with the headless record it is the complete check, so say the run's link where the `CI-local:` trailer would go.
-Only a hand dispatch does this: pull requests and pushes still trigger nothing.
-It has no GPUI cache on main yet (the Actions cache is over its limit), so expect a cold build of about 15 minutes; add main's GPUI macOS cache only after the Actions cache has room.
+The pull request's run does not replace the last windowed check, which is the pre-release run on main on the Mac mini.
 
 ### The nightly full gate on main
 

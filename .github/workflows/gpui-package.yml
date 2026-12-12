@@ -57,10 +57,8 @@ env:
   SUFFIX: ${{ inputs.arch == 'x86_64' && 'x64' || 'aarch64' }}
 
 jobs:
-  # Named `macos`, with gpui.yml's environment, so rust-cache's key is the
-  # one gpui.yml's macos job saves from main: on GitHub's runners this
-  # restores that warm release build (about two minutes instead of a cold 30)
-  # and never writes a cache.
+  # On GitHub's runners this builds cold (about 30 minutes): gpui.yml's macOS
+  # job compiles through sccache now, which a release build here does not use.
   macos:
     # aarch64: the Mac mini through runner-up, as release.yml's release job;
     # the LATTICE_MACOS_RUNNER repository variable moves both back to GitHub.
@@ -82,17 +80,6 @@ jobs:
       - name: Install the GPUI toolchain
         working-directory: gpui
         run: rustup toolchain install
-
-      # GitHub's runners only, as in release.yml: a build compiled under
-      # /Users/runner is no use on the Mac mini. aarch64 keeps gpui.yml's key;
-      # x86_64 adds its own (rust-cache's key also hashes rustc's host), and
-      # nothing saves one, so it builds cold.
-      - uses: Swatinem/rust-cache@v2
-        if: runner.environment == 'github-hosted'
-        with:
-          workspaces: gpui
-          key: ${{ inputs.arch == 'x86_64' && 'x86_64-apple-darwin' || '' }}
-          save-if: false
 
       - name: Set up pnpm
         uses: ./.github/actions/setup-pnpm
