@@ -93,6 +93,14 @@ fn table_facts(index: usize) -> String {
     )
 }
 
+/// Counts what the page hears of a drag (its moves, the last one's x, and its
+/// release), read back into the drag step's detail: a drag the page stopped
+/// hearing part-way tells itself apart from one the page heard and dropped.
+const HEARD: &str = "(() => { const heard = window.__e2eHeard = { moves: 0, last: null, up: false }; \
+     const move = (event) => { heard.moves += 1; heard.last = event.clientX; }; \
+     const up = () => { heard.up = true; removeEventListener('mousemove', move, true); removeEventListener('mouseup', up, true); }; \
+     addEventListener('mousemove', move, true); addEventListener('mouseup', up, true); return true; })()";
+
 /// The page's view of a table's first body row: a point on its bottom
 /// border (brought into view first), its height and its set height.
 fn row_facts(index: usize) -> String {
@@ -199,6 +207,7 @@ impl Run {
                     )
                     .await;
             }
+            self.evaluate(cx, &island, HEARD).await;
             native::send_mouse(native, native::Mouse::Down, edge)?;
             for step in 1..=8 {
                 let dx = DRAG as f32 * step as f32 / 8.;
@@ -226,6 +235,14 @@ impl Run {
         })
         .await;
         let after = self.evaluate(cx, &island, &table_facts(0)).await;
+        let heard = self
+            .evaluate(cx, &island, "JSON.stringify(window.__e2eHeard ?? null)")
+            .await;
+        let active = self
+            .with_window(cx, |_, window, _| {
+                (native::app_is_active(), window.is_window_active())
+            })
+            .ok();
         let widths = px_widths(&after);
         let expected = before["width"].as_f64().unwrap_or_default() + DRAG;
         let saved = kept(cx);
@@ -237,7 +254,7 @@ impl Run {
                 && kept_at(&saved, 0).len() == 2
                 && kept_at(&saved, 0).first().zip(widths.first()).is_some_and(|(kept, shown)| (kept - shown).abs() < 0.5)
                 && unchanged,
-            json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged }),
+            json!({ "before": before, "after": after, "expected": expected, "saved": saved, "unchanged": unchanged, "heard": heard, "active": active }),
         );
 
         // Double-click the second table's first border: the column fits its long header.
