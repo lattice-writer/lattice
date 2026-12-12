@@ -36,10 +36,14 @@ lattice.read("project.context").then(v => { window.__r.context = { ok: true }; }
 fetch("http://127.0.0.1:__PORT__/").then(() => { window.__r.fetch = "reached"; })
   .catch(() => { window.__r.fetch = "blocked"; });
 // The folder's own page is served (a positive control); a way out of the
-// folder is not, however the path is spelled.
-fetch("/panel/index.html").then(r => { window.__r.own = r.ok; }).catch(() => { window.__r.own = false; });
+// folder is not, however the path is spelled. The folder is served under a
+// path of its own (this page is its panel/index.html), and a URL's dot
+// segments, plain or as %2e, are resolved before the request leaves, so
+// only an encoded slash carries a ".." to the server.
+fetch("index.html").then(r => { window.__r.own = r.ok; }).catch(() => { window.__r.own = false; });
+const folder = new URL("..", location.href).pathname;
 window.__r.escapes = [];
-for (const path of ["/%2e%2e/outside.txt", "/panel/../../outside.txt", "/..%2foutside.txt"]) {
+for (const path of [folder + "..%2foutside.txt", folder + "panel/..%2f..%2foutside.txt", folder + "%2e%2e%2foutside.txt"]) {
   fetch(path).then(r => window.__r.escapes.push(r.ok ? "reached" : "refused"))
     .catch(() => window.__r.escapes.push("refused"));
 }
@@ -332,7 +336,9 @@ opens = "main"
             json!({ "throws": states[0], "missing": states[1], "window": alive }),
         );
 
-        // Reload builds a repaired page again.
+        // Reload builds a repaired page again. The writer presses Reload on
+        // the placeholder in front: a panel behind another tab runs no page.
+        self.open_panel(cx, BAD_ID).await?;
         std::fs::write(
             bad.join("panel/index.html"),
             r#"<!doctype html><meta charset="utf-8"><body><script>window.__r = { fixed: true };</script>"#,
@@ -362,7 +368,8 @@ opens = "main"
             json!({ "running": running, "page": repaired }),
         );
 
-        // Saving a file of a folder install shows the panel again.
+        // Saving a file of a folder install shows the open panel again.
+        self.open_panel(cx, OK_ID).await?;
         std::fs::write(
             ok.join("panel/index.html"),
             format!("{page}<script>window.__marker = \"saved\";</script>"),
