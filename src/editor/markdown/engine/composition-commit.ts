@@ -57,7 +57,6 @@ export const CompositionCommit = Extension.create({
               const { doc } = view.state;
               if (doc.content.size - size !== duplicate.length + final.length) return;
               const end = start + duplicate.length + final.length;
-              if (end > doc.content.size) return;
               if (doc.textBetween(start, end, "", "") !== duplicate + final) return;
               view.dispatch(view.state.tr.delete(start, start + duplicate.length));
             }, SETTLE_MS);
