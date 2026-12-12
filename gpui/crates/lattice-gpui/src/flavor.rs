@@ -70,6 +70,13 @@ pub const MAIN: Flavor = Flavor {
 /// The bundle identifier this app ships as when it is Lattice itself.
 const MAIN_IDENTIFIER: &str = lattice_settings::import::TAURI_BUNDLE_ID;
 
+/// Whether the page views trace the input method's calls to the app's log
+/// (`lattice_webview::ime_trace`): Lattice Beta only, and never in a
+/// scripted run, whose log its assertions read.
+pub fn traces_input_method(flavor: &Flavor, scripted: bool) -> bool {
+    !flavor.native_lattice && !scripted
+}
+
 pub fn current() -> &'static Flavor {
     static CURRENT: OnceLock<&'static Flavor> = OnceLock::new();
     CURRENT.get_or_init(|| match bundle_identifier().as_deref() {
@@ -96,6 +103,14 @@ fn bundle_identifier() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_unscripted_beta_traces_the_input_method() {
+        assert!(traces_input_method(&BETA, false));
+        assert!(!traces_input_method(&BETA, true));
+        assert!(!traces_input_method(&MAIN, false));
+        assert!(!traces_input_method(&MAIN, true));
+    }
 
     #[test]
     fn lattice_has_the_tauri_apps_identifier_and_a_feed_beside_its() {

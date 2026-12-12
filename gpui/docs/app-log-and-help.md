@@ -15,3 +15,21 @@ Help ▸ What's New in Lattice (and the palette) opens the release notes bundled
 The log and Help (`scenario/e2e/help.rs`): the scenario's builds logged as operations (each start and its success under one id), a notice logged with its source, listed by Settings › Logs and narrowed by its level filter and search, its Export… keeping the notice's text out unless raw text is asked for; Report a problem's saved file and form address (the browser and Finder are not opened); What's new at the running version's notes, paged to an older release and closed; a build asked for while another runs logged with the trigger "queued"; Settings › Logs still following the newest entry once the log is full at 300; and Clear emptying the log.
 
 The app's lifecycle (`scenario/e2e/shell_lifecycle.rs`): an error logged in the app reaching the log once, from App; the crash save writing an editor's unsaved text from what its edits handed over, and forgetting the editor once it is closed; and the notice and log entry the launch after a crash shows.
+
+## Input-method trace (Beta only)
+
+Lattice Beta logs what an input method says to a page's view, to chase a text doubling (typing `abc` in Pinyin giving `abcabc`) that only a real input method shows.
+It is off in Lattice itself and in scripted runs (`flavor::traces_input_method`), and it is turned on once at startup, before the first page is built (`lattice_webview::ime_trace`, installed with the page view's other methods in `native.rs`).
+Each call is one entry in Settings › Logs and one line in `logs/lattice.log` in the state folder, a warning from `lattice_webview::ime_trace` whose text starts `ime trace:`.
+A line holds the method, its ranges as `location+length` (`none` for no range) and a length in UTF-16 units; never a typed character.
+
+Read one composition top to bottom:
+
+- `keyDown keyCode=… marked a -> b`: a key reached the view, with whether text was marked before and after.
+- `handleEvent keyCode=… -> true|false`: the input context's answer for that key; `true` means the input method took it.
+- `setMarkedText length= selected= replacement=`: the input method set the composing text.
+- `markedRange`, `selectedRange`, `hasMarkedText`, `attributedSubstringForProposedRange`, `firstRectForCharacterRange`: the view's answers while a composition is open (they are not logged otherwise). The ranges should lie inside the marked text.
+- `insertText length= replacement=`: the commit. After `insertText` the composition is closed; a `replacement` of `none` means the text goes at the selection.
+- `unmarkText`: the composition ended without a replacement.
+
+A doubling shows as a commit whose `replacement` does not cover the marked range while the marked text stays in the page.
