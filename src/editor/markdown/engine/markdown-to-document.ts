@@ -402,8 +402,20 @@ function list(node: List, context: Context): JSONContent {
 
 function listItem(item: ListItem, context: Context): JSONContent {
   const [head, ...rest] = item.children;
-  if (head && head.type !== "paragraph") throw new Unmodelled();
-  const content = head ? [block(head, context), ...nestedBlocks(rest, context)] : [{ type: "paragraph" }];
+  // A lone "-" under the item's text is not a heading: CommonMark reads it as a
+  // setext underline because an empty item cannot interrupt a paragraph, but the
+  // editor writes exactly this for an empty first nested item (R-FMT: bytes kept).
+  const emptyChild = head?.type === "heading" && head.depth === 2 && /\n[ \t]*-[ \t]*$/.test(sliceOf(head, context)) && rest[0]?.type !== "list";
+  if (head && head.type !== "paragraph" && !emptyChild) throw new Unmodelled();
+  const content = head
+    ? emptyChild
+      ? [
+          withContent({ type: "paragraph" }, inline((head as Extract<RootContent, { type: "heading" }>).children, [], context)),
+          { type: "bulletList", attrs: { bullet: "-", spread: false }, content: [{ type: "listItem", attrs: { spread: false }, content: [{ type: "paragraph" }] }] },
+          ...nestedBlocks(rest, context),
+        ]
+      : [block(head, context), ...nestedBlocks(rest, context)]
+    : [{ type: "paragraph" }];
   if (item.checked == null) return { type: "listItem", attrs: { spread: Boolean(item.spread) }, content };
   // An authored `[X]` is written back as typed (R-FMT-14).
   const marker = /^\s*(?:\d{1,9}[.)]|[-+*])\s+\[X\]/.test(sliceOf(item, context)) ? UPPERCASE_CHECK : null;
