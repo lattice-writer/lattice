@@ -85,7 +85,7 @@ export type CommandTableDeps = {
   lifecycle: Pick<
     ReturnType<typeof useProjectLifecycle>,
     | "recentProjects" | "unopenedProject" | "createForm" | "updateCreateForm" | "busyLabel" | "chooseExisting"
-    | "exportProjectZip" | "importOverleafZip" | "openTutorialProject" | "moveWorkspace" | "clone"
+    | "chooseRecentProject" | "exportProjectZip" | "importOverleafZip" | "openTutorialProject" | "moveWorkspace" | "clone"
     | "openInThisWindow" | "recentFinder"
   >;
   overleaf: Pick<
