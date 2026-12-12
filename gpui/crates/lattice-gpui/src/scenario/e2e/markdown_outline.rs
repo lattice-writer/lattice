@@ -69,12 +69,12 @@ fn item_facts(index: usize) -> String {
         "(() => {{ const item = document.querySelectorAll('.lx-md-surface > ul > li')[{index}]; if (!item) return null; \
          item.scrollIntoView({{ block: 'center' }}); const r = item.getBoundingClientRect(); \
          const style = getComputedStyle(item); const size = parseFloat(style.fontSize); \
-         const line = parseFloat(style.lineHeight) || size * 1.6; \
+         const line = parseFloat(style.lineHeight) || size * 1.6; const dot = getComputedStyle(item, '::after'); \
          const text = item.querySelector(':scope > p, :scope > div > p') ?? item; const t = text.getBoundingClientRect(); \
          const nested = item.querySelector(':scope > ul, :scope > div > ul'); \
          return JSON.stringify({{ state: item.getAttribute('data-lx-fold'), expanded: item.getAttribute('aria-expanded'), \
            nested: nested ? nested.getBoundingClientRect().height : null, \
-           bullet: [r.left - 0.62 * size, r.top + line / 2], text: [t.left + 12, t.top + line / 2] }}); }})()"
+           bullet: [r.left + parseFloat(dot.left) + parseFloat(dot.width) / 2, r.top + line / 2], text: [t.left + 12, t.top + line / 2] }}); }})()"
     )
 }
 
@@ -306,6 +306,7 @@ impl Run {
         self.zoom_shot(cx, "zoom-before").await?;
 
         // Hover the first item's text: the focus icon appears 3 px before its bullet's fold ring.
+        // The ring is not drawn on a hovered text, so its left edge is read from the dot: 3 px clear and a 1 px line (lattice-visual-editor.css).
         let facts = self.item_state(cx, &island, 0).await;
         if let Some(point) = bounds.and_then(|bounds| to_window(bounds, &facts["text"])) {
             native::send_mouse(native, native::Mouse::Moved, point)?;
@@ -316,10 +317,10 @@ impl Run {
                 cx,
                 &island,
                 "(() => { const icon = document.querySelector('.lx-md-zoom-focus'); if (!icon) return null; \
-                 const item = document.querySelectorAll('.lx-md-surface > ul > li')[0]; const size = parseFloat(getComputedStyle(item).fontSize); \
+                 const item = document.querySelectorAll('.lx-md-surface > ul > li')[0]; const dot = getComputedStyle(item, '::after'); \
                  const i = icon.querySelector('svg').getBoundingClientRect(); const r = item.getBoundingClientRect(); \
                  const grip = document.querySelector('.lx-md-block-control.is-grip')?.querySelector('svg')?.getBoundingClientRect(); \
-                 const ringLeft = r.left - 0.62 * size - 7.5; \
+                 const ringLeft = r.left + parseFloat(dot.left) - 3 - 1; \
                  return JSON.stringify({ width: i.width, gap: ringLeft - i.right, clear: grip ? i.left - grip.right : null, \
                    title: icon.title, at: [i.left + i.width / 2, i.top + i.height / 2] }); })()",
             )
