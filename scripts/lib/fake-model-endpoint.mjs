@@ -17,7 +17,7 @@ const chunk = (delta, finishReason = null) => ({
 });
 
 /** The streamed answer to one request, as the server-sent events OpenAI's SDK reads. */
-export function scriptedAnswer(messages, { writes }) {
+function scriptedAnswer(messages, { writes }) {
   const afterTool = messages.some((message) => message.role === "tool");
   const chunks = afterTool
     ? [chunk({ role: "assistant", content: FAKE_REPLY }), chunk({}, "stop")]
