@@ -54,6 +54,17 @@ function motion(direction: "in" | "out"): { duration: number; easing: string } {
   return direction === "in" ? timing : { ...timing, duration: springExit.moderate.duration * 1000 };
 }
 
+function foldTag(): HTMLElement {
+  const tag = document.createElement("span");
+  tag.className = "lx-fold-tag";
+  tag.contentEditable = "false";
+  tag.textContent = "⋯";
+  tag.title = t`Expand`;
+  tag.setAttribute("role", "button");
+  tag.setAttribute("aria-label", t`Collapsed, expand`);
+  return tag;
+}
+
 function buildDecorations(doc: PmNode, folded: ReadonlySet<number>, hover: number | null, anim: ReadonlyMap<number, "in" | "out">): DecorationSet {
   const decorations = scan(doc).map((parent) => {
     const closed = folded.has(parent.pos);
@@ -71,6 +82,13 @@ function buildDecorations(doc: PmNode, folded: ReadonlySet<number>, hover: numbe
     }
     return Decoration.node(parent.pos, parent.pos + parent.node.nodeSize, attributes);
   });
+  // A folded numbered item has no ring: a "⋯" tag ends its first line and unfolds it. A widget, so it is never document text, copied or exported.
+  for (const parent of scan(doc)) {
+    if (!folded.has(parent.pos) || doc.resolve(parent.pos).parent.type.name !== "orderedList") continue;
+    const at = endOfText(doc, parent.pos);
+    if (at === null) continue;
+    decorations.push(Decoration.widget(at, foldTag, { side: 10, key: `lx-fold-tag-${parent.pos}`, ignoreSelection: true, stopEvent: () => false }));
+  }
   return DecorationSet.create(doc, decorations);
 }
 
@@ -428,6 +446,14 @@ export const ListFoldsExtension = Extension.create<{ source: () => ListFolds | u
         handleDOMEvents: {
           mousedown: (view, event) => {
             if (!source() || event.button !== 0) return false;
+            const tag = event.target instanceof HTMLElement ? event.target.closest(".lx-fold-tag") : null;
+            if (tag && view.dom.contains(tag)) {
+              event.preventDefault();
+              const owner = tag.closest("li");
+              const at = owner ? itemPosOf(view, owner) : null;
+              if (at !== null) toggleFold(view, at);
+              return true;
+            }
             const hit = hitAt(view, event);
             if (!hit) return false;
             event.preventDefault();
