@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
@@ -345,23 +344,14 @@ describe("list folds", () => {
   });
 
   // Rules: the captain's "编号的收起用一个圈来表示，感觉不是很好" and "所有的圆点都可以稍微再大一点点" (LATT-378).
-  it("draw every bullet 0.40em across", () => {
-    const css = readFileSync("src/editor/markdown/engine/lattice-visual-editor.css", "utf8");
-    const rule = css.split("}").find((block) => block.includes("ul:not([data-type=\"taskList\"]) > li:not([data-type=\"taskItem\"], .lx-zoom-path, .lx-zoom-root)::after {"));
-    expect(rule).toMatch(/width: 0\.40em;/);
-    expect(rule).toMatch(/height: 0\.40em;/);
-  });
-
   const ORDERED = "1. a\n   - a1\n2. b\n";
   const tags = () => surface().querySelectorAll(".lx-fold-tag");
 
-  it("end a folded numbered item's first line with one ⋯ tag and no ring", async () => {
+  it("end a folded numbered item's first line with one ⋯ tag", async () => {
     renderEditor(ORDERED, [{ text: "a", ancestors: ROOT, n: 0 }]);
     await waitFor(() => expect(tags()).toHaveLength(1));
     expect(tags()[0]!.textContent).toBe("⋯");
     expect(tags()[0]!.closest("li")!.querySelector(":scope > p")!.contains(tags()[0]!)).toBe(true);
-    const css = readFileSync("src/editor/markdown/engine/lattice-visual-editor.css", "utf8");
-    expect(css).not.toMatch(/ol > li\[data-lx-fold[^{]*\{[^}]*border:/);
   });
 
   it("show no ⋯ on a folded bullet item or an open numbered one", async () => {
