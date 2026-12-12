@@ -89,7 +89,10 @@ fn endpoints_need_distinct_plain_model_names_and_sane_limits() {
 #[test]
 fn the_key_command_quotes_the_executable_for_sh() {
     assert_eq!(key_command_for(Path::new(EXE), false), format!("!'{EXE}' agent-endpoint-key"));
-    assert_eq!(key_command_for(Path::new("/a/it's/x"), false), r"!'/a/it'\''s/x' agent-endpoint-key");
+    assert_eq!(
+        key_command_for(Path::new("/a/it's/x"), false),
+        r"!'/a/it'\''s/x' agent-endpoint-key"
+    );
 }
 
 /// Intent: LATT-286 windows-agent; Pi runs the key command in Git Bash or
