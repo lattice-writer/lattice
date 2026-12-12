@@ -101,8 +101,9 @@ function takesTextStyle(node: ProseNode): boolean {
 }
 
 /**
- * The block the command's result stayed, or the list or quote it was
- * joined into, to reselect with `NodeSelection.create`: the smallest
+ * The block the command's result stayed, or the list it was joined into,
+ * or the list or quote that now holds only it, to reselect with
+ * `NodeSelection.create`: the smallest
  * selectable block ancestor containing both `from` and `to`, then every
  * further ancestor that holds nothing else (a type change that wrapped the
  * text, such as a paragraph turned into a list, or kept it wrapped, such as
@@ -152,8 +153,9 @@ function wholeBlockAt(doc: ProseNode, from: number, to: number): { pos: number; 
  * a merge removes or restructures, where position mapping has no single
  * right answer, while the inner edges stay inside surviving text and map
  * cleanly. `wholeBlockAt` on the mapped edges afterward finds the block the
- * result stayed, or the list or quote it was joined into or wrapped in,
- * even when that wrapping leaves the mapped edges inside an inner block
+ * result stayed, the list it was joined into, or the list or quote that
+ * now holds only it, even when that wrapping leaves the mapped edges inside
+ * an inner block
  * (a paragraph turned into a list, a quote turned into a heading); with no
  * such ancestor (it dissolved into several sibling blocks), a text
  * selection over everything the change produced takes its place.
