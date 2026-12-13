@@ -55,8 +55,9 @@ export const DEFAULT_STEPS = [
   {
     // Both apps open a Markdown file in Split (the source beside Visual) until a view is chosen, and every Markdown
     // file shares that choice. Edit is chosen on the tutorial's small notes.md first, so large.md opens as source alone.
-    // The native app first shows large.md unwrapped and unhighlighted; on the runner it wrapped the lines anywhere from
-    // under 1 s to over 15 s later, and the window must hold that end state for settled to read it.
+    // The native app first shows large.md unwrapped and unhighlighted, then wrapped, and the window must hold that end
+    // state for settled to read it: within 1.2 s of Return on the runner with the screen redraw (redraw.mjs), and up to
+    // 15 s later without it.
     id: "markdownSource",
     kind: "visual",
     prepare: [
@@ -67,13 +68,14 @@ export const DEFAULT_STEPS = [
     trigger: RETURN,
     waitSeconds: 30,
   },
-  // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor.
+  // Visual is Preview in both apps' palettes: large.md, open as source, switches to the visual editor. The native app
+  // builds the visual editor's page then, because choosing Edit let go of the page it keeps built ahead.
   { id: "markdownVisual", kind: "visual", prepare: [{ trigger: palette("Preview Markdown"), waitSeconds: TYPED }], trigger: RETURN, waitSeconds: 30 },
   {
     // Last, because the native app's ⌘P does nothing while a PDF is in front. It opens from main.tex: opened over large.md's
-    // Visual view, big.pdf showed no page in the native app within 15 s on the runner, in two runs out of two. From main.tex
-    // the native app shows an empty tab first; the page came within 1 s in 13 sessions of 16, but after 12 s and 14 s in two
-    // and not within 15 s in one, and the window must hold the page for settled to read it.
+    // Visual view, big.pdf showed no page in the native app within 15 s on the runner, in two runs out of two, before the
+    // screen redraw (redraw.mjs). From main.tex the native app shows an empty tab first, and the window must hold the page
+    // for settled to read it: within 0.8 s on the runner with the redraw, and up to 21 s later without it.
     id: "bigPdf", kind: "visual",
     prepare: [{ trigger: quickOpen("main.tex"), waitSeconds: TYPED }, { trigger: RETURN, waitSeconds: 3 }, { trigger: quickOpen("big.pdf"), waitSeconds: TYPED }],
     trigger: RETURN, waitSeconds: 30,
