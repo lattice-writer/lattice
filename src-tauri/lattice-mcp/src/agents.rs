@@ -42,8 +42,6 @@ pub mod places;
 mod registry;
 
 use command::{COMMAND_TIMEOUT, run_command};
-#[allow(unused_imports)] // the bridge binary includes this file and uses `places` only
-pub use places::{plain_path, wsl_path};
 
 /// Set by the Agent panel on the agents it starts, so the bridge they start
 /// offers no tools (the panel has Lattice's own).
@@ -66,8 +64,6 @@ pub enum Root {
     /// What editors keep their user data in: `~/Library/Application Support`
     /// on macOS, `%APPDATA%` on Windows, `$XDG_CONFIG_HOME` on Linux.
     Config,
-    /// `%LOCALAPPDATA%` (Windows only).
-    Local,
 }
 
 /// What the agents' paths and commands are read against: the account's home,
@@ -78,8 +74,6 @@ pub struct Env {
     pub home: PathBuf,
     /// See [`Root::Config`].
     pub config_dir: PathBuf,
-    /// See [`Root::Local`].
-    pub local_dir: PathBuf,
     /// Where a command is looked for, in order.
     pub path: Vec<PathBuf>,
     /// The extensions a command may have, in order, with their dot; empty
@@ -103,7 +97,6 @@ impl Env {
         let home = places::plain_path(&dirs::home_dir().unwrap_or_default());
         let bridge = places::plain_path(&bridge);
         let config_dir = dirs::config_dir().unwrap_or_else(|| home.join(".config"));
-        let local_dir = dirs::data_local_dir().unwrap_or_else(|| home.join(".local/share"));
         #[cfg(windows)]
         {
             let get = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
@@ -121,7 +114,7 @@ impl Env {
             places::push_new(&mut path, extras);
             path.retain(|dir| !dir.as_os_str().is_empty());
             let app_dirs = [
-                Some(local_dir.join("Programs")),
+                dirs::data_local_dir().map(|local| local.join("Programs")),
                 var_dir("ProgramFiles"),
                 var_dir("ProgramFiles(x86)"),
             ];
@@ -132,7 +125,6 @@ impl Env {
                 codex_home: var_dir("CODEX_HOME"),
                 home,
                 config_dir,
-                local_dir,
                 path,
                 bridge,
             }
@@ -184,7 +176,6 @@ impl Env {
                 codex_home: var("CODEX_HOME"),
                 home,
                 config_dir,
-                local_dir,
                 path,
                 bridge,
             }
@@ -207,7 +198,6 @@ impl Env {
         match root {
             Root::Home => &self.home,
             Root::Config => &self.config_dir,
-            Root::Local => &self.local_dir,
         }
     }
 }
@@ -271,7 +261,7 @@ pub struct Agent {
 
 #[path = "agents/table.rs"]
 mod table;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use table::STDIO;
 #[allow(unused_imports)] // the bridge uses only the system's own list
 pub use table::{AGENTS, LINUX, MACOS, WINDOWS};
@@ -530,15 +520,6 @@ pub fn generic_entry(bridge: &Path) -> String {
     )
 }
 
-/// The same entry for an agent running inside WSL, which starts the Windows
-/// bridge through its `/mnt/<drive>/…` path; `None` away from Windows or for a
-/// bridge not on a drive letter. Connect registers only agents on Windows
-/// itself, so this one is shown beside it to copy.
-pub fn wsl_entry(bridge: &Path) -> Option<String> {
-    let path = places::wsl_path(bridge)?;
-    Some(format!(r#""{NAME}": {{ "command": "{}", "args": [] }}"#, json_escape(&path)))
-}
-
 /// Write `after` over the file whose text is `before`, leaving a copy of
 /// `before` beside it first. The file is replaced in one step, through a
 /// symlink when it is one (a dotfile manager's), keeping its permissions.
@@ -604,8 +585,14 @@ pub fn rows(env: &Env) -> Vec<Row> {
 /// settings: a program must not follow the account to another computer. The
 /// folder keeps the app's data folder's name.
 fn bin_dir(data: &Path) -> PathBuf {
+    // Only the app's own data folder, directly under the roaming one, moves;
+    // any other folder (a scripted setup's scratch one) keeps its bridge
+    // inside itself.
     #[cfg(windows)]
-    if let (Some(local), Some(name)) = (dirs::data_local_dir(), data.file_name()) {
+    if let (Some(roaming), Some(local), Some(name)) =
+        (dirs::data_dir(), dirs::data_local_dir(), data.file_name())
+        && data.parent() == Some(roaming.as_path())
+    {
         return local.join(name).join("bin");
     }
     data.join("bin")
@@ -619,8 +606,10 @@ pub fn link_path(data: &Path) -> PathBuf {
 }
 
 /// Make the stable path lead to `bridge`, the program inside the running app.
-/// Does nothing when it already does; otherwise swaps it in so an agent
-/// starting at that moment finds a bridge either way.
+/// Does nothing when it already does. On macOS and Linux the swap is one
+/// rename, so an agent starting at that moment finds a bridge either way; on
+/// Windows there is an instant between the two renames in which none is
+/// there, and an agent starting then fails to start the bridge once.
 ///
 /// macOS points a symbolic link at the bundle. Windows and Linux copy the
 /// program instead: a symbolic link on Windows needs developer mode, and an
@@ -633,7 +622,7 @@ pub fn repoint(data: &Path, bridge: &Path) -> std::io::Result<()> {
     return copy_to(data, bridge, cfg!(windows));
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn link_to(data: &Path, bridge: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::symlink;
 
@@ -681,7 +670,12 @@ fn copy_to(data: &Path, bridge: &Path, move_aside: bool) -> std::io::Result<()> 
     let _ = fs::remove_file(&staged);
     fs::copy(bridge, &staged)?;
     let placed = if move_aside && link.exists() {
-        let retired = folder.join(format!("{RETIRED}{}-{BRIDGE}", std::process::id()));
+        // Not the process id alone: Windows reuses ids, and a retired file
+        // still running under this name could not be replaced.
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos());
+        let retired = folder.join(format!("{RETIRED}{}-{nanos}-{BRIDGE}", std::process::id()));
         let _ = fs::remove_file(&retired);
         fs::rename(&link, &retired).and_then(|()| {
             fs::rename(&staged, &link).inspect_err(|_| {

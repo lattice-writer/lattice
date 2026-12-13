@@ -135,6 +135,8 @@ const GEMINI: Agent = Agent {
     },
     restart: false,
 };
+/// Antigravity's CLI (https://antigravity.google/docs, MCP setup): its own
+/// `mcp add`, and `mcp list` for whether Lattice is registered.
 const AGY: Agent = Agent {
     id: "agy",
     name: "Antigravity",
@@ -190,9 +192,8 @@ const QWEN: Agent = Agent {
 
 // --- Entries that differ by system ---------------------------------------
 
-/// Amp (https://ampcode.com/manual): `~/.config/amp/settings.json`. Its
-/// manual gives no Windows path of its own, so the XDG-style one is used
-/// there.
+/// Amp (https://ampcode.com/docs/cli/settings): `~/.config/amp/settings.json`,
+/// `%USERPROFILE%\.config\amp\settings.json` on Windows.
 const fn amp(path: fn(&Env) -> PathBuf) -> Agent {
     Agent {
         id: "amp",
@@ -209,7 +210,10 @@ const fn amp(path: fn(&Env) -> PathBuf) -> Agent {
     }
 }
 
-/// Devin and the Windsurf app it ships with.
+/// Devin CLI and the Windsurf app it ships with. Its `mcp` commands are the
+/// ones https://cli.devin.ai/docs (MCP Configuration) describes; it has no
+/// config file Lattice reads, so its own `mcp list` says whether Lattice is
+/// registered.
 const fn devin(apps: &'static [&'static str]) -> Agent {
     Agent {
         id: "devin",
@@ -251,13 +255,15 @@ const fn opencode(path: fn(&Env) -> PathBuf) -> Agent {
 /// Windows: `%APPDATA%\Claude\claude_desktop_config.json` (the Model Context
 /// Protocol's "connect to local servers" guide,
 /// https://modelcontextprotocol.io/docs/develop/connect-local-servers).
-const fn claude_desktop(apps: &'static [&'static str]) -> Agent {
+const fn claude_desktop(
+    apps: &'static [&'static str], folders: &'static [(Root, &'static str)],
+) -> Agent {
     Agent {
         id: "claude-desktop",
         name: "Claude Desktop",
         command: None,
         apps,
-        folders: &[(Root::Config, "Claude")],
+        folders,
         setup: Setup::File {
             path: claude_desktop_config,
             format: Format::Json,
@@ -377,7 +383,7 @@ pub const MACOS: &[Agent] = &[
     QWEN,
     devin(&["Devin.app", "Windsurf.app"]),
     opencode(opencode_home),
-    claude_desktop(&["Claude.app"]),
+    claude_desktop(&["Claude.app"], &[]),
     cursor(&["Cursor.app"]),
     zed(Some("zed"), &["Zed.app", "Zed Preview.app"], &[(Root::Home, ".config/zed")], zed_home),
     goose(&["Goose.app"], &[(Root::Home, ".config/goose")], goose_home),
@@ -397,14 +403,14 @@ pub const WINDOWS: &[Agent] = &[
     DROID,
     amp(amp_home),
     QWEN,
-    devin(&["Windsurf\\Windsurf.exe"]),
+    devin(&["Windsurf/Windsurf.exe"]),
     opencode(opencode_home),
-    claude_desktop(&[]),
-    cursor(&["cursor\\Cursor.exe"]),
-    zed(None, &["Zed\\Zed.exe"], &[(Root::Config, "Zed")], zed_appdata),
+    claude_desktop(&[], &[(Root::Config, "Claude")]),
+    cursor(&["cursor/Cursor.exe"]),
+    zed(None, &["Zed/Zed.exe"], &[(Root::Config, "Zed")], zed_appdata),
     goose(&[], &[(Root::Config, "Block/goose")], goose_appdata),
     CLINE,
-    kiro(&["Kiro\\Kiro.exe"]),
+    kiro(&["Kiro/Kiro.exe"]),
 ];
 
 /// The agents on Linux: no Claude Desktop (Anthropic ships none). Desktop

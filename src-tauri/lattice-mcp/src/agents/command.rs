@@ -15,10 +15,6 @@ pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 /// The environment the login shell sets, as `(name, value)` pairs; empty when
 /// there is no shell to ask or it does not answer in time.
 pub fn login_env() -> Vec<(String, String)> {
-    // Windows has no login shell; `Env::current` reads the registry instead.
-    if cfg!(windows) {
-        return Vec::new();
-    }
     let Some(shell) = std::env::var_os("SHELL").map(PathBuf::from) else {
         return Vec::new();
     };

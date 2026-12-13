@@ -66,6 +66,8 @@ pub fn state(cx: &App) -> Value {
         "on": on,
         "socket": socket.map(|socket| socket.display().to_string()),
         "bridge": bridge_text(),
+        // Inside WSL the same Windows program runs by its /mnt/<drive> path.
+        "wslBridge": agents::places::wsl_path(&bridge()),
         "agents": agent_rows(cx),
     })
 }

@@ -7,7 +7,6 @@ fn env(root: &Path) -> Env {
     Env {
         home: root.join("home"),
         config_dir: root.join("config"),
-        local_dir: root.join("local"),
         path: vec![root.join("bin")],
         path_ext: places::path_ext(None),
         app_dirs: vec![root.join("apps")],
@@ -118,14 +117,7 @@ fn a_copied_bridge_replaces_a_running_one_by_moving_it_aside() {
     fs::write(&v1, "first build").unwrap();
     fs::write(&v2, "second build").unwrap();
     let link = bin_dir(&data).join(BRIDGE);
-    copy_to(&data, &v1, true).unwrap();
-    assert_eq!(fs::read_to_string(&link).unwrap(), "first build");
-    let modified = fs::metadata(&link).unwrap().modified().unwrap();
-    copy_to(&data, &v1, true).unwrap();
-    assert_eq!(fs::metadata(&link).unwrap().modified().unwrap(), modified, "same bytes recopied");
-
-    copy_to(&data, &v2, true).unwrap();
-    assert_eq!(fs::read_to_string(&link).unwrap(), "second build");
+    let folder = link.parent().unwrap();
     let retired = |folder: &Path| {
         fs::read_dir(folder)
             .unwrap()
@@ -133,7 +125,15 @@ fn a_copied_bridge_replaces_a_running_one_by_moving_it_aside() {
             .filter(|entry| entry.file_name().to_string_lossy().starts_with(RETIRED))
             .count()
     };
-    let folder = link.parent().unwrap();
+    copy_to(&data, &v1, true).unwrap();
+    assert_eq!(fs::read_to_string(&link).unwrap(), "first build");
+    // Copying the same bytes again must not move the file aside: a recopy
+    // would leave the moved file behind.
+    copy_to(&data, &v1, true).unwrap();
+    assert_eq!(retired(folder), 0, "the same bytes were copied again");
+
+    copy_to(&data, &v2, true).unwrap();
+    assert_eq!(fs::read_to_string(&link).unwrap(), "second build");
     assert_eq!(retired(folder), 1);
     copy_to(&data, &v2, true).unwrap();
     assert_eq!(retired(folder), 0, "the next start left the moved-aside file");
