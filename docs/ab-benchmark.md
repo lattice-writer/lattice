@@ -212,6 +212,17 @@ An action is one of:
 
 The table reads the default steps' ids, so a scenario with other ids adds its readings to `results.json` only.
 
+## Where the native app's working memory goes
+
+On the hosted runner, the native app's working-memory reading for v0.20.15 was 560 MiB: 384 MiB in `lattice-gpui`, 88 MiB in texlab, 78 MiB in WebKit's page process and 13 MiB in its network process.
+Their footprints added up to 222 MB, because resident memory also counts the binary's clean pages (about 100 MiB of `lattice-gpui`) and pages it freed that macOS had not taken back (about 170 MiB).
+Those freed pages are what opening `large.md` as source left: tree-sitter's trees for 2 MB of Markdown, which the switch to Visual frees.
+The block tree took about 55 MB and the inline trees, one per paragraph, about 65 MB more.
+
+The `memory-session` scenario reads the footprint and the resident size at each step of a session on a Mac, without the runner: the project open, `large.md` as source, then in Visual, then `big.pdf`, then 20 s idle.
+Run it as `lattice-gpui <copy of the fixture> --scenario memory-session --out result.json` with `GPUI_LAB_IGNORE_OCCLUSION=1 GPUI_LAB_ASSUME_KEY=1`, a scratch `HOME` and TeX on the `PATH`, holding `scripts/inapp-lock`.
+On a Mac mini with macOS 27, `lattice-gpui` ended that session at 311 MB of footprint (412 MiB resident) while every paragraph went to the inline grammar, and at 238 MB (333 MiB) once only the paragraphs that hold inline markup did.
+
 ## Sizes
 
 Measured on 2026-12-09 with `node scripts/ab-bench.mjs sizes --a v0.16.19 --b v0.20.13`, from the published release assets.
