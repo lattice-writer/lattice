@@ -31,6 +31,7 @@ import { PluginSettings } from "../plugins/plugin-settings";
 import { AcknowledgementsSettings } from "./acknowledgements-settings";
 import { DoctorSettings, type DoctorSettingsProps } from "./doctor-settings";
 import { SynaraSettingsPane } from "./synara-settings-pane";
+import { McpHostPane } from "./mcp-host-pane";
 import type { SynaraSettingsTarget } from "../app/use-synara-host";
 import { AgentEnvironmentSettings } from "./agent-environment-settings";
 import { ModelEndpointSettings } from "./model-endpoint-settings";
@@ -361,6 +362,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
               }}
               target={synaraSettingsSection ? (props.synaraTarget ?? null) : null}
               onRetry={props.onRetrySynaraRuntime}
+              footer={props.tab === "mcp" ? <McpHostPane compact={replacesShell} /> : null}
             />
             {panes[props.tab]}
           </ScrollArea>

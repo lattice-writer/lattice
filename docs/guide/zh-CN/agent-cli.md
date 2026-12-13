@@ -91,6 +91,26 @@ Lattice 没开时, 桥接程序会立刻回答 agent 的启动并列出工具; �
 
 可以同时连接多个程序, 最多 16 个。标题栏里的插头按钮按各自报上的名字列出它们, 每个都有 **断开**; 断开的程序要重新启动才会再连上。日志里会记下每次调用是哪个程序发起的。
 
+## 三个系统的差别
+
+macOS 运行原生版, Windows 和 Linux 运行经典版。两者通过同一个程序 `lattice-mcp-bridge` 提供同一套协议和工具, 差别如下:
+
+| | macOS(原生版) | Windows(经典版) | Linux(经典版) |
+| --- | --- | --- | --- |
+| 宿主监听 | 支持目录里的 Unix 套接字 | 只有你的账户能打开的命名管道 | 数据目录里的 Unix 套接字, 权限 `0600` |
+| 桥程序的位置 | `~/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge`(指向应用的链接) | `%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe`(副本) | `~/.local/share/app.leo1oel.researchwriter/bin/lattice-mcp-bridge`(副本) |
+| 宿主开关 | 一项设置 | 数据目录里的文件 `mcp/host.json` | 数据目录里的文件 `mcp/host.json` |
+| 工具 | 全部 19 个, 外加原生版的窗口和面板工具 | 14 个: 19 个去掉 `comment`、`reply`、`ask`、`propose`、`wait_for_activity` | 同样 14 个 |
+| 终端里刚启动的 agent 的连接提示 | 有 | 没有 | 有 |
+
+经典版把宿主开关存在文件里, 而不是设置存储里: `lattice-mcp-bridge setup` 要在 Lattice 之外把宿主打开, 而网页的存储它够不到。文件内容是 `{"enabled": true}` 或 `false`; 连接 agent 或你自己打开之前是**关闭**的, 正在运行的 Lattice 一秒内就会发现改动, 这个选择在重启和更新之后保留。点连接按钮和运行 `lattice-mcp-bridge setup` 都会写这个文件。
+
+经典版的每个窗口都是网页, 所以每次调用 Lattice 都会向每个窗口询问它显示的内容: 文档和光标、选区、编译、PDF 页码和打开的文档。两秒内没有回答的窗口只按它的项目标签命名, 和后台标签一样, `read_document`、`read_selection` 会如实说明。没有指定 `project` 的调用交给最近用过的窗口。`write_file`、三个文献工具和 `list_annotations` 在 Lattice 的 Rust 核心里运行, 与原生版是同一份代码; `reveal`、`create_document`、`edit_document` 交给显示该项目的网页, 用 AI 助手面板自己的画板和表格操作。没有桌面的 Linux 无头运行(`--browser-host`)没有窗口可问, 只回答项目名和文件夹。
+
+经典版终端的 `PATH` 同样以桥程序所在目录开头, 所以不带路径也能运行 `lattice-mcp-bridge setup`。终端里的连接提示只有 Linux 有: Windows 报告的是 shell 的子进程, 对多数 agent 来说是 `node` 或启动器, Lattice 宁可不提示也不提示错。
+
+Lattice 没有运行时, `lattice-mcp-bridge tools` 和 agent 启动时仍能从 `offline.json` 列出工具: 它是 Lattice 每次启动时写进数据目录的工具目录副本。
+
 ## 日志
 
 每次调用都会写进 Lattice 的日志(**设置 › 日志**, 或 **设置 › AI 助手 › MCP** 里 MCP 宿主一节的 **打开日志**), 一行一条, 记工具名、它碰到的路径, 以及是否被拒绝。日志不保存文件内容。

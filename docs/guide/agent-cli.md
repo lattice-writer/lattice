@@ -85,11 +85,31 @@ Changing Lattice's own window:
 - `interface_change` — hides places, shows them again and recolors regions, as one change that applies at once to every window. A protected place (Settings, the command palette, **Reset Interface**) or an id outside the map refuses the whole call. The answer says what changed and carries a picture of the window when it can be captured, so the program can check its work.
 - `interface_undo`, `interface_reset` — take back the latest change, or show everything and remove every color.
 
-The same four tools are the Agent's own, so you can also ask the panel in plain words ("hide the Git and history buttons", "去掉工作区"). Each change is listed in **Settings › Appearance › Changes** under the name of the Agent or of the program that made it, with a **Take back**. These tools exist in the native Mac app only.
+The same four tools are the Agent's own, so you can also ask the panel in plain words ("hide the Git and history buttons", "去掉工作区"). Each change is listed in **Settings › Appearance › Changes** under the name of the Agent or of the program that made it, with a **Take back**. These tools exist in the native Mac app only, as do the annotation notes below them: the classic app on Windows and Linux offers the other 14 tools (see [The three systems](#the-three-systems)).
 
 Nothing else is reachable. A path outside the project is refused, and so is a `..` that would leave it. The bibliography's `.bib` file is not writable: entries go in through `cite` and `upgrade_bibliography`, which parse and verify them. There is no tool for a figure, a slide or Overleaf, and no way to open a project that is not already open. Writes need no approval, and none leaves the project or touches a `.bib` file. No tool writes under `.research`; the note tools change only the annotation list, which Lattice itself keeps there.
 
 Several programs can be connected at once, up to 16. Each is listed by the name it gave Lattice in a plug button in the title bar, with a **Disconnect** for each; a program you disconnect stays disconnected until it is started again. The log names the program that made each call.
+
+## The three systems
+
+macOS runs the native app; Windows and Linux run the classic app. Both host the same protocol and the same tools through the same program, `lattice-mcp-bridge`, but they differ in these ways:
+
+| | macOS (native app) | Windows (classic app) | Linux (classic app) |
+| --- | --- | --- | --- |
+| The host listens on | a Unix socket in the support folder | a named pipe only your account can open | a Unix socket in the data folder, mode `0600` |
+| The bridge sits at | `~/Library/Application Support/app.leo1oel.lattice/bin/lattice-mcp-bridge` (a link into the app) | `%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe` (a copy) | `~/.local/share/app.leo1oel.researchwriter/bin/lattice-mcp-bridge` (a copy) |
+| The host switch is | a setting | the file `mcp/host.json` in the data folder | the file `mcp/host.json` in the data folder |
+| Tools | all 19, and the window and panel tools of the native app | 14: the 19 without `comment`, `reply`, `ask`, `propose` and `wait_for_activity` | 14, the same |
+| The terminal offer to connect a just-started agent | yes | no | yes |
+
+The classic app keeps its host switch in a file, not in its Settings storage, because `lattice-mcp-bridge setup` has to turn the host on from outside Lattice and a web page's storage is out of its reach. The file holds `{"enabled": true}` or `false`; it is **off** until an agent is connected or you turn it on, a running Lattice notices a change within a second, and the choice stays across restarts and updates. Both the Connect button and `lattice-mcp-bridge setup` write it.
+
+In the classic app every window is a web page, so on each call Lattice asks every window for what it shows: its document and caret, the selection, the build, the PDF page and the documents open. A window that has not answered within two seconds is named by its project tabs alone, as a background tab is, and `read_document` and `read_selection` say so. The window used last is the one a call without a `project` goes to. `write_file`, the three literature tools and `list_annotations` run in Lattice's Rust core, the code the native app runs; `reveal`, `create_document` and `edit_document` are handed to the page showing the project and use the Agent panel's own board and table actions. A headless Linux run (`--browser-host` without a desktop) has no window to ask, so it answers with project names and folders only.
+
+The terminal's `PATH` starts with the bridge's folder in the classic app too, so `lattice-mcp-bridge setup` works in it without a path. The offer over the terminal exists on Linux only: Windows reports the shell's child process, which for most agents is `node` or a launcher, and Lattice makes no offer rather than a wrong one.
+
+When Lattice is closed, `lattice-mcp-bridge tools` and an agent's start-up still list the tools from `offline.json`, a copy of the catalog Lattice writes into its data folder each time it starts.
 
 ## What is logged
 
