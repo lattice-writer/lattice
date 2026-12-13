@@ -22,6 +22,7 @@ import {
   CALLOUT, COMPONENTS_WITH_BODY, MODELLED_COMPONENTS, findClosingTag, readOpenTag, type ComponentProp,
 } from "./mdx-components";
 import { parseMarkdownTree, UPPERCASE_CHECK } from "./markdown-syntax";
+import { htmlBreak, htmlTagMark } from "./inline-html-nodes";
 import { extendPhrasing, PAPER_HREF, type Phrasing } from "./inline-syntax";
 import { spanColor } from "./inline-color";
 import { alignTextSource } from "./text-source-alignment";
@@ -607,6 +608,8 @@ function extended(node: Phrasing, marks: Mark[], context: Context): JSONContent[
       const outerMarks = marks.map((mark) => mark.type).join(" ") || null;
       return inline((node.children ?? []) as unknown as PhrasingContent[], [...marks, { type: "latticeColor", attrs: { color, openTag, closeTag, outerMarks } }], context);
     }
+    case "latticeHtmlTag":
+      return inline((node.children ?? []) as unknown as PhrasingContent[], [...marks, htmlTagMark(node, marks)], context);
     case "latticeWiki": {
       const target = String(node.target);
       return [marked({ type: "latticeWikiLink", attrs: { target, source: node.value, sourceKey: target } }, marks)];
@@ -614,6 +617,8 @@ function extended(node: Phrasing, marks: Mark[], context: Context): JSONContent[
     case "html": {
       const image = htmlImage(node.value ?? "");
       if (image) return [marked(image, marks)];
+      const lineBreak = htmlBreak(node.value ?? "");
+      if (lineBreak) return [marked(lineBreak, marks)];
       return rawInline(node, marks, context, node.value ?? "");
     }
     default:
