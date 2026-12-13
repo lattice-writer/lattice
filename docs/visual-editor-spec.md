@@ -1826,10 +1826,13 @@ commenting."
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:786`; `src/locales/en/messages.po`.
 
 **R-SRC-7: Comment display.** Unresolved comments highlight exactly their quoted text; resolved
-comments are not painted. Hover or focus shows a tooltip with the author, body and replies, which
-stays open when the pointer moves onto it. Escape, scroll, click and unmount close it. A click
-opens the thread.
-Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:673`.
+comments are not painted. Hover or focus shows a tooltip with the author, body and replies, placed
+over the whole passage with its pin. Opened by hovering, it stays where it is while the pointer is
+anywhere on the passage, and open while the pointer crosses the gap to it; it closes once the
+pointer is outside the box around the passage and the tooltip, or leaves the page. Escape, scroll,
+click and unmount close it. A click opens the thread.
+Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:673`;
+`src/editor/markdown/engine/lattice-visual-review-marks.test.tsx:138 "keeps an annotation's card while the pointer crosses the gap from the passage to it, and closes it off that way"`.
 
 **R-SRC-8: Tracked changes.** Insertions are highlighted. A deletion shows its removed text at its
 zero-width anchor (`"H" + "removed" + "ello"`). A "Suggested change" popover shows the author and

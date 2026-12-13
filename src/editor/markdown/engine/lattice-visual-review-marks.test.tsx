@@ -134,6 +134,33 @@ describe("comments (R-SRC-5–7, R-SRC-9)", () => {
     expect(onEditorCommentClick).toHaveBeenCalledTimes(1);
   });
 
+  // Asked for: an annotation's card, shown on hover, can be reached by moving the pointer up from its passage to it.
+  it("keeps an annotation's card while the pointer crosses the gap from the passage to it, and closes it off that way", async () => {
+    renderEditor({ text: "The quick brown fox jumps.", editorComments: [comment({ number: 3 })] });
+    const mark = await waitFor(() => {
+      const element = document.querySelector<HTMLElement>("[data-lx-comment='c1']");
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    setRect(document.querySelector("[data-lx-comment-pin='c1']")!, { left: 84, right: 98, top: 100, bottom: 120, width: 14, height: 20 });
+    setRect(mark, { left: 100, right: 170, top: 100, bottom: 120, width: 70, height: 20 });
+    fireEvent.mouseOver(mark);
+    const card = await screen.findByRole("tooltip");
+    setRect(card, { left: 40, right: 240, top: 50, bottom: 94, width: 200, height: 44 });
+    // Up off the passage onto the line it is in, through the gap, and onto the card.
+    fireEvent.mouseOut(mark, { relatedTarget: mark.parentElement });
+    fireEvent.pointerMove(window, { clientX: 160, clientY: 97 });
+    fireEvent.pointerMove(window, { clientX: 160, clientY: 80 });
+    expect(screen.getByRole("tooltip")).toBe(card);
+    fireEvent.pointerMove(window, { clientX: 400, clientY: 300 });
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+
+    fireEvent.mouseOver(mark);
+    await screen.findByRole("tooltip");
+    fireEvent.mouseOut(mark, { relatedTarget: null });
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  });
+
   it("offers only Comment in a read-only document", async () => {
     const { editor } = renderEditor({ editable: false, onCreateComment: vi.fn() });
     expect(surface()).toHaveAttribute("contenteditable", "false");
