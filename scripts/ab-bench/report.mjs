@@ -54,7 +54,8 @@ export function tableOf(result, sizes) {
   if (result.mode === "full" && result.screenRedraw !== true) partial.push(NO_REDRAW, "");
   const label = (which) => (result.apps ? `${result.apps[which].version} (${result.apps[which].build})` : which);
   const rows = [`| Metric | A: ${label("A")} median (range) | B: ${label("B")} median (range) |`, "| --- | --- | --- |"];
-  for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id].A)} | ${fmt(result.summary[id].B)} |`);
+  // A results file saved before a metric was added has no summary for it.
+  for (const [id, label] of METRICS) rows.push(`| ${label} | ${fmt(result.summary[id]?.A)} | ${fmt(result.summary[id]?.B)} |`);
   if (sizes) {
     const [a, b] = sizes;
     rows.push(`| Installed size (MiB on disk) | ${a.installedMiB.toFixed(0)} | ${b.installedMiB.toFixed(0)} |`, `| DMG (MB) | ${a.dmgMB.toFixed(1)} | ${b.dmgMB.toFixed(1)} |`, `| Update archive (MB) | ${a.updateMB.toFixed(1)} | ${b.updateMB.toFixed(1)} |`);
