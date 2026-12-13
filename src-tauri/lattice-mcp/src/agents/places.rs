@@ -42,6 +42,29 @@ pub fn wsl_path(path: &Path) -> Option<String> {
     Some(format!("/mnt/{drive}/{}", text[3..].replace('\\', "/")))
 }
 
+/// Whether `folder` exists under `root`. A trailing `*` stands for the rest of
+/// a name: `Claude_*` is any folder there that starts with `Claude_`, as an
+/// MSIX package's folder carries a publisher hash after the app's name.
+pub fn exists(root: &Path, folder: &str) -> bool {
+    match folder.strip_suffix('*') {
+        Some(prefix) => starting_with(root, prefix).is_some(),
+        None => root.join(folder).exists(),
+    }
+}
+
+/// The first folder in `root` (by name) whose name starts with `prefix`.
+pub fn starting_with(root: &Path, prefix: &str) -> Option<PathBuf> {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(root)
+        .ok()?
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(prefix))
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    found.sort();
+    found.into_iter().next()
+}
+
 /// Add each of `extra` that `path` does not hold yet, in order.
 pub fn push_new(path: &mut Vec<PathBuf>, extra: impl IntoIterator<Item = PathBuf>) {
     for dir in extra {

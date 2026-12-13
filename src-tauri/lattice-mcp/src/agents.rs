@@ -64,6 +64,8 @@ pub enum Root {
     /// What editors keep their user data in: `~/Library/Application Support`
     /// on macOS, `%APPDATA%` on Windows, `$XDG_CONFIG_HOME` on Linux.
     Config,
+    /// Under `%LOCALAPPDATA%\Packages` (Windows); see [`Env::packages_dir`].
+    Packages,
 }
 
 /// What the agents' paths and commands are read against: the account's home,
@@ -74,6 +76,9 @@ pub struct Env {
     pub home: PathBuf,
     /// See [`Root::Config`].
     pub config_dir: PathBuf,
+    /// `%LOCALAPPDATA%\Packages` on Windows, where an app installed as an MSIX
+    /// package keeps its files; empty elsewhere.
+    pub packages_dir: PathBuf,
     /// Where a command is looked for, in order.
     pub path: Vec<PathBuf>,
     /// The extensions a command may have, in order, with their dot; empty
@@ -113,6 +118,8 @@ impl Env {
             extras.extend(var_dir("SCOOP_GLOBAL").map(|dir| dir.join("shims")));
             places::push_new(&mut path, extras);
             path.retain(|dir| !dir.as_os_str().is_empty());
+            let packages_dir =
+                dirs::data_local_dir().map(|local| local.join("Packages")).unwrap_or_default();
             let app_dirs = [
                 dirs::data_local_dir().map(|local| local.join("Programs")),
                 var_dir("ProgramFiles"),
@@ -125,12 +132,14 @@ impl Env {
                 codex_home: var_dir("CODEX_HOME"),
                 home,
                 config_dir,
+                packages_dir,
                 path,
                 bridge,
             }
         }
         #[cfg(not(windows))]
         {
+            let packages_dir = PathBuf::new();
             let login = command::login_env();
             // The login shell's value first: a Finder-launched app lacks what
             // someone sets in their shell's startup files, and their agents,
@@ -176,6 +185,7 @@ impl Env {
                 codex_home: var("CODEX_HOME"),
                 home,
                 config_dir,
+                packages_dir,
                 path,
                 bridge,
             }
@@ -198,6 +208,7 @@ impl Env {
         match root {
             Root::Home => &self.home,
             Root::Config => &self.config_dir,
+            Root::Packages => &self.packages_dir,
         }
     }
 }
@@ -307,7 +318,7 @@ impl Agent {
     pub fn found(&self, env: &Env) -> bool {
         self.command.is_some_and(|command| env.which(command).is_some())
             || self.apps.iter().any(|app| env.app_dirs.iter().any(|dir| dir.join(app).exists()))
-            || self.folders.iter().any(|(root, folder)| env.root(*root).join(folder).exists())
+            || self.folders.iter().any(|(root, folder)| places::exists(env.root(*root), folder))
     }
 
     fn state_command(&self, env: &Env) -> Option<String> {

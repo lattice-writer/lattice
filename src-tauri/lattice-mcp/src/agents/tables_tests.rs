@@ -7,6 +7,7 @@ fn env(root: &Path) -> Env {
     Env {
         home: root.join("home"),
         config_dir: root.join("config"),
+        packages_dir: root.join("packages"),
         path: vec![root.join("bin")],
         path_ext: places::path_ext(None),
         app_dirs: vec![root.join("apps")],
@@ -152,4 +153,30 @@ fn a_copied_bridge_replaces_in_one_step_where_files_in_use_can_be_replaced() {
     let folder = bin_dir(&data);
     assert_eq!(fs::read_to_string(folder.join(BRIDGE)).unwrap(), "second build");
     assert_eq!(fs::read_dir(&folder).unwrap().count(), 1, "something was left beside the bridge");
+}
+
+// The captain's choice: with an MSIX package folder, its file; else %APPDATA%.
+#[test]
+fn claude_desktop_on_windows_uses_the_msix_package_folder_when_there_is_one() {
+    let root = tempfile::tempdir().unwrap();
+    let env = env(root.path());
+    let desktop = agent(WINDOWS, "claude-desktop").unwrap();
+    assert!(!desktop.found(&env));
+    assert_eq!(
+        file_path(desktop, &env),
+        env.config_dir.join("Claude").join("claude_desktop_config.json")
+    );
+    let package = env.packages_dir.join("Claude_pzs8sxrjxfjjc");
+    fs::create_dir_all(&package).unwrap();
+    assert!(desktop.found(&env), "a package with no folder under APPDATA is still installed");
+    let expected = package
+        .join("LocalCache")
+        .join("Roaming")
+        .join("Claude")
+        .join("claude_desktop_config.json");
+    assert_eq!(file_path(desktop, &env), expected);
+    desktop.connect(&env).unwrap();
+    assert!(fs::read_to_string(&expected).unwrap().contains("\"lattice\""));
+    assert!(!env.config_dir.join("Claude").exists());
+    assert_eq!(desktop.status(&env), Status::Connected);
 }

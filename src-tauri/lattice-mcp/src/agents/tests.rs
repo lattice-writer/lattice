@@ -22,6 +22,7 @@ fn scratch() -> Scratch {
     let env = Env {
         home: home.clone(),
         config_dir: dir.path().join("config"),
+        packages_dir: PathBuf::new(),
         path: vec![bin],
         path_ext: Vec::new(),
         app_dirs: vec![dir.path().join("Applications")],
