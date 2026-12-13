@@ -110,8 +110,9 @@ fn is_atomic_write_temporary(file: &str) -> bool {
 /// package's output costs an extra (quick) latexmk run, never a stale PDF.
 ///
 /// Opening a project whose `.gitignore` lacks the app's own lines adds them
-/// (`project::manifest`) while the entry build runs, which counted as an
-/// input and built the project a second time 1.5 s after the first.
+/// (lattice-core's `project::manifest`) while the entry build runs; counted
+/// as an input, that write would build the project a second time 1.5 s
+/// after the first.
 pub(crate) fn is_build_output(path: &str, root_documents: &[String]) -> bool {
     let Some(file) = normalize(path) else {
         return false;
