@@ -19,6 +19,8 @@ Comment on Overleaf stays the source's: the visual editor's Annotate writes a lo
 
 The Annotations panel (the titlebar's Annotations button, with the count of open notes, the status bar's Annotations counter, or Show annotations in the palette) lists the notes by file and section, each with its pin, its quote as the PDF reads it, its note, its status and where and when it was made.
 Open, Resolved and All filter it, and Filter annotations narrows it by the words, the quote, the file or the author.
+The files come in order of their names and the notes in each in reading order, whichever file is open: a file no editor holds is read as saved, so opening a note's file from its card moves no card.
+One fill glides from card to card under the pointer, across the gaps between them; the note last opened keeps its own ground instead.
 A card opens its passage in the editor (in a Markdown file's Preview, in its visual editor); resolving or reopening it, replying to it, and (for its author) editing or deleting it answer on the card, and a resolve, a reopen or a delete offers Undo in a toast.
 
 The agent revises the passages the notes are on, a round at a time.
