@@ -218,6 +218,7 @@ impl Run {
         })
         .await;
         let gamma = self.tree_row_center(cx, "gamma.md").await?;
+        let aimed = self.tree_row_at(cx, gamma);
         self.click_with(cx, gamma, Modifiers::default()).await?;
         self.wait_for(cx, Duration::from_secs(4), |shell, cx| {
             shell.read(cx).tab_state("gamma.md", cx).is_some()
@@ -225,6 +226,13 @@ impl Run {
         .await;
         self.flushed(cx).await;
         let reopened = state(cx, "gamma.md");
+        let (selected, front) = cx.update(|cx| {
+            let shell = self.shell.read(cx);
+            (
+                shell.file_tree().read(cx).selection_state(cx).0,
+                shell.active_editor_path(cx),
+            )
+        });
         let keyboard = self.type_into(cx, &gamma_path, 'y').await?;
         let rekept = self
             .wait_for(cx, Duration::from_secs(4), |shell, cx| {
@@ -247,7 +255,8 @@ impl Run {
             reopened.as_ref().is_some_and(|(_, _, preview, _)| *preview)
                 && rekept
                 && after_alpha.as_ref().is_some_and(|(_, _, preview, _)| !*preview),
-            json!({ "reopened": reopened, "keyboard": keyboard, "kept": rekept, "after_next": after_alpha }),
+            json!({ "aimed": aimed, "reopened": reopened, "selected": selected, "front": front,
+                "keyboard": keyboard, "kept": rekept, "after_next": after_alpha }),
         );
 
         // A pinned preview stays when the next quick look comes.
@@ -352,6 +361,22 @@ impl Run {
             }
             self.flushed(cx).await;
         }
+    }
+
+    /// The path of the tree row its last drawn frame put under `at`, among
+    /// the rows it holds now: another row than the one aimed at means the
+    /// rows changed after that frame.
+    fn tree_row_at(&self, cx: &mut AsyncApp, at: Point<Pixels>) -> Option<String> {
+        cx.update(|cx| {
+            let tree = self.shell.read(cx).file_tree().read(cx);
+            let ix = tree
+                .hover_snapshot(cx)?
+                .rows
+                .iter()
+                .find(|(_, bounds, _)| bounds.contains(&at))
+                .map(|(ix, ..)| *ix)?;
+            tree.row_paths(cx).get(ix).cloned()
+        })
     }
 
     /// A double-click at `at`, as the platform sends it.

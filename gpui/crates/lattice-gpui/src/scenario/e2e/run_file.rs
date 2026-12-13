@@ -348,6 +348,23 @@ impl Run {
                 .is_some_and(|panel| panel.read(cx).is_dirty(cx))
         });
         let label = chip_label();
+        // Where the chip the press aims at was drawn: in hi.py's panel, or
+        // in another window's (each window draws into the same probe).
+        let (front, windows, chip_in_panel) = cx.update(|cx| {
+            let shell = self.shell.read(cx);
+            let chip = lattice_ui::parity::regions()
+                .get("build-chip")
+                .and_then(|region| region.bounds);
+            let panel = shell
+                .tab_state("hi.py", cx)
+                .and_then(|(panel, ..)| shell.workspace().read(cx).panel_bounds(&panel));
+            (
+                shell.active_editor_path(cx),
+                cx.windows().len(),
+                chip.zip(panel)
+                    .map(|(chip, panel)| panel.contains(&chip.center())),
+            )
+        });
         let tabs = terminal_tabs(cx);
         let pressed = self.press_chip(cx).await?;
         let printed = self
@@ -378,7 +395,8 @@ impl Run {
                 && notices.is_empty()
                 && !pdf_shown
                 && terminal_tabs(cx) == tabs + 1,
-            json!({ "dirty_before": dirty, "label": label, "pressed": pressed, "printed": printed,
+            json!({ "dirty_before": dirty, "label": label, "front": front, "windows": windows,
+                "chip_in_panel": chip_in_panel, "pressed": pressed, "printed": printed,
                 "saved": clean, "notices": notices.iter().map(|title| title.to_string()).collect::<Vec<_>>(),
                 "pdf_shown": pdf_shown }),
         );
