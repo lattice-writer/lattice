@@ -235,6 +235,18 @@ function safeText(value: string, state: State, info: Info): string {
   return written;
 }
 
+/**
+ * In literal mode the letters beside an emphasis or strong run stay as
+ * written. The stock handlers write the letter after `）**` in
+ * `**甲（乙）**与` as `&#x4E0E;`, because CommonMark would not close the run
+ * there, but this reader does (remarkCjkFriendly). A literal result is
+ * verified by re-parsing, and safe mode, its fallback, keeps the encoding.
+ */
+function keepNeighbours(state: State, literal: boolean, written: string): string {
+  if (literal) state.attentionEncodeSurroundingInfo = undefined;
+  return written;
+}
+
 function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Record<string, Handle> {
   const literal = mode === "literal";
   const handlers: Record<string, Handle> = {
@@ -243,12 +255,12 @@ function latticeHandlers(mode: SerializeMode, stock: Record<string, Handle>): Re
       if (!literal) return safeText((node as Text).value, state, info);
       return pieces ? pieces.map((piece) => piece.source ?? piece.value).join("") : (node as Text).value;
     },
-    emphasis: (node, parent, state, info) => withOption(
+    emphasis: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
       state, "emphasis", styleOf(node)?.marker as Options["emphasis"], () => stock.emphasis!(node, parent, state, info),
-    ),
-    strong: (node, parent, state, info) => withOption(
+    )),
+    strong: (node, parent, state, info) => keepNeighbours(state, literal, withOption(
       state, "strong", styleOf(node)?.marker?.charAt(0) as Options["strong"], () => stock.strong!(node, parent, state, info),
-    ),
+    )),
     delete(node, parent, state, info) {
       if (!literal || styleOf(node)?.marker !== "~") return stock.delete!(node, parent, state, info);
       const value = state.containerPhrasing(node as Parents, { ...info, before: "~", after: "~" });
