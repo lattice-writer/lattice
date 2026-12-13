@@ -179,7 +179,12 @@ impl Run {
                 shell.read(cx).agent_light(first, cx) == AgentLight::Working
             })
             .await;
-        let builds = cx.update(|cx| first_page.read(cx).stats().builds);
+        // Counts kept since the page first loaded: earlier modules may have
+        // hibernated and rebuilt it, so the steps compare against these.
+        let (builds, hibernations) = cx.update(|cx| {
+            let stats = first_page.read(cx).stats();
+            (stats.builds, stats.hibernations)
+        });
 
         // Another project, while the turn runs.
         let build_done = self.build_done(cx).await;
@@ -233,7 +238,7 @@ impl Run {
         steps.check(
             "the project left keeps its Agent page past the hibernation delay while its turn runs, hidden and never rebuilt",
             kept["state"] == "Ready"
-                && kept["hibernations"] == 0
+                && kept["hibernations"] == hibernations
                 && kept["builds"] == builds
                 && kept["visible"] == false
                 && kept["away"] == true,
@@ -379,6 +384,7 @@ impl Run {
             page: &first_page,
             name: &name,
             builds,
+            hibernations,
         };
         self.background_questions(cx, steps, &back).await?;
         let rows = cx.update(|cx| history.read(cx).agent_checkpoint_rows());
