@@ -288,7 +288,7 @@ function alignBlock(node: PmNode, source: string): Segment[] {
   // Tags that only wrap text hide their own letters (`<sup>sup</sup>`) from a plain text search.
   const wrapping = [node.type.schema.marks.latticeColor, node.type.schema.marks.latticeHtmlTag]
     .some((mark) => mark && node.rangeHasMark(0, node.content.size, mark));
-  if (wrapping && /<(?:span[ \t]+style|kbd|sub|sup|mark|small)[ \t>]/i.test(source)) {
+  if (wrapping && /<(?:span[ \t]+style|(?:kbd|sub|sup|mark|small)[ \t>])/i.test(source)) {
     const visible = colorSourceOffsets(source);
     return visible.restore(alignContent(node, visible.text));
   }
