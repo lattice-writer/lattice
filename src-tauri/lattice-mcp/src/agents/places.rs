@@ -284,4 +284,117 @@ mod tests {
         assert_eq!(find_program(&path, &exts, "codex"), None);
         assert_eq!(find_program(&path, &[], "codex"), Some(second.join("codex")));
     }
+
+    // The bug: on a Windows runner the bridge gave Codex's npm shim the
+    // registry's PATH and then the process's own twice, past what cmd.exe
+    // reads, so the shim found no `node`. These are a few of that runner's
+    // folders, some again in another spelling Windows reads as the same one.
+    #[test]
+    fn a_path_names_each_folder_once() {
+        let dirs = [
+            r"C:\Program Files\nodejs\",
+            r"C:\npm\prefix",
+            r"C:\Windows\system32",
+            r"C:\Program Files\nodejs",
+            r"c:\windows\System32\",
+            "C:/npm/prefix",
+            r"C:\Strawberry\c\bin",
+        ];
+        assert_eq!(
+            path_folders(dirs.map(PathBuf::from), true),
+            [
+                r"C:\Program Files\nodejs\",
+                r"C:\npm\prefix",
+                r"C:\Windows\system32",
+                r"C:\Strawberry\c\bin"
+            ]
+            .map(PathBuf::from)
+        );
+        // Elsewhere case tells folders apart, and a `:` cannot be in a PATH.
+        assert_eq!(
+            path_folders(
+                ["/usr/bin", "/usr/bin/", "/Usr/bin", "/opt/a:b", "/"].map(PathBuf::from),
+                false
+            ),
+            ["/usr/bin", "/Usr/bin", "/"].map(PathBuf::from)
+        );
+    }
+
+    // cmd.exe drops a PATH longer than 8191 characters less `PATH=`: 8186.
+    #[test]
+    fn a_windows_path_stops_at_what_cmd_reads() {
+        let folder = |units: usize| PathBuf::from(format!(r"C:\{}", "a".repeat(units - 3)));
+        let node = PathBuf::from(r"C:\Program Files\nodejs");
+        // 4092 + `;` + 4093 is 8186 units: both fit, and nothing more does.
+        let dirs = [folder(4092), folder(4093), node.clone()];
+        assert_eq!(path_folders(dirs.clone(), true), dirs[..2]);
+        // 4092 + `;` + 4094 is one past it. The short folder after it is not
+        // kept either: a folder is never searched ahead of one before it.
+        assert_eq!(path_folders([folder(4092), folder(4094), node], true), [folder(4092)]);
+        // Elsewhere nothing reads PATH with a limit.
+        let folder = |units: usize| PathBuf::from(format!("/{}", "a".repeat(units - 1)));
+        let dirs = [folder(4092), folder(4094), PathBuf::from("/usr/local/bin")];
+        assert_eq!(path_folders(dirs.clone(), false), dirs);
+    }
+
+    // Formal verification, bounded check: every list of up to four folders
+    // drawn from these spellings, at every limit up to 24 units. What each
+    // spelling names (`None`: a PATH cannot hold it) and how many units it
+    // takes once joined are typed here, not worked out by the code.
+    #[test]
+    fn every_short_windows_path_keeps_the_first_spelling_of_each_folder_that_fits() {
+        const SPELLINGS: [(&str, Option<u8>, usize); 8] = [
+            (r"C:\a", Some(0), 4),
+            (r"c:\A\", Some(0), 5),
+            ("C:/a", Some(0), 4),
+            (r"C:\b;c", Some(1), 8), // joined in quotes, as it holds the separator
+            (r"C:\", Some(2), 3),
+            (r"C:\\", Some(2), 4),
+            ("C:", Some(3), 2), // the folder drive C: is in now, not its root
+            (r#"C:\x""#, None, 0),
+        ];
+        let mut cases = 0;
+        for size in 0..=4u32 {
+            for mut code in 0..SPELLINGS.len().pow(size) {
+                let picks: Vec<usize> = (0..size)
+                    .map(|_| {
+                        let pick = code % SPELLINGS.len();
+                        code /= SPELLINGS.len();
+                        pick
+                    })
+                    .collect();
+                let mut firsts: Vec<usize> = Vec::new();
+                for &pick in &picks {
+                    if let Some(folder) = SPELLINGS[pick].1
+                        && !firsts.iter().any(|&first| SPELLINGS[first].1 == Some(folder))
+                    {
+                        firsts.push(pick);
+                    }
+                }
+                for limit in 0..=24 {
+                    let kept = path_folders_within(
+                        picks.iter().map(|&pick| PathBuf::from(SPELLINGS[pick].0)),
+                        true,
+                        limit,
+                    );
+                    // The most leading first spellings whose units and `;`s fit.
+                    let fit = (0..=firsts.len())
+                        .rev()
+                        .find(|&n| {
+                            firsts[..n].iter().map(|&first| SPELLINGS[first].2).sum::<usize>()
+                                + n.saturating_sub(1)
+                                <= limit
+                        })
+                        .unwrap();
+                    let expected: Vec<PathBuf> = firsts[..fit]
+                        .iter()
+                        .map(|&first| PathBuf::from(SPELLINGS[first].0))
+                        .collect();
+                    assert_eq!(kept, expected, "{picks:?} within {limit}");
+                    cases += 1;
+                }
+            }
+        }
+        assert_eq!(cases, (1 + 8 + 64 + 512 + 4096) * 25);
+    }
 }
