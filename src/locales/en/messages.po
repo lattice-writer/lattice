@@ -7958,6 +7958,10 @@ msgid "Hide details"
 msgstr "Hide details"
 
 #: src/editor/markdown/engine/views/code-block-view.tsx
+msgid "Hide HTML preview"
+msgstr "Hide HTML preview"
+
+#: src/editor/markdown/engine/views/code-block-view.tsx
 msgid "Hide Mermaid preview"
 msgstr "Hide Mermaid preview"
 
@@ -8081,6 +8085,10 @@ msgstr "HTML"
 #: src/agent/agent-visual-save.ts
 msgid "HTML document"
 msgstr "HTML document"
+
+#: src/editor/markdown/engine/views/html-sandbox-frame.tsx
+msgid "HTML preview"
+msgstr "HTML preview"
 
 #: src/canvas/html-preview.tsx
 msgid "HTML preview for {path}"
@@ -13900,6 +13908,7 @@ msgid "Rejected"
 msgstr "Rejected"
 
 #: src/canvas/html-preview.tsx
+#: src/editor/markdown/engine/views/html-sandbox-frame.tsx
 msgid "Relative project links are unavailable in this preview"
 msgstr "Relative project links are unavailable in this preview"
 
@@ -15713,6 +15722,10 @@ msgstr "Show document outline"
 #: src/project/project-file-tree.tsx
 msgid "Show hidden files"
 msgstr "Show hidden files"
+
+#: src/editor/markdown/engine/views/code-block-view.tsx
+msgid "Show HTML preview"
+msgstr "Show HTML preview"
 
 #: src/platform/file-manager-label.ts
 msgid "Show in File Explorer"
