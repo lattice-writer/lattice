@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { cleanState, launchInto, openedTrace, ownedBy, stopApp, userRows } from "./apps.mjs";
 import { readRecording, saveFrame, screenInput, startRecorder, stillFrame, WINDOW_AREA } from "./recording.mjs";
+import { startRedraw } from "./redraw.mjs";
 import { cpuPercent, pidSet, totalRssMb, visualEvents, visualFrames } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -225,22 +226,33 @@ export async function session(which, app, opts, steps, tag) {
   mkdirSync(shots, { recursive: true });
   const [rawFile, logFile] = [`${stem}.gray`, `${stem}.log`];
   const recorder = startRecorder(screenInput(opts.screenDevice), rawFile, logFile, { writeLog: (buffer) => writeFileSync(logFile, buffer) });
+  let redraw = null;
+  try {
+    if (opts.redrawHelper) redraw = await startRedraw(opts.redrawHelper);
+  } catch (error) {
+    await recorder.stop().catch(() => {});
+    throw error;
+  }
   await sleep(1500);
-  if (recorder.exitedEarly()) throw new Error(`the screen recorder exited at start; see ${logFile}`);
+  if (recorder.exitedEarly()) {
+    await redraw?.stop().catch(() => {});
+    throw new Error(`the screen recorder exited at start; see ${logFile}`);
+  }
   // Taken after the recorder starts and before the app launches: what the app runs afterwards is new.
   const before = pidSet(userRows("pid=", user));
   const ctx = { which, app, project, fixture: opts.fixture, pid: null };
   try {
-    return await steer({ which, app, opts, steps, user, before, ctx, recorder, rawFile, logFile, shots, project, loadAverageAtStart });
+    return await steer({ which, app, opts, steps, user, before, ctx, recorder, redraw, rawFile, logFile, shots, project, loadAverageAtStart });
   } catch (error) {
     // The session's own error is the one to report; a recorder or a process that outlives this stop is not worth hiding it.
+    await redraw?.stop().catch(() => {});
     await recorder.stop().catch(() => {});
     await stopApp(app, before, user).catch(() => {});
     throw error;
   }
 }
 
-async function steer({ which, app, opts, steps, user, before, ctx, recorder, rawFile, logFile, shots, project, loadAverageAtStart }) {
+async function steer({ which, app, opts, steps, user, before, ctx, recorder, redraw, rawFile, logFile, shots, project, loadAverageAtStart }) {
   const marks = [];
   const measured = {};
   for (const step of steps) {
@@ -270,7 +282,9 @@ async function steer({ which, app, opts, steps, user, before, ctx, recorder, raw
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
-  // Stopped before the idle window so its encoding does not count as the app's CPU.
+  // Both stopped before the idle window: the recorder's encoding would count as the app's CPU, and the idle reading
+  // stays one of a still screen, as in the runs before the redraw.
+  await redraw?.stop();
   await recorder.stop();
   const stoppedAt = Date.now() / 1000;
   const cpuBefore = owned("time").text;
