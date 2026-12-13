@@ -226,8 +226,9 @@ rule in `.oxlintrc.json` keep Open Knowledge code from coming back.
 - `source-map.test.ts` pins the source map on the R-SRC fixtures, and over
   the whole corpus checks that every mapped caret lands on its own character
   both ways. `lattice-visual-review.test.tsx` drives carets, collaborators'
-  carets, comments, tracked changes, View in source, selection context and
-  the section rail; `lattice-visual-passive.test.tsx` the passive view.
+  carets, View in source, selection context and the section rail;
+  `lattice-visual-review-marks.test.tsx` comments and tracked changes;
+  `lattice-visual-passive.test.tsx` the passive view.
 - Until phase 3 removed it, a quarantined differential harness ran the same
   corpus through the vendored editor as a black-box oracle: the engine had to
   open editable every document the old editor did, write it back byte for
