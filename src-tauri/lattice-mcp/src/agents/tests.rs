@@ -21,7 +21,10 @@ fn scratch() -> Scratch {
     let bridge = dir.path().join("data/bin").join(BRIDGE);
     let env = Env {
         home: home.clone(),
+        config_dir: dir.path().join("config"),
+        local_dir: dir.path().join("local"),
         path: vec![bin],
+        path_ext: Vec::new(),
         app_dirs: vec![dir.path().join("Applications")],
         claude_dir: None,
         codex_home: None,

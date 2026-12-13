@@ -15,6 +15,10 @@ pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 /// The environment the login shell sets, as `(name, value)` pairs; empty when
 /// there is no shell to ask or it does not answer in time.
 pub fn login_env() -> Vec<(String, String)> {
+    // Windows has no login shell; `Env::current` reads the registry instead.
+    if cfg!(windows) {
+        return Vec::new();
+    }
     let Some(shell) = std::env::var_os("SHELL").map(PathBuf::from) else {
         return Vec::new();
     };
@@ -35,6 +39,12 @@ pub fn login_env() -> Vec<(String, String)> {
 /// it does, a background process holding its output open included, keeps this
 /// past `limit`, plus a second to collect what the finished command wrote.
 pub fn run_command(mut command: Command, limit: Duration) -> Result<String, String> {
+    // A program started from the windowed app would open a console window.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
