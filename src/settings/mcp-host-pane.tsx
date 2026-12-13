@@ -34,7 +34,7 @@ export function useMcpHostState(): McpHostState | null {
   return state;
 }
 
-export function McpHostPane({ compact }: { compact?: boolean }) {
+export function McpHostPane({ compact, reveal }: { compact?: boolean; reveal?: { row: string } | null }) {
   const { t } = useLingui();
   const state = useMcpHostState();
   const onAction = useCallback((action: McpHostAction) => {
@@ -58,5 +58,5 @@ export function McpHostPane({ compact }: { compact?: boolean }) {
     })();
   }, [t]);
   if (!state) return null;
-  return <McpHostSection state={state} onAction={onAction} compact={compact} />;
+  return <McpHostSection state={state} onAction={onAction} compact={compact} reveal={reveal} classic />;
 }

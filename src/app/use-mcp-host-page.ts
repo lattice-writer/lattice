@@ -1,6 +1,5 @@
 import { useEffect, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import type { PaperSummary } from "../app-types";
 import { isPaperTabKey, toMessage } from "../app-utils";
 import type { AgentSelectionLines } from "../agent/agent-host-context";
@@ -23,6 +22,8 @@ import {
 } from "../agent/agent-project-document-tools";
 import { diagnosticSeverity, type CompileDiagnostic } from "../build/compile-diagnostics";
 import { useLatestRef } from "../hooks/use-latest-ref";
+import { listenInThisWindow } from "./window-events";
+import type { AgentHostContextSnapshot } from "../agent/agent-host-context";
 
 /** What the window shows, as the host's `state` request reads it (`src-tauri/src/mcp_host/survey.rs`). */
 export type McpHostPageState = {
@@ -31,8 +32,8 @@ export type McpHostPageState = {
   selection: { text: string; startLine: number; endLine: number } | null;
   build: { state: "idle" | "running" | "succeeded" | "failed"; rootDocument: string | null; diagnostics: CompileDiagnostic[] } | null;
   pdf: { page: number; pageCount: number } | null;
-  /** The Agent's host context: the one the panel is sent (`buildAgentHostContext`). */
-  context: unknown;
+  /** The keys `lattice-mcp`'s tools read (`gpui .../agent/host_context.rs::workspace`), not the panel's snapshot. */
+  context: Record<string, unknown>;
   documents: Array<{ path: string; front: boolean; paper: boolean }>;
 };
 
@@ -70,6 +71,12 @@ function shown(state: McpHostPageState) {
     context: state.context,
     documents: state.documents,
   };
+}
+
+/** The host and the page spell one folder alike up to separators, a trailing slash and Windows letter case. */
+function sameRoot(left: string, right: string | null) {
+  const plain = (path: string) => path.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+  return right !== null && plain(left) === plain(right);
 }
 
 async function runDocumentCall(
@@ -124,6 +131,38 @@ export type McpHostPageInput = {
   projectDocumentCreatorRef: RefObject<McpHostPageActions["createDocument"]>;
 };
 
+/**
+ * What the shared tools read of the window, under the native app's keys. The
+ * panel's snapshot (`AgentHostContextSnapshot`) nests the same facts by
+ * surface, so the surface, presentation, paper and the PDF a selection was
+ * made in come from it and the rest from the live state.
+ */
+function toolContext(input: McpHostPageInput, position: { line: number; column: number } | null) {
+  const snapshot = input.hostContextRef.current as AgentHostContextSnapshot | null;
+  const owner = input.selectionSource;
+  const context: Record<string, unknown> = {
+    activeFile: input.activePaper ? snapshot?.paper?.path ?? input.activeFile : input.activeFile,
+    editorPosition: position,
+    activeSurface: snapshot?.activeSurface ?? (input.activePaper ? "paper" : "editor"),
+    pdfPage: Math.max(1, input.pdfPage),
+    pdfPageCount: input.pdfPageCount,
+    presentation: snapshot?.presentation ?? null,
+    activePaper: input.activePaper ? snapshot?.paper ?? input.activePaper : null,
+    paperView: snapshot?.paper?.view ?? "blog",
+  };
+  if (owner) {
+    const pdf = owner === "pdf" ? snapshot?.pdf : undefined;
+    context.selection = input.selection;
+    context.selectionLength = input.selection.length;
+    context.selectionSource = owner;
+    context.selectionLines = owner === "editor" && input.selectionLines
+      ? { start: input.selectionLines.start, end: input.selectionLines.end }
+      : null;
+    context.selectionPdfDocument = pdf?.path ? { path: pdf.path, page: pdf.page, pageCount: pdf.pageCount } : null;
+  }
+  return context;
+}
+
 function readState(input: McpHostPageInput): McpHostPageState {
   const { activeFile, documents, build: pipeline, selection, selectionLines: lines } = input;
   const position = input.editorPositionRef.current;
@@ -144,7 +183,7 @@ function readState(input: McpHostPageInput): McpHostPageState {
       }
       : null,
     pdf: input.pdfPageCount ? { page: input.pdfPage, pageCount: input.pdfPageCount } : null,
-    context: input.hostContextRef.current,
+    context: toolContext(input, position),
     documents: documents.tabs.map((tab) => ({ path: tab, front: tab === documents.activeTab, paper: isPaperTabKey(tab) })),
   };
 }
@@ -166,15 +205,23 @@ export function useMcpHostPage(input: McpHostPageInput) {
     createDocument: (request) => input.projectDocumentCreatorRef.current?.(request)
       ?? Promise.reject(new Error("Open a Lattice project before creating a document.")),
   });
+  const rootRef = useLatestRef(input.root);
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | null = null;
     const answer = (id: string, result: unknown, error?: string) => (
       invoke("mcp_host_reply", { id, result: result ?? null, error: error ?? null }).catch(() => undefined)
     );
-    void listen<HostRequest>("mcp-host-request", ({ payload: request }) => {
+    // `emit_to` reaches every webview's untargeted listener, so a request
+    // meant for another window is dropped here: by the listener's own window,
+    // and by the project it names.
+    void listenInThisWindow<HostRequest>("mcp-host-request", ({ payload: request }) => {
       void (async () => {
         try {
+          const meant = typeof request.payload?.root === "string" ? request.payload.root : null;
+          if (meant !== null && !sameRoot(meant, rootRef.current)) {
+            return answer(request.id, null, "That project is not the one this window shows.");
+          }
           if (request.kind === "state") return answer(request.id, shown(readRef.current()));
           if (request.kind === "reveal") {
             const { path, line } = request.payload as { path: string; line: number };
@@ -195,5 +242,5 @@ export function useMcpHostPage(input: McpHostPageInput) {
       disposed = true;
       unlisten?.();
     };
-  }, [actionsRef, readRef]);
+  }, [actionsRef, readRef, rootRef]);
 }

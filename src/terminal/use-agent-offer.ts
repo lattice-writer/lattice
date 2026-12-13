@@ -3,6 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { hostPlatform } from "../platform/host-platform";
 import { terminals } from "./terminal-window";
 
+/** Half-second looks at the agent's row before the offer gives up on it. */
+const CONNECT_PATIENCE_TRIES = 120;
+
 type Offer = { key: number; id: string; name: string; state: "ask" | "working" | "done" | "failed" };
 
 /**
@@ -35,11 +38,23 @@ export function useAgentOffer(activeKey: number | null) {
   }, [activeKey]);
   const connect = useCallback(() => {
     if (!offer) return;
-    setOffer({ ...offer, state: "working" });
-    void invoke("mcp_host_act", { action: { kind: "connect", agent: offer.id } }).then(
-      () => setOffer((current) => (current ? { ...current, state: "done" } : current)),
-      () => setOffer((current) => (current ? { ...current, state: "failed" } : current)),
+    const { key, id } = offer;
+    const settle = (state: "done" | "failed") => (
+      setOffer((current) => (current && current.key === key && current.id === id ? { ...current, state } : current))
     );
+    setOffer({ ...offer, state: "working" });
+    // The press only starts the connection (it runs in the background), so
+    // the line says done once the agent's row reads connected, not when the press returns.
+    void invoke("mcp_host_act", { action: { kind: "connect", agent: id } }).then(async () => {
+      for (let tries = 0; tries < CONNECT_PATIENCE_TRIES; tries += 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+        const state = await invoke<{ agents: Array<{ id: string; status: string; busy: boolean; error: string | null }> | null }>("mcp_host_state").catch(() => null);
+        const row = state?.agents?.find((agent) => agent.id === id);
+        if (!row || row.busy) continue;
+        return settle(row.error || row.status !== "connected" ? "failed" : "done");
+      }
+      settle("failed");
+    }, () => settle("failed"));
   }, [offer]);
   const dismiss = useCallback(() => setOffer(null), []);
   return { offer: offer && offer.key === activeKey ? offer : null, connect, dismiss };

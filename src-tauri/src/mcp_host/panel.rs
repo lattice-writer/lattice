@@ -83,7 +83,7 @@ pub fn mcp_host_state(app: AppHandle) -> Result<Value, String> {
     let host = app.state::<McpHost>();
     let agents = rows_json(&host.inner().panel);
     Ok(json!({
-        "supported": true,
+        "supported": !cfg!(target_os = "macos"),
         "on": hostfile_on(&data),
         "socket": socket(&app).map(|socket| socket.display().to_string()),
         "bridge": bridge.display().to_string(),

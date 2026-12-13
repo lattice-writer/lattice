@@ -31,7 +31,7 @@ use lattice_mcp::{
 use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::project_tab_groups::ProjectTabGroups;
+use crate::project_tab_groups::{ProjectTabGroups, TabWindow};
 pub(crate) use pages::Pages;
 pub use panel::{
     mcp_host_act, mcp_host_agent_offer, mcp_host_clients, mcp_host_disconnect, mcp_host_reply, mcp_host_state,
@@ -134,15 +134,29 @@ pub(crate) fn start_up(app: &AppHandle) {
     if let Some(bin) = bin {
         lattice_core::terminal::set_path_prefix(bin);
     }
-    let bridge = std::env::current_exe()
+    // Packaged builds carry the bridge as a resource (scripts/prepare-mcp-bridge.mjs);
+    // a development run has it beside the executable when cargo built it.
+    let bridge = app
+        .path()
+        .resource_dir()
         .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join(lattice_mcp::agents::BRIDGE)));
+        .map(|dir| dir.join("mcp-bridge").join(lattice_mcp::agents::BRIDGE))
+        .into_iter()
+        .chain(
+            std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().map(|dir| dir.join(lattice_mcp::agents::BRIDGE))),
+        )
+        .find(|bridge| bridge.exists());
     let placing = data.clone();
     std::thread::spawn(move || {
-        if let Some(bridge) = bridge.filter(|bridge| bridge.exists())
-            && let Err(error) = lattice_mcp::agents::repoint(&placing, &bridge)
-        {
-            log::warn!("could not place the MCP bridge from {}: {error}", bridge.display());
+        match bridge {
+            Some(bridge) => {
+                if let Err(error) = lattice_mcp::agents::repoint(&placing, &bridge) {
+                    log::warn!("could not place the MCP bridge from {}: {error}", bridge.display());
+                }
+            }
+            None => log::warn!("the MCP bridge is not in this build, so agents cannot connect"),
         }
         let catalog = Catalog::classic();
         let offline = json!({
@@ -332,8 +346,10 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
         .iter()
         .find(|known| known.id == client)
         .map_or_else(|| "MCP client".to_owned(), label);
-    let (world, labels) = gather(app).await;
+    // Only a tool call reads what the windows show; asking them on `initialize`,
+    // `tools/list` or a ping would hold each up to the page wait per window.
     let calling = message.get("method").and_then(Value::as_str) == Some("tools/call");
+    let (world, labels) = if calling { gather(app).await } else { (World::default(), HashMap::new()) };
     match protocol::handle(&Catalog::classic(), &world, message) {
         Step::Nothing => None,
         Step::Reply(value) => {
@@ -413,9 +429,16 @@ fn same_folder(left: &Path, right: &Path) -> bool {
 /// answer within [`PAGE_WAIT`] is named by its tabs alone.
 async fn gather(app: &AppHandle) -> (World, HashMap<u64, String>) {
     let host = app.state::<McpHost>();
-    let tabs = app.state::<ProjectTabGroups>().windows();
+    let mut tabs = app.state::<ProjectTabGroups>().windows();
+    // A browser tab's window is never saved in the tab groups: it is named by
+    // the folder its session opened with until its page answers.
+    for (label, root) in app.state::<crate::browser_host::BrowserHost>().live_windows() {
+        if tabs.iter().all(|window| window.label != label) {
+            let name = root.as_ref().and_then(|root| root.file_name()).map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+            tabs.push(TabWindow { label, tabs: root.iter().map(|root| (name.clone(), root.clone())).collect(), active: root });
+        }
+    }
     let used = host.used.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    let mut tabs = tabs;
     tabs.sort_by_key(|window| used.iter().position(|label| *label == window.label).map_or(0, |at| at + 1));
     let asks = tabs.iter().map(|window| host.pages.ask(app, &window.label, "state", Value::Null, PAGE_WAIT));
     let answers = futures_util::future::join_all(asks).await;

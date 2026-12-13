@@ -30,7 +30,7 @@ live preview is still macOS-only.
 
 Windows hosts Lattice's tools for outside agents (Claude Code, Codex and others) on a named pipe that only the current account can open.
 Settings › Agent › MCP lists the agents found on this computer and connects them; `lattice-mcp-bridge setup` does the same from a terminal.
-The host switch is the file `mcp\host.json` in the app's data folder (beside `bin`), off until an agent is connected, and it keeps its value across updates.
+The host switch is the file `mcp\host.json` in the app's data folder (`%APPDATA%\app.leo1oel.researchwriter`, not the Local AppData folder that holds `bin`), off until an agent is connected, and it keeps its value across updates.
 The bridge is copied to `%LOCALAPPDATA%\app.leo1oel.researchwriter\bin\lattice-mcp-bridge.exe` at each start, because a link needs developer mode, and the terminal's `PATH` begins with that folder.
 This app offers 14 of the tools, without the annotation-discussion ones, and no offer to connect an agent over the terminal.
 See [A CLI with Lattice's tools](guide/agent-cli.md#the-three-systems) for the differences between the three systems.

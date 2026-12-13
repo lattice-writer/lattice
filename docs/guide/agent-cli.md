@@ -3,7 +3,7 @@
 A coding agent — `claude`, `codex`, `agy`, Cursor, Zed and the others below — keeps its own interface, skills and commands, and that is usually why you run it. What it does not have is your project as Lattice sees it: the open document and its caret, the build's diagnostics, the compiled PDF's page, the bibliography Lattice verifies. **Use your agents with Lattice**, a section at the foot of **Settings › Agent › MCP**, lends it those through [MCP](https://modelcontextprotocol.io), the protocol these agents already speak for tools.
 
 The host is **off** until you connect an agent (or turn it on yourself). Once on, Lattice listens on a socket in its own support folder — mode `0600`, in a folder only you can read, and only while Lattice runs with the host on. Turning it off closes the socket at once and disconnects every agent.
-On Windows the native app listens on a named pipe instead, which only your own account can open and which refuses connections from other computers.
+On Windows the host listens on a named pipe instead, which only your own account can open and which refuses connections from other computers.
 
 ## Connect an agent
 
@@ -13,7 +13,7 @@ You can get there from where you already are:
 
 - the plug button in the title bar (it shows once an agent is connected) has **Connect another agent…**;
 - the command palette (`⌘K`) has **Connect an agent to Lattice…**;
-- start an agent such as `claude` or `codex` in Lattice's terminal without it connected, and a line over the terminal offers to connect it: **Connect** does it, **Not now** closes the line, and **Don't show again** stops the offer for that agent. The line appears once per agent each time Lattice starts. Restart the agent after connecting, so it reads its servers again.
+- start an agent such as `claude` or `codex` in Lattice's terminal without it connected, and a line over the terminal offers to connect it: **Connect** does it and **Not now** closes the line (the native app also has **Don't show again**, which stops the offer for that agent). The line appears once per agent each time Lattice starts. Restart the agent after connecting, so it reads its servers again.
 
 Searching Settings for `mcp`, `connect` or an agent's name (`claude`, `codex`) opens the same list.
 
@@ -105,7 +105,7 @@ macOS runs the native app; Windows and Linux run the classic app. Both host the 
 
 The classic app keeps its host switch in a file, not in its Settings storage, because `lattice-mcp-bridge setup` has to turn the host on from outside Lattice and a web page's storage is out of its reach. The file holds `{"enabled": true}` or `false`; it is **off** until an agent is connected or you turn it on, a running Lattice notices a change within a second, and the choice stays across restarts and updates. Both the Connect button and `lattice-mcp-bridge setup` write it.
 
-In the classic app every window is a web page, so on each call Lattice asks every window for what it shows: its document and caret, the selection, the build, the PDF page and the documents open. A window that has not answered within two seconds is named by its project tabs alone, as a background tab is, and `read_document` and `read_selection` say so. The window used last is the one a call without a `project` goes to. `write_file`, the three literature tools and `list_annotations` run in Lattice's Rust core, the code the native app runs; `reveal`, `create_document` and `edit_document` are handed to the page showing the project and use the Agent panel's own board and table actions. A headless Linux run (`--browser-host` without a desktop) has no window to ask, so it answers with project names and folders only.
+In the classic app every window is a web page, so on each call Lattice asks every window for what it shows: its document and caret, the selection, the build, the PDF page and the documents open. A window that has not answered within two seconds is named by its project tabs alone, as a background tab is, and `read_document` and `read_selection` say so. The window used last is the one a call without a `project` goes to. `write_file`, the three literature tools and `list_annotations` run in Lattice's Rust core, the code the native app runs; `reveal`, `create_document` and `edit_document` are handed to the page showing the project and use the Agent panel's own board and table actions. A workspace shown in a browser tab (`--browser-host`) is asked like any other window, through the page the host relays to; a headless run with no tab open has no window to ask, so it lists no project.
 
 The terminal's `PATH` starts with the bridge's folder in the classic app too, so `lattice-mcp-bridge setup` works in it without a path. The offer over the terminal exists on Linux only: Windows reports the shell's child process, which for most agents is `node` or a launcher, and Lattice makes no offer rather than a wrong one.
 
