@@ -347,17 +347,17 @@ impl Run {
                 .active_editor()
                 .is_some_and(|panel| panel.read(cx).is_dirty(cx))
         });
-        // The probe holds the chip as last drawn, and hi.py's strip draws its
-        // chip a frame or more after the editor is in front (GitHub's macOS
-        // runners drew the chip before it, still with the last build's time).
+        // The probe holds the last chip drawn, in any panel or window, and
+        // the press aims at it: wait for one that reads Run, as hi.py's does.
+        // GitHub's macOS runners have still held a chip with the last build's
+        // time, outside hi.py's panel, after the wait; the detail keeps where
+        // that chip and the panel were.
         self.wait_for(cx, Duration::from_secs(5), |_, _| {
             chip_label().as_deref() == Some("Run")
         })
         .await;
         let label = chip_label();
-        // Whether the chip the press aims at was drawn in hi.py's panel (the
-        // probe takes the last chip drawn, in any panel or window).
-        let (front, windows, chip_in_panel) = cx.update(|cx| {
+        let (front, windows, chip, panel) = cx.update(|cx| {
             let shell = self.shell.read(cx);
             let chip = lattice_ui::parity::regions()
                 .get("build-chip")
@@ -368,10 +368,24 @@ impl Run {
             (
                 shell.active_editor_path(cx),
                 cx.windows().len(),
-                chip.zip(panel)
-                    .map(|(chip, panel)| panel.contains(&chip.center())),
+                chip,
+                panel,
             )
         });
+        let chip_in_panel = chip
+            .zip(panel)
+            .map(|(chip, panel)| panel.contains(&chip.center()));
+        let place = |bounds: Option<gpui::Bounds<gpui::Pixels>>| {
+            bounds.map(|bounds| {
+                [
+                    bounds.origin.x,
+                    bounds.origin.y,
+                    bounds.size.width,
+                    bounds.size.height,
+                ]
+                .map(f32::from)
+            })
+        };
         let tabs = terminal_tabs(cx);
         let pressed = self.press_chip(cx).await?;
         let printed = self
@@ -409,7 +423,7 @@ impl Run {
                 && !pdf_shown
                 && terminal_tabs(cx) == tabs + 1,
             json!({ "dirty_before": dirty, "label": label, "front": front, "windows": windows,
-                "chip_in_panel": chip_in_panel, "pressed": pressed, "printed": printed,
+                "chip_in_panel": chip_in_panel, "chip": place(chip), "panel": place(panel), "pressed": pressed, "printed": printed,
                 "saved": clean, "notices": notices.iter().map(|title| title.to_string()).collect::<Vec<_>>(),
                 "pdf_shown": pdf_shown, "shown": shown }),
         );
