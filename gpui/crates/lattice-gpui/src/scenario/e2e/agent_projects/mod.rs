@@ -188,6 +188,17 @@ impl Run {
 
         // Another project, while the turn runs.
         let build_done = self.build_done(cx).await;
+        // The question shown, if any: one already up before the switch is
+        // another step's, left open.
+        let question = |cx: &mut AsyncApp| {
+            cx.update(|cx| {
+                crate::confirm::is_pending(cx)
+                    .then(|| crate::confirm::install(cx).read(cx).question())
+                    .flatten()
+                    .map(|title| title.to_string())
+            })
+        };
+        let before = question(cx);
         self.with_window(cx, {
             let other = other.clone();
             move |shell, window, cx| {
@@ -195,6 +206,7 @@ impl Run {
             }
         })?;
         let asked = cx.update(|cx| crate::confirm::is_pending(cx));
+        let question = question(cx);
         let switched = self
             .wait_for(cx, Duration::from_secs(8), |shell, cx| {
                 shell.read(cx).root(cx).as_ref() == Some(other)
@@ -220,7 +232,8 @@ impl Run {
                 && second_agent.as_ref() == Some(&front)
                 && front != first_agent
                 && roots == (Some(first.clone()), Some(other.clone())),
-            json!({ "working": working, "asked": asked, "switched": switched, "roots": format!("{roots:?}"), "build_done": build_done }),
+            json!({ "working": working, "asked": asked, "question": question, "before": before,
+                "switched": switched, "roots": format!("{roots:?}"), "build_done": build_done }),
         );
         let Some(second_agent) = second_agent else {
             return Ok(());
