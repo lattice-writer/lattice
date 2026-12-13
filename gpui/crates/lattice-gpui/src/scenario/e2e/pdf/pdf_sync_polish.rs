@@ -214,6 +214,12 @@ impl Run {
     ) -> Result<()> {
         let chapter = root.join("chapters/intro.tex");
         let source = std::fs::read_to_string(&chapter)?;
+        // Before each module the harness writes the stage's files back, PDF
+        // and map included, but not the record of builds in `.research/`
+        // (`reset`), so the PDF on screen is no longer the one this copy last
+        // built and `shown_pdf` rightly leaves its map alone. A build first
+        // makes it this copy's own, as a writer's is once they have built.
+        let (rebuilt, _) = self.build(cx).await?;
         // A missing input in nonstop mode ends the run before its first page.
         std::fs::write(
             &chapter,
@@ -247,8 +253,8 @@ impl Run {
         }
         steps.check(
             "SyncTeX: after a build that stops on an error before its first page, a double-click on the PDF still on screen lands on the clicked word",
-            !built && expected.is_some() && caret == expected,
-            json!({ "built": built, "map": mapped, "expected": expected, "caret": caret }),
+            rebuilt && !built && expected.is_some() && caret == expected,
+            json!({ "rebuilt": rebuilt, "built": built, "map": mapped, "expected": expected, "caret": caret }),
         );
         std::fs::write(&chapter, source)?;
         self.real_time(
