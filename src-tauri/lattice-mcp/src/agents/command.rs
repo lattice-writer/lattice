@@ -2,9 +2,10 @@
 //! a limit: an agent's own `mcp add`, and the login shell asked for its
 //! environment.
 
+#[cfg(not(windows))]
+use std::path::PathBuf;
 use std::{
     io::Read as _,
-    path::PathBuf,
     process::{Command, Stdio},
     time::{Duration, Instant},
 };
@@ -14,6 +15,8 @@ pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The environment the login shell sets, as `(name, value)` pairs; empty when
 /// there is no shell to ask or it does not answer in time.
+// Windows has no login shell; `Env::current` reads the registry there.
+#[cfg(not(windows))]
 pub fn login_env() -> Vec<(String, String)> {
     let Some(shell) = std::env::var_os("SHELL").map(PathBuf::from) else {
         return Vec::new();

@@ -41,8 +41,9 @@ struct Agents {
 
 impl Global for Agents {}
 
-/// The path every agent is registered with: the link in the app's data
-/// folder, which Lattice repoints at its own bridge at each launch.
+/// The path every agent is registered with: the stable bridge path
+/// `agents::link_path` gives, which Lattice refreshes at each launch (a link
+/// into the app on macOS, a copy of it on Windows and Linux).
 pub(crate) fn bridge() -> std::path::PathBuf {
     agents::link_path(&crate::structured::resources::app_dirs().data)
 }
