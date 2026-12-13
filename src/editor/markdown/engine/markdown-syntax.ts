@@ -433,19 +433,30 @@ function opensHtml(block: { type: string; children?: unknown[] }): boolean {
  * A blank line between two blocks of a tight list item that would read back as something else on consecutive lines:
  * an HTML block (an image written as `<img>` on a line of its own) runs on to the next blank line; text, or a table's
  * first row, right after a quote, a table or a nested list is read as more of that block's last line; two quotes or
- * two tables in a row join into one; and a `---` right under text underlines it as a heading. A table always gets the
- * blank line, the one spelling that reads back after any block. The reader then counts the item as loose, which
- * changes nothing it shows.
+ * two tables in a row join into one; and a divider written as a `-` run right under text underlines it as a heading
+ * (`***` or `___` there stays a divider, so it keeps its line). A table always gets the blank line, the one spelling
+ * that reads back after any block. The reader then counts the item as loose, which changes nothing it shows.
  */
-const tightItemMisreads: Join = (left, right, parent) => {
-  if (parent.type !== "listItem") return undefined;
-  const first = left as { type: string; children?: unknown[] };
-  const second = (right as { type: string }).type;
-  if (opensHtml(first) || second === "table") return 1;
-  if (first.type === "blockquote" && second === "blockquote") return 1;
-  if (second === "paragraph" && (first.type === "blockquote" || first.type === "table" || first.type === "list")) return 1;
-  return first.type === "paragraph" && second === "thematicBreak" ? 1 : undefined;
-};
+function tightItemMisreads(literal: boolean): Join {
+  return (left, right, parent, state) => {
+    if (parent.type !== "listItem") return undefined;
+    const first = left as { type: string; children?: unknown[] };
+    const second = (right as { type: string }).type;
+    if (opensHtml(first) || second === "table") return 1;
+    if (first.type === "blockquote" && second === "blockquote") return 1;
+    if (second === "paragraph" && (first.type === "blockquote" || first.type === "table" || first.type === "list")) return 1;
+    if (first.type !== "paragraph" || second !== "thematicBreak") return undefined;
+    return SETEXT_UNDERLINE.test(writtenDivider(right, literal, state)) ? 1 : undefined;
+  };
+}
+
+const SETEXT_UNDERLINE = /^ {0,3}-+[ \t]*$/;
+
+/** The divider as `latticeHandlers` writes it: as authored in literal mode, otherwise in the `rule` option. */
+function writtenDivider(node: unknown, literal: boolean, state: State): string {
+  const markup = literal ? styleOf(node)?.markup : undefined;
+  return markup || `${state.options.rule ?? "*"}${state.options.ruleSpaces ? " " : ""}`.repeat(state.options.ruleRepetition ?? 3);
+}
 
 const notInPhrasingText: ConstructName[] = ["autolink", "destinationLiteral", "destinationRaw", "reference", "titleQuote", "titleApostrophe", "image", "imageReference"];
 
@@ -517,7 +528,7 @@ function processorFor(mode: SerializeMode): Serializer {
   const probe = unified().use(remarkGfm, gfmOptions).use(remarkMath).freeze();
   ((probe.data("toMarkdownExtensions") ?? []) as Extension[]).forEach(collect);
   const built = unified()
-    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [listBelowText, tightItemMisreads] })
+    .use(remarkStringify, { ...baseOptions, handlers: latticeHandlers(mode, stock), join: [listBelowText, tightItemMisreads(mode === "literal")] })
     .use(remarkGfm, gfmOptions)
     .use(remarkMath)
     .use(remarkPlainAutolinkLiterals)
