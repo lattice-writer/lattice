@@ -29,7 +29,7 @@ fn agent<'a>(table: &'a [Agent], id: &str) -> Option<&'a Agent> {
     table.iter().find(|agent| agent.id == id)
 }
 
-// The brief: an agent a system has no build of is not listed there.
+// An agent a system has no build of is not listed there.
 #[test]
 fn claude_desktop_is_listed_on_macos_and_windows_only() {
     assert!(agent(MACOS, "claude-desktop").is_some());
@@ -44,7 +44,8 @@ fn claude_desktop_is_listed_on_macos_and_windows_only() {
     }
 }
 
-// The brief's Windows examples, which `Root::Config` is `%APPDATA%` for.
+// Windows config paths: `Root::Config` is `%APPDATA%`, and Cursor's is under
+// the profile folder.
 #[test]
 fn windows_paths_are_the_documented_ones() {
     let root = tempfile::tempdir().unwrap();
@@ -108,8 +109,8 @@ fn a_program_is_found_by_its_installer_folder_or_its_config_folder() {
     assert!(cline.found(&env));
 }
 
-// The brief: Windows copies the bridge, moving the running old one aside
-// first, and the next start deletes what was moved aside.
+// Windows will not overwrite a running program but lets it be renamed, so the
+// copied bridge moves the old file aside first, and the next start deletes it.
 #[test]
 fn a_copied_bridge_replaces_a_running_one_by_moving_it_aside() {
     let root = tempfile::tempdir().unwrap();
@@ -155,7 +156,8 @@ fn a_copied_bridge_replaces_in_one_step_where_files_in_use_can_be_replaced() {
     assert_eq!(fs::read_dir(&folder).unwrap().count(), 1, "something was left beside the bridge");
 }
 
-// The captain's choice: with an MSIX package folder, its file; else %APPDATA%.
+// An MSIX install's package folder holds the file Claude Desktop reads;
+// without one, `%APPDATA%` does.
 #[test]
 fn claude_desktop_on_windows_uses_the_msix_package_folder_when_there_is_one() {
     let root = tempfile::tempdir().unwrap();

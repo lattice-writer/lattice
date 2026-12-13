@@ -59,8 +59,6 @@ config_file!(goose_xdg, "goose", "config.yaml");
 config_file!(zed_appdata, "Zed", "settings.json");
 // Goose on Windows: %APPDATA%\Block\goose\config\config.yaml.
 config_file!(goose_appdata, "Block", "goose", "config", "config.yaml");
-// Claude Desktop: `~/Library/Application Support/Claude/…` on macOS and
-// `%APPDATA%\Claude\…` on Windows; both are `Root::Config`.
 /// Claude Desktop's config. The installer on claude.ai/download installs an
 /// MSIX package on Windows, which reads (through MSIX's file redirection)
 /// `%LOCALAPPDATA%\Packages\Claude_<hash>\LocalCache\Roaming\Claude`
@@ -263,10 +261,10 @@ const fn opencode(path: fn(&Env) -> PathBuf) -> Agent {
 
 /// Claude Desktop, which has no Linux build. macOS:
 /// `~/Library/Application Support/Claude/claude_desktop_config.json`;
-/// Windows: `%APPDATA%\Claude\claude_desktop_config.json` (the Model Context
-/// Protocol's "connect to local servers" guide, or the MSIX package's, see
-/// [`claude_desktop_config`];
-/// https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+/// Windows: `%APPDATA%\Claude\claude_desktop_config.json`, or the MSIX
+/// package's file when there is one (see [`claude_desktop_config`]). Source for
+/// the first two: the Model Context Protocol's "connect to local servers"
+/// guide, https://modelcontextprotocol.io/docs/develop/connect-local-servers.
 const fn claude_desktop(
     apps: &'static [&'static str], folders: &'static [(Root, &'static str)],
 ) -> Agent {
