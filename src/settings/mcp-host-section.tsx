@@ -103,9 +103,9 @@ export function McpHostSection(props: {
   onAction: (action: McpHostAction) => void;
   /** Settings' compact insets, as the page above the section takes them. */
   compact?: boolean;
-  /** A row Settings search opened, to bring into view and wash once. */
   /** The classic app hosts a smaller tool set: no annotation notes, replies, questions or proposals. */
   classic?: boolean;
+  /** A row Settings search opened, to bring into view and wash once. */
   reveal?: { row: string } | null;
   onRevealed?: (reveal: { row: string }) => void;
 }) {

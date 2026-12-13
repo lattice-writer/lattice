@@ -1511,7 +1511,7 @@ msgstr "评论不能为空，不需要可以直接删除"
 
 #: src/settings/mcp-host-section.tsx
 msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, and writes files in them. Lattice connects it for every folder, and again after Lattice restarts."
-msgstr "已连接的智能体在 Lattice 已打开的项目里工作：读取其中的文件、批注、选区和构建诊断，并在其中写入文件。Lattice 会为每个文件夹连接它，重启 Lattice 后也会再次连接。"
+msgstr "已连接的 agent 在 Lattice 已打开的项目里工作：读取其中的文件、批注、选区和构建诊断，并在其中写入文件。Lattice 会为每个文件夹连接它，重启 Lattice 后也会再次连接。"
 
 #: src/settings/mcp-host-section.tsx
 msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
@@ -4767,11 +4767,11 @@ msgstr "全部连接"
 
 #: src/app/use-command-table.ts
 msgid "Connect an agent to Lattice…"
-msgstr "将智能体连接到 Lattice…"
+msgstr "连接 agent 到 Lattice…"
 
 #: src/app/mcp-clients.tsx
 msgid "Connect another agent…"
-msgstr "连接其他智能体…"
+msgstr "连接其他 agent…"
 
 #: src/plugins/plugin-text.ts
 msgid "Connect to localhost:{port}"
@@ -11464,7 +11464,7 @@ msgstr "演示中无需安装"
 
 #: src/terminal/terminal-panel.tsx
 msgid "Not now"
-msgstr "暂不"
+msgstr "以后再说"
 
 #: src/pdf/review-pdf-sheet.tsx
 msgid "Not on this PDF"
@@ -17613,7 +17613,7 @@ msgstr "查找没有返回任何记录。"
 
 #: src/settings/mcp-host-section.tsx
 msgid "The MCP host runs where Lattice can open a local socket: macOS, Linux and Windows. This build has no way to open one."
-msgstr "MCP 主机需要 Lattice 能打开本地套接字：macOS、Linux 和 Windows。此版本无法打开。"
+msgstr "MCP 宿主需要 Lattice 能打开本地套接字：macOS、Linux 和 Windows。此版本无法打开。"
 
 #: src/platform/host-errors-setup.ts
 msgid "The MiKTeX packages could not be searched.\n"
@@ -19107,7 +19107,7 @@ msgstr "TSV（制表符分隔）"
 
 #: src/settings/mcp-host-pane.tsx
 msgid "Turn it on"
-msgstr "开启"
+msgstr "打开"
 
 #: src/plugins/plugin-details.tsx
 #: src/plugins/plugin-settings.tsx
@@ -19129,7 +19129,7 @@ msgstr "启用 {name}？"
 
 #: src/settings/mcp-host-pane.tsx
 msgid "Turn on the Lattice MCP host?"
-msgstr "开启 Lattice 的 MCP 主机？"
+msgstr "打开 Lattice 的 MCP 宿主？"
 
 #: src/build/compile-explain.ts
 msgid "Two places set {command}, so references to it may point at the wrong one. Rename one of them."
