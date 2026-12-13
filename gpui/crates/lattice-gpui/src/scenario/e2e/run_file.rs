@@ -613,14 +613,19 @@ impl Run {
             )
         });
         let typ_label = chip_label();
-        // Pressing it takes the build path: a build starts, or Typst support
-        // is asked for first; either way no terminal tab opens.
+        // Pressing it takes the build path, with no terminal tab: a build
+        // runs and, without Typst support installed, asks for it.
         let (builds_before, tabs_before) = (self.builds(cx), terminal_tabs(cx));
+        let typst_installed = cx.update(|cx| crate::typst::binary(cx).is_some());
         let typ_pressed = self.press_chip(cx).await?;
-        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
-            shell.read(cx).build_panel().read(cx).builds() > builds_before
-                || shell.read(cx).building()
-                || crate::confirm::is_pending(cx)
+        // Typst support is asked for only once the build has finished without
+        // it, and the question goes up only after the download's size has
+        // been looked up over the network (up to 15 s an address). Answered
+        // before then, the step left it to come up in a later module, where
+        // GitHub's macOS runners showed it during the Agent's project switch.
+        let typ_built = self.built_after(cx, builds_before).await;
+        self.wait_for(cx, Duration::from_secs(60), |_, cx| {
+            crate::confirm::is_pending(cx) || crate::typst::phase(cx) != crate::typst::Phase::Asking
         })
         .await;
         let asked_for_typst = cx.update(|cx| crate::confirm::is_pending(cx));
@@ -629,9 +634,7 @@ impl Run {
                 crate::confirm::install(cx).update(cx, |host, cx| host.dismiss(cx))
             })?;
         }
-        let build_path = self.builds(cx) > builds_before
-            || cx.update(|cx| self.shell.read(cx).building())
-            || asked_for_typst;
+        let build_path = typ_built || asked_for_typst;
         let typ_tabs = terminal_tabs(cx);
         steps.check(
             "a .typ file in front keeps the chip on Build, is neither run nor given a command, and pressing it takes the build path with no terminal tab",
@@ -642,7 +645,7 @@ impl Run {
                 && build_path
                 && typ_tabs == tabs_before,
             json!({ "runs": typ_runs, "editable": typ_editable, "label": typ_label,
-                "pressed": typ_pressed, "build_path": build_path, "asked_for_typst": asked_for_typst,
+                "pressed": typ_pressed, "build_path": build_path, "typst_installed": typst_installed, "asked_for_typst": asked_for_typst,
                 "tabs": [tabs_before, typ_tabs] }),
         );
         self.open(cx, &root.join("chapters/intro.tex"), None)?;
