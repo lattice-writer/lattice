@@ -2835,6 +2835,11 @@ pub(super) static ENTRIES: &[Entry] = &[
         text: Text::Message("The presentation project must be a directory.", &[]),
     },
     Entry {
+        file: "mcp_host/panel.rs",
+        literal: "Lattice's bridge program isn't in place yet. Restart Lattice and try again.",
+        text: Text::Message("Lattice's bridge program isn't in place yet. Restart Lattice and try again.", &[]),
+    },
+    Entry {
         file: "model_endpoint.rs",
         literal: "Give between 1 and {MAX_MODELS} models.",
         text: Text::Message("Give between 1 and {count} models.", &[("count", Arg::Param(0))]),
