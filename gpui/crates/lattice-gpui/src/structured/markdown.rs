@@ -13,8 +13,8 @@
 //! - undo and redo through the buffer's history, which the source shares;
 //! - View in source, a project link followed, the caret, the Split's scroll;
 //! - the library's papers for its `@` menu, a paper dragged in from the
-//!   Papers list, and the project's annotations on the file
-//!   (`markdown_host.rs`);
+//!   Papers list, the project's annotations on the file, and a note its
+//!   Annotate saves on it (`markdown_host.rs`);
 //! - the project's files for its page index (`md:project` when the tree
 //!   changes, `md:pages-changed` when another Markdown file's text does),
 //!   its TeX sources for KaTeX's macros, its images through the island's asset protocol (granted one by
@@ -33,6 +33,7 @@ use gpui::{App, AppContext as _, Context, Entity};
 use lattice_core::models::FileNode;
 use serde_json::{Value, json};
 
+use super::markdown_host::VisualNote;
 use super::{StructuredDocument, StructuredEvent};
 use crate::papers::reader::quote_page::QuotePdf;
 use crate::project::{Project, ProjectEvent};
@@ -78,6 +79,9 @@ pub enum MarkdownEvent {
     OverleafReject(String),
     /// An annotation's pin was pressed: open the note.
     OpenAnnotation(String),
+    /// The page's note form saved a note on the file: add it, then answer
+    /// the page ([`StructuredDocument::annotated`]).
+    Annotate(VisualNote),
 }
 
 /// The Tauri app saves pasted images here (`importClipboardImageFile`).
@@ -542,6 +546,7 @@ impl StructuredDocument {
                 });
             }
             "md:locate-quote" => self.locate_paper_quote(id, payload, cx),
+            "md:annotate" => self.annotate(id, payload, cx),
             _ => return false,
         }
         true

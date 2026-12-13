@@ -15,9 +15,11 @@ const REVISE_KEYS = comboText(parseKeyName("Mod-Shift-Enter"));
 /**
  * The note itself: the quoted passage in the highlighter's amber with where
  * it is, a line for what should change, the optional intent chips, and Save
- * or Save and revise now. Shared by the source and the PDF composers, which
- * close on Esc or a click anywhere outside them, as a popover does, so the
- * note draws no button for it.
+ * or Save and revise now. Shared by the source, the PDF and the visual
+ * editor's composers, which close on Esc or a click anywhere outside them,
+ * as a popover does, so the note draws no button for it. A key that ends an
+ * input method's composition (choosing a candidate) is the method's, never
+ * the form's.
  */
 export function AnnotationForm(props: {
   quote: string;
@@ -46,6 +48,7 @@ export function AnnotationForm(props: {
     <div
       className="annotation-form"
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
         if (event.key === "Escape") {
           event.preventDefault();
           props.onCancel();
