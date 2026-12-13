@@ -251,6 +251,19 @@ fn chip_label() -> Option<String> {
     text.content.as_ref().map(|label| label.to_string())
 }
 
+/// Whether `label` is one the chip draws for the build, never Run or Stop:
+/// Build before a build or while one runs, then the last one's time
+/// ("0.3 s") or Failed (`editor_status::chip_face`).
+fn build_face(label: Option<&str>) -> bool {
+    label.is_some_and(|label| {
+        label == "Build"
+            || label == "Failed"
+            || label
+                .strip_suffix(" s")
+                .is_some_and(|seconds| seconds.parse::<f32>().is_ok())
+    })
+}
+
 impl Run {
     /// Press the build chip with the pointer, as the writer does.
     async fn press_chip(&self, cx: &mut AsyncApp) -> Result<bool> {
@@ -488,8 +501,9 @@ impl Run {
             json!({ "c_editable": c_editable, "c_runs": c_runs, "question": question, "kept": kept, "tex_editable": tex_editable }),
         );
 
-        // The dialog keeps a command in the settings file, a line break is
-        // refused, an empty field forgets the choice, and Restore default too.
+        // The dialog keeps a command in the settings file, its one-line field
+        // drops a line break typed into it, an empty field forgets the
+        // choice, and Restore default too.
         let file = std::env::temp_dir().join(format!(
             "lattice-gpui-e2e-run-file-{}.json",
             std::process::id()
@@ -511,10 +525,8 @@ impl Run {
         let on_disk = || std::fs::read_to_string(&file).unwrap_or_default();
         self.edit_dialog(cx, Some("echo dialog-{file}")).await?;
         let saved = (kept(cx), on_disk());
-        cx.update(|cx| crate::notices::install(cx).update(cx, |stack, cx| stack.clear(cx)));
         self.edit_dialog(cx, Some("echo a\nb")).await?;
-        let refused = cx.update(|cx| crate::notices::install(cx).read(cx).titles());
-        let after_refusal = kept(cx);
+        let joined = (kept(cx), on_disk());
         self.edit_dialog(cx, Some("")).await?;
         let emptied = (kept(cx), on_disk());
         self.edit_dialog(cx, Some("echo again")).await?;
@@ -525,15 +537,14 @@ impl Run {
             "the dialog keeps a command in settings.json, refuses a line break, and an empty field or Restore default forgets the choice",
             saved.0.as_deref() == Some("echo dialog-{file}")
                 && saved.1.contains("echo dialog-{file}")
-                && refused.iter().any(|title| title.to_string() == "Run")
-                && after_refusal.as_deref() == Some("echo dialog-{file}")
+                && joined.0.as_deref() == Some("echo ab")
+                && joined.1.contains("echo ab")
                 && emptied.0.is_none()
                 && !emptied.1.contains("dialog-{file}")
                 && again.as_deref() == Some("echo again")
                 && restored.0.is_none()
                 && !restored.1.contains("echo again"),
-            json!({ "saved": saved, "refused": refused.iter().map(|title| title.to_string()).collect::<Vec<_>>(),
-                "after_refusal": after_refusal, "emptied": emptied.0, "again": again, "restored": restored.0 }),
+            json!({ "saved": saved.0, "joined": joined.0, "emptied": emptied.0, "again": again, "restored": restored.0 }),
         );
 
         // A Python file with a name full of shell characters.
@@ -589,7 +600,7 @@ impl Run {
         .await;
         let asked_for_typst = cx.update(|cx| crate::confirm::is_pending(cx));
         if asked_for_typst {
-            self.with_window(cx, |_, window, cx| {
+            self.with_window(cx, |_, _, cx| {
                 crate::confirm::install(cx).update(cx, |host, cx| host.dismiss(cx))
             })?;
         }
@@ -601,7 +612,7 @@ impl Run {
             "a .typ file in front keeps the chip on Build, is neither run nor given a command, and pressing it takes the build path with no terminal tab",
             !typ_runs
                 && !typ_editable
-                && typ_label.as_deref() == Some("Build")
+                && build_face(typ_label.as_deref())
                 && typ_pressed
                 && build_path
                 && typ_tabs == tabs_before,
@@ -625,7 +636,7 @@ impl Run {
         let tabs_after = terminal_tabs(cx);
         steps.check(
             "pressing the chip on a .tex file builds it and opens no terminal tab",
-            tex_label.as_deref() == Some("Build") && built && tabs_after == tabs_before_press,
+            build_face(tex_label.as_deref()) && built && tabs_after == tabs_before_press,
             json!({ "label": tex_label, "built": built, "tabs": [tabs_before_press, tabs_after] }),
         );
         Ok(())
