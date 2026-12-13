@@ -347,9 +347,16 @@ impl Run {
                 .active_editor()
                 .is_some_and(|panel| panel.read(cx).is_dirty(cx))
         });
+        // The probe holds the chip as last drawn, and hi.py's strip draws its
+        // chip a frame or more after the editor is in front (GitHub's macOS
+        // runners drew the chip before it, still with the last build's time).
+        self.wait_for(cx, Duration::from_secs(5), |_, _| {
+            chip_label().as_deref() == Some("Run")
+        })
+        .await;
         let label = chip_label();
-        // Where the chip the press aims at was drawn: in hi.py's panel, or
-        // in another window's (each window draws into the same probe).
+        // Whether the chip the press aims at was drawn in hi.py's panel (the
+        // probe takes the last chip drawn, in any panel or window).
         let (front, windows, chip_in_panel) = cx.update(|cx| {
             let shell = self.shell.read(cx);
             let chip = lattice_ui::parity::regions()
