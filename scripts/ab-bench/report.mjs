@@ -11,6 +11,7 @@ const METRICS = [
   ["bigPdf", "Open a 200-page PDF, Quick Open to settled (ms)", (s) => s.measured.bigPdf?.settledMs],
   ["compile", "Compile to PDF (ms)", (s) => s.measured.compile?.ms],
   ["workingMemory", "Memory after the steps (light: with the fixture project open), processes the app started (MiB)", (s) => s.workingMemoryMiB],
+  ["workingFootprint", "Footprint at that moment, as Activity Monitor counts memory (MiB)", (s) => s.workingFootprintMiB],
   ["idleMemory", "Memory after 60 s idle (MiB)", (s) => s.idleMemoryMiB],
   ["idleCpu", "Idle CPU over 60 s (% of one core)", (s) => s.idleCpuPercent],
 ];

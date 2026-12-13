@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cleanState, launchInto, openedTrace, ownedBy, saveRegions, stopApp, userRows } from "./apps.mjs";
+import { cleanState, launchInto, openedTrace, ownedBy, saveRegions, stopApp, totalFootprintMiB, userRows } from "./apps.mjs";
 import { cpuPercent, pidSet, totalRssMb } from "./stats.mjs";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -88,12 +88,12 @@ async function measureLight(which, app, opts, { child, at, before, user, project
   const owned = (value) => ownedBy(app, before, user, value);
   const working = owned("rss");
   const workingMemoryMiB = totalRssMb(working.text);
-  saveRegions(path.join(opts.out, "regions", `${tag}-${which}`), working.processes);
+  const workingFootprintMiB = totalFootprintMiB(saveRegions(path.join(opts.out, "regions", `${tag}-${which}`), working.processes));
   const cpuBefore = owned("time").text;
   await sleep(60_000);
   const cpuAfter = owned("time").text;
   const idle = owned("rss");
   const idleMemoryMiB = totalRssMb(idle.text);
   const names = (list) => list.processes.map((p) => ({ name: p.command, rssKB: Number(p.value) }));
-  return { which, loadAverageAtStart, projectOpenedBy: openedBy, measured, workingMemoryMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
+  return { which, loadAverageAtStart, projectOpenedBy: openedBy, measured, workingMemoryMiB, workingFootprintMiB, idleMemoryMiB, idleCpuPercent: cpuPercent(cpuBefore, cpuAfter, 60), counted: { working: names(working), idle: names(idle) } };
 }
