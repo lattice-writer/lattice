@@ -183,8 +183,8 @@ impl Run {
         .await;
         self.flushed(cx).await;
         let previewed = state(cx, "gamma.md");
-        let native = self.native(cx)?;
-        native::send_key(native, 'x', false)?;
+        let gamma_path = root.join("gamma.md").canonicalize()?;
+        let keyboard = self.type_into(cx, &gamma_path, 'x').await?;
         let edited = self
             .wait_for(cx, Duration::from_secs(4), |shell, cx| {
                 shell
@@ -199,12 +199,11 @@ impl Run {
                 .as_ref()
                 .is_some_and(|(_, _, preview, _)| *preview)
                 && edited,
-            json!({ "gamma": previewed, "kept": edited }),
+            json!({ "gamma": previewed, "keyboard": keyboard, "kept": edited }),
         );
 
         // Saved and closed, then a preview again, an edited document is kept
         // by its next edit, and the next quick look leaves it.
-        let gamma_path = root.join("gamma.md").canonicalize()?;
         let editor = cx
             .update(|cx| {
                 self.shell
@@ -226,7 +225,7 @@ impl Run {
         .await;
         self.flushed(cx).await;
         let reopened = state(cx, "gamma.md");
-        native::send_key(native, 'y', false)?;
+        let keyboard = self.type_into(cx, &gamma_path, 'y').await?;
         let rekept = self
             .wait_for(cx, Duration::from_secs(4), |shell, cx| {
                 shell
@@ -248,7 +247,7 @@ impl Run {
             reopened.as_ref().is_some_and(|(_, _, preview, _)| *preview)
                 && rekept
                 && after_alpha.as_ref().is_some_and(|(_, _, preview, _)| !*preview),
-            json!({ "reopened": reopened, "kept": rekept, "after_next": after_alpha }),
+            json!({ "reopened": reopened, "keyboard": keyboard, "kept": rekept, "after_next": after_alpha }),
         );
 
         // A pinned preview stays when the next quick look comes.
@@ -315,6 +314,44 @@ impl Run {
         );
 
         Ok(())
+    }
+
+    /// `character` typed through the window once the editor on `path` holds
+    /// the keyboard, and where the keyboard was: "the editor", "the tree" or
+    /// "elsewhere". Nothing is typed while it is elsewhere: in the Project
+    /// tree a letter opens the tree's filter, which stays open on a window
+    /// that is not the key window (GitHub's macOS runners) and hides the
+    /// rows this module and the ones after it click.
+    async fn type_into(
+        &self,
+        cx: &mut AsyncApp,
+        path: &Path,
+        character: char,
+    ) -> Result<&'static str> {
+        let started = std::time::Instant::now();
+        loop {
+            let keyboard = self.with_window(cx, |shell, window, cx| {
+                let editor = shell.update(cx, |shell, cx| shell.open_editor(path, cx));
+                let tree = gpui::Focusable::focus_handle(shell.read(cx).file_tree().read(cx), cx);
+                if editor.is_some_and(|editor| {
+                    gpui::Focusable::focus_handle(editor.read(cx), cx).contains_focused(window, cx)
+                }) {
+                    "the editor"
+                } else if tree.contains_focused(window, cx) {
+                    "the tree"
+                } else {
+                    "elsewhere"
+                }
+            })?;
+            if keyboard == "the editor" {
+                native::send_key(self.native(cx)?, character, false)?;
+                return Ok(keyboard);
+            }
+            if started.elapsed() > Duration::from_secs(4) {
+                return Ok(keyboard);
+            }
+            self.flushed(cx).await;
+        }
     }
 
     /// A double-click at `at`, as the platform sends it.
