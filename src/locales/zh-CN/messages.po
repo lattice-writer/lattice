@@ -5949,6 +5949,7 @@ msgstr "德尔塔"
 msgid "Description"
 msgstr "图片说明"
 
+#: src/editor/markdown/engine/views/component-views.tsx
 #: src/papers/bibliography-audit.tsx
 msgid "Details"
 msgstr "详情"
