@@ -160,6 +160,10 @@ Both apps open a Markdown file in Split (the source beside its preview) until a 
 So Edit is chosen on the tutorial's small `notes.md` first, and `large.md` then opens as source alone.
 The native app first shows `large.md` with its lines unwrapped and without highlighting, then wraps and highlights them, and settled is that wrapped screen.
 With the screen redraw, the wrapped screen came within 1.2 s of Return in every session; without it, it could wait 15 s for another change on the screen, so the step waits 30 s.
+For the Visual step the native app then builds its visual editor's page: while Markdown files open in Split or Preview it keeps one built ahead, and choosing Edit lets it go ([Markdown](../gpui/docs/markdown.md)).
+The classic app's visual editor runs in the web view it already has.
+So on the runner the native Visual reading is 1.8 to 2.1 times the classic one, with or without the screen redraw.
+In a diagnostic scenario that chose Preview on `notes.md` and then opened `large.md`, so the native app had a page built ahead, Visual settled in 2.9 s against the classic app's 2.6 s (medians of 8 sessions on one machine).
 Compile comes right after the launch: in the classic app, once a Markdown preview has been in front, neither Quick Open nor Go to line puts the keyboard back in `main.tex`'s text, while right after the launch Go to line does.
 The native app's `⌘G` does nothing until Quick Open has put the keyboard in an editor, so the step does both.
 The PDF comes last because the native app's `⌘P` does nothing while a PDF is in front.
