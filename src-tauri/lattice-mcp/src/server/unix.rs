@@ -140,6 +140,14 @@ impl SocketServer {
                             Ok(kept) => streams.insert(id, kept),
                             Err(_) => continue,
                         };
+                        // A stop sets its flag before it cuts the registered
+                        // streams, so one accepted while it ran is either cut
+                        // there or sees the flag here; it must not be left to
+                        // the handshake's timeout.
+                        if self.stop.load(Ordering::SeqCst) {
+                            let _ = stream.shutdown(std::net::Shutdown::Both);
+                            break;
+                        }
                     }
                     let (handler, observer, token, streams) = (
                         handler.clone(),

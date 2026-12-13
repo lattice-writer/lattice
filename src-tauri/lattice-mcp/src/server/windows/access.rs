@@ -122,8 +122,8 @@ impl Drop for Descriptor {
     }
 }
 
-/// The allow entries of an object's DACL, as SID text, and whether the DACL
-/// is protected from inheritance; read back from the handle itself, which is
+/// The allow entries of an object's DACL, as SID text, and how many entries
+/// of any other kind it holds; read back from the handle itself, which is
 /// what a test of "only this account may open it" has to look at.
 #[cfg(test)]
 pub(crate) fn dacl_of(handle: HANDLE) -> io::Result<(Vec<String>, usize)> {
@@ -168,6 +168,7 @@ pub(crate) fn dacl_of(handle: HANDLE) -> io::Result<(Vec<String>, usize)> {
         );
         let mut allowed = Vec::new();
         let mut other = 0;
+        let mut failure = None;
         for index in 0..info.AceCount {
             let mut ace: *mut c_void = ptr::null_mut();
             GetAce(dacl, index, &mut ace);
@@ -176,12 +177,21 @@ pub(crate) fn dacl_of(handle: HANDLE) -> io::Result<(Vec<String>, usize)> {
             // audit entry, which a test counts apart.
             if entry.Header.AceType == 0 {
                 let sid = (&entry.SidStart as *const u32 as *mut u32).cast::<c_void>();
-                allowed.push(sid_string(sid)?);
+                match sid_string(sid) {
+                    Ok(text) => allowed.push(text),
+                    Err(error) => {
+                        failure = Some(error);
+                        break;
+                    }
+                }
             } else {
                 other += 1;
             }
         }
         LocalFree(descriptor.cast());
-        Ok((allowed, other))
+        match failure {
+            Some(error) => Err(error),
+            None => Ok((allowed, other)),
+        }
     }
 }

@@ -30,7 +30,7 @@ use std::{
 
 use serde_json::Value;
 use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader, WriteHalf},
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader, ReadHalf, WriteHalf},
     net::windows::named_pipe::{NamedPipeServer, ServerOptions},
     runtime::{Builder, Runtime},
     sync::watch,
@@ -187,14 +187,24 @@ async fn accept_loop(
 ) {
     let next_id = AtomicU64::new(1);
     let mut stop = control.stop.subscribe();
+    // `subscribe` counts a stop sent before `serve` began as already seen, so
+    // `changed` below would never report it.
+    if *stop.borrow() {
+        return;
+    }
     loop {
-        tokio::select! {
+        let connected = tokio::select! {
             _ = stop.changed() => break,
-            connected = listener.connect() => {
-                if connected.is_err() {
-                    break;
-                }
-            }
+            connected = listener.connect() => connected,
+        };
+        if connected.is_err() {
+            // This instance is no good; the host keeps serving on a new one,
+            // as the Unix listener does after a failed accept.
+            let Some(fresh) = next_instance(&name, &descriptor, &mut stop).await else {
+                break;
+            };
+            listener = fresh;
+            continue;
         }
         // The next instance exists before this client is served, so a second
         // client never finds the pipe without one to connect to.
@@ -227,7 +237,13 @@ async fn accept_loop(
         });
     }
     // A stop cuts every client; give their tasks the moment they need to say
-    // so, so that the app's list of clients empties.
+    // so, so that the app's list of clients empties. A client registered after
+    // the stopper walked the list is cut here.
+    if let Ok(clients) = control.clients.lock() {
+        for cut in clients.values() {
+            cut.send_replace(true);
+        }
+    }
     drop(listener);
     for _ in 0..(STOP_GRACE.as_millis() / 25) {
         if control.clients.lock().is_ok_and(|clients| clients.is_empty()) {
@@ -238,11 +254,15 @@ async fn accept_loop(
 }
 
 /// A new instance of the pipe, retried while the old ones are being closed;
-/// `None` when the host stopped meanwhile or the pipe cannot be made again.
+/// `None` once the host is stopped. The host does not give up on a pipe that
+/// is full: clients are leaving, and an instance frees up as they do.
 async fn next_instance(
     name: &str, descriptor: &access::Descriptor, stop: &mut watch::Receiver<bool>,
 ) -> Option<NamedPipeServer> {
-    for _ in 0..200 {
+    loop {
+        if *stop.borrow() {
+            return None;
+        }
         if let Ok(instance) = create_instance(name, descriptor, false) {
             return Some(instance);
         }
@@ -251,7 +271,6 @@ async fn next_instance(
             _ = sleep(Duration::from_millis(25)) => {}
         }
     }
-    None
 }
 
 async fn refuse(pipe: NamedPipeServer) {
@@ -266,46 +285,69 @@ async fn send<W: AsyncWriteExt + Unpin>(out: &mut W, value: &Value) -> io::Resul
 
 /// One client: the token line, then one message per line in and out. True
 /// when the client joined, so that its leaving is announced.
+///
+/// A connection the server ends (a cut, or a handshake that timed out) is
+/// disconnected, so the client's end breaks at once and its instance is
+/// released instead of waiting for the client to close its handle. One the
+/// client ended, or that was answered with a refusal, is only dropped:
+/// disconnecting would discard a refusal the client has yet to read.
 async fn connection(
     pipe: NamedPipeServer, token: &str, id: ClientId, handler: &Handler, observer: &Observer,
-    mut cut: watch::Receiver<bool>,
+    cut: watch::Receiver<bool>,
 ) -> bool {
     let (read, mut out): (_, WriteHalf<NamedPipeServer>) = tokio::io::split(pipe);
     let mut reader = BufReader::new(read);
+    let (joined, ended_by_server) =
+        talk(&mut reader, &mut out, token, id, handler, observer, cut).await;
+    if ended_by_server {
+        let _ = reader.into_inner().unsplit(out).disconnect();
+    }
+    joined
+}
+
+/// The conversation itself: whether the client joined, and whether the
+/// server ended it.
+async fn talk(
+    reader: &mut BufReader<ReadHalf<NamedPipeServer>>, out: &mut WriteHalf<NamedPipeServer>,
+    token: &str, id: ClientId, handler: &Handler, observer: &Observer,
+    mut cut: watch::Receiver<bool>,
+) -> (bool, bool) {
     let mut line = String::new();
     // Each wait below is raced against the cut, so a disconnect or a stop
     // ends it at once rather than when the client next speaks.
     let spoke = tokio::select! {
-        read = timeout(HANDSHAKE_TIMEOUT, reader.read_line(&mut line)) => {
-            matches!(read, Ok(Ok(count)) if count > 0)
-        }
-        _ = cut.changed() => false,
+        read = timeout(HANDSHAKE_TIMEOUT, reader.read_line(&mut line)) => match read {
+            Ok(Ok(count)) => (count > 0, false),
+            Ok(Err(_)) => (false, false),
+            Err(_) => (false, true),
+        },
+        _ = cut.changed() => (false, true),
     };
-    if !spoke {
-        return false;
+    if !spoke.0 {
+        return (false, spoke.1);
     }
     if let Hello::Refuse(reason) = judge_hello(line.trim_end(), token) {
-        let _ = send(&mut out, &refusal(reason)).await;
-        return false;
+        let _ = send(out, &refusal(reason)).await;
+        return (false, false);
     }
-    if send(&mut out, &ready()).await.is_err() {
-        return false;
+    if send(out, &ready()).await.is_err() {
+        return (false, false);
     }
     observer(Presence::Joined(id));
     let mut buffer = String::new();
     loop {
         buffer.clear();
         let read = tokio::select! {
-            _ = cut.changed() => return true,
+            _ = cut.changed() => return (true, true),
             read = reader.read_line(&mut buffer) => read,
         };
         if !matches!(read, Ok(count) if count > 0) {
-            return true;
+            return (true, false);
         }
         let Ok(message) = serde_json::from_str::<Value>(buffer.trim_end_matches(['\r', '\n']))
         else {
-            if send(&mut out, &parse_error()).await.is_err() {
-                return true;
+            if send(out, &parse_error()).await.is_err() {
+                return (true, false);
             }
             continue;
         };
@@ -316,17 +358,17 @@ async fn connection(
             tokio::task::spawn_blocking(move || handler(id, &message))
         };
         let answer = tokio::select! {
-            _ = cut.changed() => return true,
+            _ = cut.changed() => return (true, true),
             joined = call => match joined {
                 Ok(answer) => answer,
-                Err(_) => return true,
+                Err(_) => return (true, false),
             },
         };
         let Some(answer) = answer else {
             continue;
         };
-        if send(&mut out, &answer).await.is_err() {
-            return true;
+        if send(out, &answer).await.is_err() {
+            return (true, false);
         }
     }
 }

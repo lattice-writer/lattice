@@ -111,6 +111,27 @@ mod cli {
         Stream::connect(socket)
     }
 
+    /// Open the pipe. Between one client connecting and the host making the
+    /// next instance, every instance is busy; two agents starting together
+    /// meet that, so a busy pipe is retried for a moment.
+    #[cfg(windows)]
+    fn open_pipe(socket: &Path) -> std::io::Result<std::fs::File> {
+        use windows_sys::Win32::Foundation::ERROR_PIPE_BUSY;
+
+        let mut attempts = 0;
+        loop {
+            match std::fs::OpenOptions::new().read(true).write(true).open(socket) {
+                Err(error)
+                    if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) && attempts < 40 =>
+                {
+                    attempts += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                other => return other,
+            }
+        }
+    }
+
     /// Open the pipe, then ask the system which process serves it: another
     /// program that created a pipe of the same name first is not Lattice, and
     /// must not be sent the session token.
@@ -120,7 +141,7 @@ mod cli {
 
         use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
 
-        let pipe = std::fs::OpenOptions::new().read(true).write(true).open(socket)?;
+        let pipe = open_pipe(socket)?;
         let mut server = 0u32;
         // SAFETY: the handle is the open pipe, and `server` is a local.
         let known =
@@ -285,6 +306,20 @@ mod cli {
                     continue;
                 }
             };
+            // A batch or a bare value is not a message this server takes. The
+            // host answers it with a null id, so the bridge says so itself
+            // and sends nothing on: a forwarded line the bridge did not wait
+            // on would leave its answer for the next request to read.
+            if !message.is_object() {
+                let refusal = json!({
+                    "jsonrpc": "2.0",
+                    "id": null,
+                    "error": { "code": -32600, "message": "Not a JSON-RPC message." },
+                });
+                writeln!(out, "{refusal}").map_err(|error| error.to_string())?;
+                out.flush().map_err(|error| error.to_string())?;
+                continue;
+            }
             if message["method"] == "initialize" {
                 initialize = Some(line.clone());
             }

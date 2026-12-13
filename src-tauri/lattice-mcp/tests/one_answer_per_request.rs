@@ -46,9 +46,10 @@ enum Kind {
     NotificationUnknown,
     IdWithoutMethod,
     NeitherIdNorMethod,
+    Batch,
 }
 
-const KINDS: [Kind; 12] = [
+const KINDS: [Kind; 13] = [
     Kind::Initialize,
     Kind::ToolsList,
     Kind::ToolCall,
@@ -61,6 +62,7 @@ const KINDS: [Kind; 12] = [
     Kind::NotificationUnknown,
     Kind::IdWithoutMethod,
     Kind::NeitherIdNorMethod,
+    Kind::Batch,
 ];
 
 impl Kind {
@@ -93,6 +95,10 @@ impl Kind {
             Kind::NotificationUnknown => notification("notifications/other"),
             Kind::IdWithoutMethod => (json!({ "jsonrpc": "2.0", "id": n }), Some(json!(n))),
             Kind::NeitherIdNorMethod => (json!({ "jsonrpc": "2.0" }), None),
+            // Not an object: answered with -32600 under a null id.
+            Kind::Batch => {
+                (json!([{ "jsonrpc": "2.0", "id": n, "method": "ping" }]), Some(Value::Null))
+            }
         }
     }
 }

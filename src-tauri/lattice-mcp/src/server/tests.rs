@@ -240,33 +240,78 @@ fn clients_past_the_limit_are_refused() {
     host.stop();
 }
 
+/// How long a cut may take. The waits it must beat are the handshake's 10 s
+/// timeout and the runtime's own shutdown, which also end a read, so a test
+/// of the cut asserts it came well before them.
+const CUT_WITHIN: Duration = Duration::from_secs(3);
+
+/// An observer that sends each presence event to the returned channel.
+fn watched() -> (Observer, mpsc::Receiver<Presence>) {
+    let (events, heard) = mpsc::channel();
+    let events = Mutex::new(events);
+    (
+        Arc::new(move |presence| {
+            let _ = events.lock().unwrap().send(presence);
+        }),
+        heard,
+    )
+}
+
 // A client that connects and says nothing is waiting in the handshake. The
 // title bar's Disconnect and the host's stop must end that wait at once; on
 // a pipe served with a synchronous handle neither could, because the read
 // holds the handle.
 #[test]
-fn a_client_that_has_said_nothing_is_cut_by_a_disconnect_and_by_a_stop() {
+fn a_client_that_has_said_nothing_is_cut_by_a_disconnect() {
     let host = Running::start(Arc::new(echo), quiet());
     let mut silent = host.client();
-    // Connections are numbered from 1 in the order they arrive.
-    host.stopper.disconnect(1);
-    assert_eq!(silent.line(), None, "a disconnect ends the handshake wait");
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let started = std::time::Instant::now();
+    // The silent client has no presence event, so the disconnect is repeated
+    // until the server has registered it. Connections are numbered from 1.
+    let line = thread::scope(|scope| {
+        scope.spawn(|| {
+            while !done.load(Ordering::SeqCst) {
+                host.stopper.disconnect(1);
+                thread::sleep(Duration::from_millis(20));
+            }
+        });
+        let line = silent.line();
+        done.store(true, Ordering::SeqCst);
+        line
+    });
+    assert_eq!(line, None, "a disconnect ends the handshake wait");
+    assert!(started.elapsed() < CUT_WITHIN, "it took {:?}", started.elapsed());
+    host.stop();
+}
 
-    let mut other = host.client();
+#[test]
+fn a_client_that_has_said_nothing_is_cut_by_a_stop() {
+    let host = Running::start(Arc::new(echo), quiet());
+    let mut silent = host.client();
+    let started = std::time::Instant::now();
     host.stopper.stop();
-    assert_eq!(other.line(), None, "a stop ends the handshake wait");
+    assert_eq!(silent.line(), None, "a stop ends the handshake wait");
+    assert!(started.elapsed() < CUT_WITHIN, "it took {:?}", started.elapsed());
     within(Duration::from_secs(10), host.served.unwrap());
 }
 
-// The same for a joined client that is waiting for its next message.
+// The same for a joined client that is waiting for its next message, which
+// the app's list must also hear has left.
 #[test]
 fn a_joined_client_waiting_for_its_next_message_is_cut_by_a_stop() {
-    let host = Running::start(Arc::new(echo), quiet());
+    let (observer, events) = watched();
+    let host = Running::start(Arc::new(echo), observer);
     let mut client = host.client();
     assert_eq!(client.hello(&host.token)["lattice"], "ready");
     assert_eq!(client.ping(1)["result"]["echo"], true);
+    let joined = events.recv_timeout(CUT_WITHIN).unwrap();
+    assert!(matches!(joined, Presence::Joined(_)), "{joined:?}");
+    let started = std::time::Instant::now();
     host.stopper.stop();
     assert_eq!(client.line(), None);
+    assert!(started.elapsed() < CUT_WITHIN, "it took {:?}", started.elapsed());
+    assert_eq!(events.recv_timeout(CUT_WITHIN), Ok(Presence::Left(1)));
     within(Duration::from_secs(10), host.served.unwrap());
 }
 
@@ -375,6 +420,16 @@ mod windows {
             "one allow entry, for this account"
         );
         assert_eq!(others, 0, "no other kind of entry");
+    }
+
+    // A stop sent before `serve` begins must still end it.
+    #[test]
+    fn a_stop_before_serve_ends_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let server = SocketServer::bind(dir.path(), &new_token()).unwrap();
+        server.stopper().stop();
+        let served = thread::spawn(move || server.serve(Arc::new(echo), quiet()));
+        within(Duration::from_secs(10), served);
     }
 
     // A program that already holds the name must make the host fail to start,

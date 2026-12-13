@@ -1,6 +1,6 @@
-//! The host's Unix half: the listener, the queue the socket threads hand
-//! messages to, the clients connected, and what a call reads and changes in
-//! the windows.
+//! The host's runtime: the listener (a Unix socket or a Windows named pipe),
+//! the queue the connection threads hand messages to, the clients connected,
+//! and what a call reads and changes in the windows.
 
 use std::{
     collections::HashMap,
@@ -154,10 +154,14 @@ fn prepare_for_agents() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let data = crate::structured::resources::app_dirs().data;
+        // The link is a symlink, which Windows lets only some accounts make;
+        // how Windows registers the bridge is the agent list's own part.
+        #[cfg(unix)]
         let bridge = std::env::current_exe()
             .ok()
             .and_then(|exe| exe.parent().map(|dir| dir.join(crate::mcp::agents::BRIDGE)));
         std::thread::spawn(move || {
+            #[cfg(unix)]
             if let Some(bridge) = bridge.filter(|bridge| bridge.exists())
                 && let Err(error) = crate::mcp::agents::repoint(&data, &bridge)
             {
