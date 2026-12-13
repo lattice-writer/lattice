@@ -2,7 +2,7 @@
 // is launched into the fixture project, which processes are its own, how it is
 // stopped, and the account state each session starts without.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { appProcesses, webkitServicePids } from "./stats.mjs";
@@ -32,6 +32,26 @@ export function ownedBy(app, before, user, value) {
     for (const pid of webkitServicePids(listing)) services.add(pid);
   }
   return appProcesses(rows, before, app, services);
+}
+
+/**
+ * Where each counted process's memory sits, beside the one resident figure the results keep: `vmmap -summary`
+ * (resident and dirty memory by kind of region: the binary's pages, malloc, the GPU's buffers, mapped files) and
+ * `footprint`, one file per process in `dir`. A process this account may not read (a notarized app's, on a macOS
+ * that guards it) is read again through `sudo -n`, which the runner allows; a reading that still fails leaves the
+ * tool's error in the file.
+ */
+export function saveRegions(dir, processes) {
+  mkdirSync(dir, { recursive: true });
+  for (const { pid, command } of processes) {
+    const parts = [];
+    for (const [tool, args] of [["vmmap", ["-summary", pid]], ["footprint", ["-p", pid]]]) {
+      let run = spawnSync(tool, args, { encoding: "utf8", timeout: 60_000 });
+      if (run.status !== 0) run = spawnSync("sudo", ["-n", tool, ...args], { encoding: "utf8", timeout: 60_000 });
+      parts.push(`$ ${tool} ${args.join(" ")}\n${run.stdout ?? ""}${run.stderr ?? ""}`);
+    }
+    writeFileSync(path.join(dir, `memory-${path.basename(command.split(" ")[0])}-${pid}.txt`), parts.join("\n"));
+  }
 }
 
 // The native app keeps its state under its own identifier, beside the classic one.
