@@ -420,6 +420,39 @@ mod tests {
     }
 
     #[test]
+    fn a_new_entry_follows_the_writers_setting_and_an_existing_one_is_left_alone() {
+        // LATT-610: names and the key's year are unified when an entry is
+        // written; an entry already in the file keeps its key and text.
+        use crate::citation_format::{tests::with_format, CitationFormat, FieldPreset, NameOrder};
+        let project =
+            TestProject::new("@article{old2020,title={Old},author={Ann Able},year={2020}}\n");
+        let entry = "@article{raffel2019exploring,\n  title = {Exploring},\n  author = {Colin Raffel and Noam Shazeer},\n  year = {2020},\n}\n";
+        let format = CitationFormat {
+            preset: FieldPreset::Full,
+            custom_fields: Vec::new(),
+            name_order: NameOrder::LastFirst,
+        };
+        let merged = with_format(format.clone(), || {
+            commit_merged(&project.root, "references.bib", HistoryMode::Record, &|before| {
+                Ok((format!("{before}\n{entry}"), "raffel2019exploring".into(), false))
+            })
+            .unwrap()
+        });
+        assert_eq!(merged.key, "raffel2020exploring");
+        let written = project.bibliography();
+        assert!(written.contains("Raffel, Colin and Shazeer, Noam"), "{written}");
+        assert!(written.starts_with("@article{old2020,title={Old},author={Ann Able},year={2020}}"));
+        let again = with_format(format, || {
+            commit_merged(&project.root, "references.bib", HistoryMode::Record, &|before| {
+                Ok((before.to_string(), "raffel2020exploring".into(), true))
+            })
+            .unwrap()
+        });
+        assert_eq!(again.key, "raffel2020exploring");
+        assert_eq!(project.bibliography(), written);
+    }
+
+    #[test]
     fn reads_fields_out_of_bibcites_report() {
         let evidence = serde_json::json!({
             "action": "added",
