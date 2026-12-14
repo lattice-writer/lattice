@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 // Processes that put a modal prompt in front of every app. A listed name is a
 // prompt that needs a person; another app in front (including a parallel e2e
 // run's) never stops a run.
-export const SYSTEM_DIALOG_PROCESSES = [
+const SYSTEM_DIALOG_PROCESSES = [
   "SecurityAgent",
   "UserNotificationCenter",
   "CoreServicesUIAgent",
@@ -37,7 +37,7 @@ function run(cmd, args) {
 }
 
 /** The process holding the front, or null when macOS gives none (no GUI session, or not macOS). */
-export function frontProcess(exec = run) {
+function frontProcess(exec = run) {
   const asn = exec("lsappinfo", ["front"]).trim();
   if (!asn) return null;
   return parseFrontInfo(exec("lsappinfo", ["info", "-only", "pid,name", asn]));
@@ -53,7 +53,7 @@ export function frontDialogRefusal(command, exec = run, platform = process.platf
 }
 
 /** Call first in a command that opens windows; exits 1 with the refusal while a system dialog is in front. */
-export function refuseWhenFrontDialog(command, env = process.env) {
+function refuseWhenFrontDialog(command, env = process.env) {
   if (env.LATTICE_E2E_FRONT_CHECK === "0") return;
   const message = frontDialogRefusal(command);
   if (!message) return;
