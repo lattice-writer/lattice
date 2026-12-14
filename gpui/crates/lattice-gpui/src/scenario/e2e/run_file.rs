@@ -44,6 +44,21 @@ fn tab_text(
 }
 
 impl Run {
+    /// Close the PDF panel and say whether it is off screen, so a run that
+    /// raised it would bring it back. The stage's modules start from the
+    /// smoke flow's layout, whose build put the PDF on screen: without this,
+    /// "raises no PDF" saw that PDF and failed whatever the run did.
+    fn close_pdf(&self, cx: &mut AsyncApp) -> Result<bool> {
+        self.with_window(cx, |shell, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.engine_do(cx, |engine| {
+                    engine.close("pdf");
+                });
+                !shell.view_on_screen("pdf", cx)
+            })
+        })
+    }
+
     async fn run_file(&self, cx: &mut AsyncApp, steps: &mut Steps, root: &Path) -> Result<()> {
         std::fs::write(root.join("hello.sh"), "echo hello-from-run-file\n")?;
         std::fs::write(
@@ -65,6 +80,7 @@ impl Run {
         self.flushed(cx).await;
         let runnable = cx.update(|cx| self.shell.read(cx).runnable_file(cx).is_some());
         let tabs_before = cx.update(|cx| self.shell.read(cx).terminal().read(cx).sessions().len());
+        let pdf_closed = self.close_pdf(cx)?;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let printed = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -89,8 +105,10 @@ impl Run {
                 && printed
                 && labels.iter().any(|label| label == "hello.sh")
                 && labels.len() == tabs_before + 1
+                && pdf_closed
                 && !pdf_shown,
-            json!({ "runnable": runnable, "printed": printed, "tabs": labels, "pdf_shown": pdf_shown }),
+            json!({ "runnable": runnable, "printed": printed, "tabs": labels,
+                "pdf_closed": pdf_closed, "pdf_shown": pdf_shown }),
         );
 
         // The chip is back to Run once the script has ended, and a second run
@@ -339,6 +357,7 @@ impl Run {
             shell.read(cx).active_editor_path(cx).as_deref() == Some("hi.py")
         })
         .await;
+        let pdf_closed = self.close_pdf(cx)?;
         self.flushed(cx).await;
         self.set_front_text(cx, "print('edited-before-run')\n")?;
         let dirty = cx.update(|cx| {
@@ -420,12 +439,13 @@ impl Run {
                 && clean
                 && on_disk.contains("edited-before-run")
                 && notices.is_empty()
+                && pdf_closed
                 && !pdf_shown
                 && terminal_tabs(cx) == tabs + 1,
             json!({ "dirty_before": dirty, "label": label, "front": front, "windows": windows,
                 "chip_in_panel": chip_in_panel, "chip": place(chip), "panel": place(panel), "pressed": pressed, "printed": printed,
                 "saved": clean, "notices": notices.iter().map(|title| title.to_string()).collect::<Vec<_>>(),
-                "pdf_shown": pdf_shown, "shown": shown }),
+                "pdf_closed": pdf_closed, "pdf_shown": pdf_shown, "shown": shown }),
         );
 
         // A shell that left the project folder is sent back first.
