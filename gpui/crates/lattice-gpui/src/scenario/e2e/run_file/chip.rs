@@ -4,9 +4,10 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use gpui::AsyncApp;
+use gpui::{AsyncApp, Entity};
+use trellis::model::document::panel_of_view;
 
-use crate::scenario::Run;
+use crate::{editor_panel::EditorPanel, scenario::Run};
 
 /// The chip's label as drawn, from the parity probe of its text.
 pub(super) fn chip_label() -> Option<String> {
@@ -29,8 +30,50 @@ pub(super) fn build_face(label: Option<&str>) -> bool {
 }
 
 impl Run {
-    /// Press the build chip with the pointer, as the writer does.
+    /// Close the PDF, and every file outside `editor`'s panel, and say
+    /// whether the PDF is off screen, so a run that raised it would bring it
+    /// back. The stage's modules start from the smoke flow's layout, whose
+    /// build put the PDF on screen: without this, "raises no PDF" saw that
+    /// PDF and failed whatever the run did. The other files go because the
+    /// chip probe holds the last chip drawn: a file opened beside the PDF
+    /// comes forward when it closes, and its chip could be the one pressed.
+    /// The layout's tween runs out before this returns, as a chip pressed
+    /// while it still moved took no click.
+    pub(super) async fn alone_with(
+        &self,
+        cx: &mut AsyncApp,
+        editor: &Entity<EditorPanel>,
+    ) -> Result<bool> {
+        self.with_window(cx, {
+            let editor = editor.clone();
+            move |shell, _, cx| {
+                let document = shell.read(cx).document(cx);
+                let own = shell.read(cx).view_of_editor(&editor);
+                let kept = own
+                    .as_deref()
+                    .and_then(|view| panel_of_view(&document, view))
+                    .map(|panel| panel.views.clone())
+                    .unwrap_or_default();
+                let mut closing: Vec<String> = document
+                    .views
+                    .iter()
+                    .filter(|(view, record)| record.kind == "file" && !kept.contains(view))
+                    .map(|(view, _)| view.clone())
+                    .collect();
+                closing.push("pdf".into());
+                let workspace = shell.read(cx).workspace().clone();
+                workspace.update(cx, |workspace, cx| workspace.close(&closing, cx));
+            }
+        })?;
+        self.settle_workspace(cx).await?;
+        Ok(cx.update(|cx| !self.shell.read(cx).view_on_screen("pdf", cx)))
+    }
+
+    /// Press the build chip with the pointer, as the writer does. The notices
+    /// go first: they stand at the window's top right, over the chip of a
+    /// panel that reaches that edge, and a press there lands on them.
     pub(super) async fn press_chip(&self, cx: &mut AsyncApp) -> Result<bool> {
+        cx.update(|cx| crate::notices::install(cx).update(cx, |stack, cx| stack.clear(cx)));
         self.wait_for(cx, Duration::from_secs(5), |_, _| {
             lattice_ui::parity::regions()
                 .get("build-chip")
