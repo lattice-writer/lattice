@@ -1,5 +1,6 @@
 use super::*;
 use std::cell::RefCell;
+#[cfg(unix)]
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 thread_local! {
@@ -16,10 +17,12 @@ pub(crate) fn with_format<T>(format: CitationFormat, body: impl FnOnce() -> T) -
 }
 
 /// The tool override is a process-wide variable.
+#[cfg(unix)]
 static TOOL: Mutex<()> = Mutex::new(());
 
 const T5: &str = "@article{raffel2019exploring,\n  archiveprefix = {arXiv},\n  author = {Colin Raffel and Noam Shazeer and Peter J. Liu},\n  eprint = {1910.10683},\n  journal = {Journal of Machine Learning Research (JMLR)},\n  pages = {140:1--140:67},\n  title = {Exploring the Limits of Transfer Learning},\n  url = {https://arxiv.org/abs/1910.10683},\n  volume = {21},\n  year = {2020},\n}";
 
+#[cfg(unix)]
 fn lock() -> MutexGuard<'static, ()> {
     TOOL.lock().unwrap_or_else(PoisonError::into_inner)
 }
