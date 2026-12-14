@@ -4,10 +4,10 @@
 use std::time::Duration;
 
 use anyhow::Result;
-use gpui::{AsyncApp, Entity};
+use gpui::{App, AsyncApp, Bounds, Entity, Pixels};
 use trellis::model::document::panel_of_view;
 
-use crate::{editor_panel::EditorPanel, scenario::Run};
+use crate::{editor_panel::EditorPanel, scenario::Run, shell::Shell};
 
 /// The chip's label as drawn, from the parity probe of its text.
 pub(super) fn chip_label() -> Option<String> {
@@ -69,25 +69,35 @@ impl Run {
         Ok(cx.update(|cx| !self.shell.read(cx).view_on_screen("pdf", cx)))
     }
 
-    /// Press the build chip with the pointer, as the writer does. The notices
-    /// go first: they stand at the window's top right, over the chip of a
-    /// panel that reaches that edge, and a press there lands on them.
+    /// Press the build chip with the pointer, as the writer does, and say
+    /// whether it was pressed. The probe holds the last chip drawn, in any
+    /// panel, so the press waits for one inside the panel of the file in
+    /// front and is not made otherwise: a chip pressed in another panel
+    /// brought that panel's file forward instead. The notices go first: they
+    /// stand at the window's top right, over the chip of a panel that reaches
+    /// that edge, and a press there lands on them.
     pub(super) async fn press_chip(&self, cx: &mut AsyncApp) -> Result<bool> {
         cx.update(|cx| crate::notices::install(cx).update(cx, |stack, cx| stack.clear(cx)));
-        self.wait_for(cx, Duration::from_secs(5), |_, _| {
-            lattice_ui::parity::regions()
-                .get("build-chip")
-                .is_some_and(|region| region.bounds.is_some())
+        self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
+            front_chip(shell, cx).is_some()
         })
         .await;
         self.flushed(cx).await;
-        let Some(bounds) = lattice_ui::parity::regions()
-            .get("build-chip")
-            .and_then(|region| region.bounds)
-        else {
+        let Some(bounds) = cx.update(|cx| front_chip(&self.shell, cx)) else {
             return Ok(false);
         };
         self.click_at(cx, bounds.center())?;
         Ok(true)
     }
+}
+
+/// The chip the probe holds, when it lies in the panel of the file in front.
+fn front_chip(shell: &Entity<Shell>, cx: &App) -> Option<Bounds<Pixels>> {
+    let chip = lattice_ui::parity::regions()
+        .get("build-chip")
+        .and_then(|region| region.bounds)?;
+    let shell = shell.read(cx);
+    let (panel, ..) = shell.tab_state(&shell.active_editor_path(cx)?, cx)?;
+    let panel = shell.workspace().read(cx).panel_bounds(&panel)?;
+    panel.contains(&chip.center()).then_some(chip)
 }

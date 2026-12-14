@@ -373,18 +373,6 @@ impl Run {
         );
         let notices = cx.update(|cx| crate::notices::install(cx).read(cx).titles());
         let pdf_shown = cx.update(|cx| self.shell.read(cx).view_on_screen("pdf", cx));
-        let label_after = chip_label();
-        let sessions = cx.update(|cx| {
-            let panel = self.shell.read(cx).terminal().read(cx);
-            panel
-                .sessions()
-                .iter()
-                .map(|session| {
-                    json!({ "label": session.label(), "file": session.file,
-                        "state": format!("{:?}", session.state), "screen": session.screen.is_some() })
-                })
-                .collect::<Vec<_>>()
-        });
         let shown = cx.update(|cx| {
             tab_text(&self.shell, "hi.py", cx).map(|(_, text)| {
                 let text = text.trim_end();
@@ -406,8 +394,7 @@ impl Run {
             json!({ "dirty_before": dirty, "label": label, "front": front, "windows": windows,
                 "chip_in_panel": chip_in_panel, "chip": place(chip), "panel": place(panel), "pressed": pressed, "printed": printed,
                 "saved": clean, "notices": notices.iter().map(|title| title.to_string()).collect::<Vec<_>>(),
-                "pdf_closed": pdf_closed, "pdf_shown": pdf_shown, "shown": shown,
-                "label_after": label_after, "sessions": sessions }),
+                "pdf_closed": pdf_closed, "pdf_shown": pdf_shown, "shown": shown }),
         );
 
         // A shell that left the project folder is sent back first.
@@ -650,11 +637,16 @@ impl Run {
                 "pressed": typ_pressed, "build_path": build_path, "typst_installed": typst_installed, "asked_for_typst": asked_for_typst,
                 "tabs": [tabs_before, typ_tabs] }),
         );
-        self.open(cx, &root.join("chapters/intro.tex"), None)?;
+        let intro = self.open(cx, &root.join("chapters/intro.tex"), None)?;
         self.wait_for(cx, Duration::from_secs(5), |shell, cx| {
             shell.read(cx).active_editor_path(cx).as_deref() == Some("chapters/intro.tex")
         })
         .await;
+        // A failed build the writer asked for brings the PDF forward, and the
+        // .typ one failed without Typst support: intro.tex opened in a panel
+        // apart from note.typ's, whose chip the probe held. Alone, intro.tex's
+        // chip is the one drawn.
+        self.alone_with(cx, &intro).await?;
         self.flushed(cx).await;
 
         // The chip on a document still builds it.
