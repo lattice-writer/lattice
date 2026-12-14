@@ -195,7 +195,7 @@ fn lookup_title(before: String, local: &BTreeMap<String, String>, s2: Option<&st
                 let checked = guard_fallback(
                     &before,
                     &remote,
-                    &output,
+                    Some(&output),
                     compare_title_entry(&before, &remote),
                 );
                 let sources = metadata_sources(&output, &checked);
