@@ -19,7 +19,7 @@ use crate::search::sheet::SheetFrame;
 enum State {
     Reading,
     Ready(FormatPreview),
-    Writing(FormatPreview),
+    Writing,
     Failed(SharedString),
 }
 
@@ -76,7 +76,7 @@ impl FormatSheet {
             self.path.clone(),
             preview.changes.clone(),
         );
-        self.state = State::Writing(preview);
+        self.state = State::Writing;
         let work = cx.background_spawn(async move {
             citation_format::apply_file(&root, &path, &citation_format::load(), &changes)
         });
@@ -154,7 +154,7 @@ impl Render for FormatSheet {
                 .into_any_element()
         };
         let (body, can_apply): (Vec<AnyElement>, bool) = match &self.state {
-            State::Reading | State::Writing(_) => (vec![line(t!("Working…").into())], false),
+            State::Reading | State::Writing => (vec![line(t!("Working…").into())], false),
             State::Failed(error) => (vec![line(error.clone())], false),
             State::Ready(preview) => match &preview.unavailable {
                 Some(reason) => (vec![line(reason.clone().into())], false),
@@ -164,13 +164,10 @@ impl Render for FormatSheet {
                 ),
                 None => {
                     let mut body = vec![line(
-                        format!(
-                            "{} {}",
-                            t!(
-                                "{count} entries would change.",
-                                count = preview.changes.len()
-                            ),
-                            t!("Keys never change."),
+                        t!(
+                            "{count} entries would change. {rest} stay as they are. Keys never change.",
+                            count = preview.changes.len(),
+                            rest = preview.unchanged,
                         )
                         .into(),
                     )];

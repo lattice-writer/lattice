@@ -204,3 +204,31 @@ fn only_the_entry_just_written_is_laid_out_and_the_rest_of_the_file_is_untouched
     });
     assert!(fixed.starts_with(others));
 }
+
+/// Run with `LATTICE_BIBTEX_TIDY_BIN` pointing at a real bibtex-tidy 1.16.1:
+/// the stand-in scripts above prove the plumbing, this proves the tool's own
+/// layout and that it leaves a `@string` reference alone under `--curly`.
+#[cfg(unix)]
+#[test]
+#[ignore = "needs a real bibtex-tidy; set LATTICE_BIBTEX_TIDY_BIN"]
+fn the_real_bibtex_tidy_lays_out_an_entry_and_keeps_string_references() {
+    let published = T5.replace("journal =", "doi = {10.5555/x},\n  journal =");
+    let written = with_format(format_with(FieldPreset::Common), || {
+        format_entry(&published, &format_with(FieldPreset::Common), true)
+    });
+    println!("{written}");
+    assert!(written.starts_with("@article{raffel2020exploring,"));
+    assert!(written.contains("{Raffel, Colin and Shazeer, Noam"), "{written}");
+    assert!(!written.contains("url") && !written.contains("eprint"), "{written}");
+    let referenced = "@article{k2020x,\n  author = {Ann Able},\n  title = {T},\n  journal = jmlr,\n  year = 2020,\n  eprint = {1910.10683},\n  archiveprefix = {arXiv},\n}";
+    let kept = format_entry(referenced, &CitationFormat::default(), false);
+    println!("{kept}");
+    assert!(kept.contains("= jmlr,"), "{kept}");
+    let preprint = "@misc{k2019y,\n  author = {Ann Able},\n  title = {T},\n  year = {2019},\n  journal = {arXiv preprint arXiv:1910.10683},\n  eprint = {1910.10683},\n  archiveprefix = {arXiv},\n}";
+    let kept = format_entry(preprint, &CitationFormat::default(), false);
+    println!("{kept}");
+    assert!(
+        kept.contains("eprint") && kept.contains("archiveprefix"),
+        "a preprint keeps its arXiv id: {kept}"
+    );
+}
