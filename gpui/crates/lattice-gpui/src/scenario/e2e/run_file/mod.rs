@@ -205,6 +205,19 @@ impl Run {
         })
         .await;
         self.flushed(cx).await;
+        // hello.sh's last run ended before the shell showed it busy, so it
+        // counts as running until 1.5 s after it was typed (`STARTING` in
+        // `terminal/panel/run.rs`), and the two steps since can take less:
+        // until then the chip reads Stop and Run is refused as busy.
+        let free = self
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                !shell
+                    .read(cx)
+                    .build_panel()
+                    .read(cx)
+                    .is_file_running("hello.sh")
+            })
+            .await;
         self.dispatch_to_shell(cx, &RunCurrentFile)?;
         let custom = self
             .wait_for(cx, Duration::from_secs(30), |shell, cx| {
@@ -229,8 +242,8 @@ impl Run {
         });
         steps.check(
             "a command kept for a file runs in its place, and restoring the default forgets it",
-            custom && kept.as_deref() == Some("echo custom-for-{file}") && forgotten,
-            json!({ "ran_custom": custom, "kept": kept, "forgotten": forgotten }),
+            free && custom && kept.as_deref() == Some("echo custom-for-{file}") && forgotten,
+            json!({ "free": free, "ran_custom": custom, "kept": kept, "forgotten": forgotten }),
         );
 
         // A document in front is not runnable: the chip builds it.
