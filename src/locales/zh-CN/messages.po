@@ -7551,6 +7551,10 @@ msgstr "已整理排版"
 msgid "Formatting"
 msgstr "格式"
 
+#: src/platform/host-errors-papers.ts
+msgid "Formatting would have changed the key of {key}; nothing was written."
+msgstr "格式化会改动 {key} 的引用键，所以没有写入任何内容。"
+
 #: src/editor/markdown/engine/views/math-views.tsx
 msgid "Formula"
 msgstr "公式"
@@ -17266,6 +17270,10 @@ msgstr "{command} 的参数一直延续到文件末尾。补上缺少的 {BRACE_
 #: src/platform/host-errors-papers.ts
 msgid "The bibliography already contains duplicate citation keys. Resolve them before importing."
 msgstr "参考文献中已有重复的引用名，请先处理再导入"
+
+#: src/platform/host-errors-papers.ts
+msgid "The bibliography changed after the preview. Preview it again."
+msgstr "预览之后参考文献发生了变化，请重新预览。"
 
 #: src/app/remove-reference-action.ts
 msgid "The bibliography changed while removing {citationCommand} ({blocker}). Try again."

@@ -35,10 +35,9 @@ export function BibFormatButton({ path, disabled }: { path: string; disabled?: b
     setBusy(true);
     try {
       setPreview(await invoke<FormatPreview>("preview_bibliography_format", { path }));
-      setOpen(true);
+      update({ busy: false, open: true });
     } catch (error) {
       showError(toMessage(error));
-    } finally {
       setBusy(false);
     }
   }
@@ -48,11 +47,10 @@ export function BibFormatButton({ path, disabled }: { path: string; disabled?: b
     setBusy(true);
     try {
       const count = await invoke<number>("apply_bibliography_format", { path, previewed: preview.changes });
-      setOpen(false);
+      update({ busy: false, open: false });
       showNotice(t({ message: `Formatted ${{ count }} entries.` }));
     } catch (error) {
       showError(toMessage(error));
-    } finally {
       setBusy(false);
     }
   }

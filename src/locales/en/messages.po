@@ -7551,6 +7551,10 @@ msgstr "Formatted with latexindent."
 msgid "Formatting"
 msgstr "Formatting"
 
+#: src/platform/host-errors-papers.ts
+msgid "Formatting would have changed the key of {key}; nothing was written."
+msgstr "Formatting would have changed the key of {key}; nothing was written."
+
 #: src/editor/markdown/engine/views/math-views.tsx
 msgid "Formula"
 msgstr "Formula"
@@ -17266,6 +17270,10 @@ msgstr "The argument of {command} runs to the end of the file. Add the {BRACE_CL
 #: src/platform/host-errors-papers.ts
 msgid "The bibliography already contains duplicate citation keys. Resolve them before importing."
 msgstr "The bibliography already contains duplicate citation keys. Resolve them before importing."
+
+#: src/platform/host-errors-papers.ts
+msgid "The bibliography changed after the preview. Preview it again."
+msgstr "The bibliography changed after the preview. Preview it again."
 
 #: src/app/remove-reference-action.ts
 msgid "The bibliography changed while removing {citationCommand} ({blocker}). Try again."
