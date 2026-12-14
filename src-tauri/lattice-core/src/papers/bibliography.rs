@@ -233,9 +233,13 @@ pub(crate) fn commit_merged(
         let before =
             if path.exists() { fs::read_to_string(&path).map_err(err)? } else { String::new() };
         let (after, key, existed) = merge(&before)?;
+        // A work new to the file is laid out as the writer's setting says, then
+        // keyed free in every registered .bib; one already there is left
+        // exactly as the writer has it.
         let (after, key) = if existed {
             (after, key)
         } else {
+            let (after, key) = crate::citation_format::format_added(&after, &key);
             key_unused_in_other_files(root, relative, after, key)
         };
         let label = format!("Cite {key}");
