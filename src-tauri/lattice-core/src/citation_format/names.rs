@@ -65,8 +65,8 @@ fn split_first_von_last<'a>(tokens: &[&'a str]) -> (Vec<&'a str>, Vec<&'a str>, 
     let Some((last, before)) = tokens.split_last() else {
         return (Vec::new(), Vec::new(), Vec::new());
     };
-    let lower = before.iter().enumerate().filter(|(_, token)| is_lowercase(token));
-    match (lower.clone().next(), lower.last()) {
+    let mut lower = before.iter().enumerate().filter(|(_, token)| is_lowercase(token));
+    match (lower.clone().next(), lower.next_back()) {
         (Some((start, _)), Some((end, _))) => (
             before[..start].to_vec(),
             before[start..=end].to_vec(),
@@ -140,7 +140,7 @@ fn word_at(rest: &str, word: &str) -> Option<usize> {
 }
 
 /// `text` cut where `separator` matches at brace depth zero.
-fn split_top_level<'a>(text: &'a str, separator: impl Fn(&str) -> Option<usize>) -> Vec<&'a str> {
+fn split_top_level(text: &str, separator: impl Fn(&str) -> Option<usize>) -> Vec<&str> {
     let (mut parts, mut depth, mut from, mut index) = (Vec::new(), 0i32, 0, 0);
     while index < text.len() {
         let character = text[index..].chars().next().unwrap();

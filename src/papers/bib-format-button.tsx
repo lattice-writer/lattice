@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useReducer } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { WandSparkles } from "lucide-react";
@@ -14,6 +14,8 @@ import "./bib-format-button.css";
 type FormatChange = { key: string; before: string; after: string };
 type FormatPreview = { path: string; changes: FormatChange[]; unchanged: number; unavailable: string | null };
 
+type SheetState = { preview: FormatPreview | null; busy: boolean; open: boolean };
+
 /**
  * "Format .bib": lays every entry of this file out as the Literature setting
  * says, after showing which entries would change. Nothing is written until the
@@ -21,9 +23,13 @@ type FormatPreview = { path: string; changes: FormatChange[]; unchanged: number;
  */
 export function BibFormatButton({ path, disabled }: { path: string; disabled?: boolean }) {
   const { t } = useLingui();
-  const [preview, setPreview] = useState<FormatPreview | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [{ preview, busy, open }, update] = useReducer(
+    (state: SheetState, patch: Partial<SheetState>) => ({ ...state, ...patch }),
+    { preview: null, busy: false, open: false },
+  );
+  const setPreview = (value: FormatPreview | null) => update({ preview: value });
+  const setBusy = (value: boolean) => update({ busy: value });
+  const setOpen = (value: boolean) => update({ open: value });
 
   async function show() {
     setBusy(true);

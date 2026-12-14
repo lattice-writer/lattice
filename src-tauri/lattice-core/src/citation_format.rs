@@ -81,7 +81,7 @@ impl CitationFormat {
         };
         KEEPABLE_FIELDS
             .iter()
-            .filter(|field| dropped(**field))
+            .filter(|field| dropped(field))
             .flat_map(|field| match *field {
                 "arxiv" => ARXIV_FIELDS.map(String::from).to_vec(),
                 other => vec![other.to_string()],
@@ -137,7 +137,7 @@ fn save_to(path: &Path, format: &CitationFormat) -> Result<(), String> {
 pub fn format_entry(entry: &str, format: &CitationFormat, fresh: bool) -> String {
     let named = apply_names(entry, format.name_order);
     let named = if fresh { with_year_in_key(&named) } else { named };
-    match tidy_entries(&[named.clone()], format).map(|mut done| done.remove(0)) {
+    match tidy_entries(std::slice::from_ref(&named), format).map(|mut done| done.remove(0)) {
         Some(tidied) if same_key(&named, &tidied) => tidied,
         _ => named,
     }

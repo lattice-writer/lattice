@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { SettingsGroup, SettingsRow } from "../components/ui/settings-row";
@@ -20,8 +20,11 @@ import {
  */
 export function CitationFormatSettings() {
   const { t } = useLingui();
-  const [format, setFormat] = useState<CitationFormat>(defaultCitationFormat);
-  const [loaded, setLoaded] = useState(false);
+  const [{ format, loaded }, update] = useReducer(
+    (state: { format: CitationFormat; loaded: boolean }, patch: Partial<{ format: CitationFormat; loaded: boolean }>) => ({ ...state, ...patch }),
+    { format: defaultCitationFormat, loaded: false },
+  );
+  const setFormat = (value: CitationFormat) => update({ format: value });
   const active = useRef(true);
 
   useEffect(() => {
@@ -29,7 +32,7 @@ export function CitationFormatSettings() {
     invoke<unknown>("get_citation_format")
       .then((value) => { if (active.current) setFormat(parseCitationFormat(value)); })
       .catch(() => {})
-      .finally(() => { if (active.current) setLoaded(true); });
+      .finally(() => { if (active.current) update({ loaded: true }); });
     return () => { active.current = false; };
   }, []);
 
