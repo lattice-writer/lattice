@@ -28,21 +28,44 @@ impl LspHost {
         cx: &mut Context<Self>,
     ) {
         for registration in registrations {
-            if registration.method != "workspace/didChangeWatchedFiles" {
-                continue;
-            }
-            let options = registration
-                .register_options
-                .and_then(|options| {
-                    serde_json::from_value::<lsp::DidChangeWatchedFilesRegistrationOptions>(options)
-                        .ok()
-                })
-                .map(|options| options.watchers);
-            if let Some(watchers) = options {
-                self.registrations.insert(registration.id, watchers);
+            match registration.method.as_str() {
+                "workspace/didChangeWatchedFiles" => {
+                    let options = registration
+                        .register_options
+                        .and_then(|options| {
+                            serde_json::from_value::<lsp::DidChangeWatchedFilesRegistrationOptions>(
+                                options,
+                            )
+                            .ok()
+                        })
+                        .map(|options| options.watchers);
+                    if let Some(watchers) = options {
+                        self.registrations.insert(registration.id, watchers);
+                    }
+                }
+                "textDocument/diagnostic" => self.enable_pull_diagnostics(cx),
+                _ => {}
             }
         }
         self.rewatch(cx);
+    }
+
+    /// `ty` 1.4 never sets `diagnosticProvider` in its `initialize` response;
+    /// it registers `textDocument/diagnostic` dynamically instead, right
+    /// after `initialized` (`client/registerCapability`). Start pulling for
+    /// every open document once that registration arrives.
+    fn enable_pull_diagnostics(&mut self, cx: &mut Context<Self>) {
+        let State::Running(running, _) = &mut self.state else {
+            return;
+        };
+        if running.pull_diagnostics {
+            return;
+        }
+        running.pull_diagnostics = true;
+        let paths: Vec<String> = self.docs.keys().cloned().collect();
+        for path in paths {
+            self.schedule_pull(&path, cx);
+        }
     }
 
     pub(super) fn unregister(

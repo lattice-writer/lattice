@@ -99,6 +99,48 @@ fn uv_project(root: &Path) -> bool {
     root.join("uv.lock").is_file()
 }
 
+/// The path `ty`'s interpreter-to-environment resolution can read: a file
+/// that sits in a `bin` folder next to a `lib` folder holding the stdlib
+/// (what a venv, and most system installs, already look like). Some system
+/// interpreters are relocated stubs that do not: macOS's Command Line Tools
+/// ships `/usr/bin/python3` as a thin executable whose real `sys.prefix`
+/// (and stdlib) sits elsewhere, under `.../Python3.framework/Versions/3.9`.
+/// `ty` cannot follow that indirection, so for an interpreter outside a
+/// project whose own path does not already fit the layout, ask it for its
+/// real prefix and use the executable there instead, when that one exists.
+pub fn ty_interpreter(python: &Path) -> PathBuf {
+    let conventional = python
+        .parent()
+        .and_then(Path::parent)
+        .map(|prefix| prefix.join("lib").is_dir())
+        .unwrap_or(false);
+    if conventional {
+        return python.to_path_buf();
+    }
+    let Some(name) = python.file_name() else { return python.to_path_buf() };
+    let Some(prefix) = run_prefix(python) else { return python.to_path_buf() };
+    let candidate = prefix.join("bin").join(name);
+    if candidate.is_file() {
+        candidate
+    } else {
+        python.to_path_buf()
+    }
+}
+
+/// `sys.prefix`, for an interpreter outside the project (never run to learn
+/// a project's own).
+fn run_prefix(python: &Path) -> Option<PathBuf> {
+    let output = Command::new(python)
+        .args(["-c", "import sys; print(sys.prefix)"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .stdout(Stdio::piped())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!text.is_empty()).then(|| PathBuf::from(text))
+}
+
 /// Every environment the project can use, the default first.
 pub fn discover(search: &Search) -> Vec<PythonEnv> {
     let mut found: Vec<PythonEnv> = Vec::new();
@@ -373,5 +415,53 @@ mod tests {
     fn a_project_with_no_environment_has_none() {
         let root = scratch();
         assert_eq!(pick(&discover(&search(&root)), None), None);
+    }
+
+    #[test]
+    fn a_conventional_interpreter_is_sent_to_ty_unchanged() {
+        let root = scratch();
+        let python = venv(&root, ".venv", "3.12.4");
+        assert_eq!(ty_interpreter(&python), python);
+    }
+
+    #[test]
+    fn a_relocated_stub_is_resolved_to_its_real_prefixs_executable() {
+        let root = scratch();
+        // A stand-in for macOS's Command Line Tools python3: its own folder
+        // has no sibling `lib`, but it reports a prefix that does have the
+        // conventional `bin/<name>` ty can follow.
+        let real_prefix = root.join("framework/Versions/3.9");
+        std::fs::create_dir_all(real_prefix.join("bin")).unwrap();
+        std::fs::create_dir_all(real_prefix.join("lib/python3.9")).unwrap();
+        let real_python = real_prefix.join("bin/python3");
+        std::fs::write(&real_python, "").unwrap();
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&real_python, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        std::fs::create_dir_all(root.join("stub/bin")).unwrap();
+        // A script standing in for `python3 -c "import sys; print(sys.prefix)"`.
+        let stub = root.join("stub/bin/python3");
+        std::fs::write(
+            &stub,
+            format!(
+                "#!/bin/sh\nif [ \"$2\" = \"import sys; print(sys.prefix)\" ]; then printf '%s\\n' '{}'; fi\n",
+                real_prefix.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        assert_eq!(ty_interpreter(&stub), real_python);
+    }
+
+    #[test]
+    fn a_stub_with_no_resolvable_prefix_is_sent_as_is() {
+        let root = scratch();
+        std::fs::create_dir_all(root.join("stub/bin")).unwrap();
+        let stub = root.join("stub/bin/python3");
+        std::fs::write(&stub, "#!/bin/sh\nexit 1\n").unwrap();
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(ty_interpreter(&stub), stub);
     }
 }
