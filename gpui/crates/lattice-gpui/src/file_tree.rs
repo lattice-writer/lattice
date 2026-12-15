@@ -389,27 +389,11 @@ impl FileTreePanel {
         }
     }
 
-    /// How many images the editors saved that nothing else in the project
-    /// mentions once `paths` are gone. It reads the files on disk, not the
-    /// open buffers (the confirmation is asked synchronously), so an image
-    /// only an unsaved buffer mentions is counted: the settle after the
-    /// delete still keeps it.
-    pub(crate) fn images_leaving_with(&self, paths: &[String], cx: &App) -> usize {
-        let Some(project) = &self.project else {
-            return 0;
-        };
-        let root = project.read(cx).root();
-        if !lattice_core::project::has_recorded_images(root) {
-            return 0;
-        }
-        let mut leaving = std::collections::BTreeSet::new();
-        for path in paths {
-            match lattice_core::project::images_leaving_with(root, path, &[]) {
-                Ok(images) => leaving.extend(images),
-                Err(error) => log::warn!("editor images leaving with {path}: {error}"),
-            }
-        }
-        leaving.len()
+    /// The project's folder when the editors saved images into it that
+    /// deleting something may take along.
+    pub(crate) fn recorded_images_root(&self, cx: &App) -> Option<std::path::PathBuf> {
+        let root = self.project.as_ref()?.read(cx).root().to_path_buf();
+        lattice_core::project::has_recorded_images(&root).then_some(root)
     }
 
     /// Whether deleting `path` would remove the primary bibliography, itself

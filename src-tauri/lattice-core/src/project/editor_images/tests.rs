@@ -20,6 +20,8 @@ fn options(buffers: &[String]) -> Options<'_> {
         destination: Destination::Delete,
         grace_seconds: 0,
         only_documents_under: None,
+        open_documents: None,
+        after_close: false,
     }
 }
 
@@ -321,6 +323,70 @@ fn a_project_that_cannot_be_read_completely_moves_nothing() {
     assert!(fixture.path(FIGURE).is_file());
 }
 
+#[test]
+fn a_hold_pass_looks_only_at_images_of_open_documents() {
+    let fixture = project_with_figure();
+    let closed: Vec<String> = vec!["other.md".into()];
+    let mut options = options(&[]);
+    options.open_documents = Some(&closed);
+
+    assert_eq!(tidy(&fixture.root, Pass::Hold, &options).unwrap(), Report::default());
+    assert!(fixture.path(FIGURE).is_file(), "notes.md is not open");
+
+    let open: Vec<String> = vec!["notes.md".into()];
+    options.open_documents = Some(&open);
+    assert_eq!(tidy(&fixture.root, Pass::Hold, &options).unwrap().held, vec![FIGURE]);
+}
+
+#[test]
+fn settling_one_document_leaves_the_images_of_the_others() {
+    let fixture = project_with_figure();
+    fixture.write("figures/b.png", png(2));
+    record_editor_image(&fixture.root, "figures/b.png", Some("b.md")).unwrap();
+    tidy(&fixture.root, Pass::Hold, &options(&[])).unwrap();
+
+    let mut closing = options(&[]);
+    closing.only_documents_under = Some("notes.md");
+    let report = tidy(&fixture.root, Pass::Settle, &closing).unwrap();
+
+    assert_eq!(report.removed, vec![FIGURE]);
+    assert_eq!(held_files(&fixture), vec!["b.png"], "b.md's image stays held until b.md closes");
+}
+
+#[test]
+fn a_project_linked_to_overleaf_is_swept_only_after_a_close() {
+    let fixture = project_with_figure();
+    // A link that cannot be read counts as a link.
+    fixture.write(".research/overleaf.json", "not json");
+
+    assert_eq!(tidy(&fixture.root, Pass::Hold, &options(&[])).unwrap(), Report::default());
+    assert_eq!(tidy(&fixture.root, Pass::Settle, &options(&[])).unwrap(), Report::default());
+    assert!(fixture.path(FIGURE).is_file());
+
+    let mut closing = options(&[]);
+    closing.after_close = true;
+    assert_eq!(tidy(&fixture.root, Pass::Settle, &closing).unwrap().removed, vec![FIGURE]);
+}
+
+#[test]
+fn a_held_image_that_cannot_go_anywhere_stays_on_the_record() {
+    let fixture = project_with_figure();
+    tidy(&fixture.root, Pass::Hold, &options(&[])).unwrap();
+    // Its place is taken and its bytes changed: it can be neither put back
+    // nor trashed as the file that was saved.
+    fixture.write(FIGURE, b"someone else's file");
+    let held = held_files(&fixture);
+    let held_path =
+        fs::read_dir(fixture.path(HELD_FOLDER)).unwrap().next().unwrap().unwrap().path();
+    fs::write(held_path.join(&held[0]), b"changed").unwrap();
+
+    let report = tidy(&fixture.root, Pass::Settle, &options(&[])).unwrap();
+
+    assert_eq!(report.kept, vec![FIGURE]);
+    assert!(has_recorded_images(&fixture.root));
+    assert_eq!(held_files(&fixture).len(), 1);
+}
+
 /// The rule: an image that any text file or buffer mentions, or one no
 /// editor saved or that changed since, is never moved; every other recorded
 /// image goes. Each case builds a whole project and runs both passes from
@@ -391,7 +457,11 @@ fn an_image_mentioned_anywhere_or_not_recorded_is_never_moved() {
                         let counted = matches!(placement, "file" | "buffer" | "file and buffer");
                         let case =
                             format!("{path} {placement} style {style} {pass:?} held={start_held}");
-                        if counted {
+                        if counted && pass == Pass::Hold && start_held && placement == "file" {
+                            // A hold pass puts an image back from a buffer's
+                            // mention; a file's waits for the next settle.
+                            assert_eq!(held_files(&fixture).len(), 1, "{case}");
+                        } else if counted {
                             assert_eq!(fs::read(fixture.path(path)).unwrap(), png(5), "{case}");
                         } else if pass == Pass::Settle {
                             assert!(

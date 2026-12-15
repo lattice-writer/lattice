@@ -60,6 +60,16 @@ pub(super) fn mentioned_by(
     Ok(found)
 }
 
+/// The same answer as [`mentioned_by`] from `buffers` alone.
+pub(super) fn mentioned_in(images: &[&str], buffers: &[String]) -> Vec<bool> {
+    let needles: Vec<Vec<String>> = images.iter().map(|image| needles(image)).collect();
+    let mut found = vec![false; images.len()];
+    for buffer in buffers {
+        note_mentions(&buffer.to_lowercase(), &needles, &mut found);
+    }
+    found
+}
+
 fn under(relative: &str, ignored: Option<&str>) -> bool {
     ignored.is_some_and(|ignored| {
         let ignored = ignored.trim_end_matches('/');

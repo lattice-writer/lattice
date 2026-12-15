@@ -245,6 +245,7 @@ pub async fn import_clipboard_image(
 pub async fn tidy_editor_images(
     state: State<'_, AppState>, window: Window, project_root: String, pass: String,
     buffers: Vec<String>, only_documents_under: Option<String>,
+    open_documents: Option<Vec<String>>, after_close: Option<bool>,
 ) -> Result<project::EditorImageReport, String> {
     let _lease = state.lease(&project_root, Lease::Shared).await;
     let root = pinned_root(&state, &window, &project_root, "its images could be tidied")?;
@@ -261,6 +262,8 @@ pub async fn tidy_editor_images(
             // the project does not wait.
             grace_seconds: if matches!(pass, project::EditorImagePass::Hold) { 1 } else { 0 },
             only_documents_under: only_documents_under.as_deref(),
+            open_documents: open_documents.as_deref(),
+            after_close: after_close.unwrap_or(false),
         };
         project::tidy(&root, pass, &options)
     })

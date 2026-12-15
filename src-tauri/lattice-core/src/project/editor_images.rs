@@ -101,6 +101,15 @@ pub struct Options<'a> {
     pub grace_seconds: u64,
     /// Settle only the images saved from this document, or from a folder.
     pub only_documents_under: Option<&'a str>,
+    /// A [`Pass::Hold`] looks at an image no buffer mentions only when the
+    /// document it was saved from is in this list (`None`: any document), so
+    /// an edit pause does not read the project for images of closed files.
+    pub open_documents: Option<&'a [String]>,
+    /// A [`Pass::Settle`] in a project linked to Overleaf runs only when this
+    /// is set: the caller is closing a document or the project and its sync
+    /// is idle. A sweep at any other time could delete a file Overleaf is
+    /// about to upload again.
+    pub after_close: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
@@ -154,20 +163,49 @@ pub fn tidy(root: &Path, pass: Pass, options: &Options) -> Result<Report, String
     if record.images.is_empty() {
         return Ok(Report::default());
     }
-    if pass == Pass::Hold && !may_hold(root) {
+    if !may_hold(root) && (pass == Pass::Hold || !options.after_close) {
         return Ok(Report::default());
     }
     let mut report = Report::default();
     let before = record.images.len();
-    record.images.retain(|image| still_ours(root, image));
+    // A held file whose bytes changed stays on the record so it is put back
+    // rather than forgotten in the hold folder.
+    record.images.retain(|image| still_ours(root, image) || image.held.is_some());
     let mut changed = record.images.len() != before;
 
+    let hold_pass = pass == Pass::Hold;
     let candidates: Vec<usize> = (0..record.images.len())
-        .filter(|&index| in_scope(&record.images[index], options.only_documents_under))
+        .filter(|&index| {
+            let image = &record.images[index];
+            in_scope(image, options.only_documents_under)
+                && (!hold_pass
+                    || image.held.is_some()
+                    || options.open_documents.is_none_or(|open| {
+                        image.document.as_ref().is_some_and(|document| open.contains(document))
+                    }))
+        })
         .collect();
-    let paths: Vec<&str> =
-        candidates.iter().map(|&index| record.images[index].path.as_str()).collect();
-    let mentioned = mentioned_by(root, &paths, options.buffers, None)?;
+    // A held image comes back from a buffer's mention alone in a hold pass;
+    // every other answer reads the project's files too.
+    let reads_files = |index: &usize| !(hold_pass && record.images[*index].held.is_some());
+    let (full, buffered): (Vec<usize>, Vec<usize>) =
+        candidates.iter().partition(|i| reads_files(i));
+    let full_paths: Vec<&str> = full.iter().map(|&i| record.images[i].path.as_str()).collect();
+    let buffered_paths: Vec<&str> =
+        buffered.iter().map(|&i| record.images[i].path.as_str()).collect();
+    let mut answers = std::collections::BTreeMap::new();
+    if !full_paths.is_empty() {
+        answers.extend(full.iter().copied().zip(mentioned_by(
+            root,
+            &full_paths,
+            options.buffers,
+            None,
+        )?));
+    }
+    answers.extend(
+        buffered.iter().copied().zip(references::mentioned_in(&buffered_paths, options.buffers)),
+    );
+    let mentioned: Vec<bool> = candidates.iter().map(|index| answers[index]).collect();
 
     let mut finished = BTreeSet::new();
     for (&index, mentioned) in candidates.iter().zip(mentioned) {
@@ -193,10 +231,15 @@ pub fn tidy(root: &Path, pass: Pass, options: &Options) -> Result<Report, String
                 changed = true;
                 if dispose(root, image, options.destination) {
                     report.removed.push(image.path.clone());
+                    finished.insert(index);
                 } else {
                     report.kept.push(image.path.clone());
+                    // Forgotten only once the file is back at its own path;
+                    // one still in the hold folder stays on the record.
+                    if image.held.is_none() {
+                        finished.insert(index);
+                    }
                 }
-                finished.insert(index);
             }
         }
     }
@@ -329,16 +372,17 @@ fn put_back(root: &Path, image: &mut Image) -> bool {
     }
 }
 
-/// Send the image to `destination`. When that fails the file is kept,
-/// back at its own place when it was held, and the record forgets it.
+/// Send the image to `destination`. When that fails the file is kept, back
+/// at its own place when it was held (and still held when that fails too).
 fn dispose(root: &Path, image: &mut Image, destination: Destination) -> bool {
     if !unchanged(root, image) {
+        put_back(root, image);
         return false;
     }
     let place = image.held.clone().unwrap_or_else(|| image.path.clone());
     let Ok(absolute) = safe_path(root, &place) else { return false };
     let moved = match destination {
-        Destination::Trash => trash::delete(&absolute).map_err(err),
+        Destination::Trash => to_trash(&absolute),
         Destination::Delete => fs::remove_file(&absolute).map_err(err),
     };
     match moved {
@@ -352,6 +396,20 @@ fn dispose(root: &Path, image: &mut Image, destination: Destination) -> bool {
             false
         }
     }
+}
+
+/// On macOS the crate's default asks Finder through Apple Events, which a
+/// hardened-runtime app cannot do without an entitlement and a permission
+/// prompt; the file manager call needs neither and still lands in the Trash.
+fn to_trash(path: &Path) -> Result<(), String> {
+    #[allow(unused_mut)]
+    let mut context = trash::TrashContext::default();
+    #[cfg(target_os = "macos")]
+    {
+        use trash::macos::{DeleteMethod, TrashContextExtMacos};
+        context.set_delete_method(DeleteMethod::NsFileManager);
+    }
+    context.delete(path).map_err(err)
 }
 
 fn remove_empty_folder(root: &Path, held: &str) {

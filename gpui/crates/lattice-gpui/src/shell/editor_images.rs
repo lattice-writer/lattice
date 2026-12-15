@@ -6,9 +6,11 @@
 //! file and no open buffer mentions moves out of the project tree into
 //! `.research/held-images/`, and comes back the moment a buffer mentions it
 //! again (⌘Z) or the visual editor asks for it (`md:load-asset`). When a
-//! document or the project closes, the app quits or a project opens, what is
-//! still unmentioned goes to the system Trash. A project linked to Overleaf
-//! holds nothing and sweeps only once its sync is idle.
+//! document closes, only its own images are settled; when the project closes
+//! or the app quits, all of them; and a project's opening settles what a
+//! crash left. What is still unmentioned goes to the system Trash. A project
+//! linked to Overleaf holds nothing and is swept only at a close, once its
+//! sync is idle.
 
 use std::{path::Path, time::Duration};
 
@@ -38,15 +40,19 @@ pub(super) fn recorded_document(editor: &EditorPanel) -> Option<String> {
         .then(|| editor.relative().to_string())
 }
 
-fn tidy(root: &Path, pass: EditorImagePass, buffers: &[String]) -> Option<EditorImageReport> {
-    tidy_under(root, pass, buffers, None)
+/// What a pass looks at; see lattice-core's `EditorImageOptions`.
+#[derive(Default, Clone)]
+struct Scope {
+    under: Option<String>,
+    open: Option<Vec<String>>,
+    after_close: bool,
 }
 
-fn tidy_under(
+fn tidy(
     root: &Path,
     pass: EditorImagePass,
     buffers: &[String],
-    only_documents_under: Option<&str>,
+    scope: &Scope,
 ) -> Option<EditorImageReport> {
     let options = EditorImageOptions {
         buffers,
@@ -56,7 +62,9 @@ fn tidy_under(
         } else {
             0
         },
-        only_documents_under,
+        only_documents_under: scope.under.as_deref(),
+        open_documents: scope.open.as_deref(),
+        after_close: scope.after_close,
     };
     core_project::tidy(root, pass, &options)
         .inspect_err(|error| log::warn!("editor images: {error}"))
@@ -74,7 +82,7 @@ impl Shell {
     }
 
     /// A buffer changed or was saved: hold and put back images once it has
-    /// rested for a moment.
+    /// rested for a moment. Only images of the open documents are looked at.
     pub(super) fn schedule_image_hold(&mut self, cx: &mut Context<Self>) {
         if self.project.is_none() {
             return;
@@ -86,57 +94,92 @@ impl Shell {
                     return;
                 };
                 let buffers = this.image_buffers(cx);
-                Self::run_image_pass(project, EditorImagePass::Hold, buffers, cx);
+                let open = this
+                    .open_editors()
+                    .iter()
+                    .map(|editor| editor.read(cx).relative().to_string())
+                    .collect();
+                let scope = Scope {
+                    open: Some(open),
+                    ..Scope::default()
+                };
+                Self::run_image_pass(project, EditorImagePass::Hold, buffers, scope, cx);
             })
             .ok();
         }));
     }
 
-    /// A document closed or a project opened: send what nothing mentions to
-    /// the Trash. In a project linked to Overleaf it waits for the sync to be
-    /// idle first.
+    /// A project opened: settle what an earlier run left behind (a crash, an
+    /// image saved but never inserted). A project linked to Overleaf is left
+    /// for the sweep at close.
     pub(super) fn settle_images(&mut self, cx: &mut Context<Self>) {
         let Some(project) = self.project.clone() else {
             return;
         };
-        let linked = self.overleaf.read(cx).linked();
+        let buffers = self.image_buffers(cx);
+        Self::run_image_pass(
+            project,
+            EditorImagePass::Settle,
+            buffers,
+            Scope::default(),
+            cx,
+        );
+    }
+
+    /// The document at `document` closed in `project`: its images go to the
+    /// Trash unless something still mentions them, once an Overleaf sync is
+    /// idle. Another document's images stay held, so ⌘Z there still works.
+    pub(super) fn settle_document_images(
+        &mut self,
+        project: Entity<Project>,
+        document: String,
+        cx: &mut Context<Self>,
+    ) {
         cx.spawn(async move |this, cx| {
             let mut waited = Duration::ZERO;
-            while linked
-                && waited < SYNC_WAIT
-                && this
-                    .read_with(cx, |this, cx| this.overleaf.read(cx).syncing())
-                    .unwrap_or(false)
+            while this
+                .read_with(cx, |this, cx| this.image_sync_running(cx))
+                .unwrap_or(false)
             {
+                if waited >= SYNC_WAIT {
+                    // The next close or the next open sweeps it.
+                    return;
+                }
                 cx.background_executor().timer(SYNC_POLL).await;
                 waited += SYNC_POLL;
             }
             this.update(cx, |this, cx| {
-                // The project may have been left meanwhile: its buffers went
-                // with its editors, saved.
-                let buffers = if this.project.as_ref() == Some(&project) {
-                    this.image_buffers(cx)
-                } else {
-                    Vec::new()
+                // A project left meanwhile was settled whole when it was left.
+                if this.project.as_ref() != Some(&project) {
+                    return;
+                }
+                let buffers = this.image_buffers(cx);
+                let scope = Scope {
+                    under: Some(document),
+                    after_close: true,
+                    ..Scope::default()
                 };
-                Self::run_image_pass(project, EditorImagePass::Settle, buffers, cx);
+                Self::run_image_pass(project, EditorImagePass::Settle, buffers, scope, cx);
             })
             .ok();
         })
         .detach();
     }
 
+    /// Whether a linked project's Overleaf sync is running, which holds back
+    /// the sweeps at close.
+    fn image_sync_running(&self, cx: &App) -> bool {
+        let bridge = self.overleaf.read(cx);
+        bridge.linked() && bridge.syncing()
+    }
+
     /// Documents or folders were deleted from the tree: the images their
-    /// Markdown saved go to the Trash unless something else mentions them.
-    /// A project linked to Overleaf waits for the sweep at close, once its
-    /// sync is idle.
+    /// Markdown saved go to the Trash unless something else mentions them. A
+    /// project linked to Overleaf is left for the sweep at close.
     pub(super) fn settle_images_of(&mut self, deleted: &[String], cx: &mut Context<Self>) {
         let Some(project) = self.project.clone() else {
             return;
         };
-        if self.overleaf.read(cx).linked() {
-            return;
-        }
         let root = project.read(cx).root().to_path_buf();
         let buffers = self.image_buffers(cx);
         let deleted = deleted.to_vec();
@@ -144,8 +187,11 @@ impl Shell {
             let changed = cx
                 .background_spawn(async move {
                     deleted.iter().fold(false, |changed, path| {
-                        let report =
-                            tidy_under(&root, EditorImagePass::Settle, &buffers, Some(path));
+                        let scope = Scope {
+                            under: Some(path.clone()),
+                            ..Scope::default()
+                        };
+                        let report = tidy(&root, EditorImagePass::Settle, &buffers, &scope);
                         changed || report.is_some_and(|report| report.changed_the_tree())
                     })
                 })
@@ -160,14 +206,19 @@ impl Shell {
         .detach();
     }
 
-    /// The window is leaving `project` for another: settle it as it stands.
+    /// The window is leaving `project` for another: settle it as it stands,
+    /// unless an Overleaf sync is still running there.
     pub(super) fn settle_images_leaving(
         &mut self,
         project: Entity<Project>,
         cx: &mut Context<Self>,
     ) {
         let buffers = self.image_buffers(cx);
-        Self::run_image_pass(project, EditorImagePass::Settle, buffers, cx);
+        let scope = Scope {
+            after_close: !self.image_sync_running(cx),
+            ..Scope::default()
+        };
+        Self::run_image_pass(project, EditorImagePass::Settle, buffers, scope, cx);
     }
 
     /// The app is quitting: no time to wait for a task, and the editors have
@@ -177,25 +228,29 @@ impl Shell {
         let Some(project) = self.project.clone() else {
             return;
         };
-        let bridge = self.overleaf.read(cx);
-        if bridge.linked() && bridge.syncing() {
+        if self.image_sync_running(cx) {
             return;
         }
         let root = project.read(cx).root().to_path_buf();
         let buffers = self.image_buffers(cx);
-        tidy(&root, EditorImagePass::Settle, &buffers);
+        let scope = Scope {
+            after_close: true,
+            ..Scope::default()
+        };
+        tidy(&root, EditorImagePass::Settle, &buffers, &scope);
     }
 
     fn run_image_pass(
         project: Entity<Project>,
         pass: EditorImagePass,
         buffers: Vec<String>,
+        scope: Scope,
         cx: &mut Context<Self>,
     ) {
         let root = project.read(cx).root().to_path_buf();
         cx.spawn(async move |this, cx| {
             let report = cx
-                .background_spawn(async move { tidy(&root, pass, &buffers) })
+                .background_spawn(async move { tidy(&root, pass, &buffers, &scope) })
                 .await;
             if report.is_some_and(|report| report.changed_the_tree()) {
                 this.update(cx, |_, cx| {

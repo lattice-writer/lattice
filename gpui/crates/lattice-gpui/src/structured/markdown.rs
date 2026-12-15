@@ -40,6 +40,7 @@ use crate::project::{Project, ProjectEvent};
 
 mod paper_quotes;
 mod paper_reading;
+mod saved_images;
 
 pub use paper_reading::{PaperNoteIdentity, PaperPdfIdentity, PaperReading};
 
@@ -524,51 +525,8 @@ impl StructuredDocument {
                     lattice_core::project::read_file(&root, &path).map(Value::String)
                 });
             }
-            "md:load-asset" => {
-                let path = text(payload, "path").unwrap_or_default();
-                // An image held out of the project because nothing mentioned
-                // it comes back for the page that asks (⌘Z brings the text
-                // before the next pass looks).
-                if !is_pdf(&path) && !self.root.join(&path).is_file() {
-                    lattice_core::project::restore_held_image(&self.root, &path);
-                }
-                if is_pdf(&path) {
-                    self.load_pdf_figure(id, &path, cx);
-                } else {
-                    let url = self.asset_url(&path, cx);
-                    self.respond(id, Ok(url.map_or(Value::Null, Value::String)), cx);
-                }
-            }
-            "md:import-asset" => {
-                let base64 = text(payload, "base64").unwrap_or_default();
-                let name = image_file_name(
-                    &text(payload, "type").unwrap_or_default(),
-                    chrono::Utc::now(),
-                );
-                let root = self.root.clone();
-                // Only a Markdown file's images are recorded for removal: a
-                // `.tex` file's Visual page saves into the same folder, and
-                // its images stay (`shell/editor_images.rs`).
-                let document = self
-                    .relative
-                    .to_ascii_lowercase()
-                    .ends_with(".md")
-                    .then(|| self.relative.clone());
-                self.answer_off_thread(id, cx, move || {
-                    let path =
-                        lattice_core::project::import_image_bytes(&root, FIGURES, &name, &base64)?;
-                    if let Some(document) = document
-                        && let Err(error) = lattice_core::project::record_editor_image(
-                            &root,
-                            &path,
-                            Some(&document),
-                        )
-                    {
-                        log::warn!("could not record the pasted image {path}: {error}");
-                    }
-                    Ok(Value::String(path))
-                });
-            }
+            "md:load-asset" => self.load_asset(id, payload, cx),
+            "md:import-asset" => self.import_asset(id, payload, cx),
             "md:locate-quote" => self.locate_paper_quote(id, payload, cx),
             "md:annotate" => self.annotate(id, payload, cx),
             _ => return false,

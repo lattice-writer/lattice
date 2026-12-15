@@ -7,12 +7,20 @@ type EditorImageReport = { held: string[]; restored: string[]; removed: string[]
 
 /** After the text stops changing, as long as it takes to be sure it is not mid-edit. */
 const HOLD_DELAY_MS = 500;
-/** How long a closing project waits for an Overleaf sync to finish before it settles anyway. */
-const SYNC_WAIT_MS = 30_000;
-const SYNC_POLL_MS = 250;
+type Scope = { onlyDocumentsUnder?: string; openDocuments?: string[]; afterClose?: boolean };
 
-const tidy = (projectRoot: string, pass: "hold" | "settle", buffers: string[]) => (
-  invoke<EditorImageReport>("tidy_editor_images", { projectRoot, pass, buffers })
+const tidy = (projectRoot: string, pass: "hold" | "settle", buffers: string[], scope: Scope = {}) => (
+  invoke<EditorImageReport>("tidy_editor_images", { projectRoot, pass, buffers, ...scope })
+);
+
+/**
+ * The window is leaving `projectRoot` for another project: send the images
+ * nothing mentions to the Trash while the backend still has it open (it
+ * refuses a project the window has left). The caller has waited out any
+ * Overleaf sync.
+ */
+export const settleImagesBeforeLeaving = (projectRoot: string, buffer: string) => (
+  tidy(projectRoot, "settle", [buffer], { afterClose: true }).catch(() => undefined)
 );
 
 /**
@@ -34,7 +42,7 @@ export function useEditorImages(
   const refreshRef = useRef(refreshProject);
   refreshRef.current = refreshProject;
 
-  const run = (pass: "hold" | "settle", root: string) => tidy(root, pass, [textRef.current])
+  const run = (pass: "hold" | "settle", root: string, scope: Scope = {}) => tidy(root, pass, [textRef.current], scope)
     .then((report) => {
       if (report.held.length + report.restored.length + report.removed.length > 0) return refreshRef.current();
       return undefined;
@@ -43,42 +51,28 @@ export function useEditorImages(
   const runRef = useRef(run);
   runRef.current = run;
 
-  // The text as the last commit left it: a project's cleanup runs after the
-  // next project's first render, when `text` is already the other one's.
-  const lastText = useRef(text);
-  useEffect(() => { lastText.current = text; });
-
   // Opening a project settles what an earlier run left behind (a crash, an
-  // image saved but never inserted); leaving it settles what this one did.
+  // image saved but never inserted); a project linked to Overleaf waits for
+  // the sweep at a close.
   useEffect(() => {
-    if (!projectRoot) return undefined;
-    const root = projectRoot;
-    void runRef.current("settle", root);
-    return () => {
-      const buffer = lastText.current;
-      void (async () => {
-        const waitUntil = Date.now() + SYNC_WAIT_MS;
-        while (overleafSyncingRef.current && Date.now() < waitUntil) {
-          await new Promise((resolve) => setTimeout(resolve, SYNC_POLL_MS));
-        }
-        await tidy(root, "settle", [buffer]).catch(() => undefined);
-      })();
-    };
-  }, [overleafSyncingRef, projectRoot]);
+    if (projectRoot) void runRef.current("settle", projectRoot);
+  }, [projectRoot]);
 
   useEffect(() => {
     if (!projectRoot) return undefined;
-    const timer = setTimeout(() => { void runRef.current("hold", projectRoot); }, HOLD_DELAY_MS);
+    const timer = setTimeout(() => { void runRef.current("hold", projectRoot, { openDocuments: [activeFileRef.current] }); }, HOLD_DELAY_MS);
     return () => clearTimeout(timer);
   }, [projectRoot, text]);
 
-  // A document that left the tabs is closed: settle what it left unmentioned.
+  // A document that left the tabs is closed: settle its images, unless an
+  // Overleaf sync is running (the next close or open sweeps them).
   const openTabs = useRef(tabs);
   useEffect(() => {
-    const closed = openTabs.current.some((tab) => !tabs.includes(tab));
+    const closed = openTabs.current.filter((tab) => !tabs.includes(tab));
     openTabs.current = tabs;
-    if (closed && projectRoot) void runRef.current("settle", projectRoot);
-  }, [projectRoot, tabs]);
+    if (!projectRoot || overleafSyncingRef.current) return;
+    for (const tab of closed) void runRef.current("settle", projectRoot, { onlyDocumentsUnder: tab, afterClose: true });
+  }, [overleafSyncingRef, projectRoot, tabs]);
 
   /** The open buffer, unless `path` (a file or a folder) holds the document it belongs to. */
   const bufferOutside = (path: string) => {
