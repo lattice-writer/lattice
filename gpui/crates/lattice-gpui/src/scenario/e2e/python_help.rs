@@ -1,23 +1,30 @@
 #![cfg(target_os = "macos")]
 //! The e2e check of Python code help in a scratch `.py` file: the language
 //! server (`ty`) answers a completion list, a hover card, a signature card
-//! and a diagnostic squiggle, each read from the editor as a writer sees it.
-//! It stands for a writer's report that a Python file showed no function
-//! signatures or hints, unlike Zed. Without a launchable server (no managed
-//! uv and no `LATTICE_TY_BIN`) it records a skipped check, as the TexLab
-//! checks do.
+//! and a diagnostic squiggle, each read from the editor as a writer sees it,
+//! in a project with a `.venv`, with go to definition both into the project
+//! and out of it (the standard library's own file, read-only) and an
+//! environment switch from the status bar, and a module written outside the
+//! editor (an agent, `uv add`) keeps the server's answers current. It stands
+//! for a writer's report that a Python file showed no function signatures or
+//! hints, unlike Zed. Without a launchable server (no managed uv and no
+//! `LATTICE_TY_BIN`) it records a skipped check, as the TexLab checks do.
 
-use std::{path::Path, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use anyhow::{Context as _, Result};
 use editor::ToPoint as _;
 use gpui::AsyncApp;
+use lattice_core::python_env::EnvKind;
 use serde_json::json;
 
 use super::Steps;
 use crate::scenario::Run;
 
-const SOURCE: &str = "def area(radius, scale=1.0):\n    \"\"\"The area of a circle.\"\"\"\n    return radius * radius * scale\n\n\nvalues = [1]\nmissing_name\nvalues.appe";
+const SOURCE: &str = "from extra import shown\ndef area(radius, scale=1.0):\n    \"\"\"The area of a circle.\"\"\"\n    return radius * radius * scale\n\n\nvalues = [1]\nmissing_name\nvalues.appe";
 
 impl Run {
     pub(super) async fn python_help(
@@ -38,10 +45,37 @@ impl Run {
             );
             return Ok(());
         }
+        // A project with a `.venv`: discovery (`lattice_core::python_env`)
+        // picks it over the login shell's `python3` with no user choice, as
+        // the Run button's own default does.
+        let venv = root.join(".venv");
+        std::fs::create_dir_all(venv.join("bin"))?;
+        std::fs::write(venv.join("bin").join("python"), "")?;
+        std::fs::write(
+            venv.join("pyvenv.cfg"),
+            "home = /usr/bin\nversion = 3.11.0\n",
+        )?;
+
         let path = root.join("python_help.py");
         std::fs::write(&path, SOURCE)?;
         let panel = self.open(cx, &path, None)?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
+        let python_project = cx.update(|cx| panel.read(cx).project().read(cx).python().clone());
+
+        let wait_python = python_project.clone();
+        let venv_current = self
+            .wait_for(cx, Duration::from_secs(5), move |_, cx| {
+                wait_python
+                    .read(cx)
+                    .current()
+                    .is_some_and(|env| env.kind == EnvKind::Venv && env.name == ".venv")
+            })
+            .await;
+        steps.check(
+            "a project with a `.venv` picks it as the default environment",
+            venv_current,
+            json!({}),
+        );
 
         // The first answers include the server's own start, which downloads
         // nothing once the tool is cached but can take a while.
@@ -68,6 +102,89 @@ impl Run {
             marked && squiggled.iter().any(|word| word.contains("missing_name")),
             json!({ "squiggled": squiggled }),
         );
+        steps.check(
+            "importing a module that does not exist yet gets a squiggle too",
+            squiggled.iter().any(|word| word.contains("shown")),
+            json!({ "squiggled": squiggled }),
+        );
+
+        // Watched files (the captain's choice on F12 of the review): a
+        // module an agent or `uv add` writes outside the editor is told to
+        // the server without reopening the project, clearing the squiggle on
+        // the import it answered above.
+        std::fs::write(root.join("extra.py"), "shown = 1\n")?;
+        let wait_lattice = lattice.clone();
+        let still_open = text.clone();
+        let cleared = self
+            .wait_for(cx, Duration::from_secs(20), move |_, cx| {
+                !wait_lattice
+                    .read(cx)
+                    .mark_ranges(lattice_editor::lsp::document::LAYER, cx)
+                    .into_iter()
+                    .any(|range| still_open[range].contains("shown"))
+            })
+            .await;
+        steps.check(
+            "a module written outside the editor clears the import's squiggle",
+            cleared,
+            json!({}),
+        );
+
+        // The environment switch the status bar's menu offers: once the
+        // login shell's own `python3` is found too, choosing it is the same
+        // call `PopupMenuItem::on_click` makes.
+        let wait_python = python_project.clone();
+        self.wait_for(cx, Duration::from_secs(20), move |_, cx| {
+            wait_python
+                .read(cx)
+                .environments()
+                .iter()
+                .any(|env| env.kind == EnvKind::System)
+        })
+        .await;
+        let system_python: Option<PathBuf> = cx.update(|cx| {
+            python_project
+                .read(cx)
+                .environments()
+                .iter()
+                .find(|env| env.kind == EnvKind::System)
+                .map(|env| env.python.clone())
+        });
+        if let Some(system_python) = system_python.clone() {
+            python_project.update(cx, |python, cx| python.choose(system_python, cx));
+        }
+        let wait_python = python_project.clone();
+        let switched = self
+            .wait_for(cx, Duration::from_secs(20), move |_, cx| {
+                wait_python
+                    .read(cx)
+                    .current()
+                    .is_some_and(|env| Some(&env.python) == system_python.as_ref())
+            })
+            .await;
+        steps.check(
+            "choosing another environment, as the status bar's menu does, switches the project to it",
+            switched,
+            json!({}),
+        );
+        self.with_window(cx, {
+            let panel = panel.clone();
+            move |_, window, cx| {
+                panel.update(cx, |panel, cx| panel.toggle_python_menu(window, cx));
+            }
+        })?;
+        let menu_opened = cx.update(|cx| panel.read(cx).python_menu_open().is_some());
+        steps.check(
+            "the status bar opens the environment menu as a popup",
+            menu_opened,
+            json!({}),
+        );
+        self.with_window(cx, {
+            let panel = panel.clone();
+            move |_, window, cx| {
+                panel.update(cx, |panel, cx| panel.toggle_python_menu(window, cx));
+            }
+        })?;
 
         // Completion: the caret ends the text after `values.appe`.
         self.select(cx, &panel, 7, 11)?;
@@ -158,8 +275,49 @@ impl Run {
             json!({}),
         );
 
+        // Go to definition on a name outside the project (the standard
+        // library's own stub) opens it read-only, in a tab named for where
+        // it is from, rather than letting it be edited.
+        let original_relative = cx.update(|cx| panel.read(cx).relative().to_string());
+        self.type_text(cx, "\nimport os\n").await?;
+        let text = self.editor_text(cx, &panel);
+        let offset = text
+            .rfind("import os")
+            .context("the import line is in the file")?
+            + "import ".len();
+        panel.update(cx, |panel, cx| {
+            panel.go_to_definition(offset, cx);
+        });
+        let wait_shell = self.shell.clone();
+        let left = self
+            .wait_for(cx, Duration::from_secs(20), move |_, cx| {
+                wait_shell
+                    .read(cx)
+                    .active_editor_path(cx)
+                    .is_some_and(|open| open != original_relative)
+            })
+            .await;
+        let opened_read_only = cx.update(|cx| {
+            self.shell
+                .read(cx)
+                .active_editor()
+                .is_some_and(|external| external.read(cx).origin().is_some())
+        });
+        steps.check(
+            "go to definition on a standard-library name opens it in a read-only tab outside the project",
+            left && opened_read_only,
+            json!({}),
+        );
+        if let Some(external) = cx.update(|cx| self.shell.read(cx).active_editor())
+            && external != panel
+        {
+            self.close_panel(cx, &external).await?;
+        }
+
         self.close_panel(cx, &panel).await?;
         std::fs::remove_file(&path)?;
+        std::fs::remove_file(root.join("extra.py")).ok();
+        std::fs::remove_dir_all(&venv).ok();
         Ok(())
     }
 }

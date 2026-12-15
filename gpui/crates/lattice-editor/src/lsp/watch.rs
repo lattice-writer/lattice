@@ -121,24 +121,30 @@ pub fn changes_of(event: &notify::Event) -> Vec<(PathBuf, FileChangeType)> {
     }
 }
 
-/// The folder to watch for a glob, and the glob as one absolute pattern.
+/// The folder to watch for a glob, and the glob as one absolute pattern: the
+/// literal folder a server names (the project root, or a relative pattern's
+/// base) is escaped before it joins the pattern, so a folder such as
+/// `Paper [ICML]` is matched by its own name rather than read as a class.
 fn parts(pattern: &GlobPattern, root: &Path) -> Option<(PathBuf, String)> {
     let (base, glob) = match pattern {
         GlobPattern::String(glob) => {
-            let absolute = Path::new(glob).is_absolute();
-            let full = if absolute {
-                glob.clone()
+            if Path::new(glob).is_absolute() {
+                (literal_prefix(glob), escape_literal_prefix(glob))
             } else {
-                format!("{}/{glob}", root.to_string_lossy())
-            };
-            (literal_prefix(&full), full)
+                let full = format!("{}/{glob}", globset::escape(&root.to_string_lossy()));
+                (root.to_path_buf(), full)
+            }
         }
         GlobPattern::Relative(relative) => {
             let base = match &relative.base_uri {
                 OneOf::Left(folder) => folder.uri.to_file_path().ok()?,
                 OneOf::Right(uri) => uri.to_file_path().ok()?,
             };
-            let full = format!("{}/{}", base.to_string_lossy(), relative.pattern);
+            let full = format!(
+                "{}/{}",
+                globset::escape(&base.to_string_lossy()),
+                relative.pattern
+            );
             (base, full)
         }
     };
@@ -156,6 +162,15 @@ fn literal_prefix(glob: &str) -> PathBuf {
     }
 }
 
+/// `glob` with its literal folder prefix (the part no wildcard reaches)
+/// escaped, so a path segment that merely looks like a class or group, such
+/// as an environment named `[py312]`, is matched literally; a true wildcard
+/// after it is untouched.
+fn escape_literal_prefix(glob: &str) -> String {
+    let end = glob.find(['*', '?', '[', '{']).unwrap_or(glob.len());
+    format!("{}{}", globset::escape(&glob[..end]), &glob[end..])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,8 +182,24 @@ mod tests {
         }
     }
 
-    /// What ty registers: the project's sources and settings, and the
-    /// interpreter's packages, which sit outside the project.
+    /// A watcher with a `RelativePattern`, as ty 1.4 actually registers it
+    /// once Lattice advertises `relative_pattern_support`: a base folder
+    /// plus `pattern`, never the plain `String` globs `string()` builds,
+    /// which this file's earlier tests used under a now-corrected claim that
+    /// ty sends them.
+    fn relative(base: &str, pattern: &str) -> FileSystemWatcher {
+        FileSystemWatcher {
+            glob_pattern: GlobPattern::Relative(lsp::RelativePattern {
+                base_uri: OneOf::Right(Uri::from_file_path(base).unwrap()),
+                pattern: pattern.into(),
+            }),
+            kind: None,
+        }
+    }
+
+    /// `String` globs of the shape a server could in principle send,
+    /// covering the project's sources and settings plus the interpreter's
+    /// packages outside it.
     fn registrations() -> Vec<FileSystemWatcher> {
         vec![
             string("**/*.py"),
@@ -249,5 +280,67 @@ mod tests {
     fn a_glob_reaching_the_filesystem_root_watches_nothing() {
         let plan = Plan::new([&string("/**/*.py")], Path::new("/Users/w/paper"));
         assert!(plan.is_empty());
+    }
+
+    #[test]
+    fn a_relative_pattern_as_ty_sends_it_is_watched_from_its_own_base() {
+        let watchers = [
+            relative("/Users/w/paper", "**"),
+            relative("/Users/w/.venvs/paper/lib/python3.12/site-packages", "**"),
+        ];
+        let plan = Plan::new(&watchers, Path::new("/Users/w/paper"));
+        assert_eq!(
+            plan.dirs,
+            [
+                PathBuf::from("/Users/w/paper"),
+                PathBuf::from("/Users/w/.venvs/paper/lib/python3.12/site-packages"),
+            ]
+        );
+        assert_eq!(
+            plan.event(
+                Path::new("/Users/w/paper/src/util.py"),
+                FileChangeType::CHANGED
+            )
+            .map(|e| e.typ),
+            Some(FileChangeType::CHANGED)
+        );
+        assert_eq!(
+            plan.event(Path::new("/Users/w/other/a.py"), FileChangeType::CHANGED),
+            None
+        );
+    }
+
+    #[test]
+    fn a_folder_named_with_glob_characters_is_matched_by_its_own_name() {
+        let watchers = [relative("/Users/w/Paper [ICML]", "**/*.py")];
+        let plan = Plan::new(&watchers, Path::new("/Users/w/Paper [ICML]"));
+        assert_eq!(
+            plan.event(
+                Path::new("/Users/w/Paper [ICML]/main.py"),
+                FileChangeType::CHANGED
+            )
+            .map(|e| e.typ),
+            Some(FileChangeType::CHANGED)
+        );
+        // A sibling folder whose name happens to satisfy the character class
+        // `[ICML]` is not swept in by it.
+        assert_eq!(
+            plan.event(
+                Path::new("/Users/w/Paper I/main.py"),
+                FileChangeType::CHANGED
+            ),
+            None
+        );
+
+        let project = string("**/*.py");
+        let plan = Plan::new([&project], Path::new("/Users/w/Paper [ICML]"));
+        assert_eq!(
+            plan.event(
+                Path::new("/Users/w/Paper [ICML]/main.py"),
+                FileChangeType::CHANGED
+            )
+            .map(|e| e.typ),
+            Some(FileChangeType::CHANGED)
+        );
     }
 }

@@ -1,8 +1,10 @@
 //! What the host does with a server's `workspace/didChangeWatchedFiles`
 //! registrations: watch the folders they name and tell the server of changes.
 
+use std::{collections::HashMap, path::PathBuf, sync::Arc};
+
 use futures::StreamExt as _;
-use gpui::{Context, Task};
+use gpui::{AppContext as _, Context, Task};
 use lsp::notification;
 
 use super::{LspHost, State, sent};
@@ -58,7 +60,7 @@ impl LspHost {
     /// once a burst of them settles.
     pub(super) fn rewatch(&mut self, cx: &mut Context<Self>) {
         self.watching = None;
-        let plan = Plan::new(self.registrations.values().flatten(), &self.root);
+        let plan = Arc::new(Plan::new(self.registrations.values().flatten(), &self.root));
         if plan.is_empty() {
             return;
         }
@@ -87,13 +89,14 @@ impl LspHost {
                 while let Ok(event) = incoming.try_recv() {
                     batch.push(event);
                 }
-                let mut told: Vec<lsp::FileEvent> = Vec::new();
-                for (path, change) in batch.iter().flat_map(changes_of) {
-                    if let Some(event) = plan.event(&path, change) {
-                        told.retain(|known| known.uri != event.uri);
-                        told.push(event);
-                    }
-                }
+                // Matching and deduping a big batch (a `uv sync` or a
+                // recreated `.venv` can raise tens of thousands of events)
+                // runs off the main thread; only the resulting list crosses
+                // back to it.
+                let plan = plan.clone();
+                let told = cx
+                    .background_spawn(async move { matched(&batch, &plan) })
+                    .await;
                 if told.is_empty() {
                     continue;
                 }
@@ -124,4 +127,18 @@ impl LspHost {
         self.registrations.clear();
         self.watching = None;
     }
+}
+
+/// What `plan` wants told about a settled batch, once per path last changed:
+/// a map keyed by path, not `Vec::retain` over the growing list, so a burst
+/// of tens of thousands of events (an install into a watched environment)
+/// costs one pass rather than one scan per event.
+fn matched(batch: &[notify::Event], plan: &Plan) -> Vec<lsp::FileEvent> {
+    let mut last: HashMap<PathBuf, lsp::FileChangeType> = HashMap::new();
+    for (path, change) in batch.iter().flat_map(changes_of) {
+        last.insert(path, change);
+    }
+    last.into_iter()
+        .filter_map(|(path, change)| plan.event(&path, change))
+        .collect()
 }

@@ -137,6 +137,7 @@ struct Doc {
 }
 
 struct Running {
+    id: LanguageServerId,
     server: Arc<LanguageServer>,
     /// Raised by whoever finds the process gone.
     dead: Arc<AtomicBool>,
@@ -507,6 +508,7 @@ impl LspHost {
             return;
         }
         let server = running.server.clone();
+        let id = running.id;
         let Some(doc) = self.docs.get_mut(path) else {
             return;
         };
@@ -539,8 +541,8 @@ impl LspHost {
                         });
                     }
                 }
-                ConnectionResult::ConnectionReset => this.crashed(cx),
-                ConnectionResult::Result(Err(error)) if is_gone(&error) => this.crashed(cx),
+                ConnectionResult::ConnectionReset => this.crashed(id, cx),
+                ConnectionResult::Result(Err(error)) if is_gone(&error) => this.crashed(id, cx),
                 _ => {}
             })
             .ok();
@@ -565,15 +567,16 @@ impl LspHost {
             return Task::ready(None);
         };
         let server = running.server.clone();
+        let id = running.id;
         cx.spawn(
             async move |this, cx| match server.request::<R>(params, REQUEST_TIMEOUT).await {
                 ConnectionResult::Result(Ok(result)) => Some(result),
                 ConnectionResult::Result(Err(error)) if is_gone(&error) => {
-                    this.update(cx, |this, cx| this.crashed(cx)).ok();
+                    this.update(cx, |this, cx| this.crashed(id, cx)).ok();
                     None
                 }
                 ConnectionResult::ConnectionReset => {
-                    this.update(cx, |this, cx| this.crashed(cx)).ok();
+                    this.update(cx, |this, cx| this.crashed(id, cx)).ok();
                     None
                 }
                 ConnectionResult::Result(Err(error)) => {
@@ -644,11 +647,12 @@ impl LspHost {
         match result {
             Ok(mut running) => {
                 let dead = running.dead.clone();
+                let id = running.id;
                 running._watch = Some(cx.spawn(async move |this, cx| {
                     loop {
                         cx.background_executor().timer(Duration::from_secs(1)).await;
                         if dead.load(Ordering::Relaxed) {
-                            this.update(cx, |this, cx| this.crashed(cx)).ok();
+                            this.update(cx, |this, cx| this.crashed(id, cx)).ok();
                             break;
                         }
                     }
@@ -671,11 +675,16 @@ impl LspHost {
         cx.emit(LspEvent::StatusChanged);
     }
 
-    /// The server exited or stopped answering.
-    fn crashed(&mut self, cx: &mut Context<Self>) {
-        let State::Running(_, since) = &self.state else {
+    /// The server exited or stopped answering. `id` names the server that
+    /// died; a stale answer from one already replaced must not restart the
+    /// new, healthy one.
+    fn crashed(&mut self, id: LanguageServerId, cx: &mut Context<Self>) {
+        let State::Running(running, since) = &self.state else {
             return;
         };
+        if running.id != id {
+            return;
+        }
         if since.elapsed() > STABLE_FOR {
             self.failures = 0;
         }
@@ -904,6 +913,7 @@ async fn start_server(
         .map_err(|error| LaunchError::Failed(format!("{error:#}")))?;
     let capabilities = initialized.capabilities();
     Ok(Running {
+        id,
         encoding: Encoding::negotiated(capabilities.position_encoding.as_ref()),
         pull_diagnostics: capabilities.diagnostic_provider.is_some(),
         server: initialized,
