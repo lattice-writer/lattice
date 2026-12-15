@@ -1,12 +1,12 @@
 //! The files a language server asks to hear about.
 //!
-//! A server such as `ty` registers `workspace/didChangeWatchedFiles` with
-//! globs (the project's `*.py` and `pyproject.toml`, the environment's
-//! `site-packages`, which may lie outside the project). The editor tells it
-//! only of the buffers it opens, so without this a file changed by an agent
-//! or a `uv add` leaves its squiggles and completions stale. This turns the
-//! registrations into folders to watch and the events into the
-//! notification's changes.
+//! A server such as `ty` registers `workspace/didChangeWatchedFiles` with a
+//! `RelativePattern` per folder it cares about (the project root, and an
+//! environment's `site-packages`, which may lie outside the project), each
+//! paired with `"**"`. The editor tells it only of the buffers it opens, so
+//! without this a file changed by an agent or a `uv add` leaves its
+//! squiggles and completions stale. This turns the registrations into
+//! folders to watch and the events into the notification's changes.
 
 use std::path::{Path, PathBuf};
 
@@ -129,7 +129,7 @@ fn parts(pattern: &GlobPattern, root: &Path) -> Option<(PathBuf, String)> {
     let (base, glob) = match pattern {
         GlobPattern::String(glob) => {
             if Path::new(glob).is_absolute() {
-                (literal_prefix(glob), escape_literal_prefix(glob))
+                (literal_prefix(glob), glob.clone())
             } else {
                 let full = format!("{}/{glob}", globset::escape(&root.to_string_lossy()));
                 (root.to_path_buf(), full)
@@ -162,15 +162,6 @@ fn literal_prefix(glob: &str) -> PathBuf {
     }
 }
 
-/// `glob` with its literal folder prefix (the part no wildcard reaches)
-/// escaped, so a path segment that merely looks like a class or group, such
-/// as an environment named `[py312]`, is matched literally; a true wildcard
-/// after it is untouched.
-fn escape_literal_prefix(glob: &str) -> String {
-    let end = glob.find(['*', '?', '[', '{']).unwrap_or(glob.len());
-    format!("{}{}", globset::escape(&glob[..end]), &glob[end..])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,9 +175,7 @@ mod tests {
 
     /// A watcher with a `RelativePattern`, as ty 1.4 actually registers it
     /// once Lattice advertises `relative_pattern_support`: a base folder
-    /// plus `pattern`, never the plain `String` globs `string()` builds,
-    /// which this file's earlier tests used under a now-corrected claim that
-    /// ty sends them.
+    /// plus `pattern`, never the plain `String` globs `string()` builds.
     fn relative(base: &str, pattern: &str) -> FileSystemWatcher {
         FileSystemWatcher {
             glob_pattern: GlobPattern::Relative(lsp::RelativePattern {

@@ -47,24 +47,29 @@ impl Run {
         }
         // A project with a `.venv`: discovery (`lattice_core::python_env`)
         // picks it over the login shell's `python3` with no user choice, as
-        // the Run button's own default does.
+        // the Run button's own default does. A real environment, not a
+        // stub, so ty can load it: `--without-pip` keeps it quick.
         let venv = root.join(".venv");
-        std::fs::create_dir_all(venv.join("bin"))?;
-        std::fs::write(venv.join("bin").join("python"), "")?;
-        std::fs::write(
-            venv.join("pyvenv.cfg"),
-            "home = /usr/bin\nversion = 3.11.0\n",
-        )?;
+        std::process::Command::new("python3")
+            .args(["-m", "venv", "--without-pip"])
+            .arg(&venv)
+            .status()
+            .context("python3 -m venv")?;
 
         let path = root.join("python_help.py");
         std::fs::write(&path, SOURCE)?;
         let panel = self.open(cx, &path, None)?;
         let lattice = cx.update(|cx| panel.read(cx).lattice_editor().clone());
         let python_project = cx.update(|cx| panel.read(cx).project().read(cx).python().clone());
+        // An earlier module in this stage may have opened a file in the
+        // same fixture project before the `.venv` above existed, so its
+        // discovery is stale; look again, as the menu's "Look for
+        // environments again" does.
+        python_project.update(cx, |python, cx| python.look(cx));
 
         let wait_python = python_project.clone();
         let venv_current = self
-            .wait_for(cx, Duration::from_secs(5), move |_, cx| {
+            .wait_for(cx, Duration::from_secs(20), move |_, cx| {
                 wait_python
                     .read(cx)
                     .current()
@@ -102,9 +107,10 @@ impl Run {
             marked && squiggled.iter().any(|word| word.contains("missing_name")),
             json!({ "squiggled": squiggled }),
         );
+        let module_squiggled = squiggled.iter().any(|word| word.contains("extra"));
         steps.check(
             "importing a module that does not exist yet gets a squiggle too",
-            squiggled.iter().any(|word| word.contains("shown")),
+            module_squiggled,
             json!({ "squiggled": squiggled }),
         );
 
@@ -121,12 +127,12 @@ impl Run {
                     .read(cx)
                     .mark_ranges(lattice_editor::lsp::document::LAYER, cx)
                     .into_iter()
-                    .any(|range| still_open[range].contains("shown"))
+                    .any(|range| still_open[range].contains("extra"))
             })
             .await;
         steps.check(
             "a module written outside the editor clears the import's squiggle",
-            cleared,
+            module_squiggled && cleared,
             json!({}),
         );
 
@@ -187,8 +193,8 @@ impl Run {
         })?;
 
         // Completion: the caret ends the text after `values.appe`.
-        self.select(cx, &panel, 7, 11)?;
         let end = text.len();
+        self.select(cx, &panel, end, end)?;
         let wait_lattice = lattice.clone();
         self.type_text(cx, "n").await?;
         let offered = self
@@ -205,6 +211,8 @@ impl Run {
             offered,
             json!({ "caret_after": end }),
         );
+        // Finish the word so the call opened below is a real one.
+        self.type_text(cx, "d").await?;
         self.press(cx, '\u{1b}', false).await?;
 
         // Hover: over the function's name in its call-free definition line.
@@ -265,7 +273,7 @@ impl Run {
                         .head()
                         .to_point(&snapshot)
                         .row
-                        == 0
+                        == 1
                 }
             })
             .await;
@@ -279,6 +287,8 @@ impl Run {
         // library's own stub) opens it read-only, in a tab named for where
         // it is from, rather than letting it be edited.
         let original_relative = cx.update(|cx| panel.read(cx).relative().to_string());
+        let whole = self.editor_text(cx, &panel);
+        self.select(cx, &panel, whole.len(), whole.len())?;
         self.type_text(cx, "\nimport os\n").await?;
         let text = self.editor_text(cx, &panel);
         let offset = text
