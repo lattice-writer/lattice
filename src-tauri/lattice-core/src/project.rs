@@ -21,6 +21,8 @@
 //! - [`entries`], [`imports`], [`assets`], [`archive`] — Project-pane file
 //!   operations, drops and uploads, figure previews, and ZIP packs;
 //!   [`editable_figure`] — figures pasted with their drawing's source file.
+//! - [`editor_images`] — images the editors save, held and removed once
+//!   nothing mentions them.
 //! - [`history`] — undoable transactions and the history log.
 //! - [`review_mode`] — review mode's bases, the text tracked changes are
 //!   shown against.
@@ -41,6 +43,7 @@ mod citation_lookup;
 mod create;
 mod deleted_root;
 mod editable_figure;
+mod editor_images;
 mod editor_save;
 mod entries;
 mod figure_converters;
@@ -121,6 +124,11 @@ pub use history::{
     apply_annotation_restore, apply_citation_transaction, apply_citation_transaction_checked,
     apply_editor_transaction, delete_history, get_history_entry, history, revert,
     EditorWriteResult,
+};
+pub use editor_images::{
+    has_recorded_images, images_leaving_with, record_editor_image, restore_held_image, tidy,
+    Destination as EditorImageDestination, Options as EditorImageOptions, Pass as EditorImagePass,
+    Report as EditorImageReport,
 };
 pub use history::{HistoryItem, TransactionRecord};
 pub use imports::{
