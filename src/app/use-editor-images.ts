@@ -40,7 +40,6 @@ export function useEditorImages(
   refreshProject: () => Promise<unknown>,
 ) {
   const refreshRef = useRef(refreshProject);
-  refreshRef.current = refreshProject;
 
   const run = (pass: "hold" | "settle", root: string, scope: Scope = {}) => tidy(root, pass, [textRef.current], scope)
     .then((report) => {
@@ -49,7 +48,11 @@ export function useEditorImages(
     })
     .catch(() => undefined);
   const runRef = useRef(run);
-  runRef.current = run;
+  // Declared before the effects below so each sees the latest closures.
+  useEffect(() => {
+    refreshRef.current = refreshProject;
+    runRef.current = run;
+  });
 
   // Opening a project settles what an earlier run left behind (a crash, an
   // image saved but never inserted); a project linked to Overleaf waits for
@@ -62,7 +65,7 @@ export function useEditorImages(
     if (!projectRoot) return undefined;
     const timer = setTimeout(() => { void runRef.current("hold", projectRoot, { openDocuments: [activeFileRef.current] }); }, HOLD_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [projectRoot, text]);
+  }, [activeFileRef, projectRoot, text]);
 
   // A document that left the tabs is closed: settle its images, unless an
   // Overleaf sync is running (the next close sweeps them). A project switch

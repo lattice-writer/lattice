@@ -172,7 +172,7 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     if (beginProjectTransition()) return depsRef.current.overleafSync.live.leaveProject().then(() => true);
     showNotice(t`Overleaf sync is finishing. Try switching projects again in a moment.`, "Overleaf");
     return false;
-  }, [beginProjectTransition, depsRef, flush, flushWholeFilesRef, hasUnsavedEdits, save, settledRef, syncingRef, t]);
+  }, [beginProjectTransition, depsRef, flush, flushWholeFilesRef, hasUnsavedEdits, projectRef, save, settledRef, syncingRef, t]);
 
   const rememberProject = useCallback((snapshot: ProjectSnapshot) => {
     setRecents((current) => ({ ...current, projects: rememberRecentProject({ name: snapshot.manifest.name, path: snapshot.root }) }));
