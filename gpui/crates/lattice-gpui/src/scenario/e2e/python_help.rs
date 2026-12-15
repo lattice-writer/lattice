@@ -173,6 +173,14 @@ impl Run {
             switched,
             json!({}),
         );
+        // The switch restarts the server (`LspHost::set_python`); a request
+        // asked before it is ready again gets no answer and nothing asks it
+        // a second time, so every check below waits for it first.
+        let wait_ready = python_project.clone();
+        self.wait_for(cx, Duration::from_secs(20), move |_, cx| {
+            wait_ready.read(cx).host().read(cx).is_ready()
+        })
+        .await;
         self.with_window(cx, {
             let panel = panel.clone();
             move |_, window, cx| {
@@ -195,6 +203,7 @@ impl Run {
         // Completion: the caret ends the text after `values.appe`.
         let end = text.len();
         self.select(cx, &panel, end, end)?;
+        self.flushed(cx).await;
         let wait_lattice = lattice.clone();
         self.type_text(cx, "n").await?;
         let offered = self
@@ -288,8 +297,23 @@ impl Run {
         // it is from, rather than letting it be edited.
         let original_relative = cx.update(|cx| panel.read(cx).relative().to_string());
         let whole = self.editor_text(cx, &panel);
-        self.select(cx, &panel, whole.len(), whole.len())?;
-        self.type_text(cx, "\nimport os\n").await?;
+        let end = whole.len();
+        let line = "\nimport os\n";
+        // A plain edit, not native keys: this line ends on a bare name (the
+        // call target the step above jumped to), where Python's auto-indent
+        // on a typed Enter reads no statement to continue and drops the key
+        // instead of still inserting a line; this step is about go to
+        // definition, not typing, so it writes the line directly, as the
+        // editable-figure flow does for its own edits (`editor_panel/insert.rs`).
+        self.with_window(cx, {
+            let panel = panel.clone();
+            move |_, window, cx| {
+                panel.update(cx, |panel, cx| {
+                    panel.replace_range(end, end, line, end + line.len(), window, cx)
+                });
+            }
+        })?;
+        self.flushed(cx).await;
         let text = self.editor_text(cx, &panel);
         let offset = text
             .rfind("import os")
