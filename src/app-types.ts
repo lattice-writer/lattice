@@ -197,7 +197,7 @@ export type ProjectSnapshot = {
   initialFile?: string;
 };
 
-export type SharedFolderKind = "home" | "aboveHome" | "desktop" | "downloads" | "documents" | "driveRoot" | "temp";
+type SharedFolderKind = "home" | "aboveHome" | "desktop" | "downloads" | "documents" | "driveRoot" | "temp";
 
 export type PendingOpenConfirmation = {
   projectRoot: string;

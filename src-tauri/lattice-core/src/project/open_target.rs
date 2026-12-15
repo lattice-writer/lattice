@@ -557,7 +557,7 @@ fn starts_with_path(path: &Path, prefix: &Path) -> bool {
     }
 }
 
-fn strip_prefix_path<'a>(path: &'a Path, prefix: &Path) -> Option<PathBuf> {
+fn strip_prefix_path(path: &Path, prefix: &Path) -> Option<PathBuf> {
     if let Ok(rel) = path.strip_prefix(prefix) {
         return Some(rel.to_path_buf());
     }
@@ -570,7 +570,7 @@ fn strip_prefix_path<'a>(path: &'a Path, prefix: &Path) -> Option<PathBuf> {
                 return None;
             }
         }
-        return Some(p_iter.as_path().to_path_buf());
+        Some(p_iter.as_path().to_path_buf())
     }
     #[cfg(not(windows))]
     {
