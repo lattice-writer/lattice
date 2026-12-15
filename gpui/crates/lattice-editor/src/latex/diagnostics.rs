@@ -399,7 +399,7 @@ impl HoverProvider for DiagnosticCards {
         let end = hits.iter().map(|hit| hit.range.end.to_offset(text)).max()?;
         let items: Vec<_> = hits
             .into_iter()
-            .map(|hit| (hit.severity, hit.message))
+            .map(|hit| (hit.severity, hit.message, "texlab".into()))
             .collect();
         Some(HoverTarget {
             range: start..end,
@@ -417,10 +417,12 @@ impl HoverProvider for DiagnosticCards {
 
 /// The lint tooltip: one row per diagnostic, its message over the source,
 /// a 5px edge in its severity's colour (`.cm-tooltip-lint .cm-diagnostic`).
+/// `items` are each diagnostic's severity, message and the line under it
+/// naming where it came from (`texlab`, `ty · invalid-assignment`).
 #[derive(IntoElement)]
-struct DiagnosticCard {
-    items: Vec<(Severity, String)>,
-    max_width: gpui::Pixels,
+pub(crate) struct DiagnosticCard {
+    pub(crate) items: Vec<(Severity, String, gpui::SharedString)>,
+    pub(crate) max_width: gpui::Pixels,
 }
 
 impl RenderOnce for DiagnosticCard {
@@ -439,7 +441,7 @@ impl RenderOnce for DiagnosticCard {
             .font_family(editor_font)
             .text_size(px(13.))
             .line_height(relative(1.45))
-            .children(self.items.into_iter().map(|(severity, message)| {
+            .children(self.items.into_iter().map(|(severity, message, footer)| {
                 div()
                     .flex()
                     .flex_col()
@@ -453,7 +455,7 @@ impl RenderOnce for DiagnosticCard {
                         div()
                             .text_color(palette.text_secondary)
                             .text_size(px(13. * 0.9))
-                            .child("texlab"),
+                            .child(footer),
                     )
             }))
     }

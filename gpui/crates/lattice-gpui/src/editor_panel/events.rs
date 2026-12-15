@@ -14,6 +14,14 @@ pub enum EditorPanelEvent {
     /// Open the project-relative `path` at the 1-based `line` (a hover
     /// card's Go to entry, a reference card's title).
     OpenLocation { path: String, line: u32 },
+    /// Open `path`, a file outside the project (a definition in the standard
+    /// library or a package), to read, at the 1-based `line`; `origin` names
+    /// where it is from.
+    OpenExternal {
+        path: std::path::PathBuf,
+        line: u32,
+        origin: String,
+    },
     /// The caret moved to another line.
     CaretLine,
     /// ⌘V with an image (and no text) on the clipboard, in a LaTeX or

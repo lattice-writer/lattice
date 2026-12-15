@@ -58,6 +58,53 @@ impl Shell {
         }
     }
 
+    /// Open a file outside the project to read, at the 1-based `line`: a
+    /// definition in the standard library or a package.
+    pub(crate) fn open_external(
+        &mut self,
+        path: std::path::PathBuf,
+        origin: String,
+        line: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let editor = match self.open_editor(&path, cx) {
+            Some(editor) => editor,
+            None => {
+                let Some(project) = self.project.clone() else {
+                    return;
+                };
+                match EditorPanel::open_external(
+                    path.clone(),
+                    origin,
+                    project,
+                    self.build_panel.clone(),
+                    window,
+                    cx,
+                ) {
+                    Ok(editor) => {
+                        self.take_editor(&editor, window, cx);
+                        editor
+                    }
+                    Err(error) => {
+                        crate::notices::error(
+                            lattice_i18n::t!("Could not open the file"),
+                            error.to_string(),
+                            cx,
+                        );
+                        return;
+                    }
+                }
+            }
+        };
+        if let Some(root) = self.root(cx) {
+            self.place_document(&super::views::document_key(&root, &path), false, cx);
+        }
+        self.sync_views(window, cx);
+        self.set_active_editor(Some(editor.downgrade()), cx);
+        editor.update(cx, |editor, cx| editor.go_to_line(line, window, cx));
+    }
+
     /// An editor just opened joins the shell's: the library's papers, the
     /// place the file was left, its events, and the focus it reports.
     fn take_editor(
