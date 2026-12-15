@@ -22,7 +22,7 @@ pub fn list() -> Value {
     json!({ "resources": [{
         "uri": REQUESTS_URI,
         "name": "Requests for this program",
-        "description": "Notes the writer sent to this program in Lattice that it has not been handed yet. Read it when notified that it was updated, then handle each request: reply or propose on the annotation, or edit the file.",
+        "description": "Notes the writer sent to this program in Lattice that it has not been handed yet. Reading it hands nothing over: when notified that it was updated, call wait_for_activity, which hands over each request to act on (reply or propose on the annotation, or edit the file).",
         "mimeType": "application/json",
     }] })
 }

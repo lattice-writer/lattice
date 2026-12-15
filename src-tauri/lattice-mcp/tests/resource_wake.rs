@@ -150,6 +150,17 @@ impl Client {
     }
 }
 
+/// Make `host` the session a bridge started with `session_file` finds.
+fn publish(dir: &Path, host: &Host, session_file: &Path) {
+    let session = SessionFile {
+        socket: host.socket.clone(),
+        token: host.token.clone(),
+        pid: std::process::id(),
+    };
+    session::write(dir, &session).unwrap();
+    std::fs::rename(session::path_in(dir), session_file).unwrap();
+}
+
 fn send_note(project: &Path, program: &str) {
     let note = json!({
         "id": "n1", "number": 1, "path": "main.tex", "from": 0, "to": 5, "quote": "Hello",
@@ -174,13 +185,7 @@ fn a_subscribed_program_is_woken_when_a_note_is_sent_to_it() {
     std::fs::create_dir_all(&project).unwrap();
     let mut host = host(dir.path(), &project);
     let session_file = dir.path().join("session.json");
-    let session = SessionFile {
-        socket: host.socket.clone(),
-        token: host.token.clone(),
-        pid: std::process::id(),
-    };
-    session::write(dir.path(), &session).unwrap();
-    std::fs::rename(session::path_in(dir.path()), &session_file).unwrap();
+    publish(dir.path(), &host, &session_file);
 
     let mut program = client(&session_file);
     let init = program.ask(
@@ -245,4 +250,38 @@ fn without_lattice_the_bridge_lists_the_resource_and_reads_it_empty() {
     assert_eq!(other["error"]["code"], -32002);
     let _ = program.bridge.kill();
     program.bridge.wait().unwrap();
+}
+
+// Lattice starting after the program subscribed: the bridge subscribes again
+// on the connection it makes at the program's next call, so the program is
+// woken without subscribing twice.
+#[test]
+fn a_subscription_made_before_lattice_started_wakes_the_program_once_it_has() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("paper");
+    std::fs::create_dir_all(&project).unwrap();
+    let session_file = dir.path().join("session.json");
+    let mut program = client(&session_file);
+    program.ask("initialize", json!({ "clientInfo": { "name": PROGRAM } }));
+    program.notify("notifications/initialized");
+    let subscribed =
+        program.ask("resources/subscribe", json!({ "uri": resource_wire::REQUESTS_URI }));
+    assert_eq!(subscribed["result"], json!({}));
+
+    let mut host = host(dir.path(), &project);
+    publish(dir.path(), &host, &session_file);
+    // Any call finds the new session; the answer is the host's own.
+    assert_eq!(program.ask("ping", json!({}))["result"], json!({}));
+    assert!(host.subscriptions.contains(1), "the bridge subscribed on the new connection");
+
+    send_note(&project, PROGRAM);
+    assert_eq!(host.note_sent_to(PROGRAM), 1);
+    let woken = program.lines.recv_timeout(Duration::from_secs(10)).expect("a notification");
+    assert_eq!(woken, resource_wire::updated());
+    assert_eq!(program.requests().len(), 1);
+
+    let _ = program.bridge.kill();
+    program.bridge.wait().unwrap();
+    host.stopper.stop();
+    host.serving.take().unwrap().join().unwrap();
 }
