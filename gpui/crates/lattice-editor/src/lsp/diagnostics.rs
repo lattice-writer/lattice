@@ -22,6 +22,8 @@ pub struct Placed {
     pub message: String,
     /// `ty · invalid-assignment`: who said it and which rule.
     pub origin: String,
+    /// The rule's documentation page, when the server names one.
+    pub href: Option<String>,
 }
 
 pub fn severity(diagnostic: &Diagnostic) -> Severity {
@@ -66,6 +68,11 @@ pub fn place(
                 severity: severity(diagnostic),
                 message: diagnostic.message.as_str().trim_end().to_string(),
                 origin: origin(diagnostic),
+                href: diagnostic
+                    .code_description
+                    .as_ref()
+                    .and_then(|description| description.href.as_ref())
+                    .map(ToString::to_string),
             })
         })
         .collect()
@@ -104,6 +111,25 @@ mod tests {
 
     fn range(from: (u32, u32), to: (u32, u32)) -> LspRange {
         LspRange::new(Position::new(from.0, from.1), Position::new(to.0, to.1))
+    }
+
+    #[test]
+    fn a_rules_documentation_page_is_kept_for_the_card_to_open() {
+        let mut with_page = diagnostic(range((1, 9), (1, 12)), DiagnosticSeverity::ERROR, "bad");
+        with_page.code_description = Some(lsp::CodeDescription {
+            href: Some(
+                "https://docs.astral.sh/ty/rules#invalid-assignment"
+                    .parse()
+                    .unwrap(),
+            ),
+        });
+        let plain = diagnostic(range((0, 0), (0, 1)), DiagnosticSeverity::ERROR, "bad");
+        let placed = place(&[with_page, plain], TEXT, Encoding::Utf8);
+        assert_eq!(
+            placed[0].href.as_deref(),
+            Some("https://docs.astral.sh/ty/rules#invalid-assignment")
+        );
+        assert_eq!(placed[1].href, None);
     }
 
     #[test]

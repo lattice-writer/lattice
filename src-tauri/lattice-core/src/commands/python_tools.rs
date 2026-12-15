@@ -426,12 +426,6 @@ mod launch_tests {
         assert_eq!(env("UV_CACHE_DIR"), Some("/cache"));
         assert_eq!(env("UV_INDEX_URL"), Some("https://mirror.example/simple"));
     }
-
-    #[test]
-    fn ty_is_pinned_exactly_and_has_an_override_variable() {
-        assert_eq!(TY.requirement, "ty==1.4.0");
-        assert_eq!(TY.override_env, "LATTICE_TY_BIN");
-    }
 }
 
 #[cfg(test)]

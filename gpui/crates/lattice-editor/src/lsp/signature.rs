@@ -21,7 +21,7 @@ use gpui::{
     KeyDownEvent, ParentElement as _, Pixels, SharedString, Size, Styled as _, StyledText,
     WeakEntity, Window, div, px, size,
 };
-use language::BufferSnapshot;
+use language::{Anchor, BufferSnapshot, ToOffset as _};
 use lattice_ui::ActiveLattice as _;
 use lsp::request;
 
@@ -52,7 +52,12 @@ pub struct Call {
 /// in a list or dict, not the arguments. A `(` with no name before it
 /// (grouping) is no call.
 pub fn call_at(text: &str, caret: usize) -> Option<Call> {
-    let head = &text[..caret];
+    call_in(&text[..caret], 0)
+}
+
+/// [`call_at`] over `head`, the text before the caret, which starts at byte
+/// `base` of the buffer: only its last [`LOOKBACK`] bytes are read.
+fn call_in(head: &str, base: usize) -> Option<Call> {
     let from = head.len().saturating_sub(LOOKBACK);
     let from = (from..=head.len()).find(|at| head.is_char_boundary(*at))?;
     let mut depth = 0usize;
@@ -69,13 +74,23 @@ pub fn call_at(text: &str, caret: usize) -> Option<Call> {
                     .take_while(|(_, ch)| ch.is_alphanumeric() || *ch == '_' || *ch == '.')
                     .last()
                     .map(|(at, _)| at)?;
-                return Some(Call { callee: name, open });
+                return Some(Call {
+                    callee: base + name,
+                    open: base + open,
+                });
             }
             '[' | '{' => return None,
             _ => {}
         }
     }
     None
+}
+
+/// The call the caret is in, reading only the text just before it.
+fn call_before(text: &BufferSnapshot, caret: usize) -> Option<Call> {
+    let start = text.clip_offset(caret.saturating_sub(LOOKBACK), language::Bias::Left);
+    let head: String = text.text_for_range(start..caret).collect();
+    call_in(&head, start)
 }
 
 /// The signature's label with the byte range of parameter `index`, when the
@@ -139,6 +154,11 @@ pub struct SignatureHelp {
     asked: RefCell<Option<(BufferSnapshot, usize)>>,
     /// The overload picked by hand, until a new call starts.
     picked: Cell<Option<usize>>,
+    /// The `(` of the call the card was opened for: it stays for that call.
+    opened: RefCell<Option<Anchor>>,
+    /// The text version `target` last read, to tell a typed character from a
+    /// caret that only moved.
+    seen: RefCell<Option<clock::Global>>,
 }
 
 impl SignatureHelp {
@@ -156,17 +176,20 @@ impl SignatureHelp {
             answer: Rc::default(),
             asked: RefCell::default(),
             picked: Cell::new(None),
+            opened: RefCell::default(),
+            seen: RefCell::default(),
         }
     }
 
     fn offers(&self, cx: &App) -> bool {
-        self.host.upgrade().is_some_and(|host| {
-            let host = host.read(cx);
-            host.is_ready()
-                && host
-                    .capabilities()
-                    .is_some_and(|capabilities| capabilities.signature_help_provider.is_some())
-        })
+        !self.path.borrow().is_empty()
+            && self.host.upgrade().is_some_and(|host| {
+                let host = host.read(cx);
+                host.is_ready()
+                    && host
+                        .capabilities()
+                        .is_some_and(|capabilities| capabilities.signature_help_provider.is_some())
+            })
     }
 
     /// Ask the server at `caret` unless it was asked for this text there.
@@ -250,14 +273,36 @@ impl CaretCardProvider for SignatureHelp {
         if !self.offers(cx) {
             return None;
         }
-        let source = text.text();
-        let call = call_at(&source, caret)?;
+        let edited = self.seen.borrow().as_ref() != Some(text.version());
+        *self.seen.borrow_mut() = Some(text.version().clone());
+        let Some(call) = call_before(text, caret) else {
+            *self.opened.borrow_mut() = None;
+            self.picked.set(None);
+            return None;
+        };
+        let same_call = self
+            .opened
+            .borrow()
+            .as_ref()
+            .is_some_and(|open| open.to_offset(text) == call.open);
+        if !same_call {
+            // Only typing a trigger opens the card: arrowing or clicking
+            // through code must not pop one up for each call passed.
+            let typed = text
+                .reversed_chars_at(caret)
+                .next()
+                .is_some_and(|ch| matches!(ch, '(' | ','));
+            if !(edited && typed) {
+                return None;
+            }
+            *self.opened.borrow_mut() = Some(text.anchor_before(call.open));
+            self.picked.set(None);
+        }
         Some(call.callee..caret)
     }
 
     fn prefetch(&self, target: Range<usize>, context: &CaretCardContext, cx: &mut App) {
-        let source = context.text.text();
-        if let Some(call) = call_at(&source, context.caret)
+        if let Some(call) = call_before(&context.text, context.caret)
             && call.callee == target.start
         {
             self.ask(&context.text, context.caret, call, cx);
@@ -456,6 +501,19 @@ mod tests {
         );
         assert_eq!(&label[parameter_range(&signature, 1).unwrap()], "y: int");
         assert_eq!(&label[parameter_range(&signature, 2).unwrap()], "x2: int");
+    }
+
+    #[test]
+    fn a_window_of_text_finds_the_call_at_its_place_in_the_buffer() {
+        let text = "x = 1\nprint(area(r, ";
+        let window = &text[6..];
+        assert_eq!(
+            call_in(window, 6),
+            Some(Call {
+                callee: 12,
+                open: 16
+            })
+        );
     }
 
     #[test]

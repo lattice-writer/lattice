@@ -55,6 +55,10 @@ multi_buffer.workspace = true
 lsp.workspace = true
 # The stderr capture `lsp::LanguageServer::new` takes is a parking_lot mutex.
 parking_lot = "0.12"
+# The files a language server asks to hear about (`lsp/watch.rs`): the same
+# watcher and glob engine Zed uses for it; both are already in the graph.
+notify = "8"
+globset = "0.4"
 # `ConnectionResult`, what a language server request resolves to.
 util.workspace = true
 # Completion items are Zed's `project::Completion`, which the editor's

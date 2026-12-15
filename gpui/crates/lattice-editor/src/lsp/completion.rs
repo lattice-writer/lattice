@@ -229,23 +229,6 @@ fn matching_brace(rest: &[char]) -> Option<usize> {
     None
 }
 
-impl Insertion {
-    /// Where the caret ends up, in buffer offsets after every edit has gone
-    /// in: the first tab stop, else the end of the inserted text, moved by
-    /// the additional edits that lie before the main one (the new `import`
-    /// line pushes the caret down by its length).
-    pub fn caret_after(&self) -> usize {
-        let inside = self.caret.unwrap_or(self.text.len());
-        let before: isize = self
-            .additional
-            .iter()
-            .filter(|edit| edit.range.end <= self.range.start)
-            .map(|edit| edit.text.len() as isize - edit.range.len() as isize)
-            .sum();
-        (self.range.start as isize + before) as usize + inside
-    }
-}
-
 /// How well `word` matches `item` as typed, lower first: a prefix, then the
 /// letters in order. `None` when it does not match at all.
 pub fn match_rank(item: &CompletionItem, word: &str) -> Option<u8> {
@@ -290,7 +273,7 @@ mod tests {
         let got = insertion(&item("path"), None, SOURCE, caret(), Encoding::Utf16);
         assert_eq!(got.range, caret() - 2..caret());
         assert_eq!(got.text, "path");
-        assert_eq!(got.caret_after(), caret() - 2 + 4);
+        assert_eq!(got.caret, None);
     }
 
     #[test]
@@ -340,13 +323,16 @@ mod tests {
     }
 
     #[test]
-    fn an_auto_import_edit_above_moves_the_caret_by_its_length() {
+    fn an_auto_import_edit_above_is_kept_apart_from_the_main_edit() {
         let mut auto = item("path");
         auto.additional_text_edits =
             Some(vec![TextEdit::new(range(0, 0, 0), "import os\n".into())]);
         let got = insertion(&auto, None, SOURCE, caret(), Encoding::Utf16);
+        // The import goes in above the word, which stays where it is typed.
+        assert_eq!(got.range, caret() - 2..caret());
         assert_eq!(got.additional.len(), 1);
-        assert_eq!(got.caret_after(), caret() - 2 + "import os\n".len() + 4);
+        assert_eq!(got.additional[0].range, 0..0);
+        assert_eq!(got.additional[0].text, "import os\n");
     }
 
     #[test]

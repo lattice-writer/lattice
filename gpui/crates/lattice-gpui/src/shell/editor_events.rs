@@ -101,9 +101,6 @@ impl Shell {
                     self.open_path(root.join(path), Some(*line), window, cx);
                 }
             }
-            EditorPanelEvent::OpenExternal { path, line, origin } => {
-                self.open_external(path.clone(), origin.clone(), *line, window, cx)
-            }
             EditorPanelEvent::OpenFile { path } => {
                 if let Some(root) = self.root(cx) {
                     self.open_path(root.join(path), None, window, cx);

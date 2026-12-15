@@ -17,7 +17,7 @@ use lattice_core::{
 };
 use lattice_editor::lsp::{
     document::Docs,
-    host::{LaunchError, LspHost, Server, Settings},
+    host::{LaunchError, LspHost, Server, Settings, Status},
 };
 use serde_json::{Value, json};
 
@@ -64,6 +64,8 @@ pub struct PythonProject {
     host: Entity<LspHost>,
     envs: Vec<PythonEnv>,
     current: Option<PythonEnv>,
+    looked: bool,
+    _setup: Option<gpui::Subscription>,
     _looking: Option<Task<()>>,
 }
 
@@ -72,24 +74,44 @@ impl EventEmitter<PythonChanged> for PythonProject {}
 impl PythonProject {
     pub fn new(root: PathBuf, cx: &mut Context<Self>) -> Self {
         let host = cx.new(|cx| LspHost::new(root.clone(), Arc::new(PythonServer), cx));
-        let mut this = Self {
+        Self {
             root,
             host,
             envs: Vec::new(),
             current: None,
+            looked: false,
+            _setup: None,
             _looking: None,
-        };
+        }
+    }
+
+    /// Look for environments, once, when the first Python file opens: a
+    /// project with none never reads a login shell or runs an interpreter.
+    pub fn begin(&mut self, cx: &mut Context<Self>) {
+        if self.looked {
+            return;
+        }
+        self.looked = true;
+        // Setup installing the tool the server runs through ends the missing
+        // state: the host starts again once the launch no longer fails for it.
+        if let Some(center) = crate::build::tex_setup::center::center(cx) {
+            self._setup = Some(cx.observe(&center, |this, _, cx| {
+                let missing = matches!(this.host.read(cx).status(), Status::Missing(_));
+                if missing && python_server_launch(&Default::default()).is_ok() {
+                    this.host.update(cx, |host, cx| host.retry(cx));
+                }
+            }));
+        }
         // What the project folder alone shows costs a few file reads, so the
         // server never starts with no interpreter when the project has one.
-        this.settle(
+        self.settle(
             discover(&Search {
-                root: this.root.clone(),
+                root: self.root.clone(),
                 ..Search::default()
             }),
             cx,
         );
-        this.look(cx);
-        this
+        self.look(cx);
     }
 
     pub fn host(&self) -> &Entity<LspHost> {
@@ -102,6 +124,11 @@ impl PythonProject {
 
     pub fn current(&self) -> Option<&PythonEnv> {
         self.current.as_ref()
+    }
+
+    /// Start the server again after it gave up.
+    pub fn retry(&mut self, cx: &mut Context<Self>) {
+        self.host.update(cx, |host, cx| host.retry(cx));
     }
 
     /// Look for every environment again, including the ones outside the
@@ -164,4 +191,83 @@ pub fn docs() -> Docs {
         let blocks = crate::plugins::markdown::parse(markdown);
         crate::plugins::markdown::render("python-help-docs", &blocks, cx)
     })
+}
+
+/// Whether `path` is somewhere the project does not own: outside its folder,
+/// or inside a Python environment's (`.venv`, `venv`, `site-packages`). A
+/// definition there opens to read, never to edit.
+pub fn outside_project(root: &std::path::Path, path: &std::path::Path) -> bool {
+    let Ok(inside) = path.strip_prefix(root) else {
+        return true;
+    };
+    inside.components().any(|part| {
+        matches!(
+            part.as_os_str().to_str(),
+            Some(".venv" | "venv" | "site-packages" | "__pypackages__")
+        )
+    })
+}
+
+/// Where a file outside the project is from, for its tab: a package's name,
+/// the standard library, or the folder it is in.
+pub fn origin_of(path: &std::path::Path) -> String {
+    let parts: Vec<_> = path
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy())
+        .collect();
+    if let Some(at) = parts.iter().position(|part| part == "site-packages")
+        && let Some(package) = parts.get(at + 1)
+    {
+        return package.trim_end_matches(".py").to_string();
+    }
+    if parts
+        .iter()
+        .any(|part| part == "typeshed" || part == "stdlib")
+    {
+        return lattice_i18n::t!("Python standard library").to_string();
+    }
+    path.parent()
+        .and_then(|parent| parent.file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    #[test]
+    fn a_definition_in_an_environment_or_outside_the_folder_opens_to_read() {
+        let root = Path::new("/work/paper");
+        assert!(!outside_project(root, Path::new("/work/paper/src/util.py")));
+        assert!(outside_project(
+            root,
+            Path::new("/work/paper/.venv/lib/python3.12/site-packages/numpy/core.py")
+        ));
+        assert!(outside_project(root, Path::new("/usr/lib/python3/os.py")));
+        assert!(!outside_project(
+            root,
+            Path::new("/work/paper/venv_notes/a.py")
+        ));
+    }
+
+    #[test]
+    fn a_tab_names_the_package_or_the_standard_library_a_file_is_from() {
+        assert_eq!(
+            origin_of(Path::new(
+                "/p/.venv/lib/python3.12/site-packages/numpy/core.py"
+            )),
+            "numpy"
+        );
+        assert_eq!(
+            origin_of(Path::new("/p/.venv/lib/python3.12/site-packages/six.py")),
+            "six"
+        );
+        assert_eq!(
+            origin_of(Path::new("/opt/other/helpers/tool.py")),
+            "helpers"
+        );
+    }
 }

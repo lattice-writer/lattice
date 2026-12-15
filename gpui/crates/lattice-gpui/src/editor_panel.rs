@@ -171,7 +171,7 @@ pub struct EditorPanel {
     python: Option<Entity<lattice_editor::lsp::document::LspDocument>>,
     /// See `python.rs`: where a read-only outside file is from, and the menu.
     origin: Option<String>,
-    python_menu: bool,
+    python_menu: python::PythonMenu,
     /// Builds seen finishing; each one has TexLab read the new log.
     builds_seen: usize,
     find_bar: Entity<find_bar::FindBar>,
@@ -484,7 +484,7 @@ impl EditorPanel {
             spelling: None,
             python: None,
             origin: None,
-            python_menu: false,
+            python_menu: Default::default(),
             builds_seen,
             find_bar,
             drop_hover: Default::default(),

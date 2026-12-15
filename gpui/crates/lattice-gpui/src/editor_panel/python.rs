@@ -2,10 +2,16 @@
 //! server's completions, hover, signatures, errors and go to definition
 //! (`lattice_editor::lsp`), switched by Settings › Editor.
 
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context as _, Result};
-use gpui::{App, Context, Entity, Window};
+use gpui::{
+    App, AppContext as _, Context, DismissEvent, Entity, Focusable as _, Subscription, Window,
+};
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use lattice_editor::lsp::document::LspDocument;
 use lattice_i18n::t;
 
@@ -46,20 +52,35 @@ impl EditorPanel {
         self.origin.as_deref()
     }
 
-    pub fn python_menu_open(&self) -> bool {
-        self.python_menu
+    pub fn python_menu_open(&self) -> Option<&Entity<PopupMenu>> {
+        self.python_menu.open.as_ref().map(|(menu, _)| menu)
     }
 
-    pub(crate) fn toggle_python_menu(&mut self, cx: &mut Context<Self>) {
-        self.python_menu = !self.python_menu;
-        cx.notify();
-    }
-
-    pub(crate) fn close_python_menu(&mut self, cx: &mut Context<Self>) {
-        if self.python_menu {
-            self.python_menu = false;
+    /// Open the environment list over the status item, or close it when it
+    /// is open. A press outside a menu dismisses it before the click that
+    /// follows, so a click on the item that just dismissed it is not a new
+    /// open.
+    pub(crate) fn toggle_python_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let just_closed = self
+            .python_menu
+            .closed_at
+            .is_some_and(|at| at.elapsed() < Duration::from_millis(300));
+        if self.python_menu.open.take().is_some() || just_closed {
             cx.notify();
+            return;
         }
+        let python = self.project.read(cx).python().clone();
+        let menu = PopupMenu::build(window, cx, |menu, _, cx| {
+            environment_menu(menu, &python, cx)
+        });
+        window.focus(&menu.focus_handle(cx), cx);
+        let dismissed = cx.subscribe(&menu, |this, _, _: &DismissEvent, cx| {
+            this.python_menu.open = None;
+            this.python_menu.closed_at = Some(Instant::now());
+            cx.notify();
+        });
+        self.python_menu.open = Some((menu, dismissed));
+        cx.notify();
     }
 
     /// Give a Python file the server's features, when they are on.
@@ -70,6 +91,7 @@ impl EditorPanel {
         if !on || !is_python_path(&self.relative) || self.python.is_some() {
             return;
         }
+        python.update(cx, |python, cx| python.begin(cx));
         let host = python.read(cx).host().clone();
         self.python = Some(LspDocument::attach(
             &self.lattice,
@@ -113,28 +135,26 @@ impl EditorPanel {
         let Some(document) = self.python.clone() else {
             return false;
         };
-        let host = self.project.read(cx).python().read(cx).host().clone();
         let task = document.read(cx).definition(offset, cx);
         cx.spawn(async move |this, cx| {
             let targets = task.await;
             let Some(target) = targets.into_iter().next() else {
                 return;
             };
-            this.update(cx, |_, cx| {
+            this.update(cx, |this, cx| {
                 let line = target.range.start.line + 1;
-                match host.read(cx).path_of(&target.uri) {
-                    Some(path) => cx.emit(super::EditorPanelEvent::OpenLocation { path, line }),
-                    None => {
-                        if let Ok(file) = target.uri.to_file_path() {
-                            let origin = origin_of(&file);
-                            cx.emit(super::EditorPanelEvent::OpenExternal {
-                                path: file,
-                                line,
-                                origin,
-                            });
-                        }
-                    }
-                }
+                let Ok(file) = target.uri.to_file_path() else {
+                    return;
+                };
+                let root = this.project.read(cx).root().to_path_buf();
+                // A file in the project is named from its folder; any other
+                // (the standard library, a package) by its own path, which
+                // the shell opens to read (`Shell::editor_for`).
+                let path = match file.strip_prefix(&root) {
+                    Ok(inside) => inside.to_string_lossy().replace('\\', "/"),
+                    Err(_) => file.to_string_lossy().into_owned(),
+                };
+                cx.emit(super::EditorPanelEvent::OpenLocation { path, line });
             })
             .ok();
         })
@@ -143,26 +163,44 @@ impl EditorPanel {
     }
 }
 
-/// Where a file outside the project is from, for its tab: a package's name,
-/// the standard library, or the folder it is in.
-fn origin_of(path: &std::path::Path) -> String {
-    let parts: Vec<_> = path
-        .components()
-        .map(|part| part.as_os_str().to_string_lossy())
-        .collect();
-    if let Some(at) = parts.iter().position(|part| part == "site-packages") {
-        if let Some(package) = parts.get(at + 1) {
-            return package.trim_end_matches(".py").to_string();
-        }
+/// The environment menu's state: the open list, held with its dismissal's
+/// subscription, and when it last closed.
+#[derive(Default)]
+pub(super) struct PythonMenu {
+    open: Option<(Entity<PopupMenu>, Subscription)>,
+    closed_at: Option<Instant>,
+}
+
+/// The environments found, the one in use checked, then looking again.
+fn environment_menu(
+    menu: PopupMenu,
+    python: &Entity<crate::python_help::PythonProject>,
+    cx: &App,
+) -> PopupMenu {
+    let project = python.read(cx);
+    let current = project.current().map(|env| env.python.clone());
+    let mut menu = menu
+        .min_w(gpui::px(280.))
+        .max_w(gpui::px(460.))
+        .max_h(gpui::px(320.))
+        .scrollable(true);
+    if project.environments().is_empty() {
+        menu = menu.item(PopupMenuItem::label(t!("No Python environment found")));
     }
-    if parts
-        .iter()
-        .any(|part| part == "typeshed" || part == "stdlib")
-    {
-        return t!("Python standard library").to_string();
+    for env in project.environments() {
+        let (python, path) = (python.clone(), env.python.clone());
+        menu = menu.item(
+            PopupMenuItem::new(format!("{}  {}", env.label(), env.python.display()))
+                .checked(current.as_ref() == Some(&env.python))
+                .on_click(move |_, _, cx| {
+                    python.update(cx, |python, cx| python.choose(path.clone(), cx));
+                }),
+        );
     }
-    path.parent()
-        .and_then(|parent| parent.file_name())
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default()
+    let again = python.clone();
+    menu.separator().item(
+        PopupMenuItem::new(t!("Look for environments again")).on_click(move |_, _, cx| {
+            again.update(cx, |python, cx| python.look(cx));
+        }),
+    )
 }

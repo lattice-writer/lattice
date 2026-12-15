@@ -10,6 +10,7 @@
 use std::{path::Path, time::Duration};
 
 use anyhow::{Context as _, Result};
+use editor::ToPoint as _;
 use gpui::AsyncApp;
 use serde_json::json;
 
@@ -110,6 +111,50 @@ impl Run {
         steps.check(
             "hovering a function name shows a card with its signature and docstring",
             hovered,
+            json!({}),
+        );
+
+        // Signature help: the caret ends `values.append`, and opening its call
+        // shows the card for the method's parameters.
+        self.type_text(cx, "(").await?;
+        let signed = self
+            .wait_for(cx, Duration::from_secs(20), {
+                let lattice = lattice.clone();
+                move |_, cx| lattice.read(cx).shown_caret_card(cx).is_some()
+            })
+            .await;
+        steps.check(
+            "opening a call shows a card with the called function's parameters",
+            signed,
+            json!({}),
+        );
+        self.press(cx, '\u{1b}', false).await?;
+
+        // Go to definition on a call of the function written above it.
+        self.type_text(cx, ")\narea").await?;
+        let offset = self.editor_text(cx, &panel).len();
+        panel.update(cx, |panel, cx| {
+            panel.go_to_definition(offset, cx);
+        });
+        let went = self
+            .wait_for(cx, Duration::from_secs(20), {
+                let panel = panel.clone();
+                move |_, cx| {
+                    let editor = panel.read(cx).editor().read(cx);
+                    let snapshot = editor.buffer().read(cx).snapshot(cx);
+                    editor
+                        .selections
+                        .newest_anchor()
+                        .head()
+                        .to_point(&snapshot)
+                        .row
+                        == 0
+                }
+            })
+            .await;
+        steps.check(
+            "go to definition on a call moves the caret to the function's `def` line",
+            went,
             json!({}),
         );
 

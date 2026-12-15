@@ -5,7 +5,10 @@
 //! project's own environment, else the project's `.venv` or `venv`, else the
 //! `python3` the login shell finds. Conda, pyenv and uv-managed interpreters
 //! are listed so a writer can choose them, but never picked for them.
-//! Nothing here starts Python when a file can say its version (`pyvenv.cfg`).
+//! A project's own environments are never run: a cloned repository chooses
+//! what is in its folders, so their version is read from `pyvenv.cfg` or left
+//! unknown. Only interpreters outside the project (the login shell's, conda's,
+//! pyenv's, uv's) are asked for theirs.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -115,12 +118,7 @@ pub fn discover(search: &Search) -> Vec<PythonEnv> {
             };
             push(
                 &mut found,
-                PythonEnv {
-                    kind,
-                    name: name.into(),
-                    version: venv_version(&dir).or_else(|| run_version(&python)),
-                    python,
-                },
+                PythonEnv { kind, name: name.into(), version: venv_version(&dir), python },
             );
         }
     }
@@ -355,6 +353,20 @@ mod tests {
         std::fs::remove_dir_all(root.join("venv")).unwrap();
         let found = discover(&search(&root));
         assert_eq!(pick(&found, Some(&other)).unwrap().name, ".venv");
+    }
+
+    #[test]
+    fn a_projects_own_interpreter_is_never_run_to_learn_its_version() {
+        let root = scratch();
+        let python = venv(&root, ".venv", "3.12.4");
+        std::fs::write(root.join(".venv/pyvenv.cfg"), "home = /usr/bin\n").unwrap();
+        let marker = root.join("ran");
+        std::fs::write(&python, format!("#!/bin/sh\ntouch '{}'\n", marker.display())).unwrap();
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let found = discover(&search(&root));
+        assert_eq!(found[0].version, None);
+        assert!(!marker.exists());
     }
 
     #[test]

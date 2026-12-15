@@ -29,7 +29,7 @@ use super::{
     completion::{insertion, match_rank, word_before},
     diagnostics::{Placed, place},
     host::{Client, LspEvent, LspHost},
-    position::{Encoding, range_from_lsp, to_lsp},
+    position::to_lsp,
 };
 use crate::{
     LatticeEditor,
@@ -127,10 +127,18 @@ impl LspDocument {
             })];
             let weak_host = host.downgrade();
             let closing = path.clone();
+            let (released, released_shown) = (editor.downgrade(), shown.clone());
             subscriptions.push(cx.on_release(move |_, cx| {
                 if let Some(host) = weak_host.upgrade() {
                     host.update(cx, |host, cx| host.close(&closing.borrow(), cx));
                 }
+                // The editor keeps the providers (it cannot remove one), so
+                // they are left naming no file, which they answer nothing for.
+                closing.borrow_mut().clear();
+                released_shown.borrow_mut().clear();
+                released
+                    .update(cx, |editor, cx| editor.set_marks(LAYER, Vec::new(), cx))
+                    .ok();
             }));
             Self {
                 editor: editor.downgrade(),
@@ -271,6 +279,7 @@ impl HoverProvider for DiagnosticCards {
             .collect();
         let start = hits.iter().map(|(range, _)| range.start).min()?;
         let end = hits.iter().map(|(range, _)| range.end).max()?;
+        let links: Vec<_> = hits.iter().map(|(_, placed)| placed.href.clone()).collect();
         let items: Vec<_> = hits
             .into_iter()
             .map(|(_, placed)| (placed.severity, placed.message, placed.origin.into()))
@@ -281,6 +290,7 @@ impl HoverProvider for DiagnosticCards {
             card: Rc::new(move |context, _, _| {
                 DiagnosticCard {
                     items: items.clone(),
+                    links: links.clone(),
                     max_width: context.max_width,
                 }
                 .into_any_element()
@@ -319,7 +329,9 @@ impl CompletionSource for LspCompletions {
             return false;
         };
         let host = host.read(cx);
-        host.is_ready() && worth_asking(query.before, &host.completion_triggers())
+        !self.path.borrow().is_empty()
+            && host.is_ready()
+            && worth_asking(query.before, &host.completion_triggers())
     }
 
     fn complete_later(
@@ -365,8 +377,19 @@ impl CompletionSource for LspCompletions {
         };
         let latest = self.latest.clone();
         let ask = latest.fetch_add(1, Ordering::SeqCst) + 1;
-        Some(cx.background_executor().spawn(async move {
-            let response = client.ask::<request::Completion>(params).await??;
+        // Started from the foreground, after the effects of the keystroke
+        // that asked have run: the host sends the edit to the server in
+        // one of them, and the server must hear it before the question or it
+        // answers for the text without the typed character.
+        Some(cx.spawn(async move |cx| {
+            let (response, client) = cx
+                .background_executor()
+                .spawn(async move {
+                    let response = client.ask::<request::Completion>(params).await;
+                    (response, client)
+                })
+                .await;
+            let response = response??;
             if latest.load(Ordering::SeqCst) != ask {
                 return None;
             }
@@ -529,21 +552,4 @@ fn apply(buffer: &WeakEntity<Buffer>, edits: Vec<(Range<Anchor>, String)>, cx: &
     if let Some(buffer) = buffer.upgrade() {
         buffer.update(cx, |buffer, cx| buffer.edit(edits, None, cx));
     }
-}
-
-/// Where a server position is in `text`, for a caller that opened the file.
-pub fn offset_of(
-    text: &impl super::position::Lines,
-    position: lsp::Position,
-    encoding: Encoding,
-) -> usize {
-    range_from_lsp(
-        text,
-        lsp::Range {
-            start: position,
-            end: position,
-        },
-        encoding,
-    )
-    .start
 }

@@ -582,6 +582,8 @@ impl LatticeEditor {
     }
 
     pub(super) fn pointer_left(&mut self, cx: &mut Context<Self>) {
+        // A late answer must not reopen a card for a pointer that has gone.
+        self.last_pointer = None;
         match &self.hover {
             Hover::Pending { .. } => self.hover = Hover::Idle,
             Hover::Shown {

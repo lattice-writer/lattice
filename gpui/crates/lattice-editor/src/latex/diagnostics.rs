@@ -17,8 +17,9 @@
 use std::{cell::RefCell, ops::Range, rc::Rc, time::Duration};
 
 use gpui::{
-    App, AppContext as _, Context, Entity, Hsla, IntoElement, ParentElement as _, RenderOnce,
-    Styled as _, Subscription, Task, WeakEntity, Window, div, px, relative, rgb,
+    App, AppContext as _, Context, Entity, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, StatefulInteractiveElement as _, Styled as _, Subscription,
+    Task, WeakEntity, Window, div, px, relative, rgb,
 };
 use language::{Anchor, BufferEvent, BufferSnapshot, ToOffset as _};
 use lattice_core::models::Diagnostic;
@@ -407,6 +408,7 @@ impl HoverProvider for DiagnosticCards {
             card: Rc::new(move |context, _, _| {
                 DiagnosticCard {
                     items: items.clone(),
+                    links: Vec::new(),
                     max_width: context.max_width,
                 }
                 .into_any_element()
@@ -422,6 +424,9 @@ impl HoverProvider for DiagnosticCards {
 #[derive(IntoElement)]
 pub(crate) struct DiagnosticCard {
     pub(crate) items: Vec<(Severity, String, gpui::SharedString)>,
+    /// A page for each item's source line, when its tool names one (the
+    /// rule's documentation): the line opens it. Empty for none.
+    pub(crate) links: Vec<Option<String>>,
     pub(crate) max_width: gpui::Pixels,
 }
 
@@ -441,23 +446,37 @@ impl RenderOnce for DiagnosticCard {
             .font_family(editor_font)
             .text_size(px(13.))
             .line_height(relative(1.45))
-            .children(self.items.into_iter().map(|(severity, message, footer)| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .py(px(8.))
-                    .px(px(10.))
-                    .border_l(px(5.))
-                    .border_color(severity.edge(cx))
-                    .child(message)
-                    .child(
-                        div()
+            .children(self.items.into_iter().enumerate().map(
+                |(at, (severity, message, footer))| {
+                    let link = self.links.get(at).cloned().flatten();
+                    let footer = match link {
+                        Some(link) => div()
+                            .id(("diagnostic-rule", at))
+                            .cursor_pointer()
+                            .text_color(palette.accent)
+                            .hover(|style| style.underline())
+                            .text_size(px(13. * 0.9))
+                            .child(footer)
+                            .on_click(move |_, _, cx| cx.open_url(&link))
+                            .into_any_element(),
+                        None => div()
                             .text_color(palette.text_secondary)
                             .text_size(px(13. * 0.9))
-                            .child(footer),
-                    )
-            }))
+                            .child(footer)
+                            .into_any_element(),
+                    };
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .py(px(8.))
+                        .px(px(10.))
+                        .border_l(px(5.))
+                        .border_color(severity.edge(cx))
+                        .child(message)
+                        .child(footer)
+                },
+            ))
     }
 }
 

@@ -54,17 +54,20 @@ It reads the project's citations and labels from the index the source's cards re
 ## Python code help
 
 A `.py` or `.pyi` file gets code help from the `ty` language server, through the host in `lattice-editor`'s `lsp` module (built on Zed's `lsp` crate, since a Lattice buffer has no Zed project).
-One server runs per project window, starts when the first Python file opens, stops with the project, and restarts after a crash with a growing wait (1, 2, 4, 8 and 16 seconds, then it gives up and the status bar says so).
+One server runs per project window, starts when the first Python file opens (a project with none reads no login shell and runs no interpreter), stops with the project, and restarts after a crash with a growing wait (1, 2, 4, 8 and 16 seconds, then it gives up and the status bar says so; a click on that item tries again).
+A crash is noticed by the next thing sent to the server, within a second.
+The server's own file-watch requests are honoured as Zed does, including the environment's packages outside the project, so files changed by an agent, a new module or a `uv add` update its answers.
 `ty` is pinned and run through the same app-managed uv as the paper tools, never found on `PATH`; `LATTICE_TY_BIN` overrides it.
-Without the managed uv, the status bar item offers the same install as the paper tools.
+Without the managed uv, the status bar item offers the same install as the paper tools, and the server starts once that install finishes.
 
 The server's completions join Zed's menu as TexLab's do, with its trigger characters and its auto-import edits (applied after the pick, resolved when the server needs it); snippets are flattened to plain text with the caret at the first tab stop.
 Resting the pointer on a name opens a card with its signature and docstring.
-Typing `(` or `,` in a call opens a card above the line with the signature and the current parameter in bold accent colour; it closes when the caret leaves the call or on Escape, and ⌃⌥↑ and ⌃⌥↓ switch between overloads.
-Diagnostics are drawn as squiggles with the same lint card as TexLab's, naming the source and rule.
-F12, or ⌘-click (⌘ held underlines the name), goes to the definition: a target in the project opens directly, and one outside it (the standard library, an installed package) opens in a read-only tab labelled with its origin.
+Typing `(` or `,` in a call opens a card above the line (moving the caret through code opens none) with the signature and the current parameter in bold accent colour; it closes when the caret leaves the call or on Escape, and ⌃⌥↑ and ⌃⌥↓ switch between overloads.
+Diagnostics are drawn as squiggles with the same lint card as TexLab's, naming the source and rule; a rule with a documentation page opens it on a click.
+F12, or ⌘-click (⌘ held underlines the name), goes to the definition: a target in the project opens directly, and one outside it, or inside its `.venv` (the standard library, an installed package), opens in a read-only tab labelled with its origin, which stays read-only when the project is opened again.
 
-The status bar's `Python 3.x · .venv` item lists the environments found, in the Run button's order (uv project environment, `.venv` or `venv`, the login shell's `python3`), then conda, pyenv and uv-managed interpreters, which are listed but never picked for the writer.
+A project's own `.venv` is never run to learn its version; only its `pyvenv.cfg` is read.
+The status bar's `Python 3.x · .venv` item opens a menu (keys work in it) listing the environments found, in the Run button's order (uv project environment, `.venv` or `venv`, the login shell's `python3`), then conda, pyenv and uv-managed interpreters, which are listed but never picked for the writer.
 The choice is kept per project folder in the app's settings, never in the project, and goes to the server as its `environment.python`; the item is `status.python` in the interface config.
 Settings › Editor has a "Python code help" switch, on by default.
 The TexLab path is separate and unchanged.

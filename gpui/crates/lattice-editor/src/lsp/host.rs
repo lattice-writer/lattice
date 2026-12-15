@@ -9,15 +9,21 @@
 //! and their versions, restarts after a crash, and the negotiated position
 //! encoding.
 //!
-//! A server that exits is noticed by the next request answering "connection
-//! reset" (a quiet server costs nothing to watch, and the edit that follows
-//! sends one: pull diagnostics); the host then starts it again after a delay
-//! that grows with each failure, and gives up after [`MAX_FAILURES`] in a row.
+//! A server that exits is noticed by the next thing sent to it: a request
+//! that answers "connection reset" or "server shut down", or a notification
+//! that cannot be sent. Whoever sees it raises a flag that a once-a-second
+//! watch reads (a quiet server costs nothing to watch, and a handle that
+//! cannot update the host can still raise it); the host then starts it again
+//! after a delay that grows with each failure, and gives up after
+//! [`MAX_FAILURES`] in a row.
 
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -34,6 +40,8 @@ use lsp::{
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use util::ConnectionResult;
+
+mod watching;
 
 use super::{
     position::{Encoding, to_lsp},
@@ -130,6 +138,9 @@ struct Doc {
 
 struct Running {
     server: Arc<LanguageServer>,
+    /// Raised by whoever finds the process gone.
+    dead: Arc<AtomicBool>,
+    _watch: Option<Task<()>>,
     encoding: Encoding,
     pull_diagnostics: bool,
     _handlers: Vec<lsp::Subscription>,
@@ -148,7 +159,20 @@ enum State {
 #[derive(Clone)]
 pub struct Client {
     server: Arc<LanguageServer>,
+    dead: Arc<AtomicBool>,
     pub encoding: Encoding,
+}
+
+/// Whether an answer's error says the process is gone.
+fn is_gone(error: &anyhow::Error) -> bool {
+    format!("{error:#}").contains("server shut down")
+}
+
+/// A notification that could not be sent means the process is gone.
+fn sent(dead: &AtomicBool, result: Result<()>) {
+    if result.is_err() {
+        dead.store(true, Ordering::Relaxed);
+    }
 }
 
 impl Client {
@@ -160,7 +184,17 @@ impl Client {
     {
         match self.server.request::<R>(params, REQUEST_TIMEOUT).await {
             ConnectionResult::Result(Ok(result)) => Some(result),
-            _ => None,
+            ConnectionResult::ConnectionReset => {
+                self.dead.store(true, Ordering::Relaxed);
+                None
+            }
+            ConnectionResult::Result(Err(error)) => {
+                if is_gone(&error) {
+                    self.dead.store(true, Ordering::Relaxed);
+                }
+                None
+            }
+            ConnectionResult::Timeout => None,
         }
     }
 }
@@ -175,6 +209,9 @@ pub struct LspHost {
     docs: HashMap<String, Doc>,
     executor: BackgroundExecutor,
     next_id: usize,
+    /// What the running server asked to hear about, by registration id.
+    registrations: HashMap<String, Vec<lsp::FileSystemWatcher>>,
+    watching: Option<watching::Watching>,
 }
 
 impl EventEmitter<LspEvent> for LspHost {}
@@ -191,6 +228,8 @@ impl LspHost {
             docs: HashMap::new(),
             executor: cx.background_executor().clone(),
             next_id: 1,
+            registrations: HashMap::new(),
+            watching: None,
         }
     }
 
@@ -274,8 +313,10 @@ impl LspHost {
             self.stop(Status::Idle, cx);
             self.failures = 0;
             self.start_if_wanted(cx);
-        } else if matches!(self.state, State::Idle) {
-            self.start_if_wanted(cx);
+        } else {
+            // A host that gave up or found the tool missing tries again with
+            // the interpreter the writer just chose.
+            self.retry(cx);
         }
     }
 
@@ -330,12 +371,14 @@ impl LspHost {
             return;
         };
         if let (State::Running(running, _), true) = (&self.state, doc.opened) {
-            running
-                .server
-                .notify::<notification::DidCloseTextDocument>(lsp::DidCloseTextDocumentParams {
-                    text_document: lsp::TextDocumentIdentifier { uri: doc.uri },
-                })
-                .ok();
+            sent(
+                &running.dead,
+                running.server.notify::<notification::DidCloseTextDocument>(
+                    lsp::DidCloseTextDocumentParams {
+                        text_document: lsp::TextDocumentIdentifier { uri: doc.uri },
+                    },
+                ),
+            );
         }
         // Whatever was drawn for the file goes with it.
         cx.emit(LspEvent::Diagnostics {
@@ -395,17 +438,19 @@ impl LspHost {
         doc.version += 1;
         doc.synced = snapshot.clone();
         doc.opened = true;
-        running
-            .server
-            .notify::<notification::DidOpenTextDocument>(lsp::DidOpenTextDocumentParams {
-                text_document: lsp::TextDocumentItem {
-                    uri: doc.uri.clone(),
-                    language_id: language_id.into(),
-                    version: doc.version,
-                    text: snapshot.text(),
+        sent(
+            &running.dead,
+            running.server.notify::<notification::DidOpenTextDocument>(
+                lsp::DidOpenTextDocumentParams {
+                    text_document: lsp::TextDocumentItem {
+                        uri: doc.uri.clone(),
+                        language_id: language_id.into(),
+                        version: doc.version,
+                        text: snapshot.text(),
+                    },
                 },
-            })
-            .ok();
+            ),
+        );
         self.schedule_pull(path, cx);
     }
 
@@ -437,16 +482,18 @@ impl LspHost {
         let content_changes = changes(&doc.synced, &after, &edits, encoding);
         doc.version += 1;
         doc.synced = after;
-        running
-            .server
-            .notify::<notification::DidChangeTextDocument>(lsp::DidChangeTextDocumentParams {
-                text_document: lsp::VersionedTextDocumentIdentifier {
-                    uri: doc.uri.clone(),
-                    version: doc.version,
-                },
-                content_changes,
-            })
-            .ok();
+        sent(
+            &running.dead,
+            running
+                .server
+                .notify::<notification::DidChangeTextDocument>(lsp::DidChangeTextDocumentParams {
+                    text_document: lsp::VersionedTextDocumentIdentifier {
+                        uri: doc.uri.clone(),
+                        version: doc.version,
+                    },
+                    content_changes,
+                }),
+        );
         self.schedule_pull(path, cx);
     }
 
@@ -493,6 +540,7 @@ impl LspHost {
                     }
                 }
                 ConnectionResult::ConnectionReset => this.crashed(cx),
+                ConnectionResult::Result(Err(error)) if is_gone(&error) => this.crashed(cx),
                 _ => {}
             })
             .ok();
@@ -520,6 +568,10 @@ impl LspHost {
         cx.spawn(
             async move |this, cx| match server.request::<R>(params, REQUEST_TIMEOUT).await {
                 ConnectionResult::Result(Ok(result)) => Some(result),
+                ConnectionResult::Result(Err(error)) if is_gone(&error) => {
+                    this.update(cx, |this, cx| this.crashed(cx)).ok();
+                    None
+                }
                 ConnectionResult::ConnectionReset => {
                     this.update(cx, |this, cx| this.crashed(cx)).ok();
                     None
@@ -535,13 +587,14 @@ impl LspHost {
 
     /// A handle for asking the server from a context that cannot update the
     /// host (a hover or completion source only holds `&App`). It does not
-    /// notice a crash: the next edit's diagnostics pull does.
+    /// notice a crash itself: it raises the flag the host's watch reads.
     pub fn client(&self) -> Option<Client> {
         let State::Running(running, _) = &self.state else {
             return None;
         };
         Some(Client {
             server: running.server.clone(),
+            dead: running.dead.clone(),
             encoding: running.encoding,
         })
     }
@@ -589,7 +642,17 @@ impl LspHost {
 
     fn started(&mut self, result: Result<Running, LaunchError>, cx: &mut Context<Self>) {
         match result {
-            Ok(running) => {
+            Ok(mut running) => {
+                let dead = running.dead.clone();
+                running._watch = Some(cx.spawn(async move |this, cx| {
+                    loop {
+                        cx.background_executor().timer(Duration::from_secs(1)).await;
+                        if dead.load(Ordering::Relaxed) {
+                            this.update(cx, |this, cx| this.crashed(cx)).ok();
+                            break;
+                        }
+                    }
+                }));
                 self.state = State::Running(running, Instant::now());
                 let paths: Vec<String> = self.docs.keys().cloned().collect();
                 for path in paths {
@@ -617,6 +680,7 @@ impl LspHost {
             self.failures = 0;
         }
         log::warn!("{} exited", self.server.name());
+        self.forget_watches();
         for doc in self.docs.values_mut() {
             doc.opened = false;
             doc.pull = None;
@@ -644,6 +708,7 @@ impl LspHost {
 
     fn stop(&mut self, status: Status, cx: &mut Context<Self>) {
         self.shutdown_server();
+        self.forget_watches();
         for doc in self.docs.values_mut() {
             doc.opened = false;
             doc.pull = None;
@@ -759,12 +824,32 @@ async fn start_server(
         language_server
             .on_request::<request::WorkDoneProgressCreate, _, _>(|_, _| async { Ok(()) }),
     );
-    handlers.push(
-        language_server.on_request::<request::RegisterCapability, _, _>(|_, _| async { Ok(()) }),
-    );
-    handlers.push(
-        language_server.on_request::<request::UnregisterCapability, _, _>(|_, _| async { Ok(()) }),
-    );
+    handlers.push({
+        let host = host.clone();
+        language_server.on_request::<request::RegisterCapability, _, _>(move |params, cx| {
+            let host = host.clone();
+            let mut cx = cx.clone();
+            async move {
+                host.update(&mut cx, |host, cx| host.register(params.registrations, cx))
+                    .ok();
+                Ok(())
+            }
+        })
+    });
+    handlers.push({
+        let host = host.clone();
+        language_server.on_request::<request::UnregisterCapability, _, _>(move |params, cx| {
+            let host = host.clone();
+            let mut cx = cx.clone();
+            async move {
+                host.update(&mut cx, |host, cx| {
+                    host.unregister(params.unregisterations, cx)
+                })
+                .ok();
+                Ok(())
+            }
+        })
+    });
     handlers.push(
         language_server.on_request::<request::WorkspaceDiagnosticRefresh, _, _>({
             let host = host.clone();
@@ -793,6 +878,10 @@ async fn start_server(
     // Nothing of the workspace features Lattice has no UI for.
     params.capabilities.workspace = Some(lsp::WorkspaceClientCapabilities {
         configuration: Some(true),
+        did_change_watched_files: Some(lsp::DidChangeWatchedFilesClientCapabilities {
+            dynamic_registration: Some(true),
+            relative_pattern_support: Some(true),
+        }),
         diagnostics: Some(lsp::DiagnosticWorkspaceClientCapabilities {
             refresh_support: Some(true),
         }),
@@ -818,19 +907,11 @@ async fn start_server(
         encoding: Encoding::negotiated(capabilities.position_encoding.as_ref()),
         pull_diagnostics: capabilities.diagnostic_provider.is_some(),
         server: initialized,
+        dead: Arc::new(AtomicBool::new(false)),
+        _watch: None,
         _handlers: handlers,
     })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn restarts_wait_longer_each_time_and_stop_after_five() {
-        let waits: Vec<_> = (1..=5).map(|n| backoff(n).unwrap().as_secs()).collect();
-        assert_eq!(waits, [1, 2, 4, 8, 16]);
-        assert_eq!(backoff(6), None);
-        assert_eq!(backoff(0), None);
-    }
-}
+mod tests;
