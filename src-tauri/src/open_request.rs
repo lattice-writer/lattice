@@ -3,7 +3,6 @@
 
 use crate::app_state::{AppState, MAIN_WINDOW_LABEL};
 use crate::browser_host;
-use crate::fs_watch;
 use crate::ipc;
 use crate::mcp_host;
 use crate::project::{self, SharedFolderKind};
@@ -34,6 +33,10 @@ pub(crate) struct OpenRequests {
     initial_files: Mutex<HashMap<String, String>>,
     /// Loose/shared folder confirmation waiting for a freshly booted window.
     pending_confirmations: Mutex<HashMap<String, PendingOpenConfirmation>>,
+    /// Serializes raise-or-open window lookups and bindings so concurrent
+    /// launches (for example, Explorer opening two selected `.tex` files at
+    /// once) cannot open two windows on the same project or race on a label.
+    pub(crate) window_open_lock: tokio::sync::Mutex<()>,
 }
 
 impl OpenRequests {
@@ -225,30 +228,18 @@ async fn handle_single_instance_async(app: &AppHandle, argv: Vec<String>, cwd: S
         return;
     }
 
-    let root = resolved.project_root;
-    if let Some(label) = state.window_showing(&root) {
-        let raised = if label.starts_with("browser-") {
-            app.state::<browser_host::BrowserHost>().reopen_window(app, &label).unwrap_or(false)
-        } else if let Some(existing) = app.get_webview_window(&label) {
-            bring_to_front(&existing);
-            true
-        } else {
-            false
-        };
-        if raised {
-            fs_watch::announce_reopened(&ipc::WindowEvents(app.clone()), &root);
-            if let Some(file) = resolved.file {
-                reveal_in_window(app, &label, &root, file);
-            }
-            return;
-        }
-        state.release_window(&label);
-    }
-
-    match ipc::windows::open_desktop_window(app, &state, root, resolved.file) {
-        Ok((_, window)) => bring_to_front(&window),
-        Err(error) => {
-            log::error!(target: "lattice::app", "Could not open window for file handoff: {error}");
-        }
+    let browser = app.state::<browser_host::BrowserHost>();
+    if let Err(error) = ipc::windows::raise_or_open_project_window(
+        app,
+        &state,
+        &open_requests,
+        &browser,
+        resolved.project_root,
+        resolved.file,
+        false,
+    )
+    .await
+    {
+        log::error!(target: "lattice::app", "Could not open window for file handoff: {error}");
     }
 }
