@@ -8,6 +8,7 @@
 import { changedFields, sharedSetting, useSharedSetting } from "../../settings/shared-setting";
 
 /** What a citation template writes the key in place of, braces and all. */
+// eslint-disable-next-line lingui/no-unlocalized-strings -- template syntax, the same in every language
 export const CITATION_KEY = "{key}";
 
 const CITATION_TEMPLATES = {
@@ -16,6 +17,7 @@ const CITATION_TEMPLATES = {
   textcite: "\\textcite{key}",
   citep: "\\citep{key}",
   citet: "\\citet{key}",
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- LaTeX written into the document
   "~cite": "~\\cite{key}",
 } as const;
 

@@ -4,7 +4,7 @@
  * and Shift+Tab, or a press on a command under the list, switch the command
  * for this one citation; the next opening starts on the chosen one again.
  */
-import { useState } from "react";
+import { useReducer } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { SearchPickerDialog, type SearchPickerItem } from "../components/ui/search-picker-dialog";
 import { renderKeycaps } from "../components/ui/render-keycaps";
@@ -18,6 +18,15 @@ type CitationPickerProps = {
   onInsert: (citation: string) => void;
 };
 
+/** Tab or Shift+Tab steps round `count` choices; a press picks one. */
+type CitationPickerAction = { type: "step"; by: 1 | -1; count: number } | { type: "pick"; index: number };
+
+function citationAt(at: number, action: CitationPickerAction) {
+  if (action.type === "pick") return action.index;
+  // Settings can drop the writer's own template while the picker is open.
+  return (Math.min(at, action.count - 1) + action.by + action.count) % action.count;
+}
+
 export function CitationPicker({ open, ...props }: CitationPickerProps & { open: boolean }) {
   // Mounted only while open, so each opening starts on the chosen command.
   return open ? <CitationPickerForm {...props} /> : null;
@@ -27,7 +36,7 @@ function CitationPickerForm({ items, onClose, onInsert }: CitationPickerProps) {
   const { t } = useLingui();
   const [choice] = useCitationCommand();
   const { choices, start } = citationChoices(choice);
-  const [at, setAt] = useState(start);
+  const [at, dispatch] = useReducer(citationAt, start);
   // Settings can drop the writer's own template while the picker is open.
   const current = choices[Math.min(at, choices.length - 1)];
   const command = citationLabel(current.template);
@@ -44,8 +53,7 @@ function CitationPickerForm({ items, onClose, onInsert }: CitationPickerProps) {
         event.preventDefault();
         // The dialog's focus trap moves focus on Tab; here Tab is the picker's.
         event.stopPropagation();
-        const by = event.shiftKey ? -1 : 1;
-        setAt((index) => (Math.min(index, choices.length - 1) + by + choices.length) % choices.length);
+        dispatch({ type: "step", by: event.shiftKey ? -1 : 1, count: choices.length });
       }}
       footer={(
         <div className="command-palette-footer quick-open-footer citation-picker-footer">
@@ -63,7 +71,7 @@ function CitationPickerForm({ items, onClose, onInsert }: CitationPickerProps) {
                 className="citation-picker-command"
                 // Focus stays in the field, which holds the query.
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setAt(index)}
+                onClick={() => dispatch({ type: "pick", index })}
               >
                 {entry.command === "custom" ? t`Custom` : entry.template.split(CITATION_KEY).join("")}
               </button>
