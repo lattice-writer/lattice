@@ -238,15 +238,24 @@ pub async fn import_clipboard_image(
     .await
 }
 
+/// What a `tidy_editor_images` pass looks at (`EditorImageOptions`).
+#[derive(Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct EditorImageScope {
+    only_documents_under: Option<String>,
+    open_documents: Option<Vec<String>>,
+    after_close: bool,
+}
+
 /// Put the project's editor images in line with what mentions them
 /// (`project/editor_images.rs`): `hold` after the open text changes, `settle`
 /// when a document or the project closes.
 #[tauri::command]
 pub async fn tidy_editor_images(
     state: State<'_, AppState>, window: Window, project_root: String, pass: String,
-    buffers: Vec<String>, only_documents_under: Option<String>,
-    open_documents: Option<Vec<String>>, after_close: Option<bool>,
+    buffers: Vec<String>, scope: Option<EditorImageScope>,
 ) -> Result<project::EditorImageReport, String> {
+    let scope = scope.unwrap_or_default();
     let _lease = state.lease(&project_root, Lease::Shared).await;
     let root = pinned_root(&state, &window, &project_root, "its images could be tidied")?;
     let pass = match pass.as_str() {
@@ -261,9 +270,9 @@ pub async fn tidy_editor_images(
             // A pass that follows a paste gives its insert this long; closing
             // the project does not wait.
             grace_seconds: if matches!(pass, project::EditorImagePass::Hold) { 1 } else { 0 },
-            only_documents_under: only_documents_under.as_deref(),
-            open_documents: open_documents.as_deref(),
-            after_close: after_close.unwrap_or(false),
+            only_documents_under: scope.only_documents_under.as_deref(),
+            open_documents: scope.open_documents.as_deref(),
+            after_close: scope.after_close,
         };
         project::tidy(&root, pass, &options)
     })

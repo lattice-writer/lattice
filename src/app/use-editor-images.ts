@@ -10,7 +10,7 @@ const HOLD_DELAY_MS = 500;
 type Scope = { onlyDocumentsUnder?: string; openDocuments?: string[]; afterClose?: boolean };
 
 const tidy = (projectRoot: string, pass: "hold" | "settle", buffers: string[], scope: Scope = {}) => (
-  invoke<EditorImageReport>("tidy_editor_images", { projectRoot, pass, buffers, ...scope })
+  invoke<EditorImageReport>("tidy_editor_images", { projectRoot, pass, buffers, scope })
 );
 
 /**
@@ -99,7 +99,7 @@ export function useEditorImages(
     if (!projectRoot) return;
     for (const path of paths) {
       await invoke("tidy_editor_images", {
-        projectRoot, pass: "settle", buffers: bufferOutside(path), onlyDocumentsUnder: path,
+        projectRoot, pass: "settle", buffers: bufferOutside(path), scope: { onlyDocumentsUnder: path },
       }).catch(() => undefined);
     }
     await refreshRef.current();
