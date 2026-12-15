@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { autoUpdate, computePosition, flip, hide, offset, shift } from "@floating-ui/dom";
+import { autoUpdate, computePosition, flip, hide, offset, shift, type VirtualElement } from "@floating-ui/dom";
 import type { InlineEdit } from "../../components/ui/inline-edits";
 import { AnnotationReviewCard, type ProposalState } from "../comments/annotation-review-card";
 import { passageBox } from "./engine/chrome/review-chrome";
@@ -67,6 +67,20 @@ function anchorOf(viewport: HTMLElement, id: string): DOMRect | null {
 }
 
 /**
+ * The passage as floating-ui places the card against it. Outside the
+ * component: the React Compiler cannot compile an object literal's getter.
+ */
+function passageReference(viewport: HTMLElement, id: string): VirtualElement {
+  return {
+    getBoundingClientRect: () => anchorOf(viewport, id) ?? new DOMRect(),
+    // Inside the scroller, so the passage scrolled out of it reads as hidden.
+    get contextElement() {
+      return viewport.querySelector<HTMLElement>(".lx-md-surface") ?? viewport;
+    },
+  };
+}
+
+/**
  * The proposal's card in the visual editor, which draws the same card the
  * source does under the passage, since the app cannot draw over the page:
  * it follows the passage as the page scrolls or reflows, and is out of
@@ -91,13 +105,7 @@ export function VisualProposal({ review, viewportRef, revealing, onAction }: {
     const floating = floatingRef.current;
     const viewport = viewportRef.current;
     if (!floating || !viewport) return;
-    const reference = {
-      getBoundingClientRect: () => anchorOf(viewport, id) ?? new DOMRect(),
-      // Inside the scroller, so the passage scrolled out of it reads as hidden.
-      get contextElement() {
-        return viewport.querySelector<HTMLElement>(".lx-md-surface") ?? viewport;
-      },
-    };
+    const reference = passageReference(viewport, id);
     const update = () => {
       const anchor = anchorOf(viewport, id);
       if (!anchor) {
