@@ -25,6 +25,7 @@ use std::{
 use lattice_mcp::{
     hostfile,
     protocol::{self, Step},
+    resources::{self, Subscriptions},
     server::{self, ClientId, Handler, Observer, Presence, SocketServer},
     session::{self, SessionFile},
     tools::{Action, Catalog, Effect},
@@ -49,6 +50,11 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(180);
 const SWITCH_POLL: Duration = Duration::from_secs(1);
 
 const CHANGED_EVENT: &str = "mcp-host-changed";
+
+/// Who subscribed to the requests resource. This app has no way to send a
+/// note to a program, so nothing is ever pushed to them; they are kept so a
+/// subscribing program is answered as the native app answers it.
+static SUBSCRIPTIONS: Subscriptions = Subscriptions::new();
 
 struct Running {
     socket: PathBuf,
@@ -211,6 +217,7 @@ fn changed(app: &AppHandle) {
 fn start(app: &AppHandle, data: &Path) {
     let host = app.state::<McpHost>();
     forget_dead_sockets(data);
+    SUBSCRIPTIONS.clear();
     let token = server::new_token();
     let socket = match SocketServer::bind(data, &token) {
         Ok(socket) => socket,
@@ -292,6 +299,7 @@ fn presence_changed(app: &AppHandle, change: Presence) {
                 }
             }
             Presence::Left(id) => {
+                SUBSCRIPTIONS.unsubscribe(id);
                 if let Some(at) = inner.clients.iter().position(|client| client.id == id) {
                     let client = inner.clients.remove(at);
                     log::info!("MCP client disconnected: {}", label(&client));
@@ -406,6 +414,18 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
             };
             log_call(&who, &tool, touched.as_deref(), &value);
             Some(protocol::response(id, value))
+        }
+        // Nothing is waiting for a program here: notes are sent to programs
+        // from the native app.
+        Step::Resource { id, call } => {
+            let program = host
+                .lock()
+                .clients
+                .iter()
+                .find(|known| known.id == client)
+                .map(|known| known.name.clone())
+                .unwrap_or_default();
+            Some(resources::answer(id, call, &world, client, &program, &SUBSCRIPTIONS))
         }
         // The classic catalog adds no tool only a window of the native app
         // can answer.
