@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, type RefObject } from "react";
-import { useLingui } from "@lingui/react/macro";
-import { invoke } from "@tauri-apps/api/core";
 import type { PendingOpenConfirmation, ProjectSnapshot } from "../app-types";
-import { toMessage } from "../app-utils";
 import type { OpenFolderConfirmChoice, OpenFolderConfirmRequest } from "../project/open-folder-confirm-dialog";
-import { showError } from "./notify";
 import { listenInThisWindow } from "./window-events";
 
 export type OpenFolderConfirmDeps = {
@@ -16,12 +12,11 @@ export type OpenFolderConfirmDeps = {
     here?: (path: string) => Promise<unknown>,
     initialFile?: string | null,
   ) => Promise<string | null>;
-  openInThisWindow: (path: string, onError?: () => void) => Promise<boolean>;
-  holdWindow: <T>(refused: T, task: () => Promise<T>) => Promise<T>;
-  setBusyLabel: (label: string | null) => void;
-  startProjectTransition: () => Promise<boolean>;
-  cancelProjectTransition: () => void;
-  enterProject: (snapshot: ProjectSnapshot, options?: { initialFile?: string | null }) => Promise<void>;
+  openInThisWindow: (
+    path: string,
+    onError?: () => void,
+    initialFile?: string | null,
+  ) => Promise<boolean>;
 };
 
 /**
@@ -30,15 +25,11 @@ export type OpenFolderConfirmDeps = {
  * Documents, a drive root, or a system temporary folder.
  */
 export function useOpenFolderConfirm(deps: OpenFolderConfirmDeps) {
-  const { t } = useLingui();
   const [pending, setPending] = useReducer(
     (_: PendingOpenConfirmation | null, next: PendingOpenConfirmation | null) => next,
     null,
   );
-  const {
-    projectRef, openDocument, chooseExisting, openWindow, openInThisWindow,
-    holdWindow, setBusyLabel, startProjectTransition, cancelProjectTransition, enterProject,
-  } = deps;
+  const { projectRef, openDocument, chooseExisting, openWindow, openInThisWindow } = deps;
 
   useEffect(() => {
     let disposed = false;
@@ -73,26 +64,11 @@ export function useOpenFolderConfirm(deps: OpenFolderConfirmDeps) {
         await openWindow(target.projectRoot, openInThisWindow, target.file);
         return;
       }
-      await holdWindow(false, async () => {
-        setBusyLabel(t`Opening project…`);
-        try {
-          if (!await startProjectTransition()) return false;
-          const snapshot = await invoke<ProjectSnapshot>("open_project", { path: target.projectRoot });
-          await enterProject(snapshot, { initialFile: target.file ?? null });
-          return true;
-        } catch (reason) {
-          cancelProjectTransition();
-          showError(toMessage(reason));
-          return false;
-        } finally {
-          setBusyLabel(null);
-        }
-      });
+      // Route through `openInThisWindow` so `project_shown_elsewhere` still
+      // raises any other window already showing this folder.
+      await openInThisWindow(target.projectRoot, undefined, target.file);
     })();
-  }, [
-    cancelProjectTransition, chooseExisting, enterProject, holdWindow, openDocument,
-    openInThisWindow, openWindow, pending, projectRef, setBusyLabel, startProjectTransition, t,
-  ]);
+  }, [chooseExisting, openDocument, openInThisWindow, openWindow, pending, projectRef]);
 
   const request = useMemo<OpenFolderConfirmRequest | null>(
     () => (pending ? { pending, answer } : null),

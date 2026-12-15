@@ -33,6 +33,14 @@ try {
     if (-not ($openWithProps -and ($openWithProps.PSObject.Properties.Name -contains 'Lattice.tex'))) {
         throw 'Installer did not register Lattice.tex under HKCU:\Software\Classes\.tex\OpenWithProgids.'
     }
+    # Reinstall over the existing installation (upgrade path): the saved backup
+    # must stay the pre-Lattice value rather than being overwritten with Lattice.tex.
+    $reinstall = Start-Process -FilePath (Resolve-Path $Installer).Path -ArgumentList @('/S', "/D=$installRoot") -WindowStyle Hidden -Wait -PassThru
+    if ($reinstall.ExitCode -ne 0) { throw "Reinstall exited with $($reinstall.ExitCode)" }
+    $reinstalledBackup = (Get-ItemProperty -LiteralPath $texRegPath -ErrorAction SilentlyContinue).'Lattice.tex_backup'
+    if ($reinstalledBackup -ne $prevTexDefault) {
+        throw "Reinstall overwrote Lattice.tex_backup (expected '$prevTexDefault', got '$reinstalledBackup')."
+    }
     $app = Join-Path $installRoot 'research-writer.exe'
     if ((Get-Item $app).VersionInfo.ProductVersion -ne $version) { throw 'Installed version does not match source.' }
     foreach ($relative in @('synara-runtime/bin/node.exe', 'synara-runtime/licenses/Node-LICENSE.txt',

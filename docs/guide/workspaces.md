@@ -42,5 +42,5 @@ Lattice chooses the project folder by checking these rules in order and using th
 3. For a chapter file without `\documentclass`, a folder one or two levels up that has a `.tex` file referencing it with `\input`, `\include`, or `\subfile`.
 4. Otherwise, the file's own folder.
 
-If the resolved folder is a shared folder (your home folder, Desktop, Downloads, Documents, or a drive root) or a system temporary folder (such as Explorer's ZIP preview), Lattice asks before opening it so it never writes `.research` or `.gitignore` there without your confirmation.
-For files inside a temporary folder, Lattice also warns that changes saved there may be cleared by the system.
+If the resolved folder is a shared folder (your home folder, Desktop, Downloads, Documents, or a drive root) or a system temporary folder (such as Explorer's ZIP preview), Lattice asks before opening it so it never writes `.research` or `.gitignore` there without your confirmation (user folders you already adopted as a Lattice project open without asking again).
+For files inside a temporary folder, Lattice always asks and warns that changes saved there may be cleared by the system.

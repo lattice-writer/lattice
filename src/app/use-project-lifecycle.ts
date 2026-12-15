@@ -288,11 +288,19 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
   /// Replace this window's project with the one at `path`: save, claim the
   /// switch, enter; roll the claim back on failure. A project another window
   /// shows raises that window instead. True once the project is entered.
-  const switchProject = useCallback(async (label: string, path: string, onError?: () => void) => {
+  const switchProject = useCallback(async (
+    label: string,
+    path: string,
+    onError?: () => void,
+    initialFile?: string | null,
+  ) => {
     setBusyLabel(label);
     const outcome = await (async () => {
       if (!(await save()) || !await startProjectTransition()) return "refused";
-      await enterProject(await invoke<ProjectSnapshot>("open_project", { path }));
+      await enterProject(
+        await invoke<ProjectSnapshot>("open_project", { path }),
+        initialFile ? { initialFile } : undefined,
+      );
       return "entered";
     })().catch((reason: unknown) => {
       cancelProjectTransition();
@@ -302,7 +310,7 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
       return "failed";
     }).finally(() => setBusyLabel(null));
     // `open_project_window` raises the window that has it.
-    if (outcome === "elsewhere") await openWindow(path);
+    if (outcome === "elsewhere") await openWindow(path, undefined, initialFile);
     return outcome === "entered";
   }, [cancelProjectTransition, enterProject, openWindow, save, startProjectTransition]);
 
@@ -312,7 +320,11 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
   /// that is gone is reported, both before anything here is claimed. Work
   /// running in the project left, which the switch would stop, is asked about
   /// first. True once the project is entered.
-  const openInThisWindow = useCallback(async (path: string, onError?: () => void) => {
+  const openInThisWindow = useCallback(async (
+    path: string,
+    onError?: () => void,
+    initialFile?: string | null,
+  ) => {
     const leaving = projectRef.current;
     if (path === leaving?.root) return true;
     if (projectBeforeTransitionRef.current) return false;
@@ -326,14 +338,14 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
       });
       if (elsewhere !== false) {
         setBusyLabel(null);
-        if (elsewhere) await openWindow(path);
+        if (elsewhere) await openWindow(path, undefined, initialFile);
         return false;
       }
       if (leaving && !await (await loadLeaveProject()).confirmLeavingProject(leaving.manifest.name, building)) {
         setBusyLabel(null);
         return false;
       }
-      return switchProject(label, path, onError);
+      return switchProject(label, path, onError, initialFile);
     });
   }, [building, holdWindow, openWindow, projectBeforeTransitionRef, projectRef, switchProject, t]);
   /// Show a project that was just created, imported or cloned. A window in use
@@ -484,11 +496,6 @@ export function useProjectLifecycle(deps: ProjectLifecycleDeps) {
     chooseExisting,
     openWindow,
     openInThisWindow,
-    holdWindow,
-    setBusyLabel,
-    startProjectTransition,
-    cancelProjectTransition,
-    enterProject,
   });
 
   useEffect(() => {

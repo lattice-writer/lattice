@@ -12331,7 +12331,6 @@ msgstr "将“{folderName}”（{0}）作为项目打开，会在这个共享文
 msgid "Opening {name}…"
 msgstr "正在打开{name}…"
 
-#: src/app/use-open-folder-confirm.ts
 #: src/app/use-project-lifecycle.ts
 msgid "Opening project…"
 msgstr "正在打开项目…"

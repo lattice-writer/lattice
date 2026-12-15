@@ -97,14 +97,15 @@ pub(crate) fn bring_to_front(window: &WebviewWindow) {
     }
 }
 
-/// Ask an already-open window's page to open and reveal `file` in the editor.
+/// Ask an already-open window's page to open and reveal `file` in the editor
+/// without moving the cursor if the file is already open.
 pub(crate) fn reveal_in_window(app: &AppHandle, label: &str, root: &Path, file: String) {
     let app = app.clone();
     let label = label.to_string();
     let root_str = root.to_string_lossy().to_string();
     tauri::async_runtime::spawn(async move {
         let host = app.state::<mcp_host::McpHost>();
-        let payload = json!({ "root": root_str, "path": file, "line": 1 });
+        let payload = json!({ "root": root_str, "path": file });
         if let Err(error) =
             host.pages.ask(&app, &label, "reveal", payload, Duration::from_secs(10)).await
         {
@@ -161,7 +162,18 @@ fn pick_foreground_workspace_window(app: &AppHandle) -> Option<WebviewWindow> {
 
 /// Handle arguments forwarded from a second Lattice instance (for example,
 /// double-clicking a `.tex` file while Lattice is already running).
+///
+/// Offloaded onto the async runtime so filesystem scanning and
+/// `WebviewWindowBuilder::build` never run synchronously inside Windows'
+/// `WM_COPYDATA` window procedure (which Tauri documents can deadlock).
 pub(crate) fn handle_single_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        handle_single_instance_async(&app, argv, cwd).await;
+    });
+}
+
+async fn handle_single_instance_async(app: &AppHandle, argv: Vec<String>, cwd: String) {
     let cwd_path = (!cwd.is_empty()).then(|| Path::new(&cwd));
     let Some(path) = project::cli_open_path(argv.iter().skip(1), cwd_path) else {
         if let Some(window) = pick_foreground_workspace_window(app) {
@@ -170,9 +182,14 @@ pub(crate) fn handle_single_instance(app: &AppHandle, argv: Vec<String>, cwd: St
         return;
     };
 
-    let resolved = match project::resolve_open_target(&path) {
-        Ok(resolved) => resolved,
-        Err(error) => {
+    let resolved = match tauri::async_runtime::spawn_blocking(move || {
+        let result = project::resolve_open_target(&path);
+        (path, result)
+    })
+    .await
+    {
+        Ok((_, Ok(resolved))) => resolved,
+        Ok((path, Err(error))) => {
             log::warn!(
                 target: "lattice::app",
                 "Ignoring single-instance path {}: {error}",
@@ -181,6 +198,10 @@ pub(crate) fn handle_single_instance(app: &AppHandle, argv: Vec<String>, cwd: St
             if let Some(window) = pick_foreground_workspace_window(app) {
                 bring_to_front(&window);
             }
+            return;
+        }
+        Err(error) => {
+            log::warn!(target: "lattice::app", "Single-instance resolve task failed: {error}");
             return;
         }
     };
@@ -224,13 +245,7 @@ pub(crate) fn handle_single_instance(app: &AppHandle, argv: Vec<String>, cwd: St
         state.release_window(&label);
     }
 
-    match ipc::windows::open_desktop_window_with_file(
-        app,
-        &state,
-        &open_requests,
-        root,
-        resolved.file,
-    ) {
+    match ipc::windows::open_desktop_window(app, &state, root, resolved.file) {
         Ok((_, window)) => bring_to_front(&window),
         Err(error) => {
             log::error!(target: "lattice::app", "Could not open window for file handoff: {error}");

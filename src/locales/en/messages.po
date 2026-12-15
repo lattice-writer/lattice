@@ -12331,7 +12331,6 @@ msgstr "Opening “{folderName}” ({0}) as a project will create a hidden .rese
 msgid "Opening {name}…"
 msgstr "Opening {name}…"
 
-#: src/app/use-open-folder-confirm.ts
 #: src/app/use-project-lifecycle.ts
 msgid "Opening project…"
 msgstr "Opening project…"

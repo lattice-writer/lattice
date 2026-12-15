@@ -56,10 +56,10 @@ mod manifest_reopen_tests;
 mod manifest_settings;
 mod manuscript;
 mod moved_file;
+mod open_errors;
 mod open_target;
 mod paths;
 mod pdf_copy;
-mod platform_fs;
 mod references;
 mod review_mode;
 mod search;
@@ -144,6 +144,7 @@ pub use manifest_settings::{
 };
 pub use manuscript::{add_manuscript, AddedManuscript, ManuscriptError, ManuscriptTemplate};
 pub use moved_file::find_moved_file;
+pub use open_errors::classify_open_error;
 pub use open_target::{
     classify_shared_folder, cli_open_path, resolve_open_target, resolve_open_target_with,
     KnownFolders, ResolvedOpenTarget, SharedFolderKind,
@@ -151,7 +152,6 @@ pub use open_target::{
 pub use paths::safe_path;
 pub(crate) use paths::{creation_path, stays_inside};
 pub use pdf_copy::save_asset_copy;
-pub use platform_fs::classify_open_error;
 pub use references::references;
 pub use references::ReferenceIndex;
 pub use review_mode::{

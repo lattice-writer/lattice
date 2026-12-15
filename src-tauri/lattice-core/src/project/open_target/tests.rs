@@ -172,6 +172,17 @@ fn loose_files_in_shared_and_temp_folders_require_confirmation() {
     write(&nested, "\\documentclass{article}");
     let resolved = resolve_open_target_with(&nested, &known).unwrap();
     assert_eq!(resolved.confirmation, None);
+
+    // A user folder already adopted as a Lattice project does not re-ask,
+    // whereas a temp folder always asks even if it contains a manifest.
+    write(&known.desktop[0].join(".research/project.json"), "{}");
+    let adopted = resolve_open_target_with(&known.desktop[0].join("loose.tex"), &known).unwrap();
+    assert_eq!(adopted.confirmation, None);
+
+    let temp_proj = known.temp[0].join("Temp1_archive.zip");
+    write(&temp_proj.join(".research/project.json"), "{}");
+    let still_temp = resolve_open_target_with(&temp_proj.join("paper.tex"), &known).unwrap();
+    assert_eq!(still_temp.confirmation, Some(SharedFolderKind::Temp));
 }
 
 #[test]
@@ -331,16 +342,18 @@ fn resolve_open_target_invariants_hold_across_generated_layouts() {
             "case {case}: root + rel must resolve to the opened file"
         );
 
-        // Invariant 2: home, above-home, drive root, Desktop, Downloads,
-        // Documents, and Temp must NEVER be returned without confirmation.
+        // Invariant 2: above-home, drive root, and Temp always require
+        // confirmation; home, Desktop, Downloads, and Documents require
+        // confirmation unless already adopted as a Lattice project.
         let root = &resolved.project_root;
-        let must_confirm = root.parent().is_none()
-            || same_path(root, &home)
-            || starts_with_path(&home, root)
+        let always_confirm = root.parent().is_none()
+            || (starts_with_path(&home, root) && !same_path(root, &home))
+            || known.temp.iter().any(|t| same_path(root, t) || starts_with_path(root, t));
+        let user_shared = same_path(root, &home)
             || known.desktop.iter().any(|d| same_path(root, d))
             || known.downloads.iter().any(|d| same_path(root, d))
-            || known.documents.iter().any(|d| same_path(root, d))
-            || known.temp.iter().any(|t| same_path(root, t) || starts_with_path(root, t));
+            || known.documents.iter().any(|d| same_path(root, d));
+        let must_confirm = always_confirm || (user_shared && !root.join(MANIFEST_PATH).is_file());
         if must_confirm {
             assert!(
                 resolved.confirmation.is_some(),

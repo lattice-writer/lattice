@@ -408,7 +408,7 @@ fn create_skeleton(root: &Path) -> Result<(), String> {
         fs::create_dir_all(root.join(directory)).map_err(err)?;
     }
     if research_is_new {
-        super::platform_fs::hide_research_dir(&research_dir);
+        super::open_errors::hide_research_dir(&research_dir);
     }
     fs::write(root.join(".research/.gitignore"), RESEARCH_GITIGNORE).map_err(err)?;
     let ignore = [

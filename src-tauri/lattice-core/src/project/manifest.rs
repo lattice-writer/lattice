@@ -39,7 +39,7 @@ pub fn open(root: &Path) -> Result<ProjectSnapshot, String> {
         fs::create_dir_all(root.join(directory)).map_err(err)?;
     }
     if research_is_new {
-        super::platform_fs::hide_research_dir(&research_dir);
+        super::open_errors::hide_research_dir(&research_dir);
     }
     wide_event::project(&root);
     if let Err(error) =

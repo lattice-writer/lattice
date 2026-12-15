@@ -65,7 +65,7 @@ pub struct KnownFolders {
 
 impl KnownFolders {
     pub fn detect() -> Self {
-        let home = detect_home().map(canonical_or_raw);
+        let home = crate::host_paths::home_dir().map(canonical_or_raw);
         let mut desktop = Vec::new();
         let mut downloads = Vec::new();
         let mut documents = Vec::new();
@@ -78,11 +78,17 @@ impl KnownFolders {
 
         #[cfg(windows)]
         {
-            for var in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
-                if let Some(base) = std::env::var_os(var).map(PathBuf::from) {
-                    push_unique(&mut desktop, base.join("Desktop"));
-                    push_unique(&mut documents, base.join("Documents"));
-                }
+            use windows_sys::Win32::UI::Shell::{
+                FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads,
+            };
+            if let Some(path) = windows_known_folder(&FOLDERID_Desktop) {
+                push_unique(&mut desktop, path);
+            }
+            if let Some(path) = windows_known_folder(&FOLDERID_Downloads) {
+                push_unique(&mut downloads, path);
+            }
+            if let Some(path) = windows_known_folder(&FOLDERID_Documents) {
+                push_unique(&mut documents, path);
             }
         }
 
@@ -107,22 +113,28 @@ impl KnownFolders {
     }
 }
 
-fn detect_home() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        if let Some(profile) = std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()) {
-            return Some(PathBuf::from(profile));
+#[cfg(windows)]
+fn windows_known_folder(folder_id: &windows_sys::core::GUID) -> Option<PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::System::Com::CoTaskMemFree;
+    use windows_sys::Win32::UI::Shell::SHGetKnownFolderPath;
+    let mut raw: *mut u16 = std::ptr::null_mut();
+    let hr = unsafe { SHGetKnownFolderPath(folder_id, 0, std::ptr::null_mut(), &mut raw) };
+    if hr != 0 || raw.is_null() {
+        return None;
+    }
+    let len = unsafe {
+        let mut n = 0usize;
+        while *raw.add(n) != 0 {
+            n += 1;
         }
-        let drive = std::env::var_os("HOMEDRIVE")?;
-        let path = std::env::var_os("HOMEPATH")?;
-        let mut combined = PathBuf::from(drive);
-        combined.push(path);
-        return Some(combined);
-    }
-    #[cfg(not(windows))]
-    {
-        std::env::var_os("HOME").filter(|v| !v.is_empty()).map(PathBuf::from)
-    }
+        n
+    };
+    let slice = unsafe { std::slice::from_raw_parts(raw, len) };
+    let path = PathBuf::from(OsString::from_wide(slice));
+    unsafe { CoTaskMemFree(raw as *const _) };
+    Some(path)
 }
 
 #[cfg(target_os = "linux")]
@@ -180,7 +192,7 @@ pub fn resolve_open_target_with(
 ) -> Result<ResolvedOpenTarget, String> {
     let canonical = path.canonicalize().map_err(err)?;
     if canonical.is_dir() {
-        let confirmation = classify_shared_folder(&canonical, known);
+        let confirmation = confirmation_for_root(&canonical, known);
         return Ok(ResolvedOpenTarget { project_root: canonical, file: None, confirmation });
     }
     if !canonical.is_file() {
@@ -196,9 +208,27 @@ pub fn resolve_open_target_with(
     let relative = relative_forward_path(&canonical, &project_root).ok_or_else(|| {
         "Could not compute the file's path inside its project folder.".to_string()
     })?;
-    let confirmation = classify_shared_folder(&project_root, known);
+    let confirmation = confirmation_for_root(&project_root, known);
 
     Ok(ResolvedOpenTarget { project_root, file: Some(relative), confirmation })
+}
+
+fn confirmation_for_root(root: &Path, known: &KnownFolders) -> Option<SharedFolderKind> {
+    let kind = classify_shared_folder(root, known)?;
+    // A user folder the person already adopted as a Lattice project is no
+    // longer a loose file, so avoid re-asking on every double-click. Temp
+    // folders, drive roots, and folders above home still always confirm.
+    if matches!(
+        kind,
+        SharedFolderKind::Home
+            | SharedFolderKind::Desktop
+            | SharedFolderKind::Downloads
+            | SharedFolderKind::Documents
+    ) && root.join(MANIFEST_PATH).is_file()
+    {
+        return None;
+    }
+    Some(kind)
 }
 
 fn resolve_file_project_root(file_canon: &Path, file_dir: &Path, known: &KnownFolders) -> PathBuf {

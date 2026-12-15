@@ -65,35 +65,22 @@ pub(super) fn free_project_window_label(app: &AppHandle, state: &AppState) -> St
 
 /// Show `root` in a new desktop window. The window is bound before it is
 /// built: it asks for its project during startup, which must already resolve.
+/// When `initial_file` is given, the page opens that file in front on startup.
 pub(crate) fn open_desktop_window(
-    app: &AppHandle, state: &AppState, root: PathBuf,
+    app: &AppHandle, state: &AppState, root: PathBuf, initial_file: Option<String>,
 ) -> Result<(String, WebviewWindow), String> {
     let label = free_project_window_label(app, state);
     state.bind_window(&label, root)?;
-    match crate::workspace_window(app, &label, false) {
-        Ok(window) => Ok((label, window)),
-        Err(error) => {
-            state.abandon_window(&label);
-            Err(format!("Could not open a new Lattice window: {error}"))
-        }
-    }
-}
-
-/// Show `root` in a new desktop window and queue `initial_file` (when given)
-/// so the page opens that file in front on startup.
-pub(crate) fn open_desktop_window_with_file(
-    app: &AppHandle, state: &AppState, open_requests: &crate::open_request::OpenRequests,
-    root: PathBuf, initial_file: Option<String>,
-) -> Result<(String, WebviewWindow), String> {
-    let label = free_project_window_label(app, state);
-    state.bind_window(&label, root)?;
-    if let Some(file) = initial_file {
-        open_requests.set_initial_file(&label, file);
+    let open_requests = app.try_state::<crate::open_request::OpenRequests>();
+    if let (Some(requests), Some(file)) = (open_requests.as_deref(), initial_file) {
+        requests.set_initial_file(&label, file);
     }
     match crate::workspace_window(app, &label, false) {
         Ok(window) => Ok((label, window)),
         Err(error) => {
-            open_requests.forget_window(&label);
+            if let Some(requests) = open_requests {
+                requests.forget_window(&label);
+            }
             state.abandon_window(&label);
             Err(format!("Could not open a new Lattice window: {error}"))
         }
@@ -110,7 +97,6 @@ pub(crate) fn open_desktop_window_with_file(
 #[tauri::command]
 pub async fn open_project_window(
     app: AppHandle, window: Window, state: State<'_, AppState>,
-    open_requests: State<'_, crate::open_request::OpenRequests>,
     browser: State<'_, browser_host::BrowserHost>, path: String, initial_file: Option<String>,
 ) -> Result<OpenedProjectWindow, String> {
     // Opened here, before any window exists, so a project that cannot be read
@@ -149,9 +135,8 @@ pub async fn open_project_window(
         // A browser tab opens the project in a new tab.
         browser.open_project(&app, &state, root)?
     } else {
-        let (label, created) =
-            open_desktop_window_with_file(&app, &state, &open_requests, root, initial_file)
-                .map_err(|error| format!("Could not open a new window: {error}"))?;
+        let (label, created) = open_desktop_window(&app, &state, root, initial_file)
+            .map_err(|error| format!("Could not open a new window: {error}"))?;
         crate::open_request::bring_to_front(&created);
         label
     };
