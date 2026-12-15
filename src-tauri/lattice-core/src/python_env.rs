@@ -35,6 +35,11 @@ pub struct PythonEnv {
     pub python: PathBuf,
     /// `3.12.4`, when it could be read.
     pub version: Option<String>,
+    /// What `ty` should be given: `python` itself for a project's own
+    /// environment, and `ty_interpreter(python)` for one outside it, resolved
+    /// here (off the main thread, alongside `run_version`) rather than at
+    /// every switch.
+    pub ty: PathBuf,
 }
 
 impl PythonEnv {
@@ -112,7 +117,7 @@ pub fn ty_interpreter(python: &Path) -> PathBuf {
     let conventional = python
         .parent()
         .and_then(Path::parent)
-        .map(|prefix| prefix.join("lib").is_dir())
+        .map(|prefix| has_stdlib(&prefix.join("lib")))
         .unwrap_or(false);
     if conventional {
         return python.to_path_buf();
@@ -125,6 +130,19 @@ pub fn ty_interpreter(python: &Path) -> PathBuf {
     } else {
         python.to_path_buf()
     }
+}
+
+/// Whether `lib` holds a Python standard library (a `pythonX.Y` folder), not
+/// merely some unrelated `lib` directory: macOS keeps a generic `/usr/lib` of
+/// system dylibs that exists whether or not `/usr/bin/python3` is a relocated
+/// stub, so its bare existence cannot tell the two cases apart.
+fn has_stdlib(lib: &Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(lib) else {
+        return false;
+    };
+    entries
+        .filter_map(Result::ok)
+        .any(|entry| entry.file_name().to_str().is_some_and(|name| name.starts_with("python3")))
 }
 
 /// `sys.prefix`, for an interpreter outside the project (never run to learn
@@ -160,7 +178,13 @@ pub fn discover(search: &Search) -> Vec<PythonEnv> {
             };
             push(
                 &mut found,
-                PythonEnv { kind, name: name.into(), version: venv_version(&dir), python },
+                PythonEnv {
+                    kind,
+                    name: name.into(),
+                    version: venv_version(&dir),
+                    ty: python.clone(),
+                    python,
+                },
             );
         }
     }
@@ -175,6 +199,7 @@ pub fn discover(search: &Search) -> Vec<PythonEnv> {
                 kind: EnvKind::System,
                 name: "system".into(),
                 version: run_version(&python),
+                ty: ty_interpreter(&python),
                 python,
             },
         );
@@ -197,6 +222,7 @@ pub fn discover(search: &Search) -> Vec<PythonEnv> {
                     kind: EnvKind::Conda,
                     name: format!("conda {name}"),
                     version: run_version(&python),
+                    ty: ty_interpreter(&python),
                     python,
                 },
             );
@@ -214,6 +240,7 @@ pub fn discover(search: &Search) -> Vec<PythonEnv> {
                         version: Some(name.clone())
                             .filter(|n| n.starts_with(|c: char| c.is_ascii_digit())),
                         name: format!("pyenv {name}"),
+                        ty: ty_interpreter(&python),
                         python,
                     },
                 );
@@ -233,6 +260,7 @@ pub fn discover(search: &Search) -> Vec<PythonEnv> {
                         kind: EnvKind::UvManaged,
                         version: run_version(&python),
                         name: format!("uv {}", name.split('-').nth(1).unwrap_or(&name)),
+                        ty: ty_interpreter(&python),
                         python,
                     },
                 );
@@ -373,6 +401,48 @@ mod tests {
     }
 
     #[test]
+    fn discover_resolves_the_system_interpreters_ty_path_up_front() {
+        // `settle` (in `lattice-gpui`) must never resolve `ty` itself on the
+        // main thread; `discover` does it here, off it, alongside
+        // `run_version`, and keeps both on the found `PythonEnv`.
+        let root = scratch();
+        let real_prefix = root.join("framework/Versions/3.9");
+        std::fs::create_dir_all(real_prefix.join("bin")).unwrap();
+        std::fs::create_dir_all(real_prefix.join("lib/python3.9")).unwrap();
+        let real_python = real_prefix.join("bin/python3");
+        std::fs::write(&real_python, "").unwrap();
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&real_python, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let bin = root.join("usr/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let stub = bin.join("python3");
+        std::fs::write(
+            &stub,
+            format!(
+                "#!/bin/sh\nif [ \"$2\" = \"import sys; print(sys.prefix)\" ]; then printf '%s\\n' '{}'; fi\n",
+                real_prefix.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let found =
+            discover(&Search { login_path: Some(bin.to_string_lossy().into()), ..search(&root) });
+        let system = found.iter().find(|env| env.kind == EnvKind::System).unwrap();
+        assert_eq!(system.python, stub);
+        assert_eq!(system.ty, real_python);
+    }
+
+    #[test]
+    fn a_projects_own_environment_is_never_resolved_through_ty_interpreter() {
+        let root = scratch();
+        let python = venv(&root, ".venv", "3.12.4");
+        let found = discover(&search(&root));
+        assert_eq!(found[0].ty, python);
+    }
+
+    #[test]
     fn conda_and_pyenv_are_listed_but_not_picked_by_default() {
         let root = scratch();
         let home = scratch();
@@ -421,7 +491,42 @@ mod tests {
     fn a_conventional_interpreter_is_sent_to_ty_unchanged() {
         let root = scratch();
         let python = venv(&root, ".venv", "3.12.4");
+        std::fs::create_dir_all(root.join(".venv/lib/python3.12")).unwrap();
         assert_eq!(ty_interpreter(&python), python);
+    }
+
+    #[test]
+    fn an_unrelated_lib_folder_beside_the_executable_does_not_count_as_conventional() {
+        // macOS keeps a generic `/usr/lib` of system dylibs beside
+        // `/usr/bin`, present whether or not `python3` there is a relocated
+        // stub; its bare existence must not look like a Python prefix, or
+        // the real resolution below is skipped and the stub goes to `ty`
+        // unresolved.
+        let root = scratch();
+        std::fs::create_dir_all(root.join("usr/lib")).unwrap();
+        std::fs::write(root.join("usr/lib/libSystem.dylib"), "").unwrap();
+
+        let real_prefix = root.join("framework/Versions/3.9");
+        std::fs::create_dir_all(real_prefix.join("bin")).unwrap();
+        std::fs::create_dir_all(real_prefix.join("lib/python3.9")).unwrap();
+        let real_python = real_prefix.join("bin/python3");
+        std::fs::write(&real_python, "").unwrap();
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(&real_python, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        std::fs::create_dir_all(root.join("usr/bin")).unwrap();
+        let stub = root.join("usr/bin/python3");
+        std::fs::write(
+            &stub,
+            format!(
+                "#!/bin/sh\nif [ \"$2\" = \"import sys; print(sys.prefix)\" ]; then printf '%s\\n' '{}'; fi\n",
+                real_prefix.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        assert_eq!(ty_interpreter(&stub), real_python);
     }
 
     #[test]

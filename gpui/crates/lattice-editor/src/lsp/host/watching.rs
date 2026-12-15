@@ -1,5 +1,7 @@
-//! What the host does with a server's `workspace/didChangeWatchedFiles`
-//! registrations: watch the folders they name and tell the server of changes.
+//! What the host does with a server's dynamic registrations: watch the
+//! folders `workspace/didChangeWatchedFiles` names and tell the server of
+//! changes, and turn on pull diagnostics once `textDocument/diagnostic`
+//! registers.
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 

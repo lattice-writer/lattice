@@ -13,7 +13,7 @@ use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Task};
 use lattice_core::{
     commands::{PAPER_TOOLS_MISSING, python_server_launch},
     python_env::login_shell_python_environment,
-    python_env::{EnvKind, PythonEnv, Search, discover, pick},
+    python_env::{PythonEnv, Search, discover, pick},
 };
 use lattice_editor::lsp::{
     document::Docs,
@@ -160,12 +160,7 @@ impl PythonProject {
         let changed = current != self.current || found != self.envs;
         self.envs = found;
         self.current = current;
-        let python = self.current.as_ref().map(|env| match env.kind {
-            EnvKind::Uv | EnvKind::Venv => env.python.clone(),
-            EnvKind::System | EnvKind::Conda | EnvKind::Pyenv | EnvKind::UvManaged => {
-                lattice_core::python_env::ty_interpreter(&env.python)
-            }
-        });
+        let python = self.current.as_ref().map(|env| env.ty.clone());
         self.host.update(cx, |host, cx| host.set_python(python, cx));
         if changed {
             cx.emit(PythonChanged);
