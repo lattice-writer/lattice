@@ -19,7 +19,7 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `0bbc71050`, the merge commit of fork PR [85](https://github.com/leo1oel/synara/pull/85), which merges upstream **2.2.0** (and so 2.1.0) into the previous pin `58d237a7f` (see [its entry](#synara-220-compatibility)). `58d237a7f` is the merge commit of fork PR [80](https://github.com/leo1oel/synara/pull/80), the newest of the follow-up pins on `e2029598c` that end this file.
+The current pin is `225bcb415`, the merge commit of fork PR [86](https://github.com/leo1oel/synara/pull/86) (Antigravity context-overflow recovery) on `0bbc71050`, the merge commit of fork PR [85](https://github.com/leo1oel/synara/pull/85), which merges upstream **2.2.0** (and so 2.1.0) into the previous pin `58d237a7f` (see [its entry](#synara-220-compatibility)). `58d237a7f` is the merge commit of fork PR [80](https://github.com/leo1oel/synara/pull/80), the newest of the follow-up pins on `e2029598c` that end this file.
 `e2029598c` is the merge of upstream **2.0.0 stable** (see [its entry](#synara-200-compatibility)) into the previous pin `a99d83223`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
@@ -464,7 +464,7 @@ The staged runtime is 175.2 MB (1.5.1: 175.0 MB); the lab bundle installs at 342
 
 ## Synara 2.2.0 compatibility
 
-The pin is `0bbc71050`, a merge commit on `amp/lattice-v1.6.8-sync` (fork PR [85](https://github.com/leo1oel/synara/pull/85)) with the previous pin `58d237a7f` and upstream's `v2.2.0` (`1a8bca0fc`) as its parents, so the next sync does not redo these conflicts.
+The pin is `225bcb415`, which adds fork PR [86](https://github.com/leo1oel/synara/pull/86) to `0bbc71050`, a merge commit on `amp/lattice-v1.6.8-sync` (fork PR [85](https://github.com/leo1oel/synara/pull/85)) with the previous pin `58d237a7f` and upstream's `v2.2.0` (`1a8bca0fc`) as its parents, so the next sync does not redo these conflicts.
 One merge brings both 2.1.0 and 2.2.0, because 2.2.0 contains 2.1.0: 130 upstream commits and 953 files since 2.0.0.
 The trial merge conflicted in 51 files and 83 hunks (the 2.0.0 sync: 126 files, 214 hunks).
 Upstream `main` was 18 commits past 2.2.0 at the time; they stay out, following the choice to sync stable releases only.
@@ -477,6 +477,7 @@ Upstream `main` was 18 commits past 2.2.0 at the time; they stay out, following 
 - Long chats redraw less and the sidecar frees memory when idle.
 - The transcript's scrollbar hides until you scroll or hover.
 - A link to a local video in a reply plays in place.
+- An Antigravity thread whose context overflows ends the turn with a message and starts a fresh session from the handoff summary on the next turn, instead of failing every turn (fork PR 86).
 - Fewer stuck chats: a failed provider start no longer blocks the chat, a missing Claude transcript is recovered before the next send, and Codex resumes safely when two sessions race.
 - The Git drawer reports a failed Git check instead of "not a repository", recognises a plain folder under a non-English Git locale, and Pull no longer races a separate fetch.
 - The new chrome colours are mapped onto the `lattice:host-theme` roles, and zh-CN covers the 126 new strings.
@@ -501,7 +502,7 @@ Upstream `main` was 18 commits past 2.2.0 at the time; they stay out, following 
 
 **Checks.** No Lattice or fork test, type check, build or end-to-end run was made before merging; they run on main before that release. The pin audits (`check-synara-upgrade.mjs`, `check-synara-pin.mjs`) read git only.
 
-**Fork size.** `git diff --shortstat v2.2.0 0bbc71050` in the fork: 996 files, +106,257 / −8,553 lines. The same measure at the previous pin against `v2.0.0` was 999 files, +107,001 / −8,687 lines. It is measured against the tag, not upstream `main`, which is 18 commits past it.
+**Fork size.** `git diff --shortstat v2.2.0 225bcb415` in the fork: 999 files, +106,446 / −8,558 lines. The same measure at the previous pin against `v2.0.0` was 999 files, +107,001 / −8,687 lines. It is measured against the tag, not upstream `main`, which is 18 commits past it.
 
 ## Synara 2.0.0 compatibility
 
