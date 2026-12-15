@@ -142,7 +142,7 @@ impl Shell {
                 .unwrap_or(false)
             {
                 if waited >= SYNC_WAIT {
-                    // The next close or the next open sweeps it.
+                    // The next close sweeps it.
                     return;
                 }
                 cx.background_executor().timer(SYNC_POLL).await;
@@ -223,7 +223,7 @@ impl Shell {
 
     /// The app is quitting: no time to wait for a task, and the editors have
     /// just written what they hold. A sync still running leaves it for the
-    /// next time the project opens.
+    /// next close.
     pub(super) fn settle_images_at_quit(&mut self, cx: &mut Context<Self>) {
         let Some(project) = self.project.clone() else {
             return;

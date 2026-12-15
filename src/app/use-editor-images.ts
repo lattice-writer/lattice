@@ -65,12 +65,14 @@ export function useEditorImages(
   }, [projectRoot, text]);
 
   // A document that left the tabs is closed: settle its images, unless an
-  // Overleaf sync is running (the next close or open sweeps them).
-  const openTabs = useRef(tabs);
+  // Overleaf sync is running (the next close sweeps them). A project switch
+  // empties the tabs too, but the switch already settled the outgoing project.
+  const openTabs = useRef({ root: projectRoot, tabs });
   useEffect(() => {
-    const closed = openTabs.current.filter((tab) => !tabs.includes(tab));
-    openTabs.current = tabs;
-    if (!projectRoot || overleafSyncingRef.current) return;
+    const before = openTabs.current;
+    openTabs.current = { root: projectRoot, tabs };
+    if (!projectRoot || before.root !== projectRoot || overleafSyncingRef.current) return;
+    const closed = before.tabs.filter((tab) => !tabs.includes(tab));
     for (const tab of closed) void runRef.current("settle", projectRoot, { onlyDocumentsUnder: tab, afterClose: true });
   }, [overleafSyncingRef, projectRoot, tabs]);
 
