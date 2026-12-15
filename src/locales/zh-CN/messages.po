@@ -13728,7 +13728,7 @@ msgstr "把所有终端设置恢复为默认值。"
 
 #: src/canvas/python-status.tsx
 msgid "Python"
-msgstr "Python"
+msgstr "Python 环境"
 
 #: src/settings/settings-dialog.tsx
 #: src/settings/settings-search-index.ts
