@@ -525,7 +525,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     shellRef, browserHosted,
   });
   const {
-    launching, createForm, updateCreateForm, chooseExisting, createProject, moveWorkspace, movingWorkspace,
+    launching, updateCreateForm, chooseExisting, moveWorkspace, movingWorkspace,
   } = lifecycle;
 
 
@@ -927,9 +927,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
         references={referenceImport}
         papers={papers}
         importedArxivIds={importedArxivIds}
-        createForm={createForm}
-        updateCreateForm={updateCreateForm}
-        createProject={createProject}
+        lifecycle={lifecycle}
         rename={rename}
         importConflict={tree.importConflict}
       />
