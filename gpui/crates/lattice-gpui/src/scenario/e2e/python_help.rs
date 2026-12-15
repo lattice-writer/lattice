@@ -299,12 +299,12 @@ impl Run {
         let whole = self.editor_text(cx, &panel);
         let end = whole.len();
         let line = "\nimport os\n";
-        // A plain edit, not native keys: this line ends on a bare name (the
-        // call target the step above jumped to), where Python's auto-indent
-        // on a typed Enter reads no statement to continue and drops the key
-        // instead of still inserting a line; this step is about go to
-        // definition, not typing, so it writes the line directly, as the
-        // editable-figure flow does for its own edits (`editor_panel/insert.rs`).
+        // A plain edit, not native keys: a typed Enter at the end of this bare
+        // `area` inserted nothing here (the same Enter at the start of the
+        // file did), as when a completion menu for `area` is showing and
+        // Enter confirms it over itself. This step is about go to
+        // definition, not typing, so it writes the line directly
+        // (`editor_panel/insert.rs`).
         self.with_window(cx, {
             let panel = panel.clone();
             move |_, window, cx| {

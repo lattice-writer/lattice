@@ -145,6 +145,21 @@ fn has_stdlib(lib: &Path) -> bool {
         .any(|entry| entry.file_name().to_str().is_some_and(|name| name.starts_with("python3")))
 }
 
+/// macOS's `/usr/bin/python3` is a shim that, without the Command Line Tools,
+/// shows the "install developer tools" dialog on every run and cannot run
+/// Python. `xcode-select -p` answers without prompting.
+fn is_missing_developer_tools_shim(python: &Path) -> bool {
+    cfg!(target_os = "macos")
+        && python == Path::new("/usr/bin/python3")
+        && !Command::new("/usr/bin/xcode-select")
+            .arg("-p")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+}
+
 /// `sys.prefix`, for an interpreter outside the project (never run to learn
 /// a project's own).
 fn run_prefix(python: &Path) -> Option<PathBuf> {
@@ -190,7 +205,9 @@ pub fn discover(search: &Search) -> Vec<PythonEnv> {
     }
     let system = search.login_path.as_deref().and_then(|path| {
         let program = if cfg!(windows) { "python.exe" } else { "python3" };
-        std::env::split_paths(path).map(|dir| dir.join(program)).find(|python| python.is_file())
+        std::env::split_paths(path)
+            .map(|dir| dir.join(program))
+            .find(|python| python.is_file() && !is_missing_developer_tools_shim(python))
     });
     if let Some(python) = system {
         push(
@@ -365,6 +382,36 @@ mod tests {
         dir.join("bin/python")
     }
 
+    fn executable(path: &Path, script: &str) {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::write(path, script).unwrap();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    /// A prefix `ty` can follow (`bin/python3` beside `lib/python3.9`), and
+    /// its executable.
+    fn real_prefix(root: &Path) -> (PathBuf, PathBuf) {
+        let prefix = root.join("framework/Versions/3.9");
+        std::fs::create_dir_all(prefix.join("bin")).unwrap();
+        std::fs::create_dir_all(prefix.join("lib/python3.9")).unwrap();
+        let python = prefix.join("bin/python3");
+        executable(&python, "");
+        (prefix, python)
+    }
+
+    /// An executable standing in for `python3 -c "import sys; print(sys.prefix)"`
+    /// that reports `prefix`.
+    fn reporting(path: &Path, prefix: &Path) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        executable(
+            path,
+            &format!(
+                "#!/bin/sh\nif [ \"$2\" = \"import sys; print(sys.prefix)\" ]; then printf '%s\\n' '{}'; fi\n",
+                prefix.display()
+            ),
+        );
+    }
+
     fn search(root: &Path) -> Search {
         Search { root: root.into(), ..Search::default() }
     }
@@ -406,40 +453,16 @@ mod tests {
         // main thread; `discover` does it here, off it, alongside
         // `run_version`, and keeps both on the found `PythonEnv`.
         let root = scratch();
-        let real_prefix = root.join("framework/Versions/3.9");
-        std::fs::create_dir_all(real_prefix.join("bin")).unwrap();
-        std::fs::create_dir_all(real_prefix.join("lib/python3.9")).unwrap();
-        let real_python = real_prefix.join("bin/python3");
-        std::fs::write(&real_python, "").unwrap();
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(&real_python, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-        let bin = root.join("usr/bin");
-        std::fs::create_dir_all(&bin).unwrap();
-        let stub = bin.join("python3");
-        std::fs::write(
-            &stub,
-            format!(
-                "#!/bin/sh\nif [ \"$2\" = \"import sys; print(sys.prefix)\" ]; then printf '%s\\n' '{}'; fi\n",
-                real_prefix.display()
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-        let found =
-            discover(&Search { login_path: Some(bin.to_string_lossy().into()), ..search(&root) });
+        let (prefix, real_python) = real_prefix(&root);
+        let stub = root.join("usr/bin/python3");
+        reporting(&stub, &prefix);
+        let found = discover(&Search {
+            login_path: Some(root.join("usr/bin").to_string_lossy().into()),
+            ..search(&root)
+        });
         let system = found.iter().find(|env| env.kind == EnvKind::System).unwrap();
         assert_eq!(system.python, stub);
         assert_eq!(system.ty, real_python);
-    }
-
-    #[test]
-    fn a_projects_own_environment_is_never_resolved_through_ty_interpreter() {
-        let root = scratch();
-        let python = venv(&root, ".venv", "3.12.4");
-        let found = discover(&search(&root));
-        assert_eq!(found[0].ty, python);
     }
 
     #[test]
@@ -478,6 +501,7 @@ mod tests {
         std::fs::set_permissions(&python, std::fs::Permissions::from_mode(0o755)).unwrap();
         let found = discover(&search(&root));
         assert_eq!(found[0].version, None);
+        assert_eq!(found[0].ty, python);
         assert!(!marker.exists());
     }
 
@@ -489,8 +513,12 @@ mod tests {
 
     #[test]
     fn a_conventional_interpreter_is_sent_to_ty_unchanged() {
+        // It would report another prefix if asked; a `lib/python3.*` beside
+        // it means it is never asked.
         let root = scratch();
-        let python = venv(&root, ".venv", "3.12.4");
+        let (other, _) = real_prefix(&root);
+        let python = root.join(".venv/bin/python3");
+        reporting(&python, &other);
         std::fs::create_dir_all(root.join(".venv/lib/python3.12")).unwrap();
         assert_eq!(ty_interpreter(&python), python);
     }
@@ -505,57 +533,21 @@ mod tests {
         let root = scratch();
         std::fs::create_dir_all(root.join("usr/lib")).unwrap();
         std::fs::write(root.join("usr/lib/libSystem.dylib"), "").unwrap();
-
-        let real_prefix = root.join("framework/Versions/3.9");
-        std::fs::create_dir_all(real_prefix.join("bin")).unwrap();
-        std::fs::create_dir_all(real_prefix.join("lib/python3.9")).unwrap();
-        let real_python = real_prefix.join("bin/python3");
-        std::fs::write(&real_python, "").unwrap();
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(&real_python, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-        std::fs::create_dir_all(root.join("usr/bin")).unwrap();
+        let (prefix, real_python) = real_prefix(&root);
         let stub = root.join("usr/bin/python3");
-        std::fs::write(
-            &stub,
-            format!(
-                "#!/bin/sh\nif [ \"$2\" = \"import sys; print(sys.prefix)\" ]; then printf '%s\\n' '{}'; fi\n",
-                real_prefix.display()
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-
+        reporting(&stub, &prefix);
         assert_eq!(ty_interpreter(&stub), real_python);
     }
 
     #[test]
     fn a_relocated_stub_is_resolved_to_its_real_prefixs_executable() {
-        let root = scratch();
         // A stand-in for macOS's Command Line Tools python3: its own folder
         // has no sibling `lib`, but it reports a prefix that does have the
         // conventional `bin/<name>` ty can follow.
-        let real_prefix = root.join("framework/Versions/3.9");
-        std::fs::create_dir_all(real_prefix.join("bin")).unwrap();
-        std::fs::create_dir_all(real_prefix.join("lib/python3.9")).unwrap();
-        let real_python = real_prefix.join("bin/python3");
-        std::fs::write(&real_python, "").unwrap();
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(&real_python, std::fs::Permissions::from_mode(0o755)).unwrap();
-
-        std::fs::create_dir_all(root.join("stub/bin")).unwrap();
-        // A script standing in for `python3 -c "import sys; print(sys.prefix)"`.
+        let root = scratch();
+        let (prefix, real_python) = real_prefix(&root);
         let stub = root.join("stub/bin/python3");
-        std::fs::write(
-            &stub,
-            format!(
-                "#!/bin/sh\nif [ \"$2\" = \"import sys; print(sys.prefix)\" ]; then printf '%s\\n' '{}'; fi\n",
-                real_prefix.display()
-            ),
-        )
-        .unwrap();
-        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
-
+        reporting(&stub, &prefix);
         assert_eq!(ty_interpreter(&stub), real_python);
     }
 
@@ -564,9 +556,7 @@ mod tests {
         let root = scratch();
         std::fs::create_dir_all(root.join("stub/bin")).unwrap();
         let stub = root.join("stub/bin/python3");
-        std::fs::write(&stub, "#!/bin/sh\nexit 1\n").unwrap();
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        executable(&stub, "#!/bin/sh\nexit 1\n");
         assert_eq!(ty_interpreter(&stub), stub);
     }
 }
