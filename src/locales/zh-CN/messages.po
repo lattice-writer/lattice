@@ -15149,11 +15149,11 @@ msgstr "rtex 被信号 {signal} 终止。"
 
 #: src/editor/python/python-help.ts
 msgid "Ruff is not running."
-msgstr ""
+msgstr "Ruff 没有运行。"
 
 #: src/editor/python/lsp-pair.ts
 msgid "Ruff stopped."
-msgstr ""
+msgstr "Ruff 已停止。"
 
 #: src/terminal/terminal-window.ts
 #: src/trellis/trellis-header-tools.tsx
@@ -17640,7 +17640,7 @@ msgstr "绘图文件太大，无法转换。"
 
 #: src/editor/python/python-help.ts
 msgid "The editor's text has not reached Ruff."
-msgstr ""
+msgstr "编辑器中的文本还没有发送给 Ruff。"
 
 #: src/settings/model-endpoint-probe.ts
 msgid "The endpoint answered without streaming, which the agent needs."
@@ -17804,11 +17804,11 @@ msgstr "标签 {label} 用了两次"
 
 #: src/editor/python/lsp-transport.ts
 msgid "The language server stopped answering."
-msgstr ""
+msgstr "语言服务器不再响应。"
 
 #: src/editor/python/lsp-transport.ts
 msgid "The language server was stopped."
-msgstr ""
+msgstr "语言服务器已停止。"
 
 #: src/editor/latex/latex-command-completions.ts
 msgid "The LaTeX logo"
