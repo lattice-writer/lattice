@@ -526,6 +526,12 @@ impl StructuredDocument {
             }
             "md:load-asset" => {
                 let path = text(payload, "path").unwrap_or_default();
+                // An image held out of the project because nothing mentioned
+                // it comes back for the page that asks (⌘Z brings the text
+                // before the next pass looks).
+                if !is_pdf(&path) && !self.root.join(&path).is_file() {
+                    lattice_core::project::restore_held_image(&self.root, &path);
+                }
                 if is_pdf(&path) {
                     self.load_pdf_figure(id, &path, cx);
                 } else {
@@ -540,9 +546,27 @@ impl StructuredDocument {
                     chrono::Utc::now(),
                 );
                 let root = self.root.clone();
+                // Only a Markdown file's images are recorded for removal: a
+                // `.tex` file's Visual page saves into the same folder, and
+                // its images stay (`shell/editor_images.rs`).
+                let document = self
+                    .relative
+                    .to_ascii_lowercase()
+                    .ends_with(".md")
+                    .then(|| self.relative.clone());
                 self.answer_off_thread(id, cx, move || {
-                    lattice_core::project::import_image_bytes(&root, FIGURES, &name, &base64)
-                        .map(Value::String)
+                    let path =
+                        lattice_core::project::import_image_bytes(&root, FIGURES, &name, &base64)?;
+                    if let Some(document) = document
+                        && let Err(error) = lattice_core::project::record_editor_image(
+                            &root,
+                            &path,
+                            Some(&document),
+                        )
+                    {
+                        log::warn!("could not record the pasted image {path}: {error}");
+                    }
+                    Ok(Value::String(path))
                 });
             }
             "md:locate-quote" => self.locate_paper_quote(id, payload, cx),

@@ -276,10 +276,8 @@ pub async fn editor_images_leaving_with(
 ) -> Result<Vec<String>, String> {
     let _lease = state.lease(&project_root, Lease::Shared).await;
     let root = pinned_root(&state, &window, &project_root, "its images could be counted")?;
-    run_blocking("Editor image count", move || {
-        project::images_leaving_with(&root, &path, &buffers)
-    })
-    .await
+    run_blocking("Editor image count", move || project::images_leaving_with(&root, &path, &buffers))
+        .await
 }
 
 /// Shows a figure's source file: a drawing opens in the program the system

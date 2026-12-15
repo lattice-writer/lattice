@@ -47,10 +47,19 @@ impl FileTreePanel {
                 count = paths.len()
             ),
         };
+        let leaving = self.images_leaving_with(&paths, cx);
+        let body = if leaving == 0 {
+            t!("This action cannot be undone.")
+        } else {
+            t!(
+                "This action cannot be undone. {count} pasted or dropped image(s) that nothing else uses will move to the Trash with it.",
+                count = leaving
+            )
+        };
         let view = cx.entity().downgrade();
         confirm::ask(
             Confirm::new(title)
-                .body(t!("This action cannot be undone."))
+                .body(body)
                 .confirm_label(t!("Delete"))
                 .destructive()
                 .on_confirm(move |_, cx| {

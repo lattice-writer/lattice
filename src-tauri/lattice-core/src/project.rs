@@ -114,6 +114,11 @@ pub use editable_figure::{
     figure_source_to_open, import_editable_figure, FigureManifest, FigureSourceOpening,
     ImportedFigure,
 };
+pub use editor_images::{
+    has_recorded_images, images_leaving_with, record_editor_image, restore_held_image, tidy,
+    Destination as EditorImageDestination, Options as EditorImageOptions, Pass as EditorImagePass,
+    Report as EditorImageReport,
+};
 pub use entries::{create_entry, create_open_slide_deck, delete_entry, move_entry, rename_entry};
 pub use figure_converters::{
     clipboard_file_path, import_drawing_file, import_drawing_path, install_figure_refresh,
@@ -124,11 +129,6 @@ pub use history::{
     apply_annotation_restore, apply_citation_transaction, apply_citation_transaction_checked,
     apply_editor_transaction, delete_history, get_history_entry, history, revert,
     EditorWriteResult,
-};
-pub use editor_images::{
-    has_recorded_images, images_leaving_with, record_editor_image, restore_held_image, tidy,
-    Destination as EditorImageDestination, Options as EditorImageOptions, Pass as EditorImagePass,
-    Report as EditorImageReport,
 };
 pub use history::{HistoryItem, TransactionRecord};
 pub use imports::{

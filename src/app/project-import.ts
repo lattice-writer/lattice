@@ -33,7 +33,7 @@ export async function readClipboardPng() {
  * tree's own imports never do.
  */
 export const recordedDocument = (path: string): { document?: string } => (
-  /\.(?:md|markdown)$/i.test(path) ? { document: path } : {}
+  /\.md$/i.test(path) ? { document: path } : {}
 );
 
 /** A text document whose figure paths are relative to its own folder, so a move rewrites them. */

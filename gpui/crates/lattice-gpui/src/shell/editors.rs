@@ -90,6 +90,10 @@ impl Shell {
             editor.restore_place(window, cx);
         });
         self.adopt_editor(editor, window, cx);
+        // However its tab went, the document is closed: what it alone
+        // mentioned is no longer mentioned (`editor_images.rs`).
+        cx.observe_release(editor, |this, _, cx| this.settle_images(cx))
+            .detach();
         let weak = editor.downgrade();
         cx.on_focus_in(&editor.focus_handle(cx), window, move |this, _, cx| {
             this.set_active_editor(Some(weak.clone()), cx);
