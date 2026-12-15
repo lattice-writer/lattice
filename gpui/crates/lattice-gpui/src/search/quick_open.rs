@@ -35,12 +35,13 @@ use lattice_ui::{
 };
 
 use super::{
-    insert_pickers::{PickerKind, rank_projects},
+    insert_pickers::{PickerKind, inserted, rank_projects},
     ranking::{RankedRow, rank, score_item, score_path},
     symbols::{Symbol, project_symbols},
 };
 use crate::{recents::RecentProject, shell::Shell};
 
+pub(crate) mod citation;
 mod query;
 mod row;
 
@@ -85,11 +86,11 @@ pub enum QuickOpenPick {
         line: Option<u32>,
     },
     Line(u32),
-    /// Insert citation's or Insert reference's pick: `\command{key}` at
-    /// the caret.
+    /// Insert citation's or Insert reference's pick: `text` at the caret,
+    /// which ticks Get started's Cite when it is a `citation`.
     Insert {
-        command: &'static str,
-        key: String,
+        text: String,
+        citation: bool,
     },
     /// The recent project finder's pick: open the project, as Open Recent
     /// does.
@@ -124,6 +125,8 @@ pub struct QuickOpen {
     picker: Option<PickerKind>,
     /// The recent project finder's projects, newest first.
     projects: Vec<RecentProject>,
+    /// Insert citation's citations, and the one a pick writes.
+    citation: Option<citation::Citations>,
     _subscription: Subscription,
 }
 
@@ -189,8 +192,12 @@ impl QuickOpen {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let placeholder =
-            picker.map_or_else(|| t!("Open file…").to_string(), PickerKind::placeholder);
+        let citation =
+            (picker == Some(PickerKind::InsertCitation)).then(|| citation::Citations::new(cx));
+        let placeholder = match &citation {
+            Some(citation) => citation.placeholder(),
+            None => picker.map_or_else(|| t!("Open file…").to_string(), PickerKind::placeholder),
+        };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let subscription =
             cx.subscribe_in(&input, window, |this, _, event, window, cx| match event {
@@ -230,6 +237,7 @@ impl QuickOpen {
             adopted: None,
             picker,
             projects,
+            citation,
             _subscription: subscription,
         };
         this.search(cx);
@@ -504,12 +512,16 @@ impl QuickOpen {
                 let Some(symbol) = self.symbols.as_ref().and_then(|symbols| symbols.get(ix)) else {
                     return;
                 };
-                match self.picker.and_then(PickerKind::command) {
-                    Some(command) => QuickOpenPick::Insert {
-                        command,
-                        key: symbol.label.clone(),
+                match (&self.citation, self.picker) {
+                    (Some(citation), _) => QuickOpenPick::Insert {
+                        text: citation.cite(&symbol.label),
+                        citation: true,
                     },
-                    None => QuickOpenPick::Open {
+                    (None, Some(PickerKind::InsertReference)) => QuickOpenPick::Insert {
+                        text: inserted("ref", &symbol.label),
+                        citation: false,
+                    },
+                    _ => QuickOpenPick::Open {
                         path: symbol.path.clone(),
                         line: Some(symbol.line),
                     },
@@ -696,7 +708,8 @@ impl Render for QuickOpen {
                         .children(list),
                 )
             })
-            .when(self.picker.is_none(), |card| card.child(footer));
+            .when(self.picker.is_none(), |card| card.child(footer))
+            .children(self.citation_footer(window, cx));
         div()
             .id("quick-open-scrim")
             .absolute()
@@ -709,10 +722,20 @@ impl Render for QuickOpen {
             .bg(palette.scrim)
             .occlude()
             .trap_focus("quick-open-trap", &self.focus)
+            .when(self.citation.is_some(), |scrim| {
+                scrim.key_context(citation::KEY_CONTEXT)
+            })
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
                 let keystroke = &event.keystroke;
-                let control = keystroke.modifiers.control && !keystroke.modifiers.platform;
+                let modifiers = keystroke.modifiers;
+                let control = modifiers.control && !modifiers.platform;
                 match keystroke.key.as_str() {
+                    "tab"
+                        if this.citation.is_some()
+                            && !(modifiers.control || modifiers.alt || modifiers.platform) =>
+                    {
+                        this.step_citation(if modifiers.shift { -1 } else { 1 }, cx)
+                    }
                     "up" => this.step(-1, cx),
                     "down" => this.step(1, cx),
                     "p" if control => this.step(-1, cx),
