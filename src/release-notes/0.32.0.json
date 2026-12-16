@@ -1,0 +1,40 @@
+{
+  "version": "0.32.0",
+  "date": "2026-12-16",
+  "highlights": [
+    {
+      "title": {
+        "en": "Open Slide 2.6.0 in the presentation editor",
+        "zh": "演示文稿编辑器升级到 Open Slide 2.6.0"
+      },
+      "body": {
+        "en": "The embedded Open Slide editor moves to 2.6.0, so presentations use its newest editing tools.",
+        "zh": "内嵌的 Open Slide 编辑器升级到 2.6.0，演示文稿可以用上它最新的编辑工具。"
+      }
+    },
+    {
+      "title": {
+        "en": "Windows and Linux start again",
+        "zh": "Windows 和 Linux 版恢复正常启动"
+      },
+      "body": {
+        "en": "The classic app stops failing at startup on these two systems.",
+        "zh": "经典版在 Windows 和 Linux 上不再启动失败。"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Open .tex files from the Linux app menu. The AppImage desktop entry opens .tex files in Lattice.",
+      "zh": "Linux 的 AppImage 桌面入口可以直接用 Lattice 打开 .tex 文件。"
+    },
+    {
+      "en": "Embedded slide editor colors. Light cards no longer show pure white, and the bold and italic toggles, the Upload button and the logo stay off black.",
+      "zh": "内嵌幻灯片编辑器的浅色卡片不再显示纯白，加粗、斜体开关、上传按钮和 logo 也不再是纯黑。"
+    },
+    {
+      "en": "Security updates. semver and protobufjs move past their security advisories.",
+      "zh": "semver 和 protobufjs 已升级到修复安全公告的版本。"
+    }
+  ]
+}
