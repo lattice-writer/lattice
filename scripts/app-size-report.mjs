@@ -271,12 +271,13 @@ const CLAUDE_WINDOWS_LAUNCHER_BUDGET_BYTES = 512 * 1024;
 // copy carries the larger ELF builds of rolldown, lightningcss and Tailwind's
 // oxide: 70,781,079 bytes against macOS's 67,427,917 on 2026-11-07. The
 // Intel-based Mac copy's x86_64 builds of the same packages are larger too:
-// 69,915,321 bytes on 2026-11-07. Keys are `${platform}-${arch}` or a
-// platform alone.
+// 69,915,321 bytes on 2026-11-07. Open Slide 2.6.0 raised the Linux copy to
+// 77,798,171 bytes, so its budget sits above that with the same headroom the
+// Windows budget keeps. Keys are `${platform}-${arch}` or a platform alone.
 const PRESENTATION_RUNTIME_BUDGET_BYTES = {
   darwin: 66 * 1024 * 1024,
   "darwin-x64": 68 * 1024 * 1024,
-  linux: 69 * 1024 * 1024,
+  linux: 76 * 1024 * 1024,
   // Windows PE builds of the same frozen Open Slide closure: 78,110,553 bytes.
   "win32-x64": 76 * 1024 * 1024,
 };
