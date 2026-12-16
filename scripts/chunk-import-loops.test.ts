@@ -51,7 +51,8 @@ async function buildFixture(inEditor: (id: string) => boolean) {
       minify: false,
       rolldownOptions: {
         input: path.join(scratch, "entry.js"),
-        preserveEntrySignatures: "strict",
+        // Rolldown refuses "strict" beside includeDependenciesRecursively: false.
+        preserveEntrySignatures: "allow-extension",
         output: {
           codeSplitting: {
             groups: [{ name: (id: string) => (inEditor(id) ? "editor" : undefined), includeDependenciesRecursively: false }],
@@ -73,7 +74,9 @@ describe("chunk import loops", () => {
   it("builds once the client stays out of the named chunk", async () => {
     const chunks = await buildFixture((id) => id.includes("/vendor/editor/") && !id.includes("/vendor/editor/lsp-client"));
     const help = chunks.find((chunk) => chunk.name === "python-help")!;
-    expect(help.moduleIds.map((id) => path.relative(scratch!, id)).sort()).toEqual(
+    // Leaves out any helper module Rolldown adds of its own.
+    const fixtureModules = help.moduleIds.filter((id) => id.startsWith(`${scratch}/`));
+    expect(fixtureModules.map((id) => path.relative(scratch!, id)).sort()).toEqual(
       ["python-help.js", "vendor/editor/lsp-client.js", "vendor/marked/marked.js"],
     );
     expect(chunkImportLoops(new Map(chunks.map((chunk) => [chunk.fileName, chunk.imports])))).toEqual([]);
