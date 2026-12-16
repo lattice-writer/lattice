@@ -1,0 +1,1 @@
+import{Gi as e,Wi as t}from"./editor-DgqDZe8a.js";e();export{t as cmake};

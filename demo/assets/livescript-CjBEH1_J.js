@@ -1,0 +1,1 @@
+import{Fr as e,Ir as t}from"./editor-DgqDZe8a.js";e();export{t as liveScript};

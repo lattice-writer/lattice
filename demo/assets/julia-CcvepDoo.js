@@ -1,1 +1,0 @@
-import{Kr as e,qr as t}from"./editor-C82f-D0o.js";e();export{t as julia};

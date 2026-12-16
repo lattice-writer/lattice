@@ -1,0 +1,1 @@
+import{ma as e,pa as t}from"./editor-DgqDZe8a.js";import"./parser-BkoR-OQw.js";t();export{e as yaml};

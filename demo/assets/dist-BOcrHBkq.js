@@ -1,0 +1,1 @@
+import{ds as e,vs as t}from"./editor-DgqDZe8a.js";e();export{t as snippet};

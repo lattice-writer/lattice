@@ -1,0 +1,1 @@
+import{ai as e,oi as t}from"./editor-DgqDZe8a.js";t();export{e as forth};

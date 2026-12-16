@@ -1,1 +1,0 @@
-import{An as e,jn as t}from"./editor-C82f-D0o.js";e();export{t as smalltalk};

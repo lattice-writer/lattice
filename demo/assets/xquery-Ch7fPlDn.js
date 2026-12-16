@@ -1,0 +1,1 @@
+import{Dt as e,Ot as t}from"./editor-DgqDZe8a.js";e();export{t as xQuery};

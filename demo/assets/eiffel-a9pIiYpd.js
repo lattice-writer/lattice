@@ -1,0 +1,1 @@
+import{gi as e,hi as t}from"./editor-DgqDZe8a.js";e();export{t as eiffel};

@@ -1,1 +1,0 @@
-import{Dn as e,En as t}from"./editor-C82f-D0o.js";t();export{e as sparql};

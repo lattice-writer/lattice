@@ -1,1 +1,0 @@
-import{Bo as e,Ro as t}from"./editor-C82f-D0o.js";e();export{t as angular};

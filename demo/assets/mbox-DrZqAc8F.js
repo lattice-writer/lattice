@@ -1,1 +1,0 @@
-import{Rr as e,zr as t}from"./editor-C82f-D0o.js";e();export{t as mbox};

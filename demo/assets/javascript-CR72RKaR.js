@@ -1,1 +1,0 @@
-import{Jr as e,Xr as t}from"./editor-C82f-D0o.js";e();export{t as jsonld};

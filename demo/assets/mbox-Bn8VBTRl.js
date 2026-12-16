@@ -1,0 +1,1 @@
+import{Ar as e,kr as t}from"./editor-DgqDZe8a.js";t();export{e as mbox};

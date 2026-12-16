@@ -1,1 +1,0 @@
-import{or as e,sr as t}from"./editor-C82f-D0o.js";e();export{t as powerShell};

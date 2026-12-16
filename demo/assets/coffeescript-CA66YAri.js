@@ -1,0 +1,1 @@
+import{Bi as e,Vi as t}from"./editor-DgqDZe8a.js";t();export{e as coffeeScript};

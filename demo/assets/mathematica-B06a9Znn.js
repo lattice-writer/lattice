@@ -1,0 +1,1 @@
+import{Mr as e,jr as t}from"./editor-DgqDZe8a.js";t();export{e as mathematica};

@@ -1,1 +1,0 @@
-import{fi as e,pi as t}from"./editor-C82f-D0o.js";t();export{e as fortran};

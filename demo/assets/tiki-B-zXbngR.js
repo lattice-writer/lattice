@@ -1,1 +1,0 @@
-import{on as e,sn as t}from"./editor-C82f-D0o.js";e();export{t as tiki};
