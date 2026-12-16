@@ -1,1 +1,0 @@
-import{Ht as e,Vt as t}from"./editor-d48ofjl0.js";t();export{e as turtle};

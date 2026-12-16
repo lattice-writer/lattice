@@ -1,0 +1,1 @@
+import{bi as e,xi as t}from"./editor-C82f-D0o.js";t();export{e as erlang};

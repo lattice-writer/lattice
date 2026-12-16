@@ -1,1 +1,0 @@
-import{Qn as e,Zn as t}from"./editor-d48ofjl0.js";t();export{e as powerShell};

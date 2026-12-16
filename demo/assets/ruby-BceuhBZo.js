@@ -1,0 +1,1 @@
+import{Bn as e,Vn as t}from"./editor-C82f-D0o.js";e();export{t as ruby};

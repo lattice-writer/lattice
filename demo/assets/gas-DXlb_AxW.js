@@ -1,1 +1,0 @@
-import{ni as e,ti as t}from"./editor-d48ofjl0.js";e();export{t as gas};

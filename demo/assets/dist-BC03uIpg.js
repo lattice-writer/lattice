@@ -1,0 +1,1 @@
+import{Jo as e,Yo as t}from"./editor-C82f-D0o.js";e();export{t as javascript};

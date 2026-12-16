@@ -1,1 +1,0 @@
-import{li as e,ui as t}from"./editor-d48ofjl0.js";t();export{e as factor};

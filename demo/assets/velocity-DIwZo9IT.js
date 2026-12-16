@@ -1,0 +1,1 @@
+import{Gt as e,Wt as t}from"./editor-C82f-D0o.js";t();export{e as velocity};
