@@ -353,12 +353,12 @@ impl Shell {
             AnnotationRequest::SendToProgram(id, program) => {
                 self.sync_rounds(cx);
                 self.annotation_rounds()
-                    .update(cx, |rounds, cx| rounds.send_to_program(&id, &program, cx));
+                    .update(cx, |rounds, cx| rounds.send_to_program(id, program, cx));
             }
             AnnotationRequest::TakeBack(id) => {
                 self.sync_rounds(cx);
                 self.annotation_rounds()
-                    .update(cx, |rounds, cx| rounds.take_back(&id, true, cx));
+                    .update(cx, |rounds, cx| rounds.take_back(id, true, cx));
             }
             AnnotationRequest::ShareToOverleaf(id) => self.share_annotation(id, window, cx),
         }

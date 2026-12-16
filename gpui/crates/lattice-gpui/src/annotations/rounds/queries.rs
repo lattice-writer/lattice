@@ -53,7 +53,7 @@ pub fn revisable(comment: &EditorComment, running: &dyn Fn(&str) -> bool) -> boo
 pub fn requested_of(comment: &EditorComment) -> Option<&str> {
     let revision = comment.revision.as_ref()?;
     (revision.state == "requested" && !comment.resolved)
-        .then(|| revision.agent.as_deref())
+        .then_some(revision.agent.as_deref())
         .flatten()
 }
 
