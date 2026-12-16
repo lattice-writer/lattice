@@ -51,11 +51,6 @@ const SWITCH_POLL: Duration = Duration::from_secs(1);
 
 const CHANGED_EVENT: &str = "mcp-host-changed";
 
-/// Who subscribed to the requests resource. This app has no way to send a
-/// note to a program, so nothing is ever pushed to them; they are kept so a
-/// subscribing program is answered as the native app answers it.
-static SUBSCRIPTIONS: Subscriptions = Subscriptions::new();
-
 struct Running {
     socket: PathBuf,
     stopper: Arc<server::Stopper>,
@@ -217,7 +212,6 @@ fn changed(app: &AppHandle) {
 fn start(app: &AppHandle, data: &Path) {
     let host = app.state::<McpHost>();
     forget_dead_sockets(data);
-    SUBSCRIPTIONS.clear();
     let token = server::new_token();
     let socket = match SocketServer::bind(data, &token) {
         Ok(socket) => socket,
@@ -299,7 +293,6 @@ fn presence_changed(app: &AppHandle, change: Presence) {
                 }
             }
             Presence::Left(id) => {
-                SUBSCRIPTIONS.unsubscribe(id);
                 if let Some(at) = inner.clients.iter().position(|client| client.id == id) {
                     let client = inner.clients.remove(at);
                     log::info!("MCP client disconnected: {}", label(&client));
@@ -425,7 +418,9 @@ async fn answer(app: &AppHandle, client: ClientId, message: &Value) -> Option<Va
                 .find(|known| known.id == client)
                 .map(|known| known.name.clone())
                 .unwrap_or_default();
-            Some(resources::answer(id, call, &world, client, &program, &SUBSCRIPTIONS))
+            // This app never sends a note to a program, so it has no
+            // subscriptions to keep: the answer is all a program needs.
+            Some(resources::answer(id, call, &world, client, &program, &Subscriptions::new()))
         }
         // The classic catalog adds no tool only a window of the native app
         // can answer.

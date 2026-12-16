@@ -13,7 +13,7 @@ use lattice_core::project::{EditorComment, read_annotations};
 use serde_json::{Value, json};
 
 use super::{
-    notes, protocol, resource_wire,
+    discussion, notes, protocol, resource_wire,
     server::{ClientId, Stopper},
     world::World,
 };
@@ -79,18 +79,12 @@ pub fn waiting(
             })
         })
         .map(|comment| {
-            json!({
-                "project": project,
-                "root": root.display().to_string(),
-                "annotation": comment.id,
-                "number": comment.number,
-                "path": comment.path,
-                "quote": comment.quote,
-                "note": notes::note_text(comment, |_| None),
-                "intent": comment.intent,
-                "author": comment.author_name,
-                "sentAt": comment.revision.as_ref().and_then(|revision| revision.at.clone()),
-            })
+            let mut request = discussion::request_event(comment);
+            request["project"] = json!(project);
+            request["root"] = json!(root.display().to_string());
+            request["sentAt"] =
+                json!(comment.revision.as_ref().and_then(|revision| revision.at.clone()));
+            request
         })
         .collect()
 }
