@@ -94,6 +94,7 @@ impl LspDocument {
         let shown: Rc<RefCell<Vec<Anchored>>> = Rc::default();
         let editor_weak = editor.downgrade();
         editor.update(cx, |editor, _| {
+            editor.add_completion_source(Rc::new(super::python_words::PythonWords));
             editor.add_completion_source(Rc::new(LspCompletions {
                 host: host.downgrade(),
                 path: path.clone(),

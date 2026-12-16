@@ -84,6 +84,7 @@ It needs no interpreter, so the environment choice never restarts it.
 Its diagnostics (an unused import, a name used before it is defined, and so on) are drawn in the same mark layer as `ty`'s, through `LspDocument::attach_linter`, and a hover over a mark lists every finding there with its source and rule number (`Ruff · F401`); a rule's documentation page opens on a click.
 Rules are Ruff's own defaults, unless the project has a `ruff.toml`, `.ruff.toml` or `pyproject.toml` with `[tool.ruff]`, which Ruff finds and follows itself from the file's folder up.
 Only Ruff's linting and formatting are used: no code actions and no completion, so `ty` stays the one source of those.
+Python's keywords (`def`, `del` for `de`) and dunder names (`__init__` for `__`) are offered by Lattice itself (`lsp/python_words.rs`), at the keystroke and before `ty` answers, because `ty` answers a bare prefix with up to 1000 names marked incomplete in which the dunders do not come; none are offered after a `.`, in a comment or in a string, and `ty`'s own entry for the same word is left out of the menu.
 
 Format document in a `.py` or `.pyi` file asks Ruff for `textDocument/formatting` and applies the edits it answers as one change (`lsp/format.rs`: the edits are read in the text Ruff was sent, sorted, and an overlapping one is dropped), so ⌘Z undoes the whole format.
 It applies only while the buffer still holds the text the ask was made for, otherwise a notice says to run it again; saving never formats.

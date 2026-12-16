@@ -12,6 +12,7 @@ pub mod format;
 pub mod host;
 pub mod hover;
 pub mod position;
+pub mod python_words;
 pub mod signature;
 pub mod sync;
 pub mod watch;
