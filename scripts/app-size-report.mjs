@@ -278,8 +278,9 @@ const PRESENTATION_RUNTIME_BUDGET_BYTES = {
   darwin: 66 * 1024 * 1024,
   "darwin-x64": 68 * 1024 * 1024,
   linux: 76 * 1024 * 1024,
-  // Windows PE builds of the same frozen Open Slide closure: 78,110,553 bytes.
-  "win32-x64": 76 * 1024 * 1024,
+  // Windows PE builds of the same frozen Open Slide closure: 78,110,553 bytes
+  // before Open Slide 2.6.0, and 79,895,286 bytes after it.
+  "win32-x64": 78 * 1024 * 1024,
 };
 
 export async function checkAppSizeBudgets(
