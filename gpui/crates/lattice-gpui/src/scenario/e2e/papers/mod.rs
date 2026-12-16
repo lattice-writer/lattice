@@ -535,8 +535,11 @@ impl Run {
                 .map(|title| title.to_string())
                 .collect()
         });
+        // A Mac with a network resolves the real record (a 2014 paper), which
+        // re-keys the entry, so the title says it was added, not the key.
         let cited = bibliographies.iter().any(|(path, _)| {
-            std::fs::read_to_string(path).is_ok_and(|text| text.contains("kingma2013vae"))
+            std::fs::read_to_string(path)
+                .is_ok_and(|text| text.contains("Auto-Encoding Variational Bayes"))
         });
         let bundle = root.join(".research/papers/1312.6114");
         let text_written = bundle.join("paper.md").exists();

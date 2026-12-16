@@ -105,6 +105,13 @@ fi
 # real Claude Code or Codex.
 unset CLAUDE_CONFIG_DIR CODEX_HOME
 
+# Entries the app writes to a .bib go through bibtex-tidy when it is on PATH
+# (src-tauri/lattice-core/src/citation_format/tidy.rs), which aligns the
+# fields' equals signs and so changes the text the Papers steps compare. A
+# Mac with it installed (Homebrew) wrote differently from the hosted runners,
+# which have none; a tool that fails makes the app write the entry as it is.
+export LATTICE_BIBTEX_TIDY_BIN=/usr/bin/false
+
 # The lab switches (patches/README.md). GPUI_LAB_IGNORE_OCCLUSION, as CI's
 # e2e step sets it: on a locked or covered display the window keeps drawing,
 # and an island's WebKit page keeps running its animation frames and timers,

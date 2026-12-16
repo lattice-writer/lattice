@@ -16,11 +16,16 @@ use crate::{
     scenario::Run,
 };
 
-/// Six offline entries, each its own key.
+/// Six offline entries, each its own key. A letter, not a digit, tells them
+/// apart: a key whose digits run past its year ("parallel22024") has the
+/// year put over its first four digits when the entry is written
+/// (`with_year_in_key`), and the six would land on a few keys.
 fn entries() -> Vec<(String, String)> {
-    (1..=6)
-        .map(|n| {
-            let key = format!("e2ebatchparallel{n}2024");
+    ('a'..='f')
+        .enumerate()
+        .map(|(index, letter)| {
+            let n = index + 1;
+            let key = format!("e2ebatchparallel{letter}2024");
             let entry = format!(
                 "@article{{{key},\n  title = {{Parallel Batch Paper {n}}},\n  author = {{Writer, Ada}},\n  journal = {{Journal of Tests}},\n  year = {{2024}}\n}}\n"
             );
@@ -104,6 +109,15 @@ impl Run {
             )
             .await;
         };
+        let notes: Vec<Option<String>> = cx.update(|cx| {
+            papers
+                .read(cx)
+                .batch
+                .items
+                .iter()
+                .map(|item| item.note.clone())
+                .collect()
+        });
         let written = std::fs::read_to_string(&bibliography).unwrap_or_default();
         let keys = entries
             .iter()
@@ -112,7 +126,7 @@ impl Run {
         steps.check(
             "six papers added at once are imported four at a time, and all six land in the bibliography",
             listed && landed && most == 4 && keys == 6,
-            json!({ "listed": listed, "landed": landed, "most_at_once": most, "keys_written": keys }),
+            json!({ "listed": listed, "landed": landed, "most_at_once": most, "keys_written": keys, "notes": notes }),
         );
 
         // The steps after these find the bibliography as it was.
