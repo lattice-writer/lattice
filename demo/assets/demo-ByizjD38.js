@@ -1,0 +1,1 @@
+import{t as e}from"./app-CFqit2XD.js";await e();
