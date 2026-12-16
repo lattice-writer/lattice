@@ -269,14 +269,15 @@ const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
 const CLAUDE_WINDOWS_LAUNCHER_BUDGET_BYTES = 512 * 1024;
 // The Open Slide runtime is staged for the host it is built on. Its Linux
 // copy carries the larger ELF builds of rolldown, lightningcss and Tailwind's
-// oxide: 70,781,079 bytes against macOS's 67,427,917 on 2026-11-07. The
+// oxide: 70,781,079 bytes against macOS's 67,427,917 on 2026-11-07, and
+// 77,798,171 bytes once Open Slide 2.6.0 brought rolldown 1.5.1's builds. The
 // Intel-based Mac copy's x86_64 builds of the same packages are larger too:
 // 69,915,321 bytes on 2026-11-07. Keys are `${platform}-${arch}` or a
 // platform alone.
 const PRESENTATION_RUNTIME_BUDGET_BYTES = {
   darwin: 66 * 1024 * 1024,
   "darwin-x64": 68 * 1024 * 1024,
-  linux: 69 * 1024 * 1024,
+  linux: 76 * 1024 * 1024,
   // Windows PE builds of the same frozen Open Slide closure: 78,110,553 bytes.
   "win32-x64": 76 * 1024 * 1024,
 };
