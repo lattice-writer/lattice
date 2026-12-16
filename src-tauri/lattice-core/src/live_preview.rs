@@ -29,7 +29,7 @@ pub use session::{allowed_command, Session};
 /// `rtex serve` protocol change together before 0.1, so the renderer in
 /// `src/live-preview/` is written against exactly this version. It names the
 /// install folder too, so a new pin never runs an older release left in place.
-pub const RTEX_VERSION: &str = "0.0.6";
+pub const RTEX_VERSION: &str = "0.0.11";
 
 /// `Application Support/<identifier>/live-preview`: the installed release and
 /// rtex's build folders, all removed together by [`remove`].

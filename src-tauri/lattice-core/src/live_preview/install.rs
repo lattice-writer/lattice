@@ -20,31 +20,31 @@ use std::time::Duration;
 /// SHA256SUMS lists.
 #[cfg(target_arch = "aarch64")]
 const RTEX: PinnedDownload = PinnedDownload {
-    url: "https://github.com/HenryXiaoYang/realtime-tex/releases/download/v0.0.6/rtex-aarch64-apple-darwin.tar.gz",
-    sha256: "99f56b8cde472de0c4c3b4814f7453e97f789ace9e3114a9d7e9f9df2cb68864",
+    url: "https://github.com/HenryXiaoYang/realtime-tex/releases/download/v0.0.11/rtex-aarch64-apple-darwin.tar.gz",
+    sha256: "8204714bf42b83e188f9adfb3a16d4a54c5e2f6d602bca0c60f978e2171198a2",
     timeout: Duration::from_secs(10 * 60),
     name: "rtex",
     source: "the rtex live preview engine",
     artifact: "rtex archive",
-    // 4,530,912 bytes, and half as much again.
+    // 4,528,659 bytes, and half as much again.
     max_bytes: 6_800_000,
 };
 #[cfg(not(target_arch = "aarch64"))]
 const RTEX: PinnedDownload = PinnedDownload {
-    url: "https://github.com/HenryXiaoYang/realtime-tex/releases/download/v0.0.6/rtex-x86_64-apple-darwin.tar.gz",
-    sha256: "d28bf8efcaf479161e3b0049142afca67a004dd547ed699a714e8d51b14afad1",
+    url: "https://github.com/HenryXiaoYang/realtime-tex/releases/download/v0.0.11/rtex-x86_64-apple-darwin.tar.gz",
+    sha256: "698cc1fb591fe7e22f085d8fa2fa3cba3da9fe6397fb79ee3379dc15c412d425",
     timeout: Duration::from_secs(10 * 60),
     name: "rtex",
     source: "the rtex live preview engine",
     artifact: "rtex archive",
-    // 4,890,256 bytes at the pinned release, and about half as much again.
+    // 4,877,303 bytes at the pinned release, and about half as much again.
     max_bytes: 7_300_000,
 };
 /// The folder the archive unpacks into.
 #[cfg(target_arch = "aarch64")]
-const ARCHIVE_ROOT: &str = "rtex-0.0.6-aarch64-apple-darwin";
+const ARCHIVE_ROOT: &str = "rtex-0.0.11-aarch64-apple-darwin";
 #[cfg(not(target_arch = "aarch64"))]
-const ARCHIVE_ROOT: &str = "rtex-0.0.6-x86_64-apple-darwin";
+const ARCHIVE_ROOT: &str = "rtex-0.0.11-x86_64-apple-darwin";
 
 /// The SHA-256 of every file the release unpacked, written beside them once
 /// the archive matched the pin. rtex runs only while every file still matches

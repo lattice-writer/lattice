@@ -46,7 +46,7 @@ vi.mock("./live-preview-chunk", async () => ({
   },
 }));
 
-const READY: LivePreviewInstall = { supported: true, lualatex: true, installed: false, version: "0.0.6" };
+const READY: LivePreviewInstall = { supported: true, lualatex: true, installed: false, version: "0.0.11" };
 let install: LivePreviewInstall;
 let download: () => Promise<unknown>;
 
