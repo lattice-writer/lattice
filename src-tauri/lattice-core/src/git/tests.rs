@@ -25,6 +25,12 @@ fn git(root: &Path, args: &[&str]) -> String {
         .current_dir(root)
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
+        // Environment identity outranks `user.name`/`user.email`, so a shell
+        // that exports one would otherwise decide who these tests commit as.
+        .env("GIT_AUTHOR_NAME", "Lattice")
+        .env("GIT_AUTHOR_EMAIL", "lattice@example.com")
+        .env("GIT_COMMITTER_NAME", "Lattice")
+        .env("GIT_COMMITTER_EMAIL", "lattice@example.com")
         .output()
         .unwrap();
     assert!(output.status.success(), "git {} failed", args.join(" "));
@@ -429,6 +435,11 @@ fn auto_commit_works_without_user_config() {
     fs::write(&config, "").unwrap();
     std::env::set_var("GIT_CONFIG_GLOBAL", &config);
     std::env::set_var("GIT_CONFIG_NOSYSTEM", "1");
+    // The product's own git calls inherit these, and they would replace the
+    // fallback identity this test asserts. The test helper sets its own.
+    for name in ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"] {
+        std::env::remove_var(name);
+    }
 
     let root = scratch("auto-bare");
     git(&root, &["init"]);
