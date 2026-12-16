@@ -16,11 +16,20 @@ test("the light editor theme has no pure white surface and no black control fill
   const fill = lightTokens.match(/--lattice-control: oklch\(([\d.]+) 0 0\)/);
   assert.ok(fill && Number(fill[1]) > 0.3, "control fill must not be black");
   for (const selector of [
-    '[data-slot="button"].bg-foreground',
-    '[data-slot="toggle"][data-pressed]',
-    '[data-slot="slider-range"]',
+    ':root:not(.dark) [data-slot="button"].bg-foreground',
+    ':root:not(.dark) [data-slot="toggle"][data-pressed]',
+    ':root:not(.dark) [data-slot="slider-range"]',
   ]) {
     assert.ok(transformed.includes(selector), `${selector} needs a non-black fill`);
   }
   assert.doesNotMatch(transformed, /oklch\(1 0 0\)(?!\s*\/)/);
+});
+
+test("every control override is scoped to the light theme", () => {
+  const transformed = transformOpenSlideEditorStyles(source, STYLES_ID);
+  const rules = transformed.match(/[^{}]*var\(--lattice-control[^;]*;/g) ?? [];
+  assert.ok(rules.length > 0);
+  for (const selector of transformed.matchAll(/([^{}]+)\{[^{}]*var\(--lattice-control/g)) {
+    for (const part of selector[1].split(",")) assert.match(part.trim(), /^:root:not\(\.dark\)/);
+  }
 });

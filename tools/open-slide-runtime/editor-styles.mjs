@@ -86,20 +86,20 @@ const LATTICE_EDITOR_STYLES = `
   --lattice-control: oklch(0.5 0 0);
   --lattice-control-hover: oklch(0.45 0 0);
 }
-[data-slot="button"].bg-foreground,
-[data-slot="button"][data-pressed],
-[data-slot="toggle"][data-pressed],
-[data-slot="slider-range"] {
+:root:not(.dark) [data-slot="button"].bg-foreground,
+:root:not(.dark) [data-slot="button"][data-pressed],
+:root:not(.dark) [data-slot="toggle"][data-pressed],
+:root:not(.dark) [data-slot="slider-range"] {
   background-color: var(--lattice-control);
 }
-[data-slot="button"].bg-foreground:hover,
-[data-slot="button"].bg-foreground[aria-expanded="true"] {
+:root:not(.dark) [data-slot="button"].bg-foreground:hover,
+:root:not(.dark) [data-slot="button"].bg-foreground[aria-expanded="true"] {
   background-color: var(--lattice-control-hover);
 }
-[data-slot="button"][data-pressed] {
+:root:not(.dark) [data-slot="button"][data-pressed] {
   border-color: var(--lattice-control);
 }
-[data-slot="slider-thumb"] {
+:root:not(.dark) [data-slot="slider-thumb"] {
   border-color: var(--lattice-control);
 }
 
