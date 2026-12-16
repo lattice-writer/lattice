@@ -437,7 +437,8 @@ fn auto_commit_works_without_user_config() {
     std::env::set_var("GIT_CONFIG_NOSYSTEM", "1");
     // The product's own git calls inherit these, and they would replace the
     // fallback identity this test asserts. The test helper sets its own.
-    for name in ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"] {
+    for name in ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"]
+    {
         std::env::remove_var(name);
     }
 
