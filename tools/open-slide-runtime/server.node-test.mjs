@@ -136,7 +136,7 @@ test("uses Lattice typography, interaction colors, and scrollbars in the Open Sl
   assert.match(transformed, /--ring: var\(--muted-foreground\)/);
   assert.match(transformed, /--sidebar-ring: var\(--muted-foreground\)/);
   // Menus and dialogs sit on a translucent panel that is #FAFAFA, never pure white.
-  assert.match(transformed, /:root:not\(\.dark\) \{\s*--material: rgb\(250 250 250 \/ 0\.72\);/);
+  assert.match(transformed, /:root:not\(\.dark\) \{[^}]*--material: rgb\(250 250 250 \/ 0.72\)/);
   assert.match(transformed, /\.text-brand \{\s*color: var\(--muted-foreground\)/);
   assert.match(transformed, /\[data-lattice-present\] > button \{\s*box-shadow: none/);
   assert.match(transformed, /\[data-lattice-present\] > button:hover \{\s*background: color-mix\(in oklch, var\(--brand\) 94%, black\)/);

@@ -23,13 +23,6 @@ const LATTICE_EDITOR_STYLES = `
   --sidebar-ring: var(--muted-foreground);
 }
 
-/* Menus, popovers, dialogs and the save card are translucent blurred panels
-   over the page. Upstream fills them with pure white, which Lattice never
-   paints; the light panel uses #FAFAFA at the same opacity. */
-:root:not(.dark) {
-  --material: rgb(250 250 250 / 0.72);
-}
-
 /* Speaker notes nest lists three deep, and upstream marks the third level with
    a square. Lattice's list markers are always round. */
 .md :is(ul, ol) :is(ul, ol) ul {
@@ -96,6 +89,9 @@ const LATTICE_EDITOR_STYLES = `
 :root:not(.dark) {
   --card: #fafafa;
   --popover: #fafafa;
+  /* Menus, dialogs and the save card are translucent blurred panels; upstream
+     fills them with pure white, so the light panel is #FAFAFA at its opacity. */
+  --material: rgb(250 250 250 / 0.72);
   --lattice-control: oklch(0.5 0 0);
   --lattice-control-hover: oklch(0.45 0 0);
 }
