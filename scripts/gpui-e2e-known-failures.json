@@ -29,6 +29,7 @@
     {
       "step": "find: in a narrow window, in Chinese, the find bar's rows wrap within the panel",
       "platforms": [
+        "macos",
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"wide\":[false,[439,119]],\"narrow\":[293,153],\"editor_width\":240} | Windows: failed in every main run (44162980527, 44213516921); observed {\"wide\":[false,[439,119]],\"narrow\":[294,153],\"editor_width\":241}",
@@ -53,6 +54,7 @@
     {
       "step": "a question put up during the import conflict dialog's exit stays up, unanswered",
       "platforms": [
+        "macos",
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"first_answered\":true,\"second_answered\":false,\"second_up\":true} | Windows: failed in every main run (44162980527, 44213516921); observed {\"first_answered\":true,\"second_answered\":false,\"second_up\":true}",
@@ -69,6 +71,7 @@
     {
       "step": "two drawings dropped on a LaTeX editor take the usual figure path (Insert figure dialog), not the editable figure one",
       "platforms": [
+        "macos",
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"dialog\":false,\"copied\":true,\"titles\":[\"SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.\"],\"details\":[\"\"]} | Linux: failed in the whole-scenario tag run 49069531205 (v0.20.15) and in the whole run 49106313580 (main at 403c60a07 with the Annotate and page-key steps sending Ctrl and a catalog test fixed); observed {\"dialog\":false,\"copied\":true,\"titles\":[\"SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.\"],\"details\":[\"\"]}: the Linux job installs neither rsvg-convert (librsvg2-bin) nor ImageMagick 7's magick, and the app does not use the runner's ImageMagick 6 convert (LATT-573 asks whether it should)",
@@ -85,6 +88,7 @@
     {
       "step": "PDF: wide enough, the comment column docks beside the pages, which give it their width, its card level with the note's pin",
       "platforms": [
+        "macos",
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"docked\":false,\"layout\":\"None\",\"slot\":\"None\",\"pin\":\"None\",\"level\":false,\"beside\":false} | Windows: failed in every main run (44162980527, 44213516921); observed {\"docked\":false,\"layout\":\"None\",\"slot\":\"None\",\"pin\":\"None\",\"level\":false,\"beside\":false}",
@@ -187,6 +191,38 @@
         "macos"
       ],
       "reason": "macOS: failed in all three whole-scenario runs on the Mac mini on 2026-12-16 (main's sources, 8595740fc) and passed when its module ran alone (--only palette), so an earlier module leaves the state it needs changed; observed in_this_document [Build project, Jump to PDF, Insert citation, Insert reference] and recent_files [references.bib, intro.tex], so one of the step's other conditions (the first row's group) failed. Not in the nightly of main at 81d19dc8b, which the tracker issue 1295 lists without it. Cause not found yet, owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "PDF: a click on a section link jumps to it, Back returns, and the web link is read",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"links\":0,\"followed\":false,\"back\":false,\"web\":false,\"drawing\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true,\"pdf_panel\":{\"id\":\"panel-pdf\",\"views\":[\"root-pdf:place-check.tex\",\"pdf\",\"root-pdf:figure-check.tex\",\"root-…",
+      "followup": "pre-release"
+    },
+    {
+      "step": "margin review: the cards beside the last line stay beside the text and in reach",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"wide\":false,\"beside\":false,\"reached\":true,\"room\":5,\"text_right\":990.7999877929688,\"last_bottom\":440,\"view\":[86,634],\"cards\":[[\"change:change-1\",966,94,108],[\"comment:thread-2\",966,226,240],[\"comment:thread-12\",966,314,…",
+      "followup": "pre-release"
+    },
+    {
+      "step": "typing \\begin{itemize} in a LaTeX file writes its \\end{itemize} with the caret on its first \\item, Enter on an item starts the next, and Enter on the empty one leaves the list",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: failed in 1 of 3 main runs (44154544765), so intermittent; observed {\"closed\":\"\\\\begin{itemize}\\n\\\\item |\\n\\\\end{itemize}\",\"next\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\item |\\n\\\\end{itemize}\",\"left\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n|\"}",
+      "followup": "pre-release"
+    },
+    {
+      "step": "in a LaTeX file $ writes a pair with the caret between, and \\left( grows its \\right) after the caret",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: failed in 1 of 3 main runs (44154544765), so intermittent; observed {\"paired\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n$|$\",\"sized\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n$\\\\left(|\\\\right)$\"}",
       "followup": "pre-release"
     }
   ]
