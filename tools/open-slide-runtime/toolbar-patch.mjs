@@ -7,10 +7,15 @@ import { moduleFilePath, requireContract } from "./patch-contract.mjs";
 export function transformOpenSlideToolbar(source, id) {
   const modulePath = moduleFilePath(id);
   if (!modulePath.endsWith("/@open-slide/core/src/app/routes/slide.tsx")) return null;
-  const presentGroup = '<div className="inline-flex items-stretch">';
-  const badgeCall = "{import.meta.env.DEV && <AgentConnectedBadge />}";
-  const badgeStart = "function AgentConnectedBadge() {";
-  const badgeEnd = "function SelectionReporter() {";
+  const presentGroup = '<div className="inline-flex items-stretch md:ml-1">';
+  // Upstream no longer draws an agent badge. Lattice adds its own warning at
+  // the end of the toolbar's left cluster, after the view tabs.
+  const leftClusterEnd = `                </Tabs>
+              )}
+            </div>
+`;
+  const locale = "import { format, useLocale } from '@/lib/use-locale';\n";
+  const reporterStart = "function SelectionReporter() {";
   const selectionReporter = `function SelectionReporter() {
   const { selected } = useInspector();
   useEffect(() => {
@@ -42,15 +47,15 @@ export function transformOpenSlideToolbar(source, id) {
         </DropdownMenuRadioGroup>`;
   requireContract(source, [
     presentGroup,
-    badgeCall,
-    badgeStart,
-    badgeEnd,
+    leftClusterEnd,
+    locale,
+    reporterStart,
     selectionReporter,
     menuModes,
   ], "toolbar layout");
   let transformed = source.replace(
     presentGroup,
-    '<div data-lattice-present className="inline-flex items-stretch">',
+    '<div data-lattice-present className="inline-flex items-stretch md:ml-1">',
   );
   // Below 640 px the mode switcher moves into the More menu, which upstream
   // never taught the comment mode: the menu shows Preview while commenting and
@@ -69,15 +74,34 @@ export function transformOpenSlideToolbar(source, id) {
           <DropdownMenuRadioItem value="comment">{t.inspector.commentMode}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>`);
   transformed = transformed.replace(
-    badgeCall,
-    "{import.meta.env.DEV && <AgentConnectionWarning />}",
+    leftClusterEnd,
+    leftClusterEnd.replace(
+      "            </div>\n",
+      "              {import.meta.env.DEV && <AgentConnectionWarning />}\n            </div>\n",
+    ),
   );
-  const start = transformed.indexOf(badgeStart);
-  const end = transformed.indexOf(badgeEnd, start);
-  const warning = `function AgentConnectionWarning() {
+  transformed = transformed.replace(
+    locale,
+    `${locale}import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useAgentSocketConnected } from '@/lib/use-agent-socket';
+`,
+  );
+  const warning = `const AGENT_DISCONNECTED_COPY: Record<string, { label: string; tooltip: string }> = {
+  en: {
+    label: 'Live context disconnected',
+    tooltip: 'The current slide and inspector selection are not syncing. The agent can still edit deck files. Reopen the presentation to restore live context.',
+  },
+  'zh-CN': {
+    label: '页面上下文未同步',
+    tooltip: '当前页面与检查器选区未同步。Agent 仍可编辑演示文稿文件；请重新打开演示文稿以恢复实时上下文。',
+  },
+};
+
+function AgentConnectionWarning() {
   const t = useLocale();
   const connected = useAgentSocketConnected();
   if (connected) return null;
+  const copy = AGENT_DISCONNECTED_COPY[t.id] ?? AGENT_DISCONNECTED_COPY.en;
   return (
     <TooltipProvider delay={200}>
       <Tooltip>
@@ -88,7 +112,7 @@ export function transformOpenSlideToolbar(source, id) {
               className="ml-1 flex shrink-0 cursor-help items-center gap-1.5 rounded-[3px] border border-hairline bg-card px-1.5 py-0.5 text-[10.5px] text-foreground/85 outline-none transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30"
             >
               <span aria-hidden className="relative inline-flex size-1.5 rounded-full bg-rose-500" />
-              {t.slide.agentDisconnected}
+              {copy.label}
             </button>
           }
         />
@@ -97,7 +121,7 @@ export function transformOpenSlideToolbar(source, id) {
           align="start"
           className="w-max max-w-[min(520px,calc(100vw-2rem))] text-center leading-relaxed"
         >
-          {t.slide.agentDisconnectedTooltip}
+          {copy.tooltip}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -105,7 +129,7 @@ export function transformOpenSlideToolbar(source, id) {
 }
 
 `;
-  transformed = `${transformed.slice(0, start)}${warning}${transformed.slice(end)}`;
+  transformed = transformed.replace(reporterStart, `${warning}${reporterStart}`);
   return transformed.replace(
     selectionReporter,
     selectionReporter

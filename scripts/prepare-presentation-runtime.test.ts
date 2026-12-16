@@ -84,7 +84,7 @@ describe("presentation runtime pruning", () => {
     });
     manifest(workspace, "node_modules/@open-slide/core", {
       name: "@open-slide/core",
-      dependencies: { shadcn: "4.0.0", "@tailwindcss/node": "4.0.0", picomatch: "4.0.0" },
+      dependencies: { "@tailwindcss/node": "4.0.0", picomatch: "4.0.0" },
     });
     manifest(workspace, "node_modules/vite", {
       name: "vite",
@@ -109,12 +109,6 @@ describe("presentation runtime pruning", () => {
     // A nested copy shadows the hoisted one for its dependent only.
     manifest(workspace, "node_modules/@open-slide/core/node_modules/picomatch", { name: "picomatch" });
     manifest(workspace, "node_modules/picomatch", { name: "picomatch" });
-    manifest(workspace, "node_modules/shadcn", { name: "shadcn", dependencies: { "ts-morph": "1.0.0" } });
-    write(modules, "shadcn/LICENSE.md");
-    write(modules, "shadcn/dist/tailwind.css");
-    write(modules, "shadcn/dist/index.js");
-    write(modules, "shadcn/dist/registry/index.js");
-    manifest(workspace, "node_modules/shadcn/node_modules/commander", { name: "commander" });
     manifest(workspace, "node_modules/ts-morph", { name: "ts-morph" });
     manifest(workspace, "node_modules/esbuild", { name: "esbuild" });
     write(modules, ".bin/vite");
@@ -131,16 +125,10 @@ describe("presentation runtime pruning", () => {
       "fsevents/package.json",
       "@tailwindcss/node/package.json",
       "lightningcss/package.json",
-      "shadcn/package.json",
-      "shadcn/LICENSE.md",
-      "shadcn/dist/tailwind.css",
     ]) expect(exists(path), path).toBe(true);
     for (const path of [
       "picomatch",
       "vite/node_modules/lightningcss",
-      "shadcn/dist/index.js",
-      "shadcn/dist/registry",
-      "shadcn/node_modules",
       "ts-morph",
       "esbuild",
       ".bin",

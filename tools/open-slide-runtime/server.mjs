@@ -22,22 +22,24 @@ import { transformOpenSlideHomeChrome } from "./home-chrome.mjs";
 import { transformOpenSlidePresentBar } from "./present-bar-patch.mjs";
 import { transformOpenSlideSlidePages } from "./slide-pages-patch.mjs";
 import { transformOpenSlideThumbnailRail } from "./thumbnail-rail-patch.mjs";
+import { transformOpenSlideSaveFeedback } from "./save-feedback-patch.mjs";
 import { transformOpenSlideToolbar } from "./toolbar-patch.mjs";
+import { transformOpenSlideUpdateCheck } from "./update-check-patch.mjs";
 import { handlePresentBarRequest } from "./present-bar.mjs";
 import { transformOpenSlideConnectionCopy } from "./locale-copy.mjs";
 import { PREBUNDLED_DEPENDENCIES } from "./prebundled-dependencies.mjs";
 import { isMutationRoute } from "./route-match.mjs";
 
-export { transformOpenSlideConnectionCopy };
+export { transformOpenSlideConnectionCopy, transformOpenSlideSaveFeedback };
 
-const VERSION = "2.3.2";
+const VERSION = "2.6.0";
 const RUNTIME_ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PREVIOUS_CONTENT_LIMIT = 2 * 1024 * 1024;
 const PREVIOUS_CONTENT_TOTAL_LIMIT = 8 * 1024 * 1024;
 const EVENT_HISTORY_LIMIT = 8 * 1024 * 1024;
 const ECHO_TTL_MS = 5_000;
 const TRANSFORM_IDLE_MS = 10_000;
-const BLOCKED_ROUTES = new Set(["/__update-check", "/__update-package", "/__restart-server", "/__server-status"]);
+const BLOCKED_ROUTES = new Set(["/__update-check", "/__update-package", "/__release-notes", "/__restart-server", "/__server-status"]);
 
 function sendJson(res, status, body, headers = {}) {
   res.writeHead(status, { ...headers, "content-type": "application/json" }).end(JSON.stringify(body));
@@ -126,63 +128,6 @@ export function transformOpenSlideInspectorDefault(source, id) {
   // 1024 px wide, which in Lattice's editor pane means nearly every deck opens
   // with it covering the canvas. Start closed; the Format toggle still opens it.
   return source.replace(widthDefault, "  const [panelOpen, setPanelOpen] = useState(false);");
-}
-
-export function transformOpenSlideSaveFeedback(source, id) {
-  const modulePath = moduleFilePath(id);
-  if (modulePath.endsWith("/@open-slide/core/src/app/components/inspector/save-bar.tsx")) {
-    const swallowedFailure = `    // Each provider surfaces its own errors via toast; swallow here so
-    // one failure doesn't reject the combined save.
-    await Promise.all(tasks).catch(() => {});`;
-    requireContract(source, [swallowedFailure], "combined save");
-    return source.replace(swallowedFailure, `    // Each provider owns its detailed error toast, but the rejection must
-    // reach SaveCard so a failed write is never announced as saved.
-    await Promise.all(tasks);`);
-  }
-  if (modulePath.endsWith("/@open-slide/core/src/app/components/panel/save-card.tsx")) {
-    const optimisticSave = `  const handleSave = async () => {
-    await onSave();
-    setJustSaved(true);
-  };`;
-    const cardRoot = `    <div
-      {...dataAttrs}
-      className={cn(`;
-    requireContract(source, [optimisticSave, cardRoot], "save card");
-    return source
-      .replace(optimisticSave, `  const handleSave = async () => {
-    try {
-      await onSave();
-      setJustSaved(true);
-    } catch {
-      // The provider already displayed the detailed failure. Keep the draft
-      // dirty and avoid replacing that truthful state with a Saved message.
-    }
-  };`)
-      .replace(cardRoot, `    <div
-      {...dataAttrs}
-      data-lattice-save-card=""
-      className={cn(`);
-  }
-  if (modulePath.endsWith("/@open-slide/core/src/app/components/inspector/inspector-provider.tsx")) {
-    const reportedPartialFailure = "      if (failures.length > 0) toast.error(`${t.inspector.saveFailed} ${failures.join('; ')}`);";
-    requireContract(source, [reportedPartialFailure], "inspector partial-save");
-    // A batch can return HTTP 200 while individual edits fail. Reject that
-    // outcome too, so the save card keeps the remaining edits marked dirty.
-    return source.replace(
-      reportedPartialFailure,
-      "      if (failures.length > 0) throw new Error(failures.join('; '));",
-    );
-  }
-  if (modulePath.endsWith("/@open-slide/core/src/app/components/style-panel/design-provider.tsx")) {
-    const reportedDesignFailure = "    if (!r.ok) toast.error(r.error ?? 'Failed to save');";
-    requireContract(source, [reportedDesignFailure], "design save");
-    return source.replace(reportedDesignFailure, `    if (!r.ok) {
-      const message = r.error ?? 'Failed to save';
-      toast.error(message);
-      throw new Error(message);
-    }`);
-  }
-  return null;
 }
 
 export function transformOpenSlideSelection(source, id) {
@@ -1461,6 +1406,7 @@ export async function start({ root = process.env.OPEN_SLIDE_SHADOW_ROOT, control
             transformOpenSlideAssets,
             transformOpenSlideHomeChrome,
             transformOpenSlidePresentBar,
+            transformOpenSlideUpdateCheck,
           ]) {
             const next = transform(transformed, id);
             if (next !== null) {

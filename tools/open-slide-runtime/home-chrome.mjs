@@ -207,7 +207,7 @@ function ResizableHomeSidebar({ children }: { children: ReactNode }) {
     remove("  onOpenCommandMenu,\n");
     remove("  onOpenCommandMenu: () => void;\n");
     removeRange(
-      "      <div className=\"flex items-center gap-2.5 px-4 pt-4 pb-3\">\n",
+      "      <div className=\"flex select-none items-center gap-2.5 px-4 pt-4 pb-3\">\n",
       "      <div className=\"space-y-0.5 px-2\">\n",
     );
     remove("      <SidebarFooter />\n");
@@ -220,11 +220,31 @@ function ResizableHomeSidebar({ children }: { children: ReactNode }) {
   }
 
   if (modulePath.endsWith("/@open-slide/core/src/app/components/command/command-menu.tsx")) {
-    remove("import { Check, Languages, Loader2, Monitor, Moon, RotateCw, Search, Sun } from 'lucide-react';\n");
+    remove(`import {
+  ArrowUpCircle,
+  Check,
+  Languages,
+  Loader2,
+  Monitor,
+  Moon,
+  RotateCw,
+  Search,
+  Sparkles,
+  Sun,
+} from 'lucide-react';
+`);
     transformed = "import { Check, Loader2, RotateCw, Search } from 'lucide-react';\n" + transformed;
     remove("import { useTheme } from 'next-themes';\n");
     remove("import { LOCALE_OPTIONS, setLocale } from '@/lib/locale-store';\n");
     remove("import { format, useLocale } from '@/lib/use-locale';\n");
+    // Lattice never offers to update the editor it bundles (update-check-patch.mjs).
+    remove("import { isUpdateLocked, openWhatsNew, startUpdate, useUpdate } from '@/lib/use-update';\n");
+    remove("  const { latest } = useUpdate();\n");
+    transformed = replaceRequired(transformed, "if (event.repeat || isUpdateLocked()) return;", "if (event.repeat) return;", "home chrome");
+    removeRange(
+      "    if (import.meta.env.DEV && latest) {\n",
+      "    if (import.meta.env.DEV && canRestart) {\n",
+    );
     transformed = transformed.replace(
       "import { useRestartServer } from '@/lib/use-restart-server';\n",
       "import { useLocale } from '@/lib/use-locale';\nimport { useRestartServer } from '@/lib/use-restart-server';\n",
@@ -267,7 +287,7 @@ function ResizableHomeSidebar({ children }: { children: ReactNode }) {
 
 `);
     remove("      { id: 'appearance', heading: t.commandMenu.groupAppearance, items: appearance },\n");
-    const dependencies = "  }, [t, theme, setTheme, canRestart, restarting, restartServer]);\n";
+    const dependencies = "  }, [t, theme, setTheme, canRestart, restarting, restartServer, latest]);\n";
     requireContract(transformed, [dependencies], "home chrome");
     return transformed.replace(
       dependencies,

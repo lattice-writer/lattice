@@ -135,6 +135,8 @@ test("uses Lattice typography, interaction colors, and scrollbars in the Open Sl
   assert.match(transformed, /--brand-soft: var\(--accent\)/);
   assert.match(transformed, /--ring: var\(--muted-foreground\)/);
   assert.match(transformed, /--sidebar-ring: var\(--muted-foreground\)/);
+  // Menus and dialogs sit on a translucent panel that is #FAFAFA, never pure white.
+  assert.match(transformed, /:root:not\(\.dark\) \{\s*--material: rgb\(250 250 250 \/ 0\.72\);/);
   assert.match(transformed, /\.text-brand \{\s*color: var\(--muted-foreground\)/);
   assert.match(transformed, /\[data-lattice-present\] > button \{\s*box-shadow: none/);
   assert.match(transformed, /\[data-lattice-present\] > button:hover \{\s*background: color-mix\(in oklch, var\(--brand\) 94%, black\)/);
@@ -207,24 +209,6 @@ test("starts the Open Slide format sidebar closed at any frame width", async () 
   await transformTsx(chained, { loader: "tsx" });
 });
 
-test("only reports a save after every Open Slide edit succeeds", async () => {
-  const [bar, card, inspector, design] = await Promise.all([
-    "inspector/save-bar.tsx",
-    "panel/save-card.tsx",
-    "inspector/inspector-provider.tsx",
-    "style-panel/design-provider.tsx",
-  ].map((file) => patchCore(transformOpenSlideSaveFeedback, `src/app/components/${file}`)));
-  assert.match(bar.transformed, /await Promise\.all\(tasks\);/);
-  assert.doesNotMatch(bar.transformed, /Promise\.all\(tasks\)\.catch/);
-  assert.match(card.transformed, /data-lattice-save-card/);
-  assert.match(card.transformed, /try \{\s*await onSave\(\);\s*setJustSaved\(true\);\s*\} catch \{/);
-  assert.match(inspector.transformed, /if \(failures\.length > 0\) throw new Error\(failures\.join\('; '\)\);/);
-  assert.match(design.transformed, /if \(!r\.ok\) \{\s*const message = r\.error \?\? 'Failed to save';[\s\S]*throw new Error\(message\);/);
-  assert.equal(transformOpenSlideSaveFeedback(bar.source, "/project/save-bar.tsx"), null);
-  await Promise.all([bar, card, inspector, design]
-    .map(({ transformed }) => transformTsx(transformed, { loader: "tsx" })));
-});
-
 test("recovers only an unambiguous inspector instance after comment HMR", async () => {
   const source = await coreSource("src/app/components/inspector/inspector-provider.tsx");
   const transformed = transformOpenSlideSelection(
@@ -266,11 +250,16 @@ test("keeps the Open Slide title in bounds and shows connection status only as a
   // shrinks, and names the icon-only Present button itself.
   assert.match(transformed, /grid-cols-\[auto_minmax\(0,1fr\)_auto\]/);
   assert.doesNotMatch(transformed, /md:absolute|md:inset-x-0/);
-  assert.match(transformed, /<div data-lattice-present className="inline-flex items-stretch">/);
+  assert.match(transformed, /<div data-lattice-present className="inline-flex items-stretch md:ml-1">/);
   assert.equal(transformed.match(/aria-label=\{t\.slide\.present\}/g)?.length, 1);
   assert.match(transformed, /<AgentConnectionWarning \/>/);
   assert.match(transformed, /if \(connected\) return null/);
-  assert.match(transformed, /t\.slide\.agentDisconnected/);
+  // Upstream no longer ships the warning's copy, so the patch carries it.
+  assert.doesNotMatch(transformed, /t\.slide\.agentDisconnected/);
+  assert.match(transformed, /label: 'Live context disconnected'/);
+  assert.match(transformed, /The agent can still edit deck files/);
+  assert.match(transformed, /label: '页面上下文未同步'/);
+  assert.match(transformed, /AGENT_DISCONNECTED_COPY\[t\.id\] \?\? AGENT_DISCONNECTED_COPY\.en/);
   assert.match(transformed, /const \{ slideId, selected, pendingCount, comments \} = useInspector\(\)/);
   assert.match(transformed, /pendingEdits: pendingCount > 0/);
   assert.match(transformed, /pendingComments: comments/);
@@ -297,13 +286,9 @@ test("uses Lattice-specific connection and theme guidance", async () => {
     patchCore(transformOpenSlideConnectionCopy, "src/locale/en.ts"),
     patchCore(transformOpenSlideConnectionCopy, "src/locale/zh-cn.ts"),
   ]);
-  assert.match(en, /agentDisconnected: 'Live context disconnected'/);
-  assert.match(en, /The agent can still edit deck files/);
   assert.match(en, /noThemesHintPrefix: 'Ask Lattice AI to create one, or enter '/);
   assert.match(en, /choose Create Theme from the slash menu/);
   assert.match(en, /openTitle: 'Ask Lattice AI'/);
-  assert.match(zh, /agentDisconnected: '页面上下文未同步'/);
-  assert.match(zh, /Agent 仍可编辑演示文稿文件/);
   assert.match(zh, /noThemesHintPrefix: '让 Lattice AI 为你创建主题/);
   assert.match(zh, /从斜杠菜单中选择“创建主题”/);
   assert.match(zh, /openTitle: '询问 Lattice AI'/);
@@ -348,6 +333,9 @@ test("removes the redundant home header while keeping the resizable navigation",
   assert.match(folderItemSource, /themes: Palette/);
   assert.match(folderItemSource, /assets: FolderOpen/);
   assert.doesNotMatch(command, /LOCALE_OPTIONS|setLocale|useTheme|setTheme|theme-light/);
+  // The editor never offers to update itself, so its menu has no such commands.
+  assert.doesNotMatch(command, /use-update|useUpdate|isUpdateLocked|update-open-slide|whats-new/);
+  assert.match(command, /id: 'restart-dev-server'/);
   assert.equal(transformOpenSlideHomeChrome(homeSource, "/project/home-shell.tsx"), null);
   await Promise.all([home, sidebar, folderItemSource, command]
     .map((source) => transformTsx(source, { loader: "tsx" })));

@@ -14,11 +14,11 @@ const runtimeId = `/runtime/${SLIDE_ROUTE}?direct`;
 // module's pages into state from an effect.
 test("copies a loaded deck's pages during render instead of from an effect", async () => {
   const source = await readFile(new URL(`./${SLIDE_ROUTE}`, import.meta.url), "utf8");
-  const effectCopy = /useEffect\(\(\) => \{\n\s*setPages\(modulePages\);\n\s*\}, \[modulePages\]\);/;
+  const effectCopy = /useEffect\(\(\) => \{\n\s*setDeck\(\{ slideId: routedRef\.current, pages: modulePages \}\);\n\s*\}, \[modulePages\]\);/;
   assert.match(source, effectCopy);
   const transformed = transformOpenSlideSlidePages(source, runtimeId);
   assert.doesNotMatch(transformed, effectCopy);
-  assert.match(transformed, /if \(pagesFrom !== modulePages\) \{\n\s*setPagesFrom\(modulePages\);\n\s*setPages\(modulePages\);\n\s*\}/);
+  assert.match(transformed, /if \(pagesFrom !== modulePages\) \{\n\s*setPagesFrom\(modulePages\);\n\s*setDeck\(\{ slideId, pages: modulePages \}\);\n\s*\}/);
   // The empty state itself stays for a deck that really exports no pages.
   assert.match(transformed, /if \(pageCount === 0\) \{/);
   assert.equal(transformOpenSlideSlidePages(source, "/project/slides/talk/index.tsx"), null);

@@ -68,6 +68,11 @@ export async function checkPresentationRuntime(runtimeRoot, nodeExecutable = pro
     const bootstrap = await fetch(`${origin}/__lattice/bootstrap?token=${encodeURIComponent(sessionToken)}`);
     if (!bootstrap.ok) throw new Error(`Bootstrap failed with ${bootstrap.status}`);
     const headers = { "sec-fetch-site": "same-origin" };
+    // The embedded editor never reaches npm or GitHub to look for an update.
+    for (const route of ["/__update-check", "/__update-package", "/__release-notes"]) {
+      const response = await fetch(`${origin}${route}`, { headers });
+      if (response.status !== 404) throw new Error(`${route} answered ${response.status}; Lattice blocks Open Slide's update routes`);
+    }
     const page = await fetch(`${origin}/s/${DECK}`, { headers });
     if (!page.ok) throw new Error(`The deck page failed with ${page.status}`);
     const html = await page.text();

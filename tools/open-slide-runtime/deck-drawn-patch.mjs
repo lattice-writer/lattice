@@ -24,7 +24,7 @@ const PRELOAD_LAYER = "/@open-slide/core/src/app/components/slide-preload-layer.
 // except its two loaders: the deck module still loading, and its assets
 // warming. An empty deck is read from the module, not from the route's own
 // page list, which upstream fills a render late (slide-pages-patch.mjs).
-const FIRST_VIEW = "  if (error) {\n";
+const FIRST_VIEW = "  if (error && !slide) {\n";
 const DRAWN_EFFECT = `  const latticeDeckShown =
     Boolean(error) ||
     (slide !== null && (modulePages.length === 0 || view === 'assets' || isDeckWarmed(slideId)));

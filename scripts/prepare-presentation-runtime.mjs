@@ -29,15 +29,6 @@ const removablePackageFiles = [
   /^react-dom\/(?:cjs\/react-dom-server(?:-legacy)?|server|static)\.(?:bun|edge|node)\./,
 ];
 
-// Packages the runtime ships only a few files of, and none of their dependencies.
-const assetOnlyPackages = {
-  // Open Slide's editor stylesheet imports `shadcn/tailwind.css`, which
-  // Tailwind resolves through the package's exports; nothing loads the rest,
-  // the shadcn CLI, whose closure (ts-morph, Babel, the MCP SDK, Express, ...)
-  // was about a third of the installed tree.
-  shadcn: ["package.json", "LICENSE.md", "dist/tailwind.css"],
-};
-
 // Declared dependency edges the dev server never follows.
 const unusedDependencies = {
   // Vite 8 loads lightningcss only for `css.transformer: "lightningcss"` and
@@ -71,7 +62,6 @@ function reachablePackages(runtimeRoot) {
     if (reached.has(directory)) return;
     reached.add(directory);
     const manifest = readJson(join(directory, "package.json"));
-    if (directory !== runtimeRoot && manifest.name in assetOnlyPackages) return;
     const unused = new Set(directory === runtimeRoot ? [] : unusedDependencies[manifest.name]);
     const peers = Object.keys(manifest.peerDependencies ?? {})
       .filter((name) => !manifest.peerDependenciesMeta?.[name]?.optional);
@@ -103,18 +93,6 @@ function packageDirectories(nodeModules) {
     });
 }
 
-/** Delete everything under `directory` except the `kept` relative file paths. */
-function keepOnly(directory, kept) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (kept.includes(entry.name)) continue;
-    const path = join(directory, entry.name);
-    const prefix = `${entry.name}/`;
-    const inside = kept.filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length));
-    if (entry.isDirectory() && inside.length > 0) keepOnly(path, inside);
-    else rmSync(path, { recursive: true, force: true });
-  }
-}
-
 /** Remove the packages and package files the dev server can never load. */
 function pruneUnreachablePackages(nodeModules, reached) {
   // Command shims: the server imports these packages, it never runs their CLIs.
@@ -124,9 +102,7 @@ function pruneUnreachablePackages(nodeModules, reached) {
       rmSync(path, { recursive: true, force: true });
       continue;
     }
-    const kept = assetOnlyPackages[readJson(join(path, "package.json")).name];
-    if (kept) keepOnly(path, kept);
-    else pruneUnreachablePackages(join(path, "node_modules"), reached);
+    pruneUnreachablePackages(join(path, "node_modules"), reached);
   }
 }
 
@@ -204,12 +180,14 @@ async function preparePresentationRuntime() {
     "locale-copy.mjs",
     "present-bar-patch.mjs",
     "present-bar.mjs",
+    "save-feedback-patch.mjs",
     "prebundled-dependencies.mjs",
     "preview-capture.mjs",
     "route-match.mjs",
     "slide-pages-patch.mjs",
     "thumbnail-rail-patch.mjs",
     "toolbar-patch.mjs",
+    "update-check-patch.mjs",
   ];
   for (const file of runtimeFiles) {
     cpSync(join(source, file), join(stage, file));

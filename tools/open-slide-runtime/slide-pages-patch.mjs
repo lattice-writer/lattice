@@ -14,17 +14,20 @@ import { moduleFilePath, replaceRequired } from "./patch-contract.mjs";
 
 const SLIDE_ROUTE = "/@open-slide/core/src/app/routes/slide.tsx";
 
-const PAGES_FROM_EFFECT = `  const [pages, setPages] = useState<typeof modulePages>(modulePages);
+// The deck state carries the route's slide id with its pages, and the effect
+// reads it from a ref that the render has already set to the current id, so
+// the render-time copy tags the pages with the same id.
+const PAGES_FROM_EFFECT = `  const [deck, setDeck] = useState({ slideId, pages: modulePages });
   useEffect(() => {
-    setPages(modulePages);
+    setDeck({ slideId: routedRef.current, pages: modulePages });
   }, [modulePages]);
 `;
 
-const PAGES_DURING_RENDER = `  const [pages, setPages] = useState<typeof modulePages>(modulePages);
+const PAGES_DURING_RENDER = `  const [deck, setDeck] = useState({ slideId, pages: modulePages });
   const [pagesFrom, setPagesFrom] = useState(modulePages);
   if (pagesFrom !== modulePages) {
     setPagesFrom(modulePages);
-    setPages(modulePages);
+    setDeck({ slideId, pages: modulePages });
   }
 `;
 

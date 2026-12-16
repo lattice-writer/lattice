@@ -23,6 +23,13 @@ const LATTICE_EDITOR_STYLES = `
   --sidebar-ring: var(--muted-foreground);
 }
 
+/* Menus, popovers, dialogs and the save card are translucent blurred panels
+   over the page. Upstream fills them with pure white, which Lattice never
+   paints; the light panel uses #FAFAFA at the same opacity. */
+:root:not(.dark) {
+  --material: rgb(250 250 250 / 0.72);
+}
+
 /* Keep small labels such as the active page number legible while backgrounds
    and selection outlines use the lighter active surface above. */
 .text-brand {
