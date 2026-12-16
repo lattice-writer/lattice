@@ -224,6 +224,14 @@
       ],
       "reason": "macOS: failed in 1 of 3 main runs (44154544765), so intermittent; observed {\"paired\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n$|$\",\"sized\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n$\\\\left(|\\\\right)$\"}",
       "followup": "pre-release"
+    },
+    {
+      "step": "a turn finishing behind another tab leaves the unread dot on its project's tab, which stays once the idle page is put away",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: failed in 2 of 3 whole-scenario runs on the Mac mini on 2026-12-16 (main's sources, 8595740fc) and passed in the first; observed {\"lights\":\"(Unread, Idle)\",\"page\":{\"state\":\"Ready\",\"builds\":5,\"hibernations\":4,\"visible\":true,\"away\":false}}. The dot is right, (Unread, Idle) is what the step expects: only the 10 s wait for the idle page to be put away (Hibernated) ran out, with the page still Ready. A test timing cause, not a missing dot; the hibernation delay under a busy Mac is not measured, so it is not yet shown that the wait is the only cause. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
