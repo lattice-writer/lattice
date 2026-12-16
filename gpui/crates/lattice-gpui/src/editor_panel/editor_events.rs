@@ -5,11 +5,13 @@
 //! the scroll, both are kept as the file's place (`place_memory.rs`), a
 //! scroll or leaving the editor takes the ⌘-hold underline away
 //! (`definition_link.rs`), and leaving the editor saves at once, as the
-//! Tauri app does.
+//! Tauri app does. A place a card of the adapter around the editor asks to
+//! open goes on to the window.
 
 use editor::{Editor, EditorEvent, ToPoint as _};
 use gpui::{Context, Entity};
 use language::Point;
+use lattice_editor::LatticeEditorEvent;
 
 use super::{EditorPanel, EditorPanelEvent, overleaf_carets};
 use crate::editor_status;
@@ -77,6 +79,17 @@ impl EditorPanel {
                 self.leave(cx)
             }
             _ => {}
+        }
+    }
+
+    pub(super) fn on_lattice_event(&mut self, event: &LatticeEditorEvent, cx: &mut Context<Self>) {
+        match event {
+            LatticeEditorEvent::OpenLocation { path, line } => {
+                cx.emit(EditorPanelEvent::OpenLocation {
+                    path: path.clone(),
+                    line: *line,
+                })
+            }
         }
     }
 }
