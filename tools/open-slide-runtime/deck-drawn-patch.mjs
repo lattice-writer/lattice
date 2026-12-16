@@ -26,7 +26,7 @@ const PRELOAD_LAYER = "/@open-slide/core/src/app/components/slide-preload-layer.
 // page list, which upstream fills a render late (slide-pages-patch.mjs).
 const FIRST_VIEW = "  if (error && !slide) {\n";
 const DRAWN_EFFECT = `  const latticeDeckShown =
-    Boolean(error) ||
+    Boolean(error && !slide) ||
     (slide !== null && (modulePages.length === 0 || view === 'assets' || isDeckWarmed(slideId)));
   useEffect(() => {
     if (latticeDeckShown) return latticeSayDeckDrawn();

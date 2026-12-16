@@ -28,7 +28,7 @@ import { transformOpenSlideUpdateCheck } from "./update-check-patch.mjs";
 import { handlePresentBarRequest } from "./present-bar.mjs";
 import { transformOpenSlideConnectionCopy } from "./locale-copy.mjs";
 import { PREBUNDLED_DEPENDENCIES } from "./prebundled-dependencies.mjs";
-import { isMutationRoute } from "./route-match.mjs";
+import { isBlockedRoute, isMutationRoute } from "./route-match.mjs";
 
 export { transformOpenSlideConnectionCopy, transformOpenSlideSaveFeedback };
 
@@ -39,7 +39,6 @@ const PREVIOUS_CONTENT_TOTAL_LIMIT = 8 * 1024 * 1024;
 const EVENT_HISTORY_LIMIT = 8 * 1024 * 1024;
 const ECHO_TTL_MS = 5_000;
 const TRANSFORM_IDLE_MS = 10_000;
-const BLOCKED_ROUTES = new Set(["/__update-check", "/__update-package", "/__release-notes", "/__restart-server", "/__server-status"]);
 
 function sendJson(res, status, body, headers = {}) {
   res.writeHead(status, { ...headers, "content-type": "application/json" }).end(JSON.stringify(body));
@@ -1267,7 +1266,7 @@ export async function start({ root = process.env.OPEN_SLIDE_SHADOW_ROOT, control
       }
       return;
     }
-    if (BLOCKED_ROUTES.has(url.pathname)) { res.writeHead(404).end(); return; }
+    if (isBlockedRoute(url.pathname)) { res.writeHead(404).end(); return; }
     if (!sessionActivated || !isSameOriginBrowserRequest(req, host)) {
       res.writeHead(401, {
         "cache-control": "no-store",

@@ -68,8 +68,10 @@ export async function checkPresentationRuntime(runtimeRoot, nodeExecutable = pro
     const bootstrap = await fetch(`${origin}/__lattice/bootstrap?token=${encodeURIComponent(sessionToken)}`);
     if (!bootstrap.ok) throw new Error(`Bootstrap failed with ${bootstrap.status}`);
     const headers = { "sec-fetch-site": "same-origin" };
-    // The embedded editor never reaches npm or GitHub to look for an update.
-    for (const route of ["/__update-check", "/__update-package", "/__release-notes"]) {
+    // The embedded editor never reaches npm or open-slide.dev to look for an
+    // update. Vite's router also serves upstream's handlers on a differently
+    // cased or slash-suffixed path, so probe those too.
+    for (const route of ["/__update-check", "/__Update-Package/", "/__release-notes/", "/__RELEASE-NOTES"]) {
       const response = await fetch(`${origin}${route}`, { headers });
       if (response.status !== 404) throw new Error(`${route} answered ${response.status}; Lattice blocks Open Slide's update routes`);
     }

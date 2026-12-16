@@ -25,3 +25,18 @@ const MUTATION_ROUTE_PREFIXES = [
 export function isMutationRoute(pathname) {
   return MUTATION_ROUTE_PREFIXES.some((prefix) => matchesRoutePrefix(pathname, prefix));
 }
+
+// Open Slide's own routes that Lattice never serves: the update check and
+// installer, the release notes they read from the network, and the dev
+// server's restart and status controls.
+const BLOCKED_ROUTE_PREFIXES = [
+  "/__update-check",
+  "/__update-package",
+  "/__release-notes",
+  "/__restart-server",
+  "/__server-status",
+];
+
+export function isBlockedRoute(pathname) {
+  return BLOCKED_ROUTE_PREFIXES.some((prefix) => matchesRoutePrefix(pathname, prefix));
+}

@@ -1,6 +1,6 @@
-// The editor's toolbar: Lattice's own badges in place of upstream's agent
-// badge, the mode switcher taught the comment mode, and connection trouble
-// reported as a warning. Split out of server.mjs, which stages the runtime.
+// The editor's toolbar: a warning after the view tabs when the live context
+// connection drops, the mode switcher taught the comment mode, and the
+// selection report extended for Lattice. Split out of server.mjs, which stages the runtime.
 
 import { moduleFilePath, requireContract } from "./patch-contract.mjs";
 

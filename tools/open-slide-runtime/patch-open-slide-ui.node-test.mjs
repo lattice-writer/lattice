@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { transform as transformTsx } from "esbuild";
+import { isBlockedRoute } from "./route-match.mjs";
+import { transformOpenSlideEditorStyles } from "./editor-styles.mjs";
 import { transformOpenSlideSaveFeedback } from "./save-feedback-patch.mjs";
 import { transformOpenSlideUpdateCheck } from "./update-check-patch.mjs";
 
@@ -46,4 +48,21 @@ test("never checks npm for, or offers, an Open Slide update", async () => {
     /update check contract changed/,
   );
   await Promise.all([hook, app].map(({ transformed }) => transformTsx(transformed, { loader: "tsx" })));
+});
+
+// Vite's connect router mounts upstream's handlers case-insensitively and on a
+// prefix followed by the end of the path, "/" or ".", so those spellings must
+// be refused as well.
+test("blocks Open Slide's update routes under every spelling its router accepts", () => {
+  for (const path of ["/__update-check", "/__Update-Check", "/__update-package/", "/__release-notes/x", "/__RELEASE-NOTES.json"]) {
+    assert.equal(isBlockedRoute(path), true, path);
+  }
+  for (const path of ["/__update-checker", "/__comments", "/s/talk", "/__lattice/events"]) {
+    assert.equal(isBlockedRoute(path), false, path);
+  }
+});
+
+test("draws the third list level of speaker notes with a round marker", () => {
+  const styles = transformOpenSlideEditorStyles("@import \"@fontsource-variable/geist\"; \"Geist Variable\"", `/runtime/${CORE}src/app/styles.css`);
+  assert.match(styles, /\.md :is\(ul, ol\) :is\(ul, ol\) ul \{\s*list-style-type: disc;/);
 });

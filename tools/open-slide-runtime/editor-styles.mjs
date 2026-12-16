@@ -30,6 +30,12 @@ const LATTICE_EDITOR_STYLES = `
   --material: rgb(250 250 250 / 0.72);
 }
 
+/* Speaker notes nest lists three deep, and upstream marks the third level with
+   a square. Lattice's list markers are always round. */
+.md :is(ul, ol) :is(ul, ol) ul {
+  list-style-type: disc;
+}
+
 /* Keep small labels such as the active page number legible while backgrounds
    and selection outlines use the lighter active surface above. */
 .text-brand {

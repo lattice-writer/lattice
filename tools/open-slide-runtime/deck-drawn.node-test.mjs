@@ -24,6 +24,9 @@ test("patches the pinned slide route and preload layer, beside the route's other
   const chained = [transformOpenSlideToolbar, transformOpenSlideSlidePages, transformOpenSlideDeckDrawn, transformOpenSlideAgentEntryPoints]
     .reduce((code, patch) => patch(code, runtimeId(ROUTE)) ?? code, route);
   assert.notEqual(chained, route);
+  // A load error with the deck still loaded (a failed hot reload) draws the
+  // deck's own loaders, so it must not count as the deck having drawn.
+  assert.match(chained, /const latticeDeckShown =\s*Boolean\(error && !slide\) \|\|/);
   await transform(chained, { loader: "tsx" });
 
   const layer = await upstream(LAYER);
