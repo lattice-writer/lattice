@@ -396,8 +396,8 @@ impl EditorPanel {
                 }
                 cx.notify();
             }),
-            cx.subscribe(&lattice, |this, _, event, cx| {
-                this.on_lattice_event(event, cx)
+            cx.subscribe_in(&lattice, window, |this, _, event, window, cx| {
+                this.on_lattice_event(event, window, cx)
             }),
             cx.subscribe(&editor, |this, editor, event: &EditorEvent, cx| {
                 this.on_editor_event(editor, event, cx)

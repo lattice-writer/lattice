@@ -6,10 +6,11 @@
 //! scroll or leaving the editor takes the ⌘-hold underline away
 //! (`definition_link.rs`), and leaving the editor saves at once, as the
 //! Tauri app does. A place a card of the adapter around the editor asks to
-//! open goes on to the window.
+//! open goes on to the window, and a line number pressed there shows its
+//! line in the PDF (`source_pointer.rs`).
 
 use editor::{Editor, EditorEvent, ToPoint as _};
-use gpui::{Context, Entity};
+use gpui::{Context, Entity, Window};
 use language::Point;
 use lattice_editor::LatticeEditorEvent;
 
@@ -82,13 +83,21 @@ impl EditorPanel {
         }
     }
 
-    pub(super) fn on_lattice_event(&mut self, event: &LatticeEditorEvent, cx: &mut Context<Self>) {
+    pub(super) fn on_lattice_event(
+        &mut self,
+        event: &LatticeEditorEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match event {
             LatticeEditorEvent::OpenLocation { path, line } => {
                 cx.emit(EditorPanelEvent::OpenLocation {
                     path: path.clone(),
                     line: *line,
                 })
+            }
+            LatticeEditorEvent::LineNumberPressed { row } => {
+                self.line_number_pressed(*row, window, cx)
             }
         }
     }
