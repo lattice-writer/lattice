@@ -8008,7 +8008,7 @@ THE SOFTWARE.
 
 <details><summary>Packages sharing this text</summary>
 
-`protobufjs@7.6.5`
+`protobufjs@7.6.6`
 
 </details>
 
