@@ -28,18 +28,9 @@
     {
       "step": "find: in a narrow window, in Chinese, the find bar's rows wrap within the panel",
       "platforms": [
-        "macos",
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"wide\":[false,[439,119]],\"narrow\":[293,153],\"editor_width\":240} | Windows: failed in every main run (44162980527, 44213516921); observed {\"wide\":[false,[439,119]],\"narrow\":[294,153],\"editor_width\":241}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "a click on a menu item over another tree row runs the item alone: the path is copied, the menu closes, and no file opens",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"menu_on\":\"main.tex\",\"row_under_item\":\"menu-check-7.tex\",\"clipboard\":\"/Users/runner/work/_temp/e2e-project/main.tex\",\"closed\":true,\"documents\":[[[\"main.tex\",\"find-check.txt\"],\"find-check.txt\"],[[\"main.tex\"],null]],\"tree…",
       "followup": "pre-release"
     },
     {
@@ -59,17 +50,8 @@
       "followup": "pre-release"
     },
     {
-      "step": "a notice's clock holds while the stack is hovered and runs out once the pointer leaves",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"held\":true,\"collapsed\":true,\"expired\":false}",
-      "followup": "pre-release"
-    },
-    {
       "step": "a question put up during the import conflict dialog's exit stays up, unanswered",
       "platforms": [
-        "macos",
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"first_answered\":true,\"second_answered\":false,\"second_up\":true} | Windows: failed in every main run (44162980527, 44213516921); observed {\"first_answered\":true,\"second_answered\":false,\"second_up\":true}",
@@ -78,24 +60,14 @@
     {
       "step": "PDF: resting on a citation link opens its entry's card after a moment, and leaving it closes the card",
       "platforms": [
-        "macos",
         "linux"
       ],
       "reason": "macOS: failed in 2 of 3 main runs (44173099111, 44154544765), so intermittent; observed {\"built\":true,\"shown\":true,\"link\":\"Point { x: 806.9747px, y: 192.46867px }\",\"early\":null,\"opened\":null,\"closed\":null} | Linux: passed in the whole-scenario tag run 49069531205 (v0.20.15) and failed in the whole run 49106313580 (main at 403c60a07 with the Annotate and page-key steps sending Ctrl and a catalog test fixed), so intermittent; observed {\"built\":true,\"shown\":true,\"link\":\"Point { x: 1087.5198px, y: 232.66588px }\",\"early\":null,\"opened\":\"knuth1984\",\"closed\":\"knuth1984\"}: the card opened and was still open after the pointer left, as in branch run 45483277041",
       "followup": "pre-release"
     },
     {
-      "step": "PDF: a citation card closes when the pointer leaves the pages from its link, and on Escape without the PDF's focus",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"left_open\":null,\"left_closed\":null,\"escape_open\":null,\"escape_closed\":null}",
-      "followup": "pre-release"
-    },
-    {
       "step": "two drawings dropped on a LaTeX editor take the usual figure path (Insert figure dialog), not the editable figure one",
       "platforms": [
-        "macos",
         "linux"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"dialog\":false,\"copied\":true,\"titles\":[\"SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.\"],\"details\":[\"\"]} | Linux: failed in the whole-scenario tag run 49069531205 (v0.20.15) and in the whole run 49106313580 (main at 403c60a07 with the Annotate and page-key steps sending Ctrl and a catalog test fixed); observed {\"dialog\":false,\"copied\":true,\"titles\":[\"SVG insertion needs rsvg-convert or ImageMagick. The figure can still be previewed in Lattice.\"],\"details\":[\"\"]}: the Linux job installs neither rsvg-convert (librsvg2-bin) nor ImageMagick 7's magick, and the app does not use the runner's ImageMagick 6 convert (LATT-573 asks whether it should)",
@@ -110,110 +82,27 @@
       "followup": "pre-release"
     },
     {
-      "step": "PDF: on a narrow PDF the comment column is folded behind its count, a passage previews its note after a rest, and the opened column's card opens in place on a click and closes on Escape",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"placed\":false,\"folded\":true,\"previewed\":false,\"over\":\"None\",\"slot\":\"None\",\"opened\":false,\"closed\":true}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "PDF: a docked comment card keeps its passage lit while the pointer moves on it, and a press on the column's resize grip keeps its open card open",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"docked\":false}",
-      "followup": "pre-release"
-    },
-    {
       "step": "PDF: wide enough, the comment column docks beside the pages, which give it their width, its card level with the note's pin",
       "platforms": [
-        "macos",
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"docked\":false,\"layout\":\"None\",\"slot\":\"None\",\"pin\":\"None\",\"level\":false,\"beside\":false} | Windows: failed in every main run (44162980527, 44213516921); observed {\"docked\":false,\"layout\":\"None\",\"slot\":\"None\",\"pin\":\"None\",\"level\":false,\"beside\":false}",
       "followup": "pre-release"
     },
     {
-      "step": "native clicks from the Agent's child frame to the preview's, back, and to the source leave the keyboard, AppKit's and GPUI's, with what was clicked alone",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run since #1196 (44733890089, 44734249294, 44759657308, 44767427945, 44781141164) and in the whole-scenario tag run 49069531205 (v0.20.15); passes on the Mac mini. A test cause: gpui.yml's macOS job runs without GPUI_LAB_ASSUME_KEY and the step ran outside a focused section, so the app was in the background and GPUI sent the islands no focus-out: a page clicked once stayed page_focused; observed in 49069531205 {\"clicked\":\"agent\",\"ok\":false,\"state\":{\"source\":false,\"agent\":{\"page_focused\":true,\"gpui_focus\":true,\"appkit\":true},\"preview\":{\"page_focused\":true,\"gpui_focus\":false,\"appkit\":false}}}. It runs in a focused section since and passed in the islands-only hosted run 49116415277; it comes off once a whole-scenario run on main passes it.",
-      "followup": "pre-release"
-    },
-    {
       "step": "narrowing the window from 1015px to its least with four documents in a strip: the build chip keeps its mark alone before the strip drops it, and nothing in the titlebar overlaps on the way",
       "platforms": [
-        "macos",
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015,\"build_chip\":null,\"icon_only\":false,\"documents_panel\":[334.558837890625,703.59130859375],\"overlaps\":[],\"outside\":[]},{\"width\":1000,\"build_chip\":null,\"icon_only\":false,\"document… | Windows: failed in the whole-scenario tag run 46165392094 (v0.20.3, 54c33f99b) after only= runs on main had passed it, so it fails in the full order; observed {\"icon_only_at\":null,\"sweep\":[{\"width\":1015.0,\"build_chip\":[886.0,969.0],\"icon_only\":false,\"documents_panel\":[12.0,1003.0],\"overlaps\":[],\"outside\":[]},{\"width\":1000.0,\"build_chip\":[871.0,954.0],\"icon_only\":false,\"documents_panel\":[12.0,988.0],\"overlaps\":[],\"outside\":[]},{\"width\":985.0,\"build_chip\":[",
       "followup": "pre-release"
     },
     {
-      "step": "PDF: the Outline lists the headings, and a row opens its line and marks it in the PDF",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"target\":null,\"marked\":false,\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "PDF: a comment block of wide characters before the headings hides its own heading and keeps every heading's line",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"expected\":[[\"Overview\",10],[\"Two\",14],[\"Three\",16],[\"Four\",20],[\"Five\",22],[\"Six\",24],[\"Seven\",26],[\"Eight\",28],[\"Target\",30],[\"Ten\",32],[\"Eleven\",34],[\"Twelve\",36]],\"listed\":[],\"frames\":{\"active\":false,\"visibility\":\"V…",
-      "followup": "pre-release"
-    },
-    {
-      "step": "PDF: a page number typed into the page value and Enter go there, and Escape drops a draft",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"went\":false,\"stayed\":false,\"drawing\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true,\"pdf_panel\":{\"id\":\"panel-pdf\",\"views\":[\"root-pdf:place-check.tex\",\"pdf\",\"root-pdf:figure-check.tex\",\"root-pdf:cite-check.tex\"],\"se…",
-      "followup": "pre-release"
-    },
-    {
       "step": "PDF: the page value takes digits only, Escape keeps a typed zoom, and ⌘↓/⌘↑ go to the last and first page",
       "platforms": [
-        "macos",
         "windows"
       ],
       "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"digits_only\":false,\"hundred\":1,\"escape_scale\":1.5,\"zoom_kept\":true,\"pages\":1,\"last\":true,\"first\":true,\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}} | Windows: failed in every main run (44162980527, 44213516921); observed {\"digits_only\":true,\"hundred\":1,\"escape_scale\":1.5,\"zoom_kept\":true,\"pages\":12,\"last\":false,\"first\":false,\"frames\":{\"active\":true,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "PDF: a click on a section link jumps to it, Back returns, and the web link is read",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"links\":0,\"followed\":false,\"back\":false,\"web\":false,\"drawing\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true,\"pdf_panel\":{\"id\":\"panel-pdf\",\"views\":[\"root-pdf:place-check.tex\",\"pdf\",\"root-pdf:figure-check.tex\",\"root-…",
-      "followup": "pre-release"
-    },
-    {
-      "step": "PDF: a link to a file or to an app's own scheme is not followed",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"text_read\":true,\"page\":0,\"file_covered\":null,\"scheme_covered\":null,\"other_uris\":[],\"frames\":{\"active\":false,\"visibility\":\"Visible\",\"drew\":true}}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "margin review: the cards beside the last line stay beside the text and in reach",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"wide\":false,\"beside\":false,\"reached\":true,\"room\":5,\"text_right\":990.7999877929688,\"last_bottom\":440,\"view\":[86,634],\"cards\":[[\"change:change-1\",966,94,108],[\"comment:thread-2\",966,226,240],[\"comment:thread-12\",966,314,…",
-      "followup": "pre-release"
-    },
-    {
-      "step": "back from Blog on the full text's top, the strip still leaves out the title and authors",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"drawn\":true}",
       "followup": "pre-release"
     },
     {
@@ -225,30 +114,6 @@
       "followup": "pre-release"
     },
     {
-      "step": "typing in Settings' search finds a setting and Enter reveals its row",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random | macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"results\":[],\"tab\":\"agent\",\"revealed\":null}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "the last build's .aux numbers a label for its card (sec:method: section 2, page 1)",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"compiled\":[\"\",\"\"]}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "with the caret in inline math, a card above it shows KaTeX's picture of the formula",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"first_ms\":null,\"placement\":null}",
-      "followup": "pre-release"
-    },
-    {
       "step": "typing in the formula updates the card's picture as it is typed, and a burst of keys ends on the last",
       "platforms": [
         "macos"
@@ -257,75 +122,11 @@
       "followup": "pre-release"
     },
     {
-      "step": "half-typed math keeps the last good picture, dimmed, and loses the dim once whole",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"dimmed\":false,\"whole\":false,\"typed\":\"\\\\newcommand{\\\\area}{\\\\mathcal{A}}\\n\\\\section{Math preview}\\nEnergy $E = mc^2$ is the line typed in.\\n\\nSome prose comes before the display math, so it has room above it.\\n\\\\begin{a…",
-      "followup": "pre-release"
-    },
-    {
-      "step": "Escape puts the card away until the caret leaves the formula; in an align it shows display math with the project's macro above the environment",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in every main run (44173099111, 44154544765, 44162980527); observed {\"away\":true,\"still_away\":true,\"display\":false,\"placement\":null}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "a native pointer resting on a lint underline opens the lint card over it",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 1 of 3 main runs (44173099111), so intermittent; observed {\"card\":null}",
-      "followup": "pre-release"
-    },
-    {
       "step": "SyncTeX: a double-click in the PDF lands the caret on the clicked word of its paragraph",
       "platforms": [
         "windows"
       ],
       "reason": "Windows: failed in every main run (44162980527, 44213516921) and in the whole-scenario run 49103827606 on main a6c010498; observed the caret at [1,1] for all three words. A test cause: the step reads the caret one flush after the double-click, while the SyncTeX lookup answers from a background task; the ⌘-double-click step in the same module polls for the caret and lands on the clicked word on Windows.",
-      "followup": "pre-release"
-    },
-    {
-      "step": "typing \\begin{itemize} in a LaTeX file writes its \\end{itemize} with the caret on its first \\item, Enter on an item starts the next, and Enter on the empty one leaves the list",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 1 of 3 main runs (44154544765), so intermittent; observed {\"closed\":\"\\\\begin{itemize}\\n\\\\item |\\n\\\\end{itemize}\",\"next\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\item |\\n\\\\end{itemize}\",\"left\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n|\"}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "in a LaTeX file $ writes a pair with the caret between, and \\left( grows its \\right) after the caret",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in 1 of 3 main runs (44154544765), so intermittent; observed {\"paired\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n$|$\",\"sized\":\"\\\\begin{itemize}\\n\\\\item one\\n\\\\end{itemize}\\n$\\\\left(|\\\\right)$\"}",
-      "followup": "pre-release"
-    },
-    {
-      "step": "⌘C with several rows selected copies each one's path and says how many",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: passed in every main run but failed in branch run 44226228810, whose GPUI sources equal main's, so intermittent",
-      "followup": "pre-release"
-    },
-    {
-      "step": "PDF: Build this document on a root tab while a build runs, then Stop: the next build compiles the document in front, not that tab's",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
-      "followup": "pre-release"
-    },
-    {
-      "step": "the page built again after its hibernation gets the app's shortcuts when it takes the keyboard",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "Flaky: one of the 8 steps behind 207 of 274 e2e failures over 265 runs (scripts/gpui-e2e-quarantine.json); it passed in these main runs but fails others at random",
       "followup": "pre-release"
     },
     {
@@ -370,14 +171,6 @@
       "tier": "flaky",
       "reason": "macOS: counted 2 live probes in its 8 s window ({\"live\":2,\"dropped\":true,\"hidden\":0,\"settled_ms\":7001}) in Mac mini local runs of #1323's and #1325's branches and of capy/overleaf-clock-skew (main b0ad7e14a plus lattice-core clock stamps, no GPUI poll change); passed on the rerun of the same code on #1323 and #1325 and in every #1315 and #1322 run",
       "followup": "pre-release"
-    },
-    {
-      "step": "PDF: a note under the pointer keeps its tint, darker, and never thins into the page",
-      "platforms": [
-        "macos"
-      ],
-      "reason": "macOS: failed in the whole-scenario runs 48969236765 (pull request run, main's app sources) and 48992723808 (branch run, main's app sources plus this step's diagnostics), both reading plain paper where the band should be (rest {\"level\":255,\"warmth\":0}). The second run's detail shows why: the PDF view reported its viewport at [732,134,1004,654] and the note's band at [802,273,871,278], while the window's own snapshots just before and after draw the panel from x 698 with the band near [778,295,858,300], so the step read a layout 34px narrower than the one drawn. It passes on the Mac mini at the hosted window size alone and after the modules that ran before it there (documents, pdf_sync_polish), so something only the whole hosted run leaves behind, or a view whose recorded layout lags what it draws, is the cause.",
-      "followup": "LATT-500"
     }
   ]
 }
