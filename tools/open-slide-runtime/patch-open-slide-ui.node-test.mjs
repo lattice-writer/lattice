@@ -6,6 +6,7 @@ import { isBlockedRoute } from "./route-match.mjs";
 import { transformOpenSlideEditorStyles } from "./editor-styles.mjs";
 import { transformOpenSlideSaveFeedback } from "./save-feedback-patch.mjs";
 import { transformOpenSlideUpdateCheck } from "./update-check-patch.mjs";
+import { openSlideAliases } from "./vite-aliases.mjs";
 
 const CORE = "node_modules/@open-slide/core/";
 
@@ -65,4 +66,11 @@ test("blocks Open Slide's update routes under every spelling its router accepts"
 test("draws the third list level of speaker notes with a round marker", () => {
   const styles = transformOpenSlideEditorStyles("@import \"@fontsource-variable/geist\"; \"Geist Variable\"", `/runtime/${CORE}src/app/styles.css`);
   assert.match(styles, /\.md :is\(ul, ol\) :is\(ul, ol\) ul \{\s*list-style-type: disc;/);
+});
+
+test("keeps Open Slide's `@` alias whether it hands over a list or a map", () => {
+  const list = [{ find: "@", replacement: "/core/src/app" }];
+  assert.deepEqual(openSlideAliases(list), list);
+  assert.deepEqual(openSlideAliases({ "@": "/core/src/app" }), list);
+  assert.deepEqual(openSlideAliases(undefined), []);
 });

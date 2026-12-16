@@ -26,6 +26,7 @@ import { transformOpenSlideSaveFeedback } from "./save-feedback-patch.mjs";
 import { transformOpenSlideToolbar } from "./toolbar-patch.mjs";
 import { transformOpenSlideUpdateCheck } from "./update-check-patch.mjs";
 import { handlePresentBarRequest } from "./present-bar.mjs";
+import { openSlideAliases } from "./vite-aliases.mjs";
 import { transformOpenSlideConnectionCopy } from "./locale-copy.mjs";
 import { PREBUNDLED_DEPENDENCIES } from "./prebundled-dependencies.mjs";
 import { isBlockedRoute, isMutationRoute } from "./route-match.mjs";
@@ -1449,7 +1450,7 @@ export async function start({ root = process.env.OPEN_SLIDE_SHADOW_ROOT, control
           find: /^katex\/dist\/katex\.min\.css$/,
           replacement: path.join(RUNTIME_ROOT, "node_modules/katex/dist/katex.min.css"),
         },
-        ...Object.entries(config.resolve?.alias ?? {}).map(([find, replacement]) => ({ find, replacement })),
+        ...openSlideAliases(config.resolve?.alias),
       ],
     },
     // stdout is the parent-process readiness protocol. Vite's informational

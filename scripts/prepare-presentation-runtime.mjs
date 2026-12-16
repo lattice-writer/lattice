@@ -188,6 +188,7 @@ async function preparePresentationRuntime() {
     "thumbnail-rail-patch.mjs",
     "toolbar-patch.mjs",
     "update-check-patch.mjs",
+    "vite-aliases.mjs",
   ];
   for (const file of runtimeFiles) {
     cpSync(join(source, file), join(stage, file));
