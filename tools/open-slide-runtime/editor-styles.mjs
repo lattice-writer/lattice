@@ -74,6 +74,35 @@ const LATTICE_EDITOR_STYLES = `
   filter: none;
 }
 
+/* Lattice never shows pure white or a black control. Upstream's light theme
+   paints cards, popovers (and the export toast, which uses the popover token)
+   in pure white and fills default buttons, slider ranges and pressed toggles
+   with --foreground, which is near-black. The :not(.dark) guard matters: this
+   rule comes after upstream's .dark block at equal specificity and would
+   otherwise override the dark theme. */
+:root:not(.dark) {
+  --card: #fafafa;
+  --popover: #fafafa;
+  --lattice-control: oklch(0.5 0 0);
+  --lattice-control-hover: oklch(0.45 0 0);
+}
+[data-slot="button"].bg-foreground,
+[data-slot="button"][data-pressed],
+[data-slot="toggle"][data-pressed],
+[data-slot="slider-range"] {
+  background-color: var(--lattice-control);
+}
+[data-slot="button"].bg-foreground:hover,
+[data-slot="button"].bg-foreground[aria-expanded="true"] {
+  background-color: var(--lattice-control-hover);
+}
+[data-slot="button"][data-pressed] {
+  border-color: var(--lattice-control);
+}
+[data-slot="slider-thumb"] {
+  border-color: var(--lattice-control);
+}
+
 /* Match Lattice's quiet, hover-revealed PDF and editor scrollbar. */
 @media (pointer: fine) {
   [data-slot="scroll-area"]:has([data-slot="scroll-area-viewport"] aside)
