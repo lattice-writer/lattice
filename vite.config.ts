@@ -6,6 +6,7 @@ import babel from "@rolldown/plugin-babel";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { lingui, linguiTransformerBabelPreset } from "@lingui/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
+import { chunkImportLoopsPlugin } from "./scripts/chunk-import-loops.ts";
 import { excalidrawAssetsPlugin } from "./scripts/excalidraw-assets.ts";
 import { privateFontsPlugin } from "./scripts/private-fonts.ts";
 import { reactCompilerSuppressionRules } from "./scripts/react-compiler-suppressions.ts";
@@ -258,6 +259,10 @@ const manualChunkName = (id: string) => {
   if (id.includes("node_modules/@lezer")) return "parser";
   if (id.includes("/node_modules/@codemirror/lang-markdown/") || id.includes("/node_modules/@codemirror/language-data/")) return undefined;
   if (id.includes("/node_modules/@replit/codemirror-vim/") || id.includes("/node_modules/@replit/codemirror-emacs/")) return undefined;
+  // Only the Python help imports the LSP client, and the client's `marked` goes
+  // into the Python help's lazy chunk; the client in `editor` would make the
+  // two chunks import each other (scripts/chunk-import-loops.ts).
+  if (id.includes("/node_modules/@codemirror/lsp-client/")) return undefined;
   if (id.includes("/node_modules/@codemirror/") || id.includes("/node_modules/@uiw/react-codemirror/")) return "editor";
   if (id.includes("pdfjs-dist")) return "pdf-reader";
   if (id.includes("gsap")) return "motion";
@@ -294,6 +299,7 @@ export default defineConfig(() => ({
     univerHyphenTrimPlugin(),
     webkitPolyfillsModulePlugin(),
     minifyPolyfillsPlugin(),
+    chunkImportLoopsPlugin(),
   ],
 
   resolve: {

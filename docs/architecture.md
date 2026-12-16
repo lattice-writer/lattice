@@ -629,6 +629,31 @@ Two notes on the rest of the profile:
 
 There are no other `[profile.*]` sections and no per-package overrides.
 
+### 4.5 No import loops between chunks
+
+`vite.config.ts` gathers a few packages into named chunks (`editor`,
+`parser`, `ui`, `pdf-reader`, `motion`) through `manualChunkName`, and takes
+only the modules it names, not their dependencies
+(`includeDependenciesRecursively: false`).
+A dependency it does not name goes where Rolldown's automatic split puts it,
+and one that only a lazy module reaches lands in that lazy module's chunk.
+
+When a named chunk holds a package whose own dependency landed in a lazy
+chunk, the two chunks import each other.
+One of them then runs before the other has finished, its top level reads the
+other's exports while they are still undefined, and the window shows
+"Lattice couldn't open this window".
+Only running the built app shows it, and the built Windows and Linux app
+first runs in the installer and AppImage checks, after a release:
+v0.31.0 shipped for neither because `editor` held `@codemirror/lsp-client`
+while the Python help's lazy chunk held the `marked` it imports.
+
+`chunkImportLoopsPlugin` (`scripts/chunk-import-loops.ts`) fails the build on
+any such loop and names what each chunk takes from the other.
+**Leave a package out of its named chunk when its dependencies are reached
+only through a lazy module**, as `@codemirror/lsp-client` is, so it travels
+with them.
+
 ---
 
 ## 5. The design-system contract
