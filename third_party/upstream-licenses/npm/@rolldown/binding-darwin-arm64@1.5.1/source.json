@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/rolldown/rolldown",
-  "commit": "89d821ca07cf9ccd84dd92bd3f48af0f579ab21a",
+  "commit": "c2591e1ce0bcc1ec828fbdbbba338429e0c7b2c7",
   "pinned": true,
-  "via": "the release tag `v1.2.15`",
+  "via": "the release tag `v1.5.1`",
   "files": [
     "LICENSE"
   ]
