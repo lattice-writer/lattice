@@ -4,5 +4,5 @@
   "branch": "amp/lattice-v1.6.8-sync",
   "revision": "225bcb41508a087be2755a8bf7e8ce8ec2b8fa25",
   "sourceDirectory": "../synara-v168-sync",
-  "nodeVersion": "24.20.0"
+  "nodeVersion": "24.24.0"
 }

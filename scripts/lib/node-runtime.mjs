@@ -9,28 +9,28 @@ const fileSha256 = (path) => sha256(readFileSync(path));
 export const NODE_RELEASES = {
   "aarch64-apple-darwin": {
     platform: "darwin-arm64",
-    archive: "node-v24.20.0-darwin-arm64.tar.gz",
-    sha256: "40e5607e5ecb3db9192723776da2d75d966260fc74a7a9e731c1bd67dda96bc8",
+    archive: "node-v24.24.0-darwin-arm64.tar.gz",
+    sha256: "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14",
   },
   "x86_64-apple-darwin": {
     platform: "darwin-x64",
-    archive: "node-v24.20.0-darwin-x64.tar.gz",
-    sha256: "9e5b2644cf107befb6aefca676b96d3296bc10138096f022ed378d6233ed81f4",
+    archive: "node-v24.24.0-darwin-x64.tar.gz",
+    sha256: "584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272",
   },
   "aarch64-unknown-linux-gnu": {
     platform: "linux-arm64",
-    archive: "node-v24.20.0-linux-arm64.tar.gz",
-    sha256: "3515603e2487879a39bc75716f1a2affd027500c64ba50e845cf72cb33219013",
+    archive: "node-v24.24.0-linux-arm64.tar.gz",
+    sha256: "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8",
   },
   "x86_64-unknown-linux-gnu": {
     platform: "linux-x64",
-    archive: "node-v24.20.0-linux-x64.tar.gz",
-    sha256: "855d581f8a4eb1a8117e3426de25fe02770592febcfb31369aee1ffbfee9e8ec",
+    archive: "node-v24.24.0-linux-x64.tar.gz",
+    sha256: "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937",
   },
   "x86_64-pc-windows-msvc": {
     platform: "win32-x64",
-    archive: "node-v24.20.0-win-x64.zip",
-    sha256: "6cac9ffbca8f6a47091e4b5c772e0606049c3871cb67d900c0cedde630e545ba",
+    archive: "node-v24.24.0-win-x64.zip",
+    sha256: "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
   },
 };
 
