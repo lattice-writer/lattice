@@ -206,6 +206,7 @@ async function preparePresentationRuntime() {
     "present-bar.mjs",
     "prebundled-dependencies.mjs",
     "preview-capture.mjs",
+    "route-match.mjs",
     "slide-pages-patch.mjs",
     "thumbnail-rail-patch.mjs",
     "toolbar-patch.mjs",

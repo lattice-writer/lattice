@@ -26,6 +26,7 @@ import { transformOpenSlideToolbar } from "./toolbar-patch.mjs";
 import { handlePresentBarRequest } from "./present-bar.mjs";
 import { transformOpenSlideConnectionCopy } from "./locale-copy.mjs";
 import { PREBUNDLED_DEPENDENCIES } from "./prebundled-dependencies.mjs";
+import { isMutationRoute } from "./route-match.mjs";
 
 export { transformOpenSlideConnectionCopy };
 
@@ -37,16 +38,6 @@ const EVENT_HISTORY_LIMIT = 8 * 1024 * 1024;
 const ECHO_TTL_MS = 5_000;
 const TRANSFORM_IDLE_MS = 10_000;
 const BLOCKED_ROUTES = new Set(["/__update-check", "/__update-package", "/__restart-server", "/__server-status"]);
-const MUTATION_ROUTE_PREFIXES = [
-  "/__assets",
-  "/__comments",
-  "/__design",
-  "/__edit",
-  "/__folders",
-  "/__lattice/rename-asset",
-  "/__notes",
-  "/__slides",
-];
 
 function sendJson(res, status, body, headers = {}) {
   res.writeHead(status, { ...headers, "content-type": "application/json" }).end(JSON.stringify(body));
@@ -1342,9 +1333,7 @@ export async function start({ root = process.env.OPEN_SLIDE_SHADOW_ROOT, control
     if (
       req.method !== "GET"
       && req.method !== "HEAD"
-      && MUTATION_ROUTE_PREFIXES.some((prefix) => (
-        url.pathname === prefix || url.pathname.startsWith(`${prefix}/`)
-      ))
+      && MUTATION_ROUTE_PREFIXES.some((prefix) => x
       && !access.writable()
     ) {
       sendJson(res, 403, { error: "This Lattice project is read-only." });
