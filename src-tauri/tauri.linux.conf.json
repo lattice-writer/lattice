@@ -10,6 +10,11 @@
         "mimeType": "text/x-tex",
         "role": "Editor"
       }
-    ]
+    ],
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/lattice.desktop.hbs"
+      }
+    }
   }
 }
