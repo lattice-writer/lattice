@@ -98,10 +98,13 @@ const LATTICE_EDITOR_STYLES = `
 :root:not(.dark) [data-slot="button"].bg-foreground,
 :root:not(.dark) [data-slot="button"][data-pressed],
 :root:not(.dark) [data-slot="toggle"][data-pressed],
+:root:not(.dark) [data-slot="toggle-group-item"][data-pressed],
+:root:not(.dark) :is(label, button):not([data-slot]).bg-foreground,
 :root:not(.dark) [data-slot="slider-range"] {
   background-color: var(--lattice-control);
 }
 :root:not(.dark) [data-slot="button"].bg-foreground:hover,
+:root:not(.dark) label.bg-foreground:hover,
 :root:not(.dark) [data-slot="button"].bg-foreground[aria-expanded="true"] {
   background-color: var(--lattice-control-hover);
 }
