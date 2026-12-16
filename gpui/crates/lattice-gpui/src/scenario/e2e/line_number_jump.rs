@@ -3,6 +3,8 @@
 //! from the caret (`source_pointer.rs` in the editor panel, `gutter_column.rs`
 //! in the adapter).
 
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use anyhow::{Context as _, Result};

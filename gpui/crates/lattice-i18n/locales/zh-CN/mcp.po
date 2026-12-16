@@ -22,6 +22,10 @@ msgstr "正在连接 {name}…"
 msgid "Don’t show again"
 msgstr "不再提示"
 
+#: lattice-gpui/src/annotations/program_request.rs
+msgid "Send to the Agent instead"
+msgstr "改为交给 Agent"
+
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "Send to {name}"
 msgstr "发送给 {name}"
@@ -33,6 +37,10 @@ msgstr "已发送，等待 {name} 接收。"
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "Sent. {name} is not connected now, so it receives your answer when it next connects and checks."
 msgstr "已发送。{name} 现在没有连接，等它下次连接并查看时就会收到你的回答。"
+
+#: lattice-gpui/src/annotations/program_request.rs
+msgid "Sent. {name} is not connected now, so it receives your note when it next connects and checks."
+msgstr "已发送。{name} 目前未连接，下次连接并查看时会收到你的批注。"
 
 #: lattice-gpui/src/annotations/panel/rounds_view.rs
 msgid "Your answer"
@@ -53,11 +61,3 @@ msgstr "{name} 已收到你的回答。"
 #: lattice-gpui/src/annotations/program_request.rs
 msgid "{name} received your note."
 msgstr "{name} 已收到你的批注。"
-
-#: lattice-gpui/src/annotations/program_request.rs
-msgid "Sent. {name} is not connected now, so it receives your note when it next connects and checks."
-msgstr "已发送。{name} 目前未连接，下次连接并查看时会收到你的批注。"
-
-#: lattice-gpui/src/annotations/program_request.rs
-msgid "Send to the Agent instead"
-msgstr "改为交给 Agent"

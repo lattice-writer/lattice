@@ -163,6 +163,7 @@ impl Run {
         );
 
         let intro_top = self.synctex(cx, steps, &root, &editor).await?;
+        #[cfg(unix)]
         self.line_number_jump(cx, steps, &editor, intro_top).await?;
         self.bib_sync(cx, steps, &root, intro_top).await?;
         self.autosave_and_outside_edits(cx, steps, &chapter, &editor)

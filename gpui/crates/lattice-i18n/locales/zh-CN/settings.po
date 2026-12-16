@@ -227,10 +227,6 @@ msgstr "粘贴你的 Overleaf Git 令牌"
 msgid "Project folder ({name}/)"
 msgstr "项目文件夹（{name}/）"
 
-#: lattice-gpui/src/settings/editor_pane.rs
-msgid "Python code help"
-msgstr "Python 代码提示"
-
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Reads your profile, so tools such as conda and pyenv are set up. Applies to new terminals, and to zsh, bash, fish and Git Bash."
 msgstr "会读取你的配置文件，所以 conda、pyenv 等工具已就绪。对新终端生效，适用于 zsh、bash、fish 和 Git Bash。"
