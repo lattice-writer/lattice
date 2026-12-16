@@ -89,6 +89,8 @@ jobs:
       # the comment quotes; the script keeps each inside a code span.
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: scripts/known-flakes.mjs
+          sparse-checkout: |
+            scripts/known-flakes.mjs
+            scripts/lib/util.mjs
           sparse-checkout-cone-mode: false
       - run: node scripts/known-flakes.mjs --run "$RUN_ID" --attempt "$((ATTEMPT - 1))" --kind "$KIND"
