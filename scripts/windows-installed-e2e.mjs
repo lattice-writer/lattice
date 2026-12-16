@@ -300,10 +300,12 @@ try {
   writeFileSync(paperTex, "\\documentclass{article}\n\\begin{document}\nLATTICE_ASSOC_PAPER\n\\end{document}\n");
   writeFileSync(chapterTex, "% !TEX root = ../paper.tex\n\\section{LATTICE_ASSOC_CH2}\n");
   try {
+    // The path goes in the environment: pwsh reads every argument after
+    // -Command as more command text, so `$args[0]` would be empty.
     const startAssociated = (filePath) => execFileSync(
       "pwsh.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", "Start-Process -FilePath $args[0]", filePath],
-      { stdio: "inherit", windowsHide: true },
+      ["-NoProfile", "-NonInteractive", "-Command", "Start-Process -FilePath $env:LATTICE_ASSOC_FILE"],
+      { stdio: "inherit", windowsHide: true, env: { ...process.env, LATTICE_ASSOC_FILE: filePath } },
     );
     const runningPids = () => execFileSync(
       "pwsh.exe",
