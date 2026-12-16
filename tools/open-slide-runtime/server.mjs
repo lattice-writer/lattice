@@ -1333,7 +1333,7 @@ export async function start({ root = process.env.OPEN_SLIDE_SHADOW_ROOT, control
     if (
       req.method !== "GET"
       && req.method !== "HEAD"
-      && MUTATION_ROUTE_PREFIXES.some((prefix) => x
+      && isMutationRoute(url.pathname)
       && !access.writable()
     ) {
       sendJson(res, 403, { error: "This Lattice project is read-only." });
