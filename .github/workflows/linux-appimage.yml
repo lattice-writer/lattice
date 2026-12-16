@@ -196,6 +196,7 @@ jobs:
           node scripts/check-font-leaks.mjs appdir "$extract_dir/squashfs-root"
           desktop_file="$(find "$extract_dir/squashfs-root" -maxdepth 1 -name '*.desktop' | head -n 1)"
           test -n "$desktop_file"
+          echo "DESKTOP_FILE=$desktop_file"; cat "$desktop_file"
           grep -qE '^MimeType=.*text/x-tex' "$desktop_file"
           grep -qE '^Exec=.*%[fFuU]' "$desktop_file"
 
