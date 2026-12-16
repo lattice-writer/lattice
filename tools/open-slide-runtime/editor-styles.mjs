@@ -99,7 +99,8 @@ const LATTICE_EDITOR_STYLES = `
 :root:not(.dark) [data-slot="button"][data-pressed],
 :root:not(.dark) [data-slot="toggle"][data-pressed],
 :root:not(.dark) [data-slot="toggle-group-item"][data-pressed],
-:root:not(.dark) :is(label, button):not([data-slot]).bg-foreground,
+:root:not(.dark) label.bg-foreground,
+:root:not(.dark) button:not([data-slot]).bg-foreground,
 :root:not(.dark) [data-slot="slider-range"] {
   background-color: var(--lattice-control);
 }

@@ -19,7 +19,8 @@ test("the light editor theme has no pure white surface and no black control fill
     ':root:not(.dark) [data-slot="button"].bg-foreground',
     ':root:not(.dark) [data-slot="toggle"][data-pressed]',
     ':root:not(.dark) [data-slot="toggle-group-item"][data-pressed]',
-    ':root:not(.dark) :is(label, button):not([data-slot]).bg-foreground',
+    ':root:not(.dark) label.bg-foreground',
+    ':root:not(.dark) button:not([data-slot]).bg-foreground',
     ':root:not(.dark) label.bg-foreground:hover',
     ':root:not(.dark) [data-slot="slider-range"]',
   ]) {
