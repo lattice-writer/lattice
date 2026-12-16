@@ -108,3 +108,16 @@ export { default as TriangleAlertIcon } from "lucide-react/dist/esm/icons/triang
 export { default as Undo2 } from "lucide-react/dist/esm/icons/undo-2.mjs";
 export { default as Upload } from "lucide-react/dist/esm/icons/upload.mjs";
 export { default as X, default as XIcon } from "lucide-react/dist/esm/icons/x.mjs";
+export { default as AppWindow } from "lucide-react/dist/esm/icons/app-window.mjs";
+export { default as ArrowLeft } from "lucide-react/dist/esm/icons/arrow-left.mjs";
+export { default as ArrowUpCircle } from "lucide-react/dist/esm/icons/circle-arrow-up.mjs";
+export { default as ArrowUpRight } from "lucide-react/dist/esm/icons/arrow-up-right.mjs";
+export { default as Code } from "lucide-react/dist/esm/icons/code.mjs";
+export { default as CornerDownLeft } from "lucide-react/dist/esm/icons/corner-down-left.mjs";
+export { default as ExternalLink } from "lucide-react/dist/esm/icons/external-link.mjs";
+export { default as FilePen } from "lucide-react/dist/esm/icons/file-pen.mjs";
+export { default as Hand } from "lucide-react/dist/esm/icons/hand.mjs";
+export { default as ShieldCheck } from "lucide-react/dist/esm/icons/shield-check.mjs";
+export { default as ShieldOff } from "lucide-react/dist/esm/icons/shield-off.mjs";
+export { default as Share2 } from "lucide-react/dist/esm/icons/share-2.mjs";
+export { default as Zap } from "lucide-react/dist/esm/icons/zap.mjs";
