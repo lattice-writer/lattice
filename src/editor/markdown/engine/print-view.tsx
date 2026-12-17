@@ -11,9 +11,10 @@
  * On screen it is laid out out of sight, a page wide, so its images decode
  * and its diagrams render; in print it is all the page shows
  * (print-view.css). `onDone` says when it has drawn everything, for the host
- * to print then.
+ * to print then; by then the print wears the room each heading keeps for what
+ * follows it (print-keep.ts), measured as drawn.
  */
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, type CSSProperties, type JSX } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type JSX } from "react";
 import { createPortal } from "react-dom";
 import type { AnyExtension, JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -28,6 +29,7 @@ import { HeadingAnchors } from "./heading-anchors";
 import { openMarkdown } from "./markdown-document";
 import { openOptions } from "./open-options";
 import { watchDrawn } from "./print-drawn";
+import { keepWithNext } from "./print-keep";
 import { useRawBlockLabels } from "./raw-block-labels";
 import { TableColumnWidthsExtension } from "./table-column-widths";
 import "./lattice-visual-editor.css";
@@ -96,6 +98,7 @@ export function MarkdownPrintView(props: MarkdownPrintProps): JSX.Element {
   }, [extensions, content]);
 
   const root = useRef<HTMLDivElement>(null);
+  const [drawn, setDrawn] = useState<{ result: PrintResult; keep: string } | null>(null);
   useEffect(() => {
     const element = root.current;
     if (!content) {
@@ -103,8 +106,15 @@ export function MarkdownPrintView(props: MarkdownPrintProps): JSX.Element {
       return;
     }
     if (!element) return;
-    return watchDrawn(element, (drawn) => latest.current.onDone(drawn ? "drawn" : "timed-out"));
+    return watchDrawn(element, (all) => {
+      const surface = element.querySelector<HTMLElement>(".lx-md-surface");
+      setDrawn({ result: all ? "drawn" : "timed-out", keep: surface ? keepWithNext(surface) : "" });
+    });
   }, [content]);
+  // Said once the rules measured as drawn are on the page, for the print to wear them.
+  useEffect(() => {
+    if (drawn) latest.current.onDone(drawn.result);
+  }, [drawn]);
 
   return createPortal(
     <div
@@ -114,6 +124,7 @@ export function MarkdownPrintView(props: MarkdownPrintProps): JSX.Element {
       style={light?.style}
       aria-hidden="true"
     >
+      {drawn?.keep ? <style>{drawn.keep}</style> : null}
       <Printing.Provider value={true}>
         <MathMacrosContext.Provider value={props.macros ?? EMPTY_MACROS}>
           <ProjectImageHostProvider activePath={activePath} loadAsset={props.onLoadAsset} revision={props.assetRevision}>

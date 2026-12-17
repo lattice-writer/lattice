@@ -1,15 +1,18 @@
 /*
  * The print of a Markdown document (print-view.tsx). On screen it is laid out
  * out of sight, about a page wide, so its images decode and its diagrams
- * render; in print it takes its place in the page's flow, its text running
- * the width between the page's margins (which the printer sets) and each page
- * breaking where a reader would want it to. The page hides its own view in
- * print (the native app's `gpui/islands/markdown/print.css`).
+ * render; in print it takes its place in the page's flow, as wide as it was
+ * laid out, centred between the page's margins (which the printer sets), and
+ * each page breaks where a reader would want it to. The page hides its own
+ * view in print (the native app's `gpui/islands/markdown/print.css`).
  */
 
 .lx-md-print-root {
   position: fixed;
   inset: 0 auto auto 0;
+  /* A little narrower than the text of an A4 (657 px) or Letter (680 px)
+     page, so it prints at this width, unscaled, and what print-keep.ts
+     measures on screen is what prints. */
   width: 640px;
   visibility: hidden;
   pointer-events: none;
@@ -17,7 +20,7 @@
 }
 
 .lx-md-editor.lx-md-print {
-  /* The text takes the page's width: the page's margins are its margins. */
+  /* The text takes the print's width. */
   --lx-md-measure: 100%;
   /* Viewport units would measure the window, not the page; this keeps a tall
      image on one page. */
@@ -39,13 +42,24 @@
 @media print {
   .lx-md-print-root {
     position: static;
-    width: auto;
+    margin-inline: auto;
     visibility: visible;
   }
 
   .lx-md-editor.lx-md-print :is(h1, h2, h3, h4, h5, h6) {
     break-after: avoid;
     break-inside: avoid;
+  }
+
+  /* WebKit breaks after a heading whatever break-after says, so a heading
+     carries room for the start of what follows (`--lx-md-keep`, measured in
+     print-keep.ts): one whose room does not fit moves to the next page whole,
+     and the negative margin gives the room back to the text after it. */
+  .lx-md-editor.lx-md-print :is(h1, h2, h3, h4, h5, h6)::after {
+    content: "";
+    display: block;
+    height: var(--lx-md-keep, 0px);
+    margin-bottom: calc(-1 * var(--lx-md-keep, 0px));
   }
 
   .lx-md-editor.lx-md-print :is(.lx-md-figure, .lx-md-image, .lx-md-math-block, .lx-md-mermaid, tr) { break-inside: avoid; }
