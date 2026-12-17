@@ -90,9 +90,9 @@ import type { VisualRevealTarget } from "../../../src/editor/markdown/visual-edi
 import type { SavedTable, TableColumnWidths } from "../../../src/editor/markdown/engine/table-column-widths";
 import type { ListFold } from "../../../src/editor/markdown/engine/list-folds";
 import { useListFoldsProp } from "./list-folds-prop";
+import { importAsset, loadAsset, readProjectFile } from "./project-files";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
-import { hostErrorMessage, markdownFrontmatterEnd } from "../../../src/app-utils";
-import { showError } from "../../../src/app/notify";
+import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
 import type { PresenceCursor } from "../../../src/overleaf/overleaf-editor-extensions";
 import { NO_OVERLEAF, useOverleafChanges, type MarkdownOverleaf } from "./overleaf";
@@ -219,27 +219,6 @@ let pendingFlush: (() => boolean) | null = null;
 /** Which of the page's edits ⌘Z in the buffer undoes together. */
 const undoGrouping = new UndoGrouping();
 document.addEventListener("beforeinput", () => undoGrouping.input(performance.now()), true);
-
-const readProjectFile = (path: string) => host().request<string>("md:read", { path });
-/** A figure as the host loads it: its URL, and a PDF page's width in points where the host knows it. */
-type LoadedImage = { url: string; points?: number };
-const loadAsset = (path: string) => host().request<string | LoadedImage | null>("md:load-asset", { path })
-  .then((loaded) => (typeof loaded === "string" ? loaded : loaded?.url ?? null))
-  .catch(() => null);
-
-/** An image the visual editor was given, saved under `figures/`; a refusal is shown, as the Tauri app's import shows it. */
-async function importAsset(file: File): Promise<string | null> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-  }
-  return host().request<string | null>("md:import-asset", { base64: btoa(binary), type: file.type || "image/png" })
-    .catch((reason: unknown) => {
-      showError(hostErrorMessage(reason));
-      return null;
-    });
-}
 
 /** The number of lines before `offset` in `text`. */
 function lineOf(text: string, offset: number): number {
