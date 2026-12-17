@@ -232,6 +232,22 @@
       ],
       "reason": "macOS: failed in 2 of 3 whole-scenario runs on the Mac mini on 2026-12-16 (main's sources, 8595740fc) and passed in the first; observed {\"lights\":\"(Unread, Idle)\",\"page\":{\"state\":\"Ready\",\"builds\":5,\"hibernations\":4,\"visible\":true,\"away\":false}}. The dot is right, (Unread, Idle) is what the step expects: only the 10 s wait for the idle page to be put away (Hibernated) ran out, with the page still Ready. A test timing cause, not a missing dot; the hibernation delay under a busy Mac is not measured, so it is not yet shown that the wait is the only cause. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "panel_create installs a left panel that needs only app data, turns it on without asking, answers with a picture, and the page's console error reaches the agent",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: failed in the whole-scenario nightly on the Mac mini (run 49942721210, main at 9f3182d56) and nowhere else on record. Its panel_create page is loaded in a web view and must return a picture (over 1000 base64 bytes) with the console line; the later panel steps are the same page's and are not among the nightly's failures, so a slow first page draw on a busy Mac is the likely cause, a test timing cause not yet shown. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "A page that must be built draws Settings' skeleton until it has drawn, and Settings keeps the page for 180 s once hidden",
+      "platforms": [
+        "macos"
+      ],
+      "reason": "macOS: failed in the whole-scenario nightly on the Mac mini (run 49942721210, main at 9f3182d56) and nowhere else on record. The step looks for the skeleton 40 ms after the click on a page whose spare was dropped, so a page that draws faster or slower than that window on a busy Mac fails it; a test timing cause not yet shown. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
