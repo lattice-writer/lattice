@@ -40,7 +40,7 @@ it("reads every image of the document at once, for the PDF to carry them", async
   await waitFor(() => expect(onLoadAsset.mock.calls.map(([path]) => path).sort())
     .toEqual(["maps/site.png", "notes/figures/plot.png"]));
   await waitFor(() => {
-    const images = Array.from(document.querySelectorAll<HTMLImageElement>(".lx-md-print img"));
+    const images = Array.from(document.querySelectorAll<HTMLImageElement>(".lx-md-print .lx-md-image img"));
     expect(images.map((image) => [image.alt, image.getAttribute("src")])).toEqual([["Plot", PNG], ["Site", PNG]]);
   });
 });
