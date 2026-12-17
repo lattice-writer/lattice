@@ -57,3 +57,32 @@ describe("Tab and Shift-Tab in lists that mix task and plain items", () => {
     await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("1. a\n   - [ ] x\n   1. b\n"));
   });
 });
+
+// The report: two top-level entries, the first with three children; Tab on the second did nothing. The Markdown held
+// two lists (the bullet character changed), so the second entry was the first item of a list of its own.
+describe("Tab on the first item of a list that follows another list", () => {
+  it("appends it after the children of the previous list's last item", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - b\n  - c\n  - d\n\n* e\n");
+    tabAt(editor, "e", false);
+    await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - b\n  - c\n  - d\n  - e\n"));
+  });
+
+  it("takes the items after it along as it moves, leaving them in their list", async () => {
+    const { editor, onChange } = renderEditor("- a\n  - b\n\n* e\n* f\n");
+    tabAt(editor, "e", false);
+    await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n  - b\n  - e\n\n* f\n"));
+  });
+
+  it("starts a nested list when the last item of the previous list has none", async () => {
+    const { editor, onChange } = renderEditor("- a\n- b\n\n* e\n");
+    tabAt(editor, "e", false);
+    await waitFor(() => expect(String(onChange.mock.lastCall?.[0])).toBe("- a\n- b\n  - e\n"));
+  });
+
+  it("does nothing for the first item of a list with no list before it", async () => {
+    const { editor, onChange } = renderEditor("para\n\n- e\n- f\n");
+    tabAt(editor, "e", false);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

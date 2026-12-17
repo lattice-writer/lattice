@@ -9,6 +9,11 @@
  * Tab under the item before them, Shift-Tab out to the list that holds their
  * parent, with the items after them staying below them.
  *
+ * The first item of a list has no item before it to go under, except where
+ * another list directly precedes its list (the Markdown has two lists where
+ * the bullet character changed, which look like one outline): there Tab moves
+ * the items to the end of that list's last item.
+ *
  * An unordered list is a task list exactly while every item in it has a box,
  * as the Markdown reads back, so each list these keys change takes the type
  * its items now give it.
@@ -16,11 +21,12 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import { Extension } from "@tiptap/core";
-import { Fragment, NodeRange, Slice, type Node as PmNode, type NodeType, type ResolvedPos } from "@tiptap/pm/model";
+import { Fragment, NodeRange, Slice, type Node as PmNode, type ResolvedPos } from "@tiptap/pm/model";
 import { liftListItem } from "@tiptap/pm/schema-list";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { ReplaceAroundStep, liftTarget } from "@tiptap/pm/transform";
 import { isItem, isList } from "./list-fold-model";
+import { childStart, fit, fittingType, itemsBetween, relocateItems, widen } from "./list-relocate";
 
 type Dispatch = ((transaction: Transaction) => void) | undefined;
 
@@ -30,48 +36,7 @@ export function indentRange(state: EditorState): NodeRange | null {
   return $from.blockRange($to, isList);
 }
 
-const boxed = (items: Fragment) => {
-  let every = true;
-  items.forEach((item) => { every &&= item.type.name === "taskItem"; });
-  return every;
-};
-
-/** The type a list of `list`'s kind (numbered or not) takes holding `items`. */
-function fittingType(list: PmNode, items: Fragment): NodeType {
-  const { nodes } = list.type.schema;
-  if (list.type === nodes.orderedList) return list.type;
-  return boxed(items) ? nodes.taskList! : nodes.bulletList!;
-}
-
-/** The list at `pos` takes the type its items give it. */
-function fit(transaction: Transaction, pos: number): void {
-  const list = transaction.doc.nodeAt(pos);
-  if (!list || !isList(list)) return;
-  const type = fittingType(list, list.content);
-  if (type !== list.type) transaction.setNodeMarkup(pos, type, list.attrs);
-}
-
-/** A task list about to take items without a box becomes a plain list first: its schema holds only task items. */
-function widen(transaction: Transaction, pos: number, incoming: Fragment): void {
-  const list = transaction.doc.nodeAt(pos)!;
-  const { bulletList, taskList } = list.type.schema.nodes;
-  if (list.type === taskList && !boxed(incoming)) transaction.setNodeMarkup(pos, bulletList, list.attrs);
-}
-
 const numbered = (list: PmNode) => list.type.name === "orderedList";
-
-/** Children `first` up to `end` of `list`; Fragment's own `cutByIndex` is internal to ProseMirror and missing from its types. */
-function itemsBetween(list: PmNode, first: number, end: number): Fragment {
-  const items: PmNode[] = [];
-  for (let index = first; index < end; index += 1) items.push(list.child(index));
-  return Fragment.fromArray(items);
-}
-
-function childStart(listPos: number, list: PmNode, index: number): number {
-  let pos = listPos + 1;
-  for (let child = 0; child < index; child += 1) pos += list.child(child).nodeSize;
-  return pos;
-}
 
 /**
  * Items `first` up to `end` of the list at `listPos` become the last children of the item before them: in the
@@ -101,7 +66,8 @@ function nestUnderPrevious(transaction: Transaction, listPos: number, first: num
 /** Tab: the selected items move under the item before them, the first in their list staying where it is. */
 function indentItems(state: EditorState, dispatch?: Dispatch): boolean {
   const range = indentRange(state);
-  if (!range || range.startIndex === 0) return false;
+  if (!range) return false;
+  if (range.startIndex === 0) return nestUnderPreviousList(state, range, dispatch);
   if (dispatch) {
     const transaction = state.tr;
     const listPos = range.$from.before(range.depth);
@@ -109,6 +75,18 @@ function indentItems(state: EditorState, dispatch?: Dispatch): boolean {
     fit(transaction, listPos);
     dispatch(transaction.scrollIntoView());
   }
+  return true;
+}
+
+/** Tab on the first item of a list that directly follows another list: the items become the last children of that list's last item. */
+function nestUnderPreviousList(state: EditorState, range: NodeRange, dispatch?: Dispatch): boolean {
+  const listPos = range.$from.before(range.depth);
+  const previous = state.doc.resolve(listPos).nodeBefore;
+  const last = previous && isList(previous) ? previous.lastChild : null;
+  if (!previous || !last) return false;
+  const transaction = relocateItems(state, { listPos, first: range.startIndex, last: range.endIndex - 1 }, { kind: "under", itemPos: listPos - 1 - last.nodeSize, end: true }, false);
+  if (!transaction) return false;
+  dispatch?.(transaction.scrollIntoView());
   return true;
 }
 
