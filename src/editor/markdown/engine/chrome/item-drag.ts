@@ -7,8 +7,9 @@
  * block selected together with others (block-selection.ts) takes them along,
  * and the ghost shows them all.
  *
- * A list item drops at a level of its list tree, not only among its siblings:
- * the pointer's height picks the place between two items and its sideways
+ * A list item drops at a level of any list tree of the document, not only
+ * among its siblings or in its own list: the pointer's height picks the place
+ * between two items of whichever list is there and its sideways
  * move from where the item was picks the depth (a sibling of an item above,
  * or the first child of the item before it), and the drop line starts at the
  * left edge of the depth it shows (list-relocate.ts).
@@ -16,7 +17,7 @@
 import type { EditorView } from "@tiptap/pm/view";
 import { moveBlockTo, selectedGroup } from "../block-moves";
 import { BlockSelection, selectedBlocks } from "../block-selection";
-import { childStart, dropOptions, itemsToMove, listRows, relocateItems, rootListPos, type Destination, type MovedItems } from "../list-relocate";
+import { childStart, dropOptions, itemsToMove, listRows, relocateItems, rootListPositions, type Destination, type MovedItems } from "../list-relocate";
 
 /** A block the drag moves: its DOM, its position, and what kind it is. */
 export type DragTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" };
@@ -194,47 +195,54 @@ function dropAt(view: EditorView, target: DragTarget, y: number, line: HTMLEleme
 const DEFAULT_STEP = 28;
 
 /**
- * Where the dragged item lands for a pointer at `event`: the place between two items of its top-level list nearest
- * the pointer's height, at the depth whose left edge is nearest the item's own, moved by the pointer's sideways
- * travel. Draws the drop line at that place, from that depth's left edge.
+ * Where the dragged item lands for a pointer at `event`: the place between two items of any top-level list of the
+ * document nearest the pointer's height (so an item can leave its list for another), at the depth whose left edge is
+ * nearest the item's own, moved by the pointer's sideways travel. Draws the drop line at that place, from that
+ * depth's left edge.
  */
 function levelDropAt(view: EditorView, target: DragTarget, start: { clientX: number }, event: PointerEvent, line: HTMLElement): Drop | null {
   const { doc } = view.state;
-  const rootPos = rootListPos(doc, target.position);
-  const rootElement = rootPos === null ? null : (view.nodeDOM(rootPos) as HTMLElement | null);
   const moved = itemsToMove(view.state, target.position, selectedGroup(view.state));
   const movedList = doc.nodeAt(moved.listPos);
-  if (rootPos === null || !rootElement || !movedList) {
+  if (!movedList) {
     line.hidden = true;
     return null;
   }
-  const rows = listRows(doc, rootPos);
-  const rects = rows.map((row) => (view.nodeDOM(row.pos) as HTMLElement | null)?.getBoundingClientRect() ?? null);
-  const shown = (index: number) => !!rects[index] && rects[index]!.height > 0;
   const from = childStart(moved.listPos, movedList, moved.first);
   const to = childStart(moved.listPos, movedList, moved.last + 1);
-  const rootRect = rootElement.getBoundingClientRect();
-  if (event.clientY < rootRect.top - 8 || event.clientY > rootRect.bottom + 12) {
-    line.hidden = true;
-    return null;
+  type Outline = { rows: ReturnType<typeof listRows>; rects: (DOMRect | null)[]; rect: DOMRect };
+  const outlines: Outline[] = [];
+  for (const rootPos of rootListPositions(doc)) {
+    const element = view.nodeDOM(rootPos) as HTMLElement | null;
+    if (!element) continue;
+    const rect = element.getBoundingClientRect();
+    if (event.clientY < rect.top - 8 || event.clientY > rect.bottom + 12) continue;
+    const rows = listRows(doc, rootPos);
+    outlines.push({ rows, rect, rects: rows.map((row) => (view.nodeDOM(row.pos) as HTMLElement | null)?.getBoundingClientRect() ?? null) });
   }
-  const nested = rows.findIndex((row) => row.depth === 1 && shown(row.parent) && shown(rows.indexOf(row)));
-  const step = nested < 0 ? DEFAULT_STEP : rects[nested]!.left - rects[rows[nested]!.parent]!.left;
-  /** The height of the line between row `at` and the visible row after it (or the end of the outline). */
-  const heightAfter = (at: number) => {
-    for (let index = at + 1; index < rows.length; index += 1) if (shown(index)) return rects[index]!.top;
-    return at < 0 ? rootRect.top : rootRect.bottom;
-  };
-  let best: { y: number; boundary: ReturnType<typeof dropOptions>[number] } | null = null;
-  for (const boundary of dropOptions(rows, { from, to }, (index) => !shown(index))) {
-    if (!boundary.levels.length || (boundary.row >= 0 && !shown(boundary.row))) continue;
-    const y = heightAfter(boundary.row);
-    if (!best || Math.abs(y - event.clientY) < Math.abs(best.y - event.clientY)) best = { y, boundary };
+  const shownIn = (outline: Outline, index: number) => !!outline.rects[index] && outline.rects[index]!.height > 0;
+  let best: { y: number; outline: Outline; boundary: ReturnType<typeof dropOptions>[number] } | null = null;
+  for (const outline of outlines) {
+    const { rows, rects, rect } = outline;
+    const shown = (index: number) => shownIn(outline, index);
+    /** The height of the line between row `at` and the visible row after it (or the end of the outline). */
+    const heightAfter = (at: number) => {
+      for (let index = at + 1; index < rows.length; index += 1) if (shown(index)) return rects[index]!.top;
+      return at < 0 ? rect.top : rect.bottom;
+    };
+    for (const boundary of dropOptions(rows, { from, to }, (index) => !shown(index))) {
+      if (!boundary.levels.length || (boundary.row >= 0 && !shown(boundary.row))) continue;
+      const y = heightAfter(boundary.row);
+      if (!best || Math.abs(y - event.clientY) < Math.abs(best.y - event.clientY)) best = { y, outline, boundary };
+    }
   }
   if (!best) {
     line.hidden = true;
     return null;
   }
+  const { rows, rects, rect: rootRect } = best.outline;
+  const nested = rows.findIndex((row, index) => row.depth === 1 && shownIn(best!.outline, row.parent) && shownIn(best!.outline, index));
+  const step = nested < 0 ? DEFAULT_STEP : rects[nested]!.left - rects[rows[nested]!.parent]!.left;
   const previous = best.boundary.previous;
   const leftOf = (depth: number) => {
     if (previous < 0) return rootRect.left;

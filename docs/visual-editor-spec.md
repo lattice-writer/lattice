@@ -1591,7 +1591,9 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2004`;
 - Backspace right after the rule reverts to the literal text (`[x] `).
 - Typing a marker in a list item's continuation paragraph creates a new task item without
   retagging the outer item.
-- Lists never move as a whole at their edges, and moves never join separate lists.
+- Lists never move as a whole at their edges, and keyboard moves never join separate lists.
+  Dragging a list item by its bullet is freer: it can drop in any list of the document, at any
+  level of that list's tree.
 - Tab nests the selected items under the item before them and Shift-Tab moves them one level out,
   whatever mix of task and plain items the lists hold. With the selection in a list neither key
   moves the focus out of the editor, even where nothing can move, such as Tab on the first item of

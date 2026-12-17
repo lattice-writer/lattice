@@ -76,14 +76,15 @@ export function listRows(doc: PmNode, rootPos: number): Row[] {
   return rows;
 }
 
-/** The top-level list around `pos`: the outermost list on the way up that no list item holds. */
-export function rootListPos(doc: PmNode, pos: number): number | null {
-  const $pos = doc.resolve(pos);
-  for (let depth = 1; depth <= $pos.depth; depth += 1) {
-    if (isList($pos.node(depth)) && !isItem($pos.node(depth - 1))) return $pos.before(depth);
-  }
-  const node = doc.nodeAt(pos);
-  return node && isList(node) ? pos : null;
+/** Every top-level list of the document (not inside a list item), in document order, each the root of an outline for {@link listRows}. */
+export function rootListPositions(doc: PmNode): number[] {
+  const roots: number[] = [];
+  doc.descendants((node, pos) => {
+    if (isItem(node)) return false;
+    if (isList(node)) { roots.push(pos); return false; }
+    return true;
+  });
+  return roots;
 }
 
 /** Where moved items go: before child `index` of the list at `listPos`, or at the end of the item at `itemPos` as its children, ahead of the children it has unless `end`. */

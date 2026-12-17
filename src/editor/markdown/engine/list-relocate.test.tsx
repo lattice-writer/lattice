@@ -3,7 +3,7 @@ import type { Editor } from "@tiptap/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VisualMarkdownEditorProps } from "../visual-editor-props";
 import { LatticeVisualMarkdownEditor } from "./lattice-visual-editor";
-import { dropOptions, itemsToMove, listRows, relocateItems, rootListPos } from "./list-relocate";
+import { dropOptions, itemsToMove, listRows, relocateItems, rootListPositions } from "./list-relocate";
 
 // The request: a list item can be dragged to a chosen level of its list, including as a child of another item, and
 // "the drop indicator shows the target level". The pointer picks a boundary and a depth from the rows on screen;
@@ -31,8 +31,7 @@ async function dropped(text: string, item: string, after: string, depth: number)
     if (itemPos < 0 && (node.type.name === "listItem" || node.type.name === "taskItem") && node.firstChild?.textContent === item) itemPos = pos;
     return itemPos < 0;
   });
-  const root = rootListPos(doc, itemPos)!;
-  const rows = listRows(doc, root);
+  const rows = rootListPositions(doc).flatMap((root) => listRows(doc, root));
   const moved = itemsToMove(editor.state, itemPos, null);
   const list = doc.nodeAt(moved.listPos)!;
   let from = moved.listPos + 1;
@@ -95,5 +94,25 @@ describe("dropping a list item at a level of its list", () => {
     const to = from + rows[0]!.node.nodeSize;
     const places = dropOptions(rows, { from, to }).flatMap((boundary) => boundary.levels.map((level) => level.destination));
     expect(places.every((place) => place.kind === "slot" ? place.listPos !== rows[1]!.listPos : place.itemPos !== rows[1]!.pos)).toBe(true);
+  });
+
+  // The request: "drag a list item freely between different lists", into another list at any level.
+  const twoLists = "- a\n  - b\n- c\n\nbetween\n\n1. x\n2. y\n";
+
+  it("drops an item into another list at its top level", async () => {
+    expect(await dropped(twoLists, "c", "x", 0)).toBe("- a\n  - b\n\nbetween\n\n1. x\n2. c\n3. y\n");
+  });
+
+  it("drops an item into another list as a child of one of its items", async () => {
+    expect(await dropped(twoLists, "c", "x", 1)).toBe("- a\n  - b\n\nbetween\n\n1. x\n   - c\n2. y\n");
+  });
+
+  it("moves an item with its children to the end of a list that comes after its own", async () => {
+    expect(await dropped(twoLists, "a", "y", 0)).toBe("- c\n\nbetween\n\n1. x\n2. y\n3. a\n   - b\n");
+  });
+
+  it("lists every top-level list of the document", () => {
+    const { editor } = renderEditor(twoLists);
+    expect(rootListPositions(editor.state.doc)).toHaveLength(2);
   });
 });
