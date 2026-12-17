@@ -306,9 +306,11 @@
 .lx-md-editor .lx-md-mermaid { position: relative; min-height: 64px; }
 /* Pele colours its SVG through these variables. The Lattice tokens already
    follow data-theme, so light and dark need no separate block and a theme
-   switch restyles the diagram without re-rendering it. */
+   switch restyles the diagram without re-rendering it. --pele-bg is the fill
+   of edge-label and cluster-title rects, so it must be the ground the diagram
+   sits on; transparent lets the edge line run through the label text. */
 .lx-md-editor .lx-md-mermaid {
-  --pele-bg: transparent;
+  --pele-bg: var(--editor-bg);
   --pele-fg: var(--text-primary);
   --pele-muted: var(--text-secondary);
   --pele-line: var(--text-tertiary);
