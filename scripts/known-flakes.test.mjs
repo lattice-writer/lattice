@@ -40,6 +40,10 @@ describe("flakyJobs", () => {
     expect(flakyJobs([job("perf-bench (1/2)", "success"), job("perf-bench")]).map((each) => each.name)).toEqual(["perf-bench"]);
   });
 
+  it("drops a job cancelled in the runner queue, which is no flake of its check", () => {
+    expect(flakyJobs([job("macos", "cancelled"), job("rust")]).map((each) => each.name)).toEqual(["rust"]);
+  });
+
   it("drops synara-pin, which passes on a re-run once the fork branch is pushed", () => {
     expect(flakyJobs([job("synara-pin"), job("rust")]).map((each) => each.name)).toEqual(["rust"]);
   });

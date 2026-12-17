@@ -18,9 +18,15 @@ name: Flake rerun
 # must not re-run it again.
 #
 # Bench harness is watched beside CI: its smoke test has flaked on main.
+# GPUI is watched too: its macOS job is often cancelled after exactly 15
+# minutes in the runner queue with no step run (GitHub runs at most five macOS
+# jobs at once for the account), and re-running it is the whole fix. `record`
+# keeps such a cancellation out of the flake record: scripts/known-flakes.mjs
+# takes only jobs that concluded `failure`, never `cancelled`, so a queue
+# cancellation cannot flag a check for quarantine.
 on:
   workflow_run:
-    workflows: [CI, Bench harness]
+    workflows: [CI, Bench harness, GPUI]
     types: [completed]
 
 permissions:
@@ -36,8 +42,10 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-latest
-    # Covers a re-run that waits for macOS runners behind other lanes.
-    timeout-minutes: 90
+    # Covers a re-run that waits for macOS runners behind other lanes. GPUI's
+    # longest job allows 220 minutes (its Linux job; macOS allows 210), so the
+    # wait must outlast that plus a queue.
+    timeout-minutes: 270
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
