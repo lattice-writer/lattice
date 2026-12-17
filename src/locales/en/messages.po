@@ -4753,7 +4753,7 @@ msgstr "Completion, hover, signatures, errors and go to definition in .py files"
 msgid "Completions"
 msgstr "Completions"
 
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 msgid "Component"
 msgstr "Component"
 
@@ -5879,7 +5879,7 @@ msgid "definition"
 msgstr "definition"
 
 #: src/editor/latex/latex-command-completions.ts
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 msgid "Definition"
 msgstr "Definition"
 
@@ -7654,7 +7654,7 @@ msgstr "From your login shell"
 msgid "From ZIP"
 msgstr "From ZIP"
 
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "Frontmatter"
 msgstr "Frontmatter"
@@ -8179,7 +8179,7 @@ msgstr "How the Terminal panel looks, which shell it starts and how it behaves."
 msgid "How to connect Claude Code or Codex"
 msgstr "How to connect Claude Code or Codex"
 
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 #: src/editor/markdown/engine/views/html-preview.tsx
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "HTML"
@@ -10329,7 +10329,7 @@ msgstr "Mark changes"
 msgid "Markdown document editor"
 msgstr "Markdown document editor"
 
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "Markdown source"
 msgstr "Markdown source"

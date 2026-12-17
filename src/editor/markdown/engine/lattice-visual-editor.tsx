@@ -34,8 +34,8 @@ import { NO_HEADINGS, railHeadings, sameHeadings } from "./rail-headings";
 import { PassiveView, passiveFor, revealPassiveLine } from "./passive-view";
 import type { ImeGuard } from "./engine-keymap";
 import { MathMacrosContext } from "./engine-node-views";
-import type { RawBlockKind } from "./engine-schema";
 import { editorExtensions, readingExtensions } from "./editor-extensions";
+import { useRawBlockLabels } from "./raw-block-labels";
 import { adoptNodes, openMarkdown, serializeMarkdown, type MarkdownBaseline } from "./markdown-document";
 import { openOptions } from "./open-options";
 import { initialDocument, rebindBaseline } from "./initial-document";
@@ -527,18 +527,6 @@ function useMountedEditor(editor: Editor | null): Editor | null {
 }
 
 const isMounted = (editor: Editor) => !editor.isDestroyed && Boolean((editor as unknown as { editorView?: unknown }).editorView);
-
-/** Chip labels for kept-verbatim blocks; anchors are invisible and need none. */
-function useRawBlockLabels(): Partial<Record<RawBlockKind, string>> {
-  const { t } = useLingui();
-  return {
-    html: t`HTML`,
-    component: t`Component`,
-    definition: t`Definition`,
-    frontmatter: t`Frontmatter`,
-    unsupported: t`Markdown source`,
-  };
-}
 
 export function LatticeVisualMarkdownEditor(props: VisualMarkdownEditorProps): JSX.Element {
   const { text, activePath, editable = true, optimizeForReading, onEligibilityChange, onFlushPendingChange } = props;

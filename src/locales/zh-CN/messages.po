@@ -4753,7 +4753,7 @@ msgstr "在 .py 文件中提供补全、悬停说明、函数签名、错误提�
 msgid "Completions"
 msgstr "补全建议"
 
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 msgid "Component"
 msgstr "组件"
 
@@ -5879,7 +5879,7 @@ msgid "definition"
 msgstr "定义"
 
 #: src/editor/latex/latex-command-completions.ts
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 msgid "Definition"
 msgstr "定义"
 
@@ -7654,7 +7654,7 @@ msgstr "来自登录 shell"
 msgid "From ZIP"
 msgstr "从 ZIP"
 
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "Frontmatter"
 msgstr "文档信息"
@@ -8179,7 +8179,7 @@ msgstr "终端面板的外观、启动哪个 shell，以及它的行为。"
 msgid "How to connect Claude Code or Codex"
 msgstr "怎样连接 Claude Code 或 Codex"
 
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 #: src/editor/markdown/engine/views/html-preview.tsx
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "HTML"
@@ -10329,7 +10329,7 @@ msgstr "标记方式"
 msgid "Markdown document editor"
 msgstr "Markdown 文档编辑器"
 
-#: src/editor/markdown/engine/lattice-visual-editor.tsx
+#: src/editor/markdown/engine/raw-block-labels.ts
 #: src/editor/markdown/engine/views/raw-block-view.tsx
 msgid "Markdown source"
 msgstr "Markdown 源码"
