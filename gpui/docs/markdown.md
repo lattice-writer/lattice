@@ -43,7 +43,9 @@ Export PDF… (a Markdown file's ⋯ menu; `editor_panel/export_pdf.rs`) saves t
 From Edit it switches to Preview first, so the writer sees what prints.
 The page lays a copy of the whole document out of sight (`md:print`, `islands/markdown/print.tsx`, over the engine's `print-view.tsx`): one read-only engine with the editor's block views and stylesheets, without the caret, block controls, comment pins, the heading rail or the window over a long document, and with every image, diagram and equation read at once instead of as it nears the viewport.
 It says when all of it has drawn, or after 20 seconds what has (`md:printable`, `print-drawn.ts`), and the island saves the page as WebKit prints it (`Island::print_pdf`, `NSPrintOperation` with no panel), on the paper size the Mac prints on by default with 18 mm margins, its `@media print` rules showing the copy alone.
-Folded lists and zoomed items print whole, a dark window's page prints on its tint's light palette in the editor type Settings › Appearance gives it, and headings, images, equations, diagrams and table rows are kept from splitting across pages.
+Folded lists and zoomed items print whole, and a dark window's page prints on its tint's light palette in the editor type Settings › Appearance gives it, on light paper: while the copy prints the page takes the light scheme, or its dark canvas would print past the copy's last line and beside its text.
+Code in a dark window's PDF wears Lattice's own light code colours, whatever code theme is chosen: a light palette's scope resets them (`styles/foundations.css`).
+Headings, images, equations, diagrams and table rows are kept from splitting across pages.
 A paper's masthead does not print, and a table or equation wider than the page is cut at its edge.
 A save that fails says why, and one whose images were still loading says the PDF lacks them.
 The classic Windows and Linux app has no such export.

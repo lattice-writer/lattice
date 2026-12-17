@@ -10,6 +10,12 @@
     background: none;
   }
 
+  /* Paper is light. A dark window's canvas is dark, and prints wherever the
+     print's own ground does not reach: past its last line and beside its
+     text. The host's bridge sets the window's scheme on the root inline
+     (`lattice-webview/assets/bridge.js`), which only `!important` outweighs. */
+  :root:has(> body > .lx-md-print-root) { color-scheme: light !important; }
+
   body:has(> .lx-md-print-root) > :not(.lx-md-print-root) { display: none; }
 
   body:has(> .lx-md-print-root) > #root { display: none; }
