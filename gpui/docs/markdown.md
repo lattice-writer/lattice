@@ -52,6 +52,7 @@ A heading whose room does not fit on the page moves to the next one with what it
 A paper's masthead does not print, and a table or equation wider than the page is cut at its edge.
 A save that fails says why, and one whose images were still loading says the PDF lacks them.
 The classic Windows and Linux app has no such export.
+The e2e module `markdown_export_pdf.rs` exports a file with two images beside it, a table, maths and a Mermaid diagram from a light and a dark window (`export_pdf_to`, without the save panel) and reads both PDFs: their pages and images, the heading over the last figure on the figure's page, and the dark window's pages drawn on light paper as the light window's are.
 
 Unused images… (the Project panel's ⋯ menu and the palette's Project section; `shell/unused_images.rs`) lists every png, jpg, jpeg, webp, gif, svg or pdf in the project, `.git` and `.research` left out, that no text file and no open buffer mentions, with a thumbnail, its path and its size.
 The images an editor saved and nobody changed since are ticked; those added by hand or saved before the cleanup existed are not.

@@ -5,10 +5,13 @@
 //! for), shows the preview while the page lays the document out for paper,
 //! and says where the PDF went or why none was written.
 
-use std::{path::Path, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use futures::future::Either;
-use gpui::{AsyncWindowContext, Context, WeakEntity, Window};
+use gpui::{AsyncWindowContext, Context, Task, WeakEntity, Window};
 use lattice_i18n::t;
 
 use super::{DocumentView, EditorPanel};
@@ -45,21 +48,8 @@ fn pdf_name(path: &Path) -> String {
 
 impl EditorPanel {
     pub(super) fn export_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !lattice_editor::markdown::is_markdown(&self.path) {
+        if !self.start_export(window, cx) {
             return;
-        }
-        let Some(view) = self.document_view() else {
-            return;
-        };
-        if self
-            .markdown_document()
-            .is_some_and(|document| document.read(cx).is_printing())
-        {
-            return;
-        }
-        // The PDF is the preview's: a writer in the source sees what prints.
-        if view == DocumentView::Source {
-            self.set_document_view(DocumentView::Preview, window, cx);
         }
         let directory = dirs::download_dir()
             .or_else(dirs::home_dir)
@@ -69,26 +59,71 @@ impl EditorPanel {
             let Ok(Ok(Some(destination))) = chosen.await else {
                 return;
             };
-            let outcome = print_to(&this, &destination, cx).await;
-            cx.update(|_, cx| match outcome {
-                Outcome::Saved { partial } => {
-                    crate::notices::saved(destination, cx);
-                    if partial {
-                        crate::notices::warning(
-                            t!("Some images were still loading and are missing from the PDF"),
-                            cx,
-                        );
-                    }
-                }
-                Outcome::Failed(detail) => {
-                    crate::notices::error(t!("Could not save the PDF"), detail, cx)
-                }
-                Outcome::Quiet => {}
-            })
-            .ok();
+            export_to(&this, destination, cx).await;
         })
         .detach();
     }
+
+    /// Export PDF to `destination` without asking where, for scenarios; the
+    /// task ends once the notice that ends the export is up.
+    pub fn export_pdf_to(
+        &mut self,
+        destination: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        if !self.start_export(window, cx) {
+            return Task::ready(());
+        }
+        cx.spawn_in(window, async move |this, cx| {
+            export_to(&this, destination, cx).await;
+        })
+    }
+
+    /// Whether an export may start: a Markdown file with a view, no print
+    /// of its page under way. From Edit it switches to Preview first.
+    fn start_export(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !lattice_editor::markdown::is_markdown(&self.path) {
+            return false;
+        }
+        let Some(view) = self.document_view() else {
+            return false;
+        };
+        if self
+            .markdown_document()
+            .is_some_and(|document| document.read(cx).is_printing())
+        {
+            return false;
+        }
+        // The PDF is the preview's: a writer in the source sees what prints.
+        if view == DocumentView::Source {
+            self.set_document_view(DocumentView::Preview, window, cx);
+        }
+        true
+    }
+}
+
+/// Print to `destination` and say how it went.
+async fn export_to(
+    this: &WeakEntity<EditorPanel>,
+    destination: PathBuf,
+    cx: &mut AsyncWindowContext,
+) {
+    let outcome = print_to(this, &destination, cx).await;
+    cx.update(|_, cx| match outcome {
+        Outcome::Saved { partial } => {
+            crate::notices::saved(destination, cx);
+            if partial {
+                crate::notices::warning(
+                    t!("Some images were still loading and are missing from the PDF"),
+                    cx,
+                );
+            }
+        }
+        Outcome::Failed(detail) => crate::notices::error(t!("Could not save the PDF"), detail, cx),
+        Outcome::Quiet => {}
+    })
+    .ok();
 }
 
 /// Wait for the preview to draw the document, have its page lay it out for
