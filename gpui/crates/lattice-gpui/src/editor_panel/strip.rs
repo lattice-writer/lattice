@@ -10,7 +10,7 @@ use zed_actions::buffer_search::Deploy;
 
 use super::{
     DocumentView, EditorPanel, ShowSourceView, ShowVisualView, ViewPreview, ViewSource, ViewSplit,
-    file_name,
+    file_name, panel_actions::ExportPdf,
 };
 use crate::{
     editor_status,
@@ -109,8 +109,9 @@ impl EditorPanel {
             MenuAction::dispatch_on(label, action, focus.clone())
         };
         // An HTML, Markdown or `.bib` file's menu repeats its view switch,
-        // and has no build.
+        // and has no build; a Markdown file's saves its preview as a PDF.
         if let Some(current) = self.document_view() {
+            let markdown = lattice_editor::markdown::is_markdown(&self.path);
             return menu
                 .item(
                     command(t!("Edit"), Box::new(ViewSource))
@@ -124,6 +125,10 @@ impl EditorPanel {
                     command(t!("Preview"), Box::new(ViewPreview))
                         .checked(current == DocumentView::Preview),
                 )
+                .when(markdown, |menu| {
+                    menu.separator()
+                        .item(command(t!("Export PDF…"), Box::new(ExportPdf)))
+                })
                 .separator()
                 .item(command(t!("Find"), Box::new(Deploy::find())))
                 .separator()

@@ -60,6 +60,7 @@ mod disk_sync;
 pub mod drops;
 mod editor_events;
 mod events;
+mod export_pdf;
 pub mod find_bar;
 pub(crate) mod format_document;
 mod highlight_palette;

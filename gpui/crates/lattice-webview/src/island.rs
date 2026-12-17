@@ -69,6 +69,9 @@
 //!   island frames the Open Slide runtime, a loopback server whose port is
 //!   known only after it starts.
 //!
+//! - **Printing.** A page can be saved as a PDF as it prints
+//!   ([`Island::print_pdf`], `island/print.rs`, macOS).
+//!
 //! - **Outside pages.** An island may show websites instead of one of
 //!   Lattice's pages ([`Island::web`], `island/web.rs`): no bridge, no
 //!   protocol, and a website data store of its own, for the Browser panel.
@@ -109,6 +112,7 @@ mod config;
 mod file_drops;
 mod hibernation;
 mod page_focus;
+mod print;
 mod spare;
 mod web;
 mod windows;

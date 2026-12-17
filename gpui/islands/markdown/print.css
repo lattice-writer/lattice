@@ -1,0 +1,16 @@
+/* Export PDF (`md:print`): while the print of the document is mounted
+   (`src/editor/markdown/engine/print-view.tsx`), it is all that goes onto
+   paper. The page's own view, and anything else beside it, stays off, and the
+   page grows to the print's length instead of clipping it at the window's. */
+@media print {
+  html:has(> body > .lx-md-print-root),
+  html:has(> body > .lx-md-print-root) > body {
+    height: auto;
+    overflow: visible;
+    background: none;
+  }
+
+  body:has(> .lx-md-print-root) > :not(.lx-md-print-root) { display: none; }
+
+  body:has(> .lx-md-print-root) > #root { display: none; }
+}

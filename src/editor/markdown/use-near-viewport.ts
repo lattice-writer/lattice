@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { whenIdle } from "../../app/effect-helpers";
+import { Printing } from "./printing";
 
 type VisibilityListener = (visible: boolean) => void;
 
@@ -83,13 +84,15 @@ function sharedObserver(root: Element | null): SharedObserver {
  * observers. Formula leaves inside a contained list item observe that item,
  * so WebKit can preload them before it materializes the item's descendants.
  * Recently rendered content is retained briefly for smooth scroll reversal.
+ * In a print everything is near: the whole document goes onto paper.
  */
 export function useNearViewport<T extends Element>() {
+  const printing = useContext(Printing);
   const [element, setElement] = useState<T | null>(null);
   const [nearViewport, setNearViewport] = useState(() => typeof IntersectionObserver === "undefined");
 
   useEffect(() => {
-    if (!element || typeof IntersectionObserver === "undefined") return;
+    if (printing || !element || typeof IntersectionObserver === "undefined") return;
     const root = element.closest<HTMLElement>(".editor-doc-scroll");
     const shared = sharedObserver(root);
     // Use semantic wrappers whose identity survives decoration threshold
@@ -126,7 +129,7 @@ export function useNearViewport<T extends Element>() {
       shared.visibleObserver.disconnect();
       observersByRoot.delete(root);
     };
-  }, [element]);
+  }, [element, printing]);
 
-  return { nearViewport, viewportRef: setElement };
+  return { nearViewport: printing || nearViewport, viewportRef: setElement };
 }

@@ -23,7 +23,9 @@
   // Markdown page's annotations (gpui/islands/markdown/annotations.ts) are the
   // only reader of the visual editor's `VisualAnnotationComposer` type, and its
   // proposal card (gpui/islands/markdown/proposal.tsx) the only importer of
-  // src/editor/markdown/visual-proposal.tsx.
+  // src/editor/markdown/visual-proposal.tsx, and its Export PDF copy
+  // (gpui/islands/markdown/print.tsx) the only importer of the engine's print
+  // view (src/editor/markdown/engine/print-view.tsx).
   "workspaces": {
     ".": {
       "entry": [
@@ -40,7 +42,8 @@
         "tools/web-demo/demo-page.ts",
         "gpui/islands/agent/settings.tsx",
         "gpui/islands/markdown/annotations.ts",
-        "gpui/islands/markdown/proposal.tsx"
+        "gpui/islands/markdown/proposal.tsx",
+        "gpui/islands/markdown/print.tsx"
       ],
       "project": ["src/**", "scripts/**", "tools/**"],
       // src/assets/fonts/reading-aids/reading-aids.css names these packages'

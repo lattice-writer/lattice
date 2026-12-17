@@ -43,6 +43,7 @@
  *   md:annotate-selection               the app's Annotate selection: open the note form on the selection
  *   md:review         { review }        the proposal under review; its card's choices: md:review-action (`proposal.tsx`)
  *   doc:editable      { editable }      the file may (not) be edited here
+ *   md:print, md:print-done   Export PDF's copy of the document for paper (`print.tsx`)
  * Page to host:
  *   md:change         { source, base, join }  the whole file after an edit made against `base`;
  *                     `join` when it falls in the previous edit's undo group (`undo-group.ts`)
@@ -65,6 +66,7 @@
  *   md:import-asset   (request) { base64, type } → project path | null
  *   md:locate-quote   (request) { quote } → { page, first, last } | null   a passage of the paper's
  *                     full text in its PDF, for the reader's Copy source link and Add to note
+ *   md:printable      md:print's copy has drawn (`print.tsx`)
  *
  * A paper's text offers those two where a selection ends
  * (`paper-selection-actions.tsx`, as the Tauri reader does); Add to note
@@ -91,6 +93,7 @@ import type { SavedTable, TableColumnWidths } from "../../../src/editor/markdown
 import type { ListFold } from "../../../src/editor/markdown/engine/list-folds";
 import { useListFoldsProp } from "./list-folds-prop";
 import { importAsset, loadAsset, readProjectFile } from "./project-files";
+import { PrintCopy, usePrintRequest } from "./print";
 import { katexMacrosFromSources } from "../../../src/editor/latex/latex-text";
 import { markdownFrontmatterEnd } from "../../../src/app-utils";
 import type { FileNode, PaperSummary } from "../../../src/app-types";
@@ -271,6 +274,11 @@ function Markdown() {
   const editorComments = useAnnotations(start);
   const proposal = useProposalCard(viewportRef, split, reveal !== null);
   const annotate = useAnnotationComposer(opened?.path, sourceRef, Boolean(paper));
+  // An edit the editor still holds goes into the print, and to the host first.
+  const print = usePrintRequest(useCallback(() => {
+    pendingFlush?.();
+    return sourceRef.current.slice(markdownFrontmatterEnd(sourceRef.current));
+  }, []));
 
   useEffect(() => {
     const bridge = host();
@@ -612,6 +620,20 @@ function Markdown() {
       </Fragment>
     </ScrollArea>
     {proposal}
+    {print && (
+      <PrintCopy
+        key={print.id}
+        print={print}
+        activePath={opened.path}
+        optimizeForReading={Boolean(paper)}
+        textColors
+        cjkSpacing
+        macros={macros}
+        onLoadAsset={loadAsset}
+        assetRevision={assetRevision}
+        tableColumnWidths={tableColumnWidths}
+      />
+    )}
     {paperForSelection && paperPdf && (
       <PaperSelectionActions
         shellRef={shellRef}

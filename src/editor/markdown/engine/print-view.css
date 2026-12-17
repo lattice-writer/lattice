@@ -1,0 +1,52 @@
+/*
+ * The print of a Markdown document (print-view.tsx). On screen it is laid out
+ * out of sight, about a page wide, so its images decode and its diagrams
+ * render; in print it takes its place in the page's flow, its text running
+ * the width between the page's margins (which the printer sets) and each page
+ * breaking where a reader would want it to. The page hides its own view in
+ * print (the native app's `gpui/islands/markdown/print.css`).
+ */
+
+.lx-md-print-root {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 640px;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.lx-md-editor.lx-md-print {
+  /* The text takes the page's width: the page's margins are its margins. */
+  --lx-md-measure: 100%;
+  /* Viewport units would measure the window, not the page; this keeps a tall
+     image on one page. */
+  --lx-md-image-max-height: 720px;
+  min-height: 0;
+  /* Grounds and tints (code, tables, marks, callouts) print as drawn. */
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.lx-md-editor.lx-md-print .lx-md-surface {
+  min-height: 0;
+  padding: 0;
+}
+
+/* Controls a reader would reach for on screen, invisible there until hovered. */
+.lx-md-editor.lx-md-print :is(.lx-md-code-actions, .lx-md-mermaid-controls) { display: none; }
+
+@media print {
+  .lx-md-print-root {
+    position: static;
+    width: auto;
+    visibility: visible;
+  }
+
+  .lx-md-editor.lx-md-print :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+    break-inside: avoid;
+  }
+
+  .lx-md-editor.lx-md-print :is(.lx-md-figure, .lx-md-image, .lx-md-math-block, .lx-md-mermaid, tr) { break-inside: avoid; }
+}

@@ -1,8 +1,9 @@
 //! The panel's own keys, beside the LaTeX source's (`latex_format.rs`): an
 //! HTML file's Edit, Split and Preview and every `.tex` file's Source and
-//! Visual (`views.rs`, `latex_view.rs`), Find next and previous
-//! (`find_bar.rs`, or the Visual page's own find), and the Proofread, Polish
-//! and Rewrite asks (`proofread.rs`).
+//! Visual (`views.rs`, `latex_view.rs`), a Markdown file's Export PDF
+//! (`export_pdf.rs`), Find next and previous (`find_bar.rs`, or the Visual
+//! page's own find), and the Proofread, Polish and Rewrite asks
+//! (`proofread.rs`).
 
 use gpui::{Context, InteractiveElement as _};
 
@@ -17,6 +18,8 @@ gpui::actions!(
         ViewSplit,
         /// Show an HTML file's preview alone.
         ViewPreview,
+        /// Save a Markdown file's preview as a PDF.
+        ExportPdf,
     ]
 );
 
@@ -74,6 +77,7 @@ impl EditorPanel {
             .on_action(cx.listener(|this, _: &ViewPreview, window, cx| {
                 this.set_document_view(DocumentView::Preview, window, cx)
             }))
+            .on_action(cx.listener(|this, _: &ExportPdf, window, cx| this.export_pdf(window, cx)))
             .on_action(cx.listener(|this, _: &ShowSourceView, _, cx| {
                 if this.latex_view(cx).is_some() {
                     choose_latex_view(lattice_settings::LatexView::Source, cx);

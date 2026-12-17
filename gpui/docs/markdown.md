@@ -39,6 +39,15 @@ While Markdown files open in Split or Preview, each window keeps a visual editor
 The page says it has drawn once its document is laid out in its loaded fonts (`islands/shared/drawn.ts`).
 Its `@` menu offers the Papers library's papers that have their text or overview saved, kept up as the library changes, and a paper dragged in from the Papers list goes in as an `@key` citation at the pointer, the page's drop cursor following the drag.
 
+Export PDF… (a Markdown file's ⋯ menu; `editor_panel/export_pdf.rs`) saves the file as Preview reads it, images included, to a PDF named in a save panel that opens in Downloads.
+From Edit it switches to Preview first, so the writer sees what prints.
+The page lays a copy of the whole document out of sight (`md:print`, `islands/markdown/print.tsx`, over the engine's `print-view.tsx`): one read-only engine with the editor's block views and stylesheets, without the caret, block controls, comment pins, the heading rail or the window over a long document, and with every image, diagram and equation read at once instead of as it nears the viewport.
+It says when all of it has drawn, or after 20 seconds what has (`md:printable`, `print-drawn.ts`), and the island saves the page as WebKit prints it (`Island::print_pdf`, `NSPrintOperation` with no panel), on the paper size the Mac prints on by default with 18 mm margins, its `@media print` rules showing the copy alone.
+Folded lists and zoomed items print whole, a dark window's page prints on its tint's light palette in the editor type Settings › Appearance gives it, and headings, images, equations, diagrams and table rows are kept from splitting across pages.
+A paper's masthead does not print, and a table or equation wider than the page is cut at its edge.
+A save that fails says why, and one whose images were still loading says the PDF lacks them.
+The classic Windows and Linux app has no such export.
+
 Unused images… (the Project panel's ⋯ menu and the palette's Project section; `shell/unused_images.rs`) lists every png, jpg, jpeg, webp, gif, svg or pdf in the project, `.git` and `.research` left out, that no text file and no open buffer mentions, with a thumbnail, its path and its size.
 The images an editor saved and nobody changed since are ticked; those added by hand or saved before the cleanup existed are not.
 Confirming reads every reference again and moves the ticked images still unmentioned to the system Trash, through the same lattice-core reference check and move as the automatic cleanup (`list_unused_images` and `remove_unused_images` in `project/editor_images/unused.rs`); a ticked image a file now mentions stays and the notice says so.

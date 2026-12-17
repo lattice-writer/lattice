@@ -25,7 +25,9 @@
 //!   browser, the clipboard, and a link's preview card (lattice-core's
 //!   `link_preview`, on a thread of its own);
 //! - over a saved paper's text, its selection actions' lookup in the PDF
-//!   and their writes to the paper's note (`markdown/paper_quotes.rs`).
+//!   and their writes to the paper's note (`markdown/paper_quotes.rs`);
+//! - Export PDF: a copy of the document laid out for paper, saved as the
+//!   page prints (`markdown/print.rs`).
 
 use std::path::Path;
 
@@ -40,6 +42,7 @@ use crate::project::{Project, ProjectEvent};
 
 mod paper_quotes;
 mod paper_reading;
+mod print;
 mod saved_images;
 
 pub use paper_reading::{PaperNoteIdentity, PaperPdfIdentity, PaperReading};
@@ -115,6 +118,8 @@ pub(super) struct MarkdownSession {
     /// The library's papers, for the `@` menu and a paper's drop
     /// (`markdown_host.rs`).
     pub(super) papers: Value,
+    /// Export PDF's print the page is drawing.
+    print: print::PendingPrint,
 }
 
 impl MarkdownSession {
@@ -129,6 +134,7 @@ impl MarkdownSession {
             generation: 0,
             paper: None,
             papers: json!([]),
+            print: print::PendingPrint::default(),
         }
     }
 }
@@ -501,6 +507,7 @@ impl StructuredDocument {
                 Some(page) if page >= 1 => MarkdownEvent::PaperSource(page as u32),
                 _ => return,
             },
+            "md:printable" => return self.printable(payload),
             "md:masthead" => MarkdownEvent::Masthead(
                 payload
                     .get("inView")

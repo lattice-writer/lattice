@@ -18,6 +18,7 @@ msgstr "编译 {document}"
 msgid "Could not open the PDF in a new window"
 msgstr "无法在新窗口中打开 PDF"
 
+#: lattice-gpui/src/editor_panel/export_pdf.rs
 #: lattice-gpui/src/pdf/toolbar.rs
 msgid "Could not save the PDF"
 msgstr "PDF 没保存成功"
@@ -25,6 +26,10 @@ msgstr "PDF 没保存成功"
 #: lattice-gpui/src/pdf/review_sheet.rs
 msgid "Couldn’t build {document}"
 msgstr "无法编译 {document}"
+
+#: lattice-gpui/src/editor_panel/strip.rs
+msgid "Export PDF…"
+msgstr "导出 PDF…"
 
 #: lattice-gpui/src/editor_panel/source_pointer.rs
 msgid "Jump to location in PDF"
@@ -43,6 +48,10 @@ msgstr "找不到 PDFium"
 msgid "Single page"
 msgstr "单页"
 
+#: lattice-gpui/src/editor_panel/export_pdf.rs
+msgid "Some images were still loading and are missing from the PDF"
+msgstr "部分图片还没加载完，PDF 里缺了这些图片"
+
 #: lattice-gpui/src/pdf/view.rs
 msgid "The PDF could not be read: it is not a PDF."
 msgstr "PDF 无法读取：这不是 PDF 文件。"
@@ -55,6 +64,18 @@ msgstr "PDF 无法读取：{0}"
 msgid "The PDFium worker stopped."
 msgstr "PDFium 渲染进程已停止。"
 
+#: lattice-gpui/src/editor_panel/export_pdf.rs
+msgid "The preview cannot read this Markdown, so there is nothing to print."
+msgstr "预览读不了这份 Markdown，没有内容可以导出。"
+
+#: lattice-gpui/src/editor_panel/export_pdf.rs
+msgid "The preview did not open in time."
+msgstr "预览没能及时打开。"
+
+#: lattice-gpui/src/editor_panel/export_pdf.rs
+msgid "The preview stopped before the PDF was ready."
+msgstr "PDF 还没生成好，预览就停止了。"
+
 #: lattice-gpui/src/pdf/overflow.rs
 #: lattice-gpui/src/shell/palette_commands.rs
 msgid "Two pages side by side"
@@ -64,6 +85,10 @@ msgstr "双页并排"
 #: lattice-gpui/src/shell/palette_commands.rs
 msgid "Two pages side by side continuous"
 msgstr "双页并排（连续滚动）"
+
+#: lattice-gpui/src/editor_panel/export_pdf.rs
+msgid "macOS could not write the PDF."
+msgstr "macOS 没能写出这个 PDF。"
 
 #: lattice-gpui/src/shell/palette_commands.rs
 msgid "spread facing book wide screen"
