@@ -64,6 +64,7 @@ export function keepWithNext(surface: HTMLElement): string {
     }
     const room = Math.round(Math.min(MOST, after.top - box.bottom + keep));
     keeps.set(heading, box.height + room);
+    // eslint-disable-next-line lingui/no-unlocalized-strings -- a CSS rule, never shown
     rules.push(`${SURFACE} > :nth-child(${index + 1}) { --lx-md-keep: ${room}px; }`);
   }
   return rules.reverse().join("\n");

@@ -14,7 +14,7 @@
  * to print then; by then the print wears the room each heading keeps for what
  * follows it (print-keep.ts), measured as drawn.
  */
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type JSX } from "react";
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, type CSSProperties, type JSX } from "react";
 import { createPortal } from "react-dom";
 import type { AnyExtension, JSONContent } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
@@ -40,6 +40,11 @@ const EMPTY_MACROS: Record<string, string> = {};
 
 /** Everything is drawn; the wait ran out first (what has drawn prints); or the engine cannot read the text. */
 type PrintResult = "drawn" | "timed-out" | "unavailable";
+
+/** How the print came out, and the rules it wears for that (print-keep.ts). */
+type Drawn = { result: PrintResult; keep: string };
+
+const settle = (_: Drawn | null, drawn: Drawn): Drawn | null => drawn;
 
 export type MarkdownPrintProps = Pick<
   VisualMarkdownEditorProps,
@@ -98,7 +103,7 @@ export function MarkdownPrintView(props: MarkdownPrintProps): JSX.Element {
   }, [extensions, content]);
 
   const root = useRef<HTMLDivElement>(null);
-  const [drawn, setDrawn] = useState<{ result: PrintResult; keep: string } | null>(null);
+  const [drawn, setDrawn] = useReducer(settle, null);
   useEffect(() => {
     const element = root.current;
     if (!content) {
