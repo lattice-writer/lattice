@@ -154,7 +154,7 @@ Lattice 依托许多开源项目，主要包括：
 [`gpui/`](gpui/) 中的原生 Mac 应用因链接了 Zed 的 GPL-3.0-or-later crate，采用 **GPL-3.0-or-later**（[`gpui/LICENSE`](gpui/LICENSE)）；其中 `gpui/compat/` 和 `gpui/patches/` 保持 Apache-2.0，详见 [`gpui/README.md`](gpui/README.md#license)。
 `gpui/` 以外的一切保持 Apache-2.0。
 
-工作区的可停靠面板布局 Trellis（经典版中的 `@danfessler/trellis`、`@danfessler/trellis-react` 以及 [`gpui/crates/trellis/`](gpui/crates/trellis/README.md) 中的 Rust/GPUI 移植版）适用 **Trellis Public License v1.0（非商用）**，商业或营利性使用另有商业授权层级：详见 [`public/licenses/trellis-LICENSE.md`](public/licenses/trellis-LICENSE.md)、[`public/licenses/trellis-LICENSE-NONCOMMERCIAL.md`](public/licenses/trellis-LICENSE-NONCOMMERCIAL.md)、[`public/licenses/trellis-LICENSE-COMMERCIAL.md`](public/licenses/trellis-LICENSE-COMMERCIAL.md) 及 `gpui/crates/trellis/` 下的对应文件。
+经典版中工作区的可停靠面板布局 Trellis（`@danfessler/trellis`、`@danfessler/trellis-react`）适用 **Trellis Public License v1.0（非商用）**，商业或营利性使用另有商业授权层级（详见 [`public/licenses/trellis-LICENSE.md`](public/licenses/trellis-LICENSE.md)、[`public/licenses/trellis-LICENSE-NONCOMMERCIAL.md`](public/licenses/trellis-LICENSE-NONCOMMERCIAL.md) 和 [`public/licenses/trellis-LICENSE-COMMERCIAL.md`](public/licenses/trellis-LICENSE-COMMERCIAL.md)）；[`gpui/crates/trellis/`](gpui/crates/trellis/README.md) 中的 Rust/GPUI 移植版经 Trellis 作者书面许可在原生 Mac 应用中按 **GPL-3.0-or-later** 分发。
 关于组合后的原生应用许可事实，见 [`gpui/README.md`](gpui/README.md#trellis-and-the-gpui-app)。
 Uses Trellis by DanFessler - github.com/DanFessler/trellis.
 

@@ -50,14 +50,16 @@ Uses Trellis by DanFessler - github.com/DanFessler/trellis
 - **Commercial:** an active GitHub sponsorship of the author ([github.com/sponsors/danfessler](https://github.com/sponsors/danfessler)) at the individual or small-studio tier, for organizations with 10 or fewer developers; the rights last while the sponsorship is active, and the attribution above is required.
 - **Enterprise:** more than 10 developers, by arrangement with the author.
 
-These terms apply to anyone using Lattice, because Lattice ships Trellis to its users: someone using Lattice at a company or for a for-profit organization needs a Trellis license from its author.
+These terms apply to anyone using Lattice's classic app, which bundles those packages: someone using the classic app at a company or for a for-profit organization needs a Trellis license from its author.
 
 The three license files are copied verbatim to [`public/licenses/trellis-LICENSE.md`](public/licenses/trellis-LICENSE.md), [`public/licenses/trellis-LICENSE-NONCOMMERCIAL.md`](public/licenses/trellis-LICENSE-NONCOMMERCIAL.md) and [`public/licenses/trellis-LICENSE-COMMERCIAL.md`](public/licenses/trellis-LICENSE-COMMERCIAL.md), which Vite copies into the shipped application; the generated section below also reproduces the texts the packages ship. Lattice modifies Trellis only through the pnpm patch [`patches/@danfessler__trellis@0.2.0.patch`](patches/@danfessler__trellis@0.2.0.patch) (layout fixes); the packages' own license files are left untouched. The macOS About panel shows the attribution.
 
-The GPUI app (`gpui/`) carries a port of Trellis 0.2.0 to Rust and GPUI, with the behaviour of that patch, in [`gpui/crates/trellis`](gpui/crates/trellis/README.md). The port is a derivative of Trellis and is under the same Trellis Public License v1.0 (Non-Commercial) as the packages above, not Apache-2.0 and not the GPL-3.0-or-later that covers the rest of `gpui/`; its three license files are copied verbatim into that crate, and every ported file names the Trellis file it came from. Lattice is free and non-commercial; anyone redistributing the GPUI app or the port must keep to Trellis's non-commercial terms as summarised above ([`gpui/README.md`](gpui/README.md#license)).
-GPL-3.0 forbids imposing further restrictions on a distributed work (sections 7 and 10).
-The GPUI app that release 0.30.0 ships for Macs combines this port with GPL-3.0-or-later code, so Trellis's non-commercial terms conflict with GPL-3.0 for that distributed binary.
-No grant from Trellis's author has been given, so the conflict stands for the GPUI app as shipped: the binary cannot satisfy both sets of terms until the author grants a GPL-compatible license for the port or the port is replaced.
+The GPUI app (`gpui/`) carries a port of Trellis 0.2.0 to Rust and GPUI, with the behaviour of that patch, in [`gpui/crates/trellis`](gpui/crates/trellis/README.md).
+On December 18, 2026, Trellis's author Dan Fessler gave written permission by email to distribute Lattice's Rust/GPUI port of Trellis 0.2.0 (`gpui/crates/trellis`) under GPL-3.0-or-later as part of Lattice's native Mac app, keeping his copyright notices and attribution ([`gpui/README.md`](gpui/README.md#license)):
+
+> Thanks for reaching out and checking. Yes this should be fine, though please consider contributing to me as a github sponsor if you can. Really awesome work with Lattice and the rust port of Trellis.
+
+Upstream Trellis's three license files remain copied verbatim in `gpui/crates/trellis/`, every ported file keeps its copyright header naming the Trellis file it came from, and `gpui/crates/trellis` stays inside the GPL-3.0-or-later `gpui/` tree (not under Apache-2.0).
 
 ## Excalidraw
 

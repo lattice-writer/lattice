@@ -6,10 +6,12 @@ Uses Trellis by DanFessler - github.com/DanFessler/trellis
 
 ## License
 
-**This crate is not under Apache-2.0, and not under the GPL that covers the rest of `gpui/`.**
-It is a derivative of Trellis and stays under Trellis's own license: the Trellis Public License v1.0, whose terms are in [`LICENSE.md`](LICENSE.md), [`LICENSE-NONCOMMERCIAL.md`](LICENSE-NONCOMMERCIAL.md) and [`LICENSE-COMMERCIAL.md`](LICENSE-COMMERCIAL.md), copied verbatim from Trellis 0.2.0.
-Under the non-commercial license it may be used, modified and distributed for non-commercial purposes only, with the license files and the attribution above kept; commercial use needs a Trellis commercial license from its author.
-Every source file carries a header naming the Trellis file it was ported from and this license.
+**This crate is distributed under GPL-3.0-or-later as part of Lattice's GPUI app (`gpui/`), by written permission of Trellis's author Dan Fessler; it is not under Apache-2.0.**
+Upstream Trellis 0.2.0 is licensed under the Trellis Public License v1.0, whose original files ([`LICENSE.md`](LICENSE.md), [`LICENSE-NONCOMMERCIAL.md`](LICENSE-NONCOMMERCIAL.md) and [`LICENSE-COMMERCIAL.md`](LICENSE-COMMERCIAL.md)) are retained verbatim in this directory alongside the copyright headers in every ported source file and the attribution above.
+On December 18, 2026, in reply to a request for written permission to distribute Lattice's Rust/GPUI port of Trellis 0.2.0 (`gpui/crates/trellis`) under GPL-3.0-or-later as part of Lattice's native Mac app while keeping his copyright notices and attribution, Dan Fessler wrote by email:
+
+> Thanks for reaching out and checking. Yes this should be fine, though please consider contributing to me as a github sponsor if you can. Really awesome work with Lattice and the rust port of Trellis.
+
 Nothing in this crate may be moved into Lattice's Apache-2.0 tree.
 
 ## What it holds

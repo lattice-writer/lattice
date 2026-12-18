@@ -52,16 +52,15 @@ This directory is GPL-3.0-or-later ([`LICENSE`](LICENSE)), because the app links
 `compat/` is Apache-2.0 ([`LICENSE-APACHE`](LICENSE-APACHE)), and the upstream crates in `patches/` keep their licenses (Apache-2.0, and the Wry fork Apache-2.0 or MIT), with Lattice's diffs under them.
 The interface sounds (`crates/lattice-gpui/src/sounds.rs`) port two of Cuelume's sound recipes and its audio graph, which are MIT ([`crates/lattice-gpui/LICENSE-CUELUME`](crates/lattice-gpui/LICENSE-CUELUME)).
 `crates/trellis` is a port of Trellis by Dan Fessler ([github.com/DanFessler/trellis](https://github.com/DanFessler/trellis)), version 0.2.0, to Rust and GPUI, with the behaviour of Lattice's patch to it.
-It is under the Trellis Public License v1.0 (Non-Commercial), not the GPL and not Apache-2.0; its license files are in [`crates/trellis/`](crates/trellis/README.md) ([`LICENSE.md`](crates/trellis/LICENSE.md), [`LICENSE-NONCOMMERCIAL.md`](crates/trellis/LICENSE-NONCOMMERCIAL.md), [`LICENSE-COMMERCIAL.md`](crates/trellis/LICENSE-COMMERCIAL.md)), and every ported file names the Trellis file it came from.
+It is distributed under GPL-3.0-or-later as part of this GPUI app by written permission from Dan Fessler (see [`crates/trellis/README.md`](crates/trellis/README.md)), not Apache-2.0; upstream Trellis's license files remain in [`crates/trellis/`](crates/trellis/README.md) ([`LICENSE.md`](crates/trellis/LICENSE.md), [`LICENSE-NONCOMMERCIAL.md`](crates/trellis/LICENSE-NONCOMMERCIAL.md), [`LICENSE-COMMERCIAL.md`](crates/trellis/LICENSE-COMMERCIAL.md)), and every ported file keeps its copyright header naming the Trellis file it came from.
 The window's panels are laid out with it, so the GPUI app as built includes Trellis code.
 
 ### Trellis and the GPUI app
 
-- `crates/trellis`: Trellis Public License v1.0, Non-Commercial.
+- `crates/trellis`: distributed under GPL-3.0-or-later in `gpui/` by written permission of Trellis's author Dan Fessler (email, December 18, 2026; quoted in [`crates/trellis/README.md`](crates/trellis/README.md)).
 - The rest of the GPUI app: GPL-3.0-or-later.
-- Lattice is free software, distributed without charge and for non-commercial use.
-- Anyone who redistributes the GPUI app, or builds on `crates/trellis`, must also respect Trellis's non-commercial terms: keep its license files and the attribution "Uses Trellis by DanFessler - github.com/DanFessler/trellis", and use it commercially only under a Trellis commercial license from its author.
-- GPL-3.0 forbids imposing further restrictions on a distributed work (sections 7 and 10), so Trellis's non-commercial terms conflict with it for a distributed GPUI binary that combines the two; the native app now ships to Macs, and this repository records no GPL-compatible grant from Trellis's author; the maintainer is to confirm or request one.
+- Every ported file retains Dan Fessler's copyright header, upstream Trellis's three license files remain in `crates/trellis/`, and the app keeps the attribution "Uses Trellis by DanFessler - github.com/DanFessler/trellis".
+- `crates/trellis` stays inside the GPL-3.0-or-later `gpui/` tree and may not be moved into Lattice's Apache-2.0 tree.
 
 These are the facts of how the code is licensed, not legal advice; the license texts themselves are what apply.
 
@@ -168,7 +167,7 @@ crates/lattice-gpui   the app: shell (titlebar, the Trellis workspace and its
                       (macOS, Windows)
 crates/trellis        Trellis 0.2.0 ported to GPUI with Lattice's patch (the
                       layout model, the engine, the view drawn through a
-                      skin); under Trellis's non-commercial license
+                      skin); GPL-3.0-or-later by author's grant
 crates/lattice-editor the adapter over Zed's editor every editor feature
                       decorates through (marks, highlights, gutter marks, block
                       widgets, hover cards, completion sources, remote carets),

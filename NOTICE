@@ -19,17 +19,19 @@ trellis-LICENSE-NONCOMMERCIAL.md and trellis-LICENSE-COMMERCIAL.md. The
 classic app ships them in its licenses/ folder. The native Mac app has no
 such folder: it carries the three license texts in its built-in notices
 (THIRD_PARTY_NOTICES.md), shown under Settings › About › Acknowledgements.
-Its terms apply to anyone using Lattice: the free tier permits
+Its terms apply to anyone using the classic app: the free tier permits
 non-commercial use only, so use at a company or for-profit organization
 requires a Trellis license from its author. Lattice applies a small patch
 to Trellis (patches/@danfessler__trellis@0.2.0.patch).
 
-The native Mac app also includes a Rust port of Trellis
-(gpui/crates/trellis) under the same non-commercial terms. GPL-3.0 does not
-allow a distributed program to add restrictions such as those, so the port
-conflicts with the GPL-3.0-or-later code the native app combines it with.
-No grant from Trellis's author has been given. The conflict therefore
-stands for the native Mac app as shipped in 0.30.0.
+The native Mac app includes a Rust/GPUI port of Trellis 0.2.0
+(gpui/crates/trellis), distributed under GPL-3.0-or-later by written
+permission from Trellis's author Dan Fessler, given by email on December
+18, 2026: "Thanks for reaching out and checking. Yes this should be fine,
+though please consider contributing to me as a github sponsor if you can.
+Really awesome work with Lattice and the rust port of Trellis." Every
+ported file retains Dan Fessler's copyright notice, and the crate stays
+inside the GPL-3.0-or-later gpui/ tree (not under Apache-2.0).
 Uses Trellis by DanFessler - github.com/DanFessler/trellis
 
 The visual Markdown editor was originally built on Open Knowledge by
