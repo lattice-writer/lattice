@@ -69,8 +69,14 @@ fn rows_in(
     key: &str,
     all: &[EditorComment],
     with_ranges: bool,
+    project: &HashMap<String, Vec<(usize, String)>>,
 ) -> Vec<CitationUse> {
-    let sections = sections_of(text, path);
+    // The file's sections as the whole project numbers them; a file the
+    // manuscript does not reach counts from §1 on its own.
+    let sections = project
+        .get(path)
+        .cloned()
+        .unwrap_or_else(|| sections_of(text, path));
     let (_, placed) = reasons::placed(text, path, all);
     let reason_at: HashMap<usize, &EditorComment> = all
         .iter()
@@ -130,6 +136,29 @@ impl PanelCitations {
             .unwrap_or_default()
     }
 
+    /// Every manuscript file's sections, numbered through its `\input`s.
+    /// `open` is this editor's buffer, which stands for its file on disk.
+    fn project_sections(
+        root: &std::path::Path,
+        document: Option<&str>,
+        open: Option<(&str, &str)>,
+    ) -> HashMap<String, Vec<(usize, String)>> {
+        let Some(document) = document else {
+            return HashMap::new();
+        };
+        let read = |path: &str| match open {
+            Some((at, text)) if at == path => Some(text.to_string()),
+            _ => std::fs::read_to_string(root.join(path)).ok(),
+        };
+        crate::annotations::panel::project_sections(root, document, &read)
+    }
+
+    fn main_document(&self, cx: &App) -> Option<String> {
+        let panel = self.panel.upgrade()?;
+        let project = panel.read(cx).project.read(cx);
+        project.main_document().map(str::to_string)
+    }
+
     /// The source the entry for `key` cites, for Open paper without a paper.
     fn source_of(&self, key: &str, cx: &App) -> Option<String> {
         let panel = self.panel.upgrade()?;
@@ -179,6 +208,7 @@ impl PanelCitations {
             return Vec::new();
         }
         let (root, key, all) = (self.root.clone(), key.to_string(), self.reasons(cx));
+        let document = self.main_document(cx);
         let (cell, panel) = (self.others.clone(), self.panel.clone());
         let task_key = lower.clone();
         let read = cx.spawn(async move |cx| {
@@ -187,6 +217,7 @@ impl PanelCitations {
                     let mut paths: Vec<&String> = scanned.iter().map(|(path, _)| path).collect();
                     paths.sort();
                     paths.dedup();
+                    let project = Self::project_sections(&root, document.as_deref(), None);
                     let mut rows = Vec::new();
                     for path in paths {
                         let open: Vec<EditorComment> = all
@@ -195,7 +226,9 @@ impl PanelCitations {
                             .cloned()
                             .collect();
                         match std::fs::read_to_string(root.join(path)) {
-                            Ok(text) => rows.extend(rows_in(&text, path, &key, &open, false)),
+                            Ok(text) => {
+                                rows.extend(rows_in(&text, path, &key, &open, false, &project))
+                            }
                             // Unreadable: the scan's line still places the row.
                             Err(_) => rows.extend(scanned.iter().filter(|(at, _)| at == path).map(
                                 |(path, line)| CitationUse {
@@ -259,7 +292,11 @@ impl CitationLibrary for PanelCitations {
 
     fn uses(&self, key: &str, text: &BufferSnapshot, cx: &mut App) -> Vec<CitationUse> {
         let all = self.reasons(cx);
-        let mut rows = rows_in(&text.text(), &self.path, key, &all, true);
+        let buffer = text.text();
+        let document = self.main_document(cx);
+        let project =
+            Self::project_sections(&self.root, document.as_deref(), Some((&self.path, &buffer)));
+        let mut rows = rows_in(&buffer, &self.path, key, &all, true, &project);
         rows.extend(self.others(key, cx));
         rows
     }
@@ -472,7 +509,7 @@ mod tests {
     #[test]
     fn the_card_opens_the_paper_at_the_page_its_cite_names() {
         let text = "See \\citep[p.~5]{vaswani2017} and \\cite{vaswani2017}.";
-        let rows = rows_in(text, "main.tex", "vaswani2017", &[], true);
+        let rows = rows_in(text, "main.tex", "vaswani2017", &[], true, &HashMap::new());
         let first = text.find("vaswani2017").unwrap();
         let second = text.rfind("vaswani2017").unwrap();
         let page = |at: usize| {
@@ -509,7 +546,7 @@ mod tests {
             &author,
         )
         .expect("a key is a quote");
-        let rows = rows_in(text, "main.tex", "key", &[reason], true);
+        let rows = rows_in(text, "main.tex", "key", &[reason], true, &HashMap::new());
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].section.as_deref(), Some("§1 Introduction"));
         assert_eq!(rows[0].page, Some(5));
