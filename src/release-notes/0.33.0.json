@@ -31,6 +31,10 @@
     {
       "en": "Mermaid edge labels. A label sits on the editor's own background, so the edge line no longer runs through its text.",
       "zh": "Mermaid 连线标签。标签现在衬着编辑器自己的背景，连线不再穿过文字。"
+    },
+    {
+      "en": "Citation card section numbers. Section labels in the citation card count continuously through \\input and \\include, as the Outline does.",
+      "zh": "引用卡片的章节编号。引用卡片里的章节标签现在会连续穿过 \\input 和 \\include 计数，和大纲一致。"
     }
   ]
 }
