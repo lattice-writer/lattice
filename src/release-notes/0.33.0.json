@@ -1,0 +1,36 @@
+{
+  "version": "0.33.0",
+  "date": "2026-12-18",
+  "highlights": [
+    {
+      "title": {
+        "en": "Export a Markdown file as a PDF",
+        "zh": "导出 Markdown 文件为 PDF"
+      },
+      "body": {
+        "en": "In the native Mac app, a Markdown file's ⋯ menu has Export PDF…, which saves the file as Preview shows it, images, diagrams and equations included.",
+        "zh": "在原生 Mac 应用里，Markdown 文件的 ⋯ 菜单新增“导出 PDF…”，会把文件按预览里的样子存成 PDF，图片、图表和公式都会带上。"
+      }
+    },
+    {
+      "title": {
+        "en": "Drag list items anywhere",
+        "zh": "列表条目可拖到任意位置"
+      },
+      "body": {
+        "en": "Drag an item by its bullet into any list in the document and at any level, and Tab nests the first item of a list under the list before it.",
+        "zh": "拖动条目的圆点，可以把它放进文档里的任意列表、任意层级；紧跟在另一个列表后面的列表，在它的第一项上按 Tab 会把它嵌套到前一个列表下面。"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "PDFs print on light paper. A dark window's exported PDF has no dark band, and a heading stays on the same page as the figure or text under it.",
+      "zh": "PDF 打印在浅色纸张上。深色窗口导出的 PDF 不再有深色色带，标题也会和它下面的图或文字在同一页。"
+    },
+    {
+      "en": "Mermaid edge labels. A label sits on the editor's own background, so the edge line no longer runs through its text.",
+      "zh": "Mermaid 连线标签。标签现在衬着编辑器自己的背景，连线不再穿过文字。"
+    }
+  ]
+}
