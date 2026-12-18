@@ -162,6 +162,17 @@ A session is eligible when it uses the default CLI account on a Pro, Max or Team
 The check reads the cached provider status and local files only, so it adds no Keychain read.
 `SYNARA_CLAUDE_CHAT_IDENTITY=0` turns it off.
 
+## Claude health probe
+
+Since pin 2.4.1, upstream no longer runs `claude auth status` for Claude's health, usage or credential keepalive.
+A probe session starts the Claude CLI through the Agent SDK, sends no message and holds the process for about 10 seconds.
+Synara itself adds no Keychain read; the once-per-item rule for usage reads above still applies.
+
+## Background compaction
+
+Since pin 2.4.1, Synara can compact a long chat in the background. It is off by default and costs tokens when on.
+Upstream keeps the setting on its Chats page, which Lattice does not embed, so the fork shows it as a switch on the embedded Providers page (Settings › Agent › Providers), where it is searchable with a token-cost note.
+
 ## Agent tool boundary
 
 The Lattice profile renames only the Synara tools it keeps. `LATTICE_TOOL_ALIASES` in the fork's
