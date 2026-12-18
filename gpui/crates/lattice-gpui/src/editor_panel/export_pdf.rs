@@ -66,6 +66,7 @@ impl EditorPanel {
 
     /// Export PDF to `destination` without asking where, for scenarios; the
     /// task ends once the notice that ends the export is up.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn export_pdf_to(
         &mut self,
         destination: PathBuf,
