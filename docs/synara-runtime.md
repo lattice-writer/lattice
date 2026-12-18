@@ -173,6 +173,12 @@ Synara itself adds no Keychain read; the once-per-item rule for usage reads abov
 Since pin 2.4.1, Synara can compact a long chat in the background. It is off by default and costs tokens when on.
 Upstream keeps the setting on its Chats page, which Lattice does not embed, so the fork shows it as a switch on the embedded Providers page (Settings › Agent › Providers), where it is searchable with a token-cost note.
 
+## Antigravity long turns
+
+Since pin `87501d5c7`, Antigravity's idle watchdog keeps its extended background budget while a tool call runs or a subagent works, and the reply to a steering message shows as its own message rather than folding into the closing "Worked for" block.
+A user stop or a watchdog timeout that does fire still sends `session/cancel`, which ends Antigravity's background tasks.
+Refreshing and backfilling CLI turns is not fixed.
+
 ## Agent tool boundary
 
 The Lattice profile renames only the Synara tools it keeps. `LATTICE_TOOL_ALIASES` in the fork's
