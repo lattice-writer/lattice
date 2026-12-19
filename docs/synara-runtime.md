@@ -186,6 +186,11 @@ Since pin `d9a72f93f`, the Codex health check warns when Codex 0.175.0 or newer 
 It looks where Codex does (the package that owns the real `codex` file, then the folder of the launch path), names the missing path and a fix command for the install source, and the Agent panel shows the whole "Code Mode is unavailable because" warning in English and Chinese.
 It switches no Codex install, and npm installs, which launch through a script, are not checked.
 
+Since pin `9763c6042`, **Settings → Agent → Switch account when a usage limit is hit** (off by default) moves a Codex or Claude Code chat to another account when a turn ends because the account's allowance is used up.
+The chat stays in the same thread: it hands off to the next enabled, signed-in account of the same agent that is below 100% usage, then sends one guarded continuation and never resends the failed message.
+Each account is tried once per run of switches; when all are used up, or the setting is off, the chat waits for the reset (with "Resume after usage limits") or pauses, as before.
+Other agents are unchanged, since only Codex and Claude Code report a quota refusal with its reset time.
+
 ## Agent tool boundary
 
 The Lattice profile renames only the Synara tools it keeps. `LATTICE_TOOL_ALIASES` in the fork's
