@@ -123,9 +123,7 @@ fn merged_path(shell: Option<&str>, launch: Option<&str>) -> Option<String> {
 /// then shows verbatim for Chinese or other non-ASCII file names. Appended
 /// after any entries the writer's own environment already carries, so those
 /// keep working; the count is returned for the caller to set.
-pub(super) fn unquoted_paths_config(
-    existing_count: Option<String>,
-) -> [(String, String); 3] {
+pub(super) fn unquoted_paths_config(existing_count: Option<String>) -> [(String, String); 3] {
     let index = existing_count.and_then(|count| count.trim().parse::<usize>().ok()).unwrap_or(0);
     [
         ("GIT_CONFIG_COUNT".to_string(), (index + 1).to_string()),
