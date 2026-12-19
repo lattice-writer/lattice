@@ -147,7 +147,7 @@ impl Run {
     }
 
     /// `keys` pressed in the window, as the keyboard sends them.
-    fn browser_key(&self, cx: &mut AsyncApp, keys: &str) -> Result<()> {
+    fn browser_key(&self, cx: &mut AsyncApp, keys: &'static str) -> Result<()> {
         let keystroke = Keystroke::parse(keys).map_err(|error| anyhow::anyhow!("{error}"))?;
         self.with_window(cx, move |_, window, cx| {
             window.dispatch_keystroke(keystroke, cx);
