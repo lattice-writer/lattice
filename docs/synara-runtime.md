@@ -177,7 +177,10 @@ Upstream keeps the setting on its Chats page, which Lattice does not embed, so t
 
 Since pin `87501d5c7`, Antigravity's idle watchdog keeps its extended background budget while a tool call runs or a subagent works, and the reply to a steering message shows as its own message rather than folding into the closing "Worked for" block.
 A user stop or a watchdog timeout that does fire still sends `session/cancel`, which ends Antigravity's background tasks.
-Refreshing and backfilling CLI turns is not fixed.
+
+Since pin `4dee364a8`, the Lattice chat history menu has **Refresh from Antigravity**.
+It stops the chat's idle agy session, reopens the conversation with `session/load` and appends the messages the chat lacks, so turns continued in the agy CLI show up.
+It refuses while a turn runs and for chats of 2000 messages or more, and it imports message text only, not CLI tool calls or thoughts.
 
 ## Agent tool boundary
 
