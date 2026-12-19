@@ -417,6 +417,15 @@
       "tier": "flaky",
       "reason": "Linux: failed in the whole-scenario dispatch on main (run 50356595294) and passed in the v0.33.0 tag run (50397955229); same sources apart from a citation-card fix. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "an import onto a taken name asks once with Keep both the default; Keep both lands a numbered copy, Replace overwrites it and Skip leaves it, saying nothing was imported",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed twice in the Mac mini nightly on main (run 50543042471, 6028906cb): after Skip, the notice stack led with \"finder-notes.txt was deleted\", a watcher notice from the module's earlier step, ahead of \"Nothing imported\", and the step reads notices[0]. The three answers on disk were right. Passed on the same drops sources in the nightly at ab8d030b5 (run 50418114698). A test-ordering cause, not a product bug. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
