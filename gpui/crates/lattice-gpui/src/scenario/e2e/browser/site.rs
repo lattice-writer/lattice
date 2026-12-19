@@ -154,6 +154,11 @@ fn answer(path: &str, signed_in: bool) -> (&'static str, String, Vec<u8>) {
         ),
         "/second" => ("200 OK", html.into(), page("Second page", "A second page")),
         "/paper" => ("200 OK", html.into(), page("Paper", "A paper's page")),
+        "/typed" => (
+            "200 OK",
+            html.into(),
+            page("Typed", "An address typed in the bar"),
+        ),
         "/popped" => (
             "200 OK",
             html.into(),

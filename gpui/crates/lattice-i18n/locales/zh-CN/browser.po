@@ -47,6 +47,10 @@ msgstr "链接打开位置"
 msgid "Open this link in another app?"
 msgstr "要在其他应用中打开此链接吗？"
 
+#: lattice-gpui/src/browser_panel.rs
+msgid "Search with Google or enter an address"
+msgstr "在 Google 中搜索，或输入网址"
+
 #: lattice-gpui/src/shell/browser_flow.rs
 msgid "Show or hide the Browser"
 msgstr "显示或隐藏浏览器"
@@ -54,6 +58,10 @@ msgstr "显示或隐藏浏览器"
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "The sign-ins, cookies and caches the Browser panel keeps for the sites it shows. Clearing them signs the panel out of every site."
 msgstr "浏览器面板为所显示网站保存的登录状态、Cookie 和缓存。清除后，面板会退出所有网站的登录。"
+
+#: lattice-gpui/src/browser_panel.rs
+msgid "Type an address or words to search for above, then press Return."
+msgstr "在上方输入网址或要搜索的内容，然后按下 Return 键。"
 
 #: lattice-gpui/src/settings/editor_pane.rs
 #: lattice-gpui/src/settings/search.rs

@@ -108,6 +108,9 @@ trellis.workspace = true
 # Open Slide lease owners (structured/slides.rs).
 tar = "0.4"
 tempfile = "3"
+# What the Browser panel's address field opens (browser_panel/address.rs);
+# already in the graph through lattice-core.
+url = "2"
 uuid = { version = "1", features = ["v4"] }
 util.workspace = true
 vim.workspace = true

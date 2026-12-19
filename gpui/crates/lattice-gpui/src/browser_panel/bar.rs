@@ -1,15 +1,15 @@
-//! The Browser panel's bar: Back, Forward, Reload, the page's address, Open
-//! in Default Browser and Close (`gpui/docs/browser.md`, "The panel"). Each
-//! control's label is its tooltip and its accessible name.
+//! The Browser panel's bar: Back, Forward, Reload, the address field and
+//! Open in Default Browser (`gpui/docs/browser.md`, "The panel"). Each
+//! button's label is its tooltip and its accessible name.
 
 use gpui::{
-    AnyElement, Context, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement as _, KeyDownEvent,
+    ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, div, px,
 };
 use lattice_i18n::{t, tc};
 use lattice_ui::{
-    ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
-    components::{IconButton, Surface},
+    ActiveLattice as _, Icon,
+    components::{Field, IconButton, Surface},
 };
 use lattice_webview::WebState;
 
@@ -51,8 +51,6 @@ impl BrowserPanel {
                 cx.emit(BrowserPanelEvent::OpenElsewhere(address.to_string()));
             }
         }));
-        let close = button("browser-close", Icon::X, t!("Close"))
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(BrowserPanelEvent::Close)));
         div()
             .id("browser-bar")
             .flex_none()
@@ -71,16 +69,18 @@ impl BrowserPanel {
                     .id("browser-address")
                     .flex_1()
                     .min_w_0()
-                    .px(px(6.))
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .whitespace_nowrap()
-                    .text_role(TextRole::Caption, cx)
-                    .text_color(palette.text_secondary)
-                    .children(address),
+                    .mx(px(4.))
+                    // Escape drops what was typed, before the field reads the
+                    // key, as a browser's address bar does.
+                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        if event.keystroke.key == "escape" {
+                            cx.stop_propagation();
+                            this.leave_address(window, cx);
+                        }
+                    }))
+                    .child(Field::new(&self.address).compact()),
             )
             .child(elsewhere)
-            .child(close)
             .into_any_element()
     }
 }

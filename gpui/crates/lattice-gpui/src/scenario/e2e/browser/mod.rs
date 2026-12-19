@@ -6,6 +6,9 @@
 //! - Settings › Editor & builds offers Open links in, with the default
 //!   browser chosen, and the panel's website data, and a search's reveal
 //!   lands on the row;
+//! - the panel toggled on before any page draws no page and holds the
+//!   keyboard in its empty address field, and toggled off gives the
+//!   keyboard back to the document;
 //! - with the Browser panel chosen there, an Agent link opens in a Browser
 //!   panel docked right of the editor and left of the PDF, kept in the
 //!   layout the window saves, and a second link (the host's `openUrl`)
@@ -22,11 +25,14 @@
 //! - the command palette opened over the page is above it and takes the
 //!   pointer there (AppKit's own hit test, `native::hits_web_page`), its
 //!   Show or hide the Browser hides the panel, the toggle brings it back
-//!   on its page, and the bar's Close hides it again;
+//!   on its page, and the toggle again hides it in its place;
 //! - a link Papers opens, as the window's other links (a PDF's, a
 //!   preview's, the terminal's) do through `browser_flow::open_link`,
 //!   follows the same setting: the panel brought back with the page, or
-//!   the default browser.
+//!   the default browser;
+//! - the address field shows the page's address, Escape drops what was
+//!   typed there, and an address typed without its scheme opens on
+//!   Return, the keyboard back with the page.
 //!
 //! `script/e2e` then launches the app again on the same `HOME`
 //! ([`Run::browser_relaunch`]): the page is still signed in, Clear Website
@@ -38,6 +44,7 @@
 
 #![cfg(target_os = "macos")]
 
+mod address;
 mod relaunch;
 mod site;
 
@@ -56,7 +63,7 @@ use serde_json::{Value, json};
 
 use super::Steps;
 use crate::{
-    browser_panel::{BrowserPanel, BrowserPanelEvent, ToggleBrowserPanel},
+    browser_panel::{BrowserPanel, ToggleBrowserPanel},
     native,
     scenario::Run,
     settings,
@@ -135,6 +142,7 @@ impl Run {
             return Ok(());
         };
         let panel = cx.update(|cx| self.shell.read(cx).browser_panel());
+        self.browser_empty(cx, steps, &panel).await?;
 
         // An Agent link, sent nowhere by its menu: the setting's panel.
         let sign_in = site.url("/sign-in");
@@ -221,7 +229,7 @@ impl Run {
             .await?;
         self.browser_window_link(cx, steps, site, &panel, handed)
             .await;
-        Ok(())
+        self.browser_typed_address(cx, steps, site, &panel).await
     }
 
     /// A web link the window follows outside the Agent, through Papers'
@@ -549,7 +557,9 @@ impl Run {
             .await;
         let page = self.browser_page(cx, panel, "Account").await;
         let address = cx.update(|cx| panel.read(cx).state(cx).address);
-        cx.update(|cx| panel.update(cx, |_, cx| cx.emit(BrowserPanelEvent::Close)));
+        self.with_window(cx, |_, window, cx| {
+            window.dispatch_action(Box::new(ToggleBrowserPanel), cx)
+        })?;
         let closed = self
             .wait_for(cx, Duration::from_secs(3), |shell, cx| {
                 !shell.read(cx).view_on_screen(VIEW, cx)
@@ -557,7 +567,7 @@ impl Run {
             .await;
         let place = self.browser_panel_place(cx);
         steps.check(
-            "the palette's Show or hide the Browser hides the panel, the toggle brings it back on its page, and the bar's Close hides it again in its place",
+            "the palette's Show or hide the Browser hides the panel, the toggle brings it back on its page, and the toggle again hides it in its place",
             ran && hidden
                 && shown
                 && page["title"] == "Account"

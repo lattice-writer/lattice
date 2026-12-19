@@ -4,6 +4,8 @@ One of the features [the GPUI app](../README.md) has so far.
 
 Opens the web links a writer follows in the window either in the default browser, as before, or in a Browser panel docked in the window beside the editor and the PDF, which keeps its sites' sign-ins in a website data store of its own.
 That covers the Agent's links and those of the window's documents, previews, terminal and Papers (below).
+The panel's address field also opens an address or a Google search the writer types, so the panel is of use before any link.
+Its pages are WebKit's: a WKWebView, the engine Safari uses, built through Wry (the `lb-wry` fork) in gpui-webview.
 Settings › Editor & builds › Links › Open links in chooses between the two, and a chat link's own Open link in menu (Synara's) overrides the setting for that one link.
 The idea and its first design came from a contribution to the Tauri app (lattice#1097); this is its native build, on macOS only (below).
 
@@ -47,9 +49,20 @@ A link opens in the panel of the window whose Agent sent it; the Agent in a wind
 A second link loads in the same panel and brings it forward.
 Like every island, the panel's page is let go once it has been hidden or closed for a while (`HIBERNATE_AFTER`), and showing the panel again loads the address it last showed, still signed in, since the sign-in is in the store, not in the page.
 
-Its bar (`browser_panel/bar.rs`) has Back, Forward, Reload, the page's address, Open in Default Browser and Close.
-Back and Forward follow WebKit's own history (`canGoBack`, `canGoForward`, `goBack`, `goForward`), which a page's script cannot replace, and the address is the page's own after each load.
-The bar is drawn with the design system's tokens (`lattice_ui`'s icon buttons, the panel's surface and its hairline, the caption text role), and each control's label is its tooltip and its accessible name, in English and Chinese.
+Its bar (`browser_panel/bar.rs`) has Back, Forward, Reload, the address field and Open in Default Browser.
+The panel's tab closes it, as every panel's does, and the Panels menu and the palette toggle it.
+Back and Forward follow WebKit's own history (`canGoBack`, `canGoForward`, `goBack`, `goForward`), which a page's script cannot replace.
+
+The address field shows the page's own address after each load.
+A press in it selects the address, so what the writer types replaces it, and a page that moves on while they type leaves their text alone.
+Return opens what was typed (`browser_panel/address.rs`): a whole `http` or `https` address as typed; a host with a top-level domain, `localhost` or an IP address written out in full, with any port and path, over `https`, or over `http` for a host on this computer or its network, as a development server rarely has a certificate; and anything else as a Google search for the words.
+A number that only looks like an address, such as a DOI's `10.5281/…` or an arXiv identifier, is searched for, and so is another scheme (`file:`, `mailto:`, `javascript:`), since the panel loads only web pages.
+Escape drops what was typed and gives the keyboard back to the panel, and leaving the field without Return shows the page's address again too.
+
+Until it is sent a page the panel draws none, so no web view is built to show nothing: under the bar it says what the address field does, and the Panels menu or the palette bringing it on screen puts the keyboard in the field, as a browser's new tab does.
+Hidden by the toggle with the keyboard in it, it gives the keyboard to the document in front.
+
+The bar is drawn with the design system's tokens (`lattice_ui`'s icon buttons and field, the panel's surface and its hairline), and each button's label is its tooltip and its accessible name, in English and Chinese.
 
 ## Its website data
 
@@ -95,12 +108,16 @@ A scratch run has no Synara runtime, so the Agent's page posts `agent:open-link`
 The module checks that:
 
 - Settings › Editor & builds offers Open links in, with the default browser chosen, and Website data, and Settings search reveals the choice;
+- the panel toggled on before any page draws no page and holds the keyboard in its empty address field, and toggled off gives the keyboard back;
 - with the panel chosen, an Agent link opens in a Browser panel docked right of the editor and left of the PDF, kept in the layout the window saves, and a second link (the host's `openUrl`) loads in the same panel;
 - a link sent to the default browser by its own menu goes there, and one sent to the panel loads there whatever the setting, and the test site sees the sign-in cookie it set;
 - the page has no bridge, message handler or IPC, and the bar's Back, Forward and Reload move it;
 - a `mailto:` link the page follows asks first and reaches the stand-in only once the ask's Open is answered, a download is saved in `HOME`'s Downloads with the page's sign-in and a notice says where, and a popup loads in the same panel with no window opened;
-- the command palette opened over the page takes the pointer there (AppKit's own hit test, `native::hits_web_page`), its Show or hide the Browser hides the panel, the toggle shows it again on its page, and the bar's Close hides it in its place;
-- a link Papers opens (`papers::model::open_link`, which goes through `browser_flow::open_link` as the window's other links do) loads in the panel and brings it back with the panel chosen, and goes to the default browser with that chosen.
+- the command palette opened over the page takes the pointer there (AppKit's own hit test, `native::hits_web_page`), its Show or hide the Browser hides the panel, the toggle shows it again on its page, and the toggle again hides it in its place;
+- a link Papers opens (`papers::model::open_link`, which goes through `browser_flow::open_link` as the window's other links do) loads in the panel and brings it back with the panel chosen, and goes to the default browser with that chosen;
+- the address field shows the page's address, Escape drops what was typed there, and the test site's address typed without its scheme opens on Return over `http`, the keyboard back with the page.
+
+Which text reads as an address and which as a search is the unit tests' (`browser_panel/address.rs`), so the run opens no search page.
 
 Then, when the run checked the panel, `script/e2e` launches the app again with the same `HOME` (the `browser-relaunch` scenario, `relaunch.rs`), which finds the page still signed in to the test site, finds Clear Website Data through Settings search and checks it signs the page out, and deletes the run's store.
-With `LATTICE_E2E_SHOTS` set, it saves the window as the screen shows it, pages included: `browser-setting.png`, `browser-docked.png`, `browser-palette-over.png` and, after the relaunch, `browser-signed-in.png`.
+With `LATTICE_E2E_SHOTS` set, it saves the window as the screen shows it, pages included: `browser-setting.png`, `browser-empty.png`, `browser-docked.png`, `browser-palette-over.png`, `browser-typed.png` and, after the relaunch, `browser-signed-in.png`.

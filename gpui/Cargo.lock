@@ -7378,6 +7378,7 @@ dependencies = [
  "ttf-parser",
  "tungstenite 0.29.0",
  "unicode-normalization",
+ "url",
  "util",
  "uuid",
  "vim",

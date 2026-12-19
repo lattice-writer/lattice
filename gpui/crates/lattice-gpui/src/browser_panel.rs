@@ -1,27 +1,33 @@
-//! The Browser panel (`gpui/docs/browser.md`): web pages the Agent opens,
-//! docked in the window as one of its panels, in an island made for outside
-//! pages ([`Island::web`]) under a bar of its own ([`bar`]). Its pages keep
-//! their website data in the panel's own store ([`store`]), on macOS.
+//! The Browser panel (`gpui/docs/browser.md`): web pages the writer follows a
+//! link to or types into its address field, docked in the window as one of
+//! its panels, in an island made for outside pages ([`Island::web`]) under a
+//! bar of its own ([`bar`]). Its pages keep their website data in the
+//! panel's own store ([`store`]), on macOS.
 //!
-//! The panel shows what it is sent ([`BrowserPanel::load`]); the window
-//! decides which links come here (`shell/browser_flow.rs`) and opens what
-//! the panel hands it ([`BrowserPanelEvent`]) with the system.
+//! The panel shows what it is sent ([`BrowserPanel::load`]) and what its
+//! address field opens ([`address`]); the window decides which links come
+//! here (`shell/browser_flow.rs`) and opens what the panel hands it
+//! ([`BrowserPanelEvent`]) with the system.
 
+mod address;
 mod bar;
 pub mod store;
 
 use std::path::PathBuf;
 
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    Subscription, Window, actions, div,
+    Subscription, Window, actions, div, px,
 };
-use gpui_kit::component::dock::{BasePanel, Panel, PanelEvent};
+use gpui_kit::component::{
+    dock::{BasePanel, Panel, PanelEvent},
+    input::{InputEvent, InputState},
+};
 use lattice_i18n::t;
-use lattice_ui::ActiveLattice as _;
 #[cfg(target_os = "macos")]
 use lattice_ui::components::ToastLevel;
+use lattice_ui::{ActiveLattice as _, Icon, TextRole, TextRoleStyle as _};
 use lattice_webview::{Island, WebEvent, WebPage, WebState};
 
 #[cfg(target_os = "macos")]
@@ -48,14 +54,22 @@ pub enum BrowserPanelEvent {
     Saved(PathBuf),
     /// A download from the page could not be saved here.
     NotSaved(PathBuf),
-    /// The bar's Close.
-    Close,
 }
 
 pub struct BrowserPanel {
     focus_handle: FocusHandle,
     island: Entity<Island>,
-    _island_events: Subscription,
+    /// The bar's address field: the page's address, until the writer types
+    /// an address or words to search for in it.
+    address: Entity<InputState>,
+    address_focus: FocusHandle,
+    /// The address the field was last given, so text that differs from it
+    /// is the writer's own.
+    shown: String,
+    /// Whether the panel has been sent a page. Until it has, it draws no
+    /// page, so no web view is built to show nothing.
+    has_page: bool,
+    _subscriptions: Vec<Subscription>,
 }
 
 impl EventEmitter<PanelEvent> for BrowserPanel {}
@@ -67,23 +81,136 @@ impl BrowserPanel {
             store: Some(store::identifier(cx)),
         };
         let island = cx.new(|cx| Island::web("browser", page, |palette| palette.panel, window, cx));
-        let _island_events = cx.subscribe(&island, |_, _, event: &WebEvent, cx| match event {
-            WebEvent::Changed => cx.notify(),
-            WebEvent::HandOff(address) => cx.emit(BrowserPanelEvent::HandOff(address.clone())),
-            WebEvent::Saved(path) => cx.emit(BrowserPanelEvent::Saved(path.clone())),
-            WebEvent::NotSaved(path) => cx.emit(BrowserPanelEvent::NotSaved(path.clone())),
+        let address = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(t!("Search with Google or enter an address"))
         });
+        let address_focus = address.read(cx).focus_handle(cx);
+        let subscriptions = vec![
+            cx.subscribe_in(&island, window, Self::on_page),
+            cx.subscribe_in(&address, window, Self::on_address),
+        ];
         Self {
             focus_handle: cx.focus_handle(),
             island,
-            _island_events,
+            address,
+            address_focus,
+            shown: String::new(),
+            has_page: false,
+            _subscriptions: subscriptions,
+        }
+    }
+
+    fn on_page(
+        &mut self,
+        _: &Entity<Island>,
+        event: &WebEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            WebEvent::Changed => {
+                self.show_address(window, cx);
+                cx.notify();
+            }
+            WebEvent::HandOff(link) => cx.emit(BrowserPanelEvent::HandOff(link.clone())),
+            WebEvent::Saved(path) => cx.emit(BrowserPanelEvent::Saved(path.clone())),
+            WebEvent::NotSaved(path) => cx.emit(BrowserPanelEvent::NotSaved(path.clone())),
+        }
+    }
+
+    fn on_address(
+        &mut self,
+        _: &Entity<InputState>,
+        event: &InputEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            InputEvent::PressEnter { .. } => {
+                let typed = self.address.read(cx).value().to_string();
+                self.open_typed(&typed, window, cx);
+            }
+            // As a browser's address bar does, a press in the field selects
+            // the address, so what the writer types replaces it.
+            InputEvent::Focus => {
+                self.address
+                    .update(cx, |field, cx| field.select_all(window, cx));
+            }
+            // Left without Return: the page's address again.
+            InputEvent::Blur => self.show_address(window, cx),
+            _ => {}
         }
     }
 
     /// Show `address` (an `http` or `https` one; anything else is refused).
     pub fn load(&mut self, address: &str, cx: &mut Context<Self>) -> bool {
-        self.island
-            .update(cx, |island, cx| island.load(address, cx))
+        let loaded = self
+            .island
+            .update(cx, |island, cx| island.load(address, cx));
+        self.has_page |= loaded;
+        loaded
+    }
+
+    /// Open `typed` as Return in the address field does: the address it
+    /// reads as, else a Google search for it ([`address::address_for`]);
+    /// blank text opens nothing. The keyboard goes back to the panel, and
+    /// the field, let go, shows the page's address.
+    fn open_typed(&mut self, typed: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(address) = address::address_for(typed) else {
+            return;
+        };
+        if self.load(&address, cx) {
+            window.focus(&self.focus_handle, cx);
+        }
+    }
+
+    /// Escape in the address field: drop what was typed and give the
+    /// keyboard back to the panel, which shows the page's address again.
+    fn leave_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus_handle, cx);
+        self.show_address(window, cx);
+    }
+
+    /// Show the page's address in the field, unless the writer is typing
+    /// there: a page that moves on mid-typing leaves the typed text alone.
+    fn show_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let typing =
+            self.address_focus.is_focused(window) && self.address.read(cx).value() != self.shown;
+        if typing {
+            return;
+        }
+        let shown = self.state(cx).address.unwrap_or_default();
+        if self.address.read(cx).value() != shown {
+            self.address
+                .update(cx, |field, cx| field.set_value(shown.clone(), window, cx));
+        }
+        self.shown = shown;
+    }
+
+    /// Give the address field the keyboard when the panel has no page yet,
+    /// as a browser's new tab does; a panel showing a page leaves the
+    /// keyboard where it is.
+    pub(crate) fn focus_address_if_empty(&self, window: &mut Window, cx: &mut App) {
+        if self.has_page {
+            return;
+        }
+        let field = self.address.clone();
+        // Deferred, as the terminal's keyboard is (`focus_terminal`): the
+        // panel just brought on screen is laid out by then.
+        window.defer(cx, move |window, cx| {
+            field.update(cx, |field, cx| field.focus(window, cx));
+        });
+    }
+
+    /// Whether the keyboard is anywhere in the panel: its field or its page.
+    pub(crate) fn holds_keyboard(&self, window: &Window, cx: &App) -> bool {
+        self.focus_handle.contains_focused(window, cx)
+    }
+
+    /// The address field, for the scripted runs.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn address_field(&self) -> &Entity<InputState> {
+        &self.address
     }
 
     /// The page's address and where its history can go.
@@ -127,8 +254,14 @@ pub fn clear_website_data(cx: &mut App) {
 }
 
 impl Focusable for BrowserPanel {
+    /// The address field until the panel has a page, so a panel brought
+    /// forward empty (its tab pressed) takes typing there.
     fn focus_handle(&self, _: &App) -> FocusHandle {
-        self.focus_handle.clone()
+        if self.has_page {
+            self.focus_handle.clone()
+        } else {
+            self.address_focus.clone()
+        }
     }
 }
 
@@ -171,6 +304,11 @@ impl Render for BrowserPanel {
         let palette = cx.palette().clone();
         let state = self.state(cx);
         let bar = self.bar(&state, cx);
+        let content = if self.has_page {
+            self.island.clone().into_any_element()
+        } else {
+            empty_note(cx)
+        };
         div()
             .id("browser-panel")
             .track_focus(&self.focus_handle)
@@ -185,7 +323,28 @@ impl Render for BrowserPanel {
                     .min_h_0()
                     .relative()
                     .overflow_hidden()
-                    .child(self.island.clone()),
+                    .child(content),
             )
     }
+}
+
+/// What the panel shows before its first page: what its address field does.
+fn empty_note(cx: &App) -> AnyElement {
+    let palette = cx.palette();
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(8.))
+        .px(px(24.))
+        .text_center()
+        .text_role(TextRole::Caption, cx)
+        .text_color(palette.text_secondary)
+        .child(Icon::GLOBE.element(px(28.), palette.text_secondary))
+        .child(t!(
+            "Type an address or words to search for above, then press Return."
+        ))
+        .into_any_element()
 }

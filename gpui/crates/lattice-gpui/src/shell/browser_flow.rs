@@ -92,6 +92,23 @@ impl Shell {
         true
     }
 
+    /// The Panels menu's and the palette's toggle. A panel brought on
+    /// screen with no page yet gives its address field the keyboard, as a
+    /// browser's new tab does; one hidden with the keyboard in it gives the
+    /// keyboard to the document in front, as a hidden panel draws nothing
+    /// for keys to reach.
+    fn toggle_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let panel = self.parts.get::<Browser>().panel.clone();
+        let shown = self.view_on_screen(VIEW, cx);
+        let typing = shown && panel.read(cx).holds_keyboard(window, cx);
+        self.toggle_view(VIEW, window, cx);
+        if !shown {
+            panel.update(cx, |panel, cx| panel.focus_address_if_empty(window, cx));
+        } else if typing {
+            self.focus_front(window, cx);
+        }
+    }
+
     fn on_browser_event(&mut self, event: &BrowserPanelEvent, cx: &mut Context<Self>) {
         match event {
             BrowserPanelEvent::OpenElsewhere(address) => hand_on(address, cx),
@@ -103,8 +120,6 @@ impl Shell {
                     .source(t!("Browser")),
                 cx,
             ),
-            // As the Panels menu's toggle does: the panel keeps its place.
-            BrowserPanelEvent::Close => self.hide_view(VIEW, cx),
         }
     }
 }
@@ -191,7 +206,7 @@ pub(super) const PART: Part = Part {
     actions: |element, cx| {
         element.on_action(cx.listener(|this, _: &ToggleBrowserPanel, window, cx| {
             if OFFERED {
-                this.toggle_view(VIEW, window, cx)
+                this.toggle_browser(window, cx)
             }
         }))
     },
