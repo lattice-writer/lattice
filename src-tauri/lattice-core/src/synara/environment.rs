@@ -117,6 +117,23 @@ fn merged_path(shell: Option<&str>, launch: Option<&str>) -> Option<String> {
     Some(entries.join(":"))
 }
 
+/// The `GIT_CONFIG_COUNT/KEY_n/VALUE_n` entry that makes the sidecar's git
+/// children print non-ASCII paths as they are. By default git quotes them as
+/// octal escapes (`"\346\234\237.md"`), which Synara's changed-files list
+/// then shows verbatim for Chinese or other non-ASCII file names. Appended
+/// after any entries the writer's own environment already carries, so those
+/// keep working; the count is returned for the caller to set.
+pub(super) fn unquoted_paths_config(
+    existing_count: Option<String>,
+) -> [(String, String); 3] {
+    let index = existing_count.and_then(|count| count.trim().parse::<usize>().ok()).unwrap_or(0);
+    [
+        ("GIT_CONFIG_COUNT".to_string(), (index + 1).to_string()),
+        (format!("GIT_CONFIG_KEY_{index}"), "core.quotePath".to_string()),
+        (format!("GIT_CONFIG_VALUE_{index}"), "false".to_string()),
+    ]
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct SystemProxy {
     pub(super) http_proxy: Option<String>,
@@ -239,6 +256,7 @@ impl AgentEnvironment {
         for name in FORCED_COLOR {
             command.env_remove(name);
         }
+        command.envs(unquoted_paths_config(std::env::var("GIT_CONFIG_COUNT").ok()));
     }
 
     /// Whether a sidecar started with `self` would now start differently.
@@ -351,8 +369,12 @@ mod tests {
         // As if the login shell or Lattice's own launch exported it.
         command.env(DEVICE_CONTROL_ENTITLEMENT, "true");
         AgentEnvironment::default().apply(&mut command);
-        // Exactly the removals: anything else set here by accident fails.
-        let mut envs = command.get_envs().collect::<Vec<_>>();
+        // Exactly the removals plus the git config: anything else set here by
+        // accident fails.
+        let mut envs = command
+            .get_envs()
+            .filter(|(name, _)| !name.to_string_lossy().starts_with("GIT_CONFIG_"))
+            .collect::<Vec<_>>();
         envs.sort();
         let removed = |name| (std::ffi::OsStr::new(name), None);
         assert_eq!(
@@ -449,6 +471,36 @@ mod tests {
         ] {
             assert!(!is_inherited(name), "{name}");
         }
+    }
+
+    /// A Chinese file name reaches the sidecar's git children as itself, not
+    /// as `"\346\234\237.md"`, and a count the writer already set is kept.
+    #[test]
+    fn the_sidecars_git_prints_chinese_file_names_unquoted() {
+        let dir = std::env::temp_dir().join(format!("lattice-quotepath-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = "期末结果精修.md";
+        std::fs::write(dir.join(name), "x").unwrap();
+        let git = |env: &[(String, String)], args: &[&str]| {
+            let mut command = Command::new("git");
+            command.current_dir(&dir).args(args).env("GIT_CONFIG_GLOBAL", "/dev/null");
+            command.envs(env.iter().cloned());
+            String::from_utf8(command.output().unwrap().stdout).unwrap()
+        };
+        assert!(git(&[], &["init", "-q"]).is_empty());
+        let before = git(&[], &["status", "--short"]);
+        assert!(before.contains("\\346"), "git should quote by default: {before}");
+        let env = unquoted_paths_config(None);
+        assert_eq!(git(&env, &["status", "--short"]).trim(), format!("?? {name}"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            unquoted_paths_config(Some("2".into())),
+            [
+                ("GIT_CONFIG_COUNT".to_string(), "3".to_string()),
+                ("GIT_CONFIG_KEY_2".to_string(), "core.quotePath".to_string()),
+                ("GIT_CONFIG_VALUE_2".to_string(), "false".to_string()),
+            ]
+        );
     }
 
     /// git's two come from the login shell, and nothing else joins them there.
