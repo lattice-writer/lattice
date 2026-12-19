@@ -379,6 +379,9 @@ impl Shell {
             &Default::default(),
         );
         self.show_layout(next, window, cx);
+        // The rebuilt panels drop the handle the keyboard was on; left
+        // there no action reaches the window's handlers (`focus_front`).
+        self.focus_front(window, cx);
         let left = layout_shape(&self.document(cx));
         self.reset_undo = Some(ResetUndo { left, ..before });
         let shell = cx.entity().downgrade();
