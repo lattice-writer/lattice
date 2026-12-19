@@ -253,6 +253,35 @@ impl Run {
             bail!("Overleaf mock live channel did not connect");
         }
 
+        // Live mode's first automatic sync can run before the channel has
+        // handed over the root folder uploads need, and fails with "still
+        // preparing file uploads"; its error toast would sit in the shot.
+        // Sync until one succeeds, which replaces that toast with the
+        // success one, and let any sync still running finish.
+        let mut synced = false;
+        for _ in 0..10 {
+            let outcome = self.with_window(cx, |shell, _, cx| {
+                let bridge = shell.read(cx).overleaf.clone();
+                bridge.update(cx, |bridge, cx| bridge.sync_reporting(cx))
+            })?;
+            if matches!(outcome.await, Ok(Ok(()))) {
+                synced = true;
+                break;
+            }
+            sleep(cx, Duration::from_millis(500)).await;
+        }
+        if !synced {
+            bail!("Overleaf mock sync did not settle");
+        }
+        let idle = self
+            .wait_for(cx, Duration::from_secs(15), |shell, cx| {
+                !shell.read(cx).overleaf.read(cx).syncing()
+            })
+            .await;
+        if !idle {
+            bail!("Overleaf sync did not finish");
+        }
+
         let q1 = "Attention turns a collection of token representations into context-sensitive representations";
         if let Some(pos) = utf16_offset(&main_text, q1) {
             mock.peer_commented(
