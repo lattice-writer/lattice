@@ -79,10 +79,11 @@ impl Shell {
             dirty: self.layout.dirty,
             building: self.build_task.is_some(),
             preset: self.layout.preset.as_ref().map(|active| active.preset),
-            recent: crate::recents::RecentProjects::list(cx)
+            recent: crate::recents::RecentProjects::present(self.root(cx).as_deref(), cx)
                 .iter()
-                .filter(|recent| Some(&recent.path) != self.root(cx).as_ref())
-                .take(5)
+                .take(lattice_settings::palette_recent_projects(
+                    crate::settings::get(cx).appearance.recent_projects_shown,
+                ))
                 .map(|recent| (recent.name.clone().into(), recent.path.clone()))
                 .collect(),
             workspaces: Workspaces::global(cx)

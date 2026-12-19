@@ -20,6 +20,8 @@
 //!   pointer presses it; the keys reach it with → from its row, go back
 //!   with ←, and run it with Enter or Space, as the app's glyph is an item
 //!   of its own the keys can land on;
+//! - a removal: a × on the lit row, or Delete there, that leaves the menu
+//!   open (`menu_removal.rs`);
 //! - a busy line: a turning loader and what is under way, in muted
 //!   body-compact type, as the app's menus end with their `busyLabel`.
 //!
@@ -41,15 +43,12 @@ use gpui::{
     ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, anchored,
     canvas, deferred, div, point, prelude::FluentBuilder as _, px,
 };
-use gpui_kit::{base::POPUP_PRIORITY, component::Selectable as _};
+use gpui_kit::base::POPUP_PRIORITY;
 
 use crate::{
     ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
-    components::{
-        IconButton, MenuItem, MenuLabel, MenuSeparator, MenuSurface, PopFrom, Step, pop_in,
-    },
+    components::{MenuItem, MenuLabel, MenuSeparator, MenuSurface, PopFrom, Step, pop_in},
     fluid_hover::{FluidHover, ItemKind},
-    icons::ICON_SMALL,
     scrollbar::{FluidScrollbar, ScrollbarFeel},
     shape,
 };
@@ -57,6 +56,7 @@ use crate::{
 use super::menu::{MENU_INSET, step_highlight};
 use super::menu_action::{MenuAction, keys_for};
 use super::menu_probes::{MenuProbe, MenuProbes};
+use super::menu_removal::{EndOfRow, end_of_row, removal_run};
 use super::submenu_grace::{Grace, SUBMENU_GRACE, hold_submenu, submenu_lit};
 
 pub(crate) type Action0 = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -351,6 +351,14 @@ impl RenderOnce for Menu {
                 _ => None,
             })
             .collect();
+        let removals: Rc<[Option<Action0>]> = self
+            .entries
+            .iter()
+            .map(|entry| match entry {
+                Entry::Item(action) => removal_run(action),
+                _ => None,
+            })
+            .collect();
         if on_secondary.read(cx).is_some_and(|at| lit != Some(at)) {
             on_secondary.update(cx, |at, _| *at = None);
         }
@@ -486,26 +494,21 @@ impl RenderOnce for Menu {
                         })
                     });
                     let gutter = checks.then(|| action.checked.unwrap_or(false));
-                    let secondary = action.secondary.map(|secondary| {
-                        let runner = run.clone();
-                        IconButton::new(child(&format!("secondary-{ix}")), secondary.icon)
-                            .frame(px(22.), px(22.))
-                            .icon_size(ICON_SMALL)
-                            .radius(px(4.))
-                            .my(px(-1.))
-                            .disabled(action.disabled)
-                            .selected(keyed_secondary == Some(ix))
-                            .tooltip(secondary.label)
-                            .on_click(move |_, window, cx| {
-                                cx.stop_propagation();
-                                runner(&secondary.run, window, cx);
-                            })
-                    });
+                    let accessory = end_of_row(
+                        &action,
+                        ix,
+                        EndOfRow {
+                            keyed: keyed_secondary == Some(ix),
+                            lit: hover.lit(cx) == Some(ix),
+                            id: child(&format!("secondary-{ix}")),
+                            run: run.clone(),
+                        },
+                    );
                     let item = MenuItem::new(id, action.label)
                         .when_some(action.icon, MenuItem::icon)
                         .when_some(shortcut, MenuItem::shortcut)
                         .check_gutter(gutter)
-                        .when_some(secondary, MenuItem::accessory)
+                        .when_some(accessory, MenuItem::accessory)
                         .disabled(action.disabled)
                         .when_some(action.tooltip, MenuItem::tooltip)
                         .destructive(action.destructive)
@@ -594,6 +597,7 @@ impl RenderOnce for Menu {
             let back = self.on_back.clone();
             let submenus = submenus.clone();
             let on_secondary = on_secondary.clone();
+            let removals = removals.clone();
             move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                 // The keys go on from the row the pointer lit, as a menu's
                 // roving highlight does in the app.
@@ -623,6 +627,13 @@ impl RenderOnce for Menu {
                         key_to_secondary(None, cx);
                         if let Some(action) = secondary {
                             run(&action, window, cx);
+                        }
+                        return;
+                    }
+                    "delete" | "backspace" => {
+                        if let Some(run) = at.and_then(|at| removals.get(at).cloned().flatten()) {
+                            cx.stop_propagation();
+                            run(window, cx);
                         }
                         return;
                     }

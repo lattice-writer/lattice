@@ -35,7 +35,7 @@ The project menu (the project name at the top left of the window) and the **File
 
 ![The Create a research project dialog with a name, a venue template and Choose parent folder](images/en-new-project.webp)
 
-Recent projects are at the top of the project menu and in **File › Open Recent**. A window can hold several projects as tabs in the title bar.
+Recent projects are at the top of the project menu and in **File › Open Recent**. Hover a row in the project menu and press × to take it off the list; **File › Open Recent › Clear Recent Projects…** empties the list, and **Settings › Appearance › Recent projects shown** sets how many the project menu lists. A window can hold several projects as tabs in the title bar.
 
 When the folder you open isn't a project yet but holds exactly one, such as `ProjectA/` with the project `ProjectA/Manuscript/` inside, Lattice asks before making a second project of it: open `Manuscript` with the whole folder available to the Agent? **Open Manuscript** keeps its one history and builds where they are, and lets the Agent read and edit everything in `ProjectA/`, such as your analysis scripts; opening `ProjectA/` later opens `Manuscript` straight away. **Make this folder its own project** starts a new project in `ProjectA/`. **Settings › Agent › Display** shows which folder the Agent works in under **Agent’s folder**, and can put it back to the project's own folder. The project menu's **This project** section shows where History, Builds and the Agent work.
 

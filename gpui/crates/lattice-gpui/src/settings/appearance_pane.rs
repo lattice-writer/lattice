@@ -244,8 +244,45 @@ fn general(
         ),
     ];
     rows.extend(open_tabs(dialog, &appearance, width, cx));
+    rows.push(recent_projects(dialog, &appearance, width, cx));
     // The page title already names these.
     controls::first_group(None, rows, cx)
+}
+
+/// Settings › Appearance › Recent projects: how many the title bar's project
+/// menu lists. The command palette lists a proportional share, and File ▸
+/// Open Recent a fixed ten.
+fn recent_projects(
+    dialog: &SettingsDialog,
+    appearance: &lattice_settings::Appearance,
+    width: PageWidth,
+    cx: &mut Context<SettingsDialog>,
+) -> AnyElement {
+    let choice = controls::select(
+        "recent-projects-shown",
+        lattice_settings::RECENT_PROJECTS_SHOWN_CHOICES
+            .iter()
+            .map(|count| {
+                (
+                    usize::from(*count),
+                    t!("{count} projects", count = count).into(),
+                )
+            })
+            .collect(),
+        usize::from(appearance.recent_projects_shown),
+        |count, _, cx| super::update_appearance(cx, |a| a.recent_projects_shown = count as u8),
+    );
+    row(
+        dialog,
+        Row::new("recent-projects-shown", t!("Recent projects shown"))
+            .description(
+                t!("How many recent projects the title bar’s project menu lists. The command palette lists fewer. The rest stay in All recent projects…."),
+                cx,
+            )
+            .control(choice),
+        width,
+        cx,
+    )
 }
 
 /// One editor's face, size and line height.

@@ -301,6 +301,19 @@ impl QuickOpen {
         self.symbols_task.is_some()
     }
 
+    /// The recent project finder's ×: the project at `ix` of `projects` goes
+    /// off the list, and the rows are ranked again without it.
+    fn remove_project(&mut self, ix: usize, cx: &mut Context<Self>) {
+        let Some(project) = self.projects.get(ix) else {
+            return;
+        };
+        crate::recents::RecentProjects::remove(&project.path.clone(), cx);
+        self.projects.remove(ix);
+        self.search(cx);
+        self.active = self.active.min(self.rows.len().saturating_sub(1));
+        cx.notify();
+    }
+
     fn search(&mut self, cx: &mut Context<Self>) {
         self.query = self.input.read(cx).value().trim().to_string();
         let wants_symbols = self.query.starts_with('@') || self.picker.is_some();

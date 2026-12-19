@@ -18,6 +18,7 @@ mod menu;
 mod menu_action;
 mod menu_list;
 mod menu_probes;
+mod menu_removal;
 mod overlays;
 mod popover;
 mod row;

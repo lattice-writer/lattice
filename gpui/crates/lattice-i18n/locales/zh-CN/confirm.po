@@ -1,5 +1,13 @@
+#: lattice-gpui/src/shell/menus.rs
+msgid "Clear recent projects?"
+msgstr "清除最近项目？"
+
 #: lattice-gpui/src/confirm.rs
 #: lattice-gpui/src/shell.rs
 msgctxt "dialog button"
 msgid "OK"
 msgstr "好"
+
+#: lattice-gpui/src/shell/menus.rs
+msgid "This empties the recent projects lists. Projects open in a window stay, and no folder is deleted."
+msgstr "这会清空各处的最近项目列表。已在窗口中打开的项目会保留，不会删除任何文件夹。"

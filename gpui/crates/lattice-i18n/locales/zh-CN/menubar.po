@@ -30,6 +30,11 @@ msgstr "检查更新…"
 
 #: lattice-gpui/src/shell/menus.rs
 msgctxt "macOS menu bar"
+msgid "Clear Recent Projects…"
+msgstr "清除最近项目…"
+
+#: lattice-gpui/src/shell/menus.rs
+msgctxt "macOS menu bar"
 msgid "Clone Repository…"
 msgstr "克隆仓库…"
 

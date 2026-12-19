@@ -17,6 +17,7 @@ pub struct MenuAction {
     pub(super) command_focus: Option<FocusHandle>,
     pub(super) checked: Option<bool>,
     pub(super) secondary: Option<Secondary>,
+    pub(super) removal: Option<Secondary>,
     pub(super) disabled: bool,
     pub(super) tooltip: Option<SharedString>,
     pub(super) destructive: bool,
@@ -43,6 +44,7 @@ impl MenuAction {
             command_focus: None,
             checked: None,
             secondary: None,
+            removal: None,
             disabled: false,
             tooltip: None,
             destructive: false,
@@ -99,6 +101,23 @@ impl MenuAction {
     ) -> Self {
         self.secondary = Some(Secondary {
             icon,
+            label: label.into(),
+            run: Rc::new(run),
+        });
+        self
+    }
+
+    /// A × at the row's end that appears while the row is lit (the pointer
+    /// over it or the keys on it), with `label` as its tooltip; Delete or
+    /// Backspace on the lit row runs it too. It removes what the row shows,
+    /// so unlike the secondary action the menu stays open.
+    pub fn removal(
+        mut self,
+        label: impl Into<SharedString>,
+        run: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.removal = Some(Secondary {
+            icon: Icon::CLOSE,
             label: label.into(),
             run: Rc::new(run),
         });

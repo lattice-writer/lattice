@@ -108,6 +108,7 @@ actions!(
         PreviousProject,
         CloseProject,
         OpenRecentFinder,
+        ClearRecentProjects,
         Quit,
         Hide,
         HideOthers,

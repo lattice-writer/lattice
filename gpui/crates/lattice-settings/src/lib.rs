@@ -20,8 +20,12 @@ use std::path::{Path, PathBuf};
 
 pub use accent::*;
 pub use editor_type::*;
+mod recents_shown;
 mod tab_limit;
 pub use model::*;
+pub use recents_shown::{
+    DEFAULT_RECENT_PROJECTS_SHOWN, RECENT_PROJECTS_SHOWN_CHOICES, palette_recent_projects,
+};
 pub use run_commands::RunCommands;
 pub use tab_limit::{DEFAULT_OPEN_TAB_LIMIT, OPEN_TAB_LIMIT_RANGE};
 

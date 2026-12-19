@@ -155,6 +155,10 @@ msgstr "需要先在下方填写令牌，Git 同步才能工作"
 msgid "Git token"
 msgstr "Git 令牌"
 
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "How many recent projects the title bar’s project menu lists. The command palette lists fewer. The rest stay in All recent projects…."
+msgstr "标题栏项目菜单列出多少个最近项目，命令面板列出的更少，其余的在“所有最近项目…”里。"
+
 #: lattice-gpui/src/settings/editor_pane.rs
 msgid "Installed ({size} MB). Typst documents compile in Lattice."
 msgstr "已安装（{size} MB）。Typst 文档可在 Lattice 中编译。"
@@ -235,6 +239,10 @@ msgstr "项目文件夹（{name}/）"
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "Reads your profile, so tools such as conda and pyenv are set up. Applies to new terminals, and to zsh, bash, fish and Git Bash."
 msgstr "会读取你的配置文件，所以 conda、pyenv 等工具已就绪。对新终端生效，适用于 zsh、bash、fish 和 Git Bash。"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "Recent projects shown"
+msgstr "显示的最近项目数"
 
 #: lattice-gpui/src/settings/overleaf_git.rs
 msgid "Remove token"
@@ -374,6 +382,10 @@ msgid "readable accessibility minimum contrast ratio"
 msgstr "可读 无障碍 最小对比度"
 
 #: lattice-gpui/src/settings/search.rs
+msgid "recents projects list"
+msgstr "最近 项目 列表"
+
+#: lattice-gpui/src/settings/search.rs
 msgid "spacing leading"
 msgstr "间距 行距"
 
@@ -402,12 +414,20 @@ msgid "theme colors colours palette"
 msgstr "主题 颜色 配色"
 
 #: lattice-gpui/src/settings/search.rs
+msgid "title bar project menu palette"
+msgstr "标题栏 项目菜单 命令面板"
+
+#: lattice-gpui/src/settings/search.rs
 msgid "working folder parent study analysis scripts access"
 msgstr "工作文件夹 上级 研究 分析 脚本 访问"
 
 #: lattice-gpui/src/settings/terminal_pane.rs
 msgid "{count} lines (default)"
 msgstr "{count} 行（默认）"
+
+#: lattice-gpui/src/settings/appearance_pane.rs
+msgid "{count} projects"
+msgstr "{count} 个项目"
 
 #: lattice-gpui/src/settings/appearance_pane.rs
 msgid "{count} tabs"

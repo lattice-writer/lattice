@@ -50,9 +50,6 @@ use crate::{
     },
 };
 
-/// How many other projects the menu lists.
-const MAX_SWITCHER_PROJECTS: usize = 8;
-
 pub(super) fn project_menu(
     shell: WeakEntity<Shell>,
     menu: Menu,
@@ -73,8 +70,11 @@ pub(super) fn project_menu(
         (bridge.paused() || bridge.link().is_some()).then(|| bridge.paused())
     });
     RecentProjects::refresh(cx);
-    let others = RecentProjects::others(current.as_deref(), cx);
-    let more = others.len() > MAX_SWITCHER_PROJECTS;
+    // As many as Settings › Appearance › Recent projects says, the folders
+    // that are gone left to the finder, which lists them all.
+    let shown = usize::from(crate::settings::get(cx).appearance.recent_projects_shown);
+    let others = RecentProjects::present(current.as_deref(), cx);
+    let more = RecentProjects::others(current.as_deref(), cx).len() > shown.min(others.len());
     let mut menu = menu.min_w(px(208.));
     if let Some(places) = shell.upgrade().and_then(|shell| places(shell.read(cx), cx)) {
         let (history, main, agent) = (shell.clone(), shell.clone(), shell.clone());
@@ -132,12 +132,13 @@ pub(super) fn project_menu(
             path,
             overleaf,
             ..
-        } in others.into_iter().take(MAX_SWITCHER_PROJECTS)
+        } in others.into_iter().take(shown)
         {
             let here = OpenRecentProject {
                 path: path.clone(),
                 here: true,
             };
+            let removed = path.clone();
             menu = menu.item(
                 MenuAction::dispatch(
                     name.clone(),
@@ -152,6 +153,13 @@ pub(super) fn project_menu(
                         name = name
                     )),
                     move |window, cx| window.dispatch_action(here.boxed_clone(), cx),
+                )
+                .removal(
+                    lattice_i18n::space_mixed_script(&t!(
+                        "Remove {name} from recent projects",
+                        name = name
+                    )),
+                    move |_, cx| RecentProjects::remove(&removed, cx),
                 ),
             );
         }

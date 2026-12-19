@@ -114,7 +114,7 @@ impl Welcome {
             .map(|unopened| unopened.project.path.clone());
         let roots: Vec<PathBuf> = RecentProjects::list(cx)
             .iter()
-            .filter(|project| Some(&project.path) != skipped.as_ref())
+            .filter(|project| Some(&project.path) != skipped.as_ref() && !project.missing)
             .take(desk::DESK_SIZE)
             .map(|project| project.path.clone())
             .collect();
@@ -202,9 +202,9 @@ impl Welcome {
     }
 
     /// The recent projects the screen offers, in order: never the one
-    /// launch could not reopen.
+    /// launch could not reopen, nor a folder that is gone.
     fn offered_projects(&self, cx: &App) -> Vec<RecentProject> {
-        RecentProjects::others(
+        RecentProjects::present(
             self.unopened
                 .as_ref()
                 .map(|unopened| unopened.project.path.as_path()),

@@ -117,6 +117,17 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
             t!("Custom…"),
             t!("tabs")
         )),
+        Entry::row(
+            Appearance,
+            appearance,
+            "recent-projects-shown",
+            t!("Recent projects shown"),
+        )
+        .terms(format!(
+            "{} {}",
+            t!("title bar project menu palette"),
+            t!("recents projects list")
+        )),
         Entry::row(Appearance, source, "source-font", t!("Font")).terms(format!(
             "{source_terms} SF Mono Menlo Inter Atkinson Hyperlegible OpenDyslexic"
         )),

@@ -2,11 +2,18 @@
 //! (`RecentProject` in `src/settings/app-settings.ts`): each one's name, its
 //! folder, when a window last opened it, whether the folder is linked to
 //! Overleaf and whether it is gone, at most a hundred, one per folder. The
-//! welcome screen lays out the first three (one for each of ⌘1 to ⌘3) and
-//! lists the next twenty under them; the titlebar switcher and File ▸ Open
-//! Recent list a few more, and the recent project finder
-//! (`search::insert_pickers::PickerKind::RecentProject`) searches them all. A
-//! launch without a project reopens the newest.
+//! welcome screen lays out the first three (one for each of ⌘1 to ⌘3); the
+//! titlebar switcher lists as many as Settings › Appearance › Recent
+//! projects says (five unless chosen), File ▸ Open Recent ten and the
+//! command palette a proportional share of the switcher's count. Those
+//! short lists leave out a folder that is gone ([`RecentProjects::present`]);
+//! the recent project finder
+//! (`search::insert_pickers::PickerKind::RecentProject`) searches them all,
+//! the gone ones marked. A row's × there and in the switcher removes it
+//! ([`RecentProjects::remove`]), and File ▸ Open Recent ▸ Clear Recent
+//! Projects… empties the list but for the projects open in a window
+//! ([`RecentProjects::clear_except`]). A launch without a project reopens the
+//! newest.
 //!
 //! A folder that is gone is marked, never dropped: `check` reads every
 //! folder again off the main thread at launch, when a surface listing them
@@ -122,6 +129,53 @@ impl RecentProjects {
             .filter(|recent| current.is_none_or(|current| !same_path(&recent.path, current)))
             .cloned()
             .collect()
+    }
+
+    /// The recent projects other than `current` that are still there,
+    /// newest first: what the short lists offer, so a folder that is gone
+    /// takes no place on them.
+    pub fn present(current: Option<&Path>, cx: &App) -> Vec<RecentProject> {
+        let mut projects = Self::others(current, cx);
+        projects.retain(|recent| !recent.missing);
+        projects
+    }
+
+    /// Take the project at `path` off the list.
+    pub fn remove(path: &Path, cx: &mut App) {
+        if !cx.has_global::<Self>() {
+            return;
+        }
+        let recents = cx.global_mut::<Self>();
+        if recents.drop_paths(|project| same_path(&project.path, path)) {
+            Self::changed(cx);
+        }
+    }
+
+    /// Empty the list but for the projects at `open`.
+    pub fn clear_except(open: &[PathBuf], cx: &mut App) {
+        if !cx.has_global::<Self>() {
+            return;
+        }
+        let recents = cx.global_mut::<Self>();
+        if recents.keep_only(open) {
+            Self::changed(cx);
+        }
+    }
+
+    fn keep_only(&mut self, open: &[PathBuf]) -> bool {
+        self.drop_paths(|project| !open.iter().any(|root| same_path(root, &project.path)))
+    }
+
+    fn drop_paths(&mut self, drop: impl Fn(&RecentProject) -> bool) -> bool {
+        let before = self.list.len();
+        self.list.retain(|project| !drop(project));
+        self.list.len() != before
+    }
+
+    fn changed(cx: &mut App) {
+        cx.global::<Self>().persist();
+        crate::shell::menus::refresh(cx);
+        cx.refresh_windows();
     }
 
     /// Put `root` first, named `name`, opened now, and no longer missing.
@@ -330,6 +384,22 @@ mod tests {
         assert_eq!(recents.list.len(), KEPT);
         assert_eq!(recents.list[0].path, PathBuf::from("/p/new"));
         assert!(!recents.list.iter().any(|p| p.path == Path::new("/p/99")));
+    }
+
+    #[test]
+    fn removing_and_clearing_take_projects_off_by_folder() {
+        let mut recents = RecentProjects {
+            dir: None,
+            list: ["/p/a", "/p/b", "/p/c", "/p/d"].map(project).to_vec(),
+            checked_at: None,
+        };
+        // Removing names the folder as the finder shows it, slash or not.
+        assert!(recents.drop_paths(|p| same_path(&p.path, Path::new("/p/b/"))));
+        assert!(!recents.drop_paths(|p| same_path(&p.path, Path::new("/p/b"))));
+        let open = [PathBuf::from("/p/c"), PathBuf::from("/p/zzz")];
+        assert!(recents.keep_only(&open));
+        let names: Vec<&str> = recents.list.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["c"]);
     }
 
     #[test]

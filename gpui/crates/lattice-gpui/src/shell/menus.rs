@@ -14,7 +14,7 @@
 //! project's website and repository.
 
 use gpui::{App, AppContext, Global, Menu, MenuItem, OsAction, SystemMenuType, actions};
-use lattice_i18n::tc;
+use lattice_i18n::{t, tc};
 
 // Public to the crate for the `agent_projects` e2e's quit step, since
 // `agent_flow` is private to the shell.
@@ -161,6 +161,7 @@ pub fn install(cx: &mut App) {
     cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
     cx.on_action(|_: &NewWindow, cx| windows::new_window(None, None, cx));
     cx.on_action(|_: &About, cx| show_about(cx));
+    cx.on_action(|_: &ClearRecentProjects, cx| ask_to_clear_recent_projects(cx));
     cx.on_action(|_: &OpenUserGuide, cx| open_user_guide(cx));
     cx.on_action(|_: &OpenWebsite, cx| cx.open_url(WEBSITE_URL));
     cx.on_action(|_: &OpenRepository, cx| cx.open_url(REPOSITORY_URL));
@@ -206,17 +207,19 @@ pub fn follow_front(cx: &mut App) {
 /// How many projects File ▸ Open Recent lists before All Recent Projects….
 const OPEN_RECENT_SHOWN: usize = 10;
 
-/// File ▸ Open Recent: the recent projects, newest first, at most ten, the
-/// one in front left out (`switcherProjects`), then with more, a separator
-/// and All Recent Projects…, the recent project finder. Each opens as Open
-/// Recent does in the app: in a window of its own once the window shows a
-/// project.
+/// File ▸ Open Recent: the recent projects that are still there, newest
+/// first, at most ten, the one in front left out (`switcherProjects`), then
+/// with more, a separator and All Recent Projects…, the recent project
+/// finder, which lists the gone folders too; last, after a separator, Clear
+/// Recent Projects…. Each opens as Open Recent does in the app: in a window of
+/// its own once the window shows a project.
 fn open_recent(cx: &App) -> MenuItem {
     let front = cx
         .active_window()
         .and_then(|window| windows::root_of(window, cx));
-    let others = crate::recents::RecentProjects::others(front.as_deref(), cx);
-    let mut items: Vec<MenuItem> = others
+    let present = crate::recents::RecentProjects::present(front.as_deref(), cx);
+    let everything = crate::recents::RecentProjects::list(cx).len();
+    let mut items: Vec<MenuItem> = present
         .iter()
         .take(OPEN_RECENT_SHOWN)
         .map(|recent| {
@@ -229,7 +232,8 @@ fn open_recent(cx: &App) -> MenuItem {
             )
         })
         .collect();
-    if others.len() > OPEN_RECENT_SHOWN {
+    let others = crate::recents::RecentProjects::others(front.as_deref(), cx).len();
+    if others > items.len() {
         items.extend([
             MenuItem::separator(),
             MenuItem::action(
@@ -238,13 +242,45 @@ fn open_recent(cx: &App) -> MenuItem {
             ),
         ]);
     }
-    // With no other project to offer, it stays in its place, dimmed.
-    let none = items.is_empty();
+    if everything > 0 {
+        items.extend([
+            MenuItem::separator(),
+            MenuItem::action(
+                tc!("macOS menu bar", "Clear Recent Projects…"),
+                ClearRecentProjects,
+            ),
+        ]);
+    }
+    // With no recent project at all, it stays in its place, dimmed.
+    let none = everything == 0;
     MenuItem::submenu(
         Menu::new(tc!("macOS menu bar", "Open Recent"))
             .items(items)
             .disabled(none),
     )
+}
+
+/// Ask before the recent projects go, then empty the list but for the
+/// projects open in a window: the only way back to the rest is to find the
+/// folder again.
+fn ask_to_clear_recent_projects(cx: &mut App) {
+    crate::confirm::ask(
+        crate::confirm::Confirm::new(t!("Clear recent projects?"))
+            .body(t!(
+                "This empties the recent projects lists. Projects open in a window stay, and no folder is deleted."
+            ))
+            .confirm_label(t!("Clear"))
+            .destructive()
+            .on_confirm(|_, cx| {
+                let open: Vec<std::path::PathBuf> = cx
+                    .windows()
+                    .into_iter()
+                    .filter_map(|window| windows::root_of(window, cx))
+                    .collect();
+                crate::recents::RecentProjects::clear_except(&open, cx);
+            }),
+        cx,
+    );
 }
 
 /// What the menus need from the window in front: whether it shows a

@@ -12,8 +12,9 @@ use gpui::{
 };
 use lattice_ui::{
     ActiveLattice as _, GlyphKind, Icon, TextRole, TextRoleStyle as _,
+    components::IconButton,
     fluid_hover::FluidHover,
-    icons::{ICON, file_glyph},
+    icons::{ICON, ICON_SMALL, file_glyph},
     tokens::FONT_WEIGHT_SEMIBOLD,
 };
 
@@ -66,6 +67,7 @@ impl QuickOpen {
             matched_query(&self.query)
         };
         let mut muted = false;
+        let mut removable = None;
         let (icon, name, folder, tag): (
             AnyElement,
             AnyElement,
@@ -123,6 +125,7 @@ impl QuickOpen {
             Row::Project { ix } => {
                 let project = self.projects.get(*ix).cloned().unwrap_or_default();
                 muted = project.missing;
+                removable = Some(*ix);
                 let icon = if project.overleaf {
                     Icon::CLOUD
                 } else {
@@ -138,6 +141,7 @@ impl QuickOpen {
         };
         // A missing project's row reads as gone: its glyph, name and
         // folder at 55%, its badge as it is.
+        let has_tag = tag.is_some();
         let dim = if muted { MISSING_OPACITY } else { 1. };
         div()
             .id(("quick-open-row", ix))
@@ -185,6 +189,31 @@ impl QuickOpen {
                     .text_role(TextRole::Caption, cx)
                     .text_color(palette.text_secondary)
                     .child(tag)
+            }))
+            // A project's × shows on the lit row; the slot stays so the
+            // badge does not move as the pointer crosses the list.
+            .children(removable.map(|project| {
+                let shown = hover.is_lit(ix, cx);
+                let slot = div()
+                    .flex_none()
+                    .w(px(22.))
+                    .h(px(22.))
+                    .when(!has_tag, |slot| slot.ml_auto());
+                if shown {
+                    slot.child(
+                        IconButton::new(("quick-open-remove", ix), Icon::CLOSE)
+                            .frame(px(22.), px(22.))
+                            .icon_size(ICON_SMALL)
+                            .radius(px(4.))
+                            .tooltip(t!("Remove from recent projects"))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.remove_project(project, cx);
+                            })),
+                    )
+                } else {
+                    slot
+                }
             }))
             .into_any_element()
     }

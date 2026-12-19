@@ -254,6 +254,11 @@ pub struct Appearance {
     /// no limit. Past it the least recently used tab closes, never a pinned
     /// one or one with unsaved changes (`shell/tab_policy.rs`).
     pub max_open_tabs: u16,
+    /// How many recent projects the title bar's project menu lists
+    /// (`recentProjectsShown`): one of [`RECENT_PROJECTS_SHOWN_CHOICES`]. The
+    /// command palette lists a proportional share of it
+    /// ([`palette_recent_projects`]).
+    pub recent_projects_shown: u8,
     pub interface_sounds: bool,
     pub toast_position: ToastPosition,
     pub hidden_titlebar_tools: Vec<TitlebarTool>,
@@ -287,6 +292,7 @@ impl Default for Appearance {
             smart_typography: false,
             typewriter_mode: false,
             max_open_tabs: super::tab_limit::DEFAULT_OPEN_TAB_LIMIT,
+            recent_projects_shown: super::recents_shown::DEFAULT_RECENT_PROJECTS_SHOWN,
             interface_sounds: true,
             // Clear of the PDF toolbar and the build's diagnostics card,
             // which share the top right.
@@ -473,6 +479,7 @@ impl Appearance {
             smart_typography: field("smartTypography") == Some(&Value::Bool(true)),
             typewriter_mode: field("typewriterMode") == Some(&Value::Bool(true)),
             max_open_tabs: super::tab_limit::read(field("maxOpenTabs")),
+            recent_projects_shown: super::recents_shown::read(field("recentProjectsShown")),
             interface_sounds: field("interfaceSounds") != Some(&Value::Bool(false)),
             toast_position: choice(field("toastPosition"), defaults.toast_position),
             hidden_titlebar_tools: hidden,

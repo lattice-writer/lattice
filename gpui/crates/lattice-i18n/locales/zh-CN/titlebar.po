@@ -46,6 +46,14 @@ msgstr "新窗口"
 msgid "No main document"
 msgstr "没有主文档"
 
+#: lattice-gpui/src/search/quick_open/row.rs
+msgid "Remove from recent projects"
+msgstr "从最近项目中移除"
+
+#: lattice-gpui/src/titlebar/project_menu.rs
+msgid "Remove {name} from recent projects"
+msgstr "从最近项目中移除 {name}"
+
 #: lattice-gpui/src/titlebar/project_menu.rs
 msgid "This project"
 msgstr "此项目"
