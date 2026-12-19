@@ -18,6 +18,7 @@ Open the **Agent** panel (`⌘⌥3`). Then use one of:
 The rest of **Settings › Agent**:
 
 - **Providers** sets the default provider and the models Lattice uses for its own small tasks (proofreading, commit messages, compile repair), and each task's **reasoning effort** and **speed**. Leave either at **Model default** to use the model's own setting, or give compile repair High effort while commit messages run Low with **Fast**. Only what the chosen model supports is offered, and a task whose model has no such choice (no Fast speed, say) runs at the model's own setting, which its row says. An Antigravity model can do these tasks too; it only reads the text it is given, and while `agy` is signed out its tasks answer that it isn't signed in instead of opening a sign-in.
+- **Switch account when a usage limit is hit** (off by default) moves a Codex or Claude Code chat to your next signed-in account of the same agent that is below 100% usage, once a turn ends because the allowance is used up. The chat stays in the same thread and continues there.
 - **Display** sets the Agent's font size, from 11 to 20 px, apart from the editors' sizes.
 - **MCP** adds tools such as Zotero to the Agent; **Skills** manages the skills it can use; **Usage & limits** shows what you have used.
 - **Archived threads**: see [below](#threads-and-background-project-tabs).
@@ -37,7 +38,7 @@ Providers, MCP, Skills, Usage & limits and Archived threads need a project open.
 - A failed build's **Ask the agent** sends that problem straight here.
 - The permission menu in the panel's header decides when the Agent asks first: **Never ask**, **Ask for risky actions**, or **Ask before outside edits and network**.
 - Long lines in the Agent's diffs wrap. The wrap button in a diff's toolbar, or `⌥Z`, turns wrapping off and on again, and Lattice remembers the choice.
-- In the native app, a web link the Agent opens can go to your default browser or to a Browser panel docked beside the editor and the PDF, which keeps its own site sign-ins. **Settings › Agent › Display › Open links in** chooses, and a link's own **Open link in** menu overrides it for that link.
+- In the native app, a web link the Agent opens can go to your default browser or to a Browser panel docked beside the editor and the PDF, which keeps its own site sign-ins. **Settings › Agent › Display › Open links in** chooses, and a link's own **Open link in** menu overrides it for that link. The panel's address bar takes an address or a search: press Return to open a typed address, and anything else is searched on Google.
 
 ## Folders outside the project
 

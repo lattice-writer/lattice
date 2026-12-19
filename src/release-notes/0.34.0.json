@@ -1,0 +1,68 @@
+{
+  "version": "0.34.0",
+  "date": "2026-12-19",
+  "highlights": [
+    {
+      "title": {
+        "en": "Pause automatic updates",
+        "zh": "暂停自动更新"
+      },
+      "body": {
+        "en": "Settings › Editor & builds › App updates has a switch that stops the app's own update checks, and Check for updates still works. The troubleshooting guide has rollback steps for Mac, Windows and Linux. (#1909)",
+        "zh": "在“设置 › 编辑器与构建 › 应用更新”里新增开关，打开后应用自己不再检查更新，“检查更新”仍然可用。故障排查指南新增了 Mac、Windows 和 Linux 的回退步骤。"
+      }
+    },
+    {
+      "title": {
+        "en": "Type an address in the Browser panel",
+        "zh": "在浏览器面板里输入地址"
+      },
+      "body": {
+        "en": "The bar's address is a field now: Return opens an address, with or without its scheme, and anything else is searched on Google. (#1913)",
+        "zh": "地址栏现在是一个输入框：按回车打开输入的地址（带不带协议都行），其他内容会用 Google 搜索。"
+      }
+    },
+    {
+      "title": {
+        "en": "Fewer recent projects, and remove them",
+        "zh": "最近项目更少，也能移除"
+      },
+      "body": {
+        "en": "Settings › Appearance › Recent projects shown sets the title bar list to 3, 5, 8 or 10, and a hover x or Delete removes a project from the list. File › Open Recent ends with Clear Recent Projects. (#1915)",
+        "zh": "“设置 › 外观 › 最近项目显示数量”可把标题栏列表设为 3、5、8 或 10 个；悬停时的 x 或 Delete 键可把项目从列表中移除；“文件 › 打开最近”末尾新增“清除最近项目…”。"
+      }
+    },
+    {
+      "title": {
+        "en": "Switch account when a usage limit is hit",
+        "zh": "用量达到上限时切换账号"
+      },
+      "body": {
+        "en": "With the new Agent setting on, a Codex or Claude Code chat moves to your next signed-in account below its limit and continues in the same thread. (#1919)",
+        "zh": "打开新的 AI 助手设置后，Codex 或 Claude Code 的对话会转到下一个已登录且未达上限的账号，并在同一个会话里继续。"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Program proposals carry the program's name. A connected program's review card says \"claude-code: ...\" instead of \"Agent: ...\", and list_annotations names the program. (#1907)",
+      "zh": "连接的程序提出的修改以程序名署名。审阅卡片显示“claude-code：…”而不是“AI 助手：…”，list_annotations 也会给出程序名。"
+    },
+    {
+      "en": "Settings section list scrollbar. The left list in Settings has its scrollbar back. (#1910)",
+      "zh": "设置左侧栏的滚动条。设置左侧的分区列表重新有了滚动条。"
+    },
+    {
+      "en": "Chinese file names in the Agent. The Agent's edited files list shows non-ASCII names as they are, not quoted. (#1917)",
+      "zh": "AI 助手里的中文文件名。AI 助手已修改文件的列表会如实显示非 ASCII 文件名，不再加引号转义。"
+    },
+    {
+      "en": "Refresh from Antigravity. The chat history menu can refresh a thread from Antigravity, and long Antigravity turns and steering replies no longer get lost. (#1903, #1908)",
+      "zh": "从 Antigravity 刷新。对话历史菜单可以从 Antigravity 刷新会话，Antigravity 的长对话和引导回复也不再丢失。"
+    },
+    {
+      "en": "Codex code-mode warning. The Agent panel says when Codex cannot find its code-mode host and names a fix command. (#1911)",
+      "zh": "Codex 代码模式警告。找不到 Codex 的代码模式宿主时，AI 助手面板会提示，并给出修复命令。"
+    }
+  ]
+}
