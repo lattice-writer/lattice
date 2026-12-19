@@ -1121,6 +1121,14 @@ msgstr "第 {position} / {0} 条"
 msgid "{position} of {total}"
 msgstr "第 {position}/{total} 条"
 
+#: src/editor/comments/annotation-review-card.tsx
+msgid "{program} suggests leaving the passage as it is."
+msgstr "{program} 建议这一段保持不变。"
+
+#: src/editor/comments/annotation-review-card.tsx
+msgid "{program}: {reason}"
+msgstr "{program}：{reason}"
+
 #: src/app/app-titlebar.tsx
 msgid "{projectName} — {documentTitle}"
 msgstr "{projectName} — {documentTitle}"
@@ -13629,6 +13637,10 @@ msgstr "已提议"
 #: src/papers/bibliography-audit.tsx
 msgid "Proposed BibTeX"
 msgstr "建议条目"
+
+#: src/editor/comments/annotation-review-card.tsx
+msgid "Proposed by {program}"
+msgstr "由 {program} 提议"
 
 #: src/history/compare-versions.tsx
 msgid "Prose"

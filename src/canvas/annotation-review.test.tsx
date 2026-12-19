@@ -5,13 +5,15 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import type { AnnotationRounds, AnnotationRoundsSnapshot } from "../app/annotation-rounds";
 import { annotationReviewExtension } from "../editor/annotation-review-anchor";
-import type { EditorComment } from "../editor/comments/editor-comment-data";
+import type { AnnotationRevision, EditorComment } from "../editor/comments/editor-comment-data";
 import { createAnnotationReviewBridge } from "./annotation-review-bridge";
 import { AnnotationReviewLayer } from "./annotation-review";
 
 const source = "We train the model on a large corpus.\n";
 const quote = "a large corpus";
 const from = source.indexOf(quote);
+
+const proposal: AnnotationRevision = { round: 1, state: "proposed", original: quote, text: "the Pile" };
 
 const annotation: EditorComment = {
   id: "a1",
@@ -23,7 +25,7 @@ const annotation: EditorComment = {
   prefix: "",
   suffix: "",
   body: "Name the corpus",
-  revision: { round: 1, state: "proposed", original: quote, text: "the Pile" },
+  revision: proposal,
   authorId: "me",
   authorName: "Me",
   resolved: false,
@@ -46,7 +48,7 @@ function fakeRounds() {
   };
 }
 
-function renderReview() {
+function renderReview(shown: EditorComment = annotation) {
   const view = new EditorView({
     state: EditorState.create({ doc: source, extensions: annotationReviewExtension({ accept: () => false, dismiss: () => false }) }),
     parent: document.body,
@@ -61,7 +63,7 @@ function renderReview() {
       editorKey="main.tex"
       editable
       viewRef={viewRef}
-      annotations={[annotation]}
+      annotations={[shown]}
       rounds={rounds as unknown as AnnotationRounds}
     />,
   );
@@ -102,5 +104,37 @@ describe("AnnotationReviewLayer / Try again under an input method", () => {
     fireEvent.keyDown(screen.getByRole("textbox", { name: "What should the agent change?" }), { key: "Escape", keyCode: 27 });
     expect(screen.queryByRole("textbox", { name: "What should the agent change?" })).toBeNull();
     expect(screen.getByRole("button", { name: "Try again…" })).toBeInTheDocument();
+  });
+});
+
+describe("AnnotationReviewLayer / who made the proposal", () => {
+  afterEach(() => {
+    cleanup();
+    document.body.replaceChildren();
+  });
+
+  const reason = "The Pile is the corpus the paper uses.";
+
+  // LATT-664: a proposal a program connected over MCP made is signed with the
+  // name it connected under, so it never reads as the in-app Agent's.
+  it("signs a connected program's reason with its name", () => {
+    renderReview({ ...annotation, revision: { ...proposal, reason, agent: "claude-code" } });
+    expect(screen.getByText(`claude-code: ${reason}`)).toBeInTheDocument();
+    expect(screen.queryByText(`Agent: ${reason}`)).toBeNull();
+  });
+
+  it("signs the in-app agent's reason Agent", () => {
+    renderReview({ ...annotation, revision: { ...proposal, reason } });
+    expect(screen.getByText(`Agent: ${reason}`)).toBeInTheDocument();
+  });
+
+  it("names the program when it gave no reason", () => {
+    renderReview({ ...annotation, revision: { ...proposal, agent: "claude-code" } });
+    expect(screen.getByText("Proposed by claude-code")).toBeInTheDocument();
+  });
+
+  it("names the program that suggests leaving the passage as it is", () => {
+    renderReview({ ...annotation, revision: { ...proposal, text: quote, agent: "claude-code" } });
+    expect(screen.getByText("claude-code suggests leaving the passage as it is.")).toBeInTheDocument();
   });
 });

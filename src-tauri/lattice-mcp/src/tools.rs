@@ -207,7 +207,9 @@ pub const TOOLS: &[Tool] = &[
         name: "list_annotations",
         description: "The writer's annotations on the project's passages: each \
             with its number, file and line, the quoted passage, the note, its \
-            status and its replies. Works for any open project, background \
+            status and its replies, and any proposal or question on it, whose \
+            program names the connected program that made it (null: \
+            Lattice's in-app Agent). Works for any open project, background \
             tabs included.",
         schema: || {
             schema(

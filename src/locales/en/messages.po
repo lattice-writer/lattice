@@ -1121,6 +1121,14 @@ msgstr "{position} of {0}"
 msgid "{position} of {total}"
 msgstr "{position} of {total}"
 
+#: src/editor/comments/annotation-review-card.tsx
+msgid "{program} suggests leaving the passage as it is."
+msgstr "{program} suggests leaving the passage as it is."
+
+#: src/editor/comments/annotation-review-card.tsx
+msgid "{program}: {reason}"
+msgstr "{program}: {reason}"
+
 #: src/app/app-titlebar.tsx
 msgid "{projectName} — {documentTitle}"
 msgstr "{projectName} — {documentTitle}"
@@ -13629,6 +13637,10 @@ msgstr "Proposed"
 #: src/papers/bibliography-audit.tsx
 msgid "Proposed BibTeX"
 msgstr "Proposed BibTeX"
+
+#: src/editor/comments/annotation-review-card.tsx
+msgid "Proposed by {program}"
+msgstr "Proposed by {program}"
 
 #: src/history/compare-versions.tsx
 msgid "Prose"

@@ -69,7 +69,7 @@ fn entry(
             value["requestedOf"] = json!(revision.agent);
             value["requestedAt"] = json!(revision.at);
         }
-        value["proposal"] = json!({
+        let mut proposal = json!({
             "round": revision.round,
             "state": revision.state,
             "text": revision.text,
@@ -77,6 +77,14 @@ fn entry(
             "question": revision.question,
             "answer": revision.answer,
         });
+        // `agent` names the program a request went to (`requestedOf`) until
+        // that program proposes or asks; after that, the program that did.
+        // Null is the in-app Agent's, so a program can tell its own proposal,
+        // another program's and the Agent's apart.
+        if revision.state != "requested" {
+            proposal["program"] = json!(revision.agent);
+        }
+        value["proposal"] = proposal;
     }
     value
 }
@@ -153,6 +161,44 @@ mod tests {
             listing(dir.path(), AnnotationFilter::All, Some("other.tex"), &|_| None).unwrap()["count"],
             1
         );
+    }
+
+    // LATT-664: a connected program can tell who made a proposal or asked a
+    // question waiting on a note: itself, another program, or the in-app Agent.
+    #[test]
+    fn a_proposal_or_question_names_the_program_that_made_it() {
+        let dir = project();
+        let revised = |id: &str, number: u32, revision: Value| {
+            let mut note = comment(id, number, "main.tex", "three words", 8, false);
+            note["revision"] = revision;
+            note
+        };
+        std::fs::write(
+            dir.path().join(".research/annotations.json"),
+            json!({ "schemaVersion": 2, "rounds": [], "annotations": [
+                revised("by-program", 1, json!({
+                    "round": 4, "state": "proposed", "original": "three words",
+                    "text": "three short words", "reason": "Tighter.", "agent": "claude-code",
+                    "at": "2026-12-15T18:00:00.000Z",
+                })),
+                revised("by-agent", 2, json!({ "round": 4, "state": "asked", "question": "Which words?" })),
+                revised("sent", 3, json!({
+                    "round": 0, "state": "requested", "agent": "codex",
+                    "at": "2026-12-15T18:01:00.000Z",
+                })),
+            ] })
+            .to_string(),
+        )
+        .unwrap();
+
+        let listed = listing(dir.path(), AnnotationFilter::Open, None, &|_| None).unwrap();
+        let notes = &listed["annotations"];
+        assert_eq!(notes[0]["proposal"]["program"], "claude-code");
+        assert_eq!(notes[0]["proposal"]["reason"], "Tighter.");
+        assert_eq!(notes[1]["proposal"].get("program"), Some(&Value::Null));
+        // A request names the program it went to, which has made nothing yet.
+        assert_eq!(notes[2]["requestedOf"], "codex");
+        assert_eq!(notes[2]["proposal"].get("program"), None);
     }
 
     #[test]

@@ -58,6 +58,8 @@ export type AnnotationRevision = {
   question?: string;
   answer?: string;
   error?: string;
+  /** The program connected over MCP that made the proposal or asked the question, by the name it connected under; absent for the in-app agent. */
+  agent?: string;
 };
 
 /**

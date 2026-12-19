@@ -234,6 +234,7 @@ function AnnotationReviewCard(props: {
       original={original}
       edits={edits}
       reason={revision?.reason}
+      program={revision?.agent}
       question={revision?.question}
       error={error}
       canAccept={props.editable && !(offered > 0 && chosen.length === 0)}

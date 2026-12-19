@@ -29,6 +29,8 @@ type AnnotationReviewCardProps = {
   original: string;
   edits: readonly InlineEdit[];
   reason?: string | null;
+  /** The program connected over MCP that made the proposal, by the name it connected under; absent when the in-app agent made it. */
+  program?: string | null;
   question?: string | null;
   error?: string | null;
   /** Accept would write something: the editor takes edits, and one is chosen when any was offered. */
@@ -70,8 +72,9 @@ function retryReducer(retry: Retry, action: RetryAction): Retry {
 /**
  * The agent's proposal for one annotation, as its card draws it under the
  * passage: the pin and the note it answers, then the passage read with the
- * agent's edits (each a toggle) and its reason, or what the card is waiting
- * on; then Accept (⌘↩), Reject (⌫), Try again… and, with more than one
+ * agent's edits (each a toggle) and its reason, signed "Agent" or with the
+ * name of the program connected over MCP that proposed it, or what the card
+ * is waiting on; then Accept (⌘↩), Reject (⌫), Try again… and, with more than one
  * waiting, "2 of 5 ↓ next". Try again opens a field for what the agent
  * should change, asked with Ask again (Enter) or left with Cancel (Esc).
  *
@@ -131,6 +134,16 @@ export function AnnotationReviewCard(props: AnnotationReviewCardProps) {
   };
 
   const position = props.position >= 0 ? props.position + 1 : null;
+  const program = props.program?.trim() ? props.program : null;
+  const reason = props.reason;
+  // Who made it, named whenever a connected program did, so its proposal
+  // never reads as the in-app agent's. The native card's own text is the same
+  // (`ReviewCard::passage` in `gpui/.../annotation_review/card.rs`), and the
+  // messages are shared with it word for word: `props.reason` keeps the
+  // in-app agent's message `Agent: {0}`, which a plain `reason` would rename.
+  const byline = reason
+    ? program ? t`${program}: ${reason}` : t`Agent: ${props.reason}`
+    : program && edits.length > 0 ? t`Proposed by ${program}` : null;
   return (
     <div
       ref={cardRef}
@@ -155,8 +168,12 @@ export function AnnotationReviewCard(props: AnnotationReviewCardProps) {
           {/* Held changes are drawn inline, locked, with their kind's tag. */}
           {edits.length > 0 ? (
             <InlineEdits className="annotation-review-text" text={props.original} edits={edits} onToggle={props.onToggle} />
-          ) : <p className="annotation-review-status">{t`The agent suggests leaving the passage as it is.`}</p>}
-          {props.reason && <p className="annotation-review-reason">{t`Agent: ${props.reason}`}</p>}
+          ) : (
+            <p className="annotation-review-status">
+              {program ? t`${program} suggests leaving the passage as it is.` : t`The agent suggests leaving the passage as it is.`}
+            </p>
+          )}
+          {byline && <p className="annotation-review-reason">{byline}</p>}
         </>
       ) : state === "asked" ? (
         <p className="annotation-review-status">{t`The agent asks: ${props.question ?? ""}`}</p>

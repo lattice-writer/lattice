@@ -2,7 +2,8 @@
 //! `src/canvas/annotation-review.tsx`, `.annotation-review-*` in
 //! `editor-workspace.css`): the pin and the note it answers, then the
 //! passage read with the agent's edits (each a toggle, held ones locked),
-//! the agent's reason, or what the card is waiting on; then Accept (⌘↵),
+//! its reason, signed "Agent" or with the name of the program connected over
+//! MCP that proposed it, or what the card is waiting on; then Accept (⌘↵),
 //! Reject (⌫), Try again… and, with more than one waiting, "2 of 5 ↓ next".
 //! Try again opens a field for what the agent should change, asked with
 //! Ask again (Enter) or left with Cancel (Esc).
@@ -109,6 +110,16 @@ impl ReviewCard {
             .as_ref()
             .and_then(|revision| revision.original.as_deref())
             .unwrap_or("")
+    }
+
+    /// The program connected over MCP that made the proposal, by the name it
+    /// connected under; `None` when the in-app agent made it.
+    fn program(&self) -> Option<&str> {
+        self.comment
+            .revision
+            .as_ref()
+            .and_then(|revision| revision.agent.as_deref())
+            .filter(|name| !name.trim().is_empty())
     }
 
     fn reviewed(&self) -> Option<Review> {
@@ -260,6 +271,7 @@ impl ReviewCard {
             "reason": revision
                 .and_then(|revision| revision.reason.as_deref())
                 .filter(|reason| !reason.trim().is_empty()),
+            "program": self.program(),
             "question": revision.and_then(|revision| revision.question.as_deref()),
             "error": self.error,
             "canAccept": self.can_accept(),
@@ -420,8 +432,33 @@ impl ReviewCard {
                     tag: Some(held_tag(held.kind).into()),
                     detail: None,
                 }));
+                let program = self.program();
+                let reason = revision
+                    .reason
+                    .clone()
+                    .filter(|reason| !reason.trim().is_empty());
+                // Who made it, named whenever a connected program did, so its
+                // proposal never reads as the in-app agent's.
+                let byline = match (program, reason) {
+                    (None, Some(reason)) => Some(t!("Agent: {0}", reason)),
+                    (Some(program), Some(reason)) => Some(t!(
+                        "{program}: {reason}",
+                        program = program,
+                        reason = reason
+                    )),
+                    (Some(program), None) if !shown.is_empty() => {
+                        Some(t!("Proposed by {program}", program = program))
+                    }
+                    _ => None,
+                };
                 let body = if shown.is_empty() {
-                    status(t!("The agent suggests leaving the passage as it is.").to_string())
+                    status(match program {
+                        Some(program) => t!(
+                            "{program} suggests leaving the passage as it is.",
+                            program = program
+                        ),
+                        None => t!("The agent suggests leaving the passage as it is.").to_string(),
+                    })
                 } else {
                     let card = cx.entity().downgrade();
                     let toggle: inline_edits::Toggle = Rc::new(move |id, _, cx| {
@@ -440,20 +477,14 @@ impl ReviewCard {
                     .flex_col()
                     .gap(px(8.))
                     .child(body)
-                    .when_some(
-                        revision
-                            .reason
-                            .clone()
-                            .filter(|reason| !reason.trim().is_empty()),
-                        |this, reason| {
-                            this.child(
-                                div()
-                                    .text_role(TextRole::Caption, cx)
-                                    .text_color(palette.text_secondary)
-                                    .child(t!("Agent: {0}", reason)),
-                            )
-                        },
-                    )
+                    .when_some(byline, |this, byline| {
+                        this.child(
+                            div()
+                                .text_role(TextRole::Caption, cx)
+                                .text_color(palette.text_secondary)
+                                .child(byline),
+                        )
+                    })
                     .into_any_element()
             }
             (None, Some(revision)) if revision.state == "asked" => status(t!(

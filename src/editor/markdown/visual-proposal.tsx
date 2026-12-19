@@ -21,6 +21,8 @@ export type VisualReview = {
   original: string;
   edits: InlineEdit[];
   reason: string | null;
+  /** The program connected over MCP that made the proposal; null when the in-app agent made it. */
+  program: string | null;
   question: string | null;
   error: string | null;
   canAccept: boolean;
@@ -149,6 +151,7 @@ export function VisualProposal({ review, viewportRef, revealing, onAction }: {
         original={review.original}
         edits={review.edits}
         reason={review.reason}
+        program={review.program}
         question={review.question}
         error={review.error}
         canAccept={review.canAccept}
