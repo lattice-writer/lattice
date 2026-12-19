@@ -128,11 +128,15 @@ impl Run {
             Ok(bounds.map_or(0., |bounds| page_share(&image, bounds, scale)))
         };
 
-        // What the window draws above its root view, as the cutouts see it.
+        // What the window draws above its root view, as the cutouts of a
+        // page in the root view see it: merged, the window reports one
+        // rectangle per primitive.
         let overlays: Drawn = Rc::new(RefCell::new(Vec::new()));
         let observer: Rc<gpui::OverlayBoundsObserver> = Rc::new({
             let overlays = overlays.clone();
-            move |bounds: &[Bounds<Pixels>]| *overlays.borrow_mut() = bounds.to_vec()
+            move |bounds: &[Bounds<Pixels>]| {
+                *overlays.borrow_mut() = gpui::merge_overlay_bounds(bounds.to_vec())
+            }
         });
         self.with_window(cx, |_, window, _| window.observe_overlay_bounds(&observer))?;
         let drawn = |overlays: &Drawn| format!("{:?}", overlays.borrow());

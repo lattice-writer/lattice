@@ -55,7 +55,7 @@ use std::{
 
 #[path = "overlay_bounds.rs"]
 mod overlay_bounds;
-pub use overlay_bounds::OverlayBoundsObserver;
+pub use overlay_bounds::{OverlayBoundsObserver, PrepaintingOverlay, merge_overlay_bounds};
 
 slotmap::new_key_type! {
     /// Stable identity for a surface in a window composition tree.

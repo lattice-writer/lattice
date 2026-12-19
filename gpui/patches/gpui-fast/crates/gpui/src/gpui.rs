@@ -130,7 +130,7 @@ pub use fast::backdrop::{
 pub use fast::composition::{
     ComposedScene, ComposedSceneLayer, CompositionSurfaceId, CompositionSurfaceKind,
     OverlayBoundsObserver, PlatformCompositionSurface, PlatformCompositionSurfaceContent, PlatformSurfaceAttachment,
-    WindowComposition, WindowCompositionSurface,
+    PrepaintingOverlay, WindowComposition, WindowCompositionSurface, merge_overlay_bounds,
 };
 pub use fast::glyph_outline::GlyphOutlineCmd;
 pub use fast::dynamic_textures::{

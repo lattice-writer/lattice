@@ -2,7 +2,7 @@
 //! arithmetic so every platform's tests check it: the child window's size,
 //! and the rectangles cut out of it, in its device pixels.
 
-use gpui::{Bounds, Pixels};
+use gpui::{Bounds, Pixels, merge_overlay_bounds};
 
 /// A region: the child window's width and height, and the rectangles
 /// (left, top, right, bottom) cut out of it.
@@ -12,6 +12,13 @@ pub(crate) type Region = ([i32; 2], Vec<[i32; 4]>);
 /// `visible`, under `overlays`, all in window space, at `scale` device
 /// pixels to a GPUI pixel; none when nothing is cut away, so the window
 /// keeps no region at all.
+///
+/// A page `hosted` in an overlay (Settings' page of Synara's, in its
+/// dialog) stands above what holds it, as composition stands it on macOS:
+/// an overlay covering all the page shows, its dialog's background and
+/// dimming backdrop, are under it and cut nothing. What is drawn over part
+/// of it, its dialog's close button, a menu or a tooltip, is still cut out.
+/// An overlay covering all of a page in the root view hides it, as before.
 ///
 /// Everything is measured in the window's device pixels and then made
 /// relative to the child window's origin as `device_rect` places it, at
@@ -25,6 +32,7 @@ pub(crate) fn region(
     document: Bounds<Pixels>,
     visible: Bounds<Pixels>,
     overlays: &[Bounds<Pixels>],
+    hosted: bool,
     scale: f32,
 ) -> Option<Region> {
     let device = |value: Pixels| f64::from(value) * f64::from(scale);
@@ -81,13 +89,23 @@ pub(crate) fn region(
             [shown_right, shown_top, width, shown_bottom],
         ]);
     }
-    cut.extend(
-        overlays
-            .iter()
-            .map(|overlay| overlay.intersect(&visible))
-            .filter(|overlay| !overlay.is_empty())
-            .map(outward),
-    );
+    // Within a thousandth of a device pixel, as for the clip above: the
+    // island's own ground under the page has the page's bounds, which come
+    // back an f32 ulp off them through the scene's scaled pixels.
+    let holds = |overlay: &Bounds<Pixels>| {
+        let at_most = |a: Pixels, b: Pixels| device(a) <= device(b) + 1e-3;
+        at_most(overlay.left(), visible.left())
+            && at_most(overlay.top(), visible.top())
+            && at_most(visible.right(), overlay.right())
+            && at_most(visible.bottom(), overlay.bottom())
+    };
+    let over = overlays
+        .iter()
+        .filter(|overlay| !(hosted && holds(overlay)))
+        .map(|overlay| overlay.intersect(&visible))
+        .filter(|overlay| !overlay.is_empty())
+        .collect();
+    cut.extend(merge_overlay_bounds(over).into_iter().map(outward));
     cut.retain(|[left, top, right, bottom]| left < right && top < bottom);
     (!cut.is_empty()).then_some((size, cut))
 }
@@ -104,9 +122,44 @@ mod tests {
     #[test]
     fn a_page_with_nothing_over_it_keeps_no_region() {
         let page = bounds(100., 50., 400., 300.);
-        assert_eq!(region(page, page, &[], 2.), None);
+        assert_eq!(region(page, page, &[], false, 2.), None);
         // An overlay elsewhere in the window cuts nothing.
-        assert_eq!(region(page, page, &[bounds(0., 0., 90., 40.)], 2.), None);
+        assert_eq!(region(page, page, &[bounds(0., 0., 90., 40.)], false, 2.), None);
+    }
+
+    #[test]
+    fn a_page_hosted_in_a_dialog_stands_above_the_dialog_under_its_close_button() {
+        // Settings: the dimming backdrop over the window, the card, the
+        // island's ground with the page's own bounds, a row of the card's
+        // navigation beside the page, and the close button over its corner.
+        let page = bounds(300., 100., 600., 500.);
+        let overlays = [
+            bounds(0., 0., 1200., 800.),
+            bounds(100., 80., 820., 540.),
+            page,
+            bounds(110., 120., 180., 30.),
+            bounds(860., 90., 30., 30.),
+        ];
+        assert_eq!(
+            region(page, page, &overlays, true, 1.),
+            Some(([600, 500], vec![[560, 0, 590, 20]]))
+        );
+        // The same page in the root view is hidden by the dialog over it.
+        assert_eq!(
+            region(page, page, &overlays, false, 1.),
+            Some(([600, 500], vec![[0, 0, 600, 500]]))
+        );
+    }
+
+    #[test]
+    fn a_hosted_page_is_still_cut_by_an_overlay_over_part_of_it() {
+        // A menu opened over the page, larger than the part it covers.
+        let page = bounds(0., 0., 400., 300.);
+        let menu = bounds(350., 250., 200., 200.);
+        assert_eq!(
+            region(page, page, &[menu], true, 1.),
+            Some(([400, 300], vec![[350, 250, 400, 300]]))
+        );
     }
 
     #[test]
@@ -114,13 +167,13 @@ mod tests {
         let page = bounds(100., 50., 400., 300.);
         let menu = bounds(150.3, 60.6, 100., 50.);
         assert_eq!(
-            region(page, page, &[menu], 1.5),
+            region(page, page, &[menu], false, 1.5),
             Some(([600, 450], vec![[75, 15, 226, 91]]))
         );
         // Only the part over the page.
         let edge = bounds(450., 300., 100., 100.);
         assert_eq!(
-            region(page, page, &[edge], 1.),
+            region(page, page, &[edge], false, 1.),
             Some(([400, 300], vec![[350, 250, 400, 300]]))
         );
     }
@@ -130,7 +183,7 @@ mod tests {
         let page = bounds(0., 0., 100., 100.);
         let shown = bounds(10.4, 20.4, 50., 50.);
         assert_eq!(
-            region(page, shown, &[], 1.),
+            region(page, shown, &[], false, 1.),
             Some((
                 [100, 100],
                 vec![
@@ -153,7 +206,7 @@ mod tests {
         // 150.3 × 1.25 = 187.875, less 126 is 61.875: floor 61. Its right,
         // 200.3 × 1.25 = 250.375, less 126 is 124.375: ceil 125.
         assert_eq!(
-            region(page, page, &[menu], 1.25),
+            region(page, page, &[menu], false, 1.25),
             Some(([250, 125], vec![[61, 12, 125, 38]]))
         );
     }
@@ -166,7 +219,7 @@ mod tests {
         let page = bounds(519.6, 0., 100., 100.);
         let menu = bounds(519.6, 10., 20., 20.);
         assert_eq!(
-            region(page, page, &[menu], 1.25),
+            region(page, page, &[menu], false, 1.25),
             Some(([125, 125], vec![[0, 12, 26, 38]]))
         );
     }
@@ -178,7 +231,7 @@ mod tests {
         let page = bounds(100.3, 0., 100., 100.);
         let shown = bounds(100.3, 10., 100., 90.);
         assert_eq!(
-            region(page, shown, &[], 1.25),
+            region(page, shown, &[], false, 1.25),
             Some(([125, 125], vec![[0, 0, 125, 13]]))
         );
     }
@@ -190,7 +243,7 @@ mod tests {
         let page = bounds(0., 0., 100., 746.32);
         let shown = page.intersect(&bounds(0., 6.4664, 100., 1000.));
         assert_eq!(
-            region(page, shown, &[], 1.25),
+            region(page, shown, &[], false, 1.25),
             Some(([125, 933], vec![[0, 0, 125, 9]]))
         );
     }
@@ -202,12 +255,14 @@ mod tests {
             bounds(0., 0., 200., 200.),
             bounds(0., 0., 200., 200.),
             &[menu],
+            false,
             2.,
         );
         let after = region(
             bounds(0., 0., 300., 260.),
             bounds(0., 0., 300., 260.),
             &[menu],
+            false,
             2.,
         );
         assert_eq!(

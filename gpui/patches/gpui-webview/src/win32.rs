@@ -9,10 +9,12 @@
 //! ([`gpui::Window::observe_overlay_bounds`]) and outside the clip of the
 //! element showing it, so menus, popovers, dialogs and tooltips show above
 //! the page, and presses on them reach GPUI, as with composition on macOS.
+//! A page placed while a dialog is prepainted is hosted in it, as on macOS,
+//! and keeps the part of it under that dialog (`region::region`).
 
 use std::{cell::RefCell, rc::Rc};
 
-use gpui::{Bounds, OverlayBoundsObserver, Pixels, Window};
+use gpui::{Bounds, OverlayBoundsObserver, Pixels, PrepaintingOverlay, Window};
 
 use crate::region;
 use windows::Win32::{
@@ -28,6 +30,9 @@ use wry::WebViewExtWindows as _;
 pub(crate) struct OverlayCutouts {
     state: Rc<RefCell<Cutouts>>,
     _observer: Rc<OverlayBoundsObserver>,
+    /// Whether the window is prepainting an overlay, asked as the page is
+    /// placed, which happens as its element prepaints.
+    prepainting: PrepaintingOverlay,
 }
 
 #[derive(Default)]
@@ -39,6 +44,9 @@ struct Cutouts {
     visible: Bounds<Pixels>,
     scale_factor: f32,
     overlays: Vec<Bounds<Pixels>>,
+    /// Whether the element showing the page was last prepainted in an
+    /// overlay (a dialog) rather than the root view.
+    hosted: bool,
     /// The child window's size and the rectangles last cut away from it, in
     /// its pixels: none means the region was cleared.
     applied: Option<region::Region>,
@@ -72,6 +80,7 @@ impl OverlayCutouts {
         Self {
             state,
             _observer: observer,
+            prepainting: window.prepainting_overlay(),
         }
     }
 
@@ -105,6 +114,10 @@ impl OverlayCutouts {
         let mut state = self.state.borrow_mut();
         state.document = document;
         state.visible = visible;
+        // Outside a prepaint the page keeps the host it was last placed in.
+        if let Some(hosted) = self.prepainting.get() {
+            state.hosted = hosted;
+        }
         state.apply();
     }
 }
@@ -118,6 +131,7 @@ impl Cutouts {
             self.document,
             self.visible,
             &self.overlays,
+            self.hosted,
             self.scale_factor,
         );
         if cut == self.applied {

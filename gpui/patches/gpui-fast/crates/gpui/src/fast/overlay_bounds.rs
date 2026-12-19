@@ -11,6 +11,14 @@
 //! space of what the frame painted on the overlay surface: deferred and
 //! window-level draws (menus, popovers, dialogs, tooltips, the palette).
 //!
+//! They are reported one per primitive, not merged, because what an owner
+//! must cut away depends on where its view is drawn: a page hosted in a
+//! dialog ([`Window::prepainting_overlay`]) stands above the dialog's own
+//! background, as composition stands it on macOS, but under what is drawn
+//! over it, such as the dialog's close button, which lies inside that
+//! background and which merging would fold into it. The owner merges what
+//! it keeps with [`merge_overlay_bounds`].
+//!
 //! The rectangles cover what is seen: shadows are left out, as is a quad
 //! nobody sees (a transparent layer catching presses, a backdrop at the end
 //! of its fade), but a dialog's dimming backdrop counts, so a page under a
@@ -18,7 +26,10 @@
 //! dims what GPUI draws there instead of leaving the page bright beside the
 //! card.
 
-use std::rc::{Rc, Weak};
+use std::{
+    cell::Cell,
+    rc::{Rc, Weak},
+};
 
 use crate::{
     Bounds, Pixels, ScaledPixels, Scene, Window,
@@ -26,7 +37,7 @@ use crate::{
     scene::{PaintOperation, Primitive},
 };
 
-use super::CompositionSurfaceId;
+use super::{CompositionSurfaceId, Host};
 
 /// What [`Window::observe_overlay_bounds`] calls.
 pub type OverlayBoundsObserver = dyn Fn(&[Bounds<Pixels>]);
@@ -36,7 +47,7 @@ pub type OverlayBoundsObserver = dyn Fn(&[Bounds<Pixels>]);
 /// can stay drawn at an alpha within rounding of zero.
 const INVISIBLE_ALPHA: f32 = 0.02;
 
-/// Past this many rectangles the frame's overlays are reported as the one
+/// Past this many rectangles, [`merge_overlay_bounds`] gives the one
 /// rectangle around them all.
 const MAX_RECTANGLES: usize = 64;
 
@@ -97,6 +108,26 @@ impl Window {
             observer(&last);
         }
     }
+
+    /// A handle saying, whenever it is asked, whether the window is
+    /// prepainting a deferred or window-level draw (a dialog, a sheet, a
+    /// floating panel) rather than its root view, for a native view's owner
+    /// to note where the element placing it is drawn, as it is placed.
+    pub fn prepainting_overlay(&self) -> PrepaintingOverlay {
+        PrepaintingOverlay(self.fast_composition.0.borrow().prepainting.clone())
+    }
+}
+
+/// What [`Window::prepainting_overlay`] gives.
+#[derive(Clone)]
+pub struct PrepaintingOverlay(Rc<Cell<Option<Host>>>);
+
+impl PrepaintingOverlay {
+    /// Whether the window is prepainting a deferred or window-level draw;
+    /// none while it is not prepainting.
+    pub fn get(&self) -> Option<bool> {
+        self.0.get().map(|host| host == Host::Overlay)
+    }
 }
 
 /// Tell the observers what the frame just presented draws above its root
@@ -124,7 +155,8 @@ pub(super) fn presented(window: &Window) {
 }
 
 /// The rectangles, in window space, covering what `scene` paints on
-/// `overlay`, where `starts` says which surface each stretch of it is on.
+/// `overlay`, where `starts` says which surface each stretch of it is on:
+/// one per primitive seen, in paint order.
 pub(crate) fn overlay_rectangles(
     scene: &Scene,
     starts: &[(CompositionSurfaceId, usize)],
@@ -153,7 +185,7 @@ pub(crate) fn overlay_rectangles(
             }
         }
     }
-    let mut rectangles = rectangles
+    rectangles
         .into_iter()
         .map(|bounds: Bounds<ScaledPixels>| {
             let to_pixels = |value: ScaledPixels| Pixels(value.0 / scale_factor);
@@ -162,7 +194,12 @@ pub(crate) fn overlay_rectangles(
                 bounds.bottom_right().map(to_pixels),
             )
         })
-        .collect::<Vec<_>>();
+        .collect()
+}
+
+/// `rectangles` as fewer that cover the same: each inside another left out,
+/// and past [`MAX_RECTANGLES`] the one rectangle around them all.
+pub fn merge_overlay_bounds(mut rectangles: Vec<Bounds<Pixels>>) -> Vec<Bounds<Pixels>> {
     // Content usually sits on its card's background, so most rectangles are
     // inside a larger one.
     let area = |bounds: &Bounds<Pixels>| bounds.size.width.0 * bounds.size.height.0;
@@ -210,7 +247,7 @@ fn covers(primitive: &Primitive) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::overlay_rectangles;
+    use super::{merge_overlay_bounds, overlay_rectangles};
     use crate::fast::composition::{CompositionSurfaceKind, CompositionTree};
     use crate::{Bounds, ContentMask, Quad, ScaledPixels, Scene, Shadow, black, point, px, size};
 
@@ -274,7 +311,17 @@ mod tests {
         scene.finish();
 
         let starts = [(base, 0), (overlay, overlay_start), (base, back_to_base)];
-        let mut rectangles = overlay_rectangles(&scene, &starts, overlay, 2.);
+        // One per primitive seen, in paint order, the menu's content kept
+        // inside the menu, for an owner that stands above the menu.
+        assert_eq!(
+            overlay_rectangles(&scene, &starts, overlay, 2.),
+            [
+                Bounds::new(point(px(300.), px(200.)), size(px(400.), px(300.))),
+                Bounds::new(point(px(320.), px(220.)), size(px(100.), px(20.))),
+                Bounds::new(point(px(50.), px(50.)), size(px(25.), px(10.))),
+            ]
+        );
+        let mut rectangles = merge_overlay_bounds(overlay_rectangles(&scene, &starts, overlay, 2.));
         rectangles.sort_by(|a, b| a.origin.x.0.total_cmp(&b.origin.x.0));
         assert_eq!(
             rectangles,
@@ -291,7 +338,7 @@ mod tests {
         dialog.insert_primitive(quad(scaled(600., 400., 800., 600.), 1.));
         dialog.finish();
         assert_eq!(
-            overlay_rectangles(&dialog, &[(overlay, 0)], overlay, 2.),
+            merge_overlay_bounds(overlay_rectangles(&dialog, &[(overlay, 0)], overlay, 2.)),
             [Bounds::new(
                 point(px(0.), px(0.)),
                 size(px(1000.), px(1000.))
