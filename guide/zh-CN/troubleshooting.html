@@ -208,6 +208,13 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <p><strong>需要 AI 订阅吗？</strong> 只有 AI 助手和校对等工具需要。编译、引用、历史和 Overleaf 同步等其他功能都不需要。见 <a href="agent.html">AI 助手</a>。</p>
 <p><strong>合作者需要安装 Lattice 吗？</strong> 不需要。他们照常在 Overleaf 上写；见 <a href="overleaf.html">Overleaf 同步</a>。</p>
 <p><strong>Mac 上还能回到经典版本吗？</strong> 不能。从 0.20.0 起，所有 Mac 都运行原生版本；经典版本的数据仍留在你的 Mac 上，原封不动。见 <a href="getting-started.html#%E5%8E%9F%E7%94%9F-lattice">原生 Lattice</a>。</p>
+<p><strong>怎样回到更早的版本？</strong> Lattice 没有一键回退，但每个版本都留在 <a href="https://github.com/lattice-writer/lattice/releases">GitHub Releases</a> 上，你可以直接把想要的版本装在当前版本上。你的项目是普通文件，不会被改动。设置会保留：目前各版本读取同一份设置文件，但以后的版本可能改变文件的结构，那时旧版本会把它挪到 <code>settings.json.unreadable</code> 并用默认设置启动，需要的话请先备份该文件夹。AI 助手自己的数据也可能无法在旧版本里打开。</p>
+<ol>
+<li><strong>Mac（Apple 芯片或 Intel）。</strong> 回退前先打开 <strong>设置 › 编辑编译 › 更新</strong>，打开 <strong>暂停自动更新</strong>；否则旧版本在下次启动时会再次自己更新（Lattice 在启动时和之后每小时检查一次）。退出 Lattice，从想要的版本下载 <code>Lattice-native_&lt;版本&gt;_aarch64.dmg</code>（Apple 芯片）或 <code>Lattice-native_&lt;版本&gt;_x64.dmg</code>（Intel），打开后把 Lattice 拖到“应用程序”文件夹并选择 <strong>替换</strong>。不要低于 0.20.0：更早的版本是经典版本，在 Mac 上会自己升级成原生版本。暂停只对带有这个选项的版本有效；没有这个选项的旧版本仍会自己更新，只有回到带有它的版本才能关掉。</li>
+<li><strong>Windows。</strong> 退出 Lattice，从想要的版本下载 <code>Lattice_&lt;版本&gt;_windows-x64-experimental-setup.exe</code> 并运行，它会替换已安装的版本。</li>
+<li><strong>Linux。</strong> 退出 Lattice，从想要的版本下载 <code>Lattice_&lt;版本&gt;_amd64.AppImage</code>，用 <code>chmod +x</code> 设为可执行，以后运行这个文件，不再运行新的那个。</li>
+</ol>
+<p>Windows 和 Linux 版本不会自己更新，所以会停在你装的版本上。以后想在 Mac 上追上最新版本，关掉 <strong>暂停自动更新</strong>，或点 <strong>检查更新</strong>（暂停时也能用）。</p>
 <p><strong>我用 Windows 或 Linux。</strong> 这些版本仍是实验性的，运行的是经典版本。Windows 上的内置 AI 助手在无沙盒的情况下运行，Lattice 会放回它对 <code>.bib</code> 文件的任何直接改动，并在你决定保留前先询问；Linux 上内置 AI 助手的沙盒需要 <code>bubblewrap</code>、FUSE（<code>fuse3</code>）、非特权用户命名空间和 Linux 6.12 及以上内核（旧内核可在「设置 › AI 助手 › 环境」中开启降低隔离运行）；缺少时助手会在无沙盒的情况下运行，面板会写明缺少什么，并在每轮结束时放回助手对 <code>.bib</code> 文件的改动，由你决定保留或丢弃。本指南大部分内容同样适用，但有些标签和菜单不一样。</p>
 <p><strong>离线能用吗？</strong> 能，只有需要联网的功能除外：Overleaf 同步、使用在线模型的 AI 助手、查找论文、插件和主题市场，以及 Typst 支持、Typst 包等首次下载。在 Mac 上，无法访问网站时，<strong>帮助 › 使用指南</strong> 会打开 Lattice 自带的本指南副本。</p>
 <footer class="pager"><a rel="prev" href="plugins-and-themes.html"><small>上一页</small><span>插件与主题</span></a><a rel="next" href="plugin-development.html"><small>下一页</small><span>第一个插件</span></a></footer>
