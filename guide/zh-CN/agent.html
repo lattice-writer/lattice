@@ -292,6 +292,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <p><strong>设置 › AI 助手</strong> 里的其他页面：</p>
 <ul>
 <li><strong>模型</strong> 设置默认的服务商，以及 Lattice 自己做小任务（校对、提交说明、修复编译）时用的模型，还可以为每个任务分别设置 <strong>推理强度</strong> 和 <strong>速度</strong>。两项都可以留在 <strong>模型默认</strong>，沿用模型自身的设置；也可以让修复编译用高强度，而提交说明用低强度加 <strong>快速</strong>。只提供所选模型支持的取值；模型没有某项可选时（例如没有快速模式），任务按模型自身的设置运行，对应的行会说明这一点。也可以选 Antigravity 的模型来做这些任务；它只读取交给它的文字，<code>agy</code> 未登录时，任务会回复它尚未登录，而不会打开登录页面。</li>
+<li><strong>用量达到上限时切换账号</strong>（默认关闭）：Codex 或 Claude Code 的一轮对话因额度用完而结束时，把对话转到同一助手下一个已登录、用量不足 100% 的账号。对话仍在同一个会话里继续。</li>
 <li><strong>显示</strong> 设置助手的字号，范围 11 到 20 px，与编辑器的字号分开。</li>
 <li><strong>MCP</strong> 可以给助手添加 Zotero 等工具；<strong>技能</strong> 管理它能用的技能；<strong>用量与限制</strong> 显示用了多少。</li>
 <li><strong>已归档的对话</strong>：见 <a href="#%E4%BC%9A%E8%AF%9D%E4%B8%8E%E5%90%8E%E5%8F%B0%E9%A1%B9%E7%9B%AE%E6%A0%87%E7%AD%BE">下文</a>。</li>
@@ -309,7 +310,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <li>编译失败时，问题上的 <strong>交给助手</strong> 会把它直接发到这里。</li>
 <li>面板标题栏的权限菜单决定助手什么时候先问你：<strong>从不问我</strong>、<strong>有风险时问我</strong> 或 <strong>改外部文件、联网前问我</strong>。</li>
 <li>助手的差异视图中，过长的行会自动换行。差异工具栏上的换行按钮或 <code>⌥Z</code> 可以关闭或重新打开换行，Lattice 会记住你的选择。</li>
-<li>在原生版中，AI 助手打开的网页链接既可以用默认浏览器打开，也可以在停靠于编辑器和 PDF 旁的浏览器面板中打开，面板会单独保存各网站的登录状态。可在“设置 › AI 助手 › 显示 › 打开链接方式”中选择；某个链接自带的“打开方式”菜单会覆盖该设置。</li>
+<li>在原生版中，AI 助手打开的网页链接既可以用默认浏览器打开，也可以在停靠于编辑器和 PDF 旁的浏览器面板中打开，面板会单独保存各网站的登录状态。可在“设置 › AI 助手 › 显示 › 打开链接方式”中选择；某个链接自带的“打开方式”菜单会覆盖该设置。面板的地址栏可以输入地址或搜索词：按回车打开输入的地址，其他内容会用 Google 搜索。</li>
 </ul>
 <h2 id="项目以外的文件夹">项目以外的文件夹<a class="anchor" href="#项目以外的文件夹" aria-hidden="true">#</a></h2>
 <p>你在对话中提到的、附在消息里的，或者源文件按路径引用的项目以外的文件，AI 助手都会去读。在原生 Lattice 中，要让它读取别处的整个文件夹，例如 Zotero 的存储文件夹或另一个项目，在 <strong>设置 › AI 助手 › 显示 › 项目以外</strong> 中用 <strong>添加文件夹…</strong> 加入；<strong>移除</strong> 会把它从列表中去掉。AI 助手需要一个不在列表里的文件夹时，会先问你：<strong>允许一次</strong>、<strong>始终允许</strong>（对这个项目一直有效，直到你在设置中移除）或 <strong>不允许</strong>。这个列表按项目保存在这台 Mac 上，所以克隆来的项目不会带着它；主目录及其上层文件夹、主目录下的隐藏文件夹、钥匙串和 Lattice 自己的文件都不能加入。这只是对 AI 助手的引导，并不是沙盒。</p>
