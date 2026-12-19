@@ -72,7 +72,7 @@ struct Submenu {
 }
 
 enum Entry {
-    Item(MenuAction),
+    Item(Box<MenuAction>),
     Submenu(Submenu),
     Label(SharedString),
     Busy(SharedString),
@@ -155,7 +155,7 @@ impl Menu {
     }
 
     pub fn item(mut self, action: MenuAction) -> Self {
-        self.entries.push(Entry::Item(action));
+        self.entries.push(Entry::Item(Box::new(action)));
         self
     }
 

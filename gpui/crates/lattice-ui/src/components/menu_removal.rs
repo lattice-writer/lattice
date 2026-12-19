@@ -13,6 +13,9 @@ use gpui_kit::component::Selectable as _;
 use super::{menu_action::MenuAction, menu_list::Action0};
 use crate::{components::IconButton, icons::ICON_SMALL};
 
+/// Closes the menu, then runs an action.
+pub(super) type RunAction = Rc<dyn Fn(&Action0, &mut Window, &mut App)>;
+
 /// What a row's end needs from the list around it.
 pub(super) struct EndOfRow {
     /// The keys are on the secondary glyph.
@@ -20,8 +23,7 @@ pub(super) struct EndOfRow {
     /// The row is lit: the pointer is over it or the keys are on it.
     pub lit: bool,
     pub id: ElementId,
-    /// Closes the menu, then runs an action.
-    pub run: Rc<dyn Fn(&Action0, &mut Window, &mut App)>,
+    pub run: RunAction,
 }
 
 /// The accessory a row ends with, or none. The × shows only while the row
