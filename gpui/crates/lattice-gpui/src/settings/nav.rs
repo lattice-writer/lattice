@@ -22,6 +22,7 @@ use lattice_ui::{
     components::Field,
     fluid_hover::{FluidHover, ItemKind},
     interaction::{mix, track_pointer, use_interaction},
+    scrollbar::FluidScrollbar,
     tokens::{FONT_WEIGHT_REGULAR, FONT_WEIGHT_SEMIBOLD},
 };
 
@@ -205,33 +206,16 @@ impl SettingsDialog {
         let searching = !query.trim().is_empty();
         let mut column = div()
             .id("settings-nav")
-            .relative()
-            .children(lattice_ui::parity::bordered_probe(
-                "settings/nav",
-                gpui::Edges {
-                    right: if narrow { px(0.) } else { px(1.) },
-                    ..Default::default()
-                },
-            ))
             .flex()
             .flex_col()
-            .flex_none()
-            .h_full()
+            .size_full()
             .overflow_y_scroll()
+            .track_scroll(&self.nav_scroll)
             .map(|this| {
                 if narrow {
-                    this.w_full()
-                        .pt(px(10.))
-                        .px(px(12.))
-                        .pb(px(16.))
-                        .bg(palette.panel)
+                    this.pt(px(10.)).px(px(12.)).pb(px(16.))
                 } else {
-                    this.w(NAV_WIDTH)
-                        .py(NAV_PAD_BLOCK)
-                        .px(NAV_PAD_INLINE)
-                        .bg(palette.chrome)
-                        .border_r_1()
-                        .border_color(palette.line)
+                    this.py(NAV_PAD_BLOCK).px(NAV_PAD_INLINE)
                 }
             });
         if narrow {
@@ -255,9 +239,8 @@ impl SettingsDialog {
         );
         self.nav_hover = None;
         if searching {
-            return column
-                .child(self.results_list(window, cx))
-                .into_any_element();
+            let column = column.child(self.results_list(window, cx));
+            return self.nav_frame(column, narrow, cx);
         }
 
         // The gliding fill: one wash that moves to the section under the
@@ -330,15 +313,53 @@ impl SettingsDialog {
         // viewport and scrolls with the content, so the sections below the
         // first screenful (Diagnostics, About) fell outside the fill's
         // hitbox and never lit (Leo, 2026-12-05).
-        column
-            .child(
-                div()
-                    .relative()
-                    .flex()
-                    .flex_col()
-                    .children(hover.map(|hover| hover.highlight()))
-                    .children(items),
-            )
+        let column = column.child(
+            div()
+                .relative()
+                .flex()
+                .flex_col()
+                .children(hover.map(|hover| hover.highlight()))
+                .children(items),
+        );
+        self.nav_frame(column, narrow, cx)
+    }
+
+    /// The column's frame: the scrolling column and, over it, the app's
+    /// scrollbar. The frame owns the width, ground and border so the bar's
+    /// track lies over the column's own edge, not outside it.
+    fn nav_frame(
+        &self,
+        column: impl IntoElement,
+        narrow: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let palette = cx.palette().clone();
+        div()
+            .relative()
+            .children(lattice_ui::parity::bordered_probe(
+                "settings/nav",
+                gpui::Edges {
+                    right: if narrow { px(0.) } else { px(1.) },
+                    ..Default::default()
+                },
+            ))
+            .flex_none()
+            .h_full()
+            .map(|this| {
+                if narrow {
+                    this.w_full().bg(palette.panel)
+                } else {
+                    this.w(NAV_WIDTH)
+                        .bg(palette.chrome)
+                        .border_r_1()
+                        .border_color(palette.line)
+                }
+            })
+            .child(column)
+            .child(FluidScrollbar::vertical(
+                "settings-nav-scrollbar",
+                &self.nav_scroll,
+            ))
             .into_any_element()
     }
 

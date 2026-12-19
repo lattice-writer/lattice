@@ -106,6 +106,8 @@ pub struct SettingsDialog {
     live_preview: Option<Entity<crate::live_preview::LivePreview>>,
     focus: FocusHandle,
     scroll: ScrollHandle,
+    /// The left column's own scroll, apart from the page's.
+    pub(super) nav_scroll: ScrollHandle,
     pub(super) query: String,
     /// The result the arrows have reached.
     pub(super) result: usize,
@@ -327,6 +329,7 @@ impl SettingsDialog {
             live_preview,
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
+            nav_scroll: ScrollHandle::new(),
             query: String::new(),
             result: 0,
             reveal: None,
