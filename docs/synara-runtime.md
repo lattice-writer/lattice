@@ -182,6 +182,10 @@ Since pin `4dee364a8`, the Lattice chat history menu has **Refresh from Antigrav
 It stops the chat's idle agy session, reopens the conversation with `session/load` and appends the messages the chat lacks, so turns continued in the agy CLI show up.
 It refuses while a turn runs and for chats of 2000 messages or more, and it imports message text only, not CLI tool calls or thoughts.
 
+Since pin `d9a72f93f`, the Codex health check warns when Codex 0.175.0 or newer cannot find `codex-code-mode-host`, which leaves the agent able to chat but not run commands.
+It looks where Codex does (the package that owns the real `codex` file, then the folder of the launch path), names the missing path and a fix command for the install source, and the Agent panel shows the whole "Code Mode is unavailable because" warning in English and Chinese.
+It switches no Codex install, and npm installs, which launch through a script, are not checked.
+
 ## Agent tool boundary
 
 The Lattice profile renames only the Synara tools it keeps. `LATTICE_TOOL_ALIASES` in the fork's
