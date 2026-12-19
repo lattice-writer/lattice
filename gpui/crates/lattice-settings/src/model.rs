@@ -539,6 +539,11 @@ pub struct Settings {
     /// Settings › Editor & builds › Beta updates: the app checks its release
     /// channel (`crate::updater`) only while this is on; off until turned on.
     pub app_updates: bool,
+    /// Settings › App updates › Pause automatic updates: the updater makes no
+    /// check of its own (launch, wake, hourly) while this is on, so a writer
+    /// who reinstalled an older version keeps it; Check for updates still
+    /// works. Kept as the writer set it, whatever the file or an update says.
+    pub pause_updates: bool,
     /// Settings › Agent › MCP host: the local socket a CLI reaches Lattice's
     /// tools over (lattice#1454); off until turned on, and open only while the app runs.
     pub mcp_host: bool,
@@ -636,6 +641,7 @@ impl Settings {
             build_output_docked: field("buildOutputDocked").and_then(Value::as_bool),
             save_full_text: field("saveFullText") == Some(&Value::Bool(true)),
             app_updates: field("appUpdates") == Some(&Value::Bool(true)),
+            pause_updates: field("pauseUpdates") == Some(&Value::Bool(true)),
             mcp_host: field("mcpHost") == Some(&Value::Bool(true)),
             agent_panel_consent: choice(field("agentPanelConsent"), defaults.agent_panel_consent),
             link_destination: choice(field("linkDestination"), defaults.link_destination),

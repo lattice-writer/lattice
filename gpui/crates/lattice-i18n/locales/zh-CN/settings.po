@@ -223,6 +223,19 @@ msgstr "超过上限时，会关闭最久未使用的标签页。固定的标签
 msgid "Paste your Overleaf git token"
 msgstr "粘贴你的 Overleaf Git 令牌"
 
+#: lattice-gpui/src/settings/editor_pane.rs
+#: lattice-gpui/src/settings/search.rs
+msgid "Pause automatic updates"
+msgstr "暂停自动更新"
+
+#: lattice-gpui/src/settings/editor_pane.rs
+msgid "Stop checking for new versions at launch and every hour, so a version you reinstalled stays. Check for updates still works. Stays as you set it."
+msgstr "不再在启动时和每小时检查新版本，这样你重新安装的旧版本不会被再次升级。“检查更新”仍可手动使用。会一直保持你的设置。"
+
+#: lattice-gpui/src/settings/search.rs
+msgid "stop updating roll back downgrade older version"
+msgstr "停止更新 回退 降级 旧版本 暂停"
+
 #: lattice-gpui/src/settings/agent_display_pane.rs
 msgid "Project folder ({name}/)"
 msgstr "项目文件夹（{name}/）"

@@ -4,6 +4,8 @@
 //! into it; Lattice ▸ Check for Updates… checks at once and says when nothing
 //! is new. A restart that would stop a build asks first ("Restart Lattice
 //! now?"), and every window saves its open edits before it (`on_app_quit`).
+//! Settings › App updates › Pause automatic updates stops every check but the
+//! writer's own, so a reinstalled older version stays.
 //! The offer to restart later ("Lattice {version} is ready") comes with the
 //! automatic mode's Settings row.
 //!
@@ -208,8 +210,9 @@ pub fn global(cx: &App) -> Option<Entity<Updater>> {
         .map(|global| global.0.clone())
 }
 
-/// Beta updates was turned on or off: check at once when it comes on,
-/// and add or take away Check for Updates….
+/// Beta updates or Pause automatic updates was turned on or off: check at
+/// once when it comes on (a paused check does nothing), and add or take away
+/// Check for Updates….
 pub fn setting_changed(cx: &mut App) {
     if let Some(updater) = global(cx) {
         updater.update(cx, |updater, cx| updater.check(false, cx));
@@ -292,6 +295,12 @@ impl Updater {
         let Some(channel) = self.active_channel(cx) else {
             return;
         };
+        // Paused: only the writer's own check (the menu, the Version row)
+        // reaches the feed; launch, wake, activation, the hourly poll and a
+        // setting change all come here unannounced.
+        if !announce && crate::settings::get(cx).pause_updates {
+            return;
+        }
         if let Phase::Ready(_) = self.phase {
             if announce {
                 self.restart(false, cx);

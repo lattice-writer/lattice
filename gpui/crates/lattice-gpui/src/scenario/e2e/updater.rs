@@ -78,6 +78,9 @@ impl Run {
             &manifest,
             serde_json::to_string(&json!({ "version": "99.0.0", "platforms": platforms }))?,
         )?;
+        // Paused from the start: turning Beta updates on checks at once when
+        // not paused, so a quiet feed here shows the pause holds.
+        cx.update(|cx| crate::settings::update(cx, |settings| settings.pause_updates = true));
         cx.update(|cx| {
             updater::use_channel(
                 Channel {
@@ -86,6 +89,18 @@ impl Run {
                 },
                 cx,
             );
+        });
+        let offered_while_paused = self
+            .wait_for(cx, Duration::from_secs(3), |_, cx| {
+                updater::known_update(cx).is_some()
+            })
+            .await;
+        steps.check(
+            "Pause automatic updates stops the automatic check",
+            !offered_while_paused,
+            json!({ "offered": offered_while_paused }),
+        );
+        cx.update(|cx| {
             if let Some(updater) = updater::global(cx) {
                 updater.update(cx, |updater, cx| updater.check(true, cx));
             }
@@ -99,13 +114,14 @@ impl Run {
         let shown = titles(cx);
         let menu = lattice_menu_items(cx);
         steps.check(
-            "a check offers the newer release and adds Check for Updates…",
+            "a check of the writer's own, even while paused, offers the newer release and adds Check for Updates…",
             offered
                 && shown.iter().any(|title| title == "New version 99.0.0")
                 && menu.iter().any(|item| item == "Check for Updates…"),
             json!({ "titles": shown, "lattice": menu }),
         );
         cx.update(|cx| crate::notices::dismiss("app-update", cx));
+        cx.update(|cx| crate::settings::update(cx, |settings| settings.pause_updates = false));
         Ok(())
     }
 }

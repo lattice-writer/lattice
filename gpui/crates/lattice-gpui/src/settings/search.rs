@@ -278,6 +278,15 @@ pub fn entries(has_project: bool, known_author: Option<&str>) -> Vec<Entry> {
         "app-updates",
         t!("Beta updates"),
     ));
+    out.push(
+        Entry::row(
+            Editor,
+            editor,
+            "pause-updates",
+            t!("Pause automatic updates"),
+        )
+        .terms(t!("stop updating roll back downgrade older version")),
+    );
     out.push(Entry::row(Editor, editor, "version", t!("Version")));
     let terminal = t!("Terminal");
     let terminal_words = t!("terminal console shell command line");

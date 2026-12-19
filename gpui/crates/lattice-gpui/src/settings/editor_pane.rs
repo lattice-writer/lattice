@@ -601,6 +601,19 @@ fn updates(
     }
     rows.push(row(
         dialog,
+        Row::new("pause-updates", t!("Pause automatic updates"))
+            .control(controls::switch(
+                "pause-updates",
+                super::get(cx).pause_updates,
+                false,
+                |paused, _, cx| super::update(cx, |settings| settings.pause_updates = paused),
+            ))
+            .description(t!("Stop checking for new versions at launch and every hour, so a version you reinstalled stays. Check for updates still works. Stays as you set it."), cx),
+        width,
+        cx,
+    ));
+    rows.push(row(
+        dialog,
         Row::new("version", t!("Version"))
             .description(t!("Version {version}", version = lattice_core::VERSION), cx)
             .control(version),

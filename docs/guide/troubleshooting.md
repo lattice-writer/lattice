@@ -28,6 +28,14 @@
 
 ## FAQ
 
+**How do I go back to an earlier version?** Lattice has no one-click way back, but every release stays on [GitHub Releases](https://github.com/lattice-writer/lattice/releases), so you can install the one you want over the current one. Your projects are ordinary files and aren't touched. Settings are kept: today every version reads the same settings file, but a later version may change that file's layout, and an older version then moves it aside as `settings.json.unreadable` and starts with defaults, so keep a copy of the folder if you need it. The Agent's own data may not open in an older version either.
+
+1. **Mac, Apple silicon or Intel.** Before you go back, open **Settings › Editor & builds › App updates** and turn on **Pause automatic updates**; otherwise the older version updates itself again at its next launch (Lattice checks at launch and every hour). Quit Lattice. Download `Lattice-native_<version>_aarch64.dmg` (Apple silicon) or `Lattice-native_<version>_x64.dmg` (Intel) from the release you want, open it, and drag Lattice onto the Applications folder, choosing **Replace**. Don't go below 0.20.0: older releases are the classic app, which moves itself to the native app on a Mac. The pause only holds in versions that have the option; an older version without it updates itself, and you can only turn it off there by going back to a version that has it.
+2. **Windows.** Quit Lattice, download `Lattice_<version>_windows-x64-experimental-setup.exe` from the release you want, and run it; it replaces the installed copy.
+3. **Linux.** Quit Lattice, download `Lattice_<version>_amd64.AppImage` from the release you want, make it executable (`chmod +x`), and run that file instead of the newer one.
+
+Windows and Linux builds never update themselves, so they stay on the version you installed. To catch up later on a Mac, turn **Pause automatic updates** off, or choose **Check for updates**, which works while it is on.
+
 **Where is my paper stored?** In the folder you opened or created, as ordinary files. Lattice keeps what it adds (build files when you hide them, Overleaf conflict copies and the like) in the project's hidden `.research` folder and in its own app data, never in your `.tex` files.
 
 **Do I need an AI subscription?** Only for the Agent and the proofreading tools. Everything else, including builds, citations, history and Overleaf sync, works without one. See [The Agent](agent.md).

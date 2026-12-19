@@ -175,9 +175,11 @@ fn the_settings_file_round_trips() {
     settings.live_preview.insert("/papers/thesis".into(), false);
     settings.live_preview_removed = true;
     settings.history_diff_wrap = true;
+    settings.pause_updates = true;
     let value = settings.to_value();
     assert_eq!(value["livePreview"]["/papers/thesis"], json!(false));
     assert_eq!(value["historyDiffWrap"], json!(true));
+    assert_eq!(value["pauseUpdates"], json!(true));
     assert_eq!(value["version"], json!(1));
     assert_eq!(value["appearance"]["accent"], json!("teal"));
     assert_eq!(value["hiddenBuildFiles"], json!(true));

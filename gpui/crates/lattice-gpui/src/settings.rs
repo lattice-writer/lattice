@@ -558,7 +558,10 @@ fn apply(before: Option<&Settings>, cx: &mut App) {
     if changed(|was, now| was.mcp_host == now.mcp_host) && before.is_some() {
         crate::shell::mcp_host::sync(cx);
     }
-    if changed(|was, now| was.app_updates == now.app_updates) && before.is_some() {
+    if changed(|was, now| {
+        (was.app_updates, was.pause_updates) == (now.app_updates, now.pause_updates)
+    }) && before.is_some()
+    {
         crate::updater::setting_changed(cx);
     }
     if changed(|was, now| {
