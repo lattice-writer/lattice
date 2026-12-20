@@ -17,6 +17,25 @@ impl PdfView {
             .collect()
     }
 
+    /// The pages holding a tile that is an image, not only a colour.
+    pub fn tiled_pages(&self) -> Vec<usize> {
+        self.pages
+            .iter()
+            .enumerate()
+            .filter(|(_, slot)| slot.tiles.values().any(|tile| tile.image.is_some()))
+            .map(|(ix, _)| ix)
+            .collect()
+    }
+
+    /// Whether `page` is drawn as the zoom rests at: a preview, tiles, and no
+    /// draw of it still asked for.
+    pub fn page_drawn(&self, page: usize) -> bool {
+        self.render_scale == self.scale
+            && self.pages.get(page).is_some_and(|slot| {
+                slot.preview.is_some() && !slot.tiles.is_empty() && !self.drawing.is_drawing(page)
+            })
+    }
+
     /// The bytes of page images every viewer in the app holds, which stay
     /// under [`CACHE_LIMIT_BYTES`] once each has synced its pages.
     pub fn cache_bytes(&self) -> usize {

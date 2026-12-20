@@ -536,7 +536,7 @@ impl Run {
 
     /// Through every page of the PDF, one jump at a time, the images every
     /// viewer holds stay under the cache's byte limit (`CACHE_LIMIT_BYTES`),
-    /// and the page in view is drawn.
+    /// the first pages' tiles are let go of, and the page in view is drawn.
     async fn page_window(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         // Zoomed in far enough that the twelve pages' previews and tiles
         // together are well past the limit, so the cache has to let go of
@@ -544,33 +544,49 @@ impl Run {
         let (was_scale, was_fit) = self.with_view(cx, |view, _, _| (view.scale(), view.fit()))?;
         self.with_view(cx, |view, _, cx| view.zoom_to(5., None, None, cx))?;
         self.flushed(cx).await;
-        // Through every page, one at a time, then the last.
+        // Through every page, one at a time, each drawn before the next
+        // jump (a jump replaces the draws the one before still waits on).
         let mut most = 0;
+        let mut undrawn = Vec::new();
         for page in 0..12 {
             self.with_view(cx, |view, _, cx| view.go_to_page(page, cx))?;
             self.flushed(cx).await;
+            if !self
+                .wait_view(cx, 20, move |view, _| view.page_drawn(page))
+                .await
+            {
+                undrawn.push(page);
+            }
             most = most.max(cx.update(|cx| self.live_view_of(cx).read(cx).cache_bytes()));
         }
-        // Each jump asks for the pages it reached, frame or not; a frame is
-        // asked for too, so the step records whether the window draws.
         self.with_window(cx, |_, window, _| window.refresh()).ok();
         let drew = self.next_frame(cx).await;
         self.flushed(cx).await;
-        let (held, visible, bytes) = cx.update(|cx| {
+        let (held, visible, bytes, tiled) = cx.update(|cx| {
             let view = self.live_view_of(cx);
             let view = view.read(cx);
-            (view.held_pages(), view.visible_pages(), view.cache_bytes())
+            (
+                view.held_pages(),
+                view.visible_pages(),
+                view.cache_bytes(),
+                view.tiled_pages(),
+            )
         });
         let drawn = visible.clone().all(|page| held.contains(&page));
-        let let_go = held.len() < 12;
+        // The first pages' tiles are the longest unused, so they are the
+        // ones let go of.
+        let let_go = (0..4).all(|page| !tiled.contains(&page));
         self.with_view(cx, |view, _, cx| view.zoom_to(was_scale, None, was_fit, cx))?;
         self.flushed(cx).await;
         let passed = drawn
             && let_go
+            && undrawn.is_empty()
             && most <= crate::pdf::CACHE_LIMIT_BYTES
             && bytes <= crate::pdf::CACHE_LIMIT_BYTES;
         let mut detail = json!({
             "held": held,
+            "tiled_pages": tiled,
+            "undrawn": undrawn,
             "let_go": let_go,
             "visible": [visible.start, visible.end],
             "cache_bytes": bytes,

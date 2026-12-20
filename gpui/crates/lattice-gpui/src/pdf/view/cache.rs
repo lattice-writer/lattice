@@ -6,12 +6,10 @@
 //! of its own least recently used images, tiles before previews as
 //! darkline's cache does (`crates/core/src/tiles.rs`, MIT OR Apache-2.0; see
 //! THIRD_PARTY_NOTICES.md), except those it wants on screen now, from memory
-//! and from the GPU atlas. Images are aged on one process-wide clock, and a
-//! viewer that lets go of an image publishes its age as the floor: every
-//! other viewer, the next time it syncs its pages over the limit, lets go of
-//! its own images at or below that age first, so the oldest go across viewers.
-//! A viewer cannot reach another's images, so the limit is soft until each
-//! has synced, and images a viewer wants on screen are never let go.
+//! and from the GPU atlas. Images are aged on one process-wide clock, so
+//! every viewer's ages can be compared. A viewer cannot reach another's
+//! images, so each lets go of its own, the next time it syncs its pages
+//! while the shared total is over the limit.
 
 use std::sync::{
     Arc,
@@ -31,21 +29,10 @@ pub const CACHE_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 
 static HELD: AtomicUsize = AtomicUsize::new(0);
 static CLOCK: AtomicU64 = AtomicU64::new(0);
-static FLOOR: AtomicU64 = AtomicU64::new(0);
 
 /// A new reading of the use clock all viewers share.
 pub(in crate::pdf) fn next_tick() -> u64 {
     CLOCK.fetch_add(1, Ordering::Relaxed) + 1
-}
-
-/// The newest age of an image any viewer has let go of for room.
-pub(in crate::pdf) fn eviction_floor() -> u64 {
-    FLOOR.load(Ordering::Relaxed)
-}
-
-/// Images last used at `used` or before are the first to go in every viewer.
-pub(in crate::pdf) fn raise_floor(used: u64) {
-    FLOOR.fetch_max(used, Ordering::Relaxed);
 }
 
 /// The bytes of page images held by every viewer in the process now.
@@ -153,16 +140,11 @@ pub(in crate::pdf) struct Candidate {
     pub id: usize,
 }
 
-/// The ids of the `candidates` to let go of to free `need` bytes: those no
-/// newer than another viewer's last eviction (`floor`) first, then tiles
+/// The ids of the `candidates` to let go of to free `need` bytes: tiles
 /// before previews, the longest unused first. A preview is the fallback every
 /// tile is drawn over, so it goes last.
-pub(in crate::pdf) fn victims(
-    mut candidates: Vec<Candidate>,
-    need: usize,
-    floor: u64,
-) -> Vec<usize> {
-    candidates.sort_by_key(|candidate| (candidate.used > floor, candidate.preview, candidate.used));
+pub(in crate::pdf) fn victims(mut candidates: Vec<Candidate>, need: usize) -> Vec<usize> {
+    candidates.sort_by_key(|candidate| (candidate.preview, candidate.used));
     let mut freed = 0;
     let mut chosen = Vec::new();
     for candidate in candidates {
@@ -202,22 +184,10 @@ mod tests {
             candidate(2, false, 3, 40),
             candidate(3, false, 5, 40),
         ];
-        assert_eq!(victims(held, 70, 0), vec![2, 3]);
+        assert_eq!(victims(held, 70), vec![2, 3]);
         let previews_only = vec![candidate(0, true, 7, 100), candidate(1, true, 2, 100)];
-        assert_eq!(victims(previews_only, 150, 0), vec![1, 0]);
-        assert!(victims(vec![candidate(0, false, 1, 10)], 0, 0).is_empty());
-    }
-
-    // An image no newer than what another viewer let go of goes before a
-    // newer tile, and a newer one is left alone while enough is freed.
-    #[test]
-    fn images_at_the_floor_go_first() {
-        let held = vec![
-            candidate(0, false, 9, 40),
-            candidate(1, true, 2, 40),
-            candidate(2, false, 5, 40),
-        ];
-        assert_eq!(victims(held, 40, 2), vec![1]);
+        assert_eq!(victims(previews_only, 150), vec![1, 0]);
+        assert!(victims(vec![candidate(0, false, 1, 10)], 0).is_empty());
     }
 
     // Each viewer's share adds to the total and goes with the viewer.
