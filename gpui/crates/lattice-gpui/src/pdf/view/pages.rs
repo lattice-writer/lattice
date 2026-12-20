@@ -1,161 +1,38 @@
-//! The page window: which pages hold images, at what size, and the text
-//! of those on screen.
+//! The page window: what each page holds of images, and the text of those
+//! on screen.
 //!
-//! Each frame, each move of the view and each load find the pages near the
-//! viewport and ask PDFium for what they lack, and let go of the images of
-//! every page more than two away from the screen, from memory and from the
-//! GPU atlas, so a window that is not drawing (covered, or its frames
-//! skipped) still reads the text and draws the images of the pages it
-//! moved to, and holds no more pages than one that is drawing. A page
-//! larger than `MAX_PAGE_PIXELS` at its zoom is drawn smaller, with the part
-//! on screen drawn again at full size on top, as PDF.js caps a canvas and
-//! adds a detail one.
+//! A page is shown as a **preview**, a whole-page image about 640 px on its
+//! long side that does not change with the zoom, under **tiles**, 512 px
+//! squares at the exact scale the page is shown at (`tile_plan.rs`). Each
+//! frame, each move of the view and each load plan what the view wants, best
+//! first (the previews and tiles on screen, then the previews a screen above
+//! and below, then the tiles half a screen beyond), and hand the engine the
+//! whole list in place of the last one; a draw for a place the view has left
+//! is dropped, or cancelled if it is under way. While a zoom has not settled
+//! only previews are asked for and the tiles held are stretched. Images are
+//! counted against the process's one byte limit (`cache.rs`), and let go of,
+//! from memory and from the GPU atlas, least recently used first, tiles
+//! before previews.
 
-use super::*;
+use std::collections::{HashMap, HashSet};
 
-/// Pages kept drawn on each side of the visible ones.
-pub(in crate::pdf) const KEEP_AROUND: usize = 2;
+use super::{
+    cache::{
+        CACHE_LIMIT_BYTES, Candidate, Held, JobKey, Preview, Tile, TileSpot, cache_bytes, victims,
+    },
+    tile_plan::{self, Area, Kind, PageBox, TILE, Want},
+    *,
+};
+use crate::pdf::engine::{Lane, RenderedPage};
 
-/// Pages drawn ahead on each side of the visible ones.
-pub(in crate::pdf) const DRAW_AHEAD: usize = 1;
+/// Pages around the screen that keep the text read for them.
+const TEXT_KEEP_AROUND: usize = 2;
 
-/// The most device pixels one page's image may hold (about 24 MB); a larger
-/// page is drawn at this size with its visible part drawn again on top.
-pub(in crate::pdf) const MAX_PAGE_PIXELS: u64 = 6_000_000;
-
-/// The images a page needs at one scale: the whole page at the display's own
-/// resolution, and the page image the viewer asks for, which is that whole
-/// page unless it is over [`MAX_PAGE_PIXELS`].
-///
-/// The resolution is the window's device pixels per logical pixel
-/// (`scale_factor`), not one image pixel per PDF point: a page is drawn
-/// `width_pt × scale` logical pixels across, and an image of exactly that
-/// many device pixels is what the GPU shows pixel for pixel, so text is as
-/// sharp as the screen at every zoom, with no resampling. Past the cap a
-/// page is drawn at the largest whole page that fits and its on-screen part
-/// is drawn again at `full` on top (`request_page`), so over the cap the
-/// page is at full resolution where it is read and at most that much softer
-/// beyond the screen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::pdf) struct PageRaster {
-    /// The whole page at the display's resolution, which the part is drawn
-    /// at.
-    pub full: (u32, u32),
-    /// The page image to ask for: `full`, or the largest whole page that
-    /// fits the cap.
-    pub base_width: u32,
-    pub capped: bool,
-}
-
-pub(in crate::pdf) fn page_raster(
-    width_pt: f32,
-    height_pt: f32,
-    scale: f32,
-    scale_factor: f32,
-    spread: f32,
-) -> PageRaster {
-    // Rounded from the layout's own width to the nearest device pixel, so the
-    // image and the device pixels it is drawn into differ by at most half a
-    // pixel across the whole page.
-    let full = (
-        (width_pt * scale * scale_factor).round().max(1.) as u32,
-        (height_pt * scale * scale_factor).round().max(1.) as u32,
-    );
-    let alone = ((MAX_PAGE_PIXELS as f64 * f64::from(width_pt) / f64::from(height_pt.max(1.)))
-        .sqrt() as u32)
-        .max(1);
-    let capped = u64::from(full.0) * u64::from(full.1) > MAX_PAGE_PIXELS;
-    // A spread's share takes both its pages down together, so neither is
-    // softer than the other (`spread_share`).
-    let base_width = if capped { alone } else { full.0 };
-    let base_width = ((f64::from(base_width) * f64::from(spread.min(1.))) as u32)
-        .max(1)
-        .min(full.0);
-    PageRaster {
-        full,
-        base_width,
-        capped: base_width < full.0,
-    }
-}
-
-/// The share of their full-resolution size a spread's pages are drawn at:
-/// 1, or less when the two together would hold more than
-/// [`MAX_PAGE_PIXELS`] device pixels, so one spread costs no more than one
-/// capped page and both of its pages are equally sharp. A lone page keeps
-/// the page's own cap.
-pub(in crate::pdf) fn spread_share(
-    page_sizes: &[(f32, f32)],
-    spread: Range<usize>,
-    scale: f32,
-    scale_factor: f32,
-) -> f32 {
-    if spread.len() < 2 {
-        return 1.;
-    }
-    // Each page's own image, capped on its own first: the share then brings
-    // the pair to the cap rather than under it.
-    let pixels: f64 = spread
-        .clone()
-        .filter_map(|page| page_sizes.get(page))
-        .map(|(width, height)| {
-            let (w, h) = (width * scale * scale_factor, height * scale * scale_factor);
-            (f64::from(w) * f64::from(h)).min(MAX_PAGE_PIXELS as f64)
-        })
-        .sum();
-    if pixels <= MAX_PAGE_PIXELS as f64 || pixels <= 0. {
-        return 1.;
-    }
-    ((MAX_PAGE_PIXELS as f64 / pixels).sqrt() as f32).min(1.)
-}
-
-/// The image of one page, as drawn for one copy of the document.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::pdf) struct ImageKey {
-    pub width_px: u32,
-    pub generation: u64,
-    pub dark: bool,
-    /// The part of the page drawn, for a page drawn again at full size on
-    /// top of its capped image.
-    pub region: Option<PixelRect>,
-}
-
-#[derive(Default)]
-pub(in crate::pdf) struct Drawn {
-    pub image: Option<Arc<RenderImage>>,
-    pub key: Option<ImageKey>,
-    pub pending: Option<(ImageKey, Arc<AtomicBool>)>,
-}
-
-impl Drawn {
-    pub(in crate::pdf) fn cancel(&mut self) {
-        if let Some((_, cancel)) = self.pending.take() {
-            cancel.store(true, Ordering::Relaxed);
-        }
-    }
-
-    pub(in crate::pdf) fn release(&mut self, window: &mut Window) {
-        self.cancel();
-        self.key = None;
-        if let Some(image) = self.image.take() {
-            window.drop_image(image).ok();
-        }
-    }
-}
-
-/// The pages that keep their images with `visible` on screen, of `count`.
-pub(in crate::pdf) fn kept_pages(visible: Range<usize>, count: usize) -> Range<usize> {
-    visible.start.saturating_sub(KEEP_AROUND)..(visible.end + KEEP_AROUND).min(count)
-}
-
-/// The pages asked to be drawn with `visible` on screen, of `count`.
-pub(in crate::pdf) fn drawn_pages(visible: Range<usize>, count: usize) -> Range<usize> {
-    visible.start.saturating_sub(DRAW_AHEAD)..(visible.end + DRAW_AHEAD).min(count)
-}
-
+/// A page's images and text.
 #[derive(Default)]
 pub(in crate::pdf) struct PageSlot {
-    pub base: Drawn,
-    pub detail: Drawn,
+    pub preview: Option<Preview>,
+    pub tiles: HashMap<TileSpot, Tile>,
     pub text: Option<Arc<PageText>>,
     /// The copy the text was read from, and a read under way.
     pub text_generation: u64,
@@ -163,6 +40,97 @@ pub(in crate::pdf) struct PageSlot {
     /// Reads of this page's text asked for so far. Only the newest read's
     /// answer is kept: an older one may predate the link names.
     pub text_reads: u64,
+}
+
+impl PageSlot {
+    /// Let go of the page's images, from memory and from the GPU atlas.
+    pub(in crate::pdf) fn release(&mut self, window: &mut Window) {
+        if let Some(preview) = self.preview.take() {
+            window.drop_image(preview.image).ok();
+        }
+        for (_, tile) in self.tiles.drain() {
+            if let Some(image) = tile.image {
+                window.drop_image(image).ok();
+            }
+        }
+    }
+
+    /// The same where there is no window, as a viewer goes.
+    pub(in crate::pdf) fn release_app(&mut self, cx: &mut App) {
+        if let Some(preview) = self.preview.take() {
+            cx.drop_image(preview.image, None);
+        }
+        for (_, tile) in self.tiles.drain() {
+            if let Some(image) = tile.image {
+                cx.drop_image(image, None);
+            }
+        }
+    }
+
+    fn bytes(&self) -> usize {
+        self.preview.as_ref().map_or(0, Preview::bytes)
+            + self.tiles.values().map(Tile::bytes).sum::<usize>()
+    }
+}
+
+/// What the engine has been asked to draw, and what the view last wanted.
+#[derive(Default)]
+pub(in crate::pdf) struct Drawing {
+    /// Draws asked of the engine and not answered, each with the flag that
+    /// stops it.
+    pending: HashMap<JobKey, Arc<AtomicBool>>,
+    /// The list last handed to the engine, to hand it a new one only when
+    /// the want changed.
+    submitted: Vec<JobKey>,
+    /// Draws PDFium refused: not asked again for this copy.
+    failed: HashSet<JobKey>,
+    /// Everything the view wants now, which a limit never lets go of.
+    wanted: HashSet<JobKey>,
+    /// What is on screen, which `check_promoted` waits for.
+    shown: Vec<JobKey>,
+    /// Counts frames, for least-recently-used order, and arrivals, to paint a
+    /// later tile over an earlier one.
+    tick: u64,
+    arrivals: u64,
+    held: Held,
+}
+
+impl Drawing {
+    /// Stop everything asked for, as the copy of the document it was asked
+    /// of is gone.
+    pub(in crate::pdf) fn cancel_all(&mut self) {
+        for (_, cancel) in self.pending.drain() {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        self.submitted.clear();
+        self.failed.clear();
+        self.shown.clear();
+    }
+
+    /// Whether any draw of `page` is asked for and not answered.
+    pub(super) fn is_drawing(&self, page: usize) -> bool {
+        self.pending.keys().any(|key| key.page() == page)
+    }
+}
+
+/// What a live preview image is asked for: the page, the width of the whole
+/// page it is drawn at, and its part when it is a tile's.
+struct LiveAsk {
+    page: usize,
+    width_px: u32,
+    size: (f32, f32),
+    region: Option<PixelRect>,
+}
+
+/// What `tidy` needs to know of the view.
+struct Settling<'a> {
+    visible: &'a Range<usize>,
+    near: &'a Range<usize>,
+    settled: bool,
+    /// Pages whose tiles on screen are not all drawn.
+    incomplete: &'a HashSet<usize>,
+    /// The width of each page holding tiles at the scale drawn now.
+    widths: &'a HashMap<usize, u32>,
 }
 
 impl PdfView {
@@ -206,8 +174,7 @@ impl PdfView {
     }
 
     /// Bring the pages up to the view: apply a place still waiting, find the
-    /// page in view, let go of the pages far from the screen and ask for the
-    /// images and text of those near it.
+    /// page in view, and ask for the images and text of those near it.
     pub(in crate::pdf) fn sync_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.layout.len() == 0 || self.viewport.size.height <= px(0.) {
             return;
@@ -234,53 +201,14 @@ impl PdfView {
                 }
             }
         }
-        self.release_far_pages(visible.clone(), window);
-        let keep = kept_pages(visible.clone(), self.pages.len());
-        let draw = drawn_pages(visible.clone(), self.pages.len());
-        for page in keep {
-            if !visible.contains(&page) {
-                // Only a page on screen keeps its full-size part, and a page
-                // drawn in the other page colours (dark pages turned on or
-                // off) is not kept to be shown in them.
-                let slot = &mut self.pages[page];
-                slot.detail.release(window);
-                if let Some(layer) = &mut self.live {
-                    layer.release_detail(page, window);
-                }
-                if !draw.contains(&page) && slot.base.key.is_some_and(|key| key.dark != self.dark) {
-                    slot.base.release(window);
-                }
-            }
-        }
-        let viewport = (scroll_x, scroll_y, width, height);
-        for page in draw {
-            self.request_page(page, visible.contains(&page), viewport, window, cx);
-        }
+        self.draw_pages(visible, (scroll_x, scroll_y, width, height), window, cx);
     }
 
-    /// Let go of the images and text of every page more than `KEEP_AROUND`
-    /// away from `visible`, from memory and from the GPU atlas.
-    fn release_far_pages(&mut self, visible: Range<usize>, window: &mut Window) {
-        let keep = kept_pages(visible, self.pages.len());
-        for (page, slot) in self.pages.iter_mut().enumerate() {
-            if !keep.contains(&page) {
-                if let Some(layer) = &mut self.live {
-                    layer.release(page, window);
-                }
-                slot.base.release(window);
-                slot.detail.release(window);
-                slot.text = None;
-                slot.text_pending = None;
-            }
-        }
-    }
-
-    /// The image `page` needs at the current scale, and, on screen, its
-    /// text and its full-size part when its image is capped.
-    pub(super) fn request_page(
+    /// Plan what the view wants, hand it to the engine, and let go of what
+    /// no longer earns its place.
+    fn draw_pages(
         &mut self,
-        page: usize,
-        on_screen: bool,
+        visible: Range<usize>,
         (scroll_x, scroll_y, width, height): (f32, f32, f32, f32),
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -289,197 +217,559 @@ impl PdfView {
             return;
         };
         let generation = document.info.generation;
-        let (width_pt, height_pt) = document.info.page_sizes[page];
         let scale_factor = window.scale_factor();
-        // A page with no image yet is drawn at the scale shown; one with an
-        // image waits for a zoom to settle, its image stretched meanwhile.
-        let scale = if self.pages[page].base.image.is_some() {
-            self.render_scale
-        } else {
-            self.scale
+        let (scale, dark) = (self.render_scale, self.dark);
+        // Tiles are at the exact scale of pages that have stopped changing
+        // size; a zoom under way stretches the tiles held.
+        let settled = self.render_scale == self.scale;
+        // The pages a screen above and below are previewed.
+        let near = self.layout.visible(scroll_y - height, height * 3.);
+        let sizes = &document.info.page_sizes;
+        let full_of = |page: usize| {
+            let (width_pt, height_pt) = sizes[page];
+            tile_plan::full_size(width_pt, height_pt, scale, scale_factor)
         };
-        let spread = layout::spread_pages(layout::spread_of(page), self.pages.len());
-        let share = if self.page_mode.spreads() {
-            spread_share(&document.info.page_sizes, spread, scale, scale_factor)
-        } else {
-            1.
+        let boxes: Vec<PageBox> = near
+            .clone()
+            .filter_map(|page| {
+                let rect = self.layout.page(page)?;
+                Some(PageBox {
+                    page,
+                    x: rect.x,
+                    y: rect.y,
+                    w: rect.w,
+                    h: rect.h,
+                    full: full_of(page),
+                })
+            })
+            .collect();
+        let view = Area {
+            x0: scroll_x,
+            y0: scroll_y,
+            x1: scroll_x + width,
+            y1: scroll_y + height,
         };
-        let raster = page_raster(width_pt, height_pt, scale, scale_factor, share);
-        let (full_width, full_height) = raster.full;
-        let base_width = raster.base_width;
-        let capped = raster.capped;
-        let dark = self.dark;
-        let base_key = ImageKey {
-            width_px: base_width,
-            generation,
-            dark,
-            region: None,
-        };
-        let needs = |drawn: &Drawn, key: ImageKey| {
-            drawn.key != Some(key) && drawn.pending.as_ref().is_none_or(|(want, _)| *want != key)
-        };
-        if needs(&self.pages[page].base, base_key) {
-            self.render(page, base_key, false, window, cx);
-        }
-        // The live preview's layer, at the size of the page's image. A
-        // capped page on screen shows its full-size part over that image:
-        // the image is drawn again only once the part is gone, so typing
-        // there draws one image, not two, and never an image newer than
-        // the part over it.
-        let tiled = on_screen
-            && capped
-            && self.render_scale == self.scale
-            && self
-                .live
-                .as_ref()
-                .is_some_and(|layer| layer.has_image(page) && layer.has_detail(page));
-        if self.live.is_some() && !tiled {
-            self.request_live_page(
-                page,
-                base_width,
-                (width_pt, height_pt),
+        let plan = tile_plan::plan(&boxes, &visible, view, settled);
+        let key_of = |want: &Want| match want.kind {
+            Kind::Preview => JobKey::Preview {
+                page: want.page,
+                generation,
                 dark,
-                None,
+            },
+            Kind::Tile { col, row } => JobKey::Tile {
+                page: want.page,
+                generation,
+                dark,
+                full_width: full_of(want.page).0,
+                col,
+                row,
+            },
+        };
+        let on_screen: Vec<JobKey> = plan
+            .visible_previews
+            .iter()
+            .chain(&plan.visible_tiles)
+            .map(key_of)
+            .collect();
+        let missing_on_screen: Vec<JobKey> = on_screen
+            .iter()
+            .filter(|key| !self.has_image(key))
+            .copied()
+            .collect();
+        // The tiles beyond the screen are asked for once the screen itself is
+        // drawn, so a view that moves on first draws what it stops on.
+        let mut asked: Vec<Want> = plan
+            .visible_previews
+            .iter()
+            .chain(&plan.visible_tiles)
+            .chain(&plan.near_previews)
+            .copied()
+            .collect();
+        if missing_on_screen.is_empty() {
+            asked.extend(plan.ahead_tiles.iter().copied());
+        }
+        let mut wanted: HashSet<JobKey> = asked.iter().map(key_of).collect();
+        wanted.extend(plan.ahead_tiles.iter().map(key_of));
+        let missing: Vec<JobKey> = asked
+            .iter()
+            .map(key_of)
+            .filter(|key| !self.has_image(key) && !self.drawing.failed.contains(key))
+            .collect();
+        // Pages whose tiles on screen are not all drawn yet.
+        let incomplete: HashSet<usize> = missing_on_screen.iter().map(JobKey::page).collect();
+        let live_asks: Vec<LiveAsk> = if self.live.is_some() {
+            asked
+                .iter()
+                .map(|want| {
+                    let size = sizes[want.page];
+                    match want.kind {
+                        Kind::Preview => LiveAsk {
+                            page: want.page,
+                            width_px: tile_plan::preview_width(size.0, size.1),
+                            size,
+                            region: None,
+                        },
+                        Kind::Tile { col, row } => {
+                            let full = full_of(want.page);
+                            LiveAsk {
+                                page: want.page,
+                                width_px: full.0,
+                                size,
+                                region: Some(tile_plan::tile_region(full, col, row)),
+                            }
+                        }
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let widths: HashMap<usize, u32> = (0..self.pages.len())
+            .filter(|page| !self.pages[*page].tiles.is_empty())
+            .map(|page| (page, full_of(page).0))
+            .collect();
+        for page in visible.clone() {
+            let slot = &self.pages[page];
+            let text_current = slot.text_generation == generation && slot.text.is_some();
+            if !text_current && slot.text_pending != Some(generation) {
+                self.read_text(page, generation, cx);
+            }
+        }
+        self.drawing.tick += 1;
+        let tick = self.drawing.tick;
+        for key in &wanted {
+            self.touch(key, tick);
+        }
+        self.drawing.wanted = wanted;
+        self.drawing.shown = on_screen;
+        self.tidy(
+            &Settling {
+                visible: &visible,
+                near: &near,
+                settled,
+                incomplete: &incomplete,
+                widths: &widths,
+            },
+            window,
+        );
+        self.submit(missing, window, cx);
+        for ask in &live_asks {
+            self.request_live_page(
+                ask.page,
+                ask.width_px,
+                ask.size,
+                dark,
+                ask.region,
                 window,
                 cx,
             );
         }
-        if !on_screen {
-            return;
-        }
-        let text_current =
-            self.pages[page].text_generation == generation && self.pages[page].text.is_some();
-        if !text_current && self.pages[page].text_pending != Some(generation) {
-            self.read_text(page, generation, cx);
-        }
-        // The part of a capped page on screen, and a quarter of a screen
-        // around it while that stays within the same pixel budget, at full
-        // size, snapped to 256px so a small scroll asks for nothing.
-        if capped && self.render_scale == self.scale {
-            let Some(rect) = self.layout.page(page) else {
-                return;
-            };
-            let to_px = |value: f32| value * scale_factor;
-            let around = if f64::from(width * 1.5 * scale_factor)
-                * f64::from(height * 1.5 * scale_factor)
-                <= MAX_PAGE_PIXELS as f64
-            {
-                0.25
-            } else {
-                0.
-            };
-            let left = to_px((scroll_x - width * around - rect.x).max(0.));
-            let top = to_px((scroll_y - height * around - rect.y).max(0.));
-            let right = to_px((scroll_x + width * (1. + around) - rect.x).min(rect.w));
-            let bottom = to_px((scroll_y + height * (1. + around) - rect.y).min(rect.h));
-            if right <= left || bottom <= top {
-                return;
-            }
-            let snap_down = |value: f32| (value as u32 / 256) * 256;
-            let snap_up = |value: f32, max: u32| {
-                (value.ceil() as u32)
-                    .div_ceil(256)
-                    .saturating_mul(256)
-                    .min(max)
-            };
-            let (x, y) = (snap_down(left), snap_down(top));
-            let region = PixelRect {
-                x,
-                y,
-                w: snap_up(right, full_width).saturating_sub(x).max(1),
-                h: snap_up(bottom, full_height).saturating_sub(y).max(1),
-            };
-            let covered = self.pages[page].detail.key.is_some_and(|key| {
-                key.generation == generation
-                    && key.width_px == full_width
-                    && key.dark == dark
-                    && key.region.is_some_and(|have| {
-                        have.x <= to_px((scroll_x - rect.x).max(0.)) as u32
-                            && have.y <= to_px((scroll_y - rect.y).max(0.)) as u32
-                            && have.x + have.w
-                                >= (to_px((scroll_x + width - rect.x).min(rect.w)) as u32)
-                                    .min(full_width)
-                            && have.y + have.h
-                                >= (to_px((scroll_y + height - rect.y).min(rect.h)) as u32)
-                                    .min(full_height)
-                    })
-            });
-            let detail_key = ImageKey {
-                width_px: full_width,
+        self.trim(window);
+        self.sweep_live(&live_asks, window);
+    }
+
+    /// What is on screen as of the last frame, which a rebuild is promoted
+    /// by once it is all drawn.
+    pub(super) fn drawing_shown(&self) -> impl Iterator<Item = &JobKey> {
+        self.drawing.shown.iter()
+    }
+
+    /// Whether the image `key` names is held.
+    pub(super) fn has_image(&self, key: &JobKey) -> bool {
+        match *key {
+            JobKey::Preview {
+                page,
                 generation,
                 dark,
-                region: Some(region),
-            };
-            if !covered && needs(&self.pages[page].detail, detail_key) {
-                self.render(page, detail_key, true, window, cx);
+            } => self
+                .pages
+                .get(page)
+                .and_then(|slot| slot.preview.as_ref())
+                .is_some_and(|preview| preview.generation == generation && preview.dark == dark),
+            JobKey::Tile {
+                page,
+                generation,
+                dark,
+                full_width,
+                col,
+                row,
+            } => self
+                .pages
+                .get(page)
+                .and_then(|slot| slot.tiles.get(&(full_width, col, row)))
+                .is_some_and(|tile| tile.generation == generation && tile.dark == dark),
+        }
+    }
+
+    /// Mark the image `key` names as used now, for the order images are let
+    /// go of in.
+    fn touch(&mut self, key: &JobKey, tick: u64) {
+        let Some(slot) = self.pages.get_mut(key.page()) else {
+            return;
+        };
+        match *key {
+            JobKey::Preview { .. } => {
+                if let Some(preview) = &mut slot.preview {
+                    preview.used = tick;
+                }
             }
-            // The live layer's part at full size, over the same rectangle.
-            let tile = if covered {
-                self.pages[page].detail.key.and_then(|key| key.region)
-            } else {
-                Some(region)
-            };
-            if self.live.is_some()
-                && let Some(tile) = tile
-            {
-                self.request_live_page(
-                    page,
-                    full_width,
-                    (width_pt, height_pt),
-                    dark,
-                    Some(tile),
-                    window,
-                    cx,
-                );
-            }
-        } else if !capped {
-            self.pages[page].detail.release(window);
-            if let Some(layer) = &mut self.live {
-                layer.release_detail(page, window);
+            JobKey::Tile {
+                full_width,
+                col,
+                row,
+                ..
+            } => {
+                if let Some(tile) = slot.tiles.get_mut(&(full_width, col, row)) {
+                    tile.used = tick;
+                }
             }
         }
     }
 
-    pub(super) fn render(
+    /// Let go of what has no place: text far from the screen, images drawn in
+    /// the other page colours once the new ones are there or not asked for,
+    /// and, once a zoom or a rebuild has settled on a page, its tiles of the
+    /// scale or the copy before.
+    fn tidy(&mut self, now: &Settling, window: &mut Window) {
+        let Some(generation) = self.document.as_ref().map(|d| d.info.generation) else {
+            return;
+        };
+        let dark = self.dark;
+        let text_kept = now.visible.start.saturating_sub(TEXT_KEEP_AROUND)
+            ..(now.visible.end + TEXT_KEEP_AROUND).min(self.pages.len());
+        for (page, slot) in self.pages.iter_mut().enumerate() {
+            if !text_kept.contains(&page) {
+                slot.text = None;
+                slot.text_pending = None;
+            }
+            if !now.near.contains(&page)
+                && slot
+                    .preview
+                    .as_ref()
+                    .is_some_and(|preview| preview.dark != dark)
+                && let Some(preview) = slot.preview.take()
+            {
+                window.drop_image(preview.image).ok();
+            }
+            let preview_current = slot.preview.as_ref().is_some_and(|p| p.dark == dark);
+            let width = now.widths.get(&page).copied();
+            // Under the screen a page's old tiles are only in the way once
+            // the page is drawn anew there, or is out of sight.
+            let covered =
+                now.settled && (!now.visible.contains(&page) || !now.incomplete.contains(&page));
+            slot.tiles.retain(|_, tile| {
+                let wrong_colours =
+                    tile.dark != dark && (!now.near.contains(&page) || preview_current);
+                let old =
+                    covered && (Some(tile.full_width) != width || tile.generation != generation);
+                let keep = !(wrong_colours || old);
+                if !keep && let Some(image) = tile.image.take() {
+                    window.drop_image(image).ok();
+                }
+                keep
+            });
+        }
+    }
+
+    /// Ask the engine for `keys`, best first, in place of what it was asked
+    /// for before, and stop what is no longer wanted.
+    fn submit(&mut self, keys: Vec<JobKey>, window: &mut Window, cx: &mut Context<Self>) {
+        let want: HashSet<JobKey> = keys.iter().copied().collect();
+        self.drawing.pending.retain(|key, cancel| {
+            let keep = want.contains(key);
+            if !keep {
+                cancel.store(true, Ordering::Relaxed);
+            }
+            keep
+        });
+        let kept: Vec<JobKey> = self
+            .drawing
+            .submitted
+            .iter()
+            .filter(|key| self.drawing.pending.contains_key(key))
+            .copied()
+            .collect();
+        if kept == keys {
+            return;
+        }
+        let (Ok(engine), Some(doc), Some(document)) =
+            (self.engine.clone(), self.doc, &self.document)
+        else {
+            return;
+        };
+        let scale_factor = window.scale_factor();
+        let mut requests = Vec::with_capacity(keys.len());
+        for key in &keys {
+            let cancel = self
+                .drawing
+                .pending
+                .entry(*key)
+                .or_insert_with(|| Arc::new(AtomicBool::new(false)))
+                .clone();
+            let (width_pt, height_pt) = document.info.page_sizes[key.page()];
+            let (generation, dark, width_px, region) = match *key {
+                JobKey::Preview {
+                    generation, dark, ..
+                } => (
+                    generation,
+                    dark,
+                    tile_plan::preview_width(width_pt, height_pt),
+                    None,
+                ),
+                JobKey::Tile {
+                    generation,
+                    dark,
+                    full_width,
+                    col,
+                    row,
+                    ..
+                } => {
+                    let full =
+                        tile_plan::full_size(width_pt, height_pt, self.render_scale, scale_factor);
+                    (
+                        generation,
+                        dark,
+                        full_width,
+                        Some(tile_plan::tile_region(full, col, row)),
+                    )
+                }
+            };
+            requests.push(RenderRequest {
+                doc,
+                generation,
+                page: key.page(),
+                width_px,
+                region,
+                dark,
+                cancel,
+            });
+        }
+        let receivers = engine.render_batch(doc, Lane::Screen, requests);
+        self.drawing.submitted = keys.clone();
+        for (key, receiver) in keys.into_iter().zip(receivers) {
+            // A draw the engine is already on answers the receiver it was
+            // first asked with.
+            let Some(receiver) = receiver else {
+                continue;
+            };
+            self.stats.renders += 1;
+            cx.spawn_in(window, async move |this, cx| match receiver.await {
+                Ok(Ok(rendered)) => {
+                    this.update_in(cx, |this, window, cx| {
+                        this.image_arrived(key, rendered, window, cx)
+                    })
+                    .ok();
+                }
+                Ok(Err(_)) => {
+                    this.update(cx, |this, _| {
+                        if this.drawing.pending.remove(&key).is_some() {
+                            this.drawing.failed.insert(key);
+                        }
+                    })
+                    .ok();
+                }
+                // The list it was in was replaced; the new one asks again for
+                // what is still wanted.
+                Err(_) => {}
+            })
+            .detach();
+        }
+    }
+
+    /// A drawn image arrived: it replaces the page's old one, unless the view
+    /// wants another by now.
+    pub(in crate::pdf) fn image_arrived(
         &mut self,
-        page: usize,
-        key: ImageKey,
-        detail: bool,
+        key: JobKey,
+        rendered: RenderedPage,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (Ok(engine), Some(doc)) = (self.engine.clone(), self.doc) else {
+        let RenderedPage { image, solid } = rendered;
+        if self.drawing.pending.remove(&key).is_none() {
+            window.drop_image(image).ok();
+            return;
+        }
+        let Some(slot) = self.pages.get_mut(key.page()) else {
+            window.drop_image(image).ok();
             return;
         };
-        let cancel = Arc::new(AtomicBool::new(false));
-        let slot = &mut self.pages[page];
-        let drawn = if detail {
-            &mut slot.detail
-        } else {
-            &mut slot.base
-        };
-        drawn.cancel();
-        drawn.pending = Some((key, cancel.clone()));
-        self.stats.renders += 1;
-        let rendered = engine.render(RenderRequest {
-            doc,
-            generation: key.generation,
-            page,
-            width_px: key.width_px,
-            region: key.region,
-            dark: key.dark,
-            cancel,
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(rendered)) = rendered.await else {
+        self.drawing.arrivals += 1;
+        let (arrived, used) = (self.drawing.arrivals, self.drawing.tick);
+        match key {
+            JobKey::Preview {
+                generation, dark, ..
+            } => {
+                let preview = Preview {
+                    image,
+                    generation,
+                    dark,
+                    used,
+                };
+                if let Some(old) = slot.preview.replace(preview) {
+                    window.drop_image(old.image).ok();
+                }
+            }
+            JobKey::Tile {
+                generation,
+                dark,
+                full_width,
+                col,
+                row,
+                ..
+            } => {
+                let size = image.size(0);
+                let region = PixelRect {
+                    x: col * TILE,
+                    y: row * TILE,
+                    w: size.width.0.max(1) as u32,
+                    h: size.height.0.max(1) as u32,
+                };
+                // Blank paper is a colour: its image was never uploaded.
+                let image = solid.is_none().then_some(image);
+                let tile = Tile {
+                    image,
+                    solid,
+                    region,
+                    full_width,
+                    generation,
+                    dark,
+                    used,
+                    arrived,
+                };
+                if let Some(old) = slot.tiles.insert((full_width, col, row), tile)
+                    && let Some(old) = old.image
+                {
+                    window.drop_image(old).ok();
+                }
+            }
+        }
+        self.trim(window);
+        self.check_promoted(cx);
+        cx.notify();
+    }
+
+    /// The bytes of images this viewer holds, the live preview's over them
+    /// included.
+    fn cache_total(&self) -> usize {
+        self.pages.iter().map(PageSlot::bytes).sum::<usize>()
+            + self.live.as_ref().map_or(0, |layer| layer.bytes())
+    }
+
+    /// Count this viewer's images against the limit all viewers share, and,
+    /// over it, let go of the ones it does not want on screen, tiles before
+    /// previews and the longest unused first.
+    pub(in crate::pdf) fn trim(&mut self, window: &mut Window) {
+        loop {
+            self.drawing.held.set(self.cache_total());
+            let held = cache_bytes();
+            if held <= CACHE_LIMIT_BYTES {
                 return;
-            };
-            this.update_in(cx, |this, window, cx| {
-                this.image_arrived(page, key, detail, rendered.image, window, cx)
-            })
-            .ok();
-        })
-        .detach();
+            }
+            let mut candidates = Vec::new();
+            let mut places: Vec<(usize, Option<TileSpot>)> = Vec::new();
+            for (page, slot) in self.pages.iter().enumerate() {
+                if let Some(preview) = &slot.preview {
+                    let key = JobKey::Preview {
+                        page,
+                        generation: preview.generation,
+                        dark: preview.dark,
+                    };
+                    if !self.drawing.wanted.contains(&key) {
+                        candidates.push(Candidate {
+                            preview: true,
+                            used: preview.used,
+                            bytes: preview.bytes(),
+                            id: places.len(),
+                        });
+                        places.push((page, None));
+                    }
+                }
+                for (spot, tile) in &slot.tiles {
+                    let key = JobKey::Tile {
+                        page,
+                        generation: tile.generation,
+                        dark: tile.dark,
+                        full_width: spot.0,
+                        col: spot.1,
+                        row: spot.2,
+                    };
+                    if tile.bytes() > 0 && !self.drawing.wanted.contains(&key) {
+                        candidates.push(Candidate {
+                            preview: false,
+                            used: tile.used,
+                            bytes: tile.bytes(),
+                            id: places.len(),
+                        });
+                        places.push((page, Some(*spot)));
+                    }
+                }
+            }
+            let chosen = victims(candidates, held - CACHE_LIMIT_BYTES);
+            if chosen.is_empty() {
+                return;
+            }
+            for id in chosen {
+                let (page, spot) = places[id];
+                self.release_image(page, spot, window);
+            }
+        }
+    }
+
+    /// Let go of one page image, and the live preview's over it.
+    fn release_image(&mut self, page: usize, spot: Option<TileSpot>, window: &mut Window) {
+        let Some(slot) = self.pages.get_mut(page) else {
+            return;
+        };
+        match spot {
+            None => {
+                if let Some(preview) = slot.preview.take() {
+                    window.drop_image(preview.image).ok();
+                    if let Some(layer) = &mut self.live {
+                        layer.release_base(page, window);
+                    }
+                }
+            }
+            Some(spot) => {
+                if let Some(tile) = slot.tiles.remove(&spot) {
+                    if let Some(image) = tile.image {
+                        window.drop_image(image).ok();
+                    }
+                    if let Some(layer) = &mut self.live {
+                        layer.release_tile(page, tile.region, tile.full_width, window);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Let go of live preview images whose page image is gone and that are
+    /// not asked for.
+    fn sweep_live(&mut self, asks: &[LiveAsk], window: &mut Window) {
+        let Some(layer) = &mut self.live else {
+            return;
+        };
+        let mut pages: HashSet<usize> = HashSet::new();
+        let mut tiles: HashSet<(usize, PixelRect, u32)> = HashSet::new();
+        for ask in asks {
+            match ask.region {
+                None => {
+                    pages.insert(ask.page);
+                }
+                Some(region) => {
+                    tiles.insert((ask.page, region, ask.width_px));
+                }
+            }
+        }
+        for (page, slot) in self.pages.iter().enumerate() {
+            if slot.preview.is_some() {
+                pages.insert(page);
+            }
+            for tile in slot.tiles.values() {
+                tiles.insert((page, tile.region, tile.full_width));
+            }
+        }
+        layer.sweep(&pages, &tiles, window);
     }
 
     pub(super) fn read_text(&mut self, page: usize, generation: u64, cx: &mut Context<Self>) {
@@ -510,83 +800,6 @@ impl PdfView {
             .ok();
         })
         .detach();
-    }
-
-    /// A drawn image arrived: it replaces the page's old one, unless the page
-    /// wants another by now.
-    pub(in crate::pdf) fn image_arrived(
-        &mut self,
-        page: usize,
-        key: ImageKey,
-        detail: bool,
-        image: Arc<RenderImage>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(slot) = self.pages.get_mut(page) else {
-            window.drop_image(image).ok();
-            return;
-        };
-        let drawn = if detail {
-            &mut slot.detail
-        } else {
-            &mut slot.base
-        };
-        if drawn.pending.as_ref().map(|(want, _)| *want) != Some(key) {
-            window.drop_image(image).ok();
-            return;
-        }
-        drawn.pending = None;
-        if let Some(old) = drawn.image.replace(image) {
-            window.drop_image(old).ok();
-        }
-        drawn.key = Some(key);
-        self.check_promoted(cx);
-        cx.notify();
-    }
-
-    /// The pages holding an image now, for a scenario that checks the page
-    /// window.
-    pub fn held_pages(&self) -> Vec<usize> {
-        self.pages
-            .iter()
-            .enumerate()
-            .filter(|(_, slot)| slot.base.image.is_some())
-            .map(|(ix, _)| ix)
-            .collect()
-    }
-
-    /// Device pixels per logical pixel in `page`'s image as last drawn: the
-    /// window's scale factor once the image matches the zoom, unless the
-    /// page is capped at `MAX_PAGE_PIXELS`. For a scenario that checks the
-    /// pages are drawn sharp on a Retina screen.
-    pub fn image_density(&self, page: usize) -> Option<f32> {
-        let key = self.pages.get(page)?.base.key?;
-        let rect = self.layout.page(page)?;
-        (rect.w > 0.).then(|| key.width_px as f32 / rect.w)
-    }
-
-    /// Whether every image held is drawn in the pages' colours as they are
-    /// now (dark or not), and there is one.
-    pub fn images_follow_dark_pages(&self) -> bool {
-        let keys: Vec<_> = self.pages.iter().filter_map(|slot| slot.base.key).collect();
-        !keys.is_empty() && keys.iter().all(|key| key.dark == self.dark)
-    }
-
-    /// `page`'s image as held (BGRA, as GPUI uploads it) and whether it was
-    /// drawn dark, for a scenario that samples the page's colours.
-    pub fn page_image(&self, page: usize) -> Option<(Arc<RenderImage>, bool)> {
-        let base = &self.pages.get(page)?.base;
-        Some((base.image.clone()?, base.key?.dark))
-    }
-
-    /// Pages whose image is on screen at the size they are shown.
-    #[cfg(all(target_os = "macos", feature = "offscreen-shots"))]
-    pub fn pages_drawn(&self) -> usize {
-        self.pages
-            .iter()
-            .filter(|slot| slot.base.image.is_some() && slot.base.pending.is_none())
-            .count()
     }
 
     pub fn visible_pages(&self) -> Range<usize> {
@@ -624,161 +837,5 @@ impl PdfView {
     /// The text of page `page`, once it has been read.
     pub fn page_text(&self, page: usize) -> Option<Arc<PageText>> {
         self.pages.get(page)?.text.clone()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::pdf::layout::{FitMode, fit_scale};
-
-    /// A jump from the first page to the last one of a 12-page PDF in the
-    /// right dock (469px inside its border, Fit width), as `go_to_page`
-    /// scrolls: the pages kept are the ones on screen and the two before
-    /// them, so the first pages' images go with the move itself, and the
-    /// pages asked for are the ones on screen and the one before them, all
-    /// of them kept.
-    #[test]
-    fn a_jump_to_the_last_page_keeps_only_the_pages_two_around_it() {
-        const LETTER: (f32, f32) = (612., 792.);
-        let viewport = (469., 584.);
-        let sizes = [LETTER; 12];
-        let layout = Layout::new(
-            &sizes,
-            fit_scale(FitMode::Width, LETTER, viewport),
-            viewport.0,
-        );
-        let held_before = kept_pages(layout.visible(0., viewport.1), sizes.len());
-        assert!(held_before.contains(&0) && held_before.contains(&2));
-
-        let (_, top) = layout.to_sheet(11, 0., 0.).unwrap();
-        let top = top.min(layout.max_scroll(viewport).1);
-        let visible = layout.visible(top, viewport.1);
-        assert!(visible.contains(&11));
-        let kept = kept_pages(visible.clone(), sizes.len());
-        let drawn = drawn_pages(visible.clone(), sizes.len());
-        for page in 0..sizes.len() {
-            let away = if page < visible.start {
-                visible.start - page
-            } else {
-                page.saturating_sub(visible.end - 1)
-            };
-            assert_eq!(
-                kept.contains(&page),
-                away <= 2,
-                "page {page}, visible {visible:?}"
-            );
-            assert_eq!(
-                drawn.contains(&page),
-                away <= 1,
-                "page {page}, visible {visible:?}"
-            );
-        }
-        assert!(!kept.contains(&0) && !kept.contains(&1) && !kept.contains(&2));
-        assert!(drawn.contains(&10) && drawn.contains(&11));
-    }
-
-    /// A page asked for at the display's own resolution: at 100% on a Retina
-    /// display a letter page is the 1224x1584 device pixels it covers, so
-    /// the image is shown pixel for pixel and its text is as sharp as the
-    /// screen. The same page on a 1x display is half that, which is why the
-    /// window's scale factor, not the page's points, decides.
-    #[test]
-    fn a_page_is_asked_for_at_the_displays_own_resolution() {
-        const LETTER: (f32, f32) = (612., 792.);
-        let retina = page_raster(LETTER.0, LETTER.1, 1., 2., 1.);
-        assert_eq!(retina.full, (1224, 1584));
-        assert_eq!(retina.base_width, 1224);
-        assert!(!retina.capped);
-        assert_eq!(page_raster(LETTER.0, LETTER.1, 1., 1., 1.).full, (612, 792));
-    }
-
-    /// A zoom that leaves the page smaller than the pane still asks for one
-    /// image pixel per device pixel: the page is drawn 204 logical pixels
-    /// across on a Retina display, so its image is 408 across, not 204.
-    #[test]
-    fn a_fitted_page_is_asked_for_at_the_displays_own_resolution() {
-        let scale = 204. / 612.;
-        let raster = page_raster(612., 792., scale, 2., 1.);
-        assert_eq!(raster.full, (408, 528));
-        assert_eq!(raster.base_width, 408);
-        assert!(!raster.capped);
-    }
-
-    /// A fractional device width rounds to the nearest pixel rather than
-    /// down: 90% of a letter page on a Retina display is 1101.6 device
-    /// pixels across, drawn 1102, not 1101 (which is where truncating would
-    /// put it, and would resample the page by a pixel's width).
-    #[test]
-    fn a_fractional_page_rounds_to_the_nearest_device_pixel() {
-        assert_eq!(page_raster(612., 792., 0.9, 2., 1.).full, (1102, 1426));
-    }
-
-    /// A spread draws both its pages at one scale: at 100% the pair is
-    /// under the cap and each is the display's own resolution; past the cap
-    /// both come down by the same share, so neither page is softer than the
-    /// other and the spread costs no more than one capped page.
-    #[test]
-    fn a_spread_shares_one_raster_scale_between_its_pages() {
-        const LETTER: (f32, f32) = (612., 792.);
-        let sizes = [LETTER; 4];
-        // 1224x1584 each at 100% on a Retina display: 3.9 M together.
-        assert_eq!(spread_share(&sizes, 1..3, 1., 2.), 1.);
-        assert_eq!(page_raster(612., 792., 1., 2., 1.).base_width, 1224);
-        // At 200% each page alone would be capped at 6 M, so the pair would
-        // hold 12 M: both come down together to the pair's own cap.
-        let share = spread_share(&sizes, 1..3, 2., 2.);
-        let expected = (MAX_PAGE_PIXELS as f64 / (2. * MAX_PAGE_PIXELS as f64)).sqrt() as f32;
-        assert!(
-            (share - expected).abs() < 1e-6,
-            "{share} against {expected}"
-        );
-        let (left, right) = (
-            page_raster(612., 792., 2., 2., share),
-            page_raster(612., 792., 2., 2., share),
-        );
-        assert_eq!(left.base_width, right.base_width);
-        assert!(left.capped && right.capped);
-        let height = (f64::from(left.base_width) * 792. / 612.).round() as u64;
-        assert!(2 * u64::from(left.base_width) * height <= MAX_PAGE_PIXELS);
-        // A page on its own keeps the old cap, one page's worth.
-        assert_eq!(spread_share(&sizes, 1..2, 2., 2.), 1.);
-        assert_eq!(page_raster(612., 792., 2., 2., 1.).base_width, 2153);
-    }
-
-    /// Past `MAX_PAGE_PIXELS` the page image is the largest whole page that
-    /// fits, while `full` stays the display's resolution for the part drawn
-    /// over the on-screen pixels: at 200% on a Retina display a letter page
-    /// would be 2448x3168 (7.7 M), so it is capped.
-    #[test]
-    fn a_page_over_the_cap_keeps_its_full_size_for_the_part() {
-        let raster = page_raster(612., 792., 2., 2., 1.);
-        assert_eq!(raster.full, (2448, 3168));
-        assert!(raster.capped);
-        assert_eq!(raster.base_width, 2153);
-        // Every page past the cap, however far: the image it is given stays
-        // within the cap and never asks for more than the whole page, while
-        // `full` keeps growing for the part.
-        // (page points, zoom, device pixels per logical pixel): every one of
-        // these is past the cap, a letter page from 176% on a 2x display.
-        for (width_pt, height_pt, scale, factor) in [
-            (612., 792., 1.8, 2.),
-            (612., 792., 2., 2.),
-            (612., 792., 5., 2.),
-            (842., 1191., 1.8, 2.),
-            (612., 2000., 3., 1.),
-            (306., 396., 5., 4.),
-        ] {
-            let raster = page_raster(width_pt, height_pt, scale, factor, 1.);
-            assert!(raster.capped, "{width_pt}x{height_pt} at {scale}, {factor}");
-            let height = (f64::from(raster.base_width) * f64::from(height_pt) / f64::from(width_pt))
-                .round() as u64;
-            assert!(
-                u64::from(raster.base_width) * height <= MAX_PAGE_PIXELS,
-                "{width_pt}x{height_pt} at {scale}, {factor}: {}x{height}",
-                raster.base_width
-            );
-            assert!(raster.base_width < raster.full.0);
-        }
     }
 }

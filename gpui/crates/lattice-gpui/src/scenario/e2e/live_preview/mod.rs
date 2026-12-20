@@ -77,12 +77,12 @@ fn layer_state(view: &Entity<PdfView>, cx: &App) -> (Vec<usize>, u64, f32, f32) 
     (pages, layer.draws, share(covered), ink_share)
 }
 
-/// The width the live layer's full-size part was drawn for, and its whole
-/// image's, on the first page holding both.
+/// The width the live layer's tiles were drawn for, and its whole image's,
+/// on the first page holding both.
 fn live_detail_sizes(view: &Entity<PdfView>, cx: &App) -> Option<(u32, u32)> {
     let layer = view.read(cx).live_layer()?;
     layer.drawn_pages().into_iter().find_map(|page| {
-        let (_, width_px, _) = layer.detail(page)?;
+        let (_, width_px, _) = layer.tiles(page).into_iter().next()?;
         let base = layer.image(page)?.size(0).width.0 as u32;
         Some((width_px, base))
     })
@@ -366,10 +366,10 @@ impl Run {
             }),
         );
 
-        // Zoomed past the page cap (`MAX_PAGE_PIXELS`), the layer is drawn
-        // again at full size over the part of the page on screen, as the
-        // PDF under it is: it showed stretched from the capped size, its
-        // figures and text blurred while the PDF's were sharp.
+        // Zoomed in, the layer is drawn in tiles at the exact scale over the
+        // part of the page on screen, as the PDF under it is: its image alone
+        // is as sharp as a page's preview, which blurs its figures and text
+        // while the PDF's are sharp.
         let (scale, fit) = cx.update(|cx| (view.read(cx).scale(), view.read(cx).fit()));
         self.with_window(cx, {
             let view = view.clone();
@@ -381,19 +381,24 @@ impl Run {
             })
             .await;
         let sizes = cx.update(|cx| live_detail_sizes(&view, cx));
-        // Typing there draws the part again; the capped image under it is
-        // not drawn again while the part covers it, and is not painted
-        // through the part once older.
+        // Typing there draws the tiles again; the page's own image under
+        // them is not painted through them once older.
         let tiled_page = |cx: &App| {
             let layer = view.read(cx).live_layer()?;
             layer
                 .drawn_pages()
                 .into_iter()
-                .find(|page| layer.detail(*page).is_some())
+                .find(|page| !layer.tiles(*page).is_empty())
         };
         let tile = |cx: &App| {
             let layer = view.read(cx).live_layer()?;
-            Some(layer.detail(tiled_page(cx)?)?.0)
+            Some(
+                layer
+                    .tiles(tiled_page(cx)?)
+                    .into_iter()
+                    .map(|(image, _, _)| image)
+                    .collect::<Vec<_>>(),
+            )
         };
         // A draw of that image asked for before the part was there may
         // still land; let it.
@@ -411,7 +416,11 @@ impl Run {
                 let layer = view.read(cx).live_layer();
                 tile(cx)
                     .zip(tile_before.clone())
-                    .is_some_and(|(tile, old)| !Arc::ptr_eq(&tile, &old))
+                    .is_some_and(|(tiles, old)| {
+                        tiles
+                            .iter()
+                            .any(|tile| !old.iter().any(|old| Arc::ptr_eq(tile, old)))
+                    })
                     && tiled_page(cx)
                         .zip(layer)
                         .is_some_and(|(page, layer)| layer.settled(page))
@@ -442,12 +451,12 @@ impl Run {
             }
         })?;
         steps.check(
-            "zoomed past the page cap, the typed page's layer is drawn at full size over the part on screen",
+            "zoomed in, the typed page's layer is drawn in tiles at the exact scale over the part on screen",
             full_size,
             json!({ "detail_and_base_width_px": sizes }),
         );
         steps.check(
-            "typing on a page drawn at full size redraws that part, and no older capped image is painted under it",
+            "typing on a page drawn in tiles redraws them, and no older whole-page image is painted under them",
             tile_redrawn && painted_current,
             json!({
                 "part_redrawn": tile_redrawn,
@@ -505,9 +514,19 @@ impl Run {
                 }
             })
             .await;
-        let (page_ink, page_dark) = cx
-            .update(|cx| view.read(cx).page_image(0))
-            .map_or((None, false), |(image, dark)| (ink_of(&image), dark));
+        // Ink is looked for in the page's tiles: its preview is too small to
+        // hold a stroke at full black.
+        let (page_ink, page_dark) = cx.update(|cx| view.read(cx).page_tile_images(0)).map_or(
+            (None, false),
+            |(images, dark)| {
+                let inks: Vec<_> = images.iter().filter_map(|image| ink_of(image)).collect();
+                let best = inks
+                    .iter()
+                    .position(|ink| ink.has_black_somewhere(INK_SHARE))
+                    .or(Some(0).filter(|_| !inks.is_empty()));
+                (best.and_then(|at| inks.into_iter().nth(at)), dark)
+            },
+        );
         steps.check(
             "the PDF the build draws reaches the page's own black somewhere, rather than being washed out",
             redrawn && (page_dark || page_ink.is_some_and(|ink| ink.has_black_somewhere(INK_SHARE))),

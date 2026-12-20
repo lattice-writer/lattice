@@ -9,8 +9,8 @@
 //! find, a link followed with a native click and undone with Back (and the
 //! file and app-scheme links left unfollowed), a selection
 //! dragged with the native mouse and copied with ⌘C / Ctrl+C, dark pages, a
-//! rebuild that changes one page and redraws only that one, the page window
-//! letting go of pages far from the screen, the separate window (opened
+//! rebuild that changes one page and redraws only that one, the images held
+//! staying under the cache's byte limit, the separate window (opened
 //! again when its project is shown again, and leaving a right dock it shares
 //! with Project as it was), and main.tex's tab asking for a build that Stop
 //! then drops. Building main.tex again trades the two tabs back, and Build
@@ -434,9 +434,9 @@ impl Run {
         Ok(())
     }
 
-    /// The live PDF's page image is at the display's own resolution: the
-    /// image's pixel width is the page's logical width times the window's
-    /// scale factor, so the GPU shows it pixel for pixel and text is sharp.
+    /// The live PDF's tiles are at the display's own resolution: the width
+    /// of the page they cut up is its logical width times the window's scale
+    /// factor, so the GPU shows them pixel for pixel and text is sharp.
     ///
     /// The crew's Macs are all 1x, where that holds for any image the pane
     /// asks for at the page's logical width, so the check makes the window
@@ -445,9 +445,7 @@ impl Run {
     /// must double with it — and fall back when the zoom goes away, which a
     /// cache keyed without the factor would not. Because that factor is
     /// relative to the display's own, the check runs at 50%, where the page
-    /// stays under `MAX_PAGE_PIXELS` at four device pixels per point too (a
-    /// 2x Mac doubles the factor again, and a capped page is meant to be
-    /// softer than its device pixels). A zoom rather than a fit keeps the
+    /// stays small at four device pixels per point too. A zoom rather than a fit keeps the
     /// page's logical width the same through the factor change, which a
     /// fitted page follows the window's width out of.
     async fn page_at_the_displays_resolution(
@@ -506,10 +504,7 @@ impl Run {
             let page = view.visible_pages().start;
             PageRasterReading {
                 factor: window.scale_factor(),
-                width: view
-                    .page_image(page)
-                    .map(|(image, _)| image.size(0).width.0 as u32)
-                    .unwrap_or(0),
+                width: view.raster_width(page).unwrap_or(0),
                 density: view.image_density(page).unwrap_or(0.),
             }
         })
@@ -539,32 +534,44 @@ impl Run {
         }
     }
 
+    /// Through every page of the PDF, one jump at a time, the images every
+    /// viewer holds stay under the cache's byte limit (`CACHE_LIMIT_BYTES`),
+    /// and the page in view is drawn.
     async fn page_window(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         // Through every page, one at a time, then the last.
+        let mut most = 0;
         for page in 0..12 {
             self.with_view(cx, |view, _, cx| view.go_to_page(page, cx))?;
             self.flushed(cx).await;
+            most = most.max(cx.update(|cx| self.live_view_of(cx).read(cx).cache_bytes()));
         }
-        // Each jump lets go of the far pages and asks for the ones it
-        // reached, frame or not; a frame is asked for too, so the step
-        // records whether the window draws.
+        // Each jump asks for the pages it reached, frame or not; a frame is
+        // asked for too, so the step records whether the window draws.
         self.with_window(cx, |_, window, _| window.refresh()).ok();
         let drew = self.next_frame(cx).await;
         self.flushed(cx).await;
-        let (held, visible) = cx.update(|cx| {
+        let (held, visible, bytes) = cx.update(|cx| {
             let view = self.live_view_of(cx);
             let view = view.read(cx);
-            (view.held_pages(), view.visible_pages())
+            (view.held_pages(), view.visible_pages(), view.cache_bytes())
         });
-        let window = visible.start.saturating_sub(2)..visible.end + 2;
-        let passed = !held.is_empty() && held.iter().all(|page| window.contains(page));
-        let mut detail =
-            json!({ "held": held, "visible": [visible.start, visible.end], "drew": drew });
+        let drawn = visible.clone().all(|page| held.contains(&page));
+        let passed = drawn
+            && most <= crate::pdf::CACHE_LIMIT_BYTES
+            && bytes <= crate::pdf::CACHE_LIMIT_BYTES;
+        let mut detail = json!({
+            "held": held,
+            "visible": [visible.start, visible.end],
+            "cache_bytes": bytes,
+            "most_bytes_while_jumping": most,
+            "limit": crate::pdf::CACHE_LIMIT_BYTES,
+            "drew": drew,
+        });
         if !passed {
             detail["drawing"] = self.drawing(cx).await;
         }
         steps.check(
-            "PDF: pages more than two away from the screen let go of their images",
+            "PDF: the pages' images never take more than the cache's limit, and the page in view is drawn",
             passed,
             detail,
         );
@@ -592,7 +599,7 @@ impl Run {
         second.root(cx).await?;
         let drawn = |shell: &Entity<crate::shell::Shell>, cx: &mut App| {
             let view = shell.read(cx).pdf().read(cx).live_view().read(cx);
-            view.page_count() > 0 && !view.held_pages().is_empty()
+            view.page_count() > 0 && view.image_density(0).is_some()
         };
         let shown = second.wait_for(cx, Duration::from_secs(30), drawn).await;
         // Let the image drawn at the zoom the viewer settled on arrive.

@@ -45,6 +45,7 @@ pub use outline_menu::OutlineState;
 pub use panel::{PdfEvent, PdfPanel, PdfPanelKind, pdf_tab_label};
 pub use text::LinkTarget;
 pub use view::{
-    CitationLookup, CompoundSource, HostLoad, NoteDestination, OfferedSelection, OverleafNotes,
-    PdfNotes, PdfView, PdfViewEvent, ReviewSource, ToolbarAction, ViewPlace, note_destination,
+    CACHE_LIMIT_BYTES, CitationLookup, CompoundSource, HostLoad, NoteDestination, OfferedSelection,
+    OverleafNotes, PdfNotes, PdfView, PdfViewEvent, ReviewSource, ToolbarAction, ViewPlace,
+    note_destination,
 };

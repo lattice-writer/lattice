@@ -23,11 +23,12 @@ fn swatch_rgb(dark: bool) -> [u8; 3] {
     crate::pdf::dark_filter(SWATCH.map(|c| f32::from(c) / 255.)).map(|c| (c * 255.).round() as u8)
 }
 
-/// Of `page`'s image, once drawn `dark` or not: the pixels in the swatch's
+/// Of `page`'s tiles, once drawn `dark` or not: the pixels in the swatch's
 /// colour, and those in it with red and blue traded. A channel may be one
-/// off, for the PDF's colour written to five decimals.
+/// off, for the PDF's colour written to five decimals. The swatch is smaller
+/// than a tile, so no tile that is all its colour hides some from the count.
 fn swatch_pixels(view: &PdfView, page: usize, dark: bool) -> Option<(usize, usize)> {
-    let (image, drawn_dark) = view.page_image(page)?;
+    let (images, drawn_dark) = view.page_tile_images(page)?;
     if drawn_dark != dark {
         return None;
     }
@@ -39,12 +40,14 @@ fn swatch_pixels(view: &PdfView, page: usize, dark: bool) -> Option<(usize, usiz
             .all(|(have, want)| have.abs_diff(want) <= 1)
     };
     let (mut matching, mut swapped) = (0, 0);
-    for pixel in image.as_bytes(0)?.as_chunks::<4>().0 {
-        // BGRA, the order GPUI uploads.
-        if near(&pixel[..3], [b, g, r]) {
-            matching += 1;
-        } else if near(&pixel[..3], [r, g, b]) {
-            swapped += 1;
+    for image in images {
+        for pixel in image.as_bytes(0)?.as_chunks::<4>().0 {
+            // BGRA, the order GPUI uploads.
+            if near(&pixel[..3], [b, g, r]) {
+                matching += 1;
+            } else if near(&pixel[..3], [r, g, b]) {
+                swapped += 1;
+            }
         }
     }
     Some((matching, swapped))

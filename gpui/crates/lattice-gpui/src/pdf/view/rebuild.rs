@@ -44,23 +44,25 @@ impl PdfView {
                 _ => None,
             };
             let mut redrawn = Vec::new();
+            // What was asked of the old copy is no longer wanted.
+            self.drawing.cancel_all();
             for (ix, slot) in self.pages.iter_mut().enumerate() {
                 let unchanged = changed.as_ref().is_some_and(|set| !set.contains(&ix));
-                slot.base.cancel();
-                slot.detail.cancel();
                 slot.text_pending = None;
                 if unchanged {
-                    // The same drawing: its image and text are the new copy's.
-                    for drawn in [&mut slot.base, &mut slot.detail] {
-                        if let Some(key) = &mut drawn.key {
-                            key.generation = generation;
-                        }
+                    // The same drawing: its preview, tiles and text are the new
+                    // copy's.
+                    if let Some(preview) = &mut slot.preview {
+                        preview.generation = generation;
+                    }
+                    for tile in slot.tiles.values_mut() {
+                        tile.generation = generation;
                     }
                     if slot.text.is_some() {
                         slot.text_generation = generation;
                     }
                 } else {
-                    // Its old image stays until the new one is drawn.
+                    // Its old images stay until the new ones are drawn.
                     slot.text = None;
                     redrawn.push(ix);
                 }
@@ -86,9 +88,9 @@ impl PdfView {
                     layer.release(page, window);
                 }
             }
+            self.drawing.cancel_all();
             for mut slot in self.pages.drain(..) {
-                slot.base.release(window);
-                slot.detail.release(window);
+                slot.release(window);
             }
             self.pages = (0..count).map(|_| PageSlot::default()).collect();
             self.selection = None;

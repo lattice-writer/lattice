@@ -1,0 +1,205 @@
+//! The images a viewer holds, and the bytes all viewers hold together.
+//!
+//! Every PDF viewer in the app (the live PDF, each root document's tab, the
+//! separate window, every main window) counts what its page images take
+//! against one limit, [`CACHE_LIMIT_BYTES`]. A viewer over the limit lets go
+//! of its own least recently used images, tiles before previews as
+//! darkline's cache does (`crates/core/src/tiles.rs`, MIT OR Apache-2.0; see
+//! THIRD_PARTY_NOTICES.md), except those it wants on screen now, from memory
+//! and from the GPU atlas. Another viewer, not drawing, lets go of its own
+//! the next time it syncs its pages.
+
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+
+use gpui::RenderImage;
+
+use crate::pdf::engine::PixelRect;
+
+/// What every viewer's page images (and the live preview's over them) may
+/// take together. The page window it replaced held up to about 39 MB at
+/// 100% and 144 MB at 200%; the tiles on screen and half a screen beyond
+/// are under this at both, and a viewer past it lets go of tiles out of
+/// sight first.
+pub const CACHE_LIMIT_BYTES: usize = 64 * 1024 * 1024;
+
+static HELD: AtomicUsize = AtomicUsize::new(0);
+
+/// The bytes of page images held by every viewer in the process now.
+pub fn cache_bytes() -> usize {
+    HELD.load(Ordering::Relaxed)
+}
+
+/// A viewer's share of [`cache_bytes`], returned when the viewer goes.
+#[derive(Default)]
+pub(in crate::pdf) struct Held(usize);
+
+impl Held {
+    /// This viewer holds `bytes` now.
+    pub(in crate::pdf) fn set(&mut self, bytes: usize) {
+        if bytes >= self.0 {
+            HELD.fetch_add(bytes - self.0, Ordering::Relaxed);
+        } else {
+            HELD.fetch_sub(self.0 - bytes, Ordering::Relaxed);
+        }
+        self.0 = bytes;
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.set(0);
+    }
+}
+
+/// What one draw is of, which a draw's answer is matched to: the page and
+/// the copy of the document and page colours it is drawn for, and, for a
+/// tile, the width of the whole page at its scale and its place in the grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(in crate::pdf) enum JobKey {
+    Preview {
+        page: usize,
+        generation: u64,
+        dark: bool,
+    },
+    Tile {
+        page: usize,
+        generation: u64,
+        dark: bool,
+        full_width: u32,
+        col: u32,
+        row: u32,
+    },
+}
+
+impl JobKey {
+    pub(in crate::pdf) fn page(&self) -> usize {
+        match self {
+            Self::Preview { page, .. } | Self::Tile { page, .. } => *page,
+        }
+    }
+}
+
+/// A page's whole image at about 640 px on its long side.
+pub(in crate::pdf) struct Preview {
+    pub image: Arc<RenderImage>,
+    pub generation: u64,
+    pub dark: bool,
+    pub used: u64,
+}
+
+impl Preview {
+    pub(in crate::pdf) fn bytes(&self) -> usize {
+        let size = self.image.size(0);
+        size.width.0.max(0) as usize * size.height.0.max(0) as usize * 4
+    }
+}
+
+/// One square of a page at the scale it is shown at: an image, or, for blank
+/// paper and other single colours, only that colour.
+pub(in crate::pdf) struct Tile {
+    pub image: Option<Arc<RenderImage>>,
+    /// BGRA, as drawn.
+    pub solid: Option<[u8; 4]>,
+    pub region: PixelRect,
+    /// The width of the whole page at the scale this was drawn at.
+    pub full_width: u32,
+    pub generation: u64,
+    pub dark: bool,
+    pub used: u64,
+    /// When it arrived, so a tile drawn later is painted over an older one
+    /// of another scale left while a zoom settles.
+    pub arrived: u64,
+}
+
+impl Tile {
+    pub(in crate::pdf) fn bytes(&self) -> usize {
+        if self.image.is_some() {
+            self.region.w as usize * self.region.h as usize * 4
+        } else {
+            0
+        }
+    }
+
+    /// Whether it was drawn for this copy of the document, in these page
+    /// colours and at this scale.
+    pub(in crate::pdf) fn is_for(&self, generation: u64, dark: bool, full_width: u32) -> bool {
+        self.generation == generation && self.dark == dark && self.full_width == full_width
+    }
+}
+
+/// An image a viewer may let go of.
+pub(in crate::pdf) struct Candidate {
+    pub preview: bool,
+    pub used: u64,
+    pub bytes: usize,
+    pub id: usize,
+}
+
+/// The ids of the `candidates` to let go of to free `need` bytes: tiles
+/// before previews, the longest unused first. A preview is the fallback every
+/// tile is drawn over, so it goes last.
+pub(in crate::pdf) fn victims(mut candidates: Vec<Candidate>, need: usize) -> Vec<usize> {
+    candidates.sort_by_key(|candidate| (candidate.preview, candidate.used));
+    let mut freed = 0;
+    let mut chosen = Vec::new();
+    for candidate in candidates {
+        if freed >= need {
+            break;
+        }
+        freed += candidate.bytes;
+        chosen.push(candidate.id);
+    }
+    chosen
+}
+
+/// A tile's place among its page's: the page's width at its scale, then
+/// column and row.
+pub(in crate::pdf) type TileSpot = (u32, u32, u32);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn candidate(id: usize, preview: bool, used: u64, bytes: usize) -> Candidate {
+        Candidate {
+            preview,
+            used,
+            bytes,
+            id,
+        }
+    }
+
+    // Over the limit, the longest unused tile goes first, and no preview
+    // goes while a tile is left; it stops once enough is freed.
+    #[test]
+    fn tiles_go_before_previews_and_the_oldest_first() {
+        let held = vec![
+            candidate(0, true, 1, 100),
+            candidate(1, false, 9, 40),
+            candidate(2, false, 3, 40),
+            candidate(3, false, 5, 40),
+        ];
+        assert_eq!(victims(held, 70), vec![2, 3]);
+        let previews_only = vec![candidate(0, true, 7, 100), candidate(1, true, 2, 100)];
+        assert_eq!(victims(previews_only, 150), vec![1, 0]);
+        assert!(victims(vec![candidate(0, false, 1, 10)], 0).is_empty());
+    }
+
+    // Each viewer's share adds to the total and goes with the viewer.
+    #[test]
+    fn viewers_share_one_total() {
+        let before = cache_bytes();
+        let (mut a, mut b) = (Held::default(), Held::default());
+        a.set(1000);
+        b.set(500);
+        a.set(400);
+        assert_eq!(cache_bytes(), before + 900);
+        drop(a);
+        assert_eq!(cache_bytes(), before + 500);
+        drop(b);
+        assert_eq!(cache_bytes(), before);
+    }
+}

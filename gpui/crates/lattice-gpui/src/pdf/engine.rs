@@ -4,12 +4,15 @@
 //!
 //! One worker serves every viewer in the process (the live PDF, the other
 //! root documents' tabs, the separate window, every main window): PDFium
-//! is initialised once per process, as pdfium-render allows. Its queue has
-//! two lanes. Opening a document, drawing a page and reading a page's text
-//! go first; a search reads the pages it has not
-//! read yet one at a time behind them, so drawing what is on screen never
-//! waits for a long document's search. A draw whose page left the screen
-//! before its turn is skipped.
+//! is initialised once per process, as pdfium-render allows. Opening a
+//! document, reading a page's text and closing go first, in the order they
+//! were asked. Draws wait in a list of their own, picked by lane and rank
+//! (`queue::Renders`): a viewer on screen hands the engine the whole list
+//! of tiles and previews it wants, best first, and each such list replaces
+//! the viewer's previous one, so work for a place the view has left is never
+//! drawn. A search reads the pages it has not read yet one at a time behind
+//! all of that, so drawing what is on screen never waits for a long
+//! document's search.
 //!
 //! The worker keeps the last few pages it drew for each document
 //! (`MAX_CACHED_PAGES`), so drawing a page again, reading its text or
@@ -37,16 +40,20 @@ use smallvec::smallvec;
 mod labels;
 mod page_cache;
 mod page_space;
+mod queue;
+mod text_read;
 
 use labels::read_labels;
 use page_cache::PageCache;
-use page_space::PageSpace;
+pub use queue::Lane;
+use queue::{Job, Renders};
+use text_read::page_text;
 
 use super::{
     find::{FindOptions, Match, find_in_page},
     named_links::{self, NamedLink},
     page_labels::PageLabels,
-    text::{Link, LinkTarget, PageText, TextChar},
+    text::PageText,
 };
 
 /// A document the worker holds for one viewer.
@@ -89,6 +96,10 @@ pub struct RenderRequest {
 
 pub struct RenderedPage {
     pub image: Arc<RenderImage>,
+    /// The one colour (BGRA, after the dark filter) every pixel of a drawn
+    /// region has: blank paper is a colour, not an image to upload. Only
+    /// drawn regions are checked.
+    pub solid: Option<[u8; 4]>,
 }
 
 enum Request {
@@ -104,10 +115,6 @@ enum Request {
     },
     Close {
         doc: DocId,
-    },
-    Render {
-        request: RenderRequest,
-        reply: oneshot::Sender<Result<RenderedPage>>,
     },
     Text {
         doc: DocId,
@@ -131,6 +138,7 @@ struct FindJob {
 #[derive(Default)]
 struct Queue {
     requests: VecDeque<Request>,
+    renders: Renders,
     finds: VecDeque<FindJob>,
     stopped: bool,
 }
@@ -237,10 +245,41 @@ impl PdfEngine {
         }
     }
 
+    /// Draw one page for a caller that is not a viewer on screen (the
+    /// welcome page's first pages, a card's preview, the live preview's
+    /// fallback pages): it waits behind every viewer's draws and is never
+    /// replaced.
     pub fn render(&self, request: RenderRequest) -> oneshot::Receiver<Result<RenderedPage>> {
         let (reply, receiver) = oneshot::channel();
-        self.push(Request::Render { request, reply });
+        let (queue, ready) = &*self.queue;
+        if let Ok(mut queue) = queue.lock() {
+            queue
+                .renders
+                .push(Job::new(None, Lane::Background, 0, request, reply));
+            ready.notify_one();
+        }
         receiver
+    }
+
+    /// The draws `owner` wants now, best first, in place of those it asked
+    /// for before and the worker has not started: a viewer asks again each
+    /// time its view moves. A draw already under way is not stopped here
+    /// (its asker sets its request's `cancel` when it no longer wants it),
+    /// and one the new list repeats is not queued again: its receiver is
+    /// `None`, and the answer reaches the receiver it was first asked with.
+    pub fn render_batch(
+        &self,
+        owner: DocId,
+        lane: Lane,
+        requests: Vec<RenderRequest>,
+    ) -> Vec<Option<oneshot::Receiver<Result<RenderedPage>>>> {
+        let (queue, ready) = &*self.queue;
+        let Ok(mut queue) = queue.lock() else {
+            return requests.iter().map(|_| None).collect();
+        };
+        let receivers = queue.renders.replace(owner, lane, requests);
+        ready.notify_one();
+        receivers
     }
 
     /// A page's characters with their boxes, and its links.
@@ -300,6 +339,7 @@ impl Drop for PdfEngine {
 
 enum Work {
     Request(Request),
+    Render(Job),
     Find(FindJob),
 }
 
@@ -312,6 +352,9 @@ fn next_work(queue: &(Mutex<Queue>, Condvar)) -> Option<Work> {
         }
         if let Some(request) = queue.requests.pop_front() {
             return Some(Work::Request(request));
+        }
+        if let Some(job) = queue.renders.take() {
+            return Some(Work::Render(job));
         }
         if let Some(job) = queue.finds.pop_front() {
             return Some(Work::Find(job));
@@ -429,17 +472,23 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
             Work::Request(Request::Close { doc }) => {
                 documents.remove(&doc);
             }
-            Work::Request(Request::Render { request, reply }) => {
-                if request.cancel.load(Ordering::Relaxed) {
-                    continue;
-                }
-                let result = match documents.get_mut(&request.doc) {
-                    Some(open) if open.generation == request.generation => {
-                        render_page(open, &request).map(|image| RenderedPage { image })
+            Work::Render(job) => {
+                let (request, reply) = job.into_parts();
+                if !request.cancel.load(Ordering::Relaxed) && !reply.is_canceled() {
+                    let result = match documents.get_mut(&request.doc) {
+                        Some(open) if open.generation == request.generation => {
+                            render_page(open, &request)
+                        }
+                        _ => Err(anyhow!("stale render request")),
+                    };
+                    // A draw its asker gave up on while it ran is not sent.
+                    if !request.cancel.load(Ordering::Relaxed) {
+                        let _ = reply.send(result);
                     }
-                    _ => Err(anyhow!("stale render request")),
-                };
-                let _ = reply.send(result);
+                }
+                if let Ok(mut queue) = queue.0.lock() {
+                    queue.renders.finished();
+                }
             }
             Work::Request(Request::Text {
                 doc,
@@ -497,7 +546,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
 /// upload: PDFium's bitmaps are BGRA, which is the byte order GPUI uploads
 /// (and the order every reader of these images, the dark filter, the live
 /// preview's fallback pages and figures, takes them in).
-fn render_page(open: &mut Open, request: &RenderRequest) -> Result<Arc<RenderImage>> {
+fn render_page(open: &mut Open, request: &RenderRequest) -> Result<RenderedPage> {
     let page = open.pages.get(&open.document, request.page)?;
     let config = PdfRenderConfig::new()
         .set_target_width(request.width_px as Pixels)
@@ -537,121 +586,22 @@ fn render_page(open: &mut Open, request: &RenderRequest) -> Result<Arc<RenderIma
     if request.dark {
         super::dark::darken_bgra(&mut bytes);
     }
+    let solid = request.region.and_then(|_| solid_colour(&bytes));
     let buffer = image::RgbaImage::from_raw(width, height, bytes)
         .ok_or_else(|| anyhow!("PDFium returned a short bitmap"))?;
-    Ok(Arc::new(RenderImage::new(smallvec![image::Frame::new(
-        buffer
-    )])))
+    Ok(RenderedPage {
+        image: Arc::new(RenderImage::new(smallvec![image::Frame::new(buffer)])),
+        solid,
+    })
 }
 
-/// A page's text and links, read once per document copy. A page loaded for
-/// it does not join the document's loaded pages: only drawing does, since the
-/// pages on screen are drawn, and a search or a long copy reads many pages.
-fn page_text(open: &mut Open, index: usize) -> Result<Arc<PageText>> {
-    if let Some(text) = open.texts.get(&index) {
-        return Ok(text.clone());
-    }
-    let fresh;
-    let page = if let Some(page) = open.pages.peek(index) {
-        page
-    } else {
-        fresh = open
-            .document
-            .pages()
-            .get(index as PdfPageIndex)
-            .map_err(|error| anyhow!("page {index}: {error}"))?;
-        &fresh
-    };
-    let on_page = PageSpace::of(page);
-    let flip = |rect: PdfRect| {
-        let (x0, y0) = on_page.to_view(rect.left().value, rect.top().value);
-        let (x1, y1) = on_page.to_view(rect.right().value, rect.bottom().value);
-        (x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1))
-    };
-    let mut chars = Vec::new();
-    if let Ok(text) = page.text() {
-        for ch in text.chars().iter() {
-            let Some(unicode) = ch.unicode_char() else {
-                continue;
-            };
-            let generated = ch.is_generated().unwrap_or(false);
-            let (x0, y0, x1, y1) = ch
-                .loose_bounds()
-                .ok()
-                .filter(|_| !matches!(unicode, '\r' | '\n'))
-                .map(flip)
-                .unwrap_or_default();
-            chars.push(TextChar {
-                ch: unicode,
-                x0,
-                y0,
-                x1,
-                y1,
-                generated,
-            });
-        }
-    }
-    let pages = open.document.pages();
-    let mut links = Vec::new();
-    let mut link_rects = Vec::new();
-    for link in page.links().iter() {
-        let Ok(rect) = link.rect() else {
-            continue;
-        };
-        // Where a destination points: its page, and the point the link names
-        // to bring to the top of the view, from the page's top-left corner.
-        let place = |destination: PdfDestination| {
-            let page = destination.page_index().ok()? as usize;
-            let target = pages
-                .get(page as PdfPageIndex)
-                .map(|page| PageSpace::of(&page))
-                .unwrap_or(on_page);
-            let (x, y) = match destination.view_settings().ok()? {
-                PdfDestinationViewSettings::SpecificCoordinatesAndZoom(x, y, _) => {
-                    (x.map(|x| x.value), y.map(|y| y.value))
-                }
-                PdfDestinationViewSettings::FitPageHorizontallyToWindow(y)
-                | PdfDestinationViewSettings::FitBoundsHorizontallyToWindow(y) => {
-                    (None, y.map(|y| y.value))
-                }
-                _ => (None, None),
-            };
-            let (x, y) = target.point_to_view(x, y);
-            Some(LinkTarget::Page { page, x, y })
-        };
-        let target = link.destination().and_then(place).or_else(|| {
-            let action = link.action()?;
-            if let Some(local) = action.as_local_destination_action() {
-                return local.destination().ok().and_then(place);
-            }
-            let uri = action.as_uri_action()?.uri().ok()?;
-            super::text::openable_uri(&uri).then_some(LinkTarget::Uri(uri))
-        });
-        let Some(target) = target else {
-            continue;
-        };
-        let raw = [
-            rect.left().value,
-            rect.bottom().value,
-            rect.right().value,
-            rect.top().value,
-        ];
-        let name = link_name(&open.names, index, raw);
-        link_rects.push(raw);
-        let (x0, y0, x1, y1) = flip(rect);
-        links.push(Link {
-            x0,
-            y0,
-            x1,
-            y1,
-            target,
-            name,
-        });
-    }
-    let text = Arc::new(PageText { chars, links });
-    open.texts.insert(index, text.clone());
-    open.link_rects.insert(index, link_rects);
-    Ok(text)
+/// The colour every pixel of `bgra` has, if they all share one: half the
+/// tiles of a page of text are blank paper.
+fn solid_colour(bgra: &[u8]) -> Option<[u8; 4]> {
+    let first: [u8; 4] = bgra.get(..4)?.try_into().ok()?;
+    bgra.chunks_exact(4)
+        .all(|pixel| pixel == first)
+        .then_some(first)
 }
 
 /// `PDFIUM_LIBRARY_PATH` (the library or its folder), then beside the
@@ -842,6 +792,38 @@ pub(crate) mod tests {
                 super::super::dark::filter([1., 0., 0.]).map(|c| (c * 255.).round() as u8);
             assert_eq!(pixel(engine, region, true, 25, 50), [b, g, r, 255]);
         }
+    }
+
+    // Tiles that are one colour come back as that colour, as the viewer
+    // keeps them (blank paper is most of a page of text); a tile with two
+    // colours, and a whole page drawn without a region, never do.
+    #[test]
+    fn a_tile_of_one_colour_is_reported_as_that_colour() {
+        let engine = engine();
+        let doc = engine.new_document();
+        let info = futures::executor::block_on(engine.open(doc, two_colour_pdf()))
+            .unwrap()
+            .unwrap();
+        let tile = |x: u32, w: u32, region: bool| {
+            futures::executor::block_on(engine.render(RenderRequest {
+                doc,
+                generation: info.generation,
+                page: 0,
+                width_px: 100,
+                region: region.then_some(PixelRect { x, y: 0, w, h: 100 }),
+                dark: false,
+                cancel: Default::default(),
+            }))
+            .unwrap()
+            .unwrap()
+            .solid
+        };
+        // Pure red on the left half, sRGB (204, 102, 51) on the right: BGRA.
+        assert_eq!(tile(0, 40, true), Some([0, 0, 255, 255]));
+        assert_eq!(tile(60, 40, true), Some([51, 102, 204, 255]));
+        assert_eq!(tile(30, 40, true), None);
+        assert_eq!(tile(0, 40, false), None);
+        engine.close(doc);
     }
 
     #[test]

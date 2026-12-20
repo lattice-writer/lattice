@@ -38,6 +38,15 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## darkline (the GPUI app's PDF page scheduling, `gpui/crates/lattice-gpui/src/pdf/`)
+
+The native PDF viewer's page-draw scheduling follows [darkline](https://github.com/anomalyco/darkline) (`crates/core/src/tiles.rs` and `crates/view-core/src/tiles.rs`, commit 9709f6d), which is licensed MIT OR Apache-2.0: low-resolution whole-page previews, 512 px tiles drawn from the view centre outward, single-colour tiles stored as a colour, a priority queue the view replaces on every move, and a byte-limited cache that lets go of tiles before previews.
+Lattice reimplements these ideas on PDFium and GPUI and takes no files from it; the tile grid arithmetic and eviction order are adapted from it.
+
+Copyright (c) 2026 Anomaly
+
+Licensed under the MIT License or the Apache License, Version 2.0, at your option. Lattice uses it under the MIT License, whose text is that given for Cuelume above with this copyright line in place of Cuelume's.
+
 ## Trellis
 
 The workspace's dockable panel layout is built with [Trellis](https://github.com/DanFessler/trellis) by Dan Fessler, pinned at `@danfessler/trellis@0.2.0` and `@danfessler/trellis-react@0.2.0` in `package.json`.

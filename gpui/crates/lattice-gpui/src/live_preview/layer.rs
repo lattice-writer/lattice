@@ -15,7 +15,10 @@
 //! background thread from a snapshot of the session, and a draw a newer
 //! change overtook is dropped.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use gpui::{AppContext as _, Context, Entity, RenderImage, Subscription, Task, Window};
 use smallvec::smallvec;
@@ -34,10 +37,15 @@ struct Key {
     stamp: u64,
     width_px: u32,
     dark: bool,
-    /// The part of the page drawn, for a page drawn again at full size over
-    /// its capped image, as the viewer does for the PDF's (`view/pages.rs`).
+    /// The part of the page drawn, for a tile at the exact scale over the
+    /// page's preview-sized image, as the viewer does for the PDF's
+    /// (`view/pages.rs`).
     region: Option<PixelRect>,
 }
+
+/// A tile's place: its page, the part of it, and the width of the whole page
+/// at the scale it was drawn at.
+pub type TileId = (usize, PixelRect, u32);
 
 #[derive(Default)]
 struct Slot {
@@ -50,11 +58,9 @@ struct Slot {
 pub struct Layer {
     preview: Entity<LivePreview>,
     slots: HashMap<usize, Slot>,
-    /// The part of each capped page on screen at full size, over its slot's
-    /// image: without it a page larger than `MAX_PAGE_PIXELS` (past about
-    /// 175% on a 2x screen) showed the layer, figures and text alike,
-    /// stretched from the capped size while the PDF under it was sharp.
-    details: HashMap<usize, Slot>,
+    /// The parts of each page on screen at the exact scale, over its slot's
+    /// image, which is only as sharp as the page's preview.
+    tiles: HashMap<TileId, Slot>,
     /// Bumped on every change; a page is drawn again when the change it was
     /// drawn for is older than its own or the last "every page".
     stamp: u64,
@@ -84,7 +90,7 @@ impl Layer {
         Self {
             preview,
             slots: HashMap::new(),
-            details: HashMap::new(),
+            tiles: HashMap::new(),
             stamp: 1,
             all: 1,
             pages: HashMap::new(),
@@ -121,19 +127,26 @@ impl Layer {
         self.slots.get(&page)?.image.clone()
     }
 
-    /// The image to paint over `page`: none under a full-size part drawn
-    /// for a later change, even one given up, as the page's image is not
-    /// drawn again under its part (`view/pages.rs`) and would show its
-    /// stale rows through the part's transparent pixels.
+    /// The image to paint over `page`: none under a tile drawn for a later
+    /// change, even one given up, as the page's image is not drawn again
+    /// under its tiles and would show its stale rows through their
+    /// transparent pixels.
     pub fn shown(&self, page: usize) -> Option<Arc<RenderImage>> {
         let slot = self.slots.get(&page)?;
-        let part = self.details.get(&page).and_then(|part| part.drawn);
-        if let (Some(part), Some(drawn)) = (part, slot.drawn)
-            && part.stamp > drawn.stamp
+        if let (Some(newest), Some(drawn)) = (self.newest_tile_stamp(page), slot.drawn)
+            && newest > drawn.stamp
         {
             return None;
         }
         slot.image.clone()
+    }
+
+    fn newest_tile_stamp(&self, page: usize) -> Option<u64> {
+        self.tiles
+            .iter()
+            .filter(|(id, _)| id.0 == page)
+            .filter_map(|(_, slot)| slot.drawn.map(|key| key.stamp))
+            .max()
     }
 
     /// Whether `page`'s image has been drawn, as nothing or not, or is on
@@ -144,47 +157,77 @@ impl Layer {
             .is_some_and(|slot| slot.drawn.is_some() || slot.pending.is_some())
     }
 
-    /// The change `page`'s image and its part were drawn for, for the e2e
-    /// scenario.
+    /// The change `page`'s image and its newest tile were drawn for, for the
+    /// e2e scenario.
     pub fn drawn_stamps(&self, page: usize) -> (Option<u64>, Option<u64>) {
-        let stamp = |slots: &HashMap<usize, Slot>| slots.get(&page)?.drawn.map(|key| key.stamp);
-        (stamp(&self.slots), stamp(&self.details))
+        (
+            self.slots
+                .get(&page)
+                .and_then(|slot| slot.drawn)
+                .map(|key| key.stamp),
+            self.newest_tile_stamp(page),
+        )
     }
 
-    /// Whether neither `page`'s image nor its part is being drawn.
+    /// Whether neither `page`'s image nor its tiles are being drawn.
     pub fn settled(&self, page: usize) -> bool {
-        [&self.slots, &self.details]
-            .iter()
-            .all(|slots| slots.get(&page).is_none_or(|slot| slot.pending.is_none()))
-    }
-
-    /// `page`'s full-size part over its image, with the width of the page
-    /// it was drawn for and its place there, in device pixels.
-    pub fn detail(&self, page: usize) -> Option<(Arc<RenderImage>, u32, PixelRect)> {
-        let slot = self.details.get(&page)?;
-        let key = slot.drawn?;
-        Some((slot.image.clone()?, key.width_px, key.region?))
-    }
-
-    /// Whether `page` has a full-size part shown or on its way.
-    pub fn has_detail(&self, page: usize) -> bool {
-        self.details
+        self.slots
             .get(&page)
-            .is_some_and(|slot| slot.image.is_some() || slot.pending.is_some())
+            .is_none_or(|slot| slot.pending.is_none())
+            && self
+                .tiles
+                .iter()
+                .filter(|(id, _)| id.0 == page)
+                .all(|(_, slot)| slot.pending.is_none())
     }
 
-    fn slots_mut(&mut self, detail: bool) -> &mut HashMap<usize, Slot> {
-        if detail {
-            &mut self.details
-        } else {
-            &mut self.slots
+    /// `page`'s tiles, each with the width of the whole page it was drawn
+    /// for and its place there, in device pixels.
+    pub fn tiles(&self, page: usize) -> Vec<(Arc<RenderImage>, u32, PixelRect)> {
+        self.tiles
+            .iter()
+            .filter(|(id, _)| id.0 == page)
+            .filter_map(|(id, slot)| Some((slot.image.clone()?, id.2, id.1)))
+            .collect()
+    }
+
+    fn slot_mut(&mut self, page: usize, region: Option<PixelRect>, width_px: u32) -> &mut Slot {
+        match region {
+            Some(region) => self.tiles.entry((page, region, width_px)).or_default(),
+            None => self.slots.entry(page).or_default(),
         }
     }
 
-    /// Let go of `page`'s image and its full-size part, from memory and
-    /// from the GPU atlas.
+    /// The bytes of the images held.
+    pub fn bytes(&self) -> usize {
+        self.slots
+            .values()
+            .chain(self.tiles.values())
+            .filter_map(|slot| slot.image.as_ref())
+            .map(|image| {
+                let size = image.size(0);
+                size.width.0.max(0) as usize * size.height.0.max(0) as usize * 4
+            })
+            .sum()
+    }
+
+    /// Let go of `page`'s image and its tiles, from memory and from the GPU
+    /// atlas.
     pub fn release(&mut self, page: usize, window: &mut Window) {
-        self.release_detail(page, window);
+        self.release_base(page, window);
+        let ids: Vec<TileId> = self
+            .tiles
+            .keys()
+            .filter(|id| id.0 == page)
+            .copied()
+            .collect();
+        for id in ids {
+            self.release_tile(id.0, id.1, id.2, window);
+        }
+    }
+
+    /// Let go of `page`'s image only.
+    pub fn release_base(&mut self, page: usize, window: &mut Window) {
         if let Some(slot) = self.slots.remove(&page)
             && let Some(image) = slot.image
         {
@@ -192,18 +235,51 @@ impl Layer {
         }
     }
 
-    /// Let go of `page`'s full-size part only.
-    pub fn release_detail(&mut self, page: usize, window: &mut Window) {
-        if let Some(slot) = self.details.remove(&page)
+    /// Let go of one tile of `page`.
+    pub fn release_tile(
+        &mut self,
+        page: usize,
+        region: PixelRect,
+        width_px: u32,
+        window: &mut Window,
+    ) {
+        if let Some(slot) = self.tiles.remove(&(page, region, width_px))
             && let Some(image) = slot.image
         {
             window.drop_image(image).ok();
         }
     }
 
+    /// Let go of every image whose page and tile the viewer holds no image
+    /// for and asks for none.
+    pub fn sweep(&mut self, pages: &HashSet<usize>, tiles: &HashSet<TileId>, window: &mut Window) {
+        let stale_pages: Vec<usize> = self
+            .slots
+            .keys()
+            .filter(|page| !pages.contains(page))
+            .copied()
+            .collect();
+        for page in stale_pages {
+            self.release_base(page, window);
+        }
+        let stale_tiles: Vec<TileId> = self
+            .tiles
+            .keys()
+            .filter(|id| !tiles.contains(id))
+            .copied()
+            .collect();
+        for id in stale_tiles {
+            self.release_tile(id.0, id.1, id.2, window);
+        }
+    }
+
     /// Let go of every page's image, inside a frame's window.
     pub fn release_every(&mut self, window: &mut Window) {
-        for (_, slot) in self.slots.drain().chain(self.details.drain()) {
+        for (_, slot) in self
+            .slots
+            .drain()
+            .chain(self.tiles.drain().map(|(id, slot)| (id.0, slot)))
+        {
             if let Some(image) = slot.image {
                 window.drop_image(image).ok();
             }
@@ -212,7 +288,11 @@ impl Layer {
 
     /// Let go of every page's image.
     pub fn release_all(&mut self, cx: &mut gpui::App) {
-        for (_, slot) in self.slots.drain().chain(self.details.drain()) {
+        for (_, slot) in self
+            .slots
+            .drain()
+            .chain(self.tiles.drain().map(|(id, slot)| (id.0, slot)))
+        {
             if let Some(image) = slot.image {
                 cx.drop_image(image, None);
             }
@@ -256,7 +336,7 @@ impl PdfView {
             dark,
             region,
         };
-        let slot = layer.slots_mut(region.is_some()).entry(page).or_default();
+        let slot = layer.slot_mut(page, region, width_px);
         if slot.drawn == Some(key) || slot.pending.as_ref().is_some_and(|(want, _)| *want == key) {
             return;
         }
@@ -313,12 +393,11 @@ impl PdfView {
                 let Some(layer) = this.live_layer_mut() else {
                     return;
                 };
-                let slots = if region.is_some() {
-                    &mut layer.details
-                } else {
-                    &mut layer.slots
+                let slot = match region {
+                    Some(region) => layer.tiles.get_mut(&(page, region, width_px)),
+                    None => layer.slots.get_mut(&page),
                 };
-                let Some(slot) = slots.get_mut(&page) else {
+                let Some(slot) = slot else {
                     return;
                 };
                 if slot.pending.as_ref().map(|(want, _)| *want) != Some(key) {
@@ -338,14 +417,8 @@ impl PdfView {
                     // shows the PDF under it.
                     None => slot.image.take(),
                 };
-                // A part given up leaves the page's own image to show, which
-                // is not drawn again while a part covers it: ask for it.
-                let given_up = region.is_some() && slot.image.is_none();
                 if let Some(old) = old {
                     window.drop_image(old).ok();
-                }
-                if given_up {
-                    this.sync_pages_soon(cx);
                 }
                 cx.notify();
             })
@@ -353,7 +426,7 @@ impl PdfView {
         });
         if let Some(slot) = self
             .live_layer_mut()
-            .map(|layer| layer.slots_mut(region.is_some()).entry(page).or_default())
+            .map(|layer| layer.slot_mut(page, region, width_px))
         {
             slot.pending = Some((key, task));
         }

@@ -384,15 +384,30 @@ impl PdfView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let slot = &self.pages[ix];
-        let base = slot.base.image.clone();
-        let detail = slot.detail.image.clone().zip(
-            slot.detail
-                .key
-                .and_then(|key| key.region.map(|region| (key.width_px, region))),
-        );
+        let preview = slot.preview.as_ref().map(|preview| preview.image.clone());
+        // Tiles of every scale held, later arrivals over earlier ones: the
+        // old scale's, stretched, stay under the new one's until the page is
+        // drawn at the new scale.
+        let mut tiles: Vec<_> = slot
+            .tiles
+            .values()
+            .map(|tile| {
+                (
+                    tile.arrived,
+                    tile.image.clone(),
+                    tile.solid,
+                    tile.full_width,
+                    tile.region,
+                )
+            })
+            .collect();
+        tiles.sort_by_key(|tile| tile.0);
         let text = slot.text.clone();
         let live = self.live_layer().and_then(|layer| layer.shown(ix));
-        let live_detail = self.live_layer().and_then(|layer| layer.detail(ix));
+        let live_tiles = self
+            .live_layer()
+            .map(|layer| layer.tiles(ix))
+            .unwrap_or_default();
         let ground: Hsla = if dark {
             rgb(DARK_PAGE).into()
         } else {
@@ -500,7 +515,7 @@ impl PdfView {
             .bg(ground)
             .shadow(elevation::pdf_page(palette))
             .cursor(text_cursor)
-            .when_some(base, |page, image| {
+            .when_some(preview, |page, image| {
                 page.child(
                     img(image)
                         .absolute()
@@ -509,19 +524,35 @@ impl PdfView {
                         .object_fit(ObjectFit::Fill),
                 )
             })
-            .when_some(detail, |page, (image, (width_px, region))| {
-                // The full-size part, at its place on the page.
-                let to_logical = rect.w / width_px as f32;
-                page.child(
-                    img(image)
-                        .absolute()
-                        .left(px(region.x as f32 * to_logical))
-                        .top(px(region.y as f32 * to_logical))
-                        .w(px(region.w as f32 * to_logical))
-                        .h(px(region.h as f32 * to_logical))
-                        .object_fit(ObjectFit::Fill),
-                )
-            })
+            // The sharp tiles, each at its place on the page.
+            .children(
+                tiles
+                    .into_iter()
+                    .map(|(_, image, solid, full_width, region)| {
+                        let to_logical = rect.w / full_width as f32;
+                        let tile = div()
+                            .absolute()
+                            .left(px(region.x as f32 * to_logical))
+                            .top(px(region.y as f32 * to_logical))
+                            .w(px(region.w as f32 * to_logical))
+                            .h(px(region.h as f32 * to_logical));
+                        match (image, solid) {
+                            (Some(image), _) => tile
+                                .child(img(image).size_full().object_fit(ObjectFit::Fill))
+                                .into_any_element(),
+                            // Blank paper, drawn as the colour it is: BGRA to RGBA.
+                            (None, Some([b, g, r, a])) => tile
+                                .bg(gpui::rgba(
+                                    u32::from(r) << 24
+                                        | u32::from(g) << 16
+                                        | u32::from(b) << 8
+                                        | u32::from(a),
+                                ))
+                                .into_any_element(),
+                            (None, None) => tile.into_any_element(),
+                        }
+                    }),
+            )
             // The live preview's drawing of the page, over the PDF's and under
             // what marks it.
             .when_some(live, |page, image| {
@@ -533,19 +564,18 @@ impl PdfView {
                         .object_fit(ObjectFit::Fill),
                 )
             })
-            // Its full-size part over a capped page, as the PDF's.
-            .when_some(live_detail, |page, (image, width_px, region)| {
+            // Its tiles at the exact scale, as the PDF's.
+            .children(live_tiles.into_iter().map(|(image, width_px, region)| {
                 let to_logical = rect.w / width_px as f32;
-                page.child(
-                    img(image)
-                        .absolute()
-                        .left(px(region.x as f32 * to_logical))
-                        .top(px(region.y as f32 * to_logical))
-                        .w(px(region.w as f32 * to_logical))
-                        .h(px(region.h as f32 * to_logical))
-                        .object_fit(ObjectFit::Fill),
-                )
-            })
+                img(image)
+                    .absolute()
+                    .left(px(region.x as f32 * to_logical))
+                    .top(px(region.y as f32 * to_logical))
+                    .w(px(region.w as f32 * to_logical))
+                    .h(px(region.h as f32 * to_logical))
+                    .object_fit(ObjectFit::Fill)
+                    .into_any_element()
+            }))
             .children(hits)
             .children(selection)
             .children(mark)

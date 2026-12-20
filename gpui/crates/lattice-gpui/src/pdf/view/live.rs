@@ -40,16 +40,16 @@ impl PdfView {
         let Some(generation) = self.promote else {
             return;
         };
-        let visible = self.visible_pages();
-        let shown = visible.clone().all(|page| {
+        // The pages on screen hold the copy just opened: each its preview,
+        // and every tile planned for the screen.
+        let previews = self.visible_pages().all(|page| {
             self.pages.get(page).is_none_or(|slot| {
-                slot.base.pending.is_none()
-                    && slot
-                        .base
-                        .key
-                        .is_some_and(|key| key.generation == generation)
+                slot.preview
+                    .as_ref()
+                    .is_some_and(|preview| preview.generation == generation)
             })
         });
+        let shown = previews && self.drawing_shown().all(|key| self.has_image(key));
         if !shown {
             return;
         }
