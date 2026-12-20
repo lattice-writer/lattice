@@ -6,10 +6,11 @@
 //! of the least recently used images in the whole app, tiles before previews
 //! as darkline's cache does (`crates/core/src/tiles.rs`, MIT OR Apache-2.0;
 //! see THIRD_PARTY_NOTICES.md), from memory and from the GPU atlas. Images
-//! are aged on one process-wide clock. What a viewer shows on screen goes
-//! last, whoever's it is; a viewer never lets go of its own images it wants
-//! on screen now, so the limit is soft. A viewer asked to let go of images
-//! it was showing draws them again.
+//! are aged on one process-wide clock. A viewer on screen never loses what
+//! it shows, whoever is over the limit, so the limit is soft; a viewer its
+//! host has out of sight (`PdfView::set_hidden`) loses any of its images,
+//! and stopped drawing, so they are the oldest. A viewer asked to let go of
+//! images it was drawing draws them again.
 
 use std::sync::{
     Arc,
@@ -175,20 +176,17 @@ impl Tile {
 
 /// An image a viewer may let go of.
 pub(in crate::pdf) struct Candidate {
-    /// Its owner shows it on screen now.
-    pub wanted: bool,
     pub preview: bool,
     pub used: u64,
     pub bytes: usize,
     pub id: usize,
 }
 
-/// The ids of the `candidates` to let go of to free `need` bytes: images
-/// no viewer shows before those on screen, then tiles before previews, the
-/// longest unused first. A preview is the fallback every
+/// The ids of the `candidates` to let go of to free `need` bytes: tiles
+/// before previews, the longest unused first. A preview is the fallback every
 /// tile is drawn over, so it goes last.
 pub(in crate::pdf) fn victims(mut candidates: Vec<Candidate>, need: usize) -> Vec<usize> {
-    candidates.sort_by_key(|candidate| (candidate.wanted, candidate.preview, candidate.used));
+    candidates.sort_by_key(|candidate| (candidate.preview, candidate.used));
     let mut freed = 0;
     let mut chosen = Vec::new();
     for candidate in candidates {
@@ -211,7 +209,6 @@ mod tests {
 
     fn candidate(id: usize, preview: bool, used: u64, bytes: usize) -> Candidate {
         Candidate {
-            wanted: false,
             preview,
             used,
             bytes,
@@ -233,23 +230,6 @@ mod tests {
         let previews_only = vec![candidate(0, true, 7, 100), candidate(1, true, 2, 100)];
         assert_eq!(victims(previews_only, 150), vec![1, 0]);
         assert!(victims(vec![candidate(0, false, 1, 10)], 0).is_empty());
-    }
-
-    // What a viewer shows on screen goes only when nothing else is left,
-    // however old it is, and then tiles before previews as before.
-    #[test]
-    fn images_on_screen_go_last() {
-        let mut shown_tile = candidate(0, false, 1, 40);
-        shown_tile.wanted = true;
-        let mut shown_preview = candidate(1, true, 2, 40);
-        shown_preview.wanted = true;
-        let held = vec![
-            shown_tile,
-            shown_preview,
-            candidate(2, true, 9, 40),
-            candidate(3, false, 8, 40),
-        ];
-        assert_eq!(victims(held, 160), vec![3, 2, 0, 1]);
     }
 
     // Each viewer's share adds to the total and goes with the viewer.

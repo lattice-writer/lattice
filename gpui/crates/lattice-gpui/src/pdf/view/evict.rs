@@ -16,7 +16,6 @@ struct Idle {
     spot: Option<TileSpot>,
     used: u64,
     bytes: usize,
-    wanted: bool,
 }
 
 impl PdfView {
@@ -34,10 +33,10 @@ impl PdfView {
     }
 
     /// Count this viewer's images against the limit all viewers share, and,
-    /// over it, let go of images in the whole app: those no viewer shows
-    /// first and those on screen last, tiles before previews and the longest
-    /// unused first. They are this viewer's that it does not want on screen
-    /// and any other viewer's, which are old once that viewer stops drawing.
+    /// over it, let go of images in the whole app, tiles before previews and
+    /// the longest unused first: this viewer's that it does not want on
+    /// screen and those of any viewer its host has out of sight, never what
+    /// a viewer on screen wants.
     pub(in crate::pdf) fn trim(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         loop {
             self.recount();
@@ -52,7 +51,6 @@ impl PdfView {
             let mut add = |owner: usize, idle: Vec<Idle>| {
                 for image in idle {
                     candidates.push(Candidate {
-                        wanted: image.wanted,
                         preview: image.spot.is_none(),
                         used: image.used,
                         bytes: image.bytes,
@@ -61,9 +59,9 @@ impl PdfView {
                     places.push((owner, image.page, image.spot));
                 }
             };
-            add(0, self.idle_images(true));
+            add(0, self.idle_images());
             for other in other_viewers(cx.entity_id(), cx) {
-                if let Ok(idle) = other.update(cx, |view, _| view.idle_images(false)) {
+                if let Ok(idle) = other.update(cx, |view, _| view.idle_images()) {
                     owners.push(Some(other));
                     add(owners.len() - 1, idle);
                 }
@@ -97,10 +95,22 @@ impl PdfView {
         }
     }
 
-    /// The images this viewer holds that may be let go of, each with whether
-    /// it wants it on screen: all of them, or, for its own trimming, only
-    /// those it does not.
-    fn idle_images(&self, respect_wanted: bool) -> Vec<Idle> {
+    /// Tell the viewer whether its host has it out of sight (a tab behind
+    /// another, a panel taken off screen). A viewer on screen is never made
+    /// to let go of what it shows; a hidden one's images are the first to
+    /// go, as it draws nothing to keep them new.
+    pub(crate) fn set_hidden(&mut self, hidden: bool) {
+        self.drawing.hidden = hidden;
+    }
+
+    /// Whether the app may take `key`'s image: any of a hidden viewer's, and
+    /// of one on screen only those it does not want on screen now.
+    fn can_release(&self, key: &JobKey) -> bool {
+        self.drawing.hidden || !self.drawing.wanted.contains(key)
+    }
+
+    /// The images this viewer holds that may be let go of.
+    fn idle_images(&self) -> Vec<Idle> {
         let mut idle = Vec::new();
         for (page, slot) in self.pages.iter().enumerate() {
             if let Some(preview) = &slot.preview {
@@ -109,14 +119,12 @@ impl PdfView {
                     generation: preview.generation,
                     dark: preview.dark,
                 };
-                let wanted = self.drawing.wanted.contains(&key);
-                if !(respect_wanted && wanted) {
+                if self.can_release(&key) {
                     idle.push(Idle {
                         page,
                         spot: None,
                         used: preview.used,
                         bytes: preview.bytes(),
-                        wanted,
                     });
                 }
             }
@@ -129,14 +137,12 @@ impl PdfView {
                     col: spot.1,
                     row: spot.2,
                 };
-                let wanted = self.drawing.wanted.contains(&key);
-                if tile.bytes() > 0 && !(respect_wanted && wanted) {
+                if tile.bytes() > 0 && self.can_release(&key) {
                     idle.push(Idle {
                         page,
                         spot: Some(*spot),
                         used: tile.used,
                         bytes: tile.bytes(),
-                        wanted,
                     });
                 }
             }

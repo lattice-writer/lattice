@@ -620,6 +620,9 @@ impl BasePanel for PaperReader {
 
     fn set_active(&mut self, active: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.active = active;
+        if let Some(pdf) = &self.pdf {
+            pdf.view.update(cx, |view, _| view.set_hidden(!active));
+        }
         self.sync_shown(window, cx);
     }
 
@@ -627,6 +630,9 @@ impl BasePanel for PaperReader {
     /// own tab would.
     fn on_removed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.active = false;
+        if let Some(pdf) = &self.pdf {
+            pdf.view.update(cx, |view, _| view.set_hidden(true));
+        }
         let editors: Vec<_> = self.editors().cloned().collect();
         for editor in editors {
             editor.update(cx, |editor, cx| BasePanel::on_removed(editor, window, cx));

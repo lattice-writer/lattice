@@ -84,6 +84,8 @@ pub(in crate::pdf) struct Drawing {
     failed: HashSet<JobKey>,
     /// Everything the view wants now, which a limit never lets go of.
     pub(super) wanted: HashSet<JobKey>,
+    /// The host has the viewer out of sight (`set_hidden`).
+    pub(super) hidden: bool,
     /// What is on screen, which `check_promoted` waits for.
     shown: Vec<JobKey>,
     /// Counts frames, for least-recently-used order, and arrivals, to paint a

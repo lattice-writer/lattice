@@ -37,7 +37,7 @@ PDFium cannot be interrupted mid-render through pdfium-render 0.9.5, so a draw s
 Viewers on screen draw before the welcome page's first pages, citation card previews, quote pages and other requests (`Lane::Screen` before `Lane::Background`).
 
 All viewers share one byte-counted cache, `CACHE_LIMIT_BYTES` (64 MB).
-A viewer over the limit lets go of images in the whole app, those no viewer shows first and those on screen last, tiles before previews and the least recently used first, from memory and from GPUI's atlas (`drop_image`): its own that it does not want on screen, and those of the other viewers, which a viewer that stopped drawing leaves the oldest.
+A viewer over the limit lets go of images in the whole app, tiles before previews and the least recently used first, from memory and from GPUI's atlas (`drop_image`): its own that it does not want on screen, and any of another viewer's that its host has told it is out of sight (a dock tab behind another one: `PdfView::set_hidden`). What a viewer on screen wants is never taken by another, so the limit is soft while PDFs on screen need more than 64 MB together.
 A viewer that lost images it was showing draws them again; the live preview's images over an image another viewer let go of are swept the next time that viewer syncs its pages.
 The live preview layer draws on the same tile coordinates and counts against the same limit.
 

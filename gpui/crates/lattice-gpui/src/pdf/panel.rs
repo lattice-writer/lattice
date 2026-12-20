@@ -14,6 +14,7 @@
 //! it and jumps through that document's own SyncTeX map.
 
 mod detach;
+mod menu;
 
 use std::path::{Path, PathBuf};
 
@@ -26,9 +27,7 @@ use gpui_kit::component::dock::{BasePanel, Panel, PanelEvent};
 use lattice_core::latex::PdfSyncTarget;
 use lattice_i18n::{n, t};
 use lattice_ui::{
-    ActiveLattice as _, Icon, TextRole, TextRoleStyle as _,
-    components::{Button, Menu, MenuAction},
-    dock::PANEL_RADIUS,
+    ActiveLattice as _, Icon, TextRole, TextRoleStyle as _, components::Button, dock::PANEL_RADIUS,
     icons::ICON_LARGE,
 };
 
@@ -728,6 +727,14 @@ impl BasePanel for PdfPanel {
         }
     }
 
+    fn set_active(&mut self, active: bool, _: &mut Window, cx: &mut Context<Self>) {
+        self.tell_hidden(!active, cx);
+    }
+
+    fn on_removed(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.tell_hidden(true, cx);
+    }
+
     /// Its tab's X takes it off screen, as the Tauri app's does: a root
     /// document's tab and a PDF file's close, and the Panels menu brings the
     /// live PDF back.
@@ -737,50 +744,10 @@ impl BasePanel for PdfPanel {
 }
 
 impl PdfPanel {
-    /// The PDF's own items at the head of its ⋯ menu, as the Tauri app's
-    /// PDF panel has them (`use-trellis-bridge.ts`): Build project (⌘S
-    /// saves and then builds; it has no key of its own) and Reveal cursor
-    /// in PDF; a root document's tab builds that document.
-    pub(crate) fn panel_menu(this: &Entity<Self>, menu: Menu, cx: &App) -> Menu {
-        let panel = this.read(cx);
-        let emit = |event: fn(Option<String>) -> PdfEvent, document: Option<String>| {
-            let panel = this.downgrade();
-            move |_: &mut Window, cx: &mut App| {
-                panel
-                    .update(cx, |_, cx| cx.emit(event(document.clone())))
-                    .ok();
-            }
-        };
-        let (save, reveal) = if cfg!(target_os = "macos") {
-            ("⌘S", "⇧⌘J")
-        } else {
-            ("Ctrl+S", "Ctrl+Shift+J")
-        };
-        match &panel.kind {
-            PdfPanelKind::Live => menu
-                .item(
-                    MenuAction::new(
-                        t!("Build project"),
-                        emit(|document| PdfEvent::Build { document }, None),
-                    )
-                    .shortcut(save),
-                )
-                .item(
-                    MenuAction::new(
-                        t!("Reveal cursor in PDF"),
-                        emit(|document| PdfEvent::RevealCursor { document }, None),
-                    )
-                    .shortcut(reveal),
-                ),
-            PdfPanelKind::Root(document) => menu.item(MenuAction::new(
-                t!("Build this document"),
-                emit(
-                    |document| PdfEvent::Build { document },
-                    Some(document.clone()),
-                ),
-            )),
-            PdfPanelKind::File(_) => menu,
-        }
+    /// Tell the viewers the panel holds whether the panel is the tab in
+    /// front, so the cache lets go of a hidden one's images first.
+    fn tell_hidden(&self, hidden: bool, cx: &mut Context<Self>) {
+        self.view.update(cx, |view, _| view.set_hidden(hidden));
     }
 }
 
