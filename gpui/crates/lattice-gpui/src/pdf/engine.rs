@@ -11,7 +11,7 @@
 //! waits for a long document's search. A draw whose page left the screen
 //! before its turn is skipped.
 //!
-//! The worker keeps the last few pages it loaded for each document
+//! The worker keeps the last few pages it drew for each document
 //! (`MAX_CACHED_PAGES`), so drawing a page again, reading its text or
 //! drawing the part of it that is on screen does not parse its content
 //! again. This is the display list of other viewers: PDFium parses a page's
