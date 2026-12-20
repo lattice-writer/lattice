@@ -10,7 +10,14 @@ name: Flake rerun
 # takes a re-run from any branch, not only main.
 #
 # When a run fails on main, `rerun` re-runs its failed jobs once, so main goes
-# green on its own; the pass is recorded like any other. A second failure is
+# green on its own; the pass is recorded like any other. It reruns a run that
+# has a job cancelled in the runner queue, or a job that failed in any step
+# other than a compile, clippy or format step (a test or e2e failure, a
+# flake candidate). A run whose every failed job failed first in `Build`,
+# `cargo build`, `cargo clippy` or `cargo fmt` is left red with no rerun: the
+# same commit fails the same way, and a rerun held macOS and Windows runners
+# for 9 to 23 minutes each time. Nothing to rerun ends the job green, so no
+# second failure event fires. A second failure is
 # real and is left red; `rerun` fails with it. GitHub keeps every attempt on
 # the run page, so a rerun never hides the first failure. Only main's pushes:
 # a pull request's author reruns their own checks, and a red pull request is
@@ -51,12 +58,32 @@ jobs:
       REPO: ${{ github.repository }}
       RUN_ID: ${{ github.event.workflow_run.id }}
     steps:
+      # A job's first failed step names its failure: later steps such as
+      # `Pack the archive` also fail once Build did, so reading every failed
+      # step would call a Build failure a packaging one.
+      - name: Decide whether a re-run can help
+        id: decide
+        run: |
+          gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --paginate > jobs.json
+          rerun=$(jq -rs '
+            def compile_step: test("^(Build|Run cargo (build|clippy|fmt)( |$))");
+            [.[].jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")
+              | if .conclusion == "cancelled" then "rerun"
+                else ([.steps[] | select(.conclusion == "failure")] | sort_by(.number) | first | .name // "") as $s
+                  | if ($s | compile_step) then "compile" else "rerun" end end]
+            | any(. == "rerun")' jobs.json)
+          echo "rerun=$rerun" | tee -a "$GITHUB_OUTPUT"
+          [ "$rerun" = true ] || echo "Every failed job failed in a compile, clippy or format step; a re-run would fail again. $RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
       - name: Re-run the failed jobs once
+        if: steps.decide.outputs.rerun == 'true'
         run: gh run rerun "$RUN_ID" --failed --repo "$REPO"
       # `gh run watch` could read the finished first attempt before the re-run
       # registers, so wait for attempt 2 by number.
       - name: Wait for the re-run
         id: rerun
+        if: steps.decide.outputs.rerun == 'true'
         run: |
           while :; do
             sleep 30
@@ -67,7 +94,7 @@ jobs:
           echo "attempt 2: $conclusion"
           echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
       - name: Leave a real failure red
-        if: steps.rerun.outputs.conclusion != 'success'
+        if: steps.decide.outputs.rerun == 'true' && steps.rerun.outputs.conclusion != 'success'
         env:
           CONCLUSION: ${{ steps.rerun.outputs.conclusion }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
