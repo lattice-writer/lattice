@@ -24,8 +24,10 @@ pub(super) fn read_labels(pdfium: &Pdfium, document: &PdfDocument) -> PageLabels
             };
             // UTF-16LE with a terminating NUL.
             let units: Vec<u16> = buffer[..(written as usize).min(buffer.len())]
-                .chunks_exact(2)
-                .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| u16::from_le_bytes(*pair))
                 .take_while(|unit| *unit != 0)
                 .collect();
             Some(String::from_utf16_lossy(&units))
