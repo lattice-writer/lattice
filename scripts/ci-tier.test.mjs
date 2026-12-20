@@ -188,7 +188,7 @@ describe("ci-tier", () => {
   // Intent: a native pull request gets a compile and clippy check and no test or e2e.
   it("runs only gpui.yml's check job for a pull request", () => {
     const text = readFileSync(path.join(repo, ".github/workflows/gpui.yml"), "utf8");
-    const jobs = text.slice(text.indexOf("\njobs:\n")).split(/\n(?=  [a-z-]+:\n)/).slice(1);
+    const jobs = text.slice(text.indexOf("\njobs:\n")).split(/\n(?= {2}[a-z-]+:\n)/).slice(1);
     for (const block of jobs) {
       const name = block.match(/^ {2}([a-z-]+):/)[1];
       const ifLine = block.match(/\n {4}if: (.*)/)?.[1] ?? "";
