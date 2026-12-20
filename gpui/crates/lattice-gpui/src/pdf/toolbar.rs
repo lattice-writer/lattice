@@ -35,6 +35,8 @@ use super::{
     view::{HostLoad, PdfView, PdfViewEvent},
 };
 
+mod page_box;
+
 /// The toolbar narrows at this width (`@container pdf-toolbar (max-width: 640px)`).
 pub const NARROW: f32 = 640.;
 
@@ -175,7 +177,7 @@ impl PdfView {
                                 .on_click(cx.listener(|this, _, _, cx| this.step_page(-1, cx))),
                         )
                     }))
-                    .child(self.page_value(count, current, cx))
+                    .child(self.page_value(count, current, narrow, cx))
                     .children(arrows.then(|| {
                         Slot::Next.glide(
                             strip,
@@ -222,75 +224,6 @@ impl PdfView {
                 )
             })
             .into_any_element()
-    }
-
-    /// The page value: "1 / 4" in a 44 by 28 box on the compact corner, the
-    /// number editable on a click.
-    fn page_value(&self, count: usize, current: usize, cx: &mut Context<Self>) -> AnyElement {
-        let palette = cx.palette().clone();
-        let total: SharedString = count.to_string().into();
-        let run = |slot: usize, text: SharedString, shown: SharedString| {
-            div()
-                .children(lattice_ui::parity::text_probe("pdf/page", slot, text))
-                .child(shown)
-        };
-        let editing = self.page_field.editing;
-        let frame = div()
-            .id("pdf-page-value")
-            .relative()
-            .flex_none()
-            .w(px(44.))
-            .h(px(28.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(4.))
-            .whitespace_nowrap()
-            .text_role(TextRole::Micro, cx)
-            .font_weight(FONT_WEIGHT_REGULAR)
-            .text_color(palette.text_secondary)
-            .children(lattice_ui::parity::probe("pdf/page"));
-        if editing {
-            let digits = self
-                .page_field
-                .input
-                .read(cx)
-                .value()
-                .chars()
-                .count()
-                .max(1);
-            frame
-                .bg(palette.input)
-                .border_1()
-                .border_color(palette.field_border_hover)
-                .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                    if event.keystroke.key == "escape" {
-                        cx.stop_propagation();
-                        this.cancel_draft(false, window, cx);
-                    }
-                }))
-                .child(
-                    div().w(px(7. * digits as f32 + 2.)).h_full().child(
-                        Input::new(&self.page_field.input)
-                            .appearance(false)
-                            .px_0()
-                            .py_0()
-                            .h_full()
-                            .text_size(TextRole::Micro.font_size(Default::default(), cx)),
-                    ),
-                )
-                .child(div().pl(px(3.)).child(format!("/ {total}")))
-                .into_any_element()
-        } else {
-            let page: SharedString = (current + 1).to_string().into();
-            frame
-                .cursor_text()
-                .on_click(cx.listener(|this, _, window, cx| this.edit_draft(false, window, cx)))
-                .child(run(0, page.clone(), page))
-                .child(run(1, "/".into(), " / ".into()))
-                .child(run(2, total.clone(), total))
-                .into_any_element()
-        }
     }
 
     fn find_controls(
@@ -634,12 +567,13 @@ impl PdfView {
             .id("pdf-zoom-value")
             .relative()
             .flex_none()
-            .w(px(44.))
             .h(px(28.))
             .flex()
             .items_center()
             .justify_center()
             .rounded(px(4.))
+            .when(!labelled, |this| this.w(px(44.)))
+            .when(labelled, |this| this.min_w(px(44.)).px(px(4.)))
             .whitespace_nowrap()
             .text_role(TextRole::Micro, cx)
             .text_color(palette.text_secondary);

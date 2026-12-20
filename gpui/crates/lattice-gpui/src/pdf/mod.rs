@@ -18,6 +18,7 @@ mod loading;
 mod named_links;
 mod outline_menu;
 mod overflow;
+mod page_labels;
 mod panel;
 pub(crate) mod preferences;
 mod review_marking;

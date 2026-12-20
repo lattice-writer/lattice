@@ -34,15 +34,18 @@ use gpui::{App, Global, RenderImage, SharedString};
 use pdfium_render::prelude::*;
 use smallvec::smallvec;
 
+mod labels;
 mod page_cache;
 mod page_space;
 
+use labels::read_labels;
 use page_cache::PageCache;
 use page_space::PageSpace;
 
 use super::{
     find::{FindOptions, Match, find_in_page},
     named_links::{self, NamedLink},
+    page_labels::PageLabels,
     text::{Link, LinkTarget, PageText, TextChar},
 };
 
@@ -58,6 +61,8 @@ pub struct DocumentInfo {
     pub generation: u64,
     /// Page sizes in PDF points.
     pub page_sizes: Vec<(f32, f32)>,
+    /// The pages' labels, empty when the PDF has none to show.
+    pub labels: PageLabels,
 }
 
 /// A part of a page drawn at `width_px` device pixels across: the whole
@@ -389,6 +394,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                                     .unwrap_or((612., 792.))
                             })
                             .collect();
+                        let labels = read_labels(pdfium, &document);
                         documents.insert(
                             doc,
                             Open {
@@ -403,6 +409,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                         DocumentInfo {
                             generation,
                             page_sizes,
+                            labels,
                         }
                     });
                 let _ = reply.send(result);
@@ -716,7 +723,7 @@ pub(crate) mod tests {
 
     /// A file of `objects` (object 1 the catalog) with an exact
     /// cross-reference table.
-    fn assemble(objects: &[String]) -> Vec<u8> {
+    pub(super) fn assemble(objects: &[String]) -> Vec<u8> {
         let mut pdf = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
         for (ix, object) in objects.iter().enumerate() {

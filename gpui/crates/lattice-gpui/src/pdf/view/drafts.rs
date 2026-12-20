@@ -23,7 +23,7 @@ impl PdfView {
         let value = if zoom {
             format!("{}", (self.scale * 100.).round() as i64)
         } else {
-            format!("{}", self.current_page + 1)
+            self.page_name(self.current_page)
         };
         let field = if zoom {
             &mut self.zoom_field
@@ -60,8 +60,9 @@ impl PdfView {
             }
             // Leaving the field another way commits it too.
             InputEvent::Blur => self.commit_draft(zoom, cx),
-            // The page takes digits only (`accept: /^\d*$/`).
-            InputEvent::Change if !zoom => {
+            // The page takes digits only (`accept: /^\d*$/`), unless the PDF
+            // labels its pages: then a label (iv, A-3) is typed as it reads.
+            InputEvent::Change if !zoom && !self.has_page_labels() => {
                 let input = self.page_field.input.clone();
                 let value = input.read(cx).value().to_string();
                 let digits: String = value.chars().filter(char::is_ascii_digit).collect();
@@ -89,9 +90,20 @@ impl PdfView {
             if let Some(scale) = layout::parse_zoom_percent(&draft) {
                 self.zoom_to(scale, None, None, cx);
             }
-        } else if let Ok(page) = draft.trim().parse::<usize>() {
-            let page = page.clamp(1, self.pages.len().max(1));
-            self.go_to_page(page - 1, cx);
+        } else {
+            // A label first, then the position, as the page box shows both.
+            let labels = self.document.as_ref().map(|document| &document.info.labels);
+            let page = match labels {
+                Some(labels) => labels.resolve(&draft, self.pages.len()),
+                None => draft
+                    .trim()
+                    .parse::<usize>()
+                    .ok()
+                    .map(|page| page.clamp(1, self.pages.len().max(1)) - 1),
+            };
+            if let Some(page) = page {
+                self.go_to_page(page, cx);
+            }
         }
         cx.notify();
     }

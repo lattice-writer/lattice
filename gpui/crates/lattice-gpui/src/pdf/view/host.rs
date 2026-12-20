@@ -74,6 +74,22 @@ impl PdfView {
         self.pages.len()
     }
 
+    /// What names page `index` (0-based) to the writer: the PDF's own label
+    /// (iv, 12), else its number.
+    pub fn page_name(&self, index: usize) -> String {
+        self.document.as_ref().map_or_else(
+            || (index + 1).to_string(),
+            |document| document.info.labels.name(index),
+        )
+    }
+
+    /// Whether the PDF carries page labels worth showing.
+    pub fn has_page_labels(&self) -> bool {
+        self.document
+            .as_ref()
+            .is_some_and(|document| !document.info.labels.is_empty())
+    }
+
     /// The page in view, 0-based.
     pub fn current_page(&self) -> usize {
         self.current_page
