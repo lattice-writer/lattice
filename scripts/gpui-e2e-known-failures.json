@@ -426,6 +426,15 @@
       "tier": "flaky",
       "reason": "macOS: failed twice in the Mac mini nightly on main (run 50543042471, 6028906cb): after Skip, the notice stack led with \"finder-notes.txt was deleted\", a watcher notice from the module's earlier step, ahead of \"Nothing imported\", and the step reads notices[0]. The three answers on disk were right. Passed on the same drops sources in the nightly at ab8d030b5 (run 50418114698). A test-ordering cause, not a product bug. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "answering opens the file in the window that shows its project, with no new window",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed in the nightly on main (run 50548450235, 6028906cb) with windows [1,1] and passed in the nightly on the same sources (run 50543042471). The step before it saw a stale \"Close “mcp-second-project”?\" question, left pending by an earlier module, instead of the temporary-folder question, so the answer closed that project's question and never opened the file. A test-ordering cause, not a product bug. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
