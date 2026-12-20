@@ -37,16 +37,19 @@ use gpui::{App, Global, RenderImage, SharedString};
 use pdfium_render::prelude::*;
 use smallvec::smallvec;
 
+mod image_bounds;
 mod labels;
 mod page_cache;
 mod page_space;
 mod queue;
+mod solid;
 mod text_read;
 
 use labels::read_labels;
 use page_cache::PageCache;
 pub use queue::Lane;
 use queue::{Job, Renders};
+use solid::solid_colour;
 use text_read::page_text;
 
 use super::{
@@ -547,6 +550,10 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
 /// (and the order every reader of these images, the dark filter, the live
 /// preview's fallback pages and figures, takes them in).
 fn render_page(open: &mut Open, request: &RenderRequest) -> Result<RenderedPage> {
+    let images = match request.dark {
+        true => open.pages.images(&open.document, request.page)?,
+        false => Arc::default(),
+    };
     let page = open.pages.get(&open.document, request.page)?;
     let config = PdfRenderConfig::new()
         .set_target_width(request.width_px as Pixels)
@@ -584,7 +591,14 @@ fn render_page(open: &mut Open, request: &RenderRequest) -> Result<RenderedPage>
         }
     };
     if request.dark {
-        super::dark::darken_bgra(&mut bytes);
+        let tile = request.region.unwrap_or(PixelRect {
+            x: 0,
+            y: 0,
+            w: width,
+            h: height,
+        });
+        let size = (page.width().value, page.height().value);
+        super::dark::darken_page_part(&mut bytes, tile, request.width_px, size, &images);
     }
     let solid = request.region.and_then(|_| solid_colour(&bytes));
     let buffer = image::RgbaImage::from_raw(width, height, bytes)
@@ -593,15 +607,6 @@ fn render_page(open: &mut Open, request: &RenderRequest) -> Result<RenderedPage>
         image: Arc::new(RenderImage::new(smallvec![image::Frame::new(buffer)])),
         solid,
     })
-}
-
-/// The colour every pixel of `bgra` has, if they all share one: half the
-/// tiles of a page of text are blank paper.
-fn solid_colour(bgra: &[u8]) -> Option<[u8; 4]> {
-    let first: [u8; 4] = bgra.get(..4)?.try_into().ok()?;
-    bgra.chunks_exact(4)
-        .all(|pixel| pixel == first)
-        .then_some(first)
 }
 
 /// `PDFIUM_LIBRARY_PATH` (the library or its folder), then beside the
@@ -639,6 +644,9 @@ fn find_library() -> Option<PathBuf> {
     candidates.push(vendor.join(platform).join(&name));
     candidates.into_iter().find(|path| path.is_file())
 }
+
+#[cfg(test)]
+mod dark_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {

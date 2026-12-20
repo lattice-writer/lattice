@@ -47,5 +47,5 @@ pub use text::LinkTarget;
 pub use view::{
     CACHE_LIMIT_BYTES, CitationLookup, CompoundSource, HostLoad, NoteDestination, OfferedSelection,
     OverleafNotes, PdfNotes, PdfView, PdfViewEvent, ReviewSource, ToolbarAction, ViewPlace,
-    note_destination,
+    note_destination, set_cache_limit,
 };

@@ -70,7 +70,7 @@ mod thumbnails;
 mod tile_plan;
 mod window_wide;
 
-pub use cache::{CACHE_LIMIT_BYTES, cache_limit, set_cache_limit};
+pub use cache::{CACHE_LIMIT_BYTES, set_cache_limit};
 pub use citation::CitationLookup;
 pub use compound::CompoundSource;
 pub use notes::{NoteDestination, OverleafNotes, PdfNotes, note_destination};

@@ -35,6 +35,12 @@ The visible area is drawn as 512×512 device-px tiles at the exact scale, from t
 A tile of one colour, such as blank paper, keeps only that colour and uploads no image.
 While a zoom is under way the images held are stretched; once it has settled (`ZOOM_SETTLE`, 80 ms) only the tiles on screen are requested, and tiles of the old scale are let go.
 
+Dark pages ([`pdf/dark.rs`](../crates/lattice-gpui/src/pdf/dark.rs)) run the Tauri app's filter over what PDFium drew, but keep photographs in their own colours, which the filter would turn into negatives.
+When it draws a dark tile or preview, the worker reads where the page's images are from PDFium's page objects (`engine/image_bounds.rs`: image objects, and those inside form XObjects carried out through each form's matrix), and keeps that list with the loaded page, so it goes when the page does.
+For each image's part inside the tile it samples up to 4096 of the drawn pixels, with the thresholds of darkline's night mode (`night.rs`, `adapt`): an image that is mostly near white, with some near black and hardly any colour (a chart, a drawing, a scan), and an image 90% of the page across and down, turn dark with the text; any other image keeps its colours.
+Text and vector graphics, drawn over or beside the images, take the filter as before.
+The sampling is per tile, so a tile that shows only the pale part of a photograph can turn dark where its neighbours stay in colour; the Tauri app's classic viewer is unchanged.
+
 Each viewer hands the engine its whole list of draws, best first, whenever its view moves, and that list replaces the viewer's earlier one: stale draws are dropped and the draw under way is asked to stop.
 PDFium cannot be interrupted mid-render through pdfium-render 0.9.5, so a draw stops only between pages and tiles.
 Viewers on screen draw before the welcome page's first pages, citation card previews, quote pages and other requests (`Lane::Screen` before `Lane::Background`).

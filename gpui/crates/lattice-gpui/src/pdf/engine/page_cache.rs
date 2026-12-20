@@ -1,5 +1,9 @@
 use anyhow::{Result, anyhow};
+use std::sync::Arc;
+
 use pdfium_render::prelude::*;
+
+use super::image_bounds::{ImageBounds, image_bounds};
 
 /// The pages of a document kept loaded.
 const MAX_CACHED_PAGES: usize = 8;
@@ -9,6 +13,9 @@ const MAX_CACHED_PAGES: usize = 8;
 pub(super) struct PageCache {
     /// Least recently used first.
     pages: Vec<(usize, PdfPage<'static>)>,
+    /// Where each loaded page's images are, found the first time dark pages
+    /// ask and let go with the page.
+    images: Vec<(usize, Arc<[ImageBounds]>)>,
 }
 
 impl PageCache {
@@ -28,7 +35,8 @@ impl PageCache {
                 .get(index as PdfPageIndex)
                 .map_err(|error| anyhow!("page {index}: {error}"))?;
             if self.pages.len() >= MAX_CACHED_PAGES {
-                self.pages.remove(0);
+                let (gone, _) = self.pages.remove(0);
+                self.images.retain(|(index, _)| *index != gone);
             }
             self.pages.push((index, page));
         }
@@ -41,5 +49,21 @@ impl PageCache {
             .iter()
             .find(|(cached, _)| *cached == index)
             .map(|(_, page)| page)
+    }
+
+    /// The bounds of page `index`'s images, read once per time the page is
+    /// loaded.
+    pub(super) fn images(
+        &mut self,
+        document: &PdfDocument<'static>,
+        index: usize,
+    ) -> Result<Arc<[ImageBounds]>> {
+        self.get(document, index)?;
+        if let Some((_, bounds)) = self.images.iter().find(|(cached, _)| *cached == index) {
+            return Ok(bounds.clone());
+        }
+        let bounds: Arc<[ImageBounds]> = image_bounds(&self.pages[self.pages.len() - 1].1).into();
+        self.images.push((index, bounds.clone()));
+        Ok(bounds)
     }
 }
