@@ -13,8 +13,8 @@
 //! one container, so a page never moves while it draws. A page is a preview
 //! of the whole page under 512 px tiles at the exact scale it is shown at
 //! (`view/pages.rs`), and every viewer's images are counted against one byte
-//! limit (`view/cache.rs`) and each lets go of its own tiles, then previews,
-//! longest unused first, so a long PDF holds what fits however far it is
+//! limit (`view/cache.rs`) and the app lets go of tiles, then previews,
+//! longest unused first across all viewers, so a long PDF holds what fits however far it is
 //! scrolled.
 
 use crate::settings::localized::LocalizedPlaceholder as _;
@@ -48,6 +48,7 @@ mod column;
 mod compound;
 mod drafts;
 mod events;
+mod evict;
 mod host;
 mod hover_card;
 mod inspect;
@@ -242,6 +243,7 @@ impl EventEmitter<PdfViewEvent> for PdfView {}
 
 impl PdfView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        cache::register(cx.weak_entity(), cx);
         preferences::load();
         let preference = preferences::get();
         let engine = PdfEngine::global(cx);

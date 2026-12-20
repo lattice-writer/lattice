@@ -17,10 +17,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::{
-    cache::{
-        Candidate, Held, JobKey, Preview, Tile, TileSpot, cache_bytes, cache_limit, next_tick,
-        victims,
-    },
+    cache::{Held, JobKey, Preview, Tile, TileSpot, next_tick},
     tile_plan::{self, Area, Kind, PageBox, TILE, Want},
     *,
 };
@@ -68,7 +65,7 @@ impl PageSlot {
         }
     }
 
-    fn bytes(&self) -> usize {
+    pub(super) fn bytes(&self) -> usize {
         self.preview.as_ref().map_or(0, Preview::bytes)
             + self.tiles.values().map(Tile::bytes).sum::<usize>()
     }
@@ -86,14 +83,14 @@ pub(in crate::pdf) struct Drawing {
     /// Draws PDFium refused: not asked again for this copy.
     failed: HashSet<JobKey>,
     /// Everything the view wants now, which a limit never lets go of.
-    wanted: HashSet<JobKey>,
+    pub(super) wanted: HashSet<JobKey>,
     /// What is on screen, which `check_promoted` waits for.
     shown: Vec<JobKey>,
     /// Counts frames, for least-recently-used order, and arrivals, to paint a
     /// later tile over an earlier one.
     tick: u64,
     arrivals: u64,
-    held: Held,
+    pub(super) held: Held,
 }
 
 impl Drawing {
@@ -365,7 +362,7 @@ impl PdfView {
                 cx,
             );
         }
-        self.trim(window);
+        self.trim(window, cx);
         self.sweep_live(&live_asks, window);
     }
 
@@ -645,109 +642,9 @@ impl PdfView {
                 }
             }
         }
-        self.trim(window);
+        self.trim(window, cx);
         self.check_promoted(cx);
         cx.notify();
-    }
-
-    /// Count what this viewer holds now against the shared total, for a
-    /// change that drops its pages outside `trim`.
-    pub(in crate::pdf) fn recount(&mut self) {
-        self.drawing.held.set(self.cache_total());
-    }
-
-    /// The bytes of images this viewer holds, the live preview's over them
-    /// included.
-    fn cache_total(&self) -> usize {
-        self.pages.iter().map(PageSlot::bytes).sum::<usize>()
-            + self.live.as_ref().map_or(0, |layer| layer.bytes())
-    }
-
-    /// Count this viewer's images against the limit all viewers share, and,
-    /// over it, let go of the ones it does not want on screen, tiles before
-    /// previews and the longest unused first.
-    pub(in crate::pdf) fn trim(&mut self, window: &mut Window) {
-        loop {
-            self.drawing.held.set(self.cache_total());
-            let held = cache_bytes();
-            if held <= cache_limit() {
-                return;
-            }
-            let mut candidates = Vec::new();
-            let mut places: Vec<(usize, Option<TileSpot>)> = Vec::new();
-            for (page, slot) in self.pages.iter().enumerate() {
-                if let Some(preview) = &slot.preview {
-                    let key = JobKey::Preview {
-                        page,
-                        generation: preview.generation,
-                        dark: preview.dark,
-                    };
-                    if !self.drawing.wanted.contains(&key) {
-                        candidates.push(Candidate {
-                            preview: true,
-                            used: preview.used,
-                            bytes: preview.bytes(),
-                            id: places.len(),
-                        });
-                        places.push((page, None));
-                    }
-                }
-                for (spot, tile) in &slot.tiles {
-                    let key = JobKey::Tile {
-                        page,
-                        generation: tile.generation,
-                        dark: tile.dark,
-                        full_width: spot.0,
-                        col: spot.1,
-                        row: spot.2,
-                    };
-                    if tile.bytes() > 0 && !self.drawing.wanted.contains(&key) {
-                        candidates.push(Candidate {
-                            preview: false,
-                            used: tile.used,
-                            bytes: tile.bytes(),
-                            id: places.len(),
-                        });
-                        places.push((page, Some(*spot)));
-                    }
-                }
-            }
-            let chosen = victims(candidates, held - cache_limit());
-            if chosen.is_empty() {
-                return;
-            }
-            for id in chosen {
-                let (page, spot) = places[id];
-                self.release_image(page, spot, window);
-            }
-        }
-    }
-
-    /// Let go of one page image, and the live preview's over it.
-    fn release_image(&mut self, page: usize, spot: Option<TileSpot>, window: &mut Window) {
-        let Some(slot) = self.pages.get_mut(page) else {
-            return;
-        };
-        match spot {
-            None => {
-                if let Some(preview) = slot.preview.take() {
-                    window.drop_image(preview.image).ok();
-                    if let Some(layer) = &mut self.live {
-                        layer.release_base(page, window);
-                    }
-                }
-            }
-            Some(spot) => {
-                if let Some(tile) = slot.tiles.remove(&spot) {
-                    if let Some(image) = tile.image {
-                        window.drop_image(image).ok();
-                    }
-                    if let Some(layer) = &mut self.live {
-                        layer.release_tile(page, tile.region, tile.full_width, window);
-                    }
-                }
-            }
-        }
     }
 
     /// Let go of live preview images whose page image is gone and that are

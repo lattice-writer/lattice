@@ -7,16 +7,19 @@
 //! darkline's cache does (`crates/core/src/tiles.rs`, MIT OR Apache-2.0; see
 //! THIRD_PARTY_NOTICES.md), except those it wants on screen now, from memory
 //! and from the GPU atlas. Images are aged on one process-wide clock, so
-//! every viewer's ages can be compared. A viewer cannot reach another's
-//! images, so each lets go of its own, the next time it syncs its pages
-//! while the shared total is over the limit.
+//! the oldest across all viewers go first: a viewer over the limit lets go
+//! of those it does not want on screen now and of other viewers' (a viewer
+//! not drawing stops touching its images, so they are the oldest). A viewer
+//! asked to let go of images it was showing draws them again.
 
 use std::sync::{
     Arc,
     atomic::{AtomicU64, AtomicUsize, Ordering},
 };
 
-use gpui::RenderImage;
+use gpui::{App, EntityId, Global, RenderImage, WeakEntity};
+
+use super::PdfView;
 
 use crate::pdf::engine::PixelRect;
 
@@ -41,6 +44,33 @@ pub fn set_cache_limit(bytes: usize) {
     LIMIT.store(bytes, Ordering::Relaxed);
 }
 static CLOCK: AtomicU64 = AtomicU64::new(0);
+
+/// Every viewer in the app, so one over the limit can reach the images of
+/// those not drawing.
+#[derive(Default)]
+struct Viewers(Vec<WeakEntity<PdfView>>);
+
+impl Global for Viewers {}
+
+pub(in crate::pdf) fn register(view: WeakEntity<PdfView>, cx: &mut App) {
+    let viewers = cx.default_global::<Viewers>();
+    viewers.0.retain(|other| other.upgrade().is_some());
+    viewers.0.push(view);
+}
+
+/// The viewers in the app but `me`.
+pub(in crate::pdf) fn other_viewers(me: EntityId, cx: &App) -> Vec<WeakEntity<PdfView>> {
+    cx.try_global::<Viewers>()
+        .map(|viewers| {
+            viewers
+                .0
+                .iter()
+                .filter(|other| other.entity_id() != me)
+                .cloned()
+                .collect()
+        })
+        .unwrap_or_default()
+}
 
 /// A new reading of the use clock all viewers share.
 pub(in crate::pdf) fn next_tick() -> u64 {
