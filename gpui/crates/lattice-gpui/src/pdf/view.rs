@@ -13,9 +13,10 @@
 //! one container, so a page never moves while it draws. A page is a preview
 //! of the whole page under 512 px tiles at the exact scale it is shown at
 //! (`view/pages.rs`), and every viewer's images are counted against one byte
-//! limit (`view/cache.rs`) and the app lets go of tiles, then previews,
-//! longest unused first across all viewers, so a long PDF holds what fits however far it is
-//! scrolled.
+//! limit (`view/cache.rs`); over it the app lets go of images no viewer
+//! shows first and those on screen last, tiles before previews and the
+//! longest unused first across all viewers, so a long PDF holds what fits
+//! however far it is scrolled.
 
 use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{
