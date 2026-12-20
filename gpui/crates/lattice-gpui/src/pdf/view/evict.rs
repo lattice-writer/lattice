@@ -16,6 +16,7 @@ struct Idle {
     spot: Option<TileSpot>,
     used: u64,
     bytes: usize,
+    wanted: bool,
 }
 
 impl PdfView {
@@ -50,6 +51,7 @@ impl PdfView {
             let mut add = |owner: usize, idle: Vec<Idle>| {
                 for image in idle {
                     candidates.push(Candidate {
+                        wanted: image.wanted,
                         preview: image.spot.is_none(),
                         used: image.used,
                         bytes: image.bytes,
@@ -94,8 +96,9 @@ impl PdfView {
         }
     }
 
-    /// The images this viewer holds that may be let go of: all of them, or
-    /// only those it does not want on screen.
+    /// The images this viewer holds that may be let go of, each with whether
+    /// it wants it on screen: all of them, or, for its own trimming, only
+    /// those it does not.
     fn idle_images(&self, respect_wanted: bool) -> Vec<Idle> {
         let mut idle = Vec::new();
         for (page, slot) in self.pages.iter().enumerate() {
@@ -105,12 +108,14 @@ impl PdfView {
                     generation: preview.generation,
                     dark: preview.dark,
                 };
-                if !(respect_wanted && self.drawing.wanted.contains(&key)) {
+                let wanted = self.drawing.wanted.contains(&key);
+                if !(respect_wanted && wanted) {
                     idle.push(Idle {
                         page,
                         spot: None,
                         used: preview.used,
                         bytes: preview.bytes(),
+                        wanted,
                     });
                 }
             }
@@ -123,12 +128,14 @@ impl PdfView {
                     col: spot.1,
                     row: spot.2,
                 };
-                if tile.bytes() > 0 && !(respect_wanted && self.drawing.wanted.contains(&key)) {
+                let wanted = self.drawing.wanted.contains(&key);
+                if tile.bytes() > 0 && !(respect_wanted && wanted) {
                     idle.push(Idle {
                         page,
                         spot: Some(*spot),
                         used: tile.used,
                         bytes: tile.bytes(),
+                        wanted,
                     });
                 }
             }
