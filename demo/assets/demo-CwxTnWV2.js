@@ -1,0 +1,1 @@
+import{t as e}from"./app-BafyIOi_.js";await e();
