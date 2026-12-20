@@ -206,14 +206,17 @@ mod tests {
         assert_eq!(pages(&mut renders), vec![9]);
     }
 
-    // Another viewer's list is left alone by this viewer's.
+    // Another viewer's list is left alone by this viewer's. Both remaining
+    // draws are rank 0, so the older ask (viewer 2's) goes first: the order
+    // follows when each was asked, not which viewer or document it is.
     #[test]
     fn a_list_leaves_other_viewers_draws() {
         let mut renders = Renders::default();
         let _a = renders.replace(DocId(1), Lane::Screen, vec![request(1, 1)]);
         let _b = renders.replace(DocId(2), Lane::Screen, vec![request(2, 2)]);
         let _c = renders.replace(DocId(1), Lane::Screen, vec![request(1, 3)]);
-        assert_eq!(pages(&mut renders), vec![3, 2]);
+        assert_eq!(renders.waiting(), 2);
+        assert_eq!(pages(&mut renders), vec![2, 3]);
     }
 
     // The screen's draws go before the background's, however late they
