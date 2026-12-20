@@ -3,7 +3,7 @@
 
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
-use gpui::{AppContext as _, Context, Window};
+use gpui::{Context, Window};
 use lattice_i18n::t;
 
 use super::{HostLoad, PdfView};
