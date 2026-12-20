@@ -232,6 +232,8 @@ impl PdfView {
         // scrollbars end at its edge (`pdf-comment-column.css`).
         let column_inset = self.column_inset();
         let column = self.comment_column(window, cx);
+        let rail_inset = self.rail_inset();
+        let rail = self.thumbnail_rail(window, cx);
         div()
             .id("pdf-scroll-area")
             .relative()
@@ -242,7 +244,7 @@ impl PdfView {
                     .absolute()
                     .top_0()
                     .bottom_0()
-                    .left_0()
+                    .left(px(rail_inset))
                     .right(px(column_inset))
                     .child(
                         div().absolute().inset_0().p(px(PAGE_INSET)).child(
@@ -273,6 +275,7 @@ impl PdfView {
                             .feel(ScrollbarFeel::DOCUMENT),
                     ),
             )
+            .children(rail)
             .children(column)
             .children(self.note_preview_element(window, cx))
             .children(self.citation_card_element(window, cx))

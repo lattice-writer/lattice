@@ -150,6 +150,7 @@ impl Shell {
                 Some((html, editor.document_view()?))
             }),
             pdf_dark: crate::pdf::dark_pages(),
+            pdf_thumbnails: self.pdf.read(cx).live_view().read(cx).thumbnails_shown(),
             pdf_window: self.pdf.read(cx).is_detached(),
             agent_window: self.agent.panel.read(cx).is_detached(),
             theme: crate::settings::get(cx).theme_preference,

@@ -170,6 +170,7 @@ impl PdfView {
         } else {
             self.viewport = bounds;
         }
+        self.rail_sync();
         self.sync_pages(window, cx);
     }
 
@@ -290,11 +291,29 @@ impl PdfView {
         }
         let mut wanted: HashSet<JobKey> = asked.iter().map(key_of).collect();
         wanted.extend(plan.ahead_tiles.iter().map(key_of));
-        let missing: Vec<JobKey> = asked
+        let mut missing: Vec<JobKey> = asked
             .iter()
             .map(key_of)
             .filter(|key| !self.has_image(key) && !self.drawing.failed.contains(key))
             .collect();
+        // The thumbnails' rows on screen are previews too, drawn after
+        // everything the pages want and held while they show.
+        let rail_keys: Vec<JobKey> = self
+            .rail_wanted()
+            .filter(|page| *page < sizes.len())
+            .map(|page| JobKey::Preview {
+                page,
+                generation,
+                dark,
+            })
+            .collect();
+        for key in &rail_keys {
+            if !self.has_image(key) && !self.drawing.failed.contains(key) && !missing.contains(key)
+            {
+                missing.push(*key);
+            }
+        }
+        wanted.extend(rail_keys);
         // Pages whose tiles on screen are not all drawn yet.
         let incomplete: HashSet<usize> = missing_on_screen.iter().map(JobKey::page).collect();
         let live_asks: Vec<LiveAsk> = if self.live.is_some() {

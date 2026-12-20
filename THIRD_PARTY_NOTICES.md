@@ -41,6 +41,7 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMA
 ## darkline (the GPUI app's PDF page scheduling, `gpui/crates/lattice-gpui/src/pdf/`)
 
 The native PDF viewer's page-draw scheduling follows [darkline](https://github.com/anomalyco/darkline) (`crates/core/src/tiles.rs` and `crates/view-core/src/tiles.rs`, commit 9709f6d), which is licensed MIT OR Apache-2.0: low-resolution whole-page previews, 512 px tiles drawn from the view centre outward, single-colour tiles stored as a colour, a priority queue the view replaces on every move, and a byte-limited cache that lets go of tiles before previews.
+The page thumbnail column follows its sidebar rail (`apps/desktop/src/rail.rs`): small pages drawn from the previews, the page in view outlined, a click to jump.
 Lattice reimplements these ideas on PDFium and GPUI and takes no files from it; the tile grid arithmetic and eviction order are adapted from it.
 
 Copyright (c) 2026 Anomaly

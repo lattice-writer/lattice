@@ -219,6 +219,8 @@ pub struct CommandContext {
     pub document_views: Option<(bool, crate::editor_panel::views::DocumentView)>,
     /// The PDF's pages are drawn dark.
     pub pdf_dark: bool,
+    /// The live PDF shows its page thumbnails.
+    pub pdf_thumbnails: bool,
     /// The live PDF is in a window of its own.
     pub pdf_window: bool,
     /// The Agent is in a window of its own.

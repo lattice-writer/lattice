@@ -66,6 +66,7 @@ mod rebuild;
 mod search;
 mod spread;
 mod sync_mark;
+mod thumbnails;
 mod tile_plan;
 mod window_wide;
 
@@ -222,6 +223,8 @@ pub struct PdfView {
     notes: notes::NoteMarks,
     annotating: annotate::Annotating,
     column: column::CommentColumn,
+    /// The page thumbnails beside the pages.
+    rail: thumbnails::ThumbRail,
     place_report: place::PlaceReport,
     /// Middle-click autoscroll while it runs, and the press it took whose
     /// release is not a click.
@@ -357,6 +360,7 @@ impl PdfView {
             notes: Default::default(),
             annotating: Default::default(),
             column: Default::default(),
+            rail: Default::default(),
             place_report: Default::default(),
             autoscroll: None,
             blocked_up: None,

@@ -35,6 +35,7 @@ actions!(
         TogglePdfWindow,
         ToggleAgentWindow,
         TogglePdfDarkPages,
+        TogglePdfThumbnails,
         PdfSinglePage,
         PdfTwoPageSpread,
         PdfTwoPageSpreadContinuous,
@@ -193,6 +194,19 @@ fn commands(context: &CommandContext, out: &mut Vec<Command>) {
     // The PDF's pages as one column, or as a book's spreads; a PDF needs a
     // project, so a window without one is not offered them.
     if context.in_project {
+        out.push(
+            Command::new(
+                "pdf-thumbnails",
+                if context.pdf_thumbnails {
+                    t!("Hide PDF page thumbnails")
+                } else {
+                    t!("Show PDF page thumbnails")
+                },
+                Section::Layout,
+                TogglePdfThumbnails,
+            )
+            .keywords(t!("pdf pages sidebar rail slides navigate")),
+        );
         out.push(Command::new(
             "pdf-single-page",
             t!("Single page"),
@@ -295,6 +309,12 @@ pub(super) const PART: Part = Part {
                 cx.listener(|this: &mut Shell, _: &TogglePdfDarkPages, _, cx| {
                     let view = this.pdf.read(cx).live_view().clone();
                     view.update(cx, |view, cx| view.toggle_dark_pages(cx))
+                }),
+            )
+            .on_action(
+                cx.listener(|this: &mut Shell, _: &TogglePdfThumbnails, _, cx| {
+                    let view = this.pdf.read(cx).live_view().clone();
+                    view.update(cx, |view, cx| view.toggle_thumbnails(cx))
                 }),
             )
             .on_action(cx.listener(|this: &mut Shell, _: &PdfSinglePage, _, cx| {

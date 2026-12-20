@@ -101,3 +101,19 @@ msgstr "跨页 对开 书本 宽屏 滚动"
 #: lattice-gpui/src/pdf/review_sheet/view.rs
 msgid "{count} notes are in {document}, which this PDF does not show."
 msgstr "{count} 条批注在 {document} 中，此 PDF 不包含它们。"
+
+#: lattice-gpui/src/pdf/overflow.rs
+msgid "Page thumbnails"
+msgstr "页面缩略图"
+
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "Show PDF page thumbnails"
+msgstr "显示 PDF 页面缩略图"
+
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "Hide PDF page thumbnails"
+msgstr "隐藏 PDF 页面缩略图"
+
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "pdf pages sidebar rail slides navigate"
+msgstr "PDF 页面 侧栏 缩略图 幻灯片 导航"

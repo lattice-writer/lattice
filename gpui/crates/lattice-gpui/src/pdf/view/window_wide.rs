@@ -20,6 +20,7 @@ impl PdfView {
             || self.note_card().is_some()
             || self.offer_shown()
             || self.column_dragging()
+            || self.rail_dragging()
     }
 
     /// The window's presses, releases and moves, taken before any element
@@ -69,7 +70,7 @@ impl PdfView {
                 window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
                     if phase == DispatchPhase::Capture {
                         up.update(cx, |this, cx| {
-                            if this.end_column_drag() {
+                            if this.end_column_drag() | this.end_rail_drag() {
                                 cx.notify();
                             }
                             if this.take_blocked_up(event.button) {
@@ -130,6 +131,7 @@ impl PdfView {
             autoscroll.pointer = f32::from(event.position.y);
         }
         self.drag_column(event.position.x, cx);
+        self.drag_rail(event.position.x, cx);
         if !self.viewport.contains(&event.position) && !self.on_citation_card(event.position) {
             self.leave_citation(cx);
         }

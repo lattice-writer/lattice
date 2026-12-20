@@ -142,6 +142,7 @@ impl PdfView {
         };
         let scale = self.scale;
         let page_mode = self.page_mode;
+        let thumbnails = self.thumbnails_shown();
         let can_back = self.can_go_back();
         let can_forward = self.can_go_forward();
         let can_reveal = self.can_reveal;
@@ -293,6 +294,14 @@ impl PdfView {
                         Icon::BOOK_OPEN,
                     ))
                     .child(separator())
+                    .child(item(
+                        "pdf-menu-thumbnails",
+                        t!("Page thumbnails"),
+                        Icon::LAYOUT_PANEL_LEFT,
+                        Some(thumbnails),
+                        false,
+                        Box::new(|view, _, cx| view.toggle_thumbnails(cx)),
+                    ))
                     .child(item(
                         "pdf-menu-dark",
                         t!("Dark pages"),

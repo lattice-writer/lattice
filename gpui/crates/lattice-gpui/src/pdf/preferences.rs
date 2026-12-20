@@ -75,6 +75,13 @@ pub struct Preferences {
     /// one for every PDF (`lattice.pdf-comment-column-width.v1`).
     #[serde(default)]
     pub comment_column_width: Option<f32>,
+    /// Whether the page thumbnails are open, once the writer chose; with no
+    /// choice they are open while the PDF area is 640px or wider.
+    #[serde(default)]
+    pub thumbnails_open: Option<bool>,
+    /// The width the writer last dragged the thumbnails to, in pixels.
+    #[serde(default)]
+    pub thumbnails_width: Option<f32>,
 }
 
 fn default_fit() -> Option<FitMode> {
@@ -122,6 +129,8 @@ impl Default for Preferences {
             windows: BTreeMap::new(),
             places: BTreeMap::new(),
             comment_column_width: None,
+            thumbnails_open: None,
+            thumbnails_width: None,
         }
     }
 }
@@ -213,6 +222,25 @@ mod tests {
         assert_eq!(zoomed.fit_mode, None);
         assert_eq!(zoomed.scale, 1.5);
         assert!(zoomed.dark_pages);
+    }
+
+    #[test]
+    fn the_thumbnails_choice_stays_the_writers_once_made() {
+        // No choice yet reads as none, which follows the area's width.
+        let fresh: Preferences = serde_json::from_str("{}").unwrap();
+        assert_eq!(fresh.thumbnails_open, None);
+        assert_eq!(fresh.thumbnails_width, None);
+        let chosen = Preferences {
+            thumbnails_open: Some(false),
+            thumbnails_width: Some(180.),
+            ..Preferences::default()
+        };
+        let json: serde_json::Value = serde_json::to_value(&chosen).unwrap();
+        assert_eq!(json["thumbnailsOpen"], false);
+        assert_eq!(json["thumbnailsWidth"], 180.0);
+        let read: Preferences = serde_json::from_value(json).unwrap();
+        assert_eq!(read.thumbnails_open, Some(false));
+        assert_eq!(read.thumbnails_width, Some(180.));
     }
 
     #[test]
