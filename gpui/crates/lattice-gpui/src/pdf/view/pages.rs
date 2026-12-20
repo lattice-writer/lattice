@@ -18,7 +18,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::{
     cache::{
-        CACHE_LIMIT_BYTES, Candidate, Held, JobKey, Preview, Tile, TileSpot, cache_bytes, victims,
+        CACHE_LIMIT_BYTES, Candidate, Held, JobKey, Preview, Tile, TileSpot, cache_bytes,
+        eviction_floor, next_tick, raise_floor, victims,
     },
     tile_plan::{self, Area, Kind, PageBox, TILE, Want},
     *,
@@ -335,8 +336,8 @@ impl PdfView {
                 self.read_text(page, generation, cx);
             }
         }
-        self.drawing.tick += 1;
-        let tick = self.drawing.tick;
+        let tick = next_tick();
+        self.drawing.tick = tick;
         for key in &wanted {
             self.touch(key, tick);
         }
@@ -651,6 +652,12 @@ impl PdfView {
 
     /// The bytes of images this viewer holds, the live preview's over them
     /// included.
+    /// Count what this viewer holds now against the shared total, for a
+    /// change that drops its pages outside `trim`.
+    pub(in crate::pdf) fn recount(&mut self) {
+        self.drawing.held.set(self.cache_total());
+    }
+
     fn cache_total(&self) -> usize {
         self.pages.iter().map(PageSlot::bytes).sum::<usize>()
             + self.live.as_ref().map_or(0, |layer| layer.bytes())
@@ -667,7 +674,7 @@ impl PdfView {
                 return;
             }
             let mut candidates = Vec::new();
-            let mut places: Vec<(usize, Option<TileSpot>)> = Vec::new();
+            let mut places: Vec<(usize, Option<TileSpot>, u64)> = Vec::new();
             for (page, slot) in self.pages.iter().enumerate() {
                 if let Some(preview) = &slot.preview {
                     let key = JobKey::Preview {
@@ -682,7 +689,7 @@ impl PdfView {
                             bytes: preview.bytes(),
                             id: places.len(),
                         });
-                        places.push((page, None));
+                        places.push((page, None, preview.used));
                     }
                 }
                 for (spot, tile) in &slot.tiles {
@@ -701,16 +708,17 @@ impl PdfView {
                             bytes: tile.bytes(),
                             id: places.len(),
                         });
-                        places.push((page, Some(*spot)));
+                        places.push((page, Some(*spot), tile.used));
                     }
                 }
             }
-            let chosen = victims(candidates, held - CACHE_LIMIT_BYTES);
+            let chosen = victims(candidates, held - CACHE_LIMIT_BYTES, eviction_floor());
             if chosen.is_empty() {
                 return;
             }
             for id in chosen {
-                let (page, spot) = places[id];
+                let (page, spot, used) = places[id];
+                raise_floor(used);
                 self.release_image(page, spot, window);
             }
         }

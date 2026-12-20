@@ -93,6 +93,7 @@ impl PdfView {
                 slot.release(window);
             }
             self.pages = (0..count).map(|_| PageSlot::default()).collect();
+            self.recount();
             self.selection = None;
             self.stats.last_swap = None;
             self.stats.kept = 0;

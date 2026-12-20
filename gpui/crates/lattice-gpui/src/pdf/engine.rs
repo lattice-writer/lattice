@@ -73,8 +73,8 @@ pub struct DocumentInfo {
 }
 
 /// A part of a page drawn at `width_px` device pixels across: the whole
-/// page, or the rectangle `region` of it (device pixels from its top-left
-/// corner) when the whole page at that size would be too large to hold.
+/// page (a preview), or the rectangle `region` of it (device pixels from its
+/// top-left corner), one tile of the grid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PixelRect {
     pub x: u32,

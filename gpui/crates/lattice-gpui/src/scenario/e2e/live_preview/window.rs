@@ -1,5 +1,5 @@
 //! Typing with the PDF in its own window: the live layer paints there too,
-//! and zoomed past the page cap it gets its full-size part (#1177, #1285).
+//! and zoomed in it gets its tiles (#1177, #1285).
 
 use std::{path::Path, time::Duration};
 
@@ -26,8 +26,8 @@ impl Run {
         let pdf = cx.update(|cx| self.shell.read(cx).pdf().clone());
         let preview = cx.update(|cx| self.shell.read(cx).live_preview.clone());
         let view = cx.update(|cx| pdf.read(cx).live_view().clone());
-        // Typing goes on painting in the separate window, past the page cap
-        // too, where the layer is drawn at full size over the part on
+        // Typing goes on painting in the separate window, zoomed
+        // in too, where the layer is drawn in tiles over the part on
         // screen (#1177: typing stopped showing there). The quiet build has
         // just taken every earlier edit over, so the layer starts empty and
         // anything painted on it is this typing's.
@@ -106,7 +106,7 @@ impl Run {
             })
             .await;
         steps.check(
-            "typing paints in the separate window, at full size there past the page cap",
+            "typing paints in the separate window, in tiles there when zoomed in",
             detached
                 && window_painted
                 && window_covered > 0.001

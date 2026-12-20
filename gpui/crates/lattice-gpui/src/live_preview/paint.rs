@@ -393,7 +393,7 @@ pub struct PageJob {
     pub width_px: u32,
     pub height_px: u32,
     /// Where the pixmap's top-left sits on the page, in device pixels, for
-    /// a part of a page drawn at full size over its capped image; `None`
+    /// a tile of a page drawn at its scale over the page's image; `None`
     /// for the whole page.
     pub origin: Option<(u32, u32)>,
     /// Device pixels per sp.

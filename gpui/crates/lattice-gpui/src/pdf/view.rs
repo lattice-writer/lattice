@@ -12,9 +12,9 @@
 //! Pages are laid out from their sizes at once (`layout.rs`) and scroll in
 //! one container, so a page never moves while it draws. A page is a preview
 //! of the whole page under 512 px tiles at the exact scale it is shown at
-//! (`view/pages.rs`), and every viewer's images together stay under one byte
-//! limit (`view/cache.rs`), so a long PDF holds what fits however far it is
-//! scrolled.
+//! (`view/pages.rs`), and every viewer's images are counted against one byte
+//! limit (`view/cache.rs`) and the oldest are let go first, so a long PDF
+//! holds what fits however far it is scrolled.
 
 use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{
@@ -470,6 +470,7 @@ impl PdfView {
         for mut slot in self.pages.drain(..) {
             slot.release(window);
         }
+        self.recount();
         self.document = None;
         self.layout = Layout::default();
         self.selection = None;

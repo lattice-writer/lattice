@@ -4,7 +4,7 @@
 //! The pages scroll in one container inside an 8px border, each a sheet of
 //! paper with its own shadow, placed where `layout.rs` puts it; only the
 //! pages near the viewport are in the tree at all. Over each page, in this
-//! order: its image (and its full-size part), the search hits, the
+//! order: its preview and tiles, the search hits, the
 //! selection, the SyncTeX mark, and the links' hit areas.
 
 use std::time::Duration;

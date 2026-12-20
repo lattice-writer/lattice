@@ -128,9 +128,8 @@ impl Layer {
     }
 
     /// The image to paint over `page`: none under a tile drawn for a later
-    /// change, even one given up, as the page's image is not drawn again
-    /// under its tiles and would show its stale rows through their
-    /// transparent pixels.
+    /// change, as the page's image would show its stale rows through the
+    /// tile's transparent pixels until it is drawn again.
     pub fn shown(&self, page: usize) -> Option<Arc<RenderImage>> {
         let slot = self.slots.get(&page)?;
         if let (Some(newest), Some(drawn)) = (self.newest_tile_stamp(page), slot.drawn)
@@ -314,7 +313,7 @@ impl Layer {
 
 impl PdfView {
     /// Ask for `page`'s live image at `width_px` device pixels across, or
-    /// for the part `region` of it at that size over a capped image, if it
+    /// for the part `region` of it at that size, if it
     /// is not drawn for the latest change at that size.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn request_live_page(

@@ -538,6 +538,12 @@ impl Run {
     /// viewer holds stay under the cache's byte limit (`CACHE_LIMIT_BYTES`),
     /// and the page in view is drawn.
     async fn page_window(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
+        // Zoomed in far enough that the twelve pages' previews and tiles
+        // together are well past the limit, so the cache has to let go of
+        // images for the step to pass.
+        let (was_scale, was_fit) = self.with_view(cx, |view, _, _| (view.scale(), view.fit()))?;
+        self.with_view(cx, |view, _, cx| view.zoom_to(5., None, None, cx))?;
+        self.flushed(cx).await;
         // Through every page, one at a time, then the last.
         let mut most = 0;
         for page in 0..12 {
@@ -556,11 +562,16 @@ impl Run {
             (view.held_pages(), view.visible_pages(), view.cache_bytes())
         });
         let drawn = visible.clone().all(|page| held.contains(&page));
+        let let_go = held.len() < 12;
+        self.with_view(cx, |view, _, cx| view.zoom_to(was_scale, None, was_fit, cx))?;
+        self.flushed(cx).await;
         let passed = drawn
+            && let_go
             && most <= crate::pdf::CACHE_LIMIT_BYTES
             && bytes <= crate::pdf::CACHE_LIMIT_BYTES;
         let mut detail = json!({
             "held": held,
+            "let_go": let_go,
             "visible": [visible.start, visible.end],
             "cache_bytes": bytes,
             "most_bytes_while_jumping": most,
@@ -571,7 +582,7 @@ impl Run {
             detail["drawing"] = self.drawing(cx).await;
         }
         steps.check(
-            "PDF: the pages' images never take more than the cache's limit, and the page in view is drawn",
+            "PDF: the pages' images never take more than the cache's limit, the far pages' are let go, and the page in view is drawn",
             passed,
             detail,
         );

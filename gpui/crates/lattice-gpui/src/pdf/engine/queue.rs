@@ -96,6 +96,7 @@ impl Renders {
             .map(|(rank, request)| {
                 if let Some((in_flight_owner, drawing)) = &self.in_flight
                     && *in_flight_owner == Some(owner)
+                    && !drawing.cancel.load(Ordering::Relaxed)
                     && same_drawing(drawing, &request)
                 {
                     return None;
@@ -201,7 +202,7 @@ mod tests {
         let _new = renders.replace(DocId(1), Lane::Screen, vec![request(1, 9)]);
         assert_eq!(renders.waiting(), 1);
         let mut first = old.remove(0).unwrap();
-        assert!(matches!(first.try_recv(), Err(_) | Ok(None)));
+        assert!(first.try_recv().is_err());
         assert_eq!(pages(&mut renders), vec![9]);
     }
 
@@ -224,6 +225,22 @@ mod tests {
         renders.push(Job::new(None, Lane::Background, 0, request(9, 100), reply));
         let _screen = renders.replace(DocId(1), Lane::Screen, vec![request(1, 4), request(1, 5)]);
         assert_eq!(pages(&mut renders), vec![4, 5, 100]);
+    }
+
+    // A draw cancelled while under way is asked for again with a fresh flag:
+    // the old answer will never come, so the new ask must be queued.
+    #[test]
+    fn a_cancelled_draw_under_way_is_queued_again() {
+        let mut renders = Renders::default();
+        let first = request(1, 1);
+        let old_flag = first.cancel.clone();
+        let _first = renders.replace(DocId(1), Lane::Screen, vec![first]);
+        renders.take().unwrap();
+        old_flag.store(true, Ordering::Relaxed);
+        let again = renders.replace(DocId(1), Lane::Screen, vec![request(1, 1)]);
+        assert!(again[0].is_some());
+        renders.finished();
+        assert_eq!(pages(&mut renders), vec![1]);
     }
 
     // A draw its asker cancelled is not drawn.
