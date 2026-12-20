@@ -4,9 +4,13 @@ name: GPUI
 # Zed's crates (about 1,200 of them), and nothing in the Tauri app depends on
 # it. Its builds take 30-60 minutes cold.
 #
-# It runs for every push to main, for a release tag and by hand. It does not
-# run for a pull request: no build, test or e2e run happens before a merge, and
-# the full check is the pre-release run on main (docs/agent-validation.md). The
+# It runs for every push to main, for a release tag and by hand. A pull request
+# runs only the `check` job below, and only when the change reaches GPUI
+# (scripts/ci-tier.mjs, `gpui`): the release clippy run of the Windows job
+# below, which compiles every crate and test of the workspace, so a missing
+# import or an unexported item fails the pull request instead of main. No test
+# or e2e run happens before a merge, and the full check is the pre-release run
+# on main (docs/agent-validation.md). The
 # e2e scenario runs on a release tag and on a dispatch, and the Mac mini's
 # nightly run (nightly-e2e.yml) runs it on main. The jobs a change needs come
 # from scripts/ci-tier.mjs (`gpui`; the list follows). A push to main only
@@ -33,6 +37,8 @@ name: GPUI
 # Markdown editors in src/editor/, src/canvas/markdown-preview-sync.ts,
 # src/editor/latex/latex-text.ts, and the app's styles, i18n and utilities.
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     tags: ["v*"]
@@ -133,11 +139,46 @@ jobs:
           INPUT_BASE: ${{ inputs.base }}
         run: node scripts/ci-tier.mjs --github
 
+  # What a pull request gets in place of the jobs below: the clippy run of the
+  # Windows job, the one place main compiles every target of the workspace
+  # (`--all-targets` builds the lib, binaries, tests and benches, so a missing
+  # import, a leftover variable or an unexported item fails here as it would
+  # on main) and lints it with `-D warnings`. It is that job's command, flags
+  # and runner, so it reads the sccache entries main's Windows job saved
+  # (read-only here: a pull request writes none) and a warm run takes about as
+  # long as the classic app's Rust checks. It runs no test and no e2e.
+  # Features are the Windows job's too, none: only the macOS job passes
+  # `offscreen-shots`, which reads frames back from Metal.
+  check:
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.gpui != 'false' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: gpui
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_RW_MODE: READ_ONLY
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: v0.20.1
+      - run: script/fetch-pdfium.ps1
+      - run: cargo clippy --release --workspace --all-targets --locked -- -D warnings
+      - name: sccache report
+        if: ${{ !cancelled() }}
+        run: sccache --show-stats | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+
   # The export imports only the two TypeScript modules, which import nothing
   # at run time, so Node alone runs it: no pnpm install.
   code-themes:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -155,7 +196,7 @@ jobs:
   # them from upstream at their pins and fails unless they match.
   patches:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -173,7 +214,7 @@ jobs:
   # (the scenario, then one rerun of failed modules).
   macos:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.macos != 'false' && needs.changes.outputs.macos-local-gpui != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.macos != 'false' && needs.changes.outputs.macos-local-gpui != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 210
     env:
@@ -362,7 +403,7 @@ jobs:
 
   windows:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.windows != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.windows != 'false' }}
     runs-on: windows-latest
     timeout-minutes: 140
     defaults:
@@ -718,7 +759,7 @@ jobs:
   # X11 child window (gpui-webview's README), which Xvfb is.
   linux:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.linux != 'false' && needs.changes.outputs['gpui-linux'] != 'false' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.linux != 'false' && needs.changes.outputs['gpui-linux'] != 'false' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 220
     steps:
