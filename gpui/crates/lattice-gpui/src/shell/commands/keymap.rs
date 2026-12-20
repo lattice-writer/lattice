@@ -19,6 +19,24 @@ macro_rules! m {
     };
 }
 
+// macOS reports ⌘⇧ with a symbol key as the shifted character with no Shift
+// (⌘⇧[ arrives as "cmd-{", see events.rs in gpui_macos), so a binding spelled
+// "cmd-shift-[" never matches and the key falls through to the system: ⌘⇧/
+// opened the Help menu's search. Letters keep their Shift, which is why the
+// other ⌘⇧ shortcuts work.
+#[cfg(target_os = "macos")]
+const SHOW_SHORTCUTS_KEYS: &str = "cmd-?";
+#[cfg(not(target_os = "macos"))]
+const SHOW_SHORTCUTS_KEYS: &str = "ctrl-shift-/";
+#[cfg(target_os = "macos")]
+const NEXT_TAB_KEYS: &str = "cmd-}";
+#[cfg(not(target_os = "macos"))]
+const NEXT_TAB_KEYS: &str = "ctrl-shift-]";
+#[cfg(target_os = "macos")]
+const PREVIOUS_TAB_KEYS: &str = "cmd-{";
+#[cfg(not(target_os = "macos"))]
+const PREVIOUS_TAB_KEYS: &str = "ctrl-shift-[";
+
 /// Off macOS a shortcut's Ctrl key is Vim's in the editor where `context`
 /// does not hold: vim.json binds it there to an action of its own, so the
 /// shortcut yields in those Vim modes and works everywhere else. Quitting
@@ -321,13 +339,13 @@ fn default_bindings() -> Vec<KeyBinding> {
             CommandPalette,
             beside_vim("!(vim_mode == insert || vim_mode == replace || vim_mode == waiting)"),
         ),
-        KeyBinding::new(m!("shift-/"), ShowShortcuts, None),
+        KeyBinding::new(SHOW_SHORTCUTS_KEYS, ShowShortcuts, None),
         KeyBinding::new(m!(","), OpenSettings, None),
         KeyBinding::new(m!("w"), CloseTab, beside_vim("!vim_mode")),
         KeyBinding::new(m!("shift-w"), CloseWindow, None),
         KeyBinding::new(m!("shift-t"), ReopenClosedTab, None),
-        KeyBinding::new(m!("shift-]"), NextTab, None),
-        KeyBinding::new(m!("shift-["), PreviousTab, None),
+        KeyBinding::new(NEXT_TAB_KEYS, NextTab, None),
+        KeyBinding::new(PREVIOUS_TAB_KEYS, PreviousTab, None),
         KeyBinding::new(m!("shift-enter"), ToggleMaximize, None),
         KeyBinding::new("f6", NextPanel, None),
         KeyBinding::new("shift-f6", PreviousPanel, None),
@@ -692,15 +710,31 @@ mod tests {
     #[test]
     fn tab_switching_wins_over_zeds_folding_in_an_editor() {
         // default-windows.json: "Editor": ctrl-shift-] unfolds, ctrl-shift-[ folds.
-        let unfold = KeyBinding::new(m!("shift-]"), editor::actions::UnfoldLines, Some("Editor"));
+        let unfold = KeyBinding::new(NEXT_TAB_KEYS, editor::actions::UnfoldLines, Some("Editor"));
         assert_eq!(
-            resolve_in_editor(unfold, m!("shift-]")),
+            resolve_in_editor(unfold, NEXT_TAB_KEYS),
             Some(NextTab.name())
         );
-        let fold = KeyBinding::new(m!("shift-["), editor::actions::Fold, Some("Editor"));
+        let fold = KeyBinding::new(PREVIOUS_TAB_KEYS, editor::actions::Fold, Some("Editor"));
         assert_eq!(
-            resolve_in_editor(fold, m!("shift-[")),
+            resolve_in_editor(fold, PREVIOUS_TAB_KEYS),
             Some(PreviousTab.name())
         );
+    }
+
+    #[test]
+    fn the_shortcut_sheet_key_is_the_one_the_mac_sends() {
+        // gpui_macos reports ⌘⇧/ as "cmd-?"; a "cmd-shift-/" binding never
+        // matched it, so the system's Help search took the key.
+        let keymap = Keymap::new(default_bindings());
+        let stack = [KeyContext::parse("LatticeShell").unwrap()];
+        let typed = Keystroke::parse(SHOW_SHORTCUTS_KEYS).unwrap();
+        let (matched, _) = keymap.bindings_for_input(&[typed], &stack);
+        assert_eq!(
+            matched.first().map(|binding| binding.action().name()),
+            Some(ShowShortcuts.name())
+        );
+        #[cfg(target_os = "macos")]
+        assert_eq!(SHOW_SHORTCUTS_KEYS, "cmd-?");
     }
 }

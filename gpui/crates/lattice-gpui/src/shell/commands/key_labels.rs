@@ -21,6 +21,13 @@ pub fn keystrokes_label(keystrokes: &[KeybindingKeystroke]) -> String {
         }
         let modifiers = keystroke.modifiers();
         #[cfg(target_os = "macos")]
+        let (shifted, key) = match unshifted_symbol(keystroke.key()) {
+            Some(base) if !modifiers.shift => (true, base),
+            _ => (modifiers.shift, keystroke.key()),
+        };
+        #[cfg(not(target_os = "macos"))]
+        let key = keystroke.key();
+        #[cfg(target_os = "macos")]
         {
             if modifiers.control {
                 out.push('⌃');
@@ -28,7 +35,7 @@ pub fn keystrokes_label(keystrokes: &[KeybindingKeystroke]) -> String {
             if modifiers.alt {
                 out.push('⌥');
             }
-            if modifiers.shift {
+            if shifted {
                 out.push('⇧');
             }
             if modifiers.platform {
@@ -47,7 +54,7 @@ pub fn keystrokes_label(keystrokes: &[KeybindingKeystroke]) -> String {
                 out.push_str("Shift+");
             }
         }
-        out.push_str(&key_glyph(keystroke.key()));
+        out.push_str(&key_glyph(key));
     }
     out
 }
@@ -97,6 +104,18 @@ pub fn tauri_keystroke(name: &str) -> Option<KeybindingKeystroke> {
     };
     let keystroke = Keystroke::parse_with_os(&source, os).ok();
     keystroke.map(KeybindingKeystroke::from_keystroke)
+}
+
+/// The key a macOS keybinding written with the shifted character (`cmd-{`)
+/// is pressed on, so its keycap reads ⇧⌘[ as the Tauri app's does.
+#[cfg(target_os = "macos")]
+fn unshifted_symbol(key: &str) -> Option<&'static str> {
+    match key {
+        "{" => Some("["),
+        "}" => Some("]"),
+        "?" => Some("/"),
+        _ => None,
+    }
 }
 
 fn key_glyph(key: &str) -> String {
@@ -149,5 +168,13 @@ mod tests {
         let chord = [parse("cmd-k"), parse("cmd-0")];
         assert_eq!(keystrokes_label(&chord), "⌘K ⌘0");
         assert_eq!(keystrokes_label(&[parse("cmd-alt-left")]), "⌥⌘←");
+        // macOS bindings spelled with the shifted character draw as Shift
+        // and the key beside it.
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(keystrokes_label(&[parse("cmd-?")]), "⇧⌘/");
+            assert_eq!(keystrokes_label(&[parse("cmd-{")]), "⇧⌘[");
+            assert_eq!(keystrokes_label(&[parse("cmd-}")]), "⇧⌘]");
+        }
     }
 }
