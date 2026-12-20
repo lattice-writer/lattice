@@ -34,9 +34,9 @@ impl PdfView {
 
     /// Count this viewer's images against the limit all viewers share, and,
     /// over it, let go of images in the whole app, tiles before previews and
-    /// the longest unused first: this viewer's that it does not want on
-    /// screen and those of any viewer its host has out of sight, never what
-    /// a viewer on screen wants.
+    /// the longest unused first: any image of a viewer its host has out of
+    /// sight, and of a viewer on screen (this one included) only what it does
+    /// not want now, never what a viewer on screen wants.
     pub(in crate::pdf) fn trim(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         loop {
             self.recount();

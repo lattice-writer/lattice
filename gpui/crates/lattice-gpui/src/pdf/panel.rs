@@ -744,8 +744,9 @@ impl BasePanel for PdfPanel {
 }
 
 impl PdfPanel {
-    /// Tell the viewers the panel holds whether the panel is the tab in
-    /// front, so the cache lets go of a hidden one's images first.
+    /// Tell the panel's own viewer (not a separate window's) whether the
+    /// panel is the tab in front, so the cache can let go of a hidden
+    /// viewer's images.
     fn tell_hidden(&self, hidden: bool, cx: &mut Context<Self>) {
         self.view.update(cx, |view, _| view.set_hidden(hidden));
     }

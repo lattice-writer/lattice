@@ -14,9 +14,10 @@
 //! of the whole page under 512 px tiles at the exact scale it is shown at
 //! (`view/pages.rs`), and every viewer's images are counted against one byte
 //! limit (`view/cache.rs`); over it the app lets go of tiles, then
-//! previews, longest unused first across all viewers, never what a viewer on
-//! screen wants and any of a viewer its host has hidden (`set_hidden`), so a
-//! long PDF holds what fits however far it is scrolled.
+//! previews, longest unused first across all viewers. Any image of a viewer
+//! its host has hidden (`set_hidden`) can go, but of a viewer on screen only
+//! what it does not want now, so a long PDF holds what fits however far it
+//! is scrolled.
 
 use crate::settings::localized::LocalizedPlaceholder as _;
 use std::{
