@@ -31,6 +31,10 @@ msgstr "无法编译 {document}"
 msgid "Export PDF…"
 msgstr "导出 PDF…"
 
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "Hide PDF page thumbnails"
+msgstr "隐藏 PDF 页面缩略图"
+
 #: lattice-gpui/src/editor_panel/source_pointer.rs
 msgid "Jump to location in PDF"
 msgstr "跳转到 PDF 中的位置"
@@ -42,6 +46,14 @@ msgstr "PDF 已保存"
 #: lattice-gpui/src/pdf/sheet.rs
 msgid "PDFium was not found"
 msgstr "找不到 PDFium"
+
+#: lattice-gpui/src/pdf/overflow.rs
+msgid "Page thumbnails"
+msgstr "页面缩略图"
+
+#: lattice-gpui/src/shell/palette_commands.rs
+msgid "Show PDF page thumbnails"
+msgstr "显示 PDF 页面缩略图"
 
 #: lattice-gpui/src/pdf/overflow.rs
 #: lattice-gpui/src/shell/palette_commands.rs
@@ -91,6 +103,10 @@ msgid "macOS could not write the PDF."
 msgstr "macOS 没能写出这个 PDF。"
 
 #: lattice-gpui/src/shell/palette_commands.rs
+msgid "pdf pages sidebar rail slides navigate"
+msgstr "PDF 页面 侧栏 缩略图 幻灯片 导航"
+
+#: lattice-gpui/src/shell/palette_commands.rs
 msgid "spread facing book wide screen"
 msgstr "跨页 对开 书本 宽屏"
 
@@ -101,19 +117,3 @@ msgstr "跨页 对开 书本 宽屏 滚动"
 #: lattice-gpui/src/pdf/review_sheet/view.rs
 msgid "{count} notes are in {document}, which this PDF does not show."
 msgstr "{count} 条批注在 {document} 中，此 PDF 不包含它们。"
-
-#: lattice-gpui/src/pdf/overflow.rs
-msgid "Page thumbnails"
-msgstr "页面缩略图"
-
-#: lattice-gpui/src/shell/palette_commands.rs
-msgid "Show PDF page thumbnails"
-msgstr "显示 PDF 页面缩略图"
-
-#: lattice-gpui/src/shell/palette_commands.rs
-msgid "Hide PDF page thumbnails"
-msgstr "隐藏 PDF 页面缩略图"
-
-#: lattice-gpui/src/shell/palette_commands.rs
-msgid "pdf pages sidebar rail slides navigate"
-msgstr "PDF 页面 侧栏 缩略图 幻灯片 导航"
