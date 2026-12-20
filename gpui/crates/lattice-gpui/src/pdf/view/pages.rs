@@ -18,8 +18,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::{
     cache::{
-        CACHE_LIMIT_BYTES, Candidate, Held, JobKey, Preview, Tile, TileSpot, cache_bytes,
-        next_tick, victims,
+        Candidate, Held, JobKey, Preview, Tile, TileSpot, cache_bytes, cache_limit, next_tick,
+        victims,
     },
     tile_plan::{self, Area, Kind, PageBox, TILE, Want},
     *,
@@ -670,7 +670,7 @@ impl PdfView {
         loop {
             self.drawing.held.set(self.cache_total());
             let held = cache_bytes();
-            if held <= CACHE_LIMIT_BYTES {
+            if held <= cache_limit() {
                 return;
             }
             let mut candidates = Vec::new();
@@ -712,7 +712,7 @@ impl PdfView {
                     }
                 }
             }
-            let chosen = victims(candidates, held - CACHE_LIMIT_BYTES);
+            let chosen = victims(candidates, held - cache_limit());
             if chosen.is_empty() {
                 return;
             }

@@ -28,6 +28,18 @@ use crate::pdf::engine::PixelRect;
 pub const CACHE_LIMIT_BYTES: usize = 64 * 1024 * 1024;
 
 static HELD: AtomicUsize = AtomicUsize::new(0);
+static LIMIT: AtomicUsize = AtomicUsize::new(CACHE_LIMIT_BYTES);
+
+/// The limit in force: [`CACHE_LIMIT_BYTES`] unless a scenario lowered it.
+pub fn cache_limit() -> usize {
+    LIMIT.load(Ordering::Relaxed)
+}
+
+/// Lower or restore the limit, so a scenario can make the cache let go of
+/// images without a document big enough to fill 64 MB.
+pub fn set_cache_limit(bytes: usize) {
+    LIMIT.store(bytes, Ordering::Relaxed);
+}
 static CLOCK: AtomicU64 = AtomicU64::new(0);
 
 /// A new reading of the use clock all viewers share.

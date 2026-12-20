@@ -538,9 +538,11 @@ impl Run {
     /// viewer holds stay under the cache's byte limit (`CACHE_LIMIT_BYTES`),
     /// the first pages' tiles are let go of, and the page in view is drawn.
     async fn page_window(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
-        // Zoomed in far enough that the twelve pages' previews and tiles
-        // together are well past the limit, so the cache has to let go of
-        // images for the step to pass.
+        // The supplement's pages are a heading and a line each, mostly blank
+        // paper that takes no bytes, so even zoomed in they would not fill
+        // 64 MB. The limit is lowered to a few MB for the step, so the cache
+        // has to let go of images for it to pass.
+        crate::pdf::set_cache_limit(4 * 1024 * 1024);
         let (was_scale, was_fit) = self.with_view(cx, |view, _, _| (view.scale(), view.fit()))?;
         self.with_view(cx, |view, _, cx| view.zoom_to(5., None, None, cx))?;
         self.flushed(cx).await;
@@ -548,6 +550,7 @@ impl Run {
         // jump (a jump replaces the draws the one before still waits on).
         let mut most = 0;
         let mut undrawn = Vec::new();
+        let mut had_tile = Vec::new();
         for page in 0..12 {
             self.with_view(cx, |view, _, cx| view.go_to_page(page, cx))?;
             self.flushed(cx).await;
@@ -556,6 +559,14 @@ impl Run {
                 .await
             {
                 undrawn.push(page);
+            }
+            // Recorded as each page is drawn, so that a first page that
+            // never held an image tile cannot pass for one let go of.
+            if page < 4 {
+                let held = cx.update(|cx| self.live_view_of(cx).read(cx).tiled_pages());
+                if held.contains(&page) {
+                    had_tile.push(page);
+                }
             }
             most = most.max(cx.update(|cx| self.live_view_of(cx).read(cx).cache_bytes()));
         }
@@ -575,7 +586,8 @@ impl Run {
         let drawn = visible.clone().all(|page| held.contains(&page));
         // The first pages' tiles are the longest unused, so they are the
         // ones let go of.
-        let let_go = (0..4).all(|page| !tiled.contains(&page));
+        let let_go = had_tile == [0, 1, 2, 3] && (0..4).all(|page| !tiled.contains(&page));
+        crate::pdf::set_cache_limit(crate::pdf::CACHE_LIMIT_BYTES);
         self.with_view(cx, |view, _, cx| view.zoom_to(was_scale, None, was_fit, cx))?;
         self.flushed(cx).await;
         let passed = drawn
@@ -587,6 +599,7 @@ impl Run {
             "held": held,
             "tiled_pages": tiled,
             "undrawn": undrawn,
+            "had_tile": had_tile,
             "let_go": let_go,
             "visible": [visible.start, visible.end],
             "cache_bytes": bytes,
