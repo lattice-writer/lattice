@@ -523,7 +523,7 @@ impl Run {
                 let best = inks
                     .iter()
                     .position(|ink| ink.has_black_somewhere(INK_SHARE))
-                    .or(Some(0).filter(|_| !inks.is_empty()));
+                    .or((!inks.is_empty()).then_some(0));
                 (best.and_then(|at| inks.into_iter().nth(at)), dark)
             },
         );

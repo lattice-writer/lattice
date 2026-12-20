@@ -148,14 +148,6 @@ impl Layer {
             .max()
     }
 
-    /// Whether `page`'s image has been drawn, as nothing or not, or is on
-    /// its way.
-    pub fn has_image(&self, page: usize) -> bool {
-        self.slots
-            .get(&page)
-            .is_some_and(|slot| slot.drawn.is_some() || slot.pending.is_some())
-    }
-
     /// The change `page`'s image and its newest tile were drawn for, for the
     /// e2e scenario.
     pub fn drawn_stamps(&self, page: usize) -> (Option<u64>, Option<u64>) {
