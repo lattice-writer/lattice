@@ -52,9 +52,14 @@ impl Run {
         };
         let before = cx.update(|cx| updates(cx));
         self.type_text(cx, "in the window ").await?;
+        // The layer's image exists before this typing's paint lands in it
+        // (an earlier draw leaves it all transparent), so the wait is for
+        // pixels, not for the image: measured on the image alone, a slow
+        // machine read it empty (`covered` 0.0 in the nightlies).
         let window_painted = self
             .wait_for(cx, Duration::from_secs(30), |_, cx| {
-                updates(cx) > before && !layer_state(&window_view, cx).0.is_empty()
+                let (pages, _, covered, _) = layer_state(&window_view, cx);
+                updates(cx) > before && !pages.is_empty() && covered > 0.001
             })
             .await;
         self.flushed(cx).await;
