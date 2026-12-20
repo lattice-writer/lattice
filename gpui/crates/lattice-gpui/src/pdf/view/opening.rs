@@ -3,7 +3,7 @@
 
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
-use gpui::{Context, Window};
+use gpui::{AppContext as _, Context, Window};
 use lattice_i18n::t;
 
 use super::{HostLoad, PdfView};
@@ -65,7 +65,7 @@ impl PdfView {
             });
             let analysis = cx.background_spawn({
                 let bytes = bytes.clone();
-                async move { super::named_links::analyse(&bytes) }
+                async move { crate::pdf::named_links::analyse(&bytes) }
             });
             let opened = engine.open(doc, bytes).await;
             let info = match opened {

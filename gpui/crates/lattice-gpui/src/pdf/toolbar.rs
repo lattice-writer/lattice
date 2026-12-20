@@ -572,8 +572,7 @@ impl PdfView {
             .items_center()
             .justify_center()
             .rounded(px(4.))
-            .when(!labelled, |this| this.w(px(44.)))
-            .when(labelled, |this| this.min_w(px(44.)).px(px(4.)))
+            .w(px(44.))
             .whitespace_nowrap()
             .text_role(TextRole::Micro, cx)
             .text_color(palette.text_secondary);
