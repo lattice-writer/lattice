@@ -108,28 +108,36 @@ impl PdfView {
                             .is_some_and(|old| old.info.page_sizes == info.page_sizes)
                 })
                 .unwrap_or(false);
-            let (signatures, names, analysis) = if same_shape {
+            if same_shape {
+                // The names reach the worker before the pages' text is asked
+                // for, so the text the viewer keeps for unchanged pages and
+                // the text it reads for changed ones carry them.
                 let (signatures, names) = analysis.await;
-                (signatures, Some(names), None)
-            } else {
-                (None, None, Some(analysis))
-            };
+                this.update_in(cx, |this, window, cx| {
+                    if this.source.as_ref() != Some(&path) {
+                        return;
+                    }
+                    if !names.is_empty() {
+                        engine.set_names(doc, generation, names);
+                    }
+                    this.shown_digest = Some(digest);
+                    this.set_document(info, signatures, reload, window, cx);
+                })
+                .ok();
+                return;
+            }
             let shown = this.update_in(cx, |this, window, cx| {
                 if this.source.as_ref() != Some(&path) {
                     return false;
                 }
                 this.shown_digest = Some(digest);
-                this.set_document(info, signatures, reload, window, cx);
+                this.set_document(info, None, reload, window, cx);
                 true
             });
             if !matches!(shown, Ok(true)) {
                 return;
             }
-            let (signatures, names) = match (names, analysis) {
-                (Some(names), _) => (None, names),
-                (None, Some(analysis)) => analysis.await,
-                (None, None) => return,
-            };
+            let (signatures, names) = analysis.await;
             this.update_in(cx, |this, window, cx| {
                 if this.source.as_ref() != Some(&path) {
                     return;

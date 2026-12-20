@@ -90,7 +90,6 @@ enum Request {
     Open {
         doc: DocId,
         bytes: Arc<[u8]>,
-        names: HashMap<usize, Vec<NamedLink>>,
         reply: oneshot::Sender<Result<DocumentInfo>>,
     },
     Names {
@@ -197,23 +196,10 @@ impl PdfEngine {
         doc: DocId,
         bytes: impl Into<Arc<[u8]>>,
     ) -> oneshot::Receiver<Result<DocumentInfo>> {
-        self.open_named(doc, bytes, HashMap::new())
-    }
-
-    /// [`Self::open`], with each page's links to named destinations
-    /// (`named_links::analyse`, done off this worker), whose names the pages'
-    /// links then carry.
-    pub(super) fn open_named(
-        &self,
-        doc: DocId,
-        bytes: impl Into<Arc<[u8]>>,
-        names: HashMap<usize, Vec<NamedLink>>,
-    ) -> oneshot::Receiver<Result<DocumentInfo>> {
         let (reply, receiver) = oneshot::channel();
         self.push(Request::Open {
             doc,
             bytes: bytes.into(),
-            names,
             reply,
         });
         receiver
@@ -380,12 +366,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
 
     while let Some(work) = next_work(queue) {
         match work {
-            Work::Request(Request::Open {
-                doc,
-                bytes,
-                names,
-                reply,
-            }) => {
+            Work::Request(Request::Open { doc, bytes, reply }) => {
                 if reply.is_canceled() {
                     continue;
                 }
@@ -416,7 +397,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                                 document,
                                 texts: HashMap::new(),
                                 link_rects: HashMap::new(),
-                                names,
+                                names: HashMap::new(),
                             },
                         );
                         DocumentInfo {
@@ -460,7 +441,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                 reply,
             }) => {
                 let result = match documents.get_mut(&doc) {
-                    Some(open) if open.generation == generation => page_text(open, page, true),
+                    Some(open) if open.generation == generation => page_text(open, page),
                     _ => Err(anyhow!("stale text request")),
                 };
                 let _ = reply.send(result);
@@ -475,7 +456,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                 };
                 let count = open.document.pages().len() as usize;
                 if job.next_page < count {
-                    if let Ok(text) = page_text(open, job.next_page, false) {
+                    if let Ok(text) = page_text(open, job.next_page) {
                         job.matches.extend(
                             find_in_page(&text, &job.query, job.options)
                                 .into_iter()
@@ -513,6 +494,9 @@ fn render_page(open: &mut Open, request: &RenderRequest) -> Result<Arc<RenderIma
     let page = open.pages.get(&open.document, request.page)?;
     let config = PdfRenderConfig::new()
         .set_target_width(request.width_px as Pixels)
+        // A cached page keeps PDFium's decoded images for as long as it is
+        // loaded; the limit keeps that to what drawing one page needs.
+        .limit_render_image_cache_size(true)
         .render_form_data(true)
         .render_annotations(true)
         // pdfium-render asks PDFium for RGBA by default
@@ -553,17 +537,15 @@ fn render_page(open: &mut Open, request: &RenderRequest) -> Result<Arc<RenderIma
     )])))
 }
 
-/// A page's text and links, read once per document copy. `keep_page` says
-/// whether the page it loads joins the document's loaded pages: a search
-/// reads every page once and would push out those on screen.
-fn page_text(open: &mut Open, index: usize, keep_page: bool) -> Result<Arc<PageText>> {
+/// A page's text and links, read once per document copy. A page loaded for
+/// it does not join the document's loaded pages: only drawing does, since the
+/// pages on screen are drawn, and a search or a long copy reads many pages.
+fn page_text(open: &mut Open, index: usize) -> Result<Arc<PageText>> {
     if let Some(text) = open.texts.get(&index) {
         return Ok(text.clone());
     }
     let fresh;
-    let page = if keep_page {
-        open.pages.get(&open.document, index)?
-    } else if let Some(page) = open.pages.peek(index) {
+    let page = if let Some(page) = open.pages.peek(index) {
         page
     } else {
         fresh = open
@@ -818,7 +800,7 @@ pub(crate) mod tests {
         let engine = engine();
         let doc = engine.new_document();
         let pdf = crate::pdf::named_links::tests::linked_pdf();
-        let names = crate::pdf::named_links::read(&pdf);
+        let names = crate::pdf::named_links::analyse(&pdf).1;
         let info = futures::executor::block_on(engine.open(doc, pdf))
             .unwrap()
             .unwrap();
@@ -860,10 +842,11 @@ pub(crate) mod tests {
         let engine = engine();
         let doc = engine.new_document();
         let pdf = crate::pdf::named_links::tests::linked_pdf();
-        let names = crate::pdf::named_links::read(&pdf);
-        let info = futures::executor::block_on(engine.open_named(doc, pdf, names))
+        let names = crate::pdf::named_links::analyse(&pdf).1;
+        let info = futures::executor::block_on(engine.open(doc, pdf))
             .unwrap()
             .unwrap();
+        engine.set_names(doc, info.generation, names);
         let text = futures::executor::block_on(engine.text(doc, info.generation, 0))
             .unwrap()
             .unwrap();

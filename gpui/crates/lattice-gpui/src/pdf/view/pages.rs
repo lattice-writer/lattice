@@ -160,6 +160,9 @@ pub(in crate::pdf) struct PageSlot {
     /// The copy the text was read from, and a read under way.
     pub text_generation: u64,
     pub text_pending: Option<u64>,
+    /// Reads of this page's text asked for so far. Only the newest read's
+    /// answer is kept: an older one may predate the link names.
+    pub text_reads: u64,
 }
 
 impl PdfView {
@@ -483,7 +486,10 @@ impl PdfView {
         let (Ok(engine), Some(doc)) = (self.engine.clone(), self.doc) else {
             return;
         };
-        self.pages[page].text_pending = Some(generation);
+        let slot = &mut self.pages[page];
+        slot.text_pending = Some(generation);
+        slot.text_reads += 1;
+        let read = slot.text_reads;
         let reading = engine.text(doc, generation, page);
         cx.spawn(async move |this, cx| {
             let Ok(Ok(text)) = reading.await else {
@@ -493,7 +499,7 @@ impl PdfView {
                 let Some(slot) = this.pages.get_mut(page) else {
                     return;
                 };
-                if slot.text_pending != Some(generation) {
+                if slot.text_pending != Some(generation) || slot.text_reads != read {
                     return;
                 }
                 slot.text_pending = None;

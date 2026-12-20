@@ -13,8 +13,8 @@ use std::collections::HashMap;
 
 use lopdf::{Dictionary, Document, Object};
 
-/// A file larger than this is not read for names: a scan that size has no
-/// citation links, and reading it twice would cost seconds.
+/// A file larger than this is not walked for link names: a scan that size
+/// has no citation links, and the walk over its annotations would be wasted.
 const MAX_BYTES: usize = 64 * 1024 * 1024;
 
 /// A link annotation's rectangle in PDF user space, `[left, bottom, right,
@@ -23,22 +23,6 @@ const MAX_BYTES: usize = 64 * 1024 * 1024;
 pub(super) struct NamedLink {
     pub rect: [f32; 4],
     pub name: String,
-}
-
-/// Each page's named links (0-based pages), read from the file's bytes;
-/// empty for a file that cannot be read or is too large, or that lopdf
-/// panics on.
-#[cfg(test)]
-pub(super) fn read(bytes: &[u8]) -> HashMap<usize, Vec<NamedLink>> {
-    if bytes.len() > MAX_BYTES {
-        return HashMap::new();
-    }
-    std::panic::catch_unwind(|| {
-        Document::load_mem(bytes)
-            .map(|document| read_pages(&document))
-            .unwrap_or_default()
-    })
-    .unwrap_or_default()
 }
 
 /// What one lopdf parse of a file gives the viewer: each page's signature,
@@ -196,7 +180,7 @@ pub(super) mod tests {
 
     #[test]
     fn a_pages_links_name_where_they_go() {
-        let pages = read(&linked_pdf());
+        let pages = analyse(&linked_pdf()).1;
         assert_eq!(
             pages.get(&0),
             Some(&vec![
@@ -211,7 +195,7 @@ pub(super) mod tests {
                 },
             ])
         );
-        assert!(read(b"not a pdf").is_empty());
+        assert!(analyse(b"not a pdf").1.is_empty());
     }
 
     #[test]
