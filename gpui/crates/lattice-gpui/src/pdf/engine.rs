@@ -10,9 +10,16 @@
 //! read yet one at a time behind them, so drawing what is on screen never
 //! waits for a long document's search. A draw whose page left the screen
 //! before its turn is skipped.
+//!
+//! The worker keeps the last few pages it loaded for each document
+//! (`MAX_CACHED_PAGES`), so drawing a page again, reading its text or
+//! drawing the part of it that is on screen does not parse its content
+//! again. This is the display list of other viewers: PDFium parses a page's
+//! content stream once, when the page is loaded.
 
 use std::{
     collections::{HashMap, VecDeque},
+    io::Cursor,
     path::{Path, PathBuf},
     sync::{
         Arc, Condvar, Mutex,
@@ -26,6 +33,12 @@ use futures::channel::oneshot;
 use gpui::{App, Global, RenderImage, SharedString};
 use pdfium_render::prelude::*;
 use smallvec::smallvec;
+
+mod page_cache;
+mod page_space;
+
+use page_cache::PageCache;
+use page_space::PageSpace;
 
 use super::{
     find::{FindOptions, Match, find_in_page},
@@ -76,9 +89,14 @@ pub struct RenderedPage {
 enum Request {
     Open {
         doc: DocId,
-        bytes: Vec<u8>,
+        bytes: Arc<[u8]>,
         names: HashMap<usize, Vec<NamedLink>>,
         reply: oneshot::Sender<Result<DocumentInfo>>,
+    },
+    Names {
+        doc: DocId,
+        generation: u64,
+        names: HashMap<usize, Vec<NamedLink>>,
     },
     Close {
         doc: DocId,
@@ -172,28 +190,50 @@ impl PdfEngine {
         }
     }
 
-    /// Show `bytes` as `doc`, in place of what it showed before.
-    pub fn open(&self, doc: DocId, bytes: Vec<u8>) -> oneshot::Receiver<Result<DocumentInfo>> {
+    /// Show `bytes` as `doc`, in place of what it showed before. The worker
+    /// reads from the shared bytes; it does not copy them.
+    pub fn open(
+        &self,
+        doc: DocId,
+        bytes: impl Into<Arc<[u8]>>,
+    ) -> oneshot::Receiver<Result<DocumentInfo>> {
         self.open_named(doc, bytes, HashMap::new())
     }
 
     /// [`Self::open`], with each page's links to named destinations
-    /// (`named_links::read`, done off this worker), whose names the pages'
+    /// (`named_links::analyse`, done off this worker), whose names the pages'
     /// links then carry.
     pub(super) fn open_named(
         &self,
         doc: DocId,
-        bytes: Vec<u8>,
+        bytes: impl Into<Arc<[u8]>>,
         names: HashMap<usize, Vec<NamedLink>>,
     ) -> oneshot::Receiver<Result<DocumentInfo>> {
         let (reply, receiver) = oneshot::channel();
         self.push(Request::Open {
             doc,
-            bytes,
+            bytes: bytes.into(),
             names,
             reply,
         });
         receiver
+    }
+
+    /// The link names of the document opened as `generation`, read after it
+    /// opened: the pages' links, those already read included, carry them from
+    /// now on. A page text asked for before this has to be asked for again to
+    /// carry them.
+    pub(super) fn set_names(
+        &self,
+        doc: DocId,
+        generation: u64,
+        names: HashMap<usize, Vec<NamedLink>>,
+    ) {
+        self.push(Request::Names {
+            doc,
+            generation,
+            names,
+        });
     }
 
     /// Let `doc` go, with its pages' text.
@@ -291,10 +331,45 @@ fn next_work(queue: &(Mutex<Queue>, Condvar)) -> Option<Work> {
 
 struct Open {
     generation: u64,
+    /// Declared before `document`, which drops its fields in order: PDFium
+    /// closes a page against its document, so the pages go first.
+    pages: PageCache,
     document: PdfDocument<'static>,
     texts: HashMap<usize, Arc<PageText>>,
+    /// Each text's links' rectangles in user space, in the order of the
+    /// text's links, to give them names that arrive after the text.
+    link_rects: HashMap<usize, Vec<[f32; 4]>>,
     /// Each page's links to named destinations, by their rectangles.
     names: HashMap<usize, Vec<NamedLink>>,
+}
+
+impl Open {
+    fn set_names(&mut self, names: HashMap<usize, Vec<NamedLink>>) {
+        self.names = names;
+        for (index, text) in &mut self.texts {
+            let Some(rects) = self.link_rects.get(index) else {
+                continue;
+            };
+            let text = Arc::make_mut(text);
+            for (link, raw) in text.links.iter_mut().zip(rects) {
+                link.name = link_name(&self.names, *index, *raw);
+            }
+        }
+    }
+}
+
+/// The destination name of the link on page `index` whose rectangle (user
+/// space) is `raw`.
+fn link_name(
+    names: &HashMap<usize, Vec<NamedLink>>,
+    index: usize,
+    raw: [f32; 4],
+) -> Option<String> {
+    names
+        .get(&index)?
+        .iter()
+        .find(|named| named_links::same_rect(&named.rect, raw))
+        .map(|named| named.name.clone())
 }
 
 fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
@@ -315,21 +390,32 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                     continue;
                 }
                 generation += 1;
+                // PDFium reads the shared bytes through a reader: the
+                // memory loaders want the buffer to live as long as the
+                // document, which the reader owns by holding an `Arc` of it.
                 let result = pdfium
-                    .load_pdf_from_byte_vec(bytes, None)
+                    .load_pdf_from_reader(Cursor::new(bytes), None)
                     .map_err(|error| anyhow!("{error}"))
                     .map(|document| {
-                        let page_sizes = document
-                            .pages()
-                            .iter()
-                            .map(|page| (page.width().value, page.height().value))
+                        // The sizes come from the page tree: PDFium loads no
+                        // page, so it parses no content stream, for them.
+                        let pages = document.pages();
+                        let page_sizes = (0..pages.len())
+                            .map(|index| {
+                                pages
+                                    .page_size(index)
+                                    .map(|size| (size.right().value, size.top().value))
+                                    .unwrap_or((612., 792.))
+                            })
                             .collect();
                         documents.insert(
                             doc,
                             Open {
                                 generation,
+                                pages: PageCache::default(),
                                 document,
                                 texts: HashMap::new(),
+                                link_rects: HashMap::new(),
                                 names,
                             },
                         );
@@ -340,6 +426,18 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                     });
                 let _ = reply.send(result);
             }
+            Work::Request(Request::Names {
+                doc,
+                generation,
+                names,
+            }) => {
+                if let Some(open) = documents
+                    .get_mut(&doc)
+                    .filter(|open| open.generation == generation)
+                {
+                    open.set_names(names);
+                }
+            }
             Work::Request(Request::Close { doc }) => {
                 documents.remove(&doc);
             }
@@ -347,9 +445,9 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                 if request.cancel.load(Ordering::Relaxed) {
                     continue;
                 }
-                let result = match documents.get(&request.doc) {
+                let result = match documents.get_mut(&request.doc) {
                     Some(open) if open.generation == request.generation => {
-                        render_page(&open.document, &request).map(|image| RenderedPage { image })
+                        render_page(open, &request).map(|image| RenderedPage { image })
                     }
                     _ => Err(anyhow!("stale render request")),
                 };
@@ -362,7 +460,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                 reply,
             }) => {
                 let result = match documents.get_mut(&doc) {
-                    Some(open) if open.generation == generation => page_text(open, page),
+                    Some(open) if open.generation == generation => page_text(open, page, true),
                     _ => Err(anyhow!("stale text request")),
                 };
                 let _ = reply.send(result);
@@ -377,7 +475,7 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
                 };
                 let count = open.document.pages().len() as usize;
                 if job.next_page < count {
-                    if let Ok(text) = page_text(open, job.next_page) {
+                    if let Ok(text) = page_text(open, job.next_page, false) {
                         job.matches.extend(
                             find_in_page(&text, &job.query, job.options)
                                 .into_iter()
@@ -411,11 +509,8 @@ fn worker(pdfium: Pdfium, queue: &(Mutex<Queue>, Condvar)) {
 /// upload: PDFium's bitmaps are BGRA, which is the byte order GPUI uploads
 /// (and the order every reader of these images, the dark filter, the live
 /// preview's fallback pages and figures, takes them in).
-fn render_page(document: &PdfDocument, request: &RenderRequest) -> Result<Arc<RenderImage>> {
-    let page = document
-        .pages()
-        .get(request.page as PdfPageIndex)
-        .map_err(|error| anyhow!("page {}: {error}", request.page))?;
+fn render_page(open: &mut Open, request: &RenderRequest) -> Result<Arc<RenderImage>> {
+    let page = open.pages.get(&open.document, request.page)?;
     let config = PdfRenderConfig::new()
         .set_target_width(request.width_px as Pixels)
         .render_form_data(true)
@@ -458,17 +553,27 @@ fn render_page(document: &PdfDocument, request: &RenderRequest) -> Result<Arc<Re
     )])))
 }
 
-/// A page's text and links, read once per document copy.
-fn page_text(open: &mut Open, index: usize) -> Result<Arc<PageText>> {
+/// A page's text and links, read once per document copy. `keep_page` says
+/// whether the page it loads joins the document's loaded pages: a search
+/// reads every page once and would push out those on screen.
+fn page_text(open: &mut Open, index: usize, keep_page: bool) -> Result<Arc<PageText>> {
     if let Some(text) = open.texts.get(&index) {
         return Ok(text.clone());
     }
-    let page = open
-        .document
-        .pages()
-        .get(index as PdfPageIndex)
-        .map_err(|error| anyhow!("page {index}: {error}"))?;
-    let on_page = PageSpace::of(&page);
+    let fresh;
+    let page = if keep_page {
+        open.pages.get(&open.document, index)?
+    } else if let Some(page) = open.pages.peek(index) {
+        page
+    } else {
+        fresh = open
+            .document
+            .pages()
+            .get(index as PdfPageIndex)
+            .map_err(|error| anyhow!("page {index}: {error}"))?;
+        &fresh
+    };
+    let on_page = PageSpace::of(page);
     let flip = |rect: PdfRect| {
         let (x0, y0) = on_page.to_view(rect.left().value, rect.top().value);
         let (x1, y1) = on_page.to_view(rect.right().value, rect.bottom().value);
@@ -499,6 +604,7 @@ fn page_text(open: &mut Open, index: usize) -> Result<Arc<PageText>> {
     }
     let pages = open.document.pages();
     let mut links = Vec::new();
+    let mut link_rects = Vec::new();
     for link in page.links().iter() {
         let Ok(rect) = link.rect() else {
             continue;
@@ -541,15 +647,8 @@ fn page_text(open: &mut Open, index: usize) -> Result<Arc<PageText>> {
             rect.right().value,
             rect.top().value,
         ];
-        let name = open
-            .names
-            .get(&index)
-            .and_then(|named| {
-                named
-                    .iter()
-                    .find(|named| named_links::same_rect(&named.rect, raw))
-            })
-            .map(|named| named.name.clone());
+        let name = link_name(&open.names, index, raw);
+        link_rects.push(raw);
         let (x0, y0, x1, y1) = flip(rect);
         links.push(Link {
             x0,
@@ -562,70 +661,8 @@ fn page_text(open: &mut Open, index: usize) -> Result<Arc<PageText>> {
     }
     let text = Arc::new(PageText { chars, links });
     open.texts.insert(index, text.clone());
+    open.link_rects.insert(index, link_rects);
     Ok(text)
-}
-
-/// How a page's user space (PDF points, y up, `/Rotate` not applied) maps
-/// onto the page as shown: points from its top-left corner, y down, turned
-/// by `/Rotate` and cut to its crop box, as PDFium draws it.
-#[derive(Clone, Copy)]
-struct PageSpace {
-    left: f32,
-    bottom: f32,
-    right: f32,
-    top: f32,
-    quarter_turns: u8,
-}
-
-impl PageSpace {
-    fn of(page: &PdfPage) -> Self {
-        let (left, bottom, right, top) = match page.boundaries().bounding() {
-            Ok(bounds) => (
-                bounds.bounds.left().value,
-                bounds.bounds.bottom().value,
-                bounds.bounds.right().value,
-                bounds.bounds.top().value,
-            ),
-            Err(_) => (0., 0., page.width().value, page.height().value),
-        };
-        let quarter_turns = match page.rotation() {
-            Ok(PdfPageRenderRotation::Degrees90) => 1,
-            Ok(PdfPageRenderRotation::Degrees180) => 2,
-            Ok(PdfPageRenderRotation::Degrees270) => 3,
-            _ => 0,
-        };
-        Self {
-            left,
-            bottom,
-            right,
-            top,
-            quarter_turns,
-        }
-    }
-
-    /// `(x, y)` in user space, on the page as shown. `/Rotate` turns the
-    /// page clockwise.
-    fn to_view(self, x: f32, y: f32) -> (f32, f32) {
-        match self.quarter_turns {
-            1 => (y - self.bottom, x - self.left),
-            2 => (self.right - x, y - self.bottom),
-            3 => (self.top - y, self.right - x),
-            _ => (x - self.left, self.top - y),
-        }
-    }
-
-    /// A destination's point, either coordinate of which may be left open,
-    /// on the page as shown: an open coordinate stays open on the axis it
-    /// lands on.
-    fn point_to_view(self, x: Option<f32>, y: Option<f32>) -> (Option<f32>, Option<f32>) {
-        let (u, v) = self.to_view(x.unwrap_or(self.left), y.unwrap_or(self.top));
-        let (has_u, has_v) = if self.quarter_turns % 2 == 1 {
-            (y.is_some(), x.is_some())
-        } else {
-            (x.is_some(), y.is_some())
-        };
-        (has_u.then_some(u), has_v.then_some(v))
-    }
 }
 
 /// `PDFIUM_LIBRARY_PATH` (the library or its folder), then beside the
@@ -668,7 +705,7 @@ fn find_library() -> Option<PathBuf> {
 pub(crate) mod tests {
     use std::sync::{Arc, OnceLock};
 
-    use super::{PageSpace, PdfEngine, PixelRect, RenderRequest};
+    use super::{PdfEngine, PixelRect, RenderRequest};
 
     /// One engine for every test of the crate: PDFium binds once per process,
     /// so two tests starting their own engines at once fail the later one
@@ -692,6 +729,12 @@ pub(crate) mod tests {
                 content.len() + 1
             ),
         ];
+        assemble(&objects)
+    }
+
+    /// A file of `objects` (object 1 the catalog) with an exact
+    /// cross-reference table.
+    fn assemble(objects: &[String]) -> Vec<u8> {
         let mut pdf = b"%PDF-1.4\n".to_vec();
         let mut offsets = Vec::new();
         for (ix, object) in objects.iter().enumerate() {
@@ -744,6 +787,59 @@ pub(crate) mod tests {
         bytes[ix..ix + 4].try_into().unwrap()
     }
 
+    // The page sizes the viewer lays out are the pages as shown, turned by
+    // `/Rotate` and cut to the crop box, in points.
+    #[test]
+    fn page_sizes_are_the_pages_as_shown() {
+        let engine = engine();
+        let pdf = assemble(&[
+            "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Rotate 90 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /CropBox [10 20 110 140] >>"
+                .to_string(),
+        ]);
+        let doc = engine.new_document();
+        let info = futures::executor::block_on(engine.open(doc, pdf))
+            .unwrap()
+            .unwrap();
+        engine.close(doc);
+        assert_eq!(
+            info.page_sizes,
+            vec![(200., 100.), (100., 200.), (100., 120.)]
+        );
+    }
+
+    // Names read after the file opened reach links whose text was read
+    // before them.
+    #[test]
+    fn link_names_that_arrive_late_reach_the_text_already_read() {
+        let engine = engine();
+        let doc = engine.new_document();
+        let pdf = crate::pdf::named_links::tests::linked_pdf();
+        let names = crate::pdf::named_links::read(&pdf);
+        let info = futures::executor::block_on(engine.open(doc, pdf))
+            .unwrap()
+            .unwrap();
+        let before = futures::executor::block_on(engine.text(doc, info.generation, 0))
+            .unwrap()
+            .unwrap();
+        assert!(before.links.iter().all(|link| link.name.is_none()));
+        engine.set_names(doc, info.generation, names);
+        let after = futures::executor::block_on(engine.text(doc, info.generation, 0))
+            .unwrap()
+            .unwrap();
+        let named: Vec<Option<&str>> = after
+            .links
+            .iter()
+            .map(|link| link.name.as_deref())
+            .collect();
+        assert!(named.contains(&Some("cite.knuth1984")), "{named:?}");
+        assert!(named.contains(&Some("cite.0@lamport1994")), "{named:?}");
+        engine.close(doc);
+    }
+
     // GPUI uploads images as BGRA, so a page's red must reach it as
     // B = 0, G = 0, R = 255, whether it is drawn whole or a region at a time.
     #[test]
@@ -756,18 +852,6 @@ pub(crate) mod tests {
             let [r, g, b] =
                 super::super::dark::filter([1., 0., 0.]).map(|c| (c * 255.).round() as u8);
             assert_eq!(pixel(engine, region, true, 25, 50), [b, g, r, 255]);
-        }
-    }
-
-    // A Letter page whose crop box starts at (10, 20), as `/CropBox
-    // [10 20 622 812]` names it.
-    fn letter(quarter_turns: u8) -> PageSpace {
-        PageSpace {
-            left: 10.,
-            bottom: 20.,
-            right: 622.,
-            top: 812.,
-            quarter_turns,
         }
     }
 
@@ -799,38 +883,5 @@ pub(crate) mod tests {
             (20., 38., 40., 50.)
         );
         engine.close(doc);
-    }
-
-    #[test]
-    fn an_unturned_page_measures_from_its_crop_box_top_left() {
-        assert_eq!(letter(0).to_view(10., 812.), (0., 0.));
-        assert_eq!(letter(0).to_view(622., 20.), (612., 792.));
-    }
-
-    // PDF 32000-1 §7.7.3.3: `/Rotate` turns the page clockwise when shown.
-    #[test]
-    fn a_quarter_turn_puts_the_top_left_corner_at_the_top_right() {
-        let page = letter(1);
-        // Shown 792 wide and 612 tall.
-        assert_eq!(page.to_view(10., 812.), (792., 0.));
-        assert_eq!(page.to_view(10., 20.), (0., 0.));
-        assert_eq!(page.to_view(622., 20.), (0., 612.));
-    }
-
-    #[test]
-    fn half_and_three_quarter_turns_move_the_top_left_corner_round() {
-        assert_eq!(letter(2).to_view(10., 812.), (612., 792.));
-        assert_eq!(letter(3).to_view(10., 812.), (0., 612.));
-    }
-
-    #[test]
-    fn a_destinations_open_coordinate_follows_its_axis_round_a_turn() {
-        // A `/FitH 812` destination names only the top: on a quarter-turned
-        // page that is a place across the page, with the height left open.
-        assert_eq!(
-            letter(1).point_to_view(None, Some(812.)),
-            (Some(792.), None)
-        );
-        assert_eq!(letter(0).point_to_view(None, Some(812.)), (None, Some(0.)));
     }
 }

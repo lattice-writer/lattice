@@ -35,9 +35,15 @@ const DOCUMENT_WIDE: [&[u8]; 5] =
 pub fn signatures(bytes: &[u8]) -> Result<PageSignatures, String> {
     let document = Document::load_mem(bytes)
         .map_err(|error| format!("The PDF could not be read for its pages: {error}"))?;
+    Ok(signatures_of(&document))
+}
+
+/// [`signatures`] of a document the caller has already parsed, so a caller
+/// that reads more of the file does not parse it twice.
+pub fn signatures_of(document: &Document) -> PageSignatures {
     let page_ids = document.get_pages();
     let mut digests = Digests {
-        document: &document,
+        document,
         pages: page_ids.values().enumerate().map(|(index, id)| (*id, index)).collect(),
         memo: HashMap::new(),
         visiting: HashSet::new(),
@@ -55,7 +61,7 @@ pub fn signatures(bytes: &[u8]) -> Result<PageSignatures, String> {
             }
         }
     }
-    Ok(PageSignatures { document: hex(&whole.finalize()), pages })
+    PageSignatures { document: hex(&whole.finalize()), pages }
 }
 
 /// Half a SHA-256 digest is plenty to tell one build's page from another's.

@@ -52,6 +52,7 @@ mod hover_card;
 mod links;
 mod live;
 mod notes;
+mod opening;
 mod page_changes;
 mod pages;
 mod place;
@@ -360,96 +361,6 @@ impl PdfView {
             settle_task: None,
             _subscriptions: subscriptions,
         }
-    }
-
-    // ---- Opening ------------------------------------------------------------
-
-    /// Show `path`, or show it again after a build: the pages a rebuild did
-    /// not change keep their images, the changed ones show their old image
-    /// until the new one is drawn, and the scroll position and zoom stay.
-    pub fn open(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let Ok(engine) = self.engine.clone() else {
-            return;
-        };
-        // The host has the PDF now.
-        self.host_load = HostLoad::Ready;
-        self.opens += 1;
-        let reload = self.source.as_ref() == Some(&path) && self.document.is_some();
-        if !reload {
-            // Another file: what was shown goes at once.
-            self.reset(window);
-        }
-        self.source = Some(path.clone());
-        let doc = *self.doc.get_or_insert_with(|| engine.new_document());
-        let cited = self.citations.is_some();
-        if !self.loading {
-            self.loading_since = Instant::now();
-        }
-        self.loading = true;
-        cx.notify();
-        self._open_task = Some(cx.spawn_in(window, async move |this, cx| {
-            let read = cx
-                .background_spawn({
-                    let path = path.clone();
-                    async move { std::fs::read(&path) }
-                })
-                .await;
-            let bytes = match read {
-                Ok(bytes) if bytes.starts_with(b"%PDF-") => bytes,
-                Ok(_) => {
-                    this.update(cx, |this, cx| {
-                        this.failed(t!("The PDF could not be read: it is not a PDF.").into(), cx)
-                    })
-                    .ok();
-                    return;
-                }
-                Err(error) => {
-                    this.update(cx, |this, cx| {
-                        this.failed(t!("The PDF could not be read: {0}", error).into(), cx)
-                    })
-                    .ok();
-                    return;
-                }
-            };
-            // Each page's signature (lattice-core's `pdf_pages`), read beside
-            // PDFium's load, tells a rebuild's changed pages from the rest.
-            let signing = cx.background_spawn({
-                let bytes = bytes.clone();
-                async move {
-                    let digest = lattice_core::review_pdf::digest(&bytes);
-                    (lattice_core::pdf_pages::signatures(&bytes).ok(), digest)
-                }
-            });
-            let naming = cited.then(|| {
-                let bytes = bytes.clone();
-                cx.background_spawn(async move { super::named_links::read(&bytes) })
-            });
-            // A viewer that shows citations reads its links' names first,
-            // off the PDFium worker.
-            let names = match naming {
-                Some(naming) => naming.await,
-                None => Default::default(),
-            };
-            let opened = engine.open_named(doc, bytes, names).await;
-            let (signatures, digest) = signing.await;
-            this.update_in(cx, |this, window, cx| {
-                if this.source.as_ref() != Some(&path) {
-                    return;
-                }
-                match opened {
-                    Ok(Ok(info)) => {
-                        this.shown_digest = Some(digest);
-                        this.set_document(info, signatures, reload, window, cx)
-                    }
-                    Ok(Err(error)) => this.failed(
-                        t!("The PDF could not be read: {0}", format!("{error:#}")).into(),
-                        cx,
-                    ),
-                    Err(_) => this.failed(t!("The PDFium worker stopped.").into(), cx),
-                }
-            })
-            .ok();
-        }));
     }
 
     /// The digest of the PDF on screen, which changes once a rebuild's bytes

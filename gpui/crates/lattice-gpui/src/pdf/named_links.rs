@@ -6,8 +6,8 @@
 //!
 //! pdfium-render keeps a link's raw handles to itself, so the names are read
 //! from the file with lopdf, a page's link annotations by their `/Rect`, off
-//! the PDFium worker and only for a viewer that shows citations; the engine
-//! pairs each with PDFium's link of the same rectangle.
+//! the PDFium worker; the engine pairs each with PDFium's link of the same
+//! rectangle.
 
 use std::collections::HashMap;
 
@@ -28,17 +28,47 @@ pub(super) struct NamedLink {
 /// Each page's named links (0-based pages), read from the file's bytes;
 /// empty for a file that cannot be read or is too large, or that lopdf
 /// panics on.
+#[cfg(test)]
 pub(super) fn read(bytes: &[u8]) -> HashMap<usize, Vec<NamedLink>> {
     if bytes.len() > MAX_BYTES {
         return HashMap::new();
     }
-    std::panic::catch_unwind(|| read_pages(bytes)).unwrap_or_default()
+    std::panic::catch_unwind(|| {
+        Document::load_mem(bytes)
+            .map(|document| read_pages(&document))
+            .unwrap_or_default()
+    })
+    .unwrap_or_default()
 }
 
-fn read_pages(bytes: &[u8]) -> HashMap<usize, Vec<NamedLink>> {
-    let Ok(document) = Document::load_mem(bytes) else {
-        return HashMap::new();
-    };
+/// What one lopdf parse of a file gives the viewer: each page's signature,
+/// to tell a rebuild's changed pages from the rest, and each page's named
+/// links. The file is parsed once for both, and a parse lopdf panics on
+/// gives neither.
+pub(super) fn analyse(
+    bytes: &[u8],
+) -> (
+    Option<lattice_core::pdf_pages::PageSignatures>,
+    HashMap<usize, Vec<NamedLink>>,
+) {
+    std::panic::catch_unwind(|| {
+        let Ok(document) = Document::load_mem(bytes) else {
+            return (None, HashMap::new());
+        };
+        let names = if bytes.len() > MAX_BYTES {
+            HashMap::new()
+        } else {
+            read_pages(&document)
+        };
+        (
+            Some(lattice_core::pdf_pages::signatures_of(&document)),
+            names,
+        )
+    })
+    .unwrap_or_default()
+}
+
+fn read_pages(document: &Document) -> HashMap<usize, Vec<NamedLink>> {
     let mut pages = HashMap::new();
     for (number, page) in document.get_pages() {
         let Ok(annotations) = document.get_page_annotations(page) else {
@@ -46,7 +76,7 @@ fn read_pages(bytes: &[u8]) -> HashMap<usize, Vec<NamedLink>> {
         };
         let links: Vec<NamedLink> = annotations
             .into_iter()
-            .filter_map(|annotation| named_link(&document, annotation))
+            .filter_map(|annotation| named_link(document, annotation))
             .collect();
         if !links.is_empty() {
             pages.insert(number as usize - 1, links);
