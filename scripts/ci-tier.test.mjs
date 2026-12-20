@@ -172,17 +172,33 @@ describe("ci-tier", () => {
     expect(outputs("")).toMatchObject({ macos: "true", linux: "true", windows: "true", "all-platforms": "true", "gpui-linux": "true" });
   });
 
-  it("runs ci.yml for ready pull requests, pushes to main, tags and dispatches, and gpui.yml never for a pull request", () => {
+  it("runs ci.yml for ready pull requests, pushes to main, tags and dispatches, and gpui.yml for a pull request too", () => {
     for (const file of ["ci.yml", "gpui.yml"]) {
       const text = readFileSync(path.join(repo, ".github/workflows", file), "utf8");
       const lines = text.slice(text.indexOf("\non:\n") + 5).split("\n");
       const on = lines.slice(0, lines.findIndex((line) => /^\S/.test(line)));
-      const pull = file === "ci.yml";
-      expect(on.filter((line) => /^ {2}\S/.test(line)), file).toEqual([...(pull ? ["  pull_request:"] : []), "  push:", "  workflow_dispatch:"]);
+      expect(on.filter((line) => /^ {2}\S/.test(line)), file).toEqual(["  pull_request:", "  push:", "  workflow_dispatch:"]);
       // A draft is told apart by the tier script, so `converted_to_draft` is not a type.
-      if (pull) expect(text, file).toMatch(/\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:/);
+      expect(text, file).toMatch(/\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:/);
       expect(text, file).toMatch(/\n {2}push:\n {4}branches: \[main\]\n {4}tags: \["v\*"\]\n {2}workflow_dispatch:/);
       expect(text, file).toMatch(/\n {6}platform:\n[\s\S]*?options: \[all, macos, linux, windows\]/);
+    }
+  });
+
+  // Intent: a native pull request gets a compile and clippy check and no test or e2e.
+  it("runs only gpui.yml's check job for a pull request", () => {
+    const text = readFileSync(path.join(repo, ".github/workflows/gpui.yml"), "utf8");
+    const jobs = text.slice(text.indexOf("\njobs:\n")).split(/\n(?=  [a-z-]+:\n)/).slice(1);
+    for (const block of jobs) {
+      const name = block.match(/^ {2}([a-z-]+):/)[1];
+      const ifLine = block.match(/\n {4}if: (.*)/)?.[1] ?? "";
+      if (name === "changes") continue;
+      if (name === "check") {
+        expect(ifLine, name).toContain("github.event_name == 'pull_request'");
+        expect(ifLine, name).toContain("needs.changes.outputs.gpui != 'false'");
+        expect(block, name).toContain("cargo clippy --release --workspace --all-targets --locked -- -D warnings");
+        expect(block, name).not.toMatch(/cargo (test|build)|script\/e2e|scenario/);
+      } else expect(ifLine, name).toContain("github.event_name != 'pull_request'");
     }
   });
 

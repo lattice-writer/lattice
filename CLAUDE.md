@@ -26,7 +26,7 @@ node scripts/bump-version.mjs patch   # release: rewrites the version in package
                                       # pushing the tag yourself is what triggers CI to publish.
 ```
 
-A pull request merges with no local check. Before each release, lint, typecheck, unit tests, the full release build and the whole e2e run once on main (the e2e on the Mac mini; `docs/agent-validation.md`).
+A pull request merges with no local check; GitHub compiles and lints native code (`gpui/`) on it (the `check` job in `gpui.yml`, release clippy on Windows) and runs no native test or e2e. Before each release, lint, typecheck, unit tests, the full release build and the whole e2e run once on main (the e2e on the Mac mini; `docs/agent-validation.md`).
 
 Only `pnpm tauri dev` / `pnpm tauri build` (the classic app) and the native app's bundle need the Synara source.
 Everything else — including `cargo test` and `cargo clippy` — only needs a resource stub for the bundled Synara runtime:
