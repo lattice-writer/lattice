@@ -27,6 +27,14 @@ Each build updates the PDF panel in place. To move between the two:
 
 The PDF can also move to a window of its own for a second screen: **Open the PDF in a separate window** in the command palette (`⌘K`), and **Return the PDF to the workspace** to bring it back.
 
+### Find a page: thumbnails and page labels
+
+The PDF can show a column of **page thumbnails** at its left, with the page in view outlined as you scroll. Click a thumbnail to go there; **Back** and **Forward** return you to where you were, as after a link. The column is open when the PDF area is 640 px wide or more and closed when narrower, until you choose: **Page thumbnails** in the ⋯ menu, or **Show / Hide PDF page thumbnails** in the command palette (`⌘K`). The choice, and the column's width (drag its right edge, 96 to 240 px), are kept for every PDF and window.
+
+A PDF with page labels (hyperref writes them, so a thesis can number its front matter i, ii, iv and its body from 1) shows the label with the position in the page box, such as `iv (4 / 120)`, and only `iv` when the toolbar is narrow. Type a label to jump there: a typed page is matched against the labels first, exactly as written, then taken as a position. The thumbnails carry the same names. A PDF without labels reads and types as before.
+
+On a dark page, photographs and coloured pictures keep their own colours; text, charts and drawings on white, and scans as big as the page, still turn dark.
+
 ### Two pages side by side
 
 A wide screen, or the PDF's own window, can show two pages at once. The PDF toolbar's ⋯ menu has **Single page**, **Two pages side by side** and **Two pages side by side continuous**, and the command palette (`⌘K`) has the same three. The pages pair as a book opens: page 1 stands alone, then pages 2-3, 4-5 and so on, and a last page left without a partner is centred on its own row.

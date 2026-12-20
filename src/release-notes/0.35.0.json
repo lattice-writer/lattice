@@ -1,0 +1,60 @@
+{
+  "version": "0.35.0",
+  "date": "2026-12-20",
+  "highlights": [
+    {
+      "title": {
+        "en": "Page thumbnails beside the PDF",
+        "zh": "页面缩略图"
+      },
+      "body": {
+        "en": "A column of page thumbnails at the PDF's left outlines the page in view, and a click jumps there; Back and Forward return you. It opens by default when the PDF area is 640 px wide or more; Page thumbnails in the ⋯ menu turns it on or off. (#1932)",
+        "zh": "PDF 左侧新增一列页面缩略图，框出当前所在页，点击即可跳转，后退和前进会带你回到原位。PDF 区域宽度达到 640 px 时默认展开，也可在 ⋯ 菜单的“页面缩略图”里开关。"
+      }
+    },
+    {
+      "title": {
+        "en": "Page labels in the page box",
+        "zh": "页码框显示页码标签"
+      },
+      "body": {
+        "en": "A PDF with page labels shows \"iv (4 / 120)\" in the page box, and you can type a label such as iv to jump to it. (#1928)",
+        "zh": "带页码标签的 PDF 会在页码框里显示“iv (4 / 120)”这样的内容，也可以直接输入 iv 这样的标签跳转。"
+      }
+    },
+    {
+      "title": {
+        "en": "Photos keep their colours on dark PDF pages",
+        "zh": "深色页面上照片保持原色"
+      },
+      "body": {
+        "en": "Photographs and coloured pictures are no longer inverted; text, charts on white and full-page scans still turn dark. (#1934)",
+        "zh": "深色 PDF 页面上的照片和彩色图片不再被反色；文字、白底图表和整页扫描件仍会变暗。"
+      }
+    },
+    {
+      "title": {
+        "en": "Smoother big PDFs",
+        "zh": "大 PDF 更流畅"
+      },
+      "body": {
+        "en": "Pages draw as a quick preview plus sharp tiles at the exact zoom, under one memory limit shared by every open PDF, and PDFs open and refresh after a rebuild faster. (#1931, #1927)",
+        "zh": "页面先快速显示预览，再按当前缩放绘制清晰的分块，所有打开的 PDF 共用一个内存上限；打开 PDF 和重新编译后的刷新也更快。"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Keyboard after Reset layout. Typing goes back to the document after Reset layout. (#1923)",
+      "zh": "重置布局后，输入焦点回到文档。"
+    },
+    {
+      "en": "⌘⇧/ and ⌘⇧[ ⌘⇧] on a Mac. These shortcuts work with the keys as a Mac sends them. (#1926)",
+      "zh": "在 Mac 上，⌘⇧/ 和 ⌘⇧[ ⌘⇧] 快捷键按 Mac 实际发送的按键生效。"
+    },
+    {
+      "en": "Agent settings pages on Windows. The Agent's Settings pages show on Windows. (#1918)",
+      "zh": "Windows 上正常显示 Agent 的设置页面。"
+    }
+  ]
+}
