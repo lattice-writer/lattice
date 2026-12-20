@@ -539,13 +539,10 @@ impl Run {
     /// the first pages' tiles are let go of, and the page in view is drawn.
     async fn page_window(&self, cx: &mut AsyncApp, steps: &mut Steps) -> Result<()> {
         // The supplement's pages are a heading and a line each, mostly blank
-        // paper that takes no bytes, so even zoomed in they would not fill
-        // 64 MB. The limit is lowered to a few MB for the step, so the cache
-        // has to let go of images for it to pass.
-        crate::pdf::set_cache_limit(4 * 1024 * 1024);
-        let (was_scale, was_fit) = self.with_view(cx, |view, _, _| (view.scale(), view.fit()))?;
-        self.with_view(cx, |view, _, cx| view.zoom_to(5., None, None, cx))?;
-        self.flushed(cx).await;
+        // paper that takes no bytes, so they would not fill 64 MB. The limit
+        // is lowered to a few MB for the step, so the cache has to let go of
+        // images for it to pass.
+        let _limit = LimitGuard::lower(4 * 1024 * 1024);
         // Through every page, one at a time, each drawn before the next
         // jump (a jump replaces the draws the one before still waits on).
         let mut most = 0;
@@ -587,9 +584,6 @@ impl Run {
         // The first pages' tiles are the longest unused, so they are the
         // ones let go of.
         let let_go = had_tile == [0, 1, 2, 3] && (0..4).all(|page| !tiled.contains(&page));
-        crate::pdf::set_cache_limit(crate::pdf::CACHE_LIMIT_BYTES);
-        self.with_view(cx, |view, _, cx| view.zoom_to(was_scale, None, was_fit, cx))?;
-        self.flushed(cx).await;
         let passed = drawn
             && let_go
             && undrawn.is_empty()
@@ -616,6 +610,23 @@ impl Run {
             detail,
         );
         Ok(())
+    }
+}
+
+/// The cache limit lowered for a step, put back when the step ends however
+/// it ends.
+struct LimitGuard;
+
+impl LimitGuard {
+    fn lower(bytes: usize) -> Self {
+        crate::pdf::set_cache_limit(bytes);
+        Self
+    }
+}
+
+impl Drop for LimitGuard {
+    fn drop(&mut self) {
+        crate::pdf::set_cache_limit(crate::pdf::CACHE_LIMIT_BYTES);
     }
 }
 
