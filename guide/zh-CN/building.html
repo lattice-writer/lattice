@@ -210,6 +210,10 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 </ul>
 <p><img src="../images/zh-synctex.webp" alt="在 PDF 中双击后，编辑器显示对应的段落"></p>
 <p>PDF 也可以放进单独的窗口，适合用第二块屏幕：在命令面板（<code>⌘K</code>）里运行「在单独窗口中打开 PDF」，再用「把 PDF 放回工作区」放回来。</p>
+<h3 id="找到某一页缩略图与页码标签">找到某一页：缩略图与页码标签<a class="anchor" href="#找到某一页缩略图与页码标签" aria-hidden="true">#</a></h3>
+<p>PDF 左侧可以显示一列 <strong>页面缩略图</strong>，滚动时当前页会被框出。点击缩略图跳到该页；<strong>后退</strong> 和 <strong>前进</strong> 会像点链接一样带你回到原来的位置。PDF 区域宽度达到 640 px 时默认展开，更窄时默认收起，直到你自己选择：PDF 工具栏 ⋯ 菜单里的 <strong>页面缩略图</strong>，或命令面板（<code>⌘K</code>）里的 <strong>显示 / 隐藏 PDF 页面缩略图</strong>。这个选择和列宽（拖动右边缘，96 到 240 px）对所有 PDF 和窗口通用，并会被记住。</p>
+<p>带页码标签的 PDF（hyperref 会写入，所以论文的前言可以编号为 i、ii、iv，正文从 1 开始）会在页码框里同时显示标签和位置，例如 <code>iv (4 / 120)</code>，工具栏较窄时只显示 <code>iv</code>。输入标签即可跳转：输入的页码先按标签原样匹配，匹配不到再当作位置。缩略图使用同样的名称。没有标签的 PDF 和以前一样。</p>
+<p>在深色页面上，照片和彩色图片保持原有颜色；文字、白底的图表和绘图，以及与页面一样大的扫描件，仍会随文字变暗。</p>
 <h3 id="双页并排">双页并排<a class="anchor" href="#双页并排" aria-hidden="true">#</a></h3>
 <p>宽屏或 PDF 自己的窗口可以一次显示两页。PDF 工具栏的 ⋯ 菜单里有 <strong>单页</strong>、<strong>双页并排</strong> 和 <strong>双页并排（连续滚动）</strong>，命令面板（<code>⌘K</code>）里也有同样三项。页面像翻开的书那样配对：第 1 页单独一页，之后是 2-3 页、4-5 页……最后剩下的一页自己居中一行。</p>
 <ul>
@@ -239,7 +243,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 </ul>
 <footer class="pager"><a rel="prev" href="history.html"><small>上一页</small><span>历史与版本对比</span></a><a rel="next" href="typst.html"><small>下一页</small><span>Typst 文档</span></a></footer>
 </main>
-<aside class="toc" aria-label="本页目录"><div class="toc-title">本页目录</div><ol><li class="toc-h2"><a href="#编译">编译</a></li><li class="toc-h2"><a href="#源码旁边的-pdf">源码旁边的 PDF</a></li><li class="toc-h3"><a href="#双页并排">双页并排</a></li><li class="toc-h2"><a href="#临时文件">临时文件</a></li><li class="toc-h2"><a href="#查看并修复编译问题">查看并修复编译问题</a></li><li class="toc-h2"><a href="#导出">导出</a></li></ol></aside>
+<aside class="toc" aria-label="本页目录"><div class="toc-title">本页目录</div><ol><li class="toc-h2"><a href="#编译">编译</a></li><li class="toc-h2"><a href="#源码旁边的-pdf">源码旁边的 PDF</a></li><li class="toc-h3"><a href="#找到某一页缩略图与页码标签">找到某一页：缩略图与页码标签</a></li><li class="toc-h3"><a href="#双页并排">双页并排</a></li><li class="toc-h2"><a href="#临时文件">临时文件</a></li><li class="toc-h2"><a href="#查看并修复编译问题">查看并修复编译问题</a></li><li class="toc-h2"><a href="#导出">导出</a></li></ol></aside>
 </div>
 </body>
 </html>
