@@ -31,6 +31,7 @@ msgstr "无法编译 {document}"
 msgid "Export PDF…"
 msgstr "导出 PDF…"
 
+#: lattice-gpui/src/pdf/panel/menu.rs
 #: lattice-gpui/src/shell/palette_commands.rs
 msgid "Hide PDF page thumbnails"
 msgstr "隐藏 PDF 页面缩略图"
@@ -51,6 +52,7 @@ msgstr "找不到 PDFium"
 msgid "Page thumbnails"
 msgstr "页面缩略图"
 
+#: lattice-gpui/src/pdf/panel/menu.rs
 #: lattice-gpui/src/shell/palette_commands.rs
 msgid "Show PDF page thumbnails"
 msgstr "显示 PDF 页面缩略图"
