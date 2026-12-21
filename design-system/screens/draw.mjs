@@ -56,7 +56,8 @@ function tutorialPdf() {
 /** Open Slide over a throwaway copy of the tutorial deck, as the native host would start it. */
 function slideRuntime() {
   const runtime = join(repo, "tools/open-slide-runtime");
-  const pinned = JSON.parse(readFileSync(join(runtime, "package.json"), "utf8")).dependencies["@open-slide/core"];
+  const pinned = JSON.parse(readFileSync(join(runtime, "package.json"), "utf8")).dependencies["@open-slide/core"]
+    .replace(/^file:vendor\/open-slide-core-(.+)\.tgz$/, "$1");
   const installed = join(runtime, "node_modules/@open-slide/core/package.json");
   if (!existsSync(installed) || JSON.parse(readFileSync(installed, "utf8")).version !== pinned) {
     return Promise.reject(new Error(`install @open-slide/core ${pinned} first: pnpm --dir tools/open-slide-runtime install`));

@@ -82,7 +82,7 @@ export function transformOpenSlidePresentBar(source, id) {
 }
 
 function patchControlBar(source) {
-  const typeImport = "import { createContext, useContext, useEffect, useState } from 'react';";
+  const typeImport = "import { createContext, useContext } from 'react';";
   requireContract(source, [typeImport, "  ChevronLeft,\n", "  Square,\n"], "presenter bar imports");
   let transformed = source
     .replace(

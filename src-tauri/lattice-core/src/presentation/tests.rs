@@ -221,7 +221,13 @@ fn accepts_only_the_open_slide_version_the_runtime_pins() {
     let manifest: serde_json::Value =
         serde_json::from_str(include_str!("../../../../tools/open-slide-runtime/package.json"))
             .unwrap();
-    let pinned = manifest["dependencies"]["@open-slide/core"].as_str().unwrap();
+    // The manifest pins a tarball built in vendor/ whose file name carries the
+    // version it installs.
+    let spec = manifest["dependencies"]["@open-slide/core"].as_str().unwrap();
+    let pinned = spec
+        .strip_prefix("file:vendor/open-slide-core-")
+        .and_then(|name| name.strip_suffix(".tgz"))
+        .unwrap_or(spec);
     let handshake = |version: &str| {
         serde_json::json!({
             "ready": true,

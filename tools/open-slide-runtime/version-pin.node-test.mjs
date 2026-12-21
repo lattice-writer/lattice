@@ -63,7 +63,10 @@ test("reports the exact pinned Open Slide version in the readiness handshake", a
     read("./node_modules/@open-slide/core/package.json"),
     readinessHandshake(),
   ]);
-  const version = JSON.parse(manifest).dependencies["@open-slide/core"];
+  // While Open Slide runs from a tarball built in vendor/, the manifest pins
+  // the tarball and its file name carries the version it installs.
+  const version = JSON.parse(manifest).dependencies["@open-slide/core"]
+    .replace(/^file:vendor\/open-slide-core-(.+)\.tgz$/, "$1");
   assert.equal(JSON.parse(installed).version, version);
   assert.equal(handshake.ready, true);
   assert.equal(handshake.controlToken, "pin-test-control-token");

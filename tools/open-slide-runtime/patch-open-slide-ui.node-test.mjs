@@ -27,10 +27,11 @@ test("only reports a save after every Open Slide edit succeeds", async () => {
   assert.doesNotMatch(bar.transformed, /Promise\.all\(tasks\)\.catch/);
   assert.match(card.transformed, /data-lattice-save-card/);
   assert.match(card.transformed, /try \{\s*await onSave\(\);\s*setJustSaved\(true\);\s*\} catch \{/);
-  assert.match(inspector.transformed, /if \(failures\.length > 0\) throw new Error\(failures\.join\('; '\)\);/);
+  assert.equal(inspector.transformed, null);
+  assert.match(inspector.source, /if \(hasBufferedOps\(pendingRef\.current\)\) \{\s*throw new Error\(commitFailureRef\.current/);
   assert.match(design.transformed, /const commit = useCallback\(async \(\) => \{\s*const error = await write\(\);\s*if \(error\) throw new Error\(error\);/);
   assert.equal(transformOpenSlideSaveFeedback(bar.source, "/project/save-bar.tsx"), null);
-  await Promise.all([bar, card, inspector, design]
+  await Promise.all([bar, card, design]
     .map(({ transformed }) => transformTsx(transformed, { loader: "tsx" })));
 });
 

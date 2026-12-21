@@ -29,7 +29,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use walkdir::{DirEntry, WalkDir};
 
-const VERSION: &str = "2.6.0";
+const VERSION: &str = "2.7.0-lattice.b74fa87";
 const IDLE_TIMEOUT: Duration = Duration::from_secs(15);
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(30);
 /// The only project paths mirrored into the Open Slide workspace.

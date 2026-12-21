@@ -40,19 +40,15 @@ export function transformOpenSlideSaveFeedback(source, id) {
       className={cn(`);
   }
   if (modulePath.endsWith("/@open-slide/core/src/app/components/inspector/inspector-provider.tsx")) {
-    const reportedPartialFailure = `      if (failures.length > 0) {
-        commitFailureRef.current = \`\${t.inspector.saveFailed} \${failures.join('; ')}\`;
-        toast.error(commitFailureRef.current);
-      }`;
-    requireContract(source, [reportedPartialFailure], "inspector partial-save");
-    // A batch can return HTTP 200 while individual edits fail. Reject that
-    // outcome too, so the save card keeps the remaining edits marked dirty.
-    // The throw lands in the surrounding catch, which records the failure and
-    // shows the one toast.
-    return source.replace(
-      reportedPartialFailure,
-      "      if (failures.length > 0) throw new Error(failures.join('; '));",
-    );
+    // Upstream rejects a save while any edit stays buffered, so a batch that
+    // returns HTTP 200 with individual failures is never announced as saved.
+    // Nothing to patch; fail loudly if upstream drops that guarantee.
+    const rejectsWhileBuffered = `    await commitEdits().catch(() => {});
+    if (hasBufferedOps(pendingRef.current)) {
+      throw new Error(commitFailureRef.current ?? t.inspector.saveFailed);
+    }`;
+    requireContract(source, [rejectsWhileBuffered], "inspector partial-save");
+    return null;
   }
   if (modulePath.endsWith("/@open-slide/core/src/app/components/style-panel/design-provider.tsx")) {
     const reportedDesignFailure = `  const commit = useCallback(async () => {

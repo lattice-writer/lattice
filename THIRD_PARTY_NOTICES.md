@@ -24234,17 +24234,17 @@ limitations under the License.
 
 `scripts/prepare-presentation-runtime.mjs` installs the pinned Open Slide and Vite production closure into `src-tauri/presentation-runtime/`, which `tauri.conf.json` bundles whole. The staged directory is scanned directly, so this section describes exactly what is distributed.
 
-**119 packages.**
+**118 packages.**
 
 | Declared license | Packages |
 | --- | --- |
 | `MIT` | 104 |
 | `ISC` | 6 |
 | `Apache-2.0` | 2 |
-| `BSD-3-Clause` | 2 |
 | `MPL-2.0` | 2 |
 | `OFL-1.1` | 2 |
 | `0BSD` | 1 |
+| `BSD-3-Clause` | 1 |
 
 ### Copyleft, reciprocal and source-available dependencies — Open Slide runtime
 
@@ -24258,8 +24258,8 @@ points at.
 
 | Package | Closure | Declared | Finding |
 | --- | --- | --- | --- |
-| `lightningcss-darwin-arm64@1.32.0` | presentation-runtime | `MPL-2.0` | weak-copyleft — file-level copyleft |
-| `lightningcss@1.32.0` | presentation-runtime | `MPL-2.0` | weak-copyleft — file-level copyleft |
+| `lightningcss-darwin-arm64@1.33.0` | presentation-runtime | `MPL-2.0` | weak-copyleft — file-level copyleft |
+| `lightningcss@1.33.0` | presentation-runtime | `MPL-2.0` | weak-copyleft — file-level copyleft |
 | `@fontsource-variable/geist@5.3.0` | presentation-runtime | `OFL-1.1` | reciprocal — SIL OFL (reserved-name and bundling terms) |
 | `@fontsource-variable/inter@5.3.0` | presentation-runtime | `OFL-1.1` | reciprocal — SIL OFL (reserved-name and bundling terms) |
 
@@ -24282,13 +24282,13 @@ tag identifies the release or the release commit had no license file; the
 - `@rolldown/binding-darwin-arm64@1.5.1` — [`LICENSE`](https://github.com/rolldown/rolldown/blob/c2591e1ce0bcc1ec828fbdbbba338429e0c7b2c7/LICENSE) at `c2591e1ce0bc`
 - `react-remove-scroll-bar@2.3.8` — [`LICENSE`](https://github.com/theKashey/react-remove-scroll-bar/blob/8ca9ba5ea52de03308fe8ced94f7b159a44d28ff/LICENSE) — *default branch*
 
-### License texts (23 distinct texts across 119 packages)
+### License texts (23 distinct texts across 118 packages)
 
 #### 1. MIT — 61 package(s), from `LICENSE.md`
 
 <details><summary>Packages sharing this text</summary>
 
-`@babel/helper-string-parser@7.29.7`, `@babel/helper-validator-identifier@7.29.7`, `@babel/runtime@7.29.7`, `@babel/types@7.29.8`, `@base-ui/react@1.9.0`, `@base-ui/utils@0.5.0`, `@dnd-kit/accessibility@3.1.1`, `@dnd-kit/core@6.3.1`, `@dnd-kit/sortable@10.0.0`, `@dnd-kit/utilities@3.2.2`, `@open-slide/core@2.6.0`, `@oxc-project/types@0.163.0`, `@radix-ui/primitive@1.1.7`, `@radix-ui/react-compose-refs@1.1.5`, `@radix-ui/react-context@1.2.2`, `@radix-ui/react-dialog@1.1.23`, `@radix-ui/react-dismissable-layer@1.1.19`, `@radix-ui/react-focus-guards@1.1.6`, `@radix-ui/react-focus-scope@1.1.16`, `@radix-ui/react-id@1.1.4`, `@radix-ui/react-portal@1.1.17`, `@radix-ui/react-presence@1.1.10`, `@radix-ui/react-primitive@2.1.10`, `@radix-ui/react-slot@1.3.3`, `@radix-ui/react-use-callback-ref@1.1.4`, `@radix-ui/react-use-controllable-state@1.2.6`, `@radix-ui/react-use-effect-event@0.0.5`, `@radix-ui/react-use-layout-effect@1.1.4`, `@rolldown/pluginutils@1.0.1`, `@tailwindcss/node@4.3.3`, `@tailwindcss/oxide-darwin-arm64@4.3.3`, `@tailwindcss/oxide@4.3.3`, `@tailwindcss/vite@4.3.3`, `@vitejs/plugin-react@6.1.1`, `aria-hidden@1.2.6`, `chalk@6.0.1`, `clsx@2.1.1`, `cmdk@1.1.1`, `detect-node-es@1.1.0`, `emoji-picker-react@5.2.1`, `fflate@0.8.3`, `get-nonce@1.0.1`, `html-to-image@1.11.13`, `jiti@2.7.0`, `next-themes@0.4.6`, `react-dom@19.2.8`, `react-remove-scroll-bar@2.3.8`, `react-remove-scroll@2.7.2`, `react-router-dom@7.18.4`, `react-router@7.18.7`, `react-style-singleton@2.2.3`, `react@19.2.8`, `scheduler@0.27.0`, `sonner@2.0.8`, `tailwind-merge@3.6.0`, `tailwindcss@4.3.3`, `tinyglobby@0.2.17`, `tw-animate-css@1.4.0`, `use-callback-ref@1.3.3`, `use-sidecar@1.1.3`, `use-sync-external-store@1.7.0`
+`@babel/helper-string-parser@7.29.7`, `@babel/helper-validator-identifier@7.29.7`, `@babel/runtime@7.29.7`, `@babel/types@7.29.8`, `@base-ui/react@1.9.0`, `@base-ui/utils@0.5.0`, `@dnd-kit/accessibility@3.1.1`, `@dnd-kit/core@6.3.1`, `@dnd-kit/sortable@10.0.0`, `@dnd-kit/utilities@3.2.2`, `@open-slide/core@2.7.0-lattice.b74fa87`, `@oxc-project/types@0.163.0`, `@radix-ui/primitive@1.1.7`, `@radix-ui/react-compose-refs@1.1.5`, `@radix-ui/react-context@1.2.2`, `@radix-ui/react-dialog@1.1.23`, `@radix-ui/react-dismissable-layer@1.1.19`, `@radix-ui/react-focus-guards@1.1.6`, `@radix-ui/react-focus-scope@1.1.16`, `@radix-ui/react-id@1.1.4`, `@radix-ui/react-portal@1.1.17`, `@radix-ui/react-presence@1.1.10`, `@radix-ui/react-primitive@2.1.10`, `@radix-ui/react-slot@1.3.3`, `@radix-ui/react-use-callback-ref@1.1.4`, `@radix-ui/react-use-controllable-state@1.2.6`, `@radix-ui/react-use-effect-event@0.0.5`, `@radix-ui/react-use-layout-effect@1.1.4`, `@rolldown/pluginutils@1.0.1`, `@tailwindcss/node@4.3.5`, `@tailwindcss/oxide-darwin-arm64@4.3.5`, `@tailwindcss/oxide@4.3.5`, `@tailwindcss/vite@4.3.5`, `@vitejs/plugin-react@6.1.1`, `aria-hidden@1.2.6`, `chalk@6.0.1`, `clsx@2.1.1`, `cmdk@1.1.1`, `detect-node-es@1.1.0`, `emoji-picker-react@5.2.1`, `fflate@0.8.3`, `get-nonce@1.0.1`, `html-to-image@1.11.13`, `jiti@2.7.0`, `next-themes@0.4.6`, `react-dom@19.2.8`, `react-remove-scroll-bar@2.3.8`, `react-remove-scroll@2.7.2`, `react-router-dom@7.18.8`, `react-router@7.18.7`, `react-style-singleton@2.2.3`, `react@19.2.8`, `scheduler@0.27.0`, `sonner@2.0.8`, `tailwind-merge@3.6.0`, `tailwindcss@4.3.5`, `tinyglobby@0.2.17`, `tw-animate-css@1.4.0`, `use-callback-ref@1.3.3`, `use-sidecar@1.1.3`, `use-sync-external-store@1.7.0`
 
 </details>
 
@@ -24404,7 +24404,7 @@ THE SOFTWARE.
 
 <details><summary>Packages sharing this text</summary>
 
-`@babel/parser@7.29.8`, `@jridgewell/gen-mapping@0.3.13`, `@jridgewell/remapping@2.3.5`, `@jridgewell/resolve-uri@3.1.2`, `@jridgewell/sourcemap-codec@1.6.0`, `@jridgewell/trace-mapping@0.3.31`, `fdir@6.5.0`, `magic-string@0.30.21`
+`@babel/parser@7.29.8`, `@jridgewell/gen-mapping@0.3.13`, `@jridgewell/remapping@2.3.5`, `@jridgewell/resolve-uri@3.1.2`, `@jridgewell/sourcemap-codec@1.6.0`, `@jridgewell/trace-mapping@0.3.31`, `fdir@6.5.0`, `magic-string@1.5.2`
 
 </details>
 
@@ -24636,7 +24636,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 <details><summary>Packages sharing this text</summary>
 
-`lightningcss-darwin-arm64@1.32.0`, `lightningcss@1.32.0`
+`lightningcss-darwin-arm64@1.33.0`, `lightningcss@1.33.0`
 
 </details>
 
@@ -25098,51 +25098,7 @@ end of terms and conditions
 The licenses of externally maintained libraries from which parts of the Software is derived are listed [here](https://github.com/rolldown/rolldown/blob/main/THIRD-PARTY-LICENSE).
 ```
 
-#### 10. BSD-3-Clause — 2 package(s), from `LICENSE`
-
-<details><summary>Packages sharing this text</summary>
-
-`source-map-js@1.2.2`, `source-map-js@1.3.0`
-
-</details>
-
-Copyright notices (1):
-
-```text
-Copyright (c) 2009-2011, Mozilla Foundation and contributors
-```
-
-```text
-Copyright (c) 2009-2011, Mozilla Foundation and contributors
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-* Redistributions of source code must retain the above copyright notice, this
-  list of conditions and the following disclaimer.
-
-* Redistributions in binary form must reproduce the above copyright notice,
-  this list of conditions and the following disclaimer in the documentation
-  and/or other materials provided with the distribution.
-
-* Neither the names of the Mozilla Foundation nor the names of project
-  contributors may be used to endorse or promote products derived from this
-  software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
-
-#### 11. MIT — 2 package(s), from `LICENSE`
+#### 10. MIT — 2 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -25184,7 +25140,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 12. 0BSD — 1 package(s), from `LICENSE.txt`
+#### 11. 0BSD — 1 package(s), from `LICENSE.txt`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -25213,7 +25169,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-#### 13. Apache-2.0 — 1 package(s), from `LICENSE`
+#### 12. Apache-2.0 — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -25434,7 +25390,7 @@ Apache License
    limitations under the License.
 ```
 
-#### 14. Apache-2.0 — 1 package(s), from `LICENSE`
+#### 13. Apache-2.0 — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -25644,7 +25600,7 @@ Apache License
    limitations under the License.
 ```
 
-#### 15. ISC — 1 package(s), from `LICENSE`
+#### 14. ISC — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -25675,7 +25631,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-#### 16. MIT — 1 package(s), from `LICENSE`
+#### 15. MIT — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -25712,7 +25668,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### 17. MIT — 1 package(s), from `LICENSE`
+#### 16. MIT — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -25750,11 +25706,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### 18. ISC — 1 package(s), from `LICENSE`
+#### 17. ISC — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
-`lucide-react@1.37.0`
+`lucide-react@1.84.0`
 
 </details>
 
@@ -25812,7 +25768,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### 19. MIT — 1 package(s), from `LICENSE`
+#### 18. MIT — 1 package(s), from `LICENSE`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -25850,7 +25806,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-#### 20. MIT — 1 package(s), from `LICENSE.md`
+#### 19. MIT — 1 package(s), from `LICENSE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -28246,7 +28202,7 @@ Repository: https://github.com/sveltejs/zimmerframe
 > SOFTWARE.
 ```
 
-#### 21. ISC — 1 package(s), from `LICENSE.md`
+#### 20. ISC — 1 package(s), from `LICENSE.md`
 
 <details><summary>Packages sharing this text</summary>
 
@@ -28268,6 +28224,50 @@ Copyright (c) 2015, Dominic Tobias (https://github.com/dominictobias)
 Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
 
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+#### 21. BSD-3-Clause — 1 package(s), from `LICENSE`
+
+<details><summary>Packages sharing this text</summary>
+
+`source-map-js@1.3.0`
+
+</details>
+
+Copyright notices (1):
+
+```text
+Copyright (c) 2009-2011, Mozilla Foundation and contributors
+```
+
+```text
+Copyright (c) 2009-2011, Mozilla Foundation and contributors
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the names of the Mozilla Foundation nor the names of project
+  contributors may be used to endorse or promote products derived from this
+  software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 #### 22. ISC — 1 package(s), from `LICENSE`

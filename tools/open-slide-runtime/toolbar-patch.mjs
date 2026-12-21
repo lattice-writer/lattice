@@ -8,11 +8,11 @@ export function transformOpenSlideToolbar(source, id) {
   const modulePath = moduleFilePath(id);
   if (!modulePath.endsWith("/@open-slide/core/src/app/routes/slide.tsx")) return null;
   const presentGroup = '<div className="inline-flex items-stretch md:ml-1">';
-  // Upstream no longer draws an agent badge. Lattice adds its own warning at
-  // the end of the toolbar's left cluster, after the view tabs.
+  // Upstream no longer draws an agent badge. Lattice adds its own warning in
+  // the toolbar's left cluster, after the view tabs and before the insert
+  // buttons (Text, Shape, Image) that Open Slide draws at the cluster's end.
   const leftClusterEnd = `                </Tabs>
               )}
-            </div>
 `;
   const locale = "import { format, useLocale } from '@/lib/use-locale';\n";
   const reporterStart = "function SelectionReporter() {";
@@ -75,10 +75,7 @@ export function transformOpenSlideToolbar(source, id) {
         </DropdownMenuRadioGroup>`);
   transformed = transformed.replace(
     leftClusterEnd,
-    leftClusterEnd.replace(
-      "            </div>\n",
-      "              {import.meta.env.DEV && <AgentConnectionWarning />}\n            </div>\n",
-    ),
+    `${leftClusterEnd}              {import.meta.env.DEV && <AgentConnectionWarning />}\n`,
   );
   transformed = transformed.replace(
     locale,

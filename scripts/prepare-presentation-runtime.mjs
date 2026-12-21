@@ -37,6 +37,10 @@ const unusedDependencies = {
   // second native binary. Were Vite ever to load it, Node would resolve the
   // copy Tailwind loads instead.
   vite: ["lightningcss"],
+  // Tailwind 4.3.5 dropped the `cpu` field from its WebAssembly fallback, so
+  // pnpm installs its 6 MB binary on every platform. Oxide loads it only when
+  // no native build matches the host, and the runtime ships the host's own.
+  "@tailwindcss/oxide": ["@tailwindcss/oxide-wasm32-wasi"],
 };
 
 /** The directory of the package `name` that Node resolves from `directory`, or null. */
@@ -171,6 +175,7 @@ async function preparePresentationRuntime() {
     "agent-chat.mjs",
     "agent-presence.mjs",
     "bootstrap.mjs",
+    "comments-patch.mjs",
     "deck-drawn-patch.mjs",
     "deck-error-overlay.mjs",
     "editor-styles.mjs",
@@ -193,11 +198,16 @@ async function preparePresentationRuntime() {
   for (const file of runtimeFiles) {
     cpSync(join(source, file), join(stage, file));
   }
+  // The manifest pins Open Slide to a tarball built from upstream source
+  // (tools/open-slide-runtime/vendor/README.md), resolved relative to the manifest.
+  cpSync(join(source, "vendor"), join(stage, "vendor"), { recursive: true });
   run(
     "pnpm",
     ["install", "--prod", "--frozen-lockfile", "--ignore-scripts", "--config.node-linker=hoisted"],
     { cwd: stage },
   );
+  // The tarball is only an install input; node_modules holds its contents.
+  rmSync(join(stage, "vendor"), { recursive: true, force: true });
   materializeLinks(join(stage, "node_modules"));
   prunePresentationRuntime(stage);
   await checkPresentationRuntime(stage);

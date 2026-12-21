@@ -103,9 +103,19 @@ describe("presentation runtime pruning", () => {
     manifest(workspace, "node_modules/fsevents", { name: "fsevents" });
     manifest(workspace, "node_modules/@tailwindcss/node", {
       name: "@tailwindcss/node",
-      dependencies: { lightningcss: "1.32.0" },
+      dependencies: { lightningcss: "1.32.0", "@tailwindcss/oxide": "4.3.5" },
     });
     manifest(workspace, "node_modules/lightningcss", { name: "lightningcss" });
+    // Tailwind's WebAssembly fallback installs on every host; the native build is the one loaded.
+    manifest(workspace, "node_modules/@tailwindcss/oxide", {
+      name: "@tailwindcss/oxide",
+      optionalDependencies: {
+        "@tailwindcss/oxide-darwin-arm64": "4.3.5",
+        "@tailwindcss/oxide-wasm32-wasi": "4.3.5",
+      },
+    });
+    manifest(workspace, "node_modules/@tailwindcss/oxide-darwin-arm64", { name: "@tailwindcss/oxide-darwin-arm64" });
+    manifest(workspace, "node_modules/@tailwindcss/oxide-wasm32-wasi", { name: "@tailwindcss/oxide-wasm32-wasi" });
     // A nested copy shadows the hoisted one for its dependent only.
     manifest(workspace, "node_modules/@open-slide/core/node_modules/picomatch", { name: "picomatch" });
     manifest(workspace, "node_modules/picomatch", { name: "picomatch" });
@@ -125,12 +135,14 @@ describe("presentation runtime pruning", () => {
       "fsevents/package.json",
       "@tailwindcss/node/package.json",
       "lightningcss/package.json",
+      "@tailwindcss/oxide-darwin-arm64/package.json",
     ]) expect(exists(path), path).toBe(true);
     for (const path of [
       "picomatch",
       "vite/node_modules/lightningcss",
       "ts-morph",
       "esbuild",
+      "@tailwindcss/oxide-wasm32-wasi",
       ".bin",
     ]) expect(exists(path), path).toBe(false);
   });
