@@ -185,7 +185,7 @@ export function PaperLibrary(props: PaperLibraryProps) {
             {kind === "title" ? t`Look up and add` : t`Add`} <q>{query}</q>
           </strong>
         </span>
-        <span className="paper-add-kind">{kindLabels[kind]}</span>
+        <span className="paper-add-kind">{kind === "url" && /\.pdf(?:$|[?#])/i.test(query) ? "PDF" : kindLabels[kind]}</span>
         {kind !== "title" && <CornerDownLeft size={12} className="paper-add-enter" aria-hidden="true" />}
       </button>
     ) : null;

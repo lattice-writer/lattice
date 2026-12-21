@@ -53,6 +53,14 @@ impl ReferenceKind {
     }
 }
 
+/// What the box calls `input`: a link to a PDF is a PDF, not a web page.
+pub fn reference_label(kind: ReferenceKind, input: &str) -> &'static str {
+    if kind == ReferenceKind::Url && super::identity::names_pdf(input.trim()) {
+        return "PDF";
+    }
+    kind.label()
+}
+
 /// The kind of reference `input` is, or `None` for an empty box.
 pub fn reference_kind(input: &str) -> Option<ReferenceKind> {
     let value = input.trim();
@@ -425,6 +433,17 @@ mod tests {
         assert!(started > begun);
         assert!(from > 0.4 && from < 0.66);
         assert_eq!(stage.as_deref(), Some("overview"));
+    }
+
+    #[test]
+    fn a_link_to_a_pdf_is_labelled_a_pdf_not_a_web_page() {
+        let label = |input: &str| reference_label(reference_kind(input).unwrap(), input);
+        assert_eq!(
+            label("https://www.primeintellect.ai/papers/intellect-4.pdf"),
+            "PDF"
+        );
+        assert_eq!(label("https://example.org/report.PDF?download=1"), "PDF");
+        assert_eq!(label("https://example.com/a"), ReferenceKind::Url.label());
     }
 
     #[test]

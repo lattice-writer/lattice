@@ -244,7 +244,7 @@ pub(super) fn import_github_pdf(
             (raw, format!("The citation is the one {owner}/{name} gives in its {origin}."))
         }
         None => (
-            pdf_citation_bibtex(&body, &title, &page),
+            pdf_citation_bibtex(&body, &title, None, &page),
             format!(
                 "{}/{} gives no citation for this PDF, so the entry was written from the PDF itself.",
                 pdf.repository.owner, pdf.repository.name

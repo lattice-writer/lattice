@@ -238,6 +238,34 @@ pub(super) fn pdf_text(bytes: &[u8]) -> Result<String, String> {
     Ok(body)
 }
 
+/// Whether `url` serves a PDF, by its `Content-Type` or, when the server
+/// labels it otherwise (`application/octet-stream` is common), by the
+/// `%PDF-` signature opening the body. Only the first bytes are read.
+pub(super) fn serves_pdf(url: &str) -> bool {
+    let Ok(client) =
+        crate::http::blocking_as("Lattice research writer (paper import)", Duration::from_secs(15))
+            .build()
+    else {
+        return false;
+    };
+    let Ok(mut response) = client.get(url).send() else {
+        return false;
+    };
+    if !response.status().is_success() {
+        return false;
+    }
+    let labelled = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            let media = value.split(';').next().unwrap_or_default().trim().to_ascii_lowercase();
+            matches!(media.as_str(), "application/pdf" | "application/x-pdf")
+        });
+    let mut signature = [0u8; 5];
+    labelled || (response.read_exact(&mut signature).is_ok() && &signature == b"%PDF-")
+}
+
 /// Download the complete PDF for import and text extraction. Interactive
 /// viewing uses paper_pdf_proxy so it can stream without waiting for this buffer.
 pub(super) fn download_pdf_bytes(url: &str) -> Result<Vec<u8>, String> {
@@ -266,6 +294,24 @@ pub(super) fn download_pdf_bytes(url: &str) -> Result<Vec<u8>, String> {
 mod tests {
     use super::*;
     use crate::test_support::TempDir;
+
+    /// The kind of link decides how a paper is added, so what a server says
+    /// it serves must outweigh what the address looks like.
+    #[test]
+    fn a_server_that_serves_a_pdf_is_known_by_its_label_or_its_signature() {
+        use crate::papers::test_support::serve_file_times;
+        for (body, content_type, serves) in [
+            (b"%PDF-1.7 body".to_vec(), "application/pdf", true),
+            (b"%PDF-1.7 body".to_vec(), "Application/PDF; charset=binary", true),
+            (b"%PDF-1.7 body".to_vec(), "application/octet-stream", true),
+            (b"<html>A page about a PDF</html>".to_vec(), "text/html", false),
+            (b"%PD".to_vec(), "application/octet-stream", false),
+        ] {
+            let (url, server) = serve_file_times(body, content_type, 1);
+            assert_eq!(serves_pdf(&url), serves, "{content_type}");
+            server.join().unwrap();
+        }
+    }
 
     #[test]
     fn recognizes_arxiv_source_archive_formats_without_trusting_the_filename() {

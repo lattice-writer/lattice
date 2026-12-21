@@ -2,7 +2,7 @@
 //! `blog.md` (the alphaXiv overview), `paper_assets/` with its manifest, and
 //! `metadata.json`, which is what makes a bundle a reusable cache entry.
 
-use super::convert::{convert_paper, download_pdf_text};
+use super::convert::{convert_paper, download_pdf_bytes, download_pdf_text, pdf_text, serves_pdf};
 use super::ids::{arxiv_base_id, parse_arxiv_id, validate_arxiv_id};
 use super::markdown::{
     localize_arxiv_fragment_links, markdown_has_body, normalize_imported_markdown, parse_title,
@@ -288,6 +288,16 @@ pub(super) fn is_pdf_url(url: &str) -> bool {
     })
 }
 
+/// Whether the server is worth asking what `url` serves: an http(s) link
+/// whose address does not already settle it. arXiv's own pages keep their
+/// identifier-based citation.
+pub(super) fn may_serve_pdf(url: &str) -> bool {
+    reqwest::Url::parse(url).is_ok_and(|url| {
+        matches!(url.scheme(), "http" | "https")
+            && !matches!(url.host_str(), Some("arxiv.org" | "www.arxiv.org" | "export.arxiv.org"))
+    })
+}
+
 /// Capture a webpage or direct PDF as a bundle under `.research/papers/web-…`.
 ///
 /// AlphaXiv URLs use its native overview API and optional PDF rather than a
@@ -302,6 +312,21 @@ pub fn fetch_web_reference(
 /// not scraped twice.
 pub(super) fn fetch_web_bundle(
     root: &Path, url: &str, page: Option<ScrapedPage>, cancel: &AtomicBool,
+) -> Result<FetchResult, String> {
+    fetch_bundle(root, url, page, None, cancel)
+}
+
+/// A bundle for a link already known to serve a PDF, whatever its address
+/// says, so the server is not asked again what it serves.
+pub(super) fn fetch_pdf_bundle(
+    root: &Path, url: &str, cancel: &AtomicBool,
+) -> Result<FetchResult, String> {
+    fetch_bundle(root, url, None, Some(true), cancel)
+}
+
+/// `known_pdf` is `None` when the address alone has to say, then the server.
+fn fetch_bundle(
+    root: &Path, url: &str, page: Option<ScrapedPage>, known_pdf: Option<bool>, cancel: &AtomicBool,
 ) -> Result<FetchResult, String> {
     check_cancelled(cancel)?;
     let canonical_url = alphaxiv::paper_id_from_url(url.trim())
@@ -327,6 +352,7 @@ pub(super) fn fetch_web_bundle(
     }
     build_in_scratch(root, |output_dir| {
         let mut blog = None;
+        let mut original_pdf = None;
         // Direct PDFs have no HTML title and must not go through the webpage
         // scraper. Reuse its URL-keyed bundle so readers and bibliography joins
         // keep the same contract, without pretending the PDF is an arXiv work.
@@ -354,8 +380,12 @@ pub(super) fn fetch_web_bundle(
                 Ok(_) => return Err("The alphaXiv PDF has no readable text.".into()),
             };
             (paper.title, body, true)
-        } else if is_pdf_url(url) {
-            let body = download_pdf_text(url)?;
+        } else if known_pdf.unwrap_or_else(|| {
+            is_pdf_url(url) || (page.is_none() && may_serve_pdf(url) && serves_pdf(url))
+        }) {
+            let bytes = download_pdf_bytes(url)?;
+            let body = pdf_text(&bytes)?;
+            original_pdf = Some(bytes);
             let file_name = || {
                 let path = url.split(['?', '#']).next().unwrap_or(url);
                 path.rsplit('/').next().unwrap_or(url).to_string()
@@ -383,6 +413,11 @@ pub(super) fn fetch_web_bundle(
         fs::write(output_dir.join("paper.md"), &markdown).map_err(err)?;
         if let Some(blog) = blog {
             fs::write(output_dir.join("blog.md"), blog).map_err(err)?;
+        }
+        // The reader shows the very PDF the text came from, as for a PDF
+        // attached from disk.
+        if let Some(bytes) = original_pdf {
+            fs::write(output_dir.join(super::attach::ORIGINAL_PDF), bytes).map_err(err)?;
         }
         reset_asset_manifest(output_dir)?;
         let metadata = PaperMetadata {

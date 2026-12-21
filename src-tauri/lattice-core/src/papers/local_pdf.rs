@@ -200,7 +200,7 @@ fn clean_info(value: Option<String>) -> Option<String> {
 }
 
 /// The title and author the PDF's information dictionary states.
-fn pdf_info(bytes: &[u8]) -> (Option<String>, Option<String>) {
+pub(super) fn pdf_info(bytes: &[u8]) -> (Option<String>, Option<String>) {
     let Ok(document) = lopdf::Document::load_mem(bytes) else {
         return (None, None);
     };

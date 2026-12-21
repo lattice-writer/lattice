@@ -97,6 +97,10 @@ static ALPHAXIV_PATH: LazyLock<Regex> =
 static ALPHAXIV_SUFFIX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)\.(?:pdf|md)$").unwrap());
 /// An address that names a PDF, before its query or fragment or at its end.
+pub fn names_pdf(address: &str) -> bool {
+    PDF_ADDRESS.is_match(address)
+}
+
 static PDF_ADDRESS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\.pdf(?:$|[?#])").unwrap());
 pub(super) static BIBTEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^@\w+\s*\{").unwrap());
 pub(super) static WEB_URL: LazyLock<Regex> =
