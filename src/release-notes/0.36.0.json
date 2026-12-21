@@ -1,0 +1,22 @@
+{
+  "version": "0.36.0",
+  "date": "2026-12-21",
+  "highlights": [
+    {
+      "title": {
+        "en": "Insert Text, Shape and Image in presentations",
+        "zh": "在演示文稿中插入文本、形状和图片"
+      },
+      "body": {
+        "en": "The presentation toolbar has Text, Shape and Image buttons that add an element to the current page. You can paste or drop images onto the canvas, copy and paste elements, and add a blank page with a button.",
+        "zh": "演示文稿工具栏新增“文本”“形状”“图片”按钮，可向当前页添加元素。图片可直接粘贴或拖入画布，元素支持复制粘贴，还可以用按钮新增空白页。"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Hide and Show PDF page thumbnails in the ⋯ menu. The PDF panel's menu now offers Hide PDF page thumbnails, or Show PDF page thumbnails while hidden, and the choice is kept for every PDF.",
+      "zh": "PDF 面板的 ⋯ 菜单新增“隐藏/显示 PDF 页面缩略图”，选择会对所有 PDF 保留。"
+    }
+  ]
+}
