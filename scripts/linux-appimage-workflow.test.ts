@@ -27,6 +27,17 @@ function tauriBuildArguments(run: string) {
 }
 
 describe("the Linux AppImage workflow", () => {
+  // GitHub rejects a workflow whose step has an empty `with:` and runs it as a
+  // zero-job failure on every push (run 50797095521 on main).
+  it("has no step with an empty with: block, which GitHub refuses to load", () => {
+    const empty = Object.entries(linux.jobs ?? {}).flatMap(([job, body]) =>
+      ((body as { steps?: { with?: unknown }[] }).steps ?? []).flatMap((step, index) =>
+        "with" in step && (step.with === null || Object.keys((step.with as object) ?? {}).length === 0) ? [`${job}[${index}]`] : [],
+      ),
+    );
+    expect(empty).toEqual([]);
+  });
+
   it("starts on the same version tag push as the Release workflow, which does not wait on or call it", () => {
     expect(linux.on.push).toEqual({ tags: ["v*"] });
     expect(release.on.push).toEqual({ tags: ["v*"] });
