@@ -48,7 +48,7 @@ impl PdfPanel {
             },
         )
         .icon(Icon::LAYOUT_PANEL_LEFT);
-        let menu = match &panel.kind {
+        match &panel.kind {
             PdfPanelKind::Live => menu
                 .item(
                     MenuAction::new(
@@ -75,7 +75,6 @@ impl PdfPanel {
                 ))
                 .item(thumbnails),
             PdfPanelKind::File(_) => menu.item(thumbnails),
-        };
-        menu
+        }
     }
 }
