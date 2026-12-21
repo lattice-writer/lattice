@@ -64,7 +64,6 @@ jobs:
       appimage: ${{ steps.appimage.outputs.name }}
     steps:
       - uses: actions/checkout@v7
-        with:
 
       # Tauri's WebKitGTK stack and D-Bus for the Secret Service keyring, as
       # ci.yml's rust-linux job installs them; then what the AppImage bundler
@@ -216,7 +215,6 @@ jobs:
         image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "fedora:45"]
     steps:
       - uses: actions/checkout@v7
-        with:
       - uses: actions/download-artifact@v8
         with:
           name: lattice-appimage
@@ -278,7 +276,6 @@ jobs:
           - { name: ubuntu-24.04 with user namespaces allowed, runner: ubuntu-24.04, expect: sandbox, bubblewrap: install, restrict-userns: "0", reduced-isolation: "true" }
     steps:
       - uses: actions/checkout@v7
-        with:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
