@@ -12,18 +12,17 @@ export function windowsAssetNames(version) {
 // before the move, so a release keeps publishing on either side of it.
 const RELEASE_REPOSITORIES = ["lattice-writer/lattice", "leo1oel/lattice"];
 
-// A workflow_run is privileged only when it follows this repository's own
-// successful tag release. Manual and PR builds are downloadable artifacts only.
-export function releaseSource(event, repository) {
-  const run = event.workflow_run;
-  if (!RELEASE_REPOSITORIES.includes(repository) || event.repository?.full_name !== repository
-    || run?.head_repository?.full_name !== repository || run.name !== "Release"
-    || run.event !== "push" || run.conclusion !== "success"
-    || !/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(run.head_branch ?? "")
-    || !/^[a-f0-9]{40}$/.test(run.head_sha ?? "")) {
-    throw new Error("Not a successful upstream tag release");
+// A run is privileged only when it is this repository's own tag push. Manual
+// and PR builds are downloadable artifacts only. The Release workflow's result
+// is not part of it: the attach job waits for the published release instead.
+export function releaseSource(env, repository) {
+  if (!RELEASE_REPOSITORIES.includes(repository) || env.GITHUB_REPOSITORY !== repository
+    || env.GITHUB_EVENT_NAME !== "push" || env.GITHUB_REF_TYPE !== "tag"
+    || !/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(env.GITHUB_REF_NAME ?? "")
+    || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? "")) {
+    throw new Error("Not an upstream release tag push");
   }
-  return { tag: run.head_branch, sha: run.head_sha, version: run.head_branch.slice(1) };
+  return { tag: env.GITHUB_REF_NAME, sha: env.GITHUB_SHA, version: env.GITHUB_REF_NAME.slice(1) };
 }
 
 export function checkWindowsPackage(directory, expected) {

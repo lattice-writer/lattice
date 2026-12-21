@@ -1,16 +1,18 @@
 name: Linux AppImage
 
 # The experimental x86_64 Linux AppImage: built on Ubuntu 22.04 (its glibc is
-# the oldest the AppImage runs on), checked, and attached to a release that
-# the macOS Release workflow has already published.
+# the oldest the AppImage runs on), checked, and attached to the release the
+# macOS Release workflow publishes.
 #
-# Linux never holds up the macOS release. release.yml does not know this
-# workflow exists: it builds, notarizes and publishes the Mac release exactly
-# as before, and only once it has succeeded does this workflow start, from its
-# workflow_run event. A Linux failure therefore leaves the published release
-# without an AppImage and nothing else; it cannot keep a release a draft, and
-# it cannot fail the Release run that web-demo.yml waits on. The AppImage is
-# attached only when every check below passed:
+# Linux never holds up the macOS release. This workflow starts on the same tag
+# push as release.yml, so the AppImage builds and its checks run beside the
+# Mac build instead of after it. release.yml does not know this workflow
+# exists: only the attach job waits, for the Release workflow to publish the
+# release page (.github/scripts/wait-for-release.sh). A Linux failure
+# therefore leaves the published release without an AppImage and nothing
+# else; it cannot keep a release a draft, and it cannot fail the Release run
+# that web-demo.yml waits on. The AppImage is attached only when every check
+# below passed:
 #
 # - build: the AppImage from the release's commit, with the same secrets the
 #   Mac build bakes in, its bundled libwayland-client taken out so Mesa gets
@@ -36,9 +38,9 @@ name: Linux AppImage
 # The AppImage build and the smoke script started from Stefan Bringuier's
 # https://github.com/leo1oel/lattice/pull/667.
 on:
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -47,26 +49,22 @@ permissions:
 # One run per release tag or pull request, so two attempts never attach to
 # the same release at once; a newer push to a pull request replaces its run.
 concurrency:
-  group: linux-appimage-${{ github.event.workflow_run.head_branch || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: linux-appimage-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
-  # A Release run for a tag push: the one case that bakes in the release's
-  # secrets and attaches the result. Tags are the only pushes Release runs on.
-  IS_RELEASE: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v') }}
+  # A tag push: the one case that bakes in the release's secrets and attaches
+  # the result. Tags are the only pushes this workflow runs on.
+  IS_RELEASE: ${{ github.event_name == 'push' }}
 
 jobs:
   build:
-    # A Release run that failed published nothing to attach to.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-22.04
     outputs:
       appimage: ${{ steps.appimage.outputs.name }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # workflow_run runs this file from main; build the release's own commit.
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       # Tauri's WebKitGTK stack and D-Bus for the Secret Service keyring, as
       # ci.yml's rust-linux job installs them; then what the AppImage bundler
@@ -89,15 +87,15 @@ jobs:
 
       - run: rustup toolchain install
 
-      # Release builds run in main's cache scope (workflow_run), so they save
-      # for the next release and for pull requests to restore.
+      # A tag's cache scope can never be restored by the next tag, so only a
+      # run by hand on main saves, and releases restore from main's scope.
       # rust-cache drops the workspace crate before saving, so the baked-in
       # keys never reach the cache.
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
           shared-key: x86_64-unknown-linux-gnu-appimage
-          save-if: ${{ env.IS_RELEASE == 'true' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Prepare pinned Synara source
         run: |
@@ -219,7 +217,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/download-artifact@v8
         with:
           name: lattice-appimage
@@ -282,7 +279,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -368,23 +364,31 @@ jobs:
           path: ${{ runner.temp }}/e2e-evidence
           if-no-files-found: ignore
 
-  # Only after every check, and only for a release. The release is already
-  # public (the Release run succeeded), so this adds one asset and the Linux
+  # Only after every check, and only for a release. It waits for the Release
+  # workflow to publish the release page, then adds one asset and the Linux
   # install notes; it never touches the Mac assets or latest.json. --clobber
   # makes a re-run replace the AppImage instead of failing or adding a
   # second copy.
   attach:
     needs: [build, smoke, e2e]
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v')
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     permissions:
       contents: write
+      # The wait step reads the Release run's result.
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.event.workflow_run.head_branch }}
+      TAG: ${{ github.ref_name }}
       NAME: ${{ needs.build.outputs.appimage }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Wait for the release to be published
+        run: .github/scripts/wait-for-release.sh "$TAG"
       - uses: actions/download-artifact@v8
         with:
           name: lattice-appimage
