@@ -4,7 +4,7 @@ import { resolve, join } from "node:path";
 import { checkWindowsPackage, releaseSource } from "./lib/windows-package.mjs";
 
 const repository = process.env.GITHUB_REPOSITORY;
-const source = releaseSource(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")), repository);
+const source = releaseSource(process.env, repository);
 const directory = resolve(process.argv[2]);
 const names = checkWindowsPackage(directory, source);
 const headers = { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };

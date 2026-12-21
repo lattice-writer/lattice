@@ -5,7 +5,8 @@ import { parse } from "yaml";
 import { runWorkflow, type Value, type Workflow } from "./lib/workflow-conditions";
 
 // The Linux AppImage may only ever add to a release the Mac workflow already
-// published (docs/release-process.md, "linux-appimage.yml").
+// published (docs/release-process.md, "linux-appimage.yml"). It builds beside
+// the Mac release from the tag push and its attach job waits for the publish.
 const repo = path.resolve(__dirname, "..");
 const read = (file: string) => readFileSync(path.join(repo, file), "utf8");
 const linux = parse(read(".github/workflows/linux-appimage.yml")) as Workflow;
@@ -15,11 +16,8 @@ const SECRETS = { LATTICE_FIRECRAWL_KEY: "firecrawl-secret", LATTICE_FONTS_DEPLO
 
 const runFor = (github: Record<string, Value>) => runWorkflow(linux, github, SECRETS);
 
-/** The `github` context of a completed Release run for a tag push, with `workflowRun` changed. */
-const releaseRun = (workflowRun: Record<string, Value>) => ({
-  event_name: "workflow_run",
-  event: { workflow_run: { name: release.name, event: "push", head_branch: "v0.15.8", conclusion: "success", ...workflowRun } },
-});
+/** The `github` context of a version tag push, with `extra` changed. */
+const tagPush = (extra: Record<string, Value> = {}) => ({ event_name: "push", ref_name: "v0.15.8", ...extra });
 
 /** The Tauri CLI's arguments in a `pnpm tauri build` step, read as the shell would split them. */
 function tauriBuildArguments(run: string) {
@@ -29,15 +27,17 @@ function tauriBuildArguments(run: string) {
 }
 
 describe("the Linux AppImage workflow", () => {
-  it("starts from the Release workflow's runs, which does not wait on or call it", () => {
-    expect(linux.on.workflow_run).toEqual({ workflows: [release.name], types: ["completed"] });
+  it("starts on the same version tag push as the Release workflow, which does not wait on or call it", () => {
+    expect(linux.on.push).toEqual({ tags: ["v*"] });
+    expect(release.on.push).toEqual({ tags: ["v*"] });
+    expect(linux.on.workflow_run).toBeUndefined();
     expect(Object.keys(release.on)).not.toContain("workflow_run");
     expect(Object.keys(release.on)).not.toContain("workflow_call");
     expect(Object.values(release.jobs).filter((job) => "uses" in job && String(job.uses).includes("linux-appimage"))).toEqual([]);
   });
 
-  it("builds, checks and attaches, with the release's secrets, for a published tag release", () => {
-    const run = runFor(releaseRun({}));
+  it("builds, checks and attaches, with the release's secrets, for a tag push", () => {
+    const run = runFor(tagPush());
     expect(run.jobs).toEqual(["build", "smoke", "e2e", "attach"]);
     expect(run.step("build", "Fetch the licensed interface fonts").runs).toBe(true);
     expect(run.step("build", "Build the AppImage").env).toMatchObject({
@@ -45,17 +45,16 @@ describe("the Linux AppImage workflow", () => {
     });
   });
 
-  it.each([
-    ["a failed Release run", releaseRun({ conclusion: "failure" })],
-    ["a cancelled Release run", releaseRun({ conclusion: "cancelled" })],
-  ])("does nothing after %s, which published nothing", (_, github) => {
-    expect(runFor(github).jobs).toEqual([]);
+  it("makes attach wait for the release to be published before it downloads or uploads anything", () => {
+    const steps = linux.jobs.attach.steps ?? [];
+    const wait = steps.findIndex((step) => step.run?.includes("wait-for-release.sh"));
+    expect(wait).toBeGreaterThan(-1);
+    expect(wait).toBeLessThan(steps.findIndex((step) => step.uses?.startsWith("actions/download-artifact")));
   });
 
   it.each([
     ["a pull request", { event_name: "pull_request" }],
     ["a run by hand", { event_name: "workflow_dispatch" }],
-    ["a Release run that no tag push started", releaseRun({ event: "workflow_dispatch", head_branch: "main" })],
   ])("checks %s without its secrets, and publishes nothing", (_, github) => {
     const run = runFor(github);
     expect(run.jobs).not.toContain("attach");
@@ -65,7 +64,7 @@ describe("the Linux AppImage workflow", () => {
 
   it("takes libwayland-client out of the AppImage it builds, before checking or uploading it", () => {
     const name = "Take libwayland-client out of the AppImage";
-    expect(runFor(releaseRun({})).step("build", name).runs).toBe(true);
+    expect(runFor(tagPush()).step("build", name).runs).toBe(true);
     expect(runFor({ event_name: "pull_request" }).step("build", name).runs).toBe(true);
     const steps = linux.jobs.build.steps ?? [];
     const at = (matches: (step: (typeof steps)[number]) => boolean) => steps.findIndex(matches);
@@ -76,15 +75,15 @@ describe("the Linux AppImage workflow", () => {
     expect(unbundle).toBeLessThan(at((step) => step.uses?.startsWith("actions/upload-artifact") ?? false));
   });
 
-  it("checks a pull request's AppImage on every job but attach", () => {
-    expect(runFor({ event_name: "pull_request" }).jobs).toEqual(["build", "smoke", "e2e"]);
+  it("checks a run by hand's AppImage on every job but attach", () => {
+    expect(runFor({ event_name: "workflow_dispatch" }).jobs).toEqual(["build", "smoke", "e2e"]);
   });
 
   it("gives only attach, which every check gates, the right to write", () => {
     expect(linux.permissions).toEqual({ contents: "read" });
     const writers = Object.entries(linux.jobs).filter(([, job]) => job.permissions?.contents === "write").map(([name]) => name);
     expect(writers).toEqual(["attach"]);
-    expect(linux.jobs.attach.steps?.map((step) => step.uses).filter(Boolean)).toEqual(["actions/download-artifact@v8"]);
+    expect(linux.jobs.attach.steps?.map((step) => step.uses).filter(Boolean)).toEqual(["actions/checkout@v7", "actions/download-artifact@v8"]);
   });
 
   it("builds release Lattice's AppImage with no updater artifacts, so there is nothing unsigned to publish", () => {

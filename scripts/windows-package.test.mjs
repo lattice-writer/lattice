@@ -8,28 +8,23 @@ import { sha256, projectRoot } from "./lib/util.mjs";
 
 const repository = "leo1oel/lattice";
 const sha = "a".repeat(40);
-const event = () => ({ repository: { full_name: repository }, workflow_run: {
-  name: "Release", event: "push", conclusion: "success", head_branch: "v1.2.3", head_sha: sha,
-  head_repository: { full_name: repository },
-} });
+const tagPush = () => ({ GITHUB_REPOSITORY: repository, GITHUB_EVENT_NAME: "push", GITHUB_REF_TYPE: "tag",
+  GITHUB_REF_NAME: "v1.2.3", GITHUB_SHA: sha });
 let scratch;
 afterEach(() => { if (scratch) rmSync(scratch, { recursive: true, force: true }); });
 
 describe("experimental Windows release publication", () => {
-  it("accepts only the successful upstream tag release context", () => {
-    expect(releaseSource(event(), repository)).toEqual({ tag: "v1.2.3", version: "1.2.3", sha });
-    for (const patch of [{ conclusion: "failure" }, { event: "pull_request" }, { event: "workflow_dispatch" },
-      { head_repository: { full_name: "someone/fork" } }, { head_branch: "main" },
-      { head_branch: "v../../latest.json" }, { head_sha: "not-a-commit" }, { name: "Other workflow" }]) {
-      const value = event(); Object.assign(value.workflow_run, patch);
-      expect(() => releaseSource(value, repository)).toThrow();
+  it("accepts only an upstream release tag push", () => {
+    expect(releaseSource(tagPush(), repository)).toEqual({ tag: "v1.2.3", version: "1.2.3", sha });
+    for (const patch of [{ GITHUB_EVENT_NAME: "pull_request" }, { GITHUB_EVENT_NAME: "workflow_dispatch" },
+      { GITHUB_REF_TYPE: "branch" }, { GITHUB_REPOSITORY: "someone/fork" }, { GITHUB_REF_NAME: "main" },
+      { GITHUB_REF_NAME: "v../../latest.json" }, { GITHUB_SHA: "not-a-commit" }]) {
+      expect(() => releaseSource({ ...tagPush(), ...patch }, repository)).toThrow();
     }
-    expect(() => releaseSource(event(), "someone/fork")).toThrow();
+    expect(() => releaseSource(tagPush(), "someone/fork")).toThrow();
     const moved = "lattice-writer/lattice";
-    const home = { ...event(), repository: { full_name: moved } };
-    home.workflow_run = { ...home.workflow_run, head_repository: { full_name: moved } };
-    expect(releaseSource(home, moved)).toEqual({ tag: "v1.2.3", version: "1.2.3", sha });
-    expect(() => releaseSource(home, repository)).toThrow();
+    expect(releaseSource({ ...tagPush(), GITHUB_REPOSITORY: moved }, moved)).toEqual({ tag: "v1.2.3", version: "1.2.3", sha });
+    expect(() => releaseSource({ ...tagPush(), GITHUB_REPOSITORY: moved }, repository)).toThrow();
     expect(() => releaseSource({}, repository)).toThrow();
   });
 
@@ -53,7 +48,7 @@ describe("experimental Windows release publication", () => {
   it("keeps the build read-only and publishes only its checked artifact in a separate job", () => {
     const workflow = parse(readFileSync(join(projectRoot, ".github/workflows/windows-installer.yml"), "utf8"));
     expect(workflow.permissions).toEqual({ contents: "read" });
-    expect(workflow.jobs.attach.permissions).toEqual({ contents: "write" });
+    expect(workflow.jobs.attach.permissions).toEqual({ contents: "write", actions: "read" });
     expect(workflow.jobs.attach.needs).toBe("build");
     expect(workflow.on.pull_request_target).toBeUndefined();
     // This builds only for a release or by hand; pull requests run ci.yml and gpui.yml.
@@ -64,6 +59,8 @@ describe("experimental Windows release publication", () => {
     expect(check).toBeGreaterThan(0);
     expect(upload).toBeGreaterThan(check);
     expect(steps[upload].if).toBeUndefined(); // default success(), not always()
+    expect(workflow.on.push.tags).toEqual(["v*"]);
+    expect(workflow.on.workflow_run).toBeUndefined();
     expect(workflow.jobs.attach.steps[0].with.ref).toBe("${{ github.workflow_sha }}");
     expect(workflow.jobs.attach.steps.find((step) => step.uses?.startsWith("actions/download-artifact")).with["artifact-ids"])
       .toBe("${{ needs.build.outputs.artifact-id }}");

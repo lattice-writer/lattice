@@ -1,31 +1,26 @@
 name: Windows installer (experimental)
 
-# Independent of the already published Mac release. It runs after the Release
-# workflow and by hand (the way to prove a change to it; pull requests no
-# longer run it). Manual runs never publish; only the final job can write, and
-# it executes trusted workflow code.
+# Independent of the Mac release. It starts on the same tag push as the Release
+# workflow, so the installer builds and is checked beside the Mac build, and
+# by hand (the way to prove a change to it; pull requests no longer run it).
+# Only the attach job waits, for Release to publish the release page; a Windows
+# failure never holds up or fails the Mac release. Manual runs never publish;
+# only the final job can write, and it executes trusted workflow code.
 on:
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-installer-${{ github.event.workflow_run.head_branch || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      ((github.repository == 'lattice-writer/lattice' || github.repository == 'leo1oel/lattice') &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -36,14 +31,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - name: Verify the release source
-        if: github.event_name == 'workflow_run'
+        if: github.event_name == 'push'
         env:
-          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
-          SOURCE_TAG: ${{ github.event.workflow_run.head_branch }}
+          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_TAG: ${{ github.ref_name }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:SOURCE_TAG -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw 'Not a release tag.' }
@@ -60,7 +54,9 @@ jobs:
         with:
           workspaces: src-tauri
           shared-key: x86_64-pc-windows-msvc-installer
-          # PR caches are confined to GitHub's PR ref, never the release ref.
+          # A tag's cache scope can never be restored by the next tag, so only a
+          # run by hand on main saves, and releases restore from main's scope.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
 
       - uses: oven-sh/setup-bun@v2
@@ -132,7 +128,7 @@ jobs:
           "### Experimental Windows x64 — $version" >> $env:GITHUB_STEP_SUMMARY
           "Source: $(git rev-parse HEAD). Install, installed app, Agent, Git changes, an Agent turn, Open Slide, ConPTY, F11 and uninstall passed." >> $env:GITHUB_STEP_SUMMARY
           "Unsigned: SmartScreen may warn. The Agent runs without a sandbox and reviews its .bib changes; manual updates only. TeX is installed separately." >> $env:GITHUB_STEP_SUMMARY
-          "The Actions ZIP requires a GitHub account and expires after 14 days. Successful upstream release runs also attach the same checked files to the public release without an expiry." >> $env:GITHUB_STEP_SUMMARY
+          "The Actions ZIP requires a GitHub account and expires after 14 days. Upstream release tags also attach the same checked files to the public release without an expiry." >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -149,16 +145,14 @@ jobs:
   attach:
     needs: build
     if: >-
-      github.event_name == 'workflow_run' &&
-      (github.repository == 'lattice-writer/lattice' || github.repository == 'leo1oel/lattice') &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      startsWith(github.event.workflow_run.head_branch, 'v')
+      github.event_name == 'push' &&
+      (github.repository == 'lattice-writer/lattice' || github.repository == 'leo1oel/lattice')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 150
     permissions:
       contents: write
+      # The wait step reads the Release run's result.
+      actions: read
     steps:
       # Use the trusted workflow revision for publication code, not the
       # checked-out release/PR revision and never a script in the artifact.
@@ -169,6 +163,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Wait for the release to be published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: .github/scripts/wait-for-release.sh "$TAG"
       - uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ needs.build.outputs.artifact-id }}

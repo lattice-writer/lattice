@@ -140,9 +140,10 @@ Windows update metadata and enabling the updater remain separate future work.
 
 ### Independent workflow
 
-`.github/workflows/windows-installer.yml` follows a successful upstream `Release`
-workflow using `workflow_run`, checking out that run's exact `head_sha` and
-verifying its tag still resolves to the same commit and version. A Windows
+`.github/workflows/windows-installer.yml` starts on the same upstream version tag push as the `Release`
+workflow, builds that tag's commit and verifies the tag still resolves to the same
+commit and version. Its attach job waits (`.github/scripts/wait-for-release.sh`)
+until the Release workflow has published the release page. A Windows
 failure cannot prevent or retract the already published Mac release.
 
 `workflow_dispatch` and packaging-related `pull_request` runs execute the same

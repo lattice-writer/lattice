@@ -9,7 +9,8 @@ name: Release
 # app that still run on a Mac read that feed and move to the native app.
 # macos-intel.yml adds the Intel native app and its darwin-x86_64 entries
 # afterwards; Windows and Linux keep the classic app, built and attached by
-# windows-installer.yml and linux-appimage.yml after this workflow.
+# windows-installer.yml and linux-appimage.yml, which start on this same tag
+# push and attach their files once this workflow has published the release.
 on:
   push:
     tags:
