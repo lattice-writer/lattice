@@ -470,8 +470,13 @@ mod tests {
         state.retire_unused_projects();
         assert!(gone(closing_pid), "latexdiff outlived the project it compared");
         assert!(closing.join().unwrap());
-        // The other window's export is its own, and keeps running.
-        assert!(!gone(quitting_pid));
+        // The other window's export is its own, and keeps running. This is a
+        // single look, not a wait: `gone` polls for its whole window, which
+        // outlasts the stand-in's own 30 second sleep and would let it exit.
+        assert!(
+            unsafe { libc::kill(quitting_pid as i32, 0) } == 0,
+            "latexdiff of the open project was stopped"
+        );
 
         state.cancel_all_changes_exports();
         assert!(gone(quitting_pid), "latexdiff outlived Lattice");
