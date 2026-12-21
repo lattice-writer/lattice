@@ -325,8 +325,17 @@ impl AddPapers {
                                 .text_role(TextRole::Micro, cx)
                                 .text_color(palette.text_secondary)
                                 .child(match row.reference.kind {
-                                    crate::papers::model::ReferenceKind::Url => t!("Link"),
-                                    kind => kind.label(),
+                                    crate::papers::model::ReferenceKind::Url
+                                        if !crate::papers::model::names_pdf(
+                                            &row.reference.input,
+                                        ) =>
+                                    {
+                                        t!("Link")
+                                    }
+                                    kind => crate::papers::model::reference_label(
+                                        kind,
+                                        &row.reference.input,
+                                    ),
                                 }),
                         ),
                     )

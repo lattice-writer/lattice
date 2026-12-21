@@ -183,7 +183,9 @@ fn supplied_bibtex_with_source(raw: String, url: &str) -> String {
 
 /// The citation for a PDF: one it embeds, else its official landing page's
 /// with the PDF as the source, else only what is known for certain.
-pub(super) fn pdf_citation_bibtex(markdown: &str, title: &str, url: &str) -> String {
+pub(super) fn pdf_citation_bibtex(
+    markdown: &str, title: &str, author: Option<&str>, url: &str,
+) -> String {
     if let Some(raw) = matching_supplied_bibtex(markdown, url, title) {
         return supplied_bibtex_with_source(raw, url);
     }
@@ -223,7 +225,13 @@ pub(super) fn pdf_citation_bibtex(markdown: &str, title: &str, url: &str) -> Str
         .filter(char::is_ascii_alphanumeric)
         .take(32)
         .collect::<String>();
-    format!("@misc{{{key}pdf,\n  title = {{{}}},\n  url = {{{url}}}\n}}\n", bib_text(title))
+    let author = author
+        .map(|author| {
+            let people = author.split(';').map(str::trim).filter(|part| !part.is_empty());
+            format!("  author = {{{}}},\n", bib_text(&people.collect::<Vec<_>>().join(" and ")))
+        })
+        .unwrap_or_default();
+    format!("@misc{{{key}pdf,\n  title = {{{}}},\n{author}  url = {{{url}}}\n}}\n", bib_text(title))
 }
 
 /// The field list of one raw BibTeX entry, between its key's comma and the

@@ -17,7 +17,7 @@
 use super::bibliography::{
     bibcite_report_field, commit_merged, run_bibcite_input, HistoryMode, MergedText,
 };
-use super::bundle::{fetch_arxiv_bundle, fetch_web_bundle, is_pdf_url};
+use super::bundle::{fetch_arxiv_bundle, fetch_web_bundle, is_pdf_url, may_serve_pdf};
 use super::citation::{
     official_arxiv_citation, resolve_arxiv_title, unused_key, validate_resolved_identity,
     verify_title_citation,
@@ -122,7 +122,11 @@ pub fn import_reference(
     }
     // A bare PDF is its own only source of metadata: its citation is read
     // from its text, so it is converted whatever `full_text` asks.
-    if is_pdf_url(query) && alphaxiv::paper_id_from_url(query).is_none() {
+    // A link that serves a PDF is one whatever its address ends in
+    // (`/papers/report?download`, a download endpoint): the server's
+    // `Content-Type` and the file's own signature decide, not the extension.
+    if alphaxiv::paper_id_from_url(query).is_none() && (is_pdf_url(query) || serves_pdf_link(query))
+    {
         return super::import_pdf::import_pdf_citation(
             root,
             &bibliography,
@@ -313,6 +317,17 @@ pub fn import_reference(
         cancelled: cancel.load(Ordering::Acquire),
         ..resolved
     })
+}
+
+/// Whether a link without a `.pdf` address serves a PDF. Identifiers and
+/// repository pages are settled without asking a server.
+fn serves_pdf_link(query: &str) -> bool {
+    is_web_url(query)
+        && may_serve_pdf(query)
+        && explicit_arxiv_id(query).is_none()
+        && project::normalize_doi(query).is_none()
+        && github_citation::repository_from_url(query).is_none()
+        && super::convert::serves_pdf(query)
 }
 
 /// An explicit arXiv import can be joined to an existing citation without

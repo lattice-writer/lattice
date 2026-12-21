@@ -165,6 +165,27 @@ pub(super) fn serve_once(body: Vec<u8>) -> (String, JoinHandle<()>) {
     (format!("{base}/report.PDF?download=1"), server)
 }
 
+/// Serve `body` under `content_type` to `requests` requests, at an address
+/// whose path says nothing of a PDF.
+pub(super) fn serve_file_times(
+    body: Vec<u8>, content_type: &'static str, requests: usize,
+) -> (String, JoinHandle<()>) {
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/papers/report", server.server_addr());
+    let handle = std::thread::spawn(move || {
+        for _ in 0..requests {
+            let request = server
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .unwrap()
+                .expect("a request");
+            let header =
+                tiny_http::Header::from_bytes(b"Content-Type", content_type.as_bytes()).unwrap();
+            request.respond(tiny_http::Response::from_data(body.clone()).with_header(header)).ok();
+        }
+    });
+    (url, handle)
+}
+
 /// A complete one-page PDF, with asymmetric title/body and enough text to
 /// distinguish successful conversion from an empty placeholder.
 #[cfg(unix)]

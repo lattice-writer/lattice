@@ -168,6 +168,7 @@ fn pdf_citation_borrows_official_fields_but_keeps_the_pdf_source() {
     let raw = pdf_citation_bibtex(
         &format!("# {title}\n\nDate:September 7, 2026 Website:[{page_url}]({page_url}) Code:https://example.org/code\n"),
         title,
+        None,
         &pdf_url,
     );
     server.join().unwrap();
@@ -181,13 +182,20 @@ fn pdf_citation_borrows_official_fields_but_keeps_the_pdf_source() {
     }
     assert!(!raw.contains("Blog post"));
     let plain = "https://example.org/plain.pdf";
-    let fallback = pdf_citation_bibtex("# Plain PDF\n\nNo supplied citation.", "Plain PDF", plain);
+    let fallback =
+        pdf_citation_bibtex("# Plain PDF\n\nNo supplied citation.", "Plain PDF", None, plain);
     assert!(fallback.contains("url = {https://example.org/plain.pdf}"));
     assert!(!fallback.contains("note"));
     assert!(!fallback.contains("year"));
+    assert!(!fallback.contains("author"));
+    // The PDF's own author field stands in when nothing supplies a citation.
+    let informed =
+        pdf_citation_bibtex("# Plain PDF", "Plain PDF", Some("Ada Lovelace; Alan Turing"), plain);
+    assert!(informed.contains("author = {Ada Lovelace and Alan Turing}"), "{informed}");
     let embedded = pdf_citation_bibtex(
         "@misc{official,title={Plain PDF},author={{Example Team}},year={2025}}",
         "Plain PDF",
+        None,
         plain,
     );
     assert!(embedded.contains("url = {https://example.org/plain.pdf}"));

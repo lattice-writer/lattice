@@ -387,7 +387,7 @@ impl PapersPanel {
                             .bg(palette.text.opacity(0.06))
                             .text_role(TextRole::Micro, cx)
                             .text_color(palette.text_secondary)
-                            .child(kind.label()),
+                            .child(model::reference_label(kind, &query)),
                     )
                     .when(kind != ReferenceKind::Title, |row| {
                         row.child(

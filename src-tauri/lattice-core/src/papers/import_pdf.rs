@@ -2,9 +2,11 @@
 //! and its citation is built from what the PDF and its metadata supply rather
 //! than by treating a binary URL as an HTML webpage.
 
+use super::attach::ORIGINAL_PDF;
 use super::bibliography::{commit_merged, HistoryMode};
-use super::bundle::{fetch_web_bundle, PaperMetadata};
+use super::bundle::{fetch_pdf_bundle, PaperMetadata};
 use super::import::{cancelled, import_report};
+use super::local_pdf::pdf_info;
 use super::web_citation::{merge_supplied_bibtex, pdf_citation_bibtex};
 use crate::papers::ImportResult;
 use crate::project;
@@ -22,7 +24,7 @@ pub(super) fn import_pdf_citation(
 ) -> Result<ImportResult, String> {
     progress("fulltext");
     let url = bib_url(url);
-    let fetched = match fetch_web_bundle(root, &url, None, cancel) {
+    let fetched = match fetch_pdf_bundle(root, &url, cancel) {
         Ok(fetched) => fetched,
         Err(_) if cancel.load(Ordering::Acquire) => return Ok(cancelled(&url)),
         Err(error) => return Err(error),
@@ -34,7 +36,16 @@ pub(super) fn import_pdf_citation(
     let markdown =
         fs::read_to_string(project::safe_path(root, &fetched.paper_path)?).map_err(err)?;
     progress("resolving");
-    let raw = pdf_citation_bibtex(&markdown, &metadata.title, &url);
+    // The PDF's own information dictionary, when it states a title and
+    // authors, beats the first line of its text for the fallback citation.
+    let (info_title, info_author) = fs::read(project::safe_path(
+        root,
+        &format!(".research/papers/{}/{ORIGINAL_PDF}", fetched.arxiv_id),
+    )?)
+    .map(|bytes| pdf_info(&bytes))
+    .unwrap_or_default();
+    let title = info_title.as_deref().unwrap_or(&metadata.title);
+    let raw = pdf_citation_bibtex(&markdown, title, info_author.as_deref(), &url);
     let captured = ImportResult {
         arxiv_id: fetched.arxiv_id,
         paper_path: fetched.paper_path,
@@ -163,6 +174,46 @@ mod tests {
         let keys: Vec<_> =
             project::parse_bibliography(&bibliography).into_iter().map(|entry| entry.key).collect();
         assert_eq!(keys, ["first", "during", key.as_str()]);
+    }
+
+    /// Adding a link whose address ends in nothing PDF-like (a download
+    /// endpoint, `/papers/report`) must still give a PDF paper: the server's
+    /// `Content-Type` says so, or, labelled `application/octet-stream`, the
+    /// file's `%PDF-` signature does. The PDF is kept beside its text.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_that_serves_a_pdf_without_a_pdf_address_is_added_as_a_pdf() {
+        let _lock = tool_lock();
+        for content_type in ["application/pdf", "application/octet-stream"] {
+            // Sniff, download, then the sniff of the repeated import.
+            let (url, server) =
+                crate::papers::test_support::serve_file_times(one_page_pdf(), content_type, 3);
+            let project = TestProject::new("");
+            let _bibcite =
+                ToolOverride::set(&commands::BIBCITE, &fake_raw_bibcite(&project.parent));
+            let imported = import(&project.root, &url).unwrap();
+            assert!(
+                imported.citation_output.contains(r#""source":"pdf""#),
+                "{content_type}: {}",
+                imported.citation_output
+            );
+            let markdown = read_paper(&project.root, &imported.arxiv_id).unwrap();
+            assert!(markdown.contains("pdf-text-layer"), "{content_type}");
+            let kept = std::fs::read(
+                project.root.join(format!(".research/papers/{}/original.pdf", imported.arxiv_id)),
+            )
+            .unwrap();
+            assert!(kept.starts_with(b"%PDF-"), "{content_type}");
+            let entries = project::parse_bibliography(&project.bibliography());
+            assert_eq!(entries.len(), 1);
+            assert_eq!(entries[0].url.as_deref(), Some(url.as_str()));
+            let listed = list_papers(&project.root).unwrap();
+            assert!(listed.iter().any(|paper| paper.arxiv_id == imported.arxiv_id
+                && paper.has_full_text
+                && paper.has_local_pdf));
+            assert!(import(&project.root, &url).unwrap().already_imported);
+            server.join().unwrap();
+        }
     }
 
     #[test]
