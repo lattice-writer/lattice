@@ -11,12 +11,12 @@ Releases target **Apple silicon macOS** with the native app only
 (`minimumSystemVersion: 14.0`); from 0.30 no classic Tauri app ships for a Mac.
 An **Intel-based Mac** build of the native app (`x86_64-apple-darwin`,
 [below](#macos-intelyml)), and an **experimental x86_64 Linux AppImage**
-([below](#linux-appimageyml)) are added to the release afterwards, each only
+([below](#linux-appimageyml)) are added to the release once its page exists, each only
 when its own checks pass; neither ever delays or blocks the Apple silicon
 release.
 
 An independent **experimental Windows x64 NSIS installer** can also be attached
-after its own install, native-app and uninstall checks pass. See
+(it builds from the tag push beside the Mac build and attaches once the release is published) after its own install, native-app and uninstall checks pass. See
 [Windows installer](windows.md#installer-implementation) and
 `.github/workflows/windows-installer.yml`. It uses open-licensed fonts, is
 unsigned, keeps the Agent disabled and provides manual updates only. Its
@@ -209,15 +209,16 @@ the native files. See [`gpui/docs/updater.md`](../gpui/docs/updater.md).
 
 ### `linux-appimage.yml`
 
-The Linux AppImage is built after the Mac release, not beside it, so it cannot
-change what Mac users get: `release.yml` does not mention Linux, and this
-workflow starts from its `workflow_run` event only once a tag's Release run
-has **succeeded**, that is, once the Mac release is published. A Release run
-that fails starts nothing here; a Linux failure leaves the published release
-as it is, without an AppImage, and keeps the Release run (which `web-demo.yml`
-waits on) green.
+The Linux AppImage builds beside the Mac release but cannot change what Mac
+users get: `release.yml` does not mention Linux, and this workflow starts on the
+same version tag push. Its build and checks run while the Mac build runs; only
+its attach job waits, through `.github/scripts/wait-for-release.sh`, until the
+Release workflow has published the release page (it stops at once when that
+Release run failed). A Linux failure leaves the published release as it is,
+without an AppImage, and keeps the Release run (which `web-demo.yml` waits on)
+green.
 
-From the release's commit (`workflow_run.head_sha`), on GitHub's runners:
+From the tag's commit, on GitHub's runners:
 
 1. **build** (`ubuntu-22.04`, so the AppImage's glibc floor is 22.04's):
    `pnpm tauri build --bundles appimage` with the same pinned Synara source,
