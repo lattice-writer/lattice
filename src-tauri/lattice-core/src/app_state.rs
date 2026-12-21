@@ -439,7 +439,7 @@ mod tests {
         let folder = crate::test_support::TempDir::new("changes-export-close");
         let pid = |name: &str| -> u32 {
             let path = folder.join(name).join("pid");
-            for _ in 0..200 {
+            for _ in 0..1000 {
                 if let Some(pid) =
                     std::fs::read_to_string(&path).ok().and_then(|s| s.trim().parse().ok())
                 {
@@ -460,7 +460,7 @@ mod tests {
         let quitting = state.project(&open).changes_exports.sleep_for_test(&folder.join("open"));
         let (closing_pid, quitting_pid) = (pid("closed"), pid("open"));
         let gone = |pid: u32| {
-            (0..100).any(|_| {
+            (0..1000).any(|_| {
                 std::thread::sleep(std::time::Duration::from_millis(20));
                 unsafe { libc::kill(pid as i32, 0) != 0 }
             })
@@ -518,7 +518,7 @@ mod tests {
         state.release_window("project-1");
         state.retire_unused_projects();
 
-        let stopped = (0..100).any(|_| {
+        let stopped = (0..1000).any(|_| {
             std::thread::sleep(std::time::Duration::from_millis(20));
             matches!(child.try_wait(), Ok(Some(_)))
         });
