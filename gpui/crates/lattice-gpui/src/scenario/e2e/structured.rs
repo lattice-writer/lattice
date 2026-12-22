@@ -16,7 +16,9 @@
 //!   in the file once the tab has gone;
 //! - an Open Slide deck opens in the slides island, which either frames the
 //!   runtime or, in a build without the staged runtime, says Open Slide could
-//!   not start, rather than loading forever.
+//!   not start, rather than loading forever. Framed, its Export as PDF, HTML
+//!   and PPTX each leave a file in Downloads and say where (the PDF one 16:9
+//!   page a slide).
 
 #![cfg(target_os = "macos")]
 
@@ -26,6 +28,7 @@ use anyhow::Result;
 use gpui::{AsyncApp, Entity, point, px};
 use lattice_ui::{Appearance, LatticeTheme};
 use lattice_webview::{Island, IslandState};
+use lopdf::{Document, Object, ObjectId};
 use serde_json::{Value, json};
 
 use super::{Run, Steps};
@@ -612,9 +615,102 @@ impl Run {
             framed || explained,
             json!({ "page": facts, "rejected": cx.update(|cx| island.read(cx).stats().rejected) }),
         );
+        if framed {
+            self.deck_exports(cx, steps, &island).await?;
+        }
         self.close_panel(cx, &panel).await?;
         Ok(())
     }
+
+    /// The reported defect: "导出 PDF … 一直卡在加载，也没导出成功，不知道导出到哪里去了".
+    async fn deck_exports(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        island: &Entity<Island>,
+    ) -> Result<()> {
+        let notices = cx.update(crate::notices::install);
+        let downloads =
+            dirs::download_dir().ok_or_else(|| anyhow::anyhow!("no Downloads folder"))?;
+        // Every Mac home has one, and WebKit does not make it; the run's
+        // scratch home starts without.
+        std::fs::create_dir_all(&downloads)?;
+        for (format, extension) in [("PDF", "pdf"), ("HTML", "zip"), ("PPTX", "pptx")] {
+            cx.update(|cx| notices.update(cx, |stack, cx| stack.clear(cx)));
+            let ask = format!(
+                "JSON.stringify(document.querySelector('.open-slide-frame').contentWindow\
+                 .postMessage({{ type: 'lattice-e2e:export', format: '{format}' }}, '*') ?? null)"
+            );
+            self.evaluate(cx, island, &ask).await;
+            // The tutorial deck's folder names the file (`e2e-deck`).
+            let file = downloads.join(format!("e2e-deck.{extension}"));
+            let said = format!("Saved to {}", file.display());
+            let told = self
+                .wait_for(cx, Duration::from_secs(60), |_, cx| {
+                    notices
+                        .read(cx)
+                        .titles()
+                        .iter()
+                        .any(|title| **title == *said)
+                })
+                .await;
+            let pages = (extension == "pdf").then(|| page_sizes(&file));
+            // Both slides of the tutorial deck, each on a 1920×1080 slide's
+            // paper.
+            let paged = pages
+                .as_ref()
+                .is_none_or(|pages| *pages == [(1536, 864), (1536, 864)]);
+            let titles: Vec<String> = cx.update(|cx| {
+                let titles = notices.read(cx).titles();
+                titles.iter().map(|title| title.to_string()).collect()
+            });
+            steps.check(
+                &format!("Export as {format} on a deck saves a file in Downloads and says where"),
+                told && file.is_file() && paged,
+                json!({ "file": file, "exists": file.is_file(), "pages": pages, "notices": titles,
+                        "downloads": std::fs::read_dir(&downloads).ok().map(|entries| entries
+                            .flatten()
+                            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                            .collect::<Vec<_>>()) }),
+            );
+            if extension == "pdf" {
+                self.island_shot(cx, "deck-exported").await?;
+            }
+            std::fs::remove_file(&file).ok();
+        }
+        Ok(())
+    }
+}
+
+/// Each page's width and height in points; none when `pdf` is no PDF.
+fn page_sizes(pdf: &Path) -> Vec<(i64, i64)> {
+    let Ok(document) = Document::load(pdf) else {
+        return Vec::new();
+    };
+    let size = |page: ObjectId| {
+        // The box is a page's own or its parent's.
+        let mut node = document.get_dictionary(page).ok()?;
+        let media = loop {
+            if let Ok(media) = node.get(b"MediaBox").and_then(Object::as_array) {
+                break media;
+            }
+            let parent = node.get(b"Parent").and_then(Object::as_reference).ok()?;
+            node = document.get_dictionary(parent).ok()?;
+        };
+        let side = |at: usize| {
+            media
+                .get(at)?
+                .as_float()
+                .ok()
+                .map(|side| side.round() as i64)
+        };
+        Some((side(2)?, side(3)?))
+    };
+    document
+        .get_pages()
+        .into_values()
+        .filter_map(size)
+        .collect()
 }
 
 /// This file's registration as the e2e module `structured` (`registry.rs`).

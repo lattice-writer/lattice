@@ -18,7 +18,6 @@
 //! ready, and emits [`IslandEvent::Ready`], once its first load commits.
 
 use std::{
-    collections::HashMap,
     path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -28,6 +27,7 @@ use futures::{StreamExt as _, channel::mpsc};
 use gpui::{App, Context, EventEmitter, Hsla, SharedString, Task, WeakEntity, Window};
 use gpui_webview::WebView;
 
+use super::saves::report_downloads;
 use super::{
     Island, IslandConfig, IslandEvent, IslandState,
     build::{PendingWebView, grounded},
@@ -233,9 +233,6 @@ impl Island {
         // island's inbox task ends as soon as it starts.
         let (_, inbox) = mpsc::unbounded::<(String, String)>();
         let gate = HandOffGate::default();
-        // The downloads WebKit is saving, by their address, until the save
-        // ends (Wry's macOS completion names no file).
-        let saving: Arc<Mutex<HashMap<String, PathBuf>>> = Arc::default();
         let address = self
             .browsing
             .address
@@ -243,7 +240,7 @@ impl Island {
             .unwrap_or_else(|| "about:blank".into());
         let (on_navigate, navigate_gate) = (signal.clone(), gate.clone());
         let (on_popup, popup_gate) = (signal.clone(), gate.clone());
-        let (download_gate, started) = (gate, saving.clone());
+        let download_gate = gate;
         let (on_saved, on_load, on_title) = (signal.clone(), signal.clone(), signal);
         let mut builder = wry::WebViewBuilder::new()
             .with_url(address)
@@ -275,34 +272,6 @@ impl Island {
                 }
                 wry::NewWindowResponse::Deny
             })
-            // `false` cancels the download in the page. WebKit saves the
-            // rest itself (in the Downloads folder, under a name no other
-            // file there has) with the page's cookies: another browser,
-            // sent the address, would fetch it signed out, and a file the
-            // page made (`blob:`, `data:`) exists only in the page.
-            .with_download_started_handler(move |url, destination| match link_kind(&url) {
-                LinkKind::Web | LinkKind::Inline if download_gate.pass(&url) => {
-                    if let Ok(mut saving) = started.lock() {
-                        saving.insert(url, destination.clone());
-                    }
-                    true
-                }
-                _ => false,
-            })
-            .with_download_completed_handler(move |url, _, saved| {
-                let path = saving
-                    .lock()
-                    .ok()
-                    .and_then(|mut saving| saving.remove(&url));
-                if let Some(path) = path {
-                    let signal = if saved {
-                        Signal::Saved(path)
-                    } else {
-                        Signal::NotSaved(path)
-                    };
-                    on_saved.unbounded_send(signal).ok();
-                }
-            })
             .with_on_page_load_handler(move |_, url| {
                 on_load.unbounded_send(Signal::Loaded(url)).ok();
             })
@@ -323,6 +292,26 @@ impl Island {
         if lab_ignore_occlusion() {
             builder = builder.with_background_throttling(wry::BackgroundThrottlingPolicy::Disabled);
         }
+        // `false` cancels the download in the page. WebKit saves the rest
+        // itself (in the Downloads folder, under a name no other file there
+        // has) with the page's cookies: another browser, sent the address,
+        // would fetch it signed out, and a file the page made (`blob:`,
+        // `data:`) exists only in the page.
+        builder = report_downloads(
+            builder,
+            move |url| match link_kind(url) {
+                LinkKind::Web | LinkKind::Inline => download_gate.pass(url),
+                _ => false,
+            },
+            move |path, saved| {
+                let signal = if saved {
+                    Signal::Saved(path)
+                } else {
+                    Signal::NotSaved(path)
+                };
+                on_saved.unbounded_send(signal).ok();
+            },
+        );
         self.browsing._signals = Some(cx.spawn(async move |this: WeakEntity<Self>, cx| {
             while let Some(signal) = signals.next().await {
                 if this

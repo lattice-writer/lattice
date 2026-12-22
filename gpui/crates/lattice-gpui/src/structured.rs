@@ -37,7 +37,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use base64::Engine as _;
 use gpui::{
     App, AppContext as _, Context, Entity, EventEmitter, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, Styled as _, Subscription, Window, div,
@@ -58,6 +57,7 @@ pub use slides::{DeckSession, handles as deck_handles};
 mod agent_tools;
 mod board;
 mod deck_context;
+mod deck_exports;
 mod editor_type;
 mod hold;
 mod island_pages;
@@ -72,6 +72,7 @@ mod page_notice;
 pub(crate) use page_notice::show as show_page_notice;
 mod presentation;
 pub mod resources;
+mod sheet_export;
 mod skeleton;
 mod slides;
 
@@ -237,6 +238,11 @@ impl StructuredDocument {
                     // A page built again costs a process: keep a tab left a while ago.
                     island.set_hibernate_after(DOCUMENT_HIBERNATE_AFTER);
                     island.keep_recent(true);
+                    // Open Slide's exports, which the page downloads and
+                    // prints.
+                    if kind == StructuredKind::Deck {
+                        island.take_saves(deck_exports::print(&relative));
+                    }
                     island
                 });
                 subscriptions.push(cx.subscribe_in(&island, window, Self::on_island));
@@ -427,6 +433,10 @@ impl StructuredDocument {
             IslandEvent::Request { id, kind, payload } => {
                 self.on_request(*id, kind, payload.clone(), window, cx)
             }
+            IslandEvent::Saved(path) => notices::saved(path.clone(), cx),
+            IslandEvent::NotSaved { path, reason } => {
+                deck_exports::not_saved(path, reason.as_deref(), cx)
+            }
             IslandEvent::Focus(_) | IslandEvent::PointerDown | IslandEvent::FileDrop(_) => {}
         }
     }
@@ -563,63 +573,6 @@ impl StructuredDocument {
         }
     }
 
-    /// The native save panel (`@tauri-apps/plugin-dialog`'s `save`): the
-    /// path chosen, or `null` when cancelled.
-    fn save_panel(&mut self, id: u64, args: &Value, window: &mut Window, cx: &mut Context<Self>) {
-        let options = args.get("options").cloned().unwrap_or(Value::Null);
-        let suggested = options
-            .get("defaultPath")
-            .and_then(Value::as_str)
-            .map(|path| {
-                Path::new(path)
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
-                    .unwrap_or_default()
-            })
-            .filter(|name| !name.is_empty());
-        let directory = dirs::document_dir()
-            .or_else(dirs::home_dir)
-            .unwrap_or_else(|| self.root.clone());
-        let chosen = cx.prompt_for_new_path(&directory, suggested.as_deref());
-        cx.spawn_in(window, async move |this, cx| {
-            let answer = match chosen.await {
-                Ok(Ok(Some(path))) => Ok(json!(path.to_string_lossy())),
-                Ok(Ok(None)) | Err(_) => Ok(Value::Null),
-                Ok(Err(error)) => Err(format!("{error:#}")),
-            };
-            this.update(cx, |this, cx| this.respond(id, answer, cx))
-                .ok();
-        })
-        .detach();
-    }
-
-    /// `save_xlsx`: the workbook's bytes written where the writer chose,
-    /// checked as the Tauri app checks them (lattice-core's `export::save`).
-    fn save_xlsx(&mut self, id: u64, payload: &Value, cx: &mut Context<Self>) {
-        let request = xlsx_request(payload);
-        let this = cx.entity().downgrade();
-        cx.spawn(async move |_, cx| {
-            let result = match request {
-                Ok((destination, bytes)) => {
-                    cx.background_spawn(async move {
-                        lattice_core::export::save(
-                            &destination,
-                            &bytes,
-                            &lattice_core::export::XLSX,
-                        )
-                    })
-                    .await
-                }
-                Err(error) => Err(error),
-            };
-            this.update(cx, |this, cx| {
-                this.respond(id, result.map(Value::String), cx)
-            })
-            .ok();
-        })
-        .detach();
-    }
-
     /// An Open Slide save: applied to the project, answered with what landed.
     fn apply_mutation(&mut self, id: u64, payload: Value, cx: &mut Context<Self>) {
         let root = self.root.clone();
@@ -651,26 +604,6 @@ impl StructuredDocument {
         })
         .detach();
     }
-}
-
-/// `save_xlsx`'s destination (a base64 UTF-8 header, `x-xlsx-destination`)
-/// and the workbook's bytes (the request body, base64 over the bridge).
-fn xlsx_request(payload: &Value) -> Result<(PathBuf, Vec<u8>), String> {
-    let engine = base64::engine::general_purpose::STANDARD;
-    let destination = payload
-        .get("headers")
-        .and_then(|headers| headers.get("x-xlsx-destination"))
-        .and_then(Value::as_str)
-        .and_then(|encoded| engine.decode(encoded).ok())
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .filter(|path| !path.is_empty())
-        .ok_or_else(|| "Choose where to export the Excel workbook.".to_string())?;
-    let bytes = payload
-        .get("base64")
-        .and_then(Value::as_str)
-        .and_then(|encoded| engine.decode(encoded).ok())
-        .ok_or_else(|| "The Excel workbook was not sent as binary data.".to_string())?;
-    Ok((PathBuf::from(destination), bytes))
 }
 
 impl Render for StructuredDocument {

@@ -113,9 +113,12 @@ mod file_drops;
 mod hibernation;
 mod page_focus;
 mod print;
+mod saves;
 mod spare;
 mod web;
 mod windows;
+
+pub use saves::FramePrint;
 
 pub use spare::{drop_spares, prewarm, spares_in};
 #[cfg(target_os = "macos")]
@@ -169,6 +172,13 @@ pub enum IslandEvent {
     /// A phase of a Finder drag, from the host alone
     /// ([`Island::accept_file_drops`]): no page message can produce it.
     FileDrop(Value),
+    /// The page saved a file here ([`Island::take_saves`]).
+    Saved(std::path::PathBuf),
+    /// The page's file at `path` could not be saved.
+    NotSaved {
+        path: std::path::PathBuf,
+        reason: Option<String>,
+    },
     /// A press in the page.
     PointerDown,
     /// The island was torn down while hidden.
@@ -235,6 +245,7 @@ pub struct Island {
     /// Files dragged in from the Finder come to the owner instead of the
     /// page ([`Island::accept_file_drops`]).
     file_drops: bool,
+    saves: saves::Saves,
     /// The page's own zoom over the window's interface size
     /// ([`Island::set_page_zoom`]), which a page built again takes too.
     page_zoom: f64,
@@ -299,6 +310,7 @@ impl Island {
             hidden_at: None,
             stats: IslandStats::default(),
             file_drops: false,
+            saves: Default::default(),
             page_zoom: 1.,
             shape: Rc::default(),
             above: None,

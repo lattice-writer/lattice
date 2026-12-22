@@ -21,20 +21,3 @@ fn kinds_follow_the_tauri_apps_paths() {
     assert_eq!(StructuredKind::of("main.tex"), None);
     assert_eq!(StructuredKind::of("results.csv"), None);
 }
-
-#[test]
-fn an_xlsx_export_names_its_destination_and_carries_its_bytes() {
-    let engine = base64::engine::general_purpose::STANDARD;
-    let payload = json!({
-        "headers": { "x-xlsx-destination": engine.encode("/tmp/结果.xlsx") },
-        "base64": engine.encode(b"PK\x03\x04"),
-    });
-    let (destination, bytes) = xlsx_request(&payload).unwrap();
-    assert_eq!(destination, PathBuf::from("/tmp/结果.xlsx"));
-    assert_eq!(bytes, b"PK\x03\x04");
-    assert!(xlsx_request(&json!({ "base64": "" })).is_err());
-    assert!(
-        xlsx_request(&json!({ "headers": { "x-xlsx-destination": engine.encode("/x.xlsx") } }))
-            .is_err()
-    );
-}
