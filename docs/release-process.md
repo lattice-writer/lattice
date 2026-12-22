@@ -33,6 +33,23 @@ Then run the full gate on main: lint, typecheck, unit tests, the full release bu
 Also dispatch **Agent CLI setup (Windows, Linux)** (`agent-cli-e2e.yml`) on main and wait for both its jobs: it runs `lattice-mcp-bridge setup`, `status` and `remove` against the real Claude Code and Codex on a Windows and an Ubuntu machine, which no other job does.
 Fix any failure on main before you push the tag; a pull request runs only the fast jobs (lint, typecheck, unit tests, Rust clippy on three platforms), so this gate is the only run of the benchmarks, `cargo test` and the e2e before a release.
 
+### After a Synara pin change
+
+A release whose `scripts/synara-runtime.json` differs from the previous release's also needs these before the tag.
+
+No CI runs the Agent panel inside Lattice, so check it by hand on the Mac mini.
+Build `Lattice.app` from main with the **GPUI package** workflow (`gpui-package.yml`, `flavor: main`), install it, and in the Agent panel:
+
+1. A reply that edits more than three files shows three first; expanding shows the rest, a row opens its file, and a Chinese file name reads correctly.
+2. Disconnect and recover: with a chat open, use **Restart agent** (Settings › Agent › Environment).
+   The chat comes back with its history, and the next message works.
+3. A message sent while a turn runs is queued and starts once, after that turn ends.
+4. **Stop** ends the running turn, and the chat takes a new message.
+5. While a reply grows, scrolling up or holding a press keeps the view still; returning to the end follows again.
+6. Widening and shrinking the panel never clips the send button.
+
+Then package the other builds (`windows-installer.yml` and `linux-appimage.yml` can be dispatched on main), run the fork's [embed regressions](synara-runtime.md#syncing-upstream), confirm the service still starts while another process holds port 3773, and run `pnpm size:report`.
+
 ```bash
 node scripts/bump-version.mjs patch     # or: minor | major | 0.3.0
 ```

@@ -191,6 +191,11 @@ The chat stays in the same thread: it hands off to the next enabled, signed-in a
 Each account is tried once per run of switches; when all are used up, or the setting is off, the chat waits for the reset (with "Resume after usage limits") or pauses, as before.
 Other agents are unchanged, since only Codex and Claude Code report a quota refusal with its reset time.
 
+## Local connectors
+
+Since pin `1f3e71daf`, standalone Synara shares one process per local stdio MCP connector between agents.
+Under the `lattice` profile every session still starts its own, so a connector that crashes does not take down other chats.
+
 ## Agent tool boundary
 
 The Lattice profile renames only the Synara tools it keeps. `LATTICE_TOOL_ALIASES` in the fork's
@@ -492,6 +497,10 @@ Keep the previous checkout available until the upgrade audit passes.
    Then run the server regressions for the embedded panel. The first two check that a pre-warmed new chat's first turn still lists the `lattice` tools; the third checks Claude's harness policy:
    ```sh
    bun run --cwd apps/server test -- src/agentGateway/mcpTransport.test.ts src/orchestration/Layers/ProviderCommandReactor.test.ts src/provider/Layers/ClaudeAdapter.test.ts -t "pre-warmed draft|panel prewarm|Claude Synara harness policy"
+   ```
+   Then run the embedded panel's own regressions (the edited-files card in a narrow panel, the settings pages Lattice frames, and reconnecting with an approval waiting):
+   ```sh
+   bun run --cwd apps/web test:browser -- src/components/EmbeddedPanel.browser.tsx src/components/chat/MessagesTimeline.changedFiles.browser.tsx
    ```
    The fork's `ChatView.browser.tsx` no longer has its `embedded sidebar` checks, so verify the narrow-panel behavior in the app instead. It must cover widening and shrinking the same mounted view, loaded and loading model controls, responsive history popups, and attachment minimums.
    Verify minimum-width reports against rendered geometry; unused toolbar space must remain compressible, without clipping the send control.
