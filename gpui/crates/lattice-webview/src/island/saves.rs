@@ -12,13 +12,14 @@ use std::{
 };
 
 use futures::{StreamExt as _, channel::mpsc};
-use gpui::{AppContext as _, Context, Window};
+use gpui::{Context, Window};
 use gpui_webview::WebView;
 
 use super::{Island, IslandEvent};
 
 /// How a page's frames print.
 #[derive(Clone, Debug)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub struct FramePrint {
     /// The PDF's name in Downloads, without `.pdf`.
     pub name: String,
@@ -95,6 +96,8 @@ impl Island {
         };
         #[cfg(target_os = "macos")]
         {
+            use gpui::AppContext as _;
+
             let (sender, mut printed) = mpsc::unbounded::<Result<PathBuf, String>>();
             super::print::take_frame_prints(webview, print.paper, sender);
             self.saves._prints = Some(cx.background_spawn(async move {
