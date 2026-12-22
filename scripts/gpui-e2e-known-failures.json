@@ -146,15 +146,6 @@
       "followup": "pre-release"
     },
     {
-      "step": "⌘Z typed in the visual editor undoes the word through the buffer: the file and the page are back as they were",
-      "platforms": [
-        "macos"
-      ],
-      "tier": "flaky",
-      "reason": "macOS: after #1235's ⌘Z fix, failed then passed on its module's rerun in main runs 45165846780, 45155694987, 45145008828, 45134410156, 45101740670, and failed twice in #1241's attempt 2 (run 45161747682), whose GPUI code equals main's",
-      "followup": "pre-release"
-    },
-    {
       "step": "live mode probes Overleaf every 45 s while the channel carries documents, and not at all from a window off screen",
       "platforms": [
         "macos"
