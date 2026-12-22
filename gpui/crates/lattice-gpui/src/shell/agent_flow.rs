@@ -275,6 +275,14 @@ impl Shell {
             SurfaceEvent::OpenPath(path) => {
                 let Some(root) = self.root(cx) else { return };
                 let target = root.join(path);
+                // Only a PDF may lie outside the project: the island sends
+                // one the Agent kept beside the manuscript as an absolute path.
+                let is_pdf = target
+                    .extension()
+                    .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"));
+                if !target.starts_with(&root) && !(is_pdf && target.is_file()) {
+                    return;
+                }
                 // A folder has no editor: Synara posts it as it posts a file,
                 // so the tree shows and selects it instead of the editor
                 // refusing it as a binary file.

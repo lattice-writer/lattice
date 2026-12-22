@@ -44,6 +44,7 @@ import { useSynaraHostShortcuts } from "../agent/synara-host-shortcuts";
 import {
   parseAgentProjectHistorySnapshot,
   parseAgentThreadTitles,
+  synaraOutsideProjectPdfPath,
   synaraProjectRelativeFilePath,
   type AgentHistoryMessage,
 } from "../agent/synara-runtime";
@@ -173,7 +174,12 @@ const synaraSettingsTarget = (value: unknown): SynaraSettingsTarget | undefined 
  * message protocol it speaks with the host.
  */
 /** What the agent frame's messages pass through at its edge, both ways. */
-export type SynaraFrameEdge = { toFrame: (message: object) => object; fromFrame: (data: unknown) => unknown };
+export type SynaraFrameEdge = {
+  toFrame: (message: object) => object;
+  fromFrame: (data: unknown) => unknown;
+  /** A path `fromFrame` placed outside the project, as the absolute path in the Agent's own folder. */
+  outsidePath?: (path: unknown) => string | null;
+};
 
 export function useSynaraHost({ project, projectRef, agentVisible, bridge, appearance, frameEdge = null }: {
   project: ProjectSnapshot | null;
@@ -351,7 +357,13 @@ export function useSynaraHost({ project, projectRef, agentVisible, bridge, appea
     const openNamedFile = (data: MessageData, host: typeof latest.current) => {
       const path = synaraProjectRelativeFilePath(data.filePath, projectRef.current?.root);
       if (path) host.bridge.openProjectPath(path);
-      return Boolean(path);
+      if (path) return true;
+      // A PDF kept outside the project, such as a comparison the Agent made
+      // beside the manuscript, still opens in the viewer.
+      const filePath = frameEdgeRef.current?.outsidePath?.(data.filePath) ?? data.filePath;
+      const outside = synaraOutsideProjectPdfPath(filePath, projectRef.current?.root);
+      if (outside) host.bridge.openProjectPath(outside);
+      return Boolean(outside);
     };
     /** Messages identified by their `type`. */
     const handlers: Record<string, (data: MessageData, host: typeof latest.current) => void> = {
