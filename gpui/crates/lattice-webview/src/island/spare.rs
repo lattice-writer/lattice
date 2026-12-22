@@ -222,7 +222,7 @@ impl Island {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<BuiltWebView> {
-        if !self.config.prewarm || self.file_drops {
+        if !self.config.prewarm || self.file_drops || self.saves.taken() {
             return None;
         }
         let spare = pool::take(&self.config, window, cx)?;

@@ -119,6 +119,7 @@ impl Island {
             None => builder_for(&self.config, ground, &self.served, &self.frame_origins)?,
         };
         pending.builder = self.take_file_drops(pending.builder, window, cx);
+        pending.builder = self.report_saves(pending.builder, window, cx);
         Ok(pending)
     }
 
@@ -177,6 +178,7 @@ impl Island {
         if lab_ignore_occlusion() {
             keep_drawing_when_occluded(&webview);
         }
+        self.take_prints(&webview, cx);
         self.handle = Some(webview.handle());
         self.token = token;
         if self.page_zoom != 1.

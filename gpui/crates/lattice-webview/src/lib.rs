@@ -39,9 +39,9 @@ pub use files::FileScope;
 #[cfg(target_os = "macos")]
 pub use island::remove_web_store;
 pub use island::{
-    HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats, LinkKind,
-    Sandbox, WebEvent, WebPage, WebState, clear_web_data, drop_spares, link_kind, prewarm,
-    spares_in,
+    FramePrint, HIBERNATE_AFTER, Island, IslandConfig, IslandEvent, IslandState, IslandStats,
+    LinkKind, Sandbox, WebEvent, WebPage, WebState, clear_web_data, drop_spares, link_kind,
+    prewarm, spares_in,
 };
 pub use masked::IslandShape;
 pub use native::leave_typed_text_alone;

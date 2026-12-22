@@ -597,7 +597,10 @@ impl SynaraSurface {
                 self.on_request(*id, kind, payload.clone(), window, cx)
             }
             IslandEvent::FileDrop(payload) => self.file_dragged(payload, cx),
-            IslandEvent::Focus(_) | IslandEvent::PointerDown => {}
+            IslandEvent::Focus(_)
+            | IslandEvent::PointerDown
+            | IslandEvent::Saved(_)
+            | IslandEvent::NotSaved { .. } => {}
         }
     }
 

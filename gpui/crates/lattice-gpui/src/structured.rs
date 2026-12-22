@@ -57,6 +57,7 @@ pub use slides::{DeckSession, handles as deck_handles};
 mod agent_tools;
 mod board;
 mod deck_context;
+mod deck_exports;
 mod editor_type;
 mod hold;
 mod island_pages;
@@ -237,6 +238,11 @@ impl StructuredDocument {
                     // A page built again costs a process: keep a tab left a while ago.
                     island.set_hibernate_after(DOCUMENT_HIBERNATE_AFTER);
                     island.keep_recent(true);
+                    // Open Slide's exports, which the page downloads and
+                    // prints.
+                    if kind == StructuredKind::Deck {
+                        island.take_saves(deck_exports::print(&relative));
+                    }
                     island
                 });
                 subscriptions.push(cx.subscribe_in(&island, window, Self::on_island));
@@ -426,6 +432,10 @@ impl StructuredDocument {
             IslandEvent::Message { kind, payload } => self.on_message(kind, payload, cx),
             IslandEvent::Request { id, kind, payload } => {
                 self.on_request(*id, kind, payload.clone(), window, cx)
+            }
+            IslandEvent::Saved(path) => notices::saved(path.clone(), cx),
+            IslandEvent::NotSaved { path, reason } => {
+                deck_exports::not_saved(path, reason.as_deref(), cx)
             }
             IslandEvent::Focus(_) | IslandEvent::PointerDown | IslandEvent::FileDrop(_) => {}
         }

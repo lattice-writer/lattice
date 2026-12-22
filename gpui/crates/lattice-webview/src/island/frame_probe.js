@@ -3,11 +3,31 @@
 // island's own `evaluate`, so the scenario asks through the frame's parent:
 // `{ type: "lattice-e2e:frame-probe", id }` is answered with what the frame
 // draws (its selects, the open select's popup) and the last
-// `lattice:settings-viewport` message the host sent it. Nothing is changed.
+// `lattice:settings-viewport` message the host sent it, changing nothing.
+// `{ type: "lattice-e2e:export", format }` presses a deck's "Export as
+// <format>" menu item, which only a press inside the frame reaches.
 (() => {
   if (window.top === window) return;
   let viewport = null;
   let viewportMessages = 0;
+  const press = (element) => {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+      const Event = type.startsWith("pointer") ? PointerEvent : MouseEvent;
+      element.dispatchEvent(new Event(type, { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+    }
+  };
+  // Which menu holds the item depends on the frame's width: each is opened in turn.
+  const pressExport = (format, attempt = 0) => {
+    const item = [...document.querySelectorAll('[role="menuitem"]')]
+      .find((element) => element.textContent.trim() === `Export as ${format}`);
+    if (item) {
+      press(item);
+      return;
+    }
+    const menus = [...document.querySelectorAll('[aria-haspopup="menu"]')];
+    if (menus.length) press(menus[attempt % menus.length]);
+    if (attempt < 40) setTimeout(() => pressExport(format, attempt + 1), 500);
+  };
   const rect = (element) => {
     const box = element.getBoundingClientRect();
     return { x: box.x, y: box.y, width: box.width, height: box.height };
@@ -18,6 +38,10 @@
     if (data.type === "lattice:settings-viewport") {
       viewport = { top: data.top, height: data.height };
       viewportMessages += 1;
+      return;
+    }
+    if (data.type === "lattice-e2e:export") {
+      pressExport(data.format);
       return;
     }
     if (data.type !== "lattice-e2e:frame-probe") return;
