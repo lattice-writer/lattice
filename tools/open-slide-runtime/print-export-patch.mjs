@@ -38,9 +38,9 @@ export function latticeKeepGradients(root) {
     return text.top < frame.top + frame.height * 0.2 || text.right > frame.left + frame.width * 0.8;
   };
   for (const [index, element] of [...root.querySelectorAll("*")].entries()) {
-    const style = getComputedStyle(element);
+    const style = globalThis.getComputedStyle(element);
     for (const pseudo of ["before", "after"]) {
-      const drawn = getComputedStyle(element, `::${pseudo}`);
+      const drawn = globalThis.getComputedStyle(element, `::${pseudo}`);
       const image = drawn.backgroundImage;
       if (!image?.includes("gradient(") || !translucent.test(image) || drawn.filter !== "none") continue;
       element.setAttribute(`data-lattice-${pseudo}`, String(index));
