@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/tailwindlabs/tailwindcss",
+  "commit": "9b2c925c19aae46ff4f9cf54a2fa6d2dbac7fa19",
+  "pinned": true,
+  "via": "the release tag `v4.3.5`",
+  "files": [
+    "LICENSE"
+  ]
+}

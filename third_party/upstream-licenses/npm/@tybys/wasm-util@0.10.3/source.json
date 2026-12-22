@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/toyobayashi/wasm-util",
+  "commit": "4fbf264c233dbe0084bb239a193cb3fa31947205",
+  "pinned": false,
+  "via": "the default branch `main` at fetch time — the release commit (the gitHead recorded in the npm package) has no license file",
+  "files": [
+    "LICENSE"
+  ]
+}

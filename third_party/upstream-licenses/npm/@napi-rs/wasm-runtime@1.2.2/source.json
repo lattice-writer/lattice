@@ -1,0 +1,9 @@
+{
+  "repository": "https://github.com/napi-rs/napi-rs",
+  "commit": "5b344c367eeed81d1917f7c4d8e65b1adc16de12",
+  "pinned": true,
+  "via": "the gitHead recorded in the npm package",
+  "files": [
+    "LICENSE"
+  ]
+}
