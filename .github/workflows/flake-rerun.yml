@@ -18,7 +18,10 @@ name: Flake rerun
 # same commit fails the same way, and a rerun held macOS and Windows runners
 # for 9 to 23 minutes each time. Nothing to rerun ends the job green, so no
 # second failure event fires. A second failure is
-# real and is left red; `rerun` fails with it. GitHub keeps every attempt on
+# real and is left red; `rerun` fails with it. The exception is a re-run kept
+# from passing only by jobs cancelled in the runner queue with no step run:
+# `rerun` ends green and reports a runner shortage, while the watched run stays
+# red on the commit, since the check never ran. GitHub keeps every attempt on
 # the run page, so a rerun never hides the first failure. Only main's pushes:
 # a pull request's author reruns their own checks, and a red pull request is
 # the signal they need. Only the first attempt: the re-run's own completion
@@ -92,13 +95,23 @@ jobs:
             [ "$attempt" -ge 2 ] && [ "$status" = completed ] && break
           done
           echo "attempt 2: $conclusion"
+          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
           echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.decide.outputs.rerun == 'true' && steps.rerun.outputs.conclusion != 'success'
+        with:
+          sparse-checkout: |
+            scripts/known-flakes.mjs
+            scripts/lib/util.mjs
+          sparse-checkout-cone-mode: false
       - name: Leave a real failure red
         if: steps.decide.outputs.rerun == 'true' && steps.rerun.outputs.conclusion != 'success'
         env:
           CONCLUSION: ${{ steps.rerun.outputs.conclusion }}
+          ATTEMPT: ${{ steps.rerun.outputs.attempt }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
+          node scripts/known-flakes.mjs --run "$RUN_ID" --attempt "$ATTEMPT" --kind shortage && exit 0
           echo "Failed twice ($CONCLUSION on the re-run): a real failure, not recorded as a flake. $RUN_URL" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1
 

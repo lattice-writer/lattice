@@ -11,7 +11,11 @@
 //                    not recorded: it is red.
 //   flake-hunt.yml   a dispatched stress pass failed; `--kind hunt`.
 //
-//   node scripts/known-flakes.mjs --run <run id> --attempt <n> --kind rerun|pr-rerun|hunt [--dry-run]
+// flake-rerun.yml also asks it, with `--kind shortage`, whether a re-run that
+// did not pass only missed a runner. That records nothing: it exits 0 when so,
+// and 1 otherwise.
+//
+//   node scripts/known-flakes.mjs --run <run id> --attempt <n> --kind rerun|pr-rerun|hunt|shortage [--dry-run]
 //
 // Needs GH_TOKEN and GITHUB_REPOSITORY (owner/name). --dry-run prints the
 // comment instead of posting it. Each event is one comment, so concurrent
@@ -73,7 +77,17 @@ export function flakyJobs(jobs) {
     !jobs.some((shard) => shard.conclusion === "failure" && shard.name.startsWith(`${job.name} (`)));
 }
 
-const KINDS = ["rerun", "pr-rerun", "hunt"];
+/**
+ * The jobs GitHub cancelled in the runner queue, with no step run, when they
+ * are all that kept an attempt from passing. Empty when anything else did, or
+ * nothing is left to explain the red run: both stay a real failure.
+ */
+export function queueCancelledOnly(jobs) {
+  const unpassed = jobs.filter((job) => !["success", "skipped", "neutral"].includes(job.conclusion));
+  return unpassed.every((job) => job.conclusion === "cancelled" && job.steps.length === 0) ? unpassed : [];
+}
+
+const KINDS = ["rerun", "pr-rerun", "hunt", "shortage"];
 
 /**
  * `text` as one inline code span, which renders no markdown, links or
@@ -171,6 +185,18 @@ async function main() {
 
   const details = await (await gh.request(`/actions/runs/${run}`)).json();
   const jobs = await gh.all(`/actions/runs/${run}/attempts/${attempt}/jobs?per_page=100`, "jobs");
+  if (kind === "shortage") {
+    const unrun = queueCancelledOnly(jobs);
+    if (unrun.length === 0) {
+      process.exitCode = 1;
+      return;
+    }
+    const names = unrun.map((job) => codeSpan(job.name)).join(", ");
+    const verdict = `Runner shortage: ${names} did not run (cancelled in the runner queue, no step run), so it has not passed. ${details.html_url}/attempts/${attempt}`;
+    console.log(`::warning title=Runner shortage::${verdict}`);
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${verdict}\n`);
+    return;
+  }
   const failed = flakyJobs(jobs);
   if (failed.length === 0) {
     console.log(`run ${run} attempt ${attempt} has no flaky job; nothing to record`);
