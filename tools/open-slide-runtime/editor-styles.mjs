@@ -82,38 +82,33 @@ const LATTICE_EDITOR_STYLES = `
 
 /* Lattice never shows pure white or a black control. Upstream's light theme
    paints cards, popovers (and the export toast, which uses the popover token)
-   in pure white and fills default buttons, slider ranges and pressed toggles
-   with --foreground, which is near-black. The :not(.dark) guard matters: this
-   rule comes after upstream's .dark block at equal specificity and would
-   otherwise override the dark theme. */
+   in pure white. The :not(.dark) guard matters: this rule comes after
+   upstream's .dark block at equal specificity and would otherwise override
+   the dark theme. */
 :root:not(.dark) {
   --card: #fafafa;
   --popover: #fafafa;
   /* Menus, dialogs and the save card are translucent blurred panels; upstream
      fills them with pure white, so the light panel is #FAFAFA at its opacity. */
   --material: rgb(250 250 250 / 0.72);
+}
+
+/* The control role: the solid fill of a primary action or a selected control.
+   Upstream paints it with --foreground, the same token that draws text, which
+   is near-black in the light theme. transformOpenSlideControlRoles renames
+   those fills to bg-control, so the role gets its own token and --foreground
+   keeps drawing text. In the dark theme the role is upstream's own fill. */
+:root {
+  --lattice-control: var(--foreground);
+  --lattice-control-hover: color-mix(in oklch, var(--foreground) 90%, transparent);
+}
+:root:not(.dark) {
   --lattice-control: oklch(0.5 0 0);
   --lattice-control-hover: oklch(0.45 0 0);
 }
-:root:not(.dark) [data-slot="button"].bg-foreground,
-:root:not(.dark) [data-slot="button"][data-pressed],
-:root:not(.dark) [data-slot="toggle"][data-pressed],
-:root:not(.dark) [data-slot="toggle-group-item"][data-pressed],
-:root:not(.dark) label.bg-foreground,
-:root:not(.dark) button:not([data-slot]).bg-foreground,
-:root:not(.dark) [data-slot="slider-range"] {
-  background-color: var(--lattice-control);
-}
-:root:not(.dark) [data-slot="button"].bg-foreground:hover,
-:root:not(.dark) label.bg-foreground:hover,
-:root:not(.dark) [data-slot="button"].bg-foreground[aria-expanded="true"] {
-  background-color: var(--lattice-control-hover);
-}
-:root:not(.dark) [data-slot="button"][data-pressed] {
-  border-color: var(--lattice-control);
-}
-:root:not(.dark) [data-slot="slider-thumb"] {
-  border-color: var(--lattice-control);
+@theme inline {
+  --color-control: var(--lattice-control);
+  --color-control-hover: var(--lattice-control-hover);
 }
 
 /* Match Lattice's quiet, hover-revealed PDF and editor scrollbar. */
@@ -168,9 +163,47 @@ function patchSources() {
     .join("\n");
 }
 
+/**
+ * Utilities the control-role rename writes into upstream source. Tailwind
+ * scans this module on disk (see patchSources) and never sees the transformed
+ * TSX, so each one has to appear here as a literal for its rule to exist.
+ */
+export const CONTROL_ROLE_UTILITIES = [
+  "bg-control",
+  "hover:bg-control-hover",
+  "aria-expanded:bg-control-hover",
+  "data-pressed:bg-control",
+  "border-control",
+  "data-pressed:border-control",
+];
+
+// A class token starts after whitespace or a quote, so tints with a variant
+// the control role does not own (dark:focus:bg-foreground/10) never match.
+const CLASS_START = "(?<=[\"'`\\s])";
+const CONTROL_FILL = new RegExp(`${CLASS_START}((?:data-pressed:)?)bg-foreground(?![\\w/\\[-])`, "g");
+const CONTROL_FILL_HOVER = new RegExp(`${CLASS_START}((?:hover|aria-expanded):)bg-foreground/(?:85|90)(?![\\w/\\[-])`, "g");
+const CONTROL_BORDER = new RegExp(`${CLASS_START}((?:data-pressed:)?)border-foreground(?![\\w/\\[-])`, "g");
+
+/**
+ * Give upstream's solid control fills (primary buttons, pressed toggles, the
+ * upload label, the active logo variant, slider range and thumb outline) the
+ * control role instead of --foreground. Tooltips stay on --foreground: they
+ * are a dark bubble, not a control.
+ */
+function transformOpenSlideControlRoles(source, id) {
+  const modulePath = moduleFilePath(id);
+  if (!modulePath.includes("/@open-slide/core/src/app/") || !/\.tsx$/.test(modulePath)) return null;
+  if (modulePath.endsWith("/components/ui/tooltip.tsx")) return null;
+  const next = source
+    .replace(CONTROL_FILL_HOVER, "$1bg-control-hover")
+    .replace(CONTROL_FILL, "$1bg-control")
+    .replace(CONTROL_BORDER, "$1border-control");
+  return next === source ? null : next;
+}
+
 export function transformOpenSlideEditorStyles(source, id) {
   const modulePath = moduleFilePath(id);
-  if (!modulePath.endsWith("/@open-slide/core/src/app/styles.css")) return null;
+  if (!modulePath.endsWith("/@open-slide/core/src/app/styles.css")) return transformOpenSlideControlRoles(source, id);
   const fontImport = '@import "@fontsource-variable/geist";';
   requireContract(source, [fontImport, '"Geist Variable"'], "editor font");
   const withLatticeFont = source
