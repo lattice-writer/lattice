@@ -7,6 +7,7 @@ import {
   parseAgentProjectHistorySnapshot,
   parseAgentCompileResultMessage,
   synaraFrameUrl,
+  synaraOutsideProjectPdfPath,
   synaraProjectRelativeFilePath,
 } from "./synara-runtime";
 
@@ -94,5 +95,21 @@ describe("Synara runtime URLs", () => {
     for (const override of invalidEntries) {
       expect(parseAgentProjectHistorySnapshot({ ...snapshot, entries: [{ ...entry, ...override }] })).toBeNull();
     }
+  });
+});
+
+describe("a PDF the Agent kept outside the project", () => {
+  const root = "/Users/example/Documents/ProjectA/Manuscript";
+  it("opens as an absolute path, spaces and all", () => {
+    expect(synaraOutsideProjectPdfPath(
+      "/Users/example/Documents/ProjectA/Robo-Pi%20Section%203%20Heading%20Preview.pdf", root,
+    )).toBe("/Users/example/Documents/ProjectA/Robo-Pi Section 3 Heading Preview.pdf");
+    expect(synaraOutsideProjectPdfPath("file:///tmp/Heading%20Preview.pdf", root)).toBe("/tmp/Heading Preview.pdf");
+  });
+  it("leaves project files, other file types and traversal to the usual checks", () => {
+    expect(synaraOutsideProjectPdfPath(`${root}/figs/a.pdf`, root)).toBeNull();
+    expect(synaraOutsideProjectPdfPath("/tmp/notes.md", root)).toBeNull();
+    expect(synaraOutsideProjectPdfPath("/tmp/../etc/a.pdf", root)).toBeNull();
+    expect(synaraOutsideProjectPdfPath("../a.pdf", root)).toBeNull();
   });
 });

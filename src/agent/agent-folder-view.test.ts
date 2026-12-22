@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentFolderView, fromAgentFolder, toAgentFolder } from "./agent-folder-view";
+import { agentFolderOutsidePath, agentFolderView, fromAgentFolder, toAgentFolder } from "./agent-folder-view";
 
 const view = agentFolderView("/Users/ada/ProjectA/Manuscript", "/Users/ada/ProjectA");
 
@@ -59,5 +59,15 @@ describe("the frame's messages", () => {
     const expand = { type: "synara:expand-visual", title: "Plot", html: "<p>x</p>", document: "<!doctype html>\n<html></html>" };
     expect(fromAgentFolder(view, expand)).toEqual(expand);
     expect(fromAgentFolder(view, { args: { document: "Manuscript/main.tex" } })).toEqual({ args: { document: "main.tex" } });
+  });
+});
+
+describe("agentFolderOutsidePath", () => {
+  const view = agentFolderView("/w/ProjectA/Manuscript", "/w/ProjectA");
+  it("gives a file above the project its place in the Agent's folder", () => {
+    expect(agentFolderOutsidePath(view, "../Robo-Pi Preview.pdf")).toBe("/w/ProjectA/Robo-Pi Preview.pdf");
+    expect(agentFolderOutsidePath(view, "main.tex")).toBeNull();
+    expect(agentFolderOutsidePath(view, "../../x.pdf")).toBeNull();
+    expect(agentFolderOutsidePath(null, "../x.pdf")).toBeNull();
   });
 });

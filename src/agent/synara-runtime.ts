@@ -283,6 +283,28 @@ export function synaraProjectRelativeFilePath(
   return relative;
 }
 
+/**
+ * The absolute path of a PDF the Agent made outside the project (a preview
+ * or comparison it kept beside the manuscript, or in a folder above it), or
+ * null for anything else. Such a link names no project file, so
+ * `synaraProjectRelativeFilePath` refuses it; the host may still show the
+ * PDF read-only.
+ */
+export function synaraOutsideProjectPdfPath(
+  filePath: unknown,
+  projectRoot: string | null | undefined,
+): string | null {
+  if (typeof filePath !== "string" || !projectRoot?.trim()) return null;
+  if (synaraProjectRelativeFilePath(filePath, projectRoot)) return null;
+  const decoded = decodeFileReference(filePath.trim());
+  if (!decoded) return null;
+  const path = decoded.replace(/\\/g, "/").replace(FILE_POSITION_SUFFIX_PATTERN, "");
+  const absolute = path.startsWith("/") || WINDOWS_ABSOLUTE_PATH_PATTERN.test(path);
+  if (!absolute || path.includes("\0") || !/\.pdf$/i.test(path)) return null;
+  if (path.split("/").some((part) => part === "." || part === "..")) return null;
+  return path;
+}
+
 export function synaraFrameUrl(input: {
   origin: string;
   path?: string;

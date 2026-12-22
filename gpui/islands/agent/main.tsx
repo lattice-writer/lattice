@@ -110,7 +110,7 @@ import type { OpenSlideContext } from "../../../src/editor/presentation/open-sli
 import { parseSynaraNotificationMessage } from "../../../src/agent/synara-notifications";
 import { agentDeckPresence, parseAgentTurnActivity, subscribeAgentDeckPresence } from "../../../src/agent/agent-turn-activity";
 import { noteHostFileWrites } from "../../../src/agent/agent-host-writes";
-import { agentFolderView, fromAgentFolder, toAgentFolder } from "../../../src/agent/agent-folder-view";
+import { agentFolderOutsidePath, agentFolderView, fromAgentFolder, toAgentFolder } from "../../../src/agent/agent-folder-view";
 import { useAgentFileDrops } from "./drops";
 import { parseProjectAgentActivity } from "./project-activity";
 import { SYNARA_POPUP_OPEN, LATTICE_OUTSIDE_POINTER_DOWN } from "../../../src/agent/synara-popup-dismissal";
@@ -250,7 +250,7 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
 
   const frameEdge = useMemo(() => {
     const view = agentFolderView(opened.projectRoot, agentRoot);
-    return view && { toFrame: (message: object) => toAgentFolder(view, message), fromFrame: (data: unknown) => fromAgentFolder(view, data) };
+    return view && { toFrame: (message: object) => toAgentFolder(view, message), fromFrame: (data: unknown) => fromAgentFolder(view, data), outsidePath: (path: unknown) => agentFolderOutsidePath(view, path) };
   }, [agentRoot, opened.projectRoot]);
   const synara = useSynaraHost({
     project,

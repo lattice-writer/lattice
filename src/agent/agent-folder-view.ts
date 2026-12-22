@@ -85,3 +85,15 @@ export function fromAgentFolder(view: AgentFolderView | null, data: unknown): un
     (root) => (trimmed(root) === view.agentRoot ? view.projectRoot : root),
   );
 }
+
+/**
+ * The absolute path of a file the Agent named outside the project, which
+ * `fromAgentFolder` gave a `..` part: the file in the Agent's own folder.
+ * Null for any other path.
+ */
+export function agentFolderOutsidePath(view: AgentFolderView | null, path: unknown): string | null {
+  if (!view || typeof path !== "string" || !path.startsWith("../")) return null;
+  const rest = path.slice(3);
+  if (!rest || rest.split("/").some((part) => part === "" || part === "." || part === "..")) return null;
+  return `${view.agentRoot}/${rest}`;
+}
