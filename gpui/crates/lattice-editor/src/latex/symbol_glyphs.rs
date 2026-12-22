@@ -3,7 +3,7 @@
 //! empty where KaTeX cannot set it, which the palette's search matches as
 //! the Tauri app's does (`matchSymbols`). Written by
 //! `node scripts/gpui-symbol-glyphs.mjs` with the KaTeX the Tauri app ships
-//! (0.19.0); run it again when the vocabulary's maths commands change.
+//! (0.19.1); run it again when the vocabulary's maths commands change.
 
 pub(crate) const GLYPHS: &[(&str, &str)] = &[
     ("\\frac", "□□\u{200b}"),
