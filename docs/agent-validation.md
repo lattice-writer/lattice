@@ -16,7 +16,8 @@ The local commands below belong to that pre-release run, or to a run the captain
 asks for by name. `pnpm gate:changed` is the quick local gate (2–5 min;
 the App suites run for any change reachable from `App.tsx`): lint, knip,
 typecheck, the i18n catalogs, and, when their inputs changed, `perf:evidence`,
-`notices:check`, the GPUI host error catalog
+`notices:check`, the GPUI translation catalogs
+(`scripts/gpui-catalog.mjs --check`), the GPUI host error catalog
 (`scripts/gpui-host-errors.mjs --check`), the GPUI animated icons
 (`scripts/gpui-animated-icons.mjs --check`), the GPUI symbol palette glyphs
 (`scripts/gpui-symbol-glyphs.mjs --check`), `cargo fmt --check` for the Tauri crates (a `.rs` file under `src-tauri/`)

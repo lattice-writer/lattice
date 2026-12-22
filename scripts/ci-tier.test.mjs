@@ -37,6 +37,10 @@ describe("ci-tier", () => {
     expect(running(["src-tauri/Cargo.lock"]).on).toEqual(["lint-build", "rust"]);
   });
 
+  it("runs the lint-and-build job, which checks the catalogs, for a GPUI translation catalog", () => {
+    expect(running(["gpui/crates/lattice-i18n/locales/zh-CN/pdf.po"]).on).toContain("lint-build");
+  });
+
   it("runs only gpui.yml for a GPUI change, and both apps for lattice-core", () => {
     expect(running(["gpui/crates/lattice-gpui/src/main.rs"]).on).toEqual(["gpui"]);
     expect(running(["src-tauri/lattice-core/src/lib.rs"]).on).toEqual(["rust", "gpui"]);

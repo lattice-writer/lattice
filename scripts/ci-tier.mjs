@@ -128,6 +128,9 @@ const PERF_EVIDENCE_INPUTS = /^(docs\/performance(\.md|-history\.md|-data\/.*)|s
 const PERF_BENCH_INPUTS = /^(scripts\/perf-bench(\.mjs|\/)|tools\/(mock-backend|perf-bench)\/|\.github\/actions\/bench-page\/)/;
 const RESEARCH_ENV_INPUTS = /^(research-env\/|src-tauri\/templates\/)/;
 
+/** The GPUI app's own translation catalogs, which the lint-and-build job checks. */
+const GPUI_CATALOG_FILES = /^gpui\/crates\/lattice-i18n\/locales\/.*\.po$/;
+
 /**
  * The paths under docs/, src-tauri/ and gpui/ that a Vitest test names in a
  * string, each with the test: a test that reads a spec, a manifest or the
@@ -303,6 +306,9 @@ export function ciTier(files, { full = false, scan = null, selector = true, iner
       on("literature-worker", file);
       continue;
     }
+    // The lint-and-build job holds the GPUI catalogs to their rules
+    // (`scripts/gpui-catalog.mjs --check`), so a change to one runs it.
+    if (GPUI_CATALOG_FILES.test(file)) on("lint-build", file);
     // Read by their own jobs above and by nothing the Vitest shards or the
     // lint-and-build job run, unless a test names the file.
     if (file.startsWith("gpui/") || file.startsWith("src-tauri/") || file.startsWith("research-env/") || file === "rust-toolchain.toml") continue;
