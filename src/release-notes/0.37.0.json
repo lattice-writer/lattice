@@ -1,0 +1,34 @@
+{
+  "version": "0.37.0",
+  "date": "2026-12-22",
+  "highlights": [
+    {
+      "title": {
+        "en": "Export presentations as PDF on the Mac",
+        "zh": "Mac 上可以把演示文稿导出为 PDF"
+      },
+      "body": {
+        "en": "Export as PDF now saves the deck to Downloads, one page per slide, with the line spacing and gradient colours of the slides. After a PDF, HTML or PPTX export, a notice says where the file is. (#1963, #1964)",
+        "zh": "“导出为 PDF”现在会把文稿存到“下载”文件夹，一页幻灯片一页，行距和渐变色与幻灯片一致。导出 PDF、HTML 或 PPTX 后会提示文件存到哪里。(#1963, #1964)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Links that serve a PDF. Paste a link into Add papers and Lattice adds it as a PDF paper when the server sends a PDF, even if the address does not end in .pdf. (#1952)",
+      "zh": "添加论文时粘贴链接，只要服务器返回的是 PDF，即使网址不以 .pdf 结尾，也会作为 PDF 论文添加。(#1952)"
+    },
+    {
+      "en": "PDFs the Agent keeps outside the project. A click on the Agent's link to one opens it in the PDF viewer, including names with spaces. (#1953)",
+      "zh": "点击 Agent 指向项目外 PDF 的链接，会在 PDF 查看器中打开，文件名带空格也可以。(#1953)"
+    },
+    {
+      "en": "Agent panel on Synara 2.5.0. The edited files card shows three files first, long chats use less memory, and queued messages, reconnecting after a restart and Stop are more reliable. (#1962)",
+      "zh": "Agent 面板升级到 Synara 2.5.0：已编辑文件卡片先显示三个文件，长对话占用内存更少，排队发送、重启后重连和停止更可靠。(#1962)"
+    },
+    {
+      "en": "Post-quantum key exchange. Lattice's own HTTPS and Overleaf connections now offer it first. (#1959)",
+      "zh": "后量子密钥交换：Lattice 自身的 HTTPS 和 Overleaf 连接现在优先使用它。(#1959)"
+    }
+  ]
+}
