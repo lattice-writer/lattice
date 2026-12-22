@@ -180,6 +180,7 @@ async function preparePresentationRuntime() {
     "deck-error-overlay.mjs",
     "editor-styles.mjs",
     "home-chrome.mjs",
+    "inspector-patch.mjs",
     "patch-contract.mjs",
     "lucide-open-slide.mjs",
     "locale-copy.mjs",
