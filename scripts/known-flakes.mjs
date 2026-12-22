@@ -84,7 +84,7 @@ export function flakyJobs(jobs) {
  */
 export function queueCancelledOnly(jobs) {
   const unpassed = jobs.filter((job) => !["success", "skipped", "neutral"].includes(job.conclusion));
-  return unpassed.every((job) => job.conclusion === "cancelled" && job.steps.length === 0) ? unpassed : [];
+  return unpassed.every((job) => job.conclusion === "cancelled") ? unpassed : [];
 }
 
 const KINDS = ["rerun", "pr-rerun", "hunt", "shortage"];
