@@ -38,13 +38,19 @@ regex = "1"
 # same host fail with "error sending request". Loopback callers that must not
 # be proxied (the Synara health check) say `.no_proxy()` themselves.
 # 0.13 is the version the Tauri stack compiles in, so there is one HTTP/TLS
-# stack. `rustls-no-provider` uses the `ring` provider below instead of
-# compiling aws-lc-rs as a second one; http::install_tls_provider installs it
-# before any client is built, because without one reqwest panics. Server
-# certificates are checked against the macOS trust store (rustls-platform-
-# verifier), as the Overleaf login WKWebView already does.
+# stack. `rustls-no-provider` leaves the choice of crypto provider to the
+# `rustls` line below; http::install_tls_provider installs it before any client
+# is built, because without one reqwest panics. Server certificates are checked
+# against the macOS trust store (rustls-platform-verifier), as the Overleaf
+# login WKWebView already does.
+# The provider is aws-lc-rs, not ring: rustls 0.23.48 deprecated ring's
+# provider because ring has no post-quantum key exchange, and from 0.23.48 the
+# aws-lc-rs provider offers X25519MLKEM768 first without the
+# `prefer-post-quantum` feature. The GPUI app already compiles aws-lc-rs
+# through Zed's HTTP client; in the Tauri app it takes ring's place, which
+# stays only as a dev-dependency below.
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "query", "rustls-no-provider", "multipart", "stream", "system-proxy"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs"] }
 # The realtime websocket verifies certificates the way reqwest above does, so a
 # custom root CA installed in the system store is trusted by both.
 rustls-platform-verifier = "0.7"

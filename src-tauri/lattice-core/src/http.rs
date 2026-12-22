@@ -6,15 +6,17 @@ use reqwest::blocking::{Client, ClientBuilder};
 use std::sync::Once;
 use std::time::Duration;
 
-/// Makes `ring` the process's rustls provider. reqwest is built without one
-/// of its own (Cargo.toml), and building any client, async or blocking, http
-/// or https, panics until one is installed. So clients are built only here
-/// (clippy.toml disallows reqwest's own constructors elsewhere), and `run`
-/// installs it at startup as well. Idempotent; a provider installed earlier stays.
+/// Makes aws-lc-rs the process's rustls provider, which offers post-quantum
+/// key exchange (X25519MLKEM768) before the classical groups. reqwest is built
+/// without a provider of its own (Cargo.toml), and building any client, async
+/// or blocking, http or https, panics until one is installed. So clients are
+/// built only here (clippy.toml disallows reqwest's own constructors
+/// elsewhere), and `run` installs it at startup as well. Idempotent; a provider
+/// installed earlier stays.
 pub fn install_tls_provider() {
     static INSTALL: Once = Once::new();
     INSTALL.call_once(|| {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     });
 }
 
@@ -47,4 +49,18 @@ pub fn blocking_as(user_agent: &str, timeout: Duration) -> ClientBuilder {
 /// can make a healthy local server look unreachable.
 pub(crate) fn loopback(timeout: Duration) -> ClientBuilder {
     blocking(timeout).no_proxy()
+}
+
+#[cfg(test)]
+mod tests {
+    use rustls::crypto::CryptoProvider;
+    use rustls::NamedGroup;
+
+    #[test]
+    fn the_installed_provider_offers_post_quantum_key_exchange_first() {
+        super::install_tls_provider();
+        let provider = CryptoProvider::get_default().expect("a provider is installed");
+        let groups: Vec<NamedGroup> = provider.kx_groups.iter().map(|group| group.name()).collect();
+        assert_eq!(groups.first(), Some(&NamedGroup::X25519MLKEM768), "{groups:?}");
+    }
 }
