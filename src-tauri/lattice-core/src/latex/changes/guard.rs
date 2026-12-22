@@ -184,8 +184,8 @@ impl ChangesExports {
         self.lock().latest == export
     }
 
-    /// A stand-in latexdiff for this export set: a shell that writes its pid
-    /// to `pid_file` and sleeps. The thread answers whether it was cancelled.
+    /// A stand-in latexdiff for this export set: a controlled child that writes its
+    /// pid to `pid` when ready and runs until stopped. The thread answers whether it was cancelled.
     pub(crate) fn sleep_for_test(
         self: &std::sync::Arc<Self>, folder: &Path,
     ) -> std::thread::JoinHandle<bool> {
@@ -194,7 +194,7 @@ impl ChangesExports {
         std::thread::spawn(move || {
             let mut command = Command::new("/bin/sh");
             let pid_file = folder.join("pid");
-            command.args(["-c", &format!("echo $$ > '{}'; sleep 30", pid_file.display())]);
+            command.args(["-c", &crate::test_support::controlled_child::script(&pid_file)]);
             let limits = Limits { time: Duration::from_secs(30), memory: 4 * GIB };
             matches!(
                 exports.run(export, command, limits, &folder, "t"),

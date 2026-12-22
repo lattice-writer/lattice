@@ -437,18 +437,8 @@ mod tests {
     #[test]
     fn closing_the_project_or_quitting_stops_its_export_with_changes_marked() {
         let folder = crate::test_support::TempDir::new("changes-export-close");
-        let pid = |name: &str| -> u32 {
-            let path = folder.join(name).join("pid");
-            for _ in 0..1000 {
-                if let Some(pid) =
-                    std::fs::read_to_string(&path).ok().and_then(|s| s.trim().parse().ok())
-                {
-                    return pid;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-            panic!("the stand-in latexdiff never started");
-        };
+        use crate::test_support::controlled_child::{exits, wait_ready, Reaper};
+        let pid = |name: &str| wait_ready(&folder.join(name).join("pid"), name);
         let state = AppState::from_environment();
         let (closed, open) = (PathBuf::from("/project/closed"), PathBuf::from("/project/open"));
         state.bind_window("project-1", closed.clone()).unwrap();
@@ -459,27 +449,23 @@ mod tests {
         let closing = state.project(&closed).changes_exports.sleep_for_test(&folder.join("closed"));
         let quitting = state.project(&open).changes_exports.sleep_for_test(&folder.join("open"));
         let (closing_pid, quitting_pid) = (pid("closed"), pid("open"));
-        let gone = |pid: u32| {
-            (0..1000).any(|_| {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-                unsafe { libc::kill(pid as i32, 0) != 0 }
-            })
-        };
+        let mut reaper = Reaper::default();
+        reaper.hold(closing_pid);
+        reaper.hold(quitting_pid);
 
         state.release_window("project-1");
         state.retire_unused_projects();
-        assert!(gone(closing_pid), "latexdiff outlived the project it compared");
+        assert!(exits(closing_pid), "latexdiff outlived the project it compared");
         assert!(closing.join().unwrap());
-        // The other window's export is its own, and keeps running. This is a
-        // single look, not a wait: `gone` polls for its whole window, which
-        // outlasts the stand-in's own 30 second sleep and would let it exit.
+        // The other window's export is its own, and keeps running: the
+        // stand-in never exits by itself, so a single look is conclusive.
         assert!(
             unsafe { libc::kill(quitting_pid as i32, 0) } == 0,
             "latexdiff of the open project was stopped"
         );
 
         state.cancel_all_changes_exports();
-        assert!(gone(quitting_pid), "latexdiff outlived Lattice");
+        assert!(exits(quitting_pid), "latexdiff outlived Lattice");
         assert!(quitting.join().unwrap());
     }
 
@@ -507,14 +493,20 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn closing_the_last_window_on_a_project_stops_its_build() {
+        use crate::test_support::controlled_child::{script, wait_ready, Reaper};
         use std::os::unix::process::CommandExt;
         // A process this test owns, in its own group: abort signals a whole
         // process group, so a made-up pid would be some other program's.
-        let mut child = std::process::Command::new("sleep")
-            .arg("30")
+        let folder = crate::test_support::TempDir::new("build-close");
+        let ready = folder.join("pid");
+        let mut child = std::process::Command::new("/bin/sh")
+            .args(["-c", &script(&ready)])
             .process_group(0)
             .spawn()
             .expect("spawn a stand-in build");
+        let mut reaper = Reaper::default();
+        wait_ready(&ready, "build");
+        reaper.hold(child.id());
         let state = AppState::from_environment();
         let root = PathBuf::from("/project/building");
         state.bind_window("project-1", root.clone()).unwrap();
@@ -523,11 +515,17 @@ mod tests {
         state.release_window("project-1");
         state.retire_unused_projects();
 
-        let stopped = (0..1000).any(|_| {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            matches!(child.try_wait(), Ok(Some(_)))
-        });
-        let _ = child.kill();
+        // The stand-in has no timer, so reaping it means abort signalled it.
+        let backstop = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        let stopped = loop {
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                break true;
+            }
+            if std::time::Instant::now() > backstop {
+                break false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
         // Without this, latexmk keeps compiling into a project no window has
         // open, with nothing left holding a handle to stop it.
         assert!(stopped, "the build outlived the window that started it");
