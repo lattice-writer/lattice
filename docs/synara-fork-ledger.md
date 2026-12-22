@@ -19,7 +19,8 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `9763c6042`, the merge commit of fork PR [97](https://github.com/leo1oel/synara/pull/97) (the account switch on a usage limit, carried from PR 96; see [its entry](#synara-241-compatibility)). It sits on `d9a72f93f`, the merge commit of fork PR [95](https://github.com/leo1oel/synara/pull/95) (a warning when Codex is missing its code-mode host), which sits on `4dee364a8`, the merge commit of fork PR [94](https://github.com/leo1oel/synara/pull/94) (Refresh from Antigravity, part C of Lattice issue 1899), which sits on `87501d5c7`, the merge commit of fork PR [89](https://github.com/leo1oel/synara/pull/89) (Antigravity turns stay alive and steering replies stay visible, parts A and B), which sits on `6c94514c3`, the merge commit of fork PR [87](https://github.com/leo1oel/synara/pull/87), which merges upstream **2.4.1** (and so 2.3.0 and 2.4.0) into the previous pin `225bcb415`. `225bcb415` is the merge commit of fork PR [86](https://github.com/leo1oel/synara/pull/86) (Antigravity context-overflow recovery) on `0bbc71050`, the merge commit of fork PR [85](https://github.com/leo1oel/synara/pull/85), which merges upstream **2.2.0** (and so 2.1.0) into `58d237a7f` (see [its entry](#synara-220-compatibility)). `58d237a7f` is the merge commit of fork PR [80](https://github.com/leo1oel/synara/pull/80), the newest of the follow-up pins on `e2029598c` that end this file.
+The current pin is `1f3e71daf`, the merge commit of fork PR [99](https://github.com/leo1oel/synara/pull/99), which merges upstream **2.5.0** (and so 2.4.2) into the fork (see [its entry](#synara-250-compatibility)).
+Under it sits `9763c6042`, the merge commit of fork PR [97](https://github.com/leo1oel/synara/pull/97) (the account switch on a usage limit, carried from PR 96; see [its entry](#synara-241-compatibility)). It sits on `d9a72f93f`, the merge commit of fork PR [95](https://github.com/leo1oel/synara/pull/95) (a warning when Codex is missing its code-mode host), which sits on `4dee364a8`, the merge commit of fork PR [94](https://github.com/leo1oel/synara/pull/94) (Refresh from Antigravity, part C of Lattice issue 1899), which sits on `87501d5c7`, the merge commit of fork PR [89](https://github.com/leo1oel/synara/pull/89) (Antigravity turns stay alive and steering replies stay visible, parts A and B), which sits on `6c94514c3`, the merge commit of fork PR [87](https://github.com/leo1oel/synara/pull/87), which merges upstream **2.4.1** (and so 2.3.0 and 2.4.0) into the previous pin `225bcb415`. `225bcb415` is the merge commit of fork PR [86](https://github.com/leo1oel/synara/pull/86) (Antigravity context-overflow recovery) on `0bbc71050`, the merge commit of fork PR [85](https://github.com/leo1oel/synara/pull/85), which merges upstream **2.2.0** (and so 2.1.0) into `58d237a7f` (see [its entry](#synara-220-compatibility)). `58d237a7f` is the merge commit of fork PR [80](https://github.com/leo1oel/synara/pull/80), the newest of the follow-up pins on `e2029598c` that end this file.
 `e2029598c` is the merge of upstream **2.0.0 stable** (see [its entry](#synara-200-compatibility)) into the previous pin `a99d83223`, the latest follow-up on the upstream **1.7.0 stable release** (see [its entry](#synara-170-compatibility), and the follow-up pins listed there), merged with the complete `amp/lattice-v1.6.8-sync` history (see the [1.6.8 entry](#synara-168-compatibility)), which carries the
 `amp/lattice-v1.6.2-sync` history (see the [1.6.2 entry](#synara-162-compatibility)), which carries the
 `amp/lattice-v1.5.2-sync` history (which carries the earlier `amp/lattice-v1.5.1-sync`, `amp/lattice-v1.1.0-sync`, `amp/lattice-v1.0.9-sync`, `amp/lattice-v1.0.8-sync`, `amp/lattice-v1.0.7-sync`, `amp/lattice-v1.0.6-sync`, `amp/lattice-v1.0.5-sync`, `amp/lattice-v1.0.4-sync`, `amp/lattice-v1.0.3-sync`, `amp/lattice-v1.0.1-sync` and `amp/lattice-v1.0.0-sync` histories). Upstream's account-aware provider configuration and standalone
@@ -461,6 +462,53 @@ Three upstream behaviours are kept as they are, on the captain's call:
 The server adds migration 143 (usage analytics deleted tokens), which runs once after the pre-migration backup on a 1.5.1-era database; a Lattice that pins 1.5.1 again would meet the newer database. Upstream's macOS update and shutdown, Linux ARM64 and CI changes have no embedded surface. Its simulator control reached the embed's device dock until the current pin, which stops Lattice granting it (see [the current pin](#the-current-pin)). Pi stays at 1.4.0.
 
 The staged runtime is 175.2 MB (1.5.1: 175.0 MB); the lab bundle installs at 342.3 MiB (342.1 MiB with the 1.5.1 runtime) against the 400 MiB ceiling.
+
+## Synara 2.5.0 compatibility
+
+The pin is `1f3e71daf`, the merge commit of fork PR [99](https://github.com/leo1oel/synara/pull/99) on `amp/lattice-v1.6.8-sync`.
+Its first parent is `cef6124f2`, the branch head, which is the previous pin `9763c6042` plus one Antigravity regression test.
+Its second parent is the reviewed merge of upstream `v2.5.0` (`5ec2b0d72`) with the fork's fixes, so both histories are kept and the next sync does not redo these conflicts.
+One merge brings 2.4.2 and 2.5.0: 37 upstream commits since 2.4.1.
+Upstream work after the 2.5.0 tag stays out, following the choice to sync stable releases only.
+
+**Visible in the Agent panel.**
+
+- The edited-files card under a reply shows the first three files and the total lines added and removed; the rest open on request, and View changes opens the full diff.
+- Less memory held while switching between long chats, closed diffs release their workers, and less background work while replies stream.
+- Queued messages recover after an interruption, a restarted service sends a fresh snapshot without moving the reader, and Stop stays on the running Codex turn.
+- A local MCP connector that fails to start no longer takes the service down.
+- The transcript no longer resumes following while a press or a scroll up is holding it, which the merge's own checks found.
+- Two claims of one quit record made at the same time now give it to exactly one of them.
+
+**Stays out under the `lattice` profile.**
+Upstream's Storage page and its cleanup calls are removed; the Worktrees page stays.
+Upstream's shared stdio connector process is for standalone Synara only: each Lattice session starts its own.
+The harness prompt's new Mermaid hint is not given to Lattice sessions.
+
+**Protocol and dependencies.**
+The WebSocket protocol is unchanged (epoch 1, revision 3).
+No dependency changed: `package.json` and `bun.lock` differ from the previous pin only in the workspace versions.
+Node and Bun are unchanged.
+
+**Migrations.** None; the highest is still 157. Upstream shrinks the SQLite caches and maps less of the database into memory.
+
+**Checks.**
+The fork's CI passed all 28 jobs on the second parent, whose tree is identical to the pin (one deploy job is skipped).
+Those jobs run the server, web and browser suites, including the embed regressions listed in [`synara-runtime.md`](synara-runtime.md#syncing-upstream), except the `[geometry:linux]` tests.
+They do not run the server tests guarded by `AGENT_HOST_PROFILE=lattice` under that profile.
+`check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass; no earlier source checkout with local changes was available, so the audit used clean checkouts of both pins.
+The three fixes `scripts/synara-codex-host.mjs` looks for are still in the fork's source.
+No Lattice build, test or end-to-end run was made for this pin.
+
+**Not tested: the panel inside Lattice.**
+The merge was run against stand-in agents and a plain web host page, never inside an installed Lattice.
+No CI covers that either.
+The checks in [`release-process.md`](release-process.md#after-a-synara-pin-change) are still owed before the next release.
+
+**Staging.** Not run for this pin. Run `pnpm prepare:synara` and `pnpm size:report` on main before the next release and record the staged size here.
+
+**Fork size.** `git diff --shortstat v2.5.0 1f3e71daf` in the fork: 1086 files, +113,201 / −14,263 lines.
+The same measure at the previous pin against `v2.4.1` was 1034 files, +110,898 / −8,345 lines.
 
 ## Synara 2.4.1 compatibility
 
