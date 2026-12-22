@@ -1,0 +1,107 @@
+// The deck's PDF export in a WebKit view, which is how the Mac app prints.
+//
+// Upstream's print rules work around Chromium: a `zoom: 2` supersample for its
+// blurred layers, and the removal of shadows and gradients, which it writes as
+// soft masks that are slow to page through. WebKit needs none of them, and
+// under it they change the slide: the zoom spreads lines of text apart, and
+// removing gradients takes slide backgrounds with them and hides text filled by
+// one. So only Chromium gets them, and WebKit gets workarounds of its own.
+
+import { moduleFilePath, replaceRequired } from "./patch-contract.mjs";
+
+const EXPORT_PDF = "/@open-slide/core/src/app/lib/export-pdf.ts";
+
+/**
+ * Ready the gradients under `root` for WebKit's PDF printing. The function's
+ * source is pasted into Open Slide's export, so it can use nothing outside it.
+ *
+ * WebKit writes a gradient into a PDF without its alpha: a fade turns solid and
+ * `transparent` prints black. It writes gradient-filled text through a mask that
+ * CoreGraphics, and so Preview, honours only over the lower left of the page,
+ * 80% of each side (WebKit's 0.8 print scale): outside it the words are cut off
+ * or print as a solid bar.
+ *
+ * A filtered element is drawn to a bitmap that has neither fault, at the
+ * slide's own pixels, and takes everything inside along. So only what would
+ * print wrong is filtered, and a translucent background behind content moves to
+ * a layer of its own so the content stays as text.
+ */
+export function latticeKeepGradients(root) {
+  const translucent = /transparent|rgba\([^)]*,\s*0?(\.\d+)?\)|\/\s*(0?\.\d+|0|\d{1,2}(\.\d+)?%)\s*\)/;
+  const bitmap = "opacity(0.999)";
+  const pseudoRules = [];
+  const outsideTextMask = (element) => {
+    const frame = element.closest(".os-print-frame").getBoundingClientRect();
+    const range = element.ownerDocument.createRange();
+    range.selectNodeContents(element);
+    const text = range.getBoundingClientRect();
+    return text.top < frame.top + frame.height * 0.2 || text.right > frame.left + frame.width * 0.8;
+  };
+  for (const [index, element] of [...root.querySelectorAll("*")].entries()) {
+    const style = globalThis.getComputedStyle(element);
+    for (const pseudo of ["before", "after"]) {
+      const drawn = globalThis.getComputedStyle(element, `::${pseudo}`);
+      const image = drawn.backgroundImage;
+      if (!image?.includes("gradient(") || !translucent.test(image) || drawn.filter !== "none") continue;
+      element.setAttribute(`data-lattice-${pseudo}`, String(index));
+      pseudoRules.push(`[data-lattice-${pseudo}="${index}"]::${pseudo} { filter: ${bitmap} !important; }`);
+    }
+    const image = style.backgroundImage;
+    // An element that already has a filter is drawn to a bitmap as it is.
+    if (!image?.includes("gradient(") || style.filter !== "none") continue;
+    const fillsText = (style.backgroundClip || style.webkitBackgroundClip || "").includes("text");
+    if (fillsText) {
+      if (translucent.test(image) || outsideTextMask(element)) element.style.filter = bitmap;
+      continue;
+    }
+    if (!translucent.test(image)) continue;
+    if (element.childNodes.length === 0) {
+      element.style.filter = bitmap;
+      continue;
+    }
+    const layer = element.ownerDocument.createElement("div");
+    for (const property of ["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundRepeat"]) {
+      layer.style[property] = style[property];
+    }
+    Object.assign(layer.style, {
+      position: "absolute",
+      inset: "0",
+      zIndex: "-1",
+      borderRadius: "inherit",
+      filter: bitmap,
+    });
+    if (style.position === "static") element.style.position = "relative";
+    element.style.isolation = "isolate";
+    element.style.backgroundImage = "none";
+    element.appendChild(layer);
+  }
+  if (pseudoRules.length === 0) return;
+  const sheet = root.ownerDocument.createElement("style");
+  sheet.textContent = pseudoRules.join("\n");
+  root.appendChild(sheet);
+}
+
+export function transformOpenSlidePrintExport(source, id) {
+  if (!moduleFilePath(id).endsWith(EXPORT_PDF)) return null;
+  const replace = (code, before, after) => replaceRequired(code, before, after, "PDF export");
+  // Everything from the supersample rule to the sheet's end is a workaround.
+  let transformed = replace(
+    source,
+    "  /* Supersample:",
+    "}\n`;\n\nconst CHROMIUM_PRINT_STYLES = `\n@media print {\n  /* Supersample:",
+  );
+  // A WKWebView's user agent names neither Safari nor Chrome, so upstream's
+  // isSafari() is false there: ask for Chromium instead.
+  transformed = replace(
+    transformed,
+    "  style.textContent = PRINT_STYLES;\n",
+    "  const chromium = /Chrome|Chromium|Edg\\//.test(navigator.userAgent);\n"
+      + "  style.textContent = chromium ? PRINT_STYLES + CHROMIUM_PRINT_STYLES : PRINT_STYLES;\n",
+  );
+  transformed = replace(
+    transformed,
+    "    neutralizeGradientBackgrounds(root);\n",
+    "    if (chromium) neutralizeGradientBackgrounds(root);\n    else latticeKeepGradients(root);\n",
+  );
+  return `${transformed}\n${latticeKeepGradients}\n`;
+}
