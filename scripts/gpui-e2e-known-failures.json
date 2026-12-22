@@ -435,6 +435,24 @@
       "tier": "flaky",
       "reason": "macOS: failed in the nightly on main (run 50548450235, 6028906cb) with windows [1,1] and passed in the nightly on the same sources (run 50543042471). The step before it saw a stale \"Close “mcp-second-project”?\" question, left pending by an earlier module, instead of the temporary-folder question, so the answer closed that project's question and never opened the file. A test-ordering cause, not a product bug. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "a mix of sources and figures dropped on an editor says to drop them separately",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed twice in the nightly on main (run 50948707739, 30f0be3c3) with the notice read as \"Build succeeded\" and passed in the nightly on the same commit (run 50940209471). The app did raise \"Drop source files and figures separately\" in both attempts; the step reads the newest app log entry, and a build that finished after the drop was logged ahead of it. A test-ordering cause, not a product bug. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "an import with Insert cite writes \\cite{key} at the caret of the .tex in front and ticks Get started's Cite step",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed twice in the nightly on main (run 50948707739, 30f0be3c3) and passed in the nightly on the same commit (run 50940209471). The import checks its BibTeX entry against live public citation services before writing it, and the step waits 15 s: in the first attempt the citation landed just after the wait ended, in the rerun it had not landed yet. An environment cause, not a product bug. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
