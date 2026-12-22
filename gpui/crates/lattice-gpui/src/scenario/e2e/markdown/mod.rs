@@ -370,20 +370,32 @@ impl Run {
     ) -> Result<()> {
         // An input method that answers ↑ ↓ ← → with `insertText:` of each
         // key's character (U+F700–U+F703) mid-word adds nothing to the file.
+        // The page's clock stands still while the word is typed: it starts a
+        // new undo group after 500 ms between inputs (`undo-group.ts`), which
+        // a slow run's scripted keys overran, leaving "quo" after ⌘Z.
+        self.evaluate(
+            cx,
+            island,
+            "(() => { const at = performance.now(); performance.now = () => at; })()",
+        )
+        .await;
         let placed = self.markdown_type(cx, island, " quo").await?;
         cx.update(|cx| {
             island
                 .read(cx)
                 .insert_text("\u{F700}\u{F701}\u{F702}\u{F703}", cx)
         });
-        // Past the page's 200 ms publication delay: the word reaches the
-        // buffer as two edits over 300 ms apart, which the buffer's own
-        // grouping would split, and ⌘Z below undoes it at once only as the
-        // page groups it (`undo-group.ts`).
+        // The word reaches the buffer as two edits further apart than the
+        // buffer's own 300 ms grouping, so ⌘Z below undoes it at once only as
+        // the page groups it.
+        self.wait_for(cx, Duration::from_secs(10), |_, _| {
+            std::fs::read_to_string(path).is_ok_and(|text| text.contains(" quo"))
+        })
+        .await;
         self.real_time(
             cx,
-            Duration::from_millis(250),
-            "page publication delay elapses",
+            Duration::from_millis(350),
+            "buffer's undo grouping interval elapses",
         )
         .await;
         let native = self.native(cx)?;
@@ -402,6 +414,7 @@ impl Run {
             })
             .await;
         let text = std::fs::read_to_string(path).unwrap_or_default();
+        self.evaluate(cx, island, "delete performance.now").await;
         steps.check(
             "a word typed into the visual editor with native keys, an input method's arrow characters committed mid-word, is saved as exactly that word, every other byte of the file (front matter, table, maths) as it was",
             saved && text == expected,
