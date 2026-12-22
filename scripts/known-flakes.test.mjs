@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { codeSpan, failuresInLog, flakyJobs, headline, recentSightings } from "./known-flakes.mjs";
+import { codeSpan, failuresInLog, flakyJobs, headline, queueCancelledOnly, recentSightings } from "./known-flakes.mjs";
 
 // Lines as GitHub serves a job log: a timestamp, then the runner's colours.
 const at = (line) => `2026-10-14T00:01:46.7460905Z ${line}`;
@@ -46,6 +46,35 @@ describe("flakyJobs", () => {
 
   it("drops synara-pin, which passes on a re-run once the fork branch is pushed", () => {
     expect(flakyJobs([job("synara-pin"), job("rust")]).map((each) => each.name)).toEqual(["rust"]);
+  });
+});
+
+// Intent: a re-run that only missed a runner is reported as a shortage, while a
+// job that ran a step and failed, or was cancelled after one started, stays red.
+describe("queueCancelledOnly", () => {
+  // As the jobs API served GPUI run 51099511281, attempt 2.
+  const macos = { name: "macos", conclusion: "cancelled", steps: [] };
+  const windows = { name: "windows", conclusion: "success", steps: [{ name: "Build", conclusion: "success" }] };
+  const linux = { name: "linux", conclusion: "skipped", steps: [] };
+
+  it("names the job cancelled in the runner queue", () => {
+    expect(queueCancelledOnly([macos, windows, linux])).toEqual([macos]);
+  });
+
+  it("answers for every list of up to 3 jobs, of each conclusion with and without steps", () => {
+    const conclusions = ["success", "skipped", "neutral", "failure", "cancelled", "timed_out"];
+    const shapes = conclusions.flatMap((conclusion) =>
+      [[], windows.steps].map((steps) => ({ name: "macos", conclusion, steps })));
+    let lists = [[]];
+    for (let size = 0; size <= 3; size += 1) {
+      for (const jobs of lists) {
+        const unrun = jobs.filter((job) => job.conclusion === "cancelled" && job.steps.length === 0);
+        const passed = jobs.filter((job) => ["success", "skipped", "neutral"].includes(job.conclusion));
+        const shortage = unrun.length + passed.length === jobs.length;
+        expect(queueCancelledOnly(jobs), JSON.stringify(jobs)).toEqual(shortage ? unrun : []);
+      }
+      lists = lists.flatMap((jobs) => shapes.map((shape) => [...jobs, shape]));
+    }
   });
 });
 
