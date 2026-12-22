@@ -28,3 +28,14 @@ describe("gate:changed rustfmt", () => {
     expect(stage(["gpui/README.md"], "gpui-fmt").skip).toBe("no .rs file under gpui/ changed");
   });
 });
+
+// Intent (LATT-794 proposal A): a pull request that touches a GPUI catalog or
+// the Lingui catalog it must not repeat runs the read-only catalog check.
+describe("gate:changed gpui-catalog", () => {
+  it("runs for a GPUI catalog or the Lingui catalog and skips otherwise", () => {
+    for (const file of ["gpui/crates/lattice-i18n/locales/zh-CN/pdf.po", "src/locales/zh-CN/messages.po"]) {
+      expect(stage([file], "gpui-catalog").skip, file).toBeUndefined();
+    }
+    expect(stage(["src/App.tsx"], "gpui-catalog").skip).toBe("no GPUI translation catalog changed");
+  });
+});

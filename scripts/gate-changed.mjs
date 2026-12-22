@@ -87,6 +87,10 @@ export function changedFiles(base) {
 
 // What the GPUI host error catalog is written from, and the file it is.
 const HOST_ERROR_INPUTS = /^(src\/platform\/host-errors?-[a-z-]+\.ts|scripts\/gpui-host-errors\.mjs|gpui\/crates\/lattice-gpui\/src\/host_errors\/catalog\.rs)$/;
+// What the GPUI app's own translation catalogs are held to
+// (`scripts/gpui-catalog.mjs --check`): the files themselves and the Lingui
+// catalog whose translations they must not repeat.
+const GPUI_CATALOG_INPUTS = /^(gpui\/crates\/lattice-i18n\/locales\/.*\.po|src\/locales\/zh-CN\/messages\.po|scripts\/gpui-catalog\.mjs|scripts\/lib\/po-blocks\.mjs)$/;
 // What the GPUI animated icons are written from, and the file they are.
 const ANIMATED_ICON_INPUTS = /^(src\/animated-icons\/.*|src\/styles\/app-shell\.css|scripts\/gpui-animated-icons\.mjs|gpui\/crates\/lattice-ui\/src\/animated_icon\/catalog\.rs)$/;
 // What the GPUI symbol palette's glyph table is written from (the
@@ -233,6 +237,11 @@ export function gateStages(files) {
     files.some((file) => HOST_ERROR_INPUTS.test(file))
       ? { name: "host-errors", why: "GPUI host error catalog against src/platform", command: "node", args: ["scripts/gpui-host-errors.mjs", "--check"], timeout: 60_000 }
       : { name: "host-errors", skip: "no host error catalog changed" },
+    // The GPUI app's own catalogs stay sorted, one entry per string, and free
+    // of what the Lingui catalog already translates.
+    files.some((file) => GPUI_CATALOG_INPUTS.test(file))
+      ? { name: "gpui-catalog", why: "GPUI translation catalogs sorted, unique, not repeating Lingui", command: "node", args: ["scripts/gpui-catalog.mjs", "--check"], timeout: 60_000 }
+      : { name: "gpui-catalog", skip: "no GPUI translation catalog changed" },
     // So are its animated product icons (`scripts/gpui-animated-icons.mjs`).
     files.some((file) => ANIMATED_ICON_INPUTS.test(file))
       ? { name: "animated-icons", why: "GPUI animated icons against src/animated-icons", command: "node", args: ["scripts/gpui-animated-icons.mjs", "--check"], timeout: 120_000 }

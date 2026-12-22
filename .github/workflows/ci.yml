@@ -260,6 +260,11 @@ jobs:
       # nothing may run against that rewritten tree.
       - name: Check the i18n catalogs are in sync
         run: pnpm i18n:check
+      # The GPUI app's own catalogs are read-only here: sorted by (msgid,
+      # msgctxt), one entry per string, none repeating a Lingui translation.
+      # Add entries with `node scripts/gpui-catalog.mjs add`.
+      - name: Check the GPUI translation catalogs
+        run: node scripts/gpui-catalog.mjs --check
 
   # The bench page every benchmark shard below measures, built once here
   # rather than by each shard, so the macOS shards (the run's slowest jobs,
