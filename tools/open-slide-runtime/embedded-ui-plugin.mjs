@@ -10,6 +10,7 @@ import { transformOpenSlideHomeChrome } from "./home-chrome.mjs";
 import { transformOpenSlideInspectorDefault, transformOpenSlideInspectorPanel, transformOpenSlideSelection } from "./inspector-patch.mjs";
 import { transformOpenSlideConnectionCopy } from "./locale-copy.mjs";
 import { transformOpenSlidePresentBar } from "./present-bar-patch.mjs";
+import { transformOpenSlidePrintExport } from "./print-export-patch.mjs";
 import { transformOpenSlideSaveFeedback } from "./save-feedback-patch.mjs";
 import { transformOpenSlideSlidePages } from "./slide-pages-patch.mjs";
 import { transformOpenSlideThumbnailRail } from "./thumbnail-rail-patch.mjs";
@@ -33,6 +34,7 @@ export const embeddedUiPlugin = {
       transformOpenSlideToolbar,
       transformOpenSlideSlidePages,
       transformOpenSlideDeckDrawn,
+      transformOpenSlidePrintExport,
       transformOpenSlideAgentEntryPoints,
       transformOpenSlideAgentPresence,
       transformOpenSlideConnectionCopy,

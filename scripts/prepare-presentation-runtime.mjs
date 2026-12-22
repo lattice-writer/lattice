@@ -188,6 +188,7 @@ async function preparePresentationRuntime() {
     "locale-copy.mjs",
     "present-bar-patch.mjs",
     "present-bar.mjs",
+    "print-export-patch.mjs",
     "save-feedback-patch.mjs",
     "prebundled-dependencies.mjs",
     "preview-capture.mjs",
