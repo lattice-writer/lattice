@@ -87,7 +87,7 @@ test("the pinned editor's toggle group, upload label and logo toggle take the co
 
 test("no solid --foreground fill is left in the pinned editor except the tooltip's", () => {
   const files = pinnedUpstreamSources();
-  const solid = /(?<=["'`\s])(?:(?:hover|aria-expanded|data-pressed):)?(?:bg|border)-foreground(?:\/(?:85|90))?(?![\w/\[-])/g;
+  const solid = /(?<=["'`\s])(?:(?:hover|aria-expanded|data-pressed):)?(?:bg|border)-foreground(?:\/(?:85|90))?(?![\w/[-])/g;
   const left = [];
   for (const [file, text] of files) {
     const out = transformOpenSlideEditorStyles(text, PACKAGE_ID(file)) ?? text;
