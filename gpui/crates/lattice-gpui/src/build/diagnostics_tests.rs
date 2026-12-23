@@ -1,5 +1,7 @@
 //! The Tauri app's own cases (`src/build/compile-diagnostics.test.ts`).
 
+use std::path::Path;
+
 use super::*;
 
 pub(crate) fn diagnostic(
@@ -148,6 +150,63 @@ fn resolves_to_the_exact_file_not_another_that_shares_its_name() {
     assert_eq!(
         resolve("/Users/me/x/sections/intro.tex"),
         "sections/intro.tex"
+    );
+}
+
+/// LATT-838: a failed build jumps only to a file in the project. The log of
+/// pdfLaTeX reading `\\usepackage{xeCJK}` puts TeX Live's own `xeCJK.sty`
+/// first, and the app said it was not in the project folder.
+#[test]
+fn a_failed_build_jumps_to_its_first_error_inside_the_project() {
+    let root = Path::new("/Users/me/paper");
+    let package = diagnostic(
+        "error",
+        "Critical Package xeCJK Error",
+        Some("/usr/local/texlive/2026/texmf-dist/tex/xelatex/xecjk/xeCJK.sty"),
+        Some(44),
+    );
+    let own = diagnostic(
+        "error",
+        "Undefined control sequence.",
+        Some("cvpr/main_arxiv_zh.tex"),
+        Some(21),
+    );
+    let log = [package.clone(), own];
+    let jump = |tree: &[&str]| jump_target(&log, root, &files(tree), "cvpr/main_arxiv_zh.tex");
+    let expected = Some(("cvpr/main_arxiv_zh.tex".to_string(), Some(21)));
+    assert_eq!(jump(&["cvpr/main_arxiv_zh.tex"]), expected);
+    // A project file of the same name is not the package TeX read.
+    assert_eq!(jump(&["xeCJK.sty", "cvpr/main_arxiv_zh.tex"]), expected);
+    assert_eq!(
+        jump_target(&[package], root, &files(&["xeCJK.sty"]), "xeCJK.sty"),
+        None
+    );
+}
+
+/// LATT-838: a click and F8 open what `project_target` names.
+#[test]
+fn only_a_file_in_the_project_can_be_opened() {
+    let root = Path::new("/Users/me/paper");
+    let tree = files(&["main.tex"]);
+    let target = |file| project_target(file, root, &tree, "main.tex");
+    assert_eq!(
+        target(Some("/Users/me/paper/main.tex")).as_deref(),
+        Some("main.tex")
+    );
+    assert_eq!(target(None).as_deref(), Some("main.tex"));
+    assert_eq!(target(Some("/Users/me/paper-old/main.tex")), None);
+    assert_eq!(target(Some("../main.tex")), None);
+    assert_eq!(target(Some("article.cls")), None);
+    // Windows: the canonical root's prefix is not one TeX writes.
+    assert_eq!(
+        project_target(
+            Some(r"C:\paper\main.tex"),
+            Path::new(r"\\?\C:\paper"),
+            &tree,
+            ""
+        )
+        .as_deref(),
+        Some("main.tex")
     );
 }
 

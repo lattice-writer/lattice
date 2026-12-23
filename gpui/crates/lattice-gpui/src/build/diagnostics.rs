@@ -5,7 +5,7 @@
 //! Build button and the panel's headline give, where a failed build's log
 //! opens, and the token a suggestion replaces on its line.
 
-use std::{cmp::Ordering, ops::Range, sync::LazyLock};
+use std::{cmp::Ordering, ops::Range, path::Path, sync::LazyLock};
 
 use lattice_core::models::Diagnostic;
 use lattice_i18n::t;
@@ -135,6 +135,53 @@ pub fn resolve_path(
         [only] => (*only).clone(),
         _ => normalize_path(Some(&path)).unwrap_or(path),
     }
+}
+
+/// The project file a diagnostic may open, from the project root; `None` when
+/// it names a file outside the project. The build has already made every
+/// project file's path relative (diagnostic_paths.rs), so a full path counts
+/// only under `root`: matched by suffix, TeX Live's own `xeCJK.sty` opened a
+/// project file that shares its name. A file the tree leaves out, such as a
+/// generated `.bbl`, counts when it is on disk.
+pub fn project_target(
+    diagnostic_file: Option<&str>,
+    root: &Path,
+    project_files: &[String],
+    fallback: &str,
+) -> Option<String> {
+    let path = match clean_path(diagnostic_file) {
+        Some(file) if is_absolute(&file) => {
+            let root = clean_path(root.to_str())?;
+            // Windows canonicalizes to `\\?\C:\…` (cleaned, `/?/C:/…`); TeX
+            // writes `C:/…`.
+            let root = root.trim_start_matches("/?/").trim_end_matches('/');
+            file.strip_prefix(root)?.strip_prefix('/')?.to_string()
+        }
+        Some(file) => resolve_path(Some(&file), project_files, fallback),
+        None => fallback.to_string(),
+    };
+    let inside = !path.is_empty() && path.split('/').all(|part| part != "..");
+    (inside && (project_files.contains(&path) || root.join(&path).is_file())).then_some(path)
+}
+
+/// Where a failed build the writer asked for goes: the first error, in the
+/// order the log gave them, that `project_target` can open, and its line.
+pub fn jump_target(
+    diagnostics: &[Diagnostic],
+    root: &Path,
+    project_files: &[String],
+    fallback: &str,
+) -> Option<(String, Option<u32>)> {
+    diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            diagnostic.level == "error" && (diagnostic.file.is_some() || diagnostic.line.is_some())
+        })
+        .find_map(|diagnostic| {
+            let file = diagnostic.file.as_deref();
+            let path = project_target(file, root, project_files, fallback)?;
+            Some((path, diagnostic.line))
+        })
 }
 
 /// Two file names in the order a person reads them, as `localeCompare`

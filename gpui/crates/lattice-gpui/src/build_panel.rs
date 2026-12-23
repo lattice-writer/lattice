@@ -363,21 +363,42 @@ impl BuildPanel {
     }
 
     /// The project file a diagnostic names, resolved against the project
-    /// tree, and its line.
+    /// tree, and its line; `None` for one outside the project.
     pub fn location(&self, diagnostic: &Diagnostic) -> Option<OpenLocation> {
         if diagnostic.file.is_none() && diagnostic.line.is_none() {
             return None;
         }
-        let fallback = self
-            .last
-            .as_ref()
-            .map_or("", |last| last.root_document.as_str());
-        let path =
-            diagnostics::resolve_path(diagnostic.file.as_deref(), &self.project_files, fallback);
-        (!path.is_empty()).then(|| OpenLocation {
+        let file = diagnostic.file.as_deref();
+        let path = diagnostics::project_target(
+            file,
+            &self.root,
+            &self.project_files,
+            self.root_document(),
+        )?;
+        Some(OpenLocation {
             path: self.root.join(path),
             line: diagnostic.line,
         })
+    }
+
+    /// Where a failed build goes by itself ([`diagnostics::jump_target`]).
+    pub fn jump_location(&self, diagnostics: &[Diagnostic]) -> Option<OpenLocation> {
+        let (path, line) = diagnostics::jump_target(
+            diagnostics,
+            &self.root,
+            &self.project_files,
+            self.root_document(),
+        )?;
+        Some(OpenLocation {
+            path: self.root.join(path),
+            line,
+        })
+    }
+
+    fn root_document(&self) -> &str {
+        self.last
+            .as_ref()
+            .map_or("", |last| last.root_document.as_str())
     }
 
     /// The next builds are quiet ones, or not.
@@ -695,39 +716,46 @@ impl BuildPanel {
 
     /// F8 / ⇧F8: step to the next or previous diagnostic in the order the
     /// card lists them, wrapping. A new build restarts the walk at its first
-    /// (or, stepping back, its last).
+    /// (or, stepping back, its last). One outside the project is stepped over.
     pub fn cycle(&mut self, forward: bool, cx: &mut Context<Self>) {
         let count = self.last.as_ref().map_or(0, |last| last.diagnostics.len());
         if count == 0 {
             return;
         }
-        let next = match (self.cycle, forward) {
-            (Some(at), true) => (at + 1) % count,
-            (Some(at), false) => (at + count - 1) % count,
-            (None, true) => 0,
-            (None, false) => count - 1,
+        let step = if forward { 1 } else { count - 1 };
+        let first = match self.cycle {
+            Some(at) => (at + step) % count,
+            None if forward => 0,
+            None => count - 1,
         };
-        self.cycle = Some(next);
-        if let Some(diagnostic) = self
-            .last
-            .as_ref()
-            .and_then(|last| last.diagnostics.get(next))
-            && let Some(location) = self.location(diagnostic)
-        {
+        let found = (0..count)
+            .map(|offset| (first + offset * step) % count)
+            .find_map(|ix| {
+                let diagnostic = self.last.as_ref()?.diagnostics.get(ix)?;
+                Some((ix, self.location(diagnostic)?))
+            });
+        if let Some((ix, location)) = found {
+            self.cycle = Some(ix);
             cx.emit(location);
         }
     }
 
     /// The problem the Build button's card names: the first error, else
-    /// the first warning.
+    /// the first warning. It goes to the first of that severity inside the
+    /// project.
     pub fn first_problem(&mut self, cx: &mut Context<Self>) {
         let first = self.last.as_ref().and_then(|last| {
-            last.diagnostics.iter().position(|diagnostic| {
-                matches!(
-                    diagnostics::severity(&diagnostic.level),
-                    Severity::Error | Severity::Warning
-                )
-            })
+            let worst = last
+                .diagnostics
+                .iter()
+                .map(|diagnostic| diagnostics::severity(&diagnostic.level))
+                .find(|severity| matches!(severity, Severity::Error | Severity::Warning))?;
+            let of_worst =
+                |diagnostic: &Diagnostic| diagnostics::severity(&diagnostic.level) == worst;
+            last.diagnostics
+                .iter()
+                .position(|diagnostic| of_worst(diagnostic) && self.location(diagnostic).is_some())
+                .or_else(|| last.diagnostics.iter().position(of_worst))
         });
         if let Some(ix) = first {
             self.reveal(cx);

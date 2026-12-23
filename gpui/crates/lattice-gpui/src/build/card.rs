@@ -555,6 +555,8 @@ struct ItemLook {
     weight: FontWeight,
     mark: (Icon, Hsla),
     tooltip: Option<String>,
+    /// A click goes to a file in the project.
+    navigable: bool,
 }
 
 /// The row's button: its mark, the message and its line; a click goes there.
@@ -571,8 +573,8 @@ fn item(
         weight,
         mark,
         tooltip,
+        navigable,
     } = look;
-    let navigable = diagnostic.file.is_some() || diagnostic.line.is_some();
     let palette = cx.palette().clone();
     let build = build.clone();
     let item = div()
@@ -791,6 +793,7 @@ fn row(
                 weight: FontWeight::NORMAL,
                 mark: severity_icon(level, cx),
                 tooltip,
+                navigable: panel.location(diagnostic).is_some(),
             },
             build,
             glide,

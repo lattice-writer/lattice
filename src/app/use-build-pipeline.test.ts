@@ -520,7 +520,8 @@ describe("the diagnostics a build hands the editor", () => {
     await act(() => view.result.current.runBuild(false));
     act(() => view.result.current.cycleDiagnostic(1));
     act(() => view.result.current.cycleDiagnostic(1));
-    expect(opened.map((item) => item.message)).toEqual(["Undefined control sequence.", "Font shape undefined."]);
+    // LATT-838: `article.cls` is TeX Live's, listed second but outside the project.
+    expect(opened.map((item) => item.message)).toEqual(["Undefined control sequence.", "There were undefined references."]);
 
     await act(() => view.result.current.runBuild(false));
     opened.length = 0;

@@ -113,6 +113,39 @@ export function resolveDiagnosticPath(diagnosticFile: string | undefined, projec
   return candidates.length === 1 ? candidates[0]! : normalizeDiagnosticPath(path)!;
 }
 
+type OpenableProject = { root: string; files: ProjectPathNode[] };
+
+/**
+ * The project file a diagnostic may open; undefined when it names a file
+ * outside the project. The build has already made every project file's path
+ * relative (diagnostic_paths.rs), so a full path counts only under the root:
+ * matched by suffix, TeX Live's own `xeCJK.sty` opened a project file that
+ * shares its name. A relative path the tree leaves out, such as a generated
+ * `.bbl`, still counts.
+ */
+export function diagnosticTarget(diagnosticFile: string | undefined, project: OpenableProject, fallbackPath = ""): string | undefined {
+  let path = cleanDiagnosticPath(diagnosticFile);
+  if (path && isAbsolutePath(path)) {
+    // Windows canonicalizes to `\\?\C:\…` (cleaned, `/?/C:/…`); TeX writes `C:/…`.
+    const root = `${cleanDiagnosticPath(project.root)?.replace(/^\/\?\//, "").replace(/\/$/, "")}/`;
+    if (!path.startsWith(root)) return undefined;
+    path = path.slice(root.length);
+  } else {
+    path = resolveDiagnosticPath(diagnosticFile, flattenProjectPaths(project.files ?? []), fallbackPath);
+  }
+  return path && !path.split("/").includes("..") ? path : undefined;
+}
+
+/** Whether a click on this diagnostic, or F8, goes to a file in the project. */
+export function opensInProject(diagnostic: CompileDiagnostic, project: OpenableProject, fallbackPath = ""): boolean {
+  return Boolean(diagnostic.file || diagnostic.line) && diagnosticTarget(diagnostic.file, project, fallbackPath) !== undefined;
+}
+
+/** Where a failed build goes: the first error, in the log's order, inside the project. */
+export function jumpDiagnostic(diagnostics: CompileDiagnostic[], project: OpenableProject, rootDocument: string): CompileDiagnostic | undefined {
+  return diagnostics.find((item) => item.level === "error" && opensInProject(item, project, rootDocument));
+}
+
 export function sortDiagnostics(diagnostics: CompileDiagnostic[]): CompileDiagnostic[] {
   const rank = { error: 0, warning: 1, info: 2 } as const;
   return [...diagnostics].sort((left, right) => {

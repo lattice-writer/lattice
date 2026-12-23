@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import type { BuildResult } from "../app-types";
 import { toMessage } from "../app-utils";
-import { diagnosticsFingerprint, missingTexDependencyFile, type CompileDiagnostic } from "../build/compile-diagnostics";
+import { diagnosticsFingerprint, jumpDiagnostic, missingTexDependencyFile, opensInProject, type CompileDiagnostic } from "../build/compile-diagnostics";
 import { isMissingTexBuildError } from "../build/tex-setup";
 import { pdfBytesFingerprint } from "../pdf/pdf-bytes";
 import { scheduleFirstPage } from "../project/first-pages";
@@ -370,9 +370,8 @@ export function useBuildPipeline({
             ?? result.diagnostics.find((item) => item.level === "error")
             ?? result.diagnostics[0]
             ?? null;
-          const navigationError = result.diagnostics.find((item) => (
-            item.level === "error" && Boolean(item.file || item.line)
-          )) ?? firstError;
+          const opened = projectRef.current;
+          const navigationError = (opened && jumpDiagnostic(result.diagnostics, opened, result.rootDocument)) ?? firstError;
           if (shouldNavigateToError && navigationError) void openDiagnosticRef.current(navigationError);
           trace.fail(t`LaTeX compilation failed.`, {
             detail: firstError?.message ?? "",
@@ -492,7 +491,11 @@ export function useBuildPipeline({
     setDiagnosticsDismissed(true);
   }, []);
 
-  const cycleDiagnostic = useDiagnosticCycle(build, openDiagnosticRef);
+  const canCycleTo = useCallback((diagnostic: CompileDiagnostic) => {
+    const opened = projectRef.current;
+    return Boolean(opened && opensInProject(diagnostic, opened, activeFileRef.current));
+  }, [activeFileRef, projectRef]);
+  const cycleDiagnostic = useDiagnosticCycle(build, openDiagnosticRef, canCycleTo);
 
   // One object for as long as its members hold still: App hands it to the
   // compiled titlebar, which re-rendered its build controls on every keystroke

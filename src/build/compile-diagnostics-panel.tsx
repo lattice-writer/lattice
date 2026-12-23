@@ -166,6 +166,8 @@ export function CompileDiagnosticsPanel(props: {
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   onSelect: (diagnostic: CompileDiagnostic) => void;
+  /** False for a diagnostic whose file is outside the project: its row is not a button. */
+  canOpen?: (diagnostic: CompileDiagnostic) => boolean;
   onInstallDependency: (missingFile: string) => void;
   /** The TeX doctor's package update, for a notice that only an update fixes (`lineno-outdated`). */
   texPackageUpdates?: TexPackageUpdates;
@@ -293,7 +295,7 @@ export function CompileDiagnosticsPanel(props: {
                   <ul>
                     {group.diagnostics.map((diagnostic, index) => {
                       const severity = diagnosticSeverity(diagnostic.level);
-                      const navigable = Boolean(diagnostic.file || diagnostic.line);
+                      const navigable = Boolean(diagnostic.file || diagnostic.line) && (props.canOpen?.(diagnostic) ?? true);
                       const location = diagnosticLocationLabel(diagnostic);
                       const text = compileDiagnosticText(diagnostic);
                       const line = diagnostic.line;
@@ -301,7 +303,7 @@ export function CompileDiagnosticsPanel(props: {
                       const missingFile = diagnostic.params?.missingFile ?? missingTexDependencyFile(diagnostic.message);
                       const previousEngine = diagnostic.params?.previous;
                       const explained = explainDiagnostic(diagnostic, {
-                        log: props.log, rootDocument: props.rootDocument, source: props.sourceOf?.(diagnostic.file) ?? null, afterError: summary.error > 0, tableEndsClash,
+                        log: props.log, rootDocument: props.rootDocument, source: navigable ? props.sourceOf?.(diagnostic.file) ?? null : null, afterError: summary.error > 0, tableEndsClash,
                         sameAfter: diagnostics.slice(diagnostics.indexOf(diagnostic) + 1)
                           .filter((other) => other.file === diagnostic.file && other.line === diagnostic.line && other.message === diagnostic.message).length,
                       });
@@ -348,7 +350,7 @@ export function CompileDiagnosticsPanel(props: {
                             {explained.excerpt.length > 0 && <Excerpt lines={explained.excerpt} />}
                             <p className="compile-explained-text">{explained.explanation}</p>
                             <div className="compile-explained-actions">
-                              {suggestion && token && props.onReplaceToken && (
+                              {suggestion && token && navigable && props.onReplaceToken && (
                                 <Button variant="secondary" size="compact" onClick={() => {
                                   setFixed({ of: props.diagnostics, replaced: new Map([...replaced ?? [], [diagnostic, suggestion]]) });
                                   props.onReplaceToken?.(diagnostic, token, suggestion);
