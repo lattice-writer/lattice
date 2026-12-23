@@ -350,8 +350,9 @@ export function useBuildPipeline({
           ? { revision: revisionAtBuild, rootDocument: result.rootDocument || null, oneOff: !!result.oneOff }
           : null;
         setOutcome(buildOutcome(result, cancelled, quietRef.current, wrotePdf));
-        // A one-off root compiled this once; the backend left the manifest as it was.
-        const rootDocument = result.oneOff ? null : result.rootDocument;
+        // A one-off root compiled this once; the backend left the manifest as it
+        // was. So did a retry, whose file may no longer be the main document.
+        const rootDocument = result.oneOff || exact ? null : result.rootDocument;
         if (rootDocument) {
           setProject((current) => current?.root === projectRoot ? adoptRootDocument(current, rootDocument) : current);
         }

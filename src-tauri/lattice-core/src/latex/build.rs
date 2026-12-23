@@ -348,7 +348,7 @@ fn build_passes(
             ..project::ManifestSettings::default()
         };
         project::update_manifest_settings(root, pdf)?;
-        inputs.manifest.engine = "pdf".to_string();
+        inputs.engine = "pdf".to_string();
         wide_event::record("engine_switched_from", switch.previous.as_str());
         result = run_latexmk(root, &inputs, force, active, steps, layout)?;
         result.diagnostics.insert(0, switch.note());
@@ -436,7 +436,9 @@ fn run_latexmk_with(
     root: &Path, inputs: &Inputs, force: bool, active: &ActiveBuild, steps: &BuildSteps,
     layout: AuxFiles, use_format: bool,
 ) -> Result<BuildResult, String> {
-    let (document, manifest) = (inputs.document.clone(), inputs.manifest.clone());
+    let (document, manifest) = (inputs.document.clone(), inputs.manifest(root)?);
+    // Before the preamble format, which already typesets.
+    inputs.check(root)?;
     let root_document = project::safe_path(root, &document)?;
     if !root_document.exists() {
         return Err(missing_root(&document));

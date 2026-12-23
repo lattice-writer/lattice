@@ -476,6 +476,16 @@ pub fn forget_unmatched_document_engine(root: &Path, from: &str) -> Result<(), S
     write_store(root, &store)
 }
 
+/// Drop each noted rename to `path` or into it: the copy it named is about to
+/// move or go, and a file made there later is not that copy.
+fn void_renames_to(store: &mut Store, path: &str) {
+    for choice in store.documents.values_mut() {
+        if inside(&choice.renamed_to, path).is_some() {
+            choice.renamed_to.clear();
+        }
+    }
+}
+
 /// Whether `path` is `folder` or something inside it, and what follows.
 fn inside<'a>(path: &'a str, folder: &str) -> Option<&'a str> {
     let rest = path.strip_prefix(folder)?;
@@ -543,6 +553,8 @@ impl EngineHold {
         let (from, to) = (key(from), key(to));
         self.stale.extend([from.clone(), to.clone()]);
         let mut store = self.before.clone();
+        void_renames_to(&mut store, &from);
+        void_renames_to(&mut store, &to);
         let carried: Vec<(String, String)> = (store.documents.keys())
             .filter_map(|path| {
                 inside(path, &from).map(|rest| (path.clone(), format!("{to}{rest}")))
@@ -579,6 +591,7 @@ impl EngineHold {
         let path = key(path);
         self.stale.push(path.clone());
         let mut store = self.before.clone();
+        void_renames_to(&mut store, &path);
         if let Some(choice) = store.documents.remove(&path) {
             store.detached.insert(path, choice.engine);
         }
@@ -591,6 +604,7 @@ impl EngineHold {
         let path = key(path);
         self.stale.push(path.clone());
         let mut store = self.before.clone();
+        void_renames_to(&mut store, &path);
         store.documents.retain(|document, _| inside(document, &path).is_none());
         self.save(store)
     }
@@ -622,6 +636,12 @@ impl EngineHold {
                 if !self.present.contains(&path) && spelled_exactly(&self.root, &path) {
                     store.documents.insert(path, choice);
                 }
+            }
+        }
+        // Part of a folder can go before the rest fails.
+        for choice in store.documents.values_mut() {
+            if !choice.renamed_to.is_empty() && !spelled_exactly(&self.root, &choice.renamed_to) {
+                choice.renamed_to.clear();
             }
         }
         write_store(&self.root, &store)

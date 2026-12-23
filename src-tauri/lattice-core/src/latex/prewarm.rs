@@ -81,9 +81,9 @@ fn has_large_graphics_payload(root: &Path) -> bool {
 pub(super) fn prewarm_cold_pdf_build(
     root: &Path, inputs: &Inputs, force: bool, active: &ActiveBuild, steps: &BuildSteps,
 ) -> Result<Option<BuildResult>, String> {
-    let Inputs { document, manifest, .. } = inputs;
+    let (document, manifest) = (&inputs.document, inputs.manifest(root)?);
     let root_document = project::safe_path(root, document)?;
-    if !is_candidate(root, &root_document, document, manifest, force)
+    if !is_candidate(root, &root_document, document, &manifest, force)
         || !commands::available("pdflatex")
         || !commands::available("bibtex")
         || !has_large_graphics_payload(root)
@@ -92,8 +92,7 @@ pub(super) fn prewarm_cold_pdf_build(
     }
 
     let step = wide_event::step("prewarm");
-    let mut passes =
-        DraftPasses { root, document_path: document, active, steps, log: String::new() };
+    let mut passes = DraftPasses { root, inputs, active, steps, log: String::new() };
     let stopped = passes.run(&root_document.with_extension("aux"));
     drop(step);
     let prewarm = match &stopped {
@@ -127,7 +126,7 @@ enum Stop {
 
 struct DraftPasses<'a> {
     root: &'a Path,
-    document_path: &'a str,
+    inputs: &'a Inputs,
     active: &'a ActiveBuild,
     steps: &'a BuildSteps,
     log: String,
@@ -140,7 +139,8 @@ impl DraftPasses<'_> {
         match fs::read_to_string(aux).map(|aux| bibliography(&aux)) {
             Ok(Bibliography::None) => {}
             Ok(Bibliography::Bibtex) => {
-                let stem = Path::new(self.document_path).file_stem().and_then(|name| name.to_str());
+                let stem =
+                    Path::new(&self.inputs.document).file_stem().and_then(|name| name.to_str());
                 let mut bibtex = commands::command("bibtex");
                 bibtex.arg(stem.ok_or(Stop::Abandoned)?);
                 self.pass(bibtex, "bibtex", "BibTeX")?;
@@ -159,13 +159,15 @@ impl DraftPasses<'_> {
             "-file-line-error",
             "-halt-on-error",
             "-no-shell-escape",
-            self.document_path,
+            &self.inputs.document,
         ]);
         self.pass(pdflatex, "pdflatex", "pdfLaTeX")
     }
 
     fn pass(&mut self, mut command: Command, tool: &str, label: &str) -> Result<(), Stop> {
         command.current_dir(self.root);
+        // The latexmk run that follows says why.
+        self.inputs.check(self.root).map_err(|_| Stop::Abandoned)?;
         self.steps.begin(tool, true);
         let (output, cancelled) = run_tracked(
             command,

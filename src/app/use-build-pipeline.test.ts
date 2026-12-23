@@ -98,7 +98,10 @@ describe("a rebuild queued for a document's engine", () => {
     let release = () => {};
     const first = new Promise<BuildResult>((resolve) => { release = () => resolve(result()); });
     let passes = 0;
-    const view = renderPipeline(() => passes++ ? Promise.resolve(result()) : first);
+    const setProject = vi.fn<Dispatch<SetStateAction<ProjectSnapshot | null>>>();
+    // The retried file was the main document when it was admitted; another was set since.
+    const retried = result({ rootDocument: "kept.tex" });
+    const view = renderPipeline(() => passes++ ? Promise.resolve(retried) : first, { setProject });
     act(() => { void view.result.current.runBuild(false, { requested: true }); });
     await act(async () => {
       for (const [path, change] of [["gone.tex", 1], ["kept.tex", 2]] as const) {
@@ -109,6 +112,10 @@ describe("a rebuild queued for a document's engine", () => {
     const built = vi.mocked(invoke).mock.calls.filter(([command]) => command === "build_project")
       .map(([, args]) => (args as { documentPath: string }).documentPath);
     expect(built).toEqual(["main.tex", "kept.tex"]);
+    await vi.waitFor(() => expect(view.result.current.building).toBe(false));
+    const project = setProject.mock.calls.reduce<ProjectSnapshot | null>(
+      (current, [update]) => typeof update === "function" ? update(current) : update, PROJECT);
+    expect(project?.manifest.rootDocuments.find((document) => document.isDefault)?.path).toBe("main.tex");
   });
 });
 

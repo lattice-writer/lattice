@@ -138,4 +138,27 @@ mod tests {
             assert_eq!(chosen.as_deref(), moves.then_some("xelatex"), "{there}");
         }
     }
+
+    /// The approved engine plan never guesses by content: once the renamed
+    /// copy is deleted or moved here, a file made at its path is not it.
+    #[test]
+    fn a_noted_rename_ends_with_the_copy_it_named() {
+        const COPY: &str = "\\documentclass{article}\n";
+        for gone in ["delete", "move"] {
+            let root = TempDir::new("engine-rename-note");
+            project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+            root.write("old.tex", COPY);
+            root.write("new.tex", COPY);
+            set_document_engine(&root, "old.tex", Some("xelatex")).unwrap();
+            project::note_document_rename(&root, "old.tex", "new.tex").unwrap();
+            match gone {
+                "delete" => project::delete_entry(&root, "new.tex").unwrap(),
+                _ => {
+                    project::rename_entry(&root, "new.tex", "kept.tex").unwrap();
+                }
+            }
+            root.write("new.tex", COPY);
+            assert_eq!(project::noted_document_rename(&root, "old.tex"), None, "{gone}");
+        }
+    }
 }

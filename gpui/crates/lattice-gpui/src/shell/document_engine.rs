@@ -16,6 +16,7 @@ use super::{Shell, build::BuildRequest, views::root_pdf_id};
 use crate::{
     build_panel::{BuildAction, BuildPanel},
     notices::{self, Notice, NoticeAction},
+    pdf::PdfPanel,
 };
 
 const ENGINES: [&str; 3] = ["pdf", "xelatex", "lualatex"];
@@ -259,11 +260,24 @@ impl Shell {
         let (Some(root), Some(project)) = (self.root(cx), self.project.clone()) else {
             return;
         };
+        // What a tab has loaded counts, not only what its file holds now.
+        let outdated = |panel: &Entity<PdfPanel>, document: &str, pdf: &Path, cx: &gpui::App| {
+            let view = panel.read(cx).live_view().read(cx);
+            view.shown_of(pdf)
+                .is_some_and(|digest| !latex::pdf_bytes_are_current(&root, document, digest))
+        };
+        let app: &gpui::App = cx;
         let stale: Vec<String> = self
             .root_pdfs
             .iter()
+            .filter(|(document, panel)| {
+                latex::kept_pdf_path(&root, document).is_none_or(|kept| {
+                    panel.read(app).source().is_some_and(|source| {
+                        source == kept && outdated(panel, document, &kept, app)
+                    })
+                })
+            })
             .map(|(document, _)| document.clone())
-            .filter(|document| latex::kept_pdf_path(&root, document).is_none())
             .collect();
         for document in &stale {
             self.root_pdfs.retain(|(open, _)| open != document);
@@ -284,10 +298,15 @@ impl Shell {
             return;
         }
         let pdf = root.join(&live).with_extension("pdf");
-        if latex::pdf_of_another_engine(&root, &live) {
+        if latex::pdf_of_another_engine(&root, &live) || outdated(&self.pdf, &live, &pdf, cx) {
             self.pdf.update(cx, |panel, cx| panel.close(window, cx));
             project.update(cx, |project, _| project.forget_compiled());
-        } else if self.pdf.read(cx).source().is_none() && pdf.is_file() {
+        }
+        // The file may hold this engine's result while the screen did not.
+        if self.pdf.read(cx).source().is_none()
+            && pdf.is_file()
+            && !latex::pdf_of_another_engine(&root, &live)
+        {
             self.pdf
                 .update(cx, |panel, cx| panel.open_restoring(pdf, false, window, cx));
         }

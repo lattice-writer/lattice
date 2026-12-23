@@ -284,3 +284,27 @@ fn a_retry_whose_file_was_replaced_after_admission_is_not_typeset() {
         run_latexmk_with(&root, &admitted, false, &active, &steps, AuxFiles::Beside, false);
     assert!(refused.unwrap_err().contains("has changed since"));
 }
+
+/// The approved engine plan: a stale retry starts no TeX at all, not even the
+/// cold build's draft passes or the preamble format.
+#[test]
+#[ignore = "requires latexmk, pdfLaTeX and BibTeX"]
+fn a_stale_retry_of_a_cold_project_starts_no_tex_process() {
+    let root = TempDir::new("retry-cold");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    let source = "\\documentclass{article}\n\\begin{document}\nx\n\\end{document}\n";
+    root.write("main.tex", source);
+    // Large enough graphics for the draft passes.
+    root.write("figure.png", vec![0_u8; 9 * 1024 * 1024]);
+    let change = project::set_document_engine(&root, "main.tex", Some("pdf")).unwrap().change;
+    let admitted = admit(&root, BuildTarget::Retry("main.tex", change)).unwrap();
+    project::delete_entry(&root, "main.tex").unwrap();
+    root.write("main.tex", source);
+
+    let active = ActiveBuild::default();
+    let steps = BuildSteps::silent();
+    let refused = build_passes(&root, false, false, &active, admitted, &steps, AuxFiles::Beside);
+    assert!(refused.unwrap_err().contains("has changed since"));
+    let started: Vec<String> = steps.take().into_iter().map(|step| step.tool).collect();
+    assert_eq!(started, Vec::<String>::new());
+}

@@ -33,18 +33,25 @@ impl<'a> From<Option<&'a str>> for BuildTarget<'a> {
     }
 }
 
-/// What one build compiles and with what, taken once as it is admitted:
+/// The file one build compiles and its engine, taken once as it is admitted:
 /// every pass reads these, so a choice or a main document set meanwhile waits
 /// for the next build.
 pub(super) struct Inputs {
     pub(super) document: String,
-    /// The project's manifest with the engine this document builds with.
-    pub(super) manifest: ProjectManifest,
+    pub(super) engine: String,
     retry: Option<u64>,
 }
 
 impl Inputs {
-    /// Before each latexmk run: a retry's file can still be deleted and
+    /// The settings a TeX process starting now runs with. Read each time, so
+    /// shell escape turned off during a build holds for its later passes.
+    pub(super) fn manifest(&self, root: &Path) -> Result<ProjectManifest, String> {
+        let mut manifest = project::read_manifest(root)?;
+        manifest.engine.clone_from(&self.engine);
+        Ok(manifest)
+    }
+
+    /// Before each TeX process: a retry's file can still be deleted and
     /// recreated, or chosen for again, after it was admitted.
     pub(super) fn check(&self, root: &Path) -> Result<(), String> {
         let gone = self.retry.is_some_and(|change| {
@@ -61,27 +68,22 @@ fn changed_since(document: &str) -> String {
     format!("{document} has changed since, so it was not built again.")
 }
 
-/// [`choose_compile_root`], and the file and settings it chose.
+/// [`choose_compile_root`], and the file and engine it chose.
 pub(super) fn admit(root: &Path, target: BuildTarget) -> Result<Inputs, String> {
     choose_compile_root(root, target)?;
-    let mut manifest = project::read_manifest(root)?;
+    let manifest = project::read_manifest(root)?;
     let (document, retry) = match target {
         BuildTarget::Open(_) => (compiled_document(root, &manifest)?, None),
         BuildTarget::Current(document) => (current_root(root, document)?, None),
         BuildTarget::Retry(document, change) => (current_root(root, document)?, Some(change)),
     };
-    let manifest = match retry {
-        Some(change) => {
-            let engine = project::engine_of_change(root, &document, change)
-                .ok_or_else(|| changed_since(&document))?;
-            if let Some(engine) = engine {
-                manifest.engine = engine;
-            }
-            manifest
-        }
-        None => project::manifest_for(root, manifest, &document)?,
+    let engine = match retry {
+        Some(change) => project::engine_of_change(root, &document, change)
+            .ok_or_else(|| changed_since(&document))?
+            .unwrap_or(manifest.engine),
+        None => project::manifest_for(root, manifest, &document)?.engine,
     };
-    Ok(Inputs { document, manifest, retry })
+    Ok(Inputs { document, engine, retry })
 }
 
 /// Per project, the document the last build compiled when it was a one-off
@@ -244,6 +246,14 @@ mod tests {
         project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
         root.write("main.tex", "\\documentclass{article}");
         root.write("other.tex", "\\documentclass{article}");
+        let trusted = |trusted| {
+            let settings = project::ManifestSettings {
+                trusted: Some(trusted),
+                ..project::ManifestSettings::default()
+            };
+            project::update_manifest_settings(&root, settings).unwrap();
+        };
+        trusted(true);
         let change =
             project::set_document_engine(&root, "main.tex", Some("xelatex")).unwrap().change;
         let retry = BuildTarget::Retry("main.tex", change);
@@ -252,7 +262,10 @@ mod tests {
         project::choose_root_document(&root, "other.tex").unwrap();
         project::set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
         assert_eq!(admitted.document, "main.tex");
-        assert_eq!(admitted.manifest.engine, "xelatex");
+        trusted(false);
+        let next_pass = admitted.manifest(&root).unwrap();
+        assert_eq!(next_pass.engine, "xelatex");
+        assert!(!next_pass.trusted, "shell escape was turned off");
         assert!(admitted.check(&root).is_err());
         assert!(admit(&root, retry).is_err());
     }

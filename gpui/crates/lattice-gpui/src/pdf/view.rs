@@ -388,6 +388,13 @@ impl PdfView {
         self.opens
     }
 
+    /// The digest of the bytes of `path` on screen, `None` while this viewer
+    /// shows none of them. They can outlast the file.
+    pub fn shown_of(&self, path: &Path) -> Option<&str> {
+        let shown = self.source.as_deref() == Some(path) && self.document.is_some();
+        shown.then_some(self.shown_digest.as_deref()).flatten()
+    }
+
     /// Whether the viewer shows nothing, nor is loading anything: its empty
     /// state ("No PDF yet").
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
