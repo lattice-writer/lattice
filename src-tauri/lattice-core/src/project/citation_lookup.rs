@@ -89,6 +89,13 @@ pub(crate) fn forget_doi_citations() {
     DOI_CITATIONS.clear();
 }
 
+/// Stand in for a lookup: preparing a fetched record asks publishers over the
+/// network, which a timed test must not wait on.
+#[cfg(all(test, unix))]
+pub(crate) fn remember_doi_citation(doi: &str, bibtex: &str) {
+    DOI_CITATIONS.insert(doi.to_string(), citation_from_bibtex(bibtex, ""), DOI_RECORD_TTL);
+}
+
 /// Resolve a DOI, arXiv id or URL: everything but a title search.
 fn resolve_identifier(
     query: &str, timeout: Duration, cancel: &AtomicBool,

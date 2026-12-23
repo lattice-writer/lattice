@@ -109,6 +109,8 @@ pub use build_pdf::default_root_pdf;
 pub(crate) use citation_lookup::forget_doi_citations;
 pub use citation_lookup::resolve_citation_query;
 pub(crate) use citation_lookup::resolve_doi;
+#[cfg(all(test, unix))]
+pub(crate) use citation_lookup::remember_doi_citation;
 pub use create::{create_tutorial, create_with_venue, Venue};
 pub use editable_figure::{
     figure_source_to_open, import_editable_figure, FigureManifest, FigureSourceOpening,
