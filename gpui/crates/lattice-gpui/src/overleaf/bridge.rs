@@ -51,6 +51,8 @@ use super::{
 };
 use crate::notices::{self, Notice, NoticeAction};
 
+mod agent_write;
+pub use agent_write::AgentBlock;
 mod chat;
 mod documents;
 pub use documents::OverleafSaveState;

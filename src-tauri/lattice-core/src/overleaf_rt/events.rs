@@ -264,7 +264,7 @@ pub enum Permission {
 }
 
 impl Permission {
-    pub(crate) fn parse(value: Option<&str>) -> Self {
+    pub fn parse(value: Option<&str>) -> Self {
         match value {
             Some("owner") => Permission::Owner,
             Some("readAndWrite") => Permission::ReadAndWrite,

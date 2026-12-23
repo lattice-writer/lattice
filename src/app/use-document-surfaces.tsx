@@ -10,6 +10,7 @@
  * render, each keystroke included, on top of the canvas's own render.
  */
 import { Suspense, type Dispatch, type SetStateAction } from "react";
+import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { openSlideComposerPrompt } from "../agent/agent-composer-prompt";
@@ -138,6 +139,7 @@ export function useDocumentSurfaces({
   const pdfWindowOpen = usePdfWindowOpen(project?.root);
   // Here because it waits out a running build; App has no room for it.
   useTexUpdateReminder(texSetup.packageUpdates, build.pipeline.building);
+  const { t } = useLingui();
   if (!project) return null;
   const { file: activeFile, text: source, paper: activePaper, asset: activeAsset, openFile, save } = documents;
   const { get: getFileViewState, remember: rememberFileViewState } = documents.viewStates;
@@ -149,6 +151,14 @@ export function useDocumentSurfaces({
   const { focusMode } = layout;
   const editorComments = comments.store;
 
+  // The same words as the native app (`AgentBlock::reason`). Paused and signed
+  // out leave `overleafLink` null, so the repair is offered there.
+  const repairBlock = build.repairWritable ? undefined
+    : overleafRealtime.permission === "readOnly"
+      ? t`This account can only read the Overleaf project, so the Agent can’t edit it. Ask the owner for edit access, then open the project from Overleaf again.`
+      : overleafRealtime.permission === "review"
+        ? t`This account can only suggest changes in the Overleaf project, so the Agent can’t edit it. Ask the owner for edit access, then open the project from Overleaf again.`
+        : t`Overleaf hasn’t confirmed that you can edit yet. This turns on once the project connects; to repair now, pause sync in Settings › Overleaf.`;
   const editorEditableForPath = (path: string, ignoreOverleaf = false) => (
     !compileRepair.busy
     && !movingWorkspace
@@ -420,6 +430,10 @@ export function useDocumentSurfaces({
               onUndoEngineSwitch={(engine) => switchEngineAndBuild(engine, true)}
               onFixAll={() => { synara.requestRuntime(); void compileRepair.start(lastBuild.diagnostics); }}
               fixDisabled={!build.repairWritable || building || compileRepair.busy}
+              fixDisabledReason={repairBlock ?? (building
+                ? t`Waiting for the build to finish. Stop the build if it is stuck.`
+                : compileRepair.busy ? t`A repair is already running. Wait for it to finish or cancel it.` : undefined)}
+              repairBlock={repairBlock}
               repair={compileRepair.state}
               onCancelRepair={() => void compileRepair.cancel()}
               onUnlockRepair={compileRepair.unlock}

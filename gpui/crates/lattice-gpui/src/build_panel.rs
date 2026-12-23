@@ -37,6 +37,7 @@ use crate::build::{
     outcome::BuildOutcome,
     repair::RepairState,
 };
+use crate::overleaf::bridge::AgentBlock;
 
 /// A raw log's rows, measured a little beyond the box so a scroll does not
 /// show them arriving.
@@ -209,9 +210,8 @@ pub struct BuildPanel {
     quiet_runs: usize,
     /// The compile repair the card shows (`shell::build_repair` runs it).
     repair: Option<RepairState>,
-    /// The project may be written: not linked to Overleaf, or linked with
-    /// write access. Fix all needs it.
-    repair_writable: bool,
+    /// Why the Agent may not write the project, if it may not.
+    repair_block: Option<AgentBlock>,
     _ticker: Option<Task<()>>,
 }
 
@@ -244,7 +244,7 @@ impl BuildPanel {
             quiet: false,
             quiet_runs: 0,
             repair: None,
-            repair_writable: true,
+            repair_block: None,
             _ticker: None,
         }
     }
@@ -587,14 +587,36 @@ impl BuildPanel {
     }
 
     /// Fix all and Ask the agent wait while a build or a repair runs, and
-    /// need a project the writer may write.
+    /// need a project the Agent may write.
     pub(crate) fn fix_disabled(&self) -> bool {
-        !self.repair_writable || self.is_running() || self.repair_busy()
+        self.fix_blocked_reason().is_some()
     }
 
-    pub(crate) fn set_repair_writable(&mut self, writable: bool, cx: &mut Context<Self>) {
-        if self.repair_writable != writable {
-            self.repair_writable = writable;
+    /// Why they are greyed, for their tooltip. What the writer has to act on
+    /// comes before what passes by itself.
+    pub(crate) fn fix_blocked_reason(&self) -> Option<&'static str> {
+        if let Some(block) = self.repair_block {
+            Some(block.reason())
+        } else if self.is_running() {
+            Some(t!(
+                "Waiting for the build to finish. Stop the build if it is stuck."
+            ))
+        } else if self.repair_busy() {
+            Some(t!(
+                "A repair is already running. Wait for it to finish or cancel it."
+            ))
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn repair_block(&self) -> Option<AgentBlock> {
+        self.repair_block
+    }
+
+    pub(crate) fn set_repair_block(&mut self, block: Option<AgentBlock>, cx: &mut Context<Self>) {
+        if self.repair_block != block {
+            self.repair_block = block;
             cx.notify();
         }
     }

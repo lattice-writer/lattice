@@ -175,6 +175,10 @@ export function CompileDiagnosticsPanel(props: {
   onUndoEngineSwitch?: (engine: string) => void;
   onFixAll?: () => void;
   fixDisabled?: boolean;
+  /** Why Fix all and Ask the agent are greyed, for their tooltips. */
+  fixDisabledReason?: string;
+  /** Why the Agent may not write this project, said on the card: unlike a running build, it does not pass by itself. */
+  repairBlock?: string;
   /** Project-relative path of the compiled document: TeX names files in the log from its folder. */
   rootDocument?: string;
   repair?: CompileRepairState | null;
@@ -232,7 +236,7 @@ export function CompileDiagnosticsPanel(props: {
             )}
           </div>
         ) : (summary.error + summary.warning > 0 && props.onFixAll) && (
-          <Button variant="ghost" size="compact" className="compile-repair-action" disabled={props.fixDisabled} onClick={props.onFixAll}>
+          <Button variant="ghost" size="compact" className="compile-repair-action" disabled={props.fixDisabled} title={props.fixDisabledReason} onClick={props.onFixAll}>
             <WandSparkles size={13} />{t`Fix all`}
           </Button>
         )}
@@ -246,6 +250,9 @@ export function CompileDiagnosticsPanel(props: {
         </IconButton>
         <CloseButton label={t`Dismiss diagnostics`} size="compact" onClick={props.onDismiss} />
       </div>
+      {props.repairBlock && props.onFixAll && summary.error + summary.warning > 0 && (
+        <p className="compile-repair-detail">{props.repairBlock}</p>
+      )}
       {stopping && props.onUnlockRepair && (
         <p className="compile-repair-detail">{t`The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now.`}</p>
       )}
@@ -351,7 +358,7 @@ export function CompileDiagnosticsPanel(props: {
                                 </Button>
                               )}
                               {props.onAskAgent && (
-                                <Button variant="ghost" size="compact" disabled={props.fixDisabled} onClick={() => props.onAskAgent?.(diagnostic)}>
+                                <Button variant="ghost" size="compact" disabled={props.fixDisabled} title={props.fixDisabledReason} onClick={() => props.onAskAgent?.(diagnostic)}>
                                   <WandSparkles size={13} />{t`Ask the agent`}
                                 </Button>
                               )}

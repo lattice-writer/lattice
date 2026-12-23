@@ -12,7 +12,8 @@ The build's diagnostics are the Tauri app's card over the PDF (or docked under i
 Each open editor underlines the whole line of each of the build's diagnostics while its text is the text the build compiled, so the marks go on an edit and come back on its undo.
 A failed build's card offers Fix all, which hands the build log and its errors to the Agent through the compile-repair task relay, under the permission mode the writer chose in the Agent, and each explained error offers Ask the agent for that one error.
 While the repair runs, the card shows its progress, every editor of the project is read-only, and Cancel repair stops it (Unlock anyway frees the editors once a cancel has not stopped it within 10 s).
-When the Agent is not available (no provider connected), the card says why instead of starting a repair; for an Overleaf collaborator without write access, Fix all and Ask the agent are disabled.
+When the Agent is not available (no provider connected), the card says why instead of starting a repair; both buttons are offered wherever the writer may edit the files, a project that syncs through git, is paused or is signed out included.
+They are greyed, with the reason on the card, for an account Overleaf named read-only or review-only (this window's channel first, else the role kept with the link) and while a live project's channel has not named a role (`overleaf/bridge/agent_write.rs`); a running build or repair greys them with the reason in their tooltip.
 Once a repair has run, the card's footer says whether the build after it still fails and offers View repair, which opens the Agent thread that did it.
 
 ## Running a code file

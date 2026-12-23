@@ -66,6 +66,7 @@ impl Run {
                     last_sync: Some(iso_ago(4 * MINUTE_MS)),
                     paused: false,
                     sync_via: Default::default(),
+                    permission: None,
                 };
                 self.with_window(cx, |shell, window, cx| {
                     let bridge = shell.read(cx).overleaf.clone();

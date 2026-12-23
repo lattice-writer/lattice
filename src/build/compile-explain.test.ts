@@ -167,6 +167,15 @@ describe("explainDiagnostic", () => {
     expect(explainDiagnostic(refused("한", "D55C"), { log: "", source: null, afterError: true })?.headline).toBe("pdfLaTeX can’t typeset 한");
     expect(explainDiagnostic(refused("☃", "2603"), { log: "", source: null, afterError: true })).toBeNull();
   });
+  // The user's report: a paper that loads xeCJK was told to add ctex. The log
+  // line is pdfLaTeX's on TeX Live 2026.
+  it("does not suggest ctex for a document that already loads xeCJK", () => {
+    const explained = explainDiagnostic(
+      { level: "error", message: "LaTeX Error: Unicode character 原 (U+539F)", file: "main.tex", line: 1 },
+      { log: "(/usr/local/texlive/2026/texmf-dist/tex/xelatex/xecjk/xeCJK.sty", source: null, afterError: true },
+    );
+    expect(explained?.explanation).toBe("pdfLaTeX has no fonts for Chinese, Japanese or Korean text. The document already loads xeCJK, so build it with XeLaTeX.");
+  });
 });
 
 describe("replaceTokenOnLine", () => {

@@ -9,7 +9,7 @@
 
 use std::{collections::HashMap, sync::LazyLock};
 
-use lattice_core::models::Diagnostic;
+use lattice_core::{latex::loaded_font_package, models::Diagnostic};
 use lattice_i18n::t;
 use regex::{Captures, Regex};
 
@@ -67,6 +67,8 @@ struct Context<'a> {
     on_line: bool,
     source: &'a str,
     after_error: bool,
+    /// xeCJK or fontspec, when the build loaded one.
+    font_package: Option<&'static str>,
 }
 
 struct Explanation {
@@ -403,21 +405,29 @@ static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| {
             })
         }),
         // pdfLaTeX stops at each character it has no font for; for CJK text
-        // no inputenc option helps, only ctex under a Unicode engine.
+        // no inputenc option helps, only a Unicode engine, with ctex for a
+        // document that has no CJK setup of its own.
         entry(
             r"^Unicode character (\S+) \(U\+[0-9A-Fa-f]+\)",
-            |found, _| {
+            |found, context| {
                 let character = &found[1];
                 is_cjk_character(character).then(|| {
-                Explanation::new(
-                    t!("pdfLaTeX can’t typeset {character}", character = character),
-                    t!(
-                        "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. Add {command} to the preamble and switch the project to XeLaTeX.",
-                        command = "\\usepackage{ctex}"
-                    ),
-                )
-                .token(character)
-            })
+                    let fix = match context.font_package {
+                        Some(loaded) => t!(
+                            "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. The document already loads {loaded}, so build it with XeLaTeX.",
+                            loaded = loaded
+                        ),
+                        None => t!(
+                            "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. Add {command} to the preamble and switch the project to XeLaTeX.",
+                            command = "\\usepackage{ctex}"
+                        ),
+                    };
+                    Explanation::new(
+                        t!("pdfLaTeX can’t typeset {character}", character = character),
+                        fix,
+                    )
+                    .token(character)
+                })
             },
         ),
         entry(r"Missing \\begin\{document\}", |_, _| {
@@ -696,6 +706,7 @@ pub fn explain(diagnostic: &Diagnostic, options: ExplainOptions) -> Option<Expla
             on_line,
             source,
             after_error: options.after_error,
+            font_package: loaded_font_package(options.log),
         };
         let explained = (entry.explain)(&found, &context)?;
         // A token TeX reached through a macro is not on the line: quoting the

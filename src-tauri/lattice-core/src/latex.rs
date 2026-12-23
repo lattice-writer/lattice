@@ -40,6 +40,7 @@ mod build_stall;
 mod build_steps;
 mod changes;
 mod cjk_text;
+pub use cjk_text::loaded_font_package;
 mod compile_root;
 mod diagnostic_paths;
 mod engine_mismatch;

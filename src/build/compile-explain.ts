@@ -35,6 +35,8 @@ type ExplainContext = {
   source: string;
   /** Whether the build also failed with an error: a warning after one is often its echo. */
   afterError: boolean;
+  /** xeCJK or fontspec, when the build loaded one. */
+  fontPackage: string | undefined;
 };
 
 type Explanation = Omit<ExplainedDiagnostic, "excerpt">;
@@ -235,14 +237,17 @@ const ENTRIES: Entry[] = [
   },
   {
     // pdfLaTeX stops at each character it has no font for; for CJK text no
-    // inputenc option helps, only ctex under a Unicode engine.
+    // inputenc option helps, only a Unicode engine, with ctex for a document
+    // that has no CJK setup of its own.
     pattern: /^Unicode character (\S+) \(U\+[0-9A-Fa-f]+\)/,
-    explain: ([, character = ""]) => {
+    explain: ([, character = ""], { fontPackage: loaded }) => {
       if (!CJK_CHARACTER.test(character)) return null;
       const command = "\\usepackage{ctex}";
       return {
         headline: i18n._(msg`pdfLaTeX can’t typeset ${character}`),
-        explanation: i18n._(msg`pdfLaTeX has no fonts for Chinese, Japanese or Korean text. Add ${command} to the preamble and switch the project to XeLaTeX.`),
+        explanation: loaded
+          ? i18n._(msg`pdfLaTeX has no fonts for Chinese, Japanese or Korean text. The document already loads ${loaded}, so build it with XeLaTeX.`)
+          : i18n._(msg`pdfLaTeX has no fonts for Chinese, Japanese or Korean text. Add ${command} to the preamble and switch the project to XeLaTeX.`),
         token: character,
       };
     },
@@ -332,6 +337,13 @@ const ENTRIES: Entry[] = [
  * when the source itself used it, `\eg ->e.g.\xspace` when a macro did. Above
  * the `l.<n>` line, LaTeX's help text ends with no control sequence.
  */
+/** `loaded_font_package` in latex/cjk_text.rs. */
+function loadedFontPackage(log: string): string | undefined {
+  const joined = log.replace(/\r?\n/g, "");
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a file name in TeX's log, never shown
+  return ["xeCJK", "fontspec"].find((name) => joined.includes(`/${name}.sty`));
+}
+
 function stoppedAt(log: string, diagnostic: CompileDiagnostic, sameAfter: number, rootDocument: string): string | undefined {
   const { file, line, message } = diagnostic;
   if (!file || !line) return undefined;
@@ -414,7 +426,7 @@ export function explainDiagnostic(
     if (!match) continue;
     const token = stoppedAt(log, diagnostic, sameAfter, rootDocument);
     const onLine = token !== undefined && failingLine !== undefined && tokenOffset(failingLine, token) >= 0;
-    const explained = entry.explain(match, { stoppedAt: token, onLine, source: source ?? "", afterError });
+    const explained = entry.explain(match, { stoppedAt: token, onLine, source: source ?? "", afterError, fontPackage: loadedFontPackage(log) });
     if (!explained) return null;
     // A token TeX reached through a macro is not on the line: quoting the line would point at the wrong text.
     const misplaced = explained.token !== undefined && explained.token === token && !onLine;

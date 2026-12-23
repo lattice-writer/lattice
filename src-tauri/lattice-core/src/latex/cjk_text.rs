@@ -4,8 +4,10 @@
 //! character with only a `Missing character` line in the log and still call
 //! the build a success, so the PDF came out blank where the text was and the
 //! interface said nothing. pdfLaTeX stops with one `Unicode character` error
-//! per character instead. Either way the fix is the same: load ctex, which
-//! BasicTeX does not ship, and build with a Unicode engine.
+//! per character instead. The fix for a document with no CJK setup is ctex,
+//! which BasicTeX does not ship, and a Unicode engine. One that already loads
+//! xeCJK or fontspec is set up for that engine: adding ctex to it under
+//! pdfLaTeX still fails, and under XeLaTeX it restyles dates and headings.
 
 use super::build_log::advice;
 use crate::models::Diagnostic;
@@ -21,6 +23,15 @@ pub(super) const NEEDS_UNICODE_ENGINE: &str = "cjk-needs-unicode-engine";
 /// xeCJK, luatexja and the Fandol fonts as ctex's dependencies.
 const CTEX_FILE: &str = "ctex.sty";
 
+/// The package among xeCJK and fontspec that `log` shows the document loads,
+/// xeCJK first as it loads fontspec itself. Read from the file TeX opened:
+/// under the wrong engine neither gets as far as announcing itself. TeX wraps
+/// the log mid-name, so the lines are joined first.
+pub fn loaded_font_package(log: &str) -> Option<&'static str> {
+    let joined: String = log.lines().collect();
+    ["xeCJK", "fontspec"].into_iter().find(|package| joined.contains(&format!("/{package}.sty")))
+}
+
 /// How many of the characters the advice quotes.
 const SAMPLE: usize = 5;
 
@@ -29,22 +40,29 @@ const SAMPLE: usize = 5;
 /// per-character errors on each line: twenty errors for one sentence buried
 /// everything else.
 pub(super) fn explain_cjk_text(log: &str, diagnostics: &mut Vec<Diagnostic>) {
+    let loaded = loaded_font_package(log);
     let missing =
         Regex::new(r"(?m)^Missing character: There is no (\S+) \(U\+[0-9A-Fa-f]+\)").unwrap();
     let dropped = distinct_cjk(missing.captures_iter(log).map(|capture| capture[1].to_string()));
     if !dropped.is_empty() {
         let script = script_of(&dropped);
         let (count, sample) = (dropped.len().to_string(), sample(&dropped));
+        let noun = script_noun(script);
+        let fix = match loaded {
+            Some(package) => format!(
+                "The document already loads {package}: choose a font that has them with {}.",
+                font_command(package)
+            ),
+            None => "Add \\usepackage{ctex} to the preamble, or start from the Chinese article template."
+                .to_string(),
+        };
         let message = format!(
-            "The PDF is missing {count} {} ({sample}): this document's fonts have none. Add \\usepackage{{ctex}} to the preamble, or start from the Chinese article template.",
-            script_noun(script)
+            "The PDF is missing {count} {noun} ({sample}): this document's fonts have none. {fix}"
         );
-        diagnostics.push(advice(
-            "warning",
-            GLYPHS_MISSING,
-            &[("count", &count), ("sample", &sample), ("script", script)],
-            message,
-        ));
+        let mut params = vec![("count", &*count), ("sample", &*sample), ("script", script)];
+        params.extend(loaded.map(|package| ("package", package)));
+        params.extend(loaded.map(|package| ("command", font_command(package))));
+        diagnostics.push(advice("warning", GLYPHS_MISSING, &params, message));
     }
 
     let unicode = Regex::new(r"Unicode character (\S+) \(U\+[0-9A-Fa-f]+\)").unwrap();
@@ -66,16 +84,18 @@ pub(super) fn explain_cjk_text(log: &str, diagnostics: &mut Vec<Diagnostic>) {
     let refused = distinct_cjk(characters.into_iter());
     if !refused.is_empty() {
         let (script, sample) = (script_of(&refused), sample(&refused));
-        let message = format!(
-            "pdfLaTeX cannot typeset {} ({sample}). Add \\usepackage{{ctex}} to the preamble and switch the project to XeLaTeX, or start from the Chinese article template.",
-            script_noun(script)
-        );
-        diagnostics.push(advice(
-            "error",
-            NEEDS_UNICODE_ENGINE,
-            &[("sample", &sample), ("script", script)],
-            message,
-        ));
+        let noun = script_noun(script);
+        let fix = match loaded {
+            Some(package) => format!(
+                "The document already loads {package}, so build it with XeLaTeX; it needs no new package."
+            ),
+            None => "Add \\usepackage{ctex} to the preamble and switch the project to XeLaTeX, or start from the Chinese article template."
+                .to_string(),
+        };
+        let message = format!("pdfLaTeX cannot typeset {noun} ({sample}). {fix}");
+        let mut params = vec![("sample", &*sample), ("script", script)];
+        params.extend(loaded.map(|package| ("package", package)));
+        diagnostics.push(advice("error", NEEDS_UNICODE_ENGINE, &params, message));
     }
 }
 
@@ -88,6 +108,9 @@ pub(super) fn mark_ctex_missing(
     let mut advice = diagnostics
         .iter_mut()
         .filter(|diagnostic| matches!(diagnostic.code, Some(GLYPHS_MISSING | NEEDS_UNICODE_ENGINE)))
+        // A document with its own font setup is not told to add ctex, so it
+        // is not offered the install either.
+        .filter(|diagnostic| !diagnostic.params.contains_key("package"))
         .peekable();
     if advice.peek().is_none() || installed(CTEX_FILE) {
         return;
@@ -114,6 +137,14 @@ fn sample(characters: &[char]) -> String {
         sample.push("…".to_string());
     }
     sample.join(" ")
+}
+
+/// What names a font for CJK text with `package`.
+fn font_command(package: &str) -> &'static str {
+    match package {
+        "xeCJK" => "\\setCJKmainfont",
+        _ => "\\setmainfont",
+    }
 }
 
 /// `chinese` when every character is a Han character or CJK punctuation,
@@ -212,6 +243,32 @@ mod tests {
         assert_eq!(advice[0].params["sample"], "我 的 论 文 本 …");
         assert!(advice[0].message.contains("switch the project to XeLaTeX"));
         assert!(coded(&diagnostics, GLYPHS_MISSING).is_empty());
+    }
+
+    // The user's report: a paper that loads xeCJK and fontspec was told to add
+    // ctex. The fixture is pdfLaTeX's output on TeX Live 2026 for an `article`
+    // with `\usepackage{xeCJK}` and four Chinese characters.
+    #[test]
+    fn a_document_that_loads_xecjk_is_not_told_to_add_ctex() {
+        let log = include_str!("../../../tests/fixtures/cjk-xecjk-pdflatex.txt");
+        let mut diagnostics = parse_diagnostics(log);
+        mark_ctex_missing(&mut diagnostics, |_| false);
+        let advice = coded(&diagnostics, NEEDS_UNICODE_ENGINE);
+        assert_eq!(advice.len(), 1, "{diagnostics:#?}");
+        assert_eq!(advice[0].params["package"], "xeCJK");
+        assert!(!advice[0].params.contains_key("missingFile"));
+        assert!(!advice[0].message.contains("ctex"), "{}", advice[0].message);
+    }
+
+    // XeLaTeX's output for an `article` that loads fontspec and keeps Latin
+    // Modern.
+    #[test]
+    fn missing_glyphs_under_fontspec_ask_for_a_font_not_ctex() {
+        let log = include_str!("../../../tests/fixtures/cjk-fontspec-xelatex.txt");
+        let diagnostics = parse_diagnostics(log);
+        let advice = coded(&diagnostics, GLYPHS_MISSING);
+        assert_eq!(advice[0].params["command"], "\\setmainfont");
+        assert!(!advice[0].message.contains("ctex"), "{}", advice[0].message);
     }
 
     #[test]

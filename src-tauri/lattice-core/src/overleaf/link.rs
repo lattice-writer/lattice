@@ -22,13 +22,16 @@ use crate::util::err;
 use reqwest::header::{ACCEPT, COOKIE};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+mod unsettled;
 mod via;
 
+use unsettled::read_unsettled;
+pub(super) use unsettled::Unsettled;
 use via::GIT_SYNC_NO_LIVE;
 pub use via::{set_sync_via, sync_via, SyncVia};
 
@@ -48,6 +51,10 @@ pub struct OverleafLink {
     pub paused: bool,
     /// How the project's files travel to and from Overleaf.
     pub sync_via: SyncVia,
+    /// The role Overleaf last reported for this account (`owner`,
+    /// `readAndWrite`, `review`, `readOnly`), from the dashboard or a channel
+    /// join. It outlives both, so it can be older than the account's role now.
+    pub permission: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -148,40 +155,6 @@ pub(super) struct SyncState {
     pub sync_via: SyncVia,
 }
 
-/// Why the agreed table differs from Overleaf's copy at a path (see
-/// `SyncState::unsettled`).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) enum Unsettled {
-    /// A document the realtime channel held, kept on its earlier merge base,
-    /// a file the sync sent, which the history then names, or a path left
-    /// unpulled for a held file: fetched again.
-    Fetch,
-    /// An edited file held for a rename on Overleaf (see `sync::renames`),
-    /// with where the agreed copy stood when the hold began (`None`: there
-    /// was none), so the history from there on still shows the rename.
-    Held(Option<HistoryFrom>),
-    /// Anything else: only a download can tell.
-    Download,
-}
-
-/// `SyncState::unsettled`, read also as the bare list of paths it was before
-/// it said why each differs.
-fn read_unsettled<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<BTreeMap<String, Unsettled>>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Record {
-        Paths(BTreeSet<String>),
-        Why(BTreeMap<String, Unsettled>),
-    }
-    Ok(Option::<Record>::deserialize(deserializer)?.map(|record| match record {
-        Record::Paths(paths) => paths.into_iter().map(|path| (path, Unsettled::Fetch)).collect(),
-        Record::Why(why) => why,
-    }))
-}
-
 /// One download kept out of a local file (see `SyncState::refused`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(super) struct Refusal {
@@ -242,8 +215,17 @@ impl SyncState {
     }
 
     fn link(self) -> OverleafLink {
-        let SyncState { project_id, project_name, host, last_sync, paused, sync_via, .. } = self;
-        OverleafLink { project_id, project_name, host, last_sync, paused, sync_via }
+        let SyncState {
+            project_id,
+            project_name,
+            host,
+            last_sync,
+            paused,
+            sync_via,
+            permission,
+            ..
+        } = self;
+        OverleafLink { project_id, project_name, host, last_sync, paused, sync_via, permission }
     }
 
     /// The root folder id uploads need, once realtime has supplied it.

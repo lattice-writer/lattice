@@ -208,6 +208,7 @@ fn ask_agent(panel: &BuildPanel, ix: usize, build: &Entity<BuildPanel>) -> AnyEl
         .compact()
         .icon(crate::build::icons::WAND_SPARKLES)
         .disabled(panel.fix_disabled())
+        .when_some(panel.fix_blocked_reason(), Button::tooltip)
         .on_click(move |_, _, cx| {
             build.update(cx, |build, cx| build.act(BuildAction::AskAgent(ix), cx))
         })
