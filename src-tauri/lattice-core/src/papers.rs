@@ -44,6 +44,8 @@ mod local_pdf;
 mod markdown;
 mod reference_search;
 mod search_index;
+#[cfg(all(test, unix))]
+mod sources_tests;
 #[cfg(test)]
 mod test_support;
 mod upgrade;
