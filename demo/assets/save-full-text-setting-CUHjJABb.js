@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{n as t,r as n}from"./shared-setting-CuTTtwIk.js";function r(){try{return localStorage.getItem(i)!==`false`}catch{return!0}}var i,a;function o(){return(o=e((()=>{t(),i=`lattice.papers.save-full-text.v1`,a=n(i,r)})))()}export{a as n,o as t};
