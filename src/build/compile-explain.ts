@@ -340,6 +340,7 @@ const ENTRIES: Entry[] = [
 /** `loaded_font_package` in latex/cjk_text.rs. */
 function loadedFontPackage(log: string): string | undefined {
   const joined = log.replace(/\r?\n/g, "");
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a file name in TeX's log, never shown
   return ["xeCJK", "fontspec"].find((name) => joined.includes(`/${name}.sty`));
 }
 
