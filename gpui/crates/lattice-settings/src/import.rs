@@ -430,6 +430,49 @@ mod tests {
         assert!(!read(&[("lattice.papers.save-full-text.v1", "false")]));
     }
 
+    // The captain's words: a choice made on the switch is kept. The Tauri app
+    // stores the switch only when it is clicked, and the released import wrote
+    // that "off" under defaults generation 2 without recording it.
+    #[test]
+    fn a_full_text_switch_turned_off_in_the_tauri_app_stays_off() {
+        const KEY: &str = "lattice.papers.save-full-text.v1";
+        let released = r#"{"version":1,"defaults":2,"saveFullText":false}"#;
+        for (name, file, items, on) in [
+            ("first-import", None, vec![(KEY, "false")], false),
+            ("imported", Some(released), vec![(KEY, "false")], false),
+            (
+                "untouched",
+                Some(released),
+                vec![("lattice.theme-preference.v1", "dark")],
+                true,
+            ),
+        ] {
+            let dir = scratch(&format!("full-text-{name}"));
+            let website_data = dir.join("WebsiteData");
+            webkit_database(
+                &website_data.join("Default/salt/salt/LocalStorage/localstorage.sqlite3"),
+                &items,
+            );
+            let path = crate::file_in(&dir);
+            if let Some(file) = file {
+                std::fs::write(&path, file).unwrap();
+            }
+            let loaded = crate::load(&path, Some(&website_data));
+            assert_eq!(loaded.settings().save_full_text, on, "{name}");
+            if !on {
+                let stored: serde_json::Value =
+                    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+                assert_eq!(stored["saveFullText"], serde_json::json!(false), "{name}");
+                assert_eq!(
+                    stored["userSet"],
+                    serde_json::json!(["saveFullText"]),
+                    "{name}"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
     #[test]
     fn a_stored_appearance_that_does_not_parse_reads_as_the_defaults() {
         let items: BTreeMap<String, String> = [

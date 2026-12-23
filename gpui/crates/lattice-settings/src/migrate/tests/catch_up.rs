@@ -317,3 +317,28 @@ fn a_marker_from_before_0_20_keeps_what_the_gpui_app_changed_from_its_defaults()
     assert_eq!(report.carried["settings"], 1);
     let _ = std::fs::remove_dir_all(&profile.root);
 }
+
+/// The captain's words: a choice made on the switch is kept. Catching up
+/// rewrites the settings file before the app reads it, so an "off" the
+/// released import left unrecorded must not be rewritten as on.
+#[test]
+fn catching_up_keeps_a_full_text_switch_turned_off_in_the_tauri_app() {
+    let profile = profile("full-text-off");
+    full_tauri_profile(&profile);
+    let (tauri, gpui) = (&profile.tauri, &profile.gpui);
+    let website_data = tauri.website_data.as_deref().unwrap();
+    store(website_data, "lattice.papers.save-full-text.v1", "false");
+    assert!(migrate(tauri, gpui).is_some());
+    let settings = crate::file_in(&gpui.state);
+    write(
+        &settings,
+        r#"{"version":1,"defaults":2,"saveFullText":false}"#,
+    );
+    store(website_data, "lattice.author-name.v1", "Ada");
+
+    assert!(catch_up(tauri, gpui).is_some());
+    let caught_up = crate::read(&settings).unwrap();
+    assert_eq!(caught_up.author_name, "Ada");
+    assert!(!caught_up.save_full_text);
+    let _ = std::fs::remove_dir_all(&profile.root);
+}
