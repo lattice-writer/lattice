@@ -409,7 +409,6 @@ export function useDocumentSurfaces({
       livePreview={livePreview}
       pdf={{
         pdfUrl,
-        mainDocument: (project.manifest.rootDocuments.find((document) => document.isDefault) ?? project.manifest.rootDocuments[0])?.path,
         compiledBuild: lastBuild?.hasPdf ? lastBuild : undefined,
         pdfBytes: buildPipeline.displayedPdfBytesRef.current,
         onBuildProject: () => void build.compileAndShowPdf(false, true),

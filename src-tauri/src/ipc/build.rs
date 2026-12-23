@@ -268,6 +268,16 @@ pub async fn main_document_engine(
     run_blocking("The engine lookup", move || latex::main_document_engine(&root)).await
 }
 
+/// Whether the paper's PDF is held back until it is built again, which takes
+/// review mode's marked one down too.
+#[tauri::command]
+pub async fn main_pdf_awaits_rebuild(
+    state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<bool, String> {
+    let root = pinned_root(&state, &window, &project_root, "its PDF could be checked")?;
+    run_blocking("The PDF check", move || Ok(latex::main_pdf_awaits_rebuild(&root))).await
+}
+
 #[tauri::command]
 pub fn abort_build(state: State<'_, AppState>, window: Window) -> Result<bool, String> {
     // Stops this window's build. Sharing one handle meant Stop in either window

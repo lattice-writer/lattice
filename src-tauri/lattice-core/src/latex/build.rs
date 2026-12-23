@@ -266,7 +266,8 @@ fn publish(root: &Path, result: &BuildResult, layout: AuxFiles, wrote: bool, tic
     }
     // Only now is the chosen run's PDF in place, and so is the copy tabs read.
     // A run stopped or failed short of that leaves the earlier PDF held.
-    if wrote && result.has_pdf && shown_pdf::kept_is_current(root, document) {
+    // Both copies are read only when there is a hold to release.
+    if ticket.is_some() && wrote && result.has_pdf && shown_pdf::kept_is_current(root, document) {
         if let Err(error) = project::pdf_rebuilt(root, document, ticket) {
             log::warn!("could not release the PDF of {document}: {error}");
         }

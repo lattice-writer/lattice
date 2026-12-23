@@ -211,12 +211,18 @@ fn a_rename_that_fails_leaves_the_file_and_every_choice_as_they_were() {
 #[test]
 fn no_choice_is_made_while_a_file_is_moved_or_its_pdf_is_read() {
     let root = project("engine-locked");
+    let other = project("engine-unlocked");
+    root.write("zh.tex", CHINESE);
     set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
     let moved = move_document_engines(&root, "zh.tex", Some("zh-final.tex")).unwrap();
-    assert!(STORE_LOCK.try_lock().is_err());
+    assert!(store_lock(&root).try_lock().is_err());
+    assert!(store_lock(&other).try_lock().is_ok());
     moved.rollback();
     assert_eq!(stored(&root), [("zh.tex".to_string(), "xelatex".to_string())]);
-    assert_eq!(read_released(&root, "main.tex", || STORE_LOCK.try_lock().is_err()), Some(true));
+    assert_eq!(
+        read_released(&root, "main.tex", || store_lock(&root).try_lock().is_err()),
+        Some(true)
+    );
     assert_eq!(read_released(&root, "zh.tex", || ()), None);
 }
 
@@ -243,12 +249,15 @@ fn a_folder_deletion_that_stops_partway_keeps_the_choices_of_the_files_left() {
     set_document_engine(&root, "cvpr/left.tex", Some("lualatex")).unwrap();
     // Following the project again keeps an Undo and no entry.
     let followed = set_document_engine(&root, "cvpr/gone.tex", None).unwrap().change;
+    // Chosen again, so the deletion has both an entry and an Undo to forget.
+    let chosen = set_document_engine(&root, "cvpr/gone.tex", Some("xelatex")).unwrap().change;
     let engines = move_document_engines(&root, "cvpr", None).unwrap();
     fs::remove_file(root.join("cvpr/gone.tex")).unwrap();
     engines.rollback();
     assert_eq!(stored(&root), [("cvpr/left.tex".to_string(), "lualatex".to_string())]);
     root.write("cvpr/gone.tex", CHINESE);
     assert!(!document_engine_change_holds(&root, "cvpr/gone.tex", followed));
+    assert!(!document_engine_change_holds(&root, "cvpr/gone.tex", chosen));
 }
 
 #[test]

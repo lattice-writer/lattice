@@ -375,6 +375,7 @@ fn an_engine_change_and_back_typesets_again() {
 #[test]
 fn a_held_pdf_is_released_only_once_no_older_copy_can_be_read() {
     let root = TempDir::new("publish-release");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
     root.write("main.tex", "\\documentclass{article}");
     let finish = |bytes: &str, has_pdf: bool| {
         let ticket = project::rebuild_ticket(&root, "main.tex");
@@ -400,7 +401,8 @@ fn a_held_pdf_is_released_only_once_no_older_copy_can_be_read() {
     };
     let ticket = project::rebuild_ticket(&root, "main.tex");
     publish(&root, &result, AuxFiles::Beside, true, ticket);
-    assert!(crate::latex::read_compiled_pdf(&root).is_err());
+    let refused = crate::latex::read_compiled_pdf(&root).unwrap_err();
+    assert_eq!(refused, crate::latex::AWAITS_REBUILD);
     assert!(project::pdf_awaits_rebuild(&root, "main.tex"));
     finish("%PDF-1.5 xelatex", true);
     assert_eq!(crate::latex::read_kept_pdf(&root, "main.tex").unwrap(), b"%PDF-1.5 xelatex");

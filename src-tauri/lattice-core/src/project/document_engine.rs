@@ -20,11 +20,12 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 const DIRECTORY: &str = ".research/document-engines";
 const STORE: &str = ".research/document-engines/choices.json";
 
-/// The latest change made to each document's choice, by project and document,
-/// for its Undo and its rebuild. Anything that changes, moves or deletes that
+/// The latest change made to each document's choice in one project, for its
+/// Undo and its rebuild. Anything that changes, moves or deletes that
 /// document's choice drops or replaces its entry.
+#[derive(Default)]
 struct Undoable {
-    changes: BTreeMap<(PathBuf, String), Made>,
+    changes: BTreeMap<String, Made>,
     last: u64,
 }
 
@@ -47,10 +48,17 @@ pub struct EngineChange {
 
 /// One read-modify-write of the store at a time: a build notes its PDF on its
 /// own thread while the writer may be choosing an engine.
-static STORE_LOCK: Mutex<Undoable> = Mutex::new(Undoable { changes: BTreeMap::new(), last: 0 });
+/// One lock per project, never dropped: a slow disk under one project's read,
+/// move or deletion holds up no other.
+fn store_lock(root: &Path) -> &'static Mutex<Undoable> {
+    static LOCKS: Mutex<BTreeMap<PathBuf, &'static Mutex<Undoable>>> = Mutex::new(BTreeMap::new());
+    let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let mut locks = LOCKS.lock().unwrap_or_else(PoisonError::into_inner);
+    locks.entry(root).or_insert_with(|| Box::leak(Box::default()))
+}
 
-fn locked() -> MutexGuard<'static, Undoable> {
-    STORE_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
+fn locked(root: &Path) -> MutexGuard<'static, Undoable> {
+    store_lock(root).lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -172,7 +180,7 @@ fn spelled_exactly(root: &Path, relative: &str) -> bool {
 
 /// The engine chosen for `document`, or `None` when it follows the project.
 pub fn document_engine(root: &Path, document: &str) -> Result<Option<String>, String> {
-    let _lock = locked();
+    let _lock = locked(root);
     let store = read_store(root)?;
     if store.documents.is_empty() {
         return Ok(None);
@@ -183,7 +191,7 @@ pub fn document_engine(root: &Path, document: &str) -> Result<Option<String>, St
 /// Whether the PDF of `document` predates its engine, and so is not its
 /// result until a build with that engine writes it again.
 pub fn pdf_awaits_rebuild(root: &Path, document: &str) -> bool {
-    let _lock = locked();
+    let _lock = locked(root);
     held(root, document)
 }
 
@@ -197,21 +205,21 @@ fn held(root: &Path, document: &str) -> bool {
 /// is made or released meanwhile, so bytes from before a change cannot pass as
 /// the rebuilt ones.
 pub(crate) fn read_released<T>(root: &Path, document: &str, read: impl FnOnce() -> T) -> Option<T> {
-    let _lock = locked();
+    let _lock = locked(root);
     (!held(root, document)).then(read)
 }
 
 /// The change holding back the PDF of `document`. A build takes this before it
 /// reads the engine, and releases nothing newer.
 pub(crate) fn rebuild_ticket(root: &Path, document: &str) -> Option<u64> {
-    let _lock = locked();
+    let _lock = locked(root);
     read_store(root).ok()?.stale.get(&on_disk(root, document)).copied()
 }
 
 /// A build holding `ticket` has published the PDF it wrote of `document`.
 pub(crate) fn pdf_rebuilt(root: &Path, document: &str, ticket: Option<u64>) -> Result<(), String> {
     let Some(ticket) = ticket else { return Ok(()) };
-    let _lock = locked();
+    let _lock = locked(root);
     let mut store = read_store(root)?;
     let document = on_disk(root, document);
     if store.stale.get(&document) == Some(&ticket) {
@@ -252,8 +260,9 @@ pub(crate) fn takes_own_engine(root: &Path, document: &str) -> bool {
 pub fn set_document_engine(
     root: &Path, document: &str, engine: Option<&str>,
 ) -> Result<EngineChange, String> {
+    let mut undoable = locked(root);
     let document = on_disk(root, document);
-    set_locked(&mut locked(), root, document, engine)
+    set_locked(&mut undoable, root, document, engine)
 }
 
 fn set_locked(
@@ -281,16 +290,16 @@ fn set_locked(
         write_store(root, &store)?;
     }
     let wanted = engine.map(str::to_string);
-    let key = (root.to_path_buf(), document);
     // Choosing the same again keeps the change a waiting rebuild was asked by.
-    let standing = undoable.changes.get(&key).filter(|made| unchanged && made.engine == wanted);
+    let standing =
+        undoable.changes.get(&document).filter(|made| unchanged && made.engine == wanted);
     let change = match standing {
         Some(made) => made.change,
         None => {
             undoable.last += 1;
             let change = undoable.last;
             let made = Made { change, previous: previous.clone(), engine: wanted };
-            undoable.changes.insert(key, made);
+            undoable.changes.insert(document, made);
             change
         }
     };
@@ -300,7 +309,7 @@ fn set_locked(
 /// The change `change` made to `document`, while it still stands: nothing was
 /// chosen for that document since, and the app neither moved nor deleted it.
 fn standing(undoable: &Undoable, root: &Path, document: &str, change: u64) -> Option<Made> {
-    let made = undoable.changes.get(&(root.to_path_buf(), document.to_string()))?;
+    let made = undoable.changes.get(document)?;
     let store = read_store(root).ok()?;
     let holds = made.change == change
         && store.documents.get(document) == made.engine.as_ref()
@@ -318,8 +327,9 @@ pub fn document_engine_change_holds(root: &Path, document: &str, change: u64) ->
 /// with the check that the change still stands, so no newer choice can slip in
 /// between.
 pub(crate) fn engine_of_change(root: &Path, document: &str, change: u64) -> Option<Option<String>> {
+    let undoable = locked(root);
     let document = on_disk(root, document);
-    standing(&locked(), root, &document, change).map(|made| made.engine)
+    standing(&undoable, root, &document, change).map(|made| made.engine)
 }
 
 /// Take back the change `change` named, unless the document has been chosen
@@ -327,8 +337,8 @@ pub(crate) fn engine_of_change(root: &Path, document: &str, change: u64) -> Opti
 /// choice, is not this one's to overwrite. Returns the change that names the
 /// restored choice, for its rebuild.
 pub fn undo_document_engine(root: &Path, document: &str, change: u64) -> Result<u64, String> {
+    let mut undoable = locked(root);
     let document = on_disk(root, document);
-    let mut undoable = locked();
     let Some(made) = standing(&undoable, root, &document, change) else {
         return Err(format!("{document} has changed since, so its engine was left as it is."));
     };
@@ -337,7 +347,7 @@ pub fn undo_document_engine(root: &Path, document: &str, change: u64) -> Result<
 
 /// The choices whose document is no longer where it was.
 pub fn unmatched_document_engines(root: &Path) -> Result<Vec<UnmatchedEngine>, String> {
-    let _lock = locked();
+    let _lock = locked(root);
     Ok((read_store(root)?.documents.into_iter())
         .filter(|(path, _)| !spelled_exactly(root, path))
         .map(|(document, engine)| UnmatchedEngine { document, engine })
@@ -348,7 +358,7 @@ pub fn unmatched_document_engines(root: &Path) -> Result<Vec<UnmatchedEngine>, S
 /// at the path keeps it.
 pub fn forget_unmatched_document_engine(root: &Path, from: &str) -> Result<(), String> {
     let from = key(from);
-    let _lock = locked();
+    let _lock = locked(root);
     let mut store = read_store(root)?;
     if spelled_exactly(root, &from) || store.documents.remove(&from).is_none() {
         return Ok(());
@@ -383,7 +393,7 @@ impl Relocation {
     /// an Undo was offered for.
     pub(crate) fn commit(mut self) {
         let mut changes = std::mem::take(&mut self.undoable.changes);
-        changes.retain(|(root, path), _| *root != self.root || !self.reaches(path));
+        changes.retain(|path, _| !self.reaches(path));
         self.undoable.changes = changes;
     }
 
@@ -394,7 +404,7 @@ impl Relocation {
             |path: &str| inside(path, &self.from).is_some() && !self.root.join(path).is_file();
         let mut store = self.before.clone();
         store.documents.retain(|path, _| !gone(path));
-        self.undoable.changes.retain(|(root, path), _| *root != self.root || !gone(path));
+        self.undoable.changes.retain(|path, _| !gone(path));
         if self.wrote {
             if let Err(error) = write_store(&self.root, &store) {
                 log::warn!("could not put the engine choices back: {error}");
@@ -410,7 +420,7 @@ impl Relocation {
 pub(crate) fn move_document_engines(
     root: &Path, from: &str, to: Option<&str>,
 ) -> Result<Relocation, String> {
-    let undoable = locked();
+    let undoable = locked(root);
     let before = read_store(root)?;
     let (root, from, to) = (root.to_path_buf(), key(from), to.map(key));
     let mut moved = Relocation { undoable, root, from, to, before, wrote: false };

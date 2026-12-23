@@ -24,19 +24,15 @@ export function engineName(engine: string): string {
   return engine === "xelatex" ? "XeLaTeX" : engine === "lualatex" ? "LuaLaTeX" : "pdfLaTeX";
 }
 
-/** Counts the choices made, so whatever shows or depends on one reads again; `changed` names the last one of each document. */
-export const useEngineChoices = create<{ revision: number; changed: Record<string, number> }>(() => ({ revision: 0, changed: {} }));
-export const engineKey = (projectRoot: string, document: string) => `${projectRoot}\n${document}`;
-export const engineChoicesChanged = (projectRoot?: string, document?: string) => useEngineChoices.setState(({ revision, changed }) => ({
-  revision: revision + 1,
-  changed: projectRoot && document ? { ...changed, [engineKey(projectRoot, document)]: revision + 1 } : changed,
-}));
+/** Counts the choices made, so whatever shows or depends on one reads again. */
+export const useEngineChoices = create<{ revision: number }>(() => ({ revision: 0 }));
+export const engineChoicesChanged = () => useEngineChoices.setState((state) => ({ revision: state.revision + 1 }));
 
 type EngineChange = { previous: string | null; latexmkrc: boolean; undo: number };
 
 async function write(projectRoot: string, document: string, engine: string | null): Promise<EngineChange> {
   const change = await invoke<EngineChange>("set_document_engine", { projectRoot, document, engine });
-  engineChoicesChanged(projectRoot, document);
+  engineChoicesChanged();
   return change;
 }
 
@@ -63,7 +59,7 @@ export function chooseDocumentEngine(
         onClick: () => void showingErrors(async () => {
           // Refused once the document was chosen for again, renamed or deleted.
           const restored = await invoke<number>("undo_document_engine", { projectRoot, document, change: undo });
-          engineChoicesChanged(projectRoot, document);
+          engineChoicesChanged();
           await rebuild(restored);
         }),
       },
