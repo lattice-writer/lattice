@@ -22,7 +22,8 @@ export function useMainDocumentEngine(root: string | null, mainFile: string | nu
     let disposed = false;
     let asked = 0;
     const ask = () => {
-      const mine = ++asked;
+      asked += 1;
+      const mine = asked;
       invoke<string>("main_document_engine", { projectRoot: root })
         .then((engine) => { if (!disposed && mine === asked) setAnswer({ key, engine }); })
         .catch(() => {});

@@ -51,7 +51,8 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh, onChoose
       set({ answer: { root: projectRoot, state } });
     };
     const ask = () => {
-      const mine = ++asked;
+      asked += 1;
+      const mine = asked;
       const latest = (state: DocumentEngineState | null) => { if (!disposed && mine === asked) take(state); };
       invoke<DocumentEngineState>("document_engine_state", { projectRoot, openDocument: documentKey })
         .then(latest)

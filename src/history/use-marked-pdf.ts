@@ -67,7 +67,8 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     let live = true;
     let asked = 0;
     const ask = () => {
-      const mine = ++asked;
+      asked += 1;
+      const mine = asked;
       void invoke<boolean>("main_pdf_awaits_rebuild", { projectRoot })
         // Unanswered, nothing says the marked PDF is this engine's.
         .catch(() => true)
