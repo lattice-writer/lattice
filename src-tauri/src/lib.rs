@@ -415,6 +415,7 @@ pub fn run() {
             ipc::build::export_changes_pdf,
             ipc::build::cancel_changes_pdf,
             ipc::build::review_changes_pdf,
+            ipc::build::review_changes_engine,
             ipc::build::preview_latex_figure,
             ipc::build::document_engine_state,
             ipc::build::set_document_engine,

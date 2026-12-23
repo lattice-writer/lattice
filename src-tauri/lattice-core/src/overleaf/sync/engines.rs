@@ -14,9 +14,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 enum Step {
-    /// The choice follows its file to `to`. `copy` is the digest the file
-    /// already at `to` must have to be that file, when this change does not
-    /// itself move it there: one deleted here and created again is not.
+    /// The choice follows its file to `to`. `copy` is set when this change
+    /// does not itself move the file there: the digest it must have, and the
+    /// note on the choice naming `to` must still stand, for one deleted here
+    /// and created again is not that file, even with the same text.
     Move {
         to: String,
         copy: Option<String>,
@@ -41,10 +42,6 @@ impl Steps {
             let stale = stale_renames(remote, client, theirs, noted, known);
             project::drop_document_renames(root, &stale)?;
         }
-        let elsewhere = |to: String| {
-            let copy = theirs.get(&to).map(sha256_hex);
-            copy.map_or(Step::Detach, |copy| Step::Move { to, copy: Some(copy) })
-        };
         let mut steps = BTreeMap::new();
         for (to, from) in &renames.carried {
             // Only a name differing in case was carried without the history.
@@ -60,11 +57,11 @@ impl Steps {
             }
             // The new name may have arrived in an earlier sync than this.
             let step = match fate(remote, client, theirs, from, known) {
-                Fate::Renamed(to) => elsewhere(to),
+                Fate::Renamed(to) => elsewhere(root, theirs, from, to)?,
                 Fate::Removed => Step::Forget,
                 // An earlier sync may have seen the rename and left the file.
                 Fate::Unknown => match project::noted_document_rename(root, from) {
-                    Some(to) => elsewhere(to),
+                    Some(to) => elsewhere(root, theirs, from, to)?,
                     None => Step::Detach,
                 },
             };
@@ -80,7 +77,11 @@ impl Steps {
     ) -> Result<(), String> {
         let mut engines: EngineHold = project::hold_document_engines(root)?;
         match self.0.get(path).unwrap_or(&Step::Detach) {
-            Step::Move { to, copy } if copy.as_ref().is_none_or(|copy| holds(root, to, copy)) => {
+            Step::Move { to, copy }
+                if copy.as_ref().is_none_or(|copy| {
+                    engines.noted(path).as_deref() == Some(to) && holds(root, to, copy)
+                }) =>
+            {
                 engines.relocate(path, to)?
             }
             Step::Forget => engines.forget(path)?,
@@ -95,15 +96,18 @@ impl Steps {
         engines.commit();
         Ok(())
     }
+}
 
-    /// The sync leaves `path` here, edited since it was read: keep the rename
-    /// Overleaf showed for the sync that does delete it.
-    pub(super) fn defer(&self, root: &Path, path: &str) -> Result<(), String> {
-        match self.0.get(path) {
-            Some(Step::Move { to, .. }) => project::note_document_rename(root, path, to),
-            _ => Ok(()),
-        }
-    }
+/// The step for `from`, which Overleaf has at `to` and this sync deletes
+/// here. Noted on the choice as it is read: moving or deleting `to` in the app
+/// meanwhile voids the note, and a sync that leaves `from`, edited since it was
+/// read, finds it next time.
+fn elsewhere(
+    root: &Path, theirs: &BTreeMap<String, Vec<u8>>, from: &str, to: String,
+) -> Result<Step, String> {
+    let Some(copy) = theirs.get(&to).map(sha256_hex) else { return Ok(Step::Detach) };
+    project::note_document_rename(root, from, &to)?;
+    Ok(Step::Move { to, copy: Some(copy) })
 }
 
 fn holds(root: &Path, path: &str, digest: &str) -> bool {
@@ -113,10 +117,9 @@ fn holds(root: &Path, path: &str, digest: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Step, Steps};
+    use super::{elsewhere, Steps};
     use crate::project::{self, document_engine, set_document_engine};
     use crate::test_support::TempDir;
-    use crate::util::sha256_hex;
     use std::collections::BTreeMap;
 
     /// The approved engine plan: a choice follows only a rename that can be
@@ -130,13 +133,37 @@ mod tests {
             root.write("old.tex", COPY);
             root.write("new.tex", there);
             set_document_engine(&root, "old.tex", Some("xelatex")).unwrap();
-            let step = Step::Move { to: "new.tex".into(), copy: Some(sha256_hex(COPY)) };
+            let theirs = BTreeMap::from([("new.tex".to_string(), COPY.as_bytes().to_vec())]);
+            let step = elsewhere(&root, &theirs, "old.tex", "new.tex".into()).unwrap();
             let steps = Steps(BTreeMap::from([("old.tex".to_string(), step)]));
             let delete = || std::fs::remove_file(root.join("old.tex")).map_err(|e| e.to_string());
             steps.with(&root, "old.tex", delete).unwrap();
             let chosen = document_engine(&root, "new.tex").unwrap();
             assert_eq!(chosen.as_deref(), moves.then_some("xelatex"), "{there}");
         }
+    }
+
+    /// The approved engine plan never guesses by content, so a file made
+    /// again at the new name, between the sync reading its steps and deleting
+    /// the old one, is not the renamed one.
+    #[test]
+    fn a_replacement_made_after_the_steps_were_read_gets_no_choice() {
+        const COPY: &str = "\\documentclass{article}\n";
+        let root = TempDir::new("engine-rename-replaced");
+        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+        root.write("old.tex", COPY);
+        root.write("new.tex", COPY);
+        set_document_engine(&root, "old.tex", Some("xelatex")).unwrap();
+        let theirs = BTreeMap::from([("new.tex".to_string(), COPY.as_bytes().to_vec())]);
+        let step = elsewhere(&root, &theirs, "old.tex", "new.tex".into()).unwrap();
+        let steps = Steps(BTreeMap::from([("old.tex".to_string(), step)]));
+        project::delete_entry(&root, "new.tex").unwrap();
+        root.write("new.tex", COPY);
+        let delete = || std::fs::remove_file(root.join("old.tex")).map_err(|e| e.to_string());
+        steps.with(&root, "old.tex", delete).unwrap();
+        assert_eq!(document_engine(&root, "new.tex").unwrap(), None);
+        let kept = project::unmatched_document_engines(&root).unwrap();
+        assert_eq!(kept.iter().map(|kept| &kept.document).collect::<Vec<_>>(), ["old.tex"]);
     }
 
     /// The approved engine plan never guesses by content: once the renamed

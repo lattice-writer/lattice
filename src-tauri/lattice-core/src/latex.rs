@@ -133,6 +133,12 @@ pub fn pdf_bytes_are_current(root: &Path, document: &str, sha256: &str) -> bool 
     build::engine_choice::pdf_bytes_are_current(root, document, sha256)
 }
 
+/// [`pdf_of_another_engine`] of the very bytes a viewer has read, by their
+/// SHA-256: the file may have been read before the choice changed.
+pub fn pdf_digest_of_another_engine(root: &Path, document: &str, sha256: &str) -> bool {
+    build::engine_choice::digest_of_another_engine(root, document, sha256)
+}
+
 const OTHER_ENGINE: &str =
     "This PDF was typeset with another engine than the one now chosen. Build the document again.";
 
@@ -160,7 +166,8 @@ pub fn typesetting_root(root: &Path, file: &str) -> Option<String> {
 pub(crate) use build_log::{is_pass_noise_warning, unwrap_log_lines};
 pub use build_steps::{BuildStep, BuildSteps};
 pub use changes::{
-    export_changes_pdf, review_changes_pdf, ChangesExports, ChangesPdf, ChangesPdfOptions,
+    export_changes_pdf, review_changes_engine, review_changes_pdf, ChangesExports, ChangesPdf,
+    ChangesPdfOptions,
 };
 pub use figure_preview::{preview_figure, FigurePreview, FigurePreviewRequest};
 pub use pinned::{build_pinned, PinnedBuild};

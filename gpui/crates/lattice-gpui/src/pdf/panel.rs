@@ -206,8 +206,13 @@ impl PdfPanel {
 
     /// The document (project-relative) in `root` whose PDF, `pdf`, this
     /// panel shows, under which its place is kept.
-    pub fn set_place_key(&mut self, root: PathBuf, document: String, pdf: PathBuf) {
+    pub fn set_place_key(&mut self, root: PathBuf, document: String, pdf: PathBuf, cx: &mut App) {
         self.place_key = Some((root, document, pdf));
+        let bound = self.place_key.clone();
+        let window = self.window.as_ref().map(|(_, view)| view);
+        for view in std::iter::once(&self.view).chain(window) {
+            view.update(cx, |view, _| view.bind(bound.clone()));
+        }
     }
 
     /// Keep where the PDF was left, under the document it shows.
@@ -593,7 +598,7 @@ impl PdfPanel {
             owner,
             project.clone(),
             title,
-            source,
+            (source, self.place_key.clone()),
             place,
             self.building,
             self.reveal,

@@ -19,7 +19,7 @@ import { showError, showNotice } from "./notify";
 import { BUILD_OPERATION } from "../telemetry/app-log-export";
 import { adoptRootDocument } from "./adopt-root-document";
 import { buildOutcome, rejectedBuildOutcome, type BuildOutcome } from "./build-outcome";
-import { enqueueBuild, IDLE_QUEUE, type QueuedBuild } from "./build-queue";
+import { enqueueBuild, IDLE_QUEUE, takeExact, type QueuedBuild } from "./build-queue";
 import { BUILD_PROGRESS_EVENT, createProgressStore, type BuildProgressEvent } from "./build-progress";
 import { NO_COMPILED_SOURCES, readCompiledSources, type CompiledSources } from "./compiled-sources";
 import { createQuietBuilds } from "../live-preview/quiet-builds";
@@ -232,8 +232,7 @@ export function useBuildPipeline({
         if (queue.exact.length) {
           trace.finish("cancelled", t`Build superseded`);
           trace = logAction(t`Build`, t`Build`, t`queued`, BUILD_OPERATION);
-          [exact] = queue.exact;
-          queue.exact = queue.exact.slice(1);
+          exact = takeExact(queue);
           // Asked for by the writer, so it shows and sounds as Build does.
           [currentForce, currentUnattended, cleanFirst] = [false, false, false];
           shouldPlayCompletionSound = shouldNavigateToError = bringForward = true;

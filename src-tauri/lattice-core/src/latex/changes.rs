@@ -33,7 +33,7 @@ use crate::models::{Diagnostic, ProjectManifest};
 use crate::{commands, git, project};
 pub use guard::ChangesExports;
 use guard::{Limits, Ran, Stop, BUILD_LIMITS, LATEXDIFF_LIMITS};
-pub use review::review_changes_pdf;
+pub use review::{review_changes_engine, review_changes_pdf};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};

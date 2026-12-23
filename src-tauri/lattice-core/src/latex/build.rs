@@ -445,7 +445,16 @@ fn run_latexmk_with(
     }
     project::remember_document_file(root, &document);
     let prepared = if use_format {
-        preamble_format::prepare(root, &manifest, &document, &root_document, active, steps)
+        let still_asked = || inputs.check(root).is_ok();
+        preamble_format::prepare(
+            root,
+            &manifest,
+            &document,
+            &root_document,
+            active,
+            steps,
+            &still_asked,
+        )
     } else {
         Prepared::Plain
     };
@@ -462,7 +471,6 @@ fn run_latexmk_with(
     let before = (stamp(&pdf_path), stamp(&hidden_log));
     // As this run reads them.
     let rc = engine_choice::rc_digest(root);
-    inputs.check(root)?;
     let mut command = latexmk_into(root, layout, &document);
     command.args(["-interaction=nonstopmode", "-synctex=1", "-file-line-error"]);
     command.arg(error_mode(&manifest));
@@ -479,6 +487,7 @@ fn run_latexmk_with(
     command.arg(&document);
     wide_event::record("engine", manifest.engine.as_str());
     wide_event::add("latexmk_runs", 1);
+    inputs.check(root)?;
 
     let step = wide_event::step("latexmk");
     let (output, cancelled) = run_tracked(

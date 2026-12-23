@@ -159,7 +159,9 @@ impl Shell {
                 let store = store.read(cx);
                 store.marked(&root).then(|| {
                     let revision = store.revision(&root);
-                    (root, revision, self.parts.get::<ReviewFlow>().builds)
+                    let engine = lattice_core::latex::review_changes_engine(&root);
+                    let builds = self.parts.get::<ReviewFlow>().builds;
+                    (root, revision, builds, engine.unwrap_or_default())
                 })
             });
         let marked = self.parts.get::<ReviewFlow>().marked.clone();

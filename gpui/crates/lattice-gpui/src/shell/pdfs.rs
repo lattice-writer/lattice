@@ -398,7 +398,7 @@ impl Shell {
         self.give_citations(&panel, cx);
         self.give_pdf_notes_to(&panel, Some(document.to_string()), cx);
         panel.update(cx, |panel, cx| {
-            panel.set_place_key(root.clone(), document.to_string(), path.clone());
+            panel.set_place_key(root.clone(), document.to_string(), path.clone(), cx);
             panel.open_restoring(path, false, window, cx)
         });
         self.root_pdfs.push((document.to_string(), panel.clone()));
@@ -550,7 +550,7 @@ impl Shell {
         if let (Some(root), Some(document)) = (self.root(cx), self.live_document.clone()) {
             let pdf = root.join(&document).with_extension("pdf");
             self.pdf
-                .update(cx, |panel, _| panel.set_place_key(root, document, pdf));
+                .update(cx, |panel, cx| panel.set_place_key(root, document, pdf, cx));
         }
     }
 

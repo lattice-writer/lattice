@@ -539,6 +539,14 @@ impl EngineHold {
             .retain(|(project, document), _| project != root || inside(document, path).is_none());
     }
 
+    /// The rename [`note_document_rename`] kept for `path`, as the store is
+    /// held.
+    pub(crate) fn noted(&self, path: &str) -> Option<String> {
+        let store = self.after.as_ref().unwrap_or(&self.before);
+        let to = store.documents.get(&key(path))?.renamed_to.clone();
+        Some(to).filter(|to| !to.is_empty())
+    }
+
     /// The file changed: what was asked of its old paths no longer stands.
     pub(crate) fn commit(mut self) {
         for path in std::mem::take(&mut self.stale) {

@@ -143,6 +143,9 @@ pub struct PdfView {
     /// The SHA-256 of the bytes shown, which a review copy is checked
     /// against (`review.rs`).
     shown_digest: Option<String>,
+    /// The project, document and PDF path whose engine choice the bytes read
+    /// from that path must fit (`PdfPanel::set_place_key`).
+    bound: Option<(PathBuf, String, PathBuf)>,
     /// How many times a PDF was read into this viewer, for a scenario.
     opens: usize,
     pub(super) document: Option<Document>,
@@ -290,6 +293,7 @@ impl PdfView {
             doc: None,
             source: None,
             shown_digest: None,
+            bound: None,
             opens: 0,
             document: None,
             pages: Vec::new(),
@@ -459,6 +463,20 @@ impl PdfView {
                 .page_point_near(x, y)
                 .unwrap_or((self.current_page, 0., 0.)),
         }
+    }
+
+    pub(super) fn bind(&mut self, bound: Option<(PathBuf, String, PathBuf)>) {
+        self.bound = bound;
+    }
+
+    /// Whether bytes of `digest` read from the source are another engine's
+    /// than its document has now: a build or a read can finish after the
+    /// choice changed.
+    fn other_engine(&self, digest: &str) -> bool {
+        self.bound.as_ref().is_some_and(|(root, document, pdf)| {
+            self.source.as_ref() == Some(pdf)
+                && lattice_core::latex::pdf_digest_of_another_engine(root, document, digest)
+        })
     }
 
     /// Show `path` at `place`, taken from another viewer of the same PDF,

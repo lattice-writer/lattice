@@ -318,10 +318,12 @@ pub(super) fn discard(root: &Path) {
 }
 
 /// The project's format, made first when it is missing or out of date, or
-/// `Plain` when this project builds without one.
+/// `Plain` when this project builds without one, or `still_asked` no longer
+/// holds as pdfLaTeX would start: the preparation before it takes long enough
+/// for the file to be replaced.
 pub(super) fn prepare(
     root: &Path, manifest: &ProjectManifest, document_path: &str, root_document: &Path,
-    active: &ActiveBuild, steps: &BuildSteps,
+    active: &ActiveBuild, steps: &BuildSteps, still_asked: &dyn Fn() -> bool,
 ) -> Prepared {
     if !eligible(root, manifest, document_path) {
         return Prepared::Plain;
@@ -331,7 +333,7 @@ pub(super) fn prepare(
         return Prepared::Plain;
     };
     let Some(directory) = directory(&project) else { return Prepared::Plain };
-    prepare_in(&directory, &project, document_path, &root_document, active, steps)
+    prepare_in(&directory, &project, document_path, &root_document, active, steps, still_asked)
 }
 
 /// The project's format as [`prepare`] would find it, without making one:
@@ -363,7 +365,7 @@ pub(super) fn existing(
 
 fn prepare_in(
     directory: &Path, project: &Path, document_path: &str, root_document: &Path,
-    active: &ActiveBuild, steps: &BuildSteps,
+    active: &ActiveBuild, steps: &BuildSteps, still_asked: &dyn Fn() -> bool,
 ) -> Prepared {
     let Ok(source) = fs::read(root_document) else { return Prepared::Plain };
     let Some(preamble) = preamble(&source) else {
@@ -398,6 +400,9 @@ fn prepare_in(
         .arg(format!("-output-directory={}", directory.display()))
         .arg(format!("-jobname={JOB}"))
         .args(["&pdflatex", "mylatexformat.ltx", document_path]);
+    if !still_asked() {
+        return Prepared::Plain;
+    }
     steps.begin(STEP, false);
     let ran = run_tracked(
         pdflatex,
@@ -570,8 +575,8 @@ mod tests {
         let project = root.canonicalize().unwrap();
         let (main, steps) = (project.join("main.tex"), BuildSteps::silent());
         let active = ActiveBuild::default();
-        let prepared =
-            prepare_in(&project.join(".format"), &project, "main.tex", &main, &active, &steps);
+        let format = project.join(".format");
+        let prepared = prepare_in(&format, &project, "main.tex", &main, &active, &steps, &|| true);
         let made = steps.take().iter().any(|step| step.tool == STEP);
         match prepared {
             Prepared::Ready(format) => (Some(format), made),

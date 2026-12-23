@@ -166,6 +166,15 @@ pub async fn review_changes_pdf(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// The engine review mode's PDF is asked of, so one made under another goes.
+#[tauri::command]
+pub async fn review_changes_engine(
+    state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<String, String> {
+    let root = pinned_root(&state, &window, &project_root, "its engine could be read")?;
+    run_blocking("The engine lookup", move || latex::review_changes_engine(&root)).await
+}
+
 /// Stop the export with changes marked: Cancel in its sheet, or the
 /// comparison it belongs to closed. latexdiff and the build are killed now.
 #[tauri::command]

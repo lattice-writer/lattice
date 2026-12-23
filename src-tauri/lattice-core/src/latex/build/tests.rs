@@ -285,6 +285,38 @@ fn a_retry_whose_file_was_replaced_after_admission_is_not_typeset() {
     assert!(refused.unwrap_err().contains("has changed since"));
 }
 
+/// The approved engine plan: a retry whose file is replaced while the preamble
+/// format is being prepared starts no pdfLaTeX for it, and a standing one does.
+#[test]
+#[ignore = "requires pdfLaTeX and mylatexformat"]
+fn a_retry_gone_stale_during_format_preparation_starts_no_pdflatex() {
+    let root = TempDir::new("retry-format");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    let source =
+        "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\nx\n\\end{document}\n";
+    root.write("main.tex", source);
+    let manifest = project::read_manifest(&root).unwrap();
+    let change = project::set_document_engine(&root, "main.tex", Some("pdf")).unwrap().change;
+    let admitted = admit(&root, BuildTarget::Retry("main.tex", change)).unwrap();
+    let started = |admitted: &Inputs| {
+        let (active, steps) = (ActiveBuild::default(), BuildSteps::silent());
+        preamble_format::prepare(
+            &root,
+            &manifest,
+            "main.tex",
+            &root.join("main.tex"),
+            &active,
+            &steps,
+            &|| admitted.check(&root).is_ok(),
+        );
+        steps.take().len()
+    };
+    project::delete_entry(&root, "main.tex").unwrap();
+    root.write("main.tex", source);
+    assert_eq!(started(&admitted), 0);
+    assert_eq!(started(&admit(&root, BuildTarget::Current("main.tex")).unwrap()), 1);
+}
+
 /// The approved engine plan: a stale retry starts no TeX at all, not even the
 /// cold build's draft passes or the preamble format.
 #[test]

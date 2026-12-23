@@ -195,8 +195,11 @@ mod tests {
         };
         for case in 0..100 {
             let mut waiting = OnceBuilds::default();
-            // Every retry asked and not yet built: its document's last change.
-            let mut owed = std::collections::BTreeMap::new();
+            // The rule, apart from the queue: retries are built in the order
+            // their documents were first asked, each with its last change (an
+            // undo is a newer one); one whose change is gone is passed over,
+            // and Build current document's comes after them.
+            let mut owed: Vec<(String, usize)> = Vec::new();
             // The changes that no longer stand.
             let mut gone = std::collections::BTreeSet::new();
             let mut current = None;
@@ -206,7 +209,10 @@ mod tests {
                 match if step < 30 { below(5) } else { 4 } {
                     0 => {
                         waiting.retry(document, step);
-                        owed.insert(document.to_string(), step);
+                        match owed.iter_mut().find(|(asked, _)| asked == document) {
+                            Some(asked) => asked.1 = step,
+                            None => owed.push((document.to_string(), step)),
+                        }
                     }
                     1 => {
                         waiting.current = Some(document.to_string());
@@ -215,21 +221,25 @@ mod tests {
                     // Build and Clean rebuild drop only Build current document's.
                     2 => (waiting.current, current) = (None, None),
                     // A file is deleted, or its engine chosen again elsewhere.
-                    3 => gone.extend(owed.get(document).copied()),
+                    3 => gone.extend(
+                        (owed.iter())
+                            .find(|(asked, _)| asked == document)
+                            .map(|(_, change)| *change),
+                    ),
                     _ => {
                         let at = format!("case {case} step {step}");
-                        match waiting.take(|_, change| !gone.contains(&change)) {
-                            Some((document, Some(change))) => {
-                                assert_eq!(owed.remove(&document), Some(change), "{at}");
-                                assert!(!gone.contains(&change), "{at}: built what is gone");
+                        let taken = waiting.take(|_, change| !gone.contains(&change));
+                        let expected = match owed.iter().position(|(_, c)| !gone.contains(c)) {
+                            Some(first) => {
+                                let (document, change) = owed.drain(..=first).next_back().unwrap();
+                                Some((document, Some(change)))
                             }
-                            other => {
-                                let standing = owed.values().any(|change| !gone.contains(change));
-                                assert!(!standing, "{at}: a retry was passed over");
-                                let other = other.map(|(document, _)| document);
-                                assert_eq!(other, current.take(), "{at}");
+                            None => {
+                                owed.clear();
+                                current.take().map(|document| (document, None))
                             }
-                        }
+                        };
+                        assert_eq!(taken, expected, "{at}");
                     }
                 }
             }

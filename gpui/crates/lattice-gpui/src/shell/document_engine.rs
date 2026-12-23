@@ -248,6 +248,8 @@ impl Shell {
     /// A choice can leave a PDF on screen that another engine made, and can
     /// start or stop the live preview, which runs under LuaLaTeX alone.
     pub(super) fn engine_choices_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The marked PDF first: the paper's own comes back where it was.
+        self.sync_marked_pdf(window, cx);
         self.drop_other_engine_pdfs(window, cx);
         self.live_preview
             .update(cx, |live, cx| live.reconfigure(cx));
@@ -302,8 +304,9 @@ impl Shell {
             self.pdf.update(cx, |panel, cx| panel.close(window, cx));
             project.update(cx, |project, _| project.forget_compiled());
         }
-        // The file may hold this engine's result while the screen did not.
-        if self.pdf.read(cx).source().is_none()
+        // The file may hold this engine's result while the screen did not. A
+        // viewer that refused a late result still names it as its source.
+        if self.pdf.read(cx).live_view().read(cx).is_empty()
             && pdf.is_file()
             && !latex::pdf_of_another_engine(&root, &live)
         {

@@ -68,8 +68,14 @@ pub(crate) fn shows_another_engine(root: &Path, document: &str, pdf: &Path) -> b
 /// [`shows_another_engine`] of bytes already read, for a reader that must
 /// check the very bytes it hands on.
 pub(crate) fn bytes_of_another_engine(root: &Path, document: &str, bytes: &[u8]) -> bool {
+    project::uses_document_engines(root)
+        && digest_of_another_engine(root, document, &sha256_hex(bytes))
+}
+
+/// [`bytes_of_another_engine`] of bytes known by their SHA-256.
+pub(crate) fn digest_of_another_engine(root: &Path, document: &str, sha256: &str) -> bool {
     project::uses_document_engines(root) && {
-        let typeset = shown_pdf::recorded(root, document, &sha256_hex(bytes)).flatten();
+        let typeset = shown_pdf::recorded(root, document, sha256).flatten();
         another_engines(root, document, typeset)
     }
 }

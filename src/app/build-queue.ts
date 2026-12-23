@@ -15,6 +15,13 @@ export const IDLE_QUEUE: QueuedBuild = {
   force: null, sound: false, bringForward: false, consumeAgentAssociations: false, clean: false, unattended: false, exact: [],
 };
 
+/** The exact document that has waited longest, taken off the queue. */
+export function takeExact(queue: QueuedBuild): ExactDocument | null {
+  const [next, ...rest] = queue.exact;
+  queue.exact = rest;
+  return next ?? null;
+}
+
 /** Fold a request into the queued pass; any request asking for something gets it. */
 export function enqueueBuild(
   queue: QueuedBuild,

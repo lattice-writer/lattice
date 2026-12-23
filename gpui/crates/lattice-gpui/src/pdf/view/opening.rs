@@ -117,6 +117,11 @@ impl PdfView {
                     if this.source.as_ref() != Some(&path) {
                         return;
                     }
+                    // The worker holds these bytes now, so no page is kept.
+                    if this.other_engine(&digest) {
+                        this.close(window, cx);
+                        return;
+                    }
                     if !names.is_empty() {
                         engine.set_names(doc, generation, names);
                     }
@@ -128,6 +133,10 @@ impl PdfView {
             }
             let shown = this.update_in(cx, |this, window, cx| {
                 if this.source.as_ref() != Some(&path) {
+                    return false;
+                }
+                if this.other_engine(&digest) {
+                    this.close(window, cx);
                     return false;
                 }
                 this.shown_digest = Some(digest);
