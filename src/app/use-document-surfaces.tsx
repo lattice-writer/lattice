@@ -405,6 +405,7 @@ export function useDocumentSurfaces({
     <ProjectPdfPanel
       host={layout.pdfLive ? trellis.hosts.pdf : null}
       projectRoot={project.root}
+      mainDocument={project.manifest.rootDocuments.find((document) => document.isDefault)?.path}
       activeFile={documents.canvas.path}
       livePreview={livePreview}
       pdf={{

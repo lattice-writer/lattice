@@ -60,7 +60,7 @@ export function useBuildPipeline({
   const [{ quietBuilds, watchedBuilds, stallHold, progress }] = useState(() => ({
     quietBuilds: createQuietBuilds(), watchedBuilds: createWatchedBuilds(), stallHold: createStallHold(), progress: createProgressStore(),
   }));
-  /** Names each pass to the backend, which tags its progress with it; a late report from an earlier pass is not this one's. */
+  /** Tags each pass's progress, so a late report from an earlier one is ignored. */
   const progressIdRef = useRef(0);
   const queueRef = useRef<QueuedBuild>({ ...IDLE_QUEUE });
   const [cleaning, setCleaning] = useState(false);
@@ -310,7 +310,8 @@ export function useBuildPipeline({
         const engines = useEngineChoices.getState().revision;
         const [pdfBytes, sources] = await Promise.all([
           result.hasPdf ? invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot }).catch((reason) => {
-            if (scopeIsCurrent()) throw reason;
+            // A queued engine retry rebuilds what this read was refused.
+            if (scopeIsCurrent() && !queue.exact.length) throw reason;
             return null;
           }) : null,
           project ? readCompiledSources(project, result.diagnostics, fileAtBuild, sourceAtBuild) : NO_COMPILED_SOURCES,

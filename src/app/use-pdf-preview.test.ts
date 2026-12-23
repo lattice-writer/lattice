@@ -38,7 +38,7 @@ describe("usePdfPreview", () => {
     const generation = view.result.current.generationRef.current;
     expect(view.result.current.pdfUrl).toBeTruthy();
     held = true;
-    await act(async () => engineChoicesChanged());
+    await act(async () => engineChoicesChanged("main.tex"));
     expect(view.result.current.pdfUrl).toBeNull();
     // A build under way is still this project's.
     expect(view.result.current.generationRef.current).toBe(generation);

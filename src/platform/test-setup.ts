@@ -24,7 +24,8 @@ vi.mock("@lingui/react", async (importOriginal) => {
   const linguiFor = (locale: string) => {
     const existing = linguiByLocale.get(locale);
     if (existing) return existing;
-    const value = { i18n, _: i18n._.bind(i18n), defaultComponent: undefined };
+    // As the real provider does: a memo keyed on `i18n` itself must see the switch.
+    const value = { i18n: new Proxy(i18n, {}), _: i18n._.bind(i18n), defaultComponent: undefined };
     linguiByLocale.set(locale, value);
     return value;
   };

@@ -85,6 +85,8 @@ export type ProjectPdfPanelProps = Readonly<{
   /** The PDF panel's host, as Trellis adopted it; null while that panel is closed or hibernated. */
   host: HTMLElement | null;
   projectRoot: string;
+  /** The project's main document, the one review mode marks. */
+  mainDocument?: string;
   /** The document in front, whose saved place in the PDF the panel restores and files. */
   activeFile: string;
   pdf: ProjectPdf;
@@ -133,7 +135,7 @@ type ShownTurn = Readonly<{ root: string; document: string | null; turns: number
 
 /** The live PDF, in the PDF panel's own tab (or its window). */
 function LiveProjectPdf({
-  host, projectRoot, activeFile, pdf, citations, outline, review, selection, viewState, onLeaveEditor, livePreview, pdfWindow, rootPdfs,
+  host, projectRoot, mainDocument, activeFile, pdf, citations, outline, review, selection, viewState, onLeaveEditor, livePreview, pdfWindow, rootPdfs,
 }: ProjectPdfPanelProps) {
   const { t } = useLingui();
   // Saved-view ownership for the PDF. Files without a preview of their own
@@ -148,7 +150,7 @@ function LiveProjectPdf({
     setPreviewIdentity({ root: projectRoot, path: previewOwner ?? activeFile });
   }
   // Review mode's marked PDF has no SyncTeX of its own: jumps stay with the paper's.
-  const marked = useMarkedPdf(projectRoot, pdf.pdfUrl);
+  const marked = useMarkedPdf(projectRoot, pdf.pdfUrl, mainDocument);
   const previewPath = previewOwner ?? previewIdentity.path;
   // One viewer shows every root document the project builds (main.tex, then
   // rebuttal.tex), and a rebuild keeps the place it has. Turned to another

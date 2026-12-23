@@ -280,3 +280,16 @@ describe("the bench's Build button selector", () => {
     expect(button?.closest("[inert]")).toBeNull();
   });
 });
+
+// The button mounts with the header and keeps its own name: it has to follow
+// the interface language without waiting for a file switch or a build.
+describe("the engine button's name", () => {
+  it("follows a change of the interface language, in its tooltip too", async () => {
+    const { container } = renderTools(DOCUMENTS[0], { active: true }, {});
+    const button = () => container.querySelector("button.trellis-engine-button")!;
+    expect(button()).toHaveAccessibleName("Engine for this main file");
+    await act(() => activateAppLocale("zh-CN"));
+    expect(button()).toHaveAccessibleName("此主文件的引擎");
+    expect(button()).toHaveAttribute("title", "此主文件的引擎");
+  });
+});
