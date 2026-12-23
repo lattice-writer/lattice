@@ -498,6 +498,15 @@
       "tier": "flaky",
       "reason": "macOS: part_redrawn false and no stamps. Seen on the Mac mini with the tree of main a4e0b702, in two windowed runs with TMPDIR on an external disk; with the default TMPDIR it passed on the same tree. Only the trigger is known, not why the disk matters. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "PDF: a middle press scrolls the pages towards the pointer, and a press stops it",
+      "platforms": [
+        "linux"
+      ],
+      "tier": "flaky",
+      "reason": "Linux: in main run 51389956080 (25b559e8c) it failed and passed when its module reran; it failed both tries in runs 51344132645 (34dc924ef, the same native sources) and 51409728602. The cause is not found. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
