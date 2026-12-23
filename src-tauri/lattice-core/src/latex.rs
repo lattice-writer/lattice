@@ -94,6 +94,43 @@ pub fn choose_document<'a>(
     let document = compiled_document(root, &manifest)?;
     Ok((document, compile_root::is_one_off_root(root)))
 }
+/// What the engine menu shows while `open_document` is in the editor: the
+/// document Build compiles with it open, picked without recording anything.
+pub fn document_engine_state(
+    root: &Path, open_document: Option<&str>,
+) -> Result<project::DocumentEngineState, String> {
+    let manifest = project::read_manifest(root)?;
+    let target = compile_root::build_target(root, &manifest, open_document)?;
+    if project::is_typst_path(&target) {
+        return Err("A Typst document has no LaTeX engine.".to_string());
+    }
+    project::engine_state(root, target, open_document)
+}
+
+/// The engine the main document builds with, which gates the features only
+/// one engine has: its own choice, else the project's.
+pub fn main_document_engine(root: &Path) -> Result<String, String> {
+    let manifest = project::read_manifest(root)?;
+    let Some(document) = default_root(&manifest) else { return Ok(manifest.engine) };
+    // An rc file may set its own engine over the document's choice, so the
+    // choice does not answer for what this builds with.
+    if project::has_latexmkrc(root) {
+        return Ok(manifest.engine);
+    }
+    Ok(project::read_manifest_for(root, &document.path)?.engine)
+}
+
+/// Whether the main document's PDF is held back until it is built again
+/// (`project::pdf_awaits_rebuild`).
+pub fn main_pdf_awaits_rebuild(root: &Path) -> bool {
+    project::read_manifest(root).is_ok_and(|manifest| {
+        default_root(&manifest).is_some_and(|main| project::pdf_awaits_rebuild(root, &main.path))
+    })
+}
+
+pub(crate) const AWAITS_REBUILD: &str =
+    "This document's engine changed since its PDF was made. Build the document again.";
+
 /// The root document that typesets `file` (project-relative): the one a
 /// build with it open compiles, as [`choose_document`] would pick it without
 /// recording anything, when `file` is that root or a file it reads (its
@@ -215,13 +252,6 @@ fn compiled_pdf_path(root: &Path) -> Result<PathBuf, String> {
     Ok(project::safe_path(root, &document)?.with_extension("pdf"))
 }
 
-/// Whether the compiled PDF is missing the SyncTeX file that pairs with it.
-fn synctex_missing(root: &Path) -> bool {
-    let compiled =
-        project::read_manifest(root).and_then(|manifest| compiled_document(root, &manifest));
-    compiled.is_ok_and(|document| lacks_synctex(root, &document))
-}
-
 /// Whether the PDF of `document` (relative to `root`) exists without the
 /// SyncTeX file that pairs with it, beside it or in the hidden build folder.
 fn lacks_synctex(root: &Path, document: &str) -> bool {
@@ -239,9 +269,15 @@ pub fn compiled_pdf_missing(root: &Path) -> bool {
 }
 
 pub fn read_compiled_pdf(root: &Path) -> Result<Vec<u8>, String> {
-    let path = compiled_pdf_path(root)?;
-    let bytes =
-        fs::read(&path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
+    let document = compiled_document(root, &project::read_manifest(root)?)?;
+    checked_pdf(root, &document, &project::safe_path(root, &document)?.with_extension("pdf"))
+}
+
+/// `path` as `document`'s PDF, unless it is held back.
+fn checked_pdf(root: &Path, document: &str, path: &Path) -> Result<Vec<u8>, String> {
+    let bytes = project::read_released(root, document, || fs::read(path))
+        .ok_or_else(|| AWAITS_REBUILD.to_string())?
+        .map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
     if !bytes.starts_with(b"%PDF-") {
         return Err("The compiled output is not a valid PDF.".to_string());
     }
@@ -255,18 +291,13 @@ pub fn read_compiled_pdf(root: &Path) -> Result<Vec<u8>, String> {
 pub fn read_kept_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String> {
     let path = shown_pdf::kept(root, document)
         .ok_or_else(|| format!("{document} has not been built in Lattice yet."))?;
-    let bytes =
-        fs::read(&path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
-    if !bytes.starts_with(b"%PDF-") {
-        return Err("The compiled output is not a valid PDF.".to_string());
-    }
-    Ok(bytes)
+    checked_pdf(root, document, &path)
 }
 
 /// Where the copy `read_kept_pdf` reads lives, for a viewer that reads the
 /// file itself: `None` until this copy has built `document`.
 pub fn kept_pdf_path(root: &Path, document: &str) -> Option<PathBuf> {
-    shown_pdf::kept(root, document)
+    shown_pdf::kept(root, document).filter(|_| !project::pdf_awaits_rebuild(root, document))
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -5,8 +5,11 @@
 //! its PDF takes the live tab, the main document's moves to a tab of its own,
 //! and the next Build, or a save's build, compiles the main document again.
 
+use std::collections::VecDeque;
+
 use gpui::{App, Context, Window};
 use language::Bias;
+use lattice_core::latex::BuildTarget;
 use lattice_core::project::{declares_document_class, is_typst_path};
 use lattice_i18n::{n, t, tr};
 
@@ -50,6 +53,49 @@ fn blocker(path: &str, text: &str) -> Option<&'static str> {
     (!declares_document_class(text)).then_some(NO_DOCUMENT_CLASS)
 }
 
+/// The one-off builds waiting for their turn. A diagnostic's retry keeps its
+/// place whatever else is asked for; a newer Build or Build current document
+/// replaces only Build current document's earlier ask.
+#[derive(Default)]
+pub(in crate::shell) struct OnceBuilds {
+    pub(in crate::shell) current: Option<String>,
+    retries: VecDeque<(String, u64)>,
+}
+
+impl OnceBuilds {
+    /// Build `document` again under the engine just chosen for it, or undone,
+    /// as named by `change`. A newer ask of the same document replaces it.
+    pub(in crate::shell) fn retry(&mut self, document: &str, change: u64) {
+        match self
+            .retries
+            .iter_mut()
+            .find(|(queued, _)| queued == document)
+        {
+            Some(queued) => queued.1 = change,
+            None => self.retries.push_back((document.to_string(), change)),
+        }
+    }
+
+    /// The next document to build, with the change a retry is of, passing over
+    /// each retry whose change no longer `holds`: the file or the choice it was
+    /// asked for is gone.
+    pub(in crate::shell) fn take(
+        &mut self,
+        holds: impl Fn(&str, u64) -> bool,
+    ) -> Option<(String, Option<u64>)> {
+        while let Some((document, change)) = self.retries.pop_front() {
+            if holds(&document, change) {
+                return Some((document, Some(change)));
+            }
+        }
+        self.current.take().map(|document| (document, None))
+    }
+
+    pub(in crate::shell) fn is_empty(&self) -> bool {
+        self.retries.is_empty() && self.current.is_none()
+    }
+}
+
 impl Shell {
     /// The file Build current document compiles: the editor in front, as it
     /// is on screen (the build saves it first), or why it can't.
@@ -62,11 +108,36 @@ impl Shell {
         }
     }
 
+    /// The document a `once` build compiles, with the change a retry is of;
+    /// `Some(None)` for any other. `None` when every retry it was for is of a file or choice since gone,
+    /// with whatever waits behind it started instead.
+    pub(super) fn take_once(
+        &mut self,
+        once: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Option<(String, Option<u64>)>> {
+        if !once {
+            return Some(None);
+        }
+        let root = self.root(cx)?;
+        let document = self.build_once.take(|document, change| {
+            lattice_core::project::document_engine_change_holds(&root, document, change)
+        });
+        if document.is_none() {
+            match self.queued_build.take() {
+                Some(next) => self.run_build(next, window, cx),
+                None => self.settle_builds(cx),
+            }
+        }
+        document.map(Some)
+    }
+
     /// What starts when a build ends: a Build current document asked for
     /// meanwhile, then the builds queued behind it, which it never stands
     /// in for (a save's build of the main document still runs).
     pub(in crate::shell) fn next_build(&mut self) -> Option<BuildRequest> {
-        if self.build_once.is_some() {
+        if !self.build_once.is_empty() {
             return Some(BuildRequest {
                 queued: true,
                 ..BuildRequest::once()
@@ -86,7 +157,7 @@ impl Shell {
         match self.current_document(cx) {
             Ok(document) => {
                 self.show_project_pdf(window, cx);
-                self.build_once = Some(document);
+                self.build_once.current = Some(document);
                 self.run_build(BuildRequest::once(), window, cx);
             }
             Err(reason) => notices::error(t!("Build current document"), tr(reason), cx),
@@ -94,9 +165,87 @@ impl Shell {
     }
 }
 
+/// What a build compiles: `document` once as its own root for Build current
+/// document, else the root the project's rule picks with `document` open.
+/// `once`: this file as its own root, and the engine change it rebuilds, if any.
+pub(super) fn target(document: Option<&str>, once: Option<Option<u64>>) -> BuildTarget<'_> {
+    match (document, once) {
+        (Some(document), Some(Some(change))) => BuildTarget::Retry(document, change),
+        (Some(document), Some(None)) => BuildTarget::Current(document),
+        (open, _) => BuildTarget::Open(open),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The approved engine plan: a diagnostic's retry and its Undo rebuild the
+    /// document they were asked of, whatever else is asked meanwhile. States
+    /// what must hold of each build taken, over seeded orders that replay.
+    #[test]
+    fn a_retry_keeps_its_place_whatever_else_is_asked() {
+        const DOCUMENTS: [&str; 3] = ["main.tex", "cvpr/main_arxiv_zh.tex", "supplement.tex"];
+        let mut seed: u64 = 0x1a77_1ce5;
+        let mut below = |bound: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % bound
+        };
+        for case in 0..100 {
+            let mut waiting = OnceBuilds::default();
+            // The rule, apart from the queue: retries are built in the order
+            // their documents were first asked, each with its last change (an
+            // undo is a newer one); one whose change is gone is passed over,
+            // and Build current document's comes after them.
+            let mut owed: Vec<(String, u64)> = Vec::new();
+            // The changes that no longer stand.
+            let mut gone = std::collections::BTreeSet::new();
+            let mut current = None;
+            for step in 0..60u64 {
+                let document = DOCUMENTS[below(3) as usize];
+                // The second half only builds, so nothing is left waiting.
+                match if step < 30 { below(5) } else { 4 } {
+                    0 => {
+                        waiting.retry(document, step);
+                        match owed.iter_mut().find(|(asked, _)| asked == document) {
+                            Some(asked) => asked.1 = step,
+                            None => owed.push((document.to_string(), step)),
+                        }
+                    }
+                    1 => {
+                        waiting.current = Some(document.to_string());
+                        current = Some(document.to_string());
+                    }
+                    // Build and Clean rebuild drop only Build current document's.
+                    2 => (waiting.current, current) = (None, None),
+                    // A file is deleted, or its engine chosen again elsewhere.
+                    3 => gone.extend(
+                        (owed.iter())
+                            .find(|(asked, _)| asked == document)
+                            .map(|(_, change)| *change),
+                    ),
+                    _ => {
+                        let at = format!("case {case} step {step}");
+                        let taken = waiting.take(|_, change| !gone.contains(&change));
+                        let expected = match owed.iter().position(|(_, c)| !gone.contains(c)) {
+                            Some(first) => {
+                                let (document, change) = owed.drain(..=first).next_back().unwrap();
+                                Some((document, Some(change)))
+                            }
+                            None => {
+                                owed.clear();
+                                current.take().map(|document| (document, None))
+                            }
+                        };
+                        assert_eq!(taken, expected, "{at}");
+                    }
+                }
+            }
+            assert!(waiting.is_empty(), "case {case}");
+        }
+    }
 
     #[test]
     fn only_a_tex_file_with_its_own_document_class_builds_on_its_own() {

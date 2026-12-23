@@ -428,6 +428,7 @@ export function useDocumentSurfaces({
               canOpen={(diagnostic) => opensInProject(diagnostic, project, activeFile)}
               onInstallDependency={texSetup.installDependency}
               texPackageUpdates={texSetup.packageUpdates}
+              onChooseEngine={buildPipeline.chooseEngine}
               onSwitchToPdfLatex={(project.manifest.engine ?? "pdf") === "pdf" ? undefined : () => switchEngineAndBuild("pdf")}
               onUndoEngineSwitch={(engine) => switchEngineAndBuild(engine, true)}
               onFixAll={() => { synara.requestRuntime(); void compileRepair.start(lastBuild.diagnostics); }}

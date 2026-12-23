@@ -61,7 +61,7 @@ const UNICODE_ENGINE_PACKAGES: [&str; 9] = [
     "xunicode",
 ];
 
-const PDFTEX_ONLY_CODE: &str = "pdftex-only-command";
+pub(super) const PDFTEX_ONLY_CODE: &str = "pdftex-only-command";
 
 /// Explain the build's "Undefined control sequence" when XeTeX or LuaTeX
 /// raised it on a pdfTeX primitive. `log` is the last typeset pass. TeX ends
@@ -165,7 +165,12 @@ pub(super) fn automatic_switch(root: &Path, result: &BuildResult) -> Option<Engi
         .get("command")?
         .clone();
     let manifest = project::read_manifest(root).ok()?;
-    if !switchable(&manifest) || project::has_latexmkrc(root) {
+    // Once documents have engines of their own, the project's is never
+    // changed for one of them without asking.
+    if !switchable(&manifest)
+        || project::has_latexmkrc(root)
+        || project::uses_document_engines(root)
+    {
         return None;
     }
     let root_document = project::safe_path(root, &result.root_document).ok()?;

@@ -3,6 +3,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { Check, ChevronDown, ChevronUp, CircleHelp, CircleX, CornerDownLeft, LoaderCircle, PanelBottom, PictureInPicture2, Square, TriangleAlert, WandSparkles, ScrollText } from "lucide-react";
 import { CopyButton } from "../components/copy-button";
 import { Button } from "../components/ui/button";
+import { engineName } from "./document-engine";
 import { buttonClassName } from "../components/ui/button-styles";
 import { CloseButton, IconButton } from "../components/ui/icon-button";
 import { EmptyState } from "../components/ui/empty-state";
@@ -157,6 +158,42 @@ function CompileLog({ log, failed, label }: { log: string; failed: boolean; labe
   );
 }
 
+/**
+ * A diagnostic that names an engine its main file needs. The project's
+ * latexmkrc outranks any choice, so then there is nothing to press.
+ */
+function DocumentEngineActions({ diagnostic, onChoose }: {
+  diagnostic: CompileDiagnostic;
+  onChoose: (document: string, engine: string) => void;
+}) {
+  const root = diagnostic.params?.document;
+  if (!root || diagnostic.params?.rc) return null;
+  if (diagnostic.code === "xecjk-needs-xetex") {
+    return (
+      <Button variant="ghost" size="compact" onClick={() => onChoose(root, "xelatex")}>
+        <Trans>Use XeLaTeX for this file and rebuild</Trans>
+      </Button>
+    );
+  }
+  if (diagnostic.code === "pdftex-only-command") {
+    return (
+      <Button variant="ghost" size="compact" onClick={() => onChoose(root, "pdf")}>
+        <Trans>Use pdfLaTeX for this file and rebuild</Trans>
+      </Button>
+    );
+  }
+  // fontspec runs under either Unicode engine: which one is the writer's call.
+  if (diagnostic.code !== "fontspec-needs-unicode-engine") return null;
+  return (
+    <>
+      {["xelatex", "lualatex"].map((engine) => {
+        const name = engineName(engine);
+        return <Button key={engine} variant="ghost" size="compact" onClick={() => onChoose(root, engine)}><Trans>Use {name}</Trans></Button>;
+      })}
+    </>
+  );
+}
+
 export function CompileDiagnosticsPanel(props: {
   diagnostics: CompileDiagnostic[];
   log: string;
@@ -173,6 +210,8 @@ export function CompileDiagnosticsPanel(props: {
   texPackageUpdates?: TexPackageUpdates;
   /** Build with pdfLaTeX from now on; absent when the project already does. */
   onSwitchToPdfLatex?: () => void;
+  /** Keep `engine` for the failed main file alone and build it again. */
+  onChooseEngine?: (document: string, engine: string) => void;
   /** Put back the engine an automatic switch replaced (`xelatex`, `lualatex`). */
   onUndoEngineSwitch?: (engine: string) => void;
   onFixAll?: () => void;
@@ -390,7 +429,10 @@ export function CompileDiagnosticsPanel(props: {
                               <Trans>Install</Trans>
                             </Button>
                           )}
-                          {diagnostic.code === "pdftex-only-command" && props.onSwitchToPdfLatex && (
+                          {props.onChooseEngine && (
+                            <DocumentEngineActions diagnostic={diagnostic} onChoose={props.onChooseEngine} />
+                          )}
+                          {diagnostic.code === "pdftex-only-command" && !diagnostic.params?.document && !diagnostic.params?.rc && props.onSwitchToPdfLatex && (
                             <Button variant="ghost" size="compact" onClick={props.onSwitchToPdfLatex}>
                               <Trans>Switch to pdfLaTeX</Trans>
                             </Button>

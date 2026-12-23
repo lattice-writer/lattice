@@ -7,13 +7,13 @@ use super::build_log::{
 };
 use super::build_stall::{self, Progress, StallLimits};
 use super::build_steps::BuildSteps;
-use super::compile_root::{build_target, choose_compile_root, is_one_off_root, BuildTarget};
+use super::compile_root::{admit, build_target, is_one_off_root, BuildTarget, Inputs};
 #[cfg(test)]
 use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
 use super::{
-    arxiv, bib_log, compiled_document, diagnostic_paths, engine_mismatch, latexmk_into,
-    outdated_lineno, package_order, prewarm, search_paths, shown_pdf, synctex_missing,
+    arxiv, bib_log, diagnostic_paths, engine_mismatch, lacks_synctex, latexmk_into,
+    outdated_lineno, package_order, prewarm, search_paths, shown_pdf,
 };
 use crate::commands;
 use crate::latex::BuildResult;
@@ -29,6 +29,7 @@ use std::time::{Instant, SystemTime};
 mod active;
 mod beside;
 mod current;
+pub(super) mod engine_choice;
 mod unchanged;
 pub(crate) use active::begin_active;
 pub use active::{abort, is_running, ActiveBuild};
@@ -239,21 +240,38 @@ pub fn build<'a>(
     target: impl Into<BuildTarget<'a>>, steps: &BuildSteps, layout: AuxFiles,
 ) -> Result<BuildResult, String> {
     let session = BuildSession::open(active);
+    let mut inputs = admit(root, target.into())?;
     let (mut result, layout) =
-        build_passes(root, force, unattended, active, target.into(), steps, layout)?;
+        build_passes(root, force, unattended, active, &mut inputs, steps, layout)?;
     drop(session);
+    engine_choice::report(root, &mut result);
     result.one_off = is_one_off_root(root);
     result.steps = steps.take();
-    result.synctex = result.has_pdf.then(|| !synctex_missing(root));
     result.aux_folder = aux_files::relative_folder(&result.root_document, layout);
-    // A restated failure wrote nothing, and its PDF is already kept.
-    let (document, has_pdf) = (&result.root_document, result.has_pdf);
-    if !result.unchanged && shown_pdf::settle(root, document, has_pdf, layout) {
-        wide_event::record("shown_pdf_restored", true);
-    }
+    publish(root, &result, layout, inputs.wrote.get(), inputs.rebuild);
+    // A failed build leaves the PDF of the engine before; it is not this one's.
+    result.has_pdf &= !project::pdf_awaits_rebuild(root, &result.root_document);
+    result.synctex = result.has_pdf.then(|| !lacks_synctex(root, &result.root_document));
     result.outputs = arxiv::written_by_build(root, &result.root_document);
     record_result(&result);
     Ok(result)
+}
+
+/// Keep the finished build's PDF, and show it if it was held back.
+fn publish(root: &Path, result: &BuildResult, layout: AuxFiles, wrote: bool, ticket: Option<u64>) {
+    let document = &result.root_document;
+    // A restated failure wrote nothing, and its PDF is already kept.
+    if !result.unchanged && shown_pdf::settle(root, document, result.has_pdf, layout) {
+        wide_event::record("shown_pdf_restored", true);
+    }
+    // Only now is the chosen run's PDF in place, and so is the copy tabs read.
+    // A run stopped or failed short of that leaves the earlier PDF held.
+    // Both copies are read only when there is a hold to release.
+    if ticket.is_some() && wrote && result.has_pdf && shown_pdf::kept_is_current(root, document) {
+        if let Err(error) = project::pdf_rebuilt(root, document, ticket) {
+            log::warn!("could not release the PDF of {document}: {error}");
+        }
+    }
 }
 
 /// The finished build's shape on its wide event. A document that did not
@@ -281,18 +299,14 @@ fn record_result(result: &BuildResult) {
 
 #[allow(clippy::too_many_arguments)]
 fn build_passes(
-    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, target: BuildTarget,
+    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, inputs: &mut Inputs,
     steps: &BuildSteps, layout: AuxFiles,
 ) -> Result<(BuildResult, AuxFiles), String> {
     wide_event::record("force", force);
-    choose_compile_root(root, target)?;
-    let document = project::read_manifest(root)
-        .ok()
-        .and_then(|m| super::compile_root::compiled_document(root, &m).ok());
-    if document.is_some_and(|document| project::is_typst_path(&document)) {
+    if project::is_typst_path(&inputs.document) {
         return Err(super::TYPST_NATIVE_ONLY.to_string());
     }
-    let layout = beside::layout_for(root, layout);
+    let layout = beside::layout_for(root, &inputs.document, layout);
     // A Clean rebuild starts the preamble format over too. The reruns below
     // that force latexmk keep it: they are not about the preamble.
     if force {
@@ -302,11 +316,13 @@ fn build_passes(
     // document; the hidden folder is left to latexmk, which knows how to run
     // BibTeX there.
     if layout == AuxFiles::Beside {
-        if let Some(cancelled) = prewarm::prewarm_cold_pdf_build(root, force, active, steps)? {
+        if let Some(cancelled) =
+            prewarm::prewarm_cold_pdf_build(root, inputs, force, active, steps)?
+        {
             return Ok((cancelled, layout));
         }
     }
-    let mut result = run_latexmk(root, force, active, steps, layout)?;
+    let mut result = run_latexmk(root, inputs, force, active, steps, layout)?;
     // latexmk found nothing changed since a build that failed. Unasked, that
     // is the answer (`unchanged`). After fixing missing packages, latexmk often
     // reports "Nothing to do" while still remembering the previous failed
@@ -325,7 +341,7 @@ fn build_passes(
     } else if stale {
         let _ = clean_layouts(root, &result.root_document);
         wide_event::record("stale_rebuild", true);
-        result = run_latexmk(root, true, active, steps, layout)?;
+        result = run_latexmk(root, inputs, true, active, steps, layout)?;
         // At the end: a failed log is read and copied from its top, where
         // this note used to stand in for the error that followed it.
         if !result.log.is_empty() {
@@ -341,8 +357,9 @@ fn build_passes(
             ..project::ManifestSettings::default()
         };
         project::update_manifest_settings(root, pdf)?;
+        inputs.engine = "pdf".to_string();
         wide_event::record("engine_switched_from", switch.previous.as_str());
-        result = run_latexmk(root, force, active, steps, layout)?;
+        result = run_latexmk(root, inputs, force, active, steps, layout)?;
         result.diagnostics.insert(0, switch.note());
     }
     // A PDF built by anything else (the agent's own `latexmk -pdf`, say)
@@ -353,23 +370,29 @@ fn build_passes(
     // twice on every build.
     // So does a PDF that something else wrote over (`shown_pdf::replaced`).
     if result.success && !force && skipped_recompile(&result.log) {
-        let rebuild = if synctex_missing(root) {
+        let rebuild = if lacks_synctex(root, &result.root_document) {
             Some("synctex_rebuild")
         } else {
             shown_pdf::replaced(root, &result.root_document).then_some("replaced_pdf_rebuild")
         };
         if let Some(reason) = rebuild {
             wide_event::record(reason, true);
-            result = run_latexmk(root, true, active, steps, layout)?;
+            result = run_latexmk(root, inputs, true, active, steps, layout)?;
         }
     }
     if layout == AuxFiles::Hidden && result.success {
         beside::forget_failure(root, &result.root_document);
     }
     if layout == AuxFiles::Hidden && beside::worth_trying(root, &result) {
-        return beside::retry(root, result, |layout| {
-            build_passes(root, force, unattended, active, target, steps, layout)
-        });
+        let wrote = inputs.wrote.get();
+        let (result, layout) = beside::retry(root, result, |layout| {
+            build_passes(root, force, unattended, active, inputs, steps, layout)
+        })?;
+        // A trial set aside leaves the hidden build's PDF, and only that.
+        if layout == AuxFiles::Hidden {
+            inputs.wrote.set(wrote);
+        }
+        return Ok((result, layout));
     }
     Ok((result, layout))
 }
@@ -418,23 +441,34 @@ fn error_mode(manifest: &ProjectManifest) -> &'static str {
 }
 
 fn run_latexmk(
-    root: &Path, force: bool, active: &ActiveBuild, steps: &BuildSteps, layout: AuxFiles,
+    root: &Path, inputs: &Inputs, force: bool, active: &ActiveBuild, steps: &BuildSteps,
+    layout: AuxFiles,
 ) -> Result<BuildResult, String> {
-    run_latexmk_with(root, force, active, steps, layout, true)
+    run_latexmk_with(root, inputs, force, active, steps, layout, true)
 }
 
 fn run_latexmk_with(
-    root: &Path, force: bool, active: &ActiveBuild, steps: &BuildSteps, layout: AuxFiles,
-    use_format: bool,
+    root: &Path, inputs: &Inputs, force: bool, active: &ActiveBuild, steps: &BuildSteps,
+    layout: AuxFiles, use_format: bool,
 ) -> Result<BuildResult, String> {
-    let manifest = project::read_manifest(root)?;
-    let document = compiled_document(root, &manifest)?;
+    let (document, manifest) = (inputs.document.clone(), inputs.manifest(root)?);
+    // Before the preamble format, which already typesets.
+    inputs.check(root)?;
     let root_document = project::safe_path(root, &document)?;
     if !root_document.exists() {
         return Err(missing_root(&document));
     }
     let prepared = if use_format {
-        preamble_format::prepare(root, &manifest, &document, &root_document, active, steps)
+        let still_asked = || inputs.check(root).is_ok();
+        preamble_format::prepare(
+            root,
+            &manifest,
+            &document,
+            &root_document,
+            active,
+            steps,
+            &still_asked,
+        )
     } else {
         Prepared::Plain
     };
@@ -456,13 +490,16 @@ fn run_latexmk_with(
     if let Some(format) = &format {
         command.arg(format.latexmk_arg());
     }
-    if force {
+    // Another engine's PDF is newer than the sources, so latexmk would keep
+    // it as this engine's.
+    if force || project::pdf_awaits_rebuild(root, &document) {
         command.arg("-g");
     }
     search_paths::search_project_folder(&mut command, &document);
     command.arg(&document);
     wide_event::record("engine", manifest.engine.as_str());
     wide_event::add("latexmk_runs", 1);
+    inputs.check(root)?;
 
     let step = wide_event::step("latexmk");
     let (output, cancelled) = run_tracked(
@@ -494,7 +531,7 @@ fn run_latexmk_with(
     // `build_passes` decides what to do about it.
     if let Some(format) = format.as_ref().filter(|_| !success && !skipped_recompile(&log)) {
         wide_event::record("preamble_format", "retried_plain");
-        let plain = run_latexmk_with(root, true, active, steps, layout, false)?;
+        let plain = run_latexmk_with(root, inputs, true, active, steps, layout, false)?;
         if plain.success {
             format.reject();
         }
@@ -512,6 +549,9 @@ fn run_latexmk_with(
     {
         wide_event::record("hidden_stale_pdf", true);
         let _ = fs::remove_file(&pdf_path);
+    }
+    if stamp(&pdf_path).is_some_and(|written| Some(written) != before.0) {
+        inputs.wrote.set(true);
     }
     let pdf_bytes = if pdf_path.exists() {
         Some(fs::read(&pdf_path).map_err(|error| error.to_string())?)
@@ -577,6 +617,7 @@ fn diagnose(
     }
     diagnostics.extend(outdated_lineno::outdated_lineno(&tex_log));
     diagnostics.extend(package_order::arydshln_after_colortbl(&tex_log));
+    engine_choice::explain(root, document, log, &tex_log, &mut diagnostics);
     (diagnostics, tex_log)
 }
 

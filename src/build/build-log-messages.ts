@@ -13,6 +13,11 @@ export type CodedMessage = {
   params?: Record<string, string>;
 };
 
+/** Under a latexmkrc, which outranks any choice: what failed, and where to look. */
+function underRc(fact: string): string {
+  return `${fact} ${i18n._(msg`The project's latexmkrc may override the choice; check its engine setting.`)}`;
+}
+
 /**
  * The display text of a compile diagnostic: Lattice's own build advice in the
  * interface language, and the TeX engine's messages unchanged.
@@ -50,7 +55,23 @@ export function compileDiagnosticText(diagnostic: CodedMessage): string {
     }
     case "pdftex-only-command": {
       const { command = "", engine = "" } = params;
-      return i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch the project to pdfLaTeX to build it.`);
+      if (params.rc) return underRc(i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}.`));
+      if (!params.document) return i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch the project to pdfLaTeX to build it.`);
+      return i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch this document to pdfLaTeX to build it.`);
+    }
+    case "xecjk-needs-xetex":
+      if (params.rc) return underRc(i18n._(msg`The xeCJK package needs XeLaTeX.`));
+      return i18n._(msg`The xeCJK package needs XeLaTeX. Build this document with XeLaTeX.`);
+    case "fontspec-needs-unicode-engine":
+      if (params.rc) return underRc(i18n._(msg`The fontspec package needs XeLaTeX or LuaLaTeX.`));
+      return i18n._(msg`The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document.`);
+    case "engine-overridden-by-rc": {
+      const { chosen = "", used = "" } = params;
+      return i18n._(msg`This build used ${used}, not the ${chosen} chosen for this document: the project's latexmkrc picks the engine.`);
+    }
+    case "engine-choice-unmatched": {
+      const { document = "", engine = "" } = params;
+      return i18n._(msg`${engine} was chosen for the file that was at ${document}. If that document was renamed, choose its engine again from the engine menu.`);
     }
     case "engine-switched": {
       const { command = "", from = "" } = params;

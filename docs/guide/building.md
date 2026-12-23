@@ -13,7 +13,20 @@ From the command palette (`⌘K`):
 
 The ⋯ menu above the editor has **Build current document**, **Clean rebuild** and **Stop the build** too. **Build current document** is greyed out in a file with no `\documentclass` of its own (a chapter) and in a Typst file; hover over it to see why.
 
-With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it), **Allow shell escape**, and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). A LuaLaTeX project gets **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time.
+With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it), **Allow shell escape**, and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). When the main document builds with LuaLaTeX you get **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time. With a `latexmkrc`, Live preview goes by this setting rather than a document's own choice.
+
+### One document with its own engine
+
+A document that needs another engine, such as a Chinese edition that loads xeCJK beside an English paper built with pdfLaTeX, can keep its own.
+Open the ⋯ menu above the editor and choose **Engine for this main file** (in the Windows and Linux app, the small arrow beside **Build**).
+The menu names the main document Build compiles and whether it follows the project default, so from a chapter you choose for the paper that includes it.
+Another main file open in the editor is listed there too, with a choice of its own.
+The choice is kept on this computer only: Git and Overleaf never see it, and it follows a rename or move made in Lattice.
+A rename made elsewhere, on Overleaf for instance, returns the file to the project default, and Lattice asks you to choose its engine again.
+Changing a document's engine builds it again, and the PDF made before the change stays hidden until that build has written a new one.
+A project's `latexmkrc` that sets the engine still wins.
+A build that stops because xeCJK, fontspec or a pdfTeX-only command needs another engine offers the switch on the problem itself, for that document; with a `latexmkrc` there is no such button.
+A pdfTeX-only command switches the whole project instead until some document has an engine of its own.
 
 ## The PDF beside your source
 
@@ -63,7 +76,7 @@ When a build fails, the build button turns red and a card opens over the PDF. Ea
   A problem in a file outside the project, such as a package of your TeX distribution, can't be clicked; `F8` skips it, and a failed build goes to the first error in your own files.
 - **Messages** lists the problems; **Log** shows the raw LaTeX log, with **Copy log**.
 - **Ask the agent** hands one problem to the Agent; **Fix all** asks it to fix every problem. Both are greyed while a build or a repair runs, and in an Overleaf project you can't edit or haven't been confirmed to edit yet; hold the pointer over one to see why.
-- Some problems come with a fix of their own: **Install** for a missing package, **Switch to pdfLaTeX**, or **Update TeX packages**.
+- Some problems come with a fix of their own: **Install** for a missing package, **Switch to pdfLaTeX**, **Use XeLaTeX for this file and rebuild** when a document loads xeCJK, or **Update TeX packages**.
 
 ## Export
 

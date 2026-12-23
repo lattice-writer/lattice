@@ -2,7 +2,7 @@
 
 One of the features [the GPUI app](../README.md) has so far.
 
-Previews a LuaLaTeX project live, as the Tauri app does, with rtex (its pinned release downloaded once and verified by lattice-core, run on the writer's own TeX Live): the paragraph being typed is painted over its page of the built PDF within moments, a page rtex has laid out again is drawn whole from its display list (or its layout's fallback PDF), and the build's PDF takes over once it shows the edits.
+Previews the main document live while it builds with LuaLaTeX, by its own engine choice or else the project's (the project's alone when it has a `latexmkrc`), as the Tauri app does, with rtex (its pinned release downloaded once and verified by lattice-core, run on the writer's own TeX Live): the paragraph being typed is painted over its page of the built PDF within moments, a page rtex has laid out again is drawn whole from its display list (or its layout's fallback PDF), and the build's PDF takes over once it shows the edits.
 rtex's display lists are drawn natively (OpenType, Type 1 and virtual TeX fonts, rules, colours, images), off the main thread, into a layer over the PDF's pages; the pill at the pages' bottom left says each stage (setting up, starting, the first layout, a layout catching up, stopped with a restart), down to its dot while all is live, and its dot pulses while the save's build, which waits for a pause in typing, runs quietly.
 Settings › Editor & builds holds the project's switch and removing the downloaded engine.
 

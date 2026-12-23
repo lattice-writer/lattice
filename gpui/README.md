@@ -24,7 +24,7 @@ What it does so far, and nothing more, one line per feature, each with its own p
 - [HTML files](docs/html-preview.md): shows an HTML file in Preview, Edit and Split.
 - [Interface configuration](docs/interface.md): hides or shows any named place in the window and recolors its regions from one config file, each change listed and reversible in Settings.
 - [Languages](docs/languages.md): speaks English and Simplified Chinese from the Tauri app's own catalog.
-- [LuaLaTeX live preview](docs/live-preview.md): previews a LuaLaTeX project live with rtex.
+- [LuaLaTeX live preview](docs/live-preview.md): previews live with rtex a main document that builds with LuaLaTeX.
 - [Markdown files](docs/markdown.md): opens a Markdown file in Edit, Split and Preview, with the visual editor as an island.
 - [Named workspaces](docs/workspaces.md): keeps named workspaces, shared by every project.
 - [Notices](docs/notices.md): tells the writer what happened in the Tauri app's toast stack, with its pile, fan-out, clocks and swipe, and reminds about TeX package updates.

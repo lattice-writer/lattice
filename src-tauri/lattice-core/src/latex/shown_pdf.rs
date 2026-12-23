@@ -130,6 +130,19 @@ pub(super) fn kept(root: &Path, document: &str) -> Option<PathBuf> {
         .filter(|kept| kept.is_file())
 }
 
+/// Whether no older PDF can be read from the copy of `document`: it holds the
+/// bytes beside the document, or is not there. A copy that only cannot be read
+/// just now could be the older one when it can.
+pub(super) fn kept_is_current(root: &Path, document: &str) -> bool {
+    let kept = root.join(DIRECTORY).join(document).with_extension("pdf");
+    match fs::read(kept) {
+        Ok(kept) => {
+            fs::read(root.join(document).with_extension("pdf")).is_ok_and(|built| built == kept)
+        }
+        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
 /// Each root document keeps its own copy, replaced by its next build; copies
 /// of documents whose `.tex` is gone are dropped, so a project holds one per
 /// root document at most.

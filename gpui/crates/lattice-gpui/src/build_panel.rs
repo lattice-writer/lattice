@@ -77,6 +77,18 @@ pub enum BuildAction {
         engine: String,
         keep: bool,
     },
+    /// Keep `engine` (`None`: the project's) for one main document of the
+    /// project at `root`, and build that document again.
+    ChooseEngine {
+        root: PathBuf,
+        document: String,
+        engine: Option<String>,
+    },
+    /// Forget the engine kept for `document`, which is gone.
+    ForgetEngine {
+        root: PathBuf,
+        document: String,
+    },
     /// Fix all: the Agent repairs every error and warning.
     FixAll,
     /// Ask the agent about the diagnostic at this place in the list.
@@ -458,6 +470,11 @@ impl BuildPanel {
             *steps = latest;
             cx.notify();
         }
+    }
+
+    /// The project the diagnostics are of.
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
     }
 
     /// The project's folder and files, which diagnostics are resolved

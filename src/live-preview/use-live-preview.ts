@@ -1,16 +1,16 @@
 /**
- * The rtex live preview of a LuaLaTeX project: whether it runs, and the
- * session while it does.
+ * The rtex live preview of a project whose main document builds with LuaLaTeX:
+ * whether it runs, and the session while it does.
  *
- * It is offered only to projects whose engine is LuaLaTeX, and is on there
- * unless the writer turns it off (Settings › Builds; see
+ * It is offered only there (the document's own engine, else the project's),
+ * and is on unless the writer turns it off (Settings › Builds; see
  * loadLivePreviewEnabled). This hook is all that loads with the app. The
- * first LuaLaTeX project opened downloads the pinned rtex in the background
+ * first such project opened downloads the pinned rtex in the background
  * once the window is idle (the host verifies it), then loads the renderer's
  * chunk and starts rtex on the project's main document. A Mac that cannot run
  * it downloads nothing, and a failed download leaves the normal build alone:
  * neither shows over the PDF, only in Settings. Leaving the project,
- * switching its engine or turning it off stops rtex.
+ * switching the engine or turning it off stops rtex.
  *
  * rtex that exits on its own (it crashed, macOS ended it, or the host lost
  * it) is started again at once, so a writer sees "Starting live preview…"
@@ -30,6 +30,7 @@ import { onProjectFilesChanged } from "../project/project-files-changed";
 import { disableLivePreviewEverywhere, loadLivePreviewEnabled, persistLivePreviewEnabled } from "../settings/app-settings";
 import type { LivePreviewSession } from "./live-preview-session";
 import { useFlashtexPreview } from "./flashtex-preview";
+import { useMainDocumentEngine } from "../build/use-main-document-engine";
 
 /** The renderer and its session: loaded only once live preview is on. */
 export const loadLivePreviewModule = chunk(() => import("./live-preview-chunk"));
@@ -64,9 +65,10 @@ export function useLivePreview({ project, activeFile, source, savedSource }: {
   savedSource: string;
 }) {
   const root = project?.root ?? null;
-  const available = project?.manifest.engine === "lualatex";
   const rootDocuments = project?.manifest.rootDocuments;
   const mainFile = (rootDocuments?.find((document) => document.isDefault) ?? rootDocuments?.[0])?.path ?? null;
+  const engine = useMainDocumentEngine(root, mainFile, project?.manifest.engine);
+  const available = engine === "lualatex";
   const [enabledFor, setEnabledFor] = useState<{ root: string | null; enabled: boolean }>({ root: null, enabled: false });
   const enabled = enabledFor.root === root ? enabledFor.enabled : Boolean(root && loadLivePreviewEnabled(root));
   if (enabledFor.root !== root) setEnabledFor({ root, enabled });
@@ -79,7 +81,7 @@ export function useLivePreview({ project, activeFile, source, savedSource }: {
   const buildHooks = useRef<LivePreviewBuildHooks | null>(null);
   const projectRef = useLatestRef(project);
   // The FlashTeX spike for pdfLaTeX projects, behind a developer flag (flashtex-preview.ts).
-  useFlashtexPreview({ project, activeFile, source });
+  useFlashtexPreview({ project, activeFile, source, engine });
 
   const active = Boolean(root && available && enabled && mainFile);
   const runKey = active ? `${root}\n${mainFile}\n${attempt}` : "";

@@ -63,12 +63,13 @@ export type TrellisSingleton = "project" | "papers" | "agent" | "pdf" | "termina
 export type TrellisTabKind = "file" | "asset" | "paper";
 
 export { documentTools } from "./trellis-document-tools";
+import type { TrellisBuildBridge } from "./trellis-build-bridge";
 
 /** Edit, Split or Preview for a Markdown, HTML or BibTeX document. */
 export type TrellisViewMode = "source" | "split" | "pdf";
 
 /** App's side of the bridge, replaced on every App render and read at event time. */
-export type TrellisBridge = {
+export type TrellisBridge = TrellisBuildBridge & {
   /** Make `key` App's active document, optionally revealing a 1-based line. */
   activate: (key: string, line?: number) => void;
   /** Close App's tab for `key`, saving first. False keeps the panel open. */
@@ -99,19 +100,6 @@ export type TrellisBridge = {
   quickOpen: () => void;
   /** An app command's keys ("⌘P") as App's command table binds them, for a hint beside a control that runs it. */
   shortcut: (command: string) => string | null;
-  /** Build the project for `key` (made the active document first), and bring the PDF panel up. */
-  build: (key: string, options?: { clean?: boolean; beside?: string }) => void;
-  /** Whether the project's PDF is in its own window, where builds show (src/app/pdf-window-state.ts). */
-  pdfInWindow: () => boolean;
-  stopBuild: () => void;
-  /** Run a code file in a terminal tab of its own (the Run button), saving it first. */
-  run: (key: string) => void;
-  /** Interrupt a file's run (⌃C into its terminal). */
-  stopRun: (key: string) => void;
-  /** Open the dialog that sets the command `key` runs with. */
-  editRunCommand: (key: string) => void;
-  /** Open the last build's next problem in its source, as F8 does. */
-  nextBuildProblem: () => void;
   /** Switch the active document between Edit, Split and Preview. */
   setViewMode: (mode: TrellisViewMode) => void;
   setPaperView: (view: "blog" | "fulltext") => void;

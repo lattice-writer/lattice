@@ -3,6 +3,8 @@
 //! - [`create`] — new projects from venue templates and the tutorial.
 //! - [`manifest`] — opening a folder, `.research/project.json`, root documents,
 //!   and compile roots.
+//! - [`document_engine`] — the engine chosen for one main document, kept on
+//!   this computer.
 //! - [`annotations`] — local annotations, their revision rounds and the
 //!   rounds' snapshots.
 //! - [`linked_bibliography`] — a reference manager's `.bib` linked to the
@@ -42,6 +44,7 @@ mod build_pdf;
 mod citation_lookup;
 mod create;
 mod deleted_root;
+mod document_engine;
 mod editable_figure;
 mod editor_images;
 mod editor_save;
@@ -112,6 +115,15 @@ pub(crate) use citation_lookup::remember_doi_citation;
 pub use citation_lookup::resolve_citation_query;
 pub(crate) use citation_lookup::resolve_doi;
 pub use create::{create_tutorial, create_with_venue, Venue};
+pub use document_engine::{
+    document_engine, document_engine_change_holds, forget_unmatched_document_engine,
+    pdf_awaits_rebuild, read_manifest_for, set_document_engine, undo_document_engine,
+    unmatched_document_engines, uses_document_engines, DocumentEngineEntry, DocumentEngineState,
+    EngineChange, UnmatchedEngine,
+};
+pub(crate) use document_engine::{
+    engine_of_change, engine_state, manifest_for, pdf_rebuilt, read_released, rebuild_ticket,
+};
 pub use editable_figure::{
     figure_source_to_open, import_editable_figure, FigureManifest, FigureSourceOpening,
     ImportedFigure,

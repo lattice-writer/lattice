@@ -1,7 +1,8 @@
-import { useMemo, useReducer, useRef } from "react";
+import { useEffect, useMemo, useReducer, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
 import { pdfBytesFingerprint, pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
+import { useEngineChoices } from "../build/document-engine";
 import type { LivePreviewBuildHooks } from "../live-preview/use-live-preview";
 import { clearTimer, restartTimer, useStableHandlers } from "./effect-helpers";
 
@@ -140,8 +141,10 @@ export function usePdfPreview({ livePreview, projectRef }: {
      * backend reads a one-off root's PDF (a chapter, a figure) while one
      * stands. `onRead` hears the fingerprint of what was read.
      */
-    reset: (projectRoot: string, onRead: (fingerprint: string) => void) => {
-      const generation = ++generationRef.current;
+    reset: (projectRoot: string, onRead: (fingerprint: string) => void, leaving = true) => {
+      // Read again within the project, the builds under way are still its own.
+      const generation = leaving ? ++generationRef.current : generationRef.current;
+      const engines = useEngineChoices.getState().revision;
       const held = heldRef.current;
       held.fingerprint = null;
       held.document = null;
@@ -151,7 +154,8 @@ export function usePdfPreview({ livePreview, projectRef }: {
       clearTimer(held.timer);
       displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: null, url: null, document: null, requested: false });
       dispatch({ type: "shown", shown: null });
-      const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot && held.fingerprint === null;
+      const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot && held.fingerprint === null
+        && engines === useEngineChoices.getState().revision;
       void invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot })
         .then((pdfBytes) => {
           if (!current()) return;
@@ -166,6 +170,13 @@ export function usePdfPreview({ livePreview, projectRef }: {
         });
     },
   });
+
+  // A document whose engine changed has no PDF until it is built again, and the
+  // backend refuses to read one held back: drop what is on screen and read again.
+  useEffect(() => useEngineChoices.subscribe((state, previous) => {
+    const projectRoot = projectRef.current?.root;
+    if (projectRoot && state.revision !== previous.revision) reset(projectRoot, () => {}, false);
+  }), [projectRef, reset]);
 
   return { pdfUrl, shown, displayedPdfBytesRef, generationRef, show, reset, shownBytes, shownVersions };
 }

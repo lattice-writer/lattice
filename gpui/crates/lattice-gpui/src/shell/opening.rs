@@ -47,7 +47,13 @@ impl Shell {
                 project
                     .main_document()
                     .map(|main| project.root().join(main)),
-                project.main_pdf().filter(|pdf| pdf.is_file()),
+                // Not one an engine change holds back: the entry build replaces it.
+                project.main_pdf().filter(|pdf| {
+                    pdf.is_file()
+                        && !project.main_document().is_some_and(|main| {
+                            lattice_core::project::pdf_awaits_rebuild(project.root(), main)
+                        })
+                }),
             )
         };
         if let Some(left) = self.project.clone() {
@@ -92,7 +98,7 @@ impl Shell {
             .update(cx, |center, _| center.set_root(Some(root.clone())));
         self.refresh_words(cx);
         self.build_target = None;
-        self.build_once = None;
+        self.build_once = Default::default();
         self.close_root_pdfs(window, cx);
         self.asset_panels.clear();
         // The documents' panels go with the project they were of.

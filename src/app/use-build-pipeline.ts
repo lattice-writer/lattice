@@ -13,6 +13,7 @@ import { diagnosticInvoke } from "../telemetry/diagnostic-request";
 import { playInterfaceSound } from "../telemetry/interface-sounds";
 import { subscribeTauriEvent, useRefState } from "./effect-helpers";
 import { usePdfPreview } from "./use-pdf-preview";
+import { chooseDocumentEngine, useEngineChoices } from "../build/document-engine";
 import { listenInThisWindow } from "./window-events";
 import { showError, showNotice } from "./notify";
 import { BUILD_OPERATION } from "../telemetry/app-log-export";
@@ -63,11 +64,11 @@ export function useBuildPipeline({
   const [outcome, setOutcome] = useState<BuildOutcome | null>(null);
   const [building, , buildingRef, setBuilding] = useRefState(false);
   const [quiet, , quietRef, setQuiet] = useRefState(false);
-  const [quietBuilds] = useState(createQuietBuilds);
-  useEffect(() => quietBuilds.cancel, [quietBuilds]);
-  const [watchedBuilds] = useState(createWatchedBuilds);
-  const [stallHold] = useState(createStallHold);
-  const [progress] = useState(createProgressStore);
+  // One hook for the four, and no effect of their own: App pays for each hook on
+  // every render (scripts/perf-bench/budgets.json).
+  const [{ quietBuilds, watchedBuilds, stallHold, progress }] = useState(() => ({
+    quietBuilds: createQuietBuilds(), watchedBuilds: createWatchedBuilds(), stallHold: createStallHold(), progress: createProgressStore(),
+  }));
   /** Names each pass to the backend, which tags its progress with it; a late report from an earlier pass is not this one's. */
   const progressIdRef = useRef(0);
   const queueRef = useRef<QueuedBuild>({ ...IDLE_QUEUE });
@@ -144,13 +145,19 @@ export function useBuildPipeline({
     else queueRef.current.consumeAgentAssociations = false;
   }, []);
 
-  useEffect(() => subscribeTauriEvent<BuildProgressEvent>(
-    (deliver) => listenInThisWindow(BUILD_PROGRESS_EVENT, deliver),
-    ({ projectRoot: root, progressId, elapsedMs, steps }) => {
-      if (progressId !== progressIdRef.current || root !== projectRef.current?.root || !buildingRef.current) return;
-      progress.set({ steps, startedAt: performance.now() - elapsedMs });
-    },
-  ), [buildingRef, progress, projectRef]);
+  useEffect(() => {
+    const unlisten = subscribeTauriEvent<BuildProgressEvent>(
+      (deliver) => listenInThisWindow(BUILD_PROGRESS_EVENT, deliver),
+      ({ projectRoot: root, progressId, elapsedMs, steps }) => {
+        if (progressId !== progressIdRef.current || root !== projectRef.current?.root || !buildingRef.current) return;
+        progress.set({ steps, startedAt: performance.now() - elapsedMs });
+      },
+    );
+    return () => {
+      unlisten();
+      quietBuilds.cancel();
+    };
+  }, [buildingRef, progress, projectRef, quietBuilds]);
 
   const { takePendingCompiles, reportCompiles } = agent;
   /**
@@ -226,7 +233,18 @@ export function useBuildPipeline({
       let currentForce = force;
       let currentUnattended = unattended;
       let cleanFirst = options?.clean === true;
+      let exact = options?.document ?? null;
       const takeQueuedBuild = () => {
+        if (queue.exact.length) {
+          trace.finish("cancelled", t`Build superseded`);
+          trace = logAction(t`Build`, t`Build`, t`queued`, BUILD_OPERATION);
+          [exact] = queue.exact;
+          queue.exact = queue.exact.slice(1);
+          // Asked for by the writer, so it shows and sounds as Build does.
+          [currentForce, currentUnattended, cleanFirst] = [false, false, false];
+          shouldPlayCompletionSound = shouldNavigateToError = bringForward = true;
+          return true;
+        }
         if (queue.force === null) return false;
         trace.finish("cancelled", t`Build superseded`);
         trace = logAction(t`Build`, t`Build`, queue.force ? t`clean rebuild` : t`queued`, BUILD_OPERATION);
@@ -236,6 +254,7 @@ export function useBuildPipeline({
         bringForward = queue.sound || queue.bringForward;
         shouldConsumeAgentAssociations = queue.consumeAgentAssociations;
         cleanFirst = queue.clean;
+        exact = null;
         currentUnattended = queue.unattended;
         Object.assign(queue, IDLE_QUEUE);
         return true;
@@ -244,7 +263,7 @@ export function useBuildPipeline({
         // The open file rides along so the backend can re-target the build on
         // it when it is a compilable root — recomputed each pass because a
         // queued rebuild may run after the editor moved to another document.
-        const documentPath = openTexDocument(activeFileRef.current);
+        const documentPath = exact?.path ?? openTexDocument(activeFileRef.current);
         // Cleaning was held back while the previous pass ran; a forced build
         // alone keeps the stale .aux that the writer asked to get rid of. It
         // cleans the document this pass compiles, named the same way.
@@ -259,7 +278,10 @@ export function useBuildPipeline({
         const immediatePreview = options?.immediatePreview ?? currentForce;
         const previewGeneration = previewGenerationRef.current;
         const projectRoot = projectRef.current?.root;
-        if (!projectRoot) continue;
+        // An exact document of a project since left is nobody's to build.
+        if (!projectRoot || (exact && exact.projectRoot !== projectRoot)) continue;
+        // Nor is one whose file or choice has gone since it was asked for.
+        if (exact && !await invoke<boolean>("document_engine_change_holds", { projectRoot, document: exact.path, change: exact.change })) continue;
         buildScope = { operationGeneration: projectGenerationRef.current, previewGeneration, projectRoot };
         // latexmk reads the inputs after this; a change landing meanwhile
         // leaves the pass's PDF behind it, as it should.
@@ -283,7 +305,7 @@ export function useBuildPipeline({
         // A failure after the project moved on belongs to nobody: the pass is simply skipped.
         const result = await diagnosticInvoke<BuildResult>(
           "build_project",
-          { force: currentForce, unattended: currentUnattended, projectRoot, documentPath, progressId, auxFiles: buildAuxFiles() },
+          { force: currentForce, unattended: currentUnattended, projectRoot, documentPath, progressId, auxFiles: buildAuxFiles(), change: exact?.change },
           { operationId: trace.id },
         ).catch((reason) => {
           if (!scopeIsCurrent()) return null;
@@ -303,6 +325,8 @@ export function useBuildPipeline({
           has_pdf: result.hasPdf,
         });
         const project = projectRef.current;
+        // Bytes read before an engine change are not its result.
+        const engines = useEngineChoices.getState().revision;
         const [pdfBytes, sources] = await Promise.all([
           result.hasPdf ? invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot }).catch((reason) => {
             if (scopeIsCurrent()) throw reason;
@@ -329,8 +353,9 @@ export function useBuildPipeline({
           ? { revision: revisionAtBuild, rootDocument: result.rootDocument || null, oneOff: !!result.oneOff }
           : null;
         setOutcome(buildOutcome(result, cancelled, quietRef.current, wrotePdf));
-        // A one-off root compiled this once; the backend left the manifest as it was.
-        const rootDocument = result.oneOff ? null : result.rootDocument;
+        // A one-off root compiled this once; the backend left the manifest as it
+        // was. So did a retry, whose file may no longer be the main document.
+        const rootDocument = result.oneOff || exact ? null : result.rootDocument;
         if (rootDocument) {
           setProject((current) => current?.root === projectRoot ? adoptRootDocument(current, rootDocument) : current);
         }
@@ -361,7 +386,7 @@ export function useBuildPipeline({
         // The debounce exists so a slow pdf.js load is not torn down by the
         // next rebuild while someone is still typing. Once they have stopped —
         // the buffer matches what is on disk — waiting is just the PDF lagging.
-        if (pdfBytes) {
+        if (pdfBytes && engines === useEngineChoices.getState().revision) {
           const immediate = immediatePreview || sourceRef.current === savedSourceRef.current;
           showPreview(pdfBytes, previewGeneration, immediate, liveAtBuild, result.rootDocument, bringForward);
         }
@@ -406,6 +431,7 @@ export function useBuildPipeline({
       }
     } finally {
       trace.finish("cancelled", t`Build superseded`);
+      const queuedExact = queue.exact;
       const queued = queue.force === null ? null : { ...queue, force: queue.force };
       Object.assign(queue, IDLE_QUEUE);
       setBuilding(false);
@@ -419,6 +445,10 @@ export function useBuildPipeline({
       // A backend rejection skips the loop's takeQueuedBuild() condition. Start
       // the captured pass only after releasing the in-flight lock, and only if
       // its immutable project scope still owns the active root.
+      // The exact ones go first, and the ordinary one then queues behind them.
+      if (scopeIsCurrent()) {
+        for (const document of queuedExact) void runBuild(false, { document, requested: true, sound: true });
+      }
       if (queued && scopeIsCurrent()) {
         void runBuild(queued.force, { ...queued, immediatePreview: options?.immediatePreview ?? queued.force });
       }
@@ -528,9 +558,16 @@ export function useBuildPipeline({
     abortBuild,
     cleanProject,
     cleanAndRebuild,
+    /** Keep `engine` for the main file `document` and build that file again. */
+    chooseEngine: (document: string, engine: string | null) => {
+      const root = projectRef.current?.root;
+      if (!root) return;
+      void chooseDocumentEngine(root, document, engine, (change) =>
+        runBuild(false, { requested: true, sound: true, document: { projectRoot: root, path: document, change } }));
+    },
   }), [
     abortBuild, build, building, displayedPdfBytesRef, progress, outcome, cleanAndRebuild, cleanProject, cleaning, compiledSources, cycleDiagnostic,
     diagnosticsDismissed, diagnosticsExpanded, dismissDiagnostics, ensureCompiled, markInputsChanged, pdfUrl, quiet, shownPdf, shownPdfBytes, shownPdfVersions,
-    resetForProject, resetQueue, runBuild,
+    projectRef, resetForProject, resetQueue, runBuild,
   ]);
 }

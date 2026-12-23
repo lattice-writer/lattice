@@ -43,6 +43,11 @@ pub fn review_changes_pdf(
 ) -> Result<Vec<u8>, String> {
     let manifest = project::read_manifest(root)?;
     let document = default_root_document(&manifest)?.path.replace('\\', "/");
+    // Nor a marked one, until the paper is built with the engine chosen now.
+    if project::pdf_awaits_rebuild(root, &document) {
+        return Err(crate::latex::AWAITS_REBUILD.to_string());
+    }
+    let manifest = project::manifest_for(root, manifest, &document)?;
     if !document.to_ascii_lowercase().ends_with(".tex") {
         return Err("Only a LaTeX document can show its changes marked.".to_string());
     }

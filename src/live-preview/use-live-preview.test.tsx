@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
@@ -58,24 +58,38 @@ function project(root: string, engine = "lualatex", main = "main.tex") {
   } as unknown as ProjectSnapshot;
 }
 
-function open(root: string, engine?: string, main?: string) {
+/**
+ * What `main_document_engine` answers per root: the project's own engine,
+ * unless a test gives the main document another.
+ */
+const mainEngines = new Map<string, string>();
+
+function open(root: string, engine = "lualatex", main?: string) {
+  if (!mainEngines.has(root)) mainEngines.set(root, engine);
   return renderHook(
     ({ snapshot }) => useLivePreview({ project: snapshot, activeFile: main ?? "main.tex", source: "", savedSource: "" }),
     { initialProps: { snapshot: project(root, engine, main) } },
   );
 }
 
-const commands = () => vi.mocked(invoke).mock.calls.map(([command]) => command);
+// Which engine the main document builds with is a lookup, not a preview command.
+const commands = () => vi.mocked(invoke).mock.calls.map(([command]) => command)
+  .filter((command) => command !== "main_document_engine");
 
 beforeEach(() => {
   localStorage.clear();
   started.length = 0;
   sessions.length = 0;
+  mainEngines.clear();
   install = { ...READY };
   download = async () => ({ ...install, installed: true });
   // jsdom has no idle callbacks; run the deferred download on the next task.
   Object.assign(window, { requestIdleCallback: (run: () => void) => setTimeout(run, 0), cancelIdleCallback: clearTimeout });
-  vi.mocked(invoke).mockReset().mockImplementation(async (command: string) => {
+  vi.mocked(invoke).mockReset().mockImplementation(async (command: string, args?: unknown) => {
+    if (command === "main_document_engine") {
+      const { projectRoot } = args as { projectRoot: string };
+      return mainEngines.has(projectRoot) ? mainEngines.get(projectRoot) : "lualatex";
+    }
     if (command === "live_preview_status") return install;
     if (command === "live_preview_install") return download();
     if (command === "live_preview_remove") return { ...install, installed: false };
@@ -83,6 +97,8 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  // A hook left mounted would ask again after a later test's build, and start.
+  cleanup();
   Reflect.deleteProperty(window, "requestIdleCallback");
   Reflect.deleteProperty(window, "cancelIdleCallback");
 });
@@ -101,6 +117,18 @@ it("is not offered to pdfLaTeX projects and asks the host nothing", async () => 
   await act(async () => {});
   expect(result.current.state.kind).toBe("off");
   expect(commands()).toEqual([]);
+});
+
+// Intent: the main document's own engine, not the project's setting, decides
+// the preview.
+it("goes by the engine the main document builds with", async () => {
+  mainEngines.set("/papers/own-pdf", "pdflatex").set("/papers/own-lua", "lualatex");
+  const pdfMain = open("/papers/own-pdf", "lualatex");
+  await act(async () => {});
+  expect(pdfMain.result.current.state.kind).toBe("off");
+  expect(started).toEqual([]);
+  open("/papers/own-lua", "pdflatex");
+  await waitFor(() => expect(started).toEqual(["/papers/own-lua"]));
 });
 
 it.each([
@@ -251,7 +279,7 @@ it("reinstalling deletes rtex, downloads it again and starts a new session, live
     if (command === "live_preview_status") return install;
     if (command === "live_preview_install") return (install = { ...install, installed: true });
     if (command === "live_preview_remove") return (install = { ...install, installed: false });
-    return null;
+    return command === "main_document_engine" ? "lualatex" : null;
   });
   const { result } = open("/papers/lua");
   await waitFor(() => expect(result.current.state.kind).toBe("running"));
@@ -269,7 +297,7 @@ it("says why when reinstalling cannot remove rtex, rather than starting the same
   vi.mocked(invoke).mockImplementation(async (command: string) => {
     if (command === "live_preview_status") return install;
     if (command === "live_preview_remove") throw "rtex is still downloading. Remove it once the download finishes.";
-    return null;
+    return command === "main_document_engine" ? "lualatex" : null;
   });
   const { result } = open("/papers/lua");
   await waitFor(() => expect(result.current.state.kind).toBe("running"));

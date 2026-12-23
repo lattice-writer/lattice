@@ -62,6 +62,8 @@ function renderPipeline(
     if (command === "read_project_file") return DISK[(args as { path: string }).path];
     if (command === "abort_build") return true;
     if (command === "clean_project") return undefined;
+    // Change 1 stands for a choice whose file has since gone.
+    if (command === "document_engine_change_holds") return (args as { change: number }).change !== 1;
     throw new Error(`unexpected ${command}`);
   });
   const ref = <T,>(current: T) => ({ current });
@@ -86,6 +88,34 @@ describe("where a build leaves its intermediate files", () => {
       expect.objectContaining({ auxFiles: "beside" }),
       expect.objectContaining({ auxFiles: "hidden" }),
     ]);
+  });
+});
+
+// The approved engine plan: a rebuild asked for a choice reaches only the file
+// and choice it was asked for.
+describe("a rebuild queued for a document's engine", () => {
+  it("is dropped once its choice no longer stands, and the others still run", async () => {
+    let release = () => {};
+    const first = new Promise<BuildResult>((resolve) => { release = () => resolve(result()); });
+    let passes = 0;
+    const setProject = vi.fn<Dispatch<SetStateAction<ProjectSnapshot | null>>>();
+    // The retried file was the main document when it was admitted; another was set since.
+    const retried = result({ rootDocument: "kept.tex" });
+    const view = renderPipeline(() => passes++ ? Promise.resolve(retried) : first, { setProject });
+    act(() => { void view.result.current.runBuild(false, { requested: true }); });
+    await act(async () => {
+      for (const [path, change] of [["gone.tex", 1], ["kept.tex", 2]] as const) {
+        void view.result.current.runBuild(false, { document: { projectRoot: PROJECT.root, path, change } });
+      }
+    });
+    await act(async () => release());
+    const built = vi.mocked(invoke).mock.calls.filter(([command]) => command === "build_project")
+      .map(([, args]) => (args as { documentPath: string }).documentPath);
+    expect(built).toEqual(["main.tex", "kept.tex"]);
+    await vi.waitFor(() => expect(view.result.current.building).toBe(false));
+    const project = setProject.mock.calls.reduce<ProjectSnapshot | null>(
+      (current, [update]) => typeof update === "function" ? update(current) : update, PROJECT);
+    expect(project?.manifest.rootDocuments.find((document) => document.isDefault)?.path).toBe("main.tex");
   });
 });
 

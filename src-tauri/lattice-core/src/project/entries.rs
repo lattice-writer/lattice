@@ -2,6 +2,7 @@
 //! Project pane, keeping the manifest and search index in step.
 
 use super::deleted_root::forget_deleted_root_documents;
+use super::document_engine::move_document_engines;
 use super::history::{
     apply_transaction, new_transaction, persist_transaction, refresh_search_index, HistoryContext,
 };
@@ -178,19 +179,25 @@ fn relocate_entry(
     }
     updated_manifest.primary_bibliography = renamed(&updated_manifest.primary_bibliography);
 
-    ProjectDir::open(root)?.rename(relative, destination_relative)?;
-    if let Err(error) = write_manifest(root, &updated_manifest) {
-        if let Ok(project) = ProjectDir::open(root) {
-            let _ = project.rename(destination_relative, relative);
-        }
-        let _ = write_manifest(root, &original_manifest);
+    let engines = move_document_engines(root, relative, Some(destination_relative))?;
+    let on_disk =
+        ProjectDir::open(root).and_then(|project| project.rename(relative, destination_relative));
+    let mut stranded = false;
+    let moved = on_disk.and_then(|()| {
+        write_manifest(root, &updated_manifest)
+            .and_then(|()| crate::overleaf::record_relocation(root, relative, destination_relative))
+            .inspect_err(|_| {
+                stranded = ProjectDir::open(root)
+                    .and_then(|project| project.rename(destination_relative, relative))
+                    .is_err();
+                let _ = write_manifest(root, &original_manifest);
+            })
+    });
+    if let Err(error) = moved {
+        engines.rollback(stranded);
         return Err(error);
     }
-    if let Err(error) = crate::overleaf::record_relocation(root, relative, destination_relative) {
-        ProjectDir::open(root)?.rename(destination_relative, relative)?;
-        write_manifest(root, &original_manifest)?;
-        return Err(error);
-    }
+    engines.commit();
     if moved_compiled_document {
         // A compiled PDF stops looking like a build artifact as soon as its
         // neighboring .tex file moves away, which exposed stale outputs such
@@ -254,7 +261,15 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
     }
     let path = existing_entry(root, relative)?;
     let before = if path.is_dir() { None } else { fs::read_to_string(&path).ok() };
-    ProjectDir::open(root)?.remove(relative)?;
+    // A file made at this path later is another document: it starts on the
+    // project's engine, so the file does not go while its choice stays.
+    let engines = move_document_engines(root, relative, None)?;
+    let removed = ProjectDir::open(root).and_then(|project| project.remove(relative));
+    if let Err(error) = removed {
+        engines.rollback(false);
+        return Err(error);
+    }
+    engines.commit();
     refresh_search_index(root, &[root.join(relative)]);
     if let Some(before) = before {
         let change = FileChange { path: relative.to_string(), before: Some(before), after: None };

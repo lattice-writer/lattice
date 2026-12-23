@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import type { SyncTexWord } from "../app-types";
 import { ChunkGate } from "../components/chunk-gate";
+import { useEngineChoices } from "../build/document-engine";
 import { pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
 import { PdfDocumentContext } from "../pdf/pdf-document-context";
 import { PdfFigureSourceOpen } from "../pdf/pdf-figure-source-open";
@@ -80,6 +81,8 @@ function RootPdfTab({ projectRoot, rootPdfs, citations, review, selection, viewS
   const [read, setRead] = useReducer((_: Read, next: Read) => next, null);
   const { shownBytes } = rootPdfs;
   const version = rootPdfs.shownVersions[document];
+  // A new engine choice can make the kept PDF another engine's.
+  const engineRevision = useEngineChoices((state) => state.revision);
   useEffect(() => {
     let live = true;
     let url: string | null = null;
@@ -96,7 +99,7 @@ function RootPdfTab({ projectRoot, rootPdfs, citations, review, selection, viewS
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [document, projectRoot, shownBytes, version]);
+  }, [document, projectRoot, shownBytes, version, engineRevision]);
   const activate = () => {
     selection.onContextSurfaceActivate("pdf");
     onLeaveEditor();

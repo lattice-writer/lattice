@@ -15,6 +15,7 @@ import { useEffect, useReducer, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { hostErrorMessage } from "../app-utils";
 import { pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
+import { useEngineChoices } from "../build/document-engine";
 import { reviewMode } from "./review-mode-store";
 
 /** How long after a build or an accept the marked PDF waits, in case another follows. */
@@ -50,10 +51,40 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     return active && marked && root === projectRoot ? revision : null;
   });
   const wanted = revision !== null;
+  // Whether the paper's PDF is held back by an engine change, as last answered.
+  // Heard of through a subscription: the panel renders at startup, where a
+  // store hook would count against the budget each time.
+  type Answer = { root: string; held: boolean; checked: boolean };
+  const [answer, setAnswer] = useReducer(
+    // `null`: a choice was just made, which may be the paper's own.
+    (now: Answer | null, next: Answer | null) => next ?? (now && { ...now, checked: false }),
+    null,
+  );
+  const held = answer?.root === projectRoot && answer.held;
+  const checked = answer?.root === projectRoot && answer.checked;
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    let asked = 0;
+    const ask = () => {
+      asked += 1;
+      const mine = asked;
+      void invoke<boolean>("main_pdf_awaits_rebuild", { projectRoot })
+        // Unanswered, nothing says the marked PDF is this engine's.
+        .catch(() => true)
+        .then((awaits) => { if (live && mine === asked) setAnswer({ root: projectRoot, held: awaits, checked: true }); });
+    };
+    ask();
+    const unsubscribe = useEngineChoices.subscribe(() => {
+      setAnswer(null);
+      ask();
+    });
+    return () => { live = false; unsubscribe(); };
+  }, [wanted, projectRoot, pdfUrl]);
   const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot });
 
   useEffect(() => {
-    if (!wanted) {
+    if (!wanted || held) {
       dispatch({ kind: "reset", root: projectRoot });
       return;
     }
@@ -77,7 +108,7 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [wanted, projectRoot, pdfUrl, revision]);
+  }, [wanted, held, projectRoot, pdfUrl, revision]);
 
   // A marked PDF that is replaced or no longer shown gives its memory back.
   useEffect(() => {
@@ -87,6 +118,6 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     };
   }, [shown.url]);
 
-  if (!wanted || shown.root !== projectRoot) return NONE;
+  if (!wanted || !checked || held || shown.root !== projectRoot) return NONE;
   return { url: shown.url, building: shown.building, error: shown.error };
 }

@@ -17,7 +17,7 @@ use std::{collections::HashMap, time::Duration};
 
 use futures::{StreamExt as _, channel::mpsc, channel::oneshot};
 use gpui::{App, AppContext as _, AsyncWindowContext, Context, Entity, WeakEntity, Window};
-use lattice_core::latex::{self, BuildResult, BuildStep, BuildSteps, BuildTarget};
+use lattice_core::latex::{self, BuildResult, BuildStep, BuildSteps};
 use lattice_core::project::is_typst_path;
 use lattice_core::typst_wire::Reply;
 use lattice_i18n::{n, t, tr};
@@ -29,7 +29,9 @@ mod current;
 mod oplog;
 mod request;
 
+pub(super) use current::OnceBuilds;
 pub(crate) use current::editor_blocker as current_document_blocker;
+use current::target;
 pub(super) use request::BuildRequest;
 
 use compiled::{fingerprint_pdfs, flatten, read_sources, written};
@@ -60,7 +62,7 @@ impl Shell {
     pub fn build(&mut self, _: &Build, window: &mut Window, cx: &mut Context<Self>) {
         // The newer ask: a Build current document still queued builds the
         // main document instead.
-        self.build_once = None;
+        self.build_once.current = None;
         self.show_project_pdf(window, cx);
         self.run_build(BuildRequest::requested(), window, cx);
     }
@@ -88,7 +90,10 @@ impl Shell {
             .as_ref()
             .is_some_and(|(_, compilable)| *compilable);
         let main = project.read(cx).main_document().map(str::to_string);
-        if main.is_none() && !compilable && self.build_target.is_none() && self.build_once.is_none()
+        if main.is_none()
+            && !compilable
+            && self.build_target.is_none()
+            && self.build_once.is_empty()
         {
             // Autosave and a jump to the PDF reach here too; only the writer
             // pressing Build is told what to add.
@@ -113,16 +118,18 @@ impl Shell {
             }
             return;
         }
-        self.agent_build_started();
-        // Build current document's file builds as its own root; a root
-        // document's own tab builds that document.
-        let once = if request.once {
-            self.build_once.take()
-        } else {
-            None
+        let Some(once) = self.take_once(request.once, window, cx) else {
+            return;
         };
+        self.agent_build_started();
         let current_document = once.is_some();
-        let tab = self.build_target.take();
+        let (once, retried) = once.unzip();
+        // A tab's ask waits behind a once build.
+        let tab = if current_document {
+            None
+        } else {
+            self.build_target.take()
+        };
         let open_document = once.or(tab).or_else(|| open_document.map(|(path, _)| path));
         let editors = self.open_editors();
         let saves = if request.live {
@@ -190,7 +197,7 @@ impl Shell {
                         let root = root.clone();
                         let open_document = open_document.clone();
                         async move {
-                            latex::clean(&root, target(open_document.as_deref(), current_document))
+                            latex::clean(&root, target(open_document.as_deref(), retried))
                         }
                     })
                     .await;
@@ -215,7 +222,7 @@ impl Shell {
                     let root = root.clone();
                     let open_document = open_document.clone();
                     async move {
-                        let target = target(open_document.as_deref(), current_document);
+                        let target = target(open_document.as_deref(), retried);
                         latex::current_build(&root, target, aux_files)
                     }
                 })
@@ -268,7 +275,7 @@ impl Shell {
                     }
                     let before = fingerprint_pdfs(&root, &candidates);
                     let mut needs_typst = false;
-                    let target = target(open_document.as_deref(), current_document);
+                    let target = target(open_document.as_deref(), retried);
                     let result = match latex::choose_document(&root, target) {
                         Ok((document, one_off)) if is_typst_path(&document) => Ok(match &typst {
                             Some(binary) => crate::typst::helper::build(
@@ -469,7 +476,7 @@ impl Shell {
                 self.build_panel.update(cx, |panel, cx| panel.failed(cx));
             }
             Some(Ok(Finished {
-                result,
+                mut result,
                 rewritten,
                 pdf_digest,
                 current: current_build,
@@ -484,6 +491,11 @@ impl Shell {
                 // LaTeX carries on past most errors, so a failed pass that
                 // wrote a new PDF still compiled these inputs; an unchanged
                 // one restates the build of these inputs whose PDF is on disk.
+                // An engine chosen since the run ended holds its PDF back too.
+                result.has_pdf &= !lattice_core::project::pdf_awaits_rebuild(
+                    project.read(cx).root(),
+                    &result.root_document,
+                );
                 let wrote_pdf = result.has_pdf
                     && !cancelled
                     && (result.success || result.unchanged || rewritten);
@@ -697,15 +709,6 @@ impl Shell {
             .active_editor()
             .map(|editor| editor.read(cx).relative().to_string());
         project.read(cx).compiled_is_current(open.as_deref())
-    }
-}
-
-/// What a build compiles: `document` once as its own root for Build current
-/// document, else the root the project's rule picks with `document` open.
-fn target(document: Option<&str>, current: bool) -> BuildTarget<'_> {
-    match document {
-        Some(document) if current => BuildTarget::Current(document),
-        open => BuildTarget::Open(open),
     }
 }
 

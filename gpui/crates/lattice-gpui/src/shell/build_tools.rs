@@ -36,7 +36,7 @@ impl Shell {
         }
         self.queued_build = None;
         self.build_target = None;
-        self.build_once = None;
+        self.build_once = Default::default();
         let Some(project) = &self.project else {
             return;
         };
@@ -96,7 +96,7 @@ impl Shell {
         }
         // The newer ask, as Build's: a Build current document still queued
         // cleans and builds the main document instead.
-        self.build_once = None;
+        self.build_once.current = None;
         self.show_project_pdf(window, cx);
         self.run_build(BuildRequest::clean_rebuild(), window, cx);
     }
@@ -194,6 +194,14 @@ impl Shell {
             } => self.replace_token(path.clone(), *line, token, replacement, window, cx),
             BuildAction::SwitchEngine { engine, keep } => {
                 self.switch_engine(engine.clone(), *keep, window, cx)
+            }
+            BuildAction::ChooseEngine {
+                root,
+                document,
+                engine,
+            } => self.choose_engine(root.clone(), document.clone(), engine.clone(), window, cx),
+            BuildAction::ForgetEngine { root, document } => {
+                self.forget_engine(root, document, window, cx)
             }
             BuildAction::FixAll | BuildAction::AskAgent(_) => {
                 let diagnostics = self

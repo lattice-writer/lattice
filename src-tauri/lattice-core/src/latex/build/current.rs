@@ -45,8 +45,11 @@ pub fn current_build<'a>(
     if project::is_typst_path(&document) {
         return None;
     }
-    let manifest = project::read_manifest(root).ok()?;
-    let layout = beside::layout_for(root, layout);
+    let manifest = project::read_manifest_for(root, &document).ok()?;
+    if project::pdf_awaits_rebuild(root, &document) {
+        return None;
+    }
+    let layout = beside::layout_for(root, &document, layout);
     let pdf = root.join(&document).with_extension("pdf");
     if !pdf.is_file() || lacks_synctex(root, &document) || shown_pdf::replaced(root, &document) {
         log::info!("entry builds: {document} has no PDF and SyncTeX map of its own build");

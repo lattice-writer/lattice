@@ -1,14 +1,14 @@
-//! The rtex live preview of a LuaLaTeX project
+//! The rtex live preview of a project whose main document builds with LuaLaTeX
 //! (`src/live-preview/use-live-preview.ts`): whether it runs, and the session
 //! while it does.
 //!
-//! It is offered only to projects whose engine is LuaLaTeX, and is on there
-//! unless the writer turns it off (Settings › Editor & builds). The first
+//! It is offered only there, and is on unless the writer turns it off
+//! (Settings › Editor & builds). The first
 //! LuaLaTeX project opened downloads the pinned rtex in the background once
 //! the window has settled (lattice-core verifies it), then starts rtex on the
 //! project's main document. A Mac that cannot run it downloads nothing, and
 //! a failed download leaves the normal build alone: neither shows over the
-//! PDF, only in Settings. Leaving the project, switching its engine or
+//! PDF, only in Settings. Leaving the project, switching the engine or
 //! turning it off stops rtex.
 //!
 //! The pieces: the `rtex serve` protocol (`protocol.rs`), what each page
@@ -41,7 +41,7 @@ use std::{
 
 use futures::{StreamExt as _, channel::mpsc};
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
-use lattice_core::{live_preview, models::FileNode};
+use lattice_core::{latex, live_preview, models::FileNode};
 use lattice_i18n::t;
 
 pub use model::Dirty;
@@ -228,11 +228,13 @@ impl LivePreview {
 
     /// Start, stop or restart for the project as it is now: its engine, its
     /// main document and the writer's switch.
-    fn reconfigure(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn reconfigure(&mut self, cx: &mut Context<Self>) {
         let (available, target) = match &self.project {
             Some(project) => {
                 let project = project.read(cx);
-                let available = project.manifest().engine == "lualatex";
+                // The main document's own engine, else the project's.
+                let available = latex::main_document_engine(project.root())
+                    .is_ok_and(|engine| engine == "lualatex");
                 let target = project.main_document().map(|main| Target {
                     root: project.root().to_path_buf(),
                     main: main.to_string(),

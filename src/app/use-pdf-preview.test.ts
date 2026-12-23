@@ -1,4 +1,5 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
+import { engineChoicesChanged } from "../build/document-engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
@@ -24,6 +25,25 @@ function renderPreview() {
 }
 
 describe("usePdfPreview", () => {
+  // The captain's narrower scope: after an engine change the old PDF is not
+  // shown; the backend refuses to read it until the document is built again.
+  it("takes down the PDF on screen when an engine changes and the backend holds it back", async () => {
+    let held = false;
+    vi.mocked(invoke).mockImplementation(async () => {
+      if (held) throw new Error("This document's engine changed since its PDF was made.");
+      return pdf("on disk");
+    });
+    const view = renderPreview();
+    await act(async () => { view.result.current.reset("/project", vi.fn()); });
+    const generation = view.result.current.generationRef.current;
+    expect(view.result.current.pdfUrl).toBeTruthy();
+    held = true;
+    await act(async () => engineChoicesChanged());
+    expect(view.result.current.pdfUrl).toBeNull();
+    // A build under way is still this project's.
+    expect(view.result.current.generationRef.current).toBe(generation);
+  });
+
   it("names the document it shows, turns to another document's PDF at once, and keeps each one's bytes", () => {
     const view = renderPreview();
     const main = pdf("main");

@@ -21,12 +21,74 @@ pub enum BuildTarget<'a> {
     /// stays the main document, and the next Build, or a save's build,
     /// compiles the paper again.
     Current(&'a str),
+    /// [`Current`](Self::Current) asked by an engine change or its Undo, by
+    /// that change (`project::set_document_engine`). Refused once the file or
+    /// the choice it was asked for is gone.
+    Retry(&'a str, u64),
 }
 
 impl<'a> From<Option<&'a str>> for BuildTarget<'a> {
     fn from(open_document: Option<&'a str>) -> Self {
         Self::Open(open_document)
     }
+}
+
+/// The file one build compiles and its engine, taken once as it is admitted:
+/// every pass reads these, so a choice or a main document set meanwhile waits
+/// for the next build.
+pub(super) struct Inputs {
+    pub(super) document: String,
+    pub(super) engine: String,
+    /// The engine change holding back the PDF when the engine was read.
+    pub(super) rebuild: Option<u64>,
+    /// A run of this build wrote the document's PDF.
+    pub(super) wrote: std::cell::Cell<bool>,
+    retry: Option<u64>,
+}
+
+impl Inputs {
+    /// The settings a TeX process starting now runs with. Read each time, so
+    /// shell escape turned off during a build holds for its later passes.
+    pub(super) fn manifest(&self, root: &Path) -> Result<ProjectManifest, String> {
+        let mut manifest = project::read_manifest(root)?;
+        manifest.engine.clone_from(&self.engine);
+        Ok(manifest)
+    }
+
+    /// Before each TeX process: a retry's file can still be deleted and
+    /// recreated, or chosen for again, after it was admitted.
+    pub(super) fn check(&self, root: &Path) -> Result<(), String> {
+        let gone = self.retry.is_some_and(|change| {
+            !project::document_engine_change_holds(root, &self.document, change)
+        });
+        if gone {
+            return Err(changed_since(&self.document));
+        }
+        Ok(())
+    }
+}
+
+fn changed_since(document: &str) -> String {
+    format!("{document} has changed since, so it was not built again.")
+}
+
+/// [`choose_compile_root`], and the file and engine it chose.
+pub(super) fn admit(root: &Path, target: BuildTarget) -> Result<Inputs, String> {
+    choose_compile_root(root, target)?;
+    let manifest = project::read_manifest(root)?;
+    let (document, retry) = match target {
+        BuildTarget::Open(_) => (compiled_document(root, &manifest)?, None),
+        BuildTarget::Current(document) => (current_root(root, document)?, None),
+        BuildTarget::Retry(document, change) => (current_root(root, document)?, Some(change)),
+    };
+    let rebuild = project::rebuild_ticket(root, &document);
+    let engine = match retry {
+        Some(change) => project::engine_of_change(root, &document, change)
+            .ok_or_else(|| changed_since(&document))?
+            .unwrap_or(manifest.engine),
+        None => project::manifest_for(root, manifest, &document)?.engine,
+    };
+    Ok(Inputs { document, engine, rebuild, wrote: false.into(), retry })
 }
 
 /// Per project, the document the last build compiled when it was a one-off
@@ -78,8 +140,14 @@ pub(super) fn compiled_document(root: &Path, manifest: &ProjectManifest) -> Resu
 pub(super) fn choose_compile_root<'a>(
     root: &Path, target: impl Into<BuildTarget<'a>>,
 ) -> Result<(), String> {
-    let open_document = match target.into() {
-        BuildTarget::Current(document) => {
+    let target = target.into();
+    if let BuildTarget::Retry(document, change) = target {
+        if !project::document_engine_change_holds(root, document, change) {
+            return Err(changed_since(document));
+        }
+    }
+    let open_document = match target {
+        BuildTarget::Current(document) | BuildTarget::Retry(document, _) => {
             let document = current_root(root, document)?;
             let manifest = project::read_manifest(root)?;
             let main = default_root_document(&manifest).is_ok_and(|main| main.path == document);
@@ -158,7 +226,9 @@ pub(super) fn build_target<'a>(
     root: &Path, manifest: &ProjectManifest, target: impl Into<BuildTarget<'a>>,
 ) -> Result<String, String> {
     let open_document = match target.into() {
-        BuildTarget::Current(document) => return current_root(root, document),
+        BuildTarget::Current(document) | BuildTarget::Retry(document, _) => {
+            return current_root(root, document)
+        }
         BuildTarget::Open(open_document) => open_document,
     };
     match open_target(root, open_document) {
@@ -172,6 +242,38 @@ mod tests {
     use super::super::default_root;
     use super::*;
     use crate::test_support::TempDir;
+
+    /// The approved engine plan: a retry builds only the file and the choice it
+    /// was asked for, and every pass keeps what the build was admitted with.
+    #[test]
+    fn a_build_keeps_what_it_was_admitted_with_and_a_stale_retry_is_refused() {
+        let root = TempDir::new("retry-root");
+        project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+        root.write("main.tex", "\\documentclass{article}");
+        root.write("other.tex", "\\documentclass{article}");
+        let trusted = |trusted| {
+            let settings = project::ManifestSettings {
+                trusted: Some(trusted),
+                ..project::ManifestSettings::default()
+            };
+            project::update_manifest_settings(&root, settings).unwrap();
+        };
+        trusted(true);
+        let change =
+            project::set_document_engine(&root, "main.tex", Some("xelatex")).unwrap().change;
+        let retry = BuildTarget::Retry("main.tex", change);
+        let admitted = admit(&root, retry).unwrap();
+
+        project::choose_root_document(&root, "other.tex").unwrap();
+        project::set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
+        assert_eq!(admitted.document, "main.tex");
+        trusted(false);
+        let next_pass = admitted.manifest(&root).unwrap();
+        assert_eq!(next_pass.engine, "xelatex");
+        assert!(!next_pass.trusted, "shell escape was turned off");
+        assert!(admitted.check(&root).is_err());
+        assert!(admit(&root, retry).is_err());
+    }
 
     #[test]
     fn a_standalone_figure_compiles_once_and_the_paper_stays_the_default() {

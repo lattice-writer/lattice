@@ -36,6 +36,7 @@ use super::{
     outcome::headline,
 };
 use crate::build_panel::{BuildAction, BuildPanel, LastBuild, OutputTab};
+use crate::shell::document_engine::engine_name;
 
 mod explained;
 mod log;
@@ -742,7 +743,11 @@ fn row(
                 build.update(cx, |build, cx| build.act(BuildAction::Install(file), cx));
             })
     });
-    let switch = (diagnostic.code == Some("pdftex-only-command")).then(|| {
+    let engines = document_engine_buttons(panel, ix, diagnostic, build);
+    let switch = (diagnostic.code == Some("pdftex-only-command")
+        && !diagnostic.params.contains_key("document")
+        && !diagnostic.params.contains_key("rc"))
+    .then(|| {
         let build = build.clone();
         Button::new(
             ("compile-diagnostic-pdflatex", ix),
@@ -800,11 +805,68 @@ fn row(
             cx,
         ))
         .children(install)
+        .children(engines)
         .children(switch)
         .children(update)
         .children(undo)
         .child(copy)
         .into_any_element()
+}
+
+/// The buttons of a diagnostic that names an engine its main file needs.
+/// The project's latexmkrc outranks any choice, so then there are none.
+fn document_engine_buttons(
+    panel: &BuildPanel,
+    ix: usize,
+    diagnostic: &Diagnostic,
+    build: &Entity<BuildPanel>,
+) -> Vec<Button> {
+    let Some(document) = diagnostic.params.get("document") else {
+        return Vec::new();
+    };
+    if diagnostic.params.contains_key("rc") {
+        return Vec::new();
+    }
+    let choices: Vec<(&'static str, String, &'static str)> = match diagnostic.code {
+        Some("xecjk-needs-xetex") => vec![(
+            "compile-diagnostic-xelatex",
+            t!("Use XeLaTeX for this file and rebuild").to_string(),
+            "xelatex",
+        )],
+        Some("pdftex-only-command") => vec![(
+            "compile-diagnostic-pdflatex",
+            t!("Use pdfLaTeX for this file and rebuild").to_string(),
+            "pdf",
+        )],
+        // fontspec runs under either Unicode engine: which is the writer's call.
+        Some("fontspec-needs-unicode-engine") => [
+            ("compile-diagnostic-xelatex", "xelatex"),
+            ("compile-diagnostic-lualatex", "lualatex"),
+        ]
+        .into_iter()
+        .map(|(id, engine)| (id, t!("Use {name}", name = engine_name(engine)), engine))
+        .collect(),
+        _ => Vec::new(),
+    };
+    choices
+        .into_iter()
+        .map(|(id, label, engine)| {
+            let build = build.clone();
+            let root = panel.root().to_path_buf();
+            let document = document.clone();
+            Button::new((id, ix), label)
+                .ghost()
+                .compact()
+                .on_click(move |_, _, cx| {
+                    let action = BuildAction::ChooseEngine {
+                        root: root.clone(),
+                        document: document.clone(),
+                        engine: Some(engine.into()),
+                    };
+                    build.update(cx, |build, cx| build.act(action, cx));
+                })
+        })
+        .collect()
 }
 
 /// A build notice's way to the TeX doctor's package update: its progress

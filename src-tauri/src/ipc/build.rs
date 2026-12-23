@@ -12,8 +12,8 @@ use crate::latex::{BuildResult, BuildStep, BuildSteps, PdfSyncTarget};
 use crate::models::SyncTexTarget;
 use crate::texlab::{DocumentAt, TexlabCompletionItem, TexlabHover, TexlabLocation};
 use crate::{
-    doctor, export, format_latex, harper, latex, pdf_pages, review_pdf, synara, tex_setup, texlab,
-    wide_event,
+    doctor, export, format_latex, harper, latex, pdf_pages, project, review_pdf, synara, tex_setup,
+    texlab, wide_event,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -22,13 +22,14 @@ use tauri::{Emitter, Manager, State, Window};
 /// `unattended`: Lattice started the build itself (autosave, the project
 /// watcher), not the writer; see `latex::build`. `aux_files`: the global
 /// setting for where the intermediate files go, beside the document when
-/// absent.
+/// absent. `change`: the engine change this is the rebuild of
+/// (`BuildTarget::Retry`), of `document_path` itself.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn build_project(
     state: State<'_, AppState>, window: Window, force: Option<bool>, unattended: Option<bool>,
     project_root: String, document_path: Option<String>, progress_id: Option<u32>,
-    aux_files: Option<latex::AuxFiles>,
+    aux_files: Option<latex::AuxFiles>, change: Option<u64>,
     diagnostic_context: Option<command_diagnostics::DiagnosticContext>,
 ) -> Result<BuildResult, String> {
     let operation = wide_event::Operation::start("latex.compile", latex::classify_build_error);
@@ -43,7 +44,11 @@ pub async fn build_project(
             // Quietly: the operation's event already carries any failure.
             run_quietly("The LaTeX build task", move || {
                 let (document, layout) = (document_path.as_deref(), aux_files.unwrap_or_default());
-                latex::build(&root, force, unattended, &active, document, &steps, layout)
+                let target = match (document, change) {
+                    (Some(document), Some(change)) => latex::BuildTarget::Retry(document, change),
+                    (open, _) => latex::BuildTarget::Open(open),
+                };
+                latex::build(&root, force, unattended, &active, target, &steps, layout)
             })
             .await
         }))
@@ -178,6 +183,99 @@ pub async fn preview_latex_figure(
 ) -> Result<latex::FigurePreview, String> {
     let root = pinned_root(&state, &window, &project_root, "the figure could be previewed")?;
     run_blocking("Figure preview", move || latex::preview_figure(&root, &request)).await
+}
+
+// The engine commands are all pinned: a menu or an Undo left over from another
+// project must not reach a same-named file of this one.
+
+/// The engine menu's state while `open_document` is in the editor.
+#[tauri::command]
+pub async fn document_engine_state(
+    state: State<'_, AppState>, window: Window, project_root: String, open_document: Option<String>,
+) -> Result<project::DocumentEngineState, String> {
+    let root = pinned_root(&state, &window, &project_root, "its engine could be read")?;
+    run_blocking("The engine lookup", move || {
+        latex::document_engine_state(&root, open_document.as_deref())
+    })
+    .await
+}
+
+#[derive(serde::Serialize)]
+pub struct EngineChange {
+    /// The choice the document had.
+    previous: Option<String>,
+    /// The project's rc file may build with another engine than the one kept.
+    latexmkrc: bool,
+    /// Names this change for [`undo_document_engine`] and its rebuild.
+    undo: u64,
+}
+
+/// Keep `engine` for `document` on this computer; `None` follows the project.
+#[tauri::command]
+pub async fn set_document_engine(
+    state: State<'_, AppState>, window: Window, project_root: String, document: String,
+    engine: Option<String>,
+) -> Result<EngineChange, String> {
+    let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
+    run_blocking("Saving the engine choice", move || {
+        let made = project::set_document_engine(&root, &document, engine.as_deref())?;
+        let latexmkrc = project::has_latexmkrc(&root);
+        Ok(EngineChange { previous: made.previous, latexmkrc, undo: made.change })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn undo_document_engine(
+    state: State<'_, AppState>, window: Window, project_root: String, document: String, change: u64,
+) -> Result<u64, String> {
+    let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
+    run_blocking("Saving the engine choice", move || {
+        project::undo_document_engine(&root, &document, change)
+    })
+    .await
+}
+
+/// Whether the rebuild `change` asked for is still of that document and choice.
+#[tauri::command]
+pub async fn document_engine_change_holds(
+    state: State<'_, AppState>, window: Window, project_root: String, document: String, change: u64,
+) -> Result<bool, String> {
+    let root = pinned_root(&state, &window, &project_root, "it could be built")?;
+    run_blocking("Reading the engine choice", move || {
+        Ok(project::document_engine_change_holds(&root, &document, change))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forget_document_engine(
+    state: State<'_, AppState>, window: Window, project_root: String, document: String,
+) -> Result<(), String> {
+    let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
+    run_blocking("Saving the engine choice", move || {
+        project::forget_unmatched_document_engine(&root, &document)
+    })
+    .await
+}
+
+/// The engine the main document builds with, which gates the live preview.
+#[tauri::command]
+pub async fn main_document_engine(
+    state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<String, String> {
+    let root = pinned_root(&state, &window, &project_root, "its engine could be read")?;
+    run_blocking("The engine lookup", move || latex::main_document_engine(&root)).await
+}
+
+/// Whether the paper's PDF is held back until it is built again, which takes
+/// review mode's marked one down too.
+#[tauri::command]
+pub async fn main_pdf_awaits_rebuild(
+    state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<bool, String> {
+    let root = pinned_root(&state, &window, &project_root, "its PDF could be checked")?;
+    run_blocking("The PDF check", move || Ok(latex::main_pdf_awaits_rebuild(&root))).await
 }
 
 #[tauri::command]

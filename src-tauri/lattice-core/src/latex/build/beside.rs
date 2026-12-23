@@ -19,7 +19,6 @@
 
 use super::super::aux_files::{self, AuxFiles};
 use super::super::build_log::advice;
-use super::super::compiled_document;
 use super::retire_other_layout;
 use crate::latex::BuildResult;
 use crate::models::Diagnostic;
@@ -42,18 +41,13 @@ const FAILED: &str = ".research/cache/build-beside-failed.json";
 /// itself.
 const ASIDE: &str = ".research/cache/hidden-build-aside";
 
-/// Where a build of the project's compiled document puts its intermediate
-/// files: beside it when it is remembered here, else `layout`.
-pub(super) fn layout_for(root: &Path, layout: AuxFiles) -> AuxFiles {
-    if layout != AuxFiles::Hidden {
-        return layout;
+/// Where a build of `document` puts its intermediate files: beside it when it
+/// is remembered here, else `layout`.
+pub(super) fn layout_for(root: &Path, document: &str, layout: AuxFiles) -> AuxFiles {
+    if layout == AuxFiles::Hidden && remembered(root).iter().any(|kept| kept == document) {
+        return AuxFiles::Beside;
     }
-    let document =
-        project::read_manifest(root).and_then(|manifest| compiled_document(root, &manifest));
-    match document {
-        Ok(document) if remembered(root).contains(&document) => AuxFiles::Beside,
-        _ => layout,
-    }
+    layout
 }
 
 /// Whether a failed hidden build may have failed only because of the folder:
@@ -93,7 +87,7 @@ fn inputs(root: &Path, document: &str) -> String {
     let read = |path: &str| fs::read_to_string(root.join(path)).unwrap_or_default();
     let text = read(document);
     let preamble = text.split("\\begin{document}").next().unwrap_or_default();
-    let (engine, trusted) = project::read_manifest(root)
+    let (engine, trusted) = project::read_manifest_for(root, document)
         .map(|manifest| (manifest.engine, manifest.trusted))
         .unwrap_or_default();
     let rc = [read("latexmkrc"), read(".latexmkrc")];
@@ -297,12 +291,12 @@ mod tests {
     fn a_remembered_document_builds_beside_itself() {
         let parent = TempDir::new("latex-beside-record");
         let root = project::create(&parent, "Beside").unwrap();
-        assert_eq!(layout_for(&root, AuxFiles::Hidden), AuxFiles::Hidden);
+        assert_eq!(layout_for(&root, "main.tex", AuxFiles::Hidden), AuxFiles::Hidden);
         remember(&root, "main.tex");
         remember(&root, "main.tex");
         assert_eq!(remembered(&root), vec!["main.tex".to_string()]);
-        assert_eq!(layout_for(&root, AuxFiles::Hidden), AuxFiles::Beside);
-        assert_eq!(layout_for(&root, AuxFiles::Beside), AuxFiles::Beside);
+        assert_eq!(layout_for(&root, "main.tex", AuxFiles::Hidden), AuxFiles::Beside);
+        assert_eq!(layout_for(&root, "main.tex", AuxFiles::Beside), AuxFiles::Beside);
     }
 
     const MINTED: &str =
@@ -401,6 +395,6 @@ mod tests {
             .iter()
             .any(|item| item.message == "Undefined control sequence."));
         assert!(failed(&root).is_empty());
-        assert_eq!(layout_for(&root, AuxFiles::Hidden), AuxFiles::Beside);
+        assert_eq!(layout_for(&root, "main.tex", AuxFiles::Hidden), AuxFiles::Beside);
     }
 }

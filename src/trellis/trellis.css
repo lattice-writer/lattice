@@ -333,6 +333,25 @@
 .trellis-build-button[data-state="open"] { background: color-mix(in srgb, var(--text-primary) 14%, var(--trellis-tab-active)); }
 .trellis-build-button:active { scale: 0.96; }
 .trellis-build-button.is-building { cursor: progress; }
+/* The main file's engine, a narrow companion of Build; the dot says this
+   file keeps an engine of its own. */
+.trellis-engine-button {
+  position: relative;
+  display: inline-grid; place-items: center;
+  width: calc(var(--control-height-compact) - var(--space-2));
+  height: calc(var(--control-height-compact) - var(--space-2));
+  border-radius: var(--radius-icon);
+  color: var(--text-secondary);
+}
+.trellis-engine-button:hover,
+.trellis-engine-button[data-state="open"] { background: color-mix(in srgb, var(--text-primary) 9%, var(--trellis-tab-active)); }
+.trellis-engine-button[data-chosen]::after {
+  content: "";
+  position: absolute; top: var(--space-1); right: var(--space-1);
+  width: var(--space-2); height: var(--space-2);
+  border-radius: 50%;
+  background: var(--control-active);
+}
 /* The last build's result: a green check and its time, or a red cross and
    "Failed". Warnings keep the check green and set a dot in the warning color
    beside it; the count is in the tip and the diagnostics bar. */

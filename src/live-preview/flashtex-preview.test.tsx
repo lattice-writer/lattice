@@ -14,13 +14,14 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) })
 
 let install: { supported: boolean; installed: boolean; unicode: boolean; version: string };
 
-function open(engine: string) {
+/** The main document's own engine can differ from the project's, and is the one that counts. */
+function open(engine: string, projectEngine = engine) {
   const project = {
     root: "/papers/pdf",
     files: [],
-    manifest: { engine, rootDocuments: [{ path: "main.tex", name: "Main paper", isDefault: true }] },
+    manifest: { engine: projectEngine, rootDocuments: [{ path: "main.tex", name: "Main paper", isDefault: true }] },
   } as unknown as ProjectSnapshot;
-  return renderHook(() => useFlashtexPreview({ project, activeFile: "main.tex", source: "\\documentclass{article}" }));
+  return renderHook(() => useFlashtexPreview({ project, activeFile: "main.tex", source: "\\documentclass{article}", engine }));
 }
 
 const commands = () => vi.mocked(invoke).mock.calls.map(([command]) => command);
@@ -51,7 +52,7 @@ it("previews a pdfLaTeX project's unsaved text with the flag on, and stops with 
   localStorage.setItem("lattice.dev.flashtex-preview", "1");
   const pdfs: string[] = [];
   const stop = onFlashtexPdf("/papers/pdf", (document) => pdfs.push(document));
-  const { unmount } = open("pdflatex");
+  const { unmount } = open("pdflatex", "xelatex");
   await waitFor(() => expect(pdfs).toEqual(["main.tex"]));
   expect(commands().slice(0, 2)).toEqual(["flashtex_preview_status", "flashtex_preview_start"]);
   expect(vi.mocked(invoke).mock.calls.find(([command]) => command === "flashtex_preview_start")?.[1])
@@ -63,10 +64,10 @@ it("previews a pdfLaTeX project's unsaved text with the flag on, and stops with 
 
 it("leaves a XeLaTeX project alone without a XeTeX host, and other engines always", async () => {
   localStorage.setItem("lattice.dev.flashtex-preview", "1");
-  open("xelatex");
+  open("xelatex", "pdflatex");
   await waitFor(() => expect(commands()).toEqual(["flashtex_preview_status"]));
   vi.mocked(invoke).mockClear();
-  open("lualatex");
+  open("lualatex", "pdflatex");
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(commands()).toEqual([]);
 });

@@ -60,6 +60,10 @@ msgstr "Ctrl+S，按住 Shift 点击则从头编译"
 msgid "Downloading Typst support…"
 msgstr "正在下载 Typst 支持…"
 
+#: lattice-gpui/src/shell/document_engine.rs
+msgid "For Build current document"
+msgstr "用于“编译当前文档”"
+
 #: lattice-gpui/src/typst.rs
 msgid "Lattice compiles Typst with a component it downloads once. Until then, Typst files open with highlighting only. Settings › Editor & builds can remove it."
 msgstr "Lattice 通过一个只需下载一次的组件编译 Typst。在此之前，Typst 文件只有语法高亮。可在“设置 › 编辑编译”中移除它。"
