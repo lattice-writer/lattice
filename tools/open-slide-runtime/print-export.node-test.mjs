@@ -147,6 +147,66 @@ test("WebKit keeps a fade's transparency and leaves the content over it as text"
   assert.equal(layer.style.zIndex, "-1");
 });
 
+/** A slide's elements as the mask pass walks them: a page box holding `element`. */
+function onPage(element, { children = [] } = {}) {
+  const box = (computed, extra) => ({
+    computed: { backgroundImage: "none", filter: "none", position: "static", ...computed },
+    style: { setProperty(name, value) { this[name] = value; } },
+    childNodes: [],
+    classList: { contains: () => false },
+    querySelectorAll: () => [],
+    ...extra,
+  });
+  const page = box({}, { classList: { contains: (name) => name === "os-print-supersample" } });
+  const parent = box({}, { parentElement: page, querySelectorAll: () => children });
+  Object.assign(element, box({ maskImage: FADE, ...element }, { parentElement: parent }));
+  return { page, parent };
+}
+
+test("WebKit filters around a gradient mask, which a filter on the masked element would not reach", async () => {
+  const element = {};
+  const { page, parent } = onPage(element);
+  await printedBy(WEBKIT, [element]);
+  assert.equal(element.style.filter, undefined);
+  assert.equal(parent.style.filter, "opacity(0.999)");
+  assert.equal(page.style.filter, undefined);
+});
+
+test("WebKit does not filter a box where that would move what is inside", async () => {
+  const element = {};
+  let parent;
+  const child = {
+    computed: {},
+    style: {},
+    // Placed against the box once the box is filtered, against the page until then.
+    getBoundingClientRect: () => ({ left: parent.style.filter ? 40 : 0, top: 0, width: 10, height: 10 }),
+  };
+  const boxes = onPage(element, { children: [child] });
+  parent = boxes.parent;
+  await printedBy(WEBKIT, [element]);
+  assert.equal(parent.style.filter, "");
+  assert.equal(boxes.page.style.filter, "opacity(0.999)");
+});
+
+test("WebKit draws an absolutely placed masked element from a copy in a filtered layer", async () => {
+  const element = { position: "absolute", animationName: "none", zIndex: "2" };
+  const { parent } = onPage(element);
+  const rect = { left: 0, top: 0, width: 10, height: 10 };
+  const copy = { getBoundingClientRect: () => rect };
+  const layers = [];
+  parent.insertBefore = (layer) => layers.push(layer);
+  Object.assign(element, {
+    cloneNode: () => copy,
+    getBoundingClientRect: () => rect,
+    ownerDocument: { createElement: () => ({ style: {}, appendChild() {} }) },
+  });
+  await printedBy(WEBKIT, [element]);
+  assert.equal(layers[0].style.filter, "opacity(0.999)");
+  assert.equal(layers[0].style.zIndex, "2");
+  assert.equal(element.style.display, "none");
+  assert.equal(parent.style.filter, undefined);
+});
+
 test("Chromium keeps upstream's print workarounds", async () => {
   const card = node({ children: 1 });
   const css = await printedBy(CHROMIUM, [card]);

@@ -19,12 +19,14 @@ const EXPORT_PDF = "/@open-slide/core/src/app/lib/export-pdf.ts";
  * `transparent` prints black. It writes gradient-filled text through a mask that
  * CoreGraphics, and so Preview, honours only over the lower left of the page,
  * 80% of each side (WebKit's 0.8 print scale): outside it the words are cut off
- * or print as a solid bar.
+ * or print as a solid bar. And it drops an element's mask: a gradient used as
+ * one is painted over the element as solid black.
  *
  * A filtered element is drawn to a bitmap that has neither fault, at the
  * slide's own pixels, and takes everything inside along. So only what would
  * print wrong is filtered, and a translucent background behind content moves to
- * a layer of its own so the content stays as text.
+ * a layer of its own so the content stays as text. A mask applies after its own
+ * element's filter, so the filter has to sit on something around it.
  */
 export function latticeKeepGradients(root) {
   const translucent = /transparent|rgba\([^)]*,\s*0?(\.\d+)?\)|\/\s*(0?\.\d+|0|\d{1,2}(\.\d+)?%)\s*\)/;
@@ -74,6 +76,60 @@ export function latticeKeepGradients(root) {
     element.style.isolation = "isolate";
     element.style.backgroundImage = "none";
     element.appendChild(layer);
+  }
+  const computed = (element, pseudo) => globalThis.getComputedStyle(element, pseudo);
+  const masked = (style) => [style.maskImage, style.webkitMaskImage].some((image) => image && image !== "none");
+  const unmoved = (was, element) => {
+    const is = element.getBoundingClientRect();
+    return ["left", "top", "width", "height"].every((side) => Math.abs(was[side] - is[side]) <= 0.5);
+  };
+  // Filtering an element makes it what its absolute descendants are placed
+  // against. So filter the nearest one where that moves nothing, and at the
+  // latest the page's own box.
+  const filterAround = (element) => {
+    while (!element.classList.contains("os-print-supersample")) {
+      const style = computed(element);
+      if (!masked(style)) {
+        if (style.filter !== "none") return;
+        const inside = [...element.querySelectorAll("*")].map((child) => [child.getBoundingClientRect(), child]);
+        element.style.filter = bitmap;
+        if (inside.every(([was, child]) => unmoved(was, child))) return;
+        element.style.filter = "";
+      }
+      element = element.parentElement;
+    }
+    if (computed(element).filter === "none") element.style.filter = bitmap;
+  };
+  // An absolutely placed element can be filtered without the rest of its
+  // parent: a copy of it, in a filtered layer over the same box, stands in. A
+  // copy, because React still owns the original. It would lose a canvas's
+  // pixels and replay a CSS animation, and may not land where the original did.
+  const standIn = (element, style) => {
+    if (style.position !== "absolute") return false;
+    const parts = [element, ...element.querySelectorAll("*")];
+    if (parts.some((part) => part.localName === "canvas" || computed(part).animationName !== "none")) return false;
+    const layer = element.ownerDocument.createElement("div");
+    Object.assign(layer.style, {
+      position: "absolute",
+      inset: "0",
+      zIndex: style.zIndex,
+      filter: bitmap,
+    });
+    const copy = element.cloneNode(true);
+    layer.appendChild(copy);
+    element.parentElement.insertBefore(layer, element.nextSibling);
+    if (!unmoved(element.getBoundingClientRect(), copy)) {
+      layer.remove();
+      return false;
+    }
+    element.style.setProperty("display", "none", "important");
+    return true;
+  };
+  // Deepest first, so a copy of an outer element takes its inner fixes along.
+  for (const element of [...root.querySelectorAll(".os-print-supersample *")].reverse()) {
+    if (["::before", "::after"].some((pseudo) => masked(computed(element, pseudo)))) filterAround(element);
+    const style = computed(element);
+    if (masked(style) && !standIn(element, style)) filterAround(element.parentElement);
   }
   if (pseudoRules.length === 0) return;
   const sheet = root.ownerDocument.createElement("style");
