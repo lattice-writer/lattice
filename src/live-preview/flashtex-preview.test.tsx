@@ -20,7 +20,7 @@ function open(engine: string) {
     files: [],
     manifest: { engine, rootDocuments: [{ path: "main.tex", name: "Main paper", isDefault: true }] },
   } as unknown as ProjectSnapshot;
-  return renderHook(() => useFlashtexPreview({ project, activeFile: "main.tex", source: "\\documentclass{article}" }));
+  return renderHook(() => useFlashtexPreview({ project, activeFile: "main.tex", source: "\\documentclass{article}", engine }));
 }
 
 const commands = () => vi.mocked(invoke).mock.calls.map(([command]) => command);

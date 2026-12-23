@@ -19,6 +19,17 @@ fn engine_of(root: &Path, document: &str) -> String {
     read_manifest_for(root, document).unwrap().engine
 }
 
+/// The choices as saved. Looking one up repairs a path a rename missed, so a
+/// rename's own migration only shows here, before any lookup.
+fn stored(root: &Path) -> Vec<(String, String)> {
+    let documents = read_store(root).unwrap().documents;
+    documents.into_iter().map(|(path, choice)| (path, choice.engine)).collect()
+}
+
+fn chosen(model: &BTreeMap<String, Option<&str>>) -> Vec<(String, String)> {
+    model.iter().filter_map(|(path, engine)| Some((path.clone(), (*engine)?.to_string()))).collect()
+}
+
 /// Seeded, so every run checks the same sequences.
 struct Random(u64);
 
@@ -60,6 +71,7 @@ fn each_document_keeps_its_own_engine_through_any_sequence_of_changes() {
                     let new = rename_entry(&root, &name, &to).unwrap();
                     model.remove(&name);
                     model.insert(new.clone(), choice);
+                    assert_eq!(stored(&root), chosen(&model), "case {case} step {step}: moved");
                     // And back, so the fixed names keep being exercised.
                     let back = name.rsplit('/').next().unwrap();
                     let restored = rename_entry(&root, &new, back).unwrap();
@@ -72,6 +84,7 @@ fn each_document_keeps_its_own_engine_through_any_sequence_of_changes() {
                 }
                 _ => {}
             }
+            assert_eq!(stored(&root), chosen(&model), "case {case} step {step}: saved");
             for (path, choice) in &model {
                 assert_eq!(
                     engine_of(&root, path),
@@ -91,6 +104,7 @@ fn moving_a_folder_carries_the_choices_inside_it() {
     root.write("cvpr-old.tex", PAPER);
     set_document_engine(&root, "cvpr/main_arxiv_zh.tex", Some("xelatex")).unwrap();
     rename_entry(&root, "cvpr", "eccv").unwrap();
+    assert_eq!(stored(&root), [("eccv/main_arxiv_zh.tex".to_string(), "xelatex".to_string())]);
     assert_eq!(engine_of(&root, "eccv/main_arxiv_zh.tex"), "xelatex");
     assert_eq!(unmatched_document_engines(&root).unwrap(), Vec::new());
 }
@@ -111,8 +125,37 @@ fn a_rename_outside_lattice_follows_only_the_very_same_file() {
     let lost = UnmatchedEngine { document: "zh-camera.tex".into(), engine: "xelatex".into() };
     assert_eq!(unmatched_document_engines(&root).unwrap(), vec![lost]);
 
+    // A target with an engine of its own keeps it, and the lost choice stays.
+    set_document_engine(&root, "zh-final.tex", Some("lualatex")).unwrap();
+    assert!(relink_document_engine(&root, "zh-camera.tex", "zh-final.tex").is_err());
+    assert_eq!(engine_of(&root, "zh-final.tex"), "lualatex");
+    set_document_engine(&root, "zh-final.tex", None).unwrap();
+
     relink_document_engine(&root, "zh-camera.tex", "zh-final.tex").unwrap();
     assert_eq!(engine_of(&root, "zh-final.tex"), "xelatex");
+}
+
+#[test]
+fn a_rename_that_fails_leaves_the_file_and_every_choice_as_they_were() {
+    let root = project("engine-rollback");
+    root.write("zh.tex", CHINESE);
+    root.write("main.tex", PAPER);
+    set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
+    set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
+    // The last step of a rename, telling Overleaf's sync state, fails on this.
+    root.write(".research/overleaf.json", "{");
+    assert!(rename_entry(&root, "zh.tex", "zh-final.tex").is_err());
+    assert!(root.join("zh.tex").is_file());
+    let kept = [("main.tex", "lualatex"), ("zh.tex", "xelatex")];
+    assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
+}
+
+#[test]
+fn picking_what_a_document_already_follows_saves_nothing() {
+    let root = project("engine-unchanged");
+    root.write("main.tex", PAPER);
+    set_document_engine(&root, "main.tex", None).unwrap();
+    assert!(!uses_document_engines(&root));
 }
 
 #[test]

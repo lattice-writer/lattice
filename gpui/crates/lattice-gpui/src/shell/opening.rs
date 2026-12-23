@@ -47,7 +47,13 @@ impl Shell {
                 project
                     .main_document()
                     .map(|main| project.root().join(main)),
-                project.main_pdf().filter(|pdf| pdf.is_file()),
+                // Not one another engine made: the entry build replaces it.
+                project.main_pdf().filter(|pdf| {
+                    pdf.is_file()
+                        && !project.main_document().is_some_and(|main| {
+                            lattice_core::latex::pdf_of_another_engine(project.root(), main)
+                        })
+                }),
             )
         };
         if let Some(left) = self.project.clone() {

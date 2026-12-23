@@ -194,6 +194,9 @@ impl Shell {
                 let paper = self
                     .root(cx)
                     .zip(self.live_document.clone())
+                    .filter(|(root, document)| {
+                        !lattice_core::latex::pdf_of_another_engine(root, document)
+                    })
                     .map(|(root, document)| root.join(document).with_extension("pdf"))
                     .filter(|pdf| pdf.is_file());
                 self.pdf.update(cx, |panel, cx| match paper {

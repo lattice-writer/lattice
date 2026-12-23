@@ -13,7 +13,7 @@ From the command palette (`⌘K`):
 
 The ⋯ menu above the editor has **Build current document**, **Clean rebuild** and **Stop the build** too. **Build current document** is greyed out in a file with no `\documentclass` of its own (a chapter) and in a Typst file; hover over it to see why.
 
-With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it), **Allow shell escape**, and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). A LuaLaTeX project gets **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time.
+With a project open, **Settings › Editor & builds › Builds** also has the **Compile engine** (pdfLaTeX, XeLaTeX or LuaLaTeX; a `latexmkrc` in the project overrides it), **Allow shell escape**, and **Stop on first error** (off by default, so TeX carries on past errors as Overleaf does). When the main document builds with LuaLaTeX you get **Live preview** too, which shows your edits in the PDF as you type; it downloads its engine the first time.
 
 ### One document with its own engine
 
@@ -22,7 +22,9 @@ Open the ⋯ menu above the editor and choose **Engine for this main file** (in 
 The menu names the main document Build compiles and whether it follows the project default, so from a chapter you choose for the paper that includes it.
 The choice is kept on this computer only: Git and Overleaf never see it, and it follows a rename or move made in Lattice.
 A rename made elsewhere is followed only when the file is unmistakably the same; otherwise the menu asks you to choose again.
-A project's `latexmkrc` that sets the engine still wins.
+A project's `latexmkrc` that sets the engine still wins; live preview then goes by the engine the last build used.
+A build that stops because xeCJK, fontspec or a pdfTeX-only command needs another engine offers the switch on the problem itself, for that document; with a `latexmkrc` there is no such button.
+A pdfTeX-only command switches the whole project instead until some document has an engine of its own.
 
 ## The PDF beside your source
 

@@ -7590,10 +7590,6 @@ msgstr "Footnote at the cursor"
 msgid "For all"
 msgstr "For all"
 
-#: src/build/document-engine-menu.tsx
-msgid "For Build current document"
-msgstr "For Build current document"
-
 #: src/plugins/plugin-settings.tsx
 msgid "For developing a plugin: Lattice runs the folder in place, so your edits apply on the next run."
 msgstr "For developing a plugin: Lattice runs the folder in place, so your edits apply on the next run."
@@ -15487,6 +15483,10 @@ msgstr "Saved a copy to {written}"
 #: src/canvas/status-save-state.tsx
 msgid "Saved and synced"
 msgstr "Saved and synced"
+
+#: src/build/document-engine.ts
+msgid "Saved for {document}. The project's latexmkrc may override it."
+msgstr "Saved for {document}. The project's latexmkrc may override it."
 
 #: src/settings/model-endpoint-settings.tsx
 msgid "Saved in the keychain. Enter a new one to replace it."

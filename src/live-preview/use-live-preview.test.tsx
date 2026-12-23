@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
+import { engineBuilt } from "../build/document-engine";
 import { persistLivePreviewEnabled } from "../settings/app-settings";
 import { MAX_RESTARTS } from "./live-preview-session";
 import { useLivePreview, type LivePreviewInstall } from "./use-live-preview";
@@ -58,7 +59,14 @@ function project(root: string, engine = "lualatex", main = "main.tex") {
   } as unknown as ProjectSnapshot;
 }
 
-function open(root: string, engine?: string, main?: string) {
+/**
+ * What `main_document_engine` answers per root: the project's own engine,
+ * unless a test gives the main document another. `null`: only a build can say.
+ */
+const mainEngines = new Map<string, string | null>();
+
+function open(root: string, engine = "lualatex", main?: string) {
+  if (!mainEngines.has(root)) mainEngines.set(root, engine);
   return renderHook(
     ({ snapshot }) => useLivePreview({ project: snapshot, activeFile: main ?? "main.tex", source: "", savedSource: "" }),
     { initialProps: { snapshot: project(root, engine, main) } },
@@ -73,11 +81,16 @@ beforeEach(() => {
   localStorage.clear();
   started.length = 0;
   sessions.length = 0;
+  mainEngines.clear();
   install = { ...READY };
   download = async () => ({ ...install, installed: true });
   // jsdom has no idle callbacks; run the deferred download on the next task.
   Object.assign(window, { requestIdleCallback: (run: () => void) => setTimeout(run, 0), cancelIdleCallback: clearTimeout });
-  vi.mocked(invoke).mockReset().mockImplementation(async (command: string) => {
+  vi.mocked(invoke).mockReset().mockImplementation(async (command: string, args?: unknown) => {
+    if (command === "main_document_engine") {
+      const { projectRoot } = args as { projectRoot: string };
+      return mainEngines.has(projectRoot) ? mainEngines.get(projectRoot) : "lualatex";
+    }
     if (command === "live_preview_status") return install;
     if (command === "live_preview_install") return download();
     if (command === "live_preview_remove") return { ...install, installed: false };
@@ -103,6 +116,24 @@ it("is not offered to pdfLaTeX projects and asks the host nothing", async () => 
   await act(async () => {});
   expect(result.current.state.kind).toBe("off");
   expect(commands()).toEqual([]);
+});
+
+// Intent: the main document's own engine, or the one an rc file picked, decides
+// the preview, not the project's setting.
+it("goes by the engine the main document builds with, and waits while only a build can say", async () => {
+  mainEngines.set("/papers/own-pdf", "pdflatex").set("/papers/rc", null).set("/papers/own-lua", "lualatex");
+  const pdfMain = open("/papers/own-pdf", "lualatex");
+  const unbuilt = open("/papers/rc", "lualatex");
+  await act(async () => {});
+  expect(pdfMain.result.current.state.kind).toBe("off");
+  expect(unbuilt.result.current.state.kind).toBe("off");
+  expect(started).toEqual([]);
+  open("/papers/own-lua", "pdflatex");
+  await waitFor(() => expect(started).toEqual(["/papers/own-lua"]));
+  mainEngines.set("/papers/rc", "lualatex");
+  act(() => engineBuilt());
+  await waitFor(() => expect(started).toEqual(["/papers/own-lua", "/papers/rc"]));
+  unbuilt.unmount();
 });
 
 it.each([

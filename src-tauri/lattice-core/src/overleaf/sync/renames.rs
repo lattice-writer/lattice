@@ -44,6 +44,9 @@ use std::path::Path;
 pub(super) struct Renames {
     /// Each new path a file is carried to, and the agreed path it left.
     pub carried: BTreeMap<String, String>,
+    /// New paths in `carried` on letter case alone, with other text than the
+    /// file left: a removal and an addition may look the same.
+    pub unconfirmed: BTreeSet<String>,
     /// Edited files gone from Overleaf that this sync holds as they are, each
     /// with where the agreed copy stood when its hold began.
     pub held: BTreeMap<String, Option<HistoryFrom>>,
@@ -239,6 +242,9 @@ pub(super) fn remote_renames(
     }
     for from in gone.iter().filter(|path| !edited(path)) {
         if let Some([to]) = by_case.get(&from.to_lowercase()).map(Vec::as_slice) {
+            if theirs.get(*to) != local.get(*from) {
+                renames.unconfirmed.insert((*to).clone());
+            }
             renames.carried.insert((*to).clone(), (*from).clone());
         }
     }
@@ -323,6 +329,40 @@ pub(super) fn remote_renames(
         }
     }
     wait_beside_held(renames, &by_case)
+}
+
+/// What Overleaf's history shows became of a file it no longer has.
+pub(super) enum Fate {
+    Renamed(String),
+    Removed,
+    Unknown,
+}
+
+pub(super) fn fate(
+    remote: &Remote, client: &Client, theirs: &BTreeMap<String, Vec<u8>>, path: &str,
+) -> Fate {
+    let state = &remote.state;
+    let window = match state.unsettled.as_ref().and_then(|why| why.get(path)) {
+        Some(Unsettled::Held(since)) => *since,
+        _ => agreed_copy(state),
+    };
+    let Ok(history) = history_from(remote, client, window) else { return Fate::Unknown };
+    let placed = tree_ops(&history);
+    let ops: Vec<&TreeOp> =
+        (placed.iter()).filter(|placed| placed.after(window)).map(|placed| &placed.op).collect();
+    let renamed = |op: &&TreeOp| matches!(op, TreeOp::Rename(from, to) if covers(from, path) && !to.is_empty());
+    if ops.iter().any(renamed) {
+        return match direct_rename(path, &ops) {
+            Some(to) if theirs.contains_key(&to) => Fate::Renamed(to),
+            _ => Fate::Unknown,
+        };
+    }
+    let removed = |op: &&TreeOp| matches!(op, TreeOp::Other(named) if covers(named, path));
+    if ops.iter().any(removed) {
+        Fate::Removed
+    } else {
+        Fate::Unknown
+    }
 }
 
 /// `renames` with each path new on Overleaf spelled like a held file but for

@@ -1,7 +1,8 @@
-import { useMemo, useReducer, useRef } from "react";
+import { useEffect, useMemo, useReducer, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
 import { pdfBytesFingerprint, pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
+import { useEngineChoices } from "../build/document-engine";
 import type { LivePreviewBuildHooks } from "../live-preview/use-live-preview";
 import { clearTimer, restartTimer, useStableHandlers } from "./effect-helpers";
 
@@ -102,7 +103,7 @@ export function usePdfPreview({ livePreview, projectRef }: {
   const generationRef = useRef(0);
 
   // Stable for the hook's life: the build pipeline keys its callbacks on them.
-  const { show, reset } = useStableHandlers({
+  const { show, reset, recheck } = useStableHandlers({
     show: (bytes: ArrayBuffer, generation: number, immediate: boolean, live: LiveBase, document: string, requested: boolean) => {
       if (generation !== generationRef.current) return;
       const held = heldRef.current;
@@ -165,7 +166,39 @@ export function usePdfPreview({ livePreview, projectRef }: {
           // remains the source of its first preview.
         });
     },
+
+    /**
+     * A document's engine changed: a PDF another engine made is no longer its
+     * result. The backend refuses to read one, on screen or kept for a tab.
+     */
+    recheck: () => {
+      const projectRoot = projectRef.current?.root;
+      if (!projectRoot) return;
+      const held = heldRef.current;
+      held.shownBytes.clear();
+      dispatch({ type: "bytes", document: null });
+      const generation = generationRef.current;
+      const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot;
+      void invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot })
+        .then((pdfBytes) => {
+          if (!current() || held.url) return;
+          held.fingerprint = pdfBytesFingerprint(pdfBytes);
+          displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: pdfBytes, url: pdfBytesToObjectUrl(pdfBytes), document: null, requested: false });
+        })
+        .catch(() => {
+          if (!current()) return;
+          held.fingerprint = null;
+          held.document = null;
+          held.pending = null;
+          clearTimer(held.timer);
+          displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: null, url: null, document: null, requested: false });
+          dispatch({ type: "shown", shown: null });
+        });
+    },
   });
+  useEffect(() => useEngineChoices.subscribe((state, previous) => {
+    if (state.revision !== previous.revision) recheck();
+  }), [recheck]);
 
   return { pdfUrl, shown, displayedPdfBytesRef, generationRef, show, reset, shownBytes, shownVersions };
 }

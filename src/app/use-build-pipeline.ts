@@ -13,6 +13,7 @@ import { diagnosticInvoke } from "../telemetry/diagnostic-request";
 import { playInterfaceSound } from "../telemetry/interface-sounds";
 import { subscribeTauriEvent, useRefState } from "./effect-helpers";
 import { usePdfPreview } from "./use-pdf-preview";
+import { engineBuilt } from "../build/document-engine";
 import { listenInThisWindow } from "./window-events";
 import { showError, showNotice } from "./notify";
 import { BUILD_OPERATION } from "../telemetry/app-log-export";
@@ -226,8 +227,18 @@ export function useBuildPipeline({
       let currentForce = force;
       let currentUnattended = unattended;
       let cleanFirst = options?.clean === true;
-      let namedDocument = options?.document;
+      let exact = options?.document ?? null;
       const takeQueuedBuild = () => {
+        if (queue.exact) {
+          trace.finish("cancelled", t`Build superseded`);
+          trace = logAction(t`Build`, t`Build`, t`queued`, BUILD_OPERATION);
+          exact = queue.exact;
+          queue.exact = null;
+          // Asked for by the writer, so it shows and sounds as Build does.
+          [currentForce, currentUnattended, cleanFirst] = [false, false, false];
+          shouldPlayCompletionSound = shouldNavigateToError = bringForward = true;
+          return true;
+        }
         if (queue.force === null) return false;
         trace.finish("cancelled", t`Build superseded`);
         trace = logAction(t`Build`, t`Build`, queue.force ? t`clean rebuild` : t`queued`, BUILD_OPERATION);
@@ -237,7 +248,7 @@ export function useBuildPipeline({
         bringForward = queue.sound || queue.bringForward;
         shouldConsumeAgentAssociations = queue.consumeAgentAssociations;
         cleanFirst = queue.clean;
-        namedDocument = queue.document ?? undefined;
+        exact = null;
         currentUnattended = queue.unattended;
         Object.assign(queue, IDLE_QUEUE);
         return true;
@@ -246,7 +257,7 @@ export function useBuildPipeline({
         // The open file rides along so the backend can re-target the build on
         // it when it is a compilable root — recomputed each pass because a
         // queued rebuild may run after the editor moved to another document.
-        const documentPath = namedDocument ?? openTexDocument(activeFileRef.current);
+        const documentPath = exact?.path ?? openTexDocument(activeFileRef.current);
         // Cleaning was held back while the previous pass ran; a forced build
         // alone keeps the stale .aux that the writer asked to get rid of. It
         // cleans the document this pass compiles, named the same way.
@@ -261,7 +272,8 @@ export function useBuildPipeline({
         const immediatePreview = options?.immediatePreview ?? currentForce;
         const previewGeneration = previewGenerationRef.current;
         const projectRoot = projectRef.current?.root;
-        if (!projectRoot) continue;
+        // An exact document of a project since left is nobody's to build.
+        if (!projectRoot || (exact && exact.projectRoot !== projectRoot)) continue;
         buildScope = { operationGeneration: projectGenerationRef.current, previewGeneration, projectRoot };
         // latexmk reads the inputs after this; a change landing meanwhile
         // leaves the pass's PDF behind it, as it should.
@@ -285,7 +297,7 @@ export function useBuildPipeline({
         // A failure after the project moved on belongs to nobody: the pass is simply skipped.
         const result = await diagnosticInvoke<BuildResult>(
           "build_project",
-          { force: currentForce, unattended: currentUnattended, projectRoot, documentPath, progressId, auxFiles: buildAuxFiles() },
+          { force: currentForce, unattended: currentUnattended, projectRoot, documentPath, progressId, auxFiles: buildAuxFiles(), exact: exact !== null },
           { operationId: trace.id },
         ).catch((reason) => {
           if (!scopeIsCurrent()) return null;
@@ -297,6 +309,7 @@ export function useBuildPipeline({
           dismissAppToastByDedupeKey(SLOW_BUILD_NOTICE);
         });
         if (!result || !scopeIsCurrent()) continue;
+        engineBuilt();
         reportCompiles(agentCompileAssociations, result);
         trace.enrich({
           force: currentForce,

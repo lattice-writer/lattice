@@ -199,6 +199,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.note_repair_block(cx);
+        // A build is what says which engine an rc file picked.
+        self.live_preview
+            .update(cx, |preview, cx| preview.reconfigure(cx));
         let watch = self.build_watch();
         // Typst's live preview builds the unsaved buffers at the same input
         // revision, so its result says nothing about a stopped or stalled

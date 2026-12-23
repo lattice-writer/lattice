@@ -24,14 +24,21 @@ export function engineName(engine: string): string {
   return engine === "xelatex" ? "XeLaTeX" : engine === "lualatex" ? "LuaLaTeX" : "pdfLaTeX";
 }
 
-/** Counts the choices made, so whatever shows or depends on one reads again. */
-export const useEngineChoices = create<{ revision: number }>(() => ({ revision: 0 }));
+/**
+ * Counts the choices made, so whatever shows or depends on one reads again;
+ * and the builds finished, since a build is what says which engine an rc file
+ * picked.
+ */
+export const useEngineChoices = create<{ revision: number; built: number }>(() => ({ revision: 0, built: 0 }));
 export const engineChoicesChanged = () => useEngineChoices.setState((state) => ({ revision: state.revision + 1 }));
+export const engineBuilt = () => useEngineChoices.setState((state) => ({ built: state.built + 1 }));
 
-async function write(projectRoot: string, document: string, engine: string | null): Promise<string | null> {
-  const previous = await invoke<string | null>("set_document_engine", { projectRoot, document, engine });
+type EngineChange = { previous: string | null; latexmkrc: boolean };
+
+async function write(projectRoot: string, document: string, engine: string | null): Promise<EngineChange> {
+  const change = await invoke<EngineChange>("set_document_engine", { projectRoot, document, engine });
   engineChoicesChanged();
-  return previous;
+  return change;
 }
 
 /**
@@ -42,10 +49,14 @@ export function chooseDocumentEngine(
   projectRoot: string, document: string, engine: string | null, then?: () => Promise<unknown>,
 ) {
   return showingErrors(async () => {
-    const previous = await write(projectRoot, document, engine);
+    const { previous, latexmkrc } = await write(projectRoot, document, engine);
     const name = engine ? engineName(engine) : null;
+    // With an rc file the choice is kept, and what it builds with is the file's say.
+    const kept = latexmkrc
+      ? i18n._(msg`Saved for ${document}. The project's latexmkrc may override it.`)
+      : name ? i18n._(msg`${document} now builds with ${name}.`) : i18n._(msg`${document} now follows the project's engine.`);
     showNotice(
-      name ? i18n._(msg`${document} now builds with ${name}.`) : i18n._(msg`${document} now follows the project's engine.`),
+      kept,
       i18n._(msg`Build`),
       {
         label: i18n._(msg`Undo`),

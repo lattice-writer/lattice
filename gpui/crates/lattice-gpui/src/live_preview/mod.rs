@@ -1,14 +1,14 @@
-//! The rtex live preview of a LuaLaTeX project
+//! The rtex live preview of a project whose main document builds with LuaLaTeX
 //! (`src/live-preview/use-live-preview.ts`): whether it runs, and the session
 //! while it does.
 //!
-//! It is offered only to projects whose engine is LuaLaTeX, and is on there
-//! unless the writer turns it off (Settings › Editor & builds). The first
+//! It is offered only there, and is on unless the writer turns it off
+//! (Settings › Editor & builds). The first
 //! LuaLaTeX project opened downloads the pinned rtex in the background once
 //! the window has settled (lattice-core verifies it), then starts rtex on the
 //! project's main document. A Mac that cannot run it downloads nothing, and
 //! a failed download leaves the normal build alone: neither shows over the
-//! PDF, only in Settings. Leaving the project, switching its engine or
+//! PDF, only in Settings. Leaving the project, switching the engine or
 //! turning it off stops rtex.
 //!
 //! The pieces: the `rtex serve` protocol (`protocol.rs`), what each page
@@ -232,10 +232,10 @@ impl LivePreview {
         let (available, target) = match &self.project {
             Some(project) => {
                 let project = project.read(cx);
-                // The main document's own engine, else the project's.
+                // The main document's own engine, else the project's; not while
+                // only a build can say (an rc file picks).
                 let available = latex::main_document_engine(project.root())
-                    .unwrap_or_else(|_| project.manifest().engine.clone())
-                    == "lualatex";
+                    .is_ok_and(|engine| engine.as_deref() == Some("lualatex"));
                 let target = project.main_document().map(|main| Target {
                     root: project.root().to_path_buf(),
                     main: main.to_string(),

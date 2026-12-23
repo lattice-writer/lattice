@@ -25,25 +25,29 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh }: {
   const { t } = useLingui();
   const revision = useEngineChoices((state) => state.revision);
   const [opened, reopen] = useReducer((count: number) => count + 1, 0);
-  const [state, setState] = useReducer((_: DocumentEngineState | null, next: DocumentEngineState | null) => next, null);
+  type Answer = { key: string; state: DocumentEngineState | null };
+  const [answer, setAnswer] = useReducer((_: Answer | null, next: Answer) => next, null);
+  const key = `${projectRoot}\n${documentKey}`;
   useEffect(() => {
     let disposed = false;
-    invoke<DocumentEngineState>("document_engine_state", { openDocument: documentKey })
-      .then((next) => { if (!disposed) setState(next); })
-      .catch(() => { if (!disposed) setState(null); });
+    invoke<DocumentEngineState>("document_engine_state", { projectRoot, openDocument: documentKey })
+      .then((state) => { if (!disposed) setAnswer({ key, state }); })
+      .catch(() => { if (!disposed) setAnswer({ key, state: null }); });
     return () => { disposed = true; };
-  }, [projectRoot, documentKey, refresh, revision, opened]);
+  }, [key, projectRoot, documentKey, refresh, revision, opened]);
+  // Another project's or file's answer offers nothing here.
+  const state = answer?.key === key ? answer.state : null;
 
   const chosen = state?.target.choice ? engineName(state.target.choice) : null;
   const title = chosen ? t`Engine for this main file: ${chosen}` : t`Engine for this main file`;
   const projectEngine = engineName(state?.projectEngine ?? "pdf");
-  const section = (entry: DocumentEngineEntry, heading: string) => {
+  const section = (entry: DocumentEngineEntry) => {
     const name = entry.document;
     const source = entry.choice ? t`Chosen for this file` : t`Follows the project default`;
     return (
       <>
         <DropdownMenuLabel>
-          <span className="block">{heading}</span>
+          <span className="block">{t`Engine for this main file`}</span>
           <span className="block">{t`${name} · ${source}`}</span>
         </DropdownMenuLabel>
         {[null, ...DOCUMENT_ENGINES].map((engine) => (
@@ -69,8 +73,7 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh }: {
       </DropdownMenuTrigger>
       {state && (
         <DropdownMenuContent align="end">
-          {section(state.target, t`Engine for this main file`)}
-          {state.current && <><DropdownMenuSeparator />{section(state.current, t`For Build current document`)}</>}
+          {section(state.target)}
           {state.latexmkrc && <DropdownMenuLabel>{t`The project's latexmkrc may override this choice.`}</DropdownMenuLabel>}
           {state.unmatched.map(({ document: from, engine }) => {
             const name = engineName(engine);
@@ -80,11 +83,11 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh }: {
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>{t`${name} was chosen for ${from}, which is no longer there.`}</DropdownMenuLabel>
                 <DropdownMenuItem onSelect={() => void showingErrors(async () => {
-                  await invoke("relink_document_engine", { from, to });
+                  await invoke("relink_document_engine", { projectRoot, from, to });
                   engineChoicesChanged();
                 })}>{t`Use it for ${to}`}</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void showingErrors(async () => {
-                  await invoke("forget_document_engine", { document: from });
+                  await invoke("forget_document_engine", { projectRoot, document: from });
                   engineChoicesChanged();
                 })}>{t`Forget this choice`}</DropdownMenuItem>
               </div>

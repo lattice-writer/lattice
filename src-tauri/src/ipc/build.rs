@@ -22,13 +22,14 @@ use tauri::{Emitter, Manager, State, Window};
 /// `unattended`: Lattice started the build itself (autosave, the project
 /// watcher), not the writer; see `latex::build`. `aux_files`: the global
 /// setting for where the intermediate files go, beside the document when
-/// absent.
+/// absent. `exact`: compile `document_path` itself, once, as its own root,
+/// whatever the main document is (`BuildTarget::Current`).
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn build_project(
     state: State<'_, AppState>, window: Window, force: Option<bool>, unattended: Option<bool>,
     project_root: String, document_path: Option<String>, progress_id: Option<u32>,
-    aux_files: Option<latex::AuxFiles>,
+    aux_files: Option<latex::AuxFiles>, exact: Option<bool>,
     diagnostic_context: Option<command_diagnostics::DiagnosticContext>,
 ) -> Result<BuildResult, String> {
     let operation = wide_event::Operation::start("latex.compile", latex::classify_build_error);
@@ -43,7 +44,11 @@ pub async fn build_project(
             // Quietly: the operation's event already carries any failure.
             run_quietly("The LaTeX build task", move || {
                 let (document, layout) = (document_path.as_deref(), aux_files.unwrap_or_default());
-                latex::build(&root, force, unattended, &active, document, &steps, layout)
+                let target = match document {
+                    Some(document) if exact == Some(true) => latex::BuildTarget::Current(document),
+                    open => latex::BuildTarget::Open(open),
+                };
+                latex::build(&root, force, unattended, &active, target, &steps, layout)
             })
             .await
         }))
@@ -180,59 +185,74 @@ pub async fn preview_latex_figure(
     run_blocking("Figure preview", move || latex::preview_figure(&root, &request)).await
 }
 
+// The engine commands are all pinned, the reads too: a lookup can move a
+// renamed file's choice, and a menu or an Undo left over from another project
+// must not reach a same-named file of this one.
+
 /// The engine menu's state while `open_document` is in the editor.
 #[tauri::command]
 pub async fn document_engine_state(
-    state: State<'_, AppState>, window: Window, open_document: Option<String>,
+    state: State<'_, AppState>, window: Window, project_root: String, open_document: Option<String>,
 ) -> Result<project::DocumentEngineState, String> {
-    in_project(&state, &window, "The engine lookup", move |root| {
-        latex::document_engine_state(root, open_document.as_deref())
+    let root = pinned_root(&state, &window, &project_root, "its engine could be read")?;
+    run_blocking("The engine lookup", move || {
+        latex::document_engine_state(&root, open_document.as_deref())
     })
     .await
 }
 
+#[derive(serde::Serialize)]
+pub struct EngineChange {
+    /// The choice the document had.
+    previous: Option<String>,
+    /// The project's rc file may build with another engine than the one kept.
+    latexmkrc: bool,
+}
+
 /// Keep `engine` for `document` on this computer; `None` follows the project.
-/// Returns the choice it had.
 #[tauri::command]
 pub async fn set_document_engine(
     state: State<'_, AppState>, window: Window, project_root: String, document: String,
     engine: Option<String>,
-) -> Result<Option<String>, String> {
-    // Pinned: an Undo pressed after switching projects must not reach a
-    // same-named file of the new one.
+) -> Result<EngineChange, String> {
     let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
     run_blocking("Saving the engine choice", move || {
-        project::set_document_engine(&root, &document, engine.as_deref())
+        let previous = project::set_document_engine(&root, &document, engine.as_deref())?;
+        Ok(EngineChange { previous, latexmkrc: project::has_latexmkrc(&root) })
     })
     .await
 }
 
 #[tauri::command]
 pub async fn relink_document_engine(
-    state: State<'_, AppState>, window: Window, from: String, to: String,
+    state: State<'_, AppState>, window: Window, project_root: String, from: String, to: String,
 ) -> Result<(), String> {
-    in_project(&state, &window, "Saving the engine choice", move |root| {
-        project::relink_document_engine(root, &from, &to)
+    let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
+    run_blocking("Saving the engine choice", move || {
+        project::relink_document_engine(&root, &from, &to)
     })
     .await
 }
 
 #[tauri::command]
 pub async fn forget_document_engine(
-    state: State<'_, AppState>, window: Window, document: String,
+    state: State<'_, AppState>, window: Window, project_root: String, document: String,
 ) -> Result<(), String> {
-    in_project(&state, &window, "Saving the engine choice", move |root| {
-        project::forget_document_engines(root, &document)
+    let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
+    run_blocking("Saving the engine choice", move || {
+        project::forget_document_engines(&root, &document)
     })
     .await
 }
 
-/// The engine the main document builds with, which gates the live preview.
+/// The engine the main document builds with, which gates the live preview;
+/// `None` while only a build can say.
 #[tauri::command]
 pub async fn main_document_engine(
-    state: State<'_, AppState>, window: Window,
-) -> Result<String, String> {
-    in_project(&state, &window, "The engine lookup", latex::main_document_engine).await
+    state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<Option<String>, String> {
+    let root = pinned_root(&state, &window, &project_root, "its engine could be read")?;
+    run_blocking("The engine lookup", move || latex::main_document_engine(&root)).await
 }
 
 #[tauri::command]

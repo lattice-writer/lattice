@@ -1,16 +1,17 @@
 /**
- * The rtex live preview of a LuaLaTeX project: whether it runs, and the
- * session while it does.
+ * The rtex live preview of a project whose main document builds with LuaLaTeX:
+ * whether it runs, and the session while it does.
  *
- * It is offered only to projects whose engine is LuaLaTeX, and is on there
+ * It is offered only there (the document's own engine, else the project's;
+ * with an rc file, what its last build used), and is on
  * unless the writer turns it off (Settings › Builds; see
  * loadLivePreviewEnabled). This hook is all that loads with the app. The
- * first LuaLaTeX project opened downloads the pinned rtex in the background
+ * first such project opened downloads the pinned rtex in the background
  * once the window is idle (the host verifies it), then loads the renderer's
  * chunk and starts rtex on the project's main document. A Mac that cannot run
  * it downloads nothing, and a failed download leaves the normal build alone:
  * neither shows over the PDF, only in Settings. Leaving the project,
- * switching its engine or turning it off stops rtex.
+ * switching the engine or turning it off stops rtex.
  *
  * rtex that exits on its own (it crashed, macOS ended it, or the host lost
  * it) is started again at once, so a writer sees "Starting live preview…"

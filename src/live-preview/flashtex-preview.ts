@@ -6,7 +6,7 @@
  *
  * Off unless a developer sets `localStorage["lattice.dev.flashtex-preview"]`
  * to "1" and reopens the project; with it off nothing here runs and nothing
- * downloads. With it on, a pdfLaTeX project (or a XeLaTeX one, where the
+ * downloads. With it on, a main document that builds with pdfLaTeX (or XeLaTeX, where the
  * developer built FlashTeX's XeTeX host and named it in
  * LATTICE_FLASHTEX_UNICODE_HOST) downloads the pinned FlashTeX once, copies
  * the project, and hands each PDF with the edit in it to the PDF panel the
@@ -75,12 +75,12 @@ function debug(message: string, detail?: unknown) {
   console.debug(`[flashtex-preview] ${message}`, detail ?? "");
 }
 
-export function useFlashtexPreview({ project, activeFile, source, engine = project?.manifest.engine }: {
+export function useFlashtexPreview({ project, activeFile, source, engine }: {
   project: ProjectSnapshot | null;
   activeFile: string;
   source: string;
-  /** The main document's engine, when it may differ from the project's. */
-  engine?: string;
+  /** The main document's engine; undefined until it is known, and nothing starts until then. */
+  engine: string | undefined;
 }) {
   const root = project?.root ?? null;
   const rootDocuments = project?.manifest.rootDocuments;

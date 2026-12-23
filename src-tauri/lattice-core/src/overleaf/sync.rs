@@ -282,13 +282,6 @@ fn sync_files(
     };
     let since = |path: &String| since_read(root, path, local.get(path));
     let moved = move_local(root, &renames, &local)?;
-    // A main document Overleaf renamed keeps its engine. Best effort: the
-    // files have moved, and an unmatched choice is offered again in the menu.
-    for (to, from) in renames.carried.iter().filter(|(_, from)| moved.contains(*from)) {
-        if let Err(error) = crate::project::relocate_document_engines(root, from, to) {
-            wide_event::record("engine_relocation_error", error);
-        }
-    }
     let mut pulled = Vec::new();
     for (path, bytes) in &plan.pull {
         let since = since(path);
@@ -337,6 +330,7 @@ fn sync_files(
             .map_err(|e| format!("Could not delete {path}: {e}"))?;
         deleted_local.push(path.clone());
     }
+    engines::follow(&linked, &client, root, &remote, &renames, &moved, &deleted_local, &pulled);
     (result.pulled, result.merged, result.conflicts, result.deleted_local) =
         (pulled, merged, conflicts, deleted_local);
 
@@ -449,6 +443,7 @@ fn sync_files(
 mod binary;
 mod changes;
 mod download;
+mod engines;
 mod failure;
 mod history_evidence;
 mod ignored;

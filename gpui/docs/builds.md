@@ -16,7 +16,10 @@ When the Agent is not available (no provider connected), the card says why inste
 They are greyed, with the reason on the card, for an account Overleaf named read-only or review-only (this window's channel first, else the role kept with the link) and while a live project's channel has not named a role (`overleaf/bridge/agent_write.rs`); a running build or repair greys them with the reason in their tooltip.
 Once a repair has run, the card's footer says whether the build after it still fails and offers View repair, which opens the Agent thread that did it.
 
-A main document can keep its own LaTeX engine on this computer (lattice-core `project/document_engine.rs`): the editor's ⋯ menu has Engine for this main file beside Build (`shell/document_engine.rs`), and a build that stops on xeCJK, fontspec or a pdfTeX-only command offers the choice on its card, saving it for the failed main document alone and building that one again.
+A main document can keep its own LaTeX engine on this computer (lattice-core `project/document_engine.rs`): the editor's ⋯ menu has Engine for this main file beside Build (`shell/document_engine.rs`), and a build that stops on xeCJK or fontspec offers the choice on its card, saving it for the failed main document alone and building that document once, as its own root (`BuildTarget::Current`).
+A pdfTeX-only command does the same once some document has an engine of its own; until then its button switches the project.
+With a `latexmkrc` in the project none of these cards has a button.
+A PDF another engine typeset (`latex::pdf_of_another_engine`) leaves the panel and the tabs until its document builds again, and the live preview goes by `latex::main_document_engine`, which with a `latexmkrc` answers only from a build's log.
 
 ## Running a code file
 

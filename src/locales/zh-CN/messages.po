@@ -7590,10 +7590,6 @@ msgstr "在光标处插入脚注"
 msgid "For all"
 msgstr "任意"
 
-#: src/build/document-engine-menu.tsx
-msgid "For Build current document"
-msgstr "用于「编译当前文档」"
-
 #: src/plugins/plugin-settings.tsx
 msgid "For developing a plugin: Lattice runs the folder in place, so your edits apply on the next run."
 msgstr "用于开发插件：Lattice 直接运行该文件夹，修改会在下次运行时生效。"
@@ -15487,6 +15483,10 @@ msgstr "副本已保存到 {written}"
 #: src/canvas/status-save-state.tsx
 msgid "Saved and synced"
 msgstr "已保存并同步"
+
+#: src/build/document-engine.ts
+msgid "Saved for {document}. The project's latexmkrc may override it."
+msgstr "已为 {document} 保存。项目的 latexmkrc 可能会覆盖它。"
 
 #: src/settings/model-endpoint-settings.tsx
 msgid "Saved in the keychain. Enter a new one to replace it."

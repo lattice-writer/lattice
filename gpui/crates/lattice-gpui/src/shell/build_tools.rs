@@ -209,7 +209,7 @@ impl Shell {
                 cx,
             ),
             BuildAction::RelinkEngine { root, from, to } => {
-                self.relink_engine(root, from, to.as_deref(), cx)
+                self.relink_engine(root, from, to.as_deref(), window, cx)
             }
             BuildAction::FixAll | BuildAction::AskAgent(_) => {
                 let diagnostics = self

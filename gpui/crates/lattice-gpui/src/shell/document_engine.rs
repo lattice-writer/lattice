@@ -12,7 +12,7 @@ use lattice_core::{
 use lattice_i18n::t;
 use lattice_ui::components::{Menu, MenuAction, ToastLevel};
 
-use super::{Shell, build::BuildRequest};
+use super::{Shell, build::BuildRequest, views::root_pdf_id};
 use crate::{
     build_panel::{BuildAction, BuildPanel},
     notices::{self, Notice, NoticeAction},
@@ -151,7 +151,12 @@ impl Shell {
         else {
             return;
         };
+        // With an rc file the choice is kept, and what builds is the file's say.
         let title = match &engine {
+            _ if project::has_latexmkrc(&root) => t!(
+                "Saved for {document}. The project's latexmkrc may override it.",
+                document = document
+            ),
             Some(engine) => t!(
                 "{document} now builds with {name}.",
                 document = document,
@@ -192,12 +197,12 @@ impl Shell {
         }
         match project::set_document_engine(root, document, engine) {
             Ok(previous) => {
-                self.engine_choices_changed(cx);
+                self.engine_choices_changed(window, cx);
                 if rebuild {
-                    self.build_once = None;
-                    self.build_target = Some(document.to_string());
+                    // That file and no other, whatever the main document is.
+                    self.build_once = Some(document.to_string());
                     self.show_project_pdf(window, cx);
-                    self.run_build(BuildRequest::requested(), window, cx);
+                    self.run_build(BuildRequest::once(), window, cx);
                 }
                 Some(previous)
             }
@@ -214,6 +219,7 @@ impl Shell {
         root: &Path,
         from: &str,
         to: Option<&str>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.root(cx).as_deref() != Some(root) {
@@ -224,16 +230,57 @@ impl Shell {
             None => project::forget_document_engines(root, from),
         };
         match relinked {
-            Ok(()) => self.engine_choices_changed(cx),
+            Ok(()) => self.engine_choices_changed(window, cx),
             Err(error) => notices::error(t!("Couldn’t change the engine"), error, cx),
         }
     }
 
-    /// The live preview runs under LuaLaTeX alone, so a choice can start or
-    /// stop it.
-    fn engine_choices_changed(&mut self, cx: &mut Context<Self>) {
+    /// A choice can leave a PDF on screen that another engine made, and can
+    /// start or stop the live preview, which runs under LuaLaTeX alone.
+    fn engine_choices_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.drop_other_engine_pdfs(window, cx);
         self.live_preview
             .update(cx, |live, cx| live.reconfigure(cx));
         cx.notify();
+    }
+
+    /// Take a PDF another engine typeset off the screen and the tabs, and put
+    /// the live document's back once its engine is the one that made it.
+    fn drop_other_engine_pdfs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(root), Some(project)) = (self.root(cx), self.project.clone()) else {
+            return;
+        };
+        let stale: Vec<String> = self
+            .root_pdfs
+            .iter()
+            .map(|(document, _)| document.clone())
+            .filter(|document| latex::kept_pdf_path(&root, document).is_none())
+            .collect();
+        for document in &stale {
+            self.root_pdfs.retain(|(open, _)| open != document);
+            let id = root_pdf_id(document);
+            self.engine_do(cx, |engine| engine.close(&id));
+        }
+        if !stale.is_empty() {
+            self.label_pdfs(cx);
+        }
+        let Some(live) = self
+            .live_document
+            .clone()
+            .or_else(|| project.read(cx).main_document().map(str::to_string))
+        else {
+            return;
+        };
+        if self.shows_marked_pdf() {
+            return;
+        }
+        let pdf = root.join(&live).with_extension("pdf");
+        if latex::pdf_of_another_engine(&root, &live) {
+            self.pdf.update(cx, |panel, cx| panel.close(window, cx));
+            project.update(cx, |project, _| project.forget_compiled());
+        } else if self.pdf.read(cx).source().is_none() && pdf.is_file() {
+            self.pdf
+                .update(cx, |panel, cx| panel.open_restoring(pdf, false, window, cx));
+        }
     }
 }

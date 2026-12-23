@@ -7,9 +7,22 @@ use super::super::engine_mismatch::PDFTEX_ONLY_CODE;
 use crate::latex::BuildResult;
 use crate::models::{Diagnostic, ProjectManifest};
 use crate::project;
-use std::fs::File;
+use crate::util::sha256_hex;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
+
+/// Which engine typeset each document's PDF, by the PDF's hash. TeX's log
+/// alone cannot say: a later build overwrites it and may write no PDF.
+const RECORDS: &str = ".research/cache/build-pdf-engines.json";
+
+#[derive(Serialize, Deserialize)]
+struct Typeset {
+    sha256: String,
+    engine: String,
+}
 
 /// What xeCJK stops with under pdfLaTeX or LuaLaTeX (xeCJK.sty).
 const XECJK_NEEDS_XETEX: &str = "The xeCJK package requires XeTeX";
@@ -21,7 +34,7 @@ const XECJK_CODE: &str = "xecjk-needs-xetex";
 const FONTSPEC_CODE: &str = "fontspec-needs-unicode-engine";
 
 /// The engine that wrote TeX's log of `document`, by the log's first line.
-fn engine_of_log(root: &Path, document: &str) -> Option<&'static str> {
+pub(crate) fn engine_of_log(root: &Path, document: &str) -> Option<&'static str> {
     let mut banner = [0; 64];
     let mut log = File::open(aux_files::file(root, document, "log")).ok()?;
     let read = log.read(&mut banner).ok()?;
@@ -31,18 +44,70 @@ fn engine_of_log(root: &Path, document: &str) -> Option<&'static str> {
         .find_map(|(start, engine)| banner.starts_with(start).then_some(engine))
 }
 
+fn records(root: &Path) -> BTreeMap<String, Typeset> {
+    let raw = fs::read(root.join(RECORDS)).unwrap_or_default();
+    serde_json::from_slice(&raw).unwrap_or_default()
+}
+
+/// Note which engine wrote the PDF beside `document`, by the log that goes
+/// with it. Called before latexmk, while the log is still the PDF's, and
+/// after it; bytes already noted keep their engine.
+pub(super) fn record(root: &Path, document: &str) {
+    if !project::uses_document_engines(root) {
+        return;
+    }
+    let Ok(bytes) = fs::read(root.join(document).with_extension("pdf")) else { return };
+    let sha256 = sha256_hex(bytes);
+    let mut records = records(root);
+    if records.get(document).is_some_and(|known| known.sha256 == sha256) {
+        return;
+    }
+    let Some(engine) = engine_of_log(root, document) else { return };
+    records.insert(document.to_string(), Typeset { sha256, engine: engine.to_string() });
+    let path = root.join(RECORDS);
+    let Ok(json) = serde_json::to_vec_pretty(&records) else { return };
+    if path.parent().is_some_and(|parent| fs::create_dir_all(parent).is_ok()) {
+        let _ = fs::write(path, json);
+    }
+}
+
+/// The engine that wrote `pdf`, a PDF of `document` or a copy of one.
+fn engine_of_pdf(root: &Path, document: &str, pdf: &Path) -> Option<String> {
+    let sha256 = sha256_hex(fs::read(pdf).ok()?);
+    records(root)
+        .remove(document)
+        .filter(|known| known.sha256 == sha256)
+        .map(|known| known.engine)
+        .or_else(|| engine_of_log(root, document).map(str::to_string))
+}
+
+fn differs(engine: &str, manifest: &ProjectManifest) -> bool {
+    project::latexmk_engine_arg(engine) != project::latexmk_engine_arg(&manifest.engine)
+}
+
+/// Whether `pdf` must not be shown as `document`'s: another engine than the
+/// one chosen for it now wrote it. Only where documents have engines of their
+/// own, and never with an rc file, which picks its own.
+pub(crate) fn shows_another_engine(root: &Path, document: &str, pdf: &Path) -> bool {
+    pdf.is_file()
+        && project::uses_document_engines(root)
+        && !project::has_latexmkrc(root)
+        && project::read_manifest_for(root, document).is_ok_and(|manifest| {
+            engine_of_pdf(root, document, pdf).is_some_and(|engine| differs(&engine, &manifest))
+        })
+}
+
 /// Whether the PDF of `document` may be another engine's than the one
 /// `manifest` builds it with. Never with an rc file, which picks its own.
 pub(super) fn typeset_by_another_engine(
     root: &Path, manifest: &ProjectManifest, document: &str,
 ) -> bool {
-    if project::has_latexmkrc(root) || !root.join(document).with_extension("pdf").is_file() {
+    let pdf = root.join(document).with_extension("pdf");
+    if project::has_latexmkrc(root) || !pdf.is_file() {
         return false;
     }
-    match engine_of_log(root, document) {
-        Some(engine) => {
-            project::latexmk_engine_arg(engine) != project::latexmk_engine_arg(&manifest.engine)
-        }
+    match engine_of_pdf(root, document, &pdf) {
+        Some(engine) => differs(&engine, manifest),
         // Cleaned files keep the PDF and lose the log that says whose it is.
         None => project::uses_document_engines(root),
     }

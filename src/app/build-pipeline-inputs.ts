@@ -31,6 +31,8 @@ export type BuildPipelineInputs = {
 };
 
 /** What asked for a build, and how it runs. */
+export type ExactDocument = Readonly<{ projectRoot: string; path: string }>;
+
 export type BuildOptions = {
   immediatePreview?: boolean;
   requested?: boolean;
@@ -50,6 +52,9 @@ export type BuildOptions = {
   quiet?: boolean;
   /** Clean auxiliary files first: Clean and rebuild asked while another build held the pipeline. */
   clean?: boolean;
-  /** Compile this document rather than the open file: the one whose engine was just chosen. */
-  document?: string;
+  /**
+   * Compile exactly this document of this project, once, as its own root:
+   * the one whose engine was just chosen.
+   */
+  document?: ExactDocument;
 };

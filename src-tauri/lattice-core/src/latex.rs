@@ -107,15 +107,29 @@ pub fn document_engine_state(
     project::engine_state(root, target, open_document)
 }
 
-/// The engine the main document builds with: its own choice, else the
-/// project's. What gates the features only one engine has.
-pub fn main_document_engine(root: &Path) -> Result<String, String> {
+/// The engine the main document builds with, which gates the features only
+/// one engine has: its own choice, else the project's. Where documents have
+/// engines of their own and an rc file picks, only a build's log says which,
+/// and `None` until one has.
+pub fn main_document_engine(root: &Path) -> Result<Option<String>, String> {
     let manifest = project::read_manifest(root)?;
-    match default_root(&manifest) {
-        Some(document) => Ok(project::read_manifest_for(root, &document.path)?.engine),
-        None => Ok(manifest.engine),
+    let Some(document) = default_root(&manifest) else { return Ok(Some(manifest.engine)) };
+    if project::uses_document_engines(root) && project::has_latexmkrc(root) {
+        let used = build::engine_choice::engine_of_log(root, &document.path);
+        return Ok(used.map(str::to_string));
     }
+    Ok(Some(project::read_manifest_for(root, &document.path)?.engine))
 }
+
+/// Whether the PDF beside `document` was typeset by another engine than the
+/// one it has now, so no view shows it.
+pub fn pdf_of_another_engine(root: &Path, document: &str) -> bool {
+    let pdf = root.join(document).with_extension("pdf");
+    build::engine_choice::shows_another_engine(root, document, &pdf)
+}
+
+const OTHER_ENGINE: &str =
+    "This PDF was typeset with another engine than the one now chosen. Build the document again.";
 
 /// The root document that typesets `file` (project-relative): the one a
 /// build with it open compiles, as [`choose_document`] would pick it without
@@ -263,6 +277,10 @@ pub fn compiled_pdf_missing(root: &Path) -> bool {
 
 pub fn read_compiled_pdf(root: &Path) -> Result<Vec<u8>, String> {
     let path = compiled_pdf_path(root)?;
+    let document = compiled_document(root, &project::read_manifest(root)?)?;
+    if build::engine_choice::shows_another_engine(root, &document, &path) {
+        return Err(OTHER_ENGINE.to_string());
+    }
     let bytes =
         fs::read(&path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
     if !bytes.starts_with(b"%PDF-") {
@@ -278,6 +296,9 @@ pub fn read_compiled_pdf(root: &Path) -> Result<Vec<u8>, String> {
 pub fn read_kept_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String> {
     let path = shown_pdf::kept(root, document)
         .ok_or_else(|| format!("{document} has not been built in Lattice yet."))?;
+    if build::engine_choice::shows_another_engine(root, document, &path) {
+        return Err(OTHER_ENGINE.to_string());
+    }
     let bytes =
         fs::read(&path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
     if !bytes.starts_with(b"%PDF-") {
@@ -290,6 +311,7 @@ pub fn read_kept_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String> {
 /// file itself: `None` until this copy has built `document`.
 pub fn kept_pdf_path(root: &Path, document: &str) -> Option<PathBuf> {
     shown_pdf::kept(root, document)
+        .filter(|kept| !build::engine_choice::shows_another_engine(root, document, kept))
 }
 
 #[derive(Debug, Clone, Serialize)]

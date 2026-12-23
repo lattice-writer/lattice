@@ -386,7 +386,7 @@ export function useDocumentSurfaces({
   });
   const chooseEngineAndBuild = (mainFile: string, engine: string) => void chooseDocumentEngine(
     project.root, mainFile, engine,
-    () => buildPipeline.runBuild(false, { requested: true, sound: true, document: mainFile }),
+    () => buildPipeline.runBuild(false, { requested: true, sound: true, document: { projectRoot: project.root, path: mainFile } }),
   );
   const replaceDiagnosticToken = (diagnostic: CompileDiagnostic, token: string, replacement: string) => {
     const line = diagnostic.line;

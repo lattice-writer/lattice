@@ -199,7 +199,9 @@ fn relocate_entry(
         }
     };
     if let Err(error) = crate::overleaf::record_relocation(root, relative, destination_relative) {
-        engines.undo(root)?;
+        if let Err(undo) = engines.undo(root) {
+            log::warn!("could not put the engine choices back: {undo}");
+        }
         undo_move()?;
         return Err(error);
     }

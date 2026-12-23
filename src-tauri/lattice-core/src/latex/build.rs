@@ -29,7 +29,7 @@ use std::time::{Instant, SystemTime};
 mod active;
 mod beside;
 mod current;
-mod engine_choice;
+pub(super) mod engine_choice;
 mod unchanged;
 pub(crate) use active::begin_active;
 pub use active::{abort, is_running, ActiveBuild};
@@ -246,13 +246,18 @@ pub fn build<'a>(
     engine_choice::report(root, &mut result);
     result.one_off = is_one_off_root(root);
     result.steps = steps.take();
-    result.synctex = result.has_pdf.then(|| !synctex_missing(root));
     result.aux_folder = aux_files::relative_folder(&result.root_document, layout);
     // A restated failure wrote nothing, and its PDF is already kept.
     let (document, has_pdf) = (&result.root_document, result.has_pdf);
     if !result.unchanged && shown_pdf::settle(root, document, has_pdf, layout) {
         wide_event::record("shown_pdf_restored", true);
     }
+    // A failed build leaves the last engine's PDF; it is not this one's.
+    let pdf = root.join(&result.root_document).with_extension("pdf");
+    if result.has_pdf && engine_choice::shows_another_engine(root, &result.root_document, &pdf) {
+        result.has_pdf = false;
+    }
+    result.synctex = result.has_pdf.then(|| !synctex_missing(root));
     result.outputs = arxiv::written_by_build(root, &result.root_document);
     record_result(&result);
     Ok(result)
@@ -437,6 +442,7 @@ fn run_latexmk_with(
     }
     let manifest = project::manifest_for(root, manifest, &document)?;
     project::remember_document_file(root, &document);
+    engine_choice::record(root, &document);
     let prepared = if use_format {
         preamble_format::prepare(root, &manifest, &document, &root_document, active, steps)
     } else {
@@ -479,6 +485,7 @@ fn run_latexmk_with(
         "latexmk exited unexpectedly: ",
     )?;
     drop(step);
+    engine_choice::record(root, &document);
     let log = commands::combined_output(&output);
     if layout == AuxFiles::Hidden {
         aux_files::stow_synctex(root, &document);

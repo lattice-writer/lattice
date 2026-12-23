@@ -115,13 +115,14 @@ pub(crate) use citation_lookup::remember_doi_citation;
 pub use citation_lookup::resolve_citation_query;
 pub(crate) use citation_lookup::resolve_doi;
 pub use create::{create_tutorial, create_with_venue, Venue};
+pub(crate) use document_engine::{
+    detach_document_engine, engine_state, manifest_for, relocate_document_engines,
+    remember_document_file,
+};
 pub use document_engine::{
     document_engine, forget_document_engines, read_manifest_for, relink_document_engine,
     set_document_engine, unmatched_document_engines, uses_document_engines, DocumentEngineEntry,
     DocumentEngineState, UnmatchedEngine,
-};
-pub(crate) use document_engine::{
-    engine_state, manifest_for, relocate_document_engines, remember_document_file,
 };
 pub use editable_figure::{
     figure_source_to_open, import_editable_figure, FigureManifest, FigureSourceOpening,
