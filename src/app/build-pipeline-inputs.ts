@@ -30,9 +30,9 @@ export type BuildPipelineInputs = {
   autoBuildModeRef: Ref<BuildPreferences["autoBuildMode"]>;
 };
 
-/** What asked for a build, and how it runs. */
 export type ExactDocument = Readonly<{ projectRoot: string; path: string; change: number }>;
 
+/** What asked for a build, and how it runs. */
 export type BuildOptions = {
   immediatePreview?: boolean;
   requested?: boolean;

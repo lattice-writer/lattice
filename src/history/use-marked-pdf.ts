@@ -52,21 +52,34 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
   });
   const wanted = revision !== null;
   // Whether the paper's PDF is held back by an engine change, as last answered.
-  const engines = useEngineChoices((state) => state.revision);
-  type Answer = { root: string; engines: number; held: boolean };
-  const [answer, setAnswer] = useReducer((_: Answer | null, next: Answer) => next, null);
+  // Heard of through a subscription: the panel renders at startup, where a
+  // store hook would count against the budget each time.
+  type Answer = { root: string; held: boolean; checked: boolean };
+  const [answer, setAnswer] = useReducer(
+    // `null`: a choice was just made, which may be the paper's own.
+    (now: Answer | null, next: Answer | null) => next ?? (now && { ...now, checked: false }),
+    null,
+  );
   const held = answer?.root === projectRoot && answer.held;
-  // A choice the backend has not answered for yet may be the paper's own.
-  const checked = answer?.root === projectRoot && answer.engines === engines;
+  const checked = answer?.root === projectRoot && answer.checked;
   useEffect(() => {
     if (!wanted) return;
     let live = true;
-    void invoke<boolean>("main_pdf_awaits_rebuild", { projectRoot })
-      // Unanswered, nothing says the marked PDF is this engine's.
-      .catch(() => true)
-      .then((awaits) => { if (live) setAnswer({ root: projectRoot, engines, held: awaits }); });
-    return () => { live = false; };
-  }, [wanted, projectRoot, pdfUrl, engines]);
+    let asked = 0;
+    const ask = () => {
+      const mine = ++asked;
+      void invoke<boolean>("main_pdf_awaits_rebuild", { projectRoot })
+        // Unanswered, nothing says the marked PDF is this engine's.
+        .catch(() => true)
+        .then((awaits) => { if (live && mine === asked) setAnswer({ root: projectRoot, held: awaits, checked: true }); });
+    };
+    ask();
+    const unsubscribe = useEngineChoices.subscribe(() => {
+      setAnswer(null);
+      ask();
+    });
+    return () => { live = false; unsubscribe(); };
+  }, [wanted, projectRoot, pdfUrl]);
   const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot });
 
   useEffect(() => {

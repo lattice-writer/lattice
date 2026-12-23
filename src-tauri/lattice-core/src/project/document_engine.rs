@@ -400,10 +400,25 @@ impl Relocation {
     /// The move or deletion failed. Part of a folder can be deleted before the
     /// rest fails, and those files stay forgotten.
     pub(crate) fn rollback(mut self) {
-        let gone =
-            |path: &str| inside(path, &self.from).is_some() && !self.root.join(path).is_file();
+        // Putting a moved file back can fail too: it is then still where it went.
+        let left_at = |path: &str| {
+            let at = format!("{}{}", self.to.as_deref()?, inside(path, &self.from)?);
+            spelled_exactly(&self.root, &at).then_some(at)
+        };
+        let gone = |path: &str| {
+            inside(path, &self.from).is_some()
+                && (left_at(path).is_some() || !self.root.join(path).is_file())
+        };
         let mut store = self.before.clone();
         store.documents.retain(|path, _| !gone(path));
+        let known = self.before.documents.keys().chain(self.before.stale.keys());
+        for path in known.collect::<BTreeSet<_>>() {
+            let Some(at) = left_at(path) else { continue };
+            if let Some(engine) = self.before.documents.get(path) {
+                store.documents.insert(at.clone(), engine.clone());
+            }
+            store.mark(at);
+        }
         self.undoable.changes.retain(|path, _| !gone(path));
         if self.wrote {
             if let Err(error) = write_store(&self.root, &store) {

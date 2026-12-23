@@ -206,6 +206,20 @@ fn a_rename_that_fails_leaves_the_file_and_every_choice_as_they_were() {
     assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
 }
 
+/// The captain's finish rule: no engine choice is lost, even when a failed
+/// rename cannot put the file back.
+#[test]
+fn a_file_a_failed_rename_could_not_put_back_keeps_its_choice() {
+    let root = project("engine-stranded");
+    root.write("zh.tex", CHINESE);
+    set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
+    let engines = move_document_engines(&root, "zh.tex", Some("zh-final.tex")).unwrap();
+    fs::rename(root.join("zh.tex"), root.join("zh-final.tex")).unwrap();
+    engines.rollback();
+    assert_eq!(stored(&root), [("zh-final.tex".to_string(), "xelatex".to_string())]);
+    assert!(pdf_awaits_rebuild(&root, "zh-final.tex"));
+}
+
 /// The approved engine plan: a move or deletion and a choice cannot interleave,
 /// and a PDF read cannot straddle a release.
 #[test]

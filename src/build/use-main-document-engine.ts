@@ -1,7 +1,6 @@
 import { useEffect, useReducer } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useEngineChoices } from "./document-engine";
-import { flashtexPreviewWanted } from "../live-preview/flashtex-preview";
 
 type Answer = { key: string; engine: string };
 
@@ -10,23 +9,30 @@ type Answer = { key: string; engine: string };
  * project's. `undefined` until the backend answers, so nothing that needs one
  * engine starts on a guess.
  * A project with no main document has the project's.
+ *
+ * It runs on every App render, so it hears of a new choice through a
+ * subscription rather than a store hook, which the startup budget would count
+ * each time (scripts/perf-bench/budgets.json).
  */
 export function useMainDocumentEngine(root: string | null, mainFile: string | null, projectEngine: string | undefined) {
-  const revision = useEngineChoices((state) => state.revision);
-  const key = `${root}\n${mainFile}\n${projectEngine}\n${revision}`;
-  const [answer, setAnswer] = useReducer((_: Answer | null, next: Answer) => next, null);
+  const key = `${root}\n${mainFile}\n${projectEngine}`;
+  const [answer, setAnswer] = useReducer((_: Answer | null, next: Answer | null) => next, null);
   useEffect(() => {
     if (!root || !mainFile) return;
     let disposed = false;
-    invoke<string>("main_document_engine", { projectRoot: root })
-      .then((engine) => {
-        // Only LuaLaTeX's live preview and the flagged FlashTeX one act on the
-        // answer; for anyone else it would be one more render of the app at startup.
-        const acted = engine === "lualatex" || flashtexPreviewWanted();
-        if (!disposed && acted) setAnswer({ key, engine });
-      })
-      .catch(() => {});
-    return () => { disposed = true; };
+    let asked = 0;
+    const ask = () => {
+      const mine = ++asked;
+      invoke<string>("main_document_engine", { projectRoot: root })
+        .then((engine) => { if (!disposed && mine === asked) setAnswer({ key, engine }); })
+        .catch(() => {});
+    };
+    ask();
+    const unsubscribe = useEngineChoices.subscribe(() => {
+      setAnswer(null);
+      ask();
+    });
+    return () => { disposed = true; unsubscribe(); };
   }, [key, root, mainFile]);
   if (!root || !mainFile) return projectEngine;
   return answer?.key === key ? answer.engine : undefined;

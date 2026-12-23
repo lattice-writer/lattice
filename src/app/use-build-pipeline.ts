@@ -473,14 +473,6 @@ export function useBuildPipeline({
     showPreview(bytes, previewGenerationRef.current, true, { token: null, quiet: true }, document, false);
   }) : undefined, [previewGenerationRef, projectRoot, showPreview]);
 
-  /** Keep `engine` for the main file `document` and build that file again. */
-  const chooseEngine = useCallback((document: string, engine: string | null) => {
-    const root = projectRef.current?.root;
-    if (!root) return;
-    void chooseDocumentEngine(root, document, engine, (change) =>
-      runBuild(false, { requested: true, sound: true, document: { projectRoot: root, path: document, change } }));
-  }, [projectRef, runBuild]);
-
   /**
    * Make the compiled PDF, and the SyncTeX map beside it, those of the
    * project as it is now: build when an input changed since, or wait for the
@@ -560,10 +552,16 @@ export function useBuildPipeline({
     abortBuild,
     cleanProject,
     cleanAndRebuild,
-    chooseEngine,
+    /** Keep `engine` for the main file `document` and build that file again. */
+    chooseEngine: (document: string, engine: string | null) => {
+      const root = projectRef.current?.root;
+      if (!root) return;
+      void chooseDocumentEngine(root, document, engine, (change) =>
+        runBuild(false, { requested: true, sound: true, document: { projectRoot: root, path: document, change } }));
+    },
   }), [
-    abortBuild, build, building, chooseEngine, displayedPdfBytesRef, progress, outcome, cleanAndRebuild, cleanProject, cleaning, compiledSources, cycleDiagnostic,
+    abortBuild, build, building, displayedPdfBytesRef, progress, outcome, cleanAndRebuild, cleanProject, cleaning, compiledSources, cycleDiagnostic,
     diagnosticsDismissed, diagnosticsExpanded, dismissDiagnostics, ensureCompiled, markInputsChanged, pdfUrl, quiet, shownPdf, shownPdfBytes, shownPdfVersions,
-    resetForProject, resetQueue, runBuild,
+    projectRef, resetForProject, resetQueue, runBuild,
   ]);
 }
