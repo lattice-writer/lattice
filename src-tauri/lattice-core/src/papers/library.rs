@@ -6,7 +6,7 @@
 
 use super::bundle::{file_has_body, is_bundle_asset_path, read_asset_manifest, PaperMetadata};
 use super::ids::validate_paper_key;
-use super::library_join::{take_bundle, CachedBundle};
+use super::library_join::{take_bundle, take_bundles, CachedBundle};
 use super::markdown::markdown_has_body;
 use crate::papers::PaperSummary;
 use crate::project;
@@ -28,8 +28,8 @@ pub fn list_papers(root: &Path) -> Result<Vec<PaperSummary>, String> {
         citations.iter().filter_map(|citation| citation.doi.clone()),
     );
     let mut papers = Vec::new();
-    for citation in citations {
-        let matched = take_bundle(&mut bundles, &citation);
+    let matches = take_bundles(root, &mut bundles, &citations);
+    for (citation, matched) in citations.into_iter().zip(matches) {
         papers.push(PaperSummary {
             // Keep whichever id can actually fetch the text: the bundle's, else
             // whatever the bibliography entry points at.
@@ -69,9 +69,7 @@ pub fn list_papers(root: &Path) -> Result<Vec<PaperSummary>, String> {
 pub fn list_bibliography_downloads(root: &Path) -> Result<Vec<PaperSummary>, String> {
     let mut bundles = cached_bundles(root)?;
     let primary = primary_bibliography(root)?;
-    for citation in &primary {
-        take_bundle(&mut bundles, citation);
-    }
+    take_bundles(root, &mut bundles, &primary);
     if bundles.is_empty() {
         return Ok(Vec::new());
     }
@@ -152,11 +150,12 @@ fn cached_bundles(root: &Path) -> Result<Vec<CachedBundle>, String> {
         // Legacy or externally supplied text may have no metadata. Keep it
         // readable, but it has no captured URL to join on.
         let metadata = PaperMetadata::read(&bundle_dir).unwrap_or_default();
-        let (source_url, citation_key, local_only) =
-            (metadata.source_url, metadata.citation_key, metadata.local_only);
+        let (title, source_url, citation_key, local_only) =
+            (metadata.title, metadata.source_url, metadata.citation_key, metadata.local_only);
         let asset_paths = paper_asset_paths(&bundle_dir, &key);
         bundles.push(CachedBundle {
             key,
+            title,
             source_url,
             citation_key,
             has_full_text,

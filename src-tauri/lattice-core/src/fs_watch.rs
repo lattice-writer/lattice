@@ -7,8 +7,10 @@
 //! as a safety net.
 //!
 //! `.research/` churn is filtered out: app state writes (history, FTS
-//! indexes, caches, the paper library) fire on every save and are invisible to
-//! the project tree anyway (`scan_tree` excludes them). `.git/` events stay:
+//! indexes, caches) fire on every save and are invisible to the project tree
+//! anyway (`scan_tree` excludes them). The paper bundles under
+//! `.research/papers/` stay: a download ends after the `.bib` was written, and
+//! their report is what tells the windows the text arrived. `.git/` events stay:
 //! they are how commits and stages reach the source-control badge without
 //! polling. So are reports about a folder itself that change no file in it
 //! (`folder_echo`), and inotify's reports of a file being opened or read
@@ -81,7 +83,17 @@ fn relevant(event: &Event, root: &Path) -> bool {
             // as relevant rather than silently dropping a real change.
             Err(_) => return true,
         };
-        !relative.starts_with(".research")
+        !relative.starts_with(".research") || in_paper_bundles(relative)
+    })
+}
+
+/// Under `.research/papers/`, outside the scratch folder a download builds in.
+fn in_paper_bundles(relative: &Path) -> bool {
+    relative.strip_prefix(".research/papers").is_ok_and(|bundle| {
+        !bundle
+            .components()
+            .next()
+            .is_some_and(|first| first.as_os_str().to_string_lossy().starts_with(".fetch-"))
     })
 }
 
@@ -453,7 +465,10 @@ mod tests {
             (&["main.tex"][..], true),
             (&[".git/index"], true),
             (&[".research/history/x.json"], false),
-            (&[".research/papers/2401.00001/paper.md"], false),
+            // A downloaded paper reaches the windows; the scratch folder it is
+            // built in does not.
+            (&[".research/papers/2401.00001/paper.md"], true),
+            (&[".research/papers/.fetch-7d68/output/paper.md"], false),
             // A build into the hidden build folder writes only there: no
             // rebuild follows it.
             (&[".research/build/main.aux", ".research/build/main.log"], false),

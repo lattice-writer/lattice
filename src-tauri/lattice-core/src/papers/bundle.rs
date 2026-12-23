@@ -62,8 +62,9 @@ pub(super) struct PaperMetadata {
     /// matches its `url` field against this.
     #[serde(default)]
     pub(super) source_url: String,
-    /// The citation a bundle belongs to when nothing else names it: a local
-    /// PDF from Zotero has neither an arXiv id nor a URL to join on.
+    /// The citation the text was fetched or attached for. The entry may name
+    /// the bundle no other way: a local PDF from Zotero has no arXiv id or
+    /// URL, and the citation format drops both from published entries.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(super) citation_key: String,
     /// The PDF was added from a file and no public record of the paper was
@@ -132,6 +133,30 @@ pub struct FetchResult {
     pub reused: bool,
 }
 
+/// Record on the bundle `key` that its text is `citation_key`'s. Best effort:
+/// the text is in place either way, and the library has other ways to join it.
+pub(super) fn record_citation(root: &Path, key: &str, citation_key: &str) {
+    let Ok(dir) = project::safe_path(root, &format!(".research/papers/{key}")) else {
+        return;
+    };
+    let mut metadata = match PaperMetadata::read(&dir) {
+        Some(metadata) => metadata,
+        // An overview cached alone has no metadata yet. Left incomplete, so a
+        // later fetch still tries for the full text.
+        None if !dir.join("metadata.json").exists() && dir.is_dir() => {
+            PaperMetadata { arxiv_id: key.to_string(), ..Default::default() }
+        }
+        None => return,
+    };
+    if metadata.citation_key == citation_key {
+        return;
+    }
+    metadata.citation_key = citation_key.to_string();
+    if let Err(error) = metadata.write(&dir) {
+        log::warn!("Could not record which citation a paper's text belongs to: {error}");
+    }
+}
+
 /// Cache a complete, unfiltered arxiv2md conversion without touching the
 /// bibliography. `progress` receives "fulltext" and "overview" as the fetch
 /// enters each network-bound step; setting `cancel` stops it with nothing
@@ -193,15 +218,18 @@ pub(super) fn fetch_arxiv_bundle(
         );
         fs::write(&output_path, &markdown).map_err(err)?;
         let title = parse_title(&markdown).unwrap_or_else(|| format!("arXiv {base}"));
-        let metadata = PaperMetadata::new(
-            &base,
-            &requested,
-            title,
-            conversion.converter,
-            conversion.source,
-            "",
-            &markdown,
-        );
+        let metadata = PaperMetadata {
+            citation_key: cached.as_ref().map(|m| m.citation_key.clone()).unwrap_or_default(),
+            ..PaperMetadata::new(
+                &base,
+                &requested,
+                title,
+                conversion.converter,
+                conversion.source,
+                "",
+                &markdown,
+            )
+        };
         validate_paper_bundle(output_dir, &metadata)?;
         metadata.write(output_dir)?;
         progress("overview");
@@ -340,12 +368,13 @@ fn fetch_bundle(
     // A page can change under its URL, but a citation wants the text that was
     // cited: reuse any complete capture and let deleting the bundle be the
     // explicit way to take a fresh snapshot.
-    let reusable = PaperMetadata::read(&dir).is_some_and(|m| {
+    let cached = PaperMetadata::read(&dir);
+    let reusable = cached.as_ref().is_some_and(|m| {
         m.schema_version == PAPER_SCHEMA_VERSION
             && m.complete
             && m.source_url == url
             && (file_has_body(&dir.join("paper.md")) || file_has_body(&dir.join("blog.md")))
-            && validate_paper_bundle(&dir, &m).is_ok()
+            && validate_paper_bundle(&dir, m).is_ok()
     });
     if reusable {
         return Ok(bundle_result(&id, &dir, true));
@@ -422,6 +451,7 @@ fn fetch_bundle(
         reset_asset_manifest(output_dir)?;
         let metadata = PaperMetadata {
             complete: markdown_has_body(&body),
+            citation_key: cached.map(|m| m.citation_key).unwrap_or_default(),
             ..PaperMetadata::new(&id, &id, title, converter, source, url, &markdown)
         };
         validate_paper_bundle(output_dir, &metadata)?;

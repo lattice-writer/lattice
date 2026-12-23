@@ -17,7 +17,9 @@
 use super::bibliography::{
     bibcite_report_field, commit_merged, run_bibcite_input, HistoryMode, MergedText,
 };
-use super::bundle::{fetch_arxiv_bundle, fetch_web_bundle, is_pdf_url, may_serve_pdf};
+use super::bundle::{
+    fetch_arxiv_bundle, fetch_web_bundle, is_pdf_url, may_serve_pdf, record_citation,
+};
 use super::citation::{
     official_arxiv_citation, resolve_arxiv_title, unused_key, validate_resolved_identity,
     verify_title_citation,
@@ -304,6 +306,9 @@ pub fn import_reference(
     };
     let fetch_error = fetched.as_ref().and_then(|fetched| fetched.as_ref().err().cloned());
     let fetched = fetched.and_then(Result::ok);
+    if let (Some(fetched), Some(key)) = (&fetched, &resolved.citation_key) {
+        record_citation(root, &fetched.arxiv_id, key);
+    }
     Ok(ImportResult {
         // The fetched bundle's key when there is one — for a webpage that is
         // the digest id, which is what the UI needs to open and share it.
@@ -370,6 +375,9 @@ fn import_existing_arxiv_citation(
     // reusable. If the bundle is absent or incomplete, the normal fetch path
     // repairs it without allowing bibcite to rewrite the existing entry.
     let fetched = fetch_arxiv_bundle(root, &arxiv_id, progress, cancel);
+    if let Ok(fetched) = &fetched {
+        record_citation(root, &fetched.arxiv_id, &citation_key);
+    }
     Some(ImportResult {
         arxiv_id,
         title,

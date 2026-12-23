@@ -4,7 +4,7 @@
 
 use super::attach::ORIGINAL_PDF;
 use super::bibliography::{commit_merged, HistoryMode};
-use super::bundle::{fetch_pdf_bundle, PaperMetadata};
+use super::bundle::{fetch_pdf_bundle, record_citation, PaperMetadata};
 use super::import::{cancelled, import_report};
 use super::local_pdf::pdf_info;
 use super::web_citation::{merge_supplied_bibtex, pdf_citation_bibtex};
@@ -60,6 +60,7 @@ pub(super) fn import_pdf_citation(
     let merged =
         commit_merged(root, bibliography, history, &|base| merge_supplied_bibtex(base, &raw))?;
     let (key, already_imported) = (merged.key, merged.existed);
+    record_citation(root, &captured.arxiv_id, &key);
     Ok(ImportResult {
         citation_output: import_report(
             &key,
