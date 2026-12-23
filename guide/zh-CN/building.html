@@ -230,7 +230,8 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <p>编译失败时，编译按钮变红，PDF 上方弹出问题卡片。每个问题标明文件和行号，显示附近的源码，并用通俗的话说明 LaTeX 报了什么错。卡片可以浮在页面上方，也可以停靠在下方。</p>
 <p><img src="../images/zh-build-error.webp" alt="编译失败：第 22 行的未知命令 \undefinedmacro，附带源码片段和「交给助手」"></p>
 <ul>
-<li>点击问题跳到对应行；用 <code>F8</code> 和 <code>⇧F8</code> 可以在问题之间切换。</li>
+<li>点击问题跳到对应行；用 <code>F8</code> 和 <code>⇧F8</code> 可以在问题之间切换。
+项目外文件里的问题（例如 TeX 发行版自带的宏包）不能点击，<code>F8</code> 会跳过它；编译失败时跳到你自己文件里的第一条错误。</li>
 <li><strong>消息</strong> 列出问题；<strong>日志</strong> 显示 LaTeX 原始日志，并可 <strong>复制日志</strong>。</li>
 <li><strong>交给助手</strong> 把这个问题交给 AI 助手；<strong>一键修复</strong> 让它修复所有问题。编译或修复进行中，以及在你没有编辑权限（或 Overleaf 还没确认你可以编辑）的项目里，这两个按钮是灰的；把指针停在上面可以看到原因。</li>
 <li>有些问题自带修复办法：缺少宏包时的 <strong>安装</strong>、<strong>切换到 pdfLaTeX</strong> 或 <strong>更新 TeX 组件</strong>。</li>

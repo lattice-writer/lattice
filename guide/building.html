@@ -230,7 +230,8 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <p>When a build fails, the build button turns red and a card opens over the PDF. Each problem names its file and line, shows the source around it, and says in plain words what LaTeX objected to. The card can float over the page or dock below it.</p>
 <p><img src="images/en-build-error.webp" alt="A failed build: Unknown command \undefinedmacro on line 22, with the source excerpt and Ask the agent"></p>
 <ul>
-<li>Click a problem to jump to its line. <code>F8</code> and <code>⇧F8</code> step through problems from the keyboard.</li>
+<li>Click a problem to jump to its line. <code>F8</code> and <code>⇧F8</code> step through problems from the keyboard.
+A problem in a file outside the project, such as a package of your TeX distribution, can&#39;t be clicked; <code>F8</code> skips it, and a failed build goes to the first error in your own files.</li>
 <li><strong>Messages</strong> lists the problems; <strong>Log</strong> shows the raw LaTeX log, with <strong>Copy log</strong>.</li>
 <li><strong>Ask the agent</strong> hands one problem to the Agent; <strong>Fix all</strong> asks it to fix every problem. Both are greyed while a build or a repair runs, and in an Overleaf project you can&#39;t edit or haven&#39;t been confirmed to edit yet; hold the pointer over one to see why.</li>
 <li>Some problems come with a fix of their own: <strong>Install</strong> for a missing package, <strong>Switch to pdfLaTeX</strong>, or <strong>Update TeX packages</strong>.</li>
