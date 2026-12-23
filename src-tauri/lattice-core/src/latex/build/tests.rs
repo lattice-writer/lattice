@@ -391,6 +391,17 @@ fn a_held_pdf_is_released_only_once_no_older_copy_can_be_read() {
     // The beside trial was stopped: the hidden run's bytes are back, unclaimed.
     finish("%PDF-1.5 partial", false);
     assert!(crate::latex::read_kept_pdf(&root, "main.tex").is_err());
+    // It left no PDF, so the earlier one is put back beside the document.
+    fs::remove_file(root.join("main.pdf")).unwrap();
+    let result = BuildResult {
+        has_pdf: false,
+        root_document: "main.tex".to_string(),
+        ..cancelled_build(std::time::Instant::now(), "", "main.tex")
+    };
+    let ticket = project::rebuild_ticket(&root, "main.tex");
+    publish(&root, &result, AuxFiles::Beside, true, ticket);
+    assert!(crate::latex::read_compiled_pdf(&root).is_err());
+    assert!(project::pdf_awaits_rebuild(&root, "main.tex"));
     finish("%PDF-1.5 xelatex", true);
     assert_eq!(crate::latex::read_kept_pdf(&root, "main.tex").unwrap(), b"%PDF-1.5 xelatex");
 
