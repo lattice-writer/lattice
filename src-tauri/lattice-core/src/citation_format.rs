@@ -373,6 +373,8 @@ pub fn apply_file(
         return Ok(0);
     }
     let next = formatted_file(&source, format)?;
+    let keys: Vec<&str> = current.changes.iter().map(|change| change.key.as_str()).collect();
+    crate::papers::remember_rewrite(root, &source, &next, &keys);
     project::apply_citation_transaction_checked(
         root,
         "Format bibliography",

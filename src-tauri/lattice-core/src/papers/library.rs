@@ -125,7 +125,9 @@ fn primary_bibliography(root: &Path) -> Result<Vec<crate::models::CitationInfo>,
             return Err(format!("Could not read {}: {error}", manifest.primary_bibliography))
         }
     };
-    Ok(project::parse_bibliography(&bibliography))
+    let mut citations = project::parse_bibliography(&bibliography);
+    super::sources::restore(root, &mut citations);
+    Ok(citations)
 }
 
 fn cached_bundles(root: &Path) -> Result<Vec<CachedBundle>, String> {

@@ -105,6 +105,7 @@ pub fn upgrade_bibliography(
                 .filter(|(_, outcome)| matches!(outcome, Some(Outcome::Upgraded { .. })))
                 .map(|(candidate, _)| candidate.key.as_str())
                 .collect();
+            super::sources::remember_rewrite(root, &current, &after, &upgraded);
             let after = crate::citation_format::format_written(&after, &upgraded);
             fs::write(project::safe_path(root, &bibliography)?, &after).map_err(err)?;
             crate::bib_turn_guard::note_write(root, &bibliography);
