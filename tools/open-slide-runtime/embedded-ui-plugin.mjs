@@ -6,6 +6,7 @@ import { transformOpenSlideAssets } from "./assets-patch.mjs";
 import { transformOpenSlideComments } from "./comments-patch.mjs";
 import { transformOpenSlideDeckDrawn } from "./deck-drawn-patch.mjs";
 import { transformOpenSlideEditorStyles } from "./editor-styles.mjs";
+import { transformOpenSlideExportFrames } from "./export-frames-patch.mjs";
 import { transformOpenSlideHomeChrome } from "./home-chrome.mjs";
 import { transformOpenSlideInspectorDefault, transformOpenSlideInspectorPanel, transformOpenSlideSelection } from "./inspector-patch.mjs";
 import { transformOpenSlideConnectionCopy } from "./locale-copy.mjs";
@@ -35,6 +36,7 @@ export const embeddedUiPlugin = {
       transformOpenSlideSlidePages,
       transformOpenSlideDeckDrawn,
       transformOpenSlidePrintExport,
+      transformOpenSlideExportFrames,
       transformOpenSlideAgentEntryPoints,
       transformOpenSlideAgentPresence,
       transformOpenSlideConnectionCopy,
