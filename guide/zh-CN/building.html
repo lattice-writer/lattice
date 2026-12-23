@@ -200,7 +200,18 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 <li><strong>编译当前文档</strong>：当前 <code>.tex</code> 文件有自己的 <code>\documentclass</code> 时（例如和用 <strong>设为主文档</strong> 选定的论文放在一起的补充材料或 rebuttal），把它当作独立文档编译一次。它的 PDF 显示在 PDF 面板里，论文的 PDF 移到单独的标签页，主文档保持你的设置，所以下一次 <strong>编译</strong> 或自动编译仍会编译论文。按住 <code>⌥</code> 点击编译按钮效果相同。</li>
 </ul>
 <p>编辑器上方的 ⋯ 菜单里也有 <strong>编译当前文档</strong>、<strong>从头编译</strong> 和 <strong>停止编译</strong>。在没有自己 <code>\documentclass</code> 的文件（例如章节）或 Typst 文件里，<strong>编译当前文档</strong> 是灰色的；把指针移到上面可以看到原因。</p>
-<p>打开项目后，<strong>设置 › 编辑编译 › 编译</strong> 里还有 <strong>编译方式</strong>（pdfLaTeX、XeLaTeX 或 LuaLaTeX；项目里的 <code>latexmkrc</code> 会覆盖它）、<strong>允许 shell escape</strong> 和 <strong>遇到首个错误即停止</strong>（默认关闭，TeX 会像 Overleaf 那样越过错误继续编译）。LuaLaTeX 项目还有 <strong>实时预览</strong>，边写边在 PDF 中显示修改；第一次使用时会下载它的引擎。</p>
+<p>打开项目后，<strong>设置 › 编辑编译 › 编译</strong> 里还有 <strong>编译方式</strong>（pdfLaTeX、XeLaTeX 或 LuaLaTeX；项目里的 <code>latexmkrc</code> 会覆盖它）、<strong>允许 shell escape</strong> 和 <strong>遇到首个错误即停止</strong>（默认关闭，TeX 会像 Overleaf 那样越过错误继续编译）。主文档用 LuaLaTeX 编译时还有 <strong>实时预览</strong>，边写边在 PDF 中显示修改；第一次使用时会下载它的引擎。项目里有 <code>latexmkrc</code> 时，实时预览看这里的设置，不看单个文档的选择。</p>
+<h3 id="让某个文档用自己的引擎">让某个文档用自己的引擎<a class="anchor" href="#让某个文档用自己的引擎" aria-hidden="true">#</a></h3>
+<p>需要另一种引擎的文档（例如用 pdfLaTeX 编译的英文论文旁边、载入了 xeCJK 的中文版）可以单独指定引擎。
+打开编辑器上方的 ⋯ 菜单，选择 <strong>此主文件的引擎</strong>（Windows 和 Linux 版是 <strong>编译</strong> 按钮旁的小箭头）。
+菜单会写明 <strong>编译</strong> 实际编译哪个主文档、以及它是否跟随项目默认，所以在章节里选择时，改的是包含它的那篇论文。
+编辑器里打开的另一个主文件也会列在菜单里，单独选择。
+这个选择只记在本机：Git 和 Overleaf 看不到它；在 Lattice 里改名或移动文件时它会跟着走。
+在别处（例如在 Overleaf 上）改名后，文件回到项目默认，Lattice 会请你重新选择引擎。
+更换文档的引擎后会重新编译它，新 PDF 编译出来之前不显示更换前的 PDF。
+项目的 <code>latexmkrc</code> 如果指定了引擎，仍以它为准。
+编译因为 xeCJK、fontspec 或仅限 pdfTeX 的命令需要另一种引擎而停下时，问题条目上可以直接为这个文档切换；项目有 <code>latexmkrc</code> 时没有这个按钮。
+在还没有任何文档单独指定引擎之前，仅限 pdfTeX 的命令切换的是整个项目。</p>
 <h2 id="源码旁边的-pdf">源码旁边的 PDF<a class="anchor" href="#源码旁边的-pdf" aria-hidden="true">#</a></h2>
 <p>每次编译都会原地刷新 PDF 面板。在两者之间跳转：</p>
 <ul>
@@ -234,7 +245,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 项目外文件里的问题（例如 TeX 发行版自带的宏包）不能点击，<code>F8</code> 会跳过它；编译失败时跳到你自己文件里的第一条错误。</li>
 <li><strong>消息</strong> 列出问题；<strong>日志</strong> 显示 LaTeX 原始日志，并可 <strong>复制日志</strong>。</li>
 <li><strong>交给助手</strong> 把这个问题交给 AI 助手；<strong>一键修复</strong> 让它修复所有问题。编译或修复进行中，以及在你没有编辑权限（或 Overleaf 还没确认你可以编辑）的项目里，这两个按钮是灰的；把指针停在上面可以看到原因。</li>
-<li>有些问题自带修复办法：缺少宏包时的 <strong>安装</strong>、<strong>切换到 pdfLaTeX</strong> 或 <strong>更新 TeX 组件</strong>。</li>
+<li>有些问题自带修复办法：缺少宏包时的 <strong>安装</strong>、<strong>切换到 pdfLaTeX</strong>、文档载入 xeCJK 时的 <strong>此主文件改用 XeLaTeX 并重编译</strong>，或 <strong>更新 TeX 组件</strong>。</li>
 </ul>
 <h2 id="导出">导出<a class="anchor" href="#导出" aria-hidden="true">#</a></h2>
 <ul>
@@ -244,7 +255,7 @@ main.home-page ul li a:first-child:hover { text-decoration: underline; }
 </ul>
 <footer class="pager"><a rel="prev" href="history.html"><small>上一页</small><span>历史与版本对比</span></a><a rel="next" href="typst.html"><small>下一页</small><span>Typst 文档</span></a></footer>
 </main>
-<aside class="toc" aria-label="本页目录"><div class="toc-title">本页目录</div><ol><li class="toc-h2"><a href="#编译">编译</a></li><li class="toc-h2"><a href="#源码旁边的-pdf">源码旁边的 PDF</a></li><li class="toc-h3"><a href="#找到某一页缩略图与页码标签">找到某一页：缩略图与页码标签</a></li><li class="toc-h3"><a href="#双页并排">双页并排</a></li><li class="toc-h2"><a href="#临时文件">临时文件</a></li><li class="toc-h2"><a href="#查看并修复编译问题">查看并修复编译问题</a></li><li class="toc-h2"><a href="#导出">导出</a></li></ol></aside>
+<aside class="toc" aria-label="本页目录"><div class="toc-title">本页目录</div><ol><li class="toc-h2"><a href="#编译">编译</a></li><li class="toc-h3"><a href="#让某个文档用自己的引擎">让某个文档用自己的引擎</a></li><li class="toc-h2"><a href="#源码旁边的-pdf">源码旁边的 PDF</a></li><li class="toc-h3"><a href="#找到某一页缩略图与页码标签">找到某一页：缩略图与页码标签</a></li><li class="toc-h3"><a href="#双页并排">双页并排</a></li><li class="toc-h2"><a href="#临时文件">临时文件</a></li><li class="toc-h2"><a href="#查看并修复编译问题">查看并修复编译问题</a></li><li class="toc-h2"><a href="#导出">导出</a></li></ol></aside>
 </div>
 </body>
 </html>
