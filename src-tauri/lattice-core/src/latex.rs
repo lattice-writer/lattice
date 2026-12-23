@@ -128,7 +128,7 @@ pub fn main_pdf_awaits_rebuild(root: &Path) -> bool {
     })
 }
 
-const AWAITS_REBUILD: &str =
+pub(crate) const AWAITS_REBUILD: &str =
     "This document's engine changed since its PDF was made. Build the document again.";
 
 /// The root document that typesets `file` (project-relative): the one a

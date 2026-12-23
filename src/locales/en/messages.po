@@ -1778,6 +1778,10 @@ msgstr "A TeX error stops the document before its first page. Live preview start
 msgid "A TIFF needs Ghostscript or pdftoppm (Poppler); the PDF is written."
 msgstr "A TIFF needs Ghostscript or pdftoppm (Poppler); the PDF is written."
 
+#: src/platform/host-errors-project.ts
+msgid "A Typst document has no LaTeX engine."
+msgstr "A Typst document has no LaTeX engine."
+
 #: src/platform/host-errors-workspace.ts
 msgid "A window could not save its edits, so Lattice did not restart."
 msgstr "A window could not save its edits, so Lattice did not restart."
@@ -18854,6 +18858,10 @@ msgstr "This document drifted while live editing started, so Lattice stopped joi
 #: src/editor/document-spelling.ts
 msgid "This document's babel or polyglossia language has no dictionary in Lattice, so its spelling isn't checked."
 msgstr "This document's babel or polyglossia language has no dictionary in Lattice, so its spelling isn't checked."
+
+#: src/platform/host-errors-project.ts
+msgid "This document's engine changed since its PDF was made. Build the document again."
+msgstr "This document's engine changed since its PDF was made. Build the document again."
 
 #: src/platform/host-errors-project.ts
 msgid "This drawing is not plain, uncompressed XML text, so Lattice cannot check what it links to. Save it as plain SVG."

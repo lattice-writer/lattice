@@ -1778,6 +1778,10 @@ msgstr "TeX 错误使文档在第一页之前停止。文档能编译后实时�
 msgid "A TIFF needs Ghostscript or pdftoppm (Poppler); the PDF is written."
 msgstr "生成 TIFF 需要 Ghostscript 或 pdftoppm（Poppler）；PDF 已写出。"
 
+#: src/platform/host-errors-project.ts
+msgid "A Typst document has no LaTeX engine."
+msgstr "Typst 文档没有 LaTeX 引擎。"
+
 #: src/platform/host-errors-workspace.ts
 msgid "A window could not save its edits, so Lattice did not restart."
 msgstr "有窗口没能保存修改，Lattice 没有重启"
@@ -18854,6 +18858,10 @@ msgstr "启动时文档不一致，已停止实时协作，同步时会自动对
 #: src/editor/document-spelling.ts
 msgid "This document's babel or polyglossia language has no dictionary in Lattice, so its spelling isn't checked."
 msgstr "Lattice 没有此文档 babel 或 polyglossia 语言的词典，因此不检查其拼写。"
+
+#: src/platform/host-errors-project.ts
+msgid "This document's engine changed since its PDF was made. Build the document again."
+msgstr "生成 PDF 之后，这个文档换过引擎了。请重新编译。"
 
 #: src/platform/host-errors-project.ts
 msgid "This drawing is not plain, uncompressed XML text, so Lattice cannot check what it links to. Save it as plain SVG."

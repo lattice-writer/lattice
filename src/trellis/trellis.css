@@ -350,7 +350,7 @@
   position: absolute; top: var(--space-1); right: var(--space-1);
   width: var(--space-2); height: var(--space-2);
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--control-active);
 }
 /* The last build's result: a green check and its time, or a red cross and
    "Failed". Warnings keep the check green and set a dot in the warning color

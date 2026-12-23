@@ -45,7 +45,7 @@ pub fn review_changes_pdf(
     let document = default_root_document(&manifest)?.path.replace('\\', "/");
     // Nor a marked one, until the paper is built with the engine chosen now.
     if project::pdf_awaits_rebuild(root, &document) {
-        return Err("This document's engine changed. Build it again first.".to_string());
+        return Err(crate::latex::AWAITS_REBUILD.to_string());
     }
     let manifest = project::manifest_for(root, manifest, &document)?;
     if !document.to_ascii_lowercase().ends_with(".tex") {

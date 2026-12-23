@@ -2,7 +2,7 @@
  * "Engine for this main file", beside Build: which document Build compiles,
  * where its engine comes from, and the choice kept for it on this computer.
  */
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useLingui } from "@lingui/react/macro";
 import { Check, ChevronDown } from "lucide-react";
@@ -26,19 +26,31 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh, onChoose
 }) {
   const { t } = useLingui();
   const revision = useEngineChoices((state) => state.revision);
-  const [opened, reopen] = useReducer((count: number) => count + 1, 0);
-  type Answer = { key: string; state: DocumentEngineState | null };
+  // `null` until first opened: a menu nobody opened is not mounted, which
+  // keeps its hooks out of startup.
+  const [open, setOpen] = useReducer((_: boolean | null, next: boolean) => next, null);
+  type Answer = { root: string; state: DocumentEngineState | null };
   const [answer, setAnswer] = useReducer((_: Answer | null, next: Answer) => next, null);
-  const key = `${projectRoot}\n${documentKey}`;
+  const shown = useRef("");
   useEffect(() => {
     let disposed = false;
+    const take = (state: DocumentEngineState | null) => {
+      // Closed, only the dot shows the answer: a file switch that leaves it
+      // alone renders nothing.
+      const chosen = state?.target.choice;
+      const seen = open ? JSON.stringify(state) : chosen ?? "";
+      const next = seen && `${projectRoot}\n${seen}`;
+      if (disposed || next === shown.current) return;
+      shown.current = next;
+      setAnswer({ root: projectRoot, state });
+    };
     invoke<DocumentEngineState>("document_engine_state", { projectRoot, openDocument: documentKey })
-      .then((state) => { if (!disposed) setAnswer({ key, state }); })
-      .catch(() => { if (!disposed) setAnswer({ key, state: null }); });
+      .then(take)
+      .catch(() => take(null));
     return () => { disposed = true; };
-  }, [key, projectRoot, documentKey, refresh, revision, opened]);
-  // Another project's or file's answer offers nothing here.
-  const state = answer?.key === key ? answer.state : null;
+  }, [projectRoot, documentKey, refresh, revision, open]);
+  // Another project's answer offers nothing here.
+  const state = answer?.root === projectRoot ? answer.state : null;
 
   const chosen = state?.target.choice ? engineName(state.target.choice) : null;
   const title = chosen ? t`Engine for this main file: ${chosen}` : t`Engine for this main file`;
@@ -66,13 +78,18 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh, onChoose
       </>
     );
   };
+  const button = (
+    <button
+      type="button" className="trellis-engine-button" data-chosen={chosen ? true : undefined} aria-label={title} title={title}
+      aria-haspopup="menu" onClick={open === null ? () => setOpen(true) : undefined}
+    >
+      <ChevronDown size={12} />
+    </button>
+  );
+  if (open === null) return button;
   return (
-    <DropdownMenu onOpenChange={(open) => { if (open) reopen(); }}>
-      <DropdownMenuTrigger asChild>
-        <button type="button" className="trellis-engine-button" data-chosen={chosen ? true : undefined} aria-label={title} title={title}>
-          <ChevronDown size={12} />
-        </button>
-      </DropdownMenuTrigger>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
       {state && (
         <DropdownMenuContent align="end">
           {section(state.target)}

@@ -40,6 +40,9 @@ function checklistField(what: string): string {
 }
 
 export const PROJECT_HOST_ERRORS: readonly HostErrorEntry[] = [
+  // Compiled PDFs (latex.rs)
+  ["latex.rs", "A Typst document has no LaTeX engine.", () => t`A Typst document has no LaTeX engine.`],
+  ["latex.rs", "This document's engine changed since its PDF was made. Build the document again.", () => t`This document's engine changed since its PDF was made. Build the document again.`],
   // Paths (project/paths.rs, project_fs.rs)
   ["project/paths.rs", "The requested path is outside the project.", () => t`The requested path is outside the project.`],
   ["project/paths.rs", "That file or folder no longer exists.", () => t`That file or folder no longer exists.`],
