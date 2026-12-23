@@ -452,7 +452,7 @@ pub(super) fn hold(plan: &mut SyncPlan, state: &SyncState, renames: &Renames) {
 
 /// Move each carried file here, with its merge base, before the sync writes
 /// anything, so whatever the plan lands at the new path, a merge, a pull or
-/// an upload, lands on it.
+/// an upload, lands on it. Returns the old paths it moved.
 ///
 /// A file edited since the sync read it moves all the same, its newer text
 /// with it, and the sync then leaves the new path for the next one, as it
@@ -462,7 +462,7 @@ pub(super) fn hold(plan: &mut SyncPlan, state: &SyncState, renames: &Renames) {
 /// only, and the move then only changes the spelling, folders included.
 pub(super) fn move_local(
     root: &Path, renames: &Renames, local: &BTreeMap<String, Vec<u8>>, engines: &engines::Steps,
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
     let one_file = |from: &str, to: &str| same_file(&disk_path(root, from), &disk_path(root, to));
     if let Some((to, from)) = renames.carried.iter().find(|(to, from)| {
         !one_file(from, to) && since_read(root, to, None) != SinceRead::Unchanged
@@ -473,6 +473,7 @@ pub(super) fn move_local(
     }
     let project = ProjectDir::open(root)?;
     let at = |path: &str| disk_path(root, path).symlink_metadata().is_ok();
+    let mut moved = Vec::new();
     for (to, from) in &renames.carried {
         if let Some(base) = read_base_copy(root, from) {
             write_base_copy(root, to, base.as_bytes())?;
@@ -491,8 +492,9 @@ pub(super) fn move_local(
         engines.with(root, from, || {
             moving().map_err(|e| format!("Could not move {from} to {to}: {e}"))
         })?;
+        moved.push(from.clone());
     }
-    Ok(())
+    Ok(moved)
 }
 
 /// Whether `a` and `b` name one file on disk, as two spellings of a path do

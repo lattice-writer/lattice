@@ -428,7 +428,9 @@ mod tests {
                         assert_eq!(back, kept_bytes, "case {case} step {step}: restored");
                     }
                     // Something else writes the PDF.
-                    _ => root.write("main.pdf", &bytes),
+                    _ => {
+                        root.write("main.pdf", &bytes);
+                    }
                 }
                 let now = fs::read_to_string(root.join("main.pdf")).ok();
                 let said = typeset(&root, "main.tex", &root.join("main.pdf"));

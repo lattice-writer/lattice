@@ -99,10 +99,14 @@ describe("usePdfPreview", () => {
     const view = renderPreview();
     await act(async () => { view.result.current.reset("/project", vi.fn()); });
     expect(view.result.current.pdfUrl).toBeTruthy();
-    act(() => engineChoicesChanged());
-    await act(() => vi.waitFor(() => expect(view.result.current.pdfUrl).toBeNull()));
-    // SHA-256 of "%PDF-1.5 on disk".
-    expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", { projectRoot: "/project", document: "main.tex", sha256: "7f6f7c634fca521ae932e3e06d15bd48ea7444f905b9279e649c55af7ec0cb77" });
+    // React holds what an act scope changed until the scope ends, so the
+    // check is awaited inside it and the screen read after.
+    await act(async () => {
+      engineChoicesChanged();
+      // SHA-256 of "%PDF-1.5 on disk".
+      await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", { projectRoot: "/project", document: "main.tex", sha256: "7f6f7c634fca521ae932e3e06d15bd48ea7444f905b9279e649c55af7ec0cb77" }));
+    });
+    expect(view.result.current.pdfUrl).toBeNull();
   });
 
   // The approved engine plan, under an rc file that picks the engine: a PDF
@@ -113,8 +117,11 @@ describe("usePdfPreview", () => {
     act(() => view.result.current.show(pdf("main"), 0, true, LIVE, "main.tex", false));
     act(() => events.get("project-fs-changed")?.({ payload: { root: "/project", paths: ["intro.tex"] } }));
     expect(invoke).not.toHaveBeenCalled();
-    act(() => events.get("project-fs-changed")?.({ payload: { root: "/project", paths: ["latexmkrc"] } }));
-    await act(() => vi.waitFor(() => expect(view.result.current.pdfUrl).toBeNull()));
+    await act(async () => {
+      events.get("project-fs-changed")?.({ payload: { root: "/project", paths: ["latexmkrc"] } });
+      await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", expect.objectContaining({ document: "main.tex" })));
+    });
+    expect(view.result.current.pdfUrl).toBeNull();
   });
 
   it("keeps a delayed rebuild's pages for its document's tab when another document's build lands first", () => {

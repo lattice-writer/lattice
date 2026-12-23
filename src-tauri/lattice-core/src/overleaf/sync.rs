@@ -292,7 +292,7 @@ fn sync_files(
         &plan.delete_local,
         version,
     )?;
-    move_local(root, &renames, &local, &engines)?;
+    let moved = move_local(root, &renames, &local, &engines)?;
     let mut pulled = Vec::new();
     for (path, bytes) in &plan.pull {
         let since = since(path);
