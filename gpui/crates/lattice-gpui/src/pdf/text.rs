@@ -4,7 +4,8 @@
 //! browser's DOM-order selection (`src/pdf/pdf-text-layer-selection.ts`):
 //! a drag selects the glyphs between where it started and where the pointer
 //! is, in reading order, never the whole page; the highlight is drawn from
-//! the glyphs' line boxes in the editor's selection blue at 35%; and what is
+//! the glyphs' boxes in the editor's selection blue at 35%
+//! (`selection_shape.rs`); and what is
 //! copied reads each line end as a space, joining a word hyphenated across
 //! one. Here the glyphs are PDFium's characters with their boxes, so the
 //! same rules are plain arithmetic.
@@ -227,23 +228,29 @@ impl PageText {
             }
         }
         let (line, _) = nearest?;
-        let mut best: Option<(f32, Caret)> = None;
+        let mut best: Option<((f32, f32), Caret)> = None;
         for ix in line.clone() {
             let ch = &self.chars[ix];
             if !ch.has_box() {
                 continue;
             }
             let caret = if x < (ch.x0 + ch.x1) / 2. { ix } else { ix + 1 };
-            let gap = gap(x, ch.x0, ch.x1);
-            if best.is_none_or(|(nearest, _)| gap < nearest) {
-                best = Some((gap, caret));
+            // Up and down counts too: a formula's row is one line, its
+            // numerator over its denominator.
+            let away = (
+                gap(x, ch.x0, ch.x1) + gap(y, ch.y0, ch.y1),
+                (y - ch.center_y()).abs(),
+            );
+            if best.is_none_or(|(nearest, _)| away < nearest) {
+                best = Some((away, caret));
             }
         }
         best.map(|(_, caret)| caret)
     }
 
-    /// The selection's highlight on this page for the characters in
-    /// `range`: one box per line, from its first to its last selected glyph,
+    /// The boxes that mark the characters in `range` as a Find hit or a
+    /// note on this page (the selection is painted as `selection_shape`):
+    /// one box per line, from its first to its last selected glyph,
     /// as tall as the line.
     pub fn highlight(&self, range: Range<usize>) -> Vec<[f32; 4]> {
         let mut boxes = Vec::new();

@@ -1,7 +1,7 @@
 //! The PDF: a native viewer on PDFium (`engine.rs`, a thread of its own),
 //! laid out and drawn as the Tauri app's PDF.js viewer is (`view.rs`,
 //! `layout.rs`, `sheet.rs`, `toolbar.rs`), with find (`find.rs`), text
-//! selection (`text.rs`) and dark pages (`dark.rs`); the dock's PDF panels
+//! selection (`text.rs`, painted as `selection_shape.rs` draws it) and dark pages (`dark.rs`); the dock's PDF panels
 //! (`panel.rs`) and the live PDF's separate window (`window.rs`).
 
 pub(crate) mod annotation_place;
@@ -24,6 +24,7 @@ pub(crate) mod preferences;
 mod review_marking;
 pub(crate) mod review_place;
 pub(crate) mod review_sheet;
+mod selection_shape;
 mod sheet;
 pub(crate) mod source_anchor;
 mod text;
