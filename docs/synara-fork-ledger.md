@@ -19,7 +19,14 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `0d6fac05e`, the merge commit of fork PR [106](https://github.com/leo1oel/synara/pull/106), on top of `1f3e71daf`.
+The current pin is `976ab67e9`, the merge commit of fork PR [107](https://github.com/leo1oel/synara/pull/107), on top of `0d6fac05e`.
+PR 107 keeps the edited-files card header readable in a narrow Agent panel: **Undo** and **View changes** wrap to a second, right-aligned row instead of hiding the title and covering the line counts, and wider panels keep one row.
+
+- **Range:** PR 107 is the only change over `0d6fac05e`; it touches the card header in `MessagesTimeline.tsx` and adds its browser test.
+- **Tests:** `MessagesTimeline.changedFiles.browser.tsx` in the fork renders the card at 220px and checks the title and both buttons.
+- **Not run:** no Lattice test, build or end-to-end run, no embed browser regression and no installed app before merging; `prepare:synara` was not staged and the fork size was not re-measured.
+
+Under it, `0d6fac05e` is the merge commit of fork PR [106](https://github.com/leo1oel/synara/pull/106), on top of `1f3e71daf`.
 PR 106 shortens checkpoint ref names on Windows: a compile-repair chat's two long ids put the ref file past Git for Windows' 260-character limit, so `git update-ref` failed with `Filename too long` and the turn saved no checkpoint.
 
 - **Names:** on Windows an id longer than a UUID becomes a 22-character hash, and the revision suffix of a live preview's ref becomes 16 characters. UUID ids, and every name on macOS and Linux, are unchanged.
