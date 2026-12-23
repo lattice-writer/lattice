@@ -117,10 +117,10 @@ impl Shell {
             }
             return;
         }
-        self.agent_build_started();
         let Some(once) = self.take_once(request.once, window, cx) else {
             return;
         };
+        self.agent_build_started();
         let current_document = once.is_some();
         // A tab's ask waits behind a once build.
         let tab = if current_document {
