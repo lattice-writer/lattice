@@ -102,6 +102,7 @@ pub fn export_changes_pdf(
     if !document.to_ascii_lowercase().ends_with(".tex") {
         return Err("Only a LaTeX document can be exported with its changes marked.".to_string());
     }
+    let manifest = project::read_manifest_for(root, &document)?;
     let scratch = Scratch::new()?;
     let (older, newer) = (scratch.0.join("from"), scratch.0.join("to"));
     git::write_version(root, Some(from), &older)?;

@@ -590,6 +590,14 @@ msgstr "{detail}. {limit}"
 msgid "{document} has not been built in Lattice yet."
 msgstr "{document} has not been built in Lattice yet."
 
+#: src/build/document-engine.ts
+msgid "{document} now builds with {name}."
+msgstr "{document} now builds with {name}."
+
+#: src/build/document-engine.ts
+msgid "{document} now follows the project's engine."
+msgstr "{document} now follows the project's engine."
+
 #: src/platform/host-errors-workspace.ts
 msgid "{document} was made after review mode was turned on, so there is nothing to mark its changes against."
 msgstr "{document} was made after review mode was turned on, so there is nothing to mark its changes against."
@@ -630,6 +638,10 @@ msgstr "{elapsed} elapsed"
 #: src/project/arxiv-export.ts
 msgid "{engine} in a clean folder…"
 msgstr "{engine} in a clean folder…"
+
+#: src/build/build-log-messages.ts
+msgid "{engine} was chosen for {document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu."
+msgstr "{engine} was chosen for {document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu."
 
 #: src/project/figure-needs-actions.ts
 msgid "{entryPath} asks for lines in the preamble of {rootPath}"
@@ -861,6 +873,10 @@ msgstr "{modifier}-click the reference to go there directly"
 msgid "{more} more replies"
 msgstr "{more} more replies"
 
+#: src/build/document-engine-menu.tsx
+msgid "{name} · {source}"
+msgstr "{name} · {source}"
+
 #: src/project/create-project-dialog.tsx
 msgid "{name} (preprint)"
 msgstr "{name} (preprint)"
@@ -948,6 +964,10 @@ msgstr "{name} properties"
 #: src/editor/document-spelling.ts
 msgid "{name} spelling is now checked"
 msgstr "{name} spelling is now checked"
+
+#: src/build/document-engine-menu.tsx
+msgid "{name} was chosen for {from}, which is no longer there."
+msgstr "{name} was chosen for {from}, which is no longer there."
 
 #: src/settings/theme-browse.tsx
 msgid "{name} was turned off: {reason}"
@@ -1313,6 +1333,10 @@ msgstr "% comment"
 #: src/build/build-log-messages.ts
 msgid "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it."
 msgstr "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it."
+
+#: src/build/build-log-messages.ts
+msgid "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch this document to pdfLaTeX to build it."
+msgstr "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch this document to pdfLaTeX to build it."
 
 #: src/papers/bibliography-audit.tsx
 msgid "1 {BIBITEM}"
@@ -3221,6 +3245,7 @@ msgstr "Browser storage is full or unavailable. New entries still reach the log 
 
 #: src/app/palette-sections.ts
 #: src/app/use-build-pipeline.ts
+#: src/build/document-engine.ts
 #: src/project/arxiv-export-dialog.tsx
 #: src/trellis/trellis-header-tools.tsx
 #: src/trellis/trellis-workspace.tsx
@@ -4105,6 +4130,10 @@ msgstr "Choose Zotero folder…"
 #: src/project/clone-repository-dialog.tsx
 msgid "Choose…"
 msgstr "Choose…"
+
+#: src/build/document-engine-menu.tsx
+msgid "Chosen for this file"
+msgstr "Chosen for this file"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Circled dot"
@@ -6746,6 +6775,14 @@ msgstr "Endpoint"
 msgid "Endpoint removed."
 msgstr "Endpoint removed."
 
+#: src/build/document-engine-menu.tsx
+msgid "Engine for this main file"
+msgstr "Engine for this main file"
+
+#: src/build/document-engine-menu.tsx
+msgid "Engine for this main file: {chosen}"
+msgstr "Engine for this main file: {chosen}"
+
 #: src/settings/appearance-settings-pane.tsx
 #: src/settings/settings-search-index.ts
 msgid "English"
@@ -7491,9 +7528,17 @@ msgstr "Folders"
 msgid "Follow the code theme"
 msgstr "Follow the code theme"
 
+#: src/build/document-engine-menu.tsx
+msgid "Follow the project default ({projectEngine})"
+msgstr "Follow the project default ({projectEngine})"
+
 #: src/settings/terminal-settings-pane.tsx
 msgid "Following the code theme, a form the theme has no terminal colours for uses VS Code’s."
 msgstr "Following the code theme, a form the theme has no terminal colours for uses VS Code’s."
+
+#: src/build/document-engine-menu.tsx
+msgid "Follows the project default"
+msgstr "Follows the project default"
 
 #: src/settings/editor-font-settings.tsx
 #: src/settings/settings-search-index.ts
@@ -7545,9 +7590,17 @@ msgstr "Footnote at the cursor"
 msgid "For all"
 msgstr "For all"
 
+#: src/build/document-engine-menu.tsx
+msgid "For Build current document"
+msgstr "For Build current document"
+
 #: src/plugins/plugin-settings.tsx
 msgid "For developing a plugin: Lattice runs the folder in place, so your edits apply on the next run."
 msgstr "For developing a plugin: Lattice runs the folder in place, so your edits apply on the next run."
+
+#: src/build/document-engine-menu.tsx
+msgid "Forget this choice"
+msgstr "Forget this choice"
 
 #: src/app/format-document.ts
 msgid "Format"
@@ -17810,6 +17863,10 @@ msgstr "The folder is not empty."
 msgid "The folder to clone into doesn’t exist"
 msgstr "The folder to clone into doesn’t exist"
 
+#: src/build/build-log-messages.ts
+msgid "The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document."
+msgstr "The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document."
+
 #: src/settings/terminal-settings-pane.tsx
 msgid "The full path of a shell."
 msgstr "The full path of a shell."
@@ -18224,6 +18281,14 @@ msgstr "The project or its permissions changed. Check references again."
 msgid "The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run `{command}` in Terminal, then build again."
 msgstr "The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run `{command}` in Terminal, then build again."
 
+#: src/build/build-log-messages.ts
+msgid "The project's latexmkrc may override the choice; check its engine setting."
+msgstr "The project's latexmkrc may override the choice; check its engine setting."
+
+#: src/build/document-engine-menu.tsx
+msgid "The project's latexmkrc may override this choice."
+msgstr "The project's latexmkrc may override this choice."
+
 #: src/platform/host-errors-papers.ts
 msgid "The proposed metadata conflicts with this reference's identity. Check the title, authors, identifiers, year, and venue manually."
 msgstr "The proposed metadata conflicts with this reference's identity. Check the title, authors, identifiers, year, and venue manually."
@@ -18556,6 +18621,10 @@ msgstr "The worksheet and all of its contents will be removed and cannot be reco
 msgid "The worksheet and all of its contents will be removed."
 msgstr "The worksheet and all of its contents will be removed."
 
+#: src/build/build-log-messages.ts
+msgid "The xeCJK package needs XeLaTeX. Build this document with XeLaTeX."
+msgstr "The xeCJK package needs XeLaTeX. Build this document with XeLaTeX."
+
 #: src/platform/host-errors-workspace.ts
 msgid "The ZIP has too many entries."
 msgstr "The ZIP has too many entries."
@@ -18709,6 +18778,10 @@ msgstr "This build of Lattice does not include the Agent’s service."
 #: src/platform/host-errors-setup.ts
 msgid "This build of Lattice does not include the built-in agent's service."
 msgstr "This build of Lattice does not include the built-in agent's service."
+
+#: src/build/build-log-messages.ts
+msgid "This build used {used}, not the {chosen} chosen for this document: the project's latexmkrc picks the engine."
+msgstr "This build used {used}, not the {chosen} chosen for this document: the project's latexmkrc picks the engine."
 
 #: src/platform/host-errors-project.ts
 msgid "This byte range cannot be read."
@@ -19560,6 +19633,7 @@ msgstr "Underline only"
 
 #: src/app/use-editor-comments.ts
 #: src/build/compile-diagnostics-panel.tsx
+#: src/build/document-engine.ts
 #: src/canvas/document-canvas.tsx
 #: src/editor/editor-keymap.ts
 #: src/papers/bib-visual-editor.tsx
@@ -19985,6 +20059,10 @@ msgstr "Usage & limits"
 msgid "Use “{word}” instead of “{original}”."
 msgstr "Use “{word}” instead of “{original}”."
 
+#: src/build/compile-diagnostics-panel.tsx
+msgid "Use {name}"
+msgstr "Use {name}"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Use an HTTP(S) source URL without credentials."
 msgstr "Use an HTTP(S) source URL without credentials."
@@ -19992,6 +20070,10 @@ msgstr "Use an HTTP(S) source URL without credentials."
 #: src/project/project-file-tree.tsx
 msgid "Use as editable figure"
 msgstr "Use as editable figure"
+
+#: src/build/document-engine-menu.tsx
+msgid "Use it for {to}"
+msgstr "Use it for {to}"
 
 #: src/platform/host-errors-project.ts
 msgid "Use letters, numbers, and :_-.+ in the {name}."
@@ -20004,6 +20086,10 @@ msgstr "Use mine"
 #: src/app/overleaf-sync-conflicts.ts
 msgid "Use Overleaf's"
 msgstr "Use Overleaf's"
+
+#: src/build/compile-diagnostics-panel.tsx
+msgid "Use pdfLaTeX for this file and rebuild"
+msgstr "Use pdfLaTeX for this file and rebuild"
 
 #: src/app/use-command-table.ts
 msgid "Use the dark theme"
@@ -20029,6 +20115,10 @@ msgstr "Use this record"
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Use valid CSV or TSV with at most 20 rows and 20 columns."
 msgstr "Use valid CSV or TSV with at most 20 rows and 20 columns."
+
+#: src/build/compile-diagnostics-panel.tsx
+msgid "Use XeLaTeX for this file and rebuild"
+msgstr "Use XeLaTeX for this file and rebuild"
 
 #: src/settings/mcp-host-section.tsx
 #: src/settings/settings-search-index.ts

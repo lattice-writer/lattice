@@ -18,6 +18,7 @@ use crate::{
         Build, BuildCurrentDocument, CleanRebuild, ForwardSync, StopBuild, ToggleVimMode,
         commands::{EditRunCommand, RunCurrentFile},
         current_document_blocker,
+        document_engine::engine_submenu,
     },
 };
 
@@ -156,6 +157,7 @@ impl EditorPanel {
         })
         .item(command(t!("Build"), Box::new(Build)).shortcut(crate::shell::BUILD_SHORTCUT_LABEL))
         .item(build_current)
+        .map(|menu| engine_submenu(menu, &self.build, self.project_root(cx), &self.relative))
         .item(command(t!("Clean rebuild"), Box::new(CleanRebuild)))
         .when(building, |menu| {
             menu.item(command(t!("Stop the build"), Box::new(StopBuild)))

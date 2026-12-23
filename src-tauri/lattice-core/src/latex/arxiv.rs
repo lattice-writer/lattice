@@ -395,7 +395,7 @@ pub(super) fn stage_with(
         comments: comment_summary(comments, options.strip_comments),
         merged: merged.into_iter().collect(),
         left_out,
-        engine: manifest.engine.clone(),
+        engine: project::read_manifest_for(&root, &document.path)?.engine,
         digest: digest(&files),
         files,
     }))

@@ -590,6 +590,14 @@ msgstr "{detail}。{limit}"
 msgid "{document} has not been built in Lattice yet."
 msgstr "{document} 尚未在 Lattice 中构建过。"
 
+#: src/build/document-engine.ts
+msgid "{document} now builds with {name}."
+msgstr "{document} 现在用 {name} 编译。"
+
+#: src/build/document-engine.ts
+msgid "{document} now follows the project's engine."
+msgstr "{document} 现在跟随项目的引擎。"
+
 #: src/platform/host-errors-workspace.ts
 msgid "{document} was made after review mode was turned on, so there is nothing to mark its changes against."
 msgstr "{document} 是在开启审阅模式之后创建的，没有可对照的版本来标记改动。"
@@ -630,6 +638,10 @@ msgstr "已用时 {elapsed}"
 #: src/project/arxiv-export.ts
 msgid "{engine} in a clean folder…"
 msgstr "正在空白文件夹中用 {engine} 编译…"
+
+#: src/build/build-log-messages.ts
+msgid "{engine} was chosen for {document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu."
+msgstr "曾为 {document} 选了 {engine}，但这个文件已经不在了。如果它改了名，请在引擎菜单里重新选择。"
 
 #: src/project/figure-needs-actions.ts
 msgid "{entryPath} asks for lines in the preamble of {rootPath}"
@@ -861,6 +873,10 @@ msgstr "{modifier}-点击引用可直接跳转"
 msgid "{more} more replies"
 msgstr "另有 {more} 条回复"
 
+#: src/build/document-engine-menu.tsx
+msgid "{name} · {source}"
+msgstr "{name} · {source}"
+
 #: src/project/create-project-dialog.tsx
 msgid "{name} (preprint)"
 msgstr "{name}（预印本）"
@@ -948,6 +964,10 @@ msgstr "{name}设置"
 #: src/editor/document-spelling.ts
 msgid "{name} spelling is now checked"
 msgstr "现已检查{name}拼写"
+
+#: src/build/document-engine-menu.tsx
+msgid "{name} was chosen for {from}, which is no longer there."
+msgstr "曾为 {from} 选了 {name}，但这个文件已经不在了。"
 
 #: src/settings/theme-browse.tsx
 msgid "{name} was turned off: {reason}"
@@ -1313,6 +1333,10 @@ msgstr "% 注释"
 #: src/build/build-log-messages.ts
 msgid "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it."
 msgstr "`{command}` 只能在 pdfLaTeX 中使用，但这份文档是用 {engine} 编译的。将项目切换到 pdfLaTeX 即可编译。"
+
+#: src/build/build-log-messages.ts
+msgid "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch this document to pdfLaTeX to build it."
+msgstr "`{command}` 只能在 pdfLaTeX 里使用，但本文件是用 {engine} 编译的。把此文件改用 pdfLaTeX 即可编译。"
 
 #: src/papers/bibliography-audit.tsx
 msgid "1 {BIBITEM}"
@@ -3221,6 +3245,7 @@ msgstr "日志列表存不下了，新日志仍会写入文件，但重启后列
 
 #: src/app/palette-sections.ts
 #: src/app/use-build-pipeline.ts
+#: src/build/document-engine.ts
 #: src/project/arxiv-export-dialog.tsx
 #: src/trellis/trellis-header-tools.tsx
 #: src/trellis/trellis-workspace.tsx
@@ -4105,6 +4130,10 @@ msgstr "选择 Zotero 文件夹…"
 #: src/project/clone-repository-dialog.tsx
 msgid "Choose…"
 msgstr "选择…"
+
+#: src/build/document-engine-menu.tsx
+msgid "Chosen for this file"
+msgstr "为此文件单独指定"
 
 #: src/editor/latex/latex-vocabulary.ts
 msgid "Circled dot"
@@ -6746,6 +6775,14 @@ msgstr "接口"
 msgid "Endpoint removed."
 msgstr "接口已删除。"
 
+#: src/build/document-engine-menu.tsx
+msgid "Engine for this main file"
+msgstr "此主文件的引擎"
+
+#: src/build/document-engine-menu.tsx
+msgid "Engine for this main file: {chosen}"
+msgstr "此主文件的引擎：{chosen}"
+
 #: src/settings/appearance-settings-pane.tsx
 #: src/settings/settings-search-index.ts
 msgid "English"
@@ -7491,9 +7528,17 @@ msgstr "分类"
 msgid "Follow the code theme"
 msgstr "跟随代码主题"
 
+#: src/build/document-engine-menu.tsx
+msgid "Follow the project default ({projectEngine})"
+msgstr "跟随项目默认（{projectEngine}）"
+
 #: src/settings/terminal-settings-pane.tsx
 msgid "Following the code theme, a form the theme has no terminal colours for uses VS Code’s."
 msgstr "跟随代码主题时，如果主题的浅色或深色版本没有终端配色，就改用 VS Code 的配色。"
+
+#: src/build/document-engine-menu.tsx
+msgid "Follows the project default"
+msgstr "跟随项目默认"
 
 #: src/settings/editor-font-settings.tsx
 #: src/settings/settings-search-index.ts
@@ -7545,9 +7590,17 @@ msgstr "在光标处插入脚注"
 msgid "For all"
 msgstr "任意"
 
+#: src/build/document-engine-menu.tsx
+msgid "For Build current document"
+msgstr "用于「编译当前文档」"
+
 #: src/plugins/plugin-settings.tsx
 msgid "For developing a plugin: Lattice runs the folder in place, so your edits apply on the next run."
 msgstr "用于开发插件：Lattice 直接运行该文件夹，修改会在下次运行时生效。"
+
+#: src/build/document-engine-menu.tsx
+msgid "Forget this choice"
+msgstr "删除这条记录"
 
 #: src/app/format-document.ts
 msgid "Format"
@@ -17810,6 +17863,10 @@ msgstr "文件夹不是空的"
 msgid "The folder to clone into doesn’t exist"
 msgstr "要克隆到的文件夹不存在"
 
+#: src/build/build-log-messages.ts
+msgid "The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document."
+msgstr "fontspec 宏包需要 XeLaTeX 或 LuaLaTeX。请为此文件选择引擎。"
+
 #: src/settings/terminal-settings-pane.tsx
 msgid "The full path of a shell."
 msgstr "shell 的完整路径。"
@@ -18224,6 +18281,14 @@ msgstr "项目已变化，请重新检查引用"
 msgid "The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run `{command}` in Terminal, then build again."
 msgstr "该项目的 .latexmkrc 会运行 Playwright，但尚未下载此 Playwright 版本所需的 Chromium，因此 latexmk 在运行 LaTeX 之前就已停止。请在终端中运行 `{command}`，然后重新编译。"
 
+#: src/build/build-log-messages.ts
+msgid "The project's latexmkrc may override the choice; check its engine setting."
+msgstr "项目的 latexmkrc 可能覆盖这个选择，请检查其中的引擎设置。"
+
+#: src/build/document-engine-menu.tsx
+msgid "The project's latexmkrc may override this choice."
+msgstr "项目的 latexmkrc 可能覆盖这个选择。"
+
 #: src/platform/host-errors-papers.ts
 msgid "The proposed metadata conflicts with this reference's identity. Check the title, authors, identifiers, year, and venue manually."
 msgstr "建议的元数据与这条文献的身份不符，请手动核对标题、作者、标识符、年份和发表处"
@@ -18556,6 +18621,10 @@ msgstr "这张工作表的内容会全部删除，无法恢复"
 msgid "The worksheet and all of its contents will be removed."
 msgstr "这张工作表的内容会全部删除"
 
+#: src/build/build-log-messages.ts
+msgid "The xeCJK package needs XeLaTeX. Build this document with XeLaTeX."
+msgstr "xeCJK 宏包需要 XeLaTeX。请用 XeLaTeX 编译此文件。"
+
 #: src/platform/host-errors-workspace.ts
 msgid "The ZIP has too many entries."
 msgstr "ZIP 中的条目太多"
@@ -18709,6 +18778,10 @@ msgstr "此版本的 Lattice 不包含 Agent 服务。"
 #: src/platform/host-errors-setup.ts
 msgid "This build of Lattice does not include the built-in agent's service."
 msgstr "此版本的 Lattice 不包含内置 Agent 的服务。"
+
+#: src/build/build-log-messages.ts
+msgid "This build used {used}, not the {chosen} chosen for this document: the project's latexmkrc picks the engine."
+msgstr "本次编译用的是 {used}，不是为此文件选的 {chosen}：引擎由项目的 latexmkrc 决定。"
 
 #: src/platform/host-errors-project.ts
 msgid "This byte range cannot be read."
@@ -19560,6 +19633,7 @@ msgstr "仅下划线"
 
 #: src/app/use-editor-comments.ts
 #: src/build/compile-diagnostics-panel.tsx
+#: src/build/document-engine.ts
 #: src/canvas/document-canvas.tsx
 #: src/editor/editor-keymap.ts
 #: src/papers/bib-visual-editor.tsx
@@ -19985,6 +20059,10 @@ msgstr "用量与限制"
 msgid "Use “{word}” instead of “{original}”."
 msgstr "用 “{word}” 代替 “{original}”。"
 
+#: src/build/compile-diagnostics-panel.tsx
+msgid "Use {name}"
+msgstr "改用 {name}"
+
 #: src/platform/host-errors-workspace.ts
 msgid "Use an HTTP(S) source URL without credentials."
 msgstr "来源地址须为 HTTP(S)，且不能包含账号密码"
@@ -19992,6 +20070,10 @@ msgstr "来源地址须为 HTTP(S)，且不能包含账号密码"
 #: src/project/project-file-tree.tsx
 msgid "Use as editable figure"
 msgstr "用作可编辑图"
+
+#: src/build/document-engine-menu.tsx
+msgid "Use it for {to}"
+msgstr "用到 {to}"
 
 #: src/platform/host-errors-project.ts
 msgid "Use letters, numbers, and :_-.+ in the {name}."
@@ -20004,6 +20086,10 @@ msgstr "用我的"
 #: src/app/overleaf-sync-conflicts.ts
 msgid "Use Overleaf's"
 msgstr "用 Overleaf 的"
+
+#: src/build/compile-diagnostics-panel.tsx
+msgid "Use pdfLaTeX for this file and rebuild"
+msgstr "此主文件改用 pdfLaTeX 并重编译"
 
 #: src/app/use-command-table.ts
 msgid "Use the dark theme"
@@ -20029,6 +20115,10 @@ msgstr "使用这条记录"
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "Use valid CSV or TSV with at most 20 rows and 20 columns."
 msgstr "请使用有效的 CSV 或 TSV，最多支持 20 行、20 列。"
+
+#: src/build/compile-diagnostics-panel.tsx
+msgid "Use XeLaTeX for this file and rebuild"
+msgstr "此主文件改用 XeLaTeX 并重编译"
 
 #: src/settings/mcp-host-section.tsx
 #: src/settings/settings-search-index.ts

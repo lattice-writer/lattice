@@ -94,6 +94,29 @@ pub fn choose_document<'a>(
     let document = compiled_document(root, &manifest)?;
     Ok((document, compile_root::is_one_off_root(root)))
 }
+/// What the engine menu shows while `open_document` is in the editor: the
+/// document Build compiles with it open, picked without recording anything.
+pub fn document_engine_state(
+    root: &Path, open_document: Option<&str>,
+) -> Result<project::DocumentEngineState, String> {
+    let manifest = project::read_manifest(root)?;
+    let target = compile_root::build_target(root, &manifest, open_document)?;
+    if project::is_typst_path(&target) {
+        return Err("A Typst document has no LaTeX engine.".to_string());
+    }
+    project::engine_state(root, target, open_document)
+}
+
+/// The engine the main document builds with: its own choice, else the
+/// project's. What gates the features only one engine has.
+pub fn main_document_engine(root: &Path) -> Result<String, String> {
+    let manifest = project::read_manifest(root)?;
+    match default_root(&manifest) {
+        Some(document) => Ok(project::read_manifest_for(root, &document.path)?.engine),
+        None => Ok(manifest.engine),
+    }
+}
+
 /// The root document that typesets `file` (project-relative): the one a
 /// build with it open compiles, as [`choose_document`] would pick it without
 /// recording anything, when `file` is that root or a file it reads (its

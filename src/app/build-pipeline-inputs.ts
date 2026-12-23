@@ -50,4 +50,6 @@ export type BuildOptions = {
   quiet?: boolean;
   /** Clean auxiliary files first: Clean and rebuild asked while another build held the pipeline. */
   clean?: boolean;
+  /** Compile this document rather than the open file: the one whose engine was just chosen. */
+  document?: string;
 };

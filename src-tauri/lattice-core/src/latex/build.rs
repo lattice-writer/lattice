@@ -29,6 +29,7 @@ use std::time::{Instant, SystemTime};
 mod active;
 mod beside;
 mod current;
+mod engine_choice;
 mod unchanged;
 pub(crate) use active::begin_active;
 pub use active::{abort, is_running, ActiveBuild};
@@ -242,6 +243,7 @@ pub fn build<'a>(
     let (mut result, layout) =
         build_passes(root, force, unattended, active, target.into(), steps, layout)?;
     drop(session);
+    engine_choice::report(root, &mut result);
     result.one_off = is_one_off_root(root);
     result.steps = steps.take();
     result.synctex = result.has_pdf.then(|| !synctex_missing(root));
@@ -433,6 +435,8 @@ fn run_latexmk_with(
     if !root_document.exists() {
         return Err(missing_root(&document));
     }
+    let manifest = project::manifest_for(root, manifest, &document)?;
+    project::remember_document_file(root, &document);
     let prepared = if use_format {
         preamble_format::prepare(root, &manifest, &document, &root_document, active, steps)
     } else {
@@ -456,7 +460,9 @@ fn run_latexmk_with(
     if let Some(format) = &format {
         command.arg(format.latexmk_arg());
     }
-    if force {
+    // Another engine's PDF is newer than the sources, so latexmk would keep
+    // it as this engine's.
+    if force || engine_choice::typeset_by_another_engine(root, &manifest, &document) {
         command.arg("-g");
     }
     search_paths::search_project_folder(&mut command, &document);
@@ -577,6 +583,7 @@ fn diagnose(
     }
     diagnostics.extend(outdated_lineno::outdated_lineno(&tex_log));
     diagnostics.extend(package_order::arydshln_after_colortbl(&tex_log));
+    engine_choice::explain(root, document, log, &tex_log, &mut diagnostics);
     (diagnostics, tex_log)
 }
 

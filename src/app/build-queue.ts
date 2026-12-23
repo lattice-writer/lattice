@@ -5,17 +5,17 @@
 
 /** A build asked for while another runs; `force: null` means nothing is queued. */
 export type QueuedBuild = {
-  force: boolean | null; sound: boolean; bringForward: boolean; consumeAgentAssociations: boolean; clean: boolean; unattended: boolean;
+  force: boolean | null; sound: boolean; bringForward: boolean; consumeAgentAssociations: boolean; clean: boolean; unattended: boolean; document: string | null;
 };
 export const IDLE_QUEUE: QueuedBuild = {
-  force: null, sound: false, bringForward: false, consumeAgentAssociations: false, clean: false, unattended: false,
+  force: null, sound: false, bringForward: false, consumeAgentAssociations: false, clean: false, unattended: false, document: null,
 };
 
 /** Fold a request into the queued pass; any request asking for something gets it. */
 export function enqueueBuild(
   queue: QueuedBuild,
   force: boolean,
-  options: { sound?: boolean; bringForward?: boolean; consumeAgentAssociations?: boolean; clean?: boolean; unattended?: boolean } | undefined,
+  options: { sound?: boolean; bringForward?: boolean; consumeAgentAssociations?: boolean; clean?: boolean; unattended?: boolean; document?: string } | undefined,
 ) {
   // Unattended only while every request folded in is: one the writer made is still theirs.
   queue.unattended = (queue.force === null || queue.unattended) && options?.unattended === true;
@@ -25,4 +25,5 @@ export function enqueueBuild(
   queue.consumeAgentAssociations ||= options?.consumeAgentAssociations === true;
   // Cleaning waits for the running pass: never delete files out from under it.
   queue.clean ||= options?.clean === true;
+  queue.document = options?.document ?? queue.document;
 }

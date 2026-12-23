@@ -38,6 +38,7 @@ import { persistSynaraThread } from "./app-synara-embed";
 import { ignoreGrammarInProject, projectGrammarIgnores } from "./project-grammar-action";
 import { compiledPdfName, detachPdf, dockPdf, pdfWindowsAvailable, usePdfWindowOpen } from "./pdf-window-state";
 import { showError, showingErrors } from "./notify";
+import { chooseDocumentEngine } from "../build/document-engine";
 import type { useAgentContext } from "./use-agent-context";
 import type { useApplyOpenSlideMutation } from "./use-apply-open-slide-mutation";
 import type { useBuildErrorFix } from "./use-build-error-fix";
@@ -383,6 +384,10 @@ export function useDocumentSurfaces({
     setProject((current) => current ? { ...current, manifest } : current);
     await buildPipeline.runBuild(false, { requested: true, sound: true });
   });
+  const chooseEngineAndBuild = (mainFile: string, engine: string) => void chooseDocumentEngine(
+    project.root, mainFile, engine,
+    () => buildPipeline.runBuild(false, { requested: true, sound: true, document: mainFile }),
+  );
   const replaceDiagnosticToken = (diagnostic: CompileDiagnostic, token: string, replacement: string) => {
     const line = diagnostic.line;
     if (!line) return;
@@ -428,6 +433,7 @@ export function useDocumentSurfaces({
               canOpen={(diagnostic) => opensInProject(diagnostic, project, activeFile)}
               onInstallDependency={texSetup.installDependency}
               texPackageUpdates={texSetup.packageUpdates}
+              onChooseEngine={chooseEngineAndBuild}
               onSwitchToPdfLatex={(project.manifest.engine ?? "pdf") === "pdf" ? undefined : () => switchEngineAndBuild("pdf")}
               onUndoEngineSwitch={(engine) => switchEngineAndBuild(engine, true)}
               onFixAll={() => { synara.requestRuntime(); void compileRepair.start(lastBuild.diagnostics); }}

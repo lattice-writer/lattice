@@ -12,8 +12,8 @@ use crate::latex::{BuildResult, BuildStep, BuildSteps, PdfSyncTarget};
 use crate::models::SyncTexTarget;
 use crate::texlab::{DocumentAt, TexlabCompletionItem, TexlabHover, TexlabLocation};
 use crate::{
-    doctor, export, format_latex, harper, latex, pdf_pages, review_pdf, synara, tex_setup, texlab,
-    wide_event,
+    doctor, export, format_latex, harper, latex, pdf_pages, project, review_pdf, synara, tex_setup,
+    texlab, wide_event,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -178,6 +178,61 @@ pub async fn preview_latex_figure(
 ) -> Result<latex::FigurePreview, String> {
     let root = pinned_root(&state, &window, &project_root, "the figure could be previewed")?;
     run_blocking("Figure preview", move || latex::preview_figure(&root, &request)).await
+}
+
+/// The engine menu's state while `open_document` is in the editor.
+#[tauri::command]
+pub async fn document_engine_state(
+    state: State<'_, AppState>, window: Window, open_document: Option<String>,
+) -> Result<project::DocumentEngineState, String> {
+    in_project(&state, &window, "The engine lookup", move |root| {
+        latex::document_engine_state(root, open_document.as_deref())
+    })
+    .await
+}
+
+/// Keep `engine` for `document` on this computer; `None` follows the project.
+/// Returns the choice it had.
+#[tauri::command]
+pub async fn set_document_engine(
+    state: State<'_, AppState>, window: Window, project_root: String, document: String,
+    engine: Option<String>,
+) -> Result<Option<String>, String> {
+    // Pinned: an Undo pressed after switching projects must not reach a
+    // same-named file of the new one.
+    let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
+    run_blocking("Saving the engine choice", move || {
+        project::set_document_engine(&root, &document, engine.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn relink_document_engine(
+    state: State<'_, AppState>, window: Window, from: String, to: String,
+) -> Result<(), String> {
+    in_project(&state, &window, "Saving the engine choice", move |root| {
+        project::relink_document_engine(root, &from, &to)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn forget_document_engine(
+    state: State<'_, AppState>, window: Window, document: String,
+) -> Result<(), String> {
+    in_project(&state, &window, "Saving the engine choice", move |root| {
+        project::forget_document_engines(root, &document)
+    })
+    .await
+}
+
+/// The engine the main document builds with, which gates the live preview.
+#[tauri::command]
+pub async fn main_document_engine(
+    state: State<'_, AppState>, window: Window,
+) -> Result<String, String> {
+    in_project(&state, &window, "The engine lookup", latex::main_document_engine).await
 }
 
 #[tauri::command]

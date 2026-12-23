@@ -75,13 +75,14 @@ function debug(message: string, detail?: unknown) {
   console.debug(`[flashtex-preview] ${message}`, detail ?? "");
 }
 
-export function useFlashtexPreview({ project, activeFile, source }: {
+export function useFlashtexPreview({ project, activeFile, source, engine = project?.manifest.engine }: {
   project: ProjectSnapshot | null;
   activeFile: string;
   source: string;
+  /** The main document's engine, when it may differ from the project's. */
+  engine?: string;
 }) {
   const root = project?.root ?? null;
-  const engine = project?.manifest.engine;
   const rootDocuments = project?.manifest.rootDocuments;
   const mainFile = (rootDocuments?.find((document) => document.isDefault) ?? rootDocuments?.[0])?.path ?? null;
   // Read when the project opens: the flag is for developers, who reopen it.

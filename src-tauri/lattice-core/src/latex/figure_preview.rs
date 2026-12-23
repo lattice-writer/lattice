@@ -108,7 +108,11 @@ pub fn preview_figure(
     };
     let paper_preamble = source.as_deref().and_then(preamble);
     let extra = request.preamble.as_deref().unwrap_or("");
-    let engine = engine_binary(&manifest.engine);
+    let engine = match document.as_deref() {
+        Some(document) => project::read_manifest_for(root, document)?.engine,
+        None => manifest.engine,
+    };
+    let engine = engine_binary(&engine);
     // The document's folder, then the project's, as the build searches them
     // (`search_paths`).
     let folder = document

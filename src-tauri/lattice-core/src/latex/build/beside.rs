@@ -93,7 +93,7 @@ fn inputs(root: &Path, document: &str) -> String {
     let read = |path: &str| fs::read_to_string(root.join(path)).unwrap_or_default();
     let text = read(document);
     let preamble = text.split("\\begin{document}").next().unwrap_or_default();
-    let (engine, trusted) = project::read_manifest(root)
+    let (engine, trusted) = project::read_manifest_for(root, document)
         .map(|manifest| (manifest.engine, manifest.trusted))
         .unwrap_or_default();
     let rc = [read("latexmkrc"), read(".latexmkrc")];

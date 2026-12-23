@@ -83,6 +83,7 @@ pub(super) fn prewarm_cold_pdf_build(
 ) -> Result<Option<BuildResult>, String> {
     let manifest = project::read_manifest(root)?;
     let document = compiled_document(root, &manifest)?;
+    let manifest = project::manifest_for(root, manifest, &document)?;
     let root_document = project::safe_path(root, &document)?;
     if !is_candidate(root, &root_document, &document, &manifest, force)
         || !commands::available("pdflatex")

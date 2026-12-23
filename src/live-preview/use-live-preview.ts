@@ -30,6 +30,7 @@ import { onProjectFilesChanged } from "../project/project-files-changed";
 import { disableLivePreviewEverywhere, loadLivePreviewEnabled, persistLivePreviewEnabled } from "../settings/app-settings";
 import type { LivePreviewSession } from "./live-preview-session";
 import { useFlashtexPreview } from "./flashtex-preview";
+import { useMainDocumentEngine } from "../build/use-main-document-engine";
 
 /** The renderer and its session: loaded only once live preview is on. */
 export const loadLivePreviewModule = chunk(() => import("./live-preview-chunk"));
@@ -64,9 +65,10 @@ export function useLivePreview({ project, activeFile, source, savedSource }: {
   savedSource: string;
 }) {
   const root = project?.root ?? null;
-  const available = project?.manifest.engine === "lualatex";
   const rootDocuments = project?.manifest.rootDocuments;
   const mainFile = (rootDocuments?.find((document) => document.isDefault) ?? rootDocuments?.[0])?.path ?? null;
+  const engine = useMainDocumentEngine(root, mainFile, project?.manifest.engine);
+  const available = engine === "lualatex";
   const [enabledFor, setEnabledFor] = useState<{ root: string | null; enabled: boolean }>({ root: null, enabled: false });
   const enabled = enabledFor.root === root ? enabledFor.enabled : Boolean(root && loadLivePreviewEnabled(root));
   if (enabledFor.root !== root) setEnabledFor({ root, enabled });
@@ -79,7 +81,7 @@ export function useLivePreview({ project, activeFile, source, savedSource }: {
   const buildHooks = useRef<LivePreviewBuildHooks | null>(null);
   const projectRef = useLatestRef(project);
   // The FlashTeX spike for pdfLaTeX projects, behind a developer flag (flashtex-preview.ts).
-  useFlashtexPreview({ project, activeFile, source });
+  useFlashtexPreview({ project, activeFile, source, engine });
 
   const active = Boolean(root && available && enabled && mainFile);
   const runKey = active ? `${root}\n${mainFile}\n${attempt}` : "";

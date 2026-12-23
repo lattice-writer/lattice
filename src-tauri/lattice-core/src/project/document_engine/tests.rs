@@ -1,0 +1,132 @@
+//! Intent: "我就是希望有地方可以对单独某个文件指定编译配置" (one file gets its
+//! own engine, every other file keeps the project's).
+
+use super::*;
+use crate::project::{default_manifest, delete_entry, rename_entry, write_manifest};
+use crate::test_support::TempDir;
+
+const PAPER: &str = "\\documentclass{article}\n\\begin{document}x\\end{document}\n";
+const CHINESE: &str =
+    "\\documentclass{article}\n\\usepackage{xeCJK}\n\\begin{document}中文\\end{document}\n";
+
+fn project(label: &str) -> TempDir {
+    let root = TempDir::new(label);
+    write_manifest(&root, &default_manifest("paper")).unwrap();
+    root
+}
+
+fn engine_of(root: &Path, document: &str) -> String {
+    read_manifest_for(root, document).unwrap().engine
+}
+
+/// Seeded, so every run checks the same sequences.
+struct Random(u64);
+
+impl Random {
+    fn below(&mut self, bound: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % bound as u64) as usize
+    }
+}
+
+/// The rule: a document builds with the engine last chosen for it, through
+/// renames and moves made in Lattice, else the project's; choosing never
+/// changes another document's engine or the project's.
+#[test]
+fn each_document_keeps_its_own_engine_through_any_sequence_of_changes() {
+    const NAMES: [&str; 4] = ["main.tex", "cvpr/main.tex", "cvpr/main_arxiv_zh.tex", "Supp.tex"];
+    let mut random = Random(0x1a77_1ce5);
+    for case in 0..60 {
+        let root = project("engine-rule");
+        // Path to chosen engine, for the files that exist.
+        let mut model: BTreeMap<String, Option<&str>> = BTreeMap::new();
+        for step in 0..20 {
+            let name = NAMES[random.below(NAMES.len())].to_string();
+            match (random.below(4), model.get(&name).copied()) {
+                (0, _) if !model.contains_key(&name) => {
+                    root.write(&name, PAPER);
+                    model.insert(name, None);
+                }
+                (0 | 1, Some(_)) => {
+                    let engine =
+                        [None, Some("pdf"), Some("xelatex"), Some("lualatex")][random.below(4)];
+                    set_document_engine(&root, &name, engine).unwrap();
+                    model.insert(name, engine);
+                }
+                (2, Some(choice)) => {
+                    let to = format!("moved{step}.tex");
+                    let new = rename_entry(&root, &name, &to).unwrap();
+                    model.remove(&name);
+                    model.insert(new.clone(), choice);
+                    // And back, so the fixed names keep being exercised.
+                    let back = name.rsplit('/').next().unwrap();
+                    let restored = rename_entry(&root, &new, back).unwrap();
+                    model.remove(&new);
+                    model.insert(restored, choice);
+                }
+                (3, Some(_)) => {
+                    delete_entry(&root, &name).unwrap();
+                    model.remove(&name);
+                }
+                _ => {}
+            }
+            for (path, choice) in &model {
+                assert_eq!(
+                    engine_of(&root, path),
+                    choice.unwrap_or("pdf"),
+                    "case {case} step {step}: {path}"
+                );
+            }
+            assert_eq!(read_manifest(&root).unwrap().engine, "pdf", "case {case} step {step}");
+        }
+    }
+}
+
+#[test]
+fn moving_a_folder_carries_the_choices_inside_it() {
+    let root = project("engine-folder");
+    root.write("cvpr/main_arxiv_zh.tex", CHINESE);
+    root.write("cvpr-old.tex", PAPER);
+    set_document_engine(&root, "cvpr/main_arxiv_zh.tex", Some("xelatex")).unwrap();
+    rename_entry(&root, "cvpr", "eccv").unwrap();
+    assert_eq!(engine_of(&root, "eccv/main_arxiv_zh.tex"), "xelatex");
+    assert_eq!(unmatched_document_engines(&root).unwrap(), Vec::new());
+}
+
+#[test]
+fn a_rename_outside_lattice_follows_only_the_very_same_file() {
+    let root = project("engine-outside");
+    root.write("zh.tex", CHINESE);
+    set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
+    fs::rename(root.join("zh.tex"), root.join("zh-camera.tex")).unwrap();
+    assert_eq!(engine_of(&root, "zh-camera.tex"), "xelatex");
+
+    // Renamed and rewritten: not certainly the same document, so the choice
+    // is reported for the writer to place, never guessed.
+    fs::rename(root.join("zh-camera.tex"), root.join("zh-final.tex")).unwrap();
+    root.write("zh-final.tex", PAPER);
+    assert_eq!(engine_of(&root, "zh-final.tex"), "pdf");
+    let lost = UnmatchedEngine { document: "zh-camera.tex".into(), engine: "xelatex".into() };
+    assert_eq!(unmatched_document_engines(&root).unwrap(), vec![lost]);
+
+    relink_document_engine(&root, "zh-camera.tex", "zh-final.tex").unwrap();
+    assert_eq!(engine_of(&root, "zh-final.tex"), "xelatex");
+}
+
+#[test]
+fn a_chapter_takes_no_engine_of_its_own() {
+    let root = project("engine-chapter");
+    root.write("sections/method.tex", "\\section{Method}\n");
+    assert!(set_document_engine(&root, "sections/method.tex", Some("xelatex")).is_err());
+    assert!(!uses_document_engines(&root));
+}
+
+#[test]
+fn an_unreadable_store_stops_the_build_instead_of_using_another_engine() {
+    let root = project("engine-broken");
+    root.write("main.tex", PAPER);
+    root.write(STORE, "{");
+    assert!(read_manifest_for(&root, "main.tex").is_err());
+}

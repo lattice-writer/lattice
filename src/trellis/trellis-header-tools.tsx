@@ -36,6 +36,7 @@ import { BuildSequence } from "./trellis-build-sequence";
 import { useRunCommands } from "../terminal/run-file";
 import { useRunningFiles } from "../terminal/run-state";
 import { LatexViewSwitch } from "./trellis-latex-view-switch";
+import { DocumentEngineMenu } from "../build/document-engine-menu";
 
 /**
  * When each build outcome was first shown. Its flourish belongs to the moment
@@ -205,7 +206,14 @@ export function FileHeaderTools({ controller }: { controller: TrellisController 
       );
     };
     const latexViews = <span className="trellis-latex-view"><LatexViewSwitch active={active} reserve={reserveSwitch} /></span>;
-    if (!active) return <span className="trellis-latex-tools">{latexViews}<Reserve>{button(false)}</Reserve></span>;
+    if (!active) {
+      return (
+        <span className="trellis-latex-tools">
+          {latexViews}
+          <Reserve>{button(false)}<span className="trellis-engine-button" /></Reserve>
+        </span>
+      );
+    }
     // The card gives the same result as the description, pass by pass, then
     // how to build again (the only place ⇧-click's clean rebuild is told);
     // before any build, only that. It is one card in every state, so the
@@ -229,6 +237,7 @@ export function FileHeaderTools({ controller }: { controller: TrellisController 
             />
           </HoverCardContent>
         </HoverCard>
+        <DocumentEngineMenu projectRoot={root} documentKey={key} refresh={lastBuild} />
       </span>
     );
   }

@@ -31,6 +31,7 @@ mod build_tools;
 mod build_watch;
 pub mod commands;
 pub(crate) mod dispatch;
+pub(crate) mod document_engine;
 mod documents;
 mod drawing_drop;
 pub(crate) mod drops;

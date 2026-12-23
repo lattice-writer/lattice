@@ -65,7 +65,9 @@ function open(root: string, engine?: string, main?: string) {
   );
 }
 
-const commands = () => vi.mocked(invoke).mock.calls.map(([command]) => command);
+// Which engine the main document builds with is a lookup, not a preview command.
+const commands = () => vi.mocked(invoke).mock.calls.map(([command]) => command)
+  .filter((command) => command !== "main_document_engine");
 
 beforeEach(() => {
   localStorage.clear();

@@ -41,7 +41,7 @@ use std::{
 
 use futures::{StreamExt as _, channel::mpsc};
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
-use lattice_core::{live_preview, models::FileNode};
+use lattice_core::{latex, live_preview, models::FileNode};
 use lattice_i18n::t;
 
 pub use model::Dirty;
@@ -228,11 +228,14 @@ impl LivePreview {
 
     /// Start, stop or restart for the project as it is now: its engine, its
     /// main document and the writer's switch.
-    fn reconfigure(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn reconfigure(&mut self, cx: &mut Context<Self>) {
         let (available, target) = match &self.project {
             Some(project) => {
                 let project = project.read(cx);
-                let available = project.manifest().engine == "lualatex";
+                // The main document's own engine, else the project's.
+                let available = latex::main_document_engine(project.root())
+                    .unwrap_or_else(|_| project.manifest().engine.clone())
+                    == "lualatex";
                 let target = project.main_document().map(|main| Target {
                     root: project.root().to_path_buf(),
                     main: main.to_string(),

@@ -77,6 +77,20 @@ pub enum BuildAction {
         engine: String,
         keep: bool,
     },
+    /// Keep `engine` (`None`: the project's) for one main document of the
+    /// project at `root`; `rebuild` then builds that document.
+    ChooseEngine {
+        root: PathBuf,
+        document: String,
+        engine: Option<String>,
+        rebuild: bool,
+    },
+    /// Move the engine kept for `from`, which is gone, to `to`, or forget it.
+    RelinkEngine {
+        root: PathBuf,
+        from: String,
+        to: Option<String>,
+    },
     /// Fix all: the Agent repairs every error and warning.
     FixAll,
     /// Ask the agent about the diagnostic at this place in the list.
@@ -462,6 +476,11 @@ impl BuildPanel {
 
     /// The project's folder and files, which diagnostics are resolved
     /// against, a build's restated on entry as much as one running.
+    /// The project the diagnostics are of.
+    pub(crate) fn root(&self) -> &Path {
+        &self.root
+    }
+
     pub fn set_project(&mut self, root: &Path, files: Vec<String>) {
         self.root = root.to_path_buf();
         self.project_files = files;

@@ -195,6 +195,22 @@ impl Shell {
             BuildAction::SwitchEngine { engine, keep } => {
                 self.switch_engine(engine.clone(), *keep, window, cx)
             }
+            BuildAction::ChooseEngine {
+                root,
+                document,
+                engine,
+                rebuild,
+            } => self.choose_engine(
+                root.clone(),
+                document.clone(),
+                engine.clone(),
+                *rebuild,
+                window,
+                cx,
+            ),
+            BuildAction::RelinkEngine { root, from, to } => {
+                self.relink_engine(root, from, to.as_deref(), cx)
+            }
             BuildAction::FixAll | BuildAction::AskAgent(_) => {
                 let diagnostics = self
                     .build_panel

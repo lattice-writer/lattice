@@ -13,6 +13,11 @@ export type CodedMessage = {
   params?: Record<string, string>;
 };
 
+/** A choice the project's latexmkrc outranks: say where to look instead. */
+function withRcAdvice(text: string, params: Record<string, string>): string {
+  return params.rc ? `${text} ${i18n._(msg`The project's latexmkrc may override the choice; check its engine setting.`)}` : text;
+}
+
 /**
  * The display text of a compile diagnostic: Lattice's own build advice in the
  * interface language, and the TeX engine's messages unchanged.
@@ -50,7 +55,20 @@ export function compileDiagnosticText(diagnostic: CodedMessage): string {
     }
     case "pdftex-only-command": {
       const { command = "", engine = "" } = params;
-      return i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch the project to pdfLaTeX to build it.`);
+      if (!params.document) return i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch the project to pdfLaTeX to build it.`);
+      return withRcAdvice(i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch this document to pdfLaTeX to build it.`), params);
+    }
+    case "xecjk-needs-xetex":
+      return withRcAdvice(i18n._(msg`The xeCJK package needs XeLaTeX. Build this document with XeLaTeX.`), params);
+    case "fontspec-needs-unicode-engine":
+      return withRcAdvice(i18n._(msg`The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document.`), params);
+    case "engine-overridden-by-rc": {
+      const { chosen = "", used = "" } = params;
+      return i18n._(msg`This build used ${used}, not the ${chosen} chosen for this document: the project's latexmkrc picks the engine.`);
+    }
+    case "engine-choice-unmatched": {
+      const { document = "", engine = "" } = params;
+      return i18n._(msg`${engine} was chosen for ${document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu.`);
     }
     case "engine-switched": {
       const { command = "", from = "" } = params;

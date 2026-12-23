@@ -226,6 +226,7 @@ export function useBuildPipeline({
       let currentForce = force;
       let currentUnattended = unattended;
       let cleanFirst = options?.clean === true;
+      let namedDocument = options?.document;
       const takeQueuedBuild = () => {
         if (queue.force === null) return false;
         trace.finish("cancelled", t`Build superseded`);
@@ -236,6 +237,7 @@ export function useBuildPipeline({
         bringForward = queue.sound || queue.bringForward;
         shouldConsumeAgentAssociations = queue.consumeAgentAssociations;
         cleanFirst = queue.clean;
+        namedDocument = queue.document ?? undefined;
         currentUnattended = queue.unattended;
         Object.assign(queue, IDLE_QUEUE);
         return true;
@@ -244,7 +246,7 @@ export function useBuildPipeline({
         // The open file rides along so the backend can re-target the build on
         // it when it is a compilable root — recomputed each pass because a
         // queued rebuild may run after the editor moved to another document.
-        const documentPath = openTexDocument(activeFileRef.current);
+        const documentPath = namedDocument ?? openTexDocument(activeFileRef.current);
         // Cleaning was held back while the previous pass ran; a forced build
         // alone keeps the stale .aux that the writer asked to get rid of. It
         // cleans the document this pass compiles, named the same way.

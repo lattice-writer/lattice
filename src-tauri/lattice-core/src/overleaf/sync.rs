@@ -282,6 +282,13 @@ fn sync_files(
     };
     let since = |path: &String| since_read(root, path, local.get(path));
     let moved = move_local(root, &renames, &local)?;
+    // A main document Overleaf renamed keeps its engine. Best effort: the
+    // files have moved, and an unmatched choice is offered again in the menu.
+    for (to, from) in renames.carried.iter().filter(|(_, from)| moved.contains(*from)) {
+        if let Err(error) = crate::project::relocate_document_engines(root, from, to) {
+            wide_event::record("engine_relocation_error", error);
+        }
+    }
     let mut pulled = Vec::new();
     for (path, bytes) in &plan.pull {
         let since = since(path);

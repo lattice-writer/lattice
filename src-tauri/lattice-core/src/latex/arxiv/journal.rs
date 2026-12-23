@@ -87,7 +87,8 @@ pub fn export(
         return Err("This paper has no figure made from a drawing to export.".to_string());
     }
     let scratch = Scratch::new()?;
-    let (pdf, record) = typeset(&root, &document, &manifest.engine, &entries, &scratch.0)?;
+    let engine = project::read_manifest_for(&root, &document)?.engine;
+    let (pdf, record) = typeset(&root, &document, &engine, &entries, &scratch.0)?;
     let placed = placed_entries(&root, &record.figures, &entries, &document);
     if placed.is_empty() {
         return Err("No figure made from a drawing was found in the typeset paper.".to_string());
