@@ -311,8 +311,8 @@ fn confirm_at_doi(candidate: &Candidate, entry: &str, timeout: Duration) -> Resu
         .recv_timeout(wait)
         .unwrap_or_else(|_| Err("no answer in time.".into()))
         .map_err(|error| {
-            Outcome::Unavailable(format!("Could not confirm the publication at its DOI: {error}"))
-        })?;
+        Outcome::Unavailable(format!("Could not confirm the publication at its DOI: {error}"))
+    })?;
     if !crate::citation_audit::metadata_identity_matches(entry, verified.bibtex.trim()) {
         return Err(Outcome::Rejected(format!(
             "Publication metadata for '{}' could not be independently confirmed.",
