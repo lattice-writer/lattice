@@ -502,7 +502,7 @@ impl Appearance {
 }
 
 /// Everything Settings keeps for the GPUI app.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub theme_preference: ThemePreference,
@@ -541,7 +541,7 @@ pub struct Settings {
     /// until the writer chooses, when a build that succeeded docks.
     pub build_output_docked: Option<bool>,
     /// Adding a paper also saves its full text (Markdown and overview), not
-    /// only its citation (`lattice.papers.save-full-text.v1`); off until turned on.
+    /// only its citation (`lattice.papers.save-full-text.v1`); on until turned off.
     pub save_full_text: bool,
     /// Settings › Editor & builds › Beta updates: the app checks its release
     /// channel (`crate::updater`) only while this is on; off until turned on.
@@ -567,6 +567,14 @@ pub struct Settings {
     /// (`pythonEnvironments`). Kept here, never in the project folder, so a
     /// project cannot choose which program the language server runs.
     pub python_environments: std::collections::BTreeMap<String, String>,
+}
+
+/// What an empty file reads as, so each default is stated once, in
+/// [`Settings::from_value`].
+impl Default for Settings {
+    fn default() -> Self {
+        Settings::from_value(&Value::Null)
+    }
 }
 
 impl Settings {
@@ -597,61 +605,66 @@ pub fn live_preview_choices(value: Option<&Value>) -> std::collections::BTreeMap
 /// The version of the file's layout; a file from a newer one is set aside.
 pub const FILE_VERSION: u64 = 1;
 
-/// The defaults generation a file was written under (`defaults`): 2 is the
-/// one where the open tabs limit became 10 and the line width full. A file
-/// without it stores "no limit" and "default" only because they were then
-/// the defaults, so reading it once takes the new ones; from then on every
+/// The defaults generation a file is written under (`defaults`). A stored
+/// value that was the default of an older generation may never have been
+/// chosen, so reading such a file takes the newer default; from then on every
 /// stored value is the writer's.
-pub const DEFAULTS_GENERATION: u64 = 2;
+pub const DEFAULTS_GENERATION: u64 = 3;
+
+/// The generation where the open tabs limit became 10 and the line width full.
+const TABS_AND_WIDTH_GENERATION: u64 = 2;
+
+/// The generation where Also save full text became on.
+const FULL_TEXT_GENERATION: u64 = 3;
 
 /// The settings file's key listing which settings the writer has changed
-/// since the file carried [`DEFAULTS_GENERATION`], as `appearance.<key>` or
-/// `<key>`, so a later change of a default can tell a choice from a default.
+/// since generation 2, as `appearance.<key>` or `<key>`, so a later change of
+/// a default can tell a choice from a default.
 pub const USER_SET_KEY: &str = "userSet";
 
 impl Settings {
     /// Read the GPUI app's settings file, each field on its own.
     pub fn from_value(value: &Value) -> Settings {
-        let defaults = Settings::default();
         let field = |name: &str| value.get(name);
-        let old_defaults = value.is_object()
-            && field("defaults")
-                .and_then(Value::as_u64)
-                .is_none_or(|generation| generation < DEFAULTS_GENERATION);
+        let generation = field("defaults").and_then(Value::as_u64).unwrap_or(0);
+        let chosen = |name: &str| {
+            field(USER_SET_KEY)
+                .and_then(Value::as_array)
+                .is_some_and(|set| set.iter().any(|key| key.as_str() == Some(name)))
+        };
         let mut settings = Settings {
-            theme_preference: choice(field("themePreference"), defaults.theme_preference),
+            theme_preference: choice(field("themePreference"), Default::default()),
             appearance: field("appearance")
                 .map(|appearance| Appearance::from_value(appearance, false))
                 .unwrap_or_default(),
-            auto_build_mode: choice(field("autoBuildMode"), defaults.auto_build_mode),
+            auto_build_mode: choice(field("autoBuildMode"), Default::default()),
             hidden_build_files: field("hiddenBuildFiles") == Some(&Value::Bool(true)),
             author_name: field("authorName")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned(),
-            citation_command: choice(field("citationCommand"), defaults.citation_command),
+            citation_command: choice(field("citationCommand"), Default::default()),
             citation_template: field("citationTemplate")
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned(),
-            settings_tab: choice(field("settingsTab"), defaults.settings_tab),
-            latex_view: choice(field("latexView"), defaults.latex_view),
-            markdown_view: choice(field("markdownView"), defaults.markdown_view),
-            bib_view: choice(field("bibView"), defaults.bib_view),
-            overleaf_sync_mode: choice(field("overleafSyncMode"), defaults.overleaf_sync_mode),
-            overleaf_remote_delete: choice(
-                field("overleafRemoteDelete"),
-                defaults.overleaf_remote_delete,
-            ),
+            settings_tab: choice(field("settingsTab"), Default::default()),
+            latex_view: choice(field("latexView"), Default::default()),
+            markdown_view: choice(field("markdownView"), Default::default()),
+            bib_view: choice(field("bibView"), Default::default()),
+            overleaf_sync_mode: choice(field("overleafSyncMode"), Default::default()),
+            overleaf_remote_delete: choice(field("overleafRemoteDelete"), Default::default()),
             live_preview: live_preview_choices(field("livePreview")),
             live_preview_removed: field("livePreviewRemoved") == Some(&Value::Bool(true)),
             build_output_docked: field("buildOutputDocked").and_then(Value::as_bool),
-            save_full_text: field("saveFullText") == Some(&Value::Bool(true)),
+            // An older file stores false for a switch nobody touched.
+            save_full_text: field("saveFullText") != Some(&Value::Bool(false))
+                || (generation < FULL_TEXT_GENERATION && !chosen("saveFullText")),
             app_updates: field("appUpdates") == Some(&Value::Bool(true)),
             pause_updates: field("pauseUpdates") == Some(&Value::Bool(true)),
             mcp_host: field("mcpHost") == Some(&Value::Bool(true)),
-            agent_panel_consent: choice(field("agentPanelConsent"), defaults.agent_panel_consent),
-            link_destination: choice(field("linkDestination"), defaults.link_destination),
+            agent_panel_consent: choice(field("agentPanelConsent"), Default::default()),
+            link_destination: choice(field("linkDestination"), Default::default()),
             history_diff_wrap: field("historyDiffWrap") == Some(&Value::Bool(true)),
             terminal: TerminalSettings::from_value(field("terminal")),
             run_commands: crate::run_commands::read(field("runCommands")),
@@ -665,7 +678,7 @@ impl Settings {
                 })
                 .collect(),
         };
-        if old_defaults {
+        if value.is_object() && generation < TABS_AND_WIDTH_GENERATION {
             let appearance = &mut settings.appearance;
             if appearance.max_open_tabs == 0 {
                 appearance.max_open_tabs = super::tab_limit::DEFAULT_OPEN_TAB_LIMIT;

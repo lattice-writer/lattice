@@ -478,8 +478,8 @@ impl Run {
         Ok(())
     }
 
-    /// Adding a paper with Also save full text off, its default
-    /// (`save-full-text-setting.ts`), adds its citation and never fetches
+    /// Adding a paper with Also save full text turned off
+    /// (`save-full-text-setting.ts`) adds its citation and never fetches
     /// or writes its text: an entry with an arXiv id, which a full-text add
     /// would download and convert under `.research/papers/<id>/` (reporting
     /// the "fulltext" stage before it reaches the network, and offline
@@ -498,6 +498,7 @@ impl Run {
             .filter(|path| path.extension().is_some_and(|ext| ext == "bib"))
             .filter_map(|path| std::fs::read(&path).ok().map(|bytes| (path, bytes)))
             .collect();
+        cx.update(|cx| crate::settings::update(cx, |settings| settings.save_full_text = false));
         let full_text = cx.update(|cx| crate::settings::get(cx).save_full_text);
         let notices = cx.update(crate::notices::install);
         cx.update(|cx| notices.update(cx, |stack, cx| stack.clear(cx)));
@@ -544,7 +545,7 @@ impl Run {
         let bundle = root.join(".research/papers/1312.6114");
         let text_written = bundle.join("paper.md").exists();
         steps.check(
-            "with Also save full text off (its default), adding a paper adds its citation and writes no full text",
+            "with Also save full text turned off, adding a paper adds its citation and writes no full text",
             !full_text && started && settled && cited && !fetched && raised.is_empty() && !text_written,
             json!({ "save_full_text": full_text, "started": started, "settled": settled, "cited": cited, "stages": stages, "notices": raised, "paper_md": text_written }),
         );

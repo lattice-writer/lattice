@@ -108,15 +108,21 @@ describe("AddPapersSheet batches", () => {
     ]);
   });
 
-  it("remembers whether to save full text, off until turned on", () => {
+  // The captain's words: "默认改成下载全文"; a choice already made is kept.
+  it.each([
+    [null, true],
+    ["true", true],
+    ["false", false],
+  ])("saves full text unless turned off (stored: %s)", (stored, checked) => {
+    if (stored !== null) localStorage.setItem("lattice.papers.save-full-text.v1", stored);
     open("");
-    const box = screen.getByRole("checkbox", { name: "Also save full text (Markdown)" });
-    expect(box).not.toBeChecked();
-    fireEvent.click(box);
-    expect(localStorage.getItem("lattice.papers.save-full-text.v1")).toBe("true");
+    const box = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "Also save full text (Markdown)" });
+    expect(box().checked).toBe(checked);
+    fireEvent.click(box());
+    expect(localStorage.getItem("lattice.papers.save-full-text.v1")).toBe(String(!checked));
     cleanup();
     open("");
-    expect(screen.getByRole("checkbox", { name: "Also save full text (Markdown)" })).toBeChecked();
+    expect(box().checked).toBe(!checked);
   });
 
   it("looks up a failed reference again on retry", async () => {

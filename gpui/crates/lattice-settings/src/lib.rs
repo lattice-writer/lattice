@@ -124,6 +124,15 @@ fn note_user_changes(path: &Path, value: &mut serde_json::Value) {
     else {
         return;
     };
+    let mut set: std::collections::BTreeSet<String> = before
+        .get(USER_SET_KEY)
+        .and_then(Value::as_array)
+        .map(|keys| {
+            keys.iter()
+                .filter_map(|k| k.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
     // An older file is compared as this version reads it (the new defaults
     // taken), so only what the writer changes from there counts.
     let before = if before
@@ -135,15 +144,6 @@ fn note_user_changes(path: &Path, value: &mut serde_json::Value) {
     } else {
         Settings::from_value(&before).to_value()
     };
-    let mut set: std::collections::BTreeSet<String> = before
-        .get(USER_SET_KEY)
-        .and_then(Value::as_array)
-        .map(|keys| {
-            keys.iter()
-                .filter_map(|k| k.as_str().map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default();
     let (Some(old), Some(new)) = (before.as_object(), value.as_object()) else {
         return;
     };
@@ -264,6 +264,34 @@ mod tests {
             stored["userSet"],
             serde_json::json!(["appearance.editorSpellcheck", "appearance.maxOpenTabs"])
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // The captain's words: "默认改成下载全文"; a choice already made is kept.
+    #[test]
+    fn a_save_over_an_older_file_keeps_the_full_text_choice() {
+        let dir = scratch("full-text");
+        let path = file_in(&dir);
+        std::fs::write(
+            &path,
+            r#"{"version":1,"defaults":2,"saveFullText":false,"userSet":["saveFullText"]}"#,
+        )
+        .unwrap();
+        let mut settings = read(&path).unwrap();
+        settings.author_name = "Ada".into();
+        write(&path, &settings).unwrap();
+        assert!(!read(&path).unwrap().save_full_text);
+        std::fs::write(
+            &path,
+            r#"{"version":1,"defaults":2,"saveFullText":false,"userSet":["authorName"]}"#,
+        )
+        .unwrap();
+        let settings = read(&path).unwrap();
+        write(&path, &settings).unwrap();
+        let stored: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(stored["saveFullText"], serde_json::json!(true));
+        assert_eq!(stored["userSet"], serde_json::json!(["authorName"]));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

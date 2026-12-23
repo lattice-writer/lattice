@@ -125,7 +125,7 @@ pub fn settings_from_items(items: &BTreeMap<String, String>) -> Settings {
             _ => None,
         },
         // Stored as "true" or "false" (`save-full-text-setting.ts`).
-        save_full_text: item("lattice.papers.save-full-text.v1") == Some("true"),
+        save_full_text: item("lattice.papers.save-full-text.v1") != Some("false"),
         // The Tauri app's updates are its own channel's; the GPUI channel
         // starts off whatever the Tauri app does.
         app_updates: false,
@@ -413,6 +413,21 @@ mod tests {
         assert_eq!(settings.appearance.tint.tag(), "dusk");
         assert_eq!(settings.author_name, "Grace");
         assert_eq!(settings.auto_build_mode, AutoBuildMode::Automatic);
+    }
+
+    // The captain's words: "默认改成下载全文"; a choice already made is kept.
+    #[test]
+    fn the_tauri_apps_full_text_choice_is_imported_and_unset_saves_it() {
+        let read = |stored: &[(&str, &str)]| {
+            let items = stored
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                .collect();
+            settings_from_items(&items).save_full_text
+        };
+        assert!(read(&[]));
+        assert!(read(&[("lattice.papers.save-full-text.v1", "true")]));
+        assert!(!read(&[("lattice.papers.save-full-text.v1", "false")]));
     }
 
     #[test]
