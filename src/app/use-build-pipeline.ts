@@ -421,6 +421,7 @@ export function useBuildPipeline({
       }
     } finally {
       trace.finish("cancelled", t`Build superseded`);
+      const queuedExact = queue.exact;
       const queued = queue.force === null ? null : { ...queue, force: queue.force };
       Object.assign(queue, IDLE_QUEUE);
       setBuilding(false);
@@ -434,6 +435,10 @@ export function useBuildPipeline({
       // A backend rejection skips the loop's takeQueuedBuild() condition. Start
       // the captured pass only after releasing the in-flight lock, and only if
       // its immutable project scope still owns the active root.
+      // The exact one goes first, and the ordinary one then queues behind it.
+      if (queuedExact && scopeIsCurrent()) {
+        void runBuild(false, { document: queuedExact, requested: true, sound: true });
+      }
       if (queued && scopeIsCurrent()) {
         void runBuild(queued.force, { ...queued, immediatePreview: options?.immediatePreview ?? queued.force });
       }
