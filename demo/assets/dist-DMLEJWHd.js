@@ -1,1 +1,0 @@
-import{vo as e,yo as t}from"./editor-DgqDZe8a.js";e();export{t as java};

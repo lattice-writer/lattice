@@ -1,1 +1,0 @@
-import{ir as e,rr as t}from"./editor-DgqDZe8a.js";t();export{e as pascal};

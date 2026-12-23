@@ -1,0 +1,12 @@
+import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{t}from"./escape-regexp-kWUCBPKf.js";import{c as n,f as r,h as i,i as a,m as o,p as s}from"./paper-source-ZgT9p79w.js";import{a as c,i as l,n as u}from"./paper-notes-Oe8fMuex.js";function d(e){let t=e.page?`page=${e.page}&`:``;return`zotero://open-pdf/library/items/${encodeURIComponent(e.attachment)}?${t}annotation=${encodeURIComponent(e.key)}`}function f(e){return e.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi,(e,t)=>{if(t[0]!==`#`)return _[t.toLowerCase()]??e;let n=t[1]===`x`||t[1]===`X`?Number.parseInt(t.slice(2),16):Number.parseInt(t.slice(1),10);return Number.isSafeInteger(n)&&n>0&&n<=1114111?String.fromCodePoint(n):e})}function p(e){let t=``;for(let r of e.split(/(<\/?[a-z]+(?:\s[^<>]*)?\/?>)/i)){let e=v.exec(r);if(!e){t+=n(f(r));continue}let i=e[2].toLowerCase();y[i]?t+=y[i]:(i===`br`||e[1]&&(i===`p`||i===`div`))&&(t+=`
+`)}return t.split(`
+`).map(e=>e.trim().replace(/^[#+-]/,`\\$&`).replace(/^(\d{1,9})([.)])/,`$1\\$2`)).join(`
+`).replace(/\n{3,}/g,`
+
+`).trim()}function m(e,t,a){let c=t.pageLabel||(t.page?String(t.page):``),l=c?a.page(c):``,u=t.page?r(e,t.page):null,f=t.text?o(t.text):null,m=[u&&l?f?s(l,u,f):`[${n(l)}](${u})`:n(l),`[Zotero](${d(t)})`].filter(Boolean).join(` · `),h=p(t.comment);if(t.text){let e=i(t.text,m);return h?`${e}
+
+${h}`:e}return h?`${h} ${m}`:m}function h(e,r,i,a){let o=e??``,s=new Set,l=i.filter(e=>s.has(e.key)||function(e,n){return RegExp(`[?&]annotation=${t(encodeURIComponent(n))}(?![\\w%])`).test(e)}(o,e.key)?!1:(s.add(e.key),!0));if(!l.length)return{content:o,added:0};let u=l.map(e=>m(r,e,a)).join(`
+
+`),d=/\(zotero:\/\/open-pdf\//i.test(o)?u:`## ${n(a.heading)}
+
+${u}`;return{content:c(e,r,d),added:l.length}}async function g(e,t,n,r){let i=0;return{path:await l(e,t,e=>{let a=h(e,t,n,r);return(i=a.added)?a.content:null}),added:i}}var _,v,y;function b(){return(b=e((()=>{u(),a(),_={amp:`&`,lt:`<`,gt:`>`,quot:`"`,apos:`'`,nbsp:` `},v=/^<(\/?)(b|strong|i|em|sub|sup|span|br|p|div)(?:\s[^<>]*)?\/?>$/i,y={b:`**`,strong:`**`,i:`*`,em:`*`}})))()}b();export{g as addZoteroAnnotations,h as withZoteroAnnotations,d as zoteroAnnotationHref,m as zoteroAnnotationMarkdown,p as zoteroCommentMarkdown};

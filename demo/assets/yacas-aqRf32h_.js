@@ -1,0 +1,1 @@
+import{Et as e,Tt as t}from"./editor-CgEKBnBi.js";t();export{e as yacas};

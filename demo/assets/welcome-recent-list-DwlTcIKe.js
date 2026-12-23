@@ -1,0 +1,1 @@
+import"./ui-DRcE5mUo.js";import{i as e,r as t}from"./welcome-recent-list-8GbXKq8i.js";e();export{t as WelcomeRecentList};

@@ -1,0 +1,1 @@
+import{Ht as e,Vt as t}from"./editor-CgEKBnBi.js";t();export{e as turtle};

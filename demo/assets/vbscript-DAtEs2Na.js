@@ -1,0 +1,1 @@
+import{Lt as e,Rt as t}from"./editor-CgEKBnBi.js";e();export{t as vbScript};

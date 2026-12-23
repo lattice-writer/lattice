@@ -1,0 +1,1 @@
+import{jo as e,ko as t}from"./editor-CgEKBnBi.js";e();export{t as angular};

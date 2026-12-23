@@ -1,0 +1,1 @@
+import{lc as e,uc as t}from"./shiki-stubs-BXcxWCJp.js";e();export{t as default};

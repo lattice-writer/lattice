@@ -1,1 +1,0 @@
-import{nr as e,tr as t}from"./editor-DgqDZe8a.js";t();export{e as perl};

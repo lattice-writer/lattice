@@ -1,1 +1,0 @@
-import{Dr as e,Or as t}from"./editor-DgqDZe8a.js";e();export{t as mirc};

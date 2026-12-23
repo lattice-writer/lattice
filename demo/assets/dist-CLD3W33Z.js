@@ -1,1 +1,0 @@
-import{Ja as e,Xa as t}from"./editor-DgqDZe8a.js";e();export{t as python};

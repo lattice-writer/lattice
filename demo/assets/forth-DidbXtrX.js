@@ -1,0 +1,1 @@
+import{ai as e,oi as t}from"./editor-CgEKBnBi.js";t();export{e as forth};

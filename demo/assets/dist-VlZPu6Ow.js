@@ -1,0 +1,1 @@
+import{Ja as e,Xa as t}from"./editor-CgEKBnBi.js";e();export{t as python};

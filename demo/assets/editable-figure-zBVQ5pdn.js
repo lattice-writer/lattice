@@ -1,0 +1,1 @@
+import{c as e,o as t}from"./editable-figure-CZ5-krbf.js";e();export{t as figureSourcePath};

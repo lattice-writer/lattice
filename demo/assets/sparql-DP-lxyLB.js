@@ -1,0 +1,1 @@
+import{_n as e,vn as t}from"./editor-CgEKBnBi.js";e();export{t as sparql};

@@ -1,0 +1,1 @@
+import{nr as e,tr as t}from"./editor-CgEKBnBi.js";t();export{e as perl};

@@ -1,0 +1,1 @@
+import{mr as e,pr as t}from"./editor-CgEKBnBi.js";t();export{e as nginx};

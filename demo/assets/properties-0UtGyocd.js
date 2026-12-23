@@ -1,1 +1,0 @@
-import{Xn as e,Yn as t}from"./editor-DgqDZe8a.js";t();export{e as properties};

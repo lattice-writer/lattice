@@ -1,1 +1,0 @@
-import{Qt as e,Zt as t}from"./editor-DgqDZe8a.js";t();export{e as tiki};
