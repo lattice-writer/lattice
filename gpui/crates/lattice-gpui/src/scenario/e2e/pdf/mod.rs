@@ -656,8 +656,12 @@ impl Run {
         // Let the image drawn at the zoom the viewer settled on arrive.
         second.flushed(cx).await;
         let state = second.with_window(cx, |shell, window, cx| {
-            let view = shell.read(cx).pdf().read(cx).live_view().read(cx);
+            let shell = shell.read(cx);
+            let view = shell.pdf().read(cx).live_view().read(cx);
             (
+                shell
+                    .project()
+                    .and_then(|project| project.read(cx).main_document().map(str::to_string)),
                 view.page_count(),
                 view.held_pages(),
                 view.image_density(0),
@@ -667,13 +671,14 @@ impl Run {
         window
             .update(cx, |_, window, _| window.remove_window())
             .ok();
-        let (pages, held, density, scale_factor) = state?;
+        let (main_document, pages, held, density, scale_factor) = state?;
         let first = cx.update(|cx| self.shell.read(cx).pdf().read(cx).page_count(cx));
         let sharp = density.is_some_and(|density| (density - scale_factor).abs() < 0.02);
         steps.check(
             "a second window's PDF loads and draws beside the first window's, at the window's scale factor",
             shown && pages > 0 && first > 0 && sharp,
             json!({
+                "main_document": main_document,
                 "pages": pages,
                 "held": held,
                 "first_window_pages": first,

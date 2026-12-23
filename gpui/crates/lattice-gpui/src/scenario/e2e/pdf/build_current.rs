@@ -259,10 +259,12 @@ impl Run {
             json!({ "built": built, "back": back }),
         );
 
-        // The modules after this one find the project as it was: the
-        // supplement's edit undone outside Lattice while main.tex is still
-        // the main document, so the build its reload starts compiles
-        // main.tex, then the manifest as it was.
+        // Later steps find the project as it was: the supplement's edit undone
+        // outside Lattice while main.tex is still chosen, then main.tex in
+        // front, then the manifest as it was. In that order because the build
+        // the reload starts can run after the manifest is back, where nothing
+        // is chosen: with the supplement still in front it would record the
+        // supplement, which the stage's reset deletes, as the main document.
         let text = std::fs::read_to_string(supplement)?;
         let restored = text.strip_prefix(EDIT).unwrap_or(&text).to_string();
         std::fs::write(supplement, &restored)?;
@@ -270,6 +272,8 @@ impl Run {
             editor.read(cx).editor().read(cx).text(cx) == restored
         })
         .await;
+        self.open(cx, &root.join("main.tex"), Some(1))?;
+        self.flushed(cx).await;
         self.wait_for(cx, Duration::from_secs(120), |shell, cx| {
             !shell.read(cx).building()
         })
