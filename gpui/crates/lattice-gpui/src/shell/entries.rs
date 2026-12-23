@@ -7,8 +7,9 @@ use std::collections::HashSet;
 use gpui::{AppContext as _, Context, Entity, Window};
 use lattice_core::{models::FileNode, project as core_project};
 use lattice_i18n::t;
+use trellis::model::LayoutDocument;
 
-use super::Shell;
+use super::{Shell, trellis_layout::file_key};
 use crate::{
     editor_panel::place_memory,
     file_tree::{FileTreeEvent, FileTreePanel},
@@ -324,7 +325,15 @@ impl Shell {
     /// Everything that names a path follows a rename or move: the open tabs,
     /// the tree's open file, every file's editor place and the places back
     /// and forward go to.
-    fn apply_path_changes(&mut self, changes: &[(String, String)], cx: &mut Context<Self>) {
+    ///
+    /// The layout names a document's view by its path, so the view is renamed
+    /// too: left as it was, its tab keeps the old name and opening the new
+    /// one adds a second tab on the same editor.
+    pub(super) fn apply_path_changes(
+        &mut self,
+        changes: &[(String, String)],
+        cx: &mut Context<Self>,
+    ) {
         let Some(root) = self.root(cx) else {
             return;
         };
@@ -332,21 +341,52 @@ impl Shell {
         crate::editor_panel::table_widths::paths_moved(&root, |file| remap(file, changes), cx);
         crate::editor_panel::list_folds::paths_moved(&root, |file| remap(file, changes), cx);
         self.documents.visits_moved(|file| remap(file, changes));
+        self.tabs.paths_moved(changes);
         for editor in self.open_editors() {
             let relative = editor.read(cx).relative().to_string();
             let Some(moved) = remap(&relative, changes) else {
                 continue;
             };
-            editor.update(cx, |editor, cx| editor.moved_to(moved.clone(), cx));
-            let active = self.active_editor().is_some_and(|active| active == editor);
-            if active {
-                self.file_tree
-                    .update(cx, |tree, cx| tree.set_current(Some(root.join(&moved)), cx));
+            editor.update(cx, |editor, cx| editor.moved_to(moved, cx));
+        }
+        // Not only the editors moved above: one that followed a move made
+        // outside Lattice is already at its new path.
+        if let Some(active) = self.active_editor() {
+            let relative = active.read(cx).relative().to_string();
+            let arrived = |to: &str| relative == to || relative.starts_with(&format!("{to}/"));
+            if changes.iter().any(|(_, to)| arrived(to)) {
+                self.file_tree.update(cx, |tree, cx| {
+                    tree.set_current(Some(root.join(&relative)), cx)
+                });
             }
         }
         self.move_assets(changes, cx);
+        self.move_file_pdfs(changes, cx);
+        // Titles first: renaming the views is what draws the strips again.
+        self.titles_changed(cx);
+        let renamed = renamed_views(&self.document(cx), changes);
+        if !renamed.is_empty() {
+            self.engine_do(cx, |engine| {
+                for (view, key) in renamed {
+                    let mut patch = trellis::model::Params::new();
+                    patch.insert("key".into(), key.into());
+                    engine.set_params(&view, patch);
+                }
+            });
+        }
         cx.notify();
     }
+}
+
+/// The document views of `doc` that `changes` moved, each with its new key.
+fn renamed_views(doc: &LayoutDocument, changes: &[(String, String)]) -> Vec<(String, String)> {
+    doc.views
+        .iter()
+        .filter_map(|(view, record)| {
+            let key = remap(&file_key(Some(record)), changes)?;
+            Some((view.clone(), key))
+        })
+        .collect()
 }
 
 /// Where `relative` is after `changes` (each a path and where it went; a
@@ -383,6 +423,21 @@ fn asset_paths(nodes: &[FileNode]) -> HashSet<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_renamed_documents_view_takes_its_new_key() {
+        use crate::shell::trellis_layout::{file_record, record};
+
+        let mut doc = LayoutDocument::default();
+        doc.views.insert("a".into(), file_record("main.tex"));
+        doc.views.insert("b".into(), file_record("main.tex.bak"));
+        doc.views.insert("c".into(), record("project"));
+        let changes = vec![("main.tex".to_string(), "paper.tex".to_string())];
+        assert_eq!(
+            renamed_views(&doc, &changes),
+            [("a".to_string(), "paper.tex".to_string())]
+        );
+    }
 
     #[test]
     fn a_move_carries_what_is_in_a_folder() {

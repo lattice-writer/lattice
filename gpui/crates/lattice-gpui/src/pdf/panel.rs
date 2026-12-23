@@ -15,6 +15,7 @@
 
 mod detach;
 mod menu;
+mod project_file;
 
 use std::path::{Path, PathBuf};
 
@@ -272,11 +273,7 @@ impl PdfPanel {
         let label = match &kind {
             PdfPanelKind::Live => "PDF".into(),
             PdfPanelKind::Root(_) => SharedString::default(),
-            PdfPanelKind::File(path) => path
-                .file_name()
-                .map(|name| name.to_string_lossy().to_string())
-                .unwrap_or_else(|| "PDF".into())
-                .into(),
+            PdfPanelKind::File(path) => project_file::label(path),
         };
         Self {
             focus_handle: cx.focus_handle(),

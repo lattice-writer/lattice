@@ -439,6 +439,23 @@ impl Shell {
         self.sync_views(window, cx);
     }
 
+    /// The PDF tabs follow a rename or a move of their files.
+    pub(super) fn move_file_pdfs(&mut self, changes: &[(String, String)], cx: &mut Context<Self>) {
+        let Some(root) = self.root(cx) else {
+            return;
+        };
+        for panel in self.file_pdfs.clone() {
+            let PdfPanelKind::File(path) = panel.read(cx).kind() else {
+                continue;
+            };
+            let moved = crate::project::relative_path(&root, path)
+                .and_then(|relative| super::entries::remap(&relative, changes));
+            if let Some(moved) = moved {
+                panel.update(cx, |panel, cx| panel.moved_to(root.join(moved), cx));
+            }
+        }
+    }
+
     /// The project's files changed on disk: each open PDF of the project
     /// among them is read again, or says it was removed.
     pub(super) fn pdf_files_changed(

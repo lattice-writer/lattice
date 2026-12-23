@@ -91,6 +91,26 @@ impl Run {
             json!({ "renaming": renaming }),
         );
 
+        // The new name's row is clicked: it comes back to the tab there is.
+        self.with_window(cx, {
+            let path = root.join("chapters/results.tex");
+            move |shell, window, cx| {
+                shell.update(cx, |shell, cx| shell.quick_look(path, None, window, cx))
+            }
+        })?;
+        self.flushed(cx).await;
+        let tabs = cx.update(|cx| self.shell.read(cx).document_tab_titles(cx));
+        steps.check(
+            "the renamed file keeps its one tab, under its new name",
+            tabs.iter().all(|(key, _)| key != "chapters/methods.tex")
+                && tabs
+                    .iter()
+                    .filter(|(key, title)| key == "chapters/results.tex" && title == "results.tex")
+                    .count()
+                    == 1,
+            json!({ "tabs": tabs }),
+        );
+
         // Move to the top level: the tab follows again.
         cx.update(|cx| {
             tree.update(cx, |tree, cx| {
@@ -111,6 +131,26 @@ impl Run {
             moved,
             json!({}),
         );
+
+        // Renamed outside Lattice, and back: the tab's view follows too.
+        for (from, to) in [
+            ("results.tex", "outside.tex"),
+            ("outside.tex", "results.tex"),
+        ] {
+            std::fs::rename(root.join(from), root.join(to))?;
+            let followed = self
+                .wait_for(cx, Duration::from_secs(8), |shell, cx| {
+                    let tabs = shell.read(cx).document_tab_titles(cx);
+                    tabs.iter().all(|(key, _)| key != from)
+                        && tabs.iter().any(|(key, title)| key == to && title == to)
+                })
+                .await;
+            steps.check(
+                &format!("renamed outside Lattice to {to}, its tab takes the name"),
+                followed,
+                json!({}),
+            );
+        }
 
         // Renamed off .tex while the writer is in it: TexLab, which only
         // ever holds a LaTeX document, is never handed the plain-text file.

@@ -11,6 +11,9 @@ pub enum EditorPanelEvent {
     DiskEdit,
     /// The file was deleted outside Lattice with nothing unsaved: close the tab.
     Close,
+    /// The panel followed its file from the project-relative `from` on its
+    /// own: a move made outside Lattice, or edits saved under another path.
+    Moved { from: String },
     /// Open the project-relative `path` at the 1-based `line` (a hover
     /// card's Go to entry, a reference card's title).
     OpenLocation { path: String, line: u32 },
