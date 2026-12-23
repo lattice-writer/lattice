@@ -186,6 +186,8 @@ describe("PaperLibrary", () => {
   });
 
   it("shows only the metadata step while adding a citation alone", () => {
+    localStorage.setItem("lattice.papers.save-full-text.v1", "false");
+    onTestFinished(() => localStorage.removeItem("lattice.papers.save-full-text.v1"));
     renderLibrary({ importInput: "1706.03762", importing: true, importStageId: "resolving" });
     const steps = Array.from(document.querySelectorAll(".paper-pending-steps > li")).map((step) => step.textContent);
     expect(steps).toEqual(["Metadata"]);
@@ -203,9 +205,6 @@ describe("PaperLibrary", () => {
   });
 
   it("starts empty and shows pipeline stages in a pending row without changing the submitted query", () => {
-    // The three steps are those of an import that also saves the full text.
-    localStorage.setItem("lattice.papers.save-full-text.v1", "true");
-    onTestFinished(() => localStorage.removeItem("lattice.papers.save-full-text.v1"));
     const { props, rerenderWith } = renderLibrary({
       importInput: "graph transformers",
       importLabel: "graph transformers",
