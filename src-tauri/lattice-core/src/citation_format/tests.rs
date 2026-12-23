@@ -30,14 +30,14 @@ fn lock() -> MutexGuard<'static, ()> {
 /// A stand-in for bibtex-tidy that honours `--output` and `--omit` the way
 /// the real one does, so the flags Lattice passes are what is under test.
 #[cfg(unix)]
-struct FakeTidy {
+pub(crate) struct FakeTidy {
     dir: std::path::PathBuf,
     _guard: MutexGuard<'static, ()>,
 }
 
 #[cfg(unix)]
 impl FakeTidy {
-    fn new(script_body: &str) -> Self {
+    pub(crate) fn new(script_body: &str) -> Self {
         use std::os::unix::fs::PermissionsExt;
         let guard = lock();
         let dir = std::env::temp_dir().join(format!("fake-tidy-{}", uuid::Uuid::new_v4()));
@@ -61,7 +61,7 @@ impl Drop for FakeTidy {
 /// Copies the input to `--output`, dropping every field `--omit` names, and
 /// records its arguments beside the output.
 #[cfg(unix)]
-const OMIT_SCRIPT: &str = r#"in="$1"; out=""; omit=""
+pub(crate) const OMIT_SCRIPT: &str = r#"in="$1"; out=""; omit=""
 for a in "$@"; do
   case "$prev" in --output) out="$a";; esac
   case "$a" in --omit=*) omit="${a#--omit=}";; esac

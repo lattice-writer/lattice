@@ -30,6 +30,7 @@ use super::ids::{
 };
 use super::is_web_url;
 use super::reference_search;
+use super::sources::Source;
 use super::web_citation::{
     alphaxiv_bibtex, merge_supplied_bibtex, resolve_web_citation, WebCitation,
 };
@@ -269,7 +270,17 @@ pub fn import_reference(
     // bibcite deliberately preserves an existing entry verbatim. If that old
     // record came from OpenReview without an eprint, retain the arXiv identity
     // found from the title so re-importing repairs the missing full text too.
-    let resolved_arxiv = resolved_entry.arxiv_id.or(preferred_arxiv);
+    // The record as resolved still names what the written entry may not.
+    let record = project::parse_bibliography(resolution.bibtex()).into_iter().next();
+    let (record_arxiv, record_url) =
+        record.map(|record| (record.arxiv_id, record.url)).unwrap_or_default();
+    let resolved_arxiv = resolved_entry.arxiv_id.or(preferred_arxiv).or(record_arxiv);
+    let source = Source {
+        title: resolved_entry.title.clone(),
+        arxiv_id: resolved_arxiv.clone(),
+        url: resolved_entry.url.clone().or(record_url),
+    };
+    super::sources::remember(root, vec![(citation_key.clone(), source)]);
     let resolved = ImportResult {
         arxiv_id: resolved_arxiv.clone().unwrap_or_default(),
         citation_output,

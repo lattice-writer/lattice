@@ -30,6 +30,7 @@ pub fn apply(root: &Path, path: &str, key: &str, before: &str, after: &str) -> R
     }
     // The accepted entry is written as the writer's setting lays it out; the
     // checks above judged the proposal, not its layout.
+    crate::papers::remember_rewrite(root, before, after, &[key]);
     let laid_out = crate::citation_format::format_written(after, &[key]);
     let after = laid_out.as_str();
     let mut next = whole.to_string();
