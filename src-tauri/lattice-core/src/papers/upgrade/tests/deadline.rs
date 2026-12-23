@@ -13,9 +13,22 @@ fn preprint(key: &str) -> String {
     )
 }
 
+/// The record at each `10.5555/<key>`, so confirming an upgrade needs no network.
+fn remember_dois<'a>(keys: impl IntoIterator<Item = &'a str>) {
+    for key in keys {
+        crate::project::remember_doi_citation(
+            &format!("10.5555/{key}"),
+            &format!(
+                "@inproceedings{{{key}, title = {{Paper {key}}}, author = {{Smith, Alice}}, booktitle = {{Conference on Tests}}, year = {{2024}}, doi = {{10.5555/{key}}}}}"
+            ),
+        );
+    }
+}
+
 /// A bibcite whose `upgrade` takes a second and publishes the preprint at
 /// `10.5555/<key>` (except `bad`, whose proposal swaps the title), whose
-/// `get` returns that DOI's record, and which logs every call.
+/// `get` returns that DOI's record, and which logs every call. For a
+/// `stalled…` preprint, only the first `get` answers promptly.
 fn slow_bibcite(project: &TestProject) -> (std::path::PathBuf, std::path::PathBuf) {
     let log = project.parent.join("calls.log");
     let tool = project.parent.join("bibcite");
@@ -37,6 +50,10 @@ case "$1" in
   get)
     key=${{3#10.5555/}}
     echo "get $key" >> '{log}'
+    case "$key" in stalled*)
+      if [ -e '{log}.stalled' ]; then sleep 30; fi
+      : > '{log}.stalled'
+    esac
     printf '{{"key": "%s", "source": "crossref", "bibtex": "@inproceedings{{%s, title = {{Paper %s}}, author = {{Smith, Alice}}, booktitle = {{Conference on Tests}}, year = {{2024}}, doi = {{%s}}}}"}}\n' "$key" "$key" "$key" "$3"
     ;;
   *) exit 25 ;;
@@ -59,6 +76,7 @@ fn agent_upgrade_answers_before_its_deadline_and_continues_without_repeating_loo
     let project = TestProject::new(&keys.iter().map(|key| preprint(key)).collect::<String>());
     let (tool, log) = slow_bibcite(&project);
     let _bibcite = ToolOverride::set(&commands::BIBCITE, &tool);
+    remember_dois(keys.iter().map(String::as_str));
 
     let mut calls = 0;
     let last = loop {
@@ -103,6 +121,29 @@ fn agent_upgrade_answers_before_its_deadline_and_continues_without_repeating_loo
     }
 }
 
+/// Issue #1949: after fetching the DOI's record, confirming an upgrade asks
+/// further sources, which the request's deadline did not bound.
+#[test]
+fn a_confirmation_that_stalls_is_left_pending_at_the_deadline() {
+    let _lock = tool_lock();
+    // The abandoned lookup finishes later and remembers its record, so each
+    // run needs a DOI of its own.
+    let key = format!("stalled{}", unix_ms(SystemTime::now()));
+    let before = preprint(&key);
+    let project = TestProject::new(&before);
+    let (tool, _) = slow_bibcite(&project);
+    let _bibcite = ToolOverride::set(&commands::BIBCITE, &tool);
+
+    let window = Duration::from_millis(10_500);
+    let deadline = Instant::now() + window;
+    let result = AgentBibliographyMutation::UpgradeBibliography { dry_run: false }
+        .run(&project.root, Some(unix_ms(SystemTime::now() + window)))
+        .unwrap();
+    assert!(Instant::now() < deadline, "answered after the deadline: {result:#}");
+    assert_eq!(result["pending"], serde_json::json!([key]), "{result:#}");
+    assert_eq!(project.bibliography(), before);
+}
+
 #[test]
 fn one_rejected_proposal_leaves_the_other_upgrades_standing() {
     let _lock = tool_lock();
@@ -110,6 +151,7 @@ fn one_rejected_proposal_leaves_the_other_upgrades_standing() {
     let project = TestProject::new(&before);
     let (tool, _) = slow_bibcite(&project);
     let _bibcite = ToolOverride::set(&commands::BIBCITE, &tool);
+    remember_dois(["p1", "p2"]);
 
     let result = upgrade_bibliography(&project.root, false, None).unwrap();
     let statuses: Vec<_> = result.report["entries"]
