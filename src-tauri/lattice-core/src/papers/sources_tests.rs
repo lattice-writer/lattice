@@ -5,7 +5,7 @@ use crate::citation_format::tests::{with_format, FakeTidy, OMIT_SCRIPT};
 use crate::citation_format::{apply_file, preview_file, CitationFormat};
 use std::sync::atomic::AtomicBool;
 
-const PUBLISHED: &str = "@inproceedings{chen2024study,\n  title = {A Published Study},\n  booktitle = {Proceedings of Testing},\n  year = {2024},\n  eprint = {2401.99999},\n  url = {https://proceedings.example.org/study},\n}\n";
+const PUBLISHED: &str = "@inproceedings{chen2024study,\n  title = {A Published Study},\n  booktitle = {Proceedings of Testing},\n  year = {2024},\n  doi = {10.1234/published},\n  eprint = {2401.99999},\n  url = {https://proceedings.example.org/study},\n}\n";
 
 fn source_of(project: &TestProject) -> (String, Option<String>) {
     let paper = list_papers(&project.root).unwrap().remove(0);
