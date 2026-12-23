@@ -7,6 +7,7 @@ use super::super::engine_mismatch::PDFTEX_ONLY_CODE;
 use crate::latex::BuildResult;
 use crate::models::{Diagnostic, ProjectManifest};
 use crate::project;
+use crate::project_fs::ProjectDir;
 use crate::util::sha256_hex;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -64,10 +65,11 @@ pub(super) fn record(root: &Path, document: &str) {
     }
     let Some(engine) = engine_of_log(root, document) else { return };
     records.insert(document.to_string(), Typeset { sha256, engine: engine.to_string() });
-    let path = root.join(RECORDS);
     let Ok(json) = serde_json::to_vec_pretty(&records) else { return };
-    if path.parent().is_some_and(|parent| fs::create_dir_all(parent).is_ok()) {
-        let _ = fs::write(path, json);
+    // Through the project's handle, which writes through no link a clone holds.
+    let written = ProjectDir::open(root).and_then(|dir| dir.atomic_write(RECORDS, &json));
+    if let Err(error) = written {
+        log::warn!("could not note the engine of {document}'s PDF: {error}");
     }
 }
 
