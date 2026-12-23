@@ -84,8 +84,7 @@ import { editorPreferencesOf, resolveAppLocale } from "./settings/app-settings";
 import type { AgentProjectDocumentToolRequest } from "./agent/agent-project-document-tools";
 import type { BuildAgentCommentsOptions } from "./agent/agent-editor-comments";
 import {
-  flattenProjectPaths,
-  resolveDiagnosticPath,
+  diagnosticTarget,
   type CompileDiagnostic,
 } from "./build/compile-diagnostics";
 import { useTexlabDiagnostics } from "./build/use-texlab-diagnostics";
@@ -368,13 +367,9 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     },
     openCompileDiagnostic: async (diagnostic: CompileDiagnostic) => {
       if (!project) return;
-      const path = resolveDiagnosticPath(
-        diagnostic.file,
-        flattenProjectPaths(project.files),
-        activeFile,
-      );
+      const path = diagnosticTarget(diagnostic.file, project, activeFile);
       if (!path) {
-        showError(diagnostic.message);
+        if (!diagnostic.file) showError(diagnostic.message);
         return;
       }
       await showingErrors(async () => {

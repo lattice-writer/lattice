@@ -69,7 +69,9 @@ pub(super) fn read_sources(
         if sources.contains_key(file) {
             continue;
         }
-        let path = diagnostics::resolve_path(Some(file), files, root_document);
+        let Some(path) = diagnostics::project_target(Some(file), root, files, root_document) else {
+            continue;
+        };
         let text = match saved.get(&path) {
             Some(text) => Some(text.clone()),
             None if files.contains(&path) => std::fs::read_to_string(root.join(&path))

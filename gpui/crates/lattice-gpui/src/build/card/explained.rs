@@ -40,10 +40,12 @@ pub(super) fn explained_row(
     cx: &App,
 ) -> AnyElement {
     let palette = cx.palette().clone();
+    let navigable = panel.location(diagnostic).is_some();
     let replace = explained
         .suggestion
         .clone()
-        .filter(|_| explained.token.is_some())
+        // The fix writes the file: none for one outside the project.
+        .filter(|_| explained.token.is_some() && navigable)
         .map(|suggestion| {
             let build = build.clone();
             Button::new(
@@ -72,6 +74,7 @@ pub(super) fn explained_row(
                 mark: severity_icon(Severity::Error, cx),
                 // TeX's own words stay a hover away (and in the row's Copy).
                 tooltip: Some(t!("TeX: {0}", diagnostic.message)),
+                navigable,
             },
             build,
             glide,

@@ -577,12 +577,7 @@ impl Shell {
                     // and its card, over the PDF, comes into view.
                     if request.requested {
                         self.bring_build_card_forward(window, cx);
-                        let first_error = result.diagnostics.iter().find(|diagnostic| {
-                            diagnostic.level == "error"
-                                && (diagnostic.file.is_some() || diagnostic.line.is_some())
-                        });
-                        let target = first_error
-                            .and_then(|diagnostic| self.build_panel.read(cx).location(diagnostic));
+                        let target = self.build_panel.read(cx).jump_location(&result.diagnostics);
                         if let Some(target) = target {
                             self.open_path(target.path, target.line, window, cx);
                         }

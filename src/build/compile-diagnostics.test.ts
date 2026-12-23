@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   diagnosticLocationLabel,
   diagnosticMatchesFile,
+  diagnosticTarget,
   diagnosticsFingerprint,
   editorDiagnosticsForFile,
   flattenProjectPaths,
   groupDiagnosticsByFile,
+  jumpDiagnostic,
   missingTexDependencyFile,
   normalizeDiagnosticPath,
   resolveDiagnosticPath,
@@ -125,5 +127,33 @@ describe("diagnosticsFingerprint", () => {
     expect(diagnosticsFingerprint([])).not.toBe(base);
     expect(diagnosticsFingerprint([{ ...warning, line: 5 }])).not.toBe(base);
     expect(diagnosticsFingerprint([{ ...warning, message: "Something else." }])).not.toBe(base);
+  });
+});
+
+// LATT-838: a failed build jumps only to a file in the project. The log of
+// pdfLaTeX reading `\\usepackage{xeCJK}` puts TeX Live's own `xeCJK.sty` first,
+// and the app tried to open it as a project file.
+describe("diagnostics outside the project", () => {
+  const texLive = {
+    level: "error", message: "Critical Package xeCJK Error", line: 44,
+    file: "/usr/local/texlive/2026/texmf-dist/tex/xelatex/xecjk/xeCJK.sty",
+  };
+  const own = { level: "error", message: "Undefined control sequence.", file: "cvpr/main_arxiv_zh.tex", line: 21 };
+  const project = (...paths: string[]) => ({ root: "/Users/me/paper", files: paths.map((path) => ({ path })) });
+
+  it("jumps to the first error inside the project, not to a namesake of the package", () => {
+    for (const files of [["cvpr/main_arxiv_zh.tex"], ["xeCJK.sty", "cvpr/main_arxiv_zh.tex"]]) {
+      expect(jumpDiagnostic([texLive, own], project(...files), "cvpr/main_arxiv_zh.tex")).toBe(own);
+    }
+    expect(jumpDiagnostic([texLive], project("xeCJK.sty"), "xeCJK.sty")).toBeUndefined();
+  });
+
+  it("opens only a file under the project root", () => {
+    const target = (file: string) => diagnosticTarget(file, project("main.tex"));
+    expect(target("/Users/me/paper/main.tex")).toBe("main.tex");
+    expect(target("/Users/me/paper-old/main.tex")).toBeUndefined();
+    expect(target("../main.tex")).toBeUndefined();
+    // Windows: the canonical root's prefix is not one TeX writes.
+    expect(diagnosticTarget("C:\\paper\\main.tex", { root: "\\\\?\\C:\\paper", files: [] })).toBe("main.tex");
   });
 });

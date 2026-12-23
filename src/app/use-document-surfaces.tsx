@@ -14,7 +14,7 @@ import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { openSlideComposerPrompt } from "../agent/agent-composer-prompt";
-import { EMPTY_DIAGNOSTICS, diagnosticMatchesFile, resolveDiagnosticPath, flattenProjectPaths, type CompileDiagnostic } from "../build/compile-diagnostics";
+import { EMPTY_DIAGNOSTICS, diagnosticMatchesFile, diagnosticTarget, opensInProject, type CompileDiagnostic } from "../build/compile-diagnostics";
 import type { useCompileRepair } from "../build/use-compile-repair";
 import type { useTexlabDiagnostics } from "../build/use-texlab-diagnostics";
 import type { DocumentCanvasProps } from "../canvas/canvas-model";
@@ -386,7 +386,8 @@ export function useDocumentSurfaces({
   const replaceDiagnosticToken = (diagnostic: CompileDiagnostic, token: string, replacement: string) => {
     const line = diagnostic.line;
     if (!line) return;
-    const path = resolveDiagnosticPath(diagnostic.file, flattenProjectPaths(project.files), activeFile);
+    const path = diagnosticTarget(diagnostic.file, project, activeFile);
+    if (!path) return;
     void build.errorFix.replaceToken(path, line, token, replacement);
   };
 
@@ -424,6 +425,7 @@ export function useDocumentSurfaces({
               expanded={buildPipeline.diagnosticsExpanded}
               onExpandedChange={buildPipeline.setDiagnosticsExpanded}
               onSelect={(diagnostic) => void build.openCompileDiagnostic(diagnostic)}
+              canOpen={(diagnostic) => opensInProject(diagnostic, project, activeFile)}
               onInstallDependency={texSetup.installDependency}
               texPackageUpdates={texSetup.packageUpdates}
               onSwitchToPdfLatex={(project.manifest.engine ?? "pdf") === "pdf" ? undefined : () => switchEngineAndBuild("pdf")}
