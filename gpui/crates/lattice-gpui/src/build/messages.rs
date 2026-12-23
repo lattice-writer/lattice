@@ -178,6 +178,35 @@ fn cjk_text_advice(code: &str, diagnostic: &Diagnostic) -> String {
     let (count, sample) = (p("count"), p("sample"));
     let command = "\\usepackage{ctex}";
     let chinese = p("script") == "chinese";
+    let loaded = p("package");
+    if !loaded.is_empty() {
+        return match (code == "cjk-glyphs-missing", chinese) {
+            (true, true) => t!(
+                "The PDF is missing {count} Chinese characters ({sample}): this document's fonts have none. The document already loads {loaded}: choose a font that has them with {font}.",
+                count = count,
+                sample = sample,
+                loaded = loaded,
+                font = p("command")
+            ),
+            (true, false) => t!(
+                "The PDF is missing {count} Chinese, Japanese or Korean characters ({sample}): this document's fonts have none. The document already loads {loaded}: choose a font that has them with {font}.",
+                count = count,
+                sample = sample,
+                loaded = loaded,
+                font = p("command")
+            ),
+            (false, true) => t!(
+                "pdfLaTeX cannot typeset Chinese characters ({sample}). The document already loads {loaded}, so build it with XeLaTeX; it needs no new package.",
+                sample = sample,
+                loaded = loaded
+            ),
+            (false, false) => t!(
+                "pdfLaTeX cannot typeset Chinese, Japanese or Korean characters ({sample}). The document already loads {loaded}, so build it with XeLaTeX; it needs no new package.",
+                sample = sample,
+                loaded = loaded
+            ),
+        };
+    }
     let advice = match (code == "cjk-glyphs-missing", chinese) {
         (true, true) => t!(
             "The PDF is missing {count} Chinese characters ({sample}): this document's fonts have none. Add {command} to the preamble, or start from the Chinese article template.",

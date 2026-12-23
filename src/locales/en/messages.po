@@ -1714,6 +1714,10 @@ msgstr "A published version is available."
 msgid "A published version of this preprint exists. Inline references are edited by hand."
 msgstr "A published version of this preprint exists. Inline references are edited by hand."
 
+#: src/app/use-document-surfaces.tsx
+msgid "A repair is already running. Wait for it to finish or cancel it."
+msgstr "A repair is already running. Wait for it to finish or cancel it."
+
 #: src/platform/host-errors-workspace.ts
 msgid "A revision round is numbered from 1."
 msgstr "A revision round is numbered from 1."
@@ -12565,6 +12569,10 @@ msgstr "Overleaf has names that differ only in capitalization, which this Mac tr
 msgid "Overleaf has sent nothing for {seconds}s, so the connection is presumed lost."
 msgstr "Overleaf has sent nothing for {seconds}s, so the connection is presumed lost."
 
+#: src/app/use-document-surfaces.tsx
+msgid "Overleaf hasn’t confirmed that you can edit yet. This turns on once the project connects; to repair now, pause sync in Settings › Overleaf."
+msgstr "Overleaf hasn’t confirmed that you can edit yet. This turns on once the project connects; to repair now, pause sync in Settings › Overleaf."
+
 #: src/overleaf/overleaf-history.tsx
 msgid "Overleaf history"
 msgstr "Overleaf history"
@@ -13170,8 +13178,16 @@ msgid "pdfLaTeX cannot typeset Chinese characters ({sample}). Add {command} to t
 msgstr "pdfLaTeX cannot typeset Chinese characters ({sample}). Add {command} to the preamble and switch the project to XeLaTeX, or start from the Chinese article template."
 
 #: src/build/build-log-messages.ts
+msgid "pdfLaTeX cannot typeset Chinese characters ({sample}). The document already loads {loaded}, so build it with XeLaTeX; it needs no new package."
+msgstr "pdfLaTeX cannot typeset Chinese characters ({sample}). The document already loads {loaded}, so build it with XeLaTeX; it needs no new package."
+
+#: src/build/build-log-messages.ts
 msgid "pdfLaTeX cannot typeset Chinese, Japanese or Korean characters ({sample}). Add {command} to the preamble and switch the project to XeLaTeX, or start from the Chinese article template."
 msgstr "pdfLaTeX cannot typeset Chinese, Japanese or Korean characters ({sample}). Add {command} to the preamble and switch the project to XeLaTeX, or start from the Chinese article template."
+
+#: src/build/build-log-messages.ts
+msgid "pdfLaTeX cannot typeset Chinese, Japanese or Korean characters ({sample}). The document already loads {loaded}, so build it with XeLaTeX; it needs no new package."
+msgstr "pdfLaTeX cannot typeset Chinese, Japanese or Korean characters ({sample}). The document already loads {loaded}, so build it with XeLaTeX; it needs no new package."
 
 #: src/build/tex-doctor-messages.ts
 msgid "pdfLaTeX engine"
@@ -13180,6 +13196,10 @@ msgstr "pdfLaTeX engine"
 #: src/build/compile-explain.ts
 msgid "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. Add {command} to the preamble and switch the project to XeLaTeX."
 msgstr "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. Add {command} to the preamble and switch the project to XeLaTeX."
+
+#: src/build/compile-explain.ts
+msgid "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. The document already loads {loaded}, so build it with XeLaTeX."
+msgstr "pdfLaTeX has no fonts for Chinese, Japanese or Korean text. The document already loads {loaded}, so build it with XeLaTeX."
 
 #: src/overleaf/overleaf-presence.tsx
 msgid "People in this Overleaf project"
@@ -18039,8 +18059,16 @@ msgid "The PDF is missing {count} Chinese characters ({sample}): this document's
 msgstr "The PDF is missing {count} Chinese characters ({sample}): this document's fonts have none. Add {command} to the preamble, or start from the Chinese article template."
 
 #: src/build/build-log-messages.ts
+msgid "The PDF is missing {count} Chinese characters ({sample}): this document's fonts have none. The document already loads {loaded}: choose a font that has them with {font}."
+msgstr "The PDF is missing {count} Chinese characters ({sample}): this document's fonts have none. The document already loads {loaded}: choose a font that has them with {font}."
+
+#: src/build/build-log-messages.ts
 msgid "The PDF is missing {count} Chinese, Japanese or Korean characters ({sample}): this document's fonts have none. Add {command} to the preamble, or start from the Chinese article template."
 msgstr "The PDF is missing {count} Chinese, Japanese or Korean characters ({sample}): this document's fonts have none. Add {command} to the preamble, or start from the Chinese article template."
+
+#: src/build/build-log-messages.ts
+msgid "The PDF is missing {count} Chinese, Japanese or Korean characters ({sample}): this document's fonts have none. The document already loads {loaded}: choose a font that has them with {font}."
+msgstr "The PDF is missing {count} Chinese, Japanese or Korean characters ({sample}): this document's fonts have none. The document already loads {loaded}: choose a font that has them with {font}."
 
 #: src/platform/host-errors-papers.ts
 msgid "The PDF is no longer checked. Add it again."
@@ -18614,6 +18642,14 @@ msgstr "Third-level heading"
 #: src/settings/acknowledgements-settings.tsx
 msgid "Third-party notices"
 msgstr "Third-party notices"
+
+#: src/app/use-document-surfaces.tsx
+msgid "This account can only read the Overleaf project, so the Agent can’t edit it. Ask the owner for edit access, then open the project from Overleaf again."
+msgstr "This account can only read the Overleaf project, so the Agent can’t edit it. Ask the owner for edit access, then open the project from Overleaf again."
+
+#: src/app/use-document-surfaces.tsx
+msgid "This account can only suggest changes in the Overleaf project, so the Agent can’t edit it. Ask the owner for edit access, then open the project from Overleaf again."
+msgstr "This account can only suggest changes in the Overleaf project, so the Agent can’t edit it. Ask the owner for edit access, then open the project from Overleaf again."
 
 #: src/overleaf/overleaf-changes.tsx
 #: src/overleaf/overleaf-margin-review.tsx
@@ -20253,6 +20289,10 @@ msgstr "Waiting for Overleaf to send it"
 #: src/platform/host-errors-overleaf.ts
 msgid "Waiting for Overleaf's live file tree before syncing moved files."
 msgstr "Waiting for Overleaf's live file tree before syncing moved files."
+
+#: src/app/use-document-surfaces.tsx
+msgid "Waiting for the build to finish. Stop the build if it is stuck."
+msgstr "Waiting for the build to finish. Stop the build if it is stuck."
 
 #: src/live-preview/live-preview-status.tsx
 msgid "Waiting for the document to compile"

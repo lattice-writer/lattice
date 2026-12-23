@@ -61,7 +61,7 @@ When a build fails, the build button turns red and a card opens over the PDF. Ea
 
 - Click a problem to jump to its line. `F8` and `⇧F8` step through problems from the keyboard.
 - **Messages** lists the problems; **Log** shows the raw LaTeX log, with **Copy log**.
-- **Ask the agent** hands one problem to the Agent; **Fix all** asks it to fix every problem.
+- **Ask the agent** hands one problem to the Agent; **Fix all** asks it to fix every problem. Both are greyed while a build or a repair runs, and in an Overleaf project you can't edit or haven't been confirmed to edit yet; hold the pointer over one to see why.
 - Some problems come with a fix of their own: **Install** for a missing package, **Switch to pdfLaTeX**, or **Update TeX packages**.
 
 ## Export

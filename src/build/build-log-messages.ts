@@ -143,6 +143,19 @@ function cjkTextAdvice(code: string, params: Record<string, string>): string {
   // The LaTeX goes in as a parameter: its braces would read as placeholders.
   const command = "\\usepackage{ctex}";
   const chinese = params.script === "chinese";
+  // A document with its own font setup is not told to add ctex.
+  const { package: loaded } = params;
+  if (loaded && code === "cjk-glyphs-missing") {
+    const font = params.command ?? "";
+    return chinese
+      ? i18n._(msg`The PDF is missing ${count} Chinese characters (${sample}): this document's fonts have none. The document already loads ${loaded}: choose a font that has them with ${font}.`)
+      : i18n._(msg`The PDF is missing ${count} Chinese, Japanese or Korean characters (${sample}): this document's fonts have none. The document already loads ${loaded}: choose a font that has them with ${font}.`);
+  }
+  if (loaded) {
+    return chinese
+      ? i18n._(msg`pdfLaTeX cannot typeset Chinese characters (${sample}). The document already loads ${loaded}, so build it with XeLaTeX; it needs no new package.`)
+      : i18n._(msg`pdfLaTeX cannot typeset Chinese, Japanese or Korean characters (${sample}). The document already loads ${loaded}, so build it with XeLaTeX; it needs no new package.`);
+  }
   const advice = code === "cjk-glyphs-missing"
     ? chinese
       ? i18n._(msg`The PDF is missing ${count} Chinese characters (${sample}): this document's fonts have none. Add ${command} to the preamble, or start from the Chinese article template.`)

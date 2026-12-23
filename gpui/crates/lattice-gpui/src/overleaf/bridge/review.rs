@@ -108,6 +108,11 @@ impl OverleafBridge {
         self.review.permission.is_some_and(Permission::can_write)
     }
 
+    /// The role this window's channel named, if it has joined.
+    pub(super) fn joined_permission(&self) -> Option<Permission> {
+        self.review.permission
+    }
+
     /// May the writer edit `path` here (`editorEditableForPath`)? Always,
     /// unlinked or syncing through git, which has no channel to name a role;
     /// linked, with a role that may write, or else for a file that is no

@@ -1,0 +1,26 @@
+This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026) (preloaded format=xelatex)
+ restricted \write18 enabled.
+entering extended mode
+(./c.tex
+LaTeX2e <2026-11-01>
+L3 programming layer <2026-12-08>
+(/usr/local/texlive/2026/texmf-dist/tex/latex/base/article.cls
+Document Class: article 2026-06-04 v1.4n Standard LaTeX document class
+(/usr/local/texlive/2026/texmf-dist/tex/latex/base/size10.clo))
+(/usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.sty
+(/usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec-xetex.sty
+(/usr/local/texlive/2026/texmf-dist/tex/latex/base/fontenc.sty)
+(/usr/local/texlive/2026/texmf-dist/tex/latex/fontspec/fontspec.cfg)))
+(/usr/local/texlive/2026/texmf-dist/tex/latex/l3kernel/l3backend-xetex.def)
+No file c.aux.
+Missing character: There is no 原 (U+539F) in font [lmroman10-regular]:mapping=t
+ex-text;!
+Missing character: There is no 生 (U+751F) in font [lmroman10-regular]:mapping=t
+ex-text;!
+Missing character: There is no 视 (U+89C6) in font [lmroman10-regular]:mapping=t
+ex-text;!
+Missing character: There is no 觉 (U+89C9) in font [lmroman10-regular]:mapping=t
+ex-text;!
+[1] (./c.aux) )
+Output written on c.pdf (1 page).
+Transcript written on c.log.

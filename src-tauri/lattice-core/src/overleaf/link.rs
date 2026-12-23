@@ -51,6 +51,10 @@ pub struct OverleafLink {
     pub paused: bool,
     /// How the project's files travel to and from Overleaf.
     pub sync_via: SyncVia,
+    /// The role Overleaf last reported for this account (`owner`,
+    /// `readAndWrite`, `review`, `readOnly`), from the dashboard or a channel
+    /// join. It outlives both, so it can be older than the account's role now.
+    pub permission: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -211,8 +215,17 @@ impl SyncState {
     }
 
     fn link(self) -> OverleafLink {
-        let SyncState { project_id, project_name, host, last_sync, paused, sync_via, .. } = self;
-        OverleafLink { project_id, project_name, host, last_sync, paused, sync_via }
+        let SyncState {
+            project_id,
+            project_name,
+            host,
+            last_sync,
+            paused,
+            sync_via,
+            permission,
+            ..
+        } = self;
+        OverleafLink { project_id, project_name, host, last_sync, paused, sync_via, permission }
     }
 
     /// The root folder id uploads need, once realtime has supplied it.

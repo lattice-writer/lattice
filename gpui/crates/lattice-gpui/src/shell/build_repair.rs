@@ -126,19 +126,12 @@ impl Shell {
         }
     }
 
-    /// Whether the Agent may write the project: it is not linked to
-    /// Overleaf, or linked with write access (`repairWritable`).
-    fn repair_writable(&self, cx: &gpui::App) -> bool {
-        let overleaf = self.overleaf.read(cx);
-        !overleaf.linked() || overleaf.can_review()
-    }
-
-    /// The card's Fix all follows whether the project may be written, as of
-    /// the build it shows.
-    pub(super) fn note_repair_writable(&mut self, cx: &mut Context<Self>) {
-        let writable = self.repair_writable(cx);
+    /// The card's Fix all and Ask the agent follow whether the Agent may
+    /// write the project.
+    pub(super) fn note_repair_block(&mut self, cx: &mut Context<Self>) {
+        let block = self.overleaf.read(cx).agent_block();
         self.build_panel
-            .update(cx, |panel, cx| panel.set_repair_writable(writable, cx));
+            .update(cx, |panel, cx| panel.set_repair_block(block, cx));
     }
 
     /// Fix all, or Ask the agent about one error: repair `diagnostics`.
@@ -163,7 +156,7 @@ impl Shell {
             })
             .collect();
         if repairable.is_empty()
-            || !self.repair_writable(cx)
+            || self.overleaf.read(cx).agent_block().is_some()
             || self.building()
             || self.parts.get::<Repair>().operation.is_some()
         {

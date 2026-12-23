@@ -5,7 +5,10 @@
 //! last word under the bar; and a footer with View repair once the task
 //! has a thread, saying whether the build after it still fails.
 
-use gpui::{AnyElement, App, Entity, IntoElement as _, ParentElement as _, Styled as _, div, px};
+use gpui::{
+    AnyElement, App, Entity, IntoElement as _, ParentElement as _, Styled as _, div,
+    prelude::FluentBuilder as _, px,
+};
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, TextRole, TextRoleStyle as _,
@@ -79,6 +82,7 @@ pub(super) fn bar_control(
             .compact()
             .icon(icons::WAND_SPARKLES)
             .disabled(panel.fix_disabled())
+            .when_some(panel.fix_blocked_reason(), Button::tooltip)
             .on_click(act(build, || BuildAction::FixAll))
             .into_any_element()
     })
@@ -99,13 +103,22 @@ fn detail(text: String, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// What the repair says under the bar: that a Cancel has not stopped it,
-/// and the relay's last word.
+/// What the card says under the bar: why the Agent may not repair this
+/// project, that a Cancel has not stopped a repair, and the relay's last
+/// word. A build or a repair under way shows itself, so their reasons stay in
+/// the buttons' tooltips rather than come and go with every build.
 pub(super) fn details(panel: &BuildPanel, cx: &App) -> Vec<AnyElement> {
-    let Some(repair) = panel.repair() else {
-        return Vec::new();
-    };
     let mut out = Vec::new();
+    let fixable = panel.last().is_some_and(|last| {
+        let counts = crate::build::diagnostics::summarize(&last.diagnostics);
+        counts.error + counts.warning > 0
+    });
+    if let Some(block) = panel.repair_block().filter(|_| fixable) {
+        out.push(detail(block.reason().into(), cx));
+    }
+    let Some(repair) = panel.repair() else {
+        return out;
+    };
     if repair.busy() && repair.stopping {
         out.push(detail(
             t!("The repair has not stopped yet, and the agent may still be editing this file. Unlock anyway only if you want to edit it now.").into(),
