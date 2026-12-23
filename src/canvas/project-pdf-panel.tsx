@@ -29,6 +29,8 @@ import { RootPdfTabs, type RootPdfs } from "./root-pdf-tabs";
 /** The compiled project PDF: its build, SyncTeX in both directions and its pages. */
 export type ProjectPdf = Readonly<{
   pdfUrl: string | null;
+  /** The document a build compiles, which review mode marks. */
+  mainDocument?: string;
   /** The build the PDF came from, whose `.aux` names its chemnum compounds. */
   compiledBuild?: CompiledBuild;
   pdfBytes?: ArrayBuffer | null;
@@ -148,7 +150,7 @@ function LiveProjectPdf({
     setPreviewIdentity({ root: projectRoot, path: previewOwner ?? activeFile });
   }
   // Review mode's marked PDF has no SyncTeX of its own: jumps stay with the paper's.
-  const marked = useMarkedPdf(projectRoot, pdf.pdfUrl);
+  const marked = useMarkedPdf(projectRoot, pdf.pdfUrl, pdf.mainDocument ?? null);
   const previewPath = previewOwner ?? previewIdentity.path;
   // One viewer shows every root document the project builds (main.tex, then
   // rebuttal.tex), and a rebuild keeps the place it has. Turned to another

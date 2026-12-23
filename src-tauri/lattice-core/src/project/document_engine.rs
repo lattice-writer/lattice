@@ -12,7 +12,7 @@ use crate::models::ProjectManifest;
 use crate::project_fs::ProjectDir;
 use crate::util::err;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -184,9 +184,21 @@ pub fn document_engine(root: &Path, document: &str) -> Result<Option<String>, St
 /// result until a build with that engine writes it again.
 pub fn pdf_awaits_rebuild(root: &Path, document: &str) -> bool {
     let _lock = locked();
+    held(root, document)
+}
+
+fn held(root: &Path, document: &str) -> bool {
     read_store(root).map_or(true, |store| {
         !store.stale.is_empty() && store.stale.contains_key(&on_disk(root, document))
     })
+}
+
+/// `read` of the PDF of `document`, or `None` while it is held back. No choice
+/// is made or released meanwhile, so bytes from before a change cannot pass as
+/// the rebuilt ones.
+pub(crate) fn read_released<T>(root: &Path, document: &str, read: impl FnOnce() -> T) -> Option<T> {
+    let _lock = locked();
+    (!held(root, document)).then(read)
 }
 
 /// The change holding back the PDF of `document`. A build takes this before it
@@ -350,81 +362,75 @@ fn inside<'a>(path: &'a str, folder: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 
-/// What [`move_document_engines`] took from the paths it reached, for
-/// [`restore_document_engines`].
-pub(crate) struct Moved {
+/// A move or deletion under way. It keeps the store locked until the file
+/// operation is settled, so no choice can be made between the two.
+pub(crate) struct Relocation {
+    undoable: MutexGuard<'static, Undoable>,
+    root: PathBuf,
     from: String,
     to: Option<String>,
     before: Store,
-    undo: Vec<((PathBuf, String), Made)>,
+    wrote: bool,
 }
 
-impl Moved {
+impl Relocation {
     fn reaches(&self, path: &str) -> bool {
         inside(path, &self.from).is_some()
             || self.to.as_deref().is_some_and(|to| inside(path, to).is_some())
     }
+
+    /// The file moved or went: a file made at either path later is not the one
+    /// an Undo was offered for.
+    pub(crate) fn commit(mut self) {
+        let mut changes = std::mem::take(&mut self.undoable.changes);
+        changes.retain(|(root, path), _| *root != self.root || !self.reaches(path));
+        self.undoable.changes = changes;
+    }
+
+    /// The move or deletion failed. Part of a folder can be deleted before the
+    /// rest fails, and those files stay forgotten.
+    pub(crate) fn rollback(mut self) {
+        let gone =
+            |path: &str| inside(path, &self.from).is_some() && !self.root.join(path).is_file();
+        let mut store = self.before.clone();
+        store.documents.retain(|path, _| !gone(path));
+        self.undoable.changes.retain(|(root, path), _| *root != self.root || !gone(path));
+        if self.wrote {
+            if let Err(error) = write_store(&self.root, &store) {
+                log::warn!("could not put the engine choices back: {error}");
+            }
+        }
+    }
 }
 
 /// Carry the choices of `from`, a file or a folder about to move to `to`, or
-/// forget them when it is about to be deleted (`None`). Made before the file
-/// changes, so a store that cannot be written stops that too.
+/// forget them when it is about to be deleted (`None`), with what holds their
+/// PDFs back. Made before the file changes, so a store that cannot be written
+/// stops that too.
 pub(crate) fn move_document_engines(
     root: &Path, from: &str, to: Option<&str>,
-) -> Result<Moved, String> {
-    let mut undoable = locked();
+) -> Result<Relocation, String> {
+    let undoable = locked();
     let before = read_store(root)?;
-    let mut moved = Moved { from: key(from), to: to.map(key), before, undo: Vec::new() };
+    let (root, from, to) = (root.to_path_buf(), key(from), to.map(key));
+    let mut moved = Relocation { undoable, root, from, to, before, wrote: false };
     let mut store = moved.before.clone();
     store.documents.retain(|path, _| !moved.reaches(path));
-    for (path, engine) in moved.before.documents.iter().filter(|(path, _)| moved.reaches(path)) {
+    let known = moved.before.documents.keys().chain(moved.before.stale.keys());
+    for path in known.filter(|path| moved.reaches(path)).collect::<BTreeSet<_>>() {
         store.mark(path.clone());
         if let (Some(rest), Some(to)) = (inside(path, &moved.from), &moved.to) {
             store.mark(format!("{to}{rest}"));
-            store.documents.insert(format!("{to}{rest}"), engine.clone());
+            if let Some(engine) = moved.before.documents.get(path) {
+                store.documents.insert(format!("{to}{rest}"), engine.clone());
+            }
         }
     }
-    if store.documents != moved.before.documents {
-        write_store(root, &store)?;
+    if store.marks != moved.before.marks {
+        write_store(&moved.root, &store)?;
+        moved.wrote = true;
     }
-    // A file made at either path later is not the one an Undo was offered for.
-    undoable.changes.retain(|key, made| {
-        let reached = key.0 == root && moved.reaches(&key.1);
-        if reached {
-            moved.undo.push((key.clone(), made.clone()));
-        }
-        !reached
-    });
     Ok(moved)
-}
-
-/// The move or deletion failed: put back what it took, leaving what was chosen
-/// for other documents meanwhile. Part of a folder can be deleted before the
-/// rest fails, and those stay forgotten.
-pub(crate) fn restore_document_engines(root: &Path, moved: Moved) {
-    let mut undoable = locked();
-    for (key, made) in &moved.undo {
-        if root.join(&key.1).is_file() {
-            undoable.changes.entry(key.clone()).or_insert_with(|| made.clone());
-        }
-    }
-    let Ok(mut store) = read_store(root) else { return };
-    let documents = store.documents.clone();
-    store.documents.retain(|path, _| !moved.reaches(path));
-    store.stale.retain(|path, _| !moved.reaches(path));
-    for (path, engine) in moved.before.documents.iter().filter(|(path, _)| moved.reaches(path)) {
-        if inside(path, &moved.from).is_none() || root.join(path).is_file() {
-            store.documents.insert(path.clone(), engine.clone());
-        }
-    }
-    for (path, mark) in moved.before.stale.iter().filter(|(path, _)| moved.reaches(path)) {
-        store.stale.insert(path.clone(), *mark);
-    }
-    if store.documents != documents {
-        if let Err(error) = write_store(root, &store) {
-            log::warn!("could not put the engine choices back: {error}");
-        }
-    }
 }
 
 /// How one document that can have its own engine is set.

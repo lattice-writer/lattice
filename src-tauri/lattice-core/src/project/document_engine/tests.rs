@@ -206,19 +206,31 @@ fn a_rename_that_fails_leaves_the_file_and_every_choice_as_they_were() {
     assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
 }
 
-/// Putting a failed rename back touches only the paths it moved.
+/// The approved engine plan: a move or deletion and a choice cannot interleave,
+/// and a PDF read cannot straddle a release.
 #[test]
-fn a_rename_put_back_keeps_what_was_chosen_for_another_file_meanwhile() {
-    let root = project("engine-rollback-other");
-    root.write("zh.tex", CHINESE);
-    root.write("main.tex", PAPER);
-    let change = set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap().change;
+fn no_choice_is_made_while_a_file_is_moved_or_its_pdf_is_read() {
+    let root = project("engine-locked");
+    set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
     let moved = move_document_engines(&root, "zh.tex", Some("zh-final.tex")).unwrap();
-    set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
-    restore_document_engines(&root, moved);
-    let kept = [("main.tex", "lualatex"), ("zh.tex", "xelatex")];
-    assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
-    assert!(document_engine_change_holds(&root, "zh.tex", change), "its Undo still stands");
+    assert!(STORE_LOCK.try_lock().is_err());
+    moved.rollback();
+    assert_eq!(stored(&root), [("zh.tex".to_string(), "xelatex".to_string())]);
+    assert_eq!(read_released(&root, "main.tex", || STORE_LOCK.try_lock().is_err()), Some(true));
+    assert_eq!(read_released(&root, "zh.tex", || ()), None);
+}
+
+/// The captain's narrower scope: a changed engine shows no earlier PDF, moved
+/// with its file or not.
+#[test]
+fn a_pdf_still_held_back_stays_so_where_its_folder_moves() {
+    let root = project("engine-moved-hold");
+    root.write("paper/main.tex", "\\documentclass{article}");
+    set_document_engine(&root, "paper/main.tex", Some("xelatex")).unwrap();
+    set_document_engine(&root, "paper/main.tex", None).unwrap();
+    crate::project::rename_entry(&root, "paper", "cvpr").unwrap();
+    assert!(pdf_awaits_rebuild(&root, "cvpr/main.tex"));
+    assert!(stored(&root).is_empty());
 }
 
 /// A deletion that stops partway forgets only what it took.
@@ -233,7 +245,7 @@ fn a_folder_deletion_that_stops_partway_keeps_the_choices_of_the_files_left() {
     let followed = set_document_engine(&root, "cvpr/gone.tex", None).unwrap().change;
     let engines = move_document_engines(&root, "cvpr", None).unwrap();
     fs::remove_file(root.join("cvpr/gone.tex")).unwrap();
-    restore_document_engines(&root, engines);
+    engines.rollback();
     assert_eq!(stored(&root), [("cvpr/left.tex".to_string(), "lualatex".to_string())]);
     root.write("cvpr/gone.tex", CHINESE);
     assert!(!document_engine_change_holds(&root, "cvpr/gone.tex", followed));

@@ -2,7 +2,7 @@
 //! Project pane, keeping the manifest and search index in step.
 
 use super::deleted_root::forget_deleted_root_documents;
-use super::document_engine::{move_document_engines, restore_document_engines};
+use super::document_engine::move_document_engines;
 use super::history::{
     apply_transaction, new_transaction, persist_transaction, refresh_search_index, HistoryContext,
 };
@@ -193,9 +193,10 @@ fn relocate_entry(
             })
     });
     if let Err(error) = moved {
-        restore_document_engines(root, engines);
+        engines.rollback();
         return Err(error);
     }
+    engines.commit();
     if moved_compiled_document {
         // A compiled PDF stops looking like a build artifact as soon as its
         // neighboring .tex file moves away, which exposed stale outputs such
@@ -264,9 +265,10 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
     let engines = move_document_engines(root, relative, None)?;
     let removed = ProjectDir::open(root).and_then(|project| project.remove(relative));
     if let Err(error) = removed {
-        restore_document_engines(root, engines);
+        engines.rollback();
         return Err(error);
     }
+    engines.commit();
     refresh_search_index(root, &[root.join(relative)]);
     if let Some(before) = before {
         let change = FileChange { path: relative.to_string(), before: Some(before), after: None };

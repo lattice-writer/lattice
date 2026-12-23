@@ -15,7 +15,7 @@ import { useEffect, useReducer, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { hostErrorMessage } from "../app-utils";
 import { pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
-import { useEngineChoices } from "../build/document-engine";
+import { engineKey, useEngineChoices } from "../build/document-engine";
 import { reviewMode } from "./review-mode-store";
 
 /** How long after a build or an accept the marked PDF waits, in case another follows. */
@@ -43,7 +43,7 @@ function shownReducer(current: Shown, action: ShownAction): Shown {
   }
 }
 
-export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): MarkedPdf {
+export function useMarkedPdf(projectRoot: string, pdfUrl: string | null, mainDocument: string | null): MarkedPdf {
   // The base revision while a marked PDF is wanted, else null: a number, so
   // the store's other changes (its project read at startup) do not render the panel.
   const revision = useSyncExternalStore(reviewMode.subscribe, () => {
@@ -51,8 +51,8 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     return active && marked && root === projectRoot ? revision : null;
   });
   const wanted = revision !== null;
-  // A marked PDF from before an engine change may be another engine's.
-  const engines = useEngineChoices((state) => state.revision);
+  // A marked PDF from before the main document's engine change may be another engine's.
+  const engines = useEngineChoices((state) => state.changed[engineKey(projectRoot, mainDocument ?? "")] ?? 0);
   const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot, engines });
 
   useEffect(() => {

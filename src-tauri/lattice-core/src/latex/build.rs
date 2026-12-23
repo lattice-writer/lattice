@@ -248,23 +248,29 @@ pub fn build<'a>(
     result.one_off = is_one_off_root(root);
     result.steps = steps.take();
     result.aux_folder = aux_files::relative_folder(&result.root_document, layout);
-    // A restated failure wrote nothing, and its PDF is already kept.
-    let (document, has_pdf) = (&result.root_document, result.has_pdf);
-    if !result.unchanged && shown_pdf::settle(root, document, has_pdf, layout) {
-        wide_event::record("shown_pdf_restored", true);
-    }
-    // Only now is the chosen run's PDF in place, and so is the copy tabs read.
-    if inputs.wrote.get() {
-        if let Err(error) = project::pdf_rebuilt(root, &result.root_document, inputs.rebuild) {
-            log::warn!("could not release the PDF of {}: {error}", result.root_document);
-        }
-    }
+    publish(root, &result, layout, inputs.wrote.get(), inputs.rebuild);
     // A failed build leaves the PDF of the engine before; it is not this one's.
     result.has_pdf &= !project::pdf_awaits_rebuild(root, &result.root_document);
     result.synctex = result.has_pdf.then(|| !lacks_synctex(root, &result.root_document));
     result.outputs = arxiv::written_by_build(root, &result.root_document);
     record_result(&result);
     Ok(result)
+}
+
+/// Keep the finished build's PDF, and show it if it was held back.
+fn publish(root: &Path, result: &BuildResult, layout: AuxFiles, wrote: bool, ticket: Option<u64>) {
+    let document = &result.root_document;
+    // A restated failure wrote nothing, and its PDF is already kept.
+    if !result.unchanged && shown_pdf::settle(root, document, result.has_pdf, layout) {
+        wide_event::record("shown_pdf_restored", true);
+    }
+    // Only now is the chosen run's PDF in place, and so is the copy tabs read.
+    // A run stopped or failed short of that leaves the earlier PDF held.
+    if wrote && result.has_pdf && shown_pdf::kept_is_current(root, document) {
+        if let Err(error) = project::pdf_rebuilt(root, document, ticket) {
+            log::warn!("could not release the PDF of {document}: {error}");
+        }
+    }
 }
 
 /// The finished build's shape on its wide event. A document that did not

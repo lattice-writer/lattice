@@ -370,6 +370,43 @@ fn an_engine_change_and_back_typesets_again() {
     assert!(rebuilt.has_pdf, "{}", rebuilt.log);
 }
 
+/// The captain's narrower scope: a build stopped after writing part of a PDF,
+/// or one whose copy could not be replaced, shows nothing from the old engine.
+#[test]
+fn a_held_pdf_is_released_only_once_no_older_copy_can_be_read() {
+    let root = TempDir::new("publish-release");
+    root.write("main.tex", "\\documentclass{article}");
+    let finish = |bytes: &str, has_pdf: bool| {
+        let ticket = project::rebuild_ticket(&root, "main.tex");
+        root.write("main.pdf", bytes);
+        let result = BuildResult {
+            has_pdf,
+            root_document: "main.tex".to_string(),
+            ..cancelled_build(std::time::Instant::now(), "", "main.tex")
+        };
+        publish(&root, &result, AuxFiles::Beside, true, ticket);
+    };
+    finish("%PDF-1.5 pdflatex", true);
+    project::set_document_engine(&root, "main.tex", Some("xelatex")).unwrap();
+    // The beside trial was stopped: the hidden run's bytes are back, unclaimed.
+    finish("%PDF-1.5 partial", false);
+    assert!(crate::latex::read_kept_pdf(&root, "main.tex").is_err());
+    finish("%PDF-1.5 xelatex", true);
+    assert_eq!(crate::latex::read_kept_pdf(&root, "main.tex").unwrap(), b"%PDF-1.5 xelatex");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let copies = root.join(".research/cache/shown-pdf");
+        let lock = |mode| fs::set_permissions(&copies, fs::Permissions::from_mode(mode)).unwrap();
+        project::set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
+        lock(0o555);
+        finish("%PDF-1.5 lualatex", true);
+        assert!(project::pdf_awaits_rebuild(&root, "main.tex"));
+        lock(0o755);
+    }
+}
+
 /// The captain's narrower scope, over every order of up to eight events: the
 /// PDF is handed on only when a build admitted after the latest engine change
 /// published it. One build runs at a time, as `ActiveBuild` allows.

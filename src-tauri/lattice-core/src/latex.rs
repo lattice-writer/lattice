@@ -273,14 +273,11 @@ pub fn read_compiled_pdf(root: &Path) -> Result<Vec<u8>, String> {
     checked_pdf(root, &document, &project::safe_path(root, &document)?.with_extension("pdf"))
 }
 
-/// `path` as `document`'s PDF, unless it is held back. Asked after reading, so
-/// bytes read just before an engine change are not handed on.
+/// `path` as `document`'s PDF, unless it is held back.
 fn checked_pdf(root: &Path, document: &str, path: &Path) -> Result<Vec<u8>, String> {
-    let bytes =
-        fs::read(path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
-    if project::pdf_awaits_rebuild(root, document) {
-        return Err(AWAITS_REBUILD.to_string());
-    }
+    let bytes = project::read_released(root, document, || fs::read(path))
+        .ok_or_else(|| AWAITS_REBUILD.to_string())?
+        .map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
     if !bytes.starts_with(b"%PDF-") {
         return Err("The compiled output is not a valid PDF.".to_string());
     }
