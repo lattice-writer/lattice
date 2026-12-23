@@ -12,13 +12,10 @@ fn param<'a>(diagnostic: &'a Diagnostic, name: &str) -> &'a str {
     diagnostic.params.get(name).map_or("", String::as_str)
 }
 
-/// A choice the project's latexmkrc outranks: say where to look instead.
-fn with_rc_advice(diagnostic: &Diagnostic, text: String) -> String {
-    if param(diagnostic, "rc").is_empty() {
-        return text;
-    }
+/// Under a latexmkrc, which outranks any choice: what failed, and where to look.
+fn under_rc(fact: String) -> String {
     let advice = t!("The project's latexmkrc may override the choice; check its engine setting.");
-    format!("{text} {advice}")
+    format!("{fact} {advice}")
 }
 
 /// What the card shows for `diagnostic`.
@@ -68,33 +65,34 @@ pub(crate) fn text(diagnostic: &Diagnostic) -> String {
             "The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run `{command}` in Terminal, then build again.",
             command = p("command")
         ),
-        Some("pdftex-only-command") if p("document").is_empty() => with_rc_advice(
-            diagnostic,
-            t!(
-                "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it.",
-                command = p("command"),
-                engine = p("engine")
-            ),
+        Some("pdftex-only-command") if !p("rc").is_empty() => under_rc(t!(
+            "`{command}` only works in pdfLaTeX, but this document was built with {engine}.",
+            command = p("command"),
+            engine = p("engine")
+        )),
+        Some("pdftex-only-command") if p("document").is_empty() => t!(
+            "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it.",
+            command = p("command"),
+            engine = p("engine")
         ),
-        Some("pdftex-only-command") => with_rc_advice(
-            diagnostic,
-            t!(
-                "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch this document to pdfLaTeX to build it.",
-                command = p("command"),
-                engine = p("engine")
-            ),
+        Some("pdftex-only-command") => t!(
+            "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch this document to pdfLaTeX to build it.",
+            command = p("command"),
+            engine = p("engine")
         ),
-        Some("xecjk-needs-xetex") => with_rc_advice(
-            diagnostic,
-            t!("The xeCJK package needs XeLaTeX. Build this document with XeLaTeX.").to_string(),
-        ),
-        Some("fontspec-needs-unicode-engine") => with_rc_advice(
-            diagnostic,
-            t!(
-                "The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document."
-            )
-            .to_string(),
-        ),
+        Some("xecjk-needs-xetex") if !p("rc").is_empty() => {
+            under_rc(t!("The xeCJK package needs XeLaTeX.").to_string())
+        }
+        Some("xecjk-needs-xetex") => {
+            t!("The xeCJK package needs XeLaTeX. Build this document with XeLaTeX.").to_string()
+        }
+        Some("fontspec-needs-unicode-engine") if !p("rc").is_empty() => {
+            under_rc(t!("The fontspec package needs XeLaTeX or LuaLaTeX.").to_string())
+        }
+        Some("fontspec-needs-unicode-engine") => t!(
+            "The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document."
+        )
+        .to_string(),
         Some("engine-overridden-by-rc") => t!(
             "This build used {used}, not the {chosen} chosen for this document: the project's latexmkrc picks the engine.",
             used = p("used"),

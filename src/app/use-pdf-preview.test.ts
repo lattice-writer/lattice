@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
+import { engineChoicesChanged } from "../build/document-engine";
 import { usePdfPreview } from "./use-pdf-preview";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -78,6 +79,19 @@ describe("usePdfPreview", () => {
     expect(view.result.current.pdfUrl).toBe(url);
     expect(view.result.current.shown).toEqual({ document: "chapters/one.tex", requested: false });
     expect(view.result.current.shownBytes.has("main.tex")).toBe(false);
+  });
+
+  // The approved engine plan: no PDF of another engine stays on screen, even
+  // one no build has named while the backend has moved on to another document.
+  it("asks about the very bytes on screen when an engine changes, and takes down outdated ones", async () => {
+    vi.mocked(invoke).mockImplementation(async (command) => command === "pdf_bytes_are_current" ? false : pdf("on disk"));
+    const view = renderPreview();
+    await act(async () => { view.result.current.reset("/project", vi.fn()); });
+    expect(view.result.current.pdfUrl).toBeTruthy();
+    act(() => engineChoicesChanged());
+    await act(() => vi.waitFor(() => expect(view.result.current.pdfUrl).toBeNull()));
+    // SHA-256 of "%PDF-1.5 on disk".
+    expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", { projectRoot: "/project", sha256: "7f6f7c634fca521ae932e3e06d15bd48ea7444f905b9279e649c55af7ec0cb77" });
   });
 
   it("keeps a delayed rebuild's pages for its document's tab when another document's build lands first", () => {

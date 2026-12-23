@@ -207,7 +207,7 @@ pub struct EngineChange {
     previous: Option<String>,
     /// The project's rc file may build with another engine than the one kept.
     latexmkrc: bool,
-    /// Names this change for [`undo_document_engine`].
+    /// Names this change for [`undo_document_engine`] and its rebuild.
     undo: u64,
 }
 
@@ -219,9 +219,9 @@ pub async fn set_document_engine(
 ) -> Result<EngineChange, String> {
     let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
     run_blocking("Saving the engine choice", move || {
-        let previous = project::set_document_engine(&root, &document, engine.as_deref())?;
-        let undo = project::document_engine_undo(&root, &document).unwrap_or_default();
-        Ok(EngineChange { previous, latexmkrc: project::has_latexmkrc(&root), undo })
+        let made = project::set_document_engine(&root, &document, engine.as_deref())?;
+        let latexmkrc = project::has_latexmkrc(&root);
+        Ok(EngineChange { previous: made.previous, latexmkrc, undo: made.change })
     })
     .await
 }
@@ -229,12 +229,35 @@ pub async fn set_document_engine(
 #[tauri::command]
 pub async fn undo_document_engine(
     state: State<'_, AppState>, window: Window, project_root: String, document: String, change: u64,
-) -> Result<(), String> {
+) -> Result<u64, String> {
     let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
     run_blocking("Saving the engine choice", move || {
         project::undo_document_engine(&root, &document, change)
     })
     .await
+}
+
+/// Whether the rebuild `change` asked for is still of that document and choice.
+#[tauri::command]
+pub async fn document_engine_change_holds(
+    state: State<'_, AppState>, window: Window, project_root: String, document: String, change: u64,
+) -> Result<bool, String> {
+    let root = pinned_root(&state, &window, &project_root, "it could be built")?;
+    run_blocking("Reading the engine choice", move || {
+        Ok(project::document_engine_change_holds(&root, &document, change))
+    })
+    .await
+}
+
+/// Whether the PDF a view holds, by the SHA-256 of its bytes, is still a result
+/// of its document under the engine chosen now.
+#[tauri::command]
+pub async fn pdf_bytes_are_current(
+    state: State<'_, AppState>, window: Window, project_root: String, sha256: String,
+) -> Result<bool, String> {
+    let root = pinned_root(&state, &window, &project_root, "its PDF could be read")?;
+    run_blocking("Reading the PDF record", move || Ok(latex::pdf_bytes_are_current(&root, &sha256)))
+        .await
 }
 
 #[tauri::command]

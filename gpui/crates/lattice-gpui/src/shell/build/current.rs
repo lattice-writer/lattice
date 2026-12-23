@@ -58,19 +58,32 @@ fn blocker(path: &str, text: &str) -> Option<&'static str> {
 #[derive(Default)]
 pub(in crate::shell) struct OnceBuilds {
     pub(in crate::shell) current: Option<String>,
-    retries: VecDeque<String>,
+    retries: VecDeque<(String, u64)>,
 }
 
 impl OnceBuilds {
-    /// Build `document` again under the engine just chosen for it, or undone.
-    pub(in crate::shell) fn retry(&mut self, document: &str) {
-        if !self.retries.iter().any(|queued| queued == document) {
-            self.retries.push_back(document.to_string());
+    /// Build `document` again under the engine just chosen for it, or undone,
+    /// as named by `change`. A newer ask of the same document replaces it.
+    pub(in crate::shell) fn retry(&mut self, document: &str, change: u64) {
+        match self
+            .retries
+            .iter_mut()
+            .find(|(queued, _)| queued == document)
+        {
+            Some(queued) => queued.1 = change,
+            None => self.retries.push_back((document.to_string(), change)),
         }
     }
 
-    pub(in crate::shell) fn take(&mut self) -> Option<String> {
-        self.retries.pop_front().or_else(|| self.current.take())
+    /// The next document to build, passing over each retry whose change no
+    /// longer `holds`: the file or the choice it was asked for is gone.
+    pub(in crate::shell) fn take(&mut self, holds: impl Fn(&str, u64) -> bool) -> Option<String> {
+        while let Some((document, change)) = self.retries.pop_front() {
+            if holds(&document, change) {
+                return Some(document);
+            }
+        }
+        self.current.take()
     }
 
     pub(in crate::shell) fn is_empty(&self) -> bool {
@@ -88,6 +101,31 @@ impl Shell {
             Some(reason) => Err(reason),
             None => Ok(editor.relative().to_string()),
         }
+    }
+
+    /// The document a `once` build compiles; `Some(None)` for any other.
+    /// `None` when every retry it was for is of a file or choice since gone,
+    /// with whatever waits behind it started instead.
+    pub(super) fn take_once(
+        &mut self,
+        once: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Option<String>> {
+        if !once {
+            return Some(None);
+        }
+        let root = self.root(cx)?;
+        let document = self.build_once.take(|document, change| {
+            lattice_core::project::document_engine_change_holds(&root, document, change)
+        });
+        if document.is_none() {
+            match self.queued_build.take() {
+                Some(next) => self.run_build(next, window, cx),
+                None => self.settle_builds(cx),
+            }
+        }
+        document.map(Some)
     }
 
     /// What starts when a build ends: a Build current document asked for
@@ -141,15 +179,19 @@ mod tests {
         };
         for case in 0..100 {
             let mut waiting = OnceBuilds::default();
-            let mut retries: Vec<&str> = Vec::new();
+            // Each document waiting, with the change that asked last.
+            let mut retries: Vec<(&str, u64)> = Vec::new();
+            // The changes that no longer stand.
+            let mut gone: Vec<u64> = Vec::new();
             let mut current = None;
             for step in 0..30 {
                 let document = DOCUMENTS[below(3) as usize];
-                match below(4) {
+                match below(5) {
                     0 => {
-                        waiting.retry(document);
-                        if !retries.contains(&document) {
-                            retries.push(document);
+                        waiting.retry(document, step);
+                        match retries.iter_mut().find(|(queued, _)| *queued == document) {
+                            Some(queued) => queued.1 = step,
+                            None => retries.push((document, step)),
                         }
                     }
                     1 => {
@@ -158,17 +200,22 @@ mod tests {
                     }
                     // Build and Clean rebuild drop only Build current document's.
                     2 => (waiting.current, current) = (None, None),
+                    // A file is deleted, or its engine chosen again elsewhere.
+                    3 => gone.extend(
+                        retries
+                            .iter()
+                            .find(|(queued, _)| *queued == document)
+                            .map(|q| q.1),
+                    ),
                     _ => {
-                        let expected = if retries.is_empty() {
-                            current.take()
-                        } else {
-                            Some(retries.remove(0))
-                        };
-                        assert_eq!(
-                            waiting.take().as_deref(),
-                            expected,
-                            "case {case} step {step}"
-                        );
+                        let mut expected = None;
+                        while expected.is_none() && !retries.is_empty() {
+                            let (queued, change) = retries.remove(0);
+                            expected = (!gone.contains(&change)).then_some(queued);
+                        }
+                        let expected = expected.or_else(|| current.take());
+                        let taken = waiting.take(|_, change| !gone.contains(&change));
+                        assert_eq!(taken.as_deref(), expected, "case {case} step {step}");
                     }
                 }
                 assert_eq!(waiting.is_empty(), retries.is_empty() && current.is_none());

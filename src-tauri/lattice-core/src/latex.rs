@@ -127,6 +127,12 @@ pub fn pdf_of_another_engine(root: &Path, document: &str) -> bool {
     build::engine_choice::shows_another_engine(root, document, &pdf)
 }
 
+/// Whether the PDF bytes a view holds, by their SHA-256, are still a result of
+/// their document under the engine chosen now.
+pub fn pdf_bytes_are_current(root: &Path, sha256: &str) -> bool {
+    build::engine_choice::pdf_bytes_are_current(root, sha256)
+}
+
 const OTHER_ENGINE: &str =
     "This PDF was typeset with another engine than the one now chosen. Build the document again.";
 

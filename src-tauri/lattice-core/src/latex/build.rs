@@ -458,6 +458,8 @@ fn run_latexmk_with(
     let hidden_log = aux_files::folder(root, &document, AuxFiles::Hidden)
         .join(Path::new(&document).with_extension("log").file_name().unwrap_or_default());
     let before = (stamp(&pdf_path), stamp(&hidden_log));
+    // As this run reads them.
+    let rc = engine_choice::rc_digest(root);
     let mut command = latexmk_into(root, layout, &document);
     command.args(["-interaction=nonstopmode", "-synctex=1", "-file-line-error"]);
     command.arg(error_mode(&manifest));
@@ -525,7 +527,7 @@ fn run_latexmk_with(
         let _ = fs::remove_file(&pdf_path);
     }
     if stamp(&pdf_path).is_some_and(|written| Some(written) != before.0) {
-        shown_pdf::authored(root, &document, &manifest.engine);
+        shown_pdf::authored(root, &document, &manifest.engine, rc);
     }
     let pdf_bytes = if pdf_path.exists() {
         Some(fs::read(&pdf_path).map_err(|error| error.to_string())?)

@@ -118,15 +118,16 @@ impl Shell {
             return;
         }
         self.agent_build_started();
-        // Build current document's file builds as its own root; a root
-        // document's own tab builds that document.
-        let once = if request.once {
-            self.build_once.take()
-        } else {
-            None
+        let Some(once) = self.take_once(request.once, window, cx) else {
+            return;
         };
         let current_document = once.is_some();
-        let tab = self.build_target.take();
+        // A tab's ask waits behind a once build.
+        let tab = if current_document {
+            None
+        } else {
+            self.build_target.take()
+        };
         let open_document = once.or(tab).or_else(|| open_document.map(|(path, _)| path));
         let editors = self.open_editors();
         let saves = if request.live {

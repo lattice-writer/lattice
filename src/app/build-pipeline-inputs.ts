@@ -31,7 +31,7 @@ export type BuildPipelineInputs = {
 };
 
 /** What asked for a build, and how it runs. */
-export type ExactDocument = Readonly<{ projectRoot: string; path: string }>;
+export type ExactDocument = Readonly<{ projectRoot: string; path: string; change: number }>;
 
 export type BuildOptions = {
   immediatePreview?: boolean;

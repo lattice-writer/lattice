@@ -46,7 +46,7 @@ impl Random {
 /// renames and moves made in Lattice, else the project's; choosing never
 /// changes another document's engine or the project's. A move that fails
 /// changes no file or choice, and an Undo restores only the choice it was
-/// offered for, never a file made at that path later.
+/// offered for, never a newer one or a file made at that path later.
 #[test]
 fn each_document_keeps_its_own_engine_through_any_sequence_of_changes() {
     const NAMES: [&str; 4] = ["main.tex", "cvpr/main.tex", "cvpr/main_arxiv_zh.tex", "Supp.tex"];
@@ -86,25 +86,38 @@ fn each_document_keeps_its_own_engine_through_any_sequence_of_changes() {
                 }
                 // The last step of a rename, telling Overleaf's sync state,
                 // fails.
-                (4, Some(_)) => {
+                (4, Some(choice)) => {
+                    let made = set_document_engine(&root, &name, choice).unwrap();
                     root.write(".research/overleaf.json", "{");
                     let to = format!("failed{step}.tex");
                     assert!(rename_entry(&root, &name, &to).is_err(), "case {case} step {step}");
                     fs::remove_file(root.join(".research/overleaf.json")).unwrap();
+                    let holds = document_engine_change_holds(&root, &name, made.change);
+                    assert!(holds, "case {case} step {step}: a failed move ends no change");
                 }
-                // An Undo pressed at once, or after the file was replaced.
+                // An Undo pressed at once, after a newer choice, or after the
+                // file was replaced.
                 (5, Some(choice)) => {
-                    let engine = [Some("xelatex"), Some("lualatex")][random.below(2)];
-                    set_document_engine(&root, &name, engine).unwrap();
-                    let change = document_engine_undo(&root, &name).unwrap();
-                    if random.below(2) == 0 {
+                    let (engine, newer) = match choice {
+                        Some("xelatex") => ("lualatex", "pdf"),
+                        _ => ("xelatex", "lualatex"),
+                    };
+                    let change = set_document_engine(&root, &name, Some(engine)).unwrap().change;
+                    let later = random.below(3);
+                    if later == 0 {
                         undo_document_engine(&root, &name, change).unwrap();
                         model.insert(name, choice);
                     } else {
-                        delete_entry(&root, &name).unwrap();
-                        root.write(&name, PAPER);
+                        if later == 1 {
+                            set_document_engine(&root, &name, Some(newer)).unwrap();
+                            model.insert(name.clone(), Some(newer));
+                        } else {
+                            delete_entry(&root, &name).unwrap();
+                            root.write(&name, PAPER);
+                            model.insert(name.clone(), None);
+                        }
+                        assert!(!document_engine_change_holds(&root, &name, change));
                         assert!(undo_document_engine(&root, &name, change).is_err());
-                        model.insert(name, None);
                     }
                 }
                 _ => {}
@@ -173,6 +186,21 @@ fn a_rename_that_fails_leaves_the_file_and_every_choice_as_they_were() {
     assert!(root.join("zh.tex").is_file());
     let kept = [("main.tex", "lualatex"), ("zh.tex", "xelatex")];
     assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
+}
+
+/// A deletion that stops partway forgets only what it took.
+#[test]
+fn a_folder_deletion_that_stops_partway_keeps_the_choices_of_the_files_left() {
+    let root = project("engine-partial");
+    root.write("cvpr/gone.tex", CHINESE);
+    root.write("cvpr/left.tex", PAPER);
+    set_document_engine(&root, "cvpr/gone.tex", Some("xelatex")).unwrap();
+    set_document_engine(&root, "cvpr/left.tex", Some("lualatex")).unwrap();
+    let mut engines = hold_document_engines(&root).unwrap();
+    engines.forget("cvpr").unwrap();
+    fs::remove_file(root.join("cvpr/gone.tex")).unwrap();
+    engines.restore().unwrap();
+    assert_eq!(stored(&root), [("cvpr/left.tex".to_string(), "lualatex".to_string())]);
 }
 
 /// A choice set aside is offered until relinked or forgotten, without taking

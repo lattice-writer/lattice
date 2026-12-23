@@ -43,10 +43,11 @@ async function write(projectRoot: string, document: string, engine: string | nul
 
 /**
  * Keep `engine` for `document` (`null` follows the project again), with an
- * Undo, and run `then` after the choice and after its undo.
+ * Undo, and run `then` after the choice and after its undo, with the change
+ * that names what a rebuild is of.
  */
 export function chooseDocumentEngine(
-  projectRoot: string, document: string, engine: string | null, then?: () => Promise<unknown>,
+  projectRoot: string, document: string, engine: string | null, then?: (change: number) => Promise<unknown>,
 ) {
   return showingErrors(async () => {
     const { latexmkrc, undo } = await write(projectRoot, document, engine);
@@ -62,12 +63,12 @@ export function chooseDocumentEngine(
         label: i18n._(msg`Undo`),
         onClick: () => void showingErrors(async () => {
           // Refused once the document was chosen for again, renamed or deleted.
-          await invoke("undo_document_engine", { projectRoot, document, change: undo });
+          const restored = await invoke<number>("undo_document_engine", { projectRoot, document, change: undo });
           engineChoicesChanged();
-          await then?.();
+          await then?.(restored);
         }),
       },
     );
-    await then?.();
+    await then?.(undo);
   });
 }

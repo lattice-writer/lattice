@@ -18,20 +18,21 @@ it("keeps every document's retry, in the order last asked, whatever else is aske
   };
   for (let run = 0; run < 100; run += 1) {
     const queue: QueuedBuild = { ...IDLE_QUEUE };
-    let retries: string[] = [];
+    // Each document asked for, and the step that asked for it last.
+    const asked = new Map<string, number>();
     let forced: boolean | null = null;
     for (let step = 0; step < 30; step += 1) {
       if (below(2)) {
-        const document = { projectRoot: PROJECTS[below(2)], path: DOCUMENTS[below(3)] };
-        const key = `${document.projectRoot}:${document.path}`;
-        retries = [...retries.filter((other) => other !== key), key];
+        const document = { projectRoot: PROJECTS[below(2)], path: DOCUMENTS[below(3)], change: step };
+        asked.set(`${document.projectRoot}:${document.path}`, step);
         enqueueBuild(queue, false, { document });
       } else {
         const force = below(2) === 1;
         forced = (forced ?? false) || force;
         enqueueBuild(queue, force, undefined);
       }
-      expect(queue.exact.map(({ projectRoot, path }) => `${projectRoot}:${path}`), `run ${run} step ${step}`).toEqual(retries);
+      const waiting = queue.exact.map(({ projectRoot, path, change }) => [`${projectRoot}:${path}`, change]);
+      expect(waiting, `run ${run} step ${step}`).toEqual([...asked].sort((left, right) => left[1] - right[1]));
       expect(queue.force).toBe(forced);
     }
   }

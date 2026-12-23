@@ -149,13 +149,13 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(change) = self.keep_engine(&root, cx, |root| {
-            project::set_document_engine(root, &document, engine.as_deref())?;
-            Ok(project::document_engine_undo(root, &document).unwrap_or_default())
+        let Some(made) = self.keep_engine(&root, cx, |root| {
+            project::set_document_engine(root, &document, engine.as_deref())
         }) else {
             return;
         };
-        self.engine_kept(&document, rebuild, window, cx);
+        let change = made.change;
+        self.engine_kept(&document, rebuild.then_some(change), window, cx);
         // With an rc file the choice is kept, and what builds is the file's say.
         let title = match &engine {
             _ if project::has_latexmkrc(&root) => t!(
@@ -179,8 +179,8 @@ impl Shell {
                     let undone = shell.keep_engine(&root, cx, |root| {
                         project::undo_document_engine(root, &document, change)
                     });
-                    if undone.is_some() {
-                        shell.engine_kept(&document, rebuild, window, cx);
+                    if let Some(restored) = undone {
+                        shell.engine_kept(&document, rebuild.then_some(restored), window, cx);
                     }
                 })
                 .ok();
@@ -209,14 +209,14 @@ impl Shell {
     fn engine_kept(
         &mut self,
         document: &str,
-        rebuild: bool,
+        rebuild: Option<u64>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.engine_choices_changed(window, cx);
-        if rebuild {
+        if let Some(change) = rebuild {
             // That file and no other, whatever the main document is.
-            self.build_once.retry(document);
+            self.build_once.retry(document, change);
             self.show_project_pdf(window, cx);
             self.run_build(BuildRequest::once(), window, cx);
         }

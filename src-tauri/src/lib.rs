@@ -419,6 +419,8 @@ pub fn run() {
             ipc::build::document_engine_state,
             ipc::build::set_document_engine,
             ipc::build::undo_document_engine,
+            ipc::build::document_engine_change_holds,
+            ipc::build::pdf_bytes_are_current,
             ipc::build::relink_document_engine,
             ipc::build::forget_document_engine,
             ipc::build::main_document_engine,

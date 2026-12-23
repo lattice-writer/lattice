@@ -274,6 +274,8 @@ export function useBuildPipeline({
         const projectRoot = projectRef.current?.root;
         // An exact document of a project since left is nobody's to build.
         if (!projectRoot || (exact && exact.projectRoot !== projectRoot)) continue;
+        // Nor is one whose file or choice has gone since it was asked for.
+        if (exact && !await invoke<boolean>("document_engine_change_holds", { projectRoot, document: exact.path, change: exact.change })) continue;
         buildScope = { operationGeneration: projectGenerationRef.current, previewGeneration, projectRoot };
         // latexmk reads the inputs after this; a change landing meanwhile
         // leaves the pass's PDF behind it, as it should.

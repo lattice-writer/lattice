@@ -24,6 +24,7 @@ Another main file open in the editor is listed there too, with a choice of its o
 The choice is kept on this computer only: Git and Overleaf never see it, and it follows a rename or move made in Lattice.
 A rename made elsewhere is followed only when the file is unmistakably the same; otherwise the menu asks you to choose again.
 A project's `latexmkrc` that sets the engine still wins; live preview then waits for a build with the engine you chose and goes by the engine that build used.
+Once some document has an engine of its own, editing `latexmkrc` also sets the last PDFs aside until each document builds again.
 A build that stops because xeCJK, fontspec or a pdfTeX-only command needs another engine offers the switch on the problem itself, for that document; with a `latexmkrc` there is no such button.
 A pdfTeX-only command switches the whole project instead until some document has an engine of its own.
 

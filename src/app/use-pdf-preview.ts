@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
-import { pdfBytesFingerprint, pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
+import { pdfBytesFingerprint, pdfBytesSha256, pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
 import { useEngineChoices } from "../build/document-engine";
 import type { LivePreviewBuildHooks } from "../live-preview/use-live-preview";
 import { clearTimer, restartTimer, useStableHandlers } from "./effect-helpers";
@@ -171,10 +171,10 @@ export function usePdfPreview({ livePreview, projectRef }: {
 
     /**
      * A document's engine changed: a PDF another engine made is no longer its
-     * result. The backend refuses to read one, so the document on screen is
-     * read again, by name once a build has named it: the compiled document may
-     * be another one by now. A rebuild still waiting to show predates the
-     * change.
+     * result. The bytes on screen are what gets asked about, since the backend
+     * may have moved on to compile another document. With nothing on screen
+     * the compiled PDF is read, which the backend refuses when outdated. A
+     * rebuild still waiting to show predates the change.
      */
     recheck: () => {
       const projectRoot = projectRef.current?.root;
@@ -186,7 +186,8 @@ export function usePdfPreview({ livePreview, projectRef }: {
       dispatch({ type: "bytes", document: null });
       const generation = generationRef.current;
       const engines = useEngineChoices.getState().revision;
-      const { url, document, fingerprint } = held;
+      const { url } = held;
+      const bytes = displayedPdfBytesRef.current;
       const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot
         && engines === useEngineChoices.getState().revision && held.url === url;
       const clear = () => {
@@ -195,23 +196,18 @@ export function usePdfPreview({ livePreview, projectRef }: {
         displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: null, url: null, document: null, requested: false });
         dispatch({ type: "shown", shown: null });
       };
-      const read = url && document
-        ? invoke<ArrayBuffer>("read_kept_pdf", { projectRoot, document })
-        : invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot });
-      void read
-        .then((pdfBytes) => {
+      const check = url && bytes
+        ? pdfBytesSha256(bytes)
+          .then((sha256) => invoke<boolean>("pdf_bytes_are_current", { projectRoot, sha256 }))
+          .then((ok) => { if (!ok && current()) clear(); })
+        : invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot }).then((pdfBytes) => {
           if (!current()) return;
-          const next = pdfBytesFingerprint(pdfBytes);
-          if (url) {
-            if (next !== fingerprint) clear();
-            return;
-          }
-          held.fingerprint = next;
+          held.fingerprint = pdfBytesFingerprint(pdfBytes);
           displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: pdfBytes, url: pdfBytesToObjectUrl(pdfBytes), document: null, requested: false });
-        })
-        .catch(() => {
-          if (current()) clear();
         });
+      void check.catch(() => {
+        if (current()) clear();
+      });
     },
   });
   useEffect(() => useEngineChoices.subscribe((state, previous) => {

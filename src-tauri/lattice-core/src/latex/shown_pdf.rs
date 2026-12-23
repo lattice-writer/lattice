@@ -11,8 +11,8 @@
 //! none puts the copy back, as one that leaves the PDF without its map puts
 //! back the map. Each root document's PDF is also remembered by hash, so a
 //! build notices one that something else wrote over since (`replaced`), and
-//! the engine the pass that wrote it ran with (`typeset`): TeX's log cannot
-//! say, since a later build that writes no PDF overwrites it.
+//! the engine and rc file the pass that wrote it ran with (`typeset`): TeX's
+//! log cannot say, since a later build that writes no PDF overwrites it.
 //!
 //! The copy is per document: the preview keeps a tab open for each root
 //! document built (a manuscript and its supplement), and each tab shows,
@@ -45,6 +45,9 @@ pub(super) struct Typeset {
     pub asked: String,
     /// The engine that ran, where an rc file may have picked another.
     pub used: Option<String>,
+    /// The project's rc files that pass read (`engine_choice::rc_digest`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rc: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -62,16 +65,25 @@ enum Stored {
     Digest(String),
 }
 
-/// After a latexmk run asked for `engine` wrote the PDF of `document`: note
-/// what typeset it, and keep it with the map that same run left. Only a run
-/// that wrote the PDF may call this, so no other one's log vouches for it.
-pub(super) fn authored(root: &Path, document: &str, engine: &str) {
+/// After a latexmk run asked for `engine`, having read the rc files `rc`, wrote
+/// the PDF of `document`: note what typeset it, and keep it with the map that
+/// same run left. Only a run that wrote the PDF may call this, so no other
+/// one's log vouches for it.
+pub(super) fn authored(root: &Path, document: &str, engine: &str, rc: Option<String>) {
     let pdf = root.join(document).with_extension("pdf");
     let Ok(bytes) = fs::read(&pdf) else { return };
     let used = engine_choice::engine_of_log(root, document).map(str::to_string);
     keep(root, document, &pdf, &root.join(DIRECTORY).join(document).with_extension("pdf"));
-    let typeset = Some(Typeset { asked: engine.to_string(), used });
+    let typeset = Some(Typeset { asked: engine.to_string(), used, rc });
     record(root, document, Built { sha256: sha256_hex(bytes), typeset });
+}
+
+/// The document whose last recorded PDF holds the bytes of `sha256`, and what
+/// typeset them where a build here is known to have.
+pub(super) fn recorded(root: &Path, sha256: &str) -> Option<(String, Option<Typeset>)> {
+    (read_records(root).into_iter())
+        .find(|(_, built)| built.sha256 == sha256)
+        .map(|(document, built)| (document, built.typeset))
 }
 
 /// What typeset `pdf`, a PDF of `document` or a copy of one. `None` unless a
@@ -102,8 +114,11 @@ pub(super) fn settle(root: &Path, document: &str, wrote_pdf: bool, layout: AuxFi
         {
             return true;
         }
-        keep(root, document, &pdf, &kept);
-        record_hash(root, document, &pdf);
+        // The run that wrote it has already kept and recorded it (`authored`).
+        if !(kept.is_file() && built_here(root, document, &pdf)) {
+            keep(root, document, &pdf, &kept);
+            record_hash(root, document, &pdf);
+        }
         false
     } else {
         !pdf.exists() && restore(root, document, layout, &kept, &pdf)
@@ -347,11 +362,13 @@ mod tests {
         for case in 0..40 {
             let root = TempDir::new("shown-pdf-rule");
             root.write("main.tex", "\\documentclass{article}");
-            // What each PDF's bytes are known to have been typeset with.
-            let mut written: BTreeMap<String, &str> = BTreeMap::new();
+            // What each PDF's bytes were asked of and typeset with.
+            let mut written: BTreeMap<String, (&str, &str)> = BTreeMap::new();
             let mut kept_bytes: Option<String> = None;
             for step in 0..24 {
-                let (engine, banner) = ENGINES[below(3) as usize];
+                let (engine, _) = ENGINES[below(3) as usize];
+                // An rc file may run another engine than the one asked for.
+                let (ran, banner) = ENGINES[below(3) as usize];
                 let op = below(4);
                 let bytes = format!("%PDF-1.5 {case}-{step}");
                 match op {
@@ -359,9 +376,9 @@ mod tests {
                     0 => {
                         root.write("main.pdf", &bytes);
                         root.write("main.log", format!("This is {banner}, run {step}"));
-                        authored(&root, "main.tex", engine);
+                        authored(&root, "main.tex", engine, None);
                         settle(&root, "main.tex", true, BESIDE);
-                        written.insert(bytes.clone(), engine);
+                        written.insert(bytes.clone(), (engine, ran));
                         kept_bytes = Some(bytes);
                     }
                     // A run fails: its log, and no PDF of its own.
@@ -391,8 +408,8 @@ mod tests {
                 // it are unknown, never another engine's.
                 if now == kept_bytes {
                     assert_eq!(
-                        said.map(|typeset| typeset.asked),
-                        expected.map(str::to_string),
+                        said.map(|typeset| (typeset.asked, typeset.used)),
+                        expected.map(|(asked, ran)| (asked.to_string(), Some(ran.to_string()))),
                         "case {case} step {step}"
                     );
                 } else {

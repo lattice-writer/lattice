@@ -1331,6 +1331,10 @@ msgid "% comment"
 msgstr "% comment"
 
 #: src/build/build-log-messages.ts
+msgid "`{command}` only works in pdfLaTeX, but this document was built with {engine}."
+msgstr "`{command}` only works in pdfLaTeX, but this document was built with {engine}."
+
+#: src/build/build-log-messages.ts
 msgid "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it."
 msgstr "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it."
 
@@ -17864,6 +17868,10 @@ msgid "The folder to clone into doesn’t exist"
 msgstr "The folder to clone into doesn’t exist"
 
 #: src/build/build-log-messages.ts
+msgid "The fontspec package needs XeLaTeX or LuaLaTeX."
+msgstr "The fontspec package needs XeLaTeX or LuaLaTeX."
+
+#: src/build/build-log-messages.ts
 msgid "The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document."
 msgstr "The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document."
 
@@ -18620,6 +18628,10 @@ msgstr "The worksheet and all of its contents will be removed and cannot be reco
 #: src/editor/spreadsheet/spreadsheet-univer.ts
 msgid "The worksheet and all of its contents will be removed."
 msgstr "The worksheet and all of its contents will be removed."
+
+#: src/build/build-log-messages.ts
+msgid "The xeCJK package needs XeLaTeX."
+msgstr "The xeCJK package needs XeLaTeX."
 
 #: src/build/build-log-messages.ts
 msgid "The xeCJK package needs XeLaTeX. Build this document with XeLaTeX."

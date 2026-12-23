@@ -13,9 +13,9 @@ export type CodedMessage = {
   params?: Record<string, string>;
 };
 
-/** A choice the project's latexmkrc outranks: say where to look instead. */
-function withRcAdvice(text: string, params: Record<string, string>): string {
-  return params.rc ? `${text} ${i18n._(msg`The project's latexmkrc may override the choice; check its engine setting.`)}` : text;
+/** Under a latexmkrc, which outranks any choice: what failed, and where to look. */
+function underRc(fact: string): string {
+  return `${fact} ${i18n._(msg`The project's latexmkrc may override the choice; check its engine setting.`)}`;
 }
 
 /**
@@ -55,13 +55,16 @@ export function compileDiagnosticText(diagnostic: CodedMessage): string {
     }
     case "pdftex-only-command": {
       const { command = "", engine = "" } = params;
-      if (!params.document) return withRcAdvice(i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch the project to pdfLaTeX to build it.`), params);
-      return withRcAdvice(i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch this document to pdfLaTeX to build it.`), params);
+      if (params.rc) return underRc(i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}.`));
+      if (!params.document) return i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch the project to pdfLaTeX to build it.`);
+      return i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch this document to pdfLaTeX to build it.`);
     }
     case "xecjk-needs-xetex":
-      return withRcAdvice(i18n._(msg`The xeCJK package needs XeLaTeX. Build this document with XeLaTeX.`), params);
+      if (params.rc) return underRc(i18n._(msg`The xeCJK package needs XeLaTeX.`));
+      return i18n._(msg`The xeCJK package needs XeLaTeX. Build this document with XeLaTeX.`);
     case "fontspec-needs-unicode-engine":
-      return withRcAdvice(i18n._(msg`The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document.`), params);
+      if (params.rc) return underRc(i18n._(msg`The fontspec package needs XeLaTeX or LuaLaTeX.`));
+      return i18n._(msg`The fontspec package needs XeLaTeX or LuaLaTeX. Choose an engine for this document.`);
     case "engine-overridden-by-rc": {
       const { chosen = "", used = "" } = params;
       return i18n._(msg`This build used ${used}, not the ${chosen} chosen for this document: the project's latexmkrc picks the engine.`);

@@ -199,7 +199,7 @@ fn relocate_entry(
         }
         return Err(error);
     }
-    drop(engines);
+    engines.commit();
     if moved_compiled_document {
         // A compiled PDF stops looking like a build artifact as soon as its
         // neighboring .tex file moves away, which exposed stale outputs such
@@ -274,7 +274,7 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
         }
         return Err(error);
     }
-    drop(engines);
+    engines.commit();
     refresh_search_index(root, &[root.join(relative)]);
     if let Some(before) = before {
         let change = FileChange { path: relative.to_string(), before: Some(before), after: None };

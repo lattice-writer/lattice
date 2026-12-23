@@ -328,6 +328,7 @@ fn sync_files(
         let since = since(path);
         if since != SinceRead::Unchanged {
             leave(path, &mut new_files, since);
+            engines.defer(root, path)?;
             continue;
         }
         engines.with(root, path, || {
