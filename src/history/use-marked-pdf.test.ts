@@ -91,7 +91,7 @@ describe("review mode's marked PDF", () => {
 
   // The captain's narrower scope: after an engine change no earlier PDF is shown, marked ones included.
   it("takes down the marked PDF only while the paper's own engine change awaits a build", async () => {
-    let held = false;
+    let held: boolean | Promise<boolean> = false;
     host.mockImplementation(async (command: string) => {
       if (command === "main_pdf_awaits_rebuild") return held;
       return command === "review_changes_pdf" ? PDF : null;
@@ -102,6 +102,13 @@ describe("review mode's marked PDF", () => {
     // Another document's engine leaves the paper's marked PDF alone.
     await act(async () => engineChoicesChanged());
     expect(result.current.url).toBe("blob:marked");
+    // Off the screen while the backend has not answered for the new choice.
+    let answer = (_: boolean) => {};
+    held = new Promise<boolean>((resolve) => { answer = resolve; });
+    await act(async () => engineChoicesChanged());
+    expect(result.current.url).toBeNull();
+    await act(async () => answer(false));
+    expect(result.current.url).toBe("blob:marked");
     held = true;
     await act(async () => engineChoicesChanged());
     expect(result.current.url).toBeNull();
@@ -110,7 +117,16 @@ describe("review mode's marked PDF", () => {
     expect(result.current.url).toBeNull();
     held = false;
     rerender({ url: "blob:paper-2" });
+    // One wait for the backend's answer, one for the build it allows.
+    await settle();
     await settle();
     expect(result.current.url).toBe("blob:marked");
+    // Nor does it stay when the backend cannot say.
+    host.mockImplementation(async (command: string) => {
+      if (command === "main_pdf_awaits_rebuild") throw "unreadable";
+      return command === "review_changes_pdf" ? PDF : null;
+    });
+    await act(async () => engineChoicesChanged());
+    expect(result.current.url).toBeNull();
   });
 });

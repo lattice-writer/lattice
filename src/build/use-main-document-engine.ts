@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useEngineChoices } from "./document-engine";
+import { flashtexPreviewWanted } from "../live-preview/flashtex-preview";
 
 type Answer = { key: string; engine: string };
 
@@ -18,7 +19,12 @@ export function useMainDocumentEngine(root: string | null, mainFile: string | nu
     if (!root || !mainFile) return;
     let disposed = false;
     invoke<string>("main_document_engine", { projectRoot: root })
-      .then((engine) => { if (!disposed) setAnswer({ key, engine }); })
+      .then((engine) => {
+        // Only LuaLaTeX's live preview and the flagged FlashTeX one act on the
+        // answer; for anyone else it would be one more render of the app at startup.
+        const acted = engine === "lualatex" || flashtexPreviewWanted();
+        if (!disposed && acted) setAnswer({ key, engine });
+      })
       .catch(() => {});
     return () => { disposed = true; };
   }, [key, root, mainFile]);

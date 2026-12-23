@@ -51,15 +51,20 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     return active && marked && root === projectRoot ? revision : null;
   });
   const wanted = revision !== null;
-  // The project whose paper's PDF is held back by an engine change, as of the last choice or build.
+  // Whether the paper's PDF is held back by an engine change, as last answered.
   const engines = useEngineChoices((state) => state.revision);
-  const [heldIn, setHeldIn] = useReducer((_: string | null, next: string | null) => next, null);
-  const held = heldIn === projectRoot;
+  type Answer = { root: string; engines: number; held: boolean };
+  const [answer, setAnswer] = useReducer((_: Answer | null, next: Answer) => next, null);
+  const held = answer?.root === projectRoot && answer.held;
+  // A choice the backend has not answered for yet may be the paper's own.
+  const checked = answer?.root === projectRoot && answer.engines === engines;
   useEffect(() => {
     if (!wanted) return;
     let live = true;
     void invoke<boolean>("main_pdf_awaits_rebuild", { projectRoot })
-      .then((awaits) => { if (live) setHeldIn(awaits ? projectRoot : null); });
+      // Unanswered, nothing says the marked PDF is this engine's.
+      .catch(() => true)
+      .then((awaits) => { if (live) setAnswer({ root: projectRoot, engines, held: awaits }); });
     return () => { live = false; };
   }, [wanted, projectRoot, pdfUrl, engines]);
   const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot });
@@ -99,6 +104,6 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     };
   }, [shown.url]);
 
-  if (!wanted || held || shown.root !== projectRoot) return NONE;
+  if (!wanted || !checked || held || shown.root !== projectRoot) return NONE;
   return { url: shown.url, building: shown.building, error: shown.error };
 }

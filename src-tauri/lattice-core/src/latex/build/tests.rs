@@ -411,12 +411,22 @@ fn a_held_pdf_is_released_only_once_no_older_copy_can_be_read() {
     {
         use std::os::unix::fs::PermissionsExt;
         let copies = root.join(".research/cache/shown-pdf");
-        let lock = |mode| fs::set_permissions(&copies, fs::Permissions::from_mode(mode)).unwrap();
+        let copy = copies.join("main.pdf");
+        // Neither removed, for the folder, nor written over, for the file.
+        let lock = |folder, file| {
+            fs::set_permissions(&copy, fs::Permissions::from_mode(file)).unwrap();
+            fs::set_permissions(&copies, fs::Permissions::from_mode(folder)).unwrap();
+        };
         project::set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
-        lock(0o555);
+        lock(0o555, 0o444);
         finish("%PDF-1.5 lualatex", true);
-        assert!(project::pdf_awaits_rebuild(&root, "main.tex"));
-        lock(0o755);
+        assert_eq!(fs::read(&copy).unwrap(), b"%PDF-1.5 xelatex");
+        let awaits = Err(crate::latex::AWAITS_REBUILD.to_string());
+        assert_eq!(crate::latex::read_kept_pdf(&root, "main.tex"), awaits);
+        assert_eq!(crate::latex::read_compiled_pdf(&root), awaits);
+        lock(0o755, 0o644);
+        finish("%PDF-1.5 lualatex", true);
+        assert_eq!(crate::latex::read_kept_pdf(&root, "main.tex").unwrap(), b"%PDF-1.5 lualatex");
     }
 }
 

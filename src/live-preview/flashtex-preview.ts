@@ -33,7 +33,7 @@ type FlashtexInstall = { supported: boolean; installed: boolean; unicode: boolea
 const loadSession = chunk(() => import("./flashtex-session"));
 
 /** Whether a developer has asked for the FlashTeX preview in this browser profile. */
-function flashtexPreviewWanted(): boolean {
+export function flashtexPreviewWanted(): boolean {
   try {
     return localStorage.getItem(DEV_FLAG) === "1";
   } catch {
