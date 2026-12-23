@@ -9,6 +9,8 @@ describe("isBuildOutput", () => {
       "_minted-main/default.pygstyle", ".git/index", "paper/thesis.pdf",
       ".lattice-0b7e4c1a-9f3d-4e2b-8a6c-5d1f2e3a4b5c.tmp", "chapters/.lattice-0b7e4c1a-9f3d-4e2b-8a6c-5d1f2e3a4b5c.tmp",
       ".lattice-0b7e4c1a-9f3d-4e2b-8a6c-5d1f2e3a4b5c.tmp.bib",
+      // A paper download, which the watcher reports so the library refreshes.
+      ".research/papers/1706.03762/paper.md",
     ]) {
       expect(isBuildOutput(path, ["main.tex", "paper/thesis.tex"]), path).toBe(true);
     }

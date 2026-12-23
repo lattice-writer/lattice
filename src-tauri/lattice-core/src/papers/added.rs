@@ -5,7 +5,8 @@
 //! Add papers sheet, Zotero, the agent's bibcite edits, an Overleaf
 //! collaborator, a hand edit), so the library notes the first time it lists
 //! each citation key, in `.research/papers-added.json`. That file is app
-//! state: Overleaf sync and the file watcher leave `.research/` alone.
+//! state: Overleaf sync leaves `.research/` alone, and the file watcher does
+//! not report the ledger.
 //!
 //! A library that predates the ledger cannot say when its papers came. The
 //! first listing records a paper with downloaded text at its bundle folder's

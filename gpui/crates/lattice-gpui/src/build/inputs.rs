@@ -119,6 +119,9 @@ pub(crate) fn is_build_output(path: &str, root_documents: &[String]) -> bool {
     };
     if file == ".git"
         || file.starts_with(".git/")
+        // The app's own folder: the watcher reports the paper downloads in it,
+        // which are no edit of the project.
+        || file.starts_with(".research/")
         || file.rsplit('/').next() == Some(".gitignore")
         || in_generated_folder(&file)
         || is_atomic_write_temporary(&file)
@@ -190,6 +193,9 @@ mod tests {
             "chapters/.gitignore",
             ".lattice-0f3a-9b.tmp",
             "refs/.lattice-0f3a.tmp.bib",
+            // A paper download, which the watcher reports so the library
+            // refreshes.
+            ".research/papers/1706.03762/paper.md",
         ] {
             assert!(is_build_output(path, &roots()), "{path} is build output");
         }

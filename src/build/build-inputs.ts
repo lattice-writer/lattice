@@ -36,7 +36,10 @@ export function isBuildOutput(path: string, rootDocuments: readonly string[]): b
   const file = normalizeProjectRelativePath(path);
   if (!file) return false;
   if (
-    file === ".git" || file.startsWith(".git/") || GENERATED_FOLDER.test(file) || GENERATED_FILE.test(file)
+    // `.research/` is the app's own folder: the watcher reports the paper
+    // downloads in it, which are no edit of the project.
+    file.startsWith(".research/")
+    || file === ".git" || file.startsWith(".git/") || GENERATED_FOLDER.test(file) || GENERATED_FILE.test(file)
     || ATOMIC_WRITE_TEMPORARY.test(file)
   ) {
     return true;
