@@ -26,7 +26,7 @@ use crate::util::sha256_hex;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{LazyLock, Mutex, PoisonError};
+use std::sync::{mpsc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// bibcite runs at once. Each lookup spends the shared literature service's
@@ -299,13 +299,20 @@ fn confirm_at_doi(candidate: &Candidate, entry: &str, timeout: Duration) -> Resu
             "An automatic publication upgrade requires an independently verifiable DOI. Use citation review instead.".into(),
         ));
     };
-    let verified =
-        project::resolve_doi(&doi, timeout.max(Duration::from_secs(1)), &AtomicBool::new(false))
-            .map_err(|error| {
-                Outcome::Unavailable(format!(
-                    "Could not confirm the publication at its DOI: {error}"
-                ))
-            })?;
+    // `resolve_doi` holds only its first lookup to its timeout; preparing the
+    // record then asks publishers on their own limits, so the wait is bounded
+    // here. A lookup left behind still remembers its record for the next call.
+    let wait = timeout.max(Duration::from_secs(1));
+    let (send, answer) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = send.send(project::resolve_doi(&doi, wait, &AtomicBool::new(false)));
+    });
+    let verified = answer
+        .recv_timeout(wait)
+        .unwrap_or_else(|_| Err("no answer in time.".into()))
+        .map_err(|error| {
+            Outcome::Unavailable(format!("Could not confirm the publication at its DOI: {error}"))
+        })?;
     if !crate::citation_audit::metadata_identity_matches(entry, verified.bibtex.trim()) {
         return Err(Outcome::Rejected(format!(
             "Publication metadata for '{}' could not be independently confirmed.",
