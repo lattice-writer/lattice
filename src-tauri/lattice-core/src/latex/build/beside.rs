@@ -150,7 +150,6 @@ pub(super) fn retry(
     let document = hidden.root_document.clone();
     let pdf_path = root.join(&document).with_extension("pdf");
     let pdf = fs::read(&pdf_path).ok();
-    let held_back = project::pdf_awaits_rebuild(root, &document);
     let folder = aux_files::folder(root, &document, AuxFiles::Hidden);
     let aside = root.join(ASIDE);
     let _ = fs::remove_dir_all(&aside);
@@ -179,12 +178,6 @@ pub(super) fn retry(
         Some(bytes) => fs::write(&pdf_path, bytes),
         None => fs::remove_file(&pdf_path),
     };
-    // The trial's PDF released it; the one put back is still the old engine's.
-    if held_back {
-        if let Err(error) = project::pdf_needs_rebuild(root, &document) {
-            log::warn!("could not hold back the PDF of {document}: {error}");
-        }
-    }
     if stopped {
         return Ok((beside, AuxFiles::Hidden));
     }

@@ -39,6 +39,10 @@ impl<'a> From<Option<&'a str>> for BuildTarget<'a> {
 pub(super) struct Inputs {
     pub(super) document: String,
     pub(super) engine: String,
+    /// The engine change holding back the PDF when the engine was read.
+    pub(super) rebuild: Option<u64>,
+    /// A run of this build wrote the document's PDF.
+    pub(super) wrote: std::cell::Cell<bool>,
     retry: Option<u64>,
 }
 
@@ -77,13 +81,14 @@ pub(super) fn admit(root: &Path, target: BuildTarget) -> Result<Inputs, String> 
         BuildTarget::Current(document) => (current_root(root, document)?, None),
         BuildTarget::Retry(document, change) => (current_root(root, document)?, Some(change)),
     };
+    let rebuild = project::rebuild_ticket(root, &document);
     let engine = match retry {
         Some(change) => project::engine_of_change(root, &document, change)
             .ok_or_else(|| changed_since(&document))?
             .unwrap_or(manifest.engine),
         None => project::manifest_for(root, manifest, &document)?.engine,
     };
-    Ok(Inputs { document, engine, retry })
+    Ok(Inputs { document, engine, rebuild, wrote: false.into(), retry })
 }
 
 /// Per project, the document the last build compiled when it was a one-off

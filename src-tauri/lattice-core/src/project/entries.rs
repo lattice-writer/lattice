@@ -193,7 +193,7 @@ fn relocate_entry(
             })
     });
     if let Err(error) = moved {
-        restore_document_engines(root, relative, engines);
+        restore_document_engines(root, engines);
         return Err(error);
     }
     if moved_compiled_document {
@@ -264,7 +264,7 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
     let engines = move_document_engines(root, relative, None)?;
     let removed = ProjectDir::open(root).and_then(|project| project.remove(relative));
     if let Err(error) = removed {
-        restore_document_engines(root, relative, engines);
+        restore_document_engines(root, engines);
         return Err(error);
     }
     refresh_search_index(root, &[root.join(relative)]);

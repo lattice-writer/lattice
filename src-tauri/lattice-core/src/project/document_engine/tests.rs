@@ -163,8 +163,9 @@ fn a_rename_outside_lattice_returns_the_file_to_the_project_engine() {
 }
 
 /// The captain's narrower scope: after an engine change the PDF is held back
-/// until a run with the engine chosen now writes it. A run of the engine
-/// chosen before, finishing late, releases nothing.
+/// until a build that read
+/// that choice writes it. A build from before it, finishing late, releases
+/// nothing.
 #[test]
 fn a_changed_engine_holds_the_pdf_back_until_that_engine_writes_it() {
     let root = project("engine-stale");
@@ -176,19 +177,17 @@ fn a_changed_engine_holds_the_pdf_back_until_that_engine_writes_it() {
     let change = set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap().change;
     assert!(pdf_awaits_rebuild(&root, "zh.tex"));
     assert!(!pdf_awaits_rebuild(&root, "main.tex"));
-    pdf_rebuilt(&root, "zh.tex", "pdf").unwrap();
-    assert!(pdf_awaits_rebuild(&root, "zh.tex"));
-    pdf_rebuilt(&root, "zh.tex", "xelatex").unwrap();
-    assert!(!pdf_awaits_rebuild(&root, "zh.tex"));
+    let stale = rebuild_ticket(&root, "zh.tex");
     undo_document_engine(&root, "zh.tex", change).unwrap();
-    assert!(pdf_awaits_rebuild(&root, "zh.tex"));
-    pdf_rebuilt(&root, "zh.tex", "pdf").unwrap();
+    pdf_rebuilt(&root, "zh.tex", stale).unwrap();
+    assert!(pdf_awaits_rebuild(&root, "zh.tex"), "a build from before the latest choice");
+    pdf_rebuilt(&root, "zh.tex", rebuild_ticket(&root, "zh.tex")).unwrap();
     assert!(!pdf_awaits_rebuild(&root, "zh.tex"));
 
     // The views' read path: no bytes of a held-back PDF are handed on.
     set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
     assert!(crate::latex::read_compiled_pdf(&root).is_err());
-    pdf_rebuilt(&root, "main.tex", "lualatex").unwrap();
+    pdf_rebuilt(&root, "main.tex", rebuild_ticket(&root, "main.tex")).unwrap();
     assert_eq!(crate::latex::read_compiled_pdf(&root).unwrap(), b"%PDF-1.5 paper");
 }
 
@@ -207,6 +206,21 @@ fn a_rename_that_fails_leaves_the_file_and_every_choice_as_they_were() {
     assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
 }
 
+/// Putting a failed rename back touches only the paths it moved.
+#[test]
+fn a_rename_put_back_keeps_what_was_chosen_for_another_file_meanwhile() {
+    let root = project("engine-rollback-other");
+    root.write("zh.tex", CHINESE);
+    root.write("main.tex", PAPER);
+    let change = set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap().change;
+    let moved = move_document_engines(&root, "zh.tex", Some("zh-final.tex")).unwrap();
+    set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
+    restore_document_engines(&root, moved);
+    let kept = [("main.tex", "lualatex"), ("zh.tex", "xelatex")];
+    assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
+    assert!(document_engine_change_holds(&root, "zh.tex", change), "its Undo still stands");
+}
+
 /// A deletion that stops partway forgets only what it took.
 #[test]
 fn a_folder_deletion_that_stops_partway_keeps_the_choices_of_the_files_left() {
@@ -219,7 +233,7 @@ fn a_folder_deletion_that_stops_partway_keeps_the_choices_of_the_files_left() {
     let followed = set_document_engine(&root, "cvpr/gone.tex", None).unwrap().change;
     let engines = move_document_engines(&root, "cvpr", None).unwrap();
     fs::remove_file(root.join("cvpr/gone.tex")).unwrap();
-    restore_document_engines(&root, "cvpr", engines);
+    restore_document_engines(&root, engines);
     assert_eq!(stored(&root), [("cvpr/left.tex".to_string(), "lualatex".to_string())]);
     root.write("cvpr/gone.tex", CHINESE);
     assert!(!document_engine_change_holds(&root, "cvpr/gone.tex", followed));

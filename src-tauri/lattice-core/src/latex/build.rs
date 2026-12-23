@@ -240,9 +240,9 @@ pub fn build<'a>(
     target: impl Into<BuildTarget<'a>>, steps: &BuildSteps, layout: AuxFiles,
 ) -> Result<BuildResult, String> {
     let session = BuildSession::open(active);
-    let inputs = admit(root, target.into())?;
+    let mut inputs = admit(root, target.into())?;
     let (mut result, layout) =
-        build_passes(root, force, unattended, active, inputs, steps, layout)?;
+        build_passes(root, force, unattended, active, &mut inputs, steps, layout)?;
     drop(session);
     engine_choice::report(root, &mut result);
     result.one_off = is_one_off_root(root);
@@ -252,6 +252,12 @@ pub fn build<'a>(
     let (document, has_pdf) = (&result.root_document, result.has_pdf);
     if !result.unchanged && shown_pdf::settle(root, document, has_pdf, layout) {
         wide_event::record("shown_pdf_restored", true);
+    }
+    // Only now is the chosen run's PDF in place, and so is the copy tabs read.
+    if inputs.wrote.get() {
+        if let Err(error) = project::pdf_rebuilt(root, &result.root_document, inputs.rebuild) {
+            log::warn!("could not release the PDF of {}: {error}", result.root_document);
+        }
     }
     // A failed build leaves the PDF of the engine before; it is not this one's.
     result.has_pdf &= !project::pdf_awaits_rebuild(root, &result.root_document);
@@ -286,7 +292,7 @@ fn record_result(result: &BuildResult) {
 
 #[allow(clippy::too_many_arguments)]
 fn build_passes(
-    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, mut inputs: Inputs,
+    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, inputs: &mut Inputs,
     steps: &BuildSteps, layout: AuxFiles,
 ) -> Result<(BuildResult, AuxFiles), String> {
     wide_event::record("force", force);
@@ -304,12 +310,12 @@ fn build_passes(
     // BibTeX there.
     if layout == AuxFiles::Beside {
         if let Some(cancelled) =
-            prewarm::prewarm_cold_pdf_build(root, &inputs, force, active, steps)?
+            prewarm::prewarm_cold_pdf_build(root, inputs, force, active, steps)?
         {
             return Ok((cancelled, layout));
         }
     }
-    let mut result = run_latexmk(root, &inputs, force, active, steps, layout)?;
+    let mut result = run_latexmk(root, inputs, force, active, steps, layout)?;
     // latexmk found nothing changed since a build that failed. Unasked, that
     // is the answer (`unchanged`). After fixing missing packages, latexmk often
     // reports "Nothing to do" while still remembering the previous failed
@@ -328,7 +334,7 @@ fn build_passes(
     } else if stale {
         let _ = clean_layouts(root, &result.root_document);
         wide_event::record("stale_rebuild", true);
-        result = run_latexmk(root, &inputs, true, active, steps, layout)?;
+        result = run_latexmk(root, inputs, true, active, steps, layout)?;
         // At the end: a failed log is read and copied from its top, where
         // this note used to stand in for the error that followed it.
         if !result.log.is_empty() {
@@ -346,7 +352,7 @@ fn build_passes(
         project::update_manifest_settings(root, pdf)?;
         inputs.engine = "pdf".to_string();
         wide_event::record("engine_switched_from", switch.previous.as_str());
-        result = run_latexmk(root, &inputs, force, active, steps, layout)?;
+        result = run_latexmk(root, inputs, force, active, steps, layout)?;
         result.diagnostics.insert(0, switch.note());
     }
     // A PDF built by anything else (the agent's own `latexmk -pdf`, say)
@@ -364,16 +370,22 @@ fn build_passes(
         };
         if let Some(reason) = rebuild {
             wide_event::record(reason, true);
-            result = run_latexmk(root, &inputs, true, active, steps, layout)?;
+            result = run_latexmk(root, inputs, true, active, steps, layout)?;
         }
     }
     if layout == AuxFiles::Hidden && result.success {
         beside::forget_failure(root, &result.root_document);
     }
     if layout == AuxFiles::Hidden && beside::worth_trying(root, &result) {
-        return beside::retry(root, result, |layout| {
+        let wrote = inputs.wrote.get();
+        let (result, layout) = beside::retry(root, result, |layout| {
             build_passes(root, force, unattended, active, inputs, steps, layout)
-        });
+        })?;
+        // A trial set aside leaves the hidden build's PDF, and only that.
+        if layout == AuxFiles::Hidden {
+            inputs.wrote.set(wrote);
+        }
+        return Ok((result, layout));
     }
     Ok((result, layout))
 }
@@ -532,9 +544,7 @@ fn run_latexmk_with(
         let _ = fs::remove_file(&pdf_path);
     }
     if stamp(&pdf_path).is_some_and(|written| Some(written) != before.0) {
-        if let Err(error) = project::pdf_rebuilt(root, &document, &manifest.engine) {
-            log::warn!("could not release the PDF of {document}: {error}");
-        }
+        inputs.wrote.set(true);
     }
     let pdf_bytes = if pdf_path.exists() {
         Some(fs::read(&pdf_path).map_err(|error| error.to_string())?)

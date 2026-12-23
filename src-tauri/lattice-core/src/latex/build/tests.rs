@@ -298,23 +298,30 @@ fn a_retry_gone_stale_during_format_preparation_starts_no_pdflatex() {
     let manifest = project::read_manifest(&root).unwrap();
     let change = project::set_document_engine(&root, "main.tex", Some("pdf")).unwrap().change;
     let admitted = admit(&root, BuildTarget::Retry("main.tex", change)).unwrap();
-    let started = |admitted: &Inputs| {
+    let started = |still_asked: &dyn Fn() -> bool| {
         let (active, steps) = (ActiveBuild::default(), BuildSteps::silent());
+        let document = root.join("main.tex");
         preamble_format::prepare(
             &root,
             &manifest,
             "main.tex",
-            &root.join("main.tex"),
+            &document,
             &active,
             &steps,
-            &|| admitted.check(&root).is_ok(),
+            still_asked,
         );
         steps.take().len()
     };
-    project::delete_entry(&root, "main.tex").unwrap();
-    root.write("main.tex", source);
-    assert_eq!(started(&admitted), 0);
-    assert_eq!(started(&admit(&root, BuildTarget::Current("main.tex")).unwrap()), 1);
+    let format = preamble_format::format_file(&root.canonicalize().unwrap()).unwrap();
+    let replaced_while_preparing = || {
+        assert!(format.parent().unwrap().is_dir(), "asked before the preparation");
+        project::delete_entry(&root, "main.tex").unwrap();
+        root.write("main.tex", source);
+        admitted.check(&root).is_ok()
+    };
+    assert_eq!(started(&replaced_while_preparing), 0);
+    let standing = admit(&root, BuildTarget::Current("main.tex")).unwrap();
+    assert_eq!(started(&|| standing.check(&root).is_ok()), 1);
 }
 
 /// The approved engine plan: a stale retry starts no TeX at all, not even the
@@ -335,7 +342,9 @@ fn a_stale_retry_of_a_cold_project_starts_no_tex_process() {
 
     let active = ActiveBuild::default();
     let steps = BuildSteps::silent();
-    let refused = build_passes(&root, false, false, &active, admitted, &steps, AuxFiles::Beside);
+    let mut admitted = admitted;
+    let refused =
+        build_passes(&root, false, false, &active, &mut admitted, &steps, AuxFiles::Beside);
     assert!(refused.unwrap_err().contains("has changed since"));
     let started: Vec<String> = steps.take().into_iter().map(|step| step.tool).collect();
     assert_eq!(started, Vec::<String>::new());
@@ -359,4 +368,71 @@ fn an_engine_change_and_back_typesets_again() {
     project::undo_document_engine(&root, "main.tex", change).unwrap();
     let rebuilt = run();
     assert!(rebuilt.has_pdf, "{}", rebuilt.log);
+}
+
+/// The captain's narrower scope, over every order of up to eight events: the
+/// PDF is handed on only when a build admitted after the latest engine change
+/// published it. One build runs at a time, as `ActiveBuild` allows.
+#[test]
+fn a_pdf_is_shown_only_from_a_build_that_read_the_latest_engine() {
+    let root = TempDir::new("engine-order");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    root.write("main.tex", "\\documentclass{article}");
+    let store = root.join(".research/document-engines");
+    for order in 0..3_u32.pow(8) {
+        let _ = std::fs::remove_dir_all(&store);
+        root.write("main.pdf", "%PDF-1.5 before");
+        let (mut changes, mut written_at, mut running) = (0, 0, None);
+        let mut events = order;
+        for _ in 0..8 {
+            match events % 3 {
+                0 => {
+                    let engine = (changes % 2 == 0).then_some("xelatex");
+                    project::set_document_engine(&root, "main.tex", engine).unwrap();
+                    changes += 1;
+                }
+                1 if running.is_none() => {
+                    let inputs = admit(&root, BuildTarget::Open(None)).unwrap();
+                    running = Some((inputs, changes));
+                }
+                2 => {
+                    if let Some((inputs, admitted_at)) = running.take() {
+                        root.write("main.pdf", "%PDF-1.5 built");
+                        project::pdf_rebuilt(&root, "main.tex", inputs.rebuild).unwrap();
+                        written_at = admitted_at;
+                    }
+                }
+                _ => {}
+            }
+            events /= 3;
+            let shown = crate::latex::read_compiled_pdf(&root).is_ok();
+            assert_eq!(shown, written_at == changes, "order {order}");
+        }
+    }
+}
+
+/// Changing the engine and back while a real build typesets leaves that build's
+/// PDF held back; the next build publishes one.
+#[test]
+#[ignore = "requires latexmk and pdfLaTeX"]
+fn a_build_overtaken_by_an_engine_change_publishes_nothing() {
+    let root = TempDir::new("engine-overtaken");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    root.write("main.tex", "\\documentclass{article}\n\\begin{document}\nx\n\\end{document}\n");
+    project::set_document_engine(&root, "main.tex", Some("pdf")).unwrap();
+    let folder = root.to_path_buf();
+    let once = std::sync::Once::new();
+    let steps = BuildSteps::new(move |_, _| {
+        once.call_once(|| {
+            let other = project::set_document_engine(&folder, "main.tex", Some("xelatex"));
+            project::undo_document_engine(&folder, "main.tex", other.unwrap().change).unwrap();
+        });
+    });
+    let active = ActiveBuild::default();
+    let overtaken = build(&root, false, false, &active, None, &steps, AuxFiles::Beside).unwrap();
+    assert!(!overtaken.has_pdf, "{}", overtaken.log);
+    assert!(crate::latex::read_compiled_pdf(&root).is_err());
+    let steps = BuildSteps::silent();
+    let next = build(&root, false, false, &active, None, &steps, AuxFiles::Beside).unwrap();
+    assert!(next.has_pdf, "{}", next.log);
 }

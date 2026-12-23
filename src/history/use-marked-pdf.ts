@@ -15,6 +15,7 @@ import { useEffect, useReducer, useSyncExternalStore } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { hostErrorMessage } from "../app-utils";
 import { pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
+import { useEngineChoices } from "../build/document-engine";
 import { reviewMode } from "./review-mode-store";
 
 /** How long after a build or an accept the marked PDF waits, in case another follows. */
@@ -30,14 +31,14 @@ export type MarkedPdf = Readonly<{
 
 const NONE: MarkedPdf = { url: null, building: false, error: null };
 
-type Shown = MarkedPdf & { root: string };
-type ShownAction = { kind: "reset"; root: string } | { kind: "building" } | { kind: "built"; url: string; root: string } | { kind: "failed"; error: string };
+type Shown = MarkedPdf & { root: string; engines: number };
+type ShownAction = { kind: "reset"; root: string } | { kind: "building"; engines: number } | { kind: "built"; url: string; root: string; engines: number } | { kind: "failed"; error: string };
 
 function shownReducer(current: Shown, action: ShownAction): Shown {
   switch (action.kind) {
-    case "reset": return current.url || current.building || current.error || current.root !== action.root ? { ...NONE, root: action.root } : current;
-    case "building": return { ...current, building: true };
-    case "built": return { url: action.url, building: false, error: null, root: action.root };
+    case "reset": return current.url || current.building || current.error || current.root !== action.root ? { ...NONE, root: action.root, engines: current.engines } : current;
+    case "building": return { ...current, url: current.engines === action.engines ? current.url : null, building: true, engines: action.engines };
+    case "built": return { url: action.url, building: false, error: null, root: action.root, engines: action.engines };
     case "failed": return { ...current, url: null, building: false, error: action.error };
   }
 }
@@ -50,23 +51,28 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     return active && marked && root === projectRoot ? revision : null;
   });
   const wanted = revision !== null;
-  const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot });
+  // A marked PDF from before an engine change may be another engine's.
+  const engines = useEngineChoices((state) => state.revision);
+  const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot, engines });
 
   useEffect(() => {
     if (!wanted) {
       dispatch({ kind: "reset", root: projectRoot });
       return;
     }
+    // After an engine change the backend refuses to mark until the paper is
+    // built again, which is when its PDF is back.
+    if (!pdfUrl && engines > 0) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      dispatch({ kind: "building" });
+      dispatch({ kind: "building", engines });
       void (async () => {
         try {
           await reviewMode.flush();
           const bytes = await invoke<ArrayBuffer>("review_changes_pdf", { projectRoot });
           if (cancelled) return;
           const url = pdfBytesToObjectUrl(bytes);
-          dispatch({ kind: "built", url, root: projectRoot });
+          dispatch({ kind: "built", url, root: projectRoot, engines });
         } catch (reason) {
           // A newer build stopped this one; that build answers instead.
           if (!cancelled) dispatch({ kind: "failed", error: hostErrorMessage(reason) });
@@ -77,7 +83,7 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [wanted, projectRoot, pdfUrl, revision]);
+  }, [wanted, projectRoot, pdfUrl, revision, engines]);
 
   // A marked PDF that is replaced or no longer shown gives its memory back.
   useEffect(() => {
@@ -87,6 +93,6 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     };
   }, [shown.url]);
 
-  if (!wanted || shown.root !== projectRoot) return NONE;
+  if (!wanted || shown.root !== projectRoot || shown.engines !== engines) return NONE;
   return { url: shown.url, building: shown.building, error: shown.error };
 }

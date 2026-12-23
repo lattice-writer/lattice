@@ -112,6 +112,11 @@ pub fn document_engine_state(
 pub fn main_document_engine(root: &Path) -> Result<String, String> {
     let manifest = project::read_manifest(root)?;
     let Some(document) = default_root(&manifest) else { return Ok(manifest.engine) };
+    // An rc file may set its own engine over the document's choice, so the
+    // choice does not answer for what this builds with.
+    if project::has_latexmkrc(root) {
+        return Ok(manifest.engine);
+    }
     Ok(project::read_manifest_for(root, &document.path)?.engine)
 }
 

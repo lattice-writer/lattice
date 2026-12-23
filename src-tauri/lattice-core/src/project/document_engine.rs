@@ -12,7 +12,7 @@ use crate::models::ProjectManifest;
 use crate::project_fs::ProjectDir;
 use crate::util::err;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -58,9 +58,20 @@ pub(crate) struct Store {
     #[serde(default)]
     documents: BTreeMap<String, String>,
     /// Documents whose engine changed since a build last wrote their PDF, so
-    /// no view shows it: nothing says which engine made it.
+    /// no view shows it: nothing says which engine made it. Each with the
+    /// number of its latest change, which only a build that read the store
+    /// after it can release.
     #[serde(default)]
-    stale: BTreeSet<String>,
+    stale: BTreeMap<String, u64>,
+    #[serde(default)]
+    marks: u64,
+}
+
+impl Store {
+    fn mark(&mut self, document: String) {
+        self.marks += 1;
+        self.stale.insert(document, self.marks);
+    }
 }
 
 /// A choice whose document is no longer at its path, for the writer to
@@ -174,29 +185,25 @@ pub fn document_engine(root: &Path, document: &str) -> Result<Option<String>, St
 pub fn pdf_awaits_rebuild(root: &Path, document: &str) -> bool {
     let _lock = locked();
     read_store(root).map_or(true, |store| {
-        !store.stale.is_empty() && store.stale.contains(&on_disk(root, document))
+        !store.stale.is_empty() && store.stale.contains_key(&on_disk(root, document))
     })
 }
 
-/// Hold back the PDF of `document` until a build writes it again.
-pub(crate) fn pdf_needs_rebuild(root: &Path, document: &str) -> Result<(), String> {
+/// The change holding back the PDF of `document`. A build takes this before it
+/// reads the engine, and releases nothing newer.
+pub(crate) fn rebuild_ticket(root: &Path, document: &str) -> Option<u64> {
     let _lock = locked();
-    let mut store = read_store(root)?;
-    store.stale.insert(on_disk(root, document));
-    write_store(root, &store)
+    read_store(root).ok()?.stale.get(&on_disk(root, document)).copied()
 }
 
-/// A run asked for `engine` wrote the PDF of `document`. A run that started
-/// before the latest choice leaves the PDF held back.
-pub(crate) fn pdf_rebuilt(root: &Path, document: &str, engine: &str) -> Result<(), String> {
+/// A build holding `ticket` has published the PDF it wrote of `document`.
+pub(crate) fn pdf_rebuilt(root: &Path, document: &str, ticket: Option<u64>) -> Result<(), String> {
+    let Some(ticket) = ticket else { return Ok(()) };
     let _lock = locked();
     let mut store = read_store(root)?;
     let document = on_disk(root, document);
-    let chosen = match store.documents.get(&document) {
-        Some(chosen) => chosen.clone(),
-        None => read_manifest(root)?.engine,
-    };
-    if chosen == engine && store.stale.remove(&document) {
+    if store.stale.get(&document) == Some(&ticket) {
+        store.stale.remove(&document);
         write_store(root, &store)?;
     }
     Ok(())
@@ -258,7 +265,7 @@ fn set_locked(
             Some(engine) => store.documents.insert(document.clone(), engine.to_string()),
             None => store.documents.remove(&document),
         };
-        store.stale.insert(document.clone());
+        store.mark(document.clone());
         write_store(root, &store)?;
     }
     let wanted = engine.map(str::to_string);
@@ -343,45 +350,78 @@ fn inside<'a>(path: &'a str, folder: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 
+/// What [`move_document_engines`] took from the paths it reached, for
+/// [`restore_document_engines`].
+pub(crate) struct Moved {
+    from: String,
+    to: Option<String>,
+    before: Store,
+    undo: Vec<((PathBuf, String), Made)>,
+}
+
+impl Moved {
+    fn reaches(&self, path: &str) -> bool {
+        inside(path, &self.from).is_some()
+            || self.to.as_deref().is_some_and(|to| inside(path, to).is_some())
+    }
+}
+
 /// Carry the choices of `from`, a file or a folder about to move to `to`, or
 /// forget them when it is about to be deleted (`None`). Made before the file
-/// changes, so a store that cannot be written stops that too. Returns the
-/// store as it was, for [`restore_document_engines`].
+/// changes, so a store that cannot be written stops that too.
 pub(crate) fn move_document_engines(
     root: &Path, from: &str, to: Option<&str>,
-) -> Result<Store, String> {
-    let (from, to) = (key(from), to.map(key));
+) -> Result<Moved, String> {
     let mut undoable = locked();
     let before = read_store(root)?;
-    let reached = |path: &str| {
-        inside(path, &from).is_some() || to.as_deref().is_some_and(|to| inside(path, to).is_some())
-    };
-    // A file made at either path later is not the one an Undo was offered for.
-    undoable.changes.retain(|(project, document), _| project != root || !reached(document));
-    let mut store = before.clone();
-    store.documents.retain(|path, _| !reached(path));
-    for (path, engine) in before.documents.iter().filter(|(path, _)| reached(path)) {
-        store.stale.insert(path.clone());
-        if let (Some(rest), Some(to)) = (inside(path, &from), &to) {
-            store.stale.insert(format!("{to}{rest}"));
+    let mut moved = Moved { from: key(from), to: to.map(key), before, undo: Vec::new() };
+    let mut store = moved.before.clone();
+    store.documents.retain(|path, _| !moved.reaches(path));
+    for (path, engine) in moved.before.documents.iter().filter(|(path, _)| moved.reaches(path)) {
+        store.mark(path.clone());
+        if let (Some(rest), Some(to)) = (inside(path, &moved.from), &moved.to) {
+            store.mark(format!("{to}{rest}"));
             store.documents.insert(format!("{to}{rest}"), engine.clone());
         }
     }
-    if store.documents != before.documents {
+    if store.documents != moved.before.documents {
         write_store(root, &store)?;
     }
-    Ok(before)
+    // A file made at either path later is not the one an Undo was offered for.
+    undoable.changes.retain(|key, made| {
+        let reached = key.0 == root && moved.reaches(&key.1);
+        if reached {
+            moved.undo.push((key.clone(), made.clone()));
+        }
+        !reached
+    });
+    Ok(moved)
 }
 
-/// The move or deletion of `from` failed: put the choices back. Part of a
-/// folder can be deleted before the rest fails, and those stay forgotten.
-pub(crate) fn restore_document_engines(root: &Path, from: &str, mut before: Store) {
-    let _lock = locked();
-    let Ok(current) = read_store(root) else { return };
-    let from = key(from);
-    before.documents.retain(|path, _| inside(path, &from).is_none() || root.join(path).is_file());
-    if current.documents != before.documents {
-        if let Err(error) = write_store(root, &before) {
+/// The move or deletion failed: put back what it took, leaving what was chosen
+/// for other documents meanwhile. Part of a folder can be deleted before the
+/// rest fails, and those stay forgotten.
+pub(crate) fn restore_document_engines(root: &Path, moved: Moved) {
+    let mut undoable = locked();
+    for (key, made) in &moved.undo {
+        if root.join(&key.1).is_file() {
+            undoable.changes.entry(key.clone()).or_insert_with(|| made.clone());
+        }
+    }
+    let Ok(mut store) = read_store(root) else { return };
+    let documents = store.documents.clone();
+    store.documents.retain(|path, _| !moved.reaches(path));
+    store.stale.retain(|path, _| !moved.reaches(path));
+    for (path, engine) in moved.before.documents.iter().filter(|(path, _)| moved.reaches(path)) {
+        if inside(path, &moved.from).is_none() || root.join(path).is_file() {
+            store.documents.insert(path.clone(), engine.clone());
+        }
+    }
+    for (path, mark) in moved.before.stale.iter().filter(|(path, _)| moved.reaches(path)) {
+        store.stale.insert(path.clone(), *mark);
+    }
+    if store.documents != documents {
+        if let Err(error) = write_store(root, &store) {
             log::warn!("could not put the engine choices back: {error}");
         }
     }
