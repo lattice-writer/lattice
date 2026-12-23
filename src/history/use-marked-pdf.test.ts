@@ -36,7 +36,7 @@ const settle = () => act(async () => {
 describe("review mode's marked PDF", () => {
   it("is built as soon as review mode is on and after each build of the paper, but not while the clean PDF is asked for", async () => {
     const builds = () => host.mock.calls.filter(([command]) => command === "review_changes_pdf").length;
-    const { result, rerender } = renderHook(({ url }) => useMarkedPdf("/project", url), { initialProps: { url: "blob:paper-1" } });
+    const { result, rerender } = renderHook(({ url }) => useMarkedPdf("/project", url, "main.tex"), { initialProps: { url: "blob:paper-1" } });
     await settle();
     expect(result.current).toEqual({ url: "blob:marked", building: false, error: null });
     expect(builds()).toBe(1);
@@ -64,7 +64,7 @@ describe("review mode's marked PDF", () => {
       }
       return null;
     });
-    const { result } = renderHook(() => useMarkedPdf("/project", "blob:paper"));
+    const { result } = renderHook(() => useMarkedPdf("/project", "blob:paper", "main.tex"));
     await settle();
     expect(result.current.url).toBeNull();
     expect(result.current.building).toBe(false);
@@ -79,7 +79,7 @@ describe("review mode's marked PDF", () => {
       builds += 1;
       return builds === 1 ? new Promise((resolve) => { resolveFirst = resolve as never; }) : Promise.resolve(PDF);
     });
-    const { result, rerender } = renderHook(({ url }) => useMarkedPdf("/project", url), { initialProps: { url: "blob:1" } });
+    const { result, rerender } = renderHook(({ url }) => useMarkedPdf("/project", url, "main.tex"), { initialProps: { url: "blob:1" } });
     await settle();
     rerender({ url: "blob:2" });
     await settle();
@@ -96,21 +96,23 @@ describe("review mode's marked PDF", () => {
       if (command === "main_pdf_awaits_rebuild") return held;
       return command === "review_changes_pdf" ? PDF : null;
     });
-    const { result, rerender } = renderHook(({ url }) => useMarkedPdf("/project", url), { initialProps: { url: "blob:paper-1" as string | null } });
+    const { result, rerender } = renderHook(({ url }) => useMarkedPdf("/project", url, "main.tex"), { initialProps: { url: "blob:paper-1" as string | null } });
     await settle();
     expect(result.current.url).toBe("blob:marked");
-    // Another document's engine leaves the paper's marked PDF alone.
-    await act(async () => engineChoicesChanged());
+    // Another document's engine leaves the paper's marked PDF up, even before the backend answers.
+    held = new Promise<boolean>(() => {});
+    await act(async () => engineChoicesChanged("zh.tex"));
     expect(result.current.url).toBe("blob:marked");
+    held = false;
     // Off the screen while the backend has not answered for the new choice.
     let answer = (_: boolean) => {};
     held = new Promise<boolean>((resolve) => { answer = resolve; });
-    await act(async () => engineChoicesChanged());
+    await act(async () => engineChoicesChanged("main.tex"));
     expect(result.current.url).toBeNull();
     await act(async () => answer(false));
     expect(result.current.url).toBe("blob:marked");
     held = true;
-    await act(async () => engineChoicesChanged());
+    await act(async () => engineChoicesChanged("main.tex"));
     expect(result.current.url).toBeNull();
     rerender({ url: null });
     await settle();
@@ -126,7 +128,7 @@ describe("review mode's marked PDF", () => {
       if (command === "main_pdf_awaits_rebuild") throw "unreadable";
       return command === "review_changes_pdf" ? PDF : null;
     });
-    await act(async () => engineChoicesChanged());
+    await act(async () => engineChoicesChanged("main.tex"));
     expect(result.current.url).toBeNull();
   });
 });

@@ -3252,6 +3252,7 @@ msgid "Browser storage is full or unavailable. New entries still reach the log f
 msgstr "Browser storage is full or unavailable. New entries still reach the log file on disk, but this list may be lost on restart."
 
 #: src/app/palette-sections.ts
+#: src/app/slow-build-notice.ts
 #: src/app/use-build-pipeline.ts
 #: src/build/document-engine.ts
 #: src/project/arxiv-export-dialog.tsx
@@ -16596,7 +16597,7 @@ msgstr "Static coverage is limited in:"
 msgid "Status"
 msgstr "Status"
 
-#: src/app/use-build-pipeline.ts
+#: src/app/slow-build-notice.ts
 msgid "Still building after {minutes} minutes. Something in the document may be looping; stop the build if it does not finish."
 msgstr "Still building after {minutes} minutes. Something in the document may be looping; stop the build if it does not finish."
 
@@ -16613,7 +16614,7 @@ msgstr "Still on Overleaf"
 msgid "Still waiting. Cancel this attempt, close the Overleaf window, and try connecting again"
 msgstr "Still waiting. Cancel this attempt, close the Overleaf window, and try connecting again"
 
-#: src/app/use-build-pipeline.ts
+#: src/app/slow-build-notice.ts
 #: src/papers/add-papers-sheet.tsx
 #: src/trellis/trellis-header-tools.tsx
 msgid "Stop"

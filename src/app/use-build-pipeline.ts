@@ -7,8 +7,7 @@ import { diagnosticsFingerprint, jumpDiagnostic, missingTexDependencyFile, opens
 import { isMissingTexBuildError } from "../build/tex-setup";
 import { pdfBytesFingerprint } from "../pdf/pdf-bytes";
 import { scheduleFirstPage } from "../project/first-pages";
-import { logAction, notifyWarning } from "../telemetry/app-notify";
-import { dismissAppToastByDedupeKey } from "../telemetry/app-log-store";
+import { logAction } from "../telemetry/app-notify";
 import { diagnosticInvoke } from "../telemetry/diagnostic-request";
 import { playInterfaceSound } from "../telemetry/interface-sounds";
 import { subscribeTauriEvent, useRefState } from "./effect-helpers";
@@ -26,6 +25,7 @@ import { createQuietBuilds } from "../live-preview/quiet-builds";
 import { onFlashtexPdf } from "../live-preview/flashtex-preview";
 import { createWatchedBuilds } from "./watched-builds";
 import { createStallHold } from "./stalled-build";
+import { watchSlowBuild } from "./slow-build-notice";
 import { useDiagnosticCycle } from "./use-diagnostic-cycle";
 import { cleanAuxiliaryFiles } from "./clean-auxiliary-files";
 import { buildAuxFiles } from "./use-build-preferences";
@@ -36,15 +36,6 @@ export type { BuildProgressStore } from "./build-progress";
 
 /** The build holding the pipeline: settles once it and its queued passes are done. */
 type RunningBuild = { settled: Promise<void>; revision: number };
-
-/**
- * How long one pass runs before the writer is told it may be stuck (a macro
- * that recurses forever, a figure that never finishes) and offered Stop. Only
- * a notice: a large document can legitimately take this long, so nothing is
- * stopped for it.
- */
-const SLOW_BUILD_MINUTES = 10;
-const SLOW_BUILD_NOTICE = "build-still-running";
 
 /** The open file as `build_project` and `clean_project` take it: a `.tex`, or nothing. */
 const openTexDocument = (file: string): string | null => (file.toLowerCase().endsWith(".tex") ? file : null);
@@ -69,7 +60,7 @@ export function useBuildPipeline({
   const [{ quietBuilds, watchedBuilds, stallHold, progress }] = useState(() => ({
     quietBuilds: createQuietBuilds(), watchedBuilds: createWatchedBuilds(), stallHold: createStallHold(), progress: createProgressStore(),
   }));
-  /** Names each pass to the backend, which tags its progress with it; a late report from an earlier pass is not this one's. */
+  /** Tags each pass's progress, so a late report from an earlier one is ignored. */
   const progressIdRef = useRef(0);
   const queueRef = useRef<QueuedBuild>({ ...IDLE_QUEUE });
   const [cleaning, setCleaning] = useState(false);
@@ -294,14 +285,7 @@ export function useBuildPipeline({
         // Each pass starts its sequence afresh; the backend fills it in as latexmk runs.
         const progressId = ++progressIdRef.current;
         progress.set({ steps: [], startedAt: performance.now() });
-        const slowNotice = setTimeout(() => {
-          const minutes = SLOW_BUILD_MINUTES;
-          notifyWarning(t`Build`, t`Still building after ${minutes} minutes. Something in the document may be looping; stop the build if it does not finish.`, {
-            timeoutMs: 0,
-            dedupeKey: SLOW_BUILD_NOTICE,
-            primaryAction: { label: t`Stop`, onClick: abortBuild },
-          });
-        }, SLOW_BUILD_MINUTES * 60_000);
+        const endSlowWatch = watchSlowBuild(abortBuild);
         // A failure after the project moved on belongs to nobody: the pass is simply skipped.
         const result = await diagnosticInvoke<BuildResult>(
           "build_project",
@@ -312,10 +296,7 @@ export function useBuildPipeline({
           compiledRef.current = null;
           reportCompiles(agentCompileAssociations, null);
           throw reason;
-        }).finally(() => {
-          clearTimeout(slowNotice);
-          dismissAppToastByDedupeKey(SLOW_BUILD_NOTICE);
-        });
+        }).finally(endSlowWatch);
         if (!result || !scopeIsCurrent()) continue;
         reportCompiles(agentCompileAssociations, result);
         trace.enrich({
@@ -329,7 +310,8 @@ export function useBuildPipeline({
         const engines = useEngineChoices.getState().revision;
         const [pdfBytes, sources] = await Promise.all([
           result.hasPdf ? invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot }).catch((reason) => {
-            if (scopeIsCurrent()) throw reason;
+            // A queued engine retry rebuilds what this read was refused.
+            if (scopeIsCurrent() && !queue.exact.length) throw reason;
             return null;
           }) : null,
           project ? readCompiledSources(project, result.diagnostics, fileAtBuild, sourceAtBuild) : NO_COMPILED_SOURCES,

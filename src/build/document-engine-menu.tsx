@@ -4,11 +4,11 @@
  */
 import { useEffect, useReducer, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Check, ChevronDown } from "lucide-react";
 import { showingErrors } from "../app/notify";
-import { i18n } from "../i18n";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
@@ -22,11 +22,13 @@ import {
  * changed the answer, such as a finished build.
  *
  * The header renders at startup, where each state or store hook counts against
- * a budget (scripts/perf-bench/budgets.json): the button keeps one state, and
- * what reads the store or the language mounts with the menu.
+ * a budget (scripts/perf-bench/budgets.json): the button keeps one state, what
+ * reads the store mounts with the menu, and the language arrives as `i18n`, the
+ * header's own `useLingui` one. Its identity changes with the language, which
+ * the global instance's never does, so the button's name follows.
  */
-export function DocumentEngineMenu({ projectRoot, documentKey, refresh, onChoose }: {
-  projectRoot: string; documentKey: string; refresh: unknown;
+export function DocumentEngineMenu({ projectRoot, documentKey, refresh, onChoose, i18n }: {
+  projectRoot: string; documentKey: string; refresh: unknown; i18n: I18n;
   /** Keep `engine` for `document` and build it again. */
   onChoose: (document: string, engine: string | null) => void;
 }) {
@@ -134,7 +136,7 @@ function EngineChoices({ projectRoot, state, onChoose }: {
             <DropdownMenuLabel>{t`${name} was chosen for the file that was at ${from}.`}</DropdownMenuLabel>
             <DropdownMenuItem onSelect={() => void showingErrors(async () => {
               await invoke("forget_document_engine", { projectRoot, document: from });
-              engineChoicesChanged();
+              engineChoicesChanged(from);
             })}>{t`Forget this choice`}</DropdownMenuItem>
           </div>
         );

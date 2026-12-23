@@ -3252,6 +3252,7 @@ msgid "Browser storage is full or unavailable. New entries still reach the log f
 msgstr "日志列表存不下了，新日志仍会写入文件，但重启后列表可能清空"
 
 #: src/app/palette-sections.ts
+#: src/app/slow-build-notice.ts
 #: src/app/use-build-pipeline.ts
 #: src/build/document-engine.ts
 #: src/project/arxiv-export-dialog.tsx
@@ -16596,7 +16597,7 @@ msgstr "以下文件的静态解析范围有限："
 msgid "Status"
 msgstr "状态"
 
-#: src/app/use-build-pipeline.ts
+#: src/app/slow-build-notice.ts
 msgid "Still building after {minutes} minutes. Something in the document may be looping; stop the build if it does not finish."
 msgstr "已编译 {minutes} 分钟仍未完成。文档中可能有内容陷入了死循环；如果一直不结束，请停止编译。"
 
@@ -16613,7 +16614,7 @@ msgstr "Overleaf 上仍在"
 msgid "Still waiting. Cancel this attempt, close the Overleaf window, and try connecting again"
 msgstr "还在等。请取消、关掉 Overleaf 窗口后再连一次"
 
-#: src/app/use-build-pipeline.ts
+#: src/app/slow-build-notice.ts
 #: src/papers/add-papers-sheet.tsx
 #: src/trellis/trellis-header-tools.tsx
 msgid "Stop"

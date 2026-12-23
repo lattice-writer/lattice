@@ -43,7 +43,8 @@ function shownReducer(current: Shown, action: ShownAction): Shown {
   }
 }
 
-export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): MarkedPdf {
+/** `paper`: the main document, whose PDF is marked; unknown, any engine change may be its own. */
+export function useMarkedPdf(projectRoot: string, pdfUrl: string | null, paper: string | undefined): MarkedPdf {
   // The base revision while a marked PDF is wanted, else null: a number, so
   // the store's other changes (its project read at startup) do not render the panel.
   const revision = useSyncExternalStore(reviewMode.subscribe, () => {
@@ -75,12 +76,14 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
         .then((awaits) => { if (live && mine === asked) setAnswer({ root: projectRoot, held: awaits, checked: true }); });
     };
     ask();
-    const unsubscribe = useEngineChoices.subscribe(() => {
-      setAnswer(null);
+    const unsubscribe = useEngineChoices.subscribe(({ document }) => {
+      // Another document's engine cannot hold the paper's PDF back, so it
+      // stays up meanwhile rather than flash away and load again.
+      if (!paper || document === paper) setAnswer(null);
       ask();
     });
     return () => { live = false; unsubscribe(); };
-  }, [wanted, projectRoot, pdfUrl]);
+  }, [wanted, projectRoot, pdfUrl, paper]);
   const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot });
 
   useEffect(() => {
