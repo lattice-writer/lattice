@@ -89,6 +89,10 @@ impl Shell {
                 }
             }
             EditorPanelEvent::Close => self.close_editor(editor, window, cx),
+            EditorPanelEvent::Moved { from } => {
+                let to = editor.read(cx).relative().to_string();
+                self.apply_path_changes(&[(from.clone(), to)], cx);
+            }
             // The paper's reader wrapping the editor names the paper itself.
             EditorPanelEvent::Masthead(_) | EditorPanelEvent::PaperSource(_) => {}
             // A comment written beside its passage, on the editor it was

@@ -147,8 +147,8 @@ impl EditorPanel {
                 };
                 match moved {
                     Some(moved) if moved != this.relative => {
-                        let previous = std::mem::take(&mut this.relative);
-                        this.moved_to(moved.clone(), cx);
+                        let previous = this.relative.clone();
+                        this.followed_to(moved.clone(), cx);
                         notices::info(
                             t!(
                                 "{path} was moved to {moved}",
@@ -169,6 +169,14 @@ impl EditorPanel {
             .ok();
         })
         .detach();
+    }
+
+    /// [`Self::moved_to`] for a move the shell did not make, which it is
+    /// told of so the rest of the window follows.
+    fn followed_to(&mut self, relative: String, cx: &mut Context<Self>) {
+        let from = self.relative.clone();
+        self.moved_to(relative, cx);
+        cx.emit(EditorPanelEvent::Moved { from });
     }
 
     fn close_deleted(&mut self, cx: &mut Context<Self>) {
@@ -285,7 +293,7 @@ impl EditorPanel {
                 (Ok(Some(content)), Some(relative)) => {
                     notices::dismiss(&vanished_key(&this.relative), cx);
                     this.vanished = None;
-                    this.moved_to(relative.clone(), cx);
+                    this.followed_to(relative.clone(), cx);
                     this.saved_text = normalize_breaks(&content);
                     let version = this.buffer.read(cx).version();
                     this.buffer

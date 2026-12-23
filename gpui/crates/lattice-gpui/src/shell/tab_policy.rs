@@ -67,6 +67,21 @@ pub(crate) struct TabPolicy {
     evict: Option<(String, String)>,
 }
 
+impl TabPolicy {
+    /// A renamed document stays as recently used, and as held, as it was.
+    pub(super) fn paths_moved(&mut self, changes: &[(String, String)]) {
+        let moved = |key: String| super::entries::remap(&key, changes).unwrap_or(key);
+        self.held = std::mem::take(&mut self.held)
+            .into_iter()
+            .map(moved)
+            .collect();
+        self.used = std::mem::take(&mut self.used)
+            .into_iter()
+            .map(|(key, at)| (moved(key), at))
+            .collect();
+    }
+}
+
 /// A tab in the strip, as eviction weighs it.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct StripTab {
@@ -506,6 +521,17 @@ impl Shell {
             self.view_flag(&view, "preview", cx),
             self.view_flag(&view, "pinned", cx),
         ))
+    }
+
+    /// Every document tab in the layout: its document and the title drawn.
+    pub fn document_tab_titles(&self, cx: &App) -> Vec<(String, String)> {
+        let doc = self.document(cx);
+        let engine = self.workspace.read(cx).engine();
+        doc.views
+            .iter()
+            .map(|(view, record)| (file_key(Some(record)), engine.title_of(view)))
+            .filter(|(key, _)| !key.is_empty())
+            .collect()
     }
 
     /// The documents in panel `panel`'s strip, in order (a named panel's
