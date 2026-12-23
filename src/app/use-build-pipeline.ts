@@ -64,11 +64,11 @@ export function useBuildPipeline({
   const [outcome, setOutcome] = useState<BuildOutcome | null>(null);
   const [building, , buildingRef, setBuilding] = useRefState(false);
   const [quiet, , quietRef, setQuiet] = useRefState(false);
-  const [quietBuilds] = useState(createQuietBuilds);
-  useEffect(() => quietBuilds.cancel, [quietBuilds]);
-  const [watchedBuilds] = useState(createWatchedBuilds);
-  const [stallHold] = useState(createStallHold);
-  const [progress] = useState(createProgressStore);
+  // One hook for the four, and no effect of their own: App pays for each hook on
+  // every render (scripts/perf-bench/budgets.json).
+  const [{ quietBuilds, watchedBuilds, stallHold, progress }] = useState(() => ({
+    quietBuilds: createQuietBuilds(), watchedBuilds: createWatchedBuilds(), stallHold: createStallHold(), progress: createProgressStore(),
+  }));
   /** Names each pass to the backend, which tags its progress with it; a late report from an earlier pass is not this one's. */
   const progressIdRef = useRef(0);
   const queueRef = useRef<QueuedBuild>({ ...IDLE_QUEUE });
@@ -145,13 +145,19 @@ export function useBuildPipeline({
     else queueRef.current.consumeAgentAssociations = false;
   }, []);
 
-  useEffect(() => subscribeTauriEvent<BuildProgressEvent>(
-    (deliver) => listenInThisWindow(BUILD_PROGRESS_EVENT, deliver),
-    ({ projectRoot: root, progressId, elapsedMs, steps }) => {
-      if (progressId !== progressIdRef.current || root !== projectRef.current?.root || !buildingRef.current) return;
-      progress.set({ steps, startedAt: performance.now() - elapsedMs });
-    },
-  ), [buildingRef, progress, projectRef]);
+  useEffect(() => {
+    const unlisten = subscribeTauriEvent<BuildProgressEvent>(
+      (deliver) => listenInThisWindow(BUILD_PROGRESS_EVENT, deliver),
+      ({ projectRoot: root, progressId, elapsedMs, steps }) => {
+        if (progressId !== progressIdRef.current || root !== projectRef.current?.root || !buildingRef.current) return;
+        progress.set({ steps, startedAt: performance.now() - elapsedMs });
+      },
+    );
+    return () => {
+      unlisten();
+      quietBuilds.cancel();
+    };
+  }, [buildingRef, progress, projectRef, quietBuilds]);
 
   const { takePendingCompiles, reportCompiles } = agent;
   /**
