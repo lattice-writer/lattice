@@ -140,11 +140,15 @@ pub(super) fn settle(root: &Path, document: &str, wrote_pdf: bool, layout: AuxFi
         {
             return true;
         }
-        // The run that wrote it has already kept and recorded it (`authored`).
-        if !(kept.is_file() && built_here(root, document, &pdf)) {
+        // The run that wrote it has already kept it (`authored`), so its copy
+        // stands; other documents deleted since are still forgotten.
+        if kept.is_file() && built_here(root, document, &pdf) {
+            let directory = root.join(DIRECTORY);
+            forget_deleted(root, &directory, &directory);
+        } else {
             keep(root, document, &pdf, &kept);
-            record_hash(root, document, &pdf);
         }
+        record_hash(root, document, &pdf);
         false
     } else {
         !pdf.exists() && restore(root, document, layout, &kept, &pdf)
