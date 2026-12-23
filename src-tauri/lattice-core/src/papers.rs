@@ -9,7 +9,8 @@
 //!   records it commits; `ids` is the arXiv identifier grammar.
 //! - `bundle` builds, validates and reuses bundles; `convert` turns an arXiv
 //!   paper into markdown; `markdown` cleans the converters' output.
-//! - `library` lists and reads what the bibliography cites; `library_search`
+//! - `library` lists and reads what the bibliography cites, `library_join`
+//!   says which bundle holds each work's text; `library_search`
 //!   searches it through `search_index`, the full-text index of its cached
 //!   text; `bibliography` runs bibcite and removes entries; `upgrade` applies
 //!   bibcite's preprint upgrades entry by entry.
@@ -37,6 +38,7 @@ mod ids;
 mod import;
 mod import_pdf;
 mod library;
+mod library_join;
 mod library_search;
 mod local_pdf;
 mod markdown;

@@ -5,43 +5,15 @@
 //! apart, for their own reference lists.
 
 use super::bundle::{file_has_body, is_bundle_asset_path, read_asset_manifest, PaperMetadata};
-use super::ids::{arxiv_base_id, same_arxiv_work, validate_paper_key};
+use super::ids::validate_paper_key;
+use super::library_join::{take_bundle, CachedBundle};
 use super::markdown::markdown_has_body;
 use crate::papers::PaperSummary;
+use crate::project;
 use crate::util::err;
-use crate::{alphaxiv, project};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-
-/// A bundle directory that holds full text and/or an overview.
-struct CachedBundle {
-    key: String,
-    /// The URL a webpage capture snapshotted; empty for arXiv bundles.
-    source_url: String,
-    /// The citation a local PDF's bundle was attached to.
-    citation_key: String,
-    has_full_text: bool,
-    has_blog: bool,
-    /// The bundle keeps the PDF it was converted from (attach.rs).
-    has_local_pdf: bool,
-    /// No public record of the paper was found when its PDF was added.
-    local_only: bool,
-    asset_paths: Vec<String>,
-}
-
-impl CachedBundle {
-    /// A webpage citation has no arXiv id; its captured bundle remembers
-    /// which URL it snapshotted instead.
-    fn captured(&self, cited: &str) -> bool {
-        let alphaxiv_work =
-            |url: &str| alphaxiv::paper_id_from_url(url).map(|id| arxiv_base_id(&id).to_string());
-        !self.source_url.is_empty()
-            && (self.source_url == cited.trim()
-                || alphaxiv_work(&self.source_url)
-                    .is_some_and(|work| Some(work) == alphaxiv_work(cited)))
-    }
-}
 
 /// Everything the project cites, whether or not its full text was fetched.
 /// Only local reads: each row's citation health is whatever the cache already
@@ -127,27 +99,6 @@ pub fn list_bibliography_downloads(root: &Path) -> Result<Vec<PaperSummary>, Str
         });
     }
     Ok(papers)
-}
-
-/// The cached bundle holding `citation`'s text, taken out of `bundles`. Cache
-/// attachment requires an explicit identity: titles alone cannot prove that
-/// the downloaded text belongs to this citation.
-fn take_bundle(
-    bundles: &mut Vec<CachedBundle>, citation: &crate::models::CitationInfo,
-) -> Option<CachedBundle> {
-    let by_arxiv = bundles.iter().position(|bundle| {
-        citation.arxiv_id.as_deref().is_some_and(|cited| same_arxiv_work(cited, &bundle.key))
-    });
-    let by_url = bundles
-        .iter()
-        .position(|bundle| citation.url.as_deref().is_some_and(|cited| bundle.captured(cited)));
-    let by_key = || {
-        bundles.iter().position(|bundle| {
-            !bundle.citation_key.is_empty()
-                && bundle.citation_key.eq_ignore_ascii_case(&citation.key)
-        })
-    };
-    by_arxiv.or(by_url).or_else(by_key).map(|index| bundles.remove(index))
 }
 
 /// Recheck the citation health of every DOI the bibliography cites (within
