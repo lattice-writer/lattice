@@ -122,8 +122,7 @@ pub use document_engine::{
     EngineChange, UnmatchedEngine,
 };
 pub(crate) use document_engine::{
-    engine_of_change, engine_state, manifest_for, move_document_engines, pdf_needs_rebuild,
-    pdf_rebuilt, restore_document_engines,
+    engine_of_change, engine_state, manifest_for, pdf_needs_rebuild, pdf_rebuilt,
 };
 pub use editable_figure::{
     figure_source_to_open, import_editable_figure, FigureManifest, FigureSourceOpening,
