@@ -197,6 +197,17 @@ describe("the main body's scope behind the page budget", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  // Intent: startup does the same work on every run, so nothing is read for a
+  // cached PDF while the project's first file is still on its way to the editor.
+  it("waits for a file in the editor before reading for a PDF already on screen", async () => {
+    const disk = { "main.tex": ROOT, "chapters/ch01.tex": CHAPTER };
+    const view = renderStructure({ ...closed, activeFile: "", settledSource: "", pdfShown: true }, () => 7, disk);
+    expect(invoke).not.toHaveBeenCalled();
+    view.rerender(renderArgs({ ...closed, pdfShown: true }));
+    await waitFor(() => expect(view.result.current.bodyBoundary).toEqual({ kind: "unresolved" }));
+    expect(vi.mocked(invoke).mock.calls).toEqual([["read_project_file", { path: "chapters/ch01.tex" }]]);
+  });
+
   it("leaves the scope unknown, not appendix-free, when an included file cannot be read", async () => {
     const view = renderStructure({ ...closed, compiledPdf: "blob:build" }, () => 7, {});
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("read_project_file", { path: "chapters/ch01.tex" }));
