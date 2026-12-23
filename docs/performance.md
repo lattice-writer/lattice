@@ -96,7 +96,7 @@ Scenarios (`scripts/perf-bench/scenarios.mjs`):
   each count at its fewest across the runs, because noise only ever adds work
   and each count's noise is its own. The report-only counts shown are those of
   the run with the fewest gated counts in total, and do not affect the choice.
-  The default is 2.
+  The default is 2; WebKit's `startup` takes at least 10 (below).
 - `--dev` uses the Vite dev server so component names stay readable. Its counts
   match production's, but only production runs are gated or written.
 - `--json FILE` writes every run with `topComponents` (who rendered) and
@@ -160,7 +160,7 @@ and printed, and `--json` keeps them, but no ceiling holds them
 | `latex-typing`, `long-tex-typing`, `long-tex-visual-typing` | `renders`, `hooks`, `mutations` | `commits` | A keystroke's updates commit together or apart depending on timing: 81–85 commits on one machine, 101 on the CI runner, with renders within 4%. |
 | `markdown-visual-typing` | `commits`, `mutations` | `renders`, `hooks` | The 24 keystrokes publish in one or two batches depending on timing, and each batch re-renders the editor chrome (634–1,243 renders). |
 | `code-highlight` | `commits`, `renders`, `hooks` | `mutations` | 2,510–2,957 across runs of one build. |
-| `startup` | `updates`, `renders`, `hooks` | `commits`, `mutations` | The load's updates come from independent async sources (lazy chunks arriving, backend answers started from different effects, PDF.js progress, animation-frame, resize- and mutation-observer callbacks), and whether two of them share a commit depends on where React's 5 ms render slices and the frames fall: 25–29 commits across 20 runs of one build, with 139–140 updates in each (the PDF's loading announcement skips "Loading PDF…" when the PDF arrives within a frame). Trellis measures a panel's header by writing each state of its action row to the DOM, and again when the row changes size. On a busy machine the Project and Papers panels' actions arrive a frame after the first measurement, and the second adds about 95 attribute writes (WebKit: 721–738 at rest, 818–864 in about a run in four under load). |
+| `startup` | `updates`, `renders`, `hooks` | `commits`, `mutations` | The load's updates come from independent async sources (lazy chunks arriving, backend answers started from different effects, PDF.js progress, animation-frame, resize- and mutation-observer callbacks), and whether two of them share a commit depends on where React's 5 ms render slices and the frames fall: 25–29 commits across 20 runs of one build, with 139–140 updates in each (the PDF's loading announcement skips "Loading PDF…" when the PDF arrives within a frame). Trellis measures a panel's header by writing each state of its action row to the DOM, and again when the row changes size. On a busy machine the Project and Papers panels' actions arrive a frame after the first measurement, and the second adds about 95 attribute writes (WebKit: 721–738 at rest, 818–864 in about a run in four under load). WebKit also repeats `startup` at least 10 times: the outline's included-file reads land while the main thread is busy, so one build's loads settle at three levels of hooks (100 loads on the macOS runner, 2026-12-23: 31 at 13,131–13,216, 38 at 13,876–13,982, 31 at 14,013–14,110, ceiling 14,000), and the fewest of 10 is in the lowest about 97 times in 100. |
 | all others | `commits`, `renders`, `hooks`, `mutations` | | |
 
 `updates` is gated only where it stands in for `commits` (`GATED_ONLY_IN`), and
