@@ -348,8 +348,15 @@ fn standing(undoable: &Undoable, root: &Path, document: &str, change: u64) -> Op
 /// Whether a rebuild asked by `change` is still of the document and choice it
 /// was asked for.
 pub fn document_engine_change_holds(root: &Path, document: &str, change: u64) -> bool {
+    engine_of_change(root, document, change).is_some()
+}
+
+/// The engine `change` left `document` with (`None`: the project's), read
+/// with the check that the change still stands, so no newer choice can slip in
+/// between.
+pub(crate) fn engine_of_change(root: &Path, document: &str, change: u64) -> Option<Option<String>> {
     let document = on_disk(root, document);
-    standing(&locked(), root, &document, change).is_some()
+    standing(&locked(), root, &document, change).map(|made| made.engine)
 }
 
 /// Take back the change `change` named, unless the document has been chosen
@@ -382,16 +389,23 @@ pub(crate) fn noted_document_rename(root: &Path, document: &str) -> Option<Strin
     Some(choice.renamed_to).filter(|to| !to.is_empty())
 }
 
-/// Drop each noted rename, by document and new path, that `stale` says no
-/// longer holds.
-pub(crate) fn drop_document_renames(
-    root: &Path, stale: impl Fn(&str, &str) -> bool,
-) -> Result<(), String> {
+/// Every rename [`note_document_rename`] has kept, by document and new path.
+pub(crate) fn noted_document_renames(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let _lock = locked();
+    Ok((read_store(root)?.documents.into_iter())
+        .filter(|(_, choice)| !choice.renamed_to.is_empty())
+        .map(|(document, choice)| (document, choice.renamed_to))
+        .collect())
+}
+
+/// Drop each noted rename in `stale`, unless the note has changed since it was
+/// read.
+pub(crate) fn drop_document_renames(root: &Path, stale: &[(String, String)]) -> Result<(), String> {
     let _lock = locked();
     let mut store = read_store(root)?;
     let mut dropped = false;
-    for (document, choice) in &mut store.documents {
-        if !choice.renamed_to.is_empty() && stale(document, &choice.renamed_to) {
+    for (document, to) in stale {
+        if let Some(choice) = store.documents.get_mut(document).filter(|c| c.renamed_to == *to) {
             choice.renamed_to.clear();
             dropped = true;
         }

@@ -246,7 +246,7 @@ impl Shell {
 
     /// A choice can leave a PDF on screen that another engine made, and can
     /// start or stop the live preview, which runs under LuaLaTeX alone.
-    fn engine_choices_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn engine_choices_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.drop_other_engine_pdfs(window, cx);
         self.live_preview
             .update(cx, |live, cx| live.reconfigure(cx));

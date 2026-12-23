@@ -12,9 +12,15 @@ fn build(files: &[(&str, &str)]) -> (TempDir, BuildResult) {
     for (path, contents) in files {
         root.write(path, contents);
     }
-    let result =
-        run_latexmk(&root, false, &ActiveBuild::default(), &BuildSteps::silent(), AuxFiles::Beside)
-            .unwrap();
+    let result = run_latexmk(
+        &root,
+        &admit(&root, BuildTarget::Open(None)).unwrap(),
+        false,
+        &ActiveBuild::default(),
+        &BuildSteps::silent(),
+        AuxFiles::Beside,
+    )
+    .unwrap();
     (root, result)
 }
 

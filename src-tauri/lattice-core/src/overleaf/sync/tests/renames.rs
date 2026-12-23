@@ -553,12 +553,15 @@ fn a_deletion_spelled_like_a_kept_file_but_for_case_is_refused() {
 
 /// The approved engine plan: a choice follows a rename Overleaf showed, also
 /// one an earlier sync saw and left the old file of; else, or once the new name
-/// is another file, it is set aside. The note is written by hand: this covers
+/// is another file or the history lags what Overleaf is at, it is set aside.
+/// The note is written by hand: this covers
 /// what a sync does with one, not the deferring sync that writes it.
 #[test]
 fn a_rename_an_earlier_sync_saw_still_moves_the_engine_choice() {
     const ZH: &[u8] = b"\\documentclass{article}\n\\begin{document}x\\end{document}\n";
-    for (seen, replaced) in [(true, false), (false, false), (true, true)] {
+    for (seen, replaced, lagging) in
+        [(true, false, false), (false, false, false), (true, true, false), (true, false, true)]
+    {
         let ops = if replaced {
             vec![
                 json!({ "remove": { "pathname": "zh-final.tex" }, "atV": 41 }),
@@ -567,7 +570,11 @@ fn a_rename_an_earlier_sync_saw_still_moves_the_engine_choice() {
         } else {
             vec![]
         };
-        let server = overleaf_after(ops, &[("zh-final.tex", ZH)]).serve();
+        let mut mock = overleaf_after(ops, &[("zh-final.tex", ZH)]);
+        if lagging {
+            mock.history.clear();
+        }
+        let server = mock.serve();
         let base: Files = &[("main.tex", MAIN), ("zh.tex", ZH)];
         let (config, root) = linked(&server, base, base);
         agreed_at_41(&root);
@@ -578,9 +585,10 @@ fn a_rename_an_earlier_sync_saw_still_moves_the_engine_choice() {
         sync(&config, &root, NO_LIVE, None).unwrap();
         assert_eq!(read_local(&root, "zh.tex"), None);
         let moved = document_engine(&root, "zh-final.tex").unwrap();
-        let kept = seen && !replaced;
-        assert_eq!(moved.as_deref(), kept.then_some("xelatex"), "seen: {seen}, {replaced}");
+        let kept = seen && !replaced && !lagging;
+        let case = (seen, replaced, lagging);
+        assert_eq!(moved.as_deref(), kept.then_some("xelatex"), "{case:?}");
         let aside = unmatched_document_engines(&root).unwrap();
-        assert_eq!(aside.len(), usize::from(!kept), "seen: {seen}, {replaced}");
+        assert_eq!(aside.len(), usize::from(!kept), "{case:?}");
     }
 }

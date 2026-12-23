@@ -6,6 +6,14 @@ import { engineChoicesChanged } from "../build/document-engine";
 import { usePdfPreview } from "./use-pdf-preview";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+/** The Tauri event listeners the hook registers, by event, so a test can deliver one. */
+const events = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>());
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (name: string, handler: (event: { payload: unknown }) => void) => {
+    events.set(name, handler);
+    return () => events.delete(name);
+  }),
+}));
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
@@ -95,6 +103,18 @@ describe("usePdfPreview", () => {
     await act(() => vi.waitFor(() => expect(view.result.current.pdfUrl).toBeNull()));
     // SHA-256 of "%PDF-1.5 on disk".
     expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", { projectRoot: "/project", document: "main.tex", sha256: "7f6f7c634fca521ae932e3e06d15bd48ea7444f905b9279e649c55af7ec0cb77" });
+  });
+
+  // The approved engine plan, under an rc file that picks the engine: a PDF
+  // made before the file changed stays on screen only if the backend says so.
+  it("asks again about the PDF on screen when the project's latexmkrc changes", async () => {
+    vi.mocked(invoke).mockImplementation(async (command) => command !== "pdf_bytes_are_current");
+    const view = renderPreview();
+    act(() => view.result.current.show(pdf("main"), 0, true, LIVE, "main.tex", false));
+    act(() => events.get("project-fs-changed")?.({ payload: { root: "/project", paths: ["intro.tex"] } }));
+    expect(invoke).not.toHaveBeenCalled();
+    act(() => events.get("project-fs-changed")?.({ payload: { root: "/project", paths: ["latexmkrc"] } }));
+    await act(() => vi.waitFor(() => expect(view.result.current.pdfUrl).toBeNull()));
   });
 
   it("keeps a delayed rebuild's pages for its document's tab when another document's build lands first", () => {

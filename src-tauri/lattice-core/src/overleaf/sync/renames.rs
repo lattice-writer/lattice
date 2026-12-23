@@ -335,13 +335,14 @@ pub(super) enum Fate {
 
 pub(super) fn fate(
     remote: &Remote, client: &Client, theirs: &BTreeMap<String, Vec<u8>>, path: &str,
+    known: Option<i64>,
 ) -> Fate {
     let state = &remote.state;
     let window = match state.unsettled.as_ref().and_then(|why| why.get(path)) {
         Some(Unsettled::Held(since)) => *since,
         _ => agreed_copy(state),
     };
-    let Ok(history) = history_from(remote, client, window) else { return Fate::Unknown };
+    let Some(history) = history_up_to(remote, client, window, known) else { return Fate::Unknown };
     let placed = tree_ops(&history);
     let ops: Vec<&TreeOp> =
         (placed.iter()).filter(|placed| placed.after(window)).map(|placed| &placed.op).collect();
@@ -360,16 +361,42 @@ pub(super) fn fate(
     }
 }
 
-/// Whether the file at `to` is still the one `from` was renamed to: since the
-/// agreed copy, history shows nothing at `to` but that rename. A history that
-/// cannot be read proves nothing.
-pub(super) fn still_renamed(remote: &Remote, client: &Client, from: &str, to: &str) -> bool {
+/// The history back to `window`, when it can be read and goes as far as
+/// `known`, the version this sync found Overleaf at. One that lags behind
+/// shows nothing of what came between, so it proves nothing either way.
+fn history_up_to(
+    remote: &Remote, client: &Client, window: Option<HistoryFrom>, known: Option<i64>,
+) -> Option<Vec<HistoryUpdate>> {
+    let known = known?;
+    let history = history_from(remote, client, window).ok()?;
+    let nothing_since = matches!(window, Some(HistoryFrom::Version(copy)) if copy >= known);
+    let reaches = |update: &HistoryUpdate| update.to_version().is_some_and(|to| to >= known);
+    (nothing_since || history.iter().any(reaches)).then_some(history)
+}
+
+/// Of the renames `noted`, by old and new path, those that no longer hold. One
+/// holds while Overleaf has the new path and not the old, and history since
+/// the agreed copy shows nothing at the new path but that rename.
+pub(super) fn stale_renames(
+    remote: &Remote, client: &Client, theirs: &BTreeMap<String, Vec<u8>>,
+    mut noted: Vec<(String, String)>, known: Option<i64>,
+) -> Vec<(String, String)> {
     let window = agreed_copy(&remote.state);
-    let Ok(history) = history_from(remote, client, window) else { return false };
-    let is_that_rename = |op: &TreeOp| matches!(op, TreeOp::Rename(old, new) if relocated_path(from, old, new).as_deref() == Some(to));
-    (tree_ops(&history).iter())
-        .filter(|placed| placed.after(window))
-        .all(|placed| !placed.op.names(to) || is_that_rename(&placed.op))
+    // One read answers for every note.
+    let history = history_up_to(remote, client, window, known);
+    let ops = history.as_deref().map(tree_ops);
+    let still_renamed = |from: &str, to: &str| {
+        let is_that_rename = |op: &TreeOp| matches!(op, TreeOp::Rename(old, new) if relocated_path(from, old, new).as_deref() == Some(to));
+        ops.as_ref().is_some_and(|ops| {
+            (ops.iter())
+                .filter(|placed| placed.after(window))
+                .all(|placed| !placed.op.names(to) || is_that_rename(&placed.op))
+        })
+    };
+    noted.retain(|(from, to)| {
+        theirs.contains_key(from) || !theirs.contains_key(to) || !still_renamed(from, to)
+    });
+    noted
 }
 
 /// `renames` with each path new on Overleaf spelled like a held file but for

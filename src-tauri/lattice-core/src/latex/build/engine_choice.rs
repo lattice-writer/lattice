@@ -65,6 +65,15 @@ pub(crate) fn shows_another_engine(root: &Path, document: &str, pdf: &Path) -> b
         && another_engines(root, document, shown_pdf::typeset(root, document, pdf))
 }
 
+/// [`shows_another_engine`] of bytes already read, for a reader that must
+/// check the very bytes it hands on.
+pub(crate) fn bytes_of_another_engine(root: &Path, document: &str, bytes: &[u8]) -> bool {
+    project::uses_document_engines(root) && {
+        let typeset = shown_pdf::recorded(root, document, &sha256_hex(bytes)).flatten();
+        another_engines(root, document, typeset)
+    }
+}
+
 fn another_engines(root: &Path, document: &str, typeset: Option<shown_pdf::Typeset>) -> bool {
     project::read_manifest_for(root, document).is_ok_and(|manifest| match typeset {
         Some(typeset) => outdated(root, &typeset, &manifest),

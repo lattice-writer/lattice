@@ -2,9 +2,10 @@ import { useEffect, useMemo, useReducer, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
 import { pdfBytesFingerprint, pdfBytesSha256, pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
-import { useEngineChoices } from "../build/document-engine";
+import { engineChoicesChanged, useEngineChoices } from "../build/document-engine";
+import { changesReach } from "../project/project-files-changed";
 import type { LivePreviewBuildHooks } from "../live-preview/use-live-preview";
-import { clearTimer, restartTimer, useStableHandlers } from "./effect-helpers";
+import { clearTimer, restartTimer, subscribeTauriEvent, useStableHandlers } from "./effect-helpers";
 
 type Ref<T> = { readonly current: T };
 
@@ -225,6 +226,12 @@ export function usePdfPreview({ livePreview, projectRef }: {
   useEffect(() => useEngineChoices.subscribe((state, previous) => {
     if (state.revision !== previous.revision) recheck();
   }), [recheck]);
+  // latexmkrc may pick the engine, and a build of another document, or one
+  // latexmk never starts, says nothing about the PDFs already open.
+  useEffect(() => subscribeTauriEvent<{ root: string; paths?: string[] | null }>("project-fs-changed", ({ root, paths }) => {
+    const named = paths?.length ? paths : null;
+    if (root === projectRef.current?.root && ["latexmkrc", ".latexmkrc"].some((rc) => changesReach(named, rc))) engineChoicesChanged();
+  }), [projectRef]);
 
   return { pdfUrl, shown, displayedPdfBytesRef, generationRef, show, reset, shownBytes, shownVersions };
 }

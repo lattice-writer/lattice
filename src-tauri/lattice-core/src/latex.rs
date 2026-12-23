@@ -257,13 +257,6 @@ fn compiled_pdf_path(root: &Path) -> Result<PathBuf, String> {
     Ok(project::safe_path(root, &document)?.with_extension("pdf"))
 }
 
-/// Whether the compiled PDF is missing the SyncTeX file that pairs with it.
-fn synctex_missing(root: &Path) -> bool {
-    let compiled =
-        project::read_manifest(root).and_then(|manifest| compiled_document(root, &manifest));
-    compiled.is_ok_and(|document| lacks_synctex(root, &document))
-}
-
 /// Whether the PDF of `document` (relative to `root`) exists without the
 /// SyncTeX file that pairs with it, beside it or in the hidden build folder.
 fn lacks_synctex(root: &Path, document: &str) -> bool {
@@ -292,12 +285,17 @@ pub fn read_compiled_pdf(root: &Path) -> Result<Vec<u8>, String> {
 /// The PDF beside `document`, checked against that same document's engine: a
 /// viewer that names it is not moved to another by a build meanwhile.
 pub fn read_document_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String> {
-    let path = project::safe_path(root, document)?.with_extension("pdf");
-    if build::engine_choice::shows_another_engine(root, document, &path) {
+    checked_pdf(root, document, &project::safe_path(root, document)?.with_extension("pdf"))
+}
+
+/// `path` as `document`'s PDF, read once: the bytes checked against its
+/// engine are the bytes returned, whatever a build or a sync writes meanwhile.
+fn checked_pdf(root: &Path, document: &str, path: &Path) -> Result<Vec<u8>, String> {
+    let bytes =
+        fs::read(path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
+    if build::engine_choice::bytes_of_another_engine(root, document, &bytes) {
         return Err(OTHER_ENGINE.to_string());
     }
-    let bytes =
-        fs::read(&path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
     if !bytes.starts_with(b"%PDF-") {
         return Err("The compiled output is not a valid PDF.".to_string());
     }
@@ -311,15 +309,7 @@ pub fn read_document_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String>
 pub fn read_kept_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String> {
     let path = shown_pdf::kept(root, document)
         .ok_or_else(|| format!("{document} has not been built in Lattice yet."))?;
-    if build::engine_choice::shows_another_engine(root, document, &path) {
-        return Err(OTHER_ENGINE.to_string());
-    }
-    let bytes =
-        fs::read(&path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
-    if !bytes.starts_with(b"%PDF-") {
-        return Err("The compiled output is not a valid PDF.".to_string());
-    }
-    Ok(bytes)
+    checked_pdf(root, document, &path)
 }
 
 /// Where the copy `read_kept_pdf` reads lives, for a viewer that reads the

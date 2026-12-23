@@ -7,13 +7,13 @@ use super::build_log::{
 };
 use super::build_stall::{self, Progress, StallLimits};
 use super::build_steps::BuildSteps;
-use super::compile_root::{build_target, choose_compile_root, is_one_off_root, BuildTarget};
+use super::compile_root::{admit, build_target, is_one_off_root, BuildTarget, Inputs};
 #[cfg(test)]
 use super::latexmk;
 use super::preamble_format::{self, PreambleFormat, Prepared};
 use super::{
-    arxiv, bib_log, compiled_document, diagnostic_paths, engine_mismatch, latexmk_into,
-    outdated_lineno, package_order, prewarm, search_paths, shown_pdf, synctex_missing,
+    arxiv, bib_log, diagnostic_paths, engine_mismatch, lacks_synctex, latexmk_into,
+    outdated_lineno, package_order, prewarm, search_paths, shown_pdf,
 };
 use crate::commands;
 use crate::latex::BuildResult;
@@ -240,8 +240,9 @@ pub fn build<'a>(
     target: impl Into<BuildTarget<'a>>, steps: &BuildSteps, layout: AuxFiles,
 ) -> Result<BuildResult, String> {
     let session = BuildSession::open(active);
+    let inputs = admit(root, target.into())?;
     let (mut result, layout) =
-        build_passes(root, force, unattended, active, target.into(), steps, layout)?;
+        build_passes(root, force, unattended, active, inputs, steps, layout)?;
     drop(session);
     engine_choice::report(root, &mut result);
     result.one_off = is_one_off_root(root);
@@ -258,7 +259,7 @@ pub fn build<'a>(
         result.other_engine = true;
         result.has_pdf = false;
     }
-    result.synctex = result.has_pdf.then(|| !synctex_missing(root));
+    result.synctex = result.has_pdf.then(|| !lacks_synctex(root, &result.root_document));
     result.outputs = arxiv::written_by_build(root, &result.root_document);
     record_result(&result);
     Ok(result)
@@ -289,18 +290,14 @@ fn record_result(result: &BuildResult) {
 
 #[allow(clippy::too_many_arguments)]
 fn build_passes(
-    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, target: BuildTarget,
+    root: &Path, force: bool, unattended: bool, active: &ActiveBuild, mut inputs: Inputs,
     steps: &BuildSteps, layout: AuxFiles,
 ) -> Result<(BuildResult, AuxFiles), String> {
     wide_event::record("force", force);
-    choose_compile_root(root, target)?;
-    let document = project::read_manifest(root)
-        .ok()
-        .and_then(|m| super::compile_root::compiled_document(root, &m).ok());
-    if document.is_some_and(|document| project::is_typst_path(&document)) {
+    if project::is_typst_path(&inputs.document) {
         return Err(super::TYPST_NATIVE_ONLY.to_string());
     }
-    let layout = beside::layout_for(root, layout);
+    let layout = beside::layout_for(root, &inputs.document, layout);
     // A Clean rebuild starts the preamble format over too. The reruns below
     // that force latexmk keep it: they are not about the preamble.
     if force {
@@ -310,11 +307,13 @@ fn build_passes(
     // document; the hidden folder is left to latexmk, which knows how to run
     // BibTeX there.
     if layout == AuxFiles::Beside {
-        if let Some(cancelled) = prewarm::prewarm_cold_pdf_build(root, force, active, steps)? {
+        if let Some(cancelled) =
+            prewarm::prewarm_cold_pdf_build(root, &inputs, force, active, steps)?
+        {
             return Ok((cancelled, layout));
         }
     }
-    let mut result = run_latexmk(root, force, active, steps, layout)?;
+    let mut result = run_latexmk(root, &inputs, force, active, steps, layout)?;
     // latexmk found nothing changed since a build that failed. Unasked, that
     // is the answer (`unchanged`). After fixing missing packages, latexmk often
     // reports "Nothing to do" while still remembering the previous failed
@@ -333,7 +332,7 @@ fn build_passes(
     } else if stale {
         let _ = clean_layouts(root, &result.root_document);
         wide_event::record("stale_rebuild", true);
-        result = run_latexmk(root, true, active, steps, layout)?;
+        result = run_latexmk(root, &inputs, true, active, steps, layout)?;
         // At the end: a failed log is read and copied from its top, where
         // this note used to stand in for the error that followed it.
         if !result.log.is_empty() {
@@ -349,8 +348,9 @@ fn build_passes(
             ..project::ManifestSettings::default()
         };
         project::update_manifest_settings(root, pdf)?;
+        inputs.manifest.engine = "pdf".to_string();
         wide_event::record("engine_switched_from", switch.previous.as_str());
-        result = run_latexmk(root, force, active, steps, layout)?;
+        result = run_latexmk(root, &inputs, force, active, steps, layout)?;
         result.diagnostics.insert(0, switch.note());
     }
     // A PDF built by anything else (the agent's own `latexmk -pdf`, say)
@@ -361,14 +361,14 @@ fn build_passes(
     // twice on every build.
     // So does a PDF that something else wrote over (`shown_pdf::replaced`).
     if result.success && !force && skipped_recompile(&result.log) {
-        let rebuild = if synctex_missing(root) {
+        let rebuild = if lacks_synctex(root, &result.root_document) {
             Some("synctex_rebuild")
         } else {
             shown_pdf::replaced(root, &result.root_document).then_some("replaced_pdf_rebuild")
         };
         if let Some(reason) = rebuild {
             wide_event::record(reason, true);
-            result = run_latexmk(root, true, active, steps, layout)?;
+            result = run_latexmk(root, &inputs, true, active, steps, layout)?;
         }
     }
     if layout == AuxFiles::Hidden && result.success {
@@ -376,7 +376,7 @@ fn build_passes(
     }
     if layout == AuxFiles::Hidden && beside::worth_trying(root, &result) {
         return beside::retry(root, result, |layout| {
-            build_passes(root, force, unattended, active, target, steps, layout)
+            build_passes(root, force, unattended, active, inputs, steps, layout)
         });
     }
     Ok((result, layout))
@@ -426,22 +426,21 @@ fn error_mode(manifest: &ProjectManifest) -> &'static str {
 }
 
 fn run_latexmk(
-    root: &Path, force: bool, active: &ActiveBuild, steps: &BuildSteps, layout: AuxFiles,
+    root: &Path, inputs: &Inputs, force: bool, active: &ActiveBuild, steps: &BuildSteps,
+    layout: AuxFiles,
 ) -> Result<BuildResult, String> {
-    run_latexmk_with(root, force, active, steps, layout, true)
+    run_latexmk_with(root, inputs, force, active, steps, layout, true)
 }
 
 fn run_latexmk_with(
-    root: &Path, force: bool, active: &ActiveBuild, steps: &BuildSteps, layout: AuxFiles,
-    use_format: bool,
+    root: &Path, inputs: &Inputs, force: bool, active: &ActiveBuild, steps: &BuildSteps,
+    layout: AuxFiles, use_format: bool,
 ) -> Result<BuildResult, String> {
-    let manifest = project::read_manifest(root)?;
-    let document = compiled_document(root, &manifest)?;
+    let (document, manifest) = (inputs.document.clone(), inputs.manifest.clone());
     let root_document = project::safe_path(root, &document)?;
     if !root_document.exists() {
         return Err(missing_root(&document));
     }
-    let manifest = project::manifest_for(root, manifest, &document)?;
     project::remember_document_file(root, &document);
     let prepared = if use_format {
         preamble_format::prepare(root, &manifest, &document, &root_document, active, steps)
@@ -461,6 +460,7 @@ fn run_latexmk_with(
     let before = (stamp(&pdf_path), stamp(&hidden_log));
     // As this run reads them.
     let rc = engine_choice::rc_digest(root);
+    inputs.check(root)?;
     let mut command = latexmk_into(root, layout, &document);
     command.args(["-interaction=nonstopmode", "-synctex=1", "-file-line-error"]);
     command.arg(error_mode(&manifest));
@@ -508,7 +508,7 @@ fn run_latexmk_with(
     // `build_passes` decides what to do about it.
     if let Some(format) = format.as_ref().filter(|_| !success && !skipped_recompile(&log)) {
         wide_event::record("preamble_format", "retried_plain");
-        let plain = run_latexmk_with(root, true, active, steps, layout, false)?;
+        let plain = run_latexmk_with(root, inputs, true, active, steps, layout, false)?;
         if plain.success {
             format.reject();
         }

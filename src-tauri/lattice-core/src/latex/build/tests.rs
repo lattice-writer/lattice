@@ -42,9 +42,15 @@ fn asset_only_rc_builds_pdf_and_resolves_references() {
         "\\end{document}\n",
     );
     root.write("main.tex", main);
-    let result =
-        run_latexmk(&root, false, &ActiveBuild::default(), &BuildSteps::silent(), AuxFiles::Beside)
-            .unwrap();
+    let result = run_latexmk(
+        &root,
+        &admit(&root, BuildTarget::Open(None)).unwrap(),
+        false,
+        &ActiveBuild::default(),
+        &BuildSteps::silent(),
+        AuxFiles::Beside,
+    )
+    .unwrap();
     assert!(result.success && result.has_pdf, "{}", result.log);
     let log = fs::read_to_string(root.join("main.log")).unwrap();
     assert!(!log.contains("undefined"), "{log}");
@@ -159,6 +165,7 @@ fn a_build_from_the_preamble_format_reports_what_the_plain_build_does() {
         let steps = BuildSteps::silent();
         let result = run_latexmk_with(
             &root,
+            &admit(&root, BuildTarget::Open(None)).unwrap(),
             false,
             &ActiveBuild::default(),
             &steps,
@@ -191,7 +198,14 @@ fn a_build_only_the_preamble_format_breaks_is_built_plain_and_the_format_dropped
     project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
     root.write("main.tex", "\\documentclass{article}\n\\begin{document}\nHi\n\\end{document}\n");
     let build = || {
-        run_latexmk(&root, false, &ActiveBuild::default(), &BuildSteps::silent(), AuxFiles::Beside)
+        run_latexmk(
+            &root,
+            &admit(&root, BuildTarget::Open(None)).unwrap(),
+            false,
+            &ActiveBuild::default(),
+            &BuildSteps::silent(),
+            AuxFiles::Beside,
+        )
     };
     assert!(build().unwrap().success);
     let format = preamble_format::format_file(&root).unwrap();
@@ -250,4 +264,23 @@ fn stopping_a_build_keeps_what_latexmk_had_already_printed() {
     // And a build stopped before latexmk said anything still explains itself.
     let immediate = cancelled_build(Instant::now(), "   \n", "main.tex");
     assert!(immediate.log.contains("before latexmk produced any output"));
+}
+
+/// The approved engine plan: a retry admitted before its file was deleted and
+/// recreated starts no latexmk on the new file.
+#[test]
+fn a_retry_whose_file_was_replaced_after_admission_is_not_typeset() {
+    let root = TempDir::new("retry-replaced");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    root.write("main.tex", "\\documentclass{article}");
+    let change = project::set_document_engine(&root, "main.tex", Some("xelatex")).unwrap().change;
+    let admitted = admit(&root, BuildTarget::Retry("main.tex", change)).unwrap();
+    project::delete_entry(&root, "main.tex").unwrap();
+    root.write("main.tex", "\\documentclass{article}");
+
+    let active = ActiveBuild::default();
+    let steps = BuildSteps::silent();
+    let refused =
+        run_latexmk_with(&root, &admitted, false, &active, &steps, AuxFiles::Beside, false);
+    assert!(refused.unwrap_err().contains("has changed since"));
 }

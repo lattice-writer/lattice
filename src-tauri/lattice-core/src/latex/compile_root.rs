@@ -33,6 +33,57 @@ impl<'a> From<Option<&'a str>> for BuildTarget<'a> {
     }
 }
 
+/// What one build compiles and with what, taken once as it is admitted:
+/// every pass reads these, so a choice or a main document set meanwhile waits
+/// for the next build.
+pub(super) struct Inputs {
+    pub(super) document: String,
+    /// The project's manifest with the engine this document builds with.
+    pub(super) manifest: ProjectManifest,
+    retry: Option<u64>,
+}
+
+impl Inputs {
+    /// Before each latexmk run: a retry's file can still be deleted and
+    /// recreated, or chosen for again, after it was admitted.
+    pub(super) fn check(&self, root: &Path) -> Result<(), String> {
+        let gone = self.retry.is_some_and(|change| {
+            !project::document_engine_change_holds(root, &self.document, change)
+        });
+        if gone {
+            return Err(changed_since(&self.document));
+        }
+        Ok(())
+    }
+}
+
+fn changed_since(document: &str) -> String {
+    format!("{document} has changed since, so it was not built again.")
+}
+
+/// [`choose_compile_root`], and the file and settings it chose.
+pub(super) fn admit(root: &Path, target: BuildTarget) -> Result<Inputs, String> {
+    choose_compile_root(root, target)?;
+    let mut manifest = project::read_manifest(root)?;
+    let (document, retry) = match target {
+        BuildTarget::Open(_) => (compiled_document(root, &manifest)?, None),
+        BuildTarget::Current(document) => (current_root(root, document)?, None),
+        BuildTarget::Retry(document, change) => (current_root(root, document)?, Some(change)),
+    };
+    let manifest = match retry {
+        Some(change) => {
+            let engine = project::engine_of_change(root, &document, change)
+                .ok_or_else(|| changed_since(&document))?;
+            if let Some(engine) = engine {
+                manifest.engine = engine;
+            }
+            manifest
+        }
+        None => project::manifest_for(root, manifest, &document)?,
+    };
+    Ok(Inputs { document, manifest, retry })
+}
+
 /// Per project, the document the last build compiled when it was a one-off
 /// (`project::CompileRoot::one_off`: a `standalone` figure, a `subfiles`
 /// chapter) rather than the manifest default. Its PDF is the one on screen, so
@@ -85,7 +136,7 @@ pub(super) fn choose_compile_root<'a>(
     let target = target.into();
     if let BuildTarget::Retry(document, change) = target {
         if !project::document_engine_change_holds(root, document, change) {
-            return Err(format!("{document} has changed since, so it was not built again."));
+            return Err(changed_since(document));
         }
     }
     let open_document = match target {
@@ -186,19 +237,24 @@ mod tests {
     use crate::test_support::TempDir;
 
     /// The approved engine plan: a retry builds only the file and the choice it
-    /// was asked for, checked where the build picks its inputs.
+    /// was asked for, and every pass keeps what the build was admitted with.
     #[test]
-    fn a_retry_of_a_deleted_and_recreated_file_is_refused() {
+    fn a_build_keeps_what_it_was_admitted_with_and_a_stale_retry_is_refused() {
         let root = TempDir::new("retry-root");
         project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
         root.write("main.tex", "\\documentclass{article}");
+        root.write("other.tex", "\\documentclass{article}");
         let change =
             project::set_document_engine(&root, "main.tex", Some("xelatex")).unwrap().change;
         let retry = BuildTarget::Retry("main.tex", change);
-        choose_compile_root(&root, retry).unwrap();
-        project::delete_entry(&root, "main.tex").unwrap();
-        root.write("main.tex", "\\documentclass{article}");
-        assert!(choose_compile_root(&root, retry).is_err());
+        let admitted = admit(&root, retry).unwrap();
+
+        project::choose_root_document(&root, "other.tex").unwrap();
+        project::set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
+        assert_eq!(admitted.document, "main.tex");
+        assert_eq!(admitted.manifest.engine, "xelatex");
+        assert!(admitted.check(&root).is_err());
+        assert!(admit(&root, retry).is_err());
     }
 
     #[test]

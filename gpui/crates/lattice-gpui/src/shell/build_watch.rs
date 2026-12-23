@@ -86,6 +86,12 @@ impl Shell {
             if let ProjectEvent::FilesChanged(paths) = event {
                 this.watched_files_changed(paths.as_deref(), window, cx);
                 this.pdf_files_changed(paths.as_deref(), window, cx);
+                // latexmkrc may pick the engine, and no build need follow
+                // that says so about the PDFs already open.
+                let rc = |path: &String| matches!(path.as_str(), "latexmkrc" | ".latexmkrc");
+                if paths.as_deref().is_none_or(|paths| paths.iter().any(rc)) {
+                    this.engine_choices_changed(window, cx);
+                }
             }
         });
         let watch = self.build_watch();

@@ -49,7 +49,7 @@ pub fn current_build<'a>(
     if engine_choice::typeset_by_another_engine(root, &manifest, &document) {
         return None;
     }
-    let layout = beside::layout_for(root, layout);
+    let layout = beside::layout_for(root, &document, layout);
     let pdf = root.join(&document).with_extension("pdf");
     if !pdf.is_file() || lacks_synctex(root, &document) || shown_pdf::replaced(root, &document) {
         log::info!("entry builds: {document} has no PDF and SyncTeX map of its own build");

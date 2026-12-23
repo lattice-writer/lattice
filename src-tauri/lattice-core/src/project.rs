@@ -122,8 +122,9 @@ pub use document_engine::{
     EngineChange, UnmatchedEngine,
 };
 pub(crate) use document_engine::{
-    drop_document_renames, engine_state, hold_document_engines, manifest_for, note_document_rename,
-    noted_document_rename, remember_document_file, EngineHold,
+    drop_document_renames, engine_of_change, engine_state, hold_document_engines, manifest_for,
+    note_document_rename, noted_document_rename, noted_document_renames, remember_document_file,
+    EngineHold,
 };
 pub use editable_figure::{
     figure_source_to_open, import_editable_figure, FigureManifest, FigureSourceOpening,
