@@ -27,8 +27,8 @@ fn remember_dois<'a>(keys: impl IntoIterator<Item = &'a str>) {
 
 /// A bibcite whose `upgrade` takes a second and publishes the preprint at
 /// `10.5555/<key>` (except `bad`, whose proposal swaps the title), whose
-/// `get` returns that DOI's record, and which logs every call. For the
-/// preprint `stalled`, only the first `get` answers promptly.
+/// `get` returns that DOI's record, and which logs every call. For a
+/// `stalled…` preprint, only the first `get` answers promptly.
 fn slow_bibcite(project: &TestProject) -> (std::path::PathBuf, std::path::PathBuf) {
     let log = project.parent.join("calls.log");
     let tool = project.parent.join("bibcite");
@@ -50,10 +50,10 @@ case "$1" in
   get)
     key=${{3#10.5555/}}
     echo "get $key" >> '{log}'
-    if [ "$key" = stalled ]; then
+    case "$key" in stalled*)
       if [ -e '{log}.stalled' ]; then sleep 30; fi
       : > '{log}.stalled'
-    fi
+    esac
     printf '{{"key": "%s", "source": "crossref", "bibtex": "@inproceedings{{%s, title = {{Paper %s}}, author = {{Smith, Alice}}, booktitle = {{Conference on Tests}}, year = {{2024}}, doi = {{%s}}}}"}}\n' "$key" "$key" "$key" "$3"
     ;;
   *) exit 25 ;;
@@ -126,7 +126,10 @@ fn agent_upgrade_answers_before_its_deadline_and_continues_without_repeating_loo
 #[test]
 fn a_confirmation_that_stalls_is_left_pending_at_the_deadline() {
     let _lock = tool_lock();
-    let before = preprint("stalled");
+    // The abandoned lookup finishes later and remembers its record, so each
+    // run needs a DOI of its own.
+    let key = format!("stalled{}", unix_ms(SystemTime::now()));
+    let before = preprint(&key);
     let project = TestProject::new(&before);
     let (tool, _) = slow_bibcite(&project);
     let _bibcite = ToolOverride::set(&commands::BIBCITE, &tool);
@@ -137,7 +140,7 @@ fn a_confirmation_that_stalls_is_left_pending_at_the_deadline() {
         .run(&project.root, Some(unix_ms(SystemTime::now() + window)))
         .unwrap();
     assert!(Instant::now() < deadline, "answered after the deadline: {result:#}");
-    assert_eq!(result["pending"], serde_json::json!(["stalled"]), "{result:#}");
+    assert_eq!(result["pending"], serde_json::json!([key]), "{result:#}");
     assert_eq!(project.bibliography(), before);
 }
 
