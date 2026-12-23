@@ -4,26 +4,13 @@
 use super::super::aux_files;
 use super::super::build_log::advice;
 use super::super::engine_mismatch::PDFTEX_ONLY_CODE;
+use super::super::shown_pdf;
 use crate::latex::BuildResult;
 use crate::models::{Diagnostic, ProjectManifest};
 use crate::project;
-use crate::project_fs::ProjectDir;
-use crate::util::sha256_hex;
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::Read;
 use std::path::Path;
-
-/// Which engine typeset each document's PDF, by the PDF's hash. TeX's log
-/// alone cannot say: a later build overwrites it and may write no PDF.
-const RECORDS: &str = ".research/cache/build-pdf-engines.json";
-
-#[derive(Serialize, Deserialize)]
-struct Typeset {
-    sha256: String,
-    engine: String,
-}
 
 /// What xeCJK stops with under pdfLaTeX or LuaLaTeX (xeCJK.sty).
 const XECJK_NEEDS_XETEX: &str = "The xeCJK package requires XeTeX";
@@ -45,74 +32,50 @@ pub(crate) fn engine_of_log(root: &Path, document: &str) -> Option<&'static str>
         .find_map(|(start, engine)| banner.starts_with(start).then_some(engine))
 }
 
-fn records(root: &Path) -> BTreeMap<String, Typeset> {
-    let raw = fs::read(root.join(RECORDS)).unwrap_or_default();
-    serde_json::from_slice(&raw).unwrap_or_default()
-}
-
-/// Note which engine wrote the PDF beside `document`, by the log that goes
-/// with it. Called before latexmk, while the log is still the PDF's, and
-/// after it; bytes already noted keep their engine.
-pub(super) fn record(root: &Path, document: &str) {
-    if !project::uses_document_engines(root) {
-        return;
-    }
-    let Ok(bytes) = fs::read(root.join(document).with_extension("pdf")) else { return };
-    let sha256 = sha256_hex(bytes);
-    let mut records = records(root);
-    if records.get(document).is_some_and(|known| known.sha256 == sha256) {
-        return;
-    }
-    let Some(engine) = engine_of_log(root, document) else { return };
-    records.insert(document.to_string(), Typeset { sha256, engine: engine.to_string() });
-    let Ok(json) = serde_json::to_vec_pretty(&records) else { return };
-    // Through the project's handle, which writes through no link a clone holds.
-    let written = ProjectDir::open(root).and_then(|dir| dir.atomic_write(RECORDS, &json));
-    if let Err(error) = written {
-        log::warn!("could not note the engine of {document}'s PDF: {error}");
-    }
-}
-
-/// The engine that wrote `pdf`, a PDF of `document` or a copy of one.
-fn engine_of_pdf(root: &Path, document: &str, pdf: &Path) -> Option<String> {
-    let sha256 = sha256_hex(fs::read(pdf).ok()?);
-    records(root)
-        .remove(document)
-        .filter(|known| known.sha256 == sha256)
-        .map(|known| known.engine)
-        .or_else(|| engine_of_log(root, document).map(str::to_string))
-}
-
 fn differs(engine: &str, manifest: &ProjectManifest) -> bool {
     project::latexmk_engine_arg(engine) != project::latexmk_engine_arg(&manifest.engine)
 }
 
-/// Whether `pdf` must not be shown as `document`'s: another engine than the
-/// one chosen for it now wrote it. Only where documents have engines of their
-/// own, and never with an rc file, which picks its own.
+/// Whether `pdf` must not be shown as `document`'s: the build that wrote it
+/// was asked for another engine than the one chosen now, or nothing says what
+/// wrote it and the document has an engine of its own. An rc file may still
+/// pick the engine, so what was asked decides, and the next build settles it.
+/// Only where documents have engines of their own.
 pub(crate) fn shows_another_engine(root: &Path, document: &str, pdf: &Path) -> bool {
     pdf.is_file()
         && project::uses_document_engines(root)
-        && !project::has_latexmkrc(root)
-        && project::read_manifest_for(root, document).is_ok_and(|manifest| {
-            engine_of_pdf(root, document, pdf).is_some_and(|engine| differs(&engine, &manifest))
-        })
+        && project::read_manifest_for(root, document).is_ok_and(
+            |manifest| match shown_pdf::typeset(root, document, pdf) {
+                Some(typeset) => differs(&typeset.asked, &manifest),
+                None => project::document_engine(root, document).is_ok_and(|own| own.is_some()),
+            },
+        )
 }
 
-/// Whether the PDF of `document` may be another engine's than the one
-/// `manifest` builds it with. Never with an rc file, which picks its own.
+/// Whether latexmk must typeset `document` again although its sources are
+/// unchanged: the PDF may be another engine's than the one `manifest` builds
+/// it with.
 pub(super) fn typeset_by_another_engine(
     root: &Path, manifest: &ProjectManifest, document: &str,
 ) -> bool {
     let pdf = root.join(document).with_extension("pdf");
-    if project::has_latexmkrc(root) || !pdf.is_file() {
+    if !pdf.is_file() {
         return false;
     }
-    match engine_of_pdf(root, document, &pdf) {
-        Some(engine) => differs(&engine, manifest),
-        // Cleaned files keep the PDF and lose the log that says whose it is.
+    match shown_pdf::typeset(root, document, &pdf) {
+        Some(typeset) => differs(&typeset.asked, manifest),
         None => project::uses_document_engines(root),
     }
+}
+
+/// The engine the PDF of `document` shows it builds with, under an rc file
+/// that alone knows: `None` until a build asked for the chosen engine has
+/// written one.
+pub(crate) fn engine_under_rc(root: &Path, document: &str) -> Option<String> {
+    let manifest = project::read_manifest_for(root, document).ok()?;
+    let pdf = root.join(document).with_extension("pdf");
+    let typeset = shown_pdf::typeset(root, document, &pdf)?;
+    typeset.used.filter(|_| !differs(&typeset.asked, &manifest))
 }
 
 /// Give the engine errors in a build of `document` the codes and facts the
@@ -203,7 +166,7 @@ pub(super) fn report(root: &Path, result: &mut BuildResult) {
                 "engine-choice-unmatched",
                 &[("document", &lost.document), ("engine", engine_label(&lost.engine))],
                 format!(
-                    "{} was chosen for {}, which is no longer there. If that document was renamed, choose its engine again from the engine menu.",
+                    "{} was chosen for the file that was at {}. If that document was renamed, choose its engine again from the engine menu.",
                     engine_label(&lost.engine),
                     lost.document
                 ),
@@ -217,5 +180,31 @@ fn engine_label(engine: &str) -> &'static str {
         "xelatex" => "XeLaTeX",
         "lualatex" => "LuaLaTeX",
         _ => "pdfLaTeX",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::latex::build::engine_args;
+    use crate::test_support::TempDir;
+
+    /// The approved engine plan: a project's latexmkrc outranks any choice,
+    /// which is then only the default it may leave in place.
+    #[test]
+    fn an_rc_file_outranks_the_chosen_engine() {
+        for (engine, flag, default) in [
+            ("pdf", "-pdf", "$pdf_mode ||= 1;"),
+            ("xelatex", "-pdfxe", "$pdf_mode ||= 5;"),
+            ("lualatex", "-pdflua", "$pdf_mode ||= 4;"),
+        ] {
+            for trusted in [false, true] {
+                let root = TempDir::new("engine-rc-rule");
+                let mut manifest = crate::project::default_manifest("paper");
+                (manifest.engine, manifest.trusted) = (engine.to_string(), trusted);
+                assert_eq!(engine_args(&root, &manifest)[0], flag);
+                root.write("latexmkrc", "$pdf_mode = 1;");
+                assert_eq!(engine_args(&root, &manifest)[..2], ["-e", default]);
+            }
+        }
     }
 }

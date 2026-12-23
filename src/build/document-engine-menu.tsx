@@ -74,18 +74,25 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh }: {
       {state && (
         <DropdownMenuContent align="end">
           {section(state.target)}
+          {state.current && (
+            <>
+              <DropdownMenuSeparator />
+              {section(state.current)}
+            </>
+          )}
           {state.latexmkrc && <DropdownMenuLabel>{t`The project's latexmkrc may override this choice.`}</DropdownMenuLabel>}
           {state.unmatched.map(({ document: from, engine }) => {
             const name = engineName(engine);
-            const to = state.target.document;
             return (
-              <div key={from}>
+              <div key={`${from}\n${engine}`}>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t`${name} was chosen for ${from}, which is no longer there.`}</DropdownMenuLabel>
-                <DropdownMenuItem onSelect={() => void showingErrors(async () => {
-                  await invoke("relink_document_engine", { projectRoot, from, to });
-                  engineChoicesChanged();
-                })}>{t`Use it for ${to}`}</DropdownMenuItem>
+                <DropdownMenuLabel>{t`${name} was chosen for the file that was at ${from}.`}</DropdownMenuLabel>
+                {[state.target, state.current].flatMap((entry) => (entry ? [entry.document] : [])).map((to) => (
+                  <DropdownMenuItem key={to} onSelect={() => void showingErrors(async () => {
+                    await invoke("relink_document_engine", { projectRoot, from, to });
+                    engineChoicesChanged();
+                  })}>{t`Use it for ${to}`}</DropdownMenuItem>
+                ))}
                 <DropdownMenuItem onSelect={() => void showingErrors(async () => {
                   await invoke("forget_document_engine", { projectRoot, document: from });
                   engineChoicesChanged();

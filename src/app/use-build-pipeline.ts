@@ -13,7 +13,7 @@ import { diagnosticInvoke } from "../telemetry/diagnostic-request";
 import { playInterfaceSound } from "../telemetry/interface-sounds";
 import { subscribeTauriEvent, useRefState } from "./effect-helpers";
 import { usePdfPreview } from "./use-pdf-preview";
-import { engineBuilt } from "../build/document-engine";
+import { engineBuilt, useEngineChoices } from "../build/document-engine";
 import { listenInThisWindow } from "./window-events";
 import { showError, showNotice } from "./notify";
 import { BUILD_OPERATION } from "../telemetry/app-log-export";
@@ -229,11 +229,11 @@ export function useBuildPipeline({
       let cleanFirst = options?.clean === true;
       let exact = options?.document ?? null;
       const takeQueuedBuild = () => {
-        if (queue.exact) {
+        if (queue.exact.length) {
           trace.finish("cancelled", t`Build superseded`);
           trace = logAction(t`Build`, t`Build`, t`queued`, BUILD_OPERATION);
-          exact = queue.exact;
-          queue.exact = null;
+          [exact] = queue.exact;
+          queue.exact = queue.exact.slice(1);
           // Asked for by the writer, so it shows and sounds as Build does.
           [currentForce, currentUnattended, cleanFirst] = [false, false, false];
           shouldPlayCompletionSound = shouldNavigateToError = bringForward = true;
@@ -318,6 +318,8 @@ export function useBuildPipeline({
           has_pdf: result.hasPdf,
         });
         const project = projectRef.current;
+        // Bytes read before an engine change are not its result.
+        const engines = useEngineChoices.getState().revision;
         const [pdfBytes, sources] = await Promise.all([
           result.hasPdf ? invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot }).catch((reason) => {
             if (scopeIsCurrent()) throw reason;
@@ -376,7 +378,7 @@ export function useBuildPipeline({
         // The debounce exists so a slow pdf.js load is not torn down by the
         // next rebuild while someone is still typing. Once they have stopped —
         // the buffer matches what is on disk — waiting is just the PDF lagging.
-        if (pdfBytes) {
+        if (pdfBytes && engines === useEngineChoices.getState().revision) {
           const immediate = immediatePreview || sourceRef.current === savedSourceRef.current;
           showPreview(pdfBytes, previewGeneration, immediate, liveAtBuild, result.rootDocument, bringForward);
         }
@@ -435,9 +437,9 @@ export function useBuildPipeline({
       // A backend rejection skips the loop's takeQueuedBuild() condition. Start
       // the captured pass only after releasing the in-flight lock, and only if
       // its immutable project scope still owns the active root.
-      // The exact one goes first, and the ordinary one then queues behind it.
-      if (queuedExact && scopeIsCurrent()) {
-        void runBuild(false, { document: queuedExact, requested: true, sound: true });
+      // The exact ones go first, and the ordinary one then queues behind them.
+      if (scopeIsCurrent()) {
+        for (const document of queuedExact) void runBuild(false, { document, requested: true, sound: true });
       }
       if (queued && scopeIsCurrent()) {
         void runBuild(queued.force, { ...queued, immediatePreview: options?.immediatePreview ?? queued.force });

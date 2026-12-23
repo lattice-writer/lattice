@@ -152,7 +152,9 @@ export function usePdfPreview({ livePreview, projectRef }: {
       clearTimer(held.timer);
       displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: null, url: null, document: null, requested: false });
       dispatch({ type: "shown", shown: null });
-      const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot && held.fingerprint === null;
+      const engines = useEngineChoices.getState().revision;
+      const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot && held.fingerprint === null
+        && engines === useEngineChoices.getState().revision;
       void invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot })
         .then((pdfBytes) => {
           if (!current()) return;
@@ -169,30 +171,46 @@ export function usePdfPreview({ livePreview, projectRef }: {
 
     /**
      * A document's engine changed: a PDF another engine made is no longer its
-     * result. The backend refuses to read one, on screen or kept for a tab.
+     * result. The backend refuses to read one, so the document on screen is
+     * read again, by name once a build has named it: the compiled document may
+     * be another one by now. A rebuild still waiting to show predates the
+     * change.
      */
     recheck: () => {
       const projectRoot = projectRef.current?.root;
       if (!projectRoot) return;
       const held = heldRef.current;
+      held.pending = null;
+      clearTimer(held.timer);
       held.shownBytes.clear();
       dispatch({ type: "bytes", document: null });
       const generation = generationRef.current;
-      const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot;
-      void invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot })
+      const engines = useEngineChoices.getState().revision;
+      const { url, document, fingerprint } = held;
+      const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot
+        && engines === useEngineChoices.getState().revision && held.url === url;
+      const clear = () => {
+        held.fingerprint = null;
+        held.document = null;
+        displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: null, url: null, document: null, requested: false });
+        dispatch({ type: "shown", shown: null });
+      };
+      const read = url && document
+        ? invoke<ArrayBuffer>("read_kept_pdf", { projectRoot, document })
+        : invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot });
+      void read
         .then((pdfBytes) => {
-          if (!current() || held.url) return;
-          held.fingerprint = pdfBytesFingerprint(pdfBytes);
+          if (!current()) return;
+          const next = pdfBytesFingerprint(pdfBytes);
+          if (url) {
+            if (next !== fingerprint) clear();
+            return;
+          }
+          held.fingerprint = next;
           displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: pdfBytes, url: pdfBytesToObjectUrl(pdfBytes), document: null, requested: false });
         })
         .catch(() => {
-          if (!current()) return;
-          held.fingerprint = null;
-          held.document = null;
-          held.pending = null;
-          clearTimer(held.timer);
-          displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: null, url: null, document: null, requested: false });
-          dispatch({ type: "shown", shown: null });
+          if (current()) clear();
         });
     },
   });

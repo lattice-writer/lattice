@@ -44,7 +44,9 @@ impl Random {
 
 /// The rule: a document builds with the engine last chosen for it, through
 /// renames and moves made in Lattice, else the project's; choosing never
-/// changes another document's engine or the project's.
+/// changes another document's engine or the project's. A move that fails
+/// changes no file or choice, and an Undo restores only the choice it was
+/// offered for, never a file made at that path later.
 #[test]
 fn each_document_keeps_its_own_engine_through_any_sequence_of_changes() {
     const NAMES: [&str; 4] = ["main.tex", "cvpr/main.tex", "cvpr/main_arxiv_zh.tex", "Supp.tex"];
@@ -55,7 +57,7 @@ fn each_document_keeps_its_own_engine_through_any_sequence_of_changes() {
         let mut model: BTreeMap<String, Option<&str>> = BTreeMap::new();
         for step in 0..20 {
             let name = NAMES[random.below(NAMES.len())].to_string();
-            match (random.below(4), model.get(&name).copied()) {
+            match (random.below(6), model.get(&name).copied()) {
                 (0, _) if !model.contains_key(&name) => {
                     root.write(&name, PAPER);
                     model.insert(name, None);
@@ -81,6 +83,29 @@ fn each_document_keeps_its_own_engine_through_any_sequence_of_changes() {
                 (3, Some(_)) => {
                     delete_entry(&root, &name).unwrap();
                     model.remove(&name);
+                }
+                // The last step of a rename, telling Overleaf's sync state,
+                // fails.
+                (4, Some(_)) => {
+                    root.write(".research/overleaf.json", "{");
+                    let to = format!("failed{step}.tex");
+                    assert!(rename_entry(&root, &name, &to).is_err(), "case {case} step {step}");
+                    fs::remove_file(root.join(".research/overleaf.json")).unwrap();
+                }
+                // An Undo pressed at once, or after the file was replaced.
+                (5, Some(choice)) => {
+                    let engine = [Some("xelatex"), Some("lualatex")][random.below(2)];
+                    set_document_engine(&root, &name, engine).unwrap();
+                    let change = document_engine_undo(&root, &name).unwrap();
+                    if random.below(2) == 0 {
+                        undo_document_engine(&root, &name, change).unwrap();
+                        model.insert(name, choice);
+                    } else {
+                        delete_entry(&root, &name).unwrap();
+                        root.write(&name, PAPER);
+                        assert!(undo_document_engine(&root, &name, change).is_err());
+                        model.insert(name, None);
+                    }
                 }
                 _ => {}
             }
@@ -148,6 +173,25 @@ fn a_rename_that_fails_leaves_the_file_and_every_choice_as_they_were() {
     assert!(root.join("zh.tex").is_file());
     let kept = [("main.tex", "lualatex"), ("zh.tex", "xelatex")];
     assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
+}
+
+/// A choice set aside is offered until relinked or forgotten, without taking
+/// the choice a new file at its path was given.
+#[test]
+fn a_choice_set_aside_relinks_beside_a_new_file_at_its_path() {
+    let root = project("engine-aside");
+    root.write("zh.tex", CHINESE);
+    root.write("main.tex", PAPER);
+    set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
+    hold_document_engines(&root).unwrap().detach("zh.tex").unwrap();
+    assert_eq!(engine_of(&root, "zh.tex"), "pdf");
+    set_document_engine(&root, "zh.tex", Some("lualatex")).unwrap();
+    let aside = UnmatchedEngine { document: "zh.tex".into(), engine: "xelatex".into() };
+    assert_eq!(unmatched_document_engines(&root).unwrap(), vec![aside]);
+    relink_document_engine(&root, "zh.tex", "main.tex").unwrap();
+    assert_eq!(engine_of(&root, "main.tex"), "xelatex");
+    assert_eq!(engine_of(&root, "zh.tex"), "lualatex");
+    assert_eq!(unmatched_document_engines(&root).unwrap(), Vec::new());
 }
 
 #[test]

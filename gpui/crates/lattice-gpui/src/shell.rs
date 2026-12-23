@@ -288,9 +288,9 @@ pub struct Shell {
     /// The root document the next build compiles, asked for from its PDF
     /// tab; otherwise the editor's or the project's.
     build_target: Option<String>,
-    /// The file the next build compiles once as its own root, asked for by
-    /// Build current document (`build::current`).
-    build_once: Option<String>,
+    /// The files the next builds compile once each as their own root
+    /// (`build::current`).
+    build_once: build::OnceBuilds,
     /// The root document whose PDF the live panel shows.
     live_document: Option<String>,
     /// The other root documents' tabs, each with its last PDF.
@@ -593,7 +593,7 @@ impl Shell {
             build_sound: false,
             build_waiters: Vec::new(),
             build_target: None,
-            build_once: None,
+            build_once: Default::default(),
             live_document: None,
             root_pdfs: Vec::new(),
             file_pdfs: Vec::new(),

@@ -2,7 +2,7 @@
 //! Project pane, keeping the manifest and search index in step.
 
 use super::deleted_root::forget_deleted_root_documents;
-use super::document_engine::{forget_document_engines, relocate_document_engines};
+use super::document_engine::hold_document_engines;
 use super::history::{
     apply_transaction, new_transaction, persist_transaction, refresh_search_index, HistoryContext,
 };
@@ -179,32 +179,25 @@ fn relocate_entry(
     }
     updated_manifest.primary_bibliography = renamed(&updated_manifest.primary_bibliography);
 
-    ProjectDir::open(root)?.rename(relative, destination_relative)?;
-    if let Err(error) = write_manifest(root, &updated_manifest) {
-        if let Ok(project) = ProjectDir::open(root) {
-            let _ = project.rename(destination_relative, relative);
-        }
-        let _ = write_manifest(root, &original_manifest);
-        return Err(error);
-    }
-    let undo_move = || -> Result<(), String> {
-        ProjectDir::open(root)?.rename(destination_relative, relative)?;
-        write_manifest(root, &original_manifest)
-    };
-    let engines = match relocate_document_engines(root, relative, destination_relative) {
-        Ok(engines) => engines,
-        Err(error) => {
-            undo_move()?;
-            return Err(error);
-        }
-    };
-    if let Err(error) = crate::overleaf::record_relocation(root, relative, destination_relative) {
-        if let Err(undo) = engines.undo(root) {
+    let mut engines = hold_document_engines(root)?;
+    engines.relocate(relative, destination_relative)?;
+    let moved = ProjectDir::open(root)?.rename(relative, destination_relative).and_then(|()| {
+        write_manifest(root, &updated_manifest)
+            .and_then(|()| crate::overleaf::record_relocation(root, relative, destination_relative))
+            .inspect_err(|_| {
+                if let Ok(project) = ProjectDir::open(root) {
+                    let _ = project.rename(destination_relative, relative);
+                }
+                let _ = write_manifest(root, &original_manifest);
+            })
+    });
+    if let Err(error) = moved {
+        if let Err(undo) = engines.restore() {
             log::warn!("could not put the engine choices back: {undo}");
         }
-        undo_move()?;
         return Err(error);
     }
+    drop(engines);
     if moved_compiled_document {
         // A compiled PDF stops looking like a build artifact as soon as its
         // neighboring .tex file moves away, which exposed stale outputs such
@@ -268,12 +261,17 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
     }
     let path = existing_entry(root, relative)?;
     let before = if path.is_dir() { None } else { fs::read_to_string(&path).ok() };
-    ProjectDir::open(root)?.remove(relative)?;
     // A file made at this path later is another document: it starts on the
-    // project's engine.
-    if let Err(error) = forget_document_engines(root, relative) {
-        log::warn!("could not forget the engine of {relative}: {error}");
+    // project's engine, so the file does not go while its choice stays.
+    let mut engines = hold_document_engines(root)?;
+    engines.forget(relative)?;
+    if let Err(error) = ProjectDir::open(root)?.remove(relative) {
+        if let Err(undo) = engines.restore() {
+            log::warn!("could not put the engine choices back: {undo}");
+        }
+        return Err(error);
     }
+    drop(engines);
     refresh_search_index(root, &[root.join(relative)]);
     if let Some(before) = before {
         let change = FileChange { path: relative.to_string(), before: Some(before), after: None };

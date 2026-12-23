@@ -1,46 +1,72 @@
 //! What a sync's renames and deletions mean for the engine kept for a main
-//! document (`project::document_engine`). A choice moves only along a proven
-//! rename, goes with a confirmed removal, and is otherwise set aside for the
-//! writer to relink: the sync's own carrying of a file says where this copy
-//! put it, not that Overleaf renamed it.
+//! document (`project::document_engine`). A choice moves only along a rename
+//! Overleaf's history shows, goes with a confirmed removal, and is otherwise
+//! set aside for the writer to relink: neither equal text nor a name differing
+//! in case says two files are one.
 
 use super::renames::{fate, Fate, Renames};
 use crate::overleaf::api::Remote;
-use crate::project;
-use crate::wide_event;
+use crate::project::{self, EngineHold};
 use reqwest::blocking::Client;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// `moved` and `deleted` are old paths this sync moved and removed here,
-/// `pulled` the paths it wrote.
-pub(super) fn follow(
-    remote: &Remote, client: &Client, root: &Path, theirs: &BTreeMap<String, Vec<u8>>,
-    renames: &Renames, moved: &[String], deleted: &[String], pulled: &[String],
-) {
-    let kept = |path: &str| matches!(project::document_engine(root, path), Ok(Some(_)));
-    let relocate =
-        |from: &str, to: &str| project::relocate_document_engines(root, from, to).map(|_| ());
-    // Best effort: the files have moved, and the next build or menu says which
-    // choice has no document.
-    let note = |result: Result<(), String>| {
-        if let Err(error) = result {
-            wide_event::record("engine_relocation_error", error);
+enum Step {
+    Move(String),
+    Forget,
+    Detach,
+}
+
+/// What to do with the choice of each path this sync is about to move or
+/// delete, by that path.
+pub(super) struct Steps(BTreeMap<String, Step>);
+
+impl Steps {
+    pub(super) fn read(
+        remote: &Remote, client: &Client, root: &Path, theirs: &BTreeMap<String, Vec<u8>>,
+        renames: &Renames, deleted: &[String],
+    ) -> Result<Self, String> {
+        let mut steps = BTreeMap::new();
+        for (to, from) in &renames.carried {
+            if project::document_engine(root, from)?.is_none() {
+                continue;
+            }
+            // Only a name differing in case was carried without the history.
+            let proven = to.to_lowercase() != from.to_lowercase()
+                || matches!(fate(remote, client, theirs, from), Fate::Renamed(there) if &there == to);
+            steps.insert(from.clone(), if proven { Step::Move(to.clone()) } else { Step::Detach });
         }
-    };
-    for (to, from) in renames.carried.iter().filter(|(_, from)| moved.contains(*from)) {
-        if !kept(from) {
-            continue;
+        for from in deleted {
+            if project::document_engine(root, from)?.is_none() {
+                continue;
+            }
+            // The new name may have arrived in an earlier sync than this.
+            let step = match fate(remote, client, theirs, from) {
+                Fate::Renamed(to) => Step::Move(to),
+                Fate::Removed => Step::Forget,
+                Fate::Unknown => Step::Detach,
+            };
+            steps.insert(from.clone(), step);
         }
-        let proven = !renames.unconfirmed.contains(to)
-            || matches!(fate(remote, client, theirs, from), Fate::Renamed(there) if &there == to);
-        note(if proven { relocate(from, to) } else { project::detach_document_engine(root, from) });
+        Ok(Self(steps))
     }
-    for from in deleted.iter().filter(|from| kept(from)) {
-        note(match fate(remote, client, theirs, from) {
-            Fate::Renamed(to) if pulled.contains(&to) => relocate(from, &to),
-            Fate::Removed => project::forget_document_engines(root, from),
-            _ => project::detach_document_engine(root, from),
-        });
+
+    /// Run `change`, which moves or deletes `path`, with its choice: both
+    /// happen or neither does.
+    pub(super) fn with(
+        &self, root: &Path, path: &str, change: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        let Some(step) = self.0.get(path) else { return change() };
+        let mut engines: EngineHold = project::hold_document_engines(root)?;
+        match step {
+            Step::Move(to) => engines.relocate(path, to)?,
+            Step::Forget => engines.forget(path)?,
+            Step::Detach => engines.detach(path)?,
+        }
+        change().inspect_err(|_| {
+            if let Err(error) = engines.restore() {
+                log::warn!("could not put the engine choices back: {error}");
+            }
+        })
     }
 }

@@ -745,7 +745,8 @@ fn row(
     });
     let engines = document_engine_buttons(panel, ix, diagnostic, build);
     let switch = (diagnostic.code == Some("pdftex-only-command")
-        && !diagnostic.params.contains_key("document"))
+        && !diagnostic.params.contains_key("document")
+        && !diagnostic.params.contains_key("rc"))
     .then(|| {
         let build = build.clone();
         Button::new(

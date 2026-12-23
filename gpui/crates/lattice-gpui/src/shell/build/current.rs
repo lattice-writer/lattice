@@ -5,6 +5,8 @@
 //! its PDF takes the live tab, the main document's moves to a tab of its own,
 //! and the next Build, or a save's build, compiles the main document again.
 
+use std::collections::VecDeque;
+
 use gpui::{App, Context, Window};
 use language::Bias;
 use lattice_core::project::{declares_document_class, is_typst_path};
@@ -50,6 +52,32 @@ fn blocker(path: &str, text: &str) -> Option<&'static str> {
     (!declares_document_class(text)).then_some(NO_DOCUMENT_CLASS)
 }
 
+/// The one-off builds waiting for their turn. A diagnostic's retry keeps its
+/// place whatever else is asked for; a newer Build or Build current document
+/// replaces only Build current document's earlier ask.
+#[derive(Default)]
+pub(in crate::shell) struct OnceBuilds {
+    pub(in crate::shell) current: Option<String>,
+    retries: VecDeque<String>,
+}
+
+impl OnceBuilds {
+    /// Build `document` again under the engine just chosen for it, or undone.
+    pub(in crate::shell) fn retry(&mut self, document: &str) {
+        if !self.retries.iter().any(|queued| queued == document) {
+            self.retries.push_back(document.to_string());
+        }
+    }
+
+    pub(in crate::shell) fn take(&mut self) -> Option<String> {
+        self.retries.pop_front().or_else(|| self.current.take())
+    }
+
+    pub(in crate::shell) fn is_empty(&self) -> bool {
+        self.retries.is_empty() && self.current.is_none()
+    }
+}
+
 impl Shell {
     /// The file Build current document compiles: the editor in front, as it
     /// is on screen (the build saves it first), or why it can't.
@@ -66,7 +94,7 @@ impl Shell {
     /// meanwhile, then the builds queued behind it, which it never stands
     /// in for (a save's build of the main document still runs).
     pub(in crate::shell) fn next_build(&mut self) -> Option<BuildRequest> {
-        if self.build_once.is_some() {
+        if !self.build_once.is_empty() {
             return Some(BuildRequest {
                 queued: true,
                 ..BuildRequest::once()
@@ -86,7 +114,7 @@ impl Shell {
         match self.current_document(cx) {
             Ok(document) => {
                 self.show_project_pdf(window, cx);
-                self.build_once = Some(document);
+                self.build_once.current = Some(document);
                 self.run_build(BuildRequest::once(), window, cx);
             }
             Err(reason) => notices::error(t!("Build current document"), tr(reason), cx),
@@ -97,6 +125,56 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The approved engine plan: a diagnostic's retry and its Undo rebuild the
+    /// document they were asked of, whatever else is asked meanwhile. Seeded,
+    /// so a failing order replays.
+    #[test]
+    fn a_retry_keeps_its_place_whatever_else_is_asked() {
+        const DOCUMENTS: [&str; 3] = ["main.tex", "cvpr/main_arxiv_zh.tex", "supplement.tex"];
+        let mut seed: u64 = 0x1a77_1ce5;
+        let mut below = |bound: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % bound
+        };
+        for case in 0..100 {
+            let mut waiting = OnceBuilds::default();
+            let mut retries: Vec<&str> = Vec::new();
+            let mut current = None;
+            for step in 0..30 {
+                let document = DOCUMENTS[below(3) as usize];
+                match below(4) {
+                    0 => {
+                        waiting.retry(document);
+                        if !retries.contains(&document) {
+                            retries.push(document);
+                        }
+                    }
+                    1 => {
+                        waiting.current = Some(document.to_string());
+                        current = Some(document);
+                    }
+                    // Build and Clean rebuild drop only Build current document's.
+                    2 => (waiting.current, current) = (None, None),
+                    _ => {
+                        let expected = if retries.is_empty() {
+                            current.take()
+                        } else {
+                            Some(retries.remove(0))
+                        };
+                        assert_eq!(
+                            waiting.take().as_deref(),
+                            expected,
+                            "case {case} step {step}"
+                        );
+                    }
+                }
+                assert_eq!(waiting.is_empty(), retries.is_empty() && current.is_none());
+            }
+        }
+    }
 
     #[test]
     fn only_a_tex_file_with_its_own_document_class_builds_on_its_own() {

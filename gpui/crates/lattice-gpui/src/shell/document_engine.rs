@@ -110,17 +110,20 @@ fn engine_entries(
     }
     for lost in &state.unmatched {
         menu = menu.separator().label(t!(
-            "{name} was chosen for {from}, which is no longer there.",
+            "{name} was chosen for the file that was at {from}.",
             name = engine_name(&lost.engine),
             from = lost.document
         ));
-        for (label, to) in [
-            (
-                t!("Use it for {to}", to = state.target.document),
-                Some(state.target.document.clone()),
-            ),
-            (t!("Forget this choice").to_string(), None),
-        ] {
+        let targets = std::iter::once(&state.target).chain(&state.current);
+        let relinks = targets
+            .map(|entry| {
+                (
+                    t!("Use it for {to}", to = entry.document),
+                    Some(entry.document.clone()),
+                )
+            })
+            .chain([(t!("Forget this choice").to_string(), None)]);
+        for (label, to) in relinks {
             let (root, from) = (root.to_path_buf(), lost.document.clone());
             let relink = move || BuildAction::RelinkEngine {
                 root: root.clone(),
@@ -146,11 +149,13 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(previous) =
-            self.keep_engine(&root, &document, engine.as_deref(), rebuild, window, cx)
-        else {
+        let Some(change) = self.keep_engine(&root, cx, |root| {
+            project::set_document_engine(root, &document, engine.as_deref())?;
+            Ok(project::document_engine_undo(root, &document).unwrap_or_default())
+        }) else {
             return;
         };
+        self.engine_kept(&document, rebuild, window, cx);
         // With an rc file the choice is kept, and what builds is the file's say.
         let title = match &engine {
             _ if project::has_latexmkrc(&root) => t!(
@@ -171,45 +176,49 @@ impl Shell {
         let undo = NoticeAction::new(t!("Undo"), move |window, cx| {
             shell
                 .update(cx, |shell, cx| {
-                    let previous = previous.as_deref();
-                    shell.keep_engine(&root, &document, previous, rebuild, window, cx);
+                    let undone = shell.keep_engine(&root, cx, |root| {
+                        project::undo_document_engine(root, &document, change)
+                    });
+                    if undone.is_some() {
+                        shell.engine_kept(&document, rebuild, window, cx);
+                    }
                 })
                 .ok();
         });
         notices::show(Notice::new(ToastLevel::Success, title).action(undo), cx);
     }
 
-    /// Returns the choice it had, or `None` when nothing was saved: another
-    /// project is in the window now, or the write failed.
-    fn keep_engine(
+    /// Run `save` on the engine choices of `root`, or `None` when nothing was
+    /// saved: another project is in the window now, or the write failed.
+    fn keep_engine<T>(
         &mut self,
         root: &Path,
-        document: &str,
-        engine: Option<&str>,
-        rebuild: bool,
-        window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<Option<String>> {
+        save: impl FnOnce(&Path) -> Result<T, String>,
+    ) -> Option<T> {
         // A card or an Undo of the project switched away from must not reach
         // a same-named file of this one.
         if self.root(cx).as_deref() != Some(root) {
             return None;
         }
-        match project::set_document_engine(root, document, engine) {
-            Ok(previous) => {
-                self.engine_choices_changed(window, cx);
-                if rebuild {
-                    // That file and no other, whatever the main document is.
-                    self.build_once = Some(document.to_string());
-                    self.show_project_pdf(window, cx);
-                    self.run_build(BuildRequest::once(), window, cx);
-                }
-                Some(previous)
-            }
-            Err(error) => {
-                notices::error(t!("Couldn’t change the engine"), error, cx);
-                None
-            }
+        save(root)
+            .map_err(|error| notices::error(t!("Couldn’t change the engine"), error, cx))
+            .ok()
+    }
+
+    fn engine_kept(
+        &mut self,
+        document: &str,
+        rebuild: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.engine_choices_changed(window, cx);
+        if rebuild {
+            // That file and no other, whatever the main document is.
+            self.build_once.retry(document);
+            self.show_project_pdf(window, cx);
+            self.run_build(BuildRequest::once(), window, cx);
         }
     }
 
@@ -227,7 +236,7 @@ impl Shell {
         }
         let relinked = match to {
             Some(to) => project::relink_document_engine(root, from, to),
-            None => project::forget_document_engines(root, from),
+            None => project::forget_unmatched_document_engine(root, from),
         };
         match relinked {
             Ok(()) => self.engine_choices_changed(window, cx),

@@ -284,7 +284,7 @@ it("reinstalling deletes rtex, downloads it again and starts a new session, live
     if (command === "live_preview_status") return install;
     if (command === "live_preview_install") return (install = { ...install, installed: true });
     if (command === "live_preview_remove") return (install = { ...install, installed: false });
-    return null;
+    return command === "main_document_engine" ? "lualatex" : null;
   });
   const { result } = open("/papers/lua");
   await waitFor(() => expect(result.current.state.kind).toBe("running"));
@@ -302,7 +302,7 @@ it("says why when reinstalling cannot remove rtex, rather than starting the same
   vi.mocked(invoke).mockImplementation(async (command: string) => {
     if (command === "live_preview_status") return install;
     if (command === "live_preview_remove") throw "rtex is still downloading. Remove it once the download finishes.";
-    return null;
+    return command === "main_document_engine" ? "lualatex" : null;
   });
   const { result } = open("/papers/lua");
   await waitFor(() => expect(result.current.state.kind).toBe("running"));

@@ -55,7 +55,7 @@ export function compileDiagnosticText(diagnostic: CodedMessage): string {
     }
     case "pdftex-only-command": {
       const { command = "", engine = "" } = params;
-      if (!params.document) return i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch the project to pdfLaTeX to build it.`);
+      if (!params.document) return withRcAdvice(i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch the project to pdfLaTeX to build it.`), params);
       return withRcAdvice(i18n._(msg`\`${command}\` only works in pdfLaTeX, but this document was built with ${engine}. Switch this document to pdfLaTeX to build it.`), params);
     }
     case "xecjk-needs-xetex":
@@ -68,7 +68,7 @@ export function compileDiagnosticText(diagnostic: CodedMessage): string {
     }
     case "engine-choice-unmatched": {
       const { document = "", engine = "" } = params;
-      return i18n._(msg`${engine} was chosen for ${document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu.`);
+      return i18n._(msg`${engine} was chosen for the file that was at ${document}. If that document was renamed, choose its engine again from the engine menu.`);
     }
     case "engine-switched": {
       const { command = "", from = "" } = params;

@@ -33,7 +33,7 @@ export const useEngineChoices = create<{ revision: number; built: number }>(() =
 export const engineChoicesChanged = () => useEngineChoices.setState((state) => ({ revision: state.revision + 1 }));
 export const engineBuilt = () => useEngineChoices.setState((state) => ({ built: state.built + 1 }));
 
-type EngineChange = { previous: string | null; latexmkrc: boolean };
+type EngineChange = { previous: string | null; latexmkrc: boolean; undo: number };
 
 async function write(projectRoot: string, document: string, engine: string | null): Promise<EngineChange> {
   const change = await invoke<EngineChange>("set_document_engine", { projectRoot, document, engine });
@@ -49,7 +49,7 @@ export function chooseDocumentEngine(
   projectRoot: string, document: string, engine: string | null, then?: () => Promise<unknown>,
 ) {
   return showingErrors(async () => {
-    const { previous, latexmkrc } = await write(projectRoot, document, engine);
+    const { latexmkrc, undo } = await write(projectRoot, document, engine);
     const name = engine ? engineName(engine) : null;
     // With an rc file the choice is kept, and what it builds with is the file's say.
     const kept = latexmkrc
@@ -61,7 +61,9 @@ export function chooseDocumentEngine(
       {
         label: i18n._(msg`Undo`),
         onClick: () => void showingErrors(async () => {
-          await write(projectRoot, document, previous);
+          // Refused once the document was chosen for again, renamed or deleted.
+          await invoke("undo_document_engine", { projectRoot, document, change: undo });
+          engineChoicesChanged();
           await then?.();
         }),
       },

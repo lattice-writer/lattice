@@ -432,7 +432,7 @@ export function CompileDiagnosticsPanel(props: {
                           {props.onChooseEngine && (
                             <DocumentEngineActions diagnostic={diagnostic} onChoose={props.onChooseEngine} />
                           )}
-                          {diagnostic.code === "pdftex-only-command" && !diagnostic.params?.document && props.onSwitchToPdfLatex && (
+                          {diagnostic.code === "pdftex-only-command" && !diagnostic.params?.document && !diagnostic.params?.rc && props.onSwitchToPdfLatex && (
                             <Button variant="ghost" size="compact" onClick={props.onSwitchToPdfLatex}>
                               <Trans>Switch to pdfLaTeX</Trans>
                             </Button>

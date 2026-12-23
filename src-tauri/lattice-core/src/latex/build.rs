@@ -442,7 +442,6 @@ fn run_latexmk_with(
     }
     let manifest = project::manifest_for(root, manifest, &document)?;
     project::remember_document_file(root, &document);
-    engine_choice::record(root, &document);
     let prepared = if use_format {
         preamble_format::prepare(root, &manifest, &document, &root_document, active, steps)
     } else {
@@ -485,7 +484,6 @@ fn run_latexmk_with(
         "latexmk exited unexpectedly: ",
     )?;
     drop(step);
-    engine_choice::record(root, &document);
     let log = commands::combined_output(&output);
     if layout == AuxFiles::Hidden {
         aux_files::stow_synctex(root, &document);
@@ -525,6 +523,9 @@ fn run_latexmk_with(
     {
         wide_event::record("hidden_stale_pdf", true);
         let _ = fs::remove_file(&pdf_path);
+    }
+    if stamp(&pdf_path).is_some_and(|written| Some(written) != before.0) {
+        shown_pdf::authored(root, &document, &manifest.engine);
     }
     let pdf_bytes = if pdf_path.exists() {
         Some(fs::read(&pdf_path).map_err(|error| error.to_string())?)

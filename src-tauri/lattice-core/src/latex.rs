@@ -109,14 +109,13 @@ pub fn document_engine_state(
 
 /// The engine the main document builds with, which gates the features only
 /// one engine has: its own choice, else the project's. Where documents have
-/// engines of their own and an rc file picks, only a build's log says which,
-/// and `None` until one has.
+/// engines of their own and an rc file may pick, only a build says which, and
+/// `None` until one has run with the engine chosen now.
 pub fn main_document_engine(root: &Path) -> Result<Option<String>, String> {
     let manifest = project::read_manifest(root)?;
     let Some(document) = default_root(&manifest) else { return Ok(Some(manifest.engine)) };
     if project::uses_document_engines(root) && project::has_latexmkrc(root) {
-        let used = build::engine_choice::engine_of_log(root, &document.path);
-        return Ok(used.map(str::to_string));
+        return Ok(build::engine_choice::engine_under_rc(root, &document.path));
     }
     Ok(Some(project::read_manifest_for(root, &document.path)?.engine))
 }

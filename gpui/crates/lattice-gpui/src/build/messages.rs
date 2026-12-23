@@ -68,10 +68,13 @@ pub(crate) fn text(diagnostic: &Diagnostic) -> String {
             "The project's .latexmkrc runs Playwright, and the Chromium this Playwright version needs is not downloaded, so latexmk stopped before LaTeX ran. Run `{command}` in Terminal, then build again.",
             command = p("command")
         ),
-        Some("pdftex-only-command") if p("document").is_empty() => t!(
-            "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it.",
-            command = p("command"),
-            engine = p("engine")
+        Some("pdftex-only-command") if p("document").is_empty() => with_rc_advice(
+            diagnostic,
+            t!(
+                "`{command}` only works in pdfLaTeX, but this document was built with {engine}. Switch the project to pdfLaTeX to build it.",
+                command = p("command"),
+                engine = p("engine")
+            ),
         ),
         Some("pdftex-only-command") => with_rc_advice(
             diagnostic,
@@ -98,7 +101,7 @@ pub(crate) fn text(diagnostic: &Diagnostic) -> String {
             chosen = p("chosen")
         ),
         Some("engine-choice-unmatched") => t!(
-            "{engine} was chosen for {document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu.",
+            "{engine} was chosen for the file that was at {document}. If that document was renamed, choose its engine again from the engine menu.",
             engine = p("engine"),
             document = p("document")
         ),

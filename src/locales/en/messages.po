@@ -640,8 +640,8 @@ msgid "{engine} in a clean folder…"
 msgstr "{engine} in a clean folder…"
 
 #: src/build/build-log-messages.ts
-msgid "{engine} was chosen for {document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu."
-msgstr "{engine} was chosen for {document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu."
+msgid "{engine} was chosen for the file that was at {document}. If that document was renamed, choose its engine again from the engine menu."
+msgstr "{engine} was chosen for the file that was at {document}. If that document was renamed, choose its engine again from the engine menu."
 
 #: src/project/figure-needs-actions.ts
 msgid "{entryPath} asks for lines in the preamble of {rootPath}"
@@ -966,8 +966,8 @@ msgid "{name} spelling is now checked"
 msgstr "{name} spelling is now checked"
 
 #: src/build/document-engine-menu.tsx
-msgid "{name} was chosen for {from}, which is no longer there."
-msgstr "{name} was chosen for {from}, which is no longer there."
+msgid "{name} was chosen for the file that was at {from}."
+msgstr "{name} was chosen for the file that was at {from}."
 
 #: src/settings/theme-browse.tsx
 msgid "{name} was turned off: {reason}"

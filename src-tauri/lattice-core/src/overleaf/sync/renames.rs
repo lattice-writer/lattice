@@ -24,6 +24,7 @@
 //! temporary name, folders included; the history is only needed to place an
 //! edit, and an unchanged file takes Overleaf's text either way.
 
+use super::engines;
 use super::history_evidence::agreed_copy;
 use super::relocations::relocated_path;
 use super::{since_read, OverleafSyncResult, SinceRead, SyncPlan, Unsettled};
@@ -44,9 +45,6 @@ use std::path::Path;
 pub(super) struct Renames {
     /// Each new path a file is carried to, and the agreed path it left.
     pub carried: BTreeMap<String, String>,
-    /// New paths in `carried` on letter case alone, with other text than the
-    /// file left: a removal and an addition may look the same.
-    pub unconfirmed: BTreeSet<String>,
     /// Edited files gone from Overleaf that this sync holds as they are, each
     /// with where the agreed copy stood when its hold began.
     pub held: BTreeMap<String, Option<HistoryFrom>>,
@@ -242,9 +240,6 @@ pub(super) fn remote_renames(
     }
     for from in gone.iter().filter(|path| !edited(path)) {
         if let Some([to]) = by_case.get(&from.to_lowercase()).map(Vec::as_slice) {
-            if theirs.get(*to) != local.get(*from) {
-                renames.unconfirmed.insert((*to).clone());
-            }
             renames.carried.insert((*to).clone(), (*from).clone());
         }
     }
@@ -418,7 +413,7 @@ pub(super) fn hold(plan: &mut SyncPlan, state: &SyncState, renames: &Renames) {
 
 /// Move each carried file here, with its merge base, before the sync writes
 /// anything, so whatever the plan lands at the new path, a merge, a pull or
-/// an upload, lands on it. Returns the old paths it moved.
+/// an upload, lands on it.
 ///
 /// A file edited since the sync read it moves all the same, its newer text
 /// with it, and the sync then leaves the new path for the next one, as it
@@ -427,8 +422,8 @@ pub(super) fn hold(plan: &mut SyncPlan, state: &SyncState, renames: &Renames) {
 /// itself: a disk that ignores case finds it there after a rename in case
 /// only, and the move then only changes the spelling, folders included.
 pub(super) fn move_local(
-    root: &Path, renames: &Renames, local: &BTreeMap<String, Vec<u8>>,
-) -> Result<Vec<String>, String> {
+    root: &Path, renames: &Renames, local: &BTreeMap<String, Vec<u8>>, engines: &engines::Steps,
+) -> Result<(), String> {
     let one_file = |from: &str, to: &str| same_file(&disk_path(root, from), &disk_path(root, to));
     if let Some((to, from)) = renames.carried.iter().find(|(to, from)| {
         !one_file(from, to) && since_read(root, to, None) != SinceRead::Unchanged
@@ -439,7 +434,6 @@ pub(super) fn move_local(
     }
     let project = ProjectDir::open(root)?;
     let at = |path: &str| disk_path(root, path).symlink_metadata().is_ok();
-    let mut moved = Vec::new();
     for (to, from) in &renames.carried {
         if let Some(base) = read_base_copy(root, from) {
             write_base_copy(root, to, base.as_bytes())?;
@@ -455,10 +449,11 @@ pub(super) fn move_local(
             }
             project.respell(to)
         };
-        moving().map_err(|e| format!("Could not move {from} to {to}: {e}"))?;
-        moved.push(from.clone());
+        engines.with(root, from, || {
+            moving().map_err(|e| format!("Could not move {from} to {to}: {e}"))
+        })?;
     }
-    Ok(moved)
+    Ok(())
 }
 
 /// Whether `a` and `b` name one file on disk, as two spellings of a path do

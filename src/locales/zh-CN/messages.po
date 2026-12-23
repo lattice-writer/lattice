@@ -640,8 +640,8 @@ msgid "{engine} in a clean folder…"
 msgstr "正在空白文件夹中用 {engine} 编译…"
 
 #: src/build/build-log-messages.ts
-msgid "{engine} was chosen for {document}, which is no longer there. If that document was renamed, choose its engine again from the engine menu."
-msgstr "曾为 {document} 选了 {engine}，但这个文件已经不在了。如果它改了名，请在引擎菜单里重新选择。"
+msgid "{engine} was chosen for the file that was at {document}. If that document was renamed, choose its engine again from the engine menu."
+msgstr "原本位于 {document} 的文件选过 {engine}。如果该文档已改名，请在引擎菜单中重新为它选择引擎。"
 
 #: src/project/figure-needs-actions.ts
 msgid "{entryPath} asks for lines in the preamble of {rootPath}"
@@ -966,8 +966,8 @@ msgid "{name} spelling is now checked"
 msgstr "现已检查{name}拼写"
 
 #: src/build/document-engine-menu.tsx
-msgid "{name} was chosen for {from}, which is no longer there."
-msgstr "曾为 {from} 选了 {name}，但这个文件已经不在了。"
+msgid "{name} was chosen for the file that was at {from}."
+msgstr "原本位于 {from} 的文件选过 {name}。"
 
 #: src/settings/theme-browse.tsx
 msgid "{name} was turned off: {reason}"

@@ -15,24 +15,36 @@ use crate::util::{err, sha256_hex};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const DIRECTORY: &str = ".research/document-engines";
 const STORE: &str = ".research/document-engines/choices.json";
 
+/// The changes an Undo can still take back, by project and document. Anything
+/// that changes, moves or deletes that document's choice drops its entry.
+struct Undoable {
+    changes: BTreeMap<(PathBuf, String), (u64, Option<String>)>,
+    last: u64,
+}
+
 /// One read-modify-write of the store at a time: a build refreshes a file's
 /// identity on its own thread while the writer may be choosing an engine.
-static STORE_LOCK: Mutex<()> = Mutex::new(());
+static STORE_LOCK: Mutex<Undoable> = Mutex::new(Undoable { changes: BTreeMap::new(), last: 0 });
 
-fn locked() -> MutexGuard<'static, ()> {
+fn locked() -> MutexGuard<'static, Undoable> {
     STORE_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Default, Clone, PartialEq, Eq)]
 struct Store {
     #[serde(default)]
     documents: BTreeMap<String, Choice>,
+    /// Choices whose file Overleaf or a move took from the path, by that path
+    /// and only offered for relinking: a new file there starts on the
+    /// project's engine.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    detached: BTreeMap<String, String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq)]
@@ -45,11 +57,6 @@ struct Choice {
     file_id: String,
     #[serde(default)]
     digest: String,
-    /// Overleaf took the file from this path and no rename is proven: the
-    /// choice is only offered for relinking, so a new file here starts on the
-    /// project's engine.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    detached: bool,
 }
 
 /// A choice whose document is no longer at its path, for the writer to move
@@ -127,8 +134,7 @@ fn write_store(root: &Path, store: &Store) -> Result<(), String> {
 
 /// The engine that applies at `document`.
 fn applied(store: &Store, document: &str) -> Option<String> {
-    let choice = store.documents.get(document).filter(|choice| !choice.detached)?;
-    Some(choice.engine.clone())
+    store.documents.get(document).map(|choice| choice.engine.clone())
 }
 
 /// Whether this copy of the project has ever chosen an engine for a document.
@@ -170,9 +176,7 @@ fn follow_rename(root: &Path, store: &mut Store, document: &str) -> bool {
     let gone: Vec<(&String, &Choice)> = store
         .documents
         .iter()
-        .filter(|(path, choice)| {
-            !choice.detached && !choice.file_id.is_empty() && !spelled_exactly(root, path)
-        })
+        .filter(|(path, choice)| !choice.file_id.is_empty() && !spelled_exactly(root, path))
         .collect();
     // Asked at every menu draw and build: read the file only for a candidate.
     if gone.is_empty() {
@@ -228,9 +232,7 @@ pub(crate) fn remember_document_file(root: &Path, document: &str) {
         return;
     }
     let document = on_disk(root, document);
-    let Some(choice) = store.documents.get_mut(&document).filter(|choice| !choice.detached) else {
-        return;
-    };
+    let Some(choice) = store.documents.get_mut(&document) else { return };
     let Some((file_id, digest)) = observed(root, &document) else { return };
     if choice.file_id == file_id && choice.digest == digest {
         return;
@@ -253,11 +255,17 @@ pub(crate) fn takes_own_engine(root: &Path, document: &str) -> bool {
 }
 
 /// Choose `engine` for `document`, or follow the project again with `None`.
-/// Returns the choice it had, so the change can be undone.
+/// Returns the choice it had; [`document_engine_undo`] names the change.
 pub fn set_document_engine(
     root: &Path, document: &str, engine: Option<&str>,
 ) -> Result<Option<String>, String> {
     let document = on_disk(root, document);
+    set_locked(&mut locked(), root, document, engine)
+}
+
+fn set_locked(
+    undoable: &mut Undoable, root: &Path, document: String, engine: Option<&str>,
+) -> Result<Option<String>, String> {
     if engine.is_some_and(|engine| !matches!(engine, "pdf" | "xelatex" | "lualatex")) {
         return Err("Choose pdf, xelatex, or lualatex.".to_string());
     }
@@ -266,40 +274,65 @@ pub fn set_document_engine(
             "{document} has no \\documentclass of its own, so it builds with its main document's engine."
         ));
     }
-    let _lock = locked();
     let mut store = read_store(root)?;
     let followed = follow_rename(root, &mut store, &document);
     let previous = applied(&store, &document);
     // Choosing what already applies writes nothing: a store that exists
     // changes how this project's engine diagnostics and old PDFs are treated.
-    if previous.as_deref() == engine {
-        if followed {
-            write_store(root, &store)?;
-        }
-        return Ok(previous);
-    }
-    match engine {
-        Some(engine) => {
-            let (file_id, digest) = observed(root, &document).unwrap_or_default();
-            let choice = Choice { engine: engine.to_string(), file_id, digest, detached: false };
-            store.documents.insert(document, choice);
-        }
-        None => {
-            store.documents.remove(&document);
+    let unchanged = previous.as_deref() == engine;
+    if !unchanged {
+        match engine {
+            Some(engine) => {
+                let (file_id, digest) = observed(root, &document).unwrap_or_default();
+                let choice = Choice { engine: engine.to_string(), file_id, digest };
+                store.documents.insert(document.clone(), choice);
+            }
+            None => {
+                store.documents.remove(&document);
+            }
         }
     }
-    write_store(root, &store)?;
+    if followed || !unchanged {
+        write_store(root, &store)?;
+    }
+    undoable.last += 1;
+    let change = (undoable.last, previous.clone());
+    undoable.changes.insert((root.to_path_buf(), document), change);
     Ok(previous)
+}
+
+/// Names the last change made to `document`'s engine, for
+/// [`undo_document_engine`].
+pub fn document_engine_undo(root: &Path, document: &str) -> Option<u64> {
+    let document = on_disk(root, document);
+    locked().changes.get(&(root.to_path_buf(), document)).map(|(change, _)| *change)
+}
+
+/// Take back the change `change` named, unless the document has been chosen
+/// for again, renamed or deleted since: a new file at its path, or a newer
+/// choice, is not this one's to overwrite.
+pub fn undo_document_engine(root: &Path, document: &str, change: u64) -> Result<(), String> {
+    let document = on_disk(root, document);
+    let mut undoable = locked();
+    let key = (root.to_path_buf(), document.clone());
+    let previous = match undoable.changes.get(&key) {
+        Some((current, previous)) if *current == change => previous.clone(),
+        _ => return Err(format!("{document} has changed since, so its engine was left as it is.")),
+    };
+    set_locked(&mut undoable, root, document.clone(), previous.as_deref())?;
+    undoable.changes.remove(&key);
+    Ok(())
 }
 
 /// The choices whose document is no longer where it was.
 pub fn unmatched_document_engines(root: &Path) -> Result<Vec<UnmatchedEngine>, String> {
     let _lock = locked();
-    Ok(read_store(root)?
-        .documents
-        .into_iter()
-        .filter(|(path, choice)| choice.detached || !spelled_exactly(root, path))
-        .map(|(document, choice)| UnmatchedEngine { document, engine: choice.engine })
+    let store = read_store(root)?;
+    let gone = (store.documents.into_iter())
+        .filter(|(path, _)| !spelled_exactly(root, path))
+        .map(|(path, choice)| (path, choice.engine));
+    Ok((store.detached.into_iter().chain(gone))
+        .map(|(document, engine)| UnmatchedEngine { document, engine })
         .collect())
 }
 
@@ -310,34 +343,44 @@ pub fn relink_document_engine(root: &Path, from: &str, to: &str) -> Result<(), S
     if !takes_own_engine(root, &to) {
         return Err(format!("{to} has no \\documentclass of its own."));
     }
-    let _lock = locked();
+    let mut undoable = locked();
     let mut store = read_store(root)?;
-    let Some(choice) = store.documents.get(&from) else {
-        return Err(format!("No engine is kept for {from}."));
-    };
+    let detached = store.detached.get(&from).cloned();
     // The menu that offered this may be older than the file coming back.
-    if !choice.detached && spelled_exactly(root, &from) {
+    if detached.is_none() && !store.documents.contains_key(&from) {
+        return Err(format!("No engine is kept for {from}."));
+    }
+    if detached.is_none() && spelled_exactly(root, &from) {
         return Err(format!("{from} is back, so its engine stays with it."));
     }
-    if from != to && store.documents.contains_key(&to) {
+    if (from != to || detached.is_some()) && store.documents.contains_key(&to) {
         return Err(format!(
             "{to} already has an engine of its own. Set it to follow the project first."
         ));
     }
-    let Some(mut choice) = store.documents.remove(&from) else { return Ok(()) };
-    (choice.file_id, choice.digest) = observed(root, &to).unwrap_or_default();
-    choice.detached = false;
-    store.documents.insert(to, choice);
+    let engine = match detached {
+        Some(engine) => store.detached.remove(&from).unwrap_or(engine),
+        None => match store.documents.remove(&from) {
+            Some(choice) => choice.engine,
+            None => return Ok(()),
+        },
+    };
+    let (file_id, digest) = observed(root, &to).unwrap_or_default();
+    undoable.changes.remove(&(root.to_path_buf(), to.clone()));
+    store.documents.insert(to, Choice { engine, file_id, digest });
     write_store(root, &store)
 }
 
-/// Stop applying the choice of `document` and offer it for relinking instead.
-pub(crate) fn detach_document_engine(root: &Path, document: &str) -> Result<(), String> {
-    let document = key(document);
+/// Forget the unmatched choice offered for `from`, and only that: a file now
+/// at the path keeps its own.
+pub fn forget_unmatched_document_engine(root: &Path, from: &str) -> Result<(), String> {
+    let from = key(from);
     let _lock = locked();
     let mut store = read_store(root)?;
-    let Some(choice) = store.documents.get_mut(&document) else { return Ok(()) };
-    choice.detached = true;
+    let kept = store.detached.remove(&from).is_none();
+    if kept && (spelled_exactly(root, &from) || store.documents.remove(&from).is_none()) {
+        return Ok(());
+    }
     write_store(root, &store)
 }
 
@@ -347,74 +390,107 @@ fn inside<'a>(path: &'a str, folder: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 
-/// Forget the choices of `path` and everything inside it, as deleting it does.
-pub fn forget_document_engines(root: &Path, path: &str) -> Result<(), String> {
-    let path = key(path);
-    let _lock = locked();
-    let mut store = read_store(root)?;
-    let before = store.documents.len();
-    store.documents.retain(|document, _| inside(document, &path).is_none());
-    if store.documents.len() == before {
-        return Ok(());
-    }
-    write_store(root, &store)
+/// The store held still while a file and its choice change together: no build
+/// or menu reads or writes it meanwhile, so `restore` puts back exactly what
+/// was there.
+pub(crate) struct EngineHold {
+    root: PathBuf,
+    before: Store,
+    written: bool,
+    undoable: MutexGuard<'static, Undoable>,
 }
 
-/// The choices [`relocate_document_engines`] moved, to put back if the move
-/// they belong to fails. Only those: others may have changed since.
-pub(crate) struct EngineRelocation(Vec<Relocated>);
-
-struct Relocated {
-    from: String,
-    to: String,
-    choice: Choice,
-    /// What was kept at `to` before.
-    displaced: Option<Choice>,
+/// Hold the store for a move or a deletion about to happen. Every change to it
+/// is made before the file's, so a store that cannot be written stops that too.
+pub(crate) fn hold_document_engines(root: &Path) -> Result<EngineHold, String> {
+    let undoable = locked();
+    let before = read_store(root)?;
+    Ok(EngineHold { root: root.to_path_buf(), before, written: false, undoable })
 }
 
-impl EngineRelocation {
-    pub(crate) fn undo(self, root: &Path) -> Result<(), String> {
-        if self.0.is_empty() {
-            return Ok(());
+impl EngineHold {
+    fn save(&mut self, store: Store) -> Result<(), String> {
+        if store != self.before {
+            write_store(&self.root, &store)?;
+            self.written = true;
         }
-        let _lock = locked();
-        let mut store = read_store(root)?;
-        for moved in self.0 {
-            if store.documents.get(&moved.to) == Some(&moved.choice) {
-                store.documents.remove(&moved.to);
-                if let Some(displaced) = moved.displaced {
-                    store.documents.insert(moved.to, displaced);
+        Ok(())
+    }
+
+    fn drop_undo(&mut self, path: &str) {
+        let root = &self.root;
+        self.undoable
+            .changes
+            .retain(|(project, document), _| project != root || inside(document, path).is_none());
+    }
+
+    /// Carry the choices of `from`, a file or a folder, to `to`, before the
+    /// move. A document already at its new path keeps its own, and a choice
+    /// whose file left that path is only offered again.
+    pub(crate) fn relocate(&mut self, from: &str, to: &str) -> Result<(), String> {
+        let (from, to) = (key(from), key(to));
+        self.drop_undo(&from);
+        self.drop_undo(&to);
+        let mut store = self.before.clone();
+        let carried: Vec<(String, String)> = (store.documents.keys())
+            .filter_map(|path| {
+                inside(path, &from).map(|rest| (path.clone(), format!("{to}{rest}")))
+            })
+            .collect();
+        for (from, to) in carried {
+            let Some(choice) = store.documents.remove(&from) else { continue };
+            if store.documents.contains_key(&to) && spelled_exactly(&self.root, &to) {
+                store.detached.insert(from, choice.engine);
+            } else if let Some(left) = store.documents.insert(to.clone(), choice) {
+                store.detached.insert(to, left.engine);
+            }
+        }
+        // What is still kept inside `to` was some other file's.
+        if !spelled_exactly(&self.root, &to) {
+            let moved: Vec<String> = (self.before.documents.keys())
+                .filter_map(|path| inside(path, &from).map(|rest| format!("{to}{rest}")))
+                .collect();
+            let stale: Vec<String> = (store.documents.keys())
+                .filter(|path| inside(path, &to).is_some() && !moved.contains(path))
+                .cloned()
+                .collect();
+            for path in stale {
+                if let Some(choice) = store.documents.remove(&path) {
+                    store.detached.insert(path, choice.engine);
                 }
             }
-            store.documents.entry(moved.from).or_insert(moved.choice);
         }
-        write_store(root, &store)
+        self.save(store)
     }
-}
 
-/// Carry the choices of `from`, a file or a folder, to `to`.
-pub(crate) fn relocate_document_engines(
-    root: &Path, from: &str, to: &str,
-) -> Result<EngineRelocation, String> {
-    let (from, to) = (key(from), key(to));
-    let _lock = locked();
-    let mut store = read_store(root)?;
-    let carried: Vec<(String, String)> = store
-        .documents
-        .keys()
-        .filter_map(|path| inside(path, &from).map(|rest| (path.clone(), format!("{to}{rest}"))))
-        .collect();
-    if carried.is_empty() {
-        return Ok(EngineRelocation(Vec::new()));
+    /// Stop applying the choice of `path` and offer it for relinking instead.
+    pub(crate) fn detach(&mut self, path: &str) -> Result<(), String> {
+        let path = key(path);
+        self.drop_undo(&path);
+        let mut store = self.before.clone();
+        if let Some(choice) = store.documents.remove(&path) {
+            store.detached.insert(path, choice.engine);
+        }
+        self.save(store)
     }
-    let mut moved = Vec::new();
-    for (from, to) in carried {
-        let Some(choice) = store.documents.remove(&from) else { continue };
-        let displaced = store.documents.insert(to.clone(), choice.clone());
-        moved.push(Relocated { from, to, choice, displaced });
+
+    /// Forget the choices of `path` and everything inside it, as deleting it
+    /// does.
+    pub(crate) fn forget(&mut self, path: &str) -> Result<(), String> {
+        let path = key(path);
+        self.drop_undo(&path);
+        let mut store = self.before.clone();
+        store.documents.retain(|document, _| inside(document, &path).is_none());
+        self.save(store)
     }
-    write_store(root, &store)?;
-    Ok(EngineRelocation(moved))
+
+    /// Put the choices back: the move or deletion failed.
+    pub(crate) fn restore(self) -> Result<(), String> {
+        if !self.written {
+            return Ok(());
+        }
+        write_store(&self.root, &self.before)
+    }
 }
 
 /// How one document that can have its own engine is set.

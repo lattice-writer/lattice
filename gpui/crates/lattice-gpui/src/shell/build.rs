@@ -29,6 +29,7 @@ mod current;
 mod oplog;
 mod request;
 
+pub(super) use current::OnceBuilds;
 pub(crate) use current::editor_blocker as current_document_blocker;
 pub(super) use request::BuildRequest;
 
@@ -60,7 +61,7 @@ impl Shell {
     pub fn build(&mut self, _: &Build, window: &mut Window, cx: &mut Context<Self>) {
         // The newer ask: a Build current document still queued builds the
         // main document instead.
-        self.build_once = None;
+        self.build_once.current = None;
         self.show_project_pdf(window, cx);
         self.run_build(BuildRequest::requested(), window, cx);
     }
@@ -88,7 +89,10 @@ impl Shell {
             .as_ref()
             .is_some_and(|(_, compilable)| *compilable);
         let main = project.read(cx).main_document().map(str::to_string);
-        if main.is_none() && !compilable && self.build_target.is_none() && self.build_once.is_none()
+        if main.is_none()
+            && !compilable
+            && self.build_target.is_none()
+            && self.build_once.is_empty()
         {
             // Autosave and a jump to the PDF reach here too; only the writer
             // pressing Build is told what to add.
