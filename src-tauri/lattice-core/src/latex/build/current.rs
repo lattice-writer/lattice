@@ -15,7 +15,8 @@
 //! (`shown_pdf::replaced`), an rc file (whose rules latexmk alone knows), the
 //! engine switched since, a preamble format that would be made again, or a
 //! record in a format this does not read. The messages are diagnosed as a
-//! build diagnoses them, the format's and the PDF fonts' included.
+//! build diagnoses them, the format's and the PDF fonts' included, and any
+//! error among them builds too.
 
 use super::super::aux_files::{self, AuxFiles};
 use super::super::build_log::{log_conference_template, pages_written, trim_log};
@@ -115,20 +116,27 @@ fn engine_rule(engine_arg: &str) -> &'static str {
     }
 }
 
-/// Whether latexmk's record `database` says its last run of every rule
-/// succeeded, one of them typesetting with `engine`, and every file a rule
-/// read still holds what it held then. Paths in it are relative to `folder`.
+/// Whether latexmk's record `database` has a rule typesetting with `engine`,
+/// no rule it says failed, and every file a rule read still holding what it
+/// held then. Paths in it are relative to `folder`.
 ///
 /// The record (`# Fdb version 3` or `4`) lists each rule as
-/// `["name"] time "source" "dest" "base" time result`, then a line per file
-/// it read, `"path" time size md5 "from rule"`, then the files it wrote after
+/// `["name"] time "source" "dest" "base" time`, which version 4 ends with the
+/// result of the rule's last run, then a line per file it read,
+/// `"path" time size md5 "from rule"`, then the files it wrote after
 /// `(generated)` and `(rewritten before read)`, by name alone.
+///
+/// Version 3 (latexmk 4.76, Ubuntu 22.04's) records a failed run like a
+/// successful one, and run again with nothing changed it reports success. Only
+/// the errors in that run's TeX log and `.blg` tell, which the caller reads.
 fn inputs_unchanged(database: &str, folder: &Path, engine: &str) -> bool {
     let mut lines = database.lines();
     let version = lines.next().and_then(|line| line.strip_prefix("# Fdb version "));
-    if !matches!(version.map(str::trim), Some("3" | "4")) {
-        return false;
-    }
+    let records_results = match version.map(str::trim) {
+        Some("3") => false,
+        Some("4") => true,
+        _ => return false,
+    };
     let mut typeset = false;
     let mut reading = false;
     let mut files = 0;
@@ -137,7 +145,7 @@ fn inputs_unchanged(database: &str, folder: &Path, engine: &str) -> bool {
             let Some((name, rest)) = rule.split_once(']') else { return false };
             // A rule whose last run failed (or never finished) has something
             // left to do.
-            if rest.split_whitespace().last() != Some("0") {
+            if records_results && rest.split_whitespace().last() != Some("0") {
                 log::info!("entry builds: latexmk's last run of {name} did not succeed");
                 return false;
             }
@@ -309,6 +317,19 @@ mod tests {
     }
 
     #[test]
+    fn a_version_3_record_has_no_rule_results_to_go_by() {
+        let root = sources();
+        // A rule line as latexmk 4.76 writes it: it ends with a time.
+        let database = record(&root, 0)
+            .replace("# Fdb version 4", "# Fdb version 3")
+            .replace("1795561456.5 0\n", "1795561456\n");
+        assert!(inputs_unchanged(&database, &root, "pdflatex"));
+        assert!(!inputs_unchanged(&database, &root, "xelatex"));
+        root.write("ch.tex", "A chapter, edited.\n");
+        assert!(!inputs_unchanged(&database, &root, "pdflatex"));
+    }
+
+    #[test]
     fn recorded_paths_are_joined_a_component_at_a_time() {
         let folder = Path::new("/project/paper");
         assert_eq!(recorded_path(folder, "./refs.bib"), folder.join("refs.bib"));
@@ -385,6 +406,38 @@ mod tests {
             // A PDF written over by something else builds again.
             root.write("main.pdf", "%PDF-1.5 a collaborator's");
             assert!(current_build(&root, None, layout).is_none());
+        }
+    }
+
+    /// latexmk 4.76 records these runs as it records good ones, so the errors
+    /// they left are what keeps the entry from passing them off as current.
+    #[test]
+    fn a_failed_build_is_not_current() {
+        if !tex() || !crate::commands::available("bibtex") {
+            return;
+        }
+        let tex_error = ("Hello \\undefinedhere.", None);
+        let bib_error = (
+            "Hello \\cite{a}.\\bibliographystyle{plain}\\bibliography{refs}",
+            Some("@article{a, title={x}\n@@@ {,\n"),
+        );
+        for (body, bibliography) in [tex_error, bib_error] {
+            let root = TempDir::new("current-build-failed");
+            project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+            root.write(
+                "main.tex",
+                format!(
+                    "\\documentclass{{article}}\n\\begin{{document}}\n{body}\n\\end{{document}}\n"
+                ),
+            );
+            if let Some(bibliography) = bibliography {
+                root.write("refs.bib", bibliography);
+            }
+            let steps = BuildSteps::silent();
+            let active = ActiveBuild::default();
+            let built = build(&root, false, true, &active, None, &steps, AuxFiles::Beside).unwrap();
+            assert!(!built.success, "{}", built.log);
+            assert!(current_build(&root, None, AuxFiles::Beside).is_none(), "{body}");
         }
     }
 
