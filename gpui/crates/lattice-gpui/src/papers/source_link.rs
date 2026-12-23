@@ -167,7 +167,9 @@ fn normalize(value: &str) -> Normalized {
         let next = offset + ch.len_utf8();
         // A hyphen just before an actual line end is layout, not prose; an
         // ordinary hyphen and space is the author's.
-        if ch == '-' {
+        // PDFium reads a hyphen that ends a line as U+0002, and a selection
+        // copied from such a page holds the word joined (`pdf::text::copied`).
+        if ch == '-' || ch == '\u{2}' {
             let rest = &value[next..];
             let spaces = rest.len() - rest.trim_start_matches(['\t', ' ', '\x0c', '\x0b']).len();
             let after = &rest[spaces..];
@@ -189,7 +191,7 @@ fn normalize(value: &str) -> Normalized {
             offset = end;
             continue;
         }
-        for folded in std::iter::once(ch).nfkc() {
+        for folded in std::iter::once(if ch == '\u{2}' { '-' } else { ch }).nfkc() {
             for _ in 0..folded.len_utf8() {
                 out.starts.push(offset);
                 out.ends.push(next);
@@ -264,6 +266,15 @@ mod tests {
 
     // `pdf-quote-page.test.ts`: the page that holds it, across the PDF's
     // line breaks and hyphenation.
+    // A source link made from a PDF selection must still find its page: the
+    // selection reads the word joined, the page's text holds PDFium's U+0002.
+    #[test]
+    fn a_quote_is_found_across_the_hyphen_pdfium_reads() {
+        let page = "the most straightforward parameteri\u{2}\nzation of the mean";
+        let found = find_source_quote(page, "straightforward parameterization", "the mean");
+        assert_eq!(found, Some(9..page.len()));
+    }
+
     #[test]
     fn a_quote_is_found_across_line_breaks_and_hyphenation() {
         let page = "The dominant sequence transduction models are complex. We propose a new\nsimple network architecture, the Trans-\nformer, based solely on attention mechanisms, dispensing\nwith recurrence.\n";

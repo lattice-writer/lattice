@@ -12,7 +12,8 @@
 use std::ops::Range;
 
 /// One character on a page: its box in PDF points from the page's top-left
-/// corner (`x0, y0` its top-left, `x1, y1` its bottom-right). A character
+/// corner (`x0, y0` its top-left, `x1, y1` its bottom-right), its height held
+/// to its baseline (`engine/text_read.rs`). A character
 /// PDFium generated (a space between words, a line end) may have no box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextChar {
@@ -144,6 +145,11 @@ impl Bounds {
     fn dy(&self, y: f32) -> f32 {
         gap(y, self.top, self.bottom)
     }
+
+    /// How far `y` is from the box's middle height.
+    fn off_centre(&self, y: f32) -> f32 {
+        (y - (self.top + self.bottom) / 2.).abs()
+    }
 }
 
 impl PageText {
@@ -208,11 +214,13 @@ impl PageText {
                 continue;
             }
             // The Tauri app's rule (`src/pdf/pdf-glyph-caret.ts`): of lines
-            // as near up or down, the one nearer across.
+            // as near up or down, the one nearer across. Where two boxes
+            // overlap and both hold the point, the one it is deeper in.
             let nearer = nearest.is_none_or(|(_, best)| {
                 let (dy, best_dy) = (bounds.dy(y), best.dy(y));
                 dy < best_dy - SAME_HEIGHT
-                    || ((dy - best_dy).abs() <= SAME_HEIGHT && bounds.dx(x) < best.dx(x))
+                    || ((dy - best_dy).abs() <= SAME_HEIGHT
+                        && (bounds.dx(x), bounds.off_centre(y)) < (best.dx(x), best.off_centre(y)))
             });
             if nearer {
                 nearest = Some(line);
@@ -298,12 +306,13 @@ impl PageText {
 
 /// What a selection copies (`textFromRange` then `normalizePdfSelection`):
 /// a hyphen ending a line joins the word across it, then every run of
-/// spaces and line ends is one space, trimmed.
+/// spaces and line ends is one space, trimmed. PDFium reads a hyphen that
+/// ends a line as U+0002; one whose line end is not selected is a hyphen.
 pub fn copied(raw: &str) -> String {
     let mut joined = String::with_capacity(raw.len());
     let mut chars = raw.chars().peekable();
     while let Some(ch) = chars.next() {
-        if ch == '-' {
+        if ch == '-' || ch == '\u{2}' {
             // `-[\t ]*\n\s*` is dropped.
             let rest: String = chars.clone().collect();
             let trimmed = rest.trim_start_matches([' ', '\t']);
@@ -316,7 +325,11 @@ pub fn copied(raw: &str) -> String {
                 continue;
             }
         }
-        joined.push(if ch == '\u{a0}' { ' ' } else { ch });
+        joined.push(match ch {
+            '\u{a0}' => ' ',
+            '\u{2}' => '-',
+            ch => ch,
+        });
     }
     joined.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -459,11 +472,21 @@ pub(super) mod tests {
             }
         }
         content.push_str("ET");
+        read(&content)
+    }
+
+    /// A Letter page drawing `content`, read by PDFium. `F1` is Helvetica;
+    /// `F2` declares the descent of the CMSY10 some papers embed, -960 units
+    /// where the glyphs reach 194.
+    fn read(content: &str) -> PageText {
+        let widths = ["778"; 95].join(" ");
         let objects = [
             "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 7 0 R >>".to_string(),
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+            format!("<< /Type /Font /Subtype /Type1 /BaseFont /CMSY10 /FirstChar 32 /LastChar 126 /Widths [{widths}] /Encoding /WinAnsiEncoding /FontDescriptor 6 0 R >>"),
+            "<< /Type /FontDescriptor /FontName /CMSY10 /Flags 4 /FontBBox [-29 -960 1116 775] /ItalicAngle 0 /Ascent 40 /Descent -960 /CapHeight 683 /StemV 40 >>".to_string(),
             format!(
                 "<< /Length {} >>\nstream\n{content}\nendstream",
                 content.len() + 1
@@ -548,6 +571,53 @@ pub(super) mod tests {
         );
         let (kilo, k) = find(&text, "kilo");
         assert_eq!(text.caret_at(k.x0 + 1., k.y1 + 2.), Some(kilo));
+    }
+
+    // The wrong-line bug: a symbol from a font that declares a deep descent
+    // made its line's boxes cover the line below, so a press there, straight
+    // under the symbol, selected the line above.
+    #[test]
+    fn a_press_under_a_deep_symbol_lands_on_its_own_line() {
+        let text = read(
+            "BT /F1 10 Tf 72 710 Td (we write x ) Tj /F2 10 Tf (~) Tj \
+             /F1 10 Tf ( N for short) Tj 0 -12 Td (and apply the formula below it) Tj ET",
+        );
+        let (_, symbol) = find(&text, "~");
+        let (start, _) = find(&text, "and apply");
+        let (_, m) = find(&text, "mula");
+        let caret = text
+            .caret_at((symbol.x0 + symbol.x1) / 2., (m.y0 + m.y1) / 2.)
+            .unwrap();
+        assert!(caret >= start, "caret {caret} is above the line at {start}");
+    }
+
+    // Where two lines' boxes overlap, the press belongs to the one whose
+    // middle is nearer, not to the upper one.
+    #[test]
+    fn a_point_in_two_overlapping_lines_takes_the_nearer_middle() {
+        let mut text = page(&["abcdef", "ghijkl"]);
+        // The second line from 107 to 119, over the first's 100 to 111.
+        for (ix, ch) in text
+            .chars
+            .iter_mut()
+            .enumerate()
+            .filter(|(_, ch)| !ch.generated)
+        {
+            (ch.y0, ch.y1) = if ix < 6 { (100., 111.) } else { (107., 119.) };
+        }
+        assert_eq!(text.caret_at(73., 110.), Some(8));
+        assert_eq!(text.caret_at(73., 108.), Some(0));
+    }
+
+    // A word hyphenated at a line end copies as one word: PDFium reads that
+    // hyphen as U+0002 (page 3 of arXiv 2006.11239, "parameteri-zation").
+    #[test]
+    fn a_hyphen_pdfium_reads_at_a_line_end_joins_the_word() {
+        assert_eq!(
+            copied("straightforward parameteri\u{2}\nzation of"),
+            "straightforward parameterization of"
+        );
+        assert_eq!(copied("parameteri\u{2}"), "parameteri-");
     }
 
     #[test]
