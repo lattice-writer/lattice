@@ -181,7 +181,9 @@ fn relocate_entry(
 
     let mut engines = hold_document_engines(root)?;
     engines.relocate(relative, destination_relative)?;
-    let moved = ProjectDir::open(root)?.rename(relative, destination_relative).and_then(|()| {
+    let on_disk =
+        ProjectDir::open(root).and_then(|project| project.rename(relative, destination_relative));
+    let moved = on_disk.and_then(|()| {
         write_manifest(root, &updated_manifest)
             .and_then(|()| crate::overleaf::record_relocation(root, relative, destination_relative))
             .inspect_err(|_| {
@@ -265,7 +267,8 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
     // project's engine, so the file does not go while its choice stays.
     let mut engines = hold_document_engines(root)?;
     engines.forget(relative)?;
-    if let Err(error) = ProjectDir::open(root)?.remove(relative) {
+    let removed = ProjectDir::open(root).and_then(|project| project.remove(relative));
+    if let Err(error) = removed {
         if let Err(undo) = engines.restore() {
             log::warn!("could not put the engine choices back: {undo}");
         }
