@@ -22,13 +22,16 @@ use crate::util::err;
 use reqwest::header::{ACCEPT, COOKIE};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+mod unsettled;
 mod via;
 
+use unsettled::read_unsettled;
+pub(super) use unsettled::Unsettled;
 use via::GIT_SYNC_NO_LIVE;
 pub use via::{set_sync_via, sync_via, SyncVia};
 
@@ -146,40 +149,6 @@ pub(super) struct SyncState {
     /// switching back resumes from the last common ancestor.
     #[serde(default, skip_serializing_if = "SyncVia::is_rest")]
     pub sync_via: SyncVia,
-}
-
-/// Why the agreed table differs from Overleaf's copy at a path (see
-/// `SyncState::unsettled`).
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) enum Unsettled {
-    /// A document the realtime channel held, kept on its earlier merge base,
-    /// a file the sync sent, which the history then names, or a path left
-    /// unpulled for a held file: fetched again.
-    Fetch,
-    /// An edited file held for a rename on Overleaf (see `sync::renames`),
-    /// with where the agreed copy stood when the hold began (`None`: there
-    /// was none), so the history from there on still shows the rename.
-    Held(Option<HistoryFrom>),
-    /// Anything else: only a download can tell.
-    Download,
-}
-
-/// `SyncState::unsettled`, read also as the bare list of paths it was before
-/// it said why each differs.
-fn read_unsettled<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<BTreeMap<String, Unsettled>>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Record {
-        Paths(BTreeSet<String>),
-        Why(BTreeMap<String, Unsettled>),
-    }
-    Ok(Option::<Record>::deserialize(deserializer)?.map(|record| match record {
-        Record::Paths(paths) => paths.into_iter().map(|path| (path, Unsettled::Fetch)).collect(),
-        Record::Why(why) => why,
-    }))
 }
 
 /// One download kept out of a local file (see `SyncState::refused`).
