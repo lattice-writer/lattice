@@ -1,0 +1,64 @@
+{
+  "version": "0.38.0",
+  "date": "2026-12-23",
+  "highlights": [
+    {
+      "title": {
+        "en": "Full text is saved when you add a paper",
+        "zh": "添加论文时保存全文"
+      },
+      "body": {
+        "en": "Add papers now keeps a Markdown copy of each paper by default, in the Mac app and in the Windows and Linux app. A choice you already made on the switch is kept. If you never touched it, this update turns it on, so adding a paper takes a bit more download time and disk space. (#1970)",
+        "zh": "“添加论文”现在默认为每篇论文保存一份 Markdown 全文，Mac 版和 Windows、Linux 版都一样。你以前动过这个开关的话，按你的选择保留；从没动过的话，更新后会打开，添加论文时会多花一点下载时间和磁盘空间。(#1970)"
+      }
+    },
+    {
+      "title": {
+        "en": "A LaTeX main file can keep its own compile engine",
+        "zh": "LaTeX 主文件可以用自己的编译引擎"
+      },
+      "body": {
+        "en": "Choose XeLaTeX or LuaLaTeX for one document from the ⋯ menu while the rest of the project keeps its default. The choice stays on this computer and follows renames and moves made in Lattice, the earlier PDF stays hidden until the document has been rebuilt, and a build that stops on xeCJK offers the switch right on the problem. (#1981, #1983)",
+        "zh": "在 ⋯ 菜单里为某个文档单独选 XeLaTeX 或 LuaLaTeX，项目里其他文件仍用默认引擎。选择只保存在本机，在 Lattice 里改名、移动后仍然跟着文件；换引擎后，重新编译好之前不显示旧 PDF；因 xeCJK 停下的编译可以在问题条目上直接切换。(#1981, #1983)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Fix all and Ask the agent. Both now work wherever you can edit the project, including Overleaf projects on git sync, paused or signed out, and say why when they're greyed out. A document that already loads xeCJK or fontspec is no longer told to add ctex. (#1974)",
+      "zh": "“一键修复”和“交给助手”：现在只要能编辑项目就能用，包括走 git 同步、已暂停或已退出登录的 Overleaf 项目；按钮变灰时会说明原因。已经载入 xeCJK 或 fontspec 的文档，不再提示添加 ctex。(#1974)"
+    },
+    {
+      "en": "Masked slide elements in a deck's PDF on the Mac. Gradient and image masks now print as they look on the slide. These elements print as bitmaps, so their text is softer when zoomed and can't be selected. (#1973)",
+      "zh": "Mac 上导出幻灯片 PDF 的蒙版元素：渐变蒙版和图片蒙版现在按幻灯片上的样子打印。这些元素会打印成位图，放大时文字较虚，也不能选中。(#1973)"
+    },
+    {
+      "en": "Errors inside TeX packages. A failed build now jumps to the first error in your own files, and a problem in a file outside the project no longer opens it. (#1978)",
+      "zh": "TeX 宏包里的错误：编译失败时现在跳到你自己文件里的第一个错误，点问题也不会再打开项目外的文件。(#1978)"
+    },
+    {
+      "en": "Downloaded papers in the @ menu. A paper stays matched to its bibliography entry when the citation format drops its arXiv id or link, and on the Mac it shows up as soon as its download finishes. (#1969)",
+      "zh": "@ 菜单里的已下载论文：引用格式去掉 arXiv 编号或链接后，论文仍与参考文献条目对应；Mac 上下载完成后即可 @ 到。(#1969)"
+    },
+    {
+      "en": "Published papers stay downloadable. Format .bib, upgrading a preprint or accepting a citation fix no longer loses where the full text comes from. (#1971)",
+      "zh": "已发表的论文仍可下载：格式化 .bib、升级预印本或接受引用修正后，不会再丢失全文的下载来源。(#1971)"
+    },
+    {
+      "en": "Preprint upgrades by the Agent. They now answer in time when a publication lookup stalls, and list what could not be confirmed for the next try. (#1972)",
+      "zh": "Agent 升级预印本：查询发表信息卡住时也能按时返回结果，没确认成的条目会列出来，下次再试。(#1972)"
+    },
+    {
+      "en": "Narrow Agent panel. The edited files card keeps its title and line counts readable. (#1979)",
+      "zh": "窄的 Agent 面板：已编辑文件卡片的标题和行数能看清。(#1979)"
+    },
+    {
+      "en": "Agent compile repairs on Windows. These chats save their turn checkpoints again instead of failing with \"Filename too long\". (#1976)",
+      "zh": "Windows 上 Agent 修复编译错误：这类对话能正常保存回合检查点，不再报“Filename too long”。(#1976)"
+    },
+    {
+      "en": "Opening a project on Ubuntu 22.04. With latexmk 4.76, Lattice reuses the last build instead of building again every time. (#1980)",
+      "zh": "Ubuntu 22.04 打开项目：用 latexmk 4.76 时复用上次的编译结果，不再每次重新编译。(#1980)"
+    }
+  ]
+}
