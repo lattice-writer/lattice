@@ -264,6 +264,7 @@ part, so no `synara` string reaches the model. The fork's
 prompt matches no `/synara/i` and does contain `Lattice`, `mcp_servers.lattice`,
 `lattice_host_context`, `lattice_debug_mode`, `lattice_goal`, `set_task_goal` and
 `refs/lattice/checkpoints`.
+On Windows, ids longer than a UUID are hashed in those ref names, so a ref file stays within Git's 260-character limit; see [the current pin](synara-fork-ledger.md#the-current-pin).
 
 Every provider receives the Lattice bibliography policy. On macOS, Codex also runs inside a
 process-level write boundary that rejects direct `.bib` writes; the Lattice literature broker runs
