@@ -267,16 +267,15 @@ const CLAUDE_PATH_LAUNCHER_BUDGET_BYTES = 4 * 1024;
 // The Windows launcher is a compiled program (prepare-synara-sidecar.mjs), a
 // few hundred kilobytes at most; the SDK's own claude.exe is over 200 MB.
 const CLAUDE_WINDOWS_LAUNCHER_BUDGET_BYTES = 512 * 1024;
-// The Open Slide runtime is staged for the host it is built on. Its Linux
-// copy carries the larger ELF builds of rolldown, lightningcss and Tailwind's
-// oxide: 70,781,079 bytes against macOS's 67,427,917 on 2026-11-07. The
-// Intel-based Mac copy's x86_64 builds of the same packages are larger too:
-// 69,915,321 bytes on 2026-11-07. Open Slide 2.6.0 raised the Linux copy to
-// 77,798,171 bytes, so its budget sits above that with the same headroom the
-// Windows budget keeps. Keys are `${platform}-${arch}` or a platform alone.
+// The Open Slide runtime is staged for the host it is built on, and each
+// target's native builds of rolldown, lightningcss and Tailwind's oxide differ
+// in size, so each has a budget a little under 2 MiB above its measured bytes.
+// Measured with Open Slide 2.6.0: 74,542,809 bytes on Apple silicon Macs and
+// 76,890,139 on Intel-based Macs (2026-12-22), 77,798,171 on Linux. Keys are
+// `${platform}-${arch}` or a platform alone.
 const PRESENTATION_RUNTIME_BUDGET_BYTES = {
-  darwin: 66 * 1024 * 1024,
-  "darwin-x64": 68 * 1024 * 1024,
+  darwin: 73 * 1024 * 1024,
+  "darwin-x64": 75 * 1024 * 1024,
   linux: 76 * 1024 * 1024,
   // Windows PE builds of the same frozen Open Slide closure: 78,110,553 bytes
   // before Open Slide 2.6.0, and 79,895,286 bytes after it.
