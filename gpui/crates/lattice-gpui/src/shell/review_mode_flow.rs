@@ -157,11 +157,12 @@ impl Shell {
             .and_then(|root| {
                 let store = store::try_store(cx)?;
                 let store = store.read(cx);
-                store.marked(&root).then(|| {
+                // None either while an engine change holds the paper's PDF back.
+                let shown =
+                    store.marked(&root) && !lattice_core::latex::main_pdf_awaits_rebuild(&root);
+                shown.then(|| {
                     let revision = store.revision(&root);
-                    let engine = lattice_core::latex::review_changes_engine(&root);
-                    let builds = self.parts.get::<ReviewFlow>().builds;
-                    (root, revision, builds, engine.unwrap_or_default())
+                    (root, revision, self.parts.get::<ReviewFlow>().builds)
                 })
             });
         let marked = self.parts.get::<ReviewFlow>().marked.clone();
@@ -197,7 +198,7 @@ impl Shell {
                     .root(cx)
                     .zip(self.live_document.clone())
                     .filter(|(root, document)| {
-                        !lattice_core::latex::pdf_of_another_engine(root, document)
+                        !lattice_core::project::pdf_awaits_rebuild(root, document)
                     })
                     .map(|(root, document)| root.join(document).with_extension("pdf"))
                     .filter(|pdf| pdf.is_file());

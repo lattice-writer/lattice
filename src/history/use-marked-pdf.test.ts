@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { invoke } from "@tauri-apps/api/core";
 import { reviewMode } from "./review-mode-store";
-import { engineChoicesChanged } from "../build/document-engine";
 import { MARKED_PDF_DELAY_MS, useMarkedPdf } from "./use-marked-pdf";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -14,7 +13,6 @@ beforeEach(async () => {
   host.mockImplementation(async (command: string) => {
     if (command === "review_mode_load") return { startedAt: "2026-11-08T00:00:00Z", bases: { "main.tex": "x" } };
     if (command === "review_changes_pdf") return PDF;
-    if (command === "review_changes_engine") return "pdf";
     return null;
   });
   globalThis.URL.createObjectURL = vi.fn(() => "blob:marked");
@@ -30,14 +28,9 @@ afterEach(async () => {
   host.mockReset();
 });
 
-/** Lets the host's answers reach the hook, so the effects they start have run. */
-const answered = () => act(async () => {});
-const settle = async () => {
-  await answered();
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(MARKED_PDF_DELAY_MS + 10);
-  });
-};
+const settle = () => act(async () => {
+  await vi.advanceTimersByTimeAsync(MARKED_PDF_DELAY_MS + 10);
+});
 
 describe("review mode's marked PDF", () => {
   it("is built as soon as review mode is on and after each build of the paper, but not while the clean PDF is asked for", async () => {
@@ -68,7 +61,7 @@ describe("review mode's marked PDF", () => {
       if (command === "review_changes_pdf") {
         throw new Error("latexdiff was stopped after 5 minutes without finishing.");
       }
-      return command === "review_changes_engine" ? "pdf" : null;
+      return null;
     });
     const { result } = renderHook(() => useMarkedPdf("/project", "blob:paper"));
     await settle();
@@ -77,49 +70,10 @@ describe("review mode's marked PDF", () => {
     expect(result.current.error).toContain("latexdiff was stopped");
   });
 
-  // The approved engine plan: no view reuses another engine's result.
-  it("is taken down when the main document's engine changes, and not when another's does", async () => {
-    let engine = "pdf";
-    let answer: (bytes: ArrayBuffer) => void = () => undefined;
-    host.mockImplementation((command: string) => {
-      if (command === "review_changes_engine") return Promise.resolve(engine);
-      if (command !== "review_changes_pdf") return Promise.resolve(null);
-      return engine === "pdf" ? Promise.resolve(PDF) : new Promise((resolve) => { answer = resolve as never; });
-    });
-    const { result } = renderHook(() => useMarkedPdf("/project", "blob:paper"));
-    await settle();
-    expect(result.current.url).toBe("blob:marked");
-    const choose = async () => {
-      await act(async () => engineChoicesChanged());
-      await answered();
-    };
-
-    // A choice for another document leaves the main document's engine alone.
-    await choose();
-    expect(result.current.url).toBe("blob:marked");
-
-    engine = "xelatex";
-    await choose();
-    expect(result.current.url).toBeNull();
-    await settle();
-    expect(result.current).toEqual({ url: null, building: true, error: null });
-
-    // The XeLaTeX run is still going when LuaLaTeX is chosen.
-    const stale = answer;
-    engine = "lualatex";
-    await choose();
-    await settle();
-    vi.mocked(URL.createObjectURL).mockClear();
-    await act(async () => stale(PDF));
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
-    expect(result.current.url).toBeNull();
-  });
-
   it("drops an answer a newer build has replaced", async () => {
     let resolveFirst: (bytes: ArrayBuffer) => void = () => undefined;
     let builds = 0;
     host.mockImplementation((command: string) => {
-      if (command === "review_changes_engine") return Promise.resolve("pdf");
       if (command !== "review_changes_pdf") return Promise.resolve(null);
       builds += 1;
       return builds === 1 ? new Promise((resolve) => { resolveFirst = resolve as never; }) : Promise.resolve(PDF);

@@ -166,15 +166,6 @@ pub async fn review_changes_pdf(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
-/// The engine review mode's PDF is asked of, so one made under another goes.
-#[tauri::command]
-pub async fn review_changes_engine(
-    state: State<'_, AppState>, window: Window, project_root: String,
-) -> Result<String, String> {
-    let root = pinned_root(&state, &window, &project_root, "its engine could be read")?;
-    run_blocking("The engine lookup", move || latex::review_changes_engine(&root)).await
-}
-
 /// Stop the export with changes marked: Cancel in its sheet, or the
 /// comparison it belongs to closed. latexdiff and the build are killed now.
 #[tauri::command]
@@ -194,9 +185,8 @@ pub async fn preview_latex_figure(
     run_blocking("Figure preview", move || latex::preview_figure(&root, &request)).await
 }
 
-// The engine commands are all pinned, the reads too: a lookup can move a
-// renamed file's choice, and a menu or an Undo left over from another project
-// must not reach a same-named file of this one.
+// The engine commands are all pinned: a menu or an Undo left over from another
+// project must not reach a same-named file of this one.
 
 /// The engine menu's state while `open_document` is in the editor.
 #[tauri::command]
@@ -258,41 +248,6 @@ pub async fn document_engine_change_holds(
     .await
 }
 
-/// Whether the PDF a view holds of `document`, by the SHA-256 of its bytes, is
-/// still its result under the engine chosen now.
-#[tauri::command]
-pub async fn pdf_bytes_are_current(
-    state: State<'_, AppState>, window: Window, project_root: String, document: String,
-    sha256: String,
-) -> Result<bool, String> {
-    let root = pinned_root(&state, &window, &project_root, "its PDF could be read")?;
-    run_blocking("Reading the PDF record", move || {
-        Ok(latex::pdf_bytes_are_current(&root, &document, &sha256))
-    })
-    .await
-}
-
-/// The document whose PDF `read_compiled_pdf` reads now, for a view that keeps
-/// which one its bytes are of.
-#[tauri::command]
-pub async fn compiled_pdf_document(
-    state: State<'_, AppState>, window: Window, project_root: String,
-) -> Result<String, String> {
-    let root = pinned_root(&state, &window, &project_root, "its PDF could be read")?;
-    run_blocking("Reading the PDF record", move || latex::compiled_pdf_document(&root)).await
-}
-
-#[tauri::command]
-pub async fn relink_document_engine(
-    state: State<'_, AppState>, window: Window, project_root: String, from: String, to: String,
-) -> Result<(), String> {
-    let root = pinned_root(&state, &window, &project_root, "its engine could be saved")?;
-    run_blocking("Saving the engine choice", move || {
-        project::relink_document_engine(&root, &from, &to)
-    })
-    .await
-}
-
 #[tauri::command]
 pub async fn forget_document_engine(
     state: State<'_, AppState>, window: Window, project_root: String, document: String,
@@ -304,12 +259,11 @@ pub async fn forget_document_engine(
     .await
 }
 
-/// The engine the main document builds with, which gates the live preview;
-/// `None` while only a build can say.
+/// The engine the main document builds with, which gates the live preview.
 #[tauri::command]
 pub async fn main_document_engine(
     state: State<'_, AppState>, window: Window, project_root: String,
-) -> Result<Option<String>, String> {
+) -> Result<String, String> {
     let root = pinned_root(&state, &window, &project_root, "its engine could be read")?;
     run_blocking("The engine lookup", move || latex::main_document_engine(&root)).await
 }
@@ -337,18 +291,14 @@ pub async fn clean_project(
 
 #[tauri::command]
 pub async fn read_compiled_pdf(
-    state: State<'_, AppState>, window: Window, project_root: String, document: Option<String>,
+    state: State<'_, AppState>, window: Window, project_root: String,
 ) -> Result<tauri::ipc::Response, String> {
     let root = pinned_root(&state, &window, &project_root, "its PDF could be loaded")?;
     // Not `run_blocking`: every project open asks for the PDF already on disk,
     // and one never built has none. The preview expects that and stays empty
     // until the first build, so only the other failures are logged.
     let bytes = run_quietly("Compiled PDF read", move || {
-        match &document {
-            Some(document) => latex::read_document_pdf(&root, document),
-            None => latex::read_compiled_pdf(&root),
-        }
-        .inspect_err(|reason| {
+        latex::read_compiled_pdf(&root).inspect_err(|reason| {
             if !latex::compiled_pdf_missing(&root) {
                 log::error!(target: "lattice::tasks", "Compiled PDF read failed: {reason}");
             }

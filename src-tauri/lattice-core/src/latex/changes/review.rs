@@ -23,7 +23,6 @@ use super::{
     changes_name, input_loop, mark_and_build, ChangesExports, ChangesPdfOptions, Runner, Versions,
 };
 use crate::latex::default_root_document;
-use crate::models::ProjectManifest;
 use crate::{commands, project};
 use std::fs;
 use std::path::Path;
@@ -37,25 +36,18 @@ const OPTIONS: ChangesPdfOptions = ChangesPdfOptions {
     only_changed_pages: false,
 };
 
-/// The document [`review_changes_pdf`] marks, with the manifest it builds by.
-fn target(root: &Path) -> Result<(ProjectManifest, String), String> {
-    let manifest = project::read_manifest(root)?;
-    let document = default_root_document(&manifest)?.path.replace('\\', "/");
-    Ok((project::manifest_for(root, manifest, &document)?, document))
-}
-
-/// The engine [`review_changes_pdf`] asks for now. A marked PDF asked of
-/// another one is taken down.
-pub fn review_changes_engine(root: &Path) -> Result<String, String> {
-    Ok(target(root)?.0.engine)
-}
-
 /// The PDF with the changes since review mode's base marked, as bytes; the
 /// number `exports.begin()` gave this build stops it once a later one starts.
 pub fn review_changes_pdf(
     root: &Path, exports: &ChangesExports, export: u64,
 ) -> Result<Vec<u8>, String> {
-    let (manifest, document) = target(root)?;
+    let manifest = project::read_manifest(root)?;
+    let document = default_root_document(&manifest)?.path.replace('\\', "/");
+    // Nor a marked one, until the paper is built with the engine chosen now.
+    if project::pdf_awaits_rebuild(root, &document) {
+        return Err("This document's engine changed. Build it again first.".to_string());
+    }
+    let manifest = project::manifest_for(root, manifest, &document)?;
     if !document.to_ascii_lowercase().ends_with(".tex") {
         return Err("Only a LaTeX document can show its changes marked.".to_string());
     }

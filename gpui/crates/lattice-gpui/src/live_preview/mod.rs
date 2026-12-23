@@ -232,10 +232,9 @@ impl LivePreview {
         let (available, target) = match &self.project {
             Some(project) => {
                 let project = project.read(cx);
-                // The main document's own engine, else the project's; not while
-                // only a build can say (an rc file picks).
+                // The main document's own engine, else the project's.
                 let available = latex::main_document_engine(project.root())
-                    .is_ok_and(|engine| engine.as_deref() == Some("lualatex"));
+                    .is_ok_and(|engine| engine == "lualatex");
                 let target = project.main_document().map(|main| Target {
                     root: project.root().to_path_buf(),
                     main: main.to_string(),

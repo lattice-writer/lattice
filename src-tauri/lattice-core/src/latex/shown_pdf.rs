@@ -10,9 +10,7 @@
 //! nor space until the next build rewrites the PDF), and a build that leaves
 //! none puts the copy back, as one that leaves the PDF without its map puts
 //! back the map. Each root document's PDF is also remembered by hash, so a
-//! build notices one that something else wrote over since (`replaced`), and
-//! the engine and rc file the pass that wrote it ran with (`typeset`): TeX's
-//! log cannot say, since a later build that writes no PDF overwrites it.
+//! build notices one that something else wrote over since (`replaced`).
 //!
 //! The copy is per document: the preview keeps a tab open for each root
 //! document built (a manuscript and its supplement), and each tab shows,
@@ -22,103 +20,18 @@
 //! collaborator's that a sync brought in.
 
 use super::aux_files::{self, AuxFiles, SYNCTEX};
-use super::build::engine_choice;
 use crate::project;
-use crate::project_fs::ProjectDir;
 use crate::util::sha256_hex;
-use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const DIRECTORY: &str = ".research/cache/shown-pdf";
-/// Each root document's PDF as this copy's last build of it left it: its
-/// SHA-256 (`replaced`) and what typeset it. One entry per document, as for the copies above,
+/// Each root document's PDF as this copy's last build of it left it, by
+/// SHA-256 (`replaced`). One entry per document, as for the copies above,
 /// so building another root document or a standalone figure in between
 /// never forgets it.
 const HASHES: &str = ".research/cache/build-pdf-hashes.json";
-
-/// The engines behind one PDF, as the manifest and TeX's banner spell them.
-#[derive(Serialize, Deserialize)]
-pub(super) struct Typeset {
-    /// The engine the build was asked for.
-    pub asked: String,
-    /// The engine that ran, where an rc file may have picked another.
-    pub used: Option<String>,
-    /// The project's rc files that pass read (`engine_choice::rc_digest`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rc: Option<String>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Built {
-    sha256: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    typeset: Option<Typeset>,
-}
-
-/// Records written before engines were noted are the bare hash.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Stored {
-    Built(Built),
-    Digest(String),
-}
-
-/// After a latexmk run asked for `engine`, having read the rc files `rc`, wrote
-/// the PDF of `document`: note what typeset it, and keep it with the map that
-/// same run left. Only a run that wrote the PDF may call this, so no other
-/// one's log vouches for it.
-pub(super) fn authored(root: &Path, document: &str, engine: &str, rc: Option<String>) {
-    let pdf = root.join(document).with_extension("pdf");
-    let Ok(bytes) = fs::read(&pdf) else { return };
-    let used = engine_choice::engine_of_log(root, document).map(str::to_string);
-    keep(root, document, &pdf, &root.join(DIRECTORY).join(document).with_extension("pdf"));
-    let typeset = Some(Typeset { asked: engine.to_string(), used, rc });
-    record(root, document, Some(Built { sha256: sha256_hex(bytes), typeset }));
-}
-
-/// What typeset the last recorded PDF of `document`, when its bytes are those
-/// of `sha256`: `None` when they are not.
-pub(super) fn recorded(root: &Path, document: &str, sha256: &str) -> Option<Option<Typeset>> {
-    let built = read_records(root).remove(document)?;
-    (built.sha256 == sha256).then_some(built.typeset)
-}
-
-/// `document`'s record and kept copy, held while a trial build that may be
-/// thrown away writes over them.
-pub(super) struct Held {
-    built: Option<Built>,
-    kept: [(PathBuf, Option<Vec<u8>>); 3],
-}
-
-pub(super) fn hold(root: &Path, document: &str) -> Held {
-    let kept = root.join(DIRECTORY).join(document);
-    let kept = ["pdf", SYNCTEX[0], SYNCTEX[1]].map(|extension| {
-        let path = kept.with_extension(extension);
-        let bytes = fs::read(&path).ok();
-        (path, bytes)
-    });
-    Held { built: read_records(root).remove(document), kept }
-}
-
-pub(super) fn put_back(root: &Path, document: &str, held: Held) {
-    for (path, bytes) in held.kept {
-        let _ = match bytes {
-            Some(bytes) => fs::write(&path, bytes),
-            None => fs::remove_file(&path),
-        };
-    }
-    record(root, document, held.built);
-}
-
-/// What typeset `pdf`, a PDF of `document` or a copy of one. `None` unless a
-/// build here is known to have written those very bytes.
-pub(super) fn typeset(root: &Path, document: &str, pdf: &Path) -> Option<Typeset> {
-    let built = read_records(root).remove(document)?;
-    let bytes = fs::read(pdf).ok()?;
-    built.typeset.filter(|_| sha256_hex(bytes) == built.sha256)
-}
 
 /// After a build of `document` (relative to `root`) in `layout`: keep the PDF
 /// it wrote, or put back the last one when it wrote none, with its map where
@@ -140,14 +53,7 @@ pub(super) fn settle(root: &Path, document: &str, wrote_pdf: bool, layout: AuxFi
         {
             return true;
         }
-        // The run that wrote it has already kept it (`authored`), so its copy
-        // stands; other documents deleted since are still forgotten.
-        if kept.is_file() && built_here(root, document, &pdf) {
-            let directory = root.join(DIRECTORY);
-            forget_deleted(root, &directory, &directory);
-        } else {
-            keep(root, document, &pdf, &kept);
-        }
+        keep(root, document, &pdf, &kept);
         record_hash(root, document, &pdf);
         false
     } else {
@@ -162,7 +68,7 @@ pub(super) fn settle(root: &Path, document: &str, wrote_pdf: bool, layout: AuxFi
 /// show their build as this one's. `false` when no build here has recorded
 /// that document's PDF, so a first build never typesets twice.
 pub(super) fn replaced(root: &Path, document: &str) -> bool {
-    let Some(recorded) = built_pdf_digest(root, document) else { return false };
+    let Some(recorded) = read_hashes(root).remove(document) else { return false };
     let pdf = root.join(document).with_extension("pdf");
     fs::read(pdf).is_ok_and(|bytes| sha256_hex(bytes) != recorded)
 }
@@ -170,7 +76,7 @@ pub(super) fn replaced(root: &Path, document: &str) -> bool {
 /// The SHA-256 of the PDF this copy's last build of `document` left, as
 /// [`replaced`] compares it: what a viewer holding those bytes shows.
 pub fn built_pdf_digest(root: &Path, document: &str) -> Option<String> {
-    read_records(root).remove(document).map(|built| built.sha256)
+    read_hashes(root).remove(document)
 }
 
 /// Each PDF this copy's last build of its document left, by path relative
@@ -178,12 +84,12 @@ pub fn built_pdf_digest(root: &Path, document: &str) -> Option<String> {
 /// this copy's untouched build output, not something a writer made: Overleaf
 /// sync never lets one raise a both-sides conflict (`overleaf::sync`).
 pub(crate) fn built_pdfs(root: &Path) -> BTreeMap<String, String> {
-    (read_records(root).into_iter())
-        .filter_map(|(document, built)| {
+    (read_hashes(root).into_iter())
+        .filter_map(|(document, hash)| {
             let document = document.replace('\\', "/");
             let (stem, extension) = document.rsplit_once('.')?;
             let tex = extension.eq_ignore_ascii_case("tex") && !stem.is_empty();
-            tex.then(|| (format!("{stem}.pdf"), built.sha256))
+            tex.then(|| (format!("{stem}.pdf"), hash))
         })
         .collect()
 }
@@ -195,41 +101,21 @@ pub(crate) fn record_build(root: &Path, document: &str) {
     record_hash(root, document, &root.join(document).with_extension("pdf"));
 }
 
-fn read_records(root: &Path) -> BTreeMap<String, Built> {
+fn read_hashes(root: &Path) -> BTreeMap<String, String> {
     let raw = fs::read(root.join(HASHES)).unwrap_or_default();
-    let stored: BTreeMap<String, Stored> = serde_json::from_slice(&raw).unwrap_or_default();
-    (stored.into_iter())
-        .map(|(document, stored)| match stored {
-            Stored::Built(built) => (document, built),
-            Stored::Digest(sha256) => (document, Built { sha256, typeset: None }),
-        })
-        .collect()
+    serde_json::from_slice(&raw).unwrap_or_default()
 }
 
-/// Record the PDF at `pdf` as `document`'s, keeping what is known to have
-/// typeset those same bytes.
+/// Record `document`'s PDF, and forget documents whose `.tex` is gone.
 fn record_hash(root: &Path, document: &str, pdf: &Path) {
     let Ok(bytes) = fs::read(pdf) else { return };
-    let sha256 = sha256_hex(bytes);
-    let typeset = (read_records(root).remove(document))
-        .filter(|built| built.sha256 == sha256)
-        .and_then(|built| built.typeset);
-    record(root, document, Some(Built { sha256, typeset }));
-}
-
-/// Write or drop `document`'s record, and forget documents whose `.tex` is gone.
-fn record(root: &Path, document: &str, built: Option<Built>) {
-    let mut records = read_records(root);
-    records.retain(|other, _| root.join(other).is_file());
-    match built {
-        Some(built) => records.insert(document.to_string(), built),
-        None => records.remove(document),
-    };
-    let Ok(json) = serde_json::to_vec_pretty(&records) else { return };
-    // Through the project's handle, which writes through no link a clone holds.
-    let written = ProjectDir::open(root).and_then(|dir| dir.atomic_write(HASHES, &json));
-    if let Err(error) = written {
-        log::warn!("could not record {document}'s PDF: {error}");
+    let mut hashes = read_hashes(root);
+    hashes.retain(|other, _| root.join(other).is_file());
+    hashes.insert(document.to_string(), sha256_hex(bytes));
+    let path = root.join(HASHES);
+    let Ok(json) = serde_json::to_vec_pretty(&hashes) else { return };
+    if path.parent().is_some_and(|parent| fs::create_dir_all(parent).is_ok()) {
+        let _ = fs::write(path, json);
     }
 }
 
@@ -307,7 +193,8 @@ fn restore_map(root: &Path, document: &str, layout: AuxFiles, kept: &Path) -> bo
 
 /// Whether `pdf` holds the bytes this copy's last build of `document` left.
 fn built_here(root: &Path, document: &str, pdf: &Path) -> bool {
-    built_pdf_digest(root, document)
+    read_hashes(root)
+        .remove(document)
         .is_some_and(|recorded| fs::read(pdf).is_ok_and(|bytes| sha256_hex(bytes) == recorded))
 }
 
@@ -378,82 +265,6 @@ mod tests {
         assert_eq!(read("main.synctex.gz"), "built map");
     }
 
-    /// The approved engine plan: a PDF counts as an engine's only when a
-    /// build that wrote it ran with that engine, whatever later builds leave in
-    /// TeX's log. Seeded, so a failing order replays.
-    #[test]
-    fn only_the_run_that_wrote_a_pdf_says_what_typeset_it() {
-        const ENGINES: [(&str, &str); 3] =
-            [("pdf", "pdfTeX"), ("xelatex", "XeTeX"), ("lualatex", "LuaHBTeX")];
-        let mut seed: u64 = 0x1a77_1ce5;
-        let mut below = |bound: u64| {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed % bound
-        };
-        for case in 0..40 {
-            let root = TempDir::new("shown-pdf-rule");
-            root.write("main.tex", "\\documentclass{article}");
-            // What each PDF's bytes were asked of and typeset with.
-            let mut written: BTreeMap<String, (&str, &str)> = BTreeMap::new();
-            let mut kept_bytes: Option<String> = None;
-            for step in 0..24 {
-                let (engine, _) = ENGINES[below(3) as usize];
-                // An rc file may run another engine than the one asked for.
-                let (ran, banner) = ENGINES[below(3) as usize];
-                let op = below(4);
-                let bytes = format!("%PDF-1.5 {case}-{step}");
-                match op {
-                    // A run writes the PDF.
-                    0 => {
-                        root.write("main.pdf", &bytes);
-                        root.write("main.log", format!("This is {banner}, run {step}"));
-                        authored(&root, "main.tex", engine, None);
-                        settle(&root, "main.tex", true, BESIDE);
-                        written.insert(bytes.clone(), (engine, ran));
-                        kept_bytes = Some(bytes);
-                    }
-                    // A run fails: its log, and no PDF of its own.
-                    1 => {
-                        root.write("main.log", format!("This is {banner}, failed {step}"));
-                        let has_pdf = root.join("main.pdf").is_file();
-                        settle(&root, "main.tex", has_pdf, BESIDE);
-                        if has_pdf {
-                            kept_bytes = fs::read_to_string(root.join("main.pdf")).ok();
-                        }
-                    }
-                    // A run deletes the PDF and the last one comes back.
-                    2 => {
-                        let _ = fs::remove_file(root.join("main.pdf"));
-                        root.write("main.log", format!("This is {banner}, deleted {step}"));
-                        settle(&root, "main.tex", false, BESIDE);
-                        let back = fs::read_to_string(root.join("main.pdf")).ok();
-                        assert_eq!(back, kept_bytes, "case {case} step {step}: restored");
-                    }
-                    // Something else writes the PDF.
-                    _ => {
-                        root.write("main.pdf", &bytes);
-                    }
-                }
-                let now = fs::read_to_string(root.join("main.pdf")).ok();
-                let said = typeset(&root, "main.tex", &root.join("main.pdf"));
-                let expected = now.as_ref().and_then(|bytes| written.get(bytes).copied());
-                // A record follows the last PDF settled, so bytes from before
-                // it are unknown, never another engine's.
-                if now == kept_bytes {
-                    assert_eq!(
-                        said.map(|typeset| (typeset.asked, typeset.used)),
-                        expected.map(|(asked, ran)| (asked.to_string(), Some(ran.to_string()))),
-                        "case {case} step {step}"
-                    );
-                } else {
-                    assert!(said.is_none(), "case {case} step {step}: unrecorded bytes");
-                }
-            }
-        }
-    }
-
     #[test]
     fn a_pdf_written_over_since_the_last_build_reads_as_replaced() {
         let root = TempDir::new("shown-pdf");
@@ -489,7 +300,7 @@ mod tests {
         fs::remove_file(root.join("cvpr/main.tex")).unwrap();
         settle(&root, "arxiv/main.tex", true, BESIDE);
         assert!(!replaced(&root, "cvpr/main.tex"));
-        assert!(built_pdf_digest(&root, "cvpr/main.tex").is_none());
+        assert!(!read_hashes(&root).contains_key("cvpr/main.tex"));
     }
 
     /// The supplement built after the paper keeps the paper's copy, so a

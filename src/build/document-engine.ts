@@ -24,14 +24,9 @@ export function engineName(engine: string): string {
   return engine === "xelatex" ? "XeLaTeX" : engine === "lualatex" ? "LuaLaTeX" : "pdfLaTeX";
 }
 
-/**
- * Counts the choices made, so whatever shows or depends on one reads again;
- * and the builds finished, since a build is what says which engine an rc file
- * picked.
- */
-export const useEngineChoices = create<{ revision: number; built: number }>(() => ({ revision: 0, built: 0 }));
+/** Counts the choices made, so whatever shows or depends on one reads again. */
+export const useEngineChoices = create<{ revision: number }>(() => ({ revision: 0 }));
 export const engineChoicesChanged = () => useEngineChoices.setState((state) => ({ revision: state.revision + 1 }));
-export const engineBuilt = () => useEngineChoices.setState((state) => ({ built: state.built + 1 }));
 
 type EngineChange = { previous: string | null; latexmkrc: boolean; undo: number };
 
@@ -43,11 +38,11 @@ async function write(projectRoot: string, document: string, engine: string | nul
 
 /**
  * Keep `engine` for `document` (`null` follows the project again), with an
- * Undo, and run `then` after the choice and after its undo, with the change
- * that names what a rebuild is of.
+ * Undo, and `rebuild` after the choice and after its undo, with the change
+ * that names what the rebuild is of.
  */
 export function chooseDocumentEngine(
-  projectRoot: string, document: string, engine: string | null, then?: (change: number) => Promise<unknown>,
+  projectRoot: string, document: string, engine: string | null, rebuild: (change: number) => Promise<unknown>,
 ) {
   return showingErrors(async () => {
     const { latexmkrc, undo } = await write(projectRoot, document, engine);
@@ -65,10 +60,10 @@ export function chooseDocumentEngine(
           // Refused once the document was chosen for again, renamed or deleted.
           const restored = await invoke<number>("undo_document_engine", { projectRoot, document, change: undo });
           engineChoicesChanged();
-          await then?.(restored);
+          await rebuild(restored);
         }),
       },
     );
-    await then?.(undo);
+    await rebuild(undo);
   });
 }

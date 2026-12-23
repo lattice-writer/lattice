@@ -6,13 +6,6 @@ export function pdfBytesFingerprint(buffer: ArrayBuffer): string {
   return `${bytes.length}:${Array.from(head).join(",")}:${Array.from(tail).join(",")}`;
 }
 
-/** The whole bytes' SHA-256, as the backend records each PDF it built. */
-export async function pdfBytesSha256(buffer: ArrayBuffer): Promise<string> {
-  // eslint-disable-next-line lingui/no-unlocalized-strings -- algorithm name
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(buffer)));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 export function pdfBytesToObjectUrl(buffer: ArrayBuffer): string {
   return URL.createObjectURL(new Blob([buffer], { type: "application/pdf" }));
 }

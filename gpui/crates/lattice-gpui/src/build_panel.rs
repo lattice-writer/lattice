@@ -78,18 +78,16 @@ pub enum BuildAction {
         keep: bool,
     },
     /// Keep `engine` (`None`: the project's) for one main document of the
-    /// project at `root`; `rebuild` then builds that document.
+    /// project at `root`, and build that document again.
     ChooseEngine {
         root: PathBuf,
         document: String,
         engine: Option<String>,
-        rebuild: bool,
     },
-    /// Move the engine kept for `from`, which is gone, to `to`, or forget it.
-    RelinkEngine {
+    /// Forget the engine kept for `document`, which is gone.
+    ForgetEngine {
         root: PathBuf,
-        from: String,
-        to: Option<String>,
+        document: String,
     },
     /// Fix all: the Agent repairs every error and warning.
     FixAll,
@@ -338,7 +336,6 @@ impl BuildPanel {
             synctex: Some(true),
             outputs: Vec::new(),
             unchanged: false,
-            other_engine: false,
             aux_folder: String::new(),
         };
         self.finished(&result, true, false, HashMap::new(), cx);

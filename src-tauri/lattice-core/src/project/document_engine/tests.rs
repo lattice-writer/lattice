@@ -19,11 +19,10 @@ fn engine_of(root: &Path, document: &str) -> String {
     read_manifest_for(root, document).unwrap().engine
 }
 
-/// The choices as saved. Looking one up repairs a path a rename missed, so a
-/// rename's own migration only shows here, before any lookup.
+/// The choices as saved.
 fn stored(root: &Path) -> Vec<(String, String)> {
     let documents = read_store(root).unwrap().documents;
-    documents.into_iter().map(|(path, choice)| (path, choice.engine)).collect()
+    documents.into_iter().collect()
 }
 
 fn chosen(model: &BTreeMap<String, Option<&str>>) -> Vec<(String, String)> {
@@ -147,30 +146,50 @@ fn moving_a_folder_carries_the_choices_inside_it() {
     assert_eq!(unmatched_document_engines(&root).unwrap(), Vec::new());
 }
 
+/// The captain's narrower scope: a rename made outside Lattice (Overleaf, a
+/// file manager) is not followed. The file starts on the project's engine and
+/// the choice is reported, to be made again or forgotten.
 #[test]
-fn a_rename_outside_lattice_follows_only_the_very_same_file() {
+fn a_rename_outside_lattice_returns_the_file_to_the_project_engine() {
     let root = project("engine-outside");
     root.write("zh.tex", CHINESE);
     set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
     fs::rename(root.join("zh.tex"), root.join("zh-camera.tex")).unwrap();
-    assert_eq!(engine_of(&root, "zh-camera.tex"), "xelatex");
-
-    // Renamed and rewritten: not certainly the same document, so the choice
-    // is reported for the writer to place, never guessed.
-    fs::rename(root.join("zh-camera.tex"), root.join("zh-final.tex")).unwrap();
-    root.write("zh-final.tex", PAPER);
-    assert_eq!(engine_of(&root, "zh-final.tex"), "pdf");
-    let lost = UnmatchedEngine { document: "zh-camera.tex".into(), engine: "xelatex".into() };
+    assert_eq!(engine_of(&root, "zh-camera.tex"), "pdf");
+    let lost = UnmatchedEngine { document: "zh.tex".into(), engine: "xelatex".into() };
     assert_eq!(unmatched_document_engines(&root).unwrap(), vec![lost]);
+    forget_unmatched_document_engine(&root, "zh.tex").unwrap();
+    assert_eq!(unmatched_document_engines(&root).unwrap(), Vec::new());
+}
 
-    // A target with an engine of its own keeps it, and the lost choice stays.
-    set_document_engine(&root, "zh-final.tex", Some("lualatex")).unwrap();
-    assert!(relink_document_engine(&root, "zh-camera.tex", "zh-final.tex").is_err());
-    assert_eq!(engine_of(&root, "zh-final.tex"), "lualatex");
-    set_document_engine(&root, "zh-final.tex", None).unwrap();
+/// The captain's narrower scope: after an engine change the PDF is held back
+/// until a run with the engine chosen now writes it. A run of the engine
+/// chosen before, finishing late, releases nothing.
+#[test]
+fn a_changed_engine_holds_the_pdf_back_until_that_engine_writes_it() {
+    let root = project("engine-stale");
+    root.write("zh.tex", CHINESE);
+    root.write("main.tex", PAPER);
+    root.write("zh.pdf", "%PDF-1.5 pdfTeX");
+    root.write("main.pdf", "%PDF-1.5 paper");
+    assert!(!pdf_awaits_rebuild(&root, "zh.tex"));
+    let change = set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap().change;
+    assert!(pdf_awaits_rebuild(&root, "zh.tex"));
+    assert!(!pdf_awaits_rebuild(&root, "main.tex"));
+    pdf_rebuilt(&root, "zh.tex", "pdf").unwrap();
+    assert!(pdf_awaits_rebuild(&root, "zh.tex"));
+    pdf_rebuilt(&root, "zh.tex", "xelatex").unwrap();
+    assert!(!pdf_awaits_rebuild(&root, "zh.tex"));
+    undo_document_engine(&root, "zh.tex", change).unwrap();
+    assert!(pdf_awaits_rebuild(&root, "zh.tex"));
+    pdf_rebuilt(&root, "zh.tex", "pdf").unwrap();
+    assert!(!pdf_awaits_rebuild(&root, "zh.tex"));
 
-    relink_document_engine(&root, "zh-camera.tex", "zh-final.tex").unwrap();
-    assert_eq!(engine_of(&root, "zh-final.tex"), "xelatex");
+    // The views' read path: no bytes of a held-back PDF are handed on.
+    set_document_engine(&root, "main.tex", Some("lualatex")).unwrap();
+    assert!(crate::latex::read_compiled_pdf(&root).is_err());
+    pdf_rebuilt(&root, "main.tex", "lualatex").unwrap();
+    assert_eq!(crate::latex::read_compiled_pdf(&root).unwrap(), b"%PDF-1.5 paper");
 }
 
 #[test]
@@ -198,32 +217,12 @@ fn a_folder_deletion_that_stops_partway_keeps_the_choices_of_the_files_left() {
     set_document_engine(&root, "cvpr/left.tex", Some("lualatex")).unwrap();
     // Following the project again keeps an Undo and no entry.
     let followed = set_document_engine(&root, "cvpr/gone.tex", None).unwrap().change;
-    let mut engines = hold_document_engines(&root).unwrap();
-    engines.forget("cvpr").unwrap();
+    let engines = move_document_engines(&root, "cvpr", None).unwrap();
     fs::remove_file(root.join("cvpr/gone.tex")).unwrap();
-    engines.restore().unwrap();
+    restore_document_engines(&root, "cvpr", engines);
     assert_eq!(stored(&root), [("cvpr/left.tex".to_string(), "lualatex".to_string())]);
     root.write("cvpr/gone.tex", CHINESE);
     assert!(!document_engine_change_holds(&root, "cvpr/gone.tex", followed));
-}
-
-/// A choice set aside is offered until relinked or forgotten, without taking
-/// the choice a new file at its path was given.
-#[test]
-fn a_choice_set_aside_relinks_beside_a_new_file_at_its_path() {
-    let root = project("engine-aside");
-    root.write("zh.tex", CHINESE);
-    root.write("main.tex", PAPER);
-    set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
-    hold_document_engines(&root).unwrap().detach("zh.tex").unwrap();
-    assert_eq!(engine_of(&root, "zh.tex"), "pdf");
-    set_document_engine(&root, "zh.tex", Some("lualatex")).unwrap();
-    let aside = UnmatchedEngine { document: "zh.tex".into(), engine: "xelatex".into() };
-    assert_eq!(unmatched_document_engines(&root).unwrap(), vec![aside]);
-    relink_document_engine(&root, "zh.tex", "main.tex").unwrap();
-    assert_eq!(engine_of(&root, "main.tex"), "xelatex");
-    assert_eq!(engine_of(&root, "zh.tex"), "lualatex");
-    assert_eq!(unmatched_document_engines(&root).unwrap(), Vec::new());
 }
 
 #[test]

@@ -199,17 +199,9 @@ impl Shell {
                 root,
                 document,
                 engine,
-                rebuild,
-            } => self.choose_engine(
-                root.clone(),
-                document.clone(),
-                engine.clone(),
-                *rebuild,
-                window,
-                cx,
-            ),
-            BuildAction::RelinkEngine { root, from, to } => {
-                self.relink_engine(root, from, to.as_deref(), window, cx)
+            } => self.choose_engine(root.clone(), document.clone(), engine.clone(), window, cx),
+            BuildAction::ForgetEngine { root, document } => {
+                self.forget_engine(root, document, window, cx)
             }
             BuildAction::FixAll | BuildAction::AskAgent(_) => {
                 let diagnostics = self

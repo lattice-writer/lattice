@@ -340,3 +340,23 @@ fn a_stale_retry_of_a_cold_project_starts_no_tex_process() {
     let started: Vec<String> = steps.take().into_iter().map(|step| step.tool).collect();
     assert_eq!(started, Vec::<String>::new());
 }
+
+/// The captain's narrower scope: switching engine typesets again. Undone before
+/// any build, the PDF is newer than every source, and latexmk left alone would
+/// keep it, so the document would have no PDF until an edit.
+#[test]
+#[ignore = "requires latexmk and pdfLaTeX"]
+fn an_engine_change_and_back_typesets_again() {
+    let root = TempDir::new("engine-and-back");
+    project::write_manifest(&root, &project::default_manifest("paper")).unwrap();
+    root.write("main.tex", "\\documentclass{article}\n\\begin{document}\nx\n\\end{document}\n");
+    let run = || {
+        let (active, steps) = (ActiveBuild::default(), BuildSteps::silent());
+        build(&root, false, false, &active, None, &steps, AuxFiles::Beside).unwrap()
+    };
+    assert!(run().has_pdf);
+    let change = project::set_document_engine(&root, "main.tex", Some("xelatex")).unwrap().change;
+    project::undo_document_engine(&root, "main.tex", change).unwrap();
+    let rebuilt = run();
+    assert!(rebuilt.has_pdf, "{}", rebuilt.log);
+}

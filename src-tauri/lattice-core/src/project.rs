@@ -117,14 +117,13 @@ pub(crate) use citation_lookup::resolve_doi;
 pub use create::{create_tutorial, create_with_venue, Venue};
 pub use document_engine::{
     document_engine, document_engine_change_holds, forget_unmatched_document_engine,
-    read_manifest_for, relink_document_engine, set_document_engine, undo_document_engine,
+    pdf_awaits_rebuild, read_manifest_for, set_document_engine, undo_document_engine,
     unmatched_document_engines, uses_document_engines, DocumentEngineEntry, DocumentEngineState,
     EngineChange, UnmatchedEngine,
 };
 pub(crate) use document_engine::{
-    drop_document_renames, engine_of_change, engine_state, hold_document_engines, manifest_for,
-    note_document_rename, noted_document_rename, noted_document_renames, remember_document_file,
-    EngineHold,
+    engine_of_change, engine_state, manifest_for, move_document_engines, pdf_needs_rebuild,
+    pdf_rebuilt, restore_document_engines,
 };
 pub use editable_figure::{
     figure_source_to_open, import_editable_figure, FigureManifest, FigureSourceOpening,

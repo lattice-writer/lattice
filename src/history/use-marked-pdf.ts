@@ -7,8 +7,7 @@
  * reads have reached disk) and after each accept (a new base), a moment
  * later so a run of either is one build. A newer build stops the older one
  * in Lattice's host. The marked PDF on screen stays until the next one is
- * ready, except one asked of an engine the main document no longer has, which
- * goes at once; when one cannot be made (latexdiff fails on a construct, or is not
+ * ready; when one cannot be made (latexdiff fails on a construct, or is not
  * installed) the paper's own PDF comes back with the reason, in the
  * interface language.
  */
@@ -17,7 +16,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { hostErrorMessage } from "../app-utils";
 import { pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
 import { reviewMode } from "./review-mode-store";
-import { useEngineChoices } from "../build/document-engine";
 
 /** How long after a build or an accept the marked PDF waits, in case another follows. */
 export const MARKED_PDF_DELAY_MS = 600;
@@ -32,18 +30,14 @@ export type MarkedPdf = Readonly<{
 
 const NONE: MarkedPdf = { url: null, building: false, error: null };
 
-type Shown = MarkedPdf & { root: string; engine: string | null };
-type ShownAction =
-  | { kind: "reset"; root: string }
-  | { kind: "building" }
-  | { kind: "built"; url: string; root: string; engine: string }
-  | { kind: "failed"; error: string };
+type Shown = MarkedPdf & { root: string };
+type ShownAction = { kind: "reset"; root: string } | { kind: "building" } | { kind: "built"; url: string; root: string } | { kind: "failed"; error: string };
 
 function shownReducer(current: Shown, action: ShownAction): Shown {
   switch (action.kind) {
-    case "reset": return current.url || current.building || current.error || current.root !== action.root ? { ...NONE, root: action.root, engine: null } : current;
+    case "reset": return current.url || current.building || current.error || current.root !== action.root ? { ...NONE, root: action.root } : current;
     case "building": return { ...current, building: true };
-    case "built": return { url: action.url, building: false, error: null, root: action.root, engine: action.engine };
+    case "built": return { url: action.url, building: false, error: null, root: action.root };
     case "failed": return { ...current, url: null, building: false, error: action.error };
   }
 }
@@ -56,27 +50,13 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
     return active && marked && root === projectRoot ? revision : null;
   });
   const wanted = revision !== null;
-  const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot, engine: null });
-  // The engine the marked PDF is asked of, read again after a choice and after
-  // a build (the project's default may have changed); null until answered.
-  const choices = useEngineChoices((state) => state.revision);
-  const [engine, setEngine] = useReducer((_: string | null, next: string) => next, null);
-  useEffect(() => {
-    if (!wanted) return;
-    let disposed = false;
-    invoke<string>("review_changes_engine", { projectRoot })
-      .then((next) => { if (!disposed) setEngine(next ?? ""); })
-      // The build says why: a project with no main document, say.
-      .catch(() => { if (!disposed) setEngine(""); });
-    return () => { disposed = true; };
-  }, [wanted, projectRoot, pdfUrl, choices]);
+  const [shown, dispatch] = useReducer(shownReducer, { ...NONE, root: projectRoot });
 
   useEffect(() => {
     if (!wanted) {
       dispatch({ kind: "reset", root: projectRoot });
       return;
     }
-    if (engine === null) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       dispatch({ kind: "building" });
@@ -86,7 +66,7 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
           const bytes = await invoke<ArrayBuffer>("review_changes_pdf", { projectRoot });
           if (cancelled) return;
           const url = pdfBytesToObjectUrl(bytes);
-          dispatch({ kind: "built", url, root: projectRoot, engine });
+          dispatch({ kind: "built", url, root: projectRoot });
         } catch (reason) {
           // A newer build stopped this one; that build answers instead.
           if (!cancelled) dispatch({ kind: "failed", error: hostErrorMessage(reason) });
@@ -97,7 +77,7 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [wanted, projectRoot, pdfUrl, revision, engine]);
+  }, [wanted, projectRoot, pdfUrl, revision]);
 
   // A marked PDF that is replaced or no longer shown gives its memory back.
   useEffect(() => {
@@ -108,5 +88,5 @@ export function useMarkedPdf(projectRoot: string, pdfUrl: string | null): Marked
   }, [shown.url]);
 
   if (!wanted || shown.root !== projectRoot) return NONE;
-  return { url: shown.engine === engine ? shown.url : null, building: shown.building, error: shown.error };
+  return { url: shown.url, building: shown.building, error: shown.error };
 }

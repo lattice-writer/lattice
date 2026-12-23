@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
-import { pdfBytesFingerprint, pdfBytesSha256, pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
-import { engineChoicesChanged, useEngineChoices } from "../build/document-engine";
-import { changesReach } from "../project/project-files-changed";
+import { pdfBytesFingerprint, pdfBytesToObjectUrl } from "../pdf/pdf-bytes";
+import { useEngineChoices } from "../build/document-engine";
 import type { LivePreviewBuildHooks } from "../live-preview/use-live-preview";
-import { clearTimer, restartTimer, subscribeTauriEvent, useStableHandlers } from "./effect-helpers";
+import { clearTimer, restartTimer, useStableHandlers } from "./effect-helpers";
 
 type Ref<T> = { readonly current: T };
 
@@ -62,19 +61,11 @@ function displayPdf(
   if (bytes && document) nameShown(held, dispatch, { bytes, document, requested });
 }
 
-/** The compiled PDF, with the document it was read as. */
-async function readCompiled(projectRoot: string) {
-  const document = await invoke<string>("compiled_pdf_document", { projectRoot }).catch(() => null);
-  const bytes = await invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot, ...(document ? { document } : {}) });
-  return { document, bytes };
-}
-
 /** The PDF on screen is `document`'s `bytes`. */
 function nameShown(
   held: PreviewHeld, dispatch: (action: PreviewAction) => void,
   { bytes, document, requested }: { bytes: ArrayBuffer; document: string; requested: boolean },
 ) {
-  held.of = document;
   keepBytes(held, dispatch, document, bytes);
   if (requested || document !== held.document) dispatch({ type: "shown", shown: { document, requested } });
   held.document = document;
@@ -86,8 +77,6 @@ type PreviewHeld = {
   fingerprint: string | null;
   /** The document the URL shows. */
   document: string | null;
-  /** The document the bytes on screen are of, named or not. */
-  of: string | null;
   /** Each document's bytes as last shown this session. */
   shownBytes: Map<string, ArrayBuffer>;
   timer: { current: number | null };
@@ -108,13 +97,13 @@ export function usePdfPreview({ livePreview, projectRef }: {
   const [{ url: pdfUrl, shown, versions: shownVersions }, dispatch] = useReducer(previewReducer, { url: null, shown: null, versions: {}, serial: 0 });
   /** Each document's bytes as last shown this session, for its own tab (read when the tab mounts). */
   const shownBytes = useMemo(() => new Map<string, ArrayBuffer>(), []);
-  const heldRef = useRef<PreviewHeld>({ url: null, fingerprint: null, document: null, of: null, shownBytes, timer: { current: null }, pending: null });
+  const heldRef = useRef<PreviewHeld>({ url: null, fingerprint: null, document: null, shownBytes, timer: { current: null }, pending: null });
   const displayedPdfBytesRef = useRef<ArrayBuffer | null>(null);
   /** Bumped when leaving a project so a late build cannot revive a stale PDF. */
   const generationRef = useRef(0);
 
   // Stable for the hook's life: the build pipeline keys its callbacks on them.
-  const { show, reset, recheck } = useStableHandlers({
+  const { show, reset } = useStableHandlers({
     show: (bytes: ArrayBuffer, generation: number, immediate: boolean, live: LiveBase, document: string, requested: boolean) => {
       if (generation !== generationRef.current) return;
       const held = heldRef.current;
@@ -152,8 +141,10 @@ export function usePdfPreview({ livePreview, projectRef }: {
      * backend reads a one-off root's PDF (a chapter, a figure) while one
      * stands. `onRead` hears the fingerprint of what was read.
      */
-    reset: (projectRoot: string, onRead: (fingerprint: string) => void) => {
-      const generation = ++generationRef.current;
+    reset: (projectRoot: string, onRead: (fingerprint: string) => void, leaving = true) => {
+      // Read again within the project, the builds under way are still its own.
+      const generation = leaving ? ++generationRef.current : generationRef.current;
+      const engines = useEngineChoices.getState().revision;
       const held = heldRef.current;
       held.fingerprint = null;
       held.document = null;
@@ -163,13 +154,11 @@ export function usePdfPreview({ livePreview, projectRef }: {
       clearTimer(held.timer);
       displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: null, url: null, document: null, requested: false });
       dispatch({ type: "shown", shown: null });
-      const engines = useEngineChoices.getState().revision;
       const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot && held.fingerprint === null
         && engines === useEngineChoices.getState().revision;
-      void readCompiled(projectRoot)
-        .then(({ document, bytes: pdfBytes }) => {
+      void invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot })
+        .then((pdfBytes) => {
           if (!current()) return;
-          held.of = document;
           const fingerprint = pdfBytesFingerprint(pdfBytes);
           held.fingerprint = fingerprint;
           onRead(fingerprint);
@@ -180,58 +169,14 @@ export function usePdfPreview({ livePreview, projectRef }: {
           // remains the source of its first preview.
         });
     },
-
-    /**
-     * A document's engine changed: a PDF another engine made is no longer its
-     * result. The bytes on screen are what gets asked about, since the backend
-     * may have moved on to compile another document. With nothing on screen
-     * the compiled PDF is read, which the backend refuses when outdated. A
-     * rebuild still waiting to show predates the change.
-     */
-    recheck: () => {
-      const projectRoot = projectRef.current?.root;
-      if (!projectRoot) return;
-      const held = heldRef.current;
-      held.pending = null;
-      clearTimer(held.timer);
-      held.shownBytes.clear();
-      dispatch({ type: "bytes", document: null });
-      const generation = generationRef.current;
-      const engines = useEngineChoices.getState().revision;
-      const { url, of } = held;
-      const bytes = displayedPdfBytesRef.current;
-      const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot
-        && engines === useEngineChoices.getState().revision && held.url === url;
-      const clear = () => {
-        held.fingerprint = null;
-        held.document = null;
-        displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: null, url: null, document: null, requested: false });
-        dispatch({ type: "shown", shown: null });
-      };
-      const check = url && bytes
-        ? pdfBytesSha256(bytes)
-          .then((sha256) => of !== null && invoke<boolean>("pdf_bytes_are_current", { projectRoot, document: of, sha256 }))
-          .then((ok) => { if (!ok && current()) clear(); })
-        : readCompiled(projectRoot).then(({ document, bytes: pdfBytes }) => {
-          if (!current()) return;
-          held.of = document;
-          held.fingerprint = pdfBytesFingerprint(pdfBytes);
-          displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: pdfBytes, url: pdfBytesToObjectUrl(pdfBytes), document: null, requested: false });
-        });
-      void check.catch(() => {
-        if (current()) clear();
-      });
-    },
   });
+
+  // A document whose engine changed has no PDF until it is built again, and the
+  // backend refuses to read one held back: drop what is on screen and read again.
   useEffect(() => useEngineChoices.subscribe((state, previous) => {
-    if (state.revision !== previous.revision) recheck();
-  }), [recheck]);
-  // latexmkrc may pick the engine, and a build of another document, or one
-  // latexmk never starts, says nothing about the PDFs already open.
-  useEffect(() => subscribeTauriEvent<{ root: string; paths?: string[] | null }>("project-fs-changed", ({ root, paths }) => {
-    const named = paths?.length ? paths : null;
-    if (root === projectRef.current?.root && ["latexmkrc", ".latexmkrc"].some((rc) => changesReach(named, rc))) engineChoicesChanged();
-  }), [projectRef]);
+    const projectRoot = projectRef.current?.root;
+    if (projectRoot && state.revision !== previous.revision) reset(projectRoot, () => {}, false);
+  }), [projectRef, reset]);
 
   return { pdfUrl, shown, displayedPdfBytesRef, generationRef, show, reset, shownBytes, shownVersions };
 }

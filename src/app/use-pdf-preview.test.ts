@@ -1,19 +1,11 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
+import { engineChoicesChanged } from "../build/document-engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
-import { engineChoicesChanged } from "../build/document-engine";
 import { usePdfPreview } from "./use-pdf-preview";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
-/** The Tauri event listeners the hook registers, by event, so a test can deliver one. */
-const events = vi.hoisted(() => new Map<string, (event: { payload: unknown }) => void>());
-vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn(async (name: string, handler: (event: { payload: unknown }) => void) => {
-    events.set(name, handler);
-    return () => events.delete(name);
-  }),
-}));
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
@@ -33,6 +25,25 @@ function renderPreview() {
 }
 
 describe("usePdfPreview", () => {
+  // The captain's narrower scope: after an engine change the old PDF is not
+  // shown; the backend refuses to read it until the document is built again.
+  it("takes down the PDF on screen when an engine changes and the backend holds it back", async () => {
+    let held = false;
+    vi.mocked(invoke).mockImplementation(async () => {
+      if (held) throw new Error("This document's engine changed since its PDF was made.");
+      return pdf("on disk");
+    });
+    const view = renderPreview();
+    await act(async () => { view.result.current.reset("/project", vi.fn()); });
+    const generation = view.result.current.generationRef.current;
+    expect(view.result.current.pdfUrl).toBeTruthy();
+    held = true;
+    await act(async () => engineChoicesChanged());
+    expect(view.result.current.pdfUrl).toBeNull();
+    // A build under way is still this project's.
+    expect(view.result.current.generationRef.current).toBe(generation);
+  });
+
   it("names the document it shows, turns to another document's PDF at once, and keeps each one's bytes", () => {
     const view = renderPreview();
     const main = pdf("main");
@@ -67,12 +78,12 @@ describe("usePdfPreview", () => {
   // The backend reads a one-off root's PDF (a subfiles chapter) while one
   // stands, so what is on disk is no document's until a build names it.
   it("shows the PDF on disk when a project opens, unnamed until a build says whose it is, and forgets the last project's", async () => {
-    vi.mocked(invoke).mockImplementation(async (command) => command === "compiled_pdf_document" ? "main.tex" : pdf("on disk"));
+    vi.mocked(invoke).mockResolvedValue(pdf("on disk"));
     const view = renderPreview();
     act(() => view.result.current.show(pdf("other"), 0, true, LIVE, "SI.tex", false));
     const onRead = vi.fn();
     await act(async () => { view.result.current.reset("/project", onRead); });
-    expect(invoke).toHaveBeenCalledWith("read_compiled_pdf", { projectRoot: "/project", document: "main.tex" });
+    expect(invoke).toHaveBeenCalledWith("read_compiled_pdf", { projectRoot: "/project" });
     expect(onRead).toHaveBeenCalledOnce();
     expect(view.result.current.shown).toBeNull();
     expect(view.result.current.shownBytes.size).toBe(0);
@@ -87,41 +98,6 @@ describe("usePdfPreview", () => {
     expect(view.result.current.pdfUrl).toBe(url);
     expect(view.result.current.shown).toEqual({ document: "chapters/one.tex", requested: false });
     expect(view.result.current.shownBytes.has("main.tex")).toBe(false);
-  });
-
-  // The approved engine plan: no PDF of another engine stays on screen, even
-  // one no build has named while the backend has moved on to another document.
-  it("asks about the very bytes on screen when an engine changes, and takes down outdated ones", async () => {
-    vi.mocked(invoke).mockImplementation(async (command) => {
-      if (command === "compiled_pdf_document") return "main.tex";
-      return command === "pdf_bytes_are_current" ? false : pdf("on disk");
-    });
-    const view = renderPreview();
-    await act(async () => { view.result.current.reset("/project", vi.fn()); });
-    expect(view.result.current.pdfUrl).toBeTruthy();
-    // React holds what an act scope changed until the scope ends, so the
-    // check is awaited inside it and the screen read after.
-    await act(async () => {
-      engineChoicesChanged();
-      // SHA-256 of "%PDF-1.5 on disk".
-      await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", { projectRoot: "/project", document: "main.tex", sha256: "7f6f7c634fca521ae932e3e06d15bd48ea7444f905b9279e649c55af7ec0cb77" }));
-    });
-    expect(view.result.current.pdfUrl).toBeNull();
-  });
-
-  // The approved engine plan, under an rc file that picks the engine: a PDF
-  // made before the file changed stays on screen only if the backend says so.
-  it("asks again about the PDF on screen when the project's latexmkrc changes", async () => {
-    vi.mocked(invoke).mockImplementation(async (command) => command !== "pdf_bytes_are_current");
-    const view = renderPreview();
-    act(() => view.result.current.show(pdf("main"), 0, true, LIVE, "main.tex", false));
-    act(() => events.get("project-fs-changed")?.({ payload: { root: "/project", paths: ["intro.tex"] } }));
-    expect(invoke).not.toHaveBeenCalled();
-    await act(async () => {
-      events.get("project-fs-changed")?.({ payload: { root: "/project", paths: ["latexmkrc"] } });
-      await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", expect.objectContaining({ document: "main.tex" })));
-    });
-    expect(view.result.current.pdfUrl).toBeNull();
   });
 
   it("keeps a delayed rebuild's pages for its document's tab when another document's build lands first", () => {

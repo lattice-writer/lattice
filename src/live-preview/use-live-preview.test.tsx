@@ -2,7 +2,6 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProjectSnapshot } from "../app-types";
-import { engineBuilt } from "../build/document-engine";
 import { persistLivePreviewEnabled } from "../settings/app-settings";
 import { MAX_RESTARTS } from "./live-preview-session";
 import { useLivePreview, type LivePreviewInstall } from "./use-live-preview";
@@ -61,9 +60,9 @@ function project(root: string, engine = "lualatex", main = "main.tex") {
 
 /**
  * What `main_document_engine` answers per root: the project's own engine,
- * unless a test gives the main document another. `null`: only a build can say.
+ * unless a test gives the main document another.
  */
-const mainEngines = new Map<string, string | null>();
+const mainEngines = new Map<string, string>();
 
 function open(root: string, engine = "lualatex", main?: string) {
   if (!mainEngines.has(root)) mainEngines.set(root, engine);
@@ -120,22 +119,16 @@ it("is not offered to pdfLaTeX projects and asks the host nothing", async () => 
   expect(commands()).toEqual([]);
 });
 
-// Intent: the main document's own engine, or the one an rc file picked, decides
-// the preview, not the project's setting.
-it("goes by the engine the main document builds with, and waits while only a build can say", async () => {
-  mainEngines.set("/papers/own-pdf", "pdflatex").set("/papers/rc", null).set("/papers/own-lua", "lualatex");
+// Intent: the main document's own engine, not the project's setting, decides
+// the preview.
+it("goes by the engine the main document builds with", async () => {
+  mainEngines.set("/papers/own-pdf", "pdflatex").set("/papers/own-lua", "lualatex");
   const pdfMain = open("/papers/own-pdf", "lualatex");
-  const unbuilt = open("/papers/rc", "lualatex");
   await act(async () => {});
   expect(pdfMain.result.current.state.kind).toBe("off");
-  expect(unbuilt.result.current.state.kind).toBe("off");
   expect(started).toEqual([]);
   open("/papers/own-lua", "pdflatex");
   await waitFor(() => expect(started).toEqual(["/papers/own-lua"]));
-  mainEngines.set("/papers/rc", "lualatex");
-  act(() => engineBuilt());
-  await waitFor(() => expect(started).toEqual(["/papers/own-lua", "/papers/rc"]));
-  unbuilt.unmount();
 });
 
 it.each([

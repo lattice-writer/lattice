@@ -34,10 +34,9 @@ pub const DELAY: Duration = Duration::from_millis(600);
 /// instead.
 const STOPPED: &str = "The export with changes marked was cancelled.";
 
-/// What the marked PDF is wanted for: the project, the bases' revision, the
-/// builds of the paper seen and the engine it is asked of, so any of them
-/// moving builds it again.
-pub type Wanted = (PathBuf, u64, usize, String);
+/// What the marked PDF is wanted for: the project, the bases' revision and
+/// the builds of the paper seen, so either moving builds it again.
+pub type Wanted = (PathBuf, u64, usize);
 
 #[derive(Default)]
 pub struct MarkedPdf {
@@ -72,16 +71,14 @@ impl MarkedPdf {
             return;
         }
         self.exports.cancel();
-        // Another project's or another engine's goes before the next is ready.
-        let still_fits =
-            matches!((&wanted, &self.wanted), (Some(a), Some(b)) if a.0 == b.0 && a.3 == b.3);
+        let same_project = matches!((&wanted, &self.wanted), (Some(a), Some(b)) if a.0 == b.0);
         self.wanted = wanted.clone();
         self.generation += 1;
         let Some((root, ..)) = wanted else {
             self.reset(cx);
             return;
         };
-        if !still_fits {
+        if !same_project {
             self.reset(cx);
         }
         let generation = self.generation;

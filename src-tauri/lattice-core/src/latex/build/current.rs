@@ -21,7 +21,7 @@ use super::super::aux_files::{self, AuxFiles};
 use super::super::build_log::{log_conference_template, pages_written, trim_log};
 use super::super::preamble_format::{self, Prepared};
 use super::super::{arxiv, lacks_synctex, shown_pdf};
-use super::{beside, diagnose, engine_choice};
+use super::{beside, diagnose};
 use crate::latex::BuildResult;
 use crate::project;
 use std::fs;
@@ -46,7 +46,7 @@ pub fn current_build<'a>(
         return None;
     }
     let manifest = project::read_manifest_for(root, &document).ok()?;
-    if engine_choice::typeset_by_another_engine(root, &manifest, &document) {
+    if project::pdf_awaits_rebuild(root, &document) {
         return None;
     }
     let layout = beside::layout_for(root, &document, layout);
@@ -94,7 +94,6 @@ pub fn current_build<'a>(
         duration_ms: 0,
         diagnostics,
         outputs: arxiv::written_by_build(root, &document),
-        other_engine: false,
         aux_folder: aux_files::relative_folder(&document, layout),
         pages: pages_written(&tex_log),
         venue,

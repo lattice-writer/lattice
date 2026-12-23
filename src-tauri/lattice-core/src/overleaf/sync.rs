@@ -281,18 +281,7 @@ fn sync_files(
         }
     };
     let since = |path: &String| since_read(root, path, local.get(path));
-    // Read from Overleaf's history before anything moves, then applied with
-    // each move and deletion, so a sync that stops partway leaves none behind.
-    let engines = engines::Steps::read(
-        &linked,
-        &client,
-        root,
-        &remote,
-        &renames,
-        &plan.delete_local,
-        version,
-    )?;
-    let moved = move_local(root, &renames, &local, &engines)?;
+    let moved = move_local(root, &renames, &local)?;
     let mut pulled = Vec::new();
     for (path, bytes) in &plan.pull {
         let since = since(path);
@@ -337,10 +326,8 @@ fn sync_files(
             leave(path, &mut new_files, since);
             continue;
         }
-        engines.with(root, path, || {
-            fs::remove_file(disk_path(root, path))
-                .map_err(|e| format!("Could not delete {path}: {e}"))
-        })?;
+        fs::remove_file(disk_path(root, path))
+            .map_err(|e| format!("Could not delete {path}: {e}"))?;
         deleted_local.push(path.clone());
     }
     (result.pulled, result.merged, result.conflicts, result.deleted_local) =
@@ -455,7 +442,6 @@ fn sync_files(
 mod binary;
 mod changes;
 mod download;
-mod engines;
 mod failure;
 mod history_evidence;
 mod ignored;

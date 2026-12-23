@@ -13,13 +13,13 @@ import { diagnosticInvoke } from "../telemetry/diagnostic-request";
 import { playInterfaceSound } from "../telemetry/interface-sounds";
 import { subscribeTauriEvent, useRefState } from "./effect-helpers";
 import { usePdfPreview } from "./use-pdf-preview";
-import { engineBuilt, engineChoicesChanged, useEngineChoices } from "../build/document-engine";
+import { chooseDocumentEngine, useEngineChoices } from "../build/document-engine";
 import { listenInThisWindow } from "./window-events";
 import { showError, showNotice } from "./notify";
 import { BUILD_OPERATION } from "../telemetry/app-log-export";
 import { adoptRootDocument } from "./adopt-root-document";
 import { buildOutcome, rejectedBuildOutcome, type BuildOutcome } from "./build-outcome";
-import { enqueueBuild, IDLE_QUEUE, takeExact, type QueuedBuild } from "./build-queue";
+import { enqueueBuild, IDLE_QUEUE, type QueuedBuild } from "./build-queue";
 import { BUILD_PROGRESS_EVENT, createProgressStore, type BuildProgressEvent } from "./build-progress";
 import { NO_COMPILED_SOURCES, readCompiledSources, type CompiledSources } from "./compiled-sources";
 import { createQuietBuilds } from "../live-preview/quiet-builds";
@@ -232,7 +232,8 @@ export function useBuildPipeline({
         if (queue.exact.length) {
           trace.finish("cancelled", t`Build superseded`);
           trace = logAction(t`Build`, t`Build`, t`queued`, BUILD_OPERATION);
-          exact = takeExact(queue);
+          [exact] = queue.exact;
+          queue.exact = queue.exact.slice(1);
           // Asked for by the writer, so it shows and sounds as Build does.
           [currentForce, currentUnattended, cleanFirst] = [false, false, false];
           shouldPlayCompletionSound = shouldNavigateToError = bringForward = true;
@@ -310,9 +311,6 @@ export function useBuildPipeline({
           dismissAppToastByDedupeKey(SLOW_BUILD_NOTICE);
         });
         if (!result || !scopeIsCurrent()) continue;
-        engineBuilt();
-        // A preview still showing the other engine's PDF takes it down.
-        if (result.otherEngine) engineChoicesChanged();
         reportCompiles(agentCompileAssociations, result);
         trace.enrich({
           force: currentForce,
@@ -324,7 +322,7 @@ export function useBuildPipeline({
         // Bytes read before an engine change are not its result.
         const engines = useEngineChoices.getState().revision;
         const [pdfBytes, sources] = await Promise.all([
-          result.hasPdf ? invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot, ...(result.rootDocument ? { document: result.rootDocument } : {}) }).catch((reason) => {
+          result.hasPdf ? invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot }).catch((reason) => {
             if (scopeIsCurrent()) throw reason;
             return null;
           }) : null,
@@ -475,6 +473,14 @@ export function useBuildPipeline({
     showPreview(bytes, previewGenerationRef.current, true, { token: null, quiet: true }, document, false);
   }) : undefined, [previewGenerationRef, projectRoot, showPreview]);
 
+  /** Keep `engine` for the main file `document` and build that file again. */
+  const chooseEngine = useCallback((document: string, engine: string | null) => {
+    const root = projectRef.current?.root;
+    if (!root) return;
+    void chooseDocumentEngine(root, document, engine, (change) =>
+      runBuild(false, { requested: true, sound: true, document: { projectRoot: root, path: document, change } }));
+  }, [projectRef, runBuild]);
+
   /**
    * Make the compiled PDF, and the SyncTeX map beside it, those of the
    * project as it is now: build when an input changed since, or wait for the
@@ -554,8 +560,9 @@ export function useBuildPipeline({
     abortBuild,
     cleanProject,
     cleanAndRebuild,
+    chooseEngine,
   }), [
-    abortBuild, build, building, displayedPdfBytesRef, progress, outcome, cleanAndRebuild, cleanProject, cleaning, compiledSources, cycleDiagnostic,
+    abortBuild, build, building, chooseEngine, displayedPdfBytesRef, progress, outcome, cleanAndRebuild, cleanProject, cleaning, compiledSources, cycleDiagnostic,
     diagnosticsDismissed, diagnosticsExpanded, dismissDiagnostics, ensureCompiled, markInputsChanged, pdfUrl, quiet, shownPdf, shownPdfBytes, shownPdfVersions,
     resetForProject, resetQueue, runBuild,
   ]);

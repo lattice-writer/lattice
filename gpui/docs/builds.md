@@ -19,8 +19,8 @@ Once a repair has run, the card's footer says whether the build after it still f
 A main document can keep its own LaTeX engine on this computer (lattice-core `project/document_engine.rs`): the editor's ⋯ menu has Engine for this main file beside Build (`shell/document_engine.rs`), and a build that stops on xeCJK or fontspec offers the choice on its card, saving it for the failed main document alone and building that document once, as its own root (`BuildTarget::Retry`).
 A pdfTeX-only command does the same once some document has an engine of its own; until then its button switches the project.
 With a `latexmkrc` in the project none of these cards has a button.
-A PDF another engine typeset, or one built under another `latexmkrc` (`latex::pdf_of_another_engine`), leaves the panel and the tabs until its document builds again, and the live preview goes by `latex::main_document_engine`, which with a `latexmkrc` answers only once a build asked for the chosen engine has written a PDF.
-The record of each built PDF (`latex/shown_pdf.rs`) holds what typeset it, so TeX's log never vouches for an older one.
+Changing a document's engine builds it again, and its PDF made before the change stays off the panel and the tabs until a build with the engine chosen now writes it (`project::pdf_awaits_rebuild`).
+A rename made outside Lattice is not followed: the file starts on the project's engine, and the menu and the next build say which choice was left behind.
 
 ## Running a code file
 

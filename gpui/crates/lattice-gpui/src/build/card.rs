@@ -862,7 +862,6 @@ fn document_engine_buttons(
                         root: root.clone(),
                         document: document.clone(),
                         engine: Some(engine.into()),
-                        rebuild: true,
                     };
                     build.update(cx, |build, cx| build.act(action, cx));
                 })

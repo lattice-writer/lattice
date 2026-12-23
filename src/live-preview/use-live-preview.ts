@@ -2,9 +2,8 @@
  * The rtex live preview of a project whose main document builds with LuaLaTeX:
  * whether it runs, and the session while it does.
  *
- * It is offered only there (the document's own engine, else the project's;
- * with an rc file, what its last build used), and is on
- * unless the writer turns it off (Settings › Builds; see
+ * It is offered only there (the document's own engine, else the project's),
+ * and is on unless the writer turns it off (Settings › Builds; see
  * loadLivePreviewEnabled). This hook is all that loads with the app. The
  * first such project opened downloads the pinned rtex in the background
  * once the window is idle (the host verifies it), then loads the renderer's

@@ -44,7 +44,7 @@ impl PdfWindow {
         owner: WeakEntity<PdfPanel>,
         project: Option<PathBuf>,
         title: SharedString,
-        (source, bound): (Option<PathBuf>, Option<(PathBuf, String, PathBuf)>),
+        source: Option<PathBuf>,
         place: ViewPlace,
         building: bool,
         (reveal, locating): (bool, bool),
@@ -94,7 +94,6 @@ impl PdfWindow {
                     );
                     view.set_outline(outline.clone(), cx);
                     view.set_citations(citations.clone(), cx);
-                    view.bind(bound.clone());
                     if let Some(source) = source.clone() {
                         view.open_at(source, place, window, cx);
                     }

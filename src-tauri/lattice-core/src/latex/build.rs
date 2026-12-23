@@ -253,12 +253,8 @@ pub fn build<'a>(
     if !result.unchanged && shown_pdf::settle(root, document, has_pdf, layout) {
         wide_event::record("shown_pdf_restored", true);
     }
-    // A failed build leaves the last engine's PDF; it is not this one's.
-    let pdf = root.join(&result.root_document).with_extension("pdf");
-    if engine_choice::shows_another_engine(root, &result.root_document, &pdf) {
-        result.other_engine = true;
-        result.has_pdf = false;
-    }
+    // A failed build leaves the PDF of the engine before; it is not this one's.
+    result.has_pdf &= !project::pdf_awaits_rebuild(root, &result.root_document);
     result.synctex = result.has_pdf.then(|| !lacks_synctex(root, &result.root_document));
     result.outputs = arxiv::written_by_build(root, &result.root_document);
     record_result(&result);
@@ -443,7 +439,6 @@ fn run_latexmk_with(
     if !root_document.exists() {
         return Err(missing_root(&document));
     }
-    project::remember_document_file(root, &document);
     let prepared = if use_format {
         let still_asked = || inputs.check(root).is_ok();
         preamble_format::prepare(
@@ -469,8 +464,6 @@ fn run_latexmk_with(
     let hidden_log = aux_files::folder(root, &document, AuxFiles::Hidden)
         .join(Path::new(&document).with_extension("log").file_name().unwrap_or_default());
     let before = (stamp(&pdf_path), stamp(&hidden_log));
-    // As this run reads them.
-    let rc = engine_choice::rc_digest(root);
     let mut command = latexmk_into(root, layout, &document);
     command.args(["-interaction=nonstopmode", "-synctex=1", "-file-line-error"]);
     command.arg(error_mode(&manifest));
@@ -480,7 +473,7 @@ fn run_latexmk_with(
     }
     // Another engine's PDF is newer than the sources, so latexmk would keep
     // it as this engine's.
-    if force || engine_choice::typeset_by_another_engine(root, &manifest, &document) {
+    if force || project::pdf_awaits_rebuild(root, &document) {
         command.arg("-g");
     }
     search_paths::search_project_folder(&mut command, &document);
@@ -539,7 +532,9 @@ fn run_latexmk_with(
         let _ = fs::remove_file(&pdf_path);
     }
     if stamp(&pdf_path).is_some_and(|written| Some(written) != before.0) {
-        shown_pdf::authored(root, &document, &manifest.engine, rc);
+        if let Err(error) = project::pdf_rebuilt(root, &document, &manifest.engine) {
+            log::warn!("could not release the PDF of {document}: {error}");
+        }
     }
     let pdf_bytes = if pdf_path.exists() {
         Some(fs::read(&pdf_path).map_err(|error| error.to_string())?)
@@ -565,7 +560,6 @@ fn run_latexmk_with(
         synctex: None,
         outputs: Vec::new(),
         unchanged: false,
-        other_engine: false,
         aux_folder: String::new(),
     })
 }
@@ -668,7 +662,6 @@ pub(super) fn cancelled_build(
         synctex: None,
         outputs: Vec::new(),
         unchanged: false,
-        other_engine: false,
         aux_folder: String::new(),
     }
 }

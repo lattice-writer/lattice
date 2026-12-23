@@ -20083,10 +20083,6 @@ msgstr "来源地址须为 HTTP(S)，且不能包含账号密码"
 msgid "Use as editable figure"
 msgstr "用作可编辑图"
 
-#: src/build/document-engine-menu.tsx
-msgid "Use it for {to}"
-msgstr "用到 {to}"
-
 #: src/platform/host-errors-project.ts
 msgid "Use letters, numbers, and :_-.+ in the {name}."
 msgstr "{name}只能包含字母、数字和 :_-.+"

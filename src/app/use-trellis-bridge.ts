@@ -164,6 +164,7 @@ export function useTrellisBridge(app: TrellisBridgeApp) {
         })();
       },
       pdfInWindow: () => pdfInWindow(trellis),
+      chooseEngine: buildPipeline.chooseEngine,
       stopBuild: () => void buildPipeline.abortBuild(),
       run: (key) => void runFile.runFile(key),
       stopRun: (key) => runFile.stopRun(key),

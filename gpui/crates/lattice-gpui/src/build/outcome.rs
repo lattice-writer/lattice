@@ -181,7 +181,6 @@ mod tests {
             synctex: None,
             outputs: Vec::new(),
             unchanged: false,
-            other_engine: false,
             aux_folder: String::new(),
         };
         let started = Instant::now() - Duration::from_secs(3);

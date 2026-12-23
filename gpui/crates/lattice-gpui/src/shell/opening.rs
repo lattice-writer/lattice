@@ -47,11 +47,11 @@ impl Shell {
                 project
                     .main_document()
                     .map(|main| project.root().join(main)),
-                // Not one another engine made: the entry build replaces it.
+                // Not one an engine change holds back: the entry build replaces it.
                 project.main_pdf().filter(|pdf| {
                     pdf.is_file()
                         && !project.main_document().is_some_and(|main| {
-                            lattice_core::latex::pdf_of_another_engine(project.root(), main)
+                            lattice_core::project::pdf_awaits_rebuild(project.root(), main)
                         })
                 }),
             )

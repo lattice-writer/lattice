@@ -22,9 +22,9 @@ Open the ⋯ menu above the editor and choose **Engine for this main file** (in 
 The menu names the main document Build compiles and whether it follows the project default, so from a chapter you choose for the paper that includes it.
 Another main file open in the editor is listed there too, with a choice of its own.
 The choice is kept on this computer only: Git and Overleaf never see it, and it follows a rename or move made in Lattice.
-A rename made elsewhere is followed only when the file is unmistakably the same; otherwise the menu asks you to choose again.
-A project's `latexmkrc` that sets the engine still wins; live preview then waits for a build with the engine you chose and goes by the engine that build used.
-Once some document has an engine of its own, editing `latexmkrc` also sets the last PDFs aside until each document builds again.
+A rename made elsewhere, on Overleaf for instance, returns the file to the project default, and Lattice asks you to choose its engine again.
+Changing a document's engine builds it again, and the PDF made before the change stays hidden until that build has written a new one.
+A project's `latexmkrc` that sets the engine still wins.
 A build that stops because xeCJK, fontspec or a pdfTeX-only command needs another engine offers the switch on the problem itself, for that document; with a `latexmkrc` there is no such button.
 A pdfTeX-only command switches the whole project instead until some document has an engine of its own.
 

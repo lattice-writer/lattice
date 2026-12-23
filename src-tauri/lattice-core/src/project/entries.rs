@@ -2,7 +2,7 @@
 //! Project pane, keeping the manifest and search index in step.
 
 use super::deleted_root::forget_deleted_root_documents;
-use super::document_engine::hold_document_engines;
+use super::document_engine::{move_document_engines, restore_document_engines};
 use super::history::{
     apply_transaction, new_transaction, persist_transaction, refresh_search_index, HistoryContext,
 };
@@ -179,8 +179,7 @@ fn relocate_entry(
     }
     updated_manifest.primary_bibliography = renamed(&updated_manifest.primary_bibliography);
 
-    let mut engines = hold_document_engines(root)?;
-    engines.relocate(relative, destination_relative)?;
+    let engines = move_document_engines(root, relative, Some(destination_relative))?;
     let on_disk =
         ProjectDir::open(root).and_then(|project| project.rename(relative, destination_relative));
     let moved = on_disk.and_then(|()| {
@@ -194,12 +193,9 @@ fn relocate_entry(
             })
     });
     if let Err(error) = moved {
-        if let Err(undo) = engines.restore() {
-            log::warn!("could not put the engine choices back: {undo}");
-        }
+        restore_document_engines(root, relative, engines);
         return Err(error);
     }
-    engines.commit();
     if moved_compiled_document {
         // A compiled PDF stops looking like a build artifact as soon as its
         // neighboring .tex file moves away, which exposed stale outputs such
@@ -265,16 +261,12 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
     let before = if path.is_dir() { None } else { fs::read_to_string(&path).ok() };
     // A file made at this path later is another document: it starts on the
     // project's engine, so the file does not go while its choice stays.
-    let mut engines = hold_document_engines(root)?;
-    engines.forget(relative)?;
+    let engines = move_document_engines(root, relative, None)?;
     let removed = ProjectDir::open(root).and_then(|project| project.remove(relative));
     if let Err(error) = removed {
-        if let Err(undo) = engines.restore() {
-            log::warn!("could not put the engine choices back: {undo}");
-        }
+        restore_document_engines(root, relative, engines);
         return Err(error);
     }
-    engines.commit();
     refresh_search_index(root, &[root.join(relative)]);
     if let Some(before) = before {
         let change = FileChange { path: relative.to_string(), before: Some(before), after: None };

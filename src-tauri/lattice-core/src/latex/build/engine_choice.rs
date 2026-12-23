@@ -1,14 +1,12 @@
-//! What a build says and does about the engine its document is built with:
-//! a PDF another engine left, and the messages that call for another one.
+//! What a build says about the engine its document is built with:
+//! the messages that call for another one.
 
 use super::super::aux_files;
 use super::super::build_log::advice;
 use super::super::engine_mismatch::PDFTEX_ONLY_CODE;
-use super::super::shown_pdf;
 use crate::latex::BuildResult;
-use crate::models::{Diagnostic, ProjectManifest};
+use crate::models::Diagnostic;
 use crate::project;
-use crate::util::sha256_hex;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -31,95 +29,6 @@ pub(crate) fn engine_of_log(root: &Path, document: &str) -> Option<&'static str>
     [("This is pdfTeX", "pdf"), ("This is XeTeX", "xelatex"), ("This is Lua", "lualatex")]
         .into_iter()
         .find_map(|(start, engine)| banner.starts_with(start).then_some(engine))
-}
-
-/// The project's rc files, as a build reads them: `None` without one.
-pub(super) fn rc_digest(root: &Path) -> Option<String> {
-    let read: Vec<Option<Vec<u8>>> =
-        ["latexmkrc", ".latexmkrc"].map(|name| std::fs::read(root.join(name)).ok()).into();
-    read.iter().any(Option::is_some).then(|| {
-        let joined: Vec<u8> =
-            read.into_iter().flat_map(|rc| [rc.unwrap_or_default(), vec![0]].concat()).collect();
-        sha256_hex(joined)
-    })
-}
-
-fn differs(engine: &str, manifest: &ProjectManifest) -> bool {
-    project::latexmk_engine_arg(engine) != project::latexmk_engine_arg(&manifest.engine)
-}
-
-/// Whether a PDF typeset so is not what `manifest` and the project's rc files
-/// build now: an rc file may pick the engine, so a changed one settles nothing
-/// about an older PDF.
-fn outdated(root: &Path, typeset: &shown_pdf::Typeset, manifest: &ProjectManifest) -> bool {
-    differs(&typeset.asked, manifest) || typeset.rc != rc_digest(root)
-}
-
-/// Whether `pdf` must not be shown as `document`'s: the build that wrote it
-/// was asked for another engine than the one chosen now or read other rc
-/// files, or nothing says what wrote it and the document has an engine of its
-/// own. Only where documents have engines of their own.
-pub(crate) fn shows_another_engine(root: &Path, document: &str, pdf: &Path) -> bool {
-    pdf.is_file()
-        && project::uses_document_engines(root)
-        && another_engines(root, document, shown_pdf::typeset(root, document, pdf))
-}
-
-/// [`shows_another_engine`] of bytes already read, for a reader that must
-/// check the very bytes it hands on.
-pub(crate) fn bytes_of_another_engine(root: &Path, document: &str, bytes: &[u8]) -> bool {
-    project::uses_document_engines(root)
-        && digest_of_another_engine(root, document, &sha256_hex(bytes))
-}
-
-/// [`bytes_of_another_engine`] of bytes known by their SHA-256.
-pub(crate) fn digest_of_another_engine(root: &Path, document: &str, sha256: &str) -> bool {
-    project::uses_document_engines(root) && {
-        let typeset = shown_pdf::recorded(root, document, sha256).flatten();
-        another_engines(root, document, typeset)
-    }
-}
-
-fn another_engines(root: &Path, document: &str, typeset: Option<shown_pdf::Typeset>) -> bool {
-    project::read_manifest_for(root, document).is_ok_and(|manifest| match typeset {
-        Some(typeset) => outdated(root, &typeset, &manifest),
-        None => project::document_engine(root, document).is_ok_and(|own| own.is_some()),
-    })
-}
-
-/// Whether the PDF bytes a view holds of `document`, by their SHA-256, are
-/// still its result. Where documents have engines of their own, bytes its
-/// record does not know are not.
-pub(crate) fn pdf_bytes_are_current(root: &Path, document: &str, sha256: &str) -> bool {
-    !project::uses_document_engines(root)
-        || shown_pdf::recorded(root, document, sha256)
-            .is_some_and(|typeset| !another_engines(root, document, typeset))
-}
-
-/// Whether latexmk must typeset `document` again although its sources are
-/// unchanged: the PDF may be another engine's than the one `manifest` builds
-/// it with.
-pub(super) fn typeset_by_another_engine(
-    root: &Path, manifest: &ProjectManifest, document: &str,
-) -> bool {
-    let pdf = root.join(document).with_extension("pdf");
-    if !pdf.is_file() {
-        return false;
-    }
-    match shown_pdf::typeset(root, document, &pdf) {
-        Some(typeset) => outdated(root, &typeset, manifest),
-        None => project::uses_document_engines(root),
-    }
-}
-
-/// The engine the PDF of `document` shows it builds with, under an rc file
-/// that alone knows: `None` until a build asked for the chosen engine has
-/// written one under the rc files as they are now.
-pub(crate) fn engine_under_rc(root: &Path, document: &str) -> Option<String> {
-    let manifest = project::read_manifest_for(root, document).ok()?;
-    let pdf = root.join(document).with_extension("pdf");
-    let typeset = shown_pdf::typeset(root, document, &pdf)?;
-    typeset.used.clone().filter(|_| !outdated(root, &typeset, &manifest))
 }
 
 /// Give the engine errors in a build of `document` the codes and facts the
@@ -235,36 +144,8 @@ fn engine_label(engine: &str) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{engine_under_rc, rc_digest, shows_another_engine};
     use crate::latex::build::engine_args;
-    use crate::latex::shown_pdf;
-    use crate::project::{default_manifest, set_document_engine, write_manifest};
     use crate::test_support::TempDir;
-
-    /// The approved engine plan: no result of another engine is reused. An rc
-    /// file may pick the engine, so a PDF stands only for the rc it was built
-    /// under.
-    #[test]
-    fn a_pdf_stands_only_for_the_rc_file_it_was_built_under() {
-        let root = TempDir::new("engine-rc-pdf");
-        write_manifest(&root, &default_manifest("paper")).unwrap();
-        root.write("main.tex", "\\documentclass{article}");
-        set_document_engine(&root, "main.tex", Some("pdf")).unwrap();
-        root.write("latexmkrc", "$pdflatex = 'xelatex %O %S';");
-        root.write("main.pdf", "%PDF-1.5 xetex");
-        root.write("main.log", "This is XeTeX, Version 3");
-        shown_pdf::authored(&root, "main.tex", "pdf", rc_digest(&root));
-        let pdf = root.join("main.pdf");
-        assert!(!shows_another_engine(&root, "main.tex", &pdf));
-        assert_eq!(engine_under_rc(&root, "main.tex").as_deref(), Some("xelatex"));
-
-        root.write("latexmkrc", "$pdflatex = 'lualatex %O %S';");
-        assert!(shows_another_engine(&root, "main.tex", &pdf));
-        assert_eq!(engine_under_rc(&root, "main.tex"), None);
-
-        std::fs::remove_file(root.join("latexmkrc")).unwrap();
-        assert!(shows_another_engine(&root, "main.tex", &pdf));
-    }
 
     /// The approved engine plan: under a project's latexmkrc a choice is
     /// passed only as the default the file may override. This checks the

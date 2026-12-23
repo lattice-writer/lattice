@@ -24,7 +24,6 @@
 //! temporary name, folders included; the history is only needed to place an
 //! edit, and an unchanged file takes Overleaf's text either way.
 
-use super::engines;
 use super::history_evidence::agreed_copy;
 use super::relocations::relocated_path;
 use super::{since_read, OverleafSyncResult, SinceRead, SyncPlan, Unsettled};
@@ -326,79 +325,6 @@ pub(super) fn remote_renames(
     wait_beside_held(renames, &by_case)
 }
 
-/// What Overleaf's history shows became of a file it no longer has.
-pub(super) enum Fate {
-    Renamed(String),
-    Removed,
-    Unknown,
-}
-
-pub(super) fn fate(
-    remote: &Remote, client: &Client, theirs: &BTreeMap<String, Vec<u8>>, path: &str,
-    known: Option<i64>,
-) -> Fate {
-    let state = &remote.state;
-    let window = match state.unsettled.as_ref().and_then(|why| why.get(path)) {
-        Some(Unsettled::Held(since)) => *since,
-        _ => agreed_copy(state),
-    };
-    let Some(history) = history_up_to(remote, client, window, known) else { return Fate::Unknown };
-    let placed = tree_ops(&history);
-    let ops: Vec<&TreeOp> =
-        (placed.iter()).filter(|placed| placed.after(window)).map(|placed| &placed.op).collect();
-    let renamed = |op: &&TreeOp| matches!(op, TreeOp::Rename(from, to) if covers(from, path) && !to.is_empty());
-    if ops.iter().any(renamed) {
-        return match direct_rename(path, &ops) {
-            Some(to) if theirs.contains_key(&to) => Fate::Renamed(to),
-            _ => Fate::Unknown,
-        };
-    }
-    let removed = |op: &&TreeOp| matches!(op, TreeOp::Other(named) if covers(named, path));
-    if ops.iter().any(removed) {
-        Fate::Removed
-    } else {
-        Fate::Unknown
-    }
-}
-
-/// The history back to `window`, when it can be read and goes as far as
-/// `known`, the version this sync found Overleaf at. One that lags behind
-/// shows nothing of what came between, so it proves nothing either way.
-fn history_up_to(
-    remote: &Remote, client: &Client, window: Option<HistoryFrom>, known: Option<i64>,
-) -> Option<Vec<HistoryUpdate>> {
-    let known = known?;
-    let history = history_from(remote, client, window).ok()?;
-    let nothing_since = matches!(window, Some(HistoryFrom::Version(copy)) if copy >= known);
-    let reaches = |update: &HistoryUpdate| update.to_version().is_some_and(|to| to >= known);
-    (nothing_since || history.iter().any(reaches)).then_some(history)
-}
-
-/// Of the renames `noted`, by old and new path, those that no longer hold. One
-/// holds while Overleaf has the new path and not the old, and history since
-/// the agreed copy shows nothing at the new path but that rename.
-pub(super) fn stale_renames(
-    remote: &Remote, client: &Client, theirs: &BTreeMap<String, Vec<u8>>,
-    mut noted: Vec<(String, String)>, known: Option<i64>,
-) -> Vec<(String, String)> {
-    let window = agreed_copy(&remote.state);
-    // One read answers for every note.
-    let history = history_up_to(remote, client, window, known);
-    let ops = history.as_deref().map(tree_ops);
-    let still_renamed = |from: &str, to: &str| {
-        let is_that_rename = |op: &TreeOp| matches!(op, TreeOp::Rename(old, new) if relocated_path(from, old, new).as_deref() == Some(to));
-        ops.as_ref().is_some_and(|ops| {
-            (ops.iter())
-                .filter(|placed| placed.after(window))
-                .all(|placed| !placed.op.names(to) || is_that_rename(&placed.op))
-        })
-    };
-    noted.retain(|(from, to)| {
-        theirs.contains_key(from) || !theirs.contains_key(to) || !still_renamed(from, to)
-    });
-    noted
-}
-
 /// `renames` with each path new on Overleaf spelled like a held file but for
 /// letter case left waiting, since a pull would write over the held file on
 /// a disk that ignores case, and nothing carried to a waiting path.
@@ -461,7 +387,7 @@ pub(super) fn hold(plan: &mut SyncPlan, state: &SyncState, renames: &Renames) {
 /// itself: a disk that ignores case finds it there after a rename in case
 /// only, and the move then only changes the spelling, folders included.
 pub(super) fn move_local(
-    root: &Path, renames: &Renames, local: &BTreeMap<String, Vec<u8>>, engines: &engines::Steps,
+    root: &Path, renames: &Renames, local: &BTreeMap<String, Vec<u8>>,
 ) -> Result<Vec<String>, String> {
     let one_file = |from: &str, to: &str| same_file(&disk_path(root, from), &disk_path(root, to));
     if let Some((to, from)) = renames.carried.iter().find(|(to, from)| {
@@ -489,9 +415,7 @@ pub(super) fn move_local(
             }
             project.respell(to)
         };
-        engines.with(root, from, || {
-            moving().map_err(|e| format!("Could not move {from} to {to}: {e}"))
-        })?;
+        moving().map_err(|e| format!("Could not move {from} to {to}: {e}"))?;
         moved.push(from.clone());
     }
     Ok(moved)

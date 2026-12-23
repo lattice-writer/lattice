@@ -11,7 +11,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import {
-  chooseDocumentEngine, DOCUMENT_ENGINES, engineChoicesChanged, engineName, useEngineChoices,
+  DOCUMENT_ENGINES, engineChoicesChanged, engineName, useEngineChoices,
   type DocumentEngineEntry, type DocumentEngineState,
 } from "./document-engine";
 
@@ -19,8 +19,10 @@ import {
  * `documentKey`: the panel's file. `refresh`: anything whose change may have
  * changed the answer, such as a finished build.
  */
-export function DocumentEngineMenu({ projectRoot, documentKey, refresh }: {
+export function DocumentEngineMenu({ projectRoot, documentKey, refresh, onChoose }: {
   projectRoot: string; documentKey: string; refresh: unknown;
+  /** Keep `engine` for `document` and build it again. */
+  onChoose: (document: string, engine: string | null) => void;
 }) {
   const { t } = useLingui();
   const revision = useEngineChoices((state) => state.revision);
@@ -55,7 +57,7 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh }: {
             key={engine ?? "project"}
             role="menuitemradio"
             aria-checked={entry.choice === engine}
-            onSelect={() => void chooseDocumentEngine(projectRoot, name, engine)}
+            onSelect={() => onChoose(name, engine)}
           >
             <span className="flex w-4 justify-center">{entry.choice === engine && <Check size={14} />}</span>
             {engine ? engineName(engine) : t`Follow the project default (${projectEngine})`}
@@ -87,12 +89,6 @@ export function DocumentEngineMenu({ projectRoot, documentKey, refresh }: {
               <div key={`${from}\n${engine}`}>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>{t`${name} was chosen for the file that was at ${from}.`}</DropdownMenuLabel>
-                {[state.target, state.current].flatMap((entry) => (entry ? [entry.document] : [])).map((to) => (
-                  <DropdownMenuItem key={to} onSelect={() => void showingErrors(async () => {
-                    await invoke("relink_document_engine", { projectRoot, from, to });
-                    engineChoicesChanged();
-                  })}>{t`Use it for ${to}`}</DropdownMenuItem>
-                ))}
                 <DropdownMenuItem onSelect={() => void showingErrors(async () => {
                   await invoke("forget_document_engine", { projectRoot, document: from });
                   engineChoicesChanged();

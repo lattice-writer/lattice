@@ -20083,10 +20083,6 @@ msgstr "Use an HTTP(S) source URL without credentials."
 msgid "Use as editable figure"
 msgstr "Use as editable figure"
 
-#: src/build/document-engine-menu.tsx
-msgid "Use it for {to}"
-msgstr "Use it for {to}"
-
 #: src/platform/host-errors-project.ts
 msgid "Use letters, numbers, and :_-.+ in the {name}."
 msgstr "Use letters, numbers, and :_-.+ in the {name}."

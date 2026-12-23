@@ -237,7 +237,8 @@ export function FileHeaderTools({ controller }: { controller: TrellisController 
             />
           </HoverCardContent>
         </HoverCard>
-        <DocumentEngineMenu projectRoot={root} documentKey={key} refresh={lastBuild} />
+        <DocumentEngineMenu projectRoot={root} documentKey={key} refresh={lastBuild}
+          onChoose={(document, engine) => controller.bridge?.chooseEngine(document, engine)} />
       </span>
     );
   }

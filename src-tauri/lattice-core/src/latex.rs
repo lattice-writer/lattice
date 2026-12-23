@@ -108,39 +108,23 @@ pub fn document_engine_state(
 }
 
 /// The engine the main document builds with, which gates the features only
-/// one engine has: its own choice, else the project's. Where documents have
-/// engines of their own and an rc file may pick, only a build says which, and
-/// `None` until one has run with the engine chosen now.
-pub fn main_document_engine(root: &Path) -> Result<Option<String>, String> {
+/// one engine has: its own choice, else the project's.
+pub fn main_document_engine(root: &Path) -> Result<String, String> {
     let manifest = project::read_manifest(root)?;
-    let Some(document) = default_root(&manifest) else { return Ok(Some(manifest.engine)) };
-    if project::uses_document_engines(root) && project::has_latexmkrc(root) {
-        return Ok(build::engine_choice::engine_under_rc(root, &document.path));
-    }
-    Ok(Some(project::read_manifest_for(root, &document.path)?.engine))
+    let Some(document) = default_root(&manifest) else { return Ok(manifest.engine) };
+    Ok(project::read_manifest_for(root, &document.path)?.engine)
 }
 
-/// Whether the PDF beside `document` was typeset by another engine than the
-/// one it has now, so no view shows it.
-pub fn pdf_of_another_engine(root: &Path, document: &str) -> bool {
-    let pdf = root.join(document).with_extension("pdf");
-    build::engine_choice::shows_another_engine(root, document, &pdf)
+/// Whether the main document's PDF is held back until it is built again
+/// (`project::pdf_awaits_rebuild`).
+pub fn main_pdf_awaits_rebuild(root: &Path) -> bool {
+    project::read_manifest(root).is_ok_and(|manifest| {
+        default_root(&manifest).is_some_and(|main| project::pdf_awaits_rebuild(root, &main.path))
+    })
 }
 
-/// Whether the PDF bytes a view holds of `document`, by their SHA-256, are
-/// still its result under the engine chosen now.
-pub fn pdf_bytes_are_current(root: &Path, document: &str, sha256: &str) -> bool {
-    build::engine_choice::pdf_bytes_are_current(root, document, sha256)
-}
-
-/// [`pdf_of_another_engine`] of the very bytes a viewer has read, by their
-/// SHA-256: the file may have been read before the choice changed.
-pub fn pdf_digest_of_another_engine(root: &Path, document: &str, sha256: &str) -> bool {
-    build::engine_choice::digest_of_another_engine(root, document, sha256)
-}
-
-const OTHER_ENGINE: &str =
-    "This PDF was typeset with another engine than the one now chosen. Build the document again.";
+const AWAITS_REBUILD: &str =
+    "This document's engine changed since its PDF was made. Build the document again.";
 
 /// The root document that typesets `file` (project-relative): the one a
 /// build with it open compiles, as [`choose_document`] would pick it without
@@ -166,8 +150,7 @@ pub fn typesetting_root(root: &Path, file: &str) -> Option<String> {
 pub(crate) use build_log::{is_pass_noise_warning, unwrap_log_lines};
 pub use build_steps::{BuildStep, BuildSteps};
 pub use changes::{
-    export_changes_pdf, review_changes_engine, review_changes_pdf, ChangesExports, ChangesPdf,
-    ChangesPdfOptions,
+    export_changes_pdf, review_changes_pdf, ChangesExports, ChangesPdf, ChangesPdfOptions,
 };
 pub use figure_preview::{preview_figure, FigurePreview, FigurePreviewRequest};
 pub use pinned::{build_pinned, PinnedBuild};
@@ -280,28 +263,18 @@ pub fn compiled_pdf_missing(root: &Path) -> bool {
     compiled_pdf_path(root).is_ok_and(|path| !path.exists())
 }
 
-/// The document whose PDF [`read_compiled_pdf`] reads now.
-pub fn compiled_pdf_document(root: &Path) -> Result<String, String> {
-    compiled_document(root, &project::read_manifest(root)?)
-}
-
 pub fn read_compiled_pdf(root: &Path) -> Result<Vec<u8>, String> {
-    read_document_pdf(root, &compiled_pdf_document(root)?)
+    let document = compiled_document(root, &project::read_manifest(root)?)?;
+    checked_pdf(root, &document, &project::safe_path(root, &document)?.with_extension("pdf"))
 }
 
-/// The PDF beside `document`, checked against that same document's engine: a
-/// viewer that names it is not moved to another by a build meanwhile.
-pub fn read_document_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String> {
-    checked_pdf(root, document, &project::safe_path(root, document)?.with_extension("pdf"))
-}
-
-/// `path` as `document`'s PDF, read once: the bytes checked against its
-/// engine are the bytes returned, whatever a build or a sync writes meanwhile.
+/// `path` as `document`'s PDF, unless it is held back. Asked after reading, so
+/// bytes read just before an engine change are not handed on.
 fn checked_pdf(root: &Path, document: &str, path: &Path) -> Result<Vec<u8>, String> {
     let bytes =
         fs::read(path).map_err(|error| format!("The compiled PDF could not be read: {error}"))?;
-    if build::engine_choice::bytes_of_another_engine(root, document, &bytes) {
-        return Err(OTHER_ENGINE.to_string());
+    if project::pdf_awaits_rebuild(root, document) {
+        return Err(AWAITS_REBUILD.to_string());
     }
     if !bytes.starts_with(b"%PDF-") {
         return Err("The compiled output is not a valid PDF.".to_string());
@@ -322,8 +295,7 @@ pub fn read_kept_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String> {
 /// Where the copy `read_kept_pdf` reads lives, for a viewer that reads the
 /// file itself: `None` until this copy has built `document`.
 pub fn kept_pdf_path(root: &Path, document: &str) -> Option<PathBuf> {
-    shown_pdf::kept(root, document)
-        .filter(|kept| !build::engine_choice::shows_another_engine(root, document, kept))
+    shown_pdf::kept(root, document).filter(|_| !project::pdf_awaits_rebuild(root, document))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -365,10 +337,6 @@ pub struct BuildResult {
     /// [`current_build`], which restates a last build that succeeded.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unchanged: bool,
-    /// The PDF on disk is another engine's, or was built under other rc files,
-    /// so `has_pdf` is false and a view still showing it takes it down.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub other_engine: bool,
     /// The project-relative folder holding this build's `.aux` and the other
     /// intermediate files (`aux_files`): the document's own folder, or its
     /// mirror under the hidden build folder. Empty for the project root. The

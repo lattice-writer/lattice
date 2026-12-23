@@ -476,7 +476,7 @@ impl Shell {
                 self.build_panel.update(cx, |panel, cx| panel.failed(cx));
             }
             Some(Ok(Finished {
-                result,
+                mut result,
                 rewritten,
                 pdf_digest,
                 current: current_build,
@@ -491,12 +491,14 @@ impl Shell {
                 // LaTeX carries on past most errors, so a failed pass that
                 // wrote a new PDF still compiled these inputs; an unchanged
                 // one restates the build of these inputs whose PDF is on disk.
+                // An engine chosen since the run ended holds its PDF back too.
+                result.has_pdf &= !lattice_core::project::pdf_awaits_rebuild(
+                    project.read(cx).root(),
+                    &result.root_document,
+                );
                 let wrote_pdf = result.has_pdf
                     && !cancelled
                     && (result.success || result.unchanged || rewritten);
-                if result.other_engine {
-                    self.drop_other_engine_pdfs(window, cx);
-                }
                 self.show_build_marks(&result, &sources, cx);
                 self.build_panel.update(cx, |panel, cx| {
                     // The last build, taken on entry, ran nothing now: the

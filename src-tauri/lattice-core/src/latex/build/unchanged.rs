@@ -124,7 +124,6 @@ mod tests {
             synctex: None,
             outputs: Vec::new(),
             unchanged: false,
-            other_engine: false,
             aux_folder: String::new(),
         };
         let skipped = "Latexmk: Nothing to do\nLatexmk: All targets (main.pdf) are up-to-date\n";

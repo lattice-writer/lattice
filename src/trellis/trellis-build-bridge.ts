@@ -4,6 +4,8 @@ export type TrellisBuildBridge = {
   build: (key: string, options?: { clean?: boolean; beside?: string }) => void;
   /** Whether the project's PDF is in its own window, where builds show (src/app/pdf-window-state.ts). */
   pdfInWindow: () => boolean;
+  /** Keep `engine` for the main file `document` (`null`: the project's) and build it again. */
+  chooseEngine: (document: string, engine: string | null) => void;
   stopBuild: () => void;
   /** Run a code file in a terminal tab of its own (the Run button), saving it first. */
   run: (key: string) => void;

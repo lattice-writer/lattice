@@ -86,12 +86,6 @@ impl Shell {
             if let ProjectEvent::FilesChanged(paths) = event {
                 this.watched_files_changed(paths.as_deref(), window, cx);
                 this.pdf_files_changed(paths.as_deref(), window, cx);
-                // latexmkrc may pick the engine, and no build need follow
-                // that says so about the PDFs already open.
-                let rc = |path: &String| matches!(path.as_str(), "latexmkrc" | ".latexmkrc");
-                if paths.as_deref().is_none_or(|paths| paths.iter().any(rc)) {
-                    this.engine_choices_changed(window, cx);
-                }
             }
         });
         let watch = self.build_watch();
@@ -205,9 +199,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.note_repair_block(cx);
-        // A build is what says which engine an rc file picked.
-        self.live_preview
-            .update(cx, |preview, cx| preview.reconfigure(cx));
         let watch = self.build_watch();
         // Typst's live preview builds the unsaved buffers at the same input
         // revision, so its result says nothing about a stopped or stalled

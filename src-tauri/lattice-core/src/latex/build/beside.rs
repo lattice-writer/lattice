@@ -19,7 +19,6 @@
 
 use super::super::aux_files::{self, AuxFiles};
 use super::super::build_log::advice;
-use super::super::shown_pdf;
 use super::retire_other_layout;
 use crate::latex::BuildResult;
 use crate::models::Diagnostic;
@@ -151,7 +150,7 @@ pub(super) fn retry(
     let document = hidden.root_document.clone();
     let pdf_path = root.join(&document).with_extension("pdf");
     let pdf = fs::read(&pdf_path).ok();
-    let held = shown_pdf::hold(root, &document);
+    let held_back = project::pdf_awaits_rebuild(root, &document);
     let folder = aux_files::folder(root, &document, AuxFiles::Hidden);
     let aside = root.join(ASIDE);
     let _ = fs::remove_dir_all(&aside);
@@ -162,26 +161,7 @@ pub(super) fn retry(
         let _ = fs::remove_dir_all(&folder);
         let _ = fs::rename(&aside, &folder);
     }
-    // The hidden build's PDF, record and copy, as they were before the trial.
-    let put_back = {
-        let document = document.clone();
-        move || {
-            retire_other_layout(root, &document, AuxFiles::Hidden);
-            let pdf_path = root.join(&document).with_extension("pdf");
-            let _ = match pdf {
-                Some(bytes) => fs::write(&pdf_path, bytes),
-                None => fs::remove_file(&pdf_path),
-            };
-            shown_pdf::put_back(root, &document, held);
-        }
-    };
-    let (mut beside, _) = match trial {
-        Ok(trial) => trial,
-        Err(error) => {
-            put_back();
-            return Err(error);
-        }
-    };
+    let (mut beside, _) = trial?;
     wide_event::record("built_beside", beside.success);
     let stopped = beside
         .diagnostics
@@ -194,7 +174,17 @@ pub(super) fn retry(
         beside.diagnostics.insert(0, note());
         return Ok((beside, AuxFiles::Beside));
     }
-    put_back();
+    retire_other_layout(root, &document, AuxFiles::Hidden);
+    let _ = match pdf {
+        Some(bytes) => fs::write(&pdf_path, bytes),
+        None => fs::remove_file(&pdf_path),
+    };
+    // The trial's PDF released it; the one put back is still the old engine's.
+    if held_back {
+        if let Err(error) = project::pdf_needs_rebuild(root, &document) {
+            log::warn!("could not hold back the PDF of {document}: {error}");
+        }
+    }
     if stopped {
         return Ok((beside, AuxFiles::Hidden));
     }
@@ -284,9 +274,6 @@ mod tests {
         let root = TempDir::new("latex-beside-stopped");
         root.write("paper/main.pdf", "hidden build's PDF");
         root.write(".research/build/paper/main.fdb_latexmk", "latexmk's state");
-        root.write("paper/main.tex", "\\documentclass{article}");
-        shown_pdf::authored(&root, "paper/main.tex", "xelatex", None);
-        let built = shown_pdf::built_pdf_digest(&root, "paper/main.tex");
         let started = std::time::Instant::now();
         let hidden = BuildResult {
             diagnostics: Vec::new(),
@@ -296,7 +283,6 @@ mod tests {
             assert_eq!(layout, AuxFiles::Beside);
             assert!(!root.join(".research/build/paper").exists());
             fs::write(root.join("paper/main.pdf"), "partial").unwrap();
-            shown_pdf::authored(&root, "paper/main.tex", "pdf", None);
             Ok((super::super::cancelled_build(started, "", "paper/main.tex"), layout))
         })
         .unwrap();
@@ -304,8 +290,6 @@ mod tests {
         assert!(result.diagnostics.iter().any(|item| item.code == Some("build-cancelled")));
         assert_eq!(fs::read_to_string(root.join("paper/main.pdf")).unwrap(), "hidden build's PDF");
         assert!(root.join(".research/build/paper/main.fdb_latexmk").is_file());
-        // The approved engine plan: the trial's record goes with its PDF.
-        assert_eq!(shown_pdf::built_pdf_digest(&root, "paper/main.tex"), built);
         assert!(remembered(&root).is_empty());
         assert!(failed(&root).is_empty());
     }

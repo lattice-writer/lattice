@@ -282,8 +282,6 @@ export type BuildResult = {
   oneOff?: boolean;
   /** The conference template that document loaded ("NeurIPS"), read from the build's log. */
   venue?: string;
-  /** The PDF on disk is another engine's (`hasPdf` is false): a view still showing it takes it down. */
-  otherEngine?: boolean;
   /** The passes it ran, in order; none when latexmk found the PDF up to date. */
   steps: BuildStep[];
   /** How many pages the last pass wrote, when TeX's log says. */
