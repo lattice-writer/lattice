@@ -124,6 +124,15 @@ fn note_user_changes(path: &Path, value: &mut serde_json::Value) {
     else {
         return;
     };
+    let mut set: std::collections::BTreeSet<String> = before
+        .get(USER_SET_KEY)
+        .and_then(Value::as_array)
+        .map(|keys| {
+            keys.iter()
+                .filter_map(|k| k.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
     // An older file is compared as this version reads it (the new defaults
     // taken), so only what the writer changes from there counts.
     let before = if before
@@ -135,15 +144,6 @@ fn note_user_changes(path: &Path, value: &mut serde_json::Value) {
     } else {
         Settings::from_value(&before).to_value()
     };
-    let mut set: std::collections::BTreeSet<String> = before
-        .get(USER_SET_KEY)
-        .and_then(Value::as_array)
-        .map(|keys| {
-            keys.iter()
-                .filter_map(|k| k.as_str().map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default();
     let (Some(old), Some(new)) = (before.as_object(), value.as_object()) else {
         return;
     };
@@ -173,6 +173,49 @@ fn note_user_changes(path: &Path, value: &mut serde_json::Value) {
     }
 }
 
+fn note_chosen(value: &mut serde_json::Value, key: &str) {
+    let Some(object) = value.as_object_mut() else {
+        return;
+    };
+    let set = object
+        .entry(USER_SET_KEY)
+        .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+    if let Some(set) = set.as_array_mut()
+        && !set.iter().any(|chosen| chosen.as_str() == Some(key))
+    {
+        set.push(key.into());
+    }
+}
+
+/// An older version's import wrote the Tauri app's "off" for Also save full
+/// text without recording it, so the file at `path` reads as on. The Tauri
+/// app stores that switch only when the writer clicks it, so an "off" still in
+/// its storage is theirs: keep it, and record it. Called before anything reads
+/// or rewrites an older file.
+pub(crate) fn keep_the_tauri_apps_full_text_off(path: &Path, website_data: Option<&Path>) {
+    let unrecorded = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .is_some_and(|value| {
+            value.get("saveFullText") == Some(&serde_json::Value::Bool(false))
+                && Settings::from_value(&value).save_full_text
+        });
+    if !unrecorded
+        || website_data
+            .and_then(import::import_from)
+            .is_none_or(|tauri| tauri.settings.save_full_text)
+    {
+        return;
+    }
+    let Some(mut settings) = read_live(path) else {
+        return;
+    };
+    settings.save_full_text = false;
+    if let Err(error) = write(path, &settings) {
+        log::warn!("could not write {}: {error:#}", path.display());
+    }
+}
+
 /// Write the file whole beside the target, then move it over, so a crash
 /// mid-write leaves the old file. A file there that does not read (a hand
 /// edit with a typo, a newer layout) is set aside first, not overwritten.
@@ -187,6 +230,12 @@ pub fn write(path: &Path, settings: &Settings) -> anyhow::Result<()> {
     let partial = path.with_extension("json.partial");
     let mut value = settings.to_value();
     note_user_changes(path, &mut value);
+    // On is the default, so off is always the writer's choice: recorded even
+    // on a first write (an import), so that it survives an older version
+    // rewriting the file under its own defaults generation.
+    if !settings.save_full_text {
+        note_chosen(&mut value, "saveFullText");
+    }
     let mut text = serde_json::to_string_pretty(&value)?;
     text.push('\n');
     std::fs::write(&partial, text)?;
@@ -198,6 +247,7 @@ pub fn write(path: &Path, settings: &Settings) -> anyhow::Result<()> {
 /// Tauri app's, imported from `tauri_storage` (its `WebsiteData` directory)
 /// and written to `path`; else the defaults.
 pub fn load(path: &Path, tauri_storage: Option<&Path>) -> Loaded {
+    keep_the_tauri_apps_full_text_off(path, tauri_storage);
     if let Some(settings) = read(path) {
         return Loaded::File(settings);
     }
@@ -264,6 +314,34 @@ mod tests {
             stored["userSet"],
             serde_json::json!(["appearance.editorSpellcheck", "appearance.maxOpenTabs"])
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // The captain's words: "默认改成下载全文"; a choice already made is kept.
+    #[test]
+    fn a_save_over_an_older_file_keeps_the_full_text_choice() {
+        let dir = scratch("full-text");
+        let path = file_in(&dir);
+        std::fs::write(
+            &path,
+            r#"{"version":1,"defaults":2,"saveFullText":false,"userSet":["saveFullText"]}"#,
+        )
+        .unwrap();
+        let mut settings = read(&path).unwrap();
+        settings.author_name = "Ada".into();
+        write(&path, &settings).unwrap();
+        assert!(!read(&path).unwrap().save_full_text);
+        std::fs::write(
+            &path,
+            r#"{"version":1,"defaults":2,"saveFullText":false,"userSet":["authorName"]}"#,
+        )
+        .unwrap();
+        let settings = read(&path).unwrap();
+        write(&path, &settings).unwrap();
+        let stored: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(stored["saveFullText"], serde_json::json!(true));
+        assert_eq!(stored["userSet"], serde_json::json!(["authorName"]));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -242,3 +242,27 @@ fn a_file_from_before_the_new_defaults_takes_them_once_and_then_keeps_every_choi
     assert_eq!(again.appearance.max_open_tabs, 0);
     assert_eq!(again.appearance.prose_line_width, ProseLineWidth::Default);
 }
+
+// The captain's words: "默认改成下载全文"; a choice already made is kept.
+#[test]
+fn full_text_is_saved_unless_the_writer_turned_it_off() {
+    let read = |stored| Settings::from_value(&stored).save_full_text;
+    assert!(Settings::default().save_full_text);
+    assert!(read(json!({ "version": 1 })));
+    // Every file written before the default changed holds the switch, so an
+    // untouched one reads false there without being a choice.
+    assert!(read(
+        json!({ "version": 1, "defaults": 2, "saveFullText": false })
+    ));
+    assert!(!read(json!({ "version": 1, "defaults": 2,
+        "saveFullText": false, "userSet": ["saveFullText"] })));
+    assert!(read(
+        json!({ "version": 1, "defaults": 2, "saveFullText": true })
+    ));
+    let off = Settings {
+        save_full_text: false,
+        ..Default::default()
+    };
+    assert!(!read(off.to_value()));
+    assert!(read(Settings::default().to_value()));
+}

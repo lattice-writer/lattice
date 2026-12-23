@@ -288,10 +288,11 @@ pub fn catch_up(tauri: &Tauri, gpui: &Gpui) -> Option<Report> {
                 &gpui.state.join("recent-projects.json"),
             ),
         ),
-        (
-            "settings",
-            settings_changed_there(&storage, baseline.as_ref(), &crate::file_in(&gpui.state)),
-        ),
+        ("settings", {
+            let path = crate::file_in(&gpui.state);
+            crate::keep_the_tauri_apps_full_text_off(&path, tauri.website_data.as_deref());
+            settings_changed_there(&storage, baseline.as_ref(), &path)
+        }),
     ];
     steps.extend(carry_the_rest(tauri, gpui, &storage));
     let report = Report::from_steps(steps);

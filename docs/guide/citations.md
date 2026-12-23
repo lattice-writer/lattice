@@ -26,7 +26,7 @@ Other ways in, from the same sheet:
 - **A link to a PDF**: paste a link whose server sends a PDF, with or without `.pdf` at the end. Lattice keeps the PDF with the paper, and uses the PDF's own title and authors when nothing else supplies a citation.
 - **A PDF on GitHub**: paste its link (a file page, its raw link, or a release attachment). Lattice downloads the PDF, keeps it with the paper, and uses the citation its repository gives (`CITATION.cff` or a BibTeX block in the README), written as the authors wrote it. A repository with no citation for it gets an entry written from the PDF itself. Private repositories are not supported.
 - **Zotero…**: see [below](#zotero).
-- **Also save full text (Markdown)**: keep a readable copy of each paper in the project.
+- **Also save full text (Markdown)**: keep a readable copy of each paper in the project. It is on unless you turn it off, and your choice is kept. Lattice 0.37 and earlier started with it off, so if you never changed it, updating turns it on.
 
 **Discover literature**, beside Add papers, searches literature services for papers to add.
 

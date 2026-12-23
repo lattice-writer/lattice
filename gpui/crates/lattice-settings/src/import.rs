@@ -125,7 +125,7 @@ pub fn settings_from_items(items: &BTreeMap<String, String>) -> Settings {
             _ => None,
         },
         // Stored as "true" or "false" (`save-full-text-setting.ts`).
-        save_full_text: item("lattice.papers.save-full-text.v1") == Some("true"),
+        save_full_text: item("lattice.papers.save-full-text.v1") != Some("false"),
         // The Tauri app's updates are its own channel's; the GPUI channel
         // starts off whatever the Tauri app does.
         app_updates: false,
@@ -413,6 +413,64 @@ mod tests {
         assert_eq!(settings.appearance.tint.tag(), "dusk");
         assert_eq!(settings.author_name, "Grace");
         assert_eq!(settings.auto_build_mode, AutoBuildMode::Automatic);
+    }
+
+    // The captain's words: "默认改成下载全文"; a choice already made is kept.
+    #[test]
+    fn the_tauri_apps_full_text_choice_is_imported_and_unset_saves_it() {
+        let read = |stored: &[(&str, &str)]| {
+            let items = stored
+                .iter()
+                .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+                .collect();
+            settings_from_items(&items).save_full_text
+        };
+        assert!(read(&[]));
+        assert!(read(&[("lattice.papers.save-full-text.v1", "true")]));
+        assert!(!read(&[("lattice.papers.save-full-text.v1", "false")]));
+    }
+
+    // The captain's words: a choice made on the switch is kept. The Tauri app
+    // stores the switch only when it is clicked, and the released import wrote
+    // that "off" under defaults generation 2 without recording it.
+    #[test]
+    fn a_full_text_switch_turned_off_in_the_tauri_app_stays_off() {
+        const KEY: &str = "lattice.papers.save-full-text.v1";
+        let released = r#"{"version":1,"defaults":2,"saveFullText":false}"#;
+        for (name, file, items, on) in [
+            ("first-import", None, vec![(KEY, "false")], false),
+            ("imported", Some(released), vec![(KEY, "false")], false),
+            (
+                "untouched",
+                Some(released),
+                vec![("lattice.theme-preference.v1", "dark")],
+                true,
+            ),
+        ] {
+            let dir = scratch(&format!("full-text-{name}"));
+            let website_data = dir.join("WebsiteData");
+            webkit_database(
+                &website_data.join("Default/salt/salt/LocalStorage/localstorage.sqlite3"),
+                &items,
+            );
+            let path = crate::file_in(&dir);
+            if let Some(file) = file {
+                std::fs::write(&path, file).unwrap();
+            }
+            let loaded = crate::load(&path, Some(&website_data));
+            assert_eq!(loaded.settings().save_full_text, on, "{name}");
+            if !on {
+                let stored: serde_json::Value =
+                    serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+                assert_eq!(stored["saveFullText"], serde_json::json!(false), "{name}");
+                assert_eq!(
+                    stored["userSet"],
+                    serde_json::json!(["saveFullText"]),
+                    "{name}"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]
