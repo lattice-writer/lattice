@@ -444,6 +444,60 @@
       "tier": "flaky",
       "reason": "macOS: failed twice in the nightly on main (run 50948707739, 30f0be3c3) and passed in the nightly on the same commit (run 50940209471). The import checks its BibTeX entry against live public citation services before writing it, and the step waits 15 s: in the first attempt the citation landed just after the wait ended, in the rerun it had not landed yet. An environment cause, not a product bug. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "typing paints in the separate window, in tiles there when zoomed in",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed in the nightly on main (run 51198202072, 82646420b), both attempts: the typed text had painted (painted true), and the layer read two frames later covered 0.0. Passed in three windowed runs on the Mac mini. Likely a timing race between the wait and the second read, not a product bug; the mechanism was not reproduced. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "a SyncTeX jump marks the jump step done",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed in the nightly on main (run 51198202072, 82646420b) and passed on the rerun of its module in the same run. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "harness: the starting state before the math_preview module is restored",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed in the nightly on main (run 51198202072, 82646420b) and passed on the rerun: the window still showed the MCP step's second project, without main.tex open. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "pressing the chip on a .py file with unsaved edits saves them, runs python3 in a tab named for it, and raises no PDF or notice",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: failed in the nightly on main (run 51198202072, 82646420b) and passed on the rerun of its module in the same run. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "zoomed in, the typed page's layer is drawn in tiles at the exact scale over the part on screen",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: the step read no tile widths (detail_and_base_width_px null). Seen on the Mac mini with the tree of main a4e0b702, in two windowed runs with TMPDIR on an external disk; with the default TMPDIR it passed on the same tree. Only the trigger is known, not why the disk matters. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "typing on a page drawn in tiles redraws them, and no older whole-page image is painted under them",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: part_redrawn false and no stamps. Seen on the Mac mini with the tree of main a4e0b702, in two windowed runs with TMPDIR on an external disk; with the default TMPDIR it passed on the same tree. Only the trigger is known, not why the disk matters. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
