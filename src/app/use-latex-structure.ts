@@ -125,7 +125,11 @@ export function useLatexStructure({
   // whenever the root was not open. A PDF on screen needs them too, whatever
   // panel is open: an \appendix or bibliography in an unread file would read
   // as none, and the whole PDF would be held to the main body's page budget.
-  const scanWanted = outlineWanted || pdfShown;
+  // A cached PDF can be on screen before the project's first file is in the
+  // editor. Reading for it then raced that open: it read the root from disk
+  // too, and startup rendered App once more or once less by which answer
+  // came first.
+  const scanWanted = outlineWanted || (pdfShown && activeFile !== "");
   useEffect(() => {
     if (!scanWanted || !manuscript.missing.length) return;
     let cancelled = false;
