@@ -127,10 +127,10 @@ pub fn pdf_of_another_engine(root: &Path, document: &str) -> bool {
     build::engine_choice::shows_another_engine(root, document, &pdf)
 }
 
-/// Whether the PDF bytes a view holds, by their SHA-256, are still a result of
-/// their document under the engine chosen now.
-pub fn pdf_bytes_are_current(root: &Path, sha256: &str) -> bool {
-    build::engine_choice::pdf_bytes_are_current(root, sha256)
+/// Whether the PDF bytes a view holds of `document`, by their SHA-256, are
+/// still its result under the engine chosen now.
+pub fn pdf_bytes_are_current(root: &Path, document: &str, sha256: &str) -> bool {
+    build::engine_choice::pdf_bytes_are_current(root, document, sha256)
 }
 
 const OTHER_ENGINE: &str =
@@ -280,10 +280,20 @@ pub fn compiled_pdf_missing(root: &Path) -> bool {
     compiled_pdf_path(root).is_ok_and(|path| !path.exists())
 }
 
+/// The document whose PDF [`read_compiled_pdf`] reads now.
+pub fn compiled_pdf_document(root: &Path) -> Result<String, String> {
+    compiled_document(root, &project::read_manifest(root)?)
+}
+
 pub fn read_compiled_pdf(root: &Path) -> Result<Vec<u8>, String> {
-    let path = compiled_pdf_path(root)?;
-    let document = compiled_document(root, &project::read_manifest(root)?)?;
-    if build::engine_choice::shows_another_engine(root, &document, &path) {
+    read_document_pdf(root, &compiled_pdf_document(root)?)
+}
+
+/// The PDF beside `document`, checked against that same document's engine: a
+/// viewer that names it is not moved to another by a build meanwhile.
+pub fn read_document_pdf(root: &Path, document: &str) -> Result<Vec<u8>, String> {
+    let path = project::safe_path(root, document)?.with_extension("pdf");
+    if build::engine_choice::shows_another_engine(root, document, &path) {
         return Err(OTHER_ENGINE.to_string());
     }
     let bytes =
@@ -358,6 +368,10 @@ pub struct BuildResult {
     /// [`current_build`], which restates a last build that succeeded.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unchanged: bool,
+    /// The PDF on disk is another engine's, or was built under other rc files,
+    /// so `has_pdf` is false and a view still showing it takes it down.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub other_engine: bool,
     /// The project-relative folder holding this build's `.aux` and the other
     /// intermediate files (`aux_files`): the document's own folder, or its
     /// mirror under the hidden build folder. Empty for the project root. The

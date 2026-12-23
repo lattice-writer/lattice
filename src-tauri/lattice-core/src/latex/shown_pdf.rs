@@ -75,15 +75,41 @@ pub(super) fn authored(root: &Path, document: &str, engine: &str, rc: Option<Str
     let used = engine_choice::engine_of_log(root, document).map(str::to_string);
     keep(root, document, &pdf, &root.join(DIRECTORY).join(document).with_extension("pdf"));
     let typeset = Some(Typeset { asked: engine.to_string(), used, rc });
-    record(root, document, Built { sha256: sha256_hex(bytes), typeset });
+    record(root, document, Some(Built { sha256: sha256_hex(bytes), typeset }));
 }
 
-/// The document whose last recorded PDF holds the bytes of `sha256`, and what
-/// typeset them where a build here is known to have.
-pub(super) fn recorded(root: &Path, sha256: &str) -> Option<(String, Option<Typeset>)> {
-    (read_records(root).into_iter())
-        .find(|(_, built)| built.sha256 == sha256)
-        .map(|(document, built)| (document, built.typeset))
+/// What typeset the last recorded PDF of `document`, when its bytes are those
+/// of `sha256`: `None` when they are not.
+pub(super) fn recorded(root: &Path, document: &str, sha256: &str) -> Option<Option<Typeset>> {
+    let built = read_records(root).remove(document)?;
+    (built.sha256 == sha256).then_some(built.typeset)
+}
+
+/// `document`'s record and kept copy, held while a trial build that may be
+/// thrown away writes over them.
+pub(super) struct Held {
+    built: Option<Built>,
+    kept: [(PathBuf, Option<Vec<u8>>); 3],
+}
+
+pub(super) fn hold(root: &Path, document: &str) -> Held {
+    let kept = root.join(DIRECTORY).join(document);
+    let kept = ["pdf", SYNCTEX[0], SYNCTEX[1]].map(|extension| {
+        let path = kept.with_extension(extension);
+        let bytes = fs::read(&path).ok();
+        (path, bytes)
+    });
+    Held { built: read_records(root).remove(document), kept }
+}
+
+pub(super) fn put_back(root: &Path, document: &str, held: Held) {
+    for (path, bytes) in held.kept {
+        let _ = match bytes {
+            Some(bytes) => fs::write(&path, bytes),
+            None => fs::remove_file(&path),
+        };
+    }
+    record(root, document, held.built);
 }
 
 /// What typeset `pdf`, a PDF of `document` or a copy of one. `None` unless a
@@ -184,14 +210,17 @@ fn record_hash(root: &Path, document: &str, pdf: &Path) {
     let typeset = (read_records(root).remove(document))
         .filter(|built| built.sha256 == sha256)
         .and_then(|built| built.typeset);
-    record(root, document, Built { sha256, typeset });
+    record(root, document, Some(Built { sha256, typeset }));
 }
 
-/// Write `document`'s record, and forget documents whose `.tex` is gone.
-fn record(root: &Path, document: &str, built: Built) {
+/// Write or drop `document`'s record, and forget documents whose `.tex` is gone.
+fn record(root: &Path, document: &str, built: Option<Built>) {
     let mut records = read_records(root);
     records.retain(|other, _| root.join(other).is_file());
-    records.insert(document.to_string(), built);
+    match built {
+        Some(built) => records.insert(document.to_string(), built),
+        None => records.remove(document),
+    };
     let Ok(json) = serde_json::to_vec_pretty(&records) else { return };
     // Through the project's handle, which writes through no link a clone holds.
     let written = ProjectDir::open(root).and_then(|dir| dir.atomic_write(HASHES, &json));

@@ -338,6 +338,7 @@ impl BuildPanel {
             synctex: Some(true),
             outputs: Vec::new(),
             unchanged: false,
+            other_engine: false,
             aux_folder: String::new(),
         };
         self.finished(&result, true, false, HashMap::new(), cx);

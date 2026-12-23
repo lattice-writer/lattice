@@ -255,7 +255,7 @@ impl Shell {
 
     /// Take a PDF another engine typeset off the screen and the tabs, and put
     /// the live document's back once its engine is the one that made it.
-    fn drop_other_engine_pdfs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn drop_other_engine_pdfs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(root), Some(project)) = (self.root(cx), self.project.clone()) else {
             return;
         };

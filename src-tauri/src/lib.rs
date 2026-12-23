@@ -426,6 +426,7 @@ pub fn run() {
             ipc::build::main_document_engine,
             ipc::build::abort_build,
             ipc::build::clean_project,
+            ipc::build::compiled_pdf_document,
             ipc::build::read_compiled_pdf,
             ipc::build::read_kept_pdf,
             ipc::build::save_compiled_pdf,

@@ -382,15 +382,16 @@ pub(crate) fn noted_document_rename(root: &Path, document: &str) -> Option<Strin
     Some(choice.renamed_to).filter(|to| !to.is_empty())
 }
 
-/// Drop the noted rename of each document `back` says is at its path again.
+/// Drop each noted rename, by document and new path, that `stale` says no
+/// longer holds.
 pub(crate) fn drop_document_renames(
-    root: &Path, back: impl Fn(&str) -> bool,
+    root: &Path, stale: impl Fn(&str, &str) -> bool,
 ) -> Result<(), String> {
     let _lock = locked();
     let mut store = read_store(root)?;
     let mut dropped = false;
     for (document, choice) in &mut store.documents {
-        if !choice.renamed_to.is_empty() && back(document) {
+        if !choice.renamed_to.is_empty() && stale(document, &choice.renamed_to) {
             choice.renamed_to.clear();
             dropped = true;
         }
@@ -584,6 +585,12 @@ impl EngineHold {
     /// its path all the same (part of a folder deleted, a rename that could
     /// not be taken back) keeps what was done to its choice.
     pub(crate) fn restore(mut self) -> Result<(), String> {
+        let (root, stale) = (&self.root, std::mem::take(&mut self.stale));
+        self.undoable.changes.retain(|(project, document), _| {
+            project != root
+                || !stale.iter().any(|path| inside(document, path).is_some())
+                || spelled_exactly(root, document)
+        });
         let Some(after) = self.after.take() else { return Ok(()) };
         let gone: Vec<String> = (self.present.iter())
             .filter(|path| !spelled_exactly(&self.root, path))
@@ -596,7 +603,6 @@ impl EngineHold {
                 if let Some(engine) = after.detached.get(path) {
                     store.detached.insert(path.clone(), engine.clone());
                 }
-                self.drop_undo(path);
             }
             for (path, choice) in after.documents {
                 if !self.present.contains(&path) && spelled_exactly(&self.root, &path) {

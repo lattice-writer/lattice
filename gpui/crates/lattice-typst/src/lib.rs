@@ -112,6 +112,7 @@ pub fn build(root: &Path, document: &str, overlay: &HashMap<String, String>) -> 
             Vec::new()
         },
         unchanged: false,
+        other_engine: false,
         aux_folder: String::new(),
     }
 }

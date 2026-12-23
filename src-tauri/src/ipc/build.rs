@@ -22,14 +22,14 @@ use tauri::{Emitter, Manager, State, Window};
 /// `unattended`: Lattice started the build itself (autosave, the project
 /// watcher), not the writer; see `latex::build`. `aux_files`: the global
 /// setting for where the intermediate files go, beside the document when
-/// absent. `exact`: compile `document_path` itself, once, as its own root,
-/// whatever the main document is (`BuildTarget::Current`).
+/// absent. `change`: the engine change this is the rebuild of
+/// (`BuildTarget::Retry`), of `document_path` itself.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn build_project(
     state: State<'_, AppState>, window: Window, force: Option<bool>, unattended: Option<bool>,
     project_root: String, document_path: Option<String>, progress_id: Option<u32>,
-    aux_files: Option<latex::AuxFiles>, exact: Option<bool>,
+    aux_files: Option<latex::AuxFiles>, change: Option<u64>,
     diagnostic_context: Option<command_diagnostics::DiagnosticContext>,
 ) -> Result<BuildResult, String> {
     let operation = wide_event::Operation::start("latex.compile", latex::classify_build_error);
@@ -44,9 +44,9 @@ pub async fn build_project(
             // Quietly: the operation's event already carries any failure.
             run_quietly("The LaTeX build task", move || {
                 let (document, layout) = (document_path.as_deref(), aux_files.unwrap_or_default());
-                let target = match document {
-                    Some(document) if exact == Some(true) => latex::BuildTarget::Current(document),
-                    open => latex::BuildTarget::Open(open),
+                let target = match (document, change) {
+                    (Some(document), Some(change)) => latex::BuildTarget::Retry(document, change),
+                    (open, _) => latex::BuildTarget::Open(open),
                 };
                 latex::build(&root, force, unattended, &active, target, &steps, layout)
             })
@@ -249,15 +249,28 @@ pub async fn document_engine_change_holds(
     .await
 }
 
-/// Whether the PDF a view holds, by the SHA-256 of its bytes, is still a result
-/// of its document under the engine chosen now.
+/// Whether the PDF a view holds of `document`, by the SHA-256 of its bytes, is
+/// still its result under the engine chosen now.
 #[tauri::command]
 pub async fn pdf_bytes_are_current(
-    state: State<'_, AppState>, window: Window, project_root: String, sha256: String,
+    state: State<'_, AppState>, window: Window, project_root: String, document: String,
+    sha256: String,
 ) -> Result<bool, String> {
     let root = pinned_root(&state, &window, &project_root, "its PDF could be read")?;
-    run_blocking("Reading the PDF record", move || Ok(latex::pdf_bytes_are_current(&root, &sha256)))
-        .await
+    run_blocking("Reading the PDF record", move || {
+        Ok(latex::pdf_bytes_are_current(&root, &document, &sha256))
+    })
+    .await
+}
+
+/// The document whose PDF `read_compiled_pdf` reads now, for a view that keeps
+/// which one its bytes are of.
+#[tauri::command]
+pub async fn compiled_pdf_document(
+    state: State<'_, AppState>, window: Window, project_root: String,
+) -> Result<String, String> {
+    let root = pinned_root(&state, &window, &project_root, "its PDF could be read")?;
+    run_blocking("Reading the PDF record", move || latex::compiled_pdf_document(&root)).await
 }
 
 #[tauri::command]
@@ -315,14 +328,18 @@ pub async fn clean_project(
 
 #[tauri::command]
 pub async fn read_compiled_pdf(
-    state: State<'_, AppState>, window: Window, project_root: String,
+    state: State<'_, AppState>, window: Window, project_root: String, document: Option<String>,
 ) -> Result<tauri::ipc::Response, String> {
     let root = pinned_root(&state, &window, &project_root, "its PDF could be loaded")?;
     // Not `run_blocking`: every project open asks for the PDF already on disk,
     // and one never built has none. The preview expects that and stays empty
     // until the first build, so only the other failures are logged.
     let bytes = run_quietly("Compiled PDF read", move || {
-        latex::read_compiled_pdf(&root).inspect_err(|reason| {
+        match &document {
+            Some(document) => latex::read_document_pdf(&root, document),
+            None => latex::read_compiled_pdf(&root),
+        }
+        .inspect_err(|reason| {
             if !latex::compiled_pdf_missing(&root) {
                 log::error!(target: "lattice::tasks", "Compiled PDF read failed: {reason}");
             }

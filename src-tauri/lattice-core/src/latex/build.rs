@@ -254,7 +254,8 @@ pub fn build<'a>(
     }
     // A failed build leaves the last engine's PDF; it is not this one's.
     let pdf = root.join(&result.root_document).with_extension("pdf");
-    if result.has_pdf && engine_choice::shows_another_engine(root, &result.root_document, &pdf) {
+    if engine_choice::shows_another_engine(root, &result.root_document, &pdf) {
+        result.other_engine = true;
         result.has_pdf = false;
     }
     result.synctex = result.has_pdf.then(|| !synctex_missing(root));
@@ -553,6 +554,7 @@ fn run_latexmk_with(
         synctex: None,
         outputs: Vec::new(),
         unchanged: false,
+        other_engine: false,
         aux_folder: String::new(),
     })
 }
@@ -655,6 +657,7 @@ pub(super) fn cancelled_build(
         synctex: None,
         outputs: Vec::new(),
         unchanged: false,
+        other_engine: false,
         aux_folder: String::new(),
     }
 }

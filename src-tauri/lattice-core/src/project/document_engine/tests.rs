@@ -196,11 +196,15 @@ fn a_folder_deletion_that_stops_partway_keeps_the_choices_of_the_files_left() {
     root.write("cvpr/left.tex", PAPER);
     set_document_engine(&root, "cvpr/gone.tex", Some("xelatex")).unwrap();
     set_document_engine(&root, "cvpr/left.tex", Some("lualatex")).unwrap();
+    // Following the project again keeps an Undo and no entry.
+    let followed = set_document_engine(&root, "cvpr/gone.tex", None).unwrap().change;
     let mut engines = hold_document_engines(&root).unwrap();
     engines.forget("cvpr").unwrap();
     fs::remove_file(root.join("cvpr/gone.tex")).unwrap();
     engines.restore().unwrap();
     assert_eq!(stored(&root), [("cvpr/left.tex".to_string(), "lualatex".to_string())]);
+    root.write("cvpr/gone.tex", CHINESE);
+    assert!(!document_engine_change_holds(&root, "cvpr/gone.tex", followed));
 }
 
 /// A choice set aside is offered until relinked or forgotten, without taking

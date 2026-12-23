@@ -17,7 +17,7 @@ use std::{collections::HashMap, time::Duration};
 
 use futures::{StreamExt as _, channel::mpsc, channel::oneshot};
 use gpui::{App, AppContext as _, AsyncWindowContext, Context, Entity, WeakEntity, Window};
-use lattice_core::latex::{self, BuildResult, BuildStep, BuildSteps, BuildTarget};
+use lattice_core::latex::{self, BuildResult, BuildStep, BuildSteps};
 use lattice_core::project::is_typst_path;
 use lattice_core::typst_wire::Reply;
 use lattice_i18n::{n, t, tr};
@@ -31,6 +31,7 @@ mod request;
 
 pub(super) use current::OnceBuilds;
 pub(crate) use current::editor_blocker as current_document_blocker;
+use current::target;
 pub(super) use request::BuildRequest;
 
 use compiled::{fingerprint_pdfs, flatten, read_sources, written};
@@ -122,6 +123,7 @@ impl Shell {
         };
         self.agent_build_started();
         let current_document = once.is_some();
+        let (once, retried) = once.unzip();
         // A tab's ask waits behind a once build.
         let tab = if current_document {
             None
@@ -195,7 +197,7 @@ impl Shell {
                         let root = root.clone();
                         let open_document = open_document.clone();
                         async move {
-                            latex::clean(&root, target(open_document.as_deref(), current_document))
+                            latex::clean(&root, target(open_document.as_deref(), retried))
                         }
                     })
                     .await;
@@ -220,7 +222,7 @@ impl Shell {
                     let root = root.clone();
                     let open_document = open_document.clone();
                     async move {
-                        let target = target(open_document.as_deref(), current_document);
+                        let target = target(open_document.as_deref(), retried);
                         latex::current_build(&root, target, aux_files)
                     }
                 })
@@ -273,7 +275,7 @@ impl Shell {
                     }
                     let before = fingerprint_pdfs(&root, &candidates);
                     let mut needs_typst = false;
-                    let target = target(open_document.as_deref(), current_document);
+                    let target = target(open_document.as_deref(), retried);
                     let result = match latex::choose_document(&root, target) {
                         Ok((document, one_off)) if is_typst_path(&document) => Ok(match &typst {
                             Some(binary) => crate::typst::helper::build(
@@ -492,6 +494,9 @@ impl Shell {
                 let wrote_pdf = result.has_pdf
                     && !cancelled
                     && (result.success || result.unchanged || rewritten);
+                if result.other_engine {
+                    self.drop_other_engine_pdfs(window, cx);
+                }
                 self.show_build_marks(&result, &sources, cx);
                 self.build_panel.update(cx, |panel, cx| {
                     // The last build, taken on entry, ran nothing now: the
@@ -702,15 +707,6 @@ impl Shell {
             .active_editor()
             .map(|editor| editor.read(cx).relative().to_string());
         project.read(cx).compiled_is_current(open.as_deref())
-    }
-}
-
-/// What a build compiles: `document` once as its own root for Build current
-/// document, else the root the project's rule picks with `document` open.
-fn target(document: Option<&str>, current: bool) -> BuildTarget<'_> {
-    match document {
-        Some(document) if current => BuildTarget::Current(document),
-        open => BuildTarget::Open(open),
     }
 }
 

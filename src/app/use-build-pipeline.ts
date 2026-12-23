@@ -13,7 +13,7 @@ import { diagnosticInvoke } from "../telemetry/diagnostic-request";
 import { playInterfaceSound } from "../telemetry/interface-sounds";
 import { subscribeTauriEvent, useRefState } from "./effect-helpers";
 import { usePdfPreview } from "./use-pdf-preview";
-import { engineBuilt, useEngineChoices } from "../build/document-engine";
+import { engineBuilt, engineChoicesChanged, useEngineChoices } from "../build/document-engine";
 import { listenInThisWindow } from "./window-events";
 import { showError, showNotice } from "./notify";
 import { BUILD_OPERATION } from "../telemetry/app-log-export";
@@ -299,7 +299,7 @@ export function useBuildPipeline({
         // A failure after the project moved on belongs to nobody: the pass is simply skipped.
         const result = await diagnosticInvoke<BuildResult>(
           "build_project",
-          { force: currentForce, unattended: currentUnattended, projectRoot, documentPath, progressId, auxFiles: buildAuxFiles(), exact: exact !== null },
+          { force: currentForce, unattended: currentUnattended, projectRoot, documentPath, progressId, auxFiles: buildAuxFiles(), change: exact?.change },
           { operationId: trace.id },
         ).catch((reason) => {
           if (!scopeIsCurrent()) return null;
@@ -312,6 +312,8 @@ export function useBuildPipeline({
         });
         if (!result || !scopeIsCurrent()) continue;
         engineBuilt();
+        // A preview still showing the other engine's PDF takes it down.
+        if (result.otherEngine) engineChoicesChanged();
         reportCompiles(agentCompileAssociations, result);
         trace.enrich({
           force: currentForce,
@@ -323,7 +325,7 @@ export function useBuildPipeline({
         // Bytes read before an engine change are not its result.
         const engines = useEngineChoices.getState().revision;
         const [pdfBytes, sources] = await Promise.all([
-          result.hasPdf ? invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot }).catch((reason) => {
+          result.hasPdf ? invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot, ...(result.rootDocument ? { document: result.rootDocument } : {}) }).catch((reason) => {
             if (scopeIsCurrent()) throw reason;
             return null;
           }) : null,

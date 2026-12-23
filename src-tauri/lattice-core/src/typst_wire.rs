@@ -231,6 +231,7 @@ impl Reply {
             synctex: None,
             outputs: self.outputs,
             unchanged: false,
+            other_engine: false,
             aux_folder: String::new(),
         }
     }

@@ -72,13 +72,13 @@ fn another_engines(root: &Path, document: &str, typeset: Option<shown_pdf::Types
     })
 }
 
-/// Whether the PDF bytes a view holds, by their SHA-256, are still a result of
-/// their document. Where documents have engines of their own, bytes no record
-/// knows are not.
-pub(crate) fn pdf_bytes_are_current(root: &Path, sha256: &str) -> bool {
+/// Whether the PDF bytes a view holds of `document`, by their SHA-256, are
+/// still its result. Where documents have engines of their own, bytes its
+/// record does not know are not.
+pub(crate) fn pdf_bytes_are_current(root: &Path, document: &str, sha256: &str) -> bool {
     !project::uses_document_engines(root)
-        || shown_pdf::recorded(root, sha256)
-            .is_some_and(|(document, typeset)| !another_engines(root, &document, typeset))
+        || shown_pdf::recorded(root, document, sha256)
+            .is_some_and(|typeset| !another_engines(root, document, typeset))
 }
 
 /// Whether latexmk must typeset `document` again although its sources are

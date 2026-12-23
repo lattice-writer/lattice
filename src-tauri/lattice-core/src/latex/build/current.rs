@@ -94,6 +94,7 @@ pub fn current_build<'a>(
         duration_ms: 0,
         diagnostics,
         outputs: arxiv::written_by_build(root, &document),
+        other_engine: false,
         aux_folder: aux_files::relative_folder(&document, layout),
         pages: pages_written(&tex_log),
         venue,

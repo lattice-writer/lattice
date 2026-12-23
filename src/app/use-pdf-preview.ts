@@ -61,11 +61,19 @@ function displayPdf(
   if (bytes && document) nameShown(held, dispatch, { bytes, document, requested });
 }
 
+/** The compiled PDF, with the document it was read as. */
+async function readCompiled(projectRoot: string) {
+  const document = await invoke<string>("compiled_pdf_document", { projectRoot }).catch(() => null);
+  const bytes = await invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot, ...(document ? { document } : {}) });
+  return { document, bytes };
+}
+
 /** The PDF on screen is `document`'s `bytes`. */
 function nameShown(
   held: PreviewHeld, dispatch: (action: PreviewAction) => void,
   { bytes, document, requested }: { bytes: ArrayBuffer; document: string; requested: boolean },
 ) {
+  held.of = document;
   keepBytes(held, dispatch, document, bytes);
   if (requested || document !== held.document) dispatch({ type: "shown", shown: { document, requested } });
   held.document = document;
@@ -77,6 +85,8 @@ type PreviewHeld = {
   fingerprint: string | null;
   /** The document the URL shows. */
   document: string | null;
+  /** The document the bytes on screen are of, named or not. */
+  of: string | null;
   /** Each document's bytes as last shown this session. */
   shownBytes: Map<string, ArrayBuffer>;
   timer: { current: number | null };
@@ -97,7 +107,7 @@ export function usePdfPreview({ livePreview, projectRef }: {
   const [{ url: pdfUrl, shown, versions: shownVersions }, dispatch] = useReducer(previewReducer, { url: null, shown: null, versions: {}, serial: 0 });
   /** Each document's bytes as last shown this session, for its own tab (read when the tab mounts). */
   const shownBytes = useMemo(() => new Map<string, ArrayBuffer>(), []);
-  const heldRef = useRef<PreviewHeld>({ url: null, fingerprint: null, document: null, shownBytes, timer: { current: null }, pending: null });
+  const heldRef = useRef<PreviewHeld>({ url: null, fingerprint: null, document: null, of: null, shownBytes, timer: { current: null }, pending: null });
   const displayedPdfBytesRef = useRef<ArrayBuffer | null>(null);
   /** Bumped when leaving a project so a late build cannot revive a stale PDF. */
   const generationRef = useRef(0);
@@ -155,9 +165,10 @@ export function usePdfPreview({ livePreview, projectRef }: {
       const engines = useEngineChoices.getState().revision;
       const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot && held.fingerprint === null
         && engines === useEngineChoices.getState().revision;
-      void invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot })
-        .then((pdfBytes) => {
+      void readCompiled(projectRoot)
+        .then(({ document, bytes: pdfBytes }) => {
           if (!current()) return;
+          held.of = document;
           const fingerprint = pdfBytesFingerprint(pdfBytes);
           held.fingerprint = fingerprint;
           onRead(fingerprint);
@@ -186,7 +197,7 @@ export function usePdfPreview({ livePreview, projectRef }: {
       dispatch({ type: "bytes", document: null });
       const generation = generationRef.current;
       const engines = useEngineChoices.getState().revision;
-      const { url } = held;
+      const { url, of } = held;
       const bytes = displayedPdfBytesRef.current;
       const current = () => generation === generationRef.current && projectRef.current?.root === projectRoot
         && engines === useEngineChoices.getState().revision && held.url === url;
@@ -198,10 +209,11 @@ export function usePdfPreview({ livePreview, projectRef }: {
       };
       const check = url && bytes
         ? pdfBytesSha256(bytes)
-          .then((sha256) => invoke<boolean>("pdf_bytes_are_current", { projectRoot, sha256 }))
+          .then((sha256) => of !== null && invoke<boolean>("pdf_bytes_are_current", { projectRoot, document: of, sha256 }))
           .then((ok) => { if (!ok && current()) clear(); })
-        : invoke<ArrayBuffer>("read_compiled_pdf", { projectRoot }).then((pdfBytes) => {
+        : readCompiled(projectRoot).then(({ document, bytes: pdfBytes }) => {
           if (!current()) return;
+          held.of = document;
           held.fingerprint = pdfBytesFingerprint(pdfBytes);
           displayPdf(held, displayedPdfBytesRef, dispatch, { bytes: pdfBytes, url: pdfBytesToObjectUrl(pdfBytes), document: null, requested: false });
         });

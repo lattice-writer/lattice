@@ -360,6 +360,18 @@ pub(super) fn fate(
     }
 }
 
+/// Whether the file at `to` is still the one `from` was renamed to: since the
+/// agreed copy, history shows nothing at `to` but that rename. A history that
+/// cannot be read proves nothing.
+pub(super) fn still_renamed(remote: &Remote, client: &Client, from: &str, to: &str) -> bool {
+    let window = agreed_copy(&remote.state);
+    let Ok(history) = history_from(remote, client, window) else { return false };
+    let is_that_rename = |op: &TreeOp| matches!(op, TreeOp::Rename(old, new) if relocated_path(from, old, new).as_deref() == Some(to));
+    (tree_ops(&history).iter())
+        .filter(|placed| placed.after(window))
+        .all(|placed| !placed.op.names(to) || is_that_rename(&placed.op))
+}
+
 /// `renames` with each path new on Overleaf spelled like a held file but for
 /// letter case left waiting, since a pull would write over the held file on
 /// a disk that ignores case, and nothing carried to a waiting path.

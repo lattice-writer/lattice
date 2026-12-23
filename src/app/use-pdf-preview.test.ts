@@ -59,12 +59,12 @@ describe("usePdfPreview", () => {
   // The backend reads a one-off root's PDF (a subfiles chapter) while one
   // stands, so what is on disk is no document's until a build names it.
   it("shows the PDF on disk when a project opens, unnamed until a build says whose it is, and forgets the last project's", async () => {
-    vi.mocked(invoke).mockResolvedValue(pdf("on disk"));
+    vi.mocked(invoke).mockImplementation(async (command) => command === "compiled_pdf_document" ? "main.tex" : pdf("on disk"));
     const view = renderPreview();
     act(() => view.result.current.show(pdf("other"), 0, true, LIVE, "SI.tex", false));
     const onRead = vi.fn();
     await act(async () => { view.result.current.reset("/project", onRead); });
-    expect(invoke).toHaveBeenCalledWith("read_compiled_pdf", { projectRoot: "/project" });
+    expect(invoke).toHaveBeenCalledWith("read_compiled_pdf", { projectRoot: "/project", document: "main.tex" });
     expect(onRead).toHaveBeenCalledOnce();
     expect(view.result.current.shown).toBeNull();
     expect(view.result.current.shownBytes.size).toBe(0);
@@ -84,14 +84,17 @@ describe("usePdfPreview", () => {
   // The approved engine plan: no PDF of another engine stays on screen, even
   // one no build has named while the backend has moved on to another document.
   it("asks about the very bytes on screen when an engine changes, and takes down outdated ones", async () => {
-    vi.mocked(invoke).mockImplementation(async (command) => command === "pdf_bytes_are_current" ? false : pdf("on disk"));
+    vi.mocked(invoke).mockImplementation(async (command) => {
+      if (command === "compiled_pdf_document") return "main.tex";
+      return command === "pdf_bytes_are_current" ? false : pdf("on disk");
+    });
     const view = renderPreview();
     await act(async () => { view.result.current.reset("/project", vi.fn()); });
     expect(view.result.current.pdfUrl).toBeTruthy();
     act(() => engineChoicesChanged());
     await act(() => vi.waitFor(() => expect(view.result.current.pdfUrl).toBeNull()));
     // SHA-256 of "%PDF-1.5 on disk".
-    expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", { projectRoot: "/project", sha256: "7f6f7c634fca521ae932e3e06d15bd48ea7444f905b9279e649c55af7ec0cb77" });
+    expect(invoke).toHaveBeenCalledWith("pdf_bytes_are_current", { projectRoot: "/project", document: "main.tex", sha256: "7f6f7c634fca521ae932e3e06d15bd48ea7444f905b9279e649c55af7ec0cb77" });
   });
 
   it("keeps a delayed rebuild's pages for its document's tab when another document's build lands first", () => {

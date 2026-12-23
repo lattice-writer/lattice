@@ -5,7 +5,7 @@
 //! in case says two files are one. A choice made after these steps were read
 //! is set aside too, since nothing here says what became of its file.
 
-use super::renames::{fate, Fate, Renames};
+use super::renames::{fate, still_renamed, Fate, Renames};
 use crate::overleaf::api::Remote;
 use crate::project::{self, EngineHold};
 use reqwest::blocking::Client;
@@ -27,7 +27,12 @@ impl Steps {
         remote: &Remote, client: &Client, root: &Path, theirs: &BTreeMap<String, Vec<u8>>,
         renames: &Renames, deleted: &[String],
     ) -> Result<Self, String> {
-        project::drop_document_renames(root, |path| theirs.contains_key(path))?;
+        // Weighed at every sync, so no version in between goes unread.
+        project::drop_document_renames(root, |from, to| {
+            theirs.contains_key(from)
+                || !theirs.contains_key(to)
+                || !still_renamed(remote, client, from, to)
+        })?;
         let mut steps = BTreeMap::new();
         for (to, from) in &renames.carried {
             // Only a name differing in case was carried without the history.
@@ -46,8 +51,8 @@ impl Steps {
                 Fate::Removed => Step::Forget,
                 // An earlier sync may have seen the rename and left the file.
                 Fate::Unknown => match project::noted_document_rename(root, from) {
-                    Some(to) if theirs.contains_key(&to) => Step::Move(to),
-                    _ => Step::Detach,
+                    Some(to) => Step::Move(to),
+                    None => Step::Detach,
                 },
             };
             steps.insert(from.clone(), step);

@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 
 use gpui::{App, Context, Window};
 use language::Bias;
+use lattice_core::latex::BuildTarget;
 use lattice_core::project::{declares_document_class, is_typst_path};
 use lattice_i18n::{n, t, tr};
 
@@ -75,15 +76,19 @@ impl OnceBuilds {
         }
     }
 
-    /// The next document to build, passing over each retry whose change no
-    /// longer `holds`: the file or the choice it was asked for is gone.
-    pub(in crate::shell) fn take(&mut self, holds: impl Fn(&str, u64) -> bool) -> Option<String> {
+    /// The next document to build, with the change a retry is of, passing over
+    /// each retry whose change no longer `holds`: the file or the choice it was
+    /// asked for is gone.
+    pub(in crate::shell) fn take(
+        &mut self,
+        holds: impl Fn(&str, u64) -> bool,
+    ) -> Option<(String, Option<u64>)> {
         while let Some((document, change)) = self.retries.pop_front() {
             if holds(&document, change) {
-                return Some(document);
+                return Some((document, Some(change)));
             }
         }
-        self.current.take()
+        self.current.take().map(|document| (document, None))
     }
 
     pub(in crate::shell) fn is_empty(&self) -> bool {
@@ -103,15 +108,15 @@ impl Shell {
         }
     }
 
-    /// The document a `once` build compiles; `Some(None)` for any other.
-    /// `None` when every retry it was for is of a file or choice since gone,
+    /// The document a `once` build compiles, with the change a retry is of;
+    /// `Some(None)` for any other. `None` when every retry it was for is of a file or choice since gone,
     /// with whatever waits behind it started instead.
     pub(super) fn take_once(
         &mut self,
         once: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<Option<String>> {
+    ) -> Option<Option<(String, Option<u64>)>> {
         if !once {
             return Some(None);
         }
@@ -160,13 +165,24 @@ impl Shell {
     }
 }
 
+/// What a build compiles: `document` once as its own root for Build current
+/// document, else the root the project's rule picks with `document` open.
+/// `once`: this file as its own root, and the engine change it rebuilds, if any.
+pub(super) fn target(document: Option<&str>, once: Option<Option<u64>>) -> BuildTarget<'_> {
+    match (document, once) {
+        (Some(document), Some(Some(change))) => BuildTarget::Retry(document, change),
+        (Some(document), Some(None)) => BuildTarget::Current(document),
+        (open, _) => BuildTarget::Open(open),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// The approved engine plan: a diagnostic's retry and its Undo rebuild the
-    /// document they were asked of, whatever else is asked meanwhile. Seeded,
-    /// so a failing order replays.
+    /// document they were asked of, whatever else is asked meanwhile. States
+    /// what must hold of each build taken, over seeded orders that replay.
     #[test]
     fn a_retry_keeps_its_place_whatever_else_is_asked() {
         const DOCUMENTS: [&str; 3] = ["main.tex", "cvpr/main_arxiv_zh.tex", "supplement.tex"];
@@ -179,47 +195,45 @@ mod tests {
         };
         for case in 0..100 {
             let mut waiting = OnceBuilds::default();
-            // Each document waiting, with the change that asked last.
-            let mut retries: Vec<(&str, u64)> = Vec::new();
+            // Every retry asked and not yet built: its document's last change.
+            let mut owed = std::collections::BTreeMap::new();
             // The changes that no longer stand.
-            let mut gone: Vec<u64> = Vec::new();
+            let mut gone = std::collections::BTreeSet::new();
             let mut current = None;
-            for step in 0..30 {
+            for step in 0..60 {
                 let document = DOCUMENTS[below(3) as usize];
-                match below(5) {
+                // The second half only builds, so nothing is left waiting.
+                match if step < 30 { below(5) } else { 4 } {
                     0 => {
                         waiting.retry(document, step);
-                        match retries.iter_mut().find(|(queued, _)| *queued == document) {
-                            Some(queued) => queued.1 = step,
-                            None => retries.push((document, step)),
-                        }
+                        owed.insert(document.to_string(), step);
                     }
                     1 => {
                         waiting.current = Some(document.to_string());
-                        current = Some(document);
+                        current = Some(document.to_string());
                     }
                     // Build and Clean rebuild drop only Build current document's.
                     2 => (waiting.current, current) = (None, None),
                     // A file is deleted, or its engine chosen again elsewhere.
-                    3 => gone.extend(
-                        retries
-                            .iter()
-                            .find(|(queued, _)| *queued == document)
-                            .map(|q| q.1),
-                    ),
+                    3 => gone.extend(owed.get(document).copied()),
                     _ => {
-                        let mut expected = None;
-                        while expected.is_none() && !retries.is_empty() {
-                            let (queued, change) = retries.remove(0);
-                            expected = (!gone.contains(&change)).then_some(queued);
+                        let at = format!("case {case} step {step}");
+                        match waiting.take(|_, change| !gone.contains(&change)) {
+                            Some((document, Some(change))) => {
+                                assert_eq!(owed.remove(&document), Some(change), "{at}");
+                                assert!(!gone.contains(&change), "{at}: built what is gone");
+                            }
+                            other => {
+                                let standing = owed.values().any(|change| !gone.contains(change));
+                                assert!(!standing, "{at}: a retry was passed over");
+                                let other = other.map(|(document, _)| document);
+                                assert_eq!(other, current.take(), "{at}");
+                            }
                         }
-                        let expected = expected.or_else(|| current.take());
-                        let taken = waiting.take(|_, change| !gone.contains(&change));
-                        assert_eq!(taken.as_deref(), expected, "case {case} step {step}");
                     }
                 }
-                assert_eq!(waiting.is_empty(), retries.is_empty() && current.is_none());
             }
+            assert!(waiting.is_empty(), "case {case}");
         }
     }
 

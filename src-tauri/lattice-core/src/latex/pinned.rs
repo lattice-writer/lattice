@@ -122,6 +122,7 @@ pub fn build_pinned(root: &Path, options: &PinnedBuild) -> Result<BuildResult, S
         outputs: Vec::new(),
         unchanged: false,
         // Graded builds keep latexmk's own layout, beside the document.
+        other_engine: false,
         aux_folder: super::aux_files::relative_folder(options.document, AuxFiles::Beside),
     })
 }
