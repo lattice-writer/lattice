@@ -199,11 +199,11 @@ mod tests {
             // their documents were first asked, each with its last change (an
             // undo is a newer one); one whose change is gone is passed over,
             // and Build current document's comes after them.
-            let mut owed: Vec<(String, usize)> = Vec::new();
+            let mut owed: Vec<(String, u64)> = Vec::new();
             // The changes that no longer stand.
             let mut gone = std::collections::BTreeSet::new();
             let mut current = None;
-            for step in 0..60 {
+            for step in 0..60u64 {
                 let document = DOCUMENTS[below(3) as usize];
                 // The second half only builds, so nothing is left waiting.
                 match if step < 30 { below(5) } else { 4 } {
