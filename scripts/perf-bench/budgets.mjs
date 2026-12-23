@@ -83,6 +83,19 @@ const REPORT_ONLY_BY_ENGINE = {
   webkit: { "tab-drag": ["commits", "hooks"] },
 };
 
+/**
+ * Scenarios an engine repeats more than --runs, because one load settles at one
+ * of a few levels far apart:
+ * - WebKit `startup` renders App once more or once less by where the outline's
+ *   included-file reads land among the editor, agent and PDF updates. Of 100
+ *   loads of one build on the macOS runner (2026-12-23), 31 read 13,131–13,216
+ *   hooks, 38 read 13,876–13,982 and 31 read 14,013–14,110, against a ceiling
+ *   of 14,000. The fewest of 10 is in the lowest group about 97 times in 100.
+ */
+const MIN_RUNS = { webkit: { startup: 10 } };
+
+export const runsFor = (scenario, { engine, runs }) => Math.max(runs, MIN_RUNS[engine]?.[scenario.name] ?? 0);
+
 /** The counts a scenario's ceilings gate in an engine; they repeat from run to run. */
 export const gatedCounts = (scenario, engine = "chromium") => {
   const reportOnly = [

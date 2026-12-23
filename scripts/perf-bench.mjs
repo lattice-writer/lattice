@@ -34,7 +34,7 @@
  *   --only a,b      run only these scenarios (with --layout, these checks)
  *   --shard K/N     run every N-th scenario (then layout check), starting
  *                   at the K-th: CI splits one engine's run across N runners
- *   --runs N        runs per scenario; each gated count is its lowest across them (default 2)
+ *   --runs N        runs per scenario (default 2; see runsFor); counts take the fewest
  *   --against REF   A/B instead of ceilings: build REF (such as origin/main) beside
  *                   this checkout and run each scenario on both, alternating, in
  *                   one browser; print each count on both sides and the change.
@@ -99,7 +99,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, URLSearchParams } from "node:url";
 import { freePort } from "./lib/util.mjs";
 import { refuseWhenNoWindows as refuse } from "./lib/no-windows.mjs";
-import { bestOf, COUNTS, gatedCounts } from "./perf-bench/budgets.mjs";
+import { bestOf, COUNTS, gatedCounts, runsFor } from "./perf-bench/budgets.mjs";
 import { profileSummary } from "./perf-bench/cpu-profile.mjs";
 import { formatTable } from "./perf-bench/results-table.mjs";
 import { holdToCeilings } from "./perf-bench/hold-ceilings.mjs";
@@ -783,7 +783,7 @@ async function benchmark(options, scenarios, vite) {
     await warmUp(browser, url);
     for (const scenario of scenarios) {
       const runs = [];
-      for (let run = 0; run < options.runs; run += 1) runs.push(await runScenario(browser, url, scenario, options, run));
+      for (let run = 0; run < runsFor(scenario, options); run += 1) runs.push(await runScenario(browser, url, scenario, options, run));
       const result = bestOf(scenario.name, runs, options.engine);
       results.push({ scenario, result, runs });
       console.error(`${scenario.name}: ${COUNTS.map((key) => `${key} ${result[key] ?? "–"}`).join(", ")} (across runs: ${acrossRuns(options, runs)})`);
@@ -845,7 +845,7 @@ async function against(options, scenarios) {
     for (const side of sides) await warmUp(browser, side.url);
     for (const scenario of scenarios) {
       const runs = { base: [], head: [] };
-      for (let run = 0; run < options.runs; run += 1) {
+      for (let run = 0; run < runsFor(scenario, options); run += 1) {
         for (const side of run % 2 ? [...sides].reverse() : sides) {
           runs[side.name].push(await runScenario(browser, side.url, scenario, options, run, ` (${side.name})`));
         }
@@ -861,7 +861,7 @@ async function against(options, scenarios) {
     removeBuildDir(baseRoot);
   }
 
-  console.log(`\nA/B per ${options.runs} run(s) each, base ${label} vs head (this checkout); each count is its fewest across runs.`);
+  console.log(`\nA/B, base ${label} vs head (this checkout); each count is its fewest across runs.`);
   // Every run's value beside the fewest, so a count that moves this much
   // between runs of one side reads as noise, not as the change.
   const table = [["scenario", "count", "base", "head", "change", "base runs", "head runs"]];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { applyBudgets, bestOf, ceilingFor, COUNTS, gatedCounts, machineAllowance } from "./budgets.mjs";
+import { applyBudgets, bestOf, ceilingFor, COUNTS, gatedCounts, machineAllowance, runsFor } from "./budgets.mjs";
 
 const counts = (value) => Object.fromEntries(COUNTS.map((key) => [key, value]));
 const ceilings = (value, scenario = "typing") => Object.fromEntries(gatedCounts(scenario).map((key) => [key, value]));
@@ -86,6 +86,13 @@ describe("perf bench budgets", () => {
     expect(outcome.budgets.scenarios.startup).toEqual({ updates: 168, renders: 2024, hooks: 12910 });
     const more = applyBudgets(budgets, [{ name: "startup", result: { ...result, updates: 169 } }], "check");
     expect(more.failures).toEqual([{ scenario: "startup", key: "updates", value: 169, ceiling: 168 }]);
+  });
+
+  it("loads WebKit's startup at least ten times, so one load's extra App render does not decide it", () => {
+    expect(runsFor({ name: "startup" }, { engine: "webkit", runs: 2 })).toBe(10);
+    expect(runsFor({ name: "startup" }, { engine: "webkit", runs: 16 })).toBe(16);
+    expect(runsFor({ name: "startup" }, { engine: "chromium", runs: 2 })).toBe(2);
+    expect(runsFor({ name: "typing" }, { engine: "webkit", runs: 2 })).toBe(2);
   });
 
   it("only reports WebKit's tab-drag commits and hooks, which follow the frames a drag spans there", () => {
