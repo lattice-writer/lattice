@@ -178,6 +178,7 @@ async function preparePresentationRuntime() {
     "bootstrap.mjs",
     "comments-patch.mjs",
     "deck-drawn-patch.mjs",
+    "export-frames-patch.mjs",
     "deck-error-overlay.mjs",
     "editor-styles.mjs",
     "embedded-ui-plugin.mjs",
