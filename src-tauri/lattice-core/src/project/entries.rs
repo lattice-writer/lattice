@@ -182,18 +182,19 @@ fn relocate_entry(
     let engines = move_document_engines(root, relative, Some(destination_relative))?;
     let on_disk =
         ProjectDir::open(root).and_then(|project| project.rename(relative, destination_relative));
+    let mut stranded = false;
     let moved = on_disk.and_then(|()| {
         write_manifest(root, &updated_manifest)
             .and_then(|()| crate::overleaf::record_relocation(root, relative, destination_relative))
             .inspect_err(|_| {
-                if let Ok(project) = ProjectDir::open(root) {
-                    let _ = project.rename(destination_relative, relative);
-                }
+                stranded = ProjectDir::open(root)
+                    .and_then(|project| project.rename(destination_relative, relative))
+                    .is_err();
                 let _ = write_manifest(root, &original_manifest);
             })
     });
     if let Err(error) = moved {
-        engines.rollback();
+        engines.rollback(stranded);
         return Err(error);
     }
     engines.commit();
@@ -265,7 +266,7 @@ pub fn delete_entry(root: &Path, relative: &str) -> Result<(), String> {
     let engines = move_document_engines(root, relative, None)?;
     let removed = ProjectDir::open(root).and_then(|project| project.remove(relative));
     if let Err(error) = removed {
-        engines.rollback();
+        engines.rollback(false);
         return Err(error);
     }
     engines.commit();

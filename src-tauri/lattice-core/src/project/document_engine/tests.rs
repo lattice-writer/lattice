@@ -215,9 +215,25 @@ fn a_file_a_failed_rename_could_not_put_back_keeps_its_choice() {
     set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
     let engines = move_document_engines(&root, "zh.tex", Some("zh-final.tex")).unwrap();
     fs::rename(root.join("zh.tex"), root.join("zh-final.tex")).unwrap();
-    engines.rollback();
+    engines.rollback(true);
     assert_eq!(stored(&root), [("zh-final.tex".to_string(), "xelatex".to_string())]);
     assert!(pdf_awaits_rebuild(&root, "zh-final.tex"));
+}
+
+/// The captain's finish rule: a rename refused over a file already at the new
+/// name, such as `Main.tex` beside `main.tex` on Linux, costs neither file its
+/// choice.
+#[test]
+fn a_rename_that_never_happened_leaves_both_choices() {
+    let root = project("engine-refused");
+    root.write("zh.tex", CHINESE);
+    root.write("zh-final.tex", CHINESE);
+    set_document_engine(&root, "zh.tex", Some("xelatex")).unwrap();
+    set_document_engine(&root, "zh-final.tex", Some("lualatex")).unwrap();
+    let engines = move_document_engines(&root, "zh.tex", Some("zh-final.tex")).unwrap();
+    engines.rollback(false);
+    let kept = [("zh-final.tex", "lualatex"), ("zh.tex", "xelatex")];
+    assert_eq!(stored(&root), kept.map(|(path, engine)| (path.to_string(), engine.to_string())));
 }
 
 /// The approved engine plan: a move or deletion and a choice cannot interleave,
@@ -231,7 +247,7 @@ fn no_choice_is_made_while_a_file_is_moved_or_its_pdf_is_read() {
     let moved = move_document_engines(&root, "zh.tex", Some("zh-final.tex")).unwrap();
     assert!(store_lock(&root).try_lock().is_err());
     assert!(store_lock(&other).try_lock().is_ok());
-    moved.rollback();
+    moved.rollback(false);
     assert_eq!(stored(&root), [("zh.tex".to_string(), "xelatex".to_string())]);
     assert_eq!(
         read_released(&root, "main.tex", || store_lock(&root).try_lock().is_err()),
@@ -267,7 +283,7 @@ fn a_folder_deletion_that_stops_partway_keeps_the_choices_of_the_files_left() {
     let chosen = set_document_engine(&root, "cvpr/gone.tex", Some("xelatex")).unwrap().change;
     let engines = move_document_engines(&root, "cvpr", None).unwrap();
     fs::remove_file(root.join("cvpr/gone.tex")).unwrap();
-    engines.rollback();
+    engines.rollback(false);
     assert_eq!(stored(&root), [("cvpr/left.tex".to_string(), "lualatex".to_string())]);
     root.write("cvpr/gone.tex", CHINESE);
     assert!(!document_engine_change_holds(&root, "cvpr/gone.tex", followed));

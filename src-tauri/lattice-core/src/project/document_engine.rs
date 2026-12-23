@@ -398,11 +398,13 @@ impl Relocation {
     }
 
     /// The move or deletion failed. Part of a folder can be deleted before the
-    /// rest fails, and those files stay forgotten.
-    pub(crate) fn rollback(mut self) {
-        // Putting a moved file back can fail too: it is then still where it went.
+    /// rest fails, and those files stay forgotten. `stranded` says the move
+    /// happened and could not be undone. What is at the destination cannot
+    /// tell: a move refused over a file already there leaves one too.
+    pub(crate) fn rollback(mut self, stranded: bool) {
         let left_at = |path: &str| {
-            let at = format!("{}{}", self.to.as_deref()?, inside(path, &self.from)?);
+            let to = self.to.as_deref().filter(|_| stranded)?;
+            let at = format!("{to}{}", inside(path, &self.from)?);
             spelled_exactly(&self.root, &at).then_some(at)
         };
         let gone = |path: &str| {
