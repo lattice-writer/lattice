@@ -267,8 +267,9 @@ pub fn restore_project(root: &Path, rev: &str) -> Result<String, String> {
 
 /// Stage everything in the project folder and commit it, quietly doing
 /// nothing when git is missing, the folder is not a repository, or the folder
-/// is clean. Always supplies a fallback identity via `-c` so commits succeed
-/// on machines with no `user.email` configured.
+/// is clean. The writer's configured git identity signs the commit; a fallback
+/// fills in only what is missing, so commits succeed on machines with no
+/// `user.name` or `user.email` configured.
 ///
 /// A project can sit inside a larger repository, whose other changes, staged
 /// or not, are not the paper's to commit: every step is limited to the folder.
@@ -287,19 +288,17 @@ pub fn auto_commit(
     if git_output(root, &["status", "--porcelain", "--", "."])?.trim().is_empty() {
         return Ok(None);
     }
-    let identity = author_name
-        .map(sanitize_author_name)
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| "Lattice".to_string());
-    let user_name = format!("user.name={identity}");
     let mut command = git_command_running_hooks(root);
     let prefix = rev_parse(root, &["--show-prefix"])?;
     let folder_index = (!prefix.is_empty()).then(|| FolderIndex::new(root, &prefix)).transpose()?;
     if let Some(index) = &folder_index {
         command.env("GIT_INDEX_FILE", &index.0);
     }
-    command.args(["-c", &user_name, "-c", "user.email=lattice@local", "commit", "-m", message]);
-    if author_name.is_some() {
+    // A `-c user.*` here would outrank the writer's own config, so only the
+    // settings git lacks are filled in.
+    command.args(identity_fallback(root)).args(["commit", "-m", message]);
+    let named = author_name.map(sanitize_author_name).filter(|name| !name.is_empty());
+    if let Some(identity) = named {
         let email = format!("{}@lattice.local", author_email_slug(&identity));
         command
             .arg("--author")
@@ -312,6 +311,23 @@ pub fn auto_commit(
         return Err(commands::stderr_or(&output, "git commit failed."));
     }
     rev_parse(root, &["HEAD"]).map(Some)
+}
+
+/// The `-c` settings that give a commit or merge an identity when git has
+/// none: each one only where the writer's config lacks it, so their own name
+/// and email sign whenever they are set.
+fn identity_fallback(root: &Path) -> Vec<&'static str> {
+    let configured = |key: &str| {
+        git_output(root, &["config", "--get", key]).is_ok_and(|value| !value.trim().is_empty())
+    };
+    let mut args = Vec::new();
+    if !configured("user.name") {
+        args.extend(["-c", "user.name=Lattice"]);
+    }
+    if !configured("user.email") {
+        args.extend(["-c", "user.email=lattice@local"]);
+    }
+    args
 }
 
 /// What a project inside a larger repository commits: the last commit with

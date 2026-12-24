@@ -380,6 +380,21 @@ fn auto_commit_skips_clean_tree_and_records_author() {
     assert_eq!(last_commit(&root, "%an <%ae>"), "Ada Lovelace <ada-lovelace@lattice.local>");
 }
 
+/// A writer with a git identity signs Lattice's versions with it, not with
+/// the fallback a machine without one gets.
+#[test]
+fn auto_commit_signs_with_the_configured_identity() {
+    let Some(root) = repo("auto-identity") else { return };
+    git(&root, &["config", "user.name", "Grace Hopper"]);
+    git(&root, &["config", "user.email", "grace@example.com"]);
+    root.write("a.tex", "one\n");
+    auto_commit(&root, "auto", None).unwrap().unwrap();
+    assert_eq!(
+        last_commit(&root, "%an <%ae> / %cn <%ce>"),
+        "Grace Hopper <grace@example.com> / Grace Hopper <grace@example.com>"
+    );
+}
+
 /// A paper at `monorepo/paper/`: a sync's commit takes the paper and nothing
 /// else, whether the rest of the repository's changes are staged or not.
 #[test]

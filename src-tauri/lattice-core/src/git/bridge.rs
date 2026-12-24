@@ -14,8 +14,8 @@
 //! hold the project's lease.
 
 use super::{
-    ensure_internal_ignored, git_command, git_output, git_run, has_head, is_repository,
-    nul_separated, require_git, rev_parse, run_git,
+    ensure_internal_ignored, git_command, git_output, git_run, has_head, identity_fallback,
+    is_repository, nul_separated, require_git, rev_parse, run_git,
 };
 use crate::commands;
 use base64::Engine;
@@ -331,22 +331,6 @@ fn merge(root: &Path, remote: &str) -> Result<Output, String> {
     let mut args = identity_fallback(root);
     args.extend(["merge", "--no-edit", "--allow-unrelated-histories", remote]);
     run_git(root, &args)
-}
-
-/// The writer's own name signs a merge when git has one; otherwise a fixed
-/// one does, so the merge cannot fail on a machine with no identity set.
-fn identity_fallback(root: &Path) -> Vec<&'static str> {
-    let configured = |key: &str| {
-        git_output(root, &["config", "--get", key]).is_ok_and(|value| !value.trim().is_empty())
-    };
-    let mut args = Vec::new();
-    if !configured("user.name") {
-        args.extend(["-c", "user.name=Lattice"]);
-    }
-    if !configured("user.email") {
-        args.extend(["-c", "user.email=lattice@local"]);
-    }
-    args
 }
 
 #[cfg(test)]
