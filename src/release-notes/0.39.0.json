@@ -1,0 +1,34 @@
+{
+  "version": "0.39.0",
+  "date": "2026-12-24",
+  "highlights": [
+    {
+      "title": {
+        "en": "A cleaner selection in the PDF on the Mac",
+        "zh": "Mac 上的 PDF 选区更整齐"
+      },
+      "body": {
+        "en": "Selected text is now one rounded shape with even room around the words. A formula's fractions, limits and scripts highlight together as one row, you can still start or end a drag on any symbol inside it, and the highlight matches what you copy. (#1990)",
+        "zh": "选中的文字现在是一整块圆角形状，四周留白均匀。公式里的分式、上下限和上下标连成一行高亮；拖选仍然可以从公式里任意符号开始或结束，高亮范围和复制出来的内容一致。(#1990)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "Selecting beside math on the Mac. A drag or double-click in a paragraph with math picks the line under the pointer far more often, and a word hyphenated across two lines copies as one word. (#1988)",
+      "zh": "Mac 上在公式旁选字：在带公式的段落里拖选或双击，现在基本都能选中指针所在的那一行；行末用连字符断开的单词复制出来是一个完整的词。(#1988)"
+    },
+    {
+      "en": "Renaming or moving an open file on the Mac. The file keeps its one tab, which takes the new name. This covers PDFs and changes made outside Lattice. (#1986)",
+      "zh": "Mac 上给打开的文件改名或移动：原来的标签页保留一个，名字跟着更新。PDF 和在 Lattice 之外做的改动也一样。(#1986)"
+    },
+    {
+      "en": "Exporting a deck while Lattice is hidden on the Mac. An HTML, PPTX or image PPTX export now finishes while the app is hidden. (#1987)",
+      "zh": "Mac 上隐藏 Lattice 时导出幻灯片：HTML、PPTX 和图片版 PPTX 现在在应用隐藏时也能导出完成。(#1987)"
+    },
+    {
+      "en": "Your name on saved versions. If git has a name and email set, the versions Lattice saves now carry them. Without them, versions are still signed Lattice. Thanks to @alessi0x. (#1945)",
+      "zh": "版本记录署你的名字：git 里设置过姓名和邮箱的话，Lattice 保存的版本现在用它们署名；没设置的话仍署名 Lattice。感谢 @alessi0x。(#1945)"
+    }
+  ]
+}
