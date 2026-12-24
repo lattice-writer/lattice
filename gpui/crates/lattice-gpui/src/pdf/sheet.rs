@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt as _, AnyElement, Context, CursorStyle, DispatchPhase, Entity, Hsla,
-    InteractiveElement as _, IntoElement, MouseButton, ObjectFit, ParentElement as _, Render,
-    ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _, StyledImage as _,
-    Window, canvas, div, img, prelude::FluentBuilder as _, px, rgb,
+    InteractiveElement as _, IntoElement, MouseButton, ObjectFit, ParentElement as _, PathBuilder,
+    Render, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled as _,
+    StyledImage as _, Window, canvas, div, img, point, prelude::FluentBuilder as _, px, rgb,
 };
 use lattice_i18n::t;
 use lattice_ui::{
@@ -27,6 +27,7 @@ use lattice_ui::{
 use super::{
     dark::{DARK_PAGE, DARK_PAGE_MARK},
     layout::{PAGE_INSET, Rect},
+    selection_shape::Contour,
     view::{HostLoad, PdfView, PdfViewEvent, SYNC_MARK_HOLD, SyncMark},
 };
 
@@ -444,26 +445,13 @@ impl PdfView {
                 })
             })
             .collect();
-        let selection: Vec<AnyElement> = match (self.selection, &text) {
-            (Some(selection), Some(text)) => selection
-                .range_on(ix, text.chars.len())
-                .map(|range| text.highlight(range))
-                .unwrap_or_default()
-                .into_iter()
-                .map(|[x0, y0, x1, y1]| {
-                    let tint: Hsla = rgb(SELECTION_TINT).into();
-                    div()
-                        .absolute()
-                        .left(px(x0 * scale))
-                        .top(px(y0 * scale))
-                        .w(px((x1 - x0) * scale))
-                        .h(px((y1 - y0) * scale))
-                        .bg(Hsla { a: 0.35, ..tint })
-                        .into_any_element()
-                })
-                .collect(),
-            _ => Vec::new(),
-        };
+        let selection = self
+            .selection
+            .zip(text.as_ref())
+            .and_then(|(selection, text)| {
+                let range = selection.range_on(ix, text.chars.len())?;
+                Some(selection_fill(text.selection_shape(range), scale))
+            });
         if let Some(mark) = self
             .sync_mark
             .as_mut()
@@ -587,6 +575,42 @@ impl PdfView {
             .children(links)
             .into_any_element()
     }
+}
+
+/// The selection over a page: its outlines filled as one path, so the tint
+/// is the same everywhere.
+fn selection_fill(shape: Vec<Contour>, scale: f32) -> AnyElement {
+    let tint: Hsla = rgb(SELECTION_TINT).into();
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let at = |[x, y]: [f32; 2]| {
+                point(
+                    bounds.origin.x + px(x * scale),
+                    bounds.origin.y + px(y * scale),
+                )
+            };
+            let mut path = PathBuilder::fill();
+            for contour in &shape {
+                let Some(first) = contour.first() else {
+                    continue;
+                };
+                path.move_to(at(first.before));
+                for corner in contour {
+                    path.line_to(at(corner.before));
+                    path.curve_to(at(corner.after), at(corner.at));
+                }
+                path.close();
+            }
+            if let Ok(path) = path.build() {
+                window.paint_path(path, Hsla { a: 0.35, ..tint });
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+    .size_full()
+    .into_any_element()
 }
 
 /// The mark on a page where a jump from the source landed: an accent box

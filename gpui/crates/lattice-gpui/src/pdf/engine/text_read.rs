@@ -9,7 +9,8 @@ use pdfium_render::prelude::*;
 use super::{Open, link_name, page_space::PageSpace};
 use crate::pdf::text::{Link, LinkTarget, PageText, TextChar};
 
-/// The band about its baseline, in ems, that a glyph's box is held to.
+/// The band about its baseline, in ems, that a glyph's box is held to, past
+/// which only its ink reaches.
 const ABOVE_BASELINE: f32 = 0.80;
 const BELOW_BASELINE: f32 = 0.25;
 
@@ -62,6 +63,13 @@ fn held_to_baseline(
     let mut held = loose;
     let (from, to) = (loose[axis].max(low), loose[axis + 2].min(high));
     (held[axis], held[axis + 2]) = if from < to { (from, to) } else { (low, high) };
+    // What is drawn is always inside the box, so a tall bracket or radical is
+    // highlighted whole and a press low on it finds it. Only the loose box is
+    // ever deeper than the glyph.
+    if let Some(ink) = ink {
+        (held[axis], held[axis + 2]) =
+            (held[axis].min(ink[axis]), held[axis + 2].max(ink[axis + 2]));
+    }
     held
 }
 
@@ -244,6 +252,20 @@ mod tests {
             [1., 0., 0., 1.],
         );
         close(held, [341.309, 653.26, 351.82, 663.467]);
+    }
+
+    // A tall bracket is highlighted whole and a press low on it finds it:
+    // the left one of equation (8) of arXiv 2006.11239, 24pt at 10pt.
+    #[test]
+    fn a_tall_bracket_keeps_all_its_ink() {
+        let held = held_to_baseline(
+            [251.045, 200.998, 256.295, 224.889],
+            Some([253.536, 200.998, 256.156, 224.889]),
+            [251.045, 224.49],
+            9.963,
+            [1., 0., 0., 1.],
+        );
+        close(held, [251.045, 200.998, 256.295, 224.889]);
     }
 
     // Turned text is held along its own direction: a letter of arXiv
