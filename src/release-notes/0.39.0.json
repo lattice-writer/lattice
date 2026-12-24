@@ -19,8 +19,8 @@
       "zh": "Mac 上在公式旁选字：在带公式的段落里拖选或双击，现在基本都能选中指针所在的那一行；行末用连字符断开的单词复制出来是一个完整的词。(#1988)"
     },
     {
-      "en": "Renaming or moving an open file on the Mac. The file keeps its one tab, which takes the new name. This covers PDFs and changes made outside Lattice. (#1986)",
-      "zh": "Mac 上给打开的文件改名或移动：原来的标签页保留一个，名字跟着更新。PDF 和在 Lattice 之外做的改动也一样。(#1986)"
+      "en": "Renaming or moving an open file on the Mac. The file keeps its one tab, which takes the new name. This covers PDFs renamed or moved in Lattice, and text files renamed or moved outside it. (#1986)",
+      "zh": "Mac 上给打开的文件改名或移动：原来的标签页保留一个，名字跟着更新。在 Lattice 里改名或移动的 PDF，以及在 Lattice 之外改名或移动的文本文件，也都一样。(#1986)"
     },
     {
       "en": "Exporting a deck while Lattice is hidden on the Mac. An HTML, PPTX or image PPTX export now finishes while the app is hidden. (#1987)",
