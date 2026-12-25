@@ -191,8 +191,8 @@ job for `gpui.yml`, nothing else, for a port's pull request that needs a real
 Windows or Linux run. Every merge into main saves the compile caches the next
 pull request reads (below).
 
-The e2e scenario runs on a release tag, which runs the whole scenario on each
-platform, and on a dispatch of `gpui.yml`, which runs the whole scenario unless
+The e2e scenario runs on a release tag, which runs the whole scenario on Linux
+and Windows and none on macOS, and on a dispatch of `gpui.yml`, which runs the whole scenario unless
 its `only` input names modules. `-f platform=` runs one platform alone. The
 pre-release e2e on main runs on the Mac mini, and the nightly run covers main
 every night.

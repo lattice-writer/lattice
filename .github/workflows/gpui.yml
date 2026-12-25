@@ -11,12 +11,13 @@ name: GPUI
 # import or an unexported item fails the pull request instead of main. No test
 # or e2e run happens before a merge, and the full check is the pre-release run
 # on main (docs/agent-validation.md). The
-# e2e scenario runs on a release tag and on a dispatch, and the Mac mini's
-# nightly run (nightly-e2e.yml) runs it on main. The jobs a change needs come
-# from scripts/ci-tier.mjs (`gpui`; the list follows). A push to main only
-# builds and runs the unit tests, to save the compile caches. The macOS job
+# e2e scenario runs on a release tag (Linux and Windows) and on a dispatch, and
+# the Mac mini's nightly run (nightly-e2e.yml) runs it on main. The jobs a
+# change needs come from scripts/ci-tier.mjs (`gpui`; the list follows). A push
+# to main only builds and runs the unit tests, to save the compile caches. The macOS job
 # runs the smoke flow and the modules scripts/ci-local-select.mjs picks for
-# the diff, or the whole scenario for a tag and any dispatch without `only`.
+# the diff, or the whole scenario for any dispatch without `only`; a tag push
+# builds and unit-tests it and runs no macOS e2e.
 # Windows runs the whole scenario on a tag, a dispatch or a change that needs
 # it, by scripts/windows-e2e-tier.mjs. The Linux job runs only for a tag or a
 # dispatch. `-f platform=windows` (or linux, macos) on a dispatch runs that
@@ -313,18 +314,19 @@ jobs:
         uses: ./.github/actions/setup-pnpm
       - name: Build the island pages
         run: script/build-islands
-      # A push to main only builds and unit-tests (the e2e output). A tag or a
-      # dispatch runs the whole scenario, or the modules a dispatch's `only`
-      # names.
+      # A push to main only builds and unit-tests (the e2e output). A dispatch
+      # runs the whole scenario, or the modules its `only` names. A tag push
+      # skips it here: the release's pre-release e2e has run on the Mac mini,
+      # and Linux and Windows are dispatched beside it (docs/release-process.md).
       - name: e2e scenario
-        if: ${{ needs.changes.outputs.e2e != 'false' }}
+        if: ${{ needs.changes.outputs.e2e != 'false' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) }}
         timeout-minutes: 120
         env:
           GPUI_LAB_IGNORE_OCCLUSION: "1"
           LATTICE_E2E_FRAMELESS_SHOT: ${{ runner.temp }}/e2e-macos-frameless.png
           # The look shots the modules take, kept as an artifact for a look
-          # review of the pull request. A hand dispatch or a tag runs the
-          # whole scenario unless `only` names modules.
+          # review of the pull request. A hand dispatch runs the whole scenario
+          # unless `only` names modules.
           LATTICE_E2E_SHOTS: ${{ runner.temp }}/e2e-shots
           E2E_ONLY: ${{ inputs.only }}
         run: |
