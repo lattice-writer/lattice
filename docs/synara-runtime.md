@@ -37,6 +37,10 @@ describes what the sidecar is and how it is built and synced; it is not a second
 - Every launch gets a random authentication token. Lattice transfers it in the iframe fragment;
   Synara removes the fragment before opening authenticated WebSocket and HTTP routes.
 - Runtime data lives under Lattice's app-data directory, not inside the application bundle.
+- A pin that adds a database migration cannot be undone by moving the pin back: an older service refuses to start on the newer database.
+  The service backs the database up into `state.sqlite.backups/` before migrating; see the [fork ledger](synara-fork-ledger.md#synara-270-compatibility) for the latest such pin.
+- Since 2.7.0 the service reads upstream's Claude model list from GitHub at start and then at most every six hours (`remoteModelCatalog.ts` in the fork).
+  It only adds model names to what the installed runtime reports, and offline the last downloaded list is used.
 - The sidecar inherits Lattice's launch environment, so a Finder or Dock launch would hand its
   git children launchd's `/usr/bin:/bin:/usr/sbin:/sbin` and no agent socket. Lattice adds the
   login shell's `PATH` (ahead of the launch one, each entry once) and its `SSH_AUTH_SOCK`, so
@@ -56,6 +60,7 @@ describes what the sidecar is and how it is built and synced; it is not a second
 - The host profile owns every model-visible boundary: host prompt, MCP server identity, provider
   client identity, checkpoint namespace, and the exposed tool catalog.
 - Synara 2.0.0's Mates and inbox chat recaps never reach Lattice either: `isServerMatesEnabled()` is false under the `lattice` profile, so their RPCs, streams and routes are off, and the secret-request tool and the find/call tool fallback stay out of the tool catalog.
+- Synara 2.6.0's Infinity and 2.7.0's Swarm never reach Lattice: the `lattice` profile turns both off in the server's gate and the embed's, so Swarm's tools stay out of the model's catalog.
 - Synara Design (Synara Alto/Pro) never reaches Lattice. The `lattice` profile refuses the design canvas before reading any entitlement, so its tools stay out of the model's catalog and every `canvas.*` RPC, its event stream and the per-turn canvas context are off; the embed also renders no canvas surface and never offers the plan upsell.
 
 The model-visible boundary is genuinely confined to the host profile: agent, provider, persistence,
