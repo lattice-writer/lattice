@@ -79,7 +79,7 @@ describe("number columns", () => {
   });
 
   it("lines them up in the passive view a long read-only document opens in", async () => {
-    const long = table("| Time |", "| --- |", "| 8.10 |", "| 19.90 |") + Array.from({ length: 130 }, (_, index) => `Run ${index + 1}.`).join("\n\n") + "\n";
+    const long = table("| Time |", "| --- |", "| 8.10 |", "| 19.90 |") + "\n" + Array.from({ length: 130 }, (_, index) => `Run ${index + 1}.`).join("\n\n") + "\n";
     render(<LatticeVisualMarkdownEditor text={long} activePath="large.md" editable={false} numericColumns onChangeMarkdown={() => true} onUndo={() => true} onRedo={() => true} />);
     await waitFor(() => expect([...document.querySelectorAll(".lx-md-passive .lx-md-numeric-cell")].map((cell) => cell.textContent)).toEqual(["Time", "8.10", "19.90"]));
   });
@@ -112,6 +112,6 @@ describe("number columns", () => {
     act(() => {
       editor.commands.insertContentAt(1, "An ");
     });
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith("An Intro\n\n" + source), { timeout: 3000 });
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toBe("An Intro\n\n" + source), { timeout: 3000 });
   });
 });
