@@ -5,6 +5,18 @@ fn scratch(label: &str) -> TempDir {
     TempDir::new(&format!("git-{label}"))
 }
 
+/// Cuts a test's git off from the machine's identity: exported `GIT_AUTHOR_*`
+/// and `GIT_COMMITTER_*` outrank a repository's `user.name`/`user.email`, and
+/// the global and system files supply one where a test needs none. Per command,
+/// because tests share one process and its environment.
+pub(super) fn isolate(command: &mut Command) {
+    for name in ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"]
+    {
+        command.env_remove(name);
+    }
+    command.env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_NOSYSTEM", "1");
+}
+
 /// A repository with a local identity, or `None` when git is not
 /// installed and these tests have nothing to exercise.
 fn repo(label: &str) -> Option<TempDir> {
@@ -21,18 +33,10 @@ fn repo(label: &str) -> Option<TempDir> {
 
 /// Run git in `root`, which must succeed, and return its trimmed stdout.
 fn git(root: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .current_dir(root)
-        .args(args)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        // Environment identity outranks `user.name`/`user.email`, so a shell
-        // that exports one would otherwise decide who these tests commit as.
-        .env("GIT_AUTHOR_NAME", "Lattice")
-        .env("GIT_AUTHOR_EMAIL", "lattice@example.com")
-        .env("GIT_COMMITTER_NAME", "Lattice")
-        .env("GIT_COMMITTER_EMAIL", "lattice@example.com")
-        .output()
-        .unwrap();
+    let mut command = Command::new("git");
+    command.current_dir(root).args(args).env("GIT_TERMINAL_PROMPT", "0");
+    isolate(&mut command);
+    let output = command.output().unwrap();
     assert!(output.status.success(), "git {} failed", args.join(" "));
     String::from_utf8_lossy(&output.stdout).trim().to_string()
 }
@@ -442,21 +446,6 @@ fn auto_commit_works_without_user_config() {
     if !commands::available("git") {
         return;
     }
-    // Mask any global/system git identity for the whole process; every
-    // other test either sets repo-local config or relies on the same
-    // fallback this test exercises. The config outlives this test on
-    // purpose: the variable keeps pointing at it.
-    let config = std::env::temp_dir().join(format!("lattice-gitconfig-{}", uuid::Uuid::new_v4()));
-    fs::write(&config, "").unwrap();
-    std::env::set_var("GIT_CONFIG_GLOBAL", &config);
-    std::env::set_var("GIT_CONFIG_NOSYSTEM", "1");
-    // The product's own git calls inherit these, and they would replace the
-    // fallback identity this test asserts. The test helper sets its own.
-    for name in ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"]
-    {
-        std::env::remove_var(name);
-    }
-
     let root = scratch("auto-bare");
     git(&root, &["init"]);
     root.write("a.tex", "one\n");
