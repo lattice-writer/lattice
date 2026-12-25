@@ -507,6 +507,24 @@
       "tier": "flaky",
       "reason": "Linux: in main run 51389956080 (25b559e8c) it failed and passed when its module reran; it failed both tries in runs 51344132645 (34dc924ef, the same native sources) and 51409728602. The cause is not found. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "after Add papers' \"Also save full text\" switch, the box's import saves the citation alone or the full text too, and so does Add papers' own Add, each keeping its choice when the switch moves",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: on main b80814f97 it failed both tries in the pre-release gate on the Mac mini (imports still resolving when the 15 s wait ran out), passed in the same gate's whole-scenario run of the same commit, and passed in the gate on 7a657a176, which differs only in the release notes. The cause is not found. Owned by the pre-release batch.",
+      "followup": "pre-release"
+    },
+    {
+      "step": "read_selection returns the text selected in the PDF, from the PDF surface",
+      "platforms": [
+        "macos"
+      ],
+      "tier": "flaky",
+      "reason": "macOS: on main b80814f97 it failed in the whole-scenario run of the pre-release gate on the Mac mini (the selection read back empty) and passed in the same gate's other run of that commit and in the gate on 7a657a176, which differs only in the release notes. The cause is not found. Owned by the pre-release batch.",
+      "followup": "pre-release"
     }
   ]
 }
