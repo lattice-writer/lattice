@@ -19,7 +19,26 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `aa035b372`, the merge commit of fork PR [108](https://github.com/leo1oel/synara/pull/108), on top of `8912f57d9`.
+The current pin is `989d47f74`, the merge commit of fork PR [114](https://github.com/leo1oel/synara/pull/114) on `amp/lattice-v1.6.8-sync`.
+It brings five fork PRs over the previous pin `aa035b372`, merged in the order [110](https://github.com/leo1oel/synara/pull/110), [111](https://github.com/leo1oel/synara/pull/111), [112](https://github.com/leo1oel/synara/pull/112), [113](https://github.com/leo1oel/synara/pull/113), [114](https://github.com/leo1oel/synara/pull/114).
+
+- **Agent panel type (PR 114):** in the embed, replies are 1px larger than the chat font setting and collapsed tool summaries 1px smaller, never below 11px.
+  At the default 13px, replies go from 13/21.125px to 14/24px and summaries from 13/20px to 12/18px.
+  Code blocks and tables inside a reply, user messages and standalone Synara keep their sizes.
+  Opened tool lines, the running-status line and the more-tool-calls button stay at 13px, and reply line width is not limited.
+- **Rewritten GitHub remotes (PRs 112 and 113):** a `url.insteadOf` that sends a GitHub remote through a mirror or proxy no longer makes the service refuse a matching pull request URL, reject an existing clone or fail a new one.
+  The configured address names the repository when the rewritten one is not a GitHub address, and another GitHub repository is still refused.
+- **Canvas fonts (PR 110):** a failed font download reports its error only after the font files it started have finished.
+- **Tests and contributor docs (PRs 110 to 113):** three intermittent server tests are fixed, two no longer inherit the calling shell's Git or Claude settings, and the fork's `CONTRIBUTING.md` says how to run the tests on its pinned Node.
+- **Range:** no `package.json`, lockfile, migration or protocol contract changed.
+- **Tests:** PR 114's `chatTypography.test.ts` and `MessagesTimeline.latticeTypography.browser.tsx` hold the sizes and the unchanged code, tables and standalone app.
+- **Not run:** no Lattice build, test or end-to-end run and no installed app; `prepare:synara` was not staged.
+  The new type was seen in an embed instance of the fork, not in Lattice's WebKit view.
+- **Check before release:** in the packaged app's Agent panel, look at a long reply with a table and a code block above a collapsed tool summary, at chat font sizes 11, 13 and 18, in light and dark, with the panel narrow and wide; open a tool summary; confirm your own messages look as before.
+
+**Fork size.** `git diff --shortstat 724cc93e4 989d47f74` in the fork (upstream `v2.7.0`): 1131 files, +115,440 / −14,671 lines.
+
+Under it, `aa035b372` is the merge commit of fork PR [108](https://github.com/leo1oel/synara/pull/108), on top of `8912f57d9`.
 PR 108 keeps a file's line endings when an agent turn is undone or a sent message is edited, which Git for Windows' `core.autocrlf` rewrote before.
 
 - **Limit:** with `core.autocrlf` set to `true` or `input` a checkpoint stores a CRLF file as LF, so a removed CRLF file comes back as LF and a turn that changed only line endings is not reversed.
