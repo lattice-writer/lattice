@@ -1,8 +1,8 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index 11e0e52..7f1a009 100644
+index 0fb53bd177b2ba028c445574bc40134f3686e555..6c9dc45a7af7e96d8d1de679c9319afbc3e09583 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -4998,19 +4998,33 @@ class MouseSelection {
+@@ -4800,19 +4800,33 @@ class MouseSelection {
          doc.removeEventListener("mouseup", this.up);
          this.view.inputState.mouseSelection = this.view.inputState.draggedContent = null;
      }
@@ -42,10 +42,10 @@ index 11e0e52..7f1a009 100644
              this.scrollParents.x.scrollLeft += x;
              x = 0;
 diff --git a/dist/index.js b/dist/index.js
-index 8c6b13d..a6c0657 100644
+index 2507607388dd6f50deabe6b13133a3583103ac11..eb8c67e6507d85fb87a28cb089afb26ec75a4d27 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -4994,19 +4994,33 @@ class MouseSelection {
+@@ -4796,19 +4796,33 @@ class MouseSelection {
          doc.removeEventListener("mouseup", this.up);
          this.view.inputState.mouseSelection = this.view.inputState.draggedContent = null;
      }

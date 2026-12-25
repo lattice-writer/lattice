@@ -1,25 +1,25 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index ebf84a3..c7375f2 100644
+index d52a5260a7b9924b2865053ea1e8c6484225277b..423951cc1850d2ea86b9dd510e3825236473b46c 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -4362,9 +4362,13 @@ var DecorationSet = function () {
+@@ -4001,9 +4001,13 @@ var DecorationSet = function () {
        }
        var start = offset + 1,
          end = start + node.content.size;
--      for (var i = 0; i < this.local.length; i++) {
--        var dec = this.local[i];
+-      for (var _i9 = 0; _i9 < this.local.length; _i9++) {
+-        var dec = this.local[_i9];
 -        if (dec.from < end && dec.to > start && dec.type instanceof InlineType) {
 +      // Lattice: only inline decorations reach a child, so read those alone.
 +      // A node decoration on every top-level block (the visual editor's
 +      // source labels) made each view update scan them all once per block.
 +      var inline = inlineLocalsOf(this);
-+      for (var i = 0; i < inline.length; i++) {
-+        var dec = inline[i];
++      for (var _i9 = 0; _i9 < inline.length; _i9++) {
++        var dec = inline[_i9];
 +        if (dec.from < end && dec.to > start) {
            var from = Math.max(start, dec.from) - start,
              to = Math.min(end, dec.to) - start;
            if (from < to) (local || (local = [])).push(dec.copy(from, to));
-@@ -4625,6 +4629,15 @@ function buildTree(spans, node, offset, options) {
+@@ -4264,6 +4268,15 @@ function buildTree(spans, node, offset, options) {
  function byPos(a, b) {
    return a.from - b.from || a.to - b.to;
  }
@@ -36,12 +36,12 @@ index ebf84a3..c7375f2 100644
    var working = spans;
    for (var i = 0; i < working.length - 1; i++) {
 diff --git a/dist/index.js b/dist/index.js
-index 8377543..bc6f13d 100644
+index dc0d117b85e1da3eae915b4d8ff8e5e604683861..71274f4db17724b0b065a8f0404108bc8df66037 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -4624,9 +4624,13 @@ class DecorationSet {
+@@ -4305,9 +4305,13 @@ class DecorationSet {
+                 break;
              }
-         }
          let start = offset + 1, end = start + node.content.size;
 -        for (let i = 0; i < this.local.length; i++) {
 -            let dec = this.local[i];
@@ -56,7 +56,7 @@ index 8377543..bc6f13d 100644
                  let from = Math.max(start, dec.from) - start, to = Math.min(end, dec.to) - start;
                  if (from < to)
                      (local || (local = [])).push(dec.copy(from, to));
-@@ -4921,6 +4925,14 @@ function buildTree(spans, node, offset, options) {
+@@ -4598,6 +4602,14 @@ function buildTree(spans, node, offset, options) {
  function byPos(a, b) {
      return a.from - b.from || a.to - b.to;
  }

@@ -119,7 +119,7 @@ describe("pointer beside a footnote (R-BLK-6)", () => {
     editor.state.doc.descendants((node, position) => {
       if (inside < 0 && node.isText && node.text === "First note.") inside = position + 3;
     });
-    const probe = vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: inside, inside: -1, affinity: 0 });
+    const probe = vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: inside, inside: -1 });
     const target = selector === ".lx-md-footnote" ? note : note.querySelector(selector)!;
     const pressed = fireEvent.mouseDown(target, { button: 0, clientX: 110, clientY: 100 });
     expect(pressed).toBe(false);
