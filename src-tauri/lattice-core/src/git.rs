@@ -508,6 +508,8 @@ fn git_command_running_hooks(root: &Path) -> Command {
     let mut command = commands::command("git");
     command.current_dir(root).env("GIT_TERMINAL_PROMPT", "0").env("GIT_OPTIONAL_LOCKS", "0");
     command.args(["-c", "core.fsmonitor=false", "-c", "log.showSignature=false"]);
+    #[cfg(test)]
+    tests::isolate(&mut command);
     command
 }
 
