@@ -12,16 +12,22 @@
 //! for brings the live tab to the front; any other build leaves the reader
 //! on the document they were reading.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui::{AppContext as _, Context, Entity, Window};
-use lattice_core::latex;
+use lattice_core::{latex, project as core_project};
 use lattice_i18n::t;
 use trellis::model::{Placement, panel_of_view};
 use trellis::runtime::engine::OpenOptions;
 
-use super::{Shell, build::BuildRequest, trellis_layout::ROOT_PDF, views::root_pdf_id};
+use super::{
+    Shell,
+    build::BuildRequest,
+    trellis_layout::ROOT_PDF,
+    views::{root_pdf_id, trellis_layout_is_pdf},
+};
 use crate::{
+    editor_panel::VANISH_CONFIRM,
     notices,
     pdf::{OutlineState, PageMode, PdfEvent, PdfPanel, PdfPanelKind, pdf_tab_label},
 };
@@ -457,7 +463,8 @@ impl Shell {
     }
 
     /// The project's files changed on disk: each open PDF of the project
-    /// among them is read again, or says it was removed.
+    /// among them is read again, followed where it went, or says it was
+    /// removed.
     pub(super) fn pdf_files_changed(
         &mut self,
         paths: Option<&[String]>,
@@ -471,13 +478,105 @@ impl Shell {
             let PdfPanelKind::File(path) = panel.read(cx).kind().clone() else {
                 continue;
             };
-            let reached =
+            let named =
                 paths.is_none_or(|paths| paths.iter().any(|changed| root.join(changed) == path));
-            if reached {
-                let removed = !path.is_file();
-                panel.update(cx, |panel, cx| panel.file_changed(removed, window, cx));
+            if path.is_file() {
+                if named {
+                    remember_file(&panel, &root, &path, cx);
+                    panel.update(cx, |panel, cx| panel.file_changed(false, window, cx));
+                }
+            // A moved folder is reported by its own path, not its files'.
+            } else if named
+                || paths.is_some_and(|paths| {
+                    paths
+                        .iter()
+                        .any(|changed| path.starts_with(root.join(changed)))
+                })
+            {
+                self.find_file_pdf(panel, root.clone(), path, window, cx);
             }
         }
+    }
+
+    /// The PDF a tab shows left `path`: after the moment an editor gives its
+    /// file to come back, the tab follows it to another name in the project,
+    /// or says it was removed.
+    fn find_file_pdf(
+        &mut self,
+        panel: Entity<PdfPanel>,
+        root: PathBuf,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file_id = panel.read(cx).file_id.clone();
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(VANISH_CONFIRM).await;
+            let found = cx
+                .background_spawn({
+                    let (root, path) = (root.clone(), path.clone());
+                    async move {
+                        if path.is_file() {
+                            return None;
+                        }
+                        core_project::find_moved_file(&root, &file_id, None)
+                            .ok()
+                            .flatten()
+                            // A backup such as `paper.pdf.bak` is no PDF to show.
+                            .filter(|moved| trellis_layout_is_pdf(moved))
+                    }
+                })
+                .await;
+            this.update_in(cx, |this, window, cx| {
+                // Closed, or renamed in Lattice, meanwhile.
+                let held = this.file_pdfs.contains(&panel)
+                    && matches!(panel.read(cx).kind(), PdfPanelKind::File(open) if *open == path);
+                if !held {
+                    return;
+                }
+                match found {
+                    Some(moved) => this.follow_file_pdf(&panel, &root, &path, moved, cx),
+                    None => {
+                        let removed = !path.is_file();
+                        panel.update(cx, |panel, cx| panel.file_changed(removed, window, cx));
+                    }
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The file of `panel`'s tab was moved outside Lattice from `path` to
+    /// `moved`: everything that named it follows, as for a move made here.
+    fn follow_file_pdf(
+        &mut self,
+        panel: &Entity<PdfPanel>,
+        root: &Path,
+        path: &Path,
+        moved: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(from) = crate::project::relative_path(root, path) else {
+            return;
+        };
+        let target = root.join(&moved);
+        let taken = self.file_pdfs.iter().any(
+            |other| matches!(other.read(cx).kind(), PdfPanelKind::File(open) if *open == target),
+        );
+        if taken {
+            // Moved over a PDF that has its own tab, which now shows this file.
+            if let Some(view) = self.view_of_panel(panel.entity_id()) {
+                self.engine_do(cx, |engine| engine.close(&view));
+            }
+        } else {
+            self.apply_path_changes(&[(from.clone(), moved.clone())], cx);
+        }
+        notices::info(
+            t!("{path} was moved to {moved}", path = from, moved = moved),
+            t!("It was moved outside Lattice, and its tab followed it."),
+            cx,
+        );
     }
 
     /// The tab of a PDF of the project, opened if it is not yet; it is not
@@ -495,6 +594,9 @@ impl Shell {
         }
         let panel = cx.new(|cx| PdfPanel::new(PdfPanelKind::File(path.clone()), window, cx));
         cx.subscribe_in(&panel, window, Self::on_pdf_event).detach();
+        if let Some(root) = self.root(cx) {
+            remember_file(&panel, &root, &path, cx);
+        }
         panel.update(cx, |panel, cx| panel.open(path, window, cx));
         self.file_pdfs.push(panel.clone());
         panel
@@ -575,4 +677,15 @@ impl Shell {
     pub fn live_document(&self) -> Option<&str> {
         self.live_document.as_deref()
     }
+}
+
+/// Note which file the tab of the project PDF at `path` shows now: a PDF
+/// written anew is another file under the same name.
+fn remember_file(panel: &Entity<PdfPanel>, root: &Path, path: &Path, cx: &mut gpui::App) {
+    let Some(stat) = crate::project::relative_path(root, path)
+        .and_then(|relative| core_project::stat_file(root, &relative).ok())
+    else {
+        return;
+    };
+    panel.update(cx, |panel, _| panel.file_id = stat.file_id);
 }

@@ -16,7 +16,7 @@ use crate::notices::{self, Notice, NoticeAction};
 /// How long a missing file is given to come back before it counts as gone:
 /// a save that deletes the old file before writing the new one leaves the
 /// path empty for a moment.
-const VANISH_CONFIRM: Duration = Duration::from_millis(1000);
+pub(crate) const VANISH_CONFIRM: Duration = Duration::from_millis(1000);
 
 impl EditorPanel {
     /// Compare the file on disk with the version last seen, as the Tauri
