@@ -51,6 +51,11 @@ export type VisualMarkdownEditorProps = {
    * as drawing only (cjk-spacing.ts). The native app's editor sets it.
    */
   cjkSpacing?: boolean;
+  /**
+   * Draw a table's plain number columns at the line's end in tabular figures
+   * (numeric-columns.ts). The native app's editor sets it.
+   */
+  numericColumns?: boolean;
   /** Typed quotes, dashes and ellipses in their typographic form (smart-typography.ts). */
   smartTypography?: boolean;
   /** Keep the caret's line in the middle of the pane, gliding to it (typewriter.ts). */

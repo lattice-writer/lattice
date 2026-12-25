@@ -7,6 +7,7 @@
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
+import { AddMarkStep, RemoveMarkStep } from "@tiptap/pm/transform";
 
 export type Range = { from: number; to: number };
 
@@ -28,17 +29,30 @@ export function changedBlockRanges(transaction: Transaction): Range[] {
       ranges.push({ from: mapped, to: mapped + 1 });
     }
   });
-  return ranges.map((range) => topLevelSpan(doc, Math.min(range.from, doc.content.size), Math.min(Math.max(range.to, range.from), doc.content.size)));
+  return ranges.map((range) => topLevel(doc, range.from, range.to));
 }
 
-/** The range of the top-level blocks that `from`…`to` touches. */
-function topLevelSpan(doc: PmNode, from: number, to: number): Range {
-  const start = doc.resolve(from);
-  const end = doc.resolve(to);
-  return {
-    from: start.depth > 0 ? start.before(1) : from,
-    to: end.depth > 0 ? end.after(1) : to,
-  };
+/**
+ * What a transaction changed, as whole top-level blocks: its replaced ranges,
+ * and the ranges its mark steps covered (inline code toggled on or off moves
+ * text in or out of a run, and a mark step maps no range).
+ */
+export function changedTextRanges(transaction: Transaction): Range[] {
+  const { doc, mapping } = transaction;
+  const ranges = changedBlockRanges(transaction);
+  transaction.steps.forEach((step, index) => {
+    if (!(step instanceof AddMarkStep || step instanceof RemoveMarkStep)) return;
+    const rest = mapping.slice(index + 1);
+    ranges.push(topLevel(doc, rest.map(step.from, -1), rest.map(step.to, 1)));
+  });
+  return ranges;
+}
+
+export function topLevel(doc: PmNode, from: number, to: number): Range {
+  const size = doc.content.size;
+  const start = doc.resolve(Math.min(from, size));
+  const end = doc.resolve(Math.min(Math.max(to, from), size));
+  return { from: start.depth > 0 ? start.before(1) : start.pos, to: end.depth > 0 ? end.after(1) : end.pos };
 }
 
 /** Whether any node named in `names` lies in the replaced parts of the old document. */

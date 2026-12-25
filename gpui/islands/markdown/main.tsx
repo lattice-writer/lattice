@@ -585,6 +585,7 @@ function Markdown() {
           optimizeForReading={Boolean(paper)}
           textColors
           cjkSpacing
+          numericColumns
           smartTypography={Boolean(editorType?.smartTypography)}
           typewriter={typewriter}
           onEligibilityChange={masthead ? setEligibility : undefined}
@@ -628,6 +629,7 @@ function Markdown() {
         optimizeForReading={Boolean(paper)}
         textColors
         cjkSpacing
+        numericColumns
         macros={macros}
         onLoadAsset={loadAsset}
         assetRevision={assetRevision}
