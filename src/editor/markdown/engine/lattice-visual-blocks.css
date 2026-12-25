@@ -592,6 +592,7 @@
 }
 .lx-md-editor .lx-md-surface tr > :last-child { border-right: 0; }
 .lx-md-editor .lx-md-surface tr:last-child > :is(th, td) { border-bottom: 0; }
+.lx-md-editor .lx-md-surface :is(th, td).lx-md-numeric-cell { text-align: end; font-variant-numeric: tabular-nums; }
 /* Cells a row span carries down still close the table. */
 .lx-md-editor .lx-md-surface :is(th, td)[rowspan]:not([rowspan="1"]) { vertical-align: middle; }
 /* Specific enough to win over the app's global table rules. */

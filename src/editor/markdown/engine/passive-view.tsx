@@ -29,6 +29,7 @@ import type { VisualMarkdownEditorProps } from "../visual-editor-props";
 import { HeadingAnchors, anchorMarks, documentHeadings, type AnchorMark } from "./heading-anchors";
 import { engineSchema } from "./engine-schema";
 import { openMarkdown, type MarkdownBaseline } from "./markdown-document";
+import { NumericColumns } from "./numeric-columns";
 import { openOptions } from "./open-options";
 import { placements } from "./source-map";
 
@@ -141,6 +142,10 @@ export function PassiveView({ model, props, reading, onActivate }: ViewProps) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [props.listFolds]);
+  const chunkReading = useCallback(
+    () => [...reading(), NumericColumns.configure({ enabled: () => Boolean(props.numericColumns) })],
+    [reading, props.numericColumns],
+  );
   const follow = (href: string) => {
     const { props: current, onActivate: activate } = latest.current;
     // A target inside the paper may be in a chunk not drawn yet.
@@ -175,7 +180,7 @@ export function PassiveView({ model, props, reading, onActivate }: ViewProps) {
           key={chunk.id}
           chunk={chunk}
           labels={Boolean(props.synchronizeSourceScroll)}
-          reading={reading}
+          reading={chunkReading}
           onLink={follow}
           onPage={openPage}
           onFold={props.listFolds ? () => onActivate(null) : null}

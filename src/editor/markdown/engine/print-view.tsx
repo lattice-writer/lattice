@@ -29,6 +29,7 @@ import { HeadingAnchors } from "./heading-anchors";
 import { openMarkdown } from "./markdown-document";
 import { openOptions } from "./open-options";
 import { watchDrawn } from "./print-drawn";
+import { NumericColumns } from "./numeric-columns";
 import { keepWithNext } from "./print-keep";
 import { useRawBlockLabels } from "./raw-block-labels";
 import { TableColumnWidthsExtension } from "./table-column-widths";
@@ -48,7 +49,7 @@ const settle = (_: Drawn | null, drawn: Drawn): Drawn | null => drawn;
 
 export type MarkdownPrintProps = Pick<
   VisualMarkdownEditorProps,
-  "text" | "activePath" | "optimizeForReading" | "textColors" | "cjkSpacing" | "macros" | "onLoadAsset" | "assetRevision" | "tableColumnWidths"
+  "text" | "activePath" | "optimizeForReading" | "textColors" | "cjkSpacing" | "numericColumns" | "macros" | "onLoadAsset" | "assetRevision" | "tableColumnWidths"
 > & {
   /**
    * Draw on the light palette of this tint, whatever the window wears, with
@@ -77,7 +78,7 @@ const keepExtensions = (extensions: AnyExtension[]) => extensions;
 
 /** A print is made for one text: its props are read as it mounts, and a new text is a new print. */
 export function MarkdownPrintView(props: MarkdownPrintProps): JSX.Element {
-  const { text, activePath, optimizeForReading, textColors, cjkSpacing, tableColumnWidths, light } = props;
+  const { text, activePath, optimizeForReading, textColors, cjkSpacing, numericColumns, tableColumnWidths, light } = props;
   const latest = useRef(props);
   useLayoutEffect(() => {
     latest.current = props;
@@ -87,6 +88,7 @@ export function MarkdownPrintView(props: MarkdownPrintProps): JSX.Element {
     ...readingExtensions(initial, { composingUntil: 0 }),
     HeadingAnchors.configure({ paper: () => Boolean(optimizeForReading) }),
     CjkSpacing.configure({ enabled: () => Boolean(cjkSpacing) }),
+    NumericColumns.configure({ enabled: () => Boolean(numericColumns) }),
     TableColumnWidthsExtension.configure({ source: () => tableColumnWidths }),
   ]);
   const content = useMemo(

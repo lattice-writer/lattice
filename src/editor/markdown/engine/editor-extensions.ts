@@ -13,6 +13,7 @@ import type { ImeGuard } from "./engine-keymap";
 import { engineNodeViews } from "./engine-node-views";
 import { engineSchemaExtensions, type RawBlockKind } from "./engine-schema";
 import { HeadingAnchors } from "./heading-anchors";
+import { NumericColumns } from "./numeric-columns";
 import { RevealFlash } from "./reveal-flash";
 import { SmartTypography } from "./smart-typography";
 import { Typewriter } from "./typewriter";
@@ -39,6 +40,7 @@ export function editorExtensions(labels: Partial<Record<RawBlockKind, string>>, 
     HeadingAnchors.configure({ paper: () => Boolean(chrome.host.props().optimizeForReading) }),
     CompositionCommit,
     CjkSpacing.configure({ enabled: () => Boolean(chrome.host.props().cjkSpacing) }),
+    NumericColumns.configure({ enabled: () => Boolean(chrome.host.props().numericColumns) }),
     SmartTypography.configure({ enabled: () => Boolean(chrome.host.props().smartTypography) }),
     Typewriter.configure({ enabled: () => Boolean(chrome.host.props().typewriter) }),
     history,

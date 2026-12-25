@@ -28,10 +28,9 @@
  */
 import { Extension } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
-import { AddMarkStep, RemoveMarkStep } from "@tiptap/pm/transform";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { changedBlockRanges, type Range } from "./changed-ranges";
+import { changedTextRanges, topLevel, type Range } from "./changed-ranges";
 
 const IDEOGRAPH = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Bopomofo}]/u;
 // Fullwidth Latin (U+FF01–FF5E) already carries its own space.
@@ -116,29 +115,6 @@ function decorationsBetween(doc: PmNode, from: number, to: number, autospace: bo
   return decorations;
 }
 
-/**
- * What a transaction changed, as whole top-level blocks: its replaced ranges,
- * and the ranges its mark steps covered (inline code toggled on or off moves
- * text in or out of a run, and a mark step maps no range).
- */
-function touchedRanges(transaction: Transaction): Range[] {
-  const { doc, mapping } = transaction;
-  const ranges = changedBlockRanges(transaction);
-  transaction.steps.forEach((step, index) => {
-    if (!(step instanceof AddMarkStep || step instanceof RemoveMarkStep)) return;
-    const rest = mapping.slice(index + 1);
-    ranges.push(topLevel(doc, rest.map(step.from, -1), rest.map(step.to, 1)));
-  });
-  return ranges;
-}
-
-function topLevel(doc: PmNode, from: number, to: number): Range {
-  const size = doc.content.size;
-  const start = doc.resolve(Math.min(from, size));
-  const end = doc.resolve(Math.min(Math.max(to, from), size));
-  return { from: start.depth > 0 ? start.before(1) : start.pos, to: end.depth > 0 ? end.after(1) : end.pos };
-}
-
 /** Whether this WebKit spaces CJK and Latin itself. */
 const cssAutospace = () => typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("text-autospace", "normal");
 
@@ -177,7 +153,7 @@ export const CjkSpacing = Extension.create<CjkSpacingOptions>({
           let decorations = current.decorations.map(mapping, doc);
           const ranges = [
             ...current.pending.map((range) => ({ from: mapping.map(range.from, -1), to: mapping.map(range.to, 1) })),
-            ...(transaction.docChanged ? touchedRanges(transaction) : []),
+            ...(transaction.docChanged ? changedTextRanges(transaction) : []),
           ];
           if (transaction.getMeta("composition") != null && !flush) return { decorations, pending: ranges };
           for (const range of ranges) {

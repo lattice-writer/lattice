@@ -10,6 +10,10 @@ A task item's box (`- [ ]`) is drawn by the page, not by WebKit, whose box is a 
 In a bullet or numbered list, or nested under an item that draws one, a task item draws its bullet or number before its box (`task-markers.ts`); only a checklist of its own draws its boxes alone.
 Task List, the list kinds, the headings, Quote and Code Block chosen in an item's text keep the item in its list at its level, and Enter at the end of a boxed item with a bullet or number starts a plain item (`list-item-styles.ts`).
 A ticked item is done, as in Dynalist: its own line is struck through, and the item with everything under it (notes, nested items, code, an author's colour) turns a lighter grey, an image or diagram fading with it; the classic app's visual editor draws it the same way.
+A table column the writer gave no alignment, whose body cells are all plain numbers, is drawn at the end of the line in tabular figures, header included, in Preview and in the exported PDF; the file and what is copied out of it keep no trace of it (`numeric-columns.ts`; the classic app does not).
+It takes at least two filled cells of one precision, so their decimal points line up, signed or not.
+A column with any words, unit, percentage, thousands separator, leading zero, date, code, maths or mixed precision stays where it is, as does one headed as a version or date and every column of a table with merged cells.
+While the caret is in a cell, a number still being typed does not move the column.
 An empty line holding the caret in Preview reads "Type / for commands…" in the secondary grey, the slash drawn as a key, until anything is typed in it, as in Notion (`chrome/slash-hint.ts`, spec R-CHR-1); a list item's text and a table cell leave it out, and the classic app's visual editor shows it too.
 
 An image pasted into Preview (a screenshot, an image copied in a browser or in Preview, a file copied in the Finder) or dragged in from the Finder is saved under `figures/` through the island's `md:import-asset` and written as a Markdown image relative to the file (`chrome/image-paste.ts`).
