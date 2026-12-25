@@ -567,12 +567,24 @@ impl Run {
             })?;
             started = self.wait_for(cx, Duration::from_secs(20), running).await;
         }
+        // latexmk before 4.90 makes `tmp1.tmp` as each pass starts; written
+        // here so every TeX shows it. It is no edit, or the stopped build
+        // would start again.
+        let revision = |cx: &mut gpui::App| {
+            let project = self.shell.read(cx).project();
+            project.map(|project| project.read(cx).input_revision())
+        };
+        let compiled_revision = cx.update(revision);
+        let probe = root.join("tmp1.tmp");
+        std::fs::write(&probe, "")?;
         self.real_time(
             cx,
             Duration::from_millis(1500),
             "let the build run before stopping",
         )
         .await;
+        let unmoved = cx.update(revision) == compiled_revision;
+        std::fs::remove_file(&probe)?;
         self.dispatch_to_shell(cx, &StopBuild)?;
         let stopped = self.built_after(cx, before).await;
         let report = cx.update(|cx| {
@@ -588,8 +600,8 @@ impl Run {
         });
         steps.check(
             "Stop ends a build that loops, which then reports nothing but that it stopped",
-            started && stopped && report == (true, true),
-            json!({ "started": started, "stopped": stopped, "no_outcome": report.0, "cancelled": report.1 }),
+            started && unmoved && stopped && report == (true, true),
+            json!({ "started": started, "unmoved": unmoved, "stopped": stopped, "no_outcome": report.0, "cancelled": report.1 }),
         );
         self.rewrite_open_file(cx, &main, &original_main).await?;
         Ok(())

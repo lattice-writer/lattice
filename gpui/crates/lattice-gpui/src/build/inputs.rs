@@ -103,8 +103,23 @@ fn is_atomic_write_temporary(file: &str) -> bool {
     !id.is_empty() && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
 }
 
+/// The file latexmk makes and removes as a pass starts, to measure how the
+/// folder's clock differs from the system's: `tmp1.tmp` from 4.76 (Ubuntu
+/// 22.04), `#latexmk-TIME_OFFSET_TEST-….tmp` from 4.90. No `.fls` records it,
+/// so counted as an input it moved the inputs during every pass, and a
+/// stopped build started again (`build::stall`).
+fn is_latexmk_clock_probe(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or_default();
+    name.strip_suffix(".tmp").is_some_and(|stem| {
+        stem.starts_with("#latexmk-")
+            || stem.strip_prefix("tmp").is_some_and(|number| {
+                !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+            })
+    })
+}
+
 /// Whether a change the project watcher reported at `path` cannot have
-/// changed what a build compiles: a file a LaTeX run itself writes, the
+/// changed what a build compiles: a file a LaTeX run or latexmk writes, the
 /// app's own atomic-write temporary, or Git's own state and ignore lists.
 /// Anything not known to be one counts as an input, so an unfamiliar
 /// package's output costs an extra (quick) latexmk run, never a stale PDF.
@@ -125,6 +140,7 @@ pub(crate) fn is_build_output(path: &str, root_documents: &[String]) -> bool {
         || file.rsplit('/').next() == Some(".gitignore")
         || in_generated_folder(&file)
         || is_atomic_write_temporary(&file)
+        || is_latexmk_clock_probe(&file)
         || GENERATED_EXTENSIONS
             .iter()
             .any(|extension| ends_with_ignore_case(&file, &format!(".{extension}")))
@@ -192,6 +208,9 @@ mod tests {
             ".gitignore",
             "chapters/.gitignore",
             ".lattice-0f3a-9b.tmp",
+            // latexmk's clock probe, as 4.76 and 4.90 name it.
+            "tmp1.tmp",
+            "#latexmk-TIME_OFFSET_TEST-a1B_.tmp",
             "refs/.lattice-0f3a.tmp.bib",
             // A paper download, which the watcher reports so the library
             // refreshes.
@@ -213,6 +232,7 @@ mod tests {
             "chapters/intro.tex",
             "styles/paper.sty",
             ".lattice-notes.tmp",
+            "tmp.tmp",
             "notes.md",
         ] {
             assert!(!is_build_output(path, &roots()), "{path} is an input");
