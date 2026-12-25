@@ -36,6 +36,9 @@ fn git_ok(root: &Path, args: &[&str], index: Option<&Path>) -> String {
 /// Lattice puts a linked project under git; its sync state stays out.
 fn init_repository(root: &Path) {
     git_ok(root, &["init", "-q"], None);
+    // Git for Windows turns this on machine-wide, and the undo would then write
+    // CRLF where these tests compare LF bytes.
+    git_ok(root, &["config", "core.autocrlf", "false"], None);
     git_ok(root, &["config", "user.email", "test@example.com"], None);
     git_ok(root, &["config", "user.name", "Test"], None);
     fs::write(root.join(".git/info/exclude"), ".research/\n").unwrap();
