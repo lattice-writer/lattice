@@ -121,7 +121,33 @@ impl Run {
             tab && removed && back && said.as_deref() == Some("This PDF was removed from the project."),
             json!({ "tab": tab, "removed": removed, "said": said, "back": back }),
         );
-        std::fs::remove_file(&copy).ok();
+        // Renamed outside Lattice: written back above, so the tab has to have
+        // taken note of the new file.
+        let renamed = copy.with_file_name("renamed-outside.pdf");
+        std::fs::rename(&copy, &renamed)?;
+        let followed = self
+            .wait_for(cx, Duration::from_secs(10), |shell, cx| {
+                let shell = shell.read(cx);
+                let tabs = shell.document_tab_titles(cx);
+                let pdfs = shell.file_pdf_tabs();
+                pdfs.len() == 1
+                    && pdfs[0].read(cx).notice(cx).is_none()
+                    && tabs
+                        .iter()
+                        .filter(|(key, title)| {
+                            key.ends_with("renamed-outside.pdf") && title == "renamed-outside.pdf"
+                        })
+                        .count()
+                        == 1
+            })
+            .await;
+        let tabs = cx.update(|cx| self.shell.read(cx).document_tab_titles(cx));
+        steps.check(
+            "a project PDF renamed outside Lattice keeps its one tab, under its new name",
+            tab && followed,
+            json!({ "tabs": tabs, "notice": notice(cx) }),
+        );
+        std::fs::remove_file(&renamed).ok();
         self.pdf_states(cx, steps, root).await
     }
 }

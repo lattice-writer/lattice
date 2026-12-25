@@ -107,6 +107,7 @@ pub(crate) mod vim_ex;
 pub use panel_actions::{ShowSourceView, ShowVisualView, ViewPreview, ViewSource, ViewSplit};
 
 pub(crate) use annotations::PINS as ANNOTATION_PINS;
+pub(crate) use disk_sync::VANISH_CONFIRM;
 use disk_sync::vanished_key;
 pub use events::EditorPanelEvent;
 pub use latex_view::choose_latex_view;

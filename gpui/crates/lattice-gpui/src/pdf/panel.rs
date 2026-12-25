@@ -118,6 +118,9 @@ pub struct PdfPanel {
     /// The PDF shown, which the window or the panel opens again when the
     /// live PDF moves between them.
     source: Option<PathBuf>,
+    /// A project PDF's device and inode when last seen, which find it again
+    /// after a move made outside Lattice; empty for any other tab.
+    pub(crate) file_id: String,
     building: bool,
     /// Whether Reveal cursor in PDF can jump, and whether a jump is being
     /// located, carried into the window.
@@ -285,6 +288,7 @@ impl PdfPanel {
             view,
             window: None,
             source: None,
+            file_id: String::new(),
             building: false,
             reveal: (true, false),
             build_output: None,
