@@ -755,7 +755,7 @@ describe("citations (R-INL-7, R-FMT-17)", () => {
     const { editor, onChange } = renderEditor({ text: "Before after", activePath: "notes/reading.md", projectRoot: "/project", papers: PAPERS });
     vi.spyOn(editor.view, "posAtCoords").mockReturnValue({ pos: 8, inside: 0 });
     const values = new Map<string, string>();
-    const data = { types: [PAPER_DRAG_TYPE], setData: (key: string, value: string) => { values.set(key, value); }, getData: (key: string) => values.get(key) ?? "" } as unknown as DataTransfer;
+    const data = { types: [PAPER_DRAG_TYPE], setData: values.set.bind(values), getData: (key: string) => values.get(key) ?? "" } as unknown as DataTransfer;
     beginPaperDrag(data, "/project", PAPERS[0]!);
     fireEvent.drop(editor.view.dom, { dataTransfer: data, clientX: 20, clientY: 20 });
     await waitFor(() => expect(lastChange(onChange)).toBe("Before [@vaswani2017attention](../.research/papers/1706.03762/paper.md)after"));

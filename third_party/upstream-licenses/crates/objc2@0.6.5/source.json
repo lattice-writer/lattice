@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/madsmtm/objc2",
-  "commit": "8852b424193ca41602281b3d7540d7c8ed51e49a",
+  "commit": "d7d2fa23ceaa5e6096c923b081040e5d81b3b9df",
   "pinned": true,
   "via": "the commit recorded in the crate's .cargo_vcs_info.json",
   "files": [

@@ -1,8 +1,8 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index de695776f6c22e98eac23f94b0e48e7a65177c15..4a4d52a40be2b34c5ce02abc7ef8b4961fb1d61e 100644
+index 040cf65..2b0af4c 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -111,10 +111,21 @@ function createContentComponent() {
+@@ -114,8 +114,19 @@ function createContentComponent() {
  		* Adds a new NodeView Renderer to the editor.
  		*/
  		setRenderer(id, renderer) {
@@ -12,11 +12,9 @@ index de695776f6c22e98eac23f94b0e48e7a65177c15..4a4d52a40be2b34c5ce02abc7ef8b496
 +			// the same task, as @tiptap/react 3.23 did. Deferring it lets React's
 +			// controlled-input restore reset an input rendered from node attrs to
 +			// its previous value first, which jumps the caret and breaks IME.
-+			const isMounted = Object.prototype.hasOwnProperty.call(renderers, id);
- 			renderers = {
- 				...renderers,
- 				[id]: react_dom.default.createPortal(renderer.reactElement, renderer.element, id)
- 			};
++			const isMounted = portals.has(id);
+ 			portals.set(id, react_dom.default.createPortal(renderer.reactElement, renderer.element, id));
+ 			hasPendingChanges = true;
 +			if (isMounted) {
 +				subscribers.forEach((subscriber) => subscriber());
 +				return;
@@ -24,7 +22,7 @@ index de695776f6c22e98eac23f94b0e48e7a65177c15..4a4d52a40be2b34c5ce02abc7ef8b496
  			notifySubscribers();
  		},
  		/**
-@@ -801,6 +812,13 @@ function ReactMarkViewRenderer(component, options = {}) {
+@@ -792,6 +803,13 @@ function ReactMarkViewRenderer(component, options = {}) {
  */
  function captureDOMSelection(element) {
  	var _element$ownerDocumen;
@@ -39,10 +37,10 @@ index de695776f6c22e98eac23f94b0e48e7a65177c15..4a4d52a40be2b34c5ce02abc7ef8b496
  	const selection = typeof root.getSelection === "function" ? root.getSelection() : (_element$ownerDocumen = element.ownerDocument) === null || _element$ownerDocumen === void 0 || (_element$ownerDocumen = _element$ownerDocumen.defaultView) === null || _element$ownerDocumen === void 0 ? void 0 : _element$ownerDocumen.getSelection();
  	if (!selection || selection.rangeCount === 0) return null;
 diff --git a/dist/index.js b/dist/index.js
-index ad2281b2e1260919ece4f7daf985e965ae41cbee..b9dcc5510c8c143c091fcfc2a86eab6b6bb15cdf 100644
+index 5bce3f0..6ee9821 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -87,10 +87,21 @@ function createContentComponent() {
+@@ -91,8 +91,19 @@ function createContentComponent() {
  		* Adds a new NodeView Renderer to the editor.
  		*/
  		setRenderer(id, renderer) {
@@ -52,11 +50,9 @@ index ad2281b2e1260919ece4f7daf985e965ae41cbee..b9dcc5510c8c143c091fcfc2a86eab6b
 +			// the same task, as @tiptap/react 3.23 did. Deferring it lets React's
 +			// controlled-input restore reset an input rendered from node attrs to
 +			// its previous value first, which jumps the caret and breaks IME.
-+			const isMounted = Object.prototype.hasOwnProperty.call(renderers, id);
- 			renderers = {
- 				...renderers,
- 				[id]: ReactDOM.createPortal(renderer.reactElement, renderer.element, id)
- 			};
++			const isMounted = portals.has(id);
+ 			portals.set(id, ReactDOM.createPortal(renderer.reactElement, renderer.element, id));
+ 			hasPendingChanges = true;
 +			if (isMounted) {
 +				subscribers.forEach((subscriber) => subscriber());
 +				return;
@@ -64,7 +60,7 @@ index ad2281b2e1260919ece4f7daf985e965ae41cbee..b9dcc5510c8c143c091fcfc2a86eab6b
  			notifySubscribers();
  		},
  		/**
-@@ -777,6 +788,13 @@ function ReactMarkViewRenderer(component, options = {}) {
+@@ -769,6 +780,13 @@ function ReactMarkViewRenderer(component, options = {}) {
  */
  function captureDOMSelection(element) {
  	var _element$ownerDocumen;
@@ -79,10 +75,10 @@ index ad2281b2e1260919ece4f7daf985e965ae41cbee..b9dcc5510c8c143c091fcfc2a86eab6b
  	const selection = typeof root.getSelection === "function" ? root.getSelection() : (_element$ownerDocumen = element.ownerDocument) === null || _element$ownerDocumen === void 0 || (_element$ownerDocumen = _element$ownerDocumen.defaultView) === null || _element$ownerDocumen === void 0 ? void 0 : _element$ownerDocumen.getSelection();
  	if (!selection || selection.rangeCount === 0) return null;
 diff --git a/src/EditorContent.tsx b/src/EditorContent.tsx
-index 56bd2e7d26be992197a90023ddaefd1d5d8f8039..2aec59113d2000714120a6fa0d5642e8e0a42bb0 100644
+index 4036ff2..9eddab5 100644
 --- a/src/EditorContent.tsx
 +++ b/src/EditorContent.tsx
-@@ -83,11 +83,24 @@ export function createContentComponent(): ContentComponent {
+@@ -91,8 +91,19 @@ export function createContentComponent(): ContentComponent {
       * Adds a new NodeView Renderer to the editor.
       */
      setRenderer(id: string, renderer: ReactRenderer) {
@@ -92,23 +88,18 @@ index 56bd2e7d26be992197a90023ddaefd1d5d8f8039..2aec59113d2000714120a6fa0d5642e8
 +      // the same task, as @tiptap/react 3.23 did. Deferring it lets React's
 +      // controlled-input restore reset an input rendered from node attrs to
 +      // its previous value first, which jumps the caret and breaks IME.
-+      const isMounted = Object.prototype.hasOwnProperty.call(renderers, id)
-+
-       renderers = {
-         ...renderers,
-         [id]: ReactDOM.createPortal(renderer.reactElement, renderer.element, id),
-       }
- 
++      const isMounted = portals.has(id)
+       portals.set(id, ReactDOM.createPortal(renderer.reactElement, renderer.element, id))
+       hasPendingChanges = true
 +      if (isMounted) {
 +        subscribers.forEach(subscriber => subscriber())
 +        return
 +      }
-+
        notifySubscribers()
      },
      /**
 diff --git a/src/captureDOMSelection.ts b/src/captureDOMSelection.ts
-index c74ec5c3151a9d3693e057779ce68eebe2531985..c88420bb44215436ce80e0187fae093b283d7ee4 100644
+index c74ec5c..c88420b 100644
 --- a/src/captureDOMSelection.ts
 +++ b/src/captureDOMSelection.ts
 @@ -5,6 +5,16 @@ type SelectionRoot = Node & { getSelection?: () => Selection | null }
