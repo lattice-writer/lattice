@@ -32,9 +32,15 @@ It brings five fork PRs over the previous pin `aa035b372`, merged in the order [
 - **Tests and contributor docs (PRs 110 to 113):** three intermittent server tests are fixed, two no longer inherit the calling shell's Git or Claude settings, and the fork's `CONTRIBUTING.md` says how to run the tests on its pinned Node.
 - **Range:** no `package.json`, lockfile, migration or protocol contract changed.
 - **Tests:** PR 114's `chatTypography.test.ts` and `MessagesTimeline.latticeTypography.browser.tsx` hold the sizes and the unchanged code, tables and standalone app.
-- **Not run:** no Lattice build, test or end-to-end run and no installed app; `prepare:synara` was not staged.
-  The new type was seen in an embed instance of the fork, not in Lattice's WebKit view.
-- **Check before release:** in the packaged app's Agent panel, look at a long reply with a table and a code block above a collapsed tool summary, at chat font sizes 11, 13 and 18, in light and dark, with the panel narrow and wide; open a tool summary; confirm your own messages look as before.
+- **Staged size:** `pnpm size:report` passes on this pin, and the staged Synara runtime is 178.8 MB (178,801,789 bytes; the last figure recorded here was 175.3 MB).
+- **Embed regressions:** the fork regressions that [`synara-runtime.md`](synara-runtime.md) lists all pass at this pin.
+- **Packaged app:** the [pin-change checklist](release-process.md#after-a-synara-pin-change) passes in a notarized macOS package built from Lattice `a4dea2b52`, with a Claude sign-in and a temporary project.
+  The service also started while another process held port 3773.
+- **Upgrade:** a profile made by Lattice 0.39.0 opens with its chat, which can be continued, and the service writes a backup of the database before migrating it from 157 to 158.
+  That migration is one-way.
+- **Panel type in the package:** replies, summaries, tables, code blocks and user messages keep the sizes above at chat font 11, 13 and 18, in light and dark, with the panel narrow and wide, and an opened tool summary reads at 13px.
+  At the narrowest panel and font 11 the chat title shortens to a single character.
+- **Other platforms:** the Linux AppImage build passed; the Windows installer check failed after its Agent steps, while removing its own temporary folder (`EBUSY`).
 
 **Fork size.** `git diff --shortstat 724cc93e4 989d47f74` in the fork (upstream `v2.7.0`): 1131 files, +115,440 / −14,671 lines.
 
