@@ -1,0 +1,58 @@
+{
+  "version": "0.40.0",
+  "date": "2026-12-25",
+  "highlights": [
+    {
+      "title": {
+        "en": "A newer Agent panel",
+        "zh": "更新的 Agent 面板"
+      },
+      "body": {
+        "en": "It moves to Synara 2.7.0. You can pick Claude Opus 5.6 or Sonnet 5.6 (both need Claude Code 2.1.354 or later), new users start on Opus 5.6, and an expired Claude login can be renewed from the chat. The upgrade is one-way: after it, the Agent panel of an earlier version of Lattice won't start on the upgraded data. (#1999)",
+        "zh": "Agent 面板升级到 Synara 2.7.0。现在可以选 Claude Opus 5.6 或 Sonnet 5.6（两个都需要 Claude Code 2.1.354 或更新版本），新用户默认用 Opus 5.6，Claude 登录过期后可以直接在聊天里续上。这次升级是单向的：升级之后，旧版 Lattice 的 Agent 面板无法在升级过的数据上启动。(#1999)"
+      }
+    },
+    {
+      "title": {
+        "en": "Replies are easier to read in the Agent panel",
+        "zh": "Agent 面板里的回复更好读"
+      },
+      "body": {
+        "en": "Replies are one step larger than your chat font size and collapsed tool summaries one step smaller, so the answer stands out from the tool log. (#2001)",
+        "zh": "回复比你设置的聊天字号大一档，折起来的工具摘要小一档，回答和工具记录一眼就能分开。(#2001)"
+      }
+    },
+    {
+      "title": {
+        "en": "Number columns line up on the Mac",
+        "zh": "Mac 上的数字列对齐了"
+      },
+      "body": {
+        "en": "In a Markdown table, a column of plain numbers that you haven't aligned yourself now sits on the right with its decimal points aligned, on screen and in the exported PDF. The file itself doesn't change. (#2000)",
+        "zh": "Markdown 表格里，一整列都是纯数字、你又没有自己设过对齐的列，现在靠右显示，小数点对齐，屏幕上和导出的 PDF 都一样。文件本身不变。(#2000)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "A stopped build stays stopped. A build you stopped, or one that stalled, no longer starts again because of a temporary file latexmk makes. (#2003, #2004)",
+      "zh": "停下的编译不会自己再开始：你点了停止的编译，或者卡住的编译，不会再因为 latexmk 生成的临时文件重新跑起来。(#2003, #2004)"
+    },
+    {
+      "en": "Renaming an open PDF outside Lattice on the Mac. Its tab takes the new name and keeps showing the file. (#1994)",
+      "zh": "Mac 上在 Lattice 之外给打开的 PDF 改名：标签页跟着换成新名字，继续显示这个文件。(#1994)"
+    },
+    {
+      "en": "Queued messages in the Agent panel. A queued message is no longer dropped when a message you sent during a running turn outlives that turn. (#1999)",
+      "zh": "Agent 面板里排队的消息：你在一轮回复进行中发的消息如果比这一轮持续得更久，排着队的消息不会再丢掉。(#1999)"
+    },
+    {
+      "en": "Undoing an agent turn. Your files keep their line endings. (#1999)",
+      "zh": "撤销 Agent 的一轮修改：你的文件保持原来的换行符。(#1999)"
+    },
+    {
+      "en": "GitHub through a mirror or proxy. If git rewrites your GitHub remote, the Agent panel no longer refuses it as the wrong repository. (#2001)",
+      "zh": "通过镜像或代理访问 GitHub：如果 git 改写了你的 GitHub 远程地址，Agent 面板不会再把它当成别的仓库拒绝。(#2001)"
+    }
+  ]
+}
