@@ -59,7 +59,7 @@ impl Shell {
             files: true,
             directories: true,
             multiple: true,
-            prompt: Some("Import".into()),
+            prompt: Some(t!("Import").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {

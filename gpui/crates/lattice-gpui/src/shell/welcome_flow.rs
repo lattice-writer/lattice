@@ -335,7 +335,7 @@ impl Shell {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Import Overleaf ZIP".into()),
+            prompt: Some(t!("Import Overleaf ZIP").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = zip.await else {
@@ -349,7 +349,7 @@ impl Shell {
                     files: false,
                     directories: true,
                     multiple: false,
-                    prompt: Some("Choose where to extract the project".into()),
+                    prompt: Some(t!("Choose where to extract the project").into()),
                 })
             }) else {
                 return;
