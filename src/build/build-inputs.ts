@@ -27,10 +27,20 @@ const GENERATED_FOLDER = /^(?:_minted[^/]*|svg-inkscape)(?:\/|$)/;
 const ATOMIC_WRITE_TEMPORARY = /(?:^|\/)\.lattice-[0-9a-f-]+\.tmp(?:\.bib)?$/i;
 
 /**
+ * The file latexmk makes and removes as a pass starts, to measure how the
+ * folder's clock differs from the system's: `tmp1.tmp` from 4.76 (Ubuntu
+ * 22.04), `#latexmk-TIME_OFFSET_TEST-….tmp` from 4.90. No `.fls` records it,
+ * so counted as an input it moves the inputs during every pass, and a stopped
+ * or stalled build starts again.
+ */
+const LATEXMK_CLOCK_PROBE = /(?:^|\/)(?:tmp\d+|#latexmk-[^/]*)\.tmp$/;
+
+/**
  * Whether a change the project watcher reported at `path` cannot have changed
- * what a build compiles: a file a LaTeX run itself writes, the app's own
- * atomic-write temporary, or Git's own state. Anything not known to be one counts as an input, so an unfamiliar
- * package's output costs an extra (quick) latexmk run, never a stale PDF.
+ * what a build compiles: a file a LaTeX run or latexmk writes, the app's
+ * own atomic-write temporary, or Git's own state. Anything not known to be one
+ * counts as an input, so an unfamiliar package's output costs an extra (quick)
+ * latexmk run, never a stale PDF.
  */
 export function isBuildOutput(path: string, rootDocuments: readonly string[]): boolean {
   const file = normalizeProjectRelativePath(path);
@@ -40,7 +50,7 @@ export function isBuildOutput(path: string, rootDocuments: readonly string[]): b
     // downloads in it, which are no edit of the project.
     file.startsWith(".research/")
     || file === ".git" || file.startsWith(".git/") || GENERATED_FOLDER.test(file) || GENERATED_FILE.test(file)
-    || ATOMIC_WRITE_TEMPORARY.test(file)
+    || ATOMIC_WRITE_TEMPORARY.test(file) || LATEXMK_CLOCK_PROBE.test(file)
   ) {
     return true;
   }
