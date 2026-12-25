@@ -18,6 +18,7 @@ use super::proxy;
 use super::shell_env::{ShellError, ShellRead};
 use serde::Serialize;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::process::Command;
 
 /// The proxy variables, in both spellings, and the certificate bundles a
@@ -117,6 +118,15 @@ fn merged_path(shell: Option<&str>, launch: Option<&str>) -> Option<String> {
     Some(entries.join(":"))
 }
 
+/// The folders `path` names, with links followed. Its text cannot be compared:
+/// fnm gives every login shell its own `fnm_multishells/<pid>_<time>` link to
+/// the same Node, so two reads of an unchanged setup never match.
+fn folders(path: &str) -> Vec<PathBuf> {
+    std::env::split_paths(path)
+        .map(|entry| std::fs::canonicalize(&entry).unwrap_or(entry))
+        .collect()
+}
+
 /// The `GIT_CONFIG_COUNT/KEY_n/VALUE_n` entry that makes the sidecar's git
 /// children print non-ASCII paths as they are. By default git quotes them as
 /// octal escapes (`"\346\234\237.md"`), which Synara's changed-files list
@@ -183,6 +193,8 @@ pub(super) struct AgentEnvironment {
     /// The launch and shell layers, which a system proxy change leaves alone.
     base: BTreeMap<String, Variable>,
     variables: BTreeMap<String, Variable>,
+    /// What `PATH` named when it was read, for `differs_from`.
+    path_folders: Vec<PathBuf>,
     shell_error: Option<ShellError>,
 }
 
@@ -226,7 +238,8 @@ impl AgentEnvironment {
         if let Some(value) = socket {
             base.insert("SSH_AUTH_SOCK".to_string(), Variable { value, source: Source::Shell });
         }
-        let mut environment = Self { variables: BTreeMap::new(), base, shell_error };
+        let path_folders = base.get("PATH").map(|path| folders(&path.value)).unwrap_or_default();
+        let mut environment = Self { variables: BTreeMap::new(), base, path_folders, shell_error };
         environment.variables = environment.with_system_proxy(system.as_ref());
         environment
     }
@@ -260,9 +273,14 @@ impl AgentEnvironment {
     /// Whether a sidecar started with `self` would now start differently.
     pub(super) fn differs_from(&self, other: &Self) -> bool {
         fn values(environment: &AgentEnvironment) -> Vec<(&String, &String)> {
-            environment.variables.iter().map(|(name, variable)| (name, &variable.value)).collect()
+            environment
+                .variables
+                .iter()
+                .filter(|(name, _)| *name != "PATH")
+                .map(|(name, variable)| (name, &variable.value))
+                .collect()
         }
-        values(self) != values(other)
+        values(self) != values(other) || self.path_folders != other.path_folders
     }
 
     /// Whether the system proxy as it is now would change what `self` hands
@@ -667,6 +685,26 @@ mod tests {
             map(&[("HTTPS_PROXY", "http://127.0.0.1:1"), ("HTTP_PROXY", "http://127.0.0.1:1")]);
         let shadowed = AgentEnvironment::layered(BTreeMap::new(), Ok(shell), None);
         assert!(!shadowed.system_proxy_changed(system("http://127.0.0.1:7890").as_ref()));
+    }
+
+    /// fnm's `PATH` entry is a new link in every login shell: that alone is no
+    /// change, while a link to another Node is one.
+    #[cfg(unix)]
+    #[test]
+    fn a_new_link_to_the_same_path_folder_is_not_a_change() {
+        let dir = std::env::temp_dir().join(format!("lattice-path-links-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("node-22")).unwrap();
+        std::fs::create_dir_all(dir.join("node-24")).unwrap();
+        let read = |link: &str, node: &str| {
+            let link = dir.join(link);
+            std::os::unix::fs::symlink(dir.join(node), &link).unwrap();
+            let path = format!("{}:/usr/bin", link.display());
+            AgentEnvironment::layered(BTreeMap::new(), Ok(map(&[("PATH", &path)])), None)
+        };
+        let started = read("shell-1", "node-22");
+        assert!(!read("shell-2", "node-22").differs_from(&started));
+        assert!(read("shell-3", "node-24").differs_from(&started));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
