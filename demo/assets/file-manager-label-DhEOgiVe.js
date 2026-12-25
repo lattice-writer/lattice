@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{t}from"./host-platform-CueBBSlb.js";function e(){return r[t()]}var r;function i(){return(i=n((()=>{r={mac:{id:`t3gf2s`},windows:{id:`Kd-d6a`},linux:{id:`H6nKok`}}})))()}export{e as n,i as t};

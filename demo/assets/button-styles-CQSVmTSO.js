@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{n as t,r}from"./utils-CBB81aD_.js";function e({variant:n=`secondary`,size:r=`default`,className:e}={}){return t(`ui-button`,`ui-button--${n}`,`ui-button--${r}`,e)}function i(){return(i=n((()=>{r()})))()}export{i as n,e as t};

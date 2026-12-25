@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";function t(n){return n.replace(/[.*+?^${}()|[\]\\]/g,`\\$&`)}function e(){return(e=n((()=>{})))()}export{e as n,t};

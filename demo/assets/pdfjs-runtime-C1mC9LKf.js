@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{m as t,w as n}from"./pdf-reader-B6F1zWp4.js";var r;function i(){return(i=e((()=>{r=new URL(`pdf.worker-F5F_xlAG.js`,import.meta.url).href})))()}function a(){return(a=e((()=>{n(),i(),t.workerSrc=r})))()}export{a as t};

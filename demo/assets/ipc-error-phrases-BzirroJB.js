@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";function t(n,t){let e=n.toLowerCase();return t.some(n=>e.includes(n.toLowerCase()))}function e(){return(e=n((()=>{})))()}export{t as n,e as t};

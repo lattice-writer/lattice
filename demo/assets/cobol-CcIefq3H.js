@@ -1,1 +1,0 @@
-import{Hi as e,Ui as t}from"./editor-CgEKBnBi.js";t();export{e as cobol};

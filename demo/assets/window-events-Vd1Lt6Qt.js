@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{i as t,r as n}from"./window-DA_OIQMX.js";import{a as r,i}from"./event-C_NBGaI5.js";function a(e,t){let i=function(){try{return n().label}catch{return null}}();return i===null?r(e,t):r(e,t,{target:i})}function o(){return(o=e((()=>{i(),t()})))()}export{a as n,o as t};

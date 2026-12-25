@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";function t({layoutMinWidth:n,interfaceScale:t,screenWidth:e}){let r=Math.ceil((Number.isFinite(n)?Math.max(640,n):640)*(Number.isFinite(t)?Math.max(.1,t):1));return Number.isFinite(e)&&e>0?Math.min(r,Math.floor(e)):r}function e(){return(e=n((()=>{})))()}export{t as n,e as t};

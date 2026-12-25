@@ -1,0 +1,1 @@
+import{c as e,o as t}from"./editable-figure-C0Z6LaPe.js";e();export{t as figureSourcePath};

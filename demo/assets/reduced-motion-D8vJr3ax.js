@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";function t(){return window.matchMedia?.(`(prefers-reduced-motion: reduce)`).matches===!0}function e(){return(e=n((()=>{})))()}export{t as n,e as t};

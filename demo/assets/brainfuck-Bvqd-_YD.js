@@ -1,1 +1,0 @@
-import{ia as e,ra as t}from"./editor-CgEKBnBi.js";e();export{t as brainfuck};

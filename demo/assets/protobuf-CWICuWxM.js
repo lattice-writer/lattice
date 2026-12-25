@@ -1,0 +1,1 @@
+import{Jn as e,qn as t}from"./editor-Bg4DrT-o.js";t();export{e as protobuf};

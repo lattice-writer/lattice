@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{i,r}from"./window-D8lljzaU.js";import{a,i as t}from"./event-C_Gojz_K.js";function e(n,i){let t=function(){try{return r().label}catch{return null}}();return t===null?a(n,i):a(n,i,{target:t})}function o(){return(o=n((()=>{t(),i()})))()}export{e as n,o as t};

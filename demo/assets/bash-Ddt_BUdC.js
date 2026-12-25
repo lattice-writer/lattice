@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{n as e,t}from"./shellscript-DqtlA_Zl.js";function r(){return(r=n((()=>{t()})))()}r();export{e as default};

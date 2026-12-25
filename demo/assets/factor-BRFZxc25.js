@@ -1,0 +1,1 @@
+import{li as e,ui as t}from"./editor-Bg4DrT-o.js";t();export{e as factor};

@@ -1,1 +1,0 @@
-import{Mr as e,jr as t}from"./editor-CgEKBnBi.js";t();export{e as mathematica};

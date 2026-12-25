@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-CRPlNszT.js";function t({layoutMinWidth:e,interfaceScale:t,screenWidth:n}){let r=Math.ceil((Number.isFinite(e)?Math.max(640,e):640)*(Number.isFinite(t)?Math.max(.1,t):1));return Number.isFinite(n)&&n>0?Math.min(r,Math.floor(n)):r}function n(){return(n=e((()=>{})))()}export{t as n,n as t};

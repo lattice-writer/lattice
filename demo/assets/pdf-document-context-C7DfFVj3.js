@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{hc as t}from"./ui-Co3BP511.js";function e(n){return n?{document:n}:{}}var r,i;function a(){return(a=n((()=>{r=t(),i=r.createContext(null)})))()}export{a as n,e as r,i as t};

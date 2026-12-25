@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";function t(n,t){let i=r.get(n);if(!i){let a={pos:t,getCoords:()=>n.coordsAtPos(Math.min(a.pos,n.state.doc.length),1)??e};r.set(n,a),i=a}return i.pos=t,i.getCoords}var e,r;function i(){return(i=n((()=>{e={left:0,right:0,top:0,bottom:0},r=new WeakMap})))()}export{i as n,t};

@@ -1,1 +1,0 @@
-import{an as e,on as t}from"./editor-CgEKBnBi.js";e();export{t as swift};

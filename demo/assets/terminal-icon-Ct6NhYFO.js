@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-CRPlNszT.js";import{at as t,ot as n,pc as r}from"./ui-DRcE5mUo.js";var i,a;function o(){return(o=e((()=>{n(),i=r(),a=i.jsx(t,{size:14})})))()}export{o as n,a as t};

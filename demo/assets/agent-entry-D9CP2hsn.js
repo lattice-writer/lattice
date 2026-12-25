@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";function t(n){return n instanceof Element&&!!n.closest(r)}var e,r,i;function a(){return(a=n((()=>{e=`data-agent-entry`,r=`[${e}], [data-trellis-part="tab"][data-view="agent"]`,i={[e]:``}})))()}export{a as n,t as r,i as t};

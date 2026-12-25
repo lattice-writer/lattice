@@ -1,0 +1,1 @@
+import{n as e,t}from"./shellscript-A037HxHX.js";t();export{e as default};

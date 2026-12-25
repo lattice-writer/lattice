@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";var t;function e(){return(e=n((()=>{t=`popup-motion`})))()}export{t as n,e as t};

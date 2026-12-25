@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";function t(n){n.style.height=`0px`;let t=getComputedStyle(n),e=Number.parseFloat(t.minHeight)||0,r=Number.parseFloat(t.maxHeight),i=Number.isFinite(r)?r:1/0,a=n.scrollHeight,o=Math.min(Math.max(a,e),i);n.style.height=`${o}px`,n.style.overflowY=a>i?`auto`:`hidden`}function e(){return(e=n((()=>{})))()}export{t as n,e as t};

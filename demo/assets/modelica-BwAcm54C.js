@@ -1,1 +1,0 @@
-import{Sr as e,xr as t}from"./editor-CgEKBnBi.js";t();export{e as modelica};

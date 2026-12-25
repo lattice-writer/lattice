@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";function t(n){return a(n)===i}function e(n){return a(n)===r||t(n)}var r,i,a;function o(){return(o=n((()=>{r=`This PDF changed on disk.`,i=`That file or folder no longer exists.`,a=n=>n instanceof Error?n.message:n})))()}export{t as n,e as r,o as t};

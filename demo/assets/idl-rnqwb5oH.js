@@ -1,0 +1,1 @@
+import{Hr as e,Ur as t}from"./editor-Bg4DrT-o.js";t();export{e as idl};

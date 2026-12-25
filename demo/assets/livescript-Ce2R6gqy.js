@@ -1,1 +1,0 @@
-import{Fr as e,Ir as t}from"./editor-CgEKBnBi.js";e();export{t as liveScript};

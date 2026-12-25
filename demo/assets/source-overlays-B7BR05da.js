@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{Gc as t,Ic as e,Nc as r}from"./editor-Bg4DrT-o.js";function i(n,t){return o.of(r=>{let i=r.field(n,!1);return i===void 0?e.empty:t(i)})}function a(n,t,e){for(let r of n){let n=!1;if(r.between(t,e,()=>(n=!0,!1)),n)return!0}return!1}var o;function s(){return(s=n((()=>{t(),o=r.define()})))()}export{o as i,i as n,a as r,s as t};

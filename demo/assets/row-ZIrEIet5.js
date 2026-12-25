@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{n as t,r}from"./utils-CBB81aD_.js";function e(n,r){return t(`ui-row`,`ui-row--${n}`,r)}function i(){return(i=n((()=>{r()})))()}export{e as n,i as t};

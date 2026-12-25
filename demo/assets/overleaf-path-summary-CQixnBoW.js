@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{n as e,t}from"./dist-CMNVtHAh.js";function r(n){if(n.length<=6)return n.join(`, `);let e=n.slice(0,i).join(`, `),r=n.length-i;return t._({id:`bqMHK3`,values:{names:e,count:r}})}var i;function a(){return(a=n((()=>{e(),i=5})))()}export{r as n,a as t};

@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{m as t,w as e}from"./pdf-reader-y1yN8b3p.js";var r;function i(){return(i=n((()=>{r=new URL(`pdf.worker-DMnxJnMN.js`,import.meta.url).href})))()}function a(){return(a=n((()=>{e(),i(),t.workerSrc=r})))()}export{a as t};

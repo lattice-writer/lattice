@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-tkvu1Uhr.js";import{a,i}from"./core-Bl7bsb1O.js";async function r(n,i){await a(`plugin:opener|open_url`,{url:n,with:i})}async function e(n){return a(`plugin:opener|reveal_item_in_dir`,{paths:typeof n==`string`?[n]:n})}function t(){return(t=n((()=>{i()})))()}export{r as n,e as r,t};
