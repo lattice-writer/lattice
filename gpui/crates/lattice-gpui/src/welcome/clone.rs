@@ -173,7 +173,7 @@ impl CloneDialog {
             files: false,
             directories: true,
             multiple: false,
-            prompt: Some("Choose where to clone the repository".into()),
+            prompt: Some(t!("Choose where to clone the repository").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else {
