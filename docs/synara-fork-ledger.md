@@ -19,7 +19,15 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `976ab67e9`, the merge commit of fork PR [107](https://github.com/leo1oel/synara/pull/107), on top of `0d6fac05e`.
+The current pin is `aa035b372`, the merge commit of fork PR [108](https://github.com/leo1oel/synara/pull/108), on top of `8912f57d9`.
+PR 108 keeps a file's line endings when an agent turn is undone or a sent message is edited, which Git for Windows' `core.autocrlf` rewrote before.
+
+- **Limit:** with `core.autocrlf` set to `true` or `input` a checkpoint stores a CRLF file as LF, so a removed CRLF file comes back as LF and a turn that changed only line endings is not reversed.
+- **Tests:** the fork's `CheckpointStore.lineEndings.test.ts` covers undo and rewind and runs in its Windows job too; the PR's checks passed on the same tree as the pin.
+
+Under it, `8912f57d9` is the merge commit of fork PR [109](https://github.com/leo1oel/synara/pull/109), which moves the fork's baseline to upstream **2.7.0** (see [its entry](#synara-270-compatibility)).
+
+Under it, `976ab67e9` is the merge commit of fork PR [107](https://github.com/leo1oel/synara/pull/107), on top of `0d6fac05e`.
 PR 107 keeps the edited-files card header readable in a narrow Agent panel: **Undo** and **View changes** wrap to a second, right-aligned row instead of hiding the title and covering the line counts, and wider panels keep one row.
 
 - **Range:** PR 107 is the only change over `0d6fac05e`; it touches the card header in `MessagesTimeline.tsx` and adds its browser test.
@@ -479,6 +487,64 @@ Three upstream behaviours are kept as they are, on the captain's call:
 The server adds migration 143 (usage analytics deleted tokens), which runs once after the pre-migration backup on a 1.5.1-era database; a Lattice that pins 1.5.1 again would meet the newer database. Upstream's macOS update and shutdown, Linux ARM64 and CI changes have no embedded surface. Its simulator control reached the embed's device dock until the current pin, which stops Lattice granting it (see [the current pin](#the-current-pin)). Pi stays at 1.4.0.
 
 The staged runtime is 175.2 MB (1.5.1: 175.0 MB); the lab bundle installs at 342.3 MiB (342.1 MiB with the 1.5.1 runtime) against the 400 MiB ceiling.
+
+## Synara 2.7.0 compatibility
+
+The pin brings upstream `v2.7.0` (`724cc93e4`), and so 2.6.0, into the fork: 30 upstream commits since 2.5.0.
+`8912f57d9`, the merge commit of fork PR [109](https://github.com/leo1oel/synara/pull/109), has the previous pin `976ab67e9` as its first parent and the reviewed branch as its second.
+That branch merges `v2.7.0` with its history, so the tag is an ancestor of the pin and the next sync does not redo these conflicts.
+
+**Visible in the Agent panel.**
+
+- Claude Opus 5.6 and Sonnet 5.6 can be picked, and a new user with no chat history starts on Opus 5.6; an existing user keeps the last pick.
+  Both need Claude Code 2.1.354 or later: an older one shows them greyed with the reason.
+- A **Refresh models** button.
+- An expired Claude login shows one notice with a button that runs the sign-in, and the chat then continues.
+- A chat stays usable after Claude refuses full access.
+- A queued message is no longer dropped when the message sent during a running turn outlives that turn.
+- Each chat has its own image queue, and scrolling stays steadier while a reply streams and images load.
+- Antigravity sign-in can be retried, the native Claude Code in `.local/bin` is found on Windows, and the Antigravity and Oh My Pi logos are readable in the picker.
+
+**Turned off under the `lattice` profile.**
+
+- **Swarm** (`swarms`): upstream's parallel agents, which add four model tools and push worker branches to the project's remote.
+  A typed or saved `/swarm` is refused without holding back later messages.
+- **Infinity** (`infinity`): upstream's canvas of chats, its announcement and its thread menu entry.
+- **Mates** and **chat recaps** stay off, as before.
+
+All four are in `LATTICE_OFF_FEATURES` (`apps/server/src/betaFeatureGate.ts`) and `EMBED_OFF_FEATURES` (`apps/web/src/betaFeatures.ts`).
+Neither list conflicts in a merge, so check both for new upstream features at every sync.
+The embed also hides upstream's new Language setting (the panel follows Lattice's language), and upstream's Design library, Environment panel and SSH settings have no entry in the panel.
+The fork keeps its own behavior: the Chinese catalogs and `latticeZhOverrides`, the account switch (off by default), the `.bib` guard, the older-Claude-Code notices, background compaction off by default, hidden `/feedback` and `/bug`, three files first on the edited-files card, and its own connector process per session.
+
+**Network.**
+The service now reads upstream's Claude model list from `raw.githubusercontent.com/Emanuele-web04/synara/main/catalog/models.json` at start and then at most every six hours.
+It can only add Claude model names to what the installed runtime reports, and offline the last downloaded list is used.
+
+**Migrations: the upgrade is one-way.**
+Migration 158 (`158_Swarms`) runs on first start, even though Swarm is off.
+A service from an older pin then refuses to start on that database, so moving the pin back, or installing the previous Lattice release, does not bring the Agent panel back by itself.
+Before migrating, the service writes a backup into `state.sqlite.backups/` beside the database (it keeps five); going back means restoring the pre-upgrade one and losing chats written since.
+
+**Protocol and dependencies.**
+The WebSocket protocol is unchanged (epoch 1, revision 3).
+No dependency of the server or the web app changed in their `package.json` files; upstream's changes there are to its website, and `bun.lock` was regenerated.
+The on-demand Pi and OpenCode lockfiles and Node are unchanged.
+
+**Checks.**
+Every check on fork PR 109 passed (one deploy job is skipped), on a tree identical to `8912f57d9`, and those on PR 108 on a tree identical to the pin.
+`check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass against `976ab67e9`, using clean checkouts of both pins; no earlier source checkout with local changes was available.
+The literals `scripts/synara-codex-host.mjs` looks for are still in the fork's source.
+No Lattice build, test or end-to-end run was made for this pin.
+
+**Not tested: the panel inside Lattice.**
+The fork was never run inside an installed Lattice, its login and model-list checks used controlled events and stated CLI versions, and no database from a real Lattice install was upgraded.
+Before the next release, run the checks in [`release-process.md`](release-process.md#after-a-synara-pin-change) on main and the fork's [embed regressions](synara-runtime.md#syncing-upstream).
+
+**Staging.** Not run for this pin.
+Run `pnpm prepare:synara` and `pnpm size:report` on main before the next release and record the staged size here.
+
+**Fork size.** `git diff --shortstat v2.7.0 aa035b372` in the fork: 1121 files, +114,952 / −14,596 lines.
 
 ## Synara 2.5.0 compatibility
 
