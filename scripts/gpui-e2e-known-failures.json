@@ -525,6 +525,14 @@
       "tier": "flaky",
       "reason": "macOS: on main b80814f97 it failed in the whole-scenario run of the pre-release gate on the Mac mini (the selection read back empty) and passed in the same gate's other run of that commit and in the gate on 7a657a176, which differs only in the release notes. The cause is not found. Owned by the pre-release batch.",
       "followup": "pre-release"
+    },
+    {
+      "step": "a batch move that fails part-way still moves the open tab of what went first",
+      "platforms": [
+        "linux"
+      ],
+      "reason": "Linux: failed on both tries in the whole-scenario dispatch on main (run 51822321121, 16d6a0d4e); observed {\"moved\":true,\"front\":\"dest/mv-a.tex\",\"notice\":\"▶ Build: #b0e917\"}. A test cause: the app logged \"Could not move it\" and the tab followed, then the automatic build of the moved file added a newer app-log entry, and the step reads only the newest one",
+      "followup": "pre-release"
     }
   ]
 }
