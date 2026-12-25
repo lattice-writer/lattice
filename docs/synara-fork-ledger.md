@@ -40,6 +40,7 @@ It brings five fork PRs over the previous pin `aa035b372`, merged in the order [
   That migration is one-way.
 - **Panel type in the package:** replies, summaries, tables, code blocks and user messages keep the sizes above at chat font 11, 13 and 18, in light and dark, with the panel narrow and wide, and an opened tool summary reads at 13px.
   At the narrowest panel and font 11 the chat title shortens to a single character.
+- **Also checked there:** a new profile starts chats on Opus 5.6, Pinyin input composes in the editor and the Agent composer, Return during composition does not send, and a zip made by macOS imports with its Chinese file name intact.
 - **Other platforms:** the Linux AppImage build passed; the Windows installer check failed after its Agent steps, while removing its own temporary folder (`EBUSY`).
 
 **Fork size.** `git diff --shortstat 724cc93e4 989d47f74` in the fork (upstream `v2.7.0`): 1131 files, +115,440 / −14,671 lines.
