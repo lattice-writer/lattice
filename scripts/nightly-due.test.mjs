@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { decide, greenE2e, nightStart, summary } from "./nightly-due.mjs";
+import { MAX_PASSES, PASS_STEP, decide, greenE2e, nightStart, summary } from "./nightly-due.mjs";
 
 // The night these tests run in begins at 18:00 UTC on 2026-11-29.
 const now = new Date("2026-11-30T12:00:00Z");
@@ -9,6 +9,8 @@ const at = (hours) => new Date(Date.parse("2026-11-29T18:00:00Z") + hours * 3_60
 const run = (id, hours, event = "schedule", sha = "0123456789abcdef") => ({ id, created_at: at(hours), event, head_sha: sha });
 const e2e = (conclusion) => ({ name: "e2e", conclusion });
 const jobOf = (byRun) => async (id) => byRun[id] ?? [];
+// An e2e job as the jobs API lists it, with the marker step run or skipped.
+const pass = (conclusion, marker = "success") => ({ ...e2e(conclusion), steps: [{ name: PASS_STEP, conclusion: marker }] });
 
 describe("nightly-due: the night", () => {
   it("begins at 18:00 UTC of the day a run happens in, or the day before before that hour", () => {
@@ -66,6 +68,46 @@ describe("nightly-due: the decision", () => {
   });
 });
 
+// The captain's choice on LATT-893: at most two completed passes a night, and
+// what merges after the second is tested the next night.
+describe("nightly-due: two passes a night", () => {
+  // Every way a run of the night can leave its e2e job.
+  const outcomes = {
+    green: [pass("success")],
+    red: [pass("failure")],
+    timedOutAfterTheMarker: [pass("timed_out")],
+    cancelledAfterThePass: [pass("cancelled")],
+    stoppedPartWay: [pass("failure", "skipped")],
+    cancelledPartWay: [pass("cancelled", "skipped")],
+    failedWithoutSteps: [e2e("failure")],
+    skipped: [e2e("skipped")],
+    noJob: [],
+  };
+  const completed = new Set(["green", "red", "timedOutAfterTheMarker", "cancelledAfterThePass"]);
+
+  it("runs exactly while there is no green and fewer than two completed passes, for every night of up to four runs", async () => {
+    expect(MAX_PASSES).toBe(2);
+    let nights = [[]];
+    for (let length = 0; length <= 4; length += 1) {
+      for (const night of nights) {
+        const byRun = Object.fromEntries(night.map((name, i) => [i + 1, outcomes[name]]));
+        const runs = night.map((_, i) => run(i + 1, i)).reverse();
+        const expected = !night.includes("green") && night.filter((name) => completed.has(name)).length < 2;
+        const decision = await decide({ self: 99, runs, jobsOf: jobOf(byRun), now });
+        expect(decision.run, night.join(", ")).toBe(expected);
+      }
+      nights = nights.flatMap((night) => Object.keys(outcomes).map((name) => [...night, name]));
+    }
+  });
+
+  it("says why a third run skips, and still runs it when forced", async () => {
+    const byRun = { 8: [pass("failure")], 7: [pass("failure")] };
+    const runs = [run(8, 2), run(7, 0.5)];
+    expect(await decide({ self: 9, runs, jobsOf: jobOf(byRun), now })).toMatchObject({ run: false, why: "the night already ran 2 full passes, neither green; later merges wait for the next night" });
+    expect(await decide({ self: 9, runs, jobsOf: jobOf(byRun), now, force: true })).toMatchObject({ run: true });
+  });
+});
+
 describe("nightly-due: the step summary", () => {
   it("says a skipped run's tick does not mean the scenario ran, and lists each run's e2e", () => {
     const text = summary({ run: false, why: "the night already has a green e2e (run 8 at 012345678)", attempts: [{ id: 8, event: "schedule", sha: "012345678", e2e: "success" }] }, now);
@@ -86,6 +128,12 @@ describe("nightly-due: the step summary", () => {
 // decision, the file the script imports, and the way `force` reaches it.
 describe("nightly-due: the workflow", () => {
   const workflow = () => readFileSync(new URL("../.github/workflows/nightly-e2e.yml", import.meta.url), "utf8");
+
+  // Without this wiring no run counts as a pass and a red night runs all three crons.
+  it("names the step the gate counts, and runs it only for a pass the nightly script finished", () => {
+    expect(workflow()).toContain(`- name: ${PASS_STEP}\n        if: \${{ !cancelled() && steps.pass.outputs.complete == 'true' }}\n`);
+    expect(workflow()).toMatch(/id: pass\n\s+timeout-minutes: 590\n\s+run: node scripts\/gpui-nightly\.mjs run\n/);
+  });
 
   it("gates the e2e job on the decision the script wrote", () => {
     expect(workflow()).toContain("run: ${{ steps.due.outputs.run }}");
