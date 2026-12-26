@@ -95,7 +95,7 @@ export const THEMES: Record<Exclude<CodeTheme, "lattice">, ThemeSource> = {
     light: {
       ground: "#ffffff", ink: "#1f2328", lineNumber: "#8c959f", caret: "#0969da", selection: "#0969da33",
       tokens: {
-        keyword: "#cf222f", operator: "#cf222e", function: "#6639ba", type: "#953800", variable: "#953800",
+        keyword: "#cf222e", operator: "#cf222e", function: "#6639ba", type: "#953800", variable: "#953800",
         "variable-special": "#0550ae", property: "#1f2328", attribute: "#0550ae", string: "#0a3069",
         comment: "#59636e", "comment-doc": "#59636e", number: "#0550ae", constant: "#0550ae", bracket: "#1f2328",
         citation: "#0550ae", reference: "#0550ae",

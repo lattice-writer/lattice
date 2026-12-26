@@ -197,7 +197,7 @@ jobs:
   # at run time, so Node alone runs it: no pnpm install.
   code-themes:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' && needs.changes.outputs.code-themes == 'true' || github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false') }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' && needs.changes.outputs.code-themes != 'false' || github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
