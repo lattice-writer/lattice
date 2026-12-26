@@ -56,6 +56,8 @@ node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/no-windows
 # step; stop before the build of islands and the app launch
 # (scripts/lib/front-dialog.mjs).
 node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/front-dialog.mjs" guard gpui/script/e2e
+# A modifier left down in the Mac's session (scripts/lib/held-modifiers.mjs).
+node "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/lib/held-modifiers.mjs" guard gpui/script/e2e
 
 only=()
 while [ "${1:-}" = "--only" ] || [ "${1:-}" = "--smoke" ]; do

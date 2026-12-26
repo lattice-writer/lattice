@@ -39,6 +39,7 @@ unsafe extern "C" {
         wheel3: i32,
     ) -> *mut c_void;
     fn CGEventSetLocation(event: *mut c_void, location: NSPoint);
+    fn CGEventSetFlags(event: *mut c_void, flags: u64);
     fn CGEventCreateMouseEvent(
         source: *const c_void,
         kind: u32,
@@ -361,6 +362,9 @@ pub fn send_wheel(native: Native, position: Point<Pixels>, dy: i32) -> Result<()
             event,
             NSPoint::new(in_window.x, primary_height - in_window.y),
         );
+        // A sourceless CGEvent takes the modifiers the Mac's session holds, and a
+        // key left down there turns a plain wheel into a ⇧ or ⌥ one.
+        CGEventSetFlags(event, 0);
         CGEventSetIntegerValueField(event, 88, 1); // kCGScrollWheelEventIsContinuous
         CGEventSetIntegerValueField(event, 91, number as i64); // window under the pointer
         CGEventSetIntegerValueField(event, 92, number as i64); // window that can handle it
@@ -519,6 +523,7 @@ pub fn send_right_click(native: Native, position: Point<Pixels>) -> Result<()> {
             if event.is_null() {
                 return Err(anyhow!("CoreGraphics refused the right-click event"));
             }
+            CGEventSetFlags(event, 0); // as for the wheel
             CGEventSetIntegerValueField(event, 91, number as i64); // window under the pointer
             CGEventSetIntegerValueField(event, 92, number as i64); // window that can handle it
             let ns_event: Option<Retained<AnyObject>> =
