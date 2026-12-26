@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Fails while crates/lattice-ui/src/tokens/ disagrees with the design-system
+# exports it is generated from. LATTICE_UI_WRITE_TOKENS=1 regenerates it instead.
+#
+# Runs lattice-ui's token generator and its tests in a scratch crate: the
+# generator needs only serde_json, while `cargo test -p lattice-ui` compiles
+# GPUI first, too slow for a pull request.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# The generator finds design-system/ three folders above its crate, so the
+# scratch tree keeps the repository's layout.
+src="$work/gpui/crates/lattice-ui/src"
+mkdir -p "$src"
+ln -s "$root/design-system" "$work/design-system"
+for name in tokens tokens_codegen tokens_codegen.rs; do
+  ln -s "$root/gpui/crates/lattice-ui/src/$name" "$src/$name"
+done
+printf '#[cfg(test)]\nmod tokens_codegen;\n' > "$src/lib.rs"
+# preserve_order as in lattice-ui's manifest: the tokens keep the JSON's order.
+cat > "$src/../Cargo.toml" <<'TOML'
+[package]
+name = "lattice-ui"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[workspace]
+TOML
+# The app's lockfile, so serde_json is the version the app builds with.
+cp "$root/gpui/Cargo.lock" "$src/../Cargo.lock"
+
+# From gpui/, where rustup reads the pinned toolchain.
+cd "$root/gpui"
+CARGO_TARGET_DIR="$work/target" cargo test --manifest-path "$src/../Cargo.toml"
