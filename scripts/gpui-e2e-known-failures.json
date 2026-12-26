@@ -551,15 +551,6 @@
       ],
       "reason": "Linux: failed on both tries in the whole-scenario dispatch on main (run 51822321121, 16d6a0d4e); observed {\"moved\":true,\"front\":\"dest/mv-a.tex\",\"notice\":\"▶ Build: #b0e917\"}. A test cause: the app logged \"Could not move it\" and the tab followed, then the automatic build of the moved file added a newer app-log entry, and the step reads only the newest one",
       "followup": "pre-release"
-    },
-    {
-      "step": "a wheel over a strip that overflows scrolls its tabs, with no \"Release to focus\" and the camera still",
-      "platforms": [
-        "macos"
-      ],
-      "tier": "flaky",
-      "reason": "macOS: failed both tries in the Mac mini nightly on main df87214c3 (run 51862324037): framed_before null, framed_after the documents panel, so the list widened and its scroll clamped. It passed on b80814f97, with the same tab strip and Trellis sources. A test environment cause: the Mac's session had left Shift and Option held down (read after the run), send_wheel's event takes the session's modifiers, and Shift+wheel is a hierarchy step that frames the panel. The step needs send_wheel to set the event's modifiers itself",
-      "followup": "pre-release"
     }
   ]
 }
