@@ -108,11 +108,11 @@
   --color-syntax-github-caret: #0969DA;
   --color-syntax-github-keyword: #CF222E;
   --color-syntax-github-operator: #CF222E;
-  --color-syntax-github-function: #804DDC;
+  --color-syntax-github-function: #6639BA;
   --color-syntax-github-type: #953800;
   --color-syntax-github-variable: #953800;
   --color-syntax-github-string: #0A3069;
-  --color-syntax-github-comment: #656D77;
+  --color-syntax-github-comment: #59636E;
   --color-syntax-github-number: #0550AE;
   --color-syntax-github-citation: #0550AE;
   --color-syntax-github-reference: #0550AE;
@@ -361,7 +361,7 @@
   --color-tint-dusk-chrome: #15131A;
   --color-tint-dusk-panel: #1C1A1F;
   --color-tint-dusk-raised: #211F24;
-  --color-syntax-github-ink: #E6EDF3;
+  --color-syntax-github-ink: #F0F6FC;
   --color-syntax-github-line-number: #6E7681;
   --color-syntax-github-caret: #2F81F7;
   --color-syntax-github-keyword: #FF7B72;
@@ -370,7 +370,7 @@
   --color-syntax-github-type: #FFA657;
   --color-syntax-github-variable: #FFA657;
   --color-syntax-github-string: #A5D6FF;
-  --color-syntax-github-comment: #8B949E;
+  --color-syntax-github-comment: #9198A1;
   --color-syntax-github-number: #79C0FF;
   --color-syntax-github-citation: #79C0FF;
   --color-syntax-github-reference: #79C0FF;

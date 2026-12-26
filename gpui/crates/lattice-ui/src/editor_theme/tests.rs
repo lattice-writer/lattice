@@ -161,11 +161,10 @@ fn github_draws_on_the_lattice_sheet_with_its_own_selection_and_line() {
     assert_eq!(style["players"][0]["cursor"], "#0969daff");
     assert_eq!(style["editor.line_number"], "#89919bff");
     assert_eq!(style["syntax"]["keyword"]["color"], "#cf222eff");
-    // #8250df, fitted to 4.5:1 on every light tint's editor ground.
-    assert_eq!(style["syntax"]["function"]["color"], "#804ddcff");
+    assert_eq!(style["syntax"]["function"]["color"], "#6639baff");
     // Markdown's headings take the function colour at 600, its marks the
     // keyword colour at the text's weight (`markdownHighlightStyle`).
-    assert_eq!(style["syntax"]["markup.heading"]["color"], "#804ddcff");
+    assert_eq!(style["syntax"]["markup.heading"]["color"], "#6639baff");
     assert_eq!(style["syntax"]["markup.heading"]["font_weight"], 600);
     assert_eq!(style["syntax"]["markup.meta"]["color"], "#cf222eff");
     assert_eq!(style["syntax"]["markup.meta"]["font_weight"], Value::Null);
@@ -176,7 +175,7 @@ fn github_draws_on_the_lattice_sheet_with_its_own_selection_and_line() {
     let dark_palette = Palette::new(Appearance::Dark, Tint::Sage, Accent::Graphite);
     assert_eq!(
         hex(current_line(CodeTheme::Github, &dark_palette)),
-        "#e6edf30d"
+        "#f0f6fc0d"
     );
 }
 

@@ -95,18 +95,18 @@ export const THEMES: Record<Exclude<CodeTheme, "lattice">, ThemeSource> = {
     light: {
       ground: "#ffffff", ink: "#1f2328", lineNumber: "#8c959f", caret: "#0969da", selection: "#0969da33",
       tokens: {
-        keyword: "#cf222e", operator: "#cf222e", function: "#8250df", type: "#953800", variable: "#953800",
+        keyword: "#cf222e", operator: "#cf222e", function: "#6639ba", type: "#953800", variable: "#953800",
         "variable-special": "#0550ae", property: "#1f2328", attribute: "#0550ae", string: "#0a3069",
-        comment: "#6e7781", "comment-doc": "#6e7781", number: "#0550ae", constant: "#0550ae", bracket: "#1f2328",
+        comment: "#59636e", "comment-doc": "#59636e", number: "#0550ae", constant: "#0550ae", bracket: "#1f2328",
         citation: "#0550ae", reference: "#0550ae",
       },
     },
     dark: {
-      ground: "#0d1117", ink: "#e6edf3", lineNumber: "#6e7681", caret: "#2f81f7", selection: "#388bfd33",
+      ground: "#0d1117", ink: "#f0f6fc", lineNumber: "#6e7681", caret: "#2f81f7", selection: "#388bfd33",
       tokens: {
         keyword: "#ff7b72", operator: "#ff7b72", function: "#d2a8ff", type: "#ffa657", variable: "#ffa657",
-        "variable-special": "#79c0ff", property: "#e6edf3", attribute: "#79c0ff", string: "#a5d6ff",
-        comment: "#8b949e", "comment-doc": "#8b949e", number: "#79c0ff", constant: "#79c0ff", bracket: "#e6edf3",
+        "variable-special": "#79c0ff", property: "#f0f6fc", attribute: "#79c0ff", string: "#a5d6ff",
+        comment: "#9198a1", "comment-doc": "#9198a1", number: "#79c0ff", constant: "#79c0ff", bracket: "#f0f6fc",
         citation: "#79c0ff", reference: "#79c0ff",
       },
     },
