@@ -191,7 +191,9 @@ describe("ci-tier", () => {
     expect(outputs("")).toMatchObject({ macos: "true", linux: "true", windows: "true", "all-platforms": "true", "gpui-linux": "true" });
   });
 
-  it("runs ci.yml for ready pull requests, pushes to main, tags and dispatches, and gpui.yml for a pull request too", () => {
+  // Intent: the release's checks run on main before the tag, so a tag push
+  // starts neither workflow again.
+  it("runs ci.yml and gpui.yml for ready pull requests, pushes to main and dispatches, never for a tag", () => {
     for (const file of ["ci.yml", "gpui.yml"]) {
       const text = readFileSync(path.join(repo, ".github/workflows", file), "utf8");
       const lines = text.slice(text.indexOf("\non:\n") + 5).split("\n");
@@ -199,7 +201,7 @@ describe("ci-tier", () => {
       expect(on.filter((line) => /^ {2}\S/.test(line)), file).toEqual(["  pull_request:", "  push:", "  workflow_dispatch:"]);
       // A draft is told apart by the tier script, so `converted_to_draft` is not a type.
       expect(text, file).toMatch(/\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, ready_for_review\]\n {2}push:/);
-      expect(text, file).toMatch(/\n {2}push:\n {4}branches: \[main\]\n {4}tags: \["v\*"\]\n {2}workflow_dispatch:/);
+      expect(text, file).toMatch(/\n {2}push:\n {4}branches: \[main\]\n {2}workflow_dispatch:/);
       expect(text, file).toMatch(/\n {6}platform:\n[\s\S]*?options: \[all, macos, linux, windows\]/);
     }
   });
@@ -293,6 +295,15 @@ describe("ci-tier", () => {
       const pull = outputs("pull_request", "refs/pull/7/merge", { pull_request: { draft: false, labels: [{ name: "ci:full" }] } });
       expect(JOBS.filter((job) => pull[job] !== "true")).toEqual([]);
       expect(pull).toMatchObject({ full: "true", "macos-e2e-only": "", "gpui-linux": "false" });
+    });
+
+    // Intent: the release dispatches ci.yml on main in place of the tag's run,
+    // so that dispatch covers the research environment, the benchmarks and
+    // every other job a tag ran.
+    it("runs every job, the WebKit benchmark included, for a dispatch on main", () => {
+      const main = outputs("workflow_dispatch", "refs/heads/main", {});
+      expect(JOBS.filter((job) => main[job] !== "true")).toEqual([]);
+      expect(main).toMatchObject({ full: "true", "macos-local-rust": "false", "macos-local-webkit": "false" });
     });
 
     it("builds and unit-tests Rust and GPUI on a push to main without any e2e", () => {

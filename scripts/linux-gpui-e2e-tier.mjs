@@ -4,8 +4,8 @@
  * Windows: scripts/windows-e2e-tier.mjs). The job always runs the release
  * build and every unit test first.
  *
- * Under Xvfb on llvmpipe the whole scenario takes about 35 minutes of a
- * 70-minute job, so a change runs it only when it touches what can behave
+ * Under Xvfb on llvmpipe the whole scenario takes more than an hour of
+ * runner time, so a change runs it only when it touches what can behave
  * differently on Linux:
  *
  *   - the vendored GPUI crates and their patch diffs (gpui/patches/,
@@ -38,8 +38,8 @@
  *
  * Anything else, platform-neutral app code included, takes the smoke flow on
  * a branch: the macOS job (or the CI-local trailer that stands for it) and
- * Windows run what the diff picks there. Every tag and full run takes the
- * whole Linux scenario.
+ * Windows run what the diff picks there. Every full run takes the whole Linux
+ * scenario.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";

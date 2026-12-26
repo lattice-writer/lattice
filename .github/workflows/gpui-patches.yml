@@ -11,7 +11,7 @@ name: GPUI patches
 # only when the patches, the script that pins them, or this file change.
 # Runs on demand only (Actions > Run workflow): run it by hand for a change to
 # gpui/patches. `pnpm signoff` runs `script/check-patches` locally for such a
-# change, and gpui.yml's `patches` job runs it for a release tag and weekly.
+# change, and gpui.yml's `patches` job runs it on every push to main.
 on:
   workflow_dispatch:
 

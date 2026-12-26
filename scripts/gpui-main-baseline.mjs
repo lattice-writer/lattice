@@ -43,6 +43,9 @@
  * `--sha REF` it first checks REF out (detached) and installs the frontend's
  * dependencies; without it, it records HEAD.
  *
+ * `--shard I/N` records nothing: it prints the e2e flags of share I of N
+ * (shardArgs).
+ *
  * Options:
  *   --sha REF    record REF instead of HEAD (fetches origin first)
  *   --out DIR    write into DIR instead of the shared baseline directory
@@ -123,6 +126,20 @@ export function parseE2e(result) {
 export function chunkModules(modules, count) {
   const size = Math.max(1, Math.ceil(modules.length / Math.max(1, count)));
   return Array.from({ length: Math.ceil(modules.length / size) }, (_, index) => modules.slice(index * size, (index + 1) * size));
+}
+
+/**
+ * What `gpui/script/e2e` flags share `index` of `count` takes, for gpui.yml's
+ * Linux jobs. Modules are dealt in turn rather than cut into runs: the
+ * macOS-only ones record no step there and bunch by name, which left one
+ * contiguous third with half as many steps again as another. The first share
+ * runs the smoke flow; the others only open and build the project.
+ */
+export function shardArgs(index, count, modules) {
+  if (!Number.isInteger(index) || !Number.isInteger(count) || index < 1 || index > count) throw new Error(`no share ${index} of ${count}`);
+  const share = modules.filter((_, at) => at % count === index - 1);
+  if (!share.length) throw new Error(`share ${index} of ${count} has no module`);
+  return ["--only", share.join(","), ...(index > 1 ? ["--smoke", "open"] : [])];
 }
 
 /**
@@ -262,6 +279,12 @@ function isAncestor(older, newer) {
 }
 
 async function main() {
+  // Prints flags and runs nothing, so it comes before the no-windows guard.
+  if (process.argv[2] === "--shard") {
+    const [index, count] = String(process.argv[3]).split("/").map(Number);
+    console.log(shardArgs(index, count, [...readModules(repo).keys()]).join(" "));
+    return;
+  }
   refuseWhenNoWindows("gpui-main-baseline");
   const options = parseArgs(process.argv.slice(2));
   const dirty = git("status", "--porcelain", "--untracked-files=normal");

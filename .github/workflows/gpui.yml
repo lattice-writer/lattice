@@ -4,7 +4,8 @@ name: GPUI
 # Zed's crates (about 1,200 of them), and nothing in the Tauri app depends on
 # it. Its builds take 30-60 minutes cold.
 #
-# It runs for every push to main, for a release tag and by hand. A pull request
+# It runs for every push to main and by hand, never for a tag: the release's
+# checks run on main before the tag (docs/release-process.md). A pull request
 # runs only three jobs below. `code-themes` runs when the change touches the
 # app's code themes or their export (the `code-themes` output). `tokens` runs
 # when the change touches the design tokens or their generator
@@ -15,16 +16,15 @@ name: GPUI
 # import or an unexported item fails the pull request instead of main. No other
 # test and no e2e run happens before a merge, and the full check is the pre-release run
 # on main (docs/agent-validation.md). The
-# e2e scenario runs on a release tag (Linux and Windows) and on a dispatch, and
+# e2e scenario runs on a dispatch, and
 # the Mac mini's nightly run (nightly-e2e.yml) runs it on main. The jobs a
 # change needs come from scripts/ci-tier.mjs (`gpui`; the list follows). A push
 # to main only builds and runs the unit tests, to save the compile caches. The macOS job
 # runs the smoke flow and the modules scripts/ci-local-select.mjs picks for
-# the diff, or the whole scenario for any dispatch without `only`; a tag push
-# builds and unit-tests it and runs no macOS e2e.
-# Windows runs the whole scenario on a tag, a dispatch or a change that needs
-# it, by scripts/windows-e2e-tier.mjs. The Linux job runs only for a tag or a
-# dispatch. `-f platform=windows` (or linux, macos) on a dispatch runs that
+# the diff, or the whole scenario for any dispatch without `only`.
+# Windows runs the whole scenario on a dispatch or a change that needs
+# it, by scripts/windows-e2e-tier.mjs. Linux runs only for a dispatch: one
+# job builds, and the whole scenario then runs as three jobs side by side. `-f platform=windows` (or linux, macos) on a dispatch runs that
 # platform's job alone, in full.
 #
 # The app builds on the backend crate it shares with the Tauri app
@@ -46,7 +46,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       platform:
@@ -86,6 +85,15 @@ env:
   CARGO_INCREMENTAL: "0"
   # Zed's repository is large; the git CLI fetches it faster than libgit2.
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  # What the Linux jobs install to build the app; the e2e jobs run the built
+  # app, and need the same libraries at run time.
+  LINUX_PACKAGES: >-
+    build-essential clang cmake pkg-config
+    libasound2-dev libfontconfig-dev libfreetype-dev libssl-dev libzstd-dev libsqlite3-dev
+    libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
+    libvulkan1 mesa-vulkan-drivers
+    libgtk-3-dev libwebkit2gtk-4.1-dev
+    xvfb
 
 # Everything builds in the release profile, as users run it: a dev build of
 # Zed's assets crate reads its files from the Zed checkout at run time instead
@@ -334,11 +342,9 @@ jobs:
       - name: Build the island pages
         run: script/build-islands
       # A push to main only builds and unit-tests (the e2e output). A dispatch
-      # runs the whole scenario, or the modules its `only` names. A tag push
-      # skips it here: the release's pre-release e2e has run on the Mac mini,
-      # and Linux and Windows are dispatched beside it (docs/release-process.md).
+      # runs the whole scenario, or the modules its `only` names.
       - name: e2e scenario
-        if: ${{ needs.changes.outputs.e2e != 'false' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) }}
+        if: ${{ needs.changes.outputs.e2e != 'false' }}
         timeout-minutes: 120
         env:
           GPUI_LAB_IGNORE_OCCLUSION: "1"
@@ -660,7 +666,7 @@ jobs:
       # rather than by the runner.
       #
       # The whole scenario runs only for a change that can behave
-      # differently on Windows, and for every tag and full run;
+      # differently on Windows, and for every full run;
       # a change to macOS-only code or files no step reads
       # runs the smoke flow alone (scripts/windows-e2e-tier.mjs).
       - name: e2e scenario
@@ -766,12 +772,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # The native app on Linux: built, unit-tested, launched under Xvfb, kept as
-  # an unsigned archive (the binary, the Typst helper, PDFium and the island
-  # pages, laid out side by side as structured/resources.rs looks for them),
-  # and put through the whole e2e scenario under Xvfb, its keys and clicks
-  # sent through XTEST (native_linux.rs). Not a release: nothing here is
-  # signed or published.
+  # The native app on Linux: built once, unit-tested, launched under Xvfb and
+  # kept as an unsigned archive (the binary, the Typst helper, PDFium and the
+  # island pages, laid out side by side as structured/resources.rs looks for
+  # them). The e2e scenario is `linux-shard`'s, which runs this build. Not a
+  # release: nothing here is signed or published.
   #
   # Ubuntu 22.04, as the Tauri app's AppImage, so the archive runs on that
   # glibc and later. gpui_linux needs Zed's X11, Wayland, xkbcommon, ALSA and
@@ -782,7 +787,9 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.linux != 'false' && needs.changes.outputs['gpui-linux'] != 'false' }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 220
+    timeout-minutes: 120
+    outputs:
+      shards: ${{ steps.split.outputs.shards }}
     steps:
       - uses: actions/checkout@v7
       # A cold release build of Zed's crates takes most of the runner's free
@@ -795,14 +802,7 @@ jobs:
       - name: Install the Linux build dependencies
         timeout-minutes: 15
         working-directory: .
-        run: >-
-          .github/scripts/apt-install.sh
-          build-essential clang cmake pkg-config
-          libasound2-dev libfontconfig-dev libfreetype-dev libssl-dev libzstd-dev libsqlite3-dev
-          libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
-          libvulkan1 mesa-vulkan-drivers
-          libgtk-3-dev libwebkit2gtk-4.1-dev
-          xvfb
+        run: .github/scripts/apt-install.sh $LINUX_PACKAGES
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
@@ -810,8 +810,8 @@ jobs:
           # Never saved: the repository's Actions cache holds 10 GB, which the
           # macOS and Windows compile caches and the Tauri release caches
           # fill, and a third multi-GB GPUI cache would evict them. Linux
-          # runs only for a tag or a dispatch, so a cold build costs only
-          # those. Saved once Linux ships.
+          # runs only for a dispatch, so a cold build costs only those.
+          # Saved once Linux ships.
           save-if: false
       - run: script/fetch-pdfium
       - run: cargo build --release --locked
@@ -913,8 +913,70 @@ jobs:
             ${{ runner.temp }}/linux-smoke.log
           if-no-files-found: ignore
           retention-days: 14
-      # After the unit tests, so the ignored latexmk build test stays ignored
-      # there. Ubuntu's TeX Live: latexmk, pdfTeX and SyncTeX
+      # What the e2e jobs run, packed where the app looks for it from a
+      # checkout: the binaries in target/release, PDFium, the island pages and,
+      # when staged, the runtimes. A tar, since an artifact keeps neither the
+      # executable bit nor symlinks.
+      - name: Pack the build for the e2e jobs
+        working-directory: .
+        run: |
+          paths=(gpui/target/release/lattice-gpui gpui/target/release/lattice-typst gpui/vendor/pdfium gpui/islands/dist)
+          if [ "$PACK_RUNTIMES" = true ]; then
+            paths+=(src-tauri/synara-runtime src-tauri/presentation-runtime)
+          fi
+          tar --zstd -cf "$RUNNER_TEMP/lattice-gpui-linux-e2e.tar.zst" "${paths[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lattice-gpui-linux-e2e-build
+          path: ${{ runner.temp }}/lattice-gpui-linux-e2e.tar.zst
+          compression-level: 0
+          retention-days: 3
+      # The whole scenario is three jobs; the smoke flow alone, or the modules
+      # a run started by hand names, is one.
+      - name: Split the e2e scenario
+        id: split
+        env:
+          LINUX_E2E: ${{ needs.changes.outputs.linux-e2e }}
+          E2E_ONLY: ${{ inputs.only }}
+        run: |
+          if [ -z "$E2E_ONLY" ] && [ "$LINUX_E2E" != smoke ]; then
+            echo 'shards=[1,2,3]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'shards=[1]' >> "$GITHUB_OUTPUT"
+          fi
+
+  # The e2e scenario on the Linux build, under Xvfb, its keys and clicks sent
+  # through XTEST (native_linux.rs). The modules are dealt over the jobs
+  # (scripts/gpui-main-baseline.mjs, shardArgs); the first also runs the smoke
+  # flow, the others only open and build the project. Each job judges its own
+  # result, and `linux-verdict` reports them as one.
+  linux-shard:
+    name: linux e2e (${{ matrix.shard }})
+    needs: [changes, linux]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.linux.result == 'success' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 140
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.linux.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the Linux build dependencies
+        timeout-minutes: 15
+        working-directory: .
+        run: .github/scripts/apt-install.sh $LINUX_PACKAGES
+      # For the Node version the scripts and the app's agent are run with.
+      - name: Set up pnpm
+        uses: ./.github/actions/setup-pnpm
+      - uses: actions/download-artifact@v8
+        with:
+          name: lattice-gpui-linux-e2e-build
+          path: ${{ runner.temp }}
+      - name: Unpack the build
+        working-directory: .
+        run: tar --zstd -xf "$RUNNER_TEMP/lattice-gpui-linux-e2e.tar.zst"
+      # Ubuntu's TeX Live: latexmk, pdfTeX and SyncTeX
       # (texlive-binaries), and the recommended set for the fixture's xcolor
       # and hyperref, and texlive-science and texlive-latex-extra for chemnum
       # and the translations package it loads (the pdf_compounds module's
@@ -924,9 +986,10 @@ jobs:
         timeout-minutes: 15
         working-directory: .
         run: .github/scripts/apt-install.sh texlive-latex-base texlive-latex-recommended texlive-science texlive-latex-extra latexmk libegl1 libegl-mesa0 libgl1-mesa-dri
-      # As on Windows: the whole scenario, judged against the steps main
-      # fails on Linux (scripts/gpui-e2e-known-failures.json), a new failure's
-      # module rerun once first, and the text typed before the quit saved.
+      # As on Windows: this job's share of the scenario, judged against the
+      # steps main fails on Linux (scripts/gpui-e2e-known-failures.json), a new
+      # failure's module rerun once first, and the text typed before the quit
+      # saved.
       # Xvfb gives the window a display of its own and no window manager; the
       # app gets 75 minutes, so a scenario that hangs is stopped here with its
       # log. LATTICE_E2E_SHOTS saves the looks the steps capture (read back
@@ -939,7 +1002,7 @@ jobs:
       #
       # As on Windows, the whole scenario runs only for a change that can
       # behave differently on Linux (the vendored GPUI crates, Linux-only
-      # code, the scenario's harness), and for every tag and full run;
+      # code, the scenario's harness), and for every full run;
       # anything else runs the smoke flow alone
       # (scripts/linux-gpui-e2e-tier.mjs).
       - name: e2e scenario
@@ -947,6 +1010,8 @@ jobs:
         env:
           LINUX_E2E: ${{ needs.changes.outputs.linux-e2e }}
           E2E_ONLY: ${{ inputs.only }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
           VK_ICD_FILENAMES: /dev/null
           VK_DRIVER_FILES: /dev/null
           STRICT_FLAKY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && '--strict-flaky' || '' }}
@@ -974,6 +1039,9 @@ jobs:
           elif [ "$LINUX_E2E" = smoke ]; then
             echo "The smoke flow alone: nothing this change touches behaves differently on Linux."
             only="--only smoke"
+          else
+            only="$(node ../scripts/gpui-main-baseline.mjs --shard "$SHARD/$SHARDS")"
+            echo "Share $SHARD of $SHARDS: $only"
           fi
           xvfb-run -a -s "-screen 0 1440x900x24" bash -c '
             timeout 4500 target/release/lattice-gpui "$1" --scenario e2e --out "$2" $4 || echo "the app exited with $?"
@@ -984,9 +1052,29 @@ jobs:
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: gpui-e2e-linux
+          name: gpui-e2e-linux-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/e2e-linux.json
             ${{ runner.temp }}/e2e-linux-shots/
           if-no-files-found: ignore
           retention-days: 14
+
+  # One result for the Linux e2e: it passes only when the build ran and every
+  # share of the scenario succeeded, so a share that failed, was cancelled or
+  # timed out, or wrote no result, fails it. `always()`, so a cancelled run
+  # reports a failure here rather than a skip.
+  linux-verdict:
+    name: linux e2e
+    needs: [changes, linux, linux-shard]
+    if: ${{ always() && github.event_name != 'pull_request' && needs.linux.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every share
+        working-directory: .
+        env:
+          BUILD: ${{ needs.linux.result }}
+          SHARDS: ${{ needs.linux-shard.result }}
+        run: |
+          echo "linux build: $BUILD; e2e shares: $SHARDS"
+          [ "$BUILD" = success ] && [ "$SHARDS" = success ]

@@ -140,8 +140,8 @@ The `--full` gate's bench harness stage (`pnpm test:e2e-harness`) times out on t
 
 ### CI tiers, and `pnpm ci:local`
 
-GitHub runs `ci.yml` and `gpui.yml` for every push to main, for a release tag
-and by hand. `ci.yml` also runs for a pull request that is ready for review (a
+GitHub runs `ci.yml` and `gpui.yml` for every push to main
+and by hand, never for a release tag. `ci.yml` also runs for a pull request that is ready for review (a
 draft runs nothing), but only its fast jobs: lint, typecheck, knip, the Vitest
 shards, and the Rust format check, clippy and compile on macOS, Linux and
 Windows. `gpui.yml` runs at most three jobs for a pull request. `code-themes`, for a
@@ -160,7 +160,7 @@ benchmarks, the research environment, `cargo test` and the rest of `gpui.yml`
 (every other GPUI test and every e2e run) do not run for a pull request. The nightly e2e
 (`nightly-e2e.yml`, on the Mac mini) still runs the whole GPUI scenario on
 main every night, and a push to main only builds and runs the unit tests, to
-save the compile caches. A tag runs every job. A dispatch
+save the compile caches. A dispatch
 (`gh workflow run ci.yml --ref <ref>`) runs only the jobs its change needs
 against its merge base with `origin/main`; `scripts/ci-tier.mjs` decides,
 `pnpm ci:local` picks its stages from the same tier, and the header lists each
@@ -184,12 +184,12 @@ macOS-only (the `gpui_macos` and `gpui_apple` patches, files named for
 macOS, a source under `#![cfg(target_os = "macos")]`, the parity report) or
 a file no scenario step reads runs the smoke flow alone there. Island web code
 (`src/`, `gpui/islands/`) takes the whole scenario: it renders in WebView2 on
-Windows. Every tag and full run takes the whole
+Windows. Every full run takes the whole
 scenario. `scripts/windows-e2e-tier.mjs` decides, and the `changes` job's
 summary says which and why; `node scripts/ci-tier.mjs` prints it for your
 branch as `windowsE2e`.
 
-Everything runs for a release tag, a dispatch on main, `gh workflow run ci.yml --ref <branch> -f
+Everything runs for a dispatch on main, `gh workflow run ci.yml --ref <branch> -f
 full=true`, or a dispatch whose head commit has a `CI: full` trailer. A dispatch's `-f base=<ref>` compares with another ref, such as the
 branch below yours in a stack. `-f platform=windows` (or `linux`, `macos`)
 runs that platform's job alone, in full: the Rust job for `ci.yml`, the GPUI
@@ -197,9 +197,10 @@ job for `gpui.yml`, nothing else, for a port's pull request that needs a real
 Windows or Linux run. Every merge into main saves the compile caches the next
 pull request reads (below).
 
-The e2e scenario runs on a release tag, which runs the whole scenario on Linux
-and Windows and none on macOS, and on a dispatch of `gpui.yml`, which runs the whole scenario unless
-its `only` input names modules. `-f platform=` runs one platform alone. The
+On GitHub the e2e scenario runs on a dispatch of `gpui.yml`, which runs the whole scenario unless
+its `only` input names modules. On Linux one job builds the app, and the whole
+scenario then runs as three jobs side by side, each with a third of the
+modules; the `linux e2e` job passes only when all three did. `-f platform=` runs one platform alone. The
 pre-release e2e on main runs on the Mac mini, and the nightly run covers main
 every night.
 
@@ -391,15 +392,16 @@ macOS job.
 The WebKit benchmark measures the classic app in WKWebView, and classic
 macOS is frozen (no Mac user runs it since 0.20.0), so neither `ci:local`
 nor a branch's CI runs it unless the change touches its tooling; it then
-appears in the trailer as `webkit`. A tag and a full dispatch still run it
-on GitHub.
+appears in the trailer as `webkit`. A full dispatch, such as the release's on
+main, still runs it on GitHub.
 
 For a release path only the full gate's trailer
 (`rust gpui e2e=full`, which `ci:local` prints for such a diff) stands
 for the macOS jobs; a tree-only or partial trailer does not, and those jobs run
-on GitHub. A release is still built and checked for real on GitHub when its
-tag is pushed: a tag runs every job and ignores any trailer, and
-`release.yml` and `gpui-package.yml` take no trailer at all.
+on GitHub. A release is still built for real on GitHub when its tag is
+pushed: `release.yml` and `gpui-package.yml` take no trailer at all, and the
+release's dispatch of `ci.yml` on main runs every job and ignores any trailer
+(docs/release-process.md).
 `pnpm ci:local --full` runs every stage and the whole e2e, except the WebKit benchmark unless the diff changes it.
 
 **Docs-only commits on a gated branch.** When everything since the newest
