@@ -27,22 +27,36 @@ notes or updater metadata. Authenticode and Windows updater work remain separate
 ## Cut a release
 
 Every merge into main runs `ci.yml` and `gpui.yml`, which refresh the Rust
-caches the tag's jobs read, so nothing needs warming before you push the tag.
+caches the release jobs read, so nothing needs warming before you push the tag.
+Neither workflow runs for the tag itself: what they check for a release is run on main before it.
 
 Then run the full gate on main: lint, typecheck, unit tests, the full release build and the whole e2e. Run `pnpm ci:local --full` in a checkout of main on the Mac mini, which runs the e2e; the rest can run on any Mac or on GitHub.
 Also dispatch **Agent CLI setup (Windows, Linux)** (`agent-cli-e2e.yml`) on main and wait for both its jobs: it runs `lattice-mcp-bridge setup`, `status` and `remove` against the real Claude Code and Codex on a Windows and an Ubuntu machine, which no other job does.
-When you start that gate, also dispatch the whole GPUI e2e on Linux and on Windows:
+When you start that gate, also dispatch every `ci.yml` job, and the whole GPUI e2e on Linux and on Windows, on main:
 
 ```bash
+gh workflow run ci.yml --ref main
 gh workflow run gpui.yml --ref main -f platform=linux
 gh workflow run gpui.yml --ref main -f platform=windows
 ```
 
-State both runs' results, with their links, where the release is put up for publishing.
-Neither run holds the release: a failure, or a run still going, is reported and the release goes ahead.
-The tag push runs no e2e on GitHub's macOS; to check a release there, dispatch it by hand (`-f platform=macos`).
+A dispatch of `ci.yml` on main runs every job, whatever changed: the Chromium and WebKit performance checks, the research environment, the literature Worker, the Open Slide runtime and `cargo test` on three platforms.
+The local gate runs neither performance check (`pnpm ci:local` adds the WebKit one only when a change touches the benchmark itself), so this dispatch is where a release gets them.
+A push run of the same commit that is still going holds the dispatch queued until it ends.
 
-Fix any failure of the gate on main before you push the tag; a pull request runs only the fast jobs (lint, typecheck, unit tests, Rust clippy on three platforms), so this gate is the only run of the benchmarks, `cargo test` and the e2e before a release.
+The WebKit check runs on GitHub's Macs, which are often all busy.
+If no Mac has picked up the `perf-bench-webkit` shards by the time the local gate has finished, run the same check on the Mac mini, in the checkout of main at the dispatched commit:
+
+```bash
+pnpm exec playwright-core install webkit
+scripts/inapp-lock --thread "release webkit-bench" --wait 3600 -- pnpm perf:bench --check --machine-allowance --layout --engine webkit
+```
+
+State the results of all three runs, and of the Mac mini's WebKit check if it ran, with their links, where the release is put up for publishing.
+None of them holds the release: a failure, a performance check over its ceiling included, or a run still going is reported and the release goes ahead.
+No tag push runs an e2e on GitHub; to check a release on GitHub's macOS, dispatch it by hand (`-f platform=macos`).
+
+Fix any failure of the local gate on main before you push the tag; a pull request runs only the fast jobs (lint, typecheck, unit tests, Rust clippy on three platforms).
 
 ### After a Synara pin change
 

@@ -1,5 +1,11 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { baselineDir, chunkModules, chunkResult, mergeChunks, mergeQuits, parseE2e, parseGate } from "./gpui-main-baseline.mjs";
+import { parse } from "yaml";
+import { baselineDir, chunkModules, chunkResult, mergeChunks, mergeQuits, parseE2e, parseGate, shardArgs } from "./gpui-main-baseline.mjs";
+
+const repo = path.resolve(import.meta.dirname, "..");
 
 // The main-baseline cache is macOS-only tooling, and its paths are POSIX ones.
 describe.skipIf(process.platform === "win32")("gpui-main-baseline", () => {
@@ -91,5 +97,39 @@ describe("gpui-main-baseline: the e2e in chunks", () => {
     expect(mergeQuits(["saved", "lost", "unknown"])).toBe("lost");
     expect(mergeQuits(["saved", "unknown"])).toBe("unknown");
     expect(mergeQuits([])).toBe("unknown");
+  });
+});
+
+// Intent: the whole Linux e2e is built once and run as three shares side by
+// side, and no failed, interrupted or resultless share counts as a pass.
+describe.skipIf(process.platform === "win32")("gpui.yml's Linux e2e shares", () => {
+  it("gives every module to exactly one share, and the smoke flow to the first", () => {
+    for (let total = 3; total <= 200; total += 1) {
+      const modules = Array.from({ length: total }, (_, index) => `m${index}`);
+      const shares = [1, 2, 3].map((index) => shardArgs(index, 3, modules));
+      expect(shares.flatMap((args) => args[1].split(",")).sort(), `${total} modules`).toEqual([...modules].sort());
+      expect(shares.map((args) => args.slice(2))).toEqual([[], ["--smoke", "open"], ["--smoke", "open"]]);
+    }
+  });
+
+  it("refuses a share that would run no module", () => {
+    expect(() => shardArgs(3, 3, ["a", "b"])).toThrow("no module");
+    expect(() => shardArgs(4, 3, ["a", "b", "c"])).toThrow("no share 4 of 3");
+  });
+
+  it("prints the flags the workflow passes to the app", () => {
+    const out = execFileSync(process.execPath, [path.join(repo, "scripts/gpui-main-baseline.mjs"), "--shard", "2/3"], { encoding: "utf8" });
+    expect(out).toMatch(/^--only [a-z0-9_]+(,[a-z0-9_]+)* --smoke open\n$/);
+  });
+
+  it("reports a pass only when the build and every share succeeded", () => {
+    const job = parse(readFileSync(path.join(repo, ".github/workflows/gpui.yml"), "utf8")).jobs["linux-verdict"];
+    const results = ["success", "failure", "cancelled", "skipped"];
+    const passed = results.flatMap((BUILD) =>
+      results.filter((SHARDS) => spawnSync("bash", ["-e", "-c", job.steps[0].run], { env: { PATH: process.env.PATH, BUILD, SHARDS } }).status === 0).map((SHARDS) => [BUILD, SHARDS]),
+    );
+    expect(passed).toEqual([["success", "success"]]);
+    expect(job.needs).toEqual(["changes", "linux", "linux-shard"]);
+    expect(job.steps[0].env).toEqual({ BUILD: "${{ needs.linux.result }}", SHARDS: "${{ needs.linux-shard.result }}" });
   });
 });

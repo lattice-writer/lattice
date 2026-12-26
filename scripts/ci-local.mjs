@@ -76,7 +76,7 @@
  * signing configuration, the updater) always runs every stage, with no quick
  * re-gate, and its trailer records the full gate (`rust gpui e2e=full`), the
  * only one CI takes for a release path. The release itself is
- * still built and checked for real on GitHub when its tag is pushed.
+ * still built for real on GitHub when its tag is pushed.
  *
  * Options:
  *   --base REF   compare against REF instead of origin/main (its merge base)

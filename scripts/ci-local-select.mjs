@@ -14,8 +14,8 @@
  *   webkit   ci.yml's perf-bench-webkit shards, which measure the classic
  *            app in WKWebView. Classic macOS is frozen (no Mac user runs it
  *            since 0.20.0), so a change needs them only when it touches the
- *            benchmark itself (touchesWebkitBench); main and tags
- *            still run them on GitHub
+ *            benchmark itself (touchesWebkitBench); a full dispatch
+ *            still runs them on GitHub
  *
  * The e2e a change needs is the smoke flow (open, build, SyncTeX both ways,
  * edits and ⌘S, autosave, a second window, the quit that saves; every
@@ -53,9 +53,9 @@
  * Release paths (RELEASE_PATHS) always take the full gate, so only a trailer
  * that records it (`rust gpui e2e=full`, written by `pnpm ci:local`
  * for such a diff) stands for their macOS jobs; a tree-only trailer from
- * before the stages were recorded does not. A tag still runs every job on
- * GitHub, trailer or not (scripts/ci-tier.mjs), which is where a release is
- * built and published.
+ * before the stages were recorded does not. A release is built and published on
+ * GitHub from its tag (release.yml), and its checks are dispatched on main,
+ * which takes no trailer (scripts/ci-tier.mjs).
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";

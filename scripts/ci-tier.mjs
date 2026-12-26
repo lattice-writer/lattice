@@ -44,16 +44,16 @@
  *
  * `--github` is the workflows' `changes` step. ci.yml and gpui.yml run for
  * a pull request (opened, synchronized, reopened or marked ready), for a
- * push to main, for a release tag and by dispatch; a draft pull request runs
- * nothing. A pull request is compared with its merge base with origin/main,
+ * push to main and by dispatch, never for a release tag; a draft pull request
+ * runs nothing. A pull request is compared with its merge base with origin/main,
  * its head commit's CI-local trailer is read as below, and GPUI's Linux job
- * (`gpui-linux`) runs only for a tag or a dispatch, never for a pull request
- * or a push to main. A push to main is compared with the commit
+ * (`gpui-linux`) runs only for a dispatch, never for a pull request or a push
+ * to main. A push to main is compared with the commit
  * before it, but always builds and unit-tests Rust on every platform and
  * GPUI on macOS and Windows, ignores any trailer, and runs no e2e (`e2e` false): its runs
  * exist to save the compile caches, and the Mac mini's nightly run
  * (nightly-e2e.yml) runs the whole scenario on main. It runs every job
- * (full) for a tag, a dispatch on main or with `full`, a dispatch whose
+ * (full) for a dispatch of a tag, a dispatch on main or with `full`, a dispatch whose
  * branch changes nothing against its base (a baseline of main), a head
  * commit with a `CI: full` trailer, or a pull request labelled `ci:full`.
  * A dispatch with `platform` (macos, linux or windows) runs
@@ -70,7 +70,7 @@
  * ancestor and everything since it is text (resolveCover): the gate's cover
  * must then cover the rest of the branch, release paths included, and the
  * text files are the docs-only pass's own. Linux and Windows always
- * run, and a tag or full run ignores the trailer. GPUI's macOS e2e runs the
+ * run, and a tag's or full run ignores the trailer. GPUI's macOS e2e runs the
  * smoke flow plus the modules the diff picks (`macos-e2e-only`, from
  * macosNeeds), or the whole scenario for a full run. GPUI's Windows job runs the whole e2e
  * scenario only for a change that can behave differently on Windows, and
@@ -347,8 +347,8 @@ export function trailerHonoured({ full, ref, mainPush = false }) {
 }
 
 /**
- * Whether the macOS WebKit benchmark is skipped. A tag and a full run always
- * run it; anything else skips it unless the change touches its tooling (or the
+ * Whether the macOS WebKit benchmark is skipped. A tag's run and a full run
+ * always run it; anything else skips it unless the change touches its tooling (or the
  * trailer does not cover it). A push to main is not special here: it builds to
  * save caches and has no business measuring the frozen classic app.
  */
@@ -463,7 +463,7 @@ function github() {
   const needed = Object.keys(groups).filter((group) => (group === "webkit" ? tier.jobs["perf-bench"] : tier.jobs[group]));
   // The WebKit benchmark measures the classic app, frozen on macOS: a branch
   // that does not touch its tooling skips it, trailer or not (macosNeeds).
-  // Tags and full runs, which honour no trailer, still run it.
+  // Full runs, which honour no trailer, still run it.
   const webkitSkipped = webkitSkip({ full: tier.full, ref, cover, covered: local.webkit.covered, needsWebkit: macosNeeds(tier, gated).webkit });
   const lines = [
     reason ? `Every job: ${reason}.` : `Compared with ${base.slice(0, 9)}: ${files.length} changed file(s).`,

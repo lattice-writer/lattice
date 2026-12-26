@@ -2,7 +2,8 @@ name: CI
 
 # CI runs on GitHub for every pull request that is ready for review (opened,
 # pushed to, reopened or marked ready; a draft runs nothing), for every push
-# to main, for a release tag and by hand. A pull request runs only the fast
+# to main and by hand, never for a tag: the release's checks run on main
+# before the tag (docs/release-process.md). A pull request runs only the fast
 # jobs: lint, typecheck (`pnpm build`), knip, the Vitest unit tests and the
 # Rust format check, clippy and compile on macOS, Linux and Windows, so a
 # compile or lint error on one platform is caught before it reaches main.
@@ -11,14 +12,14 @@ name: CI
 # every target. The slow jobs (the benchmarks, the research environment's
 # image, `cargo test`) and every GPUI test and e2e run (gpui.yml, bar its
 # design token and code theme checks) stay off
-# pull requests: they run on main, on a tag, on a dispatch and in the nightly
+# pull requests: they run on main, on a dispatch and in the nightly
 # e2e. The full check is the pre-release run on main
 # (docs/agent-validation.md).
 #
 # scripts/ci-tier.mjs decides which jobs a change needs: a pull request and a
 # dispatch are compared with their merge base with origin/main, and a pull
-# request labelled `ci:full`, a `CI: full` trailer or a tag runs every job
-# (a pull request still skips the slow jobs above). A push to main compares
+# request labelled `ci:full`, a `CI: full` trailer or a dispatch of a tag runs
+# every job (a pull request still skips the slow jobs above). A push to main compares
 # with the commit before it, but always builds and
 # tests Rust on every platform and ignores a CI-local trailer: those runs save
 # the Rust and Vitest caches. The nightly e2e (nightly-e2e.yml) runs the whole
@@ -31,7 +32,7 @@ name: CI
 # Windows port's pull requests).
 #
 # Only runs on main write the Rust and Vitest caches: Actions evicts a cache
-# untouched for 7 days, and one written from a branch or tag is visible only
+# untouched for 7 days, and one written from a branch is visible only
 # to that ref, so only main's runs leave caches every later run restores.
 # Every merge into main refreshes them.
 on:
@@ -39,7 +40,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       platform:
