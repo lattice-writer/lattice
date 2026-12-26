@@ -26,8 +26,9 @@
  *   literature-worker, open-slide-runtime, research-env, synara-pin
  *                       their own directories (and, for synara-pin, the pin)
  *
- * The `tokens` output is apart from the jobs: it turns on gpui.yml's token
- * check on a pull request (TOKEN_INPUTS).
+ * The `tokens` and `code-themes` outputs are apart from the jobs: each turns on
+ * its gpui.yml check on a pull request (TOKEN_INPUTS; CODE_THEME_INPUTS and
+ * gpui.yml itself).
  *
  * Documentation alone (docs/, top-level and .github/ Markdown, gpui/docs/,
  * LICENSE) turns on nothing. A change to ci.yml turns on all of ci.yml's
@@ -494,6 +495,7 @@ function github() {
   const outputs = {
     ...tier.jobs,
     tokens: tier.full || files.some((file) => TOKEN_INPUTS.test(file)),
+    "code-themes": tier.full || files.some((file) => CODE_THEME_INPUTS.test(file) || file === ".github/workflows/gpui.yml"),
     "vitest-files": tier.vitestFiles.join(" "),
     "macos-local-rust": Boolean(cover) && local.rust.covered,
     "macos-local-gpui": Boolean(cover) && local.gpui.covered,
@@ -520,6 +522,7 @@ function idle() {
   writeOutputs({
     ...Object.fromEntries(JOBS.map((job) => [job, false])),
     tokens: true,
+    "code-themes": false,
     "vitest-files": "",
     "macos-local-rust": false,
     "macos-local-gpui": false,

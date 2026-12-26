@@ -144,11 +144,13 @@ GitHub runs `ci.yml` and `gpui.yml` for every push to main, for a release tag
 and by hand. `ci.yml` also runs for a pull request that is ready for review (a
 draft runs nothing), but only its fast jobs: lint, typecheck, knip, the Vitest
 shards, and the Rust format check, clippy and compile on macOS, Linux and
-Windows. `gpui.yml` runs at most two jobs for a pull request. `tokens`, for a
+Windows. `gpui.yml` runs at most three jobs for a pull request. `code-themes`, for a
+change to the app's code themes or their export, runs `node
+design-system/code-themes.mjs --check`. `tokens`, for a
 change to the design-system token exports, their generator or the generated
 files, runs `gpui/script/check-tokens`: the generator's tests in a scratch
 crate without GPUI, failing while `crates/lattice-ui/src/tokens/` is stale. The
-other, for a change to native code
+last, for a change to native code
 (`scripts/ci-tier.mjs`'s `gpui` group), is `check`, the release clippy run of the
 whole GPUI workspace on Windows (`cargo clippy --release --workspace
 --all-targets --locked -- -D warnings`, the command main's Windows job runs),
@@ -244,7 +246,7 @@ and tags (`--strict-flaky`), so a real regression still turns main red with the 
 that caused it. Add a flaky-tier entry only with runs that show the step both
 failing and passing on the same code.
 
-A pull request merges with no local check: only the fast GitHub jobs above run on it (a change to native code also gets `gpui.yml`'s compile and clippy `check`, and a change to the design tokens its `tokens` check), and nothing runs locally.
+A pull request merges with no local check: only the fast GitHub jobs above run on it (a change to native code also gets `gpui.yml`'s compile and clippy `check`, and a change to the design tokens or code themes its `tokens` or `code-themes` check), and nothing runs locally.
 Before each release, everything runs once on main: lint, typecheck, the unit tests, the full release build and the whole e2e, which runs on the Mac mini.
 A failure is fixed on main then.
 Before that release run, one task takes the pre-release batch: every

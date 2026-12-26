@@ -5,7 +5,8 @@ name: GPUI
 # it. Its builds take 30-60 minutes cold.
 #
 # It runs for every push to main, for a release tag and by hand. A pull request
-# runs only two jobs below. `tokens` runs when the change touches the design
+# runs only three jobs below. `code-themes` runs when the change touches the
+# app's code themes or their export (the `code-themes` output). `tokens` runs when the change touches the design
 # tokens or their generator (scripts/ci-tier.mjs, `tokens`): the generator's
 # tests alone, in under a minute. `check` runs when the change reaches GPUI
 # (`gpui`): the release clippy run of the Windows job
@@ -117,6 +118,7 @@ jobs:
     outputs:
       gpui: ${{ steps.tier.outputs.gpui }}
       tokens: ${{ steps.tier.outputs.tokens }}
+      code-themes: ${{ steps.tier.outputs.code-themes }}
       macos-local-gpui: ${{ steps.tier.outputs.macos-local-gpui }}
       windows-e2e: ${{ steps.tier.outputs.windows-e2e }}
       linux-e2e: ${{ steps.tier.outputs.linux-e2e }}
@@ -195,7 +197,7 @@ jobs:
   # at run time, so Node alone runs it: no pnpm install.
   code-themes:
     needs: changes
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false' }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' && needs.changes.outputs.code-themes != 'false' || github.event_name != 'pull_request' && needs.changes.outputs.gpui != 'false' && needs.changes.outputs.all-platforms != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:

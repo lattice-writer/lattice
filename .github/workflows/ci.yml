@@ -10,7 +10,7 @@ name: CI
 # gets a release clippy run of the GPUI workspace on Windows, which compiles
 # every target. The slow jobs (the benchmarks, the research environment's
 # image, `cargo test`) and every GPUI test and e2e run (gpui.yml, bar its
-# design token check) stay off
+# design token and code theme checks) stay off
 # pull requests: they run on main, on a tag, on a dispatch and in the nightly
 # e2e. The full check is the pre-release run on main
 # (docs/agent-validation.md).

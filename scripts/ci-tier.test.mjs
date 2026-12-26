@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { CI_CONTROL, CI_CONTROL_TESTS, GPUI_INPUTS, JOBS, TOKEN_INPUTS, ciTier, eventKind, knownFailuresInert, localMacosPass, macosE2eOnly, macosExcusesKept, trailerHonoured, wantsFull, webkitSkip } from "./ci-tier.mjs";
+import { CI_CONTROL, CI_CONTROL_TESTS, CODE_THEME_INPUTS, GPUI_INPUTS, JOBS, TOKEN_INPUTS, ciTier, eventKind, knownFailuresInert, localMacosPass, macosE2eOnly, macosExcusesKept, trailerHonoured, wantsFull, webkitSkip } from "./ci-tier.mjs";
 
 const repo = path.resolve(import.meta.dirname, "..");
 
@@ -69,6 +69,13 @@ describe("ci-tier", () => {
     const touched = ["design-system/tokens.json", "design-system/code-themes.json", "gpui/crates/lattice-ui/src/tokens/syntax.rs", "gpui/crates/lattice-ui/src/tokens_codegen.rs", "gpui/script/check-tokens", ".github/workflows/gpui.yml"];
     expect(touched.filter((file) => !TOKEN_INPUTS.test(file))).toEqual([]);
     expect(["design-system/tokens.css", "gpui/crates/lattice-ui/src/lib.rs", "gpui/crates/lattice-gpui/src/main.rs"].filter((file) => TOKEN_INPUTS.test(file))).toEqual([]);
+  });
+
+  // Intent: a pull request that changes what the code theme export is made of,
+  // or the export itself, checks that they agree.
+  it("checks the code theme export for a change to what it is made of", () => {
+    const touched = ["src/settings/code-themes.ts", "src/settings/theme-customization.ts", "design-system/code-themes.json", "design-system/code-themes.mjs"];
+    expect(touched.filter((file) => !CODE_THEME_INPUTS.test(file))).toEqual([]);
   });
 
   it("runs the frontend jobs for anything else, and every test file", () => {
@@ -198,9 +205,9 @@ describe("ci-tier", () => {
   });
 
   // Intent: a native pull request gets a compile and clippy check and no e2e,
-  // and no test but the token drift check, which a design change must not
-  // reach main without.
-  it("runs only gpui.yml's token and check jobs for a pull request", () => {
+  // and no test but the two generated-file drift checks, which a design or code
+  // theme change must not reach main without.
+  it("runs only gpui.yml's drift checks and check job for a pull request", () => {
     const text = readFileSync(path.join(repo, ".github/workflows/gpui.yml"), "utf8");
     const jobs = text.slice(text.indexOf("\njobs:\n")).split(/\n(?= {2}[a-z-]+:\n)/).slice(1);
     for (const block of jobs) {
@@ -211,6 +218,9 @@ describe("ci-tier", () => {
         expect(ifLine, name).toContain("github.event_name == 'pull_request'");
         expect(ifLine, name).toContain("needs.changes.outputs.tokens != 'false'");
         expect(block, name).toContain("run: script/check-tokens");
+      } else if (name === "code-themes") {
+        expect(ifLine, name).toContain("github.event_name == 'pull_request' && needs.changes.outputs.code-themes != 'false'");
+        expect(block, name).toContain("run: node design-system/code-themes.mjs --check");
       } else if (name === "check") {
         expect(ifLine, name).toContain("github.event_name == 'pull_request'");
         expect(ifLine, name).toContain("needs.changes.outputs.gpui != 'false'");
@@ -270,7 +280,7 @@ describe("ci-tier", () => {
     it("runs nothing for a draft pull request", () => {
       const draft = outputs("pull_request", "refs/pull/7/merge", { pull_request: { draft: true, labels: [{ name: "ci:full" }] } });
       expect(JOBS.filter((job) => draft[job] !== "false")).toEqual([]);
-      expect(draft.tokens).toBe("false");
+      expect(draft).toMatchObject({ tokens: "false", "code-themes": "false" });
       expect(draft).toMatchObject({ e2e: "false", "gpui-linux": "false", "macos-local-gpui": "false" });
     });
 
