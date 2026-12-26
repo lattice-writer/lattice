@@ -276,6 +276,10 @@ function runNightly() {
   write();
   nightly.failures = [...judged, ...runVitest()];
   write();
+  // The due gate counts this pass against the night (scripts/nightly-due.mjs).
+  // A scenario that did not finish (a chunk that gave up on the lock or ran
+  // out of time) is not one.
+  if (process.env.GITHUB_OUTPUT && verdict && !verdict.error) appendFileSync(process.env.GITHUB_OUTPUT, "complete=true\n");
   const lines = [`Nightly full gate at ${sha.slice(0, 9)}: ${nightly.failures.length ? `${nightly.failures.length} failure(s)` : "green"}`, ...nightly.failures.map((failure) => `- ${failure}`), ...nightly.flaky.map((step) => `- flaky: ${step}`), ...nightly.fixed.map((step) => `- known failure that passed: ${step}`), ...(nightly.unowned ?? []).map((step) => `- known failure with no owner (neither a task nor the pre-release batch): ${step}`)];
   console.log(lines.join("\n"));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ${lines[0]}\n\n${lines.slice(1).join("\n")}\n`);

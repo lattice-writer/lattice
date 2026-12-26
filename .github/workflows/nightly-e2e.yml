@@ -20,13 +20,12 @@ name: Nightly e2e
 # the first failure, rewritten while failures persist with a comment for each
 # new one, closed on the first green night.
 #
-# A night is proven only by a run whose e2e job ran to success
-# (scripts/nightly-due.mjs). A run that skipped its e2e, was cancelled, or
-# failed proves nothing about the night, so the night's later crons — and a
-# dispatch by hand — retry it, and its green tick never stands for a scenario
-# that did not run. A night that ends green ran its whole scenario once: once
-# a night has a green e2e, no later run of it starts a second full e2e. A
-# night that keeps failing is retried by each of its crons. A skipped night
+# A night is proven only by a run whose e2e job ran to success, and once it
+# has one, no later run of it starts another full e2e. A night that stays red
+# gets at most two passes that ran to the end; what merges after the second
+# starts waits for the next night (scripts/nightly-due.mjs). A run that
+# skipped its e2e, was cancelled or stopped part way is not a pass, so the
+# night's later crons — and a dispatch by hand — retry it. A skipped night
 # run says so in its own summary and in a warning annotation on it; a job's
 # name cannot carry it, since a needs expression there makes this file
 # invalid and its triggers stop registering.
@@ -36,9 +35,8 @@ on:
     - cron: "37 18 * * *"
     # Backups: GitHub delays scheduled runs and sometimes drops them (none
     # fired on 2026-11-26), and a delayed primary lands hours later still in
-    # its own night, so a backup runs it only when no run of that night has a
-    # green e2e yet. A night whose only attempt failed is still unproven: the
-    # backups retry it rather than leave the night unproven.
+    # its own night, so a backup runs it only while that night has no green
+    # e2e and fewer than two completed passes.
     - cron: "47 19 * * *"
     - cron: "17 21 * * *"
   workflow_dispatch:
@@ -58,12 +56,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Whether this run takes the night: a run of this workflow since 18:00 UTC
-  # whose e2e job ran to success already proves it, and then this one starts
-  # no second full e2e (scripts/nightly-due.mjs reads the runs and their jobs).
-  # A run by hand goes through the same gate, so a second one the same night
-  # skips too; `force` runs it anyway. A night whose runs the API cannot be
-  # read for runs anyway: a duplicate night costs Mac time, a lost one a day.
+  # Whether this run takes the night: not once a run since 18:00 UTC has a
+  # green e2e, or two have run a whole pass (scripts/nightly-due.mjs reads the
+  # runs, their jobs and steps). A run by hand goes through the same gate, so
+  # it skips a finished night too; `force` runs it anyway. A night whose runs
+  # the API cannot be read for runs anyway: a duplicate night costs Mac time, a lost one a day.
   due:
     if: github.repository == 'lattice-writer/lattice' || github.repository == 'leo1oel/lattice'
     runs-on: ubuntu-latest
@@ -116,8 +113,15 @@ jobs:
       # up is an error in the record, which the report counts. Its own
       # timeout leaves the job time for the report.
       - name: Gate, release build, the whole e2e and the whole Vitest suite on main
+        id: pass
         timeout-minutes: 590
         run: node scripts/gpui-nightly.mjs run
+      # The due gate counts the night's passes by this step's name
+      # (scripts/nightly-due.mjs PASS_STEP): the job's own conclusion is the
+      # same for a red pass and a run that stopped part way.
+      - name: The pass ran to the end
+        if: ${{ !cancelled() && steps.pass.outputs.complete == 'true' }}
+        run: "true"
       # A step of this job rather than a job of its own: the due gate reads
       # this job's conclusion as the night's proof, and the report reads a
       # record keyed by the commit this checkout has. A report that fails (a

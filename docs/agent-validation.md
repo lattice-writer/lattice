@@ -540,26 +540,25 @@ free, the disk was under its floor, a crash) counts as a failure. A nightly fail
 step that fails there and is pre-existing joins
 `scripts/gpui-e2e-known-failures.json` as below. `gh workflow run
 nightly-e2e.yml` runs it by hand. GitHub delays scheduled runs and sometimes
-drops them, so backup crons fire at 19:47 and 21:17 UTC. A night that ends
-green ran its whole scenario once: the `due` job (`scripts/nightly-due.mjs`)
-lets a run go only when no run of the workflow since 18:00 UTC that night ran
-its e2e job to success, and once one has, no later run of the night starts a
-second full e2e. A run that skipped its e2e, was cancelled or failed proves
-nothing about the night, so the night's later runs retry it, one full
-scenario per cron. A skipped run says so in its own summary and in a warning
-annotation on it (a job's name cannot carry a `needs` expression), so a green
-tick never stands for a scenario that did not run. A run by hand takes the
-same gate, so a second one the same night skips; `-f force=true` runs it
-anyway.
+drops them, so backup crons fire at 19:47 and 21:17 UTC. The `due` job
+(`scripts/nightly-due.mjs`) lets a run go only while the runs since 18:00 UTC
+that night have no green e2e and fewer than two passes that ran to the end.
+A night that ends green therefore stops there, and a night that stays red runs
+twice; what merges after the second pass starts is tested the next night. A
+run that skipped its e2e, was cancelled or stopped part way is not a pass, so
+the night's later runs retry it. A skipped run says so in its own summary and
+in a warning annotation on it (a job's name cannot carry a `needs`
+expression), so a green tick never stands for a scenario that did not run. A
+run by hand takes the same gate, so it too skips a finished night;
+`-f force=true` runs it anyway.
 
-The gate reads the night's jobs, not its runs, because a run can be green
-with its e2e job never executed: the gate said no, the run was cancelled, or
-a step before the scenario died. Such a run used to end the night, and then
-the backups skipped too, so the night was green and nothing had been proven
-— on 2026-11-30 four of the workflow's fifteen runs were green with
-`e2e=skipped`, and not one of those fifteen ever had an e2e that ran to
-success. A cancelled or skipped e2e now leaves the night open for the next
-cron, which is what makes the gate's proof stand for the scenario itself.
+The gate reads the night's jobs, not its runs, because a run can be green with
+its e2e job never executed: the gate said no, or the run was cancelled. A
+failed e2e job does not say whether the pass finished, so the workflow runs a
+step, `The pass ran to the end`, only once `scripts/gpui-nightly.mjs` has a
+verdict for the whole scenario and has tried the guards and the Vitest suite.
+The gate counts that step: a chunk that gave up on the in-app lock, a build
+that failed or a run that hit its time limit leaves it skipped.
 
 ### A review round's GPUI e2e, and the main baseline
 
