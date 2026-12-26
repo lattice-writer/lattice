@@ -54,7 +54,7 @@ Surfaces, two inks, one accent, four statuses.
 - Three neutral surfaces: the chrome is the ground (titlebar gutters and navigation), the sheet holds panels, editors and fields, and the lift holds everything that floats.
 - Two inks only. Text is primary or secondary. A status colour belongs to an icon or a state, never to a third grey.
 - Contrast: body text and every accent used as text reach 4.5:1 on every surface they stand on (the accent presets clear 4.6:1); secondary text clears 5.5:1 on the chrome; icons, file glyphs and control edges clear 3:1.
-- **[Lattice]** The accent is neutral (Graphite) by default. A preset or custom accent also becomes the focus ring; the editor’s current line stays neutral under any accent.
+- **[Lattice]** The accent is ink green by default (the Graphite preset). A preset or custom accent also becomes the focus ring; the editor’s current line stays neutral under any accent.
 - Status colours mean success, warning, danger and info. They are never substitutes for the accent.
 - Never put a fixed light-theme hex in a reusable component; take the semantic token so dark follows.
 - **[Lattice]** Tints (Paper, Sage, Mist, Dusk) move only the neutral surfaces to one hue: chrome takes the full tint, panels 70%. Text and lines stay neutral.
@@ -276,19 +276,19 @@ A raised, popover, floating or dialog surface stands on `--color-raised` with `b
 | `--color-syntax-operator` | `#7D5100` | `#E8B25C` | Weft & Warp syntax: operator |
 | `--color-syntax-citation` | `#8D472F` | `#DFA27D` | Weft & Warp syntax: citation |
 | `--color-syntax-reference` | `#7A3FA8` | `#D59BF0` | Weft & Warp syntax: reference |
-| `--color-syntax-github-ink` | `#1F2328` | `#F0F6FC` | GitHub code theme: ink: plain code and brackets |
-| `--color-syntax-github-line-number` | `#89929C` | `#6E7681` | GitHub code theme: line numbers in the gutter |
-| `--color-syntax-github-caret` | `#0969DA` | `#2F81F7` | GitHub code theme: the caret |
-| `--color-syntax-github-keyword` | `#CF222E` | `#FF7B72` | GitHub code theme: LaTeX commands, keywords |
-| `--color-syntax-github-operator` | `#CF222E` | `#FF7B72` | GitHub code theme: operators |
-| `--color-syntax-github-function` | `#6639BA` | `#D2A8FF` | GitHub code theme: sectioning, functions |
-| `--color-syntax-github-type` | `#953800` | `#FFA657` | GitHub code theme: environment names, types |
-| `--color-syntax-github-variable` | `#953800` | `#FFA657` | GitHub code theme: math, variables |
-| `--color-syntax-github-string` | `#0A3069` | `#A5D6FF` | GitHub code theme: strings, arguments |
-| `--color-syntax-github-comment` | `#59636E` | `#9198A1` | GitHub code theme: comments |
-| `--color-syntax-github-number` | `#0550AE` | `#79C0FF` | GitHub code theme: numbers, constants |
-| `--color-syntax-github-citation` | `#0550AE` | `#79C0FF` | GitHub code theme: citation keys |
-| `--color-syntax-github-reference` | `#0550AE` | `#79C0FF` | GitHub code theme: cross-references |
+| `--color-syntax-github-ink` | `#1F2328` | `#F0F6FC` | GitHub code theme (the default): ink: plain code and brackets |
+| `--color-syntax-github-line-number` | `#89919B` | `#6E7681` | GitHub code theme (the default): line numbers in the gutter |
+| `--color-syntax-github-caret` | `#0969DA` | `#2F81F7` | GitHub code theme (the default): the caret |
+| `--color-syntax-github-keyword` | `#CF222E` | `#FF7B72` | GitHub code theme (the default): LaTeX commands, keywords |
+| `--color-syntax-github-operator` | `#CF222E` | `#FF7B72` | GitHub code theme (the default): operators |
+| `--color-syntax-github-function` | `#6639BA` | `#D2A8FF` | GitHub code theme (the default): sectioning, functions |
+| `--color-syntax-github-type` | `#953800` | `#FFA657` | GitHub code theme (the default): environment names, types |
+| `--color-syntax-github-variable` | `#953800` | `#FFA657` | GitHub code theme (the default): math, variables |
+| `--color-syntax-github-string` | `#0A3069` | `#A5D6FF` | GitHub code theme (the default): strings, arguments |
+| `--color-syntax-github-comment` | `#59636E` | `#9198A1` | GitHub code theme (the default): comments |
+| `--color-syntax-github-number` | `#0550AE` | `#79C0FF` | GitHub code theme (the default): numbers, constants |
+| `--color-syntax-github-citation` | `#0550AE` | `#79C0FF` | GitHub code theme (the default): citation keys |
+| `--color-syntax-github-reference` | `#0550AE` | `#79C0FF` | GitHub code theme (the default): cross-references |
 
 ### Font families
 
