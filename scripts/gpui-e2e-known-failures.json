@@ -42,7 +42,7 @@
         "macos"
       ],
       "tier": "flaky",
-      "reason": "macOS: failed both tries in the Mac mini nightly on main df87214c3 (run 51864919916) and passed in run 51862324037 on the same commit. Test causes, one per try. First, the pasted-entry import outlasted its step's wait and landed after the bibliography was restored, so the queue held an extra finding and the keys opened another one. Second, the fix applied, but the nightly's rerun does not set LATTICE_BIBTEX_TIDY_BIN as script/e2e does, so bibtex-tidy aligned the equals sign the step matches",
+      "reason": "macOS: failed both tries in the Mac mini nightly on main df87214c3 (run 51864919916) and passed in run 51862324037 on the same commit. A test cause: on the first try the pasted-entry import outlasted its step's wait and landed after the bibliography was restored, so the queue held an extra finding and the keys opened another one. The rerun failed separately, for want of LATTICE_BIBTEX_TIDY_BIN in its environment, which it now sets",
       "followup": "pre-release"
     },
     {

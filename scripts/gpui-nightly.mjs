@@ -307,6 +307,8 @@ function report({ dryRun }) {
 function rerunModulesInScratch(modules, out) {
   const home = mkdtempSync(path.join(tmpdir(), "gpui-nightly-home-"));
   const env = { ...process.env, HOME: home, GPUI_LAB_IGNORE_OCCLUSION: "1", GPUI_LAB_ASSUME_KEY: "1", PATH: `${process.env.PATH}:/Library/TeX/texbin` };
+  // As gpui/script/e2e: an installed bibtex-tidy realigns the .bib text the Papers steps compare.
+  env.LATTICE_BIBTEX_TIDY_BIN = "/usr/bin/false";
   // The Typst stand-in release gpui/script/e2e makes: without it the typst
   // module's first step fails at once, so a rerun could never clear it.
   const helper = path.join(repo, "gpui", "target", "release", "lattice-typst");
