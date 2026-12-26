@@ -585,6 +585,9 @@ emit ~450 grammar and theme chunks.
 
 - Kept languages (`keepLangs`): `tex`, `bibtex`, `markdown`.
 - Kept themes (`keepThemes`): `github-light`, `github-dark`.
+- There is one copy of Shiki: `package.json`'s `pnpm.overrides` hold `shiki` and
+  `@shikijs/transformers` at the `@shikijs/core` pin. With two copies, the
+  grammars the app passes to Pierre fail to type-check against Pierre's types.
 - The single runtime consumer of shiki is `src/history/pierre-diff.ts`: the only
   caller of `registerCustomLanguage` / `registerCustomTheme`, which statically
   imports exactly those grammars and themes, and whose `pierreLanguageForPath`

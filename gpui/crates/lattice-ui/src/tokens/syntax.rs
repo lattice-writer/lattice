@@ -53,7 +53,7 @@ pub const COLOR_SYNTAX_REFERENCE: ColorToken = ColorToken::new(hex(0x7A3FA8), he
 /// GitHub code theme: ink: plain code and brackets
 ///
 /// App: `code-theme github --code-ink`.
-pub const COLOR_SYNTAX_GITHUB_INK: ColorToken = ColorToken::new(hex(0x1F2328), hex(0xE6EDF3));
+pub const COLOR_SYNTAX_GITHUB_INK: ColorToken = ColorToken::new(hex(0x1F2328), hex(0xF0F6FC));
 /// GitHub code theme: line numbers in the gutter
 ///
 /// App: `code-theme github --code-line-number`.
@@ -73,7 +73,7 @@ pub const COLOR_SYNTAX_GITHUB_OPERATOR: ColorToken = ColorToken::new(hex(0xCF222
 /// GitHub code theme: sectioning, functions
 ///
 /// App: `code-theme github --syntax-function`.
-pub const COLOR_SYNTAX_GITHUB_FUNCTION: ColorToken = ColorToken::new(hex(0x804DDC), hex(0xD2A8FF));
+pub const COLOR_SYNTAX_GITHUB_FUNCTION: ColorToken = ColorToken::new(hex(0x6639BA), hex(0xD2A8FF));
 /// GitHub code theme: environment names, types
 ///
 /// App: `code-theme github --syntax-type`.
@@ -89,7 +89,7 @@ pub const COLOR_SYNTAX_GITHUB_STRING: ColorToken = ColorToken::new(hex(0x0A3069)
 /// GitHub code theme: comments
 ///
 /// App: `code-theme github --syntax-comment`.
-pub const COLOR_SYNTAX_GITHUB_COMMENT: ColorToken = ColorToken::new(hex(0x656D77), hex(0x8B949E));
+pub const COLOR_SYNTAX_GITHUB_COMMENT: ColorToken = ColorToken::new(hex(0x59636E), hex(0x9198A1));
 /// GitHub code theme: numbers, constants
 ///
 /// App: `code-theme github --syntax-number`.

@@ -1216,7 +1216,7 @@
     {
       "name": "--color-dark-syntax-github-ink",
       "type": "color",
-      "value": "#E6EDF3",
+      "value": "#F0F6FC",
       "description": "GitHub code theme: ink: plain code and brackets · app: code-theme github --code-ink (dark)"
     },
     {
@@ -1270,7 +1270,7 @@
     {
       "name": "--color-syntax-github-function",
       "type": "color",
-      "value": "#804DDC",
+      "value": "#6639BA",
       "description": "GitHub code theme: sectioning, functions · app: code-theme github --syntax-function (light)"
     },
     {
@@ -1318,13 +1318,13 @@
     {
       "name": "--color-syntax-github-comment",
       "type": "color",
-      "value": "#656D77",
+      "value": "#59636E",
       "description": "GitHub code theme: comments · app: code-theme github --syntax-comment (light)"
     },
     {
       "name": "--color-dark-syntax-github-comment",
       "type": "color",
-      "value": "#8B949E",
+      "value": "#9198A1",
       "description": "GitHub code theme: comments · app: code-theme github --syntax-comment (dark)"
     },
     {
