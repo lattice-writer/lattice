@@ -139,7 +139,7 @@ const GPUI_CATALOG_FILES = /^gpui\/crates\/lattice-i18n\/locales\/.*\.po$/;
  * exports, the generator and token files under lattice-ui (the `src/tokens`
  * prefix covers both), its script and its workflow.
  */
-export const TOKEN_INPUTS = /^(design-system\/(tokens|code-themes)\.json$|gpui\/crates\/lattice-ui\/src\/tokens|gpui\/script\/check-tokens$|\.github\/workflows\/gpui\.yml$)/;
+export const TOKEN_INPUTS = /^(design-system\/tokens\.json$|gpui\/crates\/lattice-ui\/src\/tokens|gpui\/script\/check-tokens$|\.github\/workflows\/gpui\.yml$)/;
 
 /**
  * The paths under docs/, src-tauri/ and gpui/ that a Vitest test names in a
@@ -519,7 +519,7 @@ function idle() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## CI tier\n\n${line}\n`);
   writeOutputs({
     ...Object.fromEntries(JOBS.map((job) => [job, false])),
-    tokens: false,
+    tokens: true,
     "vitest-files": "",
     "macos-local-rust": false,
     "macos-local-gpui": false,

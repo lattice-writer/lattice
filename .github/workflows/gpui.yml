@@ -148,7 +148,7 @@ jobs:
   # the rest of the workspace's; a pull request runs it here, without GPUI.
   tokens:
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.tokens != 'false' }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.tokens == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
