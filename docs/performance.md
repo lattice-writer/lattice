@@ -118,7 +118,11 @@ Scenarios (`scripts/perf-bench/scenarios.mjs`):
   WebKit's cost per element styled or laid out is several times Chromium's, so
   a change that grows the DOM is caught in the engine users run. WebKit has no
   style or layout counters: its `recalcs` and `layouts` are blank and CPU
-  profiles are Chromium-only.
+  profiles are Chromium-only. The WebKit build is the one `playwright-core`
+  pins, so updating it can move a count with no change to the app: `tab-drag`
+  renders went from about 2,070 to about 2,630 from WebKit 26.6 to 27.2 on the
+  same code. When a ceiling fails after such an update, measure the same commit
+  under the previous `playwright-core` before touching the app or the ceiling.
 - `--layout` checks geometry jsdom cannot lay out
   (`scripts/perf-bench/layout-checks.mjs`), each check on a fresh page at its
   own viewport and query, and exits 1 with a screenshot when one fails. Alone it
