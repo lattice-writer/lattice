@@ -9,7 +9,8 @@ name: CI
 # A pull request that reaches the native app (gpui.yml's `check` job) also
 # gets a release clippy run of the GPUI workspace on Windows, which compiles
 # every target. The slow jobs (the benchmarks, the research environment's
-# image, `cargo test`) and every GPUI test and e2e run (gpui.yml) stay off
+# image, `cargo test`) and every GPUI test and e2e run (gpui.yml, bar its
+# design token and code theme checks) stay off
 # pull requests: they run on main, on a tag, on a dispatch and in the nightly
 # e2e. The full check is the pre-release run on main
 # (docs/agent-validation.md).

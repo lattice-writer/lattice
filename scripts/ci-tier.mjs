@@ -26,6 +26,10 @@
  *   literature-worker, open-slide-runtime, research-env, synara-pin
  *                       their own directories (and, for synara-pin, the pin)
  *
+ * The `tokens` and `code-themes` outputs are apart from the jobs: each turns on
+ * its gpui.yml check on a pull request (TOKEN_INPUTS; CODE_THEME_INPUTS and
+ * gpui.yml itself).
+ *
  * Documentation alone (docs/, top-level and .github/ Markdown, gpui/docs/,
  * LICENSE) turns on nothing. A change to ci.yml turns on all of ci.yml's
  * jobs, one to gpui.yml all of gpui.yml's, and one to .github/actions/
@@ -130,6 +134,13 @@ const RESEARCH_ENV_INPUTS = /^(research-env\/|src-tauri\/templates\/)/;
 
 /** The GPUI app's own translation catalogs, which the lint-and-build job checks. */
 const GPUI_CATALOG_FILES = /^gpui\/crates\/lattice-i18n\/locales\/.*\.po$/;
+
+/**
+ * What gpui.yml's `tokens` job reads on a pull request: the design-system
+ * exports, the generator and token files under lattice-ui (the `src/tokens`
+ * prefix covers both), its script and its workflow.
+ */
+export const TOKEN_INPUTS = /^(design-system\/(tokens|code-themes)\.json$|gpui\/crates\/lattice-ui\/src\/tokens|gpui\/script\/check-tokens$|\.github\/workflows\/gpui\.yml$)/;
 
 /**
  * The paths under docs/, src-tauri/ and gpui/ that a Vitest test names in a
@@ -483,6 +494,8 @@ function github() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## CI tier\n\n${lines.join("\n")}\n`);
   const outputs = {
     ...tier.jobs,
+    tokens: tier.full || files.some((file) => TOKEN_INPUTS.test(file)),
+    "code-themes": tier.full || files.some((file) => CODE_THEME_INPUTS.test(file) || file === ".github/workflows/gpui.yml"),
     "vitest-files": tier.vitestFiles.join(" "),
     "macos-local-rust": Boolean(cover) && local.rust.covered,
     "macos-local-gpui": Boolean(cover) && local.gpui.covered,
@@ -508,6 +521,8 @@ function idle() {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## CI tier\n\n${line}\n`);
   writeOutputs({
     ...Object.fromEntries(JOBS.map((job) => [job, false])),
+    tokens: false,
+    "code-themes": false,
     "vitest-files": "",
     "macos-local-rust": false,
     "macos-local-gpui": false,
