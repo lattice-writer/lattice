@@ -90,8 +90,10 @@ export function announceUpdate(open: () => void): () => void {
     const titles = latest?.version === running
       ? latest.highlights.slice(0, 3).map((note) => inLocale(note.title, i18n.locale))
       : [];
+    const stop = i18n._(msg({ message: ".", comment: "Ends each highlight's sentence in the update notice" }));
     notifyInfo(i18n._(msg`Lattice`), i18n._(msg`Updated to Lattice ${running}`), {
-      ...(titles.length ? { detail: `${new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(titles)}${i18n._(msg({ message: ".", comment: "Ends the sentence listing a release's highlights" }))}` } : {}),
+      // A title is often a whole clause, so each gets its own sentence rather than a list.
+      ...(titles.length ? { detail: titles.map((title) => `${title}${stop}`).join(i18n.locale.startsWith("zh") ? "" : " ") } : {}),
       timeoutMs: 0,
       dedupeKey: "whats-new",
       primaryAction: { label: i18n._(msg`See what’s new`), onClick: open },

@@ -25,7 +25,7 @@ msgstr " et al."
 msgid " Startup log: {excerpt}"
 msgstr " Startup log: {excerpt}"
 
-#. Ends the sentence listing a release's highlights
+#. Ends each highlight's sentence in the update notice
 #: src/app/whats-new.ts
 msgid "."
 msgstr "."

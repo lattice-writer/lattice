@@ -158,16 +158,16 @@ pub fn take_updated_from(state: Option<PathBuf>, running: &str) -> Option<String
     previous.filter(|previous| compare_versions(running, previous).is_gt())
 }
 
-/// A conjunction list as `Intl.ListFormat` writes one: "A, B, and C";
-/// "A、B和C".
-pub fn conjunction(items: &[&str], locale: Locale) -> String {
-    match items {
-        [] => String::new(),
-        [only] => (*only).to_string(),
-        [rest @ .., last] if locale.is_chinese() => format!("{}和{last}", rest.join("、")),
-        [first, second] => format!("{first} and {second}"),
-        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
-    }
+/// Highlight titles as one line, each its own sentence ending in `stop`. A
+/// title is often a whole clause, which a list joined with "and" runs
+/// together.
+pub fn sentences(titles: &[&str], stop: &str, locale: Locale) -> String {
+    let between = if locale.is_chinese() { "" } else { " " };
+    titles
+        .iter()
+        .map(|title| format!("{title}{stop}"))
+        .collect::<Vec<_>>()
+        .join(between)
 }
 
 /// A release's day as `toLocaleDateString` writes it with a long month:
@@ -240,12 +240,7 @@ pub fn announce_update(state: Option<PathBuf>, replaced_tauri: bool, cx: &mut Ap
         crate::shell::dispatch::to_shell(Box::new(crate::shell::WhatsNew), window, cx)
     }));
     if !titles.is_empty() {
-        notice = notice.detail(format!(
-            "{}{}",
-            conjunction(&titles, locale),
-            // Ends the sentence listing a release's highlights.
-            t!(".")
-        ));
+        notice = notice.detail(sentences(&titles, &t!("."), locale));
     }
     crate::notices::show(notice, cx);
 }
@@ -631,11 +626,9 @@ mod tests {
     }
 
     #[test]
-    fn lists_and_dates_read_as_intl_writes_them() {
-        assert_eq!(conjunction(&["A"], Locale::En), "A");
-        assert_eq!(conjunction(&["A", "B"], Locale::En), "A and B");
-        assert_eq!(conjunction(&["A", "B", "C"], Locale::En), "A, B, and C");
-        assert_eq!(conjunction(&["甲", "乙", "丙"], Locale::ZhCn), "甲、乙和丙");
+    fn highlights_and_dates_read_as_sentences_and_long_dates() {
+        assert_eq!(sentences(&["A", "B"], ".", Locale::En), "A. B.");
+        assert_eq!(sentences(&["甲", "乙"], "。", Locale::ZhCn), "甲。乙。");
         assert_eq!(long_date("2026-10-17", Locale::En), "October 17, 2026");
         assert_eq!(long_date("2026-10-07", Locale::ZhCn), "2026年10月7日");
         assert_eq!(long_date("not a date", Locale::En), "not a date");
