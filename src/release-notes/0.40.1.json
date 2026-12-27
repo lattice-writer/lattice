@@ -1,0 +1,40 @@
+{
+  "version": "0.40.1",
+  "date": "2026-12-27",
+  "highlights": [
+    {
+      "title": {
+        "en": "File links in Agent replies work",
+        "zh": "Agent 回复里的文件链接能点开了"
+      },
+      "body": {
+        "en": "Clicking one used to do nothing in many cases. A project file now opens in Lattice at the linked line, and a document Lattice can't show, such as a .docx, opens in your computer's default app. Programs and file types Lattice doesn't know are only shown in the file manager, and a link that can't be opened says so. (#2024)",
+        "zh": "以前很多时候点了没反应。现在项目里的文件在 Lattice 中打开并跳到链接指向的行，Lattice 显示不了的文档（比如 .docx）用电脑的默认应用打开。程序和 Lattice 不认识的文件类型只在访达或文件管理器里显示出来，打不开的链接会提示。(#2024)"
+      }
+    },
+    {
+      "title": {
+        "en": "Code colors are a little different",
+        "zh": "代码颜色有一点变化"
+      },
+      "body": {
+        "en": "The GitHub code theme, which is the default, now has darker comments and section names in light mode and brighter text and comments in dark mode. Diffs and code blocks in Markdown may color a few words differently. (#2015)",
+        "zh": "默认的 GitHub 代码主题，浅色下注释和章节名更深，深色下文字和注释更亮。Diff 和 Markdown 代码块里个别词的颜色可能不一样。(#2015)"
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "en": "The agent settings notice you couldn't clear. If you use fnm to manage Node, Lattice no longer keeps telling you the Agent is running with old settings. (#2007)",
+      "zh": "清不掉的 Agent 设置提示：用 fnm 管理 Node 的话，Lattice 不会再一直提示 Agent 还在用旧设置。(#2007)"
+    },
+    {
+      "en": "Links in the Agent panel use your accent color. So do its switches, sliders, unread dots and info badges. (#2021)",
+      "zh": "Agent 面板里的链接跟着主题色走，开关、滑块、未读圆点和提示标记也一样。(#2021)"
+    },
+    {
+      "en": "Import and clone buttons on the Mac. The confirm button in the file picker now follows your interface language when you import a ZIP or files, or choose where to clone. (#2008)",
+      "zh": "Mac 上导入和克隆的按钮：导入 ZIP 或文件、选择克隆位置时，文件选择窗口里的确认按钮现在跟界面语言一致。(#2008)"
+    }
+  ]
+}
