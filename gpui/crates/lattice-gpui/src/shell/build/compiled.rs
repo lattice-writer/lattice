@@ -89,6 +89,25 @@ pub(super) fn read_sources(
     sources
 }
 
+/// A build that ran to its end: its result, whether it wrote the PDF over
+/// the one before, and the sources its diagnostics quote.
+pub(in crate::shell) struct Finished {
+    pub(in crate::shell) result: BuildResult,
+    pub(in crate::shell) rewritten: bool,
+    /// The SHA-256 of the PDF the build left, as the viewer keeps the one it
+    /// shows.
+    pub(in crate::shell) pdf_digest: Option<String>,
+    /// The project's last build, current on entering it: the PDF is the one
+    /// the viewer opened then.
+    pub(in crate::shell) current: bool,
+    pub(in crate::shell) sources: HashMap<String, String>,
+    /// The live preview's token for the files the build read.
+    pub(in crate::shell) live: Option<(u64, usize)>,
+    /// A Typst document Typst support is not installed for.
+    pub(in crate::shell) needs_typst: bool,
+    pub(in crate::shell) scroll: Option<Table>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,23 +197,4 @@ mod tests {
         assert_eq!(sources.get("../secret.tex"), None);
         assert_eq!(sources.len(), 2);
     }
-}
-
-/// A build that ran to its end: its result, whether it wrote the PDF over
-/// the one before, and the sources its diagnostics quote.
-pub(in crate::shell) struct Finished {
-    pub(in crate::shell) result: BuildResult,
-    pub(in crate::shell) rewritten: bool,
-    /// The SHA-256 of the PDF the build left, as the viewer keeps the one it
-    /// shows.
-    pub(in crate::shell) pdf_digest: Option<String>,
-    /// The project's last build, current on entering it: the PDF is the one
-    /// the viewer opened then.
-    pub(in crate::shell) current: bool,
-    pub(in crate::shell) sources: HashMap<String, String>,
-    /// The live preview's token for the files the build read.
-    pub(in crate::shell) live: Option<(u64, usize)>,
-    /// A Typst document Typst support is not installed for.
-    pub(in crate::shell) needs_typst: bool,
-    pub(in crate::shell) scroll: Option<Table>,
 }

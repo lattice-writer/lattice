@@ -97,14 +97,23 @@ pub(super) fn table_of(
     })
 }
 
+/// A carry and what it was worked out from: the table, the file, and its
+/// buffer as it then was.
+struct KeptCarry {
+    table: Arc<Table>,
+    path: String,
+    buffer: EntityId,
+    snapshot: BufferSnapshot,
+    carry: Arc<Carry>,
+}
+
 #[derive(Default)]
 pub(crate) struct ScrollSync {
     follow: Follow,
     /// The newest first: the next compile's is in before its PDF is shown.
     tables: Vec<Arc<Table>>,
-    /// The last carry worked out: by this table, for this file, this buffer as
-    /// it then was.
-    carry: Option<(Arc<Table>, String, EntityId, BufferSnapshot, Arc<Carry>)>,
+    /// The last carry worked out.
+    carry: Option<KeptCarry>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -311,12 +320,12 @@ impl Shell {
     ) -> Option<Arc<Carry>> {
         let (buffer, now) = snapshot_of(editor, cx)?;
         let sync = self.parts.get_mut::<ScrollSync>();
-        if let Some((by, known, id, held, carry)) = &sync.carry
-            && Arc::ptr_eq(by, table)
-            && (known.as_str(), *id) == (path, buffer)
-            && held.version() == now.version()
+        if let Some(kept) = &sync.carry
+            && Arc::ptr_eq(&kept.table, table)
+            && (kept.path.as_str(), kept.buffer) == (path, buffer)
+            && kept.snapshot.version() == now.version()
         {
-            return Some(carry.clone());
+            return Some(kept.carry.clone());
         }
         let carry = Arc::new(match table.buffers.0.get(path) {
             Some(then) if then.buffer == buffer => Carry::from_edits(
@@ -332,7 +341,13 @@ impl Shell {
             ),
             _ => Carry::new(table.map.text(path)?, &now.text()),
         });
-        sync.carry = Some((table.clone(), path.to_string(), buffer, now, carry.clone()));
+        sync.carry = Some(KeptCarry {
+            table: table.clone(),
+            path: path.to_string(),
+            buffer,
+            snapshot: now,
+            carry: carry.clone(),
+        });
         Some(carry)
     }
 
