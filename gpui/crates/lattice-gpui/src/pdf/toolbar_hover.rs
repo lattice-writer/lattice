@@ -27,6 +27,7 @@ pub(super) enum Slot {
     ZoomOut,
     ZoomIn,
     Locate,
+    Sync,
     FitWidth,
     FitHeight,
     DarkPages,
@@ -38,7 +39,7 @@ pub(super) enum Slot {
 impl Slot {
     /// Every slot, in the toolbar's order (each at its own index).
     #[cfg(test)]
-    const ALL: [Slot; 15] = [
+    const ALL: [Slot; 16] = [
         Slot::Start,
         Slot::Previous,
         Slot::Next,
@@ -48,6 +49,7 @@ impl Slot {
         Slot::ZoomOut,
         Slot::ZoomIn,
         Slot::Locate,
+        Slot::Sync,
         Slot::FitWidth,
         Slot::FitHeight,
         Slot::DarkPages,
@@ -63,7 +65,7 @@ impl Slot {
             Slot::Start | Slot::Previous | Slot::Next | Slot::Back | Slot::Forward => 0,
             Slot::Outline => 1,
             Slot::ZoomOut | Slot::ZoomIn => 2,
-            Slot::Locate => 3,
+            Slot::Locate | Slot::Sync => 3,
             Slot::FitWidth
             | Slot::FitHeight
             | Slot::DarkPages

@@ -89,6 +89,7 @@ mod review_pdf_flow;
 mod rounds_flow;
 mod rounds_sheet_flow;
 mod saving;
+mod scroll_sync;
 mod settings_flow;
 mod shortcut_groups;
 mod shortcut_sheet;

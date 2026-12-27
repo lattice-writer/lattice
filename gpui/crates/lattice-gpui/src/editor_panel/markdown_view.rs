@@ -276,7 +276,7 @@ fn line_rows(snapshot: &DisplaySnapshot, line: u32) -> (f64, f64) {
 /// The buffer line a fractional display `row` falls in, with how far
 /// through its rows (a soft-wrapped line spans several), the unit the
 /// visual editor's scroll map is in (`gpui/islands/markdown/split-scroll.ts`).
-fn line_at_row(snapshot: &DisplaySnapshot, row: f64) -> f64 {
+pub(super) fn line_at_row(snapshot: &DisplaySnapshot, row: f64) -> f64 {
     let whole = row.max(0.).floor() as u32;
     let line = DisplayPoint::new(DisplayRow(whole), 0)
         .to_point(snapshot)
@@ -286,7 +286,7 @@ fn line_at_row(snapshot: &DisplaySnapshot, row: f64) -> f64 {
 }
 
 /// The fractional display row of a fractional buffer `line`.
-fn row_at_line(snapshot: &DisplaySnapshot, line: f64) -> f64 {
+pub(super) fn row_at_line(snapshot: &DisplaySnapshot, line: f64) -> f64 {
     let max = snapshot.buffer_snapshot().max_point().row;
     let whole = (line.max(0.).floor() as u32).min(max);
     let (first, next) = line_rows(snapshot, whole);

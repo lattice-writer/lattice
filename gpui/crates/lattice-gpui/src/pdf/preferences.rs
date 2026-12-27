@@ -82,6 +82,9 @@ pub struct Preferences {
     /// The width the writer last dragged the thumbnails to, in pixels.
     #[serde(default)]
     pub thumbnails_width: Option<f32>,
+    /// Whether the source and the PDF scroll each other; off until chosen.
+    #[serde(default)]
+    pub sync_scroll: bool,
 }
 
 fn default_fit() -> Option<FitMode> {
@@ -131,6 +134,7 @@ impl Default for Preferences {
             comment_column_width: None,
             thumbnails_open: None,
             thumbnails_width: None,
+            sync_scroll: false,
         }
     }
 }

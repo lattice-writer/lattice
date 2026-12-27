@@ -410,7 +410,7 @@ impl PdfPanel {
             PdfViewEvent::Action => self.detach(window, cx),
             // The project's PDFs annotate their selection instead, and put
             // no control at the toolbar's start.
-            PdfViewEvent::SelectionOffered(_) | PdfViewEvent::Start => {}
+            PdfViewEvent::SelectionOffered(_) | PdfViewEvent::Start | PdfViewEvent::Follow(_) => {}
         }
     }
 

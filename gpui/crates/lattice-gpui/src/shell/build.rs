@@ -153,6 +153,7 @@ impl Shell {
                 })
             })
             .collect();
+        self.scroll_compiling(&saved, cx);
         let overlay: HashMap<String, String> = saved
             .iter()
             .filter(|(path, _)| is_typst_path(path))

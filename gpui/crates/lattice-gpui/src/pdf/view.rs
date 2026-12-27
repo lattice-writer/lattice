@@ -51,6 +51,7 @@ mod compound;
 mod drafts;
 mod events;
 mod evict;
+mod follow;
 mod host;
 mod hover_card;
 mod inspect;
@@ -76,6 +77,8 @@ pub use compound::CompoundSource;
 pub use notes::{NoteDestination, OverleafNotes, PdfNotes, note_destination};
 
 pub use events::{HostLoad, OfferedSelection, PdfViewEvent, ToolbarAction};
+pub use follow::FollowEvent;
+pub(super) use follow::hear_the_pointer;
 use page_changes::changed_pages;
 pub(super) use pages::PageSlot;
 pub use place::ViewPlace;
@@ -226,6 +229,7 @@ pub struct PdfView {
     /// The page thumbnails beside the pages.
     rail: thumbnails::ThumbRail,
     place_report: place::PlaceReport,
+    following: follow::Following,
     /// Middle-click autoscroll while it runs, and the press it took whose
     /// release is not a click.
     autoscroll: Option<autoscroll::Autoscroll>,
@@ -362,6 +366,7 @@ impl PdfView {
             column: Default::default(),
             rail: Default::default(),
             place_report: Default::default(),
+            following: Default::default(),
             autoscroll: None,
             blocked_up: None,
             escape: None,

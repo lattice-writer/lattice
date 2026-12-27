@@ -6,17 +6,16 @@
 use std::time::{Duration, Instant};
 
 mod carry;
+mod glide;
 mod sheet;
 
 pub use carry::Carry;
+pub use glide::{Glide, GLIDE};
 pub use sheet::{Sheet, SheetRow};
 
 /// How long after the reader's hand was last on a pane its scrolls are still
 /// the hand's: one that a key or a wheel asks for lands a frame or so later.
 pub const HAND_HOLDS: Duration = Duration::from_millis(160);
-
-/// Positions closer than this are the same one.
-const SAME: f64 = 0.01;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pane {
@@ -33,34 +32,28 @@ pub enum Hand {
 }
 
 /// Which pane leads. Only the reader's hand makes one lead: a jump, a search,
-/// a rebuild, a restored place and the following itself touch nothing.
+/// a rebuild, a restored place and the following itself touch nothing, so
+/// their scrolls move the other pane no more than the follower's do.
 #[derive(Debug, Default)]
 pub struct Follow {
     touched: Option<(Pane, Hand, Instant)>,
-    /// Where each pane was last put by the following, until it reports
-    /// somewhere else.
-    written: [Option<f64>; 2],
 }
 
 impl Follow {
-    /// The reader's hand is on `pane`, which takes the lead at once.
+    /// The reader's hand is scrolling `pane`, which takes the lead at once.
     pub fn touch(&mut self, pane: Pane, hand: Hand, at: Instant) {
         self.touched = Some((pane, hand, at));
     }
 
-    /// The following moved `pane` to `position`.
-    pub fn wrote(&mut self, pane: Pane, position: f64) {
-        self.written[pane as usize] = Some(position);
+    /// A press that is not a scroll (a click, which may jump): no pane leads
+    /// until the hand scrolls one.
+    pub fn press(&mut self) {
+        self.touched = None;
     }
 
-    /// `pane` scrolled to `position`; `autoscroll` when it moved to keep a
-    /// caret in view. Whether the other pane is to follow it.
-    pub fn scrolled(&mut self, pane: Pane, position: f64, autoscroll: bool, at: Instant) -> bool {
-        let written = &mut self.written[pane as usize];
-        if written.is_some_and(|written| (written - position).abs() < SAME) {
-            return false;
-        }
-        *written = None;
+    /// `pane` scrolled, `autoscroll` when it moved to keep a caret in view.
+    /// Whether the other pane is to follow it.
+    pub fn scrolled(&self, pane: Pane, autoscroll: bool, at: Instant) -> bool {
         self.touched.is_some_and(|(touched, hand, when)| {
             touched == pane
                 && at.saturating_duration_since(when) <= HAND_HOLDS

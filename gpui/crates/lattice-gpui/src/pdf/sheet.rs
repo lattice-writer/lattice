@@ -28,8 +28,9 @@ use super::{
     dark::{DARK_PAGE, DARK_PAGE_MARK},
     layout::{PAGE_INSET, Rect},
     selection_shape::Contour,
-    view::{HostLoad, PdfView, PdfViewEvent, SYNC_MARK_HOLD, SyncMark},
+    view::{HostLoad, PdfView, PdfViewEvent, SYNC_MARK_HOLD, SyncMark, hear_the_pointer},
 };
+use lattice_core::latex::scroll_follow::Hand;
 
 /// The editor's selection blue at 35%, on the page in both themes
 /// (`.pdf-sel-rect`).
@@ -346,6 +347,7 @@ impl PdfView {
                     |bounds, _, _| bounds,
                     move |_, bounds, window, _| {
                         let view = view.clone();
+                        hear_the_pointer(view.clone(), bounds, window);
                         window.on_mouse_event(move |event: &ScrollEvent, phase, _, cx| {
                             let zoom = event.modifiers.platform || event.modifiers.control;
                             if phase != DispatchPhase::Capture || !bounds.contains(&event.position)
@@ -358,6 +360,7 @@ impl PdfView {
                                 let book = view
                                     .update(cx, |this, cx| {
                                         this.stop_autoscroll(cx);
+                                        this.hand(Hand::Pointer, cx);
                                         this.book_wheel(event, cx)
                                     })
                                     .unwrap_or(false);

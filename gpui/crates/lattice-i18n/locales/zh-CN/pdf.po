@@ -14,6 +14,10 @@ msgstr "编译此文档"
 msgid "Build {document}"
 msgstr "编译 {document}"
 
+#: lattice-gpui/src/pdf/toolbar.rs
+msgid "Compile once to sync scrolling"
+msgstr "先编译一次，才能同步滚动"
+
 #: lattice-gpui/src/pdf/panel.rs
 msgid "Could not open the PDF in a new window"
 msgstr "无法在新窗口中打开 PDF"
@@ -66,6 +70,10 @@ msgstr "单页"
 msgid "Some images were still loading and are missing from the PDF"
 msgstr "部分图片还没加载完，PDF 里缺了这些图片"
 
+#: lattice-gpui/src/pdf/toolbar.rs
+msgid "Sync scrolling"
+msgstr "同步滚动"
+
 #: lattice-gpui/src/pdf/view.rs
 msgid "The PDF could not be read: it is not a PDF."
 msgstr "PDF 无法读取：这不是 PDF 文件。"
@@ -73,6 +81,10 @@ msgstr "PDF 无法读取：这不是 PDF 文件。"
 #: lattice-gpui/src/pdf/view.rs
 msgid "The PDF could not be read: {0}"
 msgstr "PDF 无法读取：{0}"
+
+#: lattice-gpui/src/editor_panel/scroll_sync.rs
+msgid "The PDF has scrolled into {0}"
+msgstr "PDF 滚到了 {0}"
 
 #: lattice-gpui/src/pdf/panel.rs
 msgid "The PDFium worker stopped."

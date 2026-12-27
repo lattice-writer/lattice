@@ -32,7 +32,7 @@ use super::{
     layout::{FitMode, MAX_SCALE, MIN_SCALE},
     overflow::Fold,
     toolbar_hover::{Slot, toolbar_hover},
-    view::{HostLoad, PdfView, PdfViewEvent},
+    view::{FollowEvent, HostLoad, PdfView, PdfViewEvent},
 };
 
 mod page_box;
@@ -479,34 +479,59 @@ impl PdfView {
                         .child(self.zoom_value(window, cx)),
                 )
             })
-            .when(self.can_reveal && !folded, |this| {
-                this.child(
-                    Slot::Locate.glide(
-                        strip,
-                        true,
-                        tool("pdf-locate", Icon::LOCATE_FIXED, t!("Reveal cursor in PDF"))
-                            .when_some(
-                                crate::shell::commands::keys_label(
-                                    &crate::shell::ForwardSync,
-                                    window,
-                                ),
-                                |button, keys| button.shortcut(keys),
-                            )
-                            .disabled(self.reveal_disabled || self.locating)
-                            .when(self.locating, |button| {
-                                button.content(crate::build::chip_mark::infinity_loader(
-                                    "pdf-locating",
-                                    px(14.),
-                                    cx.palette(),
-                                ))
-                            })
-                            .on_click(
-                                cx.listener(|_, _, _, cx| cx.emit(PdfViewEvent::RevealCursor)),
+            .when(
+                (self.can_reveal || self.sync_control().is_some()) && !folded,
+                |this| {
+                    this.when(self.can_reveal, |this| {
+                        this.child(
+                            Slot::Locate.glide(
+                                strip,
+                                true,
+                                tool("pdf-locate", Icon::LOCATE_FIXED, t!("Reveal cursor in PDF"))
+                                    .when_some(
+                                        crate::shell::commands::keys_label(
+                                            &crate::shell::ForwardSync,
+                                            window,
+                                        ),
+                                        |button, keys| button.shortcut(keys),
+                                    )
+                                    .disabled(self.reveal_disabled || self.locating)
+                                    .when(self.locating, |button| {
+                                        button.content(crate::build::chip_mark::infinity_loader(
+                                            "pdf-locating",
+                                            px(14.),
+                                            cx.palette(),
+                                        ))
+                                    })
+                                    .on_click(cx.listener(|_, _, _, cx| {
+                                        cx.emit(PdfViewEvent::RevealCursor)
+                                    })),
                             ),
-                    ),
-                )
-                .child(divider(cx))
-            })
+                        )
+                    })
+                    .children(self.sync_control().map(|(on, ready)| {
+                        Slot::Sync.glide(
+                            strip,
+                            ready && !on,
+                            tool(
+                                "pdf-sync-scroll",
+                                Icon::LINK,
+                                if ready {
+                                    t!("Sync scrolling")
+                                } else {
+                                    t!("Compile once to sync scrolling")
+                                },
+                            )
+                            .on(on)
+                            .disabled(!ready)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.tell_follow(FollowEvent::Toggle, cx)
+                            })),
+                        )
+                    }))
+                    .child(divider(cx))
+                },
+            )
             .when(
                 !folded && (!narrow || shown_fit == FitMode::Width),
                 |this| this.child(fit_button(FitMode::Width, cx)),

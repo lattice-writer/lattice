@@ -10,6 +10,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Styled as _, Window, div,
 };
+use lattice_core::latex::scroll_follow::Hand;
 use lattice_editor::LatticeEditor;
 use lattice_i18n::tc;
 use lattice_settings::LatexView;
@@ -157,7 +158,10 @@ impl EditorPanel {
             .min_h_0()
             // The writer moving on by hand ends a rail jump's hold on the
             // current section, unless it is on the rail.
-            .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.release_rail(cx)))
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+                this.release_rail(cx);
+                this.sync_press(cx);
+            }))
             // A right-click on a citation key files its reason ("Why
             // cited"); anywhere else keeps the editor's own menu.
             .capture_any_mouse_down(cx.listener(
@@ -230,7 +234,11 @@ impl EditorPanel {
                             if phase == gpui::DispatchPhase::Capture
                                 && hitbox.should_handle_scroll(window)
                             {
-                                this.update(cx, |this, cx| this.release_rail(cx)).ok();
+                                this.update(cx, |this, cx| {
+                                    this.release_rail(cx);
+                                    this.sync_hand(Hand::Pointer, cx);
+                                })
+                                .ok();
                             }
                         });
                     },

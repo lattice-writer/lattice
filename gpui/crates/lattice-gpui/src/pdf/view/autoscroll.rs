@@ -116,6 +116,7 @@ impl PdfView {
         autoscroll.previous = now;
         let by = speed(autoscroll.pointer - autoscroll.origin) * step.as_secs_f32();
         if by != 0. {
+            self.hand(lattice_core::latex::scroll_follow::Hand::Pointer, cx);
             let (x, y) = self.scroll_offset();
             self.set_scroll((x, y + by), cx);
         }

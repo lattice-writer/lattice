@@ -2,6 +2,8 @@
 
 /// What the panel tells the shell.
 pub enum EditorPanelEvent {
+    /// For scrolling the source and the PDF together (`scroll_sync.rs`).
+    Sync(super::scroll_sync::SyncEvent),
     /// A save wrote the file: the PDF is older than the sources now.
     Saved,
     /// A save just wrote the file, from a pause in typing or from leaving

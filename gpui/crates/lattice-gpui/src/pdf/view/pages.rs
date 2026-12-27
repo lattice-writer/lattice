@@ -141,6 +141,7 @@ impl PdfView {
         self.place_notes(cx);
         self.retire_offer(cx);
         self.report_place(cx);
+        self.follow_frame(window, cx);
         let bounds = self.scroll.bounds();
         if bounds.size != self.viewport.size {
             let resized = self.viewport.size.width > px(0.);

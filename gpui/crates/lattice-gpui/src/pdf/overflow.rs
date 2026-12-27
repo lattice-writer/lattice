@@ -27,7 +27,7 @@ use lattice_ui::{
 
 use super::{
     layout::{FitMode, MAX_SCALE, MIN_SCALE, PageMode},
-    view::{PdfView, PdfViewEvent},
+    view::{FollowEvent, PdfView, PdfViewEvent},
 };
 
 /// What a ⋯ menu row does to the viewer.
@@ -79,10 +79,11 @@ impl PdfView {
             controls.iter().sum::<f32>() + gap * controls.len().saturating_sub(1) as f32
         };
         // The right-hand controls kept on the row, unfolded and folded.
-        let reveal: &[f32] = if self.can_reveal {
-            &[CONTROL, DIVIDER]
-        } else {
-            &[]
+        let sync = self.sync_control();
+        let reveal: &[f32] = match (self.can_reveal, sync.is_some()) {
+            (true, true) => &[CONTROL, CONTROL, DIVIDER],
+            (false, false) => &[],
+            _ => &[CONTROL, DIVIDER],
         };
         let zoom: &[f32] = if narrow {
             &[]
@@ -147,6 +148,7 @@ impl PdfView {
         let can_forward = self.can_go_forward();
         let can_reveal = self.can_reveal;
         let reveal_disabled = self.reveal_disabled || self.locating;
+        let sync = self.sync_control();
         let action = self.action.clone();
         let can_save = self.source.is_some() && !self.saving;
         let can_review = self
@@ -253,14 +255,31 @@ impl PdfView {
                 // fit marked when in use; otherwise the fit not shown.
                 if fold >= Fold::Controls {
                     if can_reveal {
+                        menu = menu.child(item(
+                            "pdf-menu-reveal",
+                            t!("Reveal cursor in PDF"),
+                            Icon::LOCATE_FIXED,
+                            None,
+                            reveal_disabled,
+                            Box::new(|_, _, cx| cx.emit(PdfViewEvent::RevealCursor)),
+                        ));
+                        if sync.is_none() {
+                            menu = menu.child(separator());
+                        }
+                    }
+                    if let Some((on, ready)) = sync {
                         menu = menu
                             .child(item(
-                                "pdf-menu-reveal",
-                                t!("Reveal cursor in PDF"),
-                                Icon::LOCATE_FIXED,
-                                None,
-                                reveal_disabled,
-                                Box::new(|_, _, cx| cx.emit(PdfViewEvent::RevealCursor)),
+                                "pdf-menu-sync",
+                                if ready {
+                                    t!("Sync scrolling")
+                                } else {
+                                    t!("Compile once to sync scrolling")
+                                },
+                                Icon::LINK,
+                                Some(on),
+                                !ready,
+                                Box::new(|view, _, cx| view.tell_follow(FollowEvent::Toggle, cx)),
                             ))
                             .child(separator());
                     }

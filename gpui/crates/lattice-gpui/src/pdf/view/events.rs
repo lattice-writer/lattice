@@ -46,6 +46,8 @@ pub enum PdfViewEvent {
     ExportReview,
     /// The view rested at a new place, for the host to keep.
     PlaceChanged(super::ViewPlace),
+    /// For scrolling the source and the PDF together (`follow.rs`).
+    Follow(super::FollowEvent),
     /// A drag selected text, offered to the host
     /// ([`super::PdfView::set_offers_selection`]); `None` takes the offer
     /// away (a press elsewhere, a scroll, a zoom, Escape).

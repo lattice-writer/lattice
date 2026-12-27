@@ -93,6 +93,7 @@ mod review_bar;
 mod review_marks;
 mod save;
 mod save_slot;
+pub mod scroll_sync;
 mod selection_toolbar;
 mod source_chrome;
 mod source_pointer;
@@ -251,6 +252,7 @@ pub struct EditorPanel {
     /// Which side of a Markdown file's Split moved last, and when: `true` for
     /// the source (`markdown_view.rs`).
     markdown_led: Option<(bool, std::time::Instant)>,
+    scroll: scroll_sync::EditorSync,
     status: SaveStatus,
     /// When this editor last wrote its file, for the save slot's age;
     /// nothing until its first save, as the app's `NOTHING_SAVED` has it.
@@ -520,6 +522,7 @@ impl EditorPanel {
             structured: None,
             page_flushed: None,
             markdown_led: None,
+            scroll: scroll_sync::EditorSync::new(cx),
             status: SaveStatus::Saved,
             saved_at: None,
             _age_tick: None,
@@ -726,6 +729,7 @@ impl Render for EditorPanel {
                 .children(self.render_review_bar(window, cx))
                 .children(search)
                 .child(self.render_source(window, cx))
+                .children(self.sync_strip(cx))
                 .into_any_element(),
         };
         let bib = self.bib_for_view(window, cx);

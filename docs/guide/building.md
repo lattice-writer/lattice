@@ -35,6 +35,7 @@ Each build updates the PDF panel in place. To move between the two:
 - In the PDF, **double-click** a sentence to jump to the source line that wrote it.
 - In the source, press `⌘⇧J` (**Jump to PDF**) to show the current line in the PDF, or right-click the line and choose **Jump to location in PDF**.
 - Click a line number in the source to show that line in the PDF.
+- To scroll the two together, turn on **Sync scrolling** with the link button in the PDF toolbar or from the command palette (`⌘K`). Whichever side you scroll leads and the other follows. It is off until you turn it on, needs one successful build, and stops at a file other than the one in front, where a strip offers **Open**. This is in the Mac app.
 
 ![After a double-click in the PDF, the editor shows the paragraph that produced it](images/en-synctex.webp)
 
