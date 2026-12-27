@@ -545,8 +545,8 @@ fn read_columns_in_turn(rows: &mut [Row]) {
         let mut before = 0.0;
         for (from, to, start, length) in spans {
             for row in &mut page[from..to] {
-                // A column's rows may climb above its first in small steps,
-                // which would put them off the page.
+                // A column's rows may pass its last in small steps back, which
+                // would put them off the page.
                 let through = ((before + row.y - start) / total).clamp(0.0, 1.0);
                 row.y = top + through * (bottom - top);
             }

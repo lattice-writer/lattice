@@ -499,26 +499,27 @@ fn a_typeset_table_puts_each_line_where_it_was_set() {
     }
 }
 
-/// The task's acceptance, "the table is monotonic": a column whose lines climb
-/// above its first in steps too small to start another stays on its page.
+/// The task's acceptance, "the table is monotonic": a column whose lines run
+/// down and climb back in steps too small to start another is read as one, and
+/// still stays on its page, above the next page's first line.
 #[test]
-fn a_climbing_column_stays_on_its_page() {
-    let file = TypesetFile { path: "main.typ".into(), text: "x\n".repeat(6), includes: Vec::new() };
-    let set =
-        [(1, 1, 280.0), (2, 2, 100.0), (3, 2, 65.0), (4, 2, 30.0), (5, 2, 250.0), (6, 2, 60.0)];
-    let marks: Vec<_> = set
-        .iter()
-        .flat_map(|&(line, page, y)| {
+fn a_column_that_folds_back_stays_on_its_page() {
+    let file = TypesetFile { path: "main.typ".into(), text: "x\n".repeat(8), includes: Vec::new() };
+    let set = [100.0, 280.0, 250.0, 220.0, 190.0, 160.0, 60.0, 40.0];
+    let marks: Vec<_> = (1..)
+        .zip(set)
+        .flat_map(|(line, y)| {
+            let page = if line == 8 { 2 } else { 1 };
             [70.0, 200.0].map(|x| TypesetMark { file: 0, line, page, x, y })
         })
         .collect();
     let map = ScrollMap::typeset(&[file], 0, &marks, 2).expect("a table");
     let edges = edges(2);
     let mut last = 0.0;
-    for line in 1..=6 {
+    for line in 1..=8 {
         for fraction in [0.0, 0.5, 0.99] {
             let there = map.pdf_place("main.typ", line, fraction, &edges).unwrap();
-            assert!(there.y >= 0.0, "line {line} is off its page: {there:?}");
+            assert!(there.y <= PAGE_HEIGHT, "line {line} is off its page: {there:?}");
             let at = offset(there, &edges);
             assert!(at >= last, "line {line} went back from {last} to {at}");
             last = at;
