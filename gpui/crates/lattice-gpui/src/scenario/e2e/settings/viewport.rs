@@ -174,7 +174,7 @@ impl Run {
              frame.contentWindow.postMessage({ type: 'lattice-e2e:frame-probe', id }, '*'); \
              return JSON.stringify(id); })()";
         let Some(id) = self
-            .evaluate(cx, island, &ask)
+            .evaluate(cx, island, ask)
             .await
             .as_str()
             .map(str::to_string)
