@@ -3,6 +3,8 @@
 //! `LATTICE_E2E_SHOTS`, the window light and dark.
 
 use std::path::Path;
+#[cfg(feature = "offscreen-shots")]
+use std::time::Duration;
 
 use anyhow::Result;
 use gpui::{AsyncApp, Entity};
