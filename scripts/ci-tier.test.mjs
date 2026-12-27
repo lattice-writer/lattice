@@ -224,9 +224,10 @@ describe("ci-tier", () => {
   // Intent: a native pull request gets a compile and clippy check and no e2e,
   // and no test but the two generated-file drift checks, which a design or code
   // theme change must not reach main without.
-  it("runs only gpui.yml's drift checks and check job for a pull request", () => {
+  it("runs only gpui.yml's drift checks and check jobs for a pull request", () => {
     const text = readFileSync(path.join(repo, ".github/workflows/gpui.yml"), "utf8");
     const jobs = text.slice(text.indexOf("\njobs:\n")).split(/\n(?= {2}[a-z-]+:\n)/).slice(1);
+    expect(jobs.map((block) => block.match(/^ {2}([a-z-]+):/)[1])).toEqual(expect.arrayContaining(["check", "check-macos"]));
     for (const block of jobs) {
       const name = block.match(/^ {2}([a-z-]+):/)[1];
       const ifLine = block.match(/\n {4}if: (.*)/)?.[1] ?? "";
@@ -238,11 +239,12 @@ describe("ci-tier", () => {
       } else if (name === "code-themes") {
         expect(ifLine, name).toContain("github.event_name == 'pull_request' && needs.changes.outputs.code-themes != 'false'");
         expect(block, name).toContain("run: node design-system/code-themes.mjs --check");
-      } else if (name === "check") {
+      } else if (name === "check" || name === "check-macos") {
         expect(ifLine, name).toContain("github.event_name == 'pull_request'");
         expect(ifLine, name).toContain("needs.changes.outputs.gpui != 'false'");
         expect(block, name).toContain("cargo clippy --release --workspace --all-targets --locked -- -D warnings");
         expect(block, name).not.toMatch(/cargo (test|build)|script\/e2e|scenario/);
+        expect(block, name).toContain(name === "check" ? "runs-on: windows-latest" : "runs-on: macos-latest");
       } else expect(ifLine, name).toContain("github.event_name != 'pull_request'");
     }
   });

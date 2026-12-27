@@ -211,7 +211,7 @@ impl Run {
         let scratch =
             std::env::temp_dir().join(format!("lattice-readme-overleaf-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&scratch);
-        cx.update(|cx| {
+        cx.update(|_| {
             crate::overleaf::use_stand_in_for_scenario(mock.base.clone(), scratch);
         });
 

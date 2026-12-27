@@ -168,19 +168,19 @@ opens = "main"
 
     async fn panel_result(&self, cx: &mut AsyncApp, plugin: &str) -> Value {
         for _ in 0..40 {
-            if let Some(panel) = self.plugin_panel_entity(cx, plugin) {
-                if let Some(island) = cx.update(|cx| panel.read(cx).island().cloned()) {
-                    let value = self
-                        .evaluate(cx, &island, "JSON.stringify(window.__r || null)")
-                        .await;
-                    let settled = value.get("build").is_some_and(|b| !b.is_null())
-                        && value.get("context").is_some_and(|b| !b.is_null())
-                        && value.get("fetch").is_some_and(|b| !b.is_null())
-                        && value.get("own").is_some_and(|b| !b.is_null())
-                        && value["escapes"].as_array().is_some_and(|a| a.len() == 3);
-                    if settled {
-                        return value;
-                    }
+            if let Some(panel) = self.plugin_panel_entity(cx, plugin)
+                && let Some(island) = cx.update(|cx| panel.read(cx).island().cloned())
+            {
+                let value = self
+                    .evaluate(cx, &island, "JSON.stringify(window.__r || null)")
+                    .await;
+                let settled = value.get("build").is_some_and(|b| !b.is_null())
+                    && value.get("context").is_some_and(|b| !b.is_null())
+                    && value.get("fetch").is_some_and(|b| !b.is_null())
+                    && value.get("own").is_some_and(|b| !b.is_null())
+                    && value["escapes"].as_array().is_some_and(|a| a.len() == 3);
+                if settled {
+                    return value;
                 }
             }
             self.real_time(cx, Duration::from_millis(250), "poll for panel result")
@@ -448,14 +448,14 @@ opens = "main"
         for _ in 0..30 {
             self.real_time(cx, Duration::from_millis(500), "poll for saved marker")
                 .await;
-            if let Some(panel) = self.plugin_panel_entity(cx, OK_ID) {
-                if let Some(island) = cx.update(|cx| panel.read(cx).island().cloned()) {
-                    marker = self
-                        .evaluate(cx, &island, "JSON.stringify(window.__marker || null)")
-                        .await;
-                    if marker == "saved" {
-                        break;
-                    }
+            if let Some(panel) = self.plugin_panel_entity(cx, OK_ID)
+                && let Some(island) = cx.update(|cx| panel.read(cx).island().cloned())
+            {
+                marker = self
+                    .evaluate(cx, &island, "JSON.stringify(window.__marker || null)")
+                    .await;
+                if marker == "saved" {
+                    break;
                 }
             }
         }
@@ -521,7 +521,7 @@ opens = "main"
         });
         self.settle_titlebar(cx).await?;
         let hidden_count = count(cx);
-        cx.update(|cx| crate::interface::undo(cx));
+        cx.update(crate::interface::undo);
         self.settle_titlebar(cx).await?;
         let back = count(cx);
         steps.check(

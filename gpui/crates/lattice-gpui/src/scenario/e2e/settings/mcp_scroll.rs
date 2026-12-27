@@ -118,19 +118,17 @@ impl Run {
         // The service starts (or says it cannot) and the page draws; the
         // section comes once what stands above it has.
         let mut island = None;
-        let mut layout = Value::Null;
         for _ in 0..240 {
             island = cx.update(|cx| {
                 let dialog = self.shell.read(cx).settings.clone()?;
                 dialog.read(cx).synara_island(cx)
             });
             if let Some(island) = &island {
-                layout = self.evaluate(cx, island, LAYOUT).await;
+                let layout = self.evaluate(cx, island, LAYOUT).await;
                 if !layout["section"].is_null() || layout["frameShown"] == true {
                     // The frame takes its page's height a moment after it draws.
                     self.real_time(cx, Duration::from_millis(1500), "frame takes page height")
                         .await;
-                    layout = self.evaluate(cx, island, LAYOUT).await;
                     break;
                 }
             }

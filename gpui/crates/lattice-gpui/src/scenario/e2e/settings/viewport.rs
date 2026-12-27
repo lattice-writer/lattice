@@ -163,18 +163,16 @@ impl Run {
         cx: &mut AsyncApp,
         island: &Entity<lattice_webview::Island>,
     ) -> Value {
-        let ask = format!(
-            "(() => {{ window.__e2eFrameProbe ??= {{}}; \
-             if (!window.__e2eFrameProbeListening) {{ window.__e2eFrameProbeListening = true; \
-               window.addEventListener('message', (event) => {{ \
+        let ask = "(() => { window.__e2eFrameProbe ??= {}; \
+             if (!window.__e2eFrameProbeListening) { window.__e2eFrameProbeListening = true; \
+               window.addEventListener('message', (event) => { \
                  if (event.data?.type === 'lattice-e2e:frame-probe-result') \
-                   window.__e2eFrameProbe[event.data.id] = event.data.result; }}); }} \
+                   window.__e2eFrameProbe[event.data.id] = event.data.result; }); } \
              const id = 'probe-' + Math.random().toString(36).slice(2); \
              const frame = document.querySelector('[data-slot=\"scroll-area-viewport\"] iframe'); \
              if (!frame || !frame.contentWindow) return JSON.stringify(null); \
-             frame.contentWindow.postMessage({{ type: 'lattice-e2e:frame-probe', id }}, '*'); \
-             return JSON.stringify(id); }})()"
-        );
+             frame.contentWindow.postMessage({ type: 'lattice-e2e:frame-probe', id }, '*'); \
+             return JSON.stringify(id); })()";
         let Some(id) = self
             .evaluate(cx, island, &ask)
             .await

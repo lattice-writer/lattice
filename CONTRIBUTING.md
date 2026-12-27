@@ -256,7 +256,8 @@ GitHub runs `ci.yml` for every pull request that is ready for review (a draft
 runs nothing), but only its fast jobs: lint, typecheck (`pnpm build`), knip, the
 Vitest unit tests, and the Rust format check, clippy and compile on macOS, Linux
 and Windows, so a cross-platform compile or lint error is caught before it
-reaches main. The benchmarks, `cargo test` and every e2e run (`gpui.yml`) stay
+reaches main; a change to the native app also gets `gpui.yml`'s release clippy
+on Windows and macOS. The benchmarks, `cargo test` and every e2e run stay
 off pull requests: they run on every push to main and by hand, never for a
 release tag, and the nightly e2e runs on main. Nothing runs locally before a merge;
 the full check is the pre-release run on main, with the e2e on the Mac mini

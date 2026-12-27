@@ -58,7 +58,7 @@ fn readable(page: &Value, text: &str) -> bool {
 }
 
 impl Run {
-    pub(in crate::scenario) async fn markdown_colors(
+    pub(super) async fn markdown_colors(
         &self,
         cx: &mut AsyncApp,
         steps: &mut Steps,

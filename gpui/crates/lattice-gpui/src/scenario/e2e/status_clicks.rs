@@ -198,11 +198,8 @@ impl Run {
                 .get(name)
                 .and_then(|region| region.bounds)
         };
-        self.wait_for(cx, Duration::from_secs(3), {
-            let region = region.clone();
-            move |_, _| region().is_some()
-        })
-        .await;
+        self.wait_for(cx, Duration::from_secs(3), move |_, _| region().is_some())
+            .await;
         region()
     }
 }

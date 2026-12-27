@@ -130,12 +130,6 @@ impl IndexLint {
         })
     }
 
-    /// What the completion reads of the project, for the e2e checks.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-    pub fn facts(&self) -> &Facts {
-        &self.facts
-    }
-
     /// The marks and cards, for the e2e checks.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn marks(&self) -> &Entity<LintMarks> {

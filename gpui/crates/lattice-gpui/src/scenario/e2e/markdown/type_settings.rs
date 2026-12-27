@@ -62,7 +62,7 @@ impl Run {
         Ok(())
     }
 
-    pub(in crate::scenario) async fn markdown_type_settings(
+    pub(super) async fn markdown_type_settings(
         &self,
         cx: &mut AsyncApp,
         steps: &mut Steps,

@@ -2,7 +2,7 @@
 //! light, to see it breathe and keep still under reduced motion, and, with
 //! `LATTICE_E2E_SHOTS`, the window light and dark.
 
-use std::{path::Path, time::Duration};
+use std::path::Path;
 
 use anyhow::Result;
 use gpui::{AsyncApp, Entity};

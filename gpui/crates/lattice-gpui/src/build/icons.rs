@@ -17,8 +17,6 @@ pub const CHEVRON_DOWN: Icon = Icon("icons/chevron-down.svg");
 pub const CHEVRON_RIGHT: Icon = Icon("icons/chevron-right.svg");
 pub const PANEL_BOTTOM: Icon = Icon("icons/panel-bottom.svg");
 pub const PICTURE_IN_PICTURE: Icon = Icon("icons/picture-in-picture-2.svg");
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub const LOADER: Icon = Icon("icons/loader-circle.svg");
 pub const REFRESH: Icon = Icon("icons/refresh-cw.svg");
 pub const COPY: Icon = Icon("lattice/copy.svg");
 pub const WAND_SPARKLES: Icon = Icon("icons/wand-sparkles.svg");
@@ -46,7 +44,6 @@ mod tests {
             (CHEVRON_RIGHT, "chevron-right"),
             (PANEL_BOTTOM, "panel-bottom"),
             (PICTURE_IN_PICTURE, "picture-in-picture-2"),
-            (LOADER, "loader-circle"),
             (REFRESH, "refresh-cw"),
             (COPY, "copy"),
             (WAND_SPARKLES, "wand-sparkles"),
