@@ -729,7 +729,6 @@ impl Render for EditorPanel {
                 .children(self.render_review_bar(window, cx))
                 .children(search)
                 .child(self.render_source(window, cx))
-                .children(self.sync_strip(cx))
                 .into_any_element(),
         };
         let bib = self.bib_for_view(window, cx);

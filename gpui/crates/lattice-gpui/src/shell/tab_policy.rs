@@ -6,6 +6,10 @@
 //!   search hit) opens its document as its panel's preview tab, its title
 //!   in italics, in the place of the panel's preview tab before it, which
 //!   closes. A file already open is only brought forward.
+//! - Sync scrolling following the PDF into another file opens it the same
+//!   way, without the keyboard. Nobody asked for that tab, so it closes no
+//!   kept tab to make room, and the cap does not count it while it is a
+//!   preview.
 //! - A preview is kept, a tab like any other, once it is edited, its tab is
 //!   double-clicked or dragged, its tree row is double-clicked, Keep open or
 //!   Pin tab is chosen in its menu, or it is opened any other way.
@@ -58,6 +62,10 @@ fn panel_views(doc: &LayoutDocument, panel: &str) -> Vec<String> {
 pub(crate) struct TabPolicy {
     /// The document the next open is a quick look at.
     preview_key: Option<String>,
+    /// Whether the open under way is sync scrolling following the PDF.
+    following: bool,
+    /// The view the last such open added.
+    followed: Option<String>,
     /// Documents edited this session, which are never evicted.
     held: HashSet<String>,
     /// When each document was last in front, by a counter.
@@ -166,6 +174,34 @@ impl Shell {
         self.tabs.preview_key = None;
     }
 
+    /// Show `path` as a quick look would, for sync scrolling following the
+    /// PDF: the keyboard stays where it is, the caret is not moved, and it is
+    /// no visit for Back or Recent, as the writer did not go there.
+    pub(super) fn follow_look(
+        &mut self,
+        path: std::path::PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Entity<crate::editor_panel::EditorPanel>> {
+        let root = self.root(cx)?;
+        let path = path.canonicalize().unwrap_or(path);
+        let key = super::views::document_key(&root, &path);
+        let editor = self.editor_for(&path, window, cx)?;
+        let added = self.view_of_document(&key, cx).is_none();
+        self.tabs.preview_key = Some(key.clone());
+        self.tabs.following = true;
+        let view = self.place_document(&key, false, cx);
+        self.tabs.following = false;
+        self.tabs.preview_key = None;
+        if added {
+            self.tabs.followed = Some(view);
+        }
+        self.sync_views(window, cx);
+        self.overleaf
+            .update(cx, |overleaf, cx| overleaf.editor_shown(Some(&editor), cx));
+        Some(editor)
+    }
+
     /// Open `path` kept: its tab, a preview before, stays.
     pub(crate) fn open_kept(
         &mut self,
@@ -239,6 +275,8 @@ impl Shell {
             Some((_, old)) => self
                 .workspace
                 .update(cx, |workspace, cx| workspace.close(&[old], cx)),
+            // A full strip scrolls rather than lose a tab to a followed one.
+            None if self.tabs.following => {}
             None => self.tabs.evict = Some((panel, key.to_string())),
         }
         id
@@ -335,7 +373,8 @@ impl Shell {
         if cap == 0 {
             return;
         }
-        let tabs = self.document_tabs(cx);
+        let mut tabs = self.document_tabs(cx);
+        tabs.retain(|tab| !(tab.preview && self.tabs.followed.as_ref() == Some(&tab.view)));
         if tabs.len() <= cap {
             return;
         }

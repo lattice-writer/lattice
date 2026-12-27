@@ -1,30 +1,17 @@
 //! The source's half of scrolling with the PDF (`shell/scroll_sync.rs` is the
 //! coordinator, `pdf/view/follow.rs` the other half): what happens to it, said
-//! as [`Report`]s, the line in the middle of the view, moving there, and the
-//! strip that says the PDF has gone on into another file.
+//! as [`Report`]s, the line in the middle of the view, and moving there.
 
 use std::time::Instant;
 
-use gpui::{
-    AnyElement, Context, EntityId, Focusable as _, IntoElement as _, ParentElement as _,
-    Styled as _, Subscription, Window, div, point, px,
-};
+use gpui::{Context, EntityId, Focusable as _, Subscription, Window, point};
 use lattice_core::latex::scroll_follow::{Glide, Hand, Report};
-use lattice_i18n::t;
-use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, components::Button};
 
 use super::{
     EditorPanel, EditorPanelEvent,
     markdown_view::{line_at_row, row_at_line},
 };
 use crate::pdf::preferences;
-
-/// What the source tells the coordinator.
-pub enum SyncEvent {
-    Said(Report),
-    /// The strip's Open.
-    Open,
-}
 
 /// A buffer's text as the disk holds it, and the buffer's version then.
 pub(crate) struct Written {
@@ -33,9 +20,12 @@ pub(crate) struct Written {
     pub text: String,
 }
 
+/// Whether a file of this name is one the PDF scrolls with.
+pub(crate) fn pdf_scrolls_with(path: &str) -> bool {
+    path.to_ascii_lowercase().ends_with(".tex")
+}
+
 pub(super) struct EditorSync {
-    /// The other file the PDF has scrolled into.
-    elsewhere: Option<String>,
     /// A long step under way, and the row it last left the view at.
     glide: Option<(Glide, f64)>,
     _keys: Subscription,
@@ -62,18 +52,14 @@ impl EditorSync {
                 })
                 .ok();
         });
-        Self {
-            elsewhere: None,
-            glide: None,
-            _keys,
-        }
+        Self { glide: None, _keys }
     }
 }
 
 impl EditorPanel {
     /// A `.tex` file showing its source.
     pub(crate) fn scrolls_with_pdf(&self, cx: &gpui::App) -> bool {
-        self.relative.to_ascii_lowercase().ends_with(".tex") && !self.shows_latex_visual(cx)
+        pdf_scrolls_with(&self.relative) && !self.shows_latex_visual(cx)
     }
 
     /// What a compile that starts now reads of this file.
@@ -93,7 +79,7 @@ impl EditorPanel {
     }
 
     fn say(&self, report: Report, cx: &mut Context<Self>) {
-        cx.emit(EditorPanelEvent::Sync(SyncEvent::Said(report)));
+        cx.emit(EditorPanelEvent::Sync(report));
     }
 
     /// The reader's input is about to scroll the source.
@@ -214,69 +200,8 @@ impl EditorPanel {
         cx.notify();
     }
 
-    /// Say that the PDF has scrolled into another file.
-    pub(crate) fn show_pdf_elsewhere(&mut self, path: String, cx: &mut Context<Self>) {
+    /// Nothing here still answers the PDF.
+    pub(crate) fn stop_following(&mut self) {
         self.scroll.glide = None;
-        if self.scroll.elsewhere.as_ref() != Some(&path) {
-            self.scroll.elsewhere = Some(path);
-            cx.notify();
-        }
-    }
-
-    pub(crate) fn pdf_elsewhere(&self) -> Option<&str> {
-        self.scroll.elsewhere.as_deref()
-    }
-
-    /// Take the strip down.
-    pub(crate) fn hide_pdf_elsewhere(&mut self, cx: &mut Context<Self>) {
-        if self.scroll.elsewhere.take().is_some() {
-            cx.notify();
-        }
-    }
-
-    /// Nothing here still answers the PDF: no step, no strip.
-    pub(crate) fn stop_following(&mut self, cx: &mut Context<Self>) {
-        self.scroll.glide = None;
-        self.hide_pdf_elsewhere(cx);
-    }
-
-    /// The strip at the foot of the source, while the PDF is in another file.
-    pub(super) fn sync_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let path = self.scroll.elsewhere.as_deref()?;
-        if !self.scrolls_with_pdf(cx) {
-            return None;
-        }
-        let name = path.rsplit('/').next().unwrap_or(path).to_string();
-        let palette = cx.palette().clone();
-        Some(
-            div()
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(8.))
-                .px(px(12.))
-                .py(px(6.))
-                .border_t_1()
-                .border_color(palette.line)
-                .bg(palette.raised)
-                .text_role(TextRole::Caption, cx)
-                .text_color(palette.text)
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .child(t!("The PDF has scrolled into {0}", name)),
-                )
-                .child(
-                    Button::new("scroll-sync-open", t!("Open"))
-                        .primary()
-                        .compact()
-                        .on_click(cx.listener(|_, _, _, cx| {
-                            cx.emit(EditorPanelEvent::Sync(SyncEvent::Open))
-                        })),
-                )
-                .into_any_element(),
-        )
     }
 }

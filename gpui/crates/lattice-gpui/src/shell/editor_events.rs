@@ -89,7 +89,7 @@ impl Shell {
                 }
             }
             EditorPanelEvent::Close => self.close_editor(editor, window, cx),
-            EditorPanelEvent::Sync(event) => self.on_source_sync(editor, event, window, cx),
+            EditorPanelEvent::Sync(report) => self.on_source_sync(editor, *report, cx),
             EditorPanelEvent::Moved { from } => {
                 let to = editor.read(cx).relative().to_string();
                 self.apply_path_changes(&[(from.clone(), to)], cx);

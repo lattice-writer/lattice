@@ -26,8 +26,12 @@ A step longer than an eighth of the view is eased over 70 ms, or jumps under Red
 It scrolls by the table `lattice_core::latex::scroll_map_as_compiled` reads as each build ends, against the text that build read, and that table answers only for the PDF the build wrote.
 Lines typed since are carried across by the open buffer's own record of its edits, or by comparing the texts for a file opened later.
 A failed build that leaves the last good PDF keeps that PDF's table, also when a later build only restates the failure; a build that writes a PDF no table can be read for drops the one held for it; and with no table for the PDF on screen the button is off with "Compile once to sync scrolling".
-Nothing moves while the source or the docked PDF is off screen, switching tabs or sending the PDF to its own window drops any step under way and the strip, and the separate window takes no part.
-When the PDF scrolls into a file other than the one in front, the source stays put and a strip at its foot names that file, with Open.
+Nothing moves while the source or the docked PDF is off screen, sending the PDF to its own window drops any step or wait under way, and the separate window takes no part.
+When the reader's scrolling takes the PDF into another `.tex` file and it rests there for 0.3 s, the source changes to that file at the matching place; a file already on screen beside the source is followed at once, without the wait.
+The file opens as a quick look does, in the panel's preview tab (`shell/tab_policy.rs`), so reading on replaces that tab instead of adding more, and a file already open is brought forward in its own tab.
+That tab closes no kept tab to make room and is not counted against Open tabs while it is a preview.
+The change takes the keyboard from nothing: a source that had it hands it to the file put in its place, the caret stays where that file was left, and it does not move the PDF or count as a visit for Back or Recent.
+A jump or a click in the PDF, or work in the source during the wait (scrolling, a click, typing, another tab), calls it off.
 A file read through `\subfile` or `\import` is not in the table and scrolls nothing.
 The PDF's separate window and a root document's own PDF tab have no such button.
 

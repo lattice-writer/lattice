@@ -10,10 +10,12 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
 use gpui::{
-    App, Context, Entity, EntityId, Global, InteractiveElement as _, Subscription, Window, actions,
+    App, Context, Entity, EntityId, Focusable as _, Global, InteractiveElement as _, Subscription,
+    Task, Window, actions,
 };
 use language::BufferSnapshot;
 use lattice_core::latex::{
@@ -32,13 +34,17 @@ use super::{
 use crate::{
     editor_panel::{
         EditorPanel,
-        scroll_sync::{SyncEvent, Written},
+        scroll_sync::{Written, pdf_scrolls_with},
     },
     notices::{self, Notice},
     pdf::{FollowEvent, PdfView, PdfViewEvent, preferences},
 };
 
 actions!(lattice, [ToggleSyncScroll]);
+
+/// How long the PDF rests in another file before the source goes there, so
+/// that scrolling on through a short one opens nothing.
+const DWELL: Duration = Duration::from_millis(300);
 
 pub(super) const PART: Part =
     Part {
@@ -114,6 +120,8 @@ pub(crate) struct ScrollSync {
     tables: Vec<Arc<Table>>,
     /// The last carry worked out.
     carry: Option<KeptCarry>,
+    /// The wait before the source changes file; dropping it calls that off.
+    dwell: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -185,14 +193,15 @@ impl Shell {
         self.offer_scroll_sync(cx);
     }
 
-    /// Drop whatever is under way between the panes: steps, strips and the
-    /// hand on either.
+    /// Drop whatever is under way between the panes: steps, a wait to change
+    /// file and the hand on either.
     pub(super) fn stop_scroll_follow(&mut self, cx: &mut Context<Self>) {
-        self.parts.get_mut::<ScrollSync>().follow = Follow::default();
+        let sync = self.parts.get_mut::<ScrollSync>();
+        (sync.follow, sync.dwell) = (Follow::default(), None);
         let view = self.pdf.read(cx).docked_view().clone();
         view.update(cx, |view, _| view.stop_following());
         for editor in self.open_editors() {
-            editor.update(cx, |editor, cx| editor.stop_following(cx));
+            editor.update(cx, |editor, _| editor.stop_following());
         }
     }
 
@@ -213,8 +222,9 @@ impl Shell {
         let view = self.pdf.read(cx).docked_view().clone();
         view.update(cx, |view, cx| view.offer_sync(Some((on, ready)), cx));
         if !(on && ready) {
+            self.parts.get_mut::<ScrollSync>().dwell = None;
             for editor in self.open_editors() {
-                editor.update(cx, |editor, cx| editor.stop_following(cx));
+                editor.update(cx, |editor, _| editor.stop_following());
             }
         }
     }
@@ -248,11 +258,12 @@ impl Shell {
         };
         match event {
             FollowEvent::Said(report) => {
-                let follow = &mut self.parts.get_mut::<ScrollSync>().follow;
-                if follow.hear(Pane::Pdf, *report) && preferences::sync_scroll() {
+                let sync = self.parts.get_mut::<ScrollSync>();
+                if sync.follow.hear(Pane::Pdf, *report) && preferences::sync_scroll() {
                     self.lead_from_pdf(window, cx);
-                } else if matches!(report, Report::Scrolled { .. }) {
-                    self.drop_stale_strips(cx);
+                } else if matches!(report, Report::Scrolled { .. } | Report::Press) {
+                    // A jump or a click is not the reader scrolling there.
+                    sync.dwell = None;
                 }
             }
             FollowEvent::Toggle => self.toggle_scroll_sync(window, cx),
@@ -263,28 +274,17 @@ impl Shell {
     pub(super) fn on_source_sync(
         &mut self,
         editor: &Entity<EditorPanel>,
-        event: &SyncEvent,
-        window: &mut Window,
+        report: Report,
         cx: &mut Context<Self>,
     ) {
-        match event {
-            SyncEvent::Said(report) => {
-                let pane = Pane::Source(editor.entity_id().as_u64());
-                let follow = &mut self.parts.get_mut::<ScrollSync>().follow;
-                if follow.hear(pane, *report) && preferences::sync_scroll() {
-                    self.lead_from_source(editor, cx);
-                }
-            }
-            SyncEvent::Open => {
-                let named = editor.read(cx).pdf_elsewhere().map(str::to_string);
-                editor.update(cx, |editor, cx| editor.hide_pdf_elsewhere(cx));
-                if let Some(named) = named
-                    && self.docked_pdf_in_front(cx)
-                    && self.source_in_front(editor, cx)
-                {
-                    self.open_where_the_pdf_is(&named, window, cx);
-                }
-            }
+        let pane = Pane::Source(editor.entity_id().as_u64());
+        let sync = self.parts.get_mut::<ScrollSync>();
+        // The reader is busy in the source: it stays on this file.
+        if matches!(report, Report::Hand(..) | Report::Press | Report::Wrote) {
+            sync.dwell = None;
+        }
+        if sync.follow.hear(pane, report) && preferences::sync_scroll() {
+            self.lead_from_source(editor, cx);
         }
     }
 
@@ -358,9 +358,6 @@ impl Shell {
         if !self.docked_pdf_in_front(cx) || !self.source_in_front(editor, cx) {
             return;
         }
-        for editor in self.open_editors() {
-            editor.update(cx, |editor, cx| editor.hide_pdf_elsewhere(cx));
-        }
         let path = editor.read(cx).relative().to_string();
         let line = editor.update(cx, |editor, cx| editor.middle_line(cx));
         let (Some(line), Some(carry)) = (line, self.carry(&table, &path, editor, cx)) else {
@@ -388,67 +385,128 @@ impl Shell {
         let Some(place) = self.pdf_middle(&table, cx) else {
             return;
         };
-        for other in self.open_editors() {
-            if other != editor {
-                other.update(cx, |other, cx| other.hide_pdf_elsewhere(cx));
-            }
-        }
-        if place.path != editor.read(cx).relative() {
-            editor.update(cx, |editor, cx| editor.show_pdf_elsewhere(place.path, cx));
+        // A file already on screen beside this one is followed where it is.
+        let shown = (self.open_editors().into_iter()).find(|other| {
+            other.read(cx).relative() == place.path && self.source_in_front(other, cx)
+        });
+        let Some(shown) = shown else {
+            self.follow_after_dwell(&editor, &place.path, window, cx);
             return;
-        }
-        editor.update(cx, |editor, cx| editor.hide_pdf_elsewhere(cx));
-        let Some(carry) = self.carry(&table, &place.path, &editor, cx) else {
+        };
+        self.parts.get_mut::<ScrollSync>().dwell = None;
+        let Some(carry) = self.carry(&table, &place.path, &shown, cx) else {
             return;
         };
         let line = carry.to_current(f64::from(place.line - 1) + place.fraction);
-        editor.update(cx, |editor, cx| editor.follow_to_line(line, window, cx));
+        shown.update(cx, |editor, cx| editor.follow_to_line(line, window, cx));
     }
 
-    /// The PDF moved by itself (a jump, a search): a strip naming a file it
-    /// has left comes down.
-    fn drop_stale_strips(&mut self, cx: &mut Context<Self>) {
-        let open = self.open_editors();
-        if !open
-            .iter()
-            .any(|editor| editor.read(cx).pdf_elsewhere().is_some())
-        {
-            return;
-        }
-        let path = self
-            .scroll_table(cx)
-            .and_then(|table| self.pdf_middle(&table, cx))
-            .map(|place| place.path);
-        for editor in open {
-            if editor.read(cx).pdf_elsewhere() != path.as_deref() {
-                editor.update(cx, |editor, cx| editor.hide_pdf_elsewhere(cx));
-            }
-        }
+    /// The PDF has scrolled into `path`, which is not on screen: change
+    /// `editor`'s place for it once the PDF has rested there. Each scroll of
+    /// the PDF starts the wait again.
+    fn follow_after_dwell(
+        &mut self,
+        editor: &Entity<EditorPanel>,
+        path: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        editor.update(cx, |editor, _| editor.stop_following());
+        let from = editor.downgrade();
+        let typed = snapshot_of(editor, cx).map(|(_, text)| text.version().clone());
+        let wait = pdf_scrolls_with(path).then(|| {
+            cx.spawn_in(window, async move |this, cx| {
+                cx.background_executor().timer(DWELL).await;
+                this.update_in(cx, |this, window, cx| {
+                    // Another tab chosen or text typed meanwhile: the writer
+                    // is at work here.
+                    let Some(from) = from.upgrade() else {
+                        return;
+                    };
+                    if this.active_editor().as_ref() == Some(&from)
+                        && snapshot_of(&from, cx).map(|(_, text)| text.version().clone()) == typed
+                    {
+                        this.change_file(&from, window, cx);
+                    }
+                })
+                .ok();
+            })
+        });
+        self.parts.get_mut::<ScrollSync>().dwell = wait;
     }
 
-    /// Open `named`, the file the strip said the PDF is in, at the line in the
-    /// middle of its view, unless the PDF has left it since.
-    fn open_where_the_pdf_is(&mut self, named: &str, window: &mut Window, cx: &mut Context<Self>) {
+    /// Put the file in the middle of the PDF's view in front in place of
+    /// `from`, without taking the keyboard from anything but `from`.
+    fn change_file(
+        &mut self,
+        from: &Entity<EditorPanel>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let (Some(table), Some(root)) = (self.scroll_table(cx), self.root(cx)) else {
             return;
         };
+        if !preferences::sync_scroll()
+            || !self.docked_pdf_in_front(cx)
+            || !self.source_in_front(from, cx)
+        {
+            return;
+        }
         let Some(place) = self.pdf_middle(&table, cx) else {
             return;
         };
-        if place.path != named {
+        let file = root.join(&place.path);
+        if place.path == from.read(cx).relative()
+            || !pdf_scrolls_with(&place.path)
+            || !file.is_file()
+        {
             return;
         }
-        let file = root.join(&place.path);
-        let carry = match self.open_editor(&file, cx) {
-            Some(editor) => self.carry(&table, &place.path, &editor, cx),
-            None => std::fs::read_to_string(&file)
-                .ok()
-                .zip(table.map.text(&place.path))
-                .map(|(now, then)| Arc::new(Carry::new(then, &now))),
+        let had_keyboard = from.focus_handle(cx).contains_focused(window, cx);
+        // Read first: opening may close `from`, where it is the preview.
+        let from_panel = self.panel_of_editor(from, cx);
+        let Some(editor) = self.follow_look(file, window, cx) else {
+            return;
         };
-        let line = carry.map_or(place.line, |carry| {
-            carry.to_current(f64::from(place.line - 1)) as u32 + 1
+        let covered = from_panel == self.panel_of_editor(&editor, cx);
+        // A `from` still on screen keeps being the editor the writer is in.
+        if covered || !had_keyboard {
+            self.set_active_editor(Some(editor.downgrade()), cx);
+        }
+        // Covered, `from` is drawn no longer and would swallow every key.
+        if covered && had_keyboard {
+            window.focus(&editor.focus_handle(cx), cx);
+        }
+        self.follow_active_document(cx);
+        self.refresh_outline(window, cx);
+        self.follow_once_drawn(editor, 4, window, cx);
+    }
+
+    /// The panel `editor`'s tab is in.
+    fn panel_of_editor(&self, editor: &Entity<EditorPanel>, cx: &App) -> Option<String> {
+        let view = self.view_of_editor(editor)?;
+        let doc = self.document(cx);
+        Some(trellis::model::panel_of_view(&doc, &view)?.id.clone())
+    }
+
+    /// An editor just put in front knows no lines in view until it is drawn.
+    fn follow_once_drawn(
+        &mut self,
+        editor: Entity<EditorPanel>,
+        frames: u8,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.on_next_frame(window, move |this, window, cx| {
+            if editor
+                .update(cx, |editor, cx| editor.middle_line(cx))
+                .is_some()
+            {
+                this.lead_from_pdf(window, cx);
+            } else if frames > 0 {
+                this.follow_once_drawn(editor, frames - 1, window, cx);
+            }
         });
-        self.open_path(file, Some(line), window, cx);
+        cx.notify();
     }
 }

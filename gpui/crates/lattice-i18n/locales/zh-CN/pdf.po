@@ -82,10 +82,6 @@ msgstr "PDF 无法读取：这不是 PDF 文件。"
 msgid "The PDF could not be read: {0}"
 msgstr "PDF 无法读取：{0}"
 
-#: lattice-gpui/src/editor_panel/scroll_sync.rs
-msgid "The PDF has scrolled into {0}"
-msgstr "PDF 滚到了 {0}"
-
 #: lattice-gpui/src/pdf/panel.rs
 msgid "The PDFium worker stopped."
 msgstr "PDFium 渲染进程已停止。"
