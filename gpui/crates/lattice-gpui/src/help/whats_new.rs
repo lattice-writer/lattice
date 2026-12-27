@@ -240,7 +240,7 @@ pub fn announce_update(state: Option<PathBuf>, replaced_tauri: bool, cx: &mut Ap
         crate::shell::dispatch::to_shell(Box::new(crate::shell::WhatsNew), window, cx)
     }));
     if !titles.is_empty() {
-        notice = notice.detail(sentences(&titles, &t!("."), locale));
+        notice = notice.detail(sentences(&titles, t!("."), locale));
     }
     crate::notices::show(notice, cx);
 }
