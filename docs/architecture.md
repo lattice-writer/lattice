@@ -187,6 +187,10 @@ Two properties of this boundary are worth internalising before you touch it:
    `synaraProjectRelativeFilePath` (same file) is the single
    funnel that turns an agent-supplied file reference into a project-relative
    path Lattice's file commands will accept.
+   A clicked link (`synara:open-file`) may name a file outside the project:
+   `lattice-core`'s `project::linked_file` decides whether Lattice shows it,
+   its default app opens it, or the file manager only selects it, so a link
+   never runs a program.
 2. **The host pushes context; the agent does not read the editor.**
    `buildAgentHostContext` (`src/agent/agent-host-context.ts`) snapshots the active
    surface (editor / pdf / paper), cursor position, and up to 12,000 characters
@@ -352,7 +356,7 @@ Practical consequence: to find what a button does, grep the command name in
 | `ipc` module | Commands | Examples |
 | --- | --- | --- |
 | `overleaf` + `overleaf_history` + `overleaf_realtime` + `overleaf_comments` | 48 | `overleaf_status`, `overleaf_clone_project`, `overleaf_sync`, `overleaf_rt_connect`, `overleaf_rt_send_ops`, `overleaf_comment_in_document` |
-| `files` | 29 | `read_project_file`, `write_project_file`, `create_project_entry`, `move_project_entry` |
+| `files` | 30 | `read_project_file`, `write_project_file`, `create_project_entry`, `move_project_entry` |
 | `build` | 31 | `build_project`, `abort_build`, `export_changes_pdf`, `save_review_pdf`, `synctex_edit`, `texlab_diagnostics`, `start_tex_install`, `run_doctor` |
 | `search` | 10 | `search_project`, `replace_in_project`, `rename_symbol`, `list_todos` |
 | `windows` | 11 | `open_project_window`, `open_in_browser`, `return_to_desktop`, `set_window_material` |

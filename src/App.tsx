@@ -43,7 +43,7 @@ import { commandShortcutText } from "./app/use-app-commands";
 import { useCommandTable } from "./app/use-command-table";
 import { AppCommandOverlays } from "./app/app-command-overlays";
 import { usePaperActions } from "./app/use-paper-actions";
-import { useSourceNavigation } from "./app/use-source-navigation";
+import { useProjectPathRef, useSourceNavigation } from "./app/use-source-navigation";
 import { useDocumentSurfaces } from "./app/use-document-surfaces";
 import { usePanelPortals } from "./app/use-panel-portals";
 import { AppSettingsDialog } from "./app/app-settings-dialog";
@@ -231,7 +231,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
   const { openFind: openProjectFind } = projectSearch;
   const [searchDialog, setSearchDialog] = useState<SearchDialog | null>(null);
   const openCompileDiagnosticRef = useRef<(diagnostic: CompileDiagnostic) => Promise<void>>(async () => undefined);
-  const openMarkdownProjectPathRef = useRef<(path: string) => void>(() => undefined);
+  const openMarkdownProjectPathRef = useProjectPathRef();
   const requestEditorLine = useCallback((path: string, line: number) => {
     updateCanvasRequest("navigation", { path, line, id: crypto.randomUUID() });
   }, [updateCanvasRequest]);
@@ -275,7 +275,7 @@ function App({ surfaces }: { surfaces: AppSurfaces }) {
     },
     bridge: {
       openProviderSettings: (target) => settingsWindow.openProviderSettings(target),
-      openProjectPath: (path) => openMarkdownProjectPathRef.current(path),
+      openProjectPath: (...to) => openMarkdownProjectPathRef.current(...to),
       openReview: (turn) => {
         tools.open("git", turn ? { turnReview: { ...turn, filePath: null } } : { gitView: "changes" });
       },

@@ -1,6 +1,8 @@
 /* eslint-disable lingui/no-unlocalized-strings -- test-only code: an error message for the test log, not interface copy */
 /** Answers the commands every window issues at startup; rejects any other command a test did not declare. */
-export function mockAppCommand(command: string) {
+export function mockAppCommand(command: string, args?: unknown) {
+  // lattice-core's answer for a file link Lattice shows itself (linked_file.rs).
+  if (command === "open_linked_file") return { action: "lattice", path: (args as { path: string }).path };
   if (command === "load_project_tab_group" || command === "save_project_tab_group") return null;
   if (command === "list_citations") return { citations: [], skipped: [] };
   if (command === "list_references") return { references: [], skipped: [] };

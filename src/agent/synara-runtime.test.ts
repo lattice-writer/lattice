@@ -7,7 +7,7 @@ import {
   parseAgentProjectHistorySnapshot,
   parseAgentCompileResultMessage,
   synaraFrameUrl,
-  synaraOutsideProjectPdfPath,
+  synaraLinkedFile,
   synaraProjectRelativeFilePath,
 } from "./synara-runtime";
 
@@ -98,18 +98,27 @@ describe("Synara runtime URLs", () => {
   });
 });
 
-describe("a PDF the Agent kept outside the project", () => {
+// The ask: every file link the Agent posts reaches the app, at its line.
+describe("a file link from the Agent", () => {
   const root = "/Users/example/Documents/ProjectA/Manuscript";
-  it("opens as an absolute path, spaces and all", () => {
-    expect(synaraOutsideProjectPdfPath(
-      "/Users/example/Documents/ProjectA/Robo-Pi%20Section%203%20Heading%20Preview.pdf", root,
-    )).toBe("/Users/example/Documents/ProjectA/Robo-Pi Section 3 Heading Preview.pdf");
-    expect(synaraOutsideProjectPdfPath("file:///tmp/Heading%20Preview.pdf", root)).toBe("/tmp/Heading Preview.pdf");
+  it("keeps files outside the project as absolute paths, spaces and all", () => {
+    expect(synaraLinkedFile({
+      filePath: "/Users/example/Documents/ProjectA/Robo-Pi%20Section%203%20Heading%20Preview.pdf",
+    }, root)).toEqual({
+      path: "/Users/example/Documents/ProjectA/Robo-Pi Section 3 Heading Preview.pdf", line: null,
+    });
+    expect(synaraLinkedFile({ filePath: "file:///tmp/%E4%B8%AD%E6%9C%9F-v4.docx" }, root))
+      .toEqual({ path: "/tmp/中期-v4.docx", line: null });
+    // Named from the Agent's folder above the project.
+    expect(synaraLinkedFile({ filePath: "../notes.docx" }, root, "/Users/example/Documents/ProjectA/notes.docx"))
+      .toEqual({ path: "/Users/example/Documents/ProjectA/notes.docx", line: null });
   });
-  it("leaves project files, other file types and traversal to the usual checks", () => {
-    expect(synaraOutsideProjectPdfPath(`${root}/figs/a.pdf`, root)).toBeNull();
-    expect(synaraOutsideProjectPdfPath("/tmp/notes.md", root)).toBeNull();
-    expect(synaraOutsideProjectPdfPath("/tmp/../etc/a.pdf", root)).toBeNull();
-    expect(synaraOutsideProjectPdfPath("../a.pdf", root)).toBeNull();
+  it("gives project files their place in the project and the line the link named", () => {
+    expect(synaraLinkedFile({ filePath: `${root}/sections/intro.tex`, line: 24, column: 3 }, root))
+      .toEqual({ path: "sections/intro.tex", line: 24 });
+    expect(synaraLinkedFile({ filePath: "./main.tex:24:3" }, root)).toEqual({ path: "main.tex", line: 24 });
+    expect(synaraLinkedFile({ filePath: "main.tex#L7" }, root)).toEqual({ path: "main.tex", line: 7 });
+    expect(synaraLinkedFile({ filePath: "main.tex", line: 0 }, root)).toEqual({ path: "main.tex", line: null });
+    expect(synaraLinkedFile({ filePath: "  " }, root)).toBeNull();
   });
 });

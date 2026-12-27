@@ -5,7 +5,7 @@
  * project from a Markdown file or the agent, and the rename dialog for a
  * symbol or an environment.
  */
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useLingui } from "@lingui/react/macro";
 import { invoke } from "@tauri-apps/api/core";
 import { bibliographyEntryLine, type DefinitionTarget, type SymbolTarget } from "../editor/latex/latex-text";
@@ -27,6 +27,11 @@ function findFolder(nodes: FileNode[], path: string): boolean {
     || findFolder(node.children ?? [], path));
 }
 
+/** Where the agent's links reach `openMarkdownProjectPath`: the Synara host is set up before it. */
+export function useProjectPathRef() {
+  return useRef<(path: string, line?: number | null) => void>(() => undefined);
+}
+
 export function useSourceNavigation({
   project, projectRef, papers, documents, library, forgetIncludedSources, updateCanvasRequest, tree, openProjectPathRef, editorComments,
 }: {
@@ -38,8 +43,7 @@ export function useSourceNavigation({
   forgetIncludedSources: () => void;
   updateCanvasRequest: UpdateCanvasRequest;
   tree: Pick<ReturnType<typeof useProjectTree>, "openFileFromClick" | "openAssetFromClick" | "revealInTree">;
-  /** Where the agent's links reach `openMarkdownProjectPath`: the Synara host is set up before it. */
-  openProjectPathRef: RefObject<(path: string) => void>;
+  openProjectPathRef: ReturnType<typeof useProjectPathRef>;
   editorComments: Pick<EditorComments, "renameCitationKey">;
 }) {
   const { t } = useLingui();
@@ -51,7 +55,7 @@ export function useSourceNavigation({
   const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
 
-  const openMarkdownProjectPath = useCallback((path: string) => {
+  const openMarkdownProjectPath = useCallback((path: string, line?: number | null) => {
     const resolvedPath = resolveKnownWholeFileProjectPath(
       path,
       flattenProjectPaths(projectRef.current?.files ?? []),
@@ -66,7 +70,7 @@ export function useSourceNavigation({
         && (item.hasFullText || item.hasBlog));
       if (paper) {
         // The view the link named, when it is locally readable.
-        void openPaper(paper, { view: paperLink.view });
+        void openPaper(paper, { view: paperLink.view, line: line ?? undefined });
         return;
       }
     }
@@ -76,7 +80,7 @@ export function useSourceNavigation({
       return;
     }
     if (isProjectAssetFilePath(resolvedPath)) openProjectAssetFromClick(resolvedPath);
-    else openProjectFileFromClick(resolvedPath);
+    else openProjectFileFromClick(resolvedPath, line ?? undefined);
   }, [openPaper, openProjectAssetFromClick, openProjectFileFromClick, papers, projectRef, revealInTree]);
   useEffect(() => {
     openProjectPathRef.current = openMarkdownProjectPath;

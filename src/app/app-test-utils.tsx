@@ -308,10 +308,10 @@ export type CommandResult = ((args: InvokeArgs | undefined, command: string) => 
 export type Commands = Record<string, CommandResult>;
 
 /** Answers `invoke` from `commands`: values as-is (the same instance on every call), functions per call, and
- * anything missing through mockAppCommand, which rejects commands a test did not expect. */
+ * the rest through mockAppCommand, which rejects unexpected commands. */
 export function mockCommands(commands: Commands) {
   vi.mocked(invoke).mockImplementation(async (command, args) => {
-    if (!Object.hasOwn(commands, command)) return mockAppCommand(command);
+    if (!Object.hasOwn(commands, command)) return mockAppCommand(command, args);
     const result = commands[command];
     return typeof result === "function" ? result(args, command) : result;
   });

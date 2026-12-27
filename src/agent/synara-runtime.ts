@@ -218,7 +218,7 @@ export function normalizeSynaraOrigin(value: string | null | undefined): string 
   }
 }
 
-const FILE_POSITION_SUFFIX_PATTERN = /:\d+(?::\d+)?$/;
+const FILE_POSITION_SUFFIX_PATTERN = /(?::(\d+)(?::\d+)?|#L(\d+)(?:C\d+)?)$/;
 const WINDOWS_ABSOLUTE_PATH_PATTERN = /^[A-Za-z]:\//;
 
 function decodeFileReference(value: string): string | null {
@@ -284,25 +284,29 @@ export function synaraProjectRelativeFilePath(
 }
 
 /**
- * The absolute path of a PDF the Agent made outside the project (a preview
- * or comparison it kept beside the manuscript, or in a folder above it), or
- * null for anything else. Such a link names no project file, so
- * `synaraProjectRelativeFilePath` refuses it; the host may still show the
- * PDF read-only.
+ * The file and 1-based line a link in the embedded Agent names, as
+ * `open_linked_file` takes them: project-relative inside the project, else the
+ * path as sent, which lattice-core judges. `agentPath` is the absolute path of
+ * a file the Agent named in its own folder above the project. An older link
+ * form carries the position on the path (`:24`, `:24:3` or `#L24`).
  */
-export function synaraOutsideProjectPdfPath(
-  filePath: unknown,
+export function synaraLinkedFile(
+  data: { filePath?: unknown; line?: unknown },
   projectRoot: string | null | undefined,
-): string | null {
-  if (typeof filePath !== "string" || !projectRoot?.trim()) return null;
-  if (synaraProjectRelativeFilePath(filePath, projectRoot)) return null;
-  const decoded = decodeFileReference(filePath.trim());
+  agentPath?: string | null,
+): { path: string; line: number | null } | null {
+  if (typeof data.filePath !== "string") return null;
+  const decoded = decodeFileReference((agentPath ?? data.filePath).trim());
   if (!decoded) return null;
-  const path = decoded.replace(/\\/g, "/").replace(FILE_POSITION_SUFFIX_PATTERN, "");
-  const absolute = path.startsWith("/") || WINDOWS_ABSOLUTE_PATH_PATTERN.test(path);
-  if (!absolute || path.includes("\0") || !/\.pdf$/i.test(path)) return null;
-  if (path.split("/").some((part) => part === "." || part === "..")) return null;
-  return path;
+  const slashed = decoded.replace(/\\/g, "/");
+  const position = FILE_POSITION_SUFFIX_PATTERN.exec(slashed);
+  const path = synaraProjectRelativeFilePath(data.filePath, projectRoot)
+    ?? slashed.slice(0, position?.index).replace(/^(?:\.\/)+/, "");
+  if (!path) return null;
+  const line = Number.isInteger(data.line) && (data.line as number) > 0
+    ? data.line as number
+    : Number(position?.[1] ?? position?.[2]) || null;
+  return { path, line };
 }
 
 export function synaraFrameUrl(input: {

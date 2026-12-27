@@ -413,6 +413,35 @@ pub async fn read_project_asset(
     run_blocking("Project asset read", move || project::read_asset(&root, &path)).await
 }
 
+/// A file link clicked in an Agent reply (`project::linked_file`). What
+/// Lattice does not show itself is opened or selected here, so the web view
+/// needs no permission to open a path.
+#[tauri::command]
+pub async fn open_linked_file(
+    app: tauri::AppHandle, state: State<'_, AppState>, window: Window, path: String,
+    project_root: String,
+) -> Result<project::LinkedFile, String> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let root = pinned_root(&state, &window, &project_root, "the link could be opened")?;
+    let found =
+        run_blocking("Linked file check", move || Ok(project::linked_file(&root, &path))).await?;
+    match &found {
+        project::LinkedFile::Open { path } => {
+            crate::browser_host::require_desktop()?;
+            app.opener()
+                .open_path(path.to_string_lossy(), None::<&str>)
+                .map_err(|error| error.to_string())?;
+        }
+        project::LinkedFile::Reveal { path } => {
+            crate::browser_host::require_desktop()?;
+            app.opener().reveal_item_in_dir(path).map_err(|error| error.to_string())?;
+        }
+        project::LinkedFile::Lattice { .. } | project::LinkedFile::Missing => {}
+    }
+    Ok(found)
+}
+
 /// Bytes `[start, end)` of a project PDF `read_project_asset` reported, as a
 /// raw IPC reply: PDF.js asks for the ranges its pages need.
 #[tauri::command]

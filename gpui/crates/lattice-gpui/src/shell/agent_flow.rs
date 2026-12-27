@@ -4,13 +4,18 @@
 //! `useSynaraHost` (`src/app/use-agent-context.ts`, `use-tool-drawers.ts`).
 //! Each project in the window keeps its own Agent page (`projects.rs`).
 
-use std::collections::HashMap;
+use std::{collections::HashMap, path::Path};
 
 use gpui::{App, AppContext as _, Context, Entity, EntityId, Subscription, Window};
+use lattice_core::project::{LinkedFile, linked_file};
+use lattice_i18n::t;
 use serde_json::Value;
 
 use super::Shell;
-use crate::agent::{AgentPanel, GitPanel, SurfaceEvent, SynaraSurface, TurnReview};
+use crate::{
+    agent::{AgentPanel, GitPanel, SurfaceEvent, SynaraSurface, TurnReview},
+    notices,
+};
 
 mod projects;
 
@@ -260,6 +265,50 @@ impl Shell {
         self.reveal_tool("git", window, cx);
     }
 
+    /// A file link clicked in the Agent panel: shown in Lattice, opened by
+    /// its default app or selected in the file manager
+    /// (`lattice_core::project::linked_file`).
+    fn open_agent_link(
+        &mut self,
+        link: &str,
+        line: Option<u32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(root) = self.root(cx) else { return };
+        let name = Path::new(link)
+            .file_name()
+            .map_or_else(|| link.into(), |name| name.to_string_lossy())
+            .into_owned();
+        match linked_file(&root, link) {
+            LinkedFile::Lattice { path } => {
+                let target = root.join(&path);
+                // A folder has no editor: Synara posts it as it posts a file,
+                // so the tree shows and selects it instead of the editor
+                // refusing it as a binary file.
+                if target.is_dir() {
+                    self.show_view("project", false, window, cx);
+                    let revealed = vec![path.trim_end_matches('/').to_string()];
+                    self.file_tree
+                        .update(cx, |tree, cx| tree.reveal_paths(revealed, cx));
+                    return;
+                }
+                self.open_path(target, line, window, cx);
+            }
+            LinkedFile::Open { path } => {
+                if let Err(error) = crate::opener::open_file(&path, cx) {
+                    notices::error(t!("Could not open the file"), error, cx);
+                }
+            }
+            LinkedFile::Reveal { path } => crate::opener::reveal(&path, cx),
+            LinkedFile::Missing => notices::error(
+                t!("Could not open the file"),
+                t!("{name} could not be found.", name = name),
+                cx,
+            ),
+        }
+    }
+
     pub(crate) fn on_agent_event(
         &mut self,
         surface: &Entity<SynaraSurface>,
@@ -272,29 +321,7 @@ impl Shell {
             return;
         }
         match event {
-            SurfaceEvent::OpenPath(path) => {
-                let Some(root) = self.root(cx) else { return };
-                let target = root.join(path);
-                // Only a PDF may lie outside the project: the island sends
-                // one the Agent kept beside the manuscript as an absolute path.
-                let is_pdf = target
-                    .extension()
-                    .is_some_and(|extension| extension.eq_ignore_ascii_case("pdf"));
-                if !target.starts_with(&root) && !(is_pdf && target.is_file()) {
-                    return;
-                }
-                // A folder has no editor: Synara posts it as it posts a file,
-                // so the tree shows and selects it instead of the editor
-                // refusing it as a binary file.
-                if target.is_dir() {
-                    self.show_view("project", false, window, cx);
-                    let revealed = vec![path.trim_end_matches('/').to_string()];
-                    self.file_tree
-                        .update(cx, |tree, cx| tree.reveal_paths(revealed, cx));
-                    return;
-                }
-                self.open_path(target, None, window, cx);
-            }
+            SurfaceEvent::OpenPath { path, line } => self.open_agent_link(path, *line, window, cx),
             SurfaceEvent::OpenReview(turn) => self.open_git(turn.clone(), window, cx),
             SurfaceEvent::OpenProviderSettings(target) => {
                 self.open_settings(Some(lattice_settings::SettingsTab::Agent), window, cx);

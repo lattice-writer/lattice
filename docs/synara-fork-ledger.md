@@ -19,7 +19,20 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `38ce33538`, the squash commit of fork PR [116](https://github.com/leo1oel/synara/pull/116) on `amp/lattice-v1.6.8-sync`, one commit over the previous pin `989d47f74`.
+The current pin is `332c2eb13`, the squash commit of fork PR [118](https://github.com/leo1oel/synara/pull/118) on `amp/lattice-v1.6.8-sync`.
+It brings fork PRs [117](https://github.com/leo1oel/synara/pull/117) and 118 over the previous pin `38ce33538`.
+
+- **File links (PR 117):** in the embed, links with Chinese characters, spaces, `./` or a `:line` suffix can be clicked, files outside the project are sent to Lattice, and the message carries `line` and `column`.
+  The scroll-to-bottom button sits at the right edge instead of over the last link.
+- **More links (PR 118):** a bare absolute path with spaces no longer misdirects the relative links beside it, and clicking an email link copies the address.
+- **Range:** web app and two shared locale strings; no `package.json`, lockfile, migration or protocol contract changed.
+- **Checks:** both fork PRs' CI passed.
+  `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass.
+- **Not run:** no staging, size report or installed app; the [pin-change checklist](release-process.md#after-a-synara-pin-change) is owed before the next release.
+
+**Fork size.** `git diff --shortstat 724cc93e4 332c2eb13` in the fork (upstream `v2.7.0`): 1135 files, +116,062 / −14,686 lines.
+
+Under it, `38ce33538` is the squash commit of fork PR [116](https://github.com/leo1oel/synara/pull/116), one commit over `989d47f74`.
 
 - **Link colour:** in the embed, file links, web links and email links take Lattice's accent (ink green by default) instead of Synara's orange.
   Switches, sliders, unread dots, info badges and the other controls that read the same colour variables follow it, and before the host sends its theme the embed falls back to ink green.
@@ -28,8 +41,6 @@ The current pin is `38ce33538`, the squash commit of fork PR [116](https://githu
 - **Checks:** the fork PR's CI passed, as did its unit tests for the embed theme and the `ChatMarkdown.latticeIntegration` browser tests; the other embed regressions in [`synara-runtime.md`](synara-runtime.md#syncing-upstream) were not all run at this pin.
   `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass; the audit used clean checkouts of both pins.
 - **Not run:** no staging, size report or installed app; the [pin-change checklist](release-process.md#after-a-synara-pin-change) is owed before the next release.
-
-**Fork size.** `git diff --shortstat 724cc93e4 38ce33538` in the fork (upstream `v2.7.0`): 1131 files, +115,619 / −14,671 lines.
 
 Under it, `989d47f74` is the merge commit of fork PR [114](https://github.com/leo1oel/synara/pull/114) on `amp/lattice-v1.6.8-sync`.
 It brings five fork PRs over the previous pin `aa035b372`, merged in the order [110](https://github.com/leo1oel/synara/pull/110), [111](https://github.com/leo1oel/synara/pull/111), [112](https://github.com/leo1oel/synara/pull/112), [113](https://github.com/leo1oel/synara/pull/113), [114](https://github.com/leo1oel/synara/pull/114).

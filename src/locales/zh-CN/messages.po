@@ -913,6 +913,10 @@ msgstr "{name} 在检查之后被改动过，请重新添加。"
 msgid "{name} copy"
 msgstr "{name} 副本"
 
+#: src/app/open-linked-file.ts
+msgid "{name} could not be found."
+msgstr "找不到 {name}。"
+
 #: src/trellis/trellis-document-views.tsx
 msgid "{name} could not be saved. Close it and discard the unsaved changes?"
 msgstr "{name} 没保存成功，仍要关闭并丢弃修改？"
@@ -5266,6 +5270,10 @@ msgstr "在 Overleaf 上找不到 {path}，无法同步它的移动。没有删�
 #: src/platform/host-errors-setup.ts
 msgid "Could not locate your macOS Application Support folder."
 msgstr "找不到 macOS 的“Application Support”文件夹"
+
+#: src/app/open-linked-file.ts
+msgid "Could not open {name}. {message}"
+msgstr "无法打开 {name}。{message}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Could not open a new Lattice window: {error}"

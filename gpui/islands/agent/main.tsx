@@ -53,7 +53,7 @@
  *   agent:document-tool, agent:create-document   the Agent's work on the window's documents (`documents.ts`)
  * Page to host:
  *   agent:notify      { … }                  a Synara notification, for the app's stack
- *   agent:open-path   { path }               a project file the Agent named
+ *   agent:open-path   { path, line }         a file the Agent named
  *   agent:open-review { threadId, turnId }   a turn's review, or null for the working tree
  *   agent:open-settings { target? }          Settings › Providers
  *   agent:open-link   { url, destination }   a web link, with the Open link in choice or null
@@ -225,28 +225,33 @@ function Agent({ opened, workspace, readFolders, visible, appearance, git, overl
   // where the watcher hands it to the window (`use-agent-spreadsheet-resolver.ts`).
   useAgentSpreadsheetResolver(projectRootRef, noop);
 
-  const bridge = useMemo(() => ({
-    openProviderSettings: (target?: string) => host().post("agent:open-settings", { target: target ?? null }),
-    openProjectPath: (path: string) => host().post("agent:open-path", { path }),
-    openReview: (turn: { threadId: string; turnId: string } | null) => host().post("agent:open-review", turn),
-    clearSelection: () => host().post("agent:clear-selection"),
-    // The visual LaTeX editor is not in the GPUI app: nothing waits to be written.
-    flushVisualMarkdown: noop,
-    agentCommentsOptions: () => annotationsRef.current.commentsOptions(),
-    annotationTools: () => annotationsRef.current.annotationTools(),
-    // The interface config is the window's (`agent/surface/interface.rs`).
-    interfaceTool: () => (tool: string, args: Record<string, unknown>) => invoke<unknown>("interface_tool", { tool, args }),
-    onUsage: (snapshot: { providers: unknown[] }) => host().post("agent:usage", snapshot),
-    projectDocumentCreator: () => createProjectDocument,
-    onAgentHistory: (message: AgentHistoryMessage) => {
-      // The panel reopens on the thread its checkpoints are of.
-      if (message.type === LATTICE_PROJECT_HISTORY) persistSynaraThread(frameRootRef.current, message.activeThreadId);
-      host().post("agent:history", message);
-    },
-    onMinimumWidth: (width: number) => host().post("agent:minimum-width", { width }),
-    openLink: (url: string, destination?: "external" | "panel") =>
-      host().post("agent:open-link", { url, destination: destination ?? null }),
-  }), []);
+  const bridge = useMemo(() => {
+    const postOpenPath = (path: string, line: number | null) => host().post("agent:open-path", { path, line });
+    return {
+      openProviderSettings: (target?: string) => host().post("agent:open-settings", { target: target ?? null }),
+      openProjectPath: postOpenPath,
+      // The app resolves a clicked link itself (`shell/agent_flow.rs`).
+      openLinkedFile: postOpenPath,
+      openReview: (turn: { threadId: string; turnId: string } | null) => host().post("agent:open-review", turn),
+      clearSelection: () => host().post("agent:clear-selection"),
+      // The visual LaTeX editor is not in the GPUI app: nothing waits to be written.
+      flushVisualMarkdown: noop,
+      agentCommentsOptions: () => annotationsRef.current.commentsOptions(),
+      annotationTools: () => annotationsRef.current.annotationTools(),
+      // The interface config is the window's (`agent/surface/interface.rs`).
+      interfaceTool: () => (tool: string, args: Record<string, unknown>) => invoke<unknown>("interface_tool", { tool, args }),
+      onUsage: (snapshot: { providers: unknown[] }) => host().post("agent:usage", snapshot),
+      projectDocumentCreator: () => createProjectDocument,
+      onAgentHistory: (message: AgentHistoryMessage) => {
+        // The panel reopens on the thread its checkpoints are of.
+        if (message.type === LATTICE_PROJECT_HISTORY) persistSynaraThread(frameRootRef.current, message.activeThreadId);
+        host().post("agent:history", message);
+      },
+      onMinimumWidth: (width: number) => host().post("agent:minimum-width", { width }),
+      openLink: (url: string, destination?: "external" | "panel") =>
+        host().post("agent:open-link", { url, destination: destination ?? null }),
+    };
+  }, []);
 
   const frameEdge = useMemo(() => {
     const view = agentFolderView(opened.projectRoot, agentRoot);

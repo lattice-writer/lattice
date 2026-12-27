@@ -913,6 +913,10 @@ msgstr "{name} changed after it was checked. Add it again."
 msgid "{name} copy"
 msgstr "{name} copy"
 
+#: src/app/open-linked-file.ts
+msgid "{name} could not be found."
+msgstr "{name} could not be found."
+
 #: src/trellis/trellis-document-views.tsx
 msgid "{name} could not be saved. Close it and discard the unsaved changes?"
 msgstr "{name} could not be saved. Close it and discard the unsaved changes?"
@@ -5266,6 +5270,10 @@ msgstr "Could not locate {path} on Overleaf to sync its move. No files were dele
 #: src/platform/host-errors-setup.ts
 msgid "Could not locate your macOS Application Support folder."
 msgstr "Could not locate your macOS Application Support folder."
+
+#: src/app/open-linked-file.ts
+msgid "Could not open {name}. {message}"
+msgstr "Could not open {name}. {message}"
 
 #: src/platform/host-errors-workspace.ts
 msgid "Could not open a new Lattice window: {error}"

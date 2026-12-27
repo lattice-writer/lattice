@@ -71,6 +71,42 @@ pub fn open_url(url: &str, cx: &mut App) -> Result<(), String> {
     system_open(url, cx)
 }
 
+/// Open the file or package at `path` with its default app; `Err` with why
+/// when the system did not take it. A scripted run's [`stand_in`] gets the
+/// path instead.
+pub fn open_file(path: &Path, cx: &mut App) -> Result<(), String> {
+    if let Some(stand_in) = cx.try_global::<StandIn>() {
+        return (stand_in.0.clone())(&path.to_string_lossy());
+    }
+    system_open_file(path, cx)
+}
+
+#[cfg(target_os = "macos")]
+fn system_open_file(path: &Path, _: &mut App) -> Result<(), String> {
+    use objc2::{class, msg_send, rc::Retained, runtime::AnyObject, runtime::Bool};
+    use objc2_foundation::NSString;
+
+    let string = NSString::from_str(&path.to_string_lossy());
+    // SAFETY: class messages on NSURL and NSWorkspace, on the main thread
+    // GPUI runs on; `fileURLWithPath:` takes any string and answers a URL.
+    let opened: Bool = unsafe {
+        let address: Retained<AnyObject> = msg_send![class!(NSURL), fileURLWithPath: &*string];
+        let workspace: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
+        msg_send![workspace, openURL: &*address]
+    };
+    if opened.as_bool() {
+        Ok(())
+    } else {
+        Err(format!("The system could not open {}", path.display()))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn system_open_file(path: &Path, cx: &mut App) -> Result<(), String> {
+    cx.open_with_system(path);
+    Ok(())
+}
+
 /// Put `open` in the system's place, until [`give_back`].
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn stand_in(open: impl Fn(&str) -> Result<(), String> + 'static, cx: &mut App) {

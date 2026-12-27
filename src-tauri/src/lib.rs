@@ -350,6 +350,7 @@ pub fn run() {
             ipc::files::paste_drawing_file,
             ipc::files::drop_drawing_file,
             ipc::files::clipboard_file_path,
+            ipc::files::open_linked_file,
             ipc::files::read_project_asset,
             ipc::files::read_project_asset_range,
             ipc::files::save_project_pdf,

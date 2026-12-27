@@ -8,7 +8,8 @@ use serde_json::Value;
 #[derive(Clone, Debug, PartialEq)]
 pub enum SurfaceEvent {
     /// Open a project file the Agent named.
-    OpenPath(String),
+    /// A file link in a reply, with the 1-based line it named.
+    OpenPath { path: String, line: Option<u32> },
     /// Open the Git workspace, pinned to one turn's checkpoint diff when given.
     OpenReview(Option<TurnReview>),
     /// Open Settings on the Agent's providers, revealing a place on the
@@ -117,7 +118,13 @@ pub(super) fn surface_event(kind: &str, payload: &Value) -> Option<SurfaceEvent>
             .map(str::to_string)
     };
     Some(match kind {
-        "agent:open-path" => SurfaceEvent::OpenPath(text("path")?),
+        "agent:open-path" => SurfaceEvent::OpenPath {
+            path: text("path")?,
+            line: payload
+                .get("line")
+                .and_then(Value::as_u64)
+                .and_then(|line| u32::try_from(line).ok()),
+        },
         "agent:open-review" => SurfaceEvent::OpenReview(match (text("threadId"), text("turnId")) {
             (Some(thread_id), Some(turn_id)) => Some(TurnReview {
                 thread_id,
@@ -209,6 +216,17 @@ mod tests {
         assert_eq!(
             surface_event("agent:open-path", &json!({ "path": " " })),
             None
+        );
+        // A link's line reaches the editor.
+        assert_eq!(
+            surface_event(
+                "agent:open-path",
+                &json!({ "path": "chapters/intro.tex", "line": 24 })
+            ),
+            Some(SurfaceEvent::OpenPath {
+                path: "chapters/intro.tex".into(),
+                line: Some(24)
+            })
         );
         assert_eq!(surface_event("agent:history", &json!({})), None);
         assert_eq!(surface_event("agent:frame-message", &json!({})), None);

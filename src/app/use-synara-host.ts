@@ -44,8 +44,7 @@ import { useSynaraHostShortcuts } from "../agent/synara-host-shortcuts";
 import {
   parseAgentProjectHistorySnapshot,
   parseAgentThreadTitles,
-  synaraOutsideProjectPdfPath,
-  synaraProjectRelativeFilePath,
+  synaraLinkedFile,
   type AgentHistoryMessage,
 } from "../agent/synara-runtime";
 import { useSynaraRuntime } from "../agent/use-synara-runtime";
@@ -55,6 +54,7 @@ import { isSynaraPermissionMode, type SynaraPermissionMode } from "./app-synara-
 import { useLatestRef } from "../hooks/use-latest-ref";
 import { i18n } from "../i18n";
 import { showError, showWarning } from "./notify";
+import { openLinkedFile } from "./open-linked-file";
 import { setHostFileWritesSink } from "../agent/agent-host-writes";
 
 const LATTICE_AGENT_PERMISSION_MODE_REQUEST = "lattice:request-agent-permission-mode";
@@ -86,7 +86,11 @@ type SynaraHostBridge = {
   /** `target` names a place on the Providers page to open (`SYNARA_SETTINGS_TARGETS`). */
   openProviderSettings: (target?: SynaraSettingsTarget) => void;
   /** Open a project file the agent named, in the host's own surfaces. */
-  openProjectPath: (path: string) => void;
+  /** A project file, or a PDF outside it, in Lattice's own surfaces. */
+  openProjectPath: (path: string, line: number | null) => void;
+  /** Takes over a clicked file link from `openLinkedFile`, for a host that
+   * resolves it natively (the GPUI island). */
+  openLinkedFile?: (path: string, line: number | null) => void;
   /** Open source control, pinned to one turn's checkpoint diff when given. */
   openReview: (turn: { threadId: string; turnId: string } | null) => void;
   clearSelection: () => void;
@@ -353,17 +357,17 @@ export function useSynaraHost({ project, projectRef, agentVisible, bridge, appea
     if (!origin) return;
     const post = (message: object) => void postMessage(message);
     // A file the agent named opens in the host's own surfaces (cached Paper
-    // markdown goes through the reader, like links inside our own preview).
+    // markdown goes through the reader, like links inside our own preview),
+    // or in another app.
     const openNamedFile = (data: MessageData, host: typeof latest.current) => {
-      const path = synaraProjectRelativeFilePath(data.filePath, projectRef.current?.root);
-      if (path) host.bridge.openProjectPath(path);
-      if (path) return true;
-      // A PDF kept outside the project, such as a comparison the Agent made
-      // beside the manuscript, still opens in the viewer.
-      const filePath = frameEdgeRef.current?.outsidePath?.(data.filePath) ?? data.filePath;
-      const outside = synaraOutsideProjectPdfPath(filePath, projectRef.current?.root);
-      if (outside) host.bridge.openProjectPath(outside);
-      return Boolean(outside);
+      const root = projectRef.current?.root;
+      const link = synaraLinkedFile(data, root, frameEdgeRef.current?.outsidePath?.(data.filePath));
+      if (!link || !root) return false;
+      if (host.bridge.openLinkedFile) host.bridge.openLinkedFile(link.path, link.line);
+      else {
+        void openLinkedFile(link, root, () => projectRef.current?.root === root, host.bridge.openProjectPath);
+      }
+      return true;
     };
     /** Messages identified by their `type`. */
     const handlers: Record<string, (data: MessageData, host: typeof latest.current) => void> = {

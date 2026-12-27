@@ -282,4 +282,22 @@ describe("Agent panel", () => {
     expect(invokeCalls("read_project_file").map(([, args]) => argPath(args))).not.toContain("sections");
     expect(formatAppLogs()).not.toContain("binary or unsupported");
   });
+
+  // The ask: a clicked link always does something, and says so when it cannot.
+  it("hands a file outside the project to the backend and says when it cannot be opened", async () => {
+    renderApp({
+      ...projectCommands(),
+      open_linked_file: (args) => {
+        if (argPath(args).endsWith("gone.docx")) return { action: "missing" };
+        throw new Error("No application is set to open this file.");
+      },
+    });
+    await screen.findByRole("button", { name: "Switch project" });
+    const { frame } = await openAgentFrame();
+    postWindowMessage(frame.contentWindow, { type: "synara:open-file", filePath: "/tmp/forms/中期考核登记表-v4.docx" });
+    await expectInvoked("open_linked_file", { path: "/tmp/forms/中期考核登记表-v4.docx", projectRoot: "/tmp/lattice-paper" });
+    expect(await screen.findByText(/Could not open 中期考核登记表-v4\.docx\. No application is set/)).toBeInTheDocument();
+    postWindowMessage(frame.contentWindow, { type: "synara:open-file", filePath: "/tmp/forms/gone.docx" });
+    expect(await screen.findByText("gone.docx could not be found.")).toBeInTheDocument();
+  });
 });

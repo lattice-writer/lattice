@@ -54,6 +54,7 @@ mod history;
 mod imports;
 mod index_sources;
 mod linked_bibliography;
+mod linked_file;
 #[cfg(test)]
 mod linked_sources_tests;
 mod manifest;
@@ -155,6 +156,7 @@ pub use linked_bibliography::{
     read_bibliography_source, read_linked_bibliography, save_linked_bibliography,
     unlink_bibliography, LinkedBibliography,
 };
+pub use linked_file::{linked_file, LinkedFile};
 pub(crate) use manifest::ensure_ignore_line;
 pub use manifest::{
     choose_root_document, declares_document_class, folder_root, has_latexmkrc, latexmk_engine_arg,
