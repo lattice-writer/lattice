@@ -1,4 +1,4 @@
-import { windowApi, synaraHook, chooseLayoutPreset, mockAppCommand, projectCommands, projectSnapshot, buildResult, deferred, type Deferred, setAutoBuildMode, buildButton, waitForBuildIdle, findFrame, postWindowMessage, expectInvoked, invokeCalls, pause, persistLayoutWithoutAgent, openAgentFrame, postProjectHistory, agentCheckpoint, postedOfType, chooseProjectMenuItem, selectPanelTab, fileNode, queryProjectTreeItem, argPath } from "./app-test-utils";
+import { windowApi, synaraHook, chooseLayoutPreset, mockAppCommand, projectCommands, projectSnapshot, buildResult, deferred, type Deferred, setAutoBuildMode, buildButton, waitForBuildIdle, findFrame, postWindowMessage, expectInvoked, invokeCalls, pause, persistLayoutWithoutAgent, openAgentFrame, postProjectHistory, agentCheckpoint, postedOfType, chooseProjectMenuItem, selectPanelTab, fileNode, queryProjectTreeItem, argPath, expectNotification } from "./app-test-utils";
 import { appHarness } from "./app-test-mount";
 import { formatAppLogs } from "../telemetry/app-log-store";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -296,8 +296,8 @@ describe("Agent panel", () => {
     const { frame } = await openAgentFrame();
     postWindowMessage(frame.contentWindow, { type: "synara:open-file", filePath: "/tmp/forms/中期考核登记表-v4.docx" });
     await expectInvoked("open_linked_file", { path: "/tmp/forms/中期考核登记表-v4.docx", projectRoot: "/tmp/lattice-paper" });
-    expect(await screen.findByText(/Could not open 中期考核登记表-v4\.docx\. No application is set/)).toBeInTheDocument();
+    await expectNotification(/Could not open 中期考核登记表-v4\.docx\. No application is set/);
     postWindowMessage(frame.contentWindow, { type: "synara:open-file", filePath: "/tmp/forms/gone.docx" });
-    expect(await screen.findByText("gone.docx could not be found.")).toBeInTheDocument();
+    await expectNotification(/gone\.docx could not be found\./);
   });
 });
