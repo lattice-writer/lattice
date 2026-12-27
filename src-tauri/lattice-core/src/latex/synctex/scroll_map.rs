@@ -50,6 +50,8 @@ pub struct ScrollMap {
     /// `at` strictly increasing; the PDF side never decreasing.
     anchors: Vec<Anchor>,
     pages: u32,
+    /// The text of each file in `paths` that the table was built over.
+    texts: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -77,6 +79,13 @@ impl Anchor {
 impl ScrollMap {
     pub fn pages(&self) -> u32 {
         self.pages
+    }
+
+    /// The text of `path` as the table has it, to carry line numbers from
+    /// when the file has been edited since.
+    pub fn text(&self, path: &str) -> Option<&str> {
+        let file = self.paths.iter().position(|known| known == path)?;
+        Some(&self.texts[file])
     }
 
     /// Where `line` of `path` is in the PDF; `None` for a line the document
@@ -129,9 +138,13 @@ fn between(value: f64, from: (f64, f64), to: (f64, f64)) -> f64 {
 
 /// The table for the PDF at `pdf` (full path) of `document`, a file in the
 /// project at `root`; `None` when the SyncTeX data places nothing of its body.
-pub(super) fn build(root: &Path, document: &Path, pdf: &Path, synctex: &str) -> Option<ScrollMap> {
+/// A file named in `compiled` (by its path in the project) is read from there
+/// rather than from disk: the text the compile saw.
+pub(super) fn build(
+    root: &Path, document: &Path, pdf: &Path, synctex: &str, compiled: &HashMap<String, String>,
+) -> Option<ScrollMap> {
     let inputs = Inputs::new(Some(synctex), pdf);
-    let source = Source::read(root, document, &inputs, synctex)?;
+    let source = Source::read(root, document, &inputs, synctex, compiled)?;
     // A bibliography is typeset from the generated .bbl, which the writer
     // does not scroll: its records stand for the line that asked for it.
     let stem = document.file_stem();
@@ -149,9 +162,9 @@ pub(super) fn build(root: &Path, document: &Path, pdf: &Path, synctex: &str) -> 
         return None;
     }
     read_columns_in_turn(&mut chain);
-    let Source { paths, slots, lines, body, .. } = source;
+    let Source { paths, slots, lines, texts, body, .. } = source;
     let anchors = anchors(&chain, body, slots.len(), pages);
-    Some(ScrollMap { paths, slots, lines, anchors, pages })
+    Some(ScrollMap { paths, slots, lines, anchors, pages, texts })
 }
 
 /// The document's source as one line order.
@@ -161,6 +174,7 @@ struct Source {
     canonical: Vec<PathBuf>,
     slots: Vec<Slot>,
     lines: Vec<Vec<usize>>,
+    texts: Vec<String>,
     /// Slots inside a floating environment.
     floating: Vec<bool>,
     /// Slots with no text on them.
@@ -188,6 +202,7 @@ struct Reading<'a> {
     /// installation's, and only a name the source asks for is resolved.
     recorded: HashMap<&'a std::ffi::OsStr, Vec<&'a str>>,
     seen: HashSet<PathBuf>,
+    compiled: &'a HashMap<String, String>,
 }
 
 impl Reading<'_> {
@@ -212,15 +227,18 @@ impl Reading<'_> {
 }
 
 impl Source {
-    fn read(root: &Path, document: &Path, inputs: &Inputs, synctex: &str) -> Option<Self> {
+    fn read(
+        root: &Path, document: &Path, inputs: &Inputs, synctex: &str,
+        compiled: &HashMap<String, String>,
+    ) -> Option<Self> {
         let mut recorded: HashMap<_, Vec<_>> = HashMap::new();
         for name in input_names(synctex) {
             if let Some(file) = Path::new(name).file_name() {
                 recorded.entry(file).or_default().push(name);
             }
         }
-        let mut reading =
-            Reading { root: root.canonicalize().ok()?, inputs, recorded, seen: HashSet::new() };
+        let root = root.canonicalize().ok()?;
+        let mut reading = Reading { root, inputs, recorded, seen: HashSet::new(), compiled };
         let mut source = Self::default();
         source.open(&mut reading, document.canonicalize().ok()?);
         (!source.slots.is_empty()).then_some(source)
@@ -234,12 +252,19 @@ impl Source {
         if !reading.seen.insert(file.clone()) {
             return;
         }
-        let Ok(bytes) = std::fs::read(&file) else { return };
+        let text = match reading.compiled.get(&relative) {
+            Some(text) => text.clone(),
+            None => {
+                let Ok(bytes) = std::fs::read(&file) else { return };
+                String::from_utf8_lossy(&bytes).into_owned()
+            }
+        };
         let index = self.paths.len();
         self.paths.push(relative);
         self.canonical.push(file);
         self.lines.push(Vec::new());
-        for (number, text) in String::from_utf8_lossy(&bytes).lines().enumerate() {
+        self.texts.push(String::new());
+        for (number, text) in text.lines().enumerate() {
             let slot = self.slots.len();
             self.slots.push(Slot { file: index, line: number as u32 + 1, width: 1 });
             self.lines[index].push(slot);
@@ -253,6 +278,8 @@ impl Source {
             }
             self.slots[slot].width = self.slots.len() - slot;
         }
+        // Behind the files it reads, which took their places above.
+        self.texts[index] = text;
     }
 
     /// Read one line: whether it is part of a float, and what it includes.

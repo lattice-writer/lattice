@@ -1,5 +1,5 @@
 use super::*;
-use crate::latex::scroll_map;
+use crate::latex::{scroll_map, scroll_map_as_compiled};
 use crate::test_support::TempDir;
 use std::fs;
 
@@ -276,6 +276,26 @@ fn says_there_is_no_table_without_a_pdf_or_synctex_data() {
     }
     let project = project(Paper::OneColumn);
     assert!(scroll_map(&project.root, Some("../main.tex")).is_err());
+}
+
+/// The task's acceptance: edits not yet compiled are carried. The table is
+/// built over the text the compile read, whatever the file holds by now.
+#[test]
+fn a_table_built_over_the_compiled_text_ignores_typing_since() {
+    let project = project(Paper::OneColumn);
+    let (before, edges) = map(Paper::OneColumn);
+    let compiled = fs::read_to_string(project.root.join(METHOD)).unwrap();
+    fs::write(project.root.join(METHOD), format!("Typed since.\n\n{compiled}")).unwrap();
+    let texts = std::collections::HashMap::from([(METHOD.to_string(), compiled.clone())]);
+    let kept = scroll_map_as_compiled(&project.root, Some(MAIN), &texts).unwrap().expect("a table");
+    assert_eq!(kept.text(METHOD), Some(compiled.as_str()));
+    for line in 1..=53 {
+        assert_eq!(
+            kept.pdf_place(METHOD, line, 0.5, &edges),
+            before.pdf_place(METHOD, line, 0.5, &edges),
+            "line {line}"
+        );
+    }
 }
 
 #[test]

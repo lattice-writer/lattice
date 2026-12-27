@@ -13,6 +13,7 @@ use crate::latex::PdfSyncTarget;
 use crate::models::SyncTexTarget;
 use crate::project;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -304,13 +305,23 @@ pub fn heading_pages(root: &Path, headings: &[SourceLine]) -> Result<Vec<Option<
 /// The source is read as it is now, so build the table right after a compile:
 /// lines edited since then are not where SyncTeX recorded them.
 pub fn scroll_map(root: &Path, document: Option<&str>) -> Result<Option<ScrollMap>, String> {
+    scroll_map_as_compiled(root, document, &HashMap::new())
+}
+
+/// [`scroll_map`] for a caller that kept the text it compiled: a file named in
+/// `compiled` (by its path in the project) is read from there, so typing
+/// during the compile does not move the table's lines.
+pub fn scroll_map_as_compiled(
+    root: &Path, document: Option<&str>, compiled: &HashMap<String, String>,
+) -> Result<Option<ScrollMap>, String> {
     let document = searched_document(root, document)?;
     let pdf = root.join(&document).with_extension("pdf");
     if !pdf.is_file() {
         return Ok(None);
     }
+    let source = root.join(&document);
     Ok(read_map(root, &document)
-        .and_then(|synctex| scroll_map::build(root, &root.join(&document), &pdf, &synctex)))
+        .and_then(|synctex| scroll_map::build(root, &source, &pdf, &synctex, compiled)))
 }
 
 /// `document` (a root document's own preview tab), else the compiled

@@ -52,6 +52,7 @@ mod pinned;
 mod preamble_format;
 mod prewarm;
 mod rc_failure;
+pub mod scroll_follow;
 mod search_paths;
 mod shown_pdf;
 mod submission_review;
@@ -167,7 +168,8 @@ pub use submission_review::{
 };
 pub use synctex::{
     body_pages, forward_search, forward_search_in, heading_pages, inverse_search,
-    inverse_search_in, scroll_map, BodySpan, PdfPlace, ScrollMap, SourceLine, SourcePlace,
+    inverse_search_in, scroll_map, scroll_map_as_compiled, BodySpan, PdfPlace, ScrollMap,
+    SourceLine, SourcePlace,
 };
 pub(crate) use venue::{document_venue, strip_comment};
 
