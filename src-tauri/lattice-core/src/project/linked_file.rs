@@ -184,6 +184,73 @@ mod tests {
         );
     }
 
+    /// The rule that keeps a model's link from running anything, over every
+    /// pairing of a clicked name with the name of what it leads to.
+    #[test]
+    fn only_a_document_is_ever_handed_to_the_default_app() {
+        const DOCUMENTS: &[&str] = &["pdf", "docx", "XLSX", "tex", "pages", "key"];
+        const OTHERS: &[&str] = &[
+            "", "app", "command", "sh", "exe", "lnk", "jar", "py", "html", "zip", "dmg", "docm",
+            "xlsm",
+        ];
+        const PACKAGES: &[&str] = &["pages", "key"];
+        const PROGRAMS: [&[u8]; 2] = [MACH_O, b"#!/bin/sh\necho ran\n"];
+        /// What a name leads to: its own name, where it is, and whether it is
+        /// a folder.
+        type Real = (&'static str, PathBuf, bool);
+
+        let temp = TempDir::new("linked-file-rule");
+        let root = temp.join("paper");
+        let places = [root.join("files"), temp.join("outside")];
+        let names = || DOCUMENTS.iter().chain(OTHERS).copied();
+        let file_name = |stem: String, extension: &str| match extension {
+            "" => stem,
+            _ => format!("{stem}.{extension}"),
+        };
+
+        let mut reals: Vec<Real> = Vec::new();
+        for (place, folder) in places.iter().enumerate() {
+            for (index, name) in names().enumerate() {
+                for (kind, program) in PROGRAMS.iter().enumerate() {
+                    let stem = format!("file-{place}-{index}-{kind}");
+                    reals.push((name, write(folder, &file_name(stem, name), program), false));
+                }
+                let path = folder.join(file_name(format!("folder-{place}-{index}"), name));
+                fs::create_dir_all(&path).unwrap();
+                reals.push((name, path, true));
+            }
+        }
+
+        let mut opened = 0;
+        let mut click = |clicked: &str, link: &Path, (real, _, is_folder): &Real| {
+            let answer = linked_file(&root, link.to_str().unwrap());
+            if matches!(answer, LinkedFile::Open { .. }) {
+                opened += 1;
+                assert!(
+                    DOCUMENTS.contains(&clicked) && DOCUMENTS.contains(real),
+                    "{link:?} leads to a .{real} and was opened"
+                );
+                assert!(!is_folder || PACKAGES.contains(real), "folder {link:?} was opened");
+            }
+        };
+        for real in &reals {
+            click(real.0, &real.1, real);
+        }
+        // Windows needs a privilege to make a symbolic link.
+        #[cfg(unix)]
+        for (place, folder) in places.iter().enumerate() {
+            for (index, clicked) in names().enumerate() {
+                for (number, real) in reals.iter().enumerate() {
+                    let stem = format!("link-{place}-{index}-{number}");
+                    let link = folder.join(file_name(stem, clicked));
+                    std::os::unix::fs::symlink(&real.1, &link).unwrap();
+                    click(clicked, &link, real);
+                }
+            }
+        }
+        assert!(opened > 0, "no case reached the default app");
+    }
+
     #[test]
     fn a_link_to_nothing_is_reported() {
         let temp = TempDir::new("linked-file-missing");
