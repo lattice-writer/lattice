@@ -1,8 +1,7 @@
 //! The Typst helper the native app downloads on first use and keeps
 //! running: it says hello, then answers each request it reads on stdin (a
-//! compile, or a jump between source and PDF) on stdout, one JSON object per
-//! line
-//! (`lattice_core::typst_wire`). Nothing else goes to stdout. It stops when
+//! compile, a jump between source and PDF, or the table that scrolls them
+//! together) on stdout, one JSON object per line (`lattice_core::typst_wire`). Nothing else goes to stdout. It stops when
 //! the app closes its stdin, which the app does by quitting.
 
 use std::io::BufRead as _;
@@ -37,6 +36,9 @@ fn main() {
             }
             Ok(Request::JumpFromCursor(request)) => {
                 send(&mut stdout, &lattice_typst::jump_from_cursor(&request))
+            }
+            Ok(Request::ScrollTable(request)) => {
+                send(&mut stdout, &lattice_typst::scroll_table(&request))
             }
             Err(error) => send(
                 &mut stdout,

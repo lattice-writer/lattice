@@ -7,7 +7,8 @@
 //! builds, so a live compile after a keystroke re-lays out only what changed.
 //! The two speak JSON, one object per line: the helper says [`Hello`] when it
 //! starts, then answers each [`Request`] on stdin with one line on stdout: a
-//! [`Reply`] to a compile, a [`Jump`] to a jump between source and PDF.
+//! [`Reply`] to a compile, a [`Jump`] to a jump between source and PDF or to
+//! a request for the table that scrolls the two together.
 //! The app keeps one helper for every project and every version of itself
 //! (`gpui/crates/lattice-gpui/src/typst/install.rs`), so [`PROTOCOL`] is what
 //! an installed helper is judged by: one that says another protocol is
@@ -19,11 +20,11 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::latex::{BuildResult, BuildStep, PdfSyncTarget};
+use crate::latex::{BuildResult, BuildStep, PdfSyncTarget, ScrollMap};
 use crate::models::Diagnostic;
 
 /// The wire format's version; a helper that says another one is not used.
-pub const PROTOCOL: u32 = 2;
+pub const PROTOCOL: u32 = 3;
 
 /// The helper's first line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +50,17 @@ pub enum Request {
     /// From a caret in a source to the PDF: answered with a [`Jump`] of
     /// every place the text there was laid out, first to last page.
     JumpFromCursor(CursorJump),
+    /// The whole table between source and PDF of the document last compiled,
+    /// over the text that compile read: answered with a [`Jump`] of a
+    /// [`ScrollMap`].
+    ScrollTable(ScrollTable),
+}
+
+/// Which document's table is asked for.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ScrollTable {
+    pub root: PathBuf,
+    pub document: String,
 }
 
 /// Compile `document` (relative to `root`), reading `overlay`'s text
@@ -117,6 +129,8 @@ pub enum Jump<T> {
 pub type PdfJump = Jump<Vec<PdfSyncTarget>>;
 /// Where the point clicked in the PDF comes from.
 pub type SourceJump = Jump<SourceSpot>;
+/// The table that scrolls a document and its PDF together.
+pub type TableAnswer = Jump<ScrollMap>;
 
 /// One diagnostic as the helper reports it: a [`Diagnostic`] without the
 /// catalog code and parameters, which Typst's messages never carry.
@@ -239,6 +253,7 @@ impl Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::latex::{TypesetFile, TypesetMark};
 
     #[test]
     fn a_reply_crosses_the_wire_and_comes_back_as_the_build_it_was() {
@@ -322,5 +337,34 @@ mod tests {
         assert!(!result.success && !result.has_pdf);
         assert_eq!(result.diagnostics.len(), 1);
         assert_eq!(result.diagnostics[0].level, "error");
+    }
+
+    /// The task's goal: one request answers with the whole table, in the sync
+    /// map's form, so what the helper builds is what the app scrolls by.
+    #[test]
+    fn a_scroll_table_is_asked_for_and_crosses_the_wire_whole() {
+        let request =
+            Request::ScrollTable(ScrollTable { root: "/p".into(), document: "main.typ".into() });
+        let line = serde_json::to_string(&request).unwrap();
+        assert_eq!(line, r#"{"scrollTable":{"root":"/p","document":"main.typ"}}"#);
+        assert!(matches!(
+            serde_json::from_str(&line).unwrap(),
+            Request::ScrollTable(back) if back.document == "main.typ"
+        ));
+
+        let file = TypesetFile {
+            path: "main.typ".into(),
+            text: "= One\nText.\n".into(),
+            includes: Vec::new(),
+        };
+        let marks = [
+            TypesetMark { file: 0, line: 2, page: 1, x: 72.0, y: 96.0 },
+            TypesetMark { file: 0, line: 2, page: 1, x: 96.0, y: 96.0 },
+        ];
+        let table = ScrollMap::typeset(&[file], 0, &marks, 1).expect("a table");
+        let answer = TableAnswer::To(table);
+        let line = serde_json::to_string(&answer).unwrap();
+        assert!(!line.contains('\n'));
+        assert_eq!(serde_json::from_str::<TableAnswer>(&line).unwrap(), answer);
     }
 }

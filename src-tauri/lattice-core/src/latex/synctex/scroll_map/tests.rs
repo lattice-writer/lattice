@@ -1,5 +1,5 @@
 use super::*;
-use crate::latex::{scroll_map, scroll_map_as_compiled};
+use crate::latex::{scroll_map, scroll_map_as_compiled, TypesetFile, TypesetMark};
 use crate::test_support::TempDir;
 use std::fs;
 
@@ -304,4 +304,197 @@ fn a_line_the_document_does_not_read_has_no_place() {
     assert_eq!(map.pdf_place("sections/unused.tex", 1, 0.0, &edges), None);
     assert_eq!(map.pdf_place(MAIN, 79, 0.0, &edges), None);
     assert_eq!(map.pdf_place(MAIN, 0, 0.0, &edges), None);
+}
+
+/// A document as a typesetter hands it over: files that include one another,
+/// lines that wrap, and pages filled top to bottom in reading order.
+struct Typeset {
+    files: Vec<TypesetFile>,
+    marks: Vec<TypesetMark>,
+    pages: u32,
+    /// Where each typeset line of body text is: the file, its 1-based line,
+    /// how far through that line it is, the page and the baseline.
+    set: Vec<(usize, u32, f64, u32, f64)>,
+    /// The lines that read a file, as (file, 1-based line).
+    includes: Vec<(usize, u32)>,
+}
+
+const PAGE_HEIGHT: f64 = 300.0;
+
+impl Places {
+    fn below(&mut self, end: usize) -> usize {
+        (self.unit() * end as f64) as usize
+    }
+}
+
+/// How many typeset lines each source line of each file fills: none for a
+/// blank line or an include.
+fn typeset(places: &mut Places) -> Typeset {
+    let count = 1 + places.below(4);
+    let mut wraps: Vec<Vec<usize>> =
+        (0..count).map(|_| (0..1 + places.below(30)).map(|_| places.below(4)).collect()).collect();
+    // The main file opens with text, which the running head below repeats.
+    wraps[0][0] = 1;
+    let mut includes: Vec<Vec<(usize, usize)>> = vec![Vec::new(); count];
+    for child in 1..count {
+        let parent = places.below(child);
+        let line = 1 + places.below(wraps[parent].len());
+        wraps[parent].insert(line, 0);
+        for (at, _) in &mut includes[parent] {
+            *at += usize::from(*at >= line);
+        }
+        includes[parent].push((line, child));
+    }
+    for children in &mut includes {
+        children.sort_unstable();
+    }
+
+    let mut out = Typeset {
+        files: (0..count)
+            .map(|file| TypesetFile {
+                path: format!("part{file}.typ"),
+                text: "x\n".repeat(wraps[file].len()),
+                includes: includes[file].clone(),
+            })
+            .collect(),
+        marks: Vec::new(),
+        pages: 1,
+        set: Vec::new(),
+        includes: (includes.iter().enumerate())
+            .flat_map(|(file, children)| {
+                children.iter().map(move |&(line, _)| (file, line as u32 + 1))
+            })
+            .collect(),
+    };
+    fn lay(
+        out: &mut Typeset, wraps: &[Vec<usize>], includes: &[Vec<(usize, usize)>], file: usize,
+        y: &mut f64,
+    ) {
+        for (number, &parts) in wraps[file].iter().enumerate() {
+            for part in 0..parts {
+                *y += 14.0;
+                if *y > PAGE_HEIGHT - 20.0 {
+                    out.pages += 1;
+                    *y = 40.0;
+                    // A running head a template repeats from the first line.
+                    stretch(out, 0, 1, out.pages, 20.0);
+                }
+                stretch(out, file, number as u32 + 1, out.pages, *y);
+                let through = (part as f64 + 0.5) / parts as f64;
+                out.set.push((file, number as u32 + 1, through, out.pages, *y));
+            }
+            for &(_, child) in includes[file].iter().filter(|(line, _)| *line == number) {
+                lay(out, wraps, includes, child, y);
+            }
+        }
+    }
+    fn stretch(out: &mut Typeset, file: usize, line: u32, page: u32, y: f64) {
+        for x in [70.0, 400.0] {
+            out.marks.push(TypesetMark { file, line, page, x, y });
+        }
+    }
+    let mut y = 26.0;
+    lay(&mut out, &wraps, &includes, 0, &mut y);
+    out
+}
+
+fn edges(pages: u32) -> Vec<f64> {
+    let mut edges: Vec<f64> =
+        (0..pages).map(|page| f64::from(page) * (PAGE_HEIGHT + 10.0)).collect();
+    edges.push(f64::from(pages) * (PAGE_HEIGHT + 10.0) - 10.0);
+    edges
+}
+
+/// The task's acceptance, "the table is monotonic over a multi-file Typst
+/// document": whatever order and place the typesetter's marks come in, neither
+/// side runs backwards as the other advances, and a place converts there and
+/// back to itself. 500 documents from a fixed seed.
+#[test]
+fn a_typeset_table_never_runs_backwards_and_round_trips() {
+    let mut places = Places(0x6A09_E667_F3BC_C908);
+    for case in 0..500 {
+        let mut document = typeset(&mut places);
+        // Text set out of order: anywhere, from any line.
+        for _ in 0..places.below(60) {
+            let file = places.below(document.files.len());
+            let line = 1 + places.below(document.files[file].text.lines().count()) as u32;
+            let page = 1 + places.below(document.pages as usize) as u32;
+            let y = places.below(PAGE_HEIGHT as usize) as f64;
+            let at = places.below(document.marks.len());
+            let left = TypesetMark { file, line, page, x: 70.0, y };
+            let right = TypesetMark { file, line, page, x: 200.0, y };
+            document.marks.splice(at..at, [left, right]);
+        }
+        let map = ScrollMap::typeset(&document.files, 0, &document.marks, document.pages)
+            .expect("a table");
+        let edges = edges(document.pages);
+
+        // Every line in the order the document reads them.
+        let mut order = Vec::new();
+        fn read(files: &[TypesetFile], at: usize, order: &mut Vec<(usize, u32)>) {
+            for number in 0..files[at].text.lines().count() {
+                order.push((at, number as u32 + 1));
+                for &(_, child) in files[at].includes.iter().filter(|(line, _)| *line == number) {
+                    read(files, child, order);
+                }
+            }
+        }
+        read(&document.files, 0, &mut order);
+        let mut last = 0.0;
+        for &(file, line) in &order {
+            if document.includes.contains(&(file, line)) {
+                continue;
+            }
+            let path = &document.files[file].path;
+            for fraction in [0.001, 0.25, 0.5, 0.999] {
+                let there = map.pdf_place(path, line, fraction, &edges).unwrap();
+                let at = offset(there, &edges);
+                assert!(at >= last - 1e-9, "case {case}: {path}:{line} went back to {at}");
+                last = at;
+                let back = map.source_place(there, &edges).unwrap();
+                assert_eq!((&back.path, back.line), (path, line), "case {case}: via {there:?}");
+                assert!((back.fraction - fraction).abs() < 1e-6, "case {case}: {back:?}");
+            }
+        }
+
+        let mut last = 0;
+        for at in places.sorted(200, edges[edges.len() - 1]) {
+            let source = map.source_place(at_offset(at, &edges), &edges).unwrap();
+            let slot = order
+                .iter()
+                .position(|&(file, line)| {
+                    document.files[file].path == source.path && line == source.line
+                })
+                .unwrap();
+            assert!(slot >= last, "case {case}: PDF offset {at} went back to {source:?}");
+            last = slot;
+            let back = forward(&map, &edges, &source.path, source.line, source.fraction);
+            assert!((offset(back, &edges) - at).abs() < 1e-6, "case {case}: {at} to {back:?}");
+        }
+    }
+}
+
+/// The task's goal, one table in the sync map's form: each typeset line of a
+/// document set in reading order is where the table puts that part of its
+/// source line, in included files too, and the table reads the same after it
+/// has crossed from the helper. 500 documents from a fixed seed.
+#[test]
+fn a_typeset_table_puts_each_line_where_it_was_set() {
+    let mut places = Places(0xBB67_AE85_84CA_A73B);
+    for case in 0..500 {
+        let document = typeset(&mut places);
+        let sent = ScrollMap::typeset(&document.files, 0, &document.marks, document.pages)
+            .expect("a table");
+        let map: ScrollMap = serde_json::from_str(&serde_json::to_string(&sent).unwrap()).unwrap();
+        let edges = edges(document.pages);
+        for &(file, line, through, page, y) in &document.set {
+            let path = &document.files[file].path;
+            let there = map.pdf_place(path, line, through, &edges).unwrap();
+            assert!(
+                there.page == page && (there.y - y).abs() < 1e-6,
+                "case {case}: {path}:{line} at {through} is {there:?}, set on page {page} at {y}"
+            );
+            assert_eq!(map.text(path), Some(document.files[file].text.as_str()));
+        }
+    }
 }

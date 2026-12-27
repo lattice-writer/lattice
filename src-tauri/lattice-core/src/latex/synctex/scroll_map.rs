@@ -1,5 +1,7 @@
-//! One table between a LaTeX document's source and its PDF, built from a
-//! single read of the SyncTeX data, for panes that scroll each other.
+//! One table between a document's source and its PDF, for panes that scroll
+//! each other. A LaTeX document's is built from a single read of the SyncTeX
+//! data; a typesetter that writes none hands over what it set instead
+//! ([`ScrollMap::typeset`], which the Typst helper uses).
 //!
 //! The source is one line order: the document with every `\input` and
 //! `\include` opened where it stands. A place in it is a *slot* (a line's
@@ -15,6 +17,7 @@
 use super::super::venue::strip_comment;
 use super::{input_names, records, Inputs};
 use regex::Regex;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -29,7 +32,7 @@ pub struct SourcePlace {
 }
 
 /// A place in the PDF: a 1-based page and PDF points down from its top.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PdfPlace {
     pub page: u32,
     pub y: f64,
@@ -41,7 +44,7 @@ pub struct PdfPlace {
 /// where each page's top is, then where the last page ends (`pages() + 1`
 /// ascending values). Interpolating across a page break needs it, and SyncTeX
 /// does not record page sizes.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ScrollMap {
     paths: Vec<String>,
     slots: Vec<Slot>,
@@ -54,7 +57,7 @@ pub struct ScrollMap {
     texts: Vec<String>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Slot {
     file: usize,
     line: u32,
@@ -63,7 +66,7 @@ struct Slot {
     width: usize,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 struct Anchor {
     at: f64,
     /// Page `pages + 1` stands for the end of the last page.
@@ -76,7 +79,65 @@ impl Anchor {
     }
 }
 
+/// A source file of a document, for [`ScrollMap::typeset`].
+pub struct TypesetFile {
+    /// Relative to the project, with `/`.
+    pub path: String,
+    pub text: String,
+    /// The files its lines read, in reading order: the 0-based line and the
+    /// file's index.
+    pub includes: Vec<(usize, usize)>,
+}
+
+/// A point of a page that text from a source line was set at.
+pub struct TypesetMark {
+    /// The index of the file.
+    pub file: usize,
+    /// 1-based.
+    pub line: u32,
+    /// 1-based.
+    pub page: u32,
+    /// PDF points from the page's top left, `y` on the baseline.
+    pub x: f64,
+    pub y: f64,
+}
+
 impl ScrollMap {
+    /// The table of a document of `pages` pages whose source is `files`, read
+    /// from `files[main]`. `marks` are in the order the pages hold them, two
+    /// or more to a typeset line (a line with no width is taken for a stray
+    /// mark), and only of text that stays with its source: none of floats,
+    /// footnotes or anything else set away from it. What else is out of order
+    /// (repeated headers, text a function sets elsewhere) is left out here, as
+    /// for LaTeX. `None` when no mark places a line.
+    pub fn typeset(
+        files: &[TypesetFile], main: usize, marks: &[TypesetMark], pages: u32,
+    ) -> Option<Self> {
+        let mut source = Source::default();
+        // Where each of `files` came in reading order.
+        let mut order = vec![None; files.len()];
+        source.take(files, main, &mut order);
+        let points: Vec<_> = marks
+            .iter()
+            .filter(|mark| {
+                mark.line > 0
+                    && (1..=pages).contains(&mark.page)
+                    && mark.x.is_finite()
+                    && mark.y.is_finite()
+            })
+            .filter_map(|mark| {
+                Some(records::Point {
+                    page: mark.page,
+                    input: Recorded::File((*order.get(mark.file)?)?),
+                    line: mark.line,
+                    x: mark.x,
+                    y: mark.y,
+                })
+            })
+            .collect();
+        table(source, &points, pages)
+    }
+
     pub fn pages(&self) -> u32 {
         self.pages
     }
@@ -156,7 +217,12 @@ pub(super) fn build(
         }
         source.file_at(&path).map(Recorded::File)
     });
-    let rows = rows(&points, &source);
+    table(source, &points, pages)
+}
+
+/// The table from the places the source's lines were set at.
+fn table(source: Source, points: &[records::Point<Recorded>], pages: u32) -> Option<ScrollMap> {
+    let rows = rows(points, &source);
     let mut chain = longest_non_decreasing(rows);
     if chain.is_empty() {
         return None;
@@ -259,27 +325,63 @@ impl Source {
                 String::from_utf8_lossy(&bytes).into_owned()
             }
         };
-        let index = self.paths.len();
-        self.paths.push(relative);
+        let index = self.file(relative);
         self.canonical.push(file);
-        self.lines.push(Vec::new());
-        self.texts.push(String::new());
         for (number, text) in text.lines().enumerate() {
-            let slot = self.slots.len();
-            self.slots.push(Slot { file: index, line: number as u32 + 1, width: 1 });
-            self.lines[index].push(slot);
-            let (floating, includes) = self.scan(slot, text);
-            self.floating.push(floating);
-            self.blank.push(strip_comment(text).trim().is_empty());
+            let (floating, includes) = self.scan(self.slots.len(), text);
+            let slot = self.line(index, number, floating, strip_comment(text).trim().is_empty());
             for name in includes {
                 if let Some(included) = reading.resolve(&name) {
                     self.open(reading, included);
                 }
             }
-            self.slots[slot].width = self.slots.len() - slot;
+            self.close(slot);
         }
         // Behind the files it reads, which took their places above.
         self.texts[index] = text;
+    }
+
+    /// [`Self::open`] for files a typesetter has read already.
+    fn take(&mut self, files: &[TypesetFile], at: usize, order: &mut [Option<usize>]) {
+        let Some(file) = files.get(at) else { return };
+        if order[at].is_some() {
+            return;
+        }
+        let index = self.file(file.path.clone());
+        order[at] = Some(index);
+        for (number, _) in file.text.lines().enumerate() {
+            // No mark is on a line that sets nothing, and the typesetter
+            // leaves floats out itself.
+            let slot = self.line(index, number, false, false);
+            for &(_, included) in file.includes.iter().filter(|(line, _)| *line == number) {
+                self.take(files, included, order);
+            }
+            self.close(slot);
+        }
+        self.texts[index] = file.text.clone();
+    }
+
+    /// A file's place among the files; its lines follow.
+    fn file(&mut self, path: String) -> usize {
+        self.paths.push(path);
+        self.lines.push(Vec::new());
+        self.texts.push(String::new());
+        self.paths.len() - 1
+    }
+
+    /// The next slot: line `number` (0-based) of the file `index`.
+    fn line(&mut self, index: usize, number: usize, floating: bool, blank: bool) -> usize {
+        let slot = self.slots.len();
+        self.slots.push(Slot { file: index, line: number as u32 + 1, width: 1 });
+        self.lines[index].push(slot);
+        self.floating.push(floating);
+        self.blank.push(blank);
+        slot
+    }
+
+    /// Everything the line at `slot` reads has its place.
+    fn close(&mut self, slot: usize) {
+        self.slots[slot].width = self.slots.len() - slot;
     }
 
     /// Read one line: whether it is part of a float, and what it includes.

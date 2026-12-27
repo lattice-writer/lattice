@@ -5,7 +5,10 @@
 use std::time::Instant;
 
 use gpui::{Context, EntityId, Focusable as _, Subscription, Window, point};
-use lattice_core::latex::scroll_follow::{Glide, Hand, Report};
+use lattice_core::{
+    latex::scroll_follow::{Glide, Hand, Report},
+    project::is_typst_path,
+};
 
 use super::{
     EditorPanel, EditorPanelEvent,
@@ -13,7 +16,7 @@ use super::{
 };
 use crate::pdf::preferences;
 
-/// A buffer's text as the disk holds it, and the buffer's version then.
+/// A buffer's text as a compile reads it, and the buffer's version then.
 pub(crate) struct Written {
     pub buffer: EntityId,
     pub version: clock::Global,
@@ -22,7 +25,7 @@ pub(crate) struct Written {
 
 /// Whether a file of this name is one the PDF scrolls with.
 pub(crate) fn pdf_scrolls_with(path: &str) -> bool {
-    path.to_ascii_lowercase().ends_with(".tex")
+    is_typst_path(path) || path.to_ascii_lowercase().ends_with(".tex")
 }
 
 pub(super) struct EditorSync {
@@ -57,9 +60,19 @@ impl EditorSync {
 }
 
 impl EditorPanel {
-    /// A `.tex` file showing its source.
+    /// A `.tex` file showing its source, or a `.typ` file.
     pub(crate) fn scrolls_with_pdf(&self, cx: &gpui::App) -> bool {
         pdf_scrolls_with(&self.relative) && !self.shows_latex_visual(cx)
+    }
+
+    /// What a compile reads of this file from the editor, saved or not.
+    pub(crate) fn typed(&self, cx: &gpui::App) -> Written {
+        let buffer = self.buffer.read(cx);
+        Written {
+            buffer: self.buffer.entity_id(),
+            version: buffer.version(),
+            text: buffer.text(),
+        }
     }
 
     /// What a compile that starts now reads of this file.

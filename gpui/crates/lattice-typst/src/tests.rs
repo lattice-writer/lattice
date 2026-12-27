@@ -304,3 +304,65 @@ fn a_jump_before_any_compile_of_that_document_says_so() {
     assert_eq!(cursor(root.path(), "loose.typ", 1, 1, &none), Jump::Nowhere);
     assert_eq!(click(root.path(), 9, (10.0, 10.0), &none), Jump::Nowhere);
 }
+
+/// The table's book: a running head, a figure and a footnote among the body
+/// text, a chapter included from the root and a section included beside it.
+const SCROLLED: &str = "#set page(width: 10cm, height: 8cm, header: [Running head])\n= Book\n\nThe opening words.\n\n#figure(rect(height: 1cm), caption: [A drawn box.])\n#pagebreak()\n#include \"/chapters/one.typ\"\n";
+const SCROLLED_CHAPTER: &str = "== One\n\nThe chapter's own sentence.#footnote[A note at the foot.]\n\n#include \"two.typ\"\n\nThe chapter's closing line.\n";
+const SCROLLED_SECTION: &str = "The section's first line.\n\nThe section's second line.\n";
+
+/// The task's acceptance, "the table is monotonic over a multi-file Typst
+/// document": every body line of every file lands on the page that sets it,
+/// where the jump from a caret on it lands, in reading order.
+#[test]
+fn the_scroll_table_walks_a_document_of_several_files_in_reading_order() {
+    let _serial = serial();
+    let root = project(&[
+        ("main.typ", SCROLLED),
+        ("chapters/one.typ", SCROLLED_CHAPTER),
+        ("chapters/two.typ", SCROLLED_SECTION),
+    ]);
+    let none = HashMap::new();
+    let request = ScrollTable {
+        root: root.path().to_path_buf(),
+        document: "main.typ".into(),
+    };
+    assert_eq!(scroll_table(&request), Jump::NotCompiled);
+    let built = build(root.path(), "main.typ", &none);
+    assert!(built.success, "{:?}", built.diagnostics);
+    let Jump::To(map) = scroll_table(&request) else {
+        panic!("no table");
+    };
+    assert_eq!(map.pages(), 2);
+    let height = 8.0 / 2.54 * 72.0;
+    let edges = [0.0, height + 10.0, 2.0 * height + 10.0];
+    let mut last = (1, 0.0);
+    for (path, line, page) in [
+        ("main.typ", 2, 1),
+        ("main.typ", 4, 1),
+        ("chapters/one.typ", 1, 2),
+        ("chapters/one.typ", 3, 2),
+        ("chapters/two.typ", 1, 2),
+        ("chapters/two.typ", 3, 2),
+        ("chapters/one.typ", 7, 2),
+    ] {
+        let there = map.pdf_place(path, line, 0.5, &edges).unwrap();
+        assert_eq!(there.page, page, "{path}:{line} {there:?}");
+        assert!(
+            (there.page, there.y) > last,
+            "{path}:{line} {there:?} is not below {last:?}"
+        );
+        last = (there.page, there.y);
+        // The caret's own jump is a box around the line's text.
+        let Jump::To(found) = cursor(root.path(), path, line, 5, &none) else {
+            panic!("no jump from {path}:{line}");
+        };
+        let mark = &found[0];
+        assert!(
+            (mark.y..=mark.y + mark.height).contains(&there.y),
+            "{path}:{line} is {there:?}, outside {mark:?}"
+        );
+        let back = map.source_place(there, &edges).unwrap();
+        assert_eq!((back.path.as_str(), back.line), (path, line));
+    }
+}

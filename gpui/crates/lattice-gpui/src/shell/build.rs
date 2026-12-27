@@ -154,10 +154,11 @@ impl Shell {
                 })
             })
             .collect();
-        let overlay: HashMap<String, String> = saved
+        // One read for the compile and for what scrolls by it.
+        let typed = self.typed_typst_buffers(cx);
+        let overlay = typed
             .iter()
-            .filter(|(path, _)| is_typst_path(path))
-            .map(|(path, text)| (path.clone(), text.clone()))
+            .map(|(p, typed)| (p.clone(), typed.text.clone()))
             .collect();
         let root = project.read(cx).root().to_path_buf();
         let mut files = Vec::new();
@@ -246,7 +247,7 @@ impl Shell {
             }
             this.update(cx, |this, _| this.build_pass_started()).ok();
             // Read once the saves are over: what they wrote is what compiles.
-            let Ok(buffers) = this.update(cx, |this, cx| this.scroll_buffers(cx)) else {
+            let Ok(buffers) = this.update(cx, |this, cx| this.scroll_buffers(typed, cx)) else {
                 return;
             };
             // latexmk reads the inputs after this: the live preview's token

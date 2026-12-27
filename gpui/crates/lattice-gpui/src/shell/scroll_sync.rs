@@ -1,7 +1,8 @@
-//! Scrolling the LaTeX source in front and the project's PDF together. Both
-//! panes say what happens to them (`editor_panel/scroll_sync.rs`,
+//! Scrolling the LaTeX or Typst source in front and the project's PDF
+//! together. Both panes say what happens to them (`editor_panel/scroll_sync.rs`,
 //! `pdf/view/follow.rs`); here `scroll_follow::Follow` decides which leads, and
-//! the other is taken to the place in the table SyncTeX recorded.
+//! the other is taken to the place in the compile's table: SyncTeX's for
+//! LaTeX, the Typst helper's for Typst.
 //!
 //! Only the docked PDF takes part, and only while it and the source are both
 //! on screen.
@@ -21,6 +22,10 @@ use language::BufferSnapshot;
 use lattice_core::latex::{
     self, PdfPlace, ScrollMap, SourcePlace,
     scroll_follow::{Carry, Follow, Pane, Report},
+};
+use lattice_core::{
+    project::is_typst_path,
+    typst_wire::{Jump, ScrollTable},
 };
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
@@ -67,9 +72,12 @@ struct Toggled;
 
 impl Global for Toggled {}
 
-/// The open files as a compile found them on disk, by their paths in the
-/// project.
-pub(super) struct Buffers(HashMap<String, Written>);
+/// What a compile read of the open files, by their paths in the project, and
+/// the Typst helper that holds what it made of them.
+pub(super) struct Buffers {
+    open: HashMap<String, Written>,
+    typst: Option<PathBuf>,
+}
 
 /// Everything one compile left to scroll by, which answers only for the PDF it
 /// wrote.
@@ -89,15 +97,31 @@ pub(super) fn table_of(
     digest: Option<&str>,
     buffers: Buffers,
 ) -> Option<Table> {
-    let compiled = (buffers.0.iter())
-        .map(|(path, written)| (path.clone(), written.text.clone()))
-        .collect();
-    let map = latex::scroll_map_as_compiled(root, Some(document), &compiled)
-        .inspect_err(|error| log::debug!("no table to scroll by: {error}"))
-        .ok()??;
+    let digest = digest?.to_string();
+    let map = if is_typst_path(document) {
+        let request = ScrollTable {
+            root: root.to_path_buf(),
+            document: document.to_string(),
+        };
+        match crate::typst::helper::scroll_table(buffers.typst.as_deref()?, request) {
+            Ok(Jump::To(map)) => map,
+            Ok(Jump::Nowhere | Jump::NotCompiled) => return None,
+            Err(failure) => {
+                log::debug!("no table to scroll by: {}", failure.message);
+                return None;
+            }
+        }
+    } else {
+        let compiled = (buffers.open.iter())
+            .map(|(path, written)| (path.clone(), written.text.clone()))
+            .collect();
+        latex::scroll_map_as_compiled(root, Some(document), &compiled)
+            .inspect_err(|error| log::debug!("no table to scroll by: {error}"))
+            .ok()??
+    };
     Some(Table {
         pdf: root.join(document).with_extension("pdf"),
-        digest: digest?.to_string(),
+        digest,
         map,
         buffers,
     })
@@ -126,7 +150,7 @@ pub(crate) struct ScrollSync {
 }
 
 fn commands(context: &CommandContext, out: &mut Vec<Command>) {
-    if context.latex_source {
+    if context.latex_source || context.typst_source {
         out.push(Command::new(
             "sync-scroll",
             t!("Sync scrolling"),
@@ -159,13 +183,30 @@ impl Shell {
         self.offer_scroll_sync(cx);
     }
 
-    /// What a compile about to start will read of the open files.
-    pub(super) fn scroll_buffers(&mut self, cx: &App) -> Buffers {
-        let open = self.open_editors().into_iter().map(|editor| {
+    /// What a compile about to start will read of the open files: what the
+    /// disk holds of them, and `typed` for those it reads from their editors.
+    pub(super) fn scroll_buffers(&mut self, typed: HashMap<String, Written>, cx: &App) -> Buffers {
+        let mut open: HashMap<_, _> = (self.open_editors().into_iter())
+            .map(|editor| {
+                let editor = editor.read(cx);
+                (editor.relative().to_string(), editor.written(cx))
+            })
+            .collect();
+        open.extend(typed);
+        Buffers {
+            open,
+            typst: crate::typst::binary(cx),
+        }
+    }
+
+    /// The open Typst files as their editors hold them now.
+    pub(super) fn typed_typst_buffers(&mut self, cx: &App) -> HashMap<String, Written> {
+        let open = self.open_editors().into_iter().filter_map(|editor| {
             let editor = editor.read(cx);
-            (editor.relative().to_string(), editor.written(cx))
+            is_typst_path(editor.relative())
+                .then(|| (editor.relative().to_string(), editor.typed(cx)))
         });
-        Buffers(open.collect())
+        open.collect()
     }
 
     /// A compile wrote `pdf`: keep what it left to scroll by, which may be
@@ -293,7 +334,7 @@ impl Shell {
         !self.pdf.read(cx).in_window() && on_screen(self.workspace.read(cx), "pdf")
     }
 
-    /// Whether `editor` shows LaTeX source on screen.
+    /// Whether `editor` shows source that scrolls with the PDF, on screen.
     fn source_in_front(&self, editor: &Entity<EditorPanel>, cx: &App) -> bool {
         editor.read(cx).scrolls_with_pdf(cx)
             && self
@@ -327,7 +368,7 @@ impl Shell {
         {
             return Some(kept.carry.clone());
         }
-        let carry = Arc::new(match table.buffers.0.get(path) {
+        let carry = Arc::new(match table.buffers.open.get(path) {
             Some(then) if then.buffer == buffer => Carry::from_edits(
                 now.edits_since::<language::Point>(&then.version)
                     .map(|edit| {

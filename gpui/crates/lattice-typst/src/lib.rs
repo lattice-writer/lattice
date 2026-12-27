@@ -20,11 +20,12 @@ use std::{
 
 use lattice_core::{
     latex::{BuildResult, BuildStep},
-    typst_wire::{ClickJump, CursorJump, Jump, PdfJump, SourceJump},
+    typst_wire::{ClickJump, CursorJump, Jump, PdfJump, ScrollTable, SourceJump, TableAnswer},
 };
 
 mod diagnostics;
 mod jump;
+mod scroll;
 mod world;
 
 pub use world::prewarm_fonts;
@@ -155,6 +156,13 @@ pub fn jump_from_cursor(request: &CursorJump) -> PdfJump {
             request.line,
             request.column,
         )
+    })
+}
+
+/// The table that scrolls the last compiled document and its PDF together.
+pub fn scroll_table(request: &ScrollTable) -> TableAnswer {
+    with_kept(&request.root, &request.document, |kept| {
+        scroll::table(kept).map_or(Jump::Nowhere, Jump::To)
     })
 }
 

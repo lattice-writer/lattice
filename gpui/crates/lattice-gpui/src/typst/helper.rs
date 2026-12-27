@@ -11,10 +11,11 @@
 //! without waiting for the compile in progress.
 //!
 //! Besides compiles, the helper answers the jumps between a Typst source
-//! and its PDF (`jump_from_click`, `jump_from_cursor`), which Typst has no
-//! SyncTeX map for. A helper of another wire protocol (one installed for
-//! this version before the jumps existed) is reported `outdated`, and the
-//! caller downloads this version's again.
+//! and its PDF (`jump_from_click`, `jump_from_cursor`) and the table sync
+//! scrolling reads (`scroll_table`), which Typst has no SyncTeX data for. A
+//! helper of another wire protocol (one installed for this version before
+//! a request existed) is reported `outdated`, and the caller downloads this
+//! version's again.
 
 use std::{
     collections::HashMap,
@@ -32,7 +33,8 @@ use std::{
 use lattice_core::{
     latex::BuildResult,
     typst_wire::{
-        ClickJump, Compile, CursorJump, Hello, PROTOCOL, PdfJump, Reply, Request, SourceJump,
+        ClickJump, Compile, CursorJump, Hello, PROTOCOL, PdfJump, Reply, Request, ScrollTable,
+        SourceJump, TableAnswer,
     },
 };
 use serde::de::DeserializeOwned;
@@ -330,6 +332,12 @@ pub fn jump_from_click(binary: &Path, request: ClickJump) -> Result<SourceJump, 
 /// From a caret in a Typst source to its places in the PDF (`CursorJump`).
 pub fn jump_from_cursor(binary: &Path, request: CursorJump) -> Result<PdfJump, Failure> {
     ask(binary, &Request::JumpFromCursor(request))
+}
+
+/// The table of source and PDF places of the document last compiled
+/// (`ScrollTable`).
+pub fn scroll_table(binary: &Path, request: ScrollTable) -> Result<TableAnswer, Failure> {
+    ask(binary, &Request::ScrollTable(request))
 }
 
 /// Stop the helper, before its files are removed: killed at once, even

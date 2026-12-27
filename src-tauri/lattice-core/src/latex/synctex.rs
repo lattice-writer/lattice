@@ -4,7 +4,7 @@ mod highlighted;
 mod records;
 mod scroll_map;
 
-pub use scroll_map::{PdfPlace, ScrollMap, SourcePlace};
+pub use scroll_map::{PdfPlace, ScrollMap, SourcePlace, TypesetFile, TypesetMark};
 
 use super::aux_files;
 use super::{compiled_document, lacks_synctex};
