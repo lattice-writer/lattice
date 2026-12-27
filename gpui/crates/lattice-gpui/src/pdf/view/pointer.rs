@@ -197,6 +197,7 @@ impl PdfView {
         let (_, height) = self.viewport_size();
         let page = (height - LINE_SCROLL).max(LINE_SCROLL);
         let (x, y) = self.scroll_offset();
+        self.before_hand();
         // In the book a scrolling key turns a spread, as the wheel does, and
         // ⌘↑ / ⌘↓ reach the first and the last spread.
         if !modifiers.secondary(cx)
@@ -204,7 +205,7 @@ impl PdfView {
             && self.book_key(&keystroke.key, modifiers.shift, cx)
         {
             cx.stop_propagation();
-            self.hand(Hand::Key, cx);
+            self.after_hand(Hand::Key, cx);
             return;
         }
         if modifiers.secondary(cx) && !modifiers.shift && !modifiers.alt {
@@ -213,13 +214,13 @@ impl PdfView {
                 "up" if self.page_mode().spreads() => {
                     cx.stop_propagation();
                     self.go_to_page(0, cx);
-                    self.hand(Hand::Key, cx);
+                    self.after_hand(Hand::Key, cx);
                     return;
                 }
                 "down" if self.page_mode().spreads() => {
                     cx.stop_propagation();
                     self.go_to_page(last, cx);
-                    self.hand(Hand::Key, cx);
+                    self.after_hand(Hand::Key, cx);
                     return;
                 }
                 _ => {}
@@ -267,7 +268,7 @@ impl PdfView {
         cx.stop_propagation();
         self.set_scroll(to, cx);
         // After the move: the reader's own scroll (`follow.rs`).
-        self.hand(Hand::Key, cx);
+        self.after_hand(Hand::Key, cx);
         cx.notify();
     }
 

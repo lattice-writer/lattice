@@ -329,6 +329,9 @@ impl Shell {
             .map(|(_, panel)| panel.clone())
             .collect();
         self.shown_panels = now.keys().copied().collect();
+        if !left.is_empty() {
+            self.stop_scroll_follow(cx);
+        }
         for panel in left {
             panel.set_active(false, window, cx);
         }

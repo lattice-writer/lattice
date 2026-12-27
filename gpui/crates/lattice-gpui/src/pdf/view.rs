@@ -78,8 +78,8 @@ pub use notes::{NoteDestination, OverleafNotes, PdfNotes, note_destination};
 
 pub use events::{HostLoad, OfferedSelection, PdfViewEvent, ToolbarAction};
 pub use follow::FollowEvent;
-use follow::Report;
 pub(super) use follow::hear_the_pointer;
+use lattice_core::latex::scroll_follow::Report;
 use page_changes::changed_pages;
 pub(super) use pages::PageSlot;
 pub use place::ViewPlace;
@@ -541,8 +541,8 @@ impl PdfView {
             px(-x.clamp(0., max_x.max(0.))),
             px(-y.clamp(0., max_y.max(0.))),
         ));
-        // Every move the viewer makes itself passes here; a hand's says so
-        // after it (`follow.rs`).
+        // Every move the viewer makes itself passes here; what a key's does is
+        // said after it (`follow.rs`).
         self.tell_follow(FollowEvent::Said(Report::Wrote), cx);
         // The pages the move left far behind let go of their images, and
         // those it reached are asked for.
@@ -566,6 +566,7 @@ impl PdfView {
     /// Lay the pages out at the current scale and width; a fit takes its
     /// scale from the page in view — its spread, in the two-page modes.
     fn relayout(&mut self) {
+        self.following.relaid();
         let (width, height) = self.viewport_size();
         let sizes = self.page_sizes().to_vec();
         let spread = layout::spread_pages(layout::spread_of(self.current_page), sizes.len());

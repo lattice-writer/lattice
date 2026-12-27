@@ -5,10 +5,9 @@
 
 use std::time::Instant;
 
-use editor::Editor;
 use gpui::{
-    AnyElement, Context, Focusable as _, IntoElement as _, ParentElement as _, Styled as _,
-    Subscription, Window, div, point, px,
+    AnyElement, Context, EntityId, Focusable as _, IntoElement as _, ParentElement as _,
+    Styled as _, Subscription, Window, div, point, px,
 };
 use lattice_core::latex::scroll_follow::{Glide, Hand, Report};
 use lattice_i18n::t;
@@ -24,6 +23,13 @@ pub enum SyncEvent {
     Said(Report),
     /// The strip's Open.
     Open,
+}
+
+/// A buffer's text as the disk holds it, and the buffer's version then.
+pub(crate) struct Written {
+    pub buffer: EntityId,
+    pub version: clock::Global,
+    pub text: String,
 }
 
 pub(super) struct EditorSync {
@@ -69,16 +75,34 @@ impl EditorPanel {
         self.relative.to_ascii_lowercase().ends_with(".tex") && !self.shows_latex_visual(cx)
     }
 
+    /// What a compile that starts now reads of this file.
+    pub(crate) fn written(&self, cx: &gpui::App) -> Written {
+        let buffer = self.buffer.read(cx);
+        // Edits typed and undone leave the text written under a newer version.
+        let version = if buffer.text() == self.saved_text {
+            buffer.version()
+        } else {
+            buffer.saved_version().clone()
+        };
+        Written {
+            buffer: self.buffer.entity_id(),
+            version,
+            text: self.saved_text.clone(),
+        }
+    }
+
     fn say(&self, report: Report, cx: &mut Context<Self>) {
         cx.emit(EditorPanelEvent::Sync(SyncEvent::Said(report)));
     }
 
     /// The reader's input is about to scroll the source.
     pub(super) fn sync_hand(&mut self, hand: Hand, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.scrolls_with_pdf(cx) {
+        self.scroll.glide = None;
+        // A scroll already asked for (a jump, a search) lands with this
+        // input's own, and the two cannot be told apart: neither leads.
+        if !self.scrolls_with_pdf(cx) || self.editor.read(cx).has_autoscroll_request() {
             return;
         }
-        self.scroll.glide = None;
         let at = Instant::now();
         self.say(Report::Hand(hand, at), cx);
         // The next frame scrolls to a caret the input moved; the one after
@@ -87,6 +111,12 @@ impl EditorPanel {
             cx.on_next_frame(window, move |this, _, cx| this.say(Report::Lapsed(at), cx));
             cx.notify();
         });
+    }
+
+    /// The program is about to move the source: a hand on it ends here.
+    pub(super) fn sync_wrote(&mut self, cx: &mut Context<Self>) {
+        self.scroll.glide = None;
+        self.say(Report::Wrote, cx);
     }
 
     pub(super) fn sync_press(&mut self, cx: &mut Context<Self>) {
@@ -155,11 +185,13 @@ impl EditorPanel {
         let Some((glide, left)) = self.scroll.glide.take() else {
             return;
         };
-        // Someone else has moved the view since: theirs stands.
-        if self
-            .editor
-            .update(cx, |editor, cx| editor.scroll_position(cx).y)
-            != left
+        // Someone else has moved the view since, or it is source no longer:
+        // theirs stands.
+        if !self.scrolls_with_pdf(cx)
+            || self
+                .editor
+                .update(cx, |editor, cx| editor.scroll_position(cx).y)
+                != left
         {
             return;
         }
@@ -206,6 +238,9 @@ impl EditorPanel {
     /// The strip at the foot of the source, while the PDF is in another file.
     pub(super) fn sync_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let path = self.scroll.elsewhere.as_deref()?;
+        if !self.scrolls_with_pdf(cx) {
+            return None;
+        }
         let name = path.rsplit('/').next().unwrap_or(path).to_string();
         let palette = cx.palette().clone();
         Some(

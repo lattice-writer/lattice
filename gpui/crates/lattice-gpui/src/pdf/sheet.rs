@@ -274,7 +274,7 @@ impl PdfView {
                             .on_drag({
                                 let view = cx.entity().downgrade();
                                 move |cx| {
-                                    view.update(cx, |this, cx| this.hand(Hand::Pointer, cx))
+                                    view.update(cx, |this, cx| this.after_hand(Hand::Pointer, cx))
                                         .ok();
                                 }
                             }),
@@ -367,10 +367,21 @@ impl PdfView {
                                 let book = view
                                     .update(cx, |this, cx| {
                                         this.stop_autoscroll(cx);
+                                        this.before_hand();
                                         let book = this.book_wheel(event, cx);
-                                        // After a spread it turned, so the
-                                        // turn counts as the hand's.
-                                        this.hand(Hand::Pointer, cx);
+                                        if book {
+                                            this.after_hand(Hand::Pointer, cx);
+                                        } else {
+                                            // The pages scroll as this event
+                                            // is dispatched: ask once it has.
+                                            let view = cx.entity().downgrade();
+                                            cx.defer(move |cx| {
+                                                view.update(cx, |this, cx| {
+                                                    this.after_hand(Hand::Pointer, cx)
+                                                })
+                                                .ok();
+                                            });
+                                        }
                                         book
                                     })
                                     .unwrap_or(false);

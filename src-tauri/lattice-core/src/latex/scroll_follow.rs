@@ -51,6 +51,35 @@ pub enum Report {
     Scrolled { autoscroll: bool, at: Instant },
 }
 
+/// Where a pane was when its moves were last accounted for. Asked before the
+/// reader's input it takes in what the program did, so that asked again after
+/// it, only what the input itself moved is the hand's.
+#[derive(Debug, Default)]
+pub struct Place(f64);
+
+impl Place {
+    /// Whether the pane is elsewhere than when last asked.
+    pub fn moved(&mut self, now: f64) -> bool {
+        let moved = (now - self.0).abs() > 0.5;
+        if moved {
+            self.0 = now;
+        }
+        moved
+    }
+
+    /// The reader's input is about to scroll the pane, now at `now`.
+    pub fn before_input(&mut self, now: f64) {
+        self.moved(now);
+    }
+
+    /// What to say once the input has left the pane at `now`: nothing when it
+    /// moved nothing, as a wheel over the margin or at the end does.
+    pub fn input(&mut self, hand: Hand, now: f64, at: Instant) -> Option<[Report; 3]> {
+        let scrolled = Report::Scrolled { autoscroll: false, at };
+        self.moved(now).then_some([Report::Hand(hand, at), scrolled, Report::Lapsed(at)])
+    }
+}
+
 /// Which pane leads. Only a scroll of the reader's hand makes one lead.
 #[derive(Debug, Default)]
 pub struct Follow {

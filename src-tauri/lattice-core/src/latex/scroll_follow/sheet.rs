@@ -18,13 +18,15 @@ pub struct Sheet(pub Vec<SheetRow>);
 impl Sheet {
     /// The height on the sheet of reading offset `read`.
     pub fn height_of(&self, read: f64) -> Option<f64> {
-        let row = self.0.iter().find(|row| read < row.read.1).or(self.0.last())?;
+        let ix = self.0.partition_point(|row| row.read.1 <= read);
+        let row = self.0.get(ix).or(self.0.last())?;
         Some(between(read, row.read, row.sheet))
     }
 
     /// The reading offset at height `height` of the sheet.
     pub fn read_at(&self, height: f64) -> Option<f64> {
-        let row = self.0.iter().find(|row| height < row.sheet.1).or(self.0.last())?;
+        let ix = self.0.partition_point(|row| row.sheet.1 <= height);
+        let row = self.0.get(ix).or(self.0.last())?;
         Some(between(height, row.sheet, row.read))
     }
 }

@@ -96,17 +96,84 @@ fn a_hand_holds_for_its_own_input_only() {
 #[test]
 fn a_typed_line_equal_to_its_neighbour_is_told_apart_by_the_edit() {
     // "A\nA\n" with a third "A" typed at the head, then at the tail.
-    let head = Carry::from_edits([((0, 0)..(0, 0), (0, 0)..(1, 0))], 3, 4);
+    let (two, three) = ("A\nA\n", "A\nA\nA\n");
+    let head = Carry::from_edits([((0, 0)..(0, 0), (0, 0)..(1, 0))], two, three);
     assert_eq!(head.to_current(0.0), 1.0);
-    let tail = Carry::from_edits([((2, 0)..(2, 0), (2, 0)..(3, 0))], 3, 4);
+    let tail = Carry::from_edits([((2, 0)..(2, 0), (2, 0)..(3, 0))], two, three);
     assert_eq!(tail.to_current(0.0), 0.0);
     // Deleting the first of them leaves the second where the first was.
-    let cut = Carry::from_edits([((0, 0)..(1, 0), (0, 0)..(0, 0))], 3, 2);
+    let cut = Carry::from_edits([((0, 0)..(1, 0), (0, 0)..(0, 0))], two, "A\n");
     assert_eq!(cut.to_compiled(0.0), 1.0);
     // Typing within a line keeps its number and its neighbours'.
-    let within = Carry::from_edits([((1, 1)..(1, 1), (1, 1)..(1, 4))], 3, 3);
+    let within = Carry::from_edits([((1, 1)..(1, 1), (1, 1)..(1, 4))], two, "A\nAxyz\n");
     assert_eq!(within.to_current(2.5), 2.5);
     assert_eq!(within.to_current(1.5), 1.5);
+}
+
+/// The same rule at a line's end: lines pasted after it, or cut from there,
+/// leave the line itself and the place within it where they were.
+#[test]
+fn lines_pasted_after_a_line_leave_it_where_it_was() {
+    let (two, five) = ("A\nB", "A\nX\nY\nZ\nB");
+    let pasted = Carry::from_edits([((0, 1)..(0, 1), (0, 1)..(3, 1))], two, five);
+    assert_eq!(pasted.to_current(0.5), 0.5);
+    assert_eq!(pasted.to_current(1.5), 4.5);
+    assert_eq!(pasted.to_compiled(0.5), 0.5);
+    let cut = Carry::from_edits([((0, 1)..(3, 1), (0, 1)..(0, 1))], five, two);
+    assert_eq!(cut.to_compiled(0.5), 0.5);
+    assert_eq!(cut.to_compiled(1.5), 4.5);
+    assert_eq!(cut.to_current(0.5), 0.5);
+}
+
+/// The plan's rule that a jump or a search never leads, even when the reader's
+/// hand is on the pane before the next frame shows it: each pane here moves by
+/// a write of the program or by the reader's input, at any spacing against the
+/// frames, a new table or a hidden pane among them, and only input that moved
+/// it may lead. The cases are interleavings, so they are drawn, not listed.
+#[test]
+fn only_what_the_input_moved_is_the_hands() {
+    let mut random = Seeded(0x6C07_8965_D5A3_17B1);
+    let now = Instant::now();
+    let (mut led, mut kept) = (0, 0);
+    for case in 0..2000 {
+        let mut follow = Follow::default();
+        let mut place = Place::default();
+        let mut offset = 0.0;
+        for step in 0..200 {
+            match random.below(5) {
+                // A jump, a search or the following writes; no frame yet.
+                0 => {
+                    offset += 1.0 + random.below(900) as f64;
+                    follow.hear(Pane::Pdf, Report::Wrote);
+                }
+                // A frame: whatever moved, nobody's hand is on it.
+                1 => {
+                    let moved = place.moved(offset);
+                    let report = Report::Scrolled { autoscroll: false, at: now };
+                    assert!(!moved || !follow.hear(Pane::Pdf, report), "case {case}.{step}");
+                }
+                // A new table, a hidden pane.
+                2 => follow = Follow::default(),
+                // Input, as the viewer takes it.
+                _ => {
+                    place.before_input(offset);
+                    let by = [0.0, 40.0, 300.0][random.below(3) as usize];
+                    offset += by;
+                    let mut leads = false;
+                    for report in place.input(Hand::Pointer, offset, now).into_iter().flatten() {
+                        leads |= follow.hear(Pane::Pdf, report);
+                    }
+                    assert_eq!(leads, by > 0.0, "case {case}.{step}: moved by {by}");
+                    if leads {
+                        led += 1
+                    } else {
+                        kept += 1
+                    }
+                }
+            }
+        }
+    }
+    assert!(led > 10_000 && kept > 10_000, "{led} {kept}");
 }
 
 #[test]
@@ -189,13 +256,18 @@ fn a_sheet_reads_its_pages_in_turn() {
     }
 }
 
+/// The plan's numbers: a step longer than an eighth of the view is eased over
+/// 70 ms, and not at all with reduced motion.
 #[test]
 fn only_a_long_step_is_eased_and_never_with_reduced_motion() {
     let start = Instant::now();
-    assert!(Glide::new(100.0, 180.0, 800.0, false, start).is_none());
+    let ms = Duration::from_millis;
+    assert!(Glide::new(100.0, 200.0, 800.0, false, start).is_none());
+    assert!(Glide::new(100.0, 201.0, 800.0, false, start).is_some());
     assert!(Glide::new(100.0, 900.0, 800.0, true, start).is_none());
     let glide = Glide::new(100.0, 900.0, 800.0, false, start).expect("a glide");
-    let (halfway, done) = glide.at(start + GLIDE / 2);
+    let (halfway, done) = glide.at(start + ms(35));
     assert!(!done && halfway > 500.0 && halfway < 900.0, "{halfway}");
-    assert_eq!(glide.at(start + GLIDE), (900.0, true));
+    assert!(!glide.at(start + ms(69)).1);
+    assert_eq!(glide.at(start + ms(70)), (900.0, true));
 }

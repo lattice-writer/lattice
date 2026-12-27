@@ -24,30 +24,54 @@ pub struct Carry {
 pub type Edit = (Range<(u32, u32)>, Range<(u32, u32)>);
 
 impl Carry {
-    /// From the edits a buffer records, in order. They say which of two equal
-    /// lines was typed, which no comparison of the two texts can.
+    /// From the edits a buffer records, in order, between the `compiled` text
+    /// and the `current` one. They say which of two equal lines was typed,
+    /// which no comparison of the two texts can.
     pub fn from_edits(
-        edits: impl IntoIterator<Item = Edit>, then_lines: usize, now_lines: usize,
+        edits: impl IntoIterator<Item = Edit>, compiled: &str, current: &str,
     ) -> Self {
-        let mut runs = Vec::new();
-        let (mut then, mut now) = (0, 0);
+        let then: Vec<&str> = compiled.split('\n').collect();
+        let now: Vec<&str> = current.split('\n').collect();
+        // The stretches of lines the edits reach, one where two reach one line.
+        let mut stretches: Vec<(Range<usize>, Range<usize>)> = Vec::new();
         for (old, new) in edits {
             // Whole lines in and out leave the line they end at alone; an edit
-            // within a line changes that line.
+            // within a line reaches that line.
             let whole =
                 [old.start, old.end, new.start, new.end].iter().all(|(_, column)| *column == 0);
             let past = usize::from(!whole);
-            let start = old.start.0 as usize;
-            if start > then {
-                runs.push(Run { now, then, len: start - then });
+            let old = old.start.0 as usize..(old.end.0 as usize + past).min(then.len());
+            let new = new.start.0 as usize..(new.end.0 as usize + past).min(now.len());
+            match stretches.last_mut() {
+                Some((held_old, held_new))
+                    if old.start < held_old.end || new.start < held_new.end =>
+                {
+                    held_old.end = held_old.end.max(old.end);
+                    held_new.end = held_new.end.max(new.end);
+                }
+                _ => stretches.push((old, new)),
             }
-            then = then.max(old.end.0 as usize + past);
-            now = now.max(new.end.0 as usize + past);
         }
-        if then_lines > then {
-            runs.push(Run { now, then, len: then_lines - then });
+        let mut runs = Vec::new();
+        let (mut at_then, mut at_now) = (0, 0);
+        for (mut old, mut new) in stretches {
+            // A line an edit reaches may be left as it was: lines pasted after
+            // its end leave it at the head, lines cut there likewise.
+            while !old.is_empty() && !new.is_empty() && then[old.start] == now[new.start] {
+                (old.start, new.start) = (old.start + 1, new.start + 1);
+            }
+            while !old.is_empty() && !new.is_empty() && then[old.end - 1] == now[new.end - 1] {
+                (old.end, new.end) = (old.end - 1, new.end - 1);
+            }
+            if old.start > at_then {
+                runs.push(Run { now: at_now, then: at_then, len: old.start - at_then });
+            }
+            (at_then, at_now) = (old.end, new.end);
         }
-        Self::ending(runs, then_lines, now_lines)
+        if then.len() > at_then {
+            runs.push(Run { now: at_now, then: at_then, len: then.len() - at_then });
+        }
+        Self::ending(runs, then.len(), now.len())
     }
 
     /// From the two texts alone, for a file that was not open at the compile.
@@ -57,7 +81,7 @@ impl Carry {
         let then_lines = compiled.split_inclusive('\n').count();
         let now_lines = current.split_inclusive('\n').count();
         if compiled == current {
-            return Self::from_edits([], then_lines, now_lines);
+            return Self::from_edits([], &compiled, &current);
         }
         // Context as long as both texts puts every line in the hunks, in order.
         let mut options = DiffOptions::new();

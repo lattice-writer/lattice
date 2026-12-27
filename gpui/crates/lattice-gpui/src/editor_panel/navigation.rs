@@ -25,6 +25,7 @@ impl EditorPanel {
             return;
         }
         let point = Point::new(line.saturating_sub(1), 0);
+        self.sync_wrote(cx);
         self.editor.update(cx, |editor, cx| {
             editor.change_selections(
                 SelectionEffects::scroll(Autoscroll::center()),

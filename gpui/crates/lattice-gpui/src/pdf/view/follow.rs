@@ -6,10 +6,10 @@
 //! anything, so the separate window and a root document's tab have neither the
 //! button nor the following.
 
-use std::{path::Path, time::Instant};
+use std::{cell::OnceCell, path::Path, rc::Rc, time::Instant};
 
 use gpui::{DispatchPhase, MouseDownEvent, WeakEntity};
-use lattice_core::latex::scroll_follow::{Glide, Hand, Report, Sheet, SheetRow};
+use lattice_core::latex::scroll_follow::{Glide, Hand, Place, Report, Sheet, SheetRow};
 
 use super::*;
 
@@ -36,18 +36,25 @@ pub(in crate::pdf) struct Following {
     /// What the place was last worked out from: a frame that moved and laid
     /// out nothing has nothing to say.
     seen: Option<((f32, f32), f32, usize, usize)>,
-    /// The reading offset last in the middle of the view.
-    position: f64,
+    /// The reading offset last accounted for in the middle of the view.
+    place: Place,
     /// A long step under way, and the offset it last left the view at.
     glide: Option<(Glide, (f32, f32))>,
-    /// The reader's input whose effects the next frame shows.
-    hand: Option<Instant>,
+    /// The page edges and the sheet of the current layout: every frame of a
+    /// scroll asks, and building them walks every page.
+    sheet: OnceCell<(Rc<[f64]>, Sheet)>,
 }
 
 impl Following {
     /// Another document, or none.
     pub(super) fn reset(&mut self) {
         (self.shown, self.seen, self.glide) = (None, None, None);
+        self.relaid();
+    }
+
+    /// The pages have been laid out anew.
+    pub(super) fn relaid(&mut self) {
+        self.sheet.take();
     }
 }
 
@@ -79,25 +86,33 @@ impl PdfView {
     }
 
     /// Where each page's top is in reading order, then where the last ends,
-    /// in PDF points (`ScrollMap`'s `edges`).
-    pub fn page_edges(&self) -> Vec<f64> {
-        let mut edges = vec![0.];
-        let count = self.page_sizes().len();
-        for (ix, (_, height)) in self.page_sizes().iter().enumerate() {
-            let end = edges[ix] + f64::from(*height);
-            edges.push(if ix + 1 < count {
-                end + PAGE_BREAK
-            } else {
-                end
-            });
-        }
-        edges
+    /// in PDF points (`ScrollMap`'s `edges`), and the sheet as laid out
+    /// against that order.
+    fn reading(&self) -> &(Rc<[f64]>, Sheet) {
+        self.following.sheet.get_or_init(|| {
+            let mut edges = vec![0.];
+            let count = self.page_sizes().len();
+            for (ix, (_, height)) in self.page_sizes().iter().enumerate() {
+                let end = edges[ix] + f64::from(*height);
+                edges.push(if ix + 1 < count {
+                    end + PAGE_BREAK
+                } else {
+                    end
+                });
+            }
+            let sheet = self.reading_sheet(&edges);
+            (edges.into(), sheet)
+        })
     }
 
-    /// The sheet as laid out, against the reading order.
+    pub fn page_edges(&self) -> Rc<[f64]> {
+        self.reading().0.clone()
+    }
+
     fn reading_sheet(&self, edges: &[f64]) -> Sheet {
         let mut rows: Vec<(usize, usize, f64, f64)> = Vec::new();
         for ix in 0..self.layout.len() {
+            // A book lays out one spread, from a later page.
             let Some(page) = self.layout.page(ix) else {
                 continue;
             };
@@ -128,20 +143,20 @@ impl PdfView {
         Sheet(segments)
     }
 
-    fn reading_middle(&self, edges: &[f64]) -> Option<f64> {
+    fn reading_middle(&self) -> Option<f64> {
         let height = self.viewport_size().1;
         if height <= 0. || self.drawing.hidden {
             return None;
         }
         let middle = f64::from(self.scroll_offset().1 + height / 2.);
-        self.reading_sheet(edges).read_at(middle)
+        self.reading().1.read_at(middle)
     }
 
     /// The page (1-based) and PDF points down it in the middle of the view,
     /// with the edges they were measured against.
-    pub fn middle_place(&self) -> Option<(u32, f64, Vec<f64>)> {
+    pub fn middle_place(&self) -> Option<(u32, f64, Rc<[f64]>)> {
+        let read = self.reading_middle()?;
         let edges = self.page_edges();
-        let read = self.reading_middle(&edges)?;
         let pages = self.page_sizes().len();
         let page = edges[..pages].partition_point(|top| *top <= read).max(1);
         Some((page as u32, read - edges[page - 1], edges))
@@ -149,7 +164,6 @@ impl PdfView {
 
     /// Put page `page` (1-based), `y` points down, in the middle of the view.
     pub fn follow_to(&mut self, page: u32, y: f64, cx: &mut Context<Self>) {
-        let edges = self.page_edges();
         let height = self.viewport_size().1;
         let Some(ix) = (page as usize).checked_sub(1) else {
             return;
@@ -163,7 +177,8 @@ impl PdfView {
             self.current_page = ix;
             self.relayout();
         }
-        let Some(middle) = self.reading_sheet(&edges).height_of(edges[ix] + y) else {
+        let (edges, sheet) = self.reading();
+        let Some(middle) = sheet.height_of(edges[ix] + y) else {
             return;
         };
         let (x, from) = self.scroll_offset();
@@ -183,14 +198,35 @@ impl PdfView {
         cx.notify();
     }
 
-    /// The reader's input has just scrolled the pages, or is about to.
-    pub(in crate::pdf) fn hand(&mut self, hand: Hand, cx: &mut Context<Self>) {
-        let at = Instant::now();
+    /// Whether the two panes are scrolling together.
+    fn following_on(&self) -> bool {
+        self.following.offered == Some((true, true))
+    }
+
+    /// The reader's input is about to scroll the pages: what the program has
+    /// moved until now is not its doing.
+    pub(in crate::pdf) fn before_hand(&mut self) {
         self.following.glide = None;
-        self.following.hand = Some(at);
-        self.tell_follow(FollowEvent::Said(Report::Hand(hand, at)), cx);
-        // The frame that shows what it did ends it.
-        cx.notify();
+        if self.following_on()
+            && let Some(position) = self.reading_middle()
+        {
+            self.following.place.before_input(position);
+        }
+    }
+
+    /// The reader's input has scrolled the pages, or left them where they were.
+    pub(in crate::pdf) fn after_hand(&mut self, hand: Hand, cx: &mut Context<Self>) {
+        self.following.glide = None;
+        if !self.following_on() {
+            return;
+        }
+        let Some(position) = self.reading_middle() else {
+            return;
+        };
+        let said = self.following.place.input(hand, position, Instant::now());
+        for report in said.into_iter().flatten() {
+            self.tell_follow(FollowEvent::Said(report), cx);
+        }
     }
 
     pub(in crate::pdf) fn tell_follow(&self, event: FollowEvent, cx: &mut Context<Self>) {
@@ -199,12 +235,11 @@ impl PdfView {
         }
     }
 
-    /// Each frame: step a glide, say where the view has moved to, and end the
-    /// input that moved it.
+    /// Each frame: step a glide, and say where the program has moved the view.
     pub(in crate::pdf) fn follow_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((on, _)) = self.following.offered else {
+        if self.following.offered.is_none() {
             return;
-        };
+        }
         if self.loading || self.pending_scroll.is_some() {
             self.following.glide = None;
             return;
@@ -213,6 +248,9 @@ impl PdfView {
         if self.following.shown.as_ref().map(Option::as_ref) != Some(shown) {
             self.following.shown = Some(shown.cloned());
             self.tell_follow(FollowEvent::Shown, cx);
+        }
+        if !self.following_on() {
+            return;
         }
         if let Some((glide, left)) = self.following.glide.take()
             // Someone else has moved the view since: theirs stands.
@@ -231,22 +269,19 @@ impl PdfView {
             self.layout.len(),
             self.current_page,
         );
-        if on && self.following.seen != Some(seen) {
+        if self.following.seen != Some(seen) {
             self.following.seen = Some(seen);
-            let edges = self.page_edges();
-            if let Some(position) = self.reading_middle(&edges)
-                && (position - self.following.position).abs() > 0.5
+            if let Some(position) = self.reading_middle()
+                && self.following.place.moved(position)
             {
-                self.following.position = position;
+                // Nobody's hand: it leads nothing, and a strip naming a file
+                // the view has left comes down.
                 let scrolled = Report::Scrolled {
                     autoscroll: false,
                     at: Instant::now(),
                 };
                 self.tell_follow(FollowEvent::Said(scrolled), cx);
             }
-        }
-        if let Some(at) = self.following.hand.take() {
-            self.tell_follow(FollowEvent::Said(Report::Lapsed(at)), cx);
         }
     }
 }

@@ -219,6 +219,7 @@ impl EditorPanel {
         let Some(place) = place(&root, &self.relative) else {
             return;
         };
+        self.sync_wrote(cx);
         let editor = self.editor().clone();
         editor.update(cx, |editor, cx| {
             let snapshot = editor.buffer().read(cx).snapshot(cx);

@@ -154,7 +154,6 @@ impl Shell {
                 })
             })
             .collect();
-        let buffers = self.scroll_buffers(cx);
         let overlay: HashMap<String, String> = saved
             .iter()
             .filter(|(path, _)| is_typst_path(path))
@@ -246,6 +245,10 @@ impl Shell {
                 }
             }
             this.update(cx, |this, _| this.build_pass_started()).ok();
+            // Read once the saves are over: what they wrote is what compiles.
+            let Ok(buffers) = this.update(cx, |this, cx| this.scroll_buffers(cx)) else {
+                return;
+            };
             // latexmk reads the inputs after this: the live preview's token
             // for the files as they are now.
             let live = live_preview.update(cx, |live, cx| live.build_started(request.quiet, cx));
@@ -265,13 +268,8 @@ impl Shell {
                             &files,
                             &saved,
                         );
-                        let scroll = table_of(
-                            &root,
-                            &result.root_document,
-                            pdf_digest.as_deref(),
-                            &saved,
-                            buffers,
-                        );
+                        let scroll =
+                            table_of(&root, &result.root_document, pdf_digest.as_deref(), buffers);
                         return Ok(Finished {
                             scroll,
                             result,
@@ -323,13 +321,8 @@ impl Shell {
                             &files,
                             &saved,
                         );
-                        let scroll = table_of(
-                            &root,
-                            &result.root_document,
-                            pdf_digest.as_deref(),
-                            &saved,
-                            buffers,
-                        );
+                        let scroll =
+                            table_of(&root, &result.root_document, pdf_digest.as_deref(), buffers);
                         Finished {
                             scroll,
                             result,
@@ -554,7 +547,13 @@ impl Shell {
                     }
                 });
                 if wrote_pdf {
-                    self.keep_scroll_table(scroll, cx);
+                    // A restated failure leaves the PDF before it, which
+                    // keeps its own table.
+                    if result.success || rewritten {
+                        let root = project.read(cx).root();
+                        let pdf = root.join(&result.root_document).with_extension("pdf");
+                        self.keep_scroll_table(pdf, pdf_digest.as_deref(), scroll, cx);
+                    }
                     self.read_compounds(
                         result.root_document.clone(),
                         result.aux_folder.clone(),
