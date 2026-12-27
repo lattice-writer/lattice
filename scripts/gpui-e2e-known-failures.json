@@ -376,10 +376,11 @@
     {
       "step": "Build current document saves the supplement, builds supplement.pdf once and shows it, and main.tex stays the main document",
       "platforms": [
-        "macos"
+        "macos",
+        "linux"
       ],
       "tier": "flaky",
-      "reason": "macOS: failed on the hosted runner in the v0.33.0 tag run (50397955229, 1148fb94d) and not in the earlier whole-scenario dispatch on main (50356595294), while the nightly on the Mac mini (run 50418114698, main at ab8d030b5) passes it. A test or environment cause, not a product bug. Owned by the pre-release batch.",
+      "reason": "macOS: failed on the hosted runner in the v0.33.0 tag run (50397955229, 1148fb94d) and not in the earlier whole-scenario dispatch on main (50356595294), while the nightly on the Mac mini (run 50418114698, main at ab8d030b5) passes it. A test or environment cause, not a product bug. Linux: one commit (b20806662, run 51961513813, job 2 of 3) failed it on attempt 1, where only succeeded was false (supplement.tex was live then, main.tex on the passing runs), and passed it on attempt 2; run 51970708726 (3502c3fef, only=pdf) passed it too. Unproven guess: build_current.rs reads succeeded once after its waits, and the automatic build of main.tex may already have replaced that status. Owned by the pre-release batch.",
       "followup": "pre-release"
     },
     {
