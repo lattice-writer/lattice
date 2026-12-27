@@ -19,7 +19,19 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `989d47f74`, the merge commit of fork PR [114](https://github.com/leo1oel/synara/pull/114) on `amp/lattice-v1.6.8-sync`.
+The current pin is `38ce33538`, the squash commit of fork PR [116](https://github.com/leo1oel/synara/pull/116) on `amp/lattice-v1.6.8-sync`, one commit over the previous pin `989d47f74`.
+
+- **Link colour:** in the embed, file links, web links and email links take Lattice's accent (ink green by default) instead of Synara's orange.
+  Switches, sliders, unread dots, info badges and the other controls that read the same colour variables follow it, and before the host sends its theme the embed falls back to ink green.
+  Standalone Synara keeps its orange.
+- **Range:** `embedMode.ts` and two test files; no `package.json`, lockfile, migration or protocol contract changed.
+- **Checks:** the fork PR's CI passed, as did its unit tests for the embed theme and the `ChatMarkdown.latticeIntegration` browser tests; the other embed regressions in [`synara-runtime.md`](synara-runtime.md#syncing-upstream) were not all run at this pin.
+  `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass; the audit used clean checkouts of both pins.
+- **Not run:** no staging, size report or installed app; the [pin-change checklist](release-process.md#after-a-synara-pin-change) is owed before the next release.
+
+**Fork size.** `git diff --shortstat 724cc93e4 38ce33538` in the fork (upstream `v2.7.0`): 1131 files, +115,619 / −14,671 lines.
+
+Under it, `989d47f74` is the merge commit of fork PR [114](https://github.com/leo1oel/synara/pull/114) on `amp/lattice-v1.6.8-sync`.
 It brings five fork PRs over the previous pin `aa035b372`, merged in the order [110](https://github.com/leo1oel/synara/pull/110), [111](https://github.com/leo1oel/synara/pull/111), [112](https://github.com/leo1oel/synara/pull/112), [113](https://github.com/leo1oel/synara/pull/113), [114](https://github.com/leo1oel/synara/pull/114).
 
 - **Agent panel type (PR 114):** in the embed, replies are 1px larger than the chat font setting and collapsed tool summaries 1px smaller, never below 11px.
