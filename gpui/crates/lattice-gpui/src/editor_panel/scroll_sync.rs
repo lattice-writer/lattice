@@ -17,6 +17,7 @@ use super::{
     EditorPanel, EditorPanelEvent,
     markdown_view::{line_at_row, row_at_line},
 };
+use crate::pdf::preferences;
 
 /// What the source tells the coordinator.
 pub enum SyncEvent {
@@ -100,7 +101,11 @@ impl EditorPanel {
         self.scroll.glide = None;
         // A scroll already asked for (a jump, a search) lands with this
         // input's own, and the two cannot be told apart: neither leads.
-        if !self.scrolls_with_pdf(cx) || self.editor.read(cx).has_autoscroll_request() {
+        // With the switch off, a scroll must cost the editor no extra frame.
+        if !preferences::sync_scroll()
+            || !self.scrolls_with_pdf(cx)
+            || self.editor.read(cx).has_autoscroll_request()
+        {
             return;
         }
         let at = Instant::now();

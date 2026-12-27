@@ -148,7 +148,10 @@ impl PdfView {
         if height <= 0. || self.drawing.hidden {
             return None;
         }
-        let middle = f64::from(self.scroll_offset().1 + height / 2.);
+        // A wheel leaves the offset past either end until the next frame pulls
+        // it back, and the pages never show that far.
+        let max = self.layout.max_scroll(self.viewport_size()).1.max(0.);
+        let middle = f64::from(self.scroll_offset().1.clamp(0., max) + height / 2.);
         self.reading().1.read_at(middle)
     }
 
