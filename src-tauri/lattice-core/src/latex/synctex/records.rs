@@ -266,6 +266,60 @@ pub(super) fn last_page_before(
     last
 }
 
+/// A place SyncTeX recorded a source line at, in PDF points from the page's
+/// top left.
+pub(super) struct Point<T> {
+    pub page: u32,
+    pub input: T,
+    pub line: u32,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Every character boundary, kern, glue and math node of the inputs `counts`
+/// keeps (asked once per input, with its path), in the order TeX shipped them,
+/// and the number of pages. Boxes are left out: they carry the line that
+/// opened them, often far from what they hold.
+pub(super) fn points<T: Copy>(
+    synctex: &str, mut counts: impl FnMut(&str) -> Option<T>,
+) -> (Vec<Point<T>>, u32) {
+    let mut scale = Scale::default();
+    let mut inputs = HashMap::new();
+    let mut points = Vec::new();
+    let (mut page, mut pages) = (None, 0);
+    for record in synctex.lines() {
+        if let Some((tag, path)) =
+            record.strip_prefix("Input:").and_then(|rest| rest.split_once(':'))
+        {
+            if let (Ok(tag), Some(input)) = (tag.parse::<u32>(), counts(path)) {
+                inputs.insert(tag, input);
+            }
+            continue;
+        }
+        if let Some(number) = record.strip_prefix('{') {
+            page = number.parse::<u32>().ok();
+            pages = pages.max(page.unwrap_or(0));
+            continue;
+        }
+        if record.starts_with('}') {
+            page = None;
+            continue;
+        }
+        let Some(page) = page else {
+            scale.read(record);
+            continue;
+        };
+        if !matches!(record.as_bytes().first(), Some(b'x' | b'k' | b'g' | b'$')) {
+            continue;
+        }
+        let Some(node) = Node::parse(&record[1..]) else { continue };
+        let Some(&input) = inputs.get(&node.tag).filter(|_| node.line > 0) else { continue };
+        let at = scale.target(page, Visible::new(&node, (0.0, 0.0, 0.0)));
+        points.push(Point { page, input, line: node.line, x: at.x, y: at.y });
+    }
+    (points, pages)
+}
+
 /// The page each heading is typeset on, by its index among `count`: asked
 /// once per input as SyncTeX declares it, with that input's path, `headings`
 /// answers the index and line of each heading the input holds.

@@ -167,7 +167,7 @@ pub use submission_review::{
 };
 pub use synctex::{
     body_pages, forward_search, forward_search_in, heading_pages, inverse_search,
-    inverse_search_in, BodySpan, SourceLine,
+    inverse_search_in, scroll_map, BodySpan, PdfPlace, ScrollMap, SourceLine, SourcePlace,
 };
 pub(crate) use venue::{document_venue, strip_comment};
 

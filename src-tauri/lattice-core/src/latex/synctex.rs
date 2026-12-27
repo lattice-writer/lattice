@@ -2,6 +2,9 @@
 
 mod highlighted;
 mod records;
+mod scroll_map;
+
+pub use scroll_map::{PdfPlace, ScrollMap, SourcePlace};
 
 use super::aux_files;
 use super::{compiled_document, lacks_synctex};
@@ -293,23 +296,43 @@ pub fn heading_pages(root: &Path, headings: &[SourceLine]) -> Result<Vec<Option<
     }))
 }
 
+/// The table that scrolls `document`'s source and PDF together (`None`: the
+/// compiled document), from one read of its SyncTeX data. `Ok(None)` when
+/// there is nothing to scroll by: no PDF yet, no SyncTeX data, or data that
+/// places none of the document's text.
+///
+/// The source is read as it is now, so build the table right after a compile:
+/// lines edited since then are not where SyncTeX recorded them.
+pub fn scroll_map(root: &Path, document: Option<&str>) -> Result<Option<ScrollMap>, String> {
+    let document = searched_document(root, document)?;
+    let pdf = root.join(&document).with_extension("pdf");
+    if !pdf.is_file() {
+        return Ok(None);
+    }
+    Ok(read_map(root, &document)
+        .and_then(|synctex| scroll_map::build(root, &root.join(&document), &pdf, &synctex)))
+}
+
 /// `document` (a root document's own preview tab), else the compiled
-/// document (a one-off root, else the default), and its PDF (relative to
+/// document (a one-off root, else the default).
+fn searched_document(root: &Path, document: Option<&str>) -> Result<String, String> {
+    let Some(document) = document else {
+        return compiled_document(root, &project::read_manifest(root)?);
+    };
+    let relative = Path::new(document);
+    let tex = relative.extension().is_some_and(|extension| extension == "tex");
+    if !tex || !project::stays_inside(relative) {
+        return Err("SyncTeX can only search a LaTeX document of this project.".to_string());
+    }
+    Ok(document.to_string())
+}
+
+/// `searched_document` and its PDF (relative to
 /// `root`), once that PDF exists and has SyncTeX data to search.
 fn synced_pdf(
     root: &Path, document: Option<&str>, unbuilt: &str,
 ) -> Result<(String, PathBuf), String> {
-    let document = match document {
-        Some(document) => {
-            let relative = Path::new(document);
-            let tex = relative.extension().is_some_and(|extension| extension == "tex");
-            if !tex || !project::stays_inside(relative) {
-                return Err("SyncTeX can only search a LaTeX document of this project.".to_string());
-            }
-            document.to_string()
-        }
-        None => compiled_document(root, &project::read_manifest(root)?)?,
-    };
+    let document = searched_document(root, document)?;
     let pdf = Path::new(&document).with_extension("pdf");
     if !root.join(&pdf).is_file() {
         return Err(unbuilt.to_string());
