@@ -9,7 +9,7 @@ mod carry;
 mod glide;
 mod sheet;
 
-pub use carry::Carry;
+pub use carry::{Carry, Edit};
 pub use glide::{Glide, GLIDE};
 pub use sheet::{Sheet, SheetRow};
 
@@ -19,7 +19,8 @@ pub const HAND_HOLDS: Duration = Duration::from_millis(160);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pane {
-    Source,
+    /// One source editor among those open.
+    Source(u64),
     Pdf,
 }
 
@@ -31,35 +32,55 @@ pub enum Hand {
     Key,
 }
 
-/// Which pane leads. Only the reader's hand makes one lead: a jump, a search,
-/// a rebuild, a restored place and the following itself touch nothing, so
-/// their scrolls move the other pane no more than the follower's do.
+/// What a pane says happened to it.
+#[derive(Clone, Copy, Debug)]
+pub enum Report {
+    /// Input of the reader's that scrolls it arrived.
+    Hand(Hand, Instant),
+    /// Everything the input of that instant does has been done. Said by the
+    /// pane, which knows its frames: a key that moved nothing, or a wheel at
+    /// the end of the text, must not lend its hand to the next scroll.
+    Lapsed(Instant),
+    /// The program scrolled it: a jump, a search, a rebuild, a restored
+    /// place, the following itself.
+    Wrote,
+    /// A click, which may jump.
+    Press,
+    /// It is somewhere else now, `autoscroll` when it moved to keep a caret
+    /// in view.
+    Scrolled { autoscroll: bool, at: Instant },
+}
+
+/// Which pane leads. Only a scroll of the reader's hand makes one lead.
 #[derive(Debug, Default)]
 pub struct Follow {
     touched: Option<(Pane, Hand, Instant)>,
 }
 
 impl Follow {
-    /// The reader's hand is scrolling `pane`, which takes the lead at once.
-    pub fn touch(&mut self, pane: Pane, hand: Hand, at: Instant) {
-        self.touched = Some((pane, hand, at));
-    }
-
-    /// A press that is not a scroll (a click, which may jump): no pane leads
-    /// until the hand scrolls one.
-    pub fn press(&mut self) {
-        self.touched = None;
-    }
-
-    /// `pane` scrolled, `autoscroll` when it moved to keep a caret in view.
-    /// Whether the other pane is to follow it.
-    pub fn scrolled(&self, pane: Pane, autoscroll: bool, at: Instant) -> bool {
-        self.touched.is_some_and(|(touched, hand, when)| {
-            touched == pane
-                && at.saturating_duration_since(when) <= HAND_HOLDS
-                // A caret only scrolls the source by hand when a key moved it.
-                && (!autoscroll || hand == Hand::Key)
-        })
+    /// Take in what `pane` says. True when the other pane is to follow it.
+    pub fn hear(&mut self, pane: Pane, report: Report) -> bool {
+        match report {
+            // The pane under the hand takes the lead at once.
+            Report::Hand(hand, at) => self.touched = Some((pane, hand, at)),
+            Report::Lapsed(of) => {
+                self.touched.take_if(|(on, _, at)| *on == pane && *at == of);
+            }
+            Report::Wrote => {
+                self.touched.take_if(|(on, ..)| *on == pane);
+            }
+            Report::Press => self.touched = None,
+            Report::Scrolled { autoscroll, at } => {
+                return self.touched.is_some_and(|(on, hand, when)| {
+                    on == pane
+                        && at.saturating_duration_since(when) <= HAND_HOLDS
+                        // A caret only scrolls the source by hand when a key
+                        // moved it.
+                        && (!autoscroll || hand == Hand::Key)
+                });
+            }
+        }
+        false
     }
 }
 

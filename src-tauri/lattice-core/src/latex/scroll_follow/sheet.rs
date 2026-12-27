@@ -27,12 +27,6 @@ impl Sheet {
         let row = self.0.iter().find(|row| height < row.sheet.1).or(self.0.last())?;
         Some(between(height, row.sheet, row.read))
     }
-
-    /// Whether `read` is among the rows laid out: a book lays out one spread.
-    pub fn holds(&self, read: f64) -> bool {
-        matches!((self.0.first(), self.0.last()),
-            (Some(first), Some(last)) if read >= first.read.0 && read <= last.read.1)
-    }
 }
 
 fn between(value: f64, from: (f64, f64), to: (f64, f64)) -> f64 {

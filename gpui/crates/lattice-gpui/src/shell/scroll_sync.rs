@@ -1,27 +1,37 @@
 //! Scrolling the LaTeX source in front and the project's PDF together. Both
-//! panes report what the reader's hand does (`editor_panel/scroll_sync.rs`,
-//! `pdf/view/follow.rs`); here one of them leads (`scroll_follow::Follow`) and
-//! the other is taken to the place in the same table SyncTeX recorded.
+//! panes say what happens to them (`editor_panel/scroll_sync.rs`,
+//! `pdf/view/follow.rs`); here `scroll_follow::Follow` decides which leads, and
+//! the other is taken to the place in the table SyncTeX recorded.
+//!
+//! Only the docked PDF takes part, and only while it and the source are both
+//! on screen.
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use gpui::{
-    AppContext as _, Context, Entity, Global, InteractiveElement as _, Subscription, Task, Window,
-    actions,
+    App, Context, Entity, EntityId, Global, InteractiveElement as _, Subscription, Window, actions,
 };
+use language::BufferSnapshot;
 use lattice_core::latex::{
-    self, PdfPlace, ScrollMap,
-    scroll_follow::{Carry, Follow, Pane},
+    self, PdfPlace, ScrollMap, SourcePlace,
+    scroll_follow::{Carry, Follow, Pane, Report},
 };
 use lattice_i18n::t;
+use lattice_ui::components::ToastLevel;
 
 use super::{
     Shell,
+    arrange::on_screen,
     commands::{Command, CommandContext, Section},
     parts::Part,
 };
 use crate::{
     editor_panel::{EditorPanel, scroll_sync::SyncEvent},
+    notices::{self, Notice},
     pdf::{FollowEvent, PdfView, PdfViewEvent, preferences},
 };
 
@@ -30,7 +40,7 @@ actions!(lattice, [ToggleSyncScroll]);
 pub(super) const PART: Part =
     Part {
         install: |window, cx| {
-            // The live PDF's viewer exists once the window does.
+            // The docked PDF's viewer exists once the window does.
             cx.defer_in(window, Shell::start_scroll_sync);
             Box::new(ScrollSync::default())
         },
@@ -48,21 +58,46 @@ struct Toggled;
 
 impl Global for Toggled {}
 
-/// The table of one PDF, by the digest of its bytes.
-struct Table {
+/// The open buffers as a compile found them, by their paths in the project.
+pub(super) struct Buffers(HashMap<String, (EntityId, BufferSnapshot)>);
+
+/// Everything one compile left to scroll by, which answers only for the PDF it
+/// wrote.
+pub(super) struct Table {
+    pdf: PathBuf,
+    /// The SHA-256 of that PDF's bytes.
     digest: String,
-    map: Arc<ScrollMap>,
+    map: ScrollMap,
+    buffers: Buffers,
+}
+
+/// The table of the compile that just ended, read before another can start:
+/// `compiled` and `buffers` are the text it read.
+pub(super) fn table_of(
+    root: &Path,
+    document: &str,
+    digest: Option<&str>,
+    compiled: &HashMap<String, String>,
+    buffers: Buffers,
+) -> Option<Table> {
+    let map = latex::scroll_map_as_compiled(root, Some(document), compiled)
+        .inspect_err(|error| log::debug!("no table to scroll by: {error}"))
+        .ok()??;
+    Some(Table {
+        pdf: root.join(document).with_extension("pdf"),
+        digest: digest?.to_string(),
+        map,
+        buffers,
+    })
 }
 
 #[derive(Default)]
 pub(crate) struct ScrollSync {
     follow: Follow,
-    table: Option<Table>,
-    /// The project of the last build, and the open editors' texts it read.
-    compiled: Option<(PathBuf, HashMap<String, String>)>,
-    /// The newest carry between a file's compiled text and its current one.
-    carry: Option<(String, String, Arc<Carry>)>,
-    build: Option<Task<()>>,
+    /// The newest first: the next compile's is in before its PDF is shown.
+    tables: Vec<Arc<Table>>,
+    /// The last carry worked out: for this file, this buffer as it then was.
+    carry: Option<(String, EntityId, BufferSnapshot, Arc<Carry>)>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -77,13 +112,15 @@ fn commands(context: &CommandContext, out: &mut Vec<Command>) {
     }
 }
 
-fn scrolls_with_pdf(editor: &EditorPanel) -> bool {
-    editor.relative().to_ascii_lowercase().ends_with(".tex")
+fn snapshot_of(editor: &Entity<EditorPanel>, cx: &App) -> Option<(EntityId, BufferSnapshot)> {
+    let buffer = editor.read(cx).editor().read(cx).buffer().read(cx);
+    let buffer = buffer.as_singleton()?;
+    Some((buffer.entity_id(), buffer.read(cx).snapshot()))
 }
 
 impl Shell {
     fn start_scroll_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let view = self.pdf.read(cx).live_view().clone();
+        let view = self.pdf.read(cx).docked_view().clone();
         let subscriptions = vec![
             cx.subscribe_in(&view, window, Self::on_pdf_follow),
             cx.observe_global::<Toggled>(|this, cx| this.offer_scroll_sync(cx)),
@@ -92,79 +129,72 @@ impl Shell {
         self.offer_scroll_sync(cx);
     }
 
-    /// The table for the PDF on screen, when it has been built.
-    fn scroll_table(&self, cx: &Context<Self>) -> Option<Arc<ScrollMap>> {
-        let shown = self.pdf.read(cx).live_view().read(cx).shown_digest()?;
-        let table = self.parts.get::<ScrollSync>().table.as_ref()?;
-        (table.digest == shown).then(|| table.map.clone())
+    /// What a compile about to start will read of the open buffers.
+    pub(super) fn scroll_buffers(&mut self, cx: &App) -> Buffers {
+        let open = self.open_editors().into_iter().filter_map(|editor| {
+            let path = editor.read(cx).relative().to_string();
+            Some((path, snapshot_of(&editor, cx)?))
+        });
+        Buffers(open.collect())
+    }
+
+    /// A compile wrote its PDF: keep what it left to scroll by.
+    pub(super) fn keep_scroll_table(&mut self, table: Option<Table>, cx: &mut Context<Self>) {
+        let Some(table) = table else {
+            return;
+        };
+        let sync = self.parts.get_mut::<ScrollSync>();
+        sync.tables
+            .retain(|held| (&held.pdf, &held.digest) != (&table.pdf, &table.digest));
+        sync.tables.insert(0, Arc::new(table));
+        sync.tables.truncate(2);
+        sync.carry = None;
+        // Neither pane moves for a table: what was under way was read from the
+        // one before.
+        let view = self.pdf.read(cx).docked_view().clone();
+        view.update(cx, |view, _| view.stop_following());
+        for editor in self.open_editors() {
+            editor.update(cx, |editor, cx| editor.stop_following(cx));
+        }
+        self.offer_scroll_sync(cx);
+    }
+
+    /// The table for the PDF the docked viewer shows.
+    fn scroll_table(&self, cx: &App) -> Option<Arc<Table>> {
+        let view = self.pdf.read(cx).docked_view().read(cx);
+        let (pdf, digest) = view.shown()?;
+        let tables = &self.parts.get::<ScrollSync>().tables;
+        tables
+            .iter()
+            .find(|table| table.pdf == pdf && table.digest == digest)
+            .cloned()
     }
 
     fn offer_scroll_sync(&mut self, cx: &mut Context<Self>) {
-        let offered = (
-            preferences::get().sync_scroll,
-            self.scroll_table(cx).is_some(),
-        );
-        let view = self.pdf.read(cx).live_view().clone();
-        view.update(cx, |view, cx| view.offer_sync(Some(offered), cx));
-    }
-
-    /// A build starts over these texts of the open editors: its table is read
-    /// against them, whatever is typed while it runs.
-    pub(super) fn scroll_compiling(&mut self, texts: &HashMap<String, String>, cx: &Context<Self>) {
-        let compiled = self.root(cx).map(|root| (root, texts.clone()));
-        self.parts.get_mut::<ScrollSync>().compiled = compiled;
-    }
-
-    /// Other bytes are on screen: read their table behind the window. The
-    /// table before stays until this one is in, and answers for no other PDF.
-    fn build_scroll_table(&mut self, cx: &mut Context<Self>) {
-        let view = self.pdf.read(cx).live_view().clone();
-        let (Some(digest), Some(root)) = (
-            view.read(cx).shown_digest().map(str::to_string),
-            self.root(cx),
-        ) else {
-            return;
-        };
-        let compiled = match &self.parts.get::<ScrollSync>().compiled {
-            Some((built, texts)) if *built == root => texts.clone(),
-            _ => HashMap::new(),
-        };
-        let read = cx.background_spawn(async move {
-            latex::scroll_map_as_compiled(&root, None, &compiled)
-                .inspect_err(|error| log::warn!("no table to scroll by: {error}"))
-        });
-        let build = cx.spawn(async move |this, cx| {
-            let map = read.await.ok().flatten();
-            this.update(cx, |this, cx| {
-                let sync = this.parts.get_mut::<ScrollSync>();
-                sync.table = map.map(|map| Table {
-                    digest,
-                    map: Arc::new(map),
-                });
-                sync.carry = None;
-                this.offer_scroll_sync(cx);
-            })
-            .ok();
-        });
-        self.parts.get_mut::<ScrollSync>().build = Some(build);
-        self.offer_scroll_sync(cx);
+        let on = preferences::sync_scroll();
+        let ready = self.scroll_table(cx).is_some();
+        let view = self.pdf.read(cx).docked_view().clone();
+        view.update(cx, |view, cx| view.offer_sync(Some((on, ready)), cx));
+        if !(on && ready) {
+            for editor in self.open_editors() {
+                editor.update(cx, |editor, cx| editor.stop_following(cx));
+            }
+        }
     }
 
     fn toggle_scroll_sync(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.scroll_table(cx).is_none() {
+            let hint = t!("Compile once to sync scrolling");
+            notices::show(Notice::new(ToastLevel::Info, hint).key("sync-scroll"), cx);
             return;
         }
-        preferences::update(|preferences| preferences.sync_scroll = !preferences.sync_scroll);
+        let on = !preferences::sync_scroll();
+        preferences::update(|preferences| preferences.sync_scroll = Some(on));
         cx.set_global(Toggled);
-        if preferences::get().sync_scroll {
-            // The PDF goes to where the source is.
-            if let Some(editor) = self.active_editor() {
-                self.lead_from_source(&editor, cx);
-            }
-        } else {
-            for editor in self.open_editors() {
-                editor.update(cx, |editor, cx| editor.show_pdf_elsewhere(None, cx));
-            }
+        self.offer_scroll_sync(cx);
+        // Turned on, the PDF goes to where the source is.
+        if on && let Some(editor) = self.active_editor() {
+            self.lead_from_source(&editor, cx);
         }
         window.refresh();
     }
@@ -179,17 +209,17 @@ impl Shell {
         let PdfViewEvent::Follow(event) = event else {
             return;
         };
-        let follow = &mut self.parts.get_mut::<ScrollSync>().follow;
         match event {
-            FollowEvent::Hand(hand, at) => follow.touch(Pane::Pdf, *hand, *at),
-            FollowEvent::Press => follow.press(),
-            FollowEvent::Scrolled(at) => {
-                if follow.scrolled(Pane::Pdf, false, *at) && preferences::get().sync_scroll {
+            FollowEvent::Said(report) => {
+                let follow = &mut self.parts.get_mut::<ScrollSync>().follow;
+                if follow.hear(Pane::Pdf, *report) && preferences::sync_scroll() {
                     self.lead_from_pdf(window, cx);
+                } else if matches!(report, Report::Scrolled { .. }) {
+                    self.drop_stale_strips(cx);
                 }
             }
             FollowEvent::Toggle => self.toggle_scroll_sync(window, cx),
-            FollowEvent::Shown => self.build_scroll_table(cx),
+            FollowEvent::Shown => self.offer_scroll_sync(cx),
         }
     }
 
@@ -200,114 +230,170 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let follow = &mut self.parts.get_mut::<ScrollSync>().follow;
         match event {
-            SyncEvent::Hand(hand, at) => follow.touch(Pane::Source, *hand, *at),
-            SyncEvent::Press => follow.press(),
-            SyncEvent::Scrolled { autoscroll, at } => {
-                if follow.scrolled(Pane::Source, *autoscroll, *at) && preferences::get().sync_scroll
-                {
+            SyncEvent::Said(report) => {
+                let pane = Pane::Source(editor.entity_id().as_u64());
+                let follow = &mut self.parts.get_mut::<ScrollSync>().follow;
+                if follow.hear(pane, *report) && preferences::sync_scroll() {
                     self.lead_from_source(editor, cx);
                 }
             }
-            SyncEvent::Open { path, line } => {
-                editor.update(cx, |editor, cx| editor.show_pdf_elsewhere(None, cx));
-                self.open_where_the_pdf_is(path, *line, window, cx);
+            SyncEvent::Open => {
+                editor.update(cx, |editor, cx| editor.hide_pdf_elsewhere(cx));
+                self.open_where_the_pdf_is(window, cx);
             }
         }
     }
 
-    /// The carry for `path`, whose text is now `current`, from the text the
-    /// table was built over.
-    fn carry(&mut self, map: &ScrollMap, path: &str, current: String) -> Option<Arc<Carry>> {
+    /// Whether the docked PDF is on screen.
+    fn pdf_in_front(&self, cx: &App) -> bool {
+        !self.pdf.read(cx).in_window() && on_screen(self.workspace.read(cx), "pdf")
+    }
+
+    /// Whether `editor` shows LaTeX source on screen.
+    fn source_in_front(&self, editor: &Entity<EditorPanel>, cx: &App) -> bool {
+        editor.read(cx).scrolls_with_pdf(cx)
+            && self
+                .view_of_editor(editor)
+                .is_some_and(|view| on_screen(self.workspace.read(cx), &view))
+    }
+
+    /// The source line in the middle of the PDF's view.
+    fn pdf_middle(&self, table: &Table, cx: &App) -> Option<SourcePlace> {
+        let view = self.pdf.read(cx).docked_view().read(cx);
+        let (page, y, edges) = view.middle_place()?;
+        table.map.source_place(PdfPlace { page, y }, &edges)
+    }
+
+    /// The carry between `editor`'s text and what `table` was compiled from:
+    /// by the buffer's own record of its edits where it was open then, else by
+    /// comparing the texts.
+    fn carry(
+        &mut self,
+        table: &Table,
+        path: &str,
+        editor: &Entity<EditorPanel>,
+        cx: &App,
+    ) -> Option<Arc<Carry>> {
+        let (buffer, now) = snapshot_of(editor, cx)?;
         let sync = self.parts.get_mut::<ScrollSync>();
-        if let Some((known, text, carry)) = &sync.carry
-            && known == path
-            && *text == current
+        if let Some((known, id, held, carry)) = &sync.carry
+            && (known.as_str(), *id) == (path, buffer)
+            && held.version() == now.version()
         {
             return Some(carry.clone());
         }
-        let carry = Arc::new(Carry::new(map.text(path)?, &current));
-        sync.carry = Some((path.to_string(), current, carry.clone()));
+        let carry = Arc::new(match table.buffers.0.get(path) {
+            Some((id, then)) if *id == buffer => Carry::from_edits(
+                now.edits_since::<language::Point>(then.version())
+                    .map(|edit| {
+                        let ends = |range: std::ops::Range<language::Point>| {
+                            (range.start.row, range.start.column)..(range.end.row, range.end.column)
+                        };
+                        (ends(edit.old), ends(edit.new))
+                    }),
+                then.max_point().row as usize + 1,
+                now.max_point().row as usize + 1,
+            ),
+            _ => Carry::new(table.map.text(path)?, &now.text()),
+        });
+        sync.carry = Some((path.to_string(), buffer, now, carry.clone()));
         Some(carry)
     }
 
     fn lead_from_source(&mut self, editor: &Entity<EditorPanel>, cx: &mut Context<Self>) {
-        let Some(map) = self.scroll_table(cx) else {
+        let Some(table) = self.scroll_table(cx) else {
             return;
         };
-        if !scrolls_with_pdf(editor.read(cx)) {
+        if !self.pdf_in_front(cx) || !self.source_in_front(editor, cx) {
             return;
         }
-        editor.update(cx, |editor, cx| editor.show_pdf_elsewhere(None, cx));
+        for editor in self.open_editors() {
+            editor.update(cx, |editor, cx| editor.hide_pdf_elsewhere(cx));
+        }
         let path = editor.read(cx).relative().to_string();
-        let text = editor.read(cx).editor().read(cx).text(cx);
         let line = editor.update(cx, |editor, cx| editor.middle_line(cx));
-        let (Some(line), Some(carry)) = (line, self.carry(&map, &path, text)) else {
+        let (Some(line), Some(carry)) = (line, self.carry(&table, &path, editor, cx)) else {
             return;
         };
         let then = carry.to_compiled(line);
-        let view = self.pdf.read(cx).live_view().clone();
+        let view = self.pdf.read(cx).docked_view().clone();
         let edges = view.read(cx).page_edges();
         // A file the table does not read (`\subfile`, `\import`) moves nothing.
-        let place = map.pdf_place(&path, then as u32 + 1, then.fract(), &edges);
+        let place = table
+            .map
+            .pdf_place(&path, then as u32 + 1, then.fract(), &edges);
         if let Some(place) = place {
             view.update(cx, |view, cx| view.follow_to(place.page, place.y, cx));
         }
     }
 
     fn lead_from_pdf(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(map), Some(editor)) = (self.scroll_table(cx), self.active_editor()) else {
+        let (Some(table), Some(editor)) = (self.scroll_table(cx), self.active_editor()) else {
             return;
         };
-        if !scrolls_with_pdf(editor.read(cx)) {
+        if !self.pdf_in_front(cx) || !self.source_in_front(&editor, cx) {
             return;
         }
-        let view = self.pdf.read(cx).live_view().clone();
-        let Some((page, y, edges)) = view.read(cx).middle_place() else {
+        let Some(place) = self.pdf_middle(&table, cx) else {
             return;
         };
-        let Some(place) = map.source_place(PdfPlace { page, y }, &edges) else {
-            return;
-        };
+        for other in self.open_editors() {
+            if other != editor {
+                other.update(cx, |other, cx| other.hide_pdf_elsewhere(cx));
+            }
+        }
         if place.path != editor.read(cx).relative() {
-            let elsewhere = Some((place.path, place.line));
-            editor.update(cx, |editor, cx| editor.show_pdf_elsewhere(elsewhere, cx));
+            editor.update(cx, |editor, cx| editor.show_pdf_elsewhere(place.path, cx));
             return;
         }
-        let text = editor.read(cx).editor().read(cx).text(cx);
-        let Some(carry) = self.carry(&map, &place.path, text) else {
+        editor.update(cx, |editor, cx| editor.hide_pdf_elsewhere(cx));
+        let Some(carry) = self.carry(&table, &place.path, &editor, cx) else {
             return;
         };
         let line = carry.to_current(f64::from(place.line - 1) + place.fraction);
-        editor.update(cx, |editor, cx| {
-            editor.show_pdf_elsewhere(None, cx);
-            editor.follow_to_line(line, window, cx);
-        });
+        editor.update(cx, |editor, cx| editor.follow_to_line(line, window, cx));
     }
 
-    /// Open `path` at the line that was `line` when it was compiled.
-    fn open_where_the_pdf_is(
-        &mut self,
-        path: &str,
-        line: u32,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(root) = self.root(cx) else {
+    /// The PDF moved by itself (a jump, a search): a strip naming a file it
+    /// has left comes down.
+    fn drop_stale_strips(&mut self, cx: &mut Context<Self>) {
+        let open = self.open_editors();
+        if !open
+            .iter()
+            .any(|editor| editor.read(cx).pdf_elsewhere().is_some())
+        {
+            return;
+        }
+        let path = self
+            .scroll_table(cx)
+            .and_then(|table| self.pdf_middle(&table, cx))
+            .map(|place| place.path);
+        for editor in open {
+            if editor.read(cx).pdf_elsewhere() != path.as_deref() {
+                editor.update(cx, |editor, cx| editor.hide_pdf_elsewhere(cx));
+            }
+        }
+    }
+
+    /// Open the file the PDF is in, at the line in the middle of its view.
+    fn open_where_the_pdf_is(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(table), Some(root)) = (self.scroll_table(cx), self.root(cx)) else {
             return;
         };
-        let file = root.join(path);
-        let current = match self.open_editor(&file, cx) {
-            Some(editor) => Some(editor.read(cx).editor().read(cx).text(cx)),
-            None => std::fs::read_to_string(&file).ok(),
+        let Some(place) = self.pdf_middle(&table, cx) else {
+            return;
         };
-        let carry = match (self.scroll_table(cx), current) {
-            (Some(map), Some(current)) => self.carry(&map, path, current),
-            _ => None,
+        let file = root.join(&place.path);
+        let carry = match self.open_editor(&file, cx) {
+            Some(editor) => self.carry(&table, &place.path, &editor, cx),
+            None => std::fs::read_to_string(&file)
+                .ok()
+                .zip(table.map.text(&place.path))
+                .map(|(now, then)| Arc::new(Carry::new(then, &now))),
         };
-        let line = carry.map_or(line, |carry| {
-            carry.to_current(f64::from(line - 1)) as u32 + 1
+        let line = carry.map_or(place.line, |carry| {
+            carry.to_current(f64::from(place.line - 1)) as u32 + 1
         });
         self.open_path(file, Some(line), window, cx);
     }

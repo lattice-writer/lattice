@@ -42,6 +42,8 @@ struct ScrollState {
     extent: Extent,
     /// A top row the bar asked for, not yet given to Zed.
     pending: Option<f64>,
+    /// The last frame moved Zed to a row the reader asked for.
+    by_hand: bool,
 }
 
 /// The editor's scroll, as the shared scrollbar reads and moves it.
@@ -84,6 +86,12 @@ impl ScrollbarHandle for EditorScroll {
 }
 
 impl LatticeEditor {
+    /// Whether the scroll the editor is reporting is one the reader made with
+    /// the bar, or a wheel beside the text; asked once of each.
+    pub fn take_hand_scroll(&self) -> bool {
+        std::mem::take(&mut self.scroll.state.borrow_mut().by_hand)
+    }
+
     /// The thumb's opacity as the scrollbar last drew it: 0 while it hides.
     pub fn scrollbar_opacity(&self) -> f32 {
         self.scroll.drawn.get()
@@ -129,6 +137,10 @@ impl LatticeEditor {
     ) -> AnyElement {
         let pending = self.scroll.state.borrow_mut().pending.take();
         if let Some(top) = pending {
+            let from = self
+                .editor
+                .update(cx, |editor, cx| editor.scroll_position(cx).y);
+            self.scroll.state.borrow_mut().by_hand = from != top;
             self.editor.update(cx, |editor, cx| {
                 let x = editor.scroll_position(cx).x;
                 editor.set_scroll_position(point(x, top), window, cx);

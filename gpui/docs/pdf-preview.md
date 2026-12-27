@@ -23,7 +23,10 @@ It jumps between the PDF and the source with SyncTeX: ⌘⇧J / Ctrl+Shift+J (or
 **Sync scrolling** (the link button beside locate, the ⋯ menu's row in a narrow toolbar, or the command palette; off until chosen, one choice kept across restarts) scrolls the live PDF and the `.tex` file in front together, each keeping the other's middle line in its middle (`shell/scroll_sync.rs`, `pdf/view/follow.rs`).
 Only the pane the reader's own hand scrolls leads (wheel or trackpad, a drag of the scrollbar, a key that moves through the text): jumps, Find, a rebuild, a restored place and the following itself move only their own pane, and touching the other pane hands the lead over at once.
 A step longer than an eighth of the view is eased over 70 ms, or jumps under Reduce motion.
-It scrolls by the table `lattice_core::latex::scroll_map_as_compiled` reads once for each PDF, against the text the build read, with lines typed since carried across; a failed build keeps the last good PDF and its table, and with no SyncTeX data the button is off with "Compile once to sync scrolling".
+It scrolls by the table `lattice_core::latex::scroll_map_as_compiled` reads as each build ends, against the text that build read, and that table answers only for the PDF the build wrote.
+Lines typed since are carried across by the open buffer's own record of its edits, or by comparing the texts for a file opened later.
+A failed build keeps the last good PDF and its table, and with no table for the PDF on screen the button is off with "Compile once to sync scrolling".
+Nothing moves while the source or the docked PDF is off screen, and the separate window takes no part.
 When the PDF scrolls into a file other than the one in front, the source stays put and a strip at its foot names that file, with Open.
 A file read through `\subfile` or `\import` is not in the table and scrolls nothing.
 The PDF's separate window and a root document's own PDF tab have no such button.

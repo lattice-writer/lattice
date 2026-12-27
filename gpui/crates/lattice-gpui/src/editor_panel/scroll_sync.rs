@@ -1,6 +1,6 @@
 //! The source's half of scrolling with the PDF (`shell/scroll_sync.rs` is the
-//! coordinator, `pdf/view/follow.rs` the other half): which of its scrolls are
-//! the writer's own, the line in the middle of the view, moving there, and the
+//! coordinator, `pdf/view/follow.rs` the other half): what happens to it, said
+//! as [`Report`]s, the line in the middle of the view, moving there, and the
 //! strip that says the PDF has gone on into another file.
 
 use std::time::Instant;
@@ -10,7 +10,7 @@ use gpui::{
     AnyElement, Context, Focusable as _, IntoElement as _, ParentElement as _, Styled as _,
     Subscription, Window, div, point, px,
 };
-use lattice_core::latex::scroll_follow::{Glide, Hand};
+use lattice_core::latex::scroll_follow::{Glide, Hand, Report};
 use lattice_i18n::t;
 use lattice_ui::{ActiveLattice as _, TextRole, TextRoleStyle as _, components::Button};
 
@@ -21,23 +21,16 @@ use super::{
 
 /// What the source tells the coordinator.
 pub enum SyncEvent {
-    /// The writer's hand is scrolling the source.
-    Hand(Hand, Instant),
-    /// A click: no scroll of the hand's.
-    Press,
-    Scrolled {
-        /// It moved to keep the caret in view.
-        autoscroll: bool,
-        at: Instant,
-    },
-    /// The strip's Open, at the 1-based line the PDF is at.
-    Open { path: String, line: u32 },
+    Said(Report),
+    /// The strip's Open.
+    Open,
 }
 
 pub(super) struct EditorSync {
-    /// The other file the PDF has scrolled into, and the line there.
-    elsewhere: Option<(String, u32)>,
-    glide: Option<Glide>,
+    /// The other file the PDF has scrolled into.
+    elsewhere: Option<String>,
+    /// A long step under way, and the row it last left the view at.
+    glide: Option<(Glide, f64)>,
     _keys: Subscription,
 }
 
@@ -48,16 +41,19 @@ impl EditorSync {
         // the editor's actions, which no key listener hears.
         let _keys = cx.intercept_keystrokes(move |event, window, cx| {
             let key = event.keystroke.key.as_str();
-            let moves = matches!(key, "up" | "down" | "pageup" | "pagedown" | "home" | "end");
-            if moves && !event.keystroke.modifiers.alt {
-                panel
-                    .update(cx, |panel, cx| {
-                        if panel.editor.focus_handle(cx).is_focused(window) {
-                            panel.sync_hand(Hand::Key, cx);
+            let moves = matches!(key, "up" | "down" | "pageup" | "pagedown" | "home" | "end")
+                && !event.keystroke.modifiers.alt;
+            panel
+                .update(cx, |panel, cx| {
+                    if panel.editor.focus_handle(cx).is_focused(window) {
+                        // Any key may jump.
+                        panel.scroll.glide = None;
+                        if moves {
+                            panel.sync_hand(Hand::Key, window, cx);
                         }
-                    })
-                    .ok();
-            }
+                    }
+                })
+                .ok();
         });
         Self {
             elsewhere: None,
@@ -68,45 +64,51 @@ impl EditorSync {
 }
 
 impl EditorPanel {
-    fn scrolls_with_pdf(&self) -> bool {
-        self.relative.to_ascii_lowercase().ends_with(".tex")
+    /// A `.tex` file showing its source.
+    pub(crate) fn scrolls_with_pdf(&self, cx: &gpui::App) -> bool {
+        self.relative.to_ascii_lowercase().ends_with(".tex") && !self.shows_latex_visual(cx)
     }
 
-    pub(super) fn sync_hand(&mut self, hand: Hand, cx: &mut Context<Self>) {
-        if self.scrolls_with_pdf() {
-            self.scroll.glide = None;
-            cx.emit(EditorPanelEvent::Sync(SyncEvent::Hand(
-                hand,
-                Instant::now(),
-            )));
+    fn say(&self, report: Report, cx: &mut Context<Self>) {
+        cx.emit(EditorPanelEvent::Sync(SyncEvent::Said(report)));
+    }
+
+    /// The reader's input is about to scroll the source.
+    pub(super) fn sync_hand(&mut self, hand: Hand, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.scrolls_with_pdf(cx) {
+            return;
         }
+        self.scroll.glide = None;
+        let at = Instant::now();
+        self.say(Report::Hand(hand, at), cx);
+        // The next frame scrolls to a caret the input moved; the one after
+        // that starts with the input spent.
+        cx.on_next_frame(window, move |_, window, cx| {
+            cx.on_next_frame(window, move |this, _, cx| this.say(Report::Lapsed(at), cx));
+            cx.notify();
+        });
     }
 
     pub(super) fn sync_press(&mut self, cx: &mut Context<Self>) {
-        if self.scrolls_with_pdf() {
-            self.scroll.glide = None;
-            cx.emit(EditorPanelEvent::Sync(SyncEvent::Press));
-        }
+        self.scroll.glide = None;
+        self.say(Report::Press, cx);
     }
 
     /// The editor scrolled, by anyone.
-    pub(super) fn sync_scrolled(
-        &mut self,
-        editor: &gpui::Entity<Editor>,
-        autoscroll: bool,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.scrolls_with_pdf() {
+    pub(super) fn sync_scrolled(&mut self, autoscroll: bool, cx: &mut Context<Self>) {
+        let by_bar = self.lattice.read(cx).take_hand_scroll();
+        if !self.scrolls_with_pdf(cx) {
             return;
         }
-        // The scrollbar is Zed's: its drag shows only here.
-        if editor.read(cx).scroll_manager.any_scrollbar_dragged() {
-            self.sync_hand(Hand::Pointer, cx);
+        let at = Instant::now();
+        if by_bar {
+            self.scroll.glide = None;
+            self.say(Report::Hand(Hand::Pointer, at), cx);
         }
-        cx.emit(EditorPanelEvent::Sync(SyncEvent::Scrolled {
-            autoscroll,
-            at: Instant::now(),
-        }));
+        self.say(Report::Scrolled { autoscroll, at }, cx);
+        if by_bar {
+            self.say(Report::Lapsed(at), cx);
+        }
     }
 
     /// The 0-based buffer line, with how far through it, in the middle of the
@@ -129,6 +131,7 @@ impl EditorPanel {
         cx: &mut Context<Self>,
     ) {
         let reduce_motion = cx.reduce_motion();
+        self.say(Report::Wrote, cx);
         let glide = self.editor.update(cx, |editor, cx| {
             let view = editor.visible_line_count()?;
             let snapshot = editor.display_snapshot(cx);
@@ -139,7 +142,7 @@ impl EditorPanel {
             if glide.is_none() {
                 editor.set_scroll_position(point(from.x, to), window, cx);
             }
-            glide
+            glide.map(|glide| (glide, from.y))
         });
         let stepping = self.scroll.glide.is_some();
         self.scroll.glide = glide;
@@ -149,38 +152,61 @@ impl EditorPanel {
     }
 
     fn step_glide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(glide) = self.scroll.glide else {
+        let Some((glide, left)) = self.scroll.glide.take() else {
             return;
         };
+        // Someone else has moved the view since: theirs stands.
+        if self
+            .editor
+            .update(cx, |editor, cx| editor.scroll_position(cx).y)
+            != left
+        {
+            return;
+        }
         let (to, done) = glide.at(Instant::now());
-        self.editor.update(cx, |editor, cx| {
+        self.say(Report::Wrote, cx);
+        let reached = self.editor.update(cx, |editor, cx| {
             let x = editor.scroll_position(cx).x;
             editor.set_scroll_position(point(x, to), window, cx);
+            editor.scroll_position(cx).y
         });
-        if done {
-            self.scroll.glide = None;
-        } else {
+        if !done {
+            self.scroll.glide = Some((glide, reached));
             cx.on_next_frame(window, Self::step_glide);
         }
         cx.notify();
     }
 
-    /// Say that the PDF has scrolled into another file (`None`: it has not).
-    pub(crate) fn show_pdf_elsewhere(
-        &mut self,
-        elsewhere: Option<(String, u32)>,
-        cx: &mut Context<Self>,
-    ) {
-        if self.scroll.elsewhere != elsewhere {
-            self.scroll.elsewhere = elsewhere;
+    /// Say that the PDF has scrolled into another file.
+    pub(crate) fn show_pdf_elsewhere(&mut self, path: String, cx: &mut Context<Self>) {
+        self.scroll.glide = None;
+        if self.scroll.elsewhere.as_ref() != Some(&path) {
+            self.scroll.elsewhere = Some(path);
             cx.notify();
         }
     }
 
+    pub(crate) fn pdf_elsewhere(&self) -> Option<&str> {
+        self.scroll.elsewhere.as_deref()
+    }
+
+    /// Take the strip down.
+    pub(crate) fn hide_pdf_elsewhere(&mut self, cx: &mut Context<Self>) {
+        if self.scroll.elsewhere.take().is_some() {
+            cx.notify();
+        }
+    }
+
+    /// Nothing here still answers the PDF: no step, no strip.
+    pub(crate) fn stop_following(&mut self, cx: &mut Context<Self>) {
+        self.scroll.glide = None;
+        self.hide_pdf_elsewhere(cx);
+    }
+
     /// The strip at the foot of the source, while the PDF is in another file.
     pub(super) fn sync_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (path, line) = self.scroll.elsewhere.clone()?;
-        let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+        let path = self.scroll.elsewhere.as_deref()?;
+        let name = path.rsplit('/').next().unwrap_or(path).to_string();
         let palette = cx.palette().clone();
         Some(
             div()
@@ -206,11 +232,8 @@ impl EditorPanel {
                     Button::new("scroll-sync-open", t!("Open"))
                         .primary()
                         .compact()
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(EditorPanelEvent::Sync(SyncEvent::Open {
-                                path: path.clone(),
-                                line,
-                            }))
+                        .on_click(cx.listener(|_, _, _, cx| {
+                            cx.emit(EditorPanelEvent::Sync(SyncEvent::Open))
                         })),
                 )
                 .into_any_element(),

@@ -270,7 +270,14 @@ impl PdfView {
                         FluidScrollbar::vertical("pdf-scrollbar", &self.scroll)
                             .feel(ScrollbarFeel::DOCUMENT)
                             .drawn_opacity(self.scrollbar_drawn.clone())
-                            .drawn_thumb(self.scrollbar_thumb.clone()),
+                            .drawn_thumb(self.scrollbar_thumb.clone())
+                            .on_drag({
+                                let view = cx.entity().downgrade();
+                                move |cx| {
+                                    view.update(cx, |this, cx| this.hand(Hand::Pointer, cx))
+                                        .ok();
+                                }
+                            }),
                     )
                     .child(
                         FluidScrollbar::horizontal("pdf-scrollbar-x", &self.scroll)
@@ -360,8 +367,11 @@ impl PdfView {
                                 let book = view
                                     .update(cx, |this, cx| {
                                         this.stop_autoscroll(cx);
+                                        let book = this.book_wheel(event, cx);
+                                        // After a spread it turned, so the
+                                        // turn counts as the hand's.
                                         this.hand(Hand::Pointer, cx);
-                                        this.book_wheel(event, cx)
+                                        book
                                     })
                                     .unwrap_or(false);
                                 if book {

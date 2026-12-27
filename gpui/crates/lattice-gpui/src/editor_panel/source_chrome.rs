@@ -236,7 +236,7 @@ impl EditorPanel {
                             {
                                 this.update(cx, |this, cx| {
                                     this.release_rail(cx);
-                                    this.sync_hand(Hand::Pointer, cx);
+                                    this.sync_hand(Hand::Pointer, window, cx);
                                 })
                                 .ok();
                             }

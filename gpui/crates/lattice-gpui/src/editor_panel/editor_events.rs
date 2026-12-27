@@ -66,7 +66,7 @@ impl EditorPanel {
             // `.tex` file's highlights are painted where it shows.
             EditorEvent::ScrollPositionChanged { local, autoscroll } => {
                 if *local {
-                    self.sync_scrolled(&editor, *autoscroll, cx);
+                    self.sync_scrolled(*autoscroll, cx);
                 }
                 self.clear_definition_link(cx);
                 self.markdown_source_scrolled(cx);

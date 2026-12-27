@@ -12,61 +12,107 @@ impl Seeded {
     }
 
     fn pane(&mut self) -> Pane {
-        [Pane::Source, Pane::Pdf][self.below(2) as usize]
+        [Pane::Source(1), Pane::Source(2), Pane::Pdf][self.below(3) as usize]
     }
 }
 
-/// The task's acceptance: the pane that follows never leads. The reader's
-/// touches and presses on either pane are mixed, at any spacing, with scroll
-/// reports of either: a follower's write, a jump, a search or a rebuild look
-/// no different from any other report.
+/// The task's acceptance: the pane that follows never leads. Each scroll here
+/// has a cause the generator knows: the reader's hand, or the program writing
+/// the pane (the following itself, a jump, a search, a rebuild). The reports
+/// go in as the two views say them, `Report` by `Report`, at any spacing and
+/// with no look at the rule inside. A property test, because the cases are
+/// orders of events without end, which no list of them covers.
 #[test]
 fn the_follower_never_leads() {
     let mut random = Seeded(0x9E37_79B9_7F4A_7C15);
     let start = Instant::now();
-    let mut led = [0; 2];
+    let (mut by_hand, mut by_program) = (0, 0);
     for case in 0..2000 {
         let mut follow = Follow::default();
         let mut now = start;
-        // The pane the hand is on, and when it last moved it.
-        let mut hand: Option<(Pane, Instant)> = None;
+        // The pane the reader's hand last reached with nothing after it that
+        // ends a hand.
+        let mut holder = None;
         for step in 0..200 {
             now += Duration::from_millis(random.below(90));
-            match random.below(5) {
+            let pane = random.pane();
+            let scrolled = Report::Scrolled { autoscroll: false, at: now };
+            match random.below(6) {
                 0 => {
-                    let pane = random.pane();
-                    let kind = [Hand::Pointer, Hand::Key][random.below(2) as usize];
-                    follow.touch(pane, kind, now);
-                    hand = Some((pane, now));
-                    assert!(follow.scrolled(pane, false, now), "case {case}.{step}: hand ignored");
+                    follow.hear(pane, Report::Hand(Hand::Pointer, now));
+                    assert!(follow.hear(pane, scrolled), "case {case}.{step}: hand ignored");
+                    holder = Some(pane);
+                    by_hand += 1;
                 }
                 1 => {
-                    follow.press();
-                    hand = None;
+                    follow.hear(pane, Report::Press);
+                    holder = None;
                 }
+                2 => {
+                    follow.hear(pane, Report::Wrote);
+                    assert!(!follow.hear(pane, scrolled), "case {case}.{step}: a write led");
+                    holder = holder.filter(|held| *held != pane);
+                    by_program += 1;
+                }
+                // A report arriving late, from a pane the hand is not on.
                 _ => {
-                    let pane = random.pane();
-                    let leads = follow.scrolled(pane, random.below(2) == 0, now);
-                    let under_hand = hand
-                        .is_some_and(|(on, at)| on == pane && now.duration_since(at) <= HAND_HOLDS);
-                    assert!(under_hand || !leads, "case {case}.{step}: the follower led");
-                    led[usize::from(leads)] += 1;
+                    if holder != Some(pane) {
+                        assert!(!follow.hear(pane, scrolled), "case {case}.{step}: led late");
+                        by_program += 1;
+                    }
                 }
             }
         }
     }
-    // Both answers came up often enough to mean something.
-    assert!(led[0] > 10_000 && led[1] > 10_000, "{led:?}");
+    // Both causes came up often enough to mean something.
+    assert!(by_hand > 10_000 && by_program > 10_000, "{by_hand} {by_program}");
+}
+
+/// The plan's rules: a hand holds for 160 ms, ends with its input, and leads
+/// a caret's scroll only by a key.
+#[test]
+fn a_hand_holds_for_its_own_input_only() {
+    let now = Instant::now();
+    let ms = Duration::from_millis;
+    let scrolled = |autoscroll, after| Report::Scrolled { autoscroll, at: now + ms(after) };
+    let pane = Pane::Source(1);
+    let mut follow = Follow::default();
+    follow.hear(pane, Report::Hand(Hand::Pointer, now));
+    assert!(follow.hear(pane, scrolled(false, 160)));
+    assert!(!follow.hear(pane, scrolled(false, 161)));
+    assert!(!follow.hear(pane, scrolled(true, 0)));
+    follow.hear(pane, Report::Hand(Hand::Key, now));
+    assert!(follow.hear(pane, scrolled(true, 0)));
+    // An older input's end does not take the hand a newer one gave.
+    follow.hear(pane, Report::Hand(Hand::Key, now + ms(20)));
+    follow.hear(pane, Report::Lapsed(now));
+    assert!(follow.hear(pane, scrolled(true, 30)));
+    follow.hear(pane, Report::Lapsed(now + ms(20)));
+    assert!(!follow.hear(pane, scrolled(true, 30)));
+}
+
+/// The plan's rule for uncompiled edits: of two equal lines, the buffer's
+/// record says which was typed.
+#[test]
+fn a_typed_line_equal_to_its_neighbour_is_told_apart_by_the_edit() {
+    // "A\nA\n" with a third "A" typed at the head, then at the tail.
+    let head = Carry::from_edits([((0, 0)..(0, 0), (0, 0)..(1, 0))], 3, 4);
+    assert_eq!(head.to_current(0.0), 1.0);
+    let tail = Carry::from_edits([((2, 0)..(2, 0), (2, 0)..(3, 0))], 3, 4);
+    assert_eq!(tail.to_current(0.0), 0.0);
+    // Deleting the first of them leaves the second where the first was.
+    let cut = Carry::from_edits([((0, 0)..(1, 0), (0, 0)..(0, 0))], 3, 2);
+    assert_eq!(cut.to_compiled(0.0), 1.0);
+    // Typing within a line keeps its number and its neighbours'.
+    let within = Carry::from_edits([((1, 1)..(1, 1), (1, 1)..(1, 4))], 3, 3);
+    assert_eq!(within.to_current(2.5), 2.5);
+    assert_eq!(within.to_current(1.5), 1.5);
 }
 
 #[test]
-fn a_caret_scroll_leads_only_after_a_key() {
-    let mut follow = Follow::default();
-    let now = Instant::now();
-    follow.touch(Pane::Source, Hand::Pointer, now);
-    assert!(!follow.scrolled(Pane::Source, true, now));
-    follow.touch(Pane::Source, Hand::Key, now);
-    assert!(follow.scrolled(Pane::Source, true, now));
+fn line_endings_alone_move_nothing() {
+    let carry = Carry::new("a\r\nb\r\nc\r\n", "a\nnew\nb\nc\n");
+    assert_eq!(carry.to_current(1.0), 2.0);
 }
 
 const PAPER: &str =

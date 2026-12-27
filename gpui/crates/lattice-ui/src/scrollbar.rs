@@ -246,7 +246,11 @@ pub struct FluidScrollbar {
     drawn: Option<Rc<Cell<f32>>>,
     drawn_thumb: Option<Rc<Cell<Option<DrawnThumb>>>>,
     gutter: Option<AbsoluteLength>,
+    dragged: Option<Dragged>,
 }
+
+/// Said after the reader's press or drag on the bar has moved the content.
+type Dragged = Rc<dyn Fn(&mut App)>;
 
 /// The thumb as it was last painted, and the track it stands in.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -266,6 +270,7 @@ impl FluidScrollbar {
             drawn: None,
             drawn_thumb: None,
             gutter: None,
+            dragged: None,
         }
     }
 
@@ -279,6 +284,12 @@ impl FluidScrollbar {
     /// default, the code ink over the source editor (`--code-ink`).
     pub fn ink(mut self, ink: Hsla) -> Self {
         self.ink = Some(ink);
+        self
+    }
+
+    /// Hear each move the reader makes with the bar itself.
+    pub fn on_drag(mut self, dragged: impl Fn(&mut App) + 'static) -> Self {
+        self.dragged = Some(Rc::new(dragged));
         self
     }
 
@@ -334,6 +345,7 @@ impl IntoElement for FluidScrollbar {
             drawn,
             drawn_thumb,
             gutter,
+            dragged,
         } = self;
         div()
             .absolute()
@@ -415,7 +427,16 @@ impl IntoElement for FluidScrollbar {
                             }
                             state.last_offset = Some(offset);
                         });
-                        listen(&state, &handle, axis, feel.press, &prepainted, window);
+                        let dragged = dragged.clone();
+                        listen(
+                            &state,
+                            &handle,
+                            axis,
+                            feel.press,
+                            &prepainted,
+                            dragged,
+                            window,
+                        );
                         let reduce = cx.reduce_motion();
                         let running = state.update(cx, |state, _| state.reconcile(now, reduce));
                         schedule_timeout(&state, now, window, cx);
@@ -472,6 +493,7 @@ fn listen(
     axis: ScrollAxis,
     press: TrackPress,
     prepainted: &Prepainted,
+    dragged: Option<Dragged>,
     window: &mut Window,
 ) {
     let view = window.current_view();
@@ -484,6 +506,7 @@ fn listen(
         let handle = handle.clone();
         let area = area.clone();
         let track = track.clone();
+        let dragged = dragged.clone();
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if phase != DispatchPhase::Bubble {
                 return;
@@ -493,6 +516,7 @@ fn listen(
                 .as_ref()
                 .is_some_and(|(hitbox, _, _)| hitbox.is_hovered(window));
             let mut changed = false;
+            let mut moved = false;
             state.update(cx, |state, _| {
                 if state.over_area != over_area || state.over_track != over_track {
                     state.over_area = over_area;
@@ -506,8 +530,12 @@ fn listen(
                     let scrolled = scroll_for_thumb(*geometry, start, viewport_len, content_len);
                     handle.set_offset(with_scroll(axis, handle.offset(), scrolled));
                     changed = true;
+                    moved = true;
                 }
             });
+            if let Some(dragged) = dragged.as_ref().filter(|_| moved) {
+                dragged(cx);
+            }
             if changed {
                 cx.notify(view);
             }
@@ -554,6 +582,10 @@ fn listen(
             };
             handle.start_drag();
             state.update(cx, |state, _| state.drag = Some(Drag { grab }));
+            // A press on the thumb moves nothing until it is dragged.
+            if let Some(dragged) = dragged.as_ref().filter(|_| !on_thumb) {
+                dragged(cx);
+            }
             cx.stop_propagation();
             cx.notify(view);
         });

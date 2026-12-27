@@ -335,6 +335,11 @@ impl PdfPanel {
         }
     }
 
+    /// The panel's own viewer, whatever window the PDF is in.
+    pub fn docked_view(&self) -> &Entity<PdfView> {
+        &self.view
+    }
+
     /// The viewer the live PDF is in: the window's while it has one.
     pub fn live_view(&self) -> &Entity<PdfView> {
         self.window

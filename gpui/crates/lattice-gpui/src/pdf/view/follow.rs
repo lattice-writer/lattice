@@ -1,32 +1,25 @@
 //! The viewer's half of scrolling a source and its PDF together
-//! (`shell/scroll_sync.rs` is the other): which of its scrolls are the
-//! reader's own, the place in the middle of the view, and moving there.
+//! (`shell/scroll_sync.rs` is the other): what happens to it, said as
+//! [`Report`]s, the place in the middle of the view, and moving there.
 //!
 //! Only a viewer whose host offers it ([`PdfView::offer_sync`]) says
 //! anything, so the separate window and a root document's tab have neither the
 //! button nor the following.
 
-use std::time::Instant;
+use std::{path::Path, time::Instant};
 
-use gpui::{DispatchPhase, MouseDownEvent, MouseMoveEvent, MouseUpEvent, WeakEntity};
-use lattice_core::latex::scroll_follow::{Glide, Hand, Sheet, SheetRow};
+use gpui::{DispatchPhase, MouseDownEvent, WeakEntity};
+use lattice_core::latex::scroll_follow::{Glide, Hand, Report, Sheet, SheetRow};
 
 use super::*;
 
 /// Points between one page and the next in the reading order the table is
 /// asked in. Any one value serves, as long as both lookups get it.
 const PAGE_BREAK: f64 = 10.;
-/// The scrollbar's track at the area's right edge (`lattice_ui::scrollbar`).
-const TRACK: f32 = 10.;
 
 /// What the viewer tells its host about the following.
 pub enum FollowEvent {
-    /// The reader's hand scrolled the pages.
-    Hand(Hand, Instant),
-    /// A click on the pages: no scroll of the hand's.
-    Press,
-    /// Another place is in the middle of the view.
-    Scrolled(Instant),
+    Said(Report),
     /// The toolbar's Sync scrolling was pressed.
     Toggle,
     /// Other bytes are on screen.
@@ -37,13 +30,25 @@ pub enum FollowEvent {
 pub(in crate::pdf) struct Following {
     /// The Sync scrolling control: `None` where no host offers it, else
     /// whether it is on and whether there is a table to scroll by.
-    pub(in crate::pdf) offered: Option<(bool, bool)>,
-    shown: Option<String>,
+    offered: Option<(bool, bool)>,
+    /// The digest last said [`FollowEvent::Shown`] of, which may be none.
+    shown: Option<Option<String>>,
+    /// What the place was last worked out from: a frame that moved and laid
+    /// out nothing has nothing to say.
+    seen: Option<((f32, f32), f32, usize, usize)>,
     /// The reading offset last in the middle of the view.
     position: f64,
-    glide: Option<Glide>,
-    /// The scrollbar is held.
-    bar_held: bool,
+    /// A long step under way, and the offset it last left the view at.
+    glide: Option<(Glide, (f32, f32))>,
+    /// The reader's input whose effects the next frame shows.
+    hand: Option<Instant>,
+}
+
+impl Following {
+    /// Another document, or none.
+    pub(super) fn reset(&mut self) {
+        (self.shown, self.seen, self.glide) = (None, None, None);
+    }
 }
 
 impl PdfView {
@@ -54,8 +59,23 @@ impl PdfView {
     pub fn offer_sync(&mut self, offered: Option<(bool, bool)>, cx: &mut Context<Self>) {
         if self.following.offered != offered {
             self.following.offered = offered;
+            self.following.seen = None;
+            if offered != Some((true, true)) {
+                self.following.glide = None;
+            }
             cx.notify();
         }
+    }
+
+    /// The file on screen and the digest of the bytes shown.
+    pub fn shown(&self) -> Option<(&Path, &str)> {
+        self.document.as_ref()?;
+        self.source.as_deref().zip(self.shown_digest.as_deref())
+    }
+
+    /// Leave the view where it is: what it was gliding to no longer holds.
+    pub fn stop_following(&mut self) {
+        self.following.glide = None;
     }
 
     /// Where each page's top is in reading order, then where the last ends,
@@ -137,6 +157,7 @@ impl PdfView {
         if ix >= self.page_sizes().len() || height <= 0. || self.drawing.hidden {
             return;
         }
+        self.tell_follow(FollowEvent::Said(Report::Wrote), cx);
         // The book lays out one spread: lay out the one the place is on.
         if self.page_mode == PageMode::Spread && self.layout.page(ix).is_none() {
             self.current_page = ix;
@@ -148,22 +169,28 @@ impl PdfView {
         let (x, from) = self.scroll_offset();
         let max = self.layout.max_scroll(self.viewport_size()).1.max(0.);
         let to = (middle as f32 - height / 2.).clamp(0., max);
-        self.following.glide = Glide::new(
+        let glide = Glide::new(
             f64::from(from),
             f64::from(to),
             f64::from(height),
             cx.reduce_motion(),
             Instant::now(),
         );
-        if self.following.glide.is_none() {
+        self.following.glide = glide.map(|glide| (glide, (x, from)));
+        if glide.is_none() {
             self.set_scroll((x, to), cx);
         }
         cx.notify();
     }
 
+    /// The reader's input has just scrolled the pages, or is about to.
     pub(in crate::pdf) fn hand(&mut self, hand: Hand, cx: &mut Context<Self>) {
+        let at = Instant::now();
         self.following.glide = None;
-        self.tell_follow(FollowEvent::Hand(hand, Instant::now()), cx);
+        self.following.hand = Some(at);
+        self.tell_follow(FollowEvent::Said(Report::Hand(hand, at)), cx);
+        // The frame that shows what it did ends it.
+        cx.notify();
     }
 
     pub(in crate::pdf) fn tell_follow(&self, event: FollowEvent, cx: &mut Context<Self>) {
@@ -172,78 +199,72 @@ impl PdfView {
         }
     }
 
-    /// Each frame: step a glide, and say where the view has moved to.
+    /// Each frame: step a glide, say where the view has moved to, and end the
+    /// input that moved it.
     pub(in crate::pdf) fn follow_frame(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.following.offered.is_none() || self.loading || self.pending_scroll.is_some() {
+        let Some((on, _)) = self.following.offered else {
+            return;
+        };
+        if self.loading || self.pending_scroll.is_some() {
+            self.following.glide = None;
             return;
         }
-        if self.document.is_some() && self.following.shown != self.shown_digest {
-            self.following.shown = self.shown_digest.clone();
+        let shown = self.document.as_ref().and(self.shown_digest.as_ref());
+        if self.following.shown.as_ref().map(Option::as_ref) != Some(shown) {
+            self.following.shown = Some(shown.cloned());
             self.tell_follow(FollowEvent::Shown, cx);
         }
-        if let Some(glide) = self.following.glide {
+        if let Some((glide, left)) = self.following.glide.take()
+            // Someone else has moved the view since: theirs stands.
+            && self.scroll_offset() == left
+        {
             let (to, done) = glide.at(Instant::now());
-            let (x, _) = self.scroll_offset();
-            self.set_scroll((x, to as f32), cx);
-            if done {
-                self.following.glide = None;
-            } else {
+            self.set_scroll((left.0, to as f32), cx);
+            if !done {
+                self.following.glide = Some((glide, self.scroll_offset()));
                 window.request_animation_frame();
             }
         }
-        let edges = self.page_edges();
-        if let Some(position) = self.reading_middle(&edges)
-            && (position - self.following.position).abs() > 0.5
-        {
-            self.following.position = position;
-            self.tell_follow(FollowEvent::Scrolled(Instant::now()), cx);
+        let seen = (
+            self.scroll_offset(),
+            self.layout.scale,
+            self.layout.len(),
+            self.current_page,
+        );
+        if on && self.following.seen != Some(seen) {
+            self.following.seen = Some(seen);
+            let edges = self.page_edges();
+            if let Some(position) = self.reading_middle(&edges)
+                && (position - self.following.position).abs() > 0.5
+            {
+                self.following.position = position;
+                let scrolled = Report::Scrolled {
+                    autoscroll: false,
+                    at: Instant::now(),
+                };
+                self.tell_follow(FollowEvent::Said(scrolled), cx);
+            }
+        }
+        if let Some(at) = self.following.hand.take() {
+            self.tell_follow(FollowEvent::Said(Report::Lapsed(at)), cx);
         }
     }
 }
 
-/// Presses and drags over the pages' area: a drag of the scrollbar, which
-/// starts on its track `inset` from the area's right edge, is the hand's
-/// scroll; any other press is only a press.
+/// A press over the pages' area is no scroll: it may jump. The scrollbar says
+/// itself when its press or drag moves the pages.
 pub(in crate::pdf) fn hear_the_pointer(
     view: WeakEntity<PdfView>,
     area: Bounds<Pixels>,
     window: &mut Window,
 ) {
-    let down = view.clone();
     window.on_mouse_event(move |event: &MouseDownEvent, phase, _, cx| {
-        if phase != DispatchPhase::Capture || !area.contains(&event.position) {
-            return;
-        }
-        down.update(cx, |this, cx| {
-            let edge = area.right() - px(this.column_inset());
-            let on_track = event.button == MouseButton::Left
-                && event.position.x <= edge
-                && event.position.x >= edge - px(TRACK);
-            this.following.bar_held = on_track;
-            if on_track {
-                this.hand(Hand::Pointer, cx);
-            } else {
-                this.tell_follow(FollowEvent::Press, cx);
-            }
-        })
-        .ok();
-    });
-    let dragged = view.clone();
-    window.on_mouse_event(move |_: &MouseMoveEvent, phase, _, cx| {
-        if phase == DispatchPhase::Capture {
-            dragged
-                .update(cx, |this, cx| {
-                    if this.following.bar_held {
-                        this.hand(Hand::Pointer, cx);
-                    }
-                })
-                .ok();
-        }
-    });
-    window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
-        if phase == DispatchPhase::Capture {
-            view.update(cx, |this, _| this.following.bar_held = false)
-                .ok();
+        if phase == DispatchPhase::Capture && area.contains(&event.position) {
+            view.update(cx, |this, cx| {
+                this.following.glide = None;
+                this.tell_follow(FollowEvent::Said(Report::Press), cx);
+            })
+            .ok();
         }
     });
 }

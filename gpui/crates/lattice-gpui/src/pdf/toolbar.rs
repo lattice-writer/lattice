@@ -403,7 +403,15 @@ impl PdfView {
     ) -> AnyElement {
         let folded = fold >= Fold::Controls;
         if empty {
-            return div().flex_none().min_w(px(74.)).into_any_element();
+            // Sync scrolling keeps its place, unavailable, before the first
+            // compile.
+            return div()
+                .flex()
+                .flex_none()
+                .justify_end()
+                .min_w(px(74.))
+                .children(self.sync_button(strip, cx))
+                .into_any_element();
         }
         let fit = self.fit;
         // A narrow toolbar keeps one fit control: the mode in use, or width
@@ -509,26 +517,7 @@ impl PdfView {
                             ),
                         )
                     })
-                    .children(self.sync_control().map(|(on, ready)| {
-                        Slot::Sync.glide(
-                            strip,
-                            ready && !on,
-                            tool(
-                                "pdf-sync-scroll",
-                                Icon::LINK,
-                                if ready {
-                                    t!("Sync scrolling")
-                                } else {
-                                    t!("Compile once to sync scrolling")
-                                },
-                            )
-                            .on(on)
-                            .disabled(!ready)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.tell_follow(FollowEvent::Toggle, cx)
-                            })),
-                        )
-                    }))
+                    .children(self.sync_button(strip, cx))
                     .child(divider(cx))
                 },
             )
@@ -582,6 +571,24 @@ impl PdfView {
                 this.child(Slot::Overflow.glide(strip, true, self.overflow_menu(fold, cx)))
             })
             .into_any_element()
+    }
+
+    fn sync_button(&self, strip: &FluidHover, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (on, ready) = self.sync_control()?;
+        let label = if ready {
+            t!("Sync scrolling")
+        } else {
+            t!("Compile once to sync scrolling")
+        };
+        let button = tool("pdf-sync-scroll", Icon::LINK, label)
+            .on(on)
+            .disabled(!ready)
+            .on_click(cx.listener(|this, _, _, cx| this.tell_follow(FollowEvent::Toggle, cx)));
+        Some(
+            Slot::Sync
+                .glide(strip, ready && !on, button)
+                .into_any_element(),
+        )
     }
 
     /// The zoom value: the percentage, closed up to its sign, editable.

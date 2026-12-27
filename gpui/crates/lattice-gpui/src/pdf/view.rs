@@ -78,6 +78,7 @@ pub use notes::{NoteDestination, OverleafNotes, PdfNotes, note_destination};
 
 pub use events::{HostLoad, OfferedSelection, PdfViewEvent, ToolbarAction};
 pub use follow::FollowEvent;
+use follow::Report;
 pub(super) use follow::hear_the_pointer;
 use page_changes::changed_pages;
 pub(super) use pages::PageSlot;
@@ -494,6 +495,7 @@ impl PdfView {
         self.find.current = None;
         self.find.searched = None;
         self.scroll.set_offset(point(px(0.), px(0.)));
+        self.following.reset();
         self.current_page = 0;
         self.pending_scroll = None;
         self.place_report = Default::default();
@@ -539,6 +541,9 @@ impl PdfView {
             px(-x.clamp(0., max_x.max(0.))),
             px(-y.clamp(0., max_y.max(0.))),
         ));
+        // Every move the viewer makes itself passes here; a hand's says so
+        // after it (`follow.rs`).
+        self.tell_follow(FollowEvent::Said(Report::Wrote), cx);
         // The pages the move left far behind let go of their images, and
         // those it reached are asked for.
         self.sync_pages_soon(cx);
