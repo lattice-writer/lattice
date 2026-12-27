@@ -172,6 +172,7 @@ job group's inputs:
 | a document a test reads (a spec, `docs/performance*`) | those tests, or the perf-evidence check |
 | `src-tauri/` only | Rust on macOS, Linux and Windows, plus the few tests that read Rust sources |
 | `gpui/` only | `gpui.yml` only |
+| `scripts/synara-runtime.json` with nothing but documentation | the four Vitest files about the pin, lint-and-build, the Synara pin check, and `gpui.yml` (the native app compiles the file in) |
 | `src/` and other frontend code | the Vitest shards, lint-and-build, and the benchmarks when the bundle's inputs changed |
 | `ci.yml`, `gpui.yml`, `.github/actions/` or `scripts/ci-tier.mjs` | that workflow's every job |
 

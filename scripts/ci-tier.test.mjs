@@ -92,6 +92,21 @@ describe("ci-tier", () => {
     expect(running(["scripts/synara-runtime.json"]).on).toEqual(["vitest", "lint-build", "synara-pin"]);
   });
 
+  // Intent: a pull request that moves only the Synara pin and documentation
+  // runs the four tests about the pin; with any other file, every test.
+  it("runs only the pin's tests for a Synara pin move with documentation", () => {
+    const pin = "scripts/synara-runtime.json";
+    expect(running([pin, "docs/synara-fork-ledger.md"])).toEqual({
+      on: ["vitest", "lint-build", "synara-pin"],
+      files: ["scripts/check-synara-upgrade.test.mjs", "scripts/lib/node-runtime.test.mjs", "src/settings/acknowledgements-settings.test.tsx", "src/settings/third-party-notices.test.ts"],
+      docsOnly: false,
+    });
+    // An empty list is the whole suite.
+    for (const other of ["src/App.tsx", "THIRD_PARTY_NOTICES.md", "src-tauri/src/lib.rs", "gpui/crates/lattice-gpui/src/main.rs"]) {
+      expect(running([pin, other]).files, other).toEqual([]);
+    }
+  });
+
   it("counts THIRD_PARTY_NOTICES.md and docs/performance.md as inputs, not documentation", () => {
     expect(running(["THIRD_PARTY_NOTICES.md"]).on).toEqual(["vitest", "lint-build", "gpui"]);
     expect(running(["docs/performance.md"]).on).toEqual(["lint-build"]);

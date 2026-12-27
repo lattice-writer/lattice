@@ -94,6 +94,7 @@ import { changedFiles, rustIncludes } from "./gate-changed.mjs";
 import { isMain } from "./lib/util.mjs";
 import { harnessInputs } from "./perf-bench/harness-inputs.mjs";
 import { linuxE2e } from "./linux-gpui-e2e-tier.mjs";
+import { pinTests } from "./synara-pin-tests.mjs";
 import { windowsE2e } from "./windows-e2e-tier.mjs";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -227,9 +228,9 @@ export function macosExcusesKept(before, after) {
 /**
  * The tier for these changed files: each job's flag, and the first files
  * that turned each on. When the only Vitest inputs that changed are files
- * tests name (a Rust source, a spec), `vitestFiles` lists just those tests
- * and the shards run them alone. `scan` carries what the git scans find;
- * tests pass their own.
+ * tests name (a Rust source, a spec), or the Synara pin, `vitestFiles` lists
+ * just those tests and the shards run them alone. `scan` carries what the git
+ * scans find; tests pass their own.
  */
 export function ciTier(files, { full = false, scan = null, selector = true, inertKnown = false } = {}) {
   const jobs = Object.fromEntries(JOBS.map((job) => [job, full]));
@@ -245,6 +246,7 @@ export function ciTier(files, { full = false, scan = null, selector = true, iner
   const vitestFiles = new Set();
   let vitestAll = false;
   const gpuiFiles = [];
+  const pinned = pinTests(files, (file) => DOCS.test(file));
   // GPUI inputs whose change no macOS run can show (an inert known-failures
   // edit): the Windows and Linux tiers still read them from gpuiFiles, and
   // macosNeeds picks no e2e for them.
@@ -323,7 +325,8 @@ export function ciTier(files, { full = false, scan = null, selector = true, iner
     // Read by their own jobs above and by nothing the Vitest shards or the
     // lint-and-build job run, unless a test names the file.
     if (file.startsWith("gpui/") || file.startsWith("src-tauri/") || file.startsWith("research-env/") || file === "rust-toolchain.toml") continue;
-    vitestAll = true;
+    if (pinned) for (const test of pinned) vitestFiles.add(test);
+    else vitestAll = true;
     on("vitest", file);
     on("lint-build", file);
   }
