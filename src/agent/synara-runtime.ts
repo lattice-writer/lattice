@@ -291,7 +291,7 @@ export function synaraProjectRelativeFilePath(
  * form carries the position on the path (`:24`, `:24:3` or `#L24`).
  */
 export function synaraLinkedFile(
-  data: { filePath?: unknown; line?: unknown },
+  data: Record<string, unknown>,
   projectRoot: string | null | undefined,
   agentPath?: string | null,
 ): { path: string; line: number | null } | null {
