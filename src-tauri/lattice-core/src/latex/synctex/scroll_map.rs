@@ -349,11 +349,12 @@ impl Source {
         }
         let index = self.file(file.path.clone());
         order[at] = Some(index);
+        let mut includes = file.includes.iter().peekable();
         for (number, _) in file.text.lines().enumerate() {
             // No mark is on a line that sets nothing, and the typesetter
             // leaves floats out itself.
             let slot = self.line(index, number, false, false);
-            for &(_, included) in file.includes.iter().filter(|(line, _)| *line == number) {
+            while let Some(&(_, included)) = includes.next_if(|(line, _)| *line == number) {
                 self.take(files, included, order);
             }
             self.close(slot);
@@ -544,7 +545,10 @@ fn read_columns_in_turn(rows: &mut [Row]) {
         let mut before = 0.0;
         for (from, to, start, length) in spans {
             for row in &mut page[from..to] {
-                row.y = top + (before + row.y - start) / total * (bottom - top);
+                // A column's rows may climb above its first in small steps,
+                // which would put them off the page.
+                let through = ((before + row.y - start) / total).clamp(0.0, 1.0);
+                row.y = top + through * (bottom - top);
             }
             before += length;
         }

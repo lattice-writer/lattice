@@ -34,7 +34,7 @@ Projeniz diskte sıradan bir klasör olarak kalır; böylece çevrimdışı çal
 Yazarken tamamlama ve tanılama, çift yönlü SyncTeX atlamaları ve kendi TeX Live kurulumunuzla tek tıkla derleme ile kaynak kod ve PDF yan yana durur (veya ikinci bir ekran için PDF ayrı bir pencerede açılır).
 LuaLaTeX projelerinde **LuaLaTeX canlı önizleme**, tam TeX derlemesini beklemeden yazdığınız paragrafı `rtex` aracılığıyla anlar içinde PDF üzerine çizer.
 Bir `.tex` sekmesini **Source** görünümünden **Visual** görünümüne geçirerek başlıkları, vurguları, denklemleri, listeleri ve şekilleri aynı düzenleyici içinde yerinde çizilmiş hâliyle okuyup düzenleyin.
-Lattice ayrıca tek seferlik yaklaşık 22 MB'lık Typst desteği indirerek ve hiç TeX kurulumu gerektirmeden, yazarken derlenen canlı önizleme, tanılama ve Typst Universe paketleriyle [Typst](docs/guide/typst.md) (`.typ`) belgeleri yazıp derler.
+Lattice ayrıca yaklaşık 22 MB'lık Typst desteği indirerek ve hiç TeX kurulumu gerektirmeden, yazarken derlenen canlı önizleme, tanılama ve Typst Universe paketleriyle [Typst](docs/guide/typst.md) (`.typ`) belgeleri yazıp derler.
 
 Bir anahat şeridi bölümlerinizi takip eder, `\cite` anahtarları üzerine gelindiğinde referansını gösterir ve anlamları tanımlı altı vurgulayıcı hâlâ üzerinde çalışılması gereken yerleri işaretler.
 NeurIPS, ICML, ICLR, ACL, CVPR (rebuttal dâhil), AAAI, IEEE, ACM, Tsinghua ya da USTC tez veya Blank Typst şablonuyla yeni bir proje başlatın; ya da analiz betikleriniz, verileriniz ve makaleleriniz aynı çalışma alanını ve Ajan bağlamını paylaşsın diye mevcut bir kod deposunun içine **New manuscript from template…** ile makale ekleyin.

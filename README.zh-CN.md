@@ -34,7 +34,7 @@ Lattice 把它们放进同一个基于 GPUI 和 Zed 编辑器构建的原生 Mac
 源码与 PDF 并排显示（也可以把 PDF 放到独立窗口，方便双屏写作），输入时就有补全和诊断，支持 SyncTeX 双向跳转，用你自己的 TeX Live 一键编译。
 对于 LuaLaTeX 项目，**LuaLaTeX 实时预览** 通过 `rtex` 在你打字后片刻内将正在编辑的段落绘制到 PDF 上，无需等待完整编译。
 把 `.tex` 标签页从 **源码** 切换到 **可视化**，就能在同一个编辑器里阅读和编辑排版后的标题、强调、公式、列表和图片。
-Lattice 也支持编写和编译 [Typst](docs/guide/zh-CN/typst.md)（`.typ`）文档，边写边编译预览，提供诊断信息和 Typst Universe 宏包支持；只需一次性下载约 22 MB 的 Typst 支持，无需安装 TeX。
+Lattice 也支持编写和编译 [Typst](docs/guide/zh-CN/typst.md)（`.typ`）文档，边写边编译预览，提供诊断信息和 Typst Universe 宏包支持；只需下载约 22 MB 的 Typst 支持，无需安装 TeX。
 
 大纲栏跟随章节，`\cite` 键悬停即显示文献，六种带含义的高亮笔标出还要处理的地方。
 可以从 NeurIPS、ICML、ICLR、ACL、CVPR（含 rebuttal）、AAAI、IEEE、ACM、清华大学和中国科大学位论文或空白 Typst 模板新建项目；也可以在现有代码仓库里使用 **从模板新建稿件…**，让分析脚本、数据和多篇论文共用同一个工作区与 AI 助手上下文。

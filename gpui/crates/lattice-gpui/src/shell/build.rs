@@ -26,6 +26,7 @@ mod automatic;
 mod compiled;
 mod current;
 mod oplog;
+mod reading;
 mod request;
 mod typst;
 
@@ -138,28 +139,7 @@ impl Shell {
         } else {
             Self::save_dirty(&editors, cx)
         };
-        let saved: HashMap<String, String> = editors
-            .iter()
-            .filter_map(|editor| {
-                let editor = editor.read(cx);
-                let relative = editor.relative().to_ascii_lowercase();
-                (relative.ends_with(".tex")
-                    || relative.ends_with(".bib")
-                    || is_typst_path(&relative))
-                .then(|| {
-                    (
-                        editor.relative().to_string(),
-                        editor.editor().read(cx).text(cx),
-                    )
-                })
-            })
-            .collect();
-        // One read for the compile and for what scrolls by it.
-        let typed = self.typed_typst_buffers(cx);
-        let overlay = typed
-            .iter()
-            .map(|(p, typed)| (p.clone(), typed.text.clone()))
-            .collect();
+        let (saved, overlay, typed) = reading::open_sources(&editors, cx);
         let root = project.read(cx).root().to_path_buf();
         let mut files = Vec::new();
         flatten(project.read(cx).files(), &mut files);
@@ -269,8 +249,13 @@ impl Shell {
                             &files,
                             &saved,
                         );
-                        let scroll =
-                            table_of(&root, &result.root_document, pdf_digest.as_deref(), buffers);
+                        let scroll = table_of(
+                            &root,
+                            &result.root_document,
+                            None,
+                            pdf_digest.as_deref(),
+                            buffers,
+                        );
                         return Ok(Finished {
                             scroll,
                             result,
@@ -285,15 +270,20 @@ impl Shell {
                     let before = fingerprint_pdfs(&root, &candidates);
                     let mut needs_typst = false;
                     let target = target(open_document.as_deref(), retried);
+                    let mut typeset = None;
                     let result = match latex::choose_document(&root, target) {
-                        Ok((document, one_off)) if is_typst_path(&document) => Ok(typst::compile(
-                            typst_helper.as_ref(),
-                            &root,
-                            &document,
-                            &overlay,
-                            one_off,
-                            &mut needs_typst,
-                        )),
+                        Ok((document, one_off)) if is_typst_path(&document) => {
+                            let (result, table) = typst::compile(
+                                typst_helper.as_ref(),
+                                &root,
+                                &document,
+                                &overlay,
+                                one_off,
+                                &mut needs_typst,
+                            );
+                            typeset = table;
+                            Ok(result)
+                        }
                         _ => latex::build(
                             &root,
                             request.force,
@@ -314,8 +304,13 @@ impl Shell {
                             &files,
                             &saved,
                         );
-                        let scroll =
-                            table_of(&root, &result.root_document, pdf_digest.as_deref(), buffers);
+                        let scroll = table_of(
+                            &root,
+                            &result.root_document,
+                            typeset,
+                            pdf_digest.as_deref(),
+                            buffers,
+                        );
                         Finished {
                             scroll,
                             result,
@@ -541,8 +536,12 @@ impl Shell {
                 });
                 if wrote_pdf {
                     // A restated failure leaves the PDF before it, which
-                    // keeps its own table.
-                    if result.success || rewritten {
+                    // keeps its own table. So does a Typst compile without
+                    // one: a failed one writes no PDF, whatever `rewritten`
+                    // says of a file it had no fingerprint of.
+                    if (result.success || rewritten)
+                        && (scroll.is_some() || !is_typst_path(&result.root_document))
+                    {
                         let root = project.read(cx).root();
                         let pdf = root.join(&result.root_document).with_extension("pdf");
                         self.keep_scroll_table(pdf, pdf_digest.as_deref(), scroll, cx);

@@ -29,14 +29,14 @@ pub(crate) fn table(kept: &Kept) -> Option<ScrollMap> {
     let mut files = Files::default();
     let main = files.add(kept, kept.main)?;
     let mut walk = Walk {
-        kept,
         files: &files,
-        spans: HashMap::new(),
         apart: HashSet::new(),
+        height: Abs::zero(),
         marks: Vec::new(),
     };
     let pages = kept.document.pages();
     for (page, number) in pages.iter().zip(1..) {
+        walk.height = page.frame.height();
         walk.frame(&page.frame, &|point| point, number);
     }
     let marks = walk.marks;
@@ -50,6 +50,8 @@ struct Files {
     /// Where each line of each file starts.
     starts: Vec<Vec<usize>>,
     index: HashMap<FileId, usize>,
+    /// The file and bytes each span that places text covers.
+    spans: HashMap<Span, (usize, Range<usize>)>,
 }
 
 impl Files {
@@ -73,8 +75,10 @@ impl Files {
             includes: Vec::new(),
         });
         self.starts.push(starts);
+        let root = LinkedNode::new(source.root());
+        spans(&root, at, &mut self.spans);
         let mut included = Vec::new();
-        includes(&LinkedNode::new(source.root()), &mut included);
+        includes(&root, &mut included);
         for (offset, name) in included {
             let line = self.line_of(at, offset);
             if let Some(child) = resolve(id, &name).and_then(|id| self.add(kept, id)) {
@@ -112,27 +116,35 @@ fn resolve(from: FileId, name: &str) -> Option<FileId> {
     Some(RootedPath::new(VirtualRoot::Project, path).intern())
 }
 
-/// Whether text written at `node` is set away from it, or somewhere else each
-/// time: a float or footnote, what a rule or a function body writes.
-fn set_apart(node: &LinkedNode) -> bool {
-    std::iter::successors(Some(node), |node| node.parent()).any(|node| match node.kind() {
+/// The file and bytes each span under `node` covers, but for text set away
+/// from where it is written, or somewhere else each time: a float or
+/// footnote, what a rule or a function body writes. One walk of the tree:
+/// `Source::find` searches from the root for every span it is asked.
+fn spans(node: &LinkedNode, file: usize, out: &mut HashMap<Span, (usize, Range<usize>)>) {
+    let apart = match node.kind() {
         SyntaxKind::SetRule | SyntaxKind::ShowRule | SyntaxKind::Closure => true,
         SyntaxKind::FuncCall => node.cast::<ast::FuncCall>().is_some_and(|call| {
             matches!(call.callee(), ast::Expr::Ident(name)
                 if matches!(name.as_str(), "figure" | "place" | "footnote"))
         }),
         _ => false,
-    })
+    };
+    if apart {
+        return;
+    }
+    out.insert(node.span(), (file, node.range()));
+    for child in node.children() {
+        spans(&child, file, out);
+    }
 }
 
 struct Walk<'a> {
-    kept: &'a Kept,
     files: &'a Files,
-    /// The file and bytes each span covers; `None` for one that places nothing.
-    spans: HashMap<Span, Option<(usize, Range<usize>)>>,
     /// The floats, footnotes and outlines the walk is inside: a template can
     /// set these without the source saying so where the text is written.
     apart: HashSet<Location>,
+    /// The height of the page the walk is on.
+    height: Abs,
     marks: Vec<TypesetMark>,
 }
 
@@ -198,6 +210,11 @@ impl Walk<'_> {
         };
         for x in [left, right] {
             let point = place(Point::new(x, baseline));
+            // `#move` and the like set text off the page: a place there is
+            // one of its neighbours' in the PDF as the pane scrolls it.
+            if point.y < Abs::zero() || point.y > self.height {
+                continue;
+            }
             self.marks.push(TypesetMark {
                 file,
                 line,
@@ -209,19 +226,12 @@ impl Walk<'_> {
     }
 
     /// The file and 1-based line a glyph was written on.
-    fn line(&mut self, (span, within): (Span, u16)) -> Option<(usize, u32)> {
-        let (kept, files) = (self.kept, self.files);
-        let (file, range) = self
-            .spans
-            .entry(span)
-            .or_insert_with(|| {
-                let id = span.id()?;
-                let &file = files.index.get(&id)?;
-                let node = kept.sources.get(&id)?.find(span)?;
-                (!set_apart(&node)).then(|| (file, node.range()))
-            })
-            .clone()?;
+    fn line(&self, (span, within): (Span, u16)) -> Option<(usize, u32)> {
+        let (file, range) = self.files.spans.get(&span)?;
         let offset = (range.start + usize::from(within)).min(range.end.saturating_sub(1));
-        Some((file, u32::try_from(files.line_of(file, offset) + 1).ok()?))
+        Some((
+            *file,
+            u32::try_from(self.files.line_of(*file, offset) + 1).ok()?,
+        ))
     }
 }

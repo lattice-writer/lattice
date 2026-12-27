@@ -23,10 +23,6 @@ use lattice_core::latex::{
     self, PdfPlace, ScrollMap, SourcePlace,
     scroll_follow::{Carry, Follow, Pane, Report},
 };
-use lattice_core::{
-    project::is_typst_path,
-    typst_wire::{Jump, ScrollTable},
-};
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
@@ -72,12 +68,8 @@ struct Toggled;
 
 impl Global for Toggled {}
 
-/// What a compile read of the open files, by their paths in the project, and
-/// the Typst helper that holds what it made of them.
-pub(super) struct Buffers {
-    open: HashMap<String, Written>,
-    typst: Option<PathBuf>,
-}
+/// What a compile read of the open files, by their paths in the project.
+pub(super) struct Buffers(HashMap<String, Written>);
 
 /// Everything one compile left to scroll by, which answers only for the PDF it
 /// wrote.
@@ -90,38 +82,26 @@ pub(super) struct Table {
 }
 
 /// The table of the compile that just ended, read before another can start:
-/// `buffers` holds the text it read.
+/// `buffers` holds the text it read. `typeset` is a Typst compile's table,
+/// which its helper read with it; a LaTeX one's is read here from SyncTeX.
 pub(super) fn table_of(
     root: &Path,
     document: &str,
+    typeset: Option<ScrollMap>,
     digest: Option<&str>,
     buffers: Buffers,
 ) -> Option<Table> {
-    let digest = digest?.to_string();
-    let map = if is_typst_path(document) {
-        let request = ScrollTable {
-            root: root.to_path_buf(),
-            document: document.to_string(),
-        };
-        match crate::typst::helper::scroll_table(buffers.typst.as_deref()?, request) {
-            Ok(Jump::To(map)) => map,
-            Ok(Jump::Nowhere | Jump::NotCompiled) => return None,
-            Err(failure) => {
-                log::debug!("no table to scroll by: {}", failure.message);
-                return None;
-            }
-        }
-    } else {
-        let compiled = (buffers.open.iter())
+    let map = typeset.or_else(|| {
+        let compiled = (buffers.0.iter())
             .map(|(path, written)| (path.clone(), written.text.clone()))
             .collect();
         latex::scroll_map_as_compiled(root, Some(document), &compiled)
             .inspect_err(|error| log::debug!("no table to scroll by: {error}"))
-            .ok()??
-    };
+            .ok()?
+    })?;
     Some(Table {
         pdf: root.join(document).with_extension("pdf"),
-        digest,
+        digest: digest?.to_string(),
         map,
         buffers,
     })
@@ -183,30 +163,18 @@ impl Shell {
         self.offer_scroll_sync(cx);
     }
 
-    /// What a compile about to start will read of the open files: what the
-    /// disk holds of them, and `typed` for those it reads from their editors.
+    /// What a compile about to start will read of the open files: `typed`
+    /// for those it reads from their editors, what the disk holds of the rest.
     pub(super) fn scroll_buffers(&mut self, typed: HashMap<String, Written>, cx: &App) -> Buffers {
         let mut open: HashMap<_, _> = (self.open_editors().into_iter())
-            .map(|editor| {
+            .filter_map(|editor| {
                 let editor = editor.read(cx);
-                (editor.relative().to_string(), editor.written(cx))
+                (!typed.contains_key(editor.relative()))
+                    .then(|| (editor.relative().to_string(), editor.written(cx)))
             })
             .collect();
         open.extend(typed);
-        Buffers {
-            open,
-            typst: crate::typst::binary(cx),
-        }
-    }
-
-    /// The open Typst files as their editors hold them now.
-    pub(super) fn typed_typst_buffers(&mut self, cx: &App) -> HashMap<String, Written> {
-        let open = self.open_editors().into_iter().filter_map(|editor| {
-            let editor = editor.read(cx);
-            is_typst_path(editor.relative())
-                .then(|| (editor.relative().to_string(), editor.typed(cx)))
-        });
-        open.collect()
+        Buffers(open)
     }
 
     /// A compile wrote `pdf`: keep what it left to scroll by, which may be
@@ -368,7 +336,7 @@ impl Shell {
         {
             return Some(kept.carry.clone());
         }
-        let carry = Arc::new(match table.buffers.open.get(path) {
+        let carry = Arc::new(match table.buffers.0.get(path) {
             Some(then) if then.buffer == buffer => Carry::from_edits(
                 now.edits_since::<language::Point>(&then.version)
                     .map(|edit| {

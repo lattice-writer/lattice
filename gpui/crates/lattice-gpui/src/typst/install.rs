@@ -641,6 +641,23 @@ mod tests {
         assert!(asked_before(folder.path()));
     }
 
+    /// The task's "an old helper is downloaded again by the outdated flow":
+    /// the released helper's manifest says protocol 2.
+    #[test]
+    fn the_released_helper_is_downloaded_again_without_asking() {
+        let folder = tempfile::tempdir().unwrap();
+        unpack(folder.path(), &archive(BINARY, b"helper")).unwrap();
+        let mut manifest = manifest(folder.path()).unwrap();
+        manifest.protocol = 2;
+        std::fs::write(
+            folder.path().join(MANIFEST),
+            serde_json::to_string(&manifest).unwrap(),
+        )
+        .unwrap();
+        assert!(ready(folder.path()).is_none());
+        assert!(asked_before(folder.path()));
+    }
+
     #[test]
     fn a_fetch_the_writer_said_yes_to_is_remembered() {
         let folder = tempfile::tempdir().unwrap();

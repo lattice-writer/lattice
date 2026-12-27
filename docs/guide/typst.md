@@ -1,10 +1,10 @@
 # Typst documents
 
-Lattice also writes and builds [Typst](https://typst.app) documents (`.typ` files). A `.typ` file opens with syntax highlighting straight away. The Typst compiler is a separate one-time download, so the app stays small for writers who never use Typst.
+Lattice also writes and builds [Typst](https://typst.app) documents (`.typ` files). A `.typ` file opens with syntax highlighting straight away. The Typst compiler is a separate download, so the app stays small for writers who never use Typst.
 
 ## Download Typst support
 
-The first time you build a Typst document, or it starts compiling as you type, Lattice asks to download Typst support, a one-time download of about 22 MB. **Download** fetches it, checks its signature and runs the build. **Not now** leaves the file as it was, with highlighting only; typing doesn't ask again until you restart Lattice, and the next build asks again. It is kept in your user data folder, not in the project, so every project and every later version of Lattice reuses it: download it once.
+The first time you build a Typst document, or it starts compiling as you type, Lattice asks to download Typst support, a download of about 22 MB. **Download** fetches it, checks its signature and runs the build. **Not now** leaves the file as it was, with highlighting only; typing doesn't ask again until you restart Lattice, and the next build asks again. It is kept in your user data folder, not in the project, so every project reuses it, and so does a later version of Lattice that can still talk to it. When an update can't, Lattice downloads the new one at your next build, without asking again; that build needs a connection.
 
 **Settings › Editor & builds › Typst support** shows whether it is installed, with **Download**, or **Download again** and **Remove**. Typst support is published for Macs with Apple silicon and for Intel Macs.
 

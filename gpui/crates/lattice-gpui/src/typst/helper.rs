@@ -12,7 +12,8 @@
 //!
 //! Besides compiles, the helper answers the jumps between a Typst source
 //! and its PDF (`jump_from_click`, `jump_from_cursor`) and the table sync
-//! scrolling reads (`scroll_table`), which Typst has no SyncTeX data for. A
+//! scrolling reads (read with each compile, `build`), which Typst has no
+//! SyncTeX data for. A
 //! helper of another wire protocol (one installed for this version before
 //! a request existed) is reported `outdated`, and the caller downloads this
 //! version's again.
@@ -31,7 +32,7 @@ use std::{
 };
 
 use lattice_core::{
-    latex::BuildResult,
+    latex::{BuildResult, ScrollMap},
     typst_wire::{
         ClickJump, Compile, CursorJump, Hello, PROTOCOL, PdfJump, Reply, Request, ScrollTable,
         SourceJump, TableAnswer,
@@ -292,14 +293,23 @@ pub fn prewarm(binary: &Path) {
 fn ask<T: DeserializeOwned>(binary: &Path, request: &Request) -> Result<T, Failure> {
     let stops = STOPS.load(Ordering::SeqCst);
     let mut slot = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut answer =
-        running(&mut slot, binary, stops).and_then(|running| exchange(running, request));
+    ask_in(&mut slot, binary, stops, request)
+}
+
+/// `ask` under a hold of the helper the caller already has.
+fn ask_in<T: DeserializeOwned>(
+    slot: &mut Option<Running>,
+    binary: &Path,
+    stops: u64,
+    request: &Request,
+) -> Result<T, Failure> {
+    let mut answer = running(slot, binary, stops).and_then(|running| exchange(running, request));
     if answer.as_ref().is_err_and(|failure| failure.retry) && STOPS.load(Ordering::SeqCst) == stops
     {
         // A helper that stopped (it crashed, or was removed and put back)
         // gets one fresh start before the caller hears of it.
         *slot = None;
-        answer = running(&mut slot, binary, stops).and_then(|running| exchange(running, request));
+        answer = running(slot, binary, stops).and_then(|running| exchange(running, request));
     }
     if answer.is_err() {
         *slot = None;
@@ -308,20 +318,42 @@ fn ask<T: DeserializeOwned>(binary: &Path, request: &Request) -> Result<T, Failu
 }
 
 /// Compile `document` (relative to `root`) with `overlay`'s unsaved
-/// buffers through the helper at `binary`.
+/// buffers through the helper at `binary`, and, when that wrote the PDF, read
+/// the table that scrolls it with its source. Both under one hold of the
+/// helper: another window's compile would replace the document it keeps.
 pub fn build(
     binary: &Path,
     root: &Path,
     document: &str,
     overlay: &HashMap<String, String>,
     one_off: bool,
-) -> Result<BuildResult, Failure> {
+) -> Result<(BuildResult, Option<ScrollMap>), Failure> {
     let request = Request::Compile(Compile {
         root: root.to_path_buf(),
         document: document.to_string(),
         overlay: overlay.clone(),
     });
-    ask::<Reply>(binary, &request).map(|reply| reply.into_build(root, document, one_off))
+    let stops = STOPS.load(Ordering::SeqCst);
+    let mut slot = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+    let reply: Reply = ask_in(&mut slot, binary, stops, &request)?;
+    let result = reply.into_build(root, document, one_off);
+    if !result.success {
+        return Ok((result, None));
+    }
+    let request = Request::ScrollTable(ScrollTable {
+        root: root.to_path_buf(),
+        document: document.to_string(),
+    });
+    // The compile stands whether or not its table can be read.
+    let table = match ask_in(&mut slot, binary, stops, &request) {
+        Ok(TableAnswer::To(table)) => Some(table),
+        Ok(TableAnswer::Nowhere | TableAnswer::NotCompiled) => None,
+        Err(failure) => {
+            log::debug!("no table to scroll by: {}", failure.message);
+            None
+        }
+    };
+    Ok((result, table))
 }
 
 /// From a click in the PDF to its Typst source (`ClickJump`).
@@ -332,12 +364,6 @@ pub fn jump_from_click(binary: &Path, request: ClickJump) -> Result<SourceJump, 
 /// From a caret in a Typst source to its places in the PDF (`CursorJump`).
 pub fn jump_from_cursor(binary: &Path, request: CursorJump) -> Result<PdfJump, Failure> {
     ask(binary, &Request::JumpFromCursor(request))
-}
-
-/// The table of source and PDF places of the document last compiled
-/// (`ScrollTable`).
-pub fn scroll_table(binary: &Path, request: ScrollTable) -> Result<TableAnswer, Failure> {
-    ask(binary, &Request::ScrollTable(request))
 }
 
 /// Stop the helper, before its files are removed: killed at once, even

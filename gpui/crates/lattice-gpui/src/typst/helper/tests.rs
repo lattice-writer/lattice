@@ -14,9 +14,10 @@ fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
 }
 
 fn compile(binary: &Path, root: &Path) -> BuildResult {
-    build(binary, root, "main.typ", &HashMap::new(), false).unwrap_or_else(|failure| {
-        Reply::failed(failure.message).into_build(root, "main.typ", false)
-    })
+    build(binary, root, "main.typ", &HashMap::new(), false).map_or_else(
+        |failure| Reply::failed(failure.message).into_build(root, "main.typ", false),
+        |(result, _)| result,
+    )
 }
 
 /// A helper that never says hello, or that takes a compile and never
@@ -94,16 +95,16 @@ fn a_hung_helper_is_killed_and_stop_never_waits() {
     assert!(!result.success);
     assert!(result.log.contains("did not start"), "{}", result.log);
 
-    // A helper of the protocol before the jumps is outdated, for compiles
-    // and jumps alike: the caller downloads this version's helper again.
+    // The released helper speaks protocol 2, from before the scroll table: it
+    // is outdated, for compiles and jumps alike, and the caller downloads this version's helper again.
     let old = script(
         dir.path(),
         "old",
         &format!(
             "echo '{}'\nexec sleep 600",
             serde_json::to_string(&Hello {
-                protocol: 1,
-                version: "0.19.3".into()
+                protocol: 2,
+                version: "0.40.1".into()
             })
             .unwrap()
         ),
