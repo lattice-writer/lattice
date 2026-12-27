@@ -268,7 +268,7 @@ impl Shell {
     /// A file link clicked in the Agent panel: shown in Lattice, opened by
     /// its default app or selected in the file manager
     /// (`lattice_core::project::linked_file`).
-    fn open_agent_link(
+    fn open_agent_file_link(
         &mut self,
         link: &str,
         line: Option<u32>,
@@ -321,7 +321,9 @@ impl Shell {
             return;
         }
         match event {
-            SurfaceEvent::OpenPath { path, line } => self.open_agent_link(path, *line, window, cx),
+            SurfaceEvent::OpenPath { path, line } => {
+                self.open_agent_file_link(path, *line, window, cx)
+            }
             SurfaceEvent::OpenReview(turn) => self.open_git(turn.clone(), window, cx),
             SurfaceEvent::OpenProviderSettings(target) => {
                 self.open_settings(Some(lattice_settings::SettingsTab::Agent), window, cx);
