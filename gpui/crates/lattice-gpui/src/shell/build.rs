@@ -19,7 +19,6 @@ use futures::{StreamExt as _, channel::mpsc, channel::oneshot};
 use gpui::{App, AppContext as _, AsyncWindowContext, Context, Entity, WeakEntity, Window};
 use lattice_core::latex::{self, BuildStep, BuildSteps};
 use lattice_core::project::is_typst_path;
-use lattice_core::typst_wire::Reply;
 use lattice_i18n::{n, t, tr};
 use lattice_ui::components::ToastLevel;
 
@@ -28,6 +27,7 @@ mod compiled;
 mod current;
 mod oplog;
 mod request;
+mod typst;
 
 pub(super) use current::OnceBuilds;
 pub(crate) use current::editor_blocker as current_document_blocker;
@@ -182,7 +182,7 @@ impl Shell {
         let live_preview = self.live_preview.clone();
         // Typst documents compile in the helper Typst support installs
         // (`crate::typst`); without it, the build asks to download it.
-        let typst = crate::typst::binary(cx);
+        let typst_helper = crate::typst::binary(cx);
         self.build_task = Some(cx.spawn_in(window, async move |this, cx| {
             for save in saves {
                 if let Err(error) = save.await {
@@ -286,22 +286,14 @@ impl Shell {
                     let mut needs_typst = false;
                     let target = target(open_document.as_deref(), retried);
                     let result = match latex::choose_document(&root, target) {
-                        Ok((document, one_off)) if is_typst_path(&document) => Ok(match &typst {
-                            Some(binary) => crate::typst::helper::build(
-                                binary, &root, &document, &overlay, one_off,
-                            )
-                            .unwrap_or_else(|failure| {
-                                // A helper from before this version's wire
-                                // protocol: download this version's again.
-                                needs_typst = failure.outdated;
-                                Reply::failed(failure.message).into_build(&root, &document, one_off)
-                            }),
-                            None => {
-                                needs_typst = true;
-                                Reply::failed(t!("Typst support isn’t installed").to_string())
-                                    .into_build(&root, &document, one_off)
-                            }
-                        }),
+                        Ok((document, one_off)) if is_typst_path(&document) => Ok(typst::compile(
+                            typst_helper.as_ref(),
+                            &root,
+                            &document,
+                            &overlay,
+                            one_off,
+                            &mut needs_typst,
+                        )),
                         _ => latex::build(
                             &root,
                             request.force,
