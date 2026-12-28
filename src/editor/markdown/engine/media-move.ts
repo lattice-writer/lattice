@@ -10,7 +10,7 @@ import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { isFrontmatter, joinListsAt } from "./block-move";
 import { emptiedRange } from "./containers";
-import { imageKey, writeImageTag } from "./html-image";
+import { drawableSource, imageKey, writeImageTag } from "./html-image";
 import { iframeSize, resizeIframe } from "./iframe-source";
 import { isItem } from "./list-fold-model";
 import { evenWidths, parseRow, ROW_MAX, setAttribute, writeRow, type MediaRow, type MediaTag } from "./media-row";
@@ -34,9 +34,12 @@ function frameSource(node: PmNode): string | null {
   return iframeSize(source) && /<\/iframe\s*>$/i.test(source) && !/\n[ \t]*\n/.test(source) ? source : null;
 }
 
-/** An image node's `<img>`, without the alignment a row has no use for. A linked or formatted image is not one. */
+/**
+ * An image node's `<img>`, without the alignment a row has no use for. A linked or formatted image is not one, nor
+ * is one from the network, which a row would not load.
+ */
 function imageSource(node: PmNode): string | null {
-  if (node.type.name !== "image" || node.marks.length || !node.attrs.src) return null;
+  if (node.type.name !== "image" || node.marks.length || !drawableSource(String(node.attrs.src ?? ""))) return null;
   // The authored tag, while the image still reads as it did (engine-schema.ts).
   if (node.attrs.html && typeof node.attrs.source === "string" && node.attrs.sourceKey === imageKey(node.attrs)) return setAttribute(node.attrs.source, "align", null);
   const props = [{ name: "src", kind: "string" as const, value: String(node.attrs.src) }, { name: "alt", kind: "string" as const, value: String(node.attrs.alt ?? "") }];

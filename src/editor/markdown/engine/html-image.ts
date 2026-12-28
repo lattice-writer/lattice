@@ -8,6 +8,20 @@ import { readOpenTag, type ComponentProp } from "./mdx-components";
 
 const IMAGE_PROPS = new Set(["src", "alt", "title", "width", "align"]);
 
+/** A raster image carried in the file itself; anything else (SVG included) could fetch or script. */
+export const RASTER_DATA_URL = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,[a-z0-9+/=\s]*$/i;
+/** An `<img src>` naming a file in the project: no scheme, not protocol-relative. */
+export const PROJECT_SRC = /^(?!\/\/)(?![a-z][a-z\d+.-]*:)[^\s]/i;
+
+/**
+ * Whether drawn HTML may load `src` (R-BLK-16): a file of the project or an image carried in the text, never the
+ * network. A URL parser drops tabs and line breaks and reads `\` as `/`, so a path holding one is not a file's.
+ */
+export function drawableSource(src: string): boolean {
+  const value = src.trim();
+  return RASTER_DATA_URL.test(value) || (PROJECT_SRC.test(value) && !/[\t\n\r\\]/.test(value));
+}
+
 /** The meaning of an image's attributes, to tell whether its authored source still describes it. */
 export const imageKey = (attrs: { src?: unknown; alt?: unknown; title?: unknown; width?: unknown; align?: unknown }) => JSON.stringify([
   attrs.src ?? "", attrs.alt || null, attrs.title || null, attrs.width ?? null, attrs.align ?? null,
@@ -33,7 +47,8 @@ export function writeImageTag(props: readonly ComponentProp[]): string {
 /**
  * An HTML `<img>` with only the attributes Lattice writes (`src`, `alt`,
  * `title`, `width`, `align`) as an image node; any other tag, or an image with
- * other attributes, stays source (R-BLK-3, §11.5).
+ * other attributes, stays source (R-BLK-3, §11.5). A percentage width, which a
+ * picture that stood in a row keeps, is read only for a source drawn HTML may load.
  */
 export function htmlImage(source: string): JSONContent | null {
   const trimmed = source.trim();
@@ -48,15 +63,15 @@ export function htmlImage(source: string): JSONContent | null {
     else return null;
   }
   if (typeof values.width === "string") {
-    if (!/^\d+$/.test(values.width)) return null;
-    values.width = Number(values.width);
+    if (/^\d+$/.test(values.width)) values.width = Number(values.width);
+    else if (!/^\d+(?:\.\d+)?%$/.test(values.width) || !drawableSource(String(values.src ?? ""))) return null;
   }
   if (values.align != null && !["left", "center", "right"].includes(String(values.align))) return null;
   const attrs = {
     src: String(values.src ?? ""),
     alt: values.alt == null ? null : String(values.alt),
     title: values.title == null ? null : String(values.title),
-    width: (values.width as number | undefined) ?? null,
+    width: values.width ?? null,
     align: (values.align as string | undefined) ?? null,
   };
   return { type: "image", attrs: { ...attrs, source: trimmed, sourceKey: imageKey(attrs), html: true } };

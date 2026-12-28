@@ -764,10 +764,10 @@
 /* --- Pictures and pages side by side ----------------------------------------- */
 
 /* The shares and the spaces between them add up to the line, as they do where the file is read elsewhere. */
-.lx-md-editor .lx-md-row { display: flex; align-items: flex-start; }
+.lx-md-editor .lx-md-row { position: relative; display: flex; align-items: flex-start; }
 /* A row is pictures on the line, not a block of source: no box, so its shares are of the text column. */
 .lx-md-editor .lx-md-raw[data-row] { padding: 0; border: 0; background: none; margin-block: var(--space-3) var(--lx-md-flow); }
-.lx-md-editor .lx-md-row-item { position: relative; flex: 0 1 auto; min-width: 0; }
+.lx-md-editor .lx-md-row-item { position: relative; flex: 0 1 auto; min-width: 0; container-type: inline-size; }
 .lx-md-editor .lx-md-row-item .lx-md-image,
 .lx-md-editor .lx-md-row-item .lx-md-image-frame { display: block; width: 100%; }
 .lx-md-editor .lx-md-row-item [data-rmiz] { display: block; }
@@ -815,6 +815,13 @@
 }
 .lx-md-editor .lx-md-row-grip svg { width: 15px; height: 15px; }
 .lx-md-editor .lx-md-row-tools { top: var(--space-3); right: var(--space-3); display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); opacity: 0; transition: opacity var(--motion-fast); }
+.lx-md-editor .lx-md-row-source { position: absolute; z-index: 2; right: var(--space-3); bottom: var(--space-3); border-radius: var(--radius-control); background: color-mix(in srgb, var(--surface-elevated) 90%, transparent); box-shadow: var(--elevation-raised); opacity: 0; transition: opacity var(--motion-fast); }
+.lx-md-editor .lx-md-row:is(:hover, :focus-within) .lx-md-row-source { opacity: 1; }
+/* An item too narrow for its grip and its buttons side by side puts the buttons under the grip. */
+@container (max-width: 140px) {
+  .lx-md-editor .lx-md-row-item :is(.lx-md-row-tools, .lx-md-image-toolbar) { top: calc(var(--space-3) * 2 + var(--control-size-icon-compact)); }
+  .lx-md-editor .lx-md-row-item .lx-md-row-tools { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - var(--space-3) * 2); }
+}
 .lx-md-editor .lx-md-row-tag { font: var(--type-micro-weight) var(--type-micro-size) / var(--type-micro-line-height) var(--ui-font); letter-spacing: 0.05em; cursor: grab; touch-action: none; }
 .lx-md-editor .lx-md-row-item:is(:hover, :focus-within) :is(.lx-md-row-grip, .lx-md-row-tools) { opacity: 1; }
 .lx-md-editor .lx-md-row-item:hover .lx-md-resize-handle { opacity: 1; }

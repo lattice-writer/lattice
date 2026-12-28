@@ -1438,14 +1438,21 @@ It is read wherever HTML may stand, on one line or several, in a `<p>` or `<div>
 Lattice writes one line with one space between the tags and whole widths that add up to 100 less 2 for each space, none under 15, so the same file lines up on GitHub.
 A row that opens with a picture and holds a tag written over several lines is wrapped in `<p>`.
 - Dragging a picture, or a page by its "HTML" tag, to the left or right edge of another draws an upright drop line, and the release puts the two in one row, or adds it to that row.
-  A fifth does not fit, and a linked picture or one in a table cell cannot join.
+  A fifth does not fit; a linked picture, a picture from the network and anything beside a picture in a table cell cannot join.
+  A picture in a table cell can be dragged out of it into a row.
+  A list item dragged by its grip or box still moves as an item, its check with it; the drag that joins a row is the picture's own.
+- A row loads what an HTML block loads (R-BLK-16): project files and images carried in the text.
 - When items join or leave, the widths are evened: in proportion to the pictures' shapes, so they stand level, or equal when a page or an unread picture is among them.
 - Each item has its own grip at its top left, shown under the pointer, beside the block's grip in the margin, which moves the whole row.
-  An item dragged within its row keeps its width; dragged between blocks it stands alone again, a picture at its own size and a page across the line.
+  An item dragged within its row keeps its width, and letting go over its own place changes nothing; dragged between blocks it stands alone again, a picture at its own size and a page across the line.
   A row left with one item stops being a row.
 - A thin line as tall as the row stands between two items.
   Dragging it shares the width between those two only, showing both percentages; near the place where they are level it snaps there, and a double click returns to it.
-- A picture in a row has its properties button and no alignment or resize bars; a page keeps its bottom resize bar.
+- A picture in a row has its properties button and no alignment or resize bars; a page keeps its bottom resize bar, which changes its height.
+  Where no item has an "Edit HTML" button (pictures alone, or a read-only view), the row has one.
+  In an item too narrow for both, the buttons stand under the grip.
+- A tag that no longer makes a row and has a percentage width is drawn at that share of the line, for a source a row may load.
+- A drag given up because the document changed under it moves nothing.
 - Each drop, drag of a line and resize is one undo step.
 - Only `width` changes in an item's source when it is resized or moved.
 
@@ -1816,7 +1823,7 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `
 **R-CHR-5: Block controls and drag.**
 - Hovering a list row, or any block, shows "Add block below" and one grip for it. This holds for
   every row at every depth and for every block inside a list item, quote, callout or fold.
-  Only one set shows at a time.
+  Only one set shows at a time, except in a row of pictures and pages, whose items also show their own grip (R-BLK-3a).
 - The buttons stand in one column left of the outermost block (right of it in right-to-left text)
   and move only vertically. In a list they stand left of the focus icon's place, and the drawn
   icons of plus, grip, focus and bullet are one distance apart.

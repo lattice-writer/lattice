@@ -2,8 +2,8 @@
  * Pictures and embedded pages side by side: the file's own line of two to four
  * `<img>` or `<iframe>` tags with percentage widths, read, drawn (media-row-view.tsx)
  * and rewritten. The widths written add up, with 2 for each space between, to
- * the whole line, so the same file lines up on GitHub. Only width attributes
- * are ever changed in an item's source; every other byte is the author's.
+ * the whole line, so the same file lines up on GitHub. Laying a row out changes
+ * only width attributes in an item's source; every other byte is the author's.
  *
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */

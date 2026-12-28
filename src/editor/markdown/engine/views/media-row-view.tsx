@@ -16,11 +16,13 @@ import { IconButton } from "../../../../components/ui/icon-button";
 import { useProjectImage } from "../../project-image-host";
 import { useNearViewport } from "../../use-near-viewport";
 import { beginItemDrag } from "../chrome/item-drag";
+import { flushPendingEdit } from "../host-history";
+import { drawableSource } from "../html-image";
 import { iframeSize, resizeIframe } from "../iframe-source";
 import { dragBar, element, GAP_SHARE, levelWidth, parseRow, setAttribute, setItem, setWidths, snapWidth, type MediaRow, type RowItem } from "../media-row";
 import { followResize, ResizeHandles, takeFocus, useEdgeResize } from "./edge-resize";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
-import { CloseZoomIcon, ImageProperties, reservedBox, UNSAFE_SOURCE } from "./image-view";
+import { CloseZoomIcon, ImageProperties, reservedBox } from "./image-view";
 import { onLiveNode } from "./view-chrome";
 
 type Editor = NodeViewProps["editor"];
@@ -37,7 +39,8 @@ function RowImage({ item, editable, onChange }: { item: RowItem; editable: boole
   const tag = element(item.source);
   const authored = tag?.getAttribute("src") ?? "";
   const alt = tag?.getAttribute("alt") ?? "";
-  const safe = !UNSAFE_SOURCE.test(authored);
+  // The row was drawn as HTML before it was drawn side by side, and loads no more than HTML does.
+  const safe = drawableSource(authored);
   // An image is read only as it nears the viewport (R-PERF-4, R-PERF-7).
   const { nearViewport, viewportRef } = useNearViewport<HTMLSpanElement>();
   const image = useProjectImage(safe && authored ? authored : undefined, nearViewport);
@@ -118,6 +121,13 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
     if (source === node.textContent || !parseRow(source)) return false;
     return onLiveNode(editor, getPos, node, (position, transaction) => transaction.replaceWith(position + 1, position + 1 + node.content.size, editor.schema.text(source)));
   };
+  // A finished gesture is published on its own, or the next one inside the publication delay would share its undo step.
+  const commit = (source: string) => {
+    flushPendingEdit(editor);
+    const written = write(source);
+    if (written) flushPendingEdit(editor);
+    return written;
+  };
   const levelOf = (bar: number) => levelWidth(row.items.map((item) => item.width), bar, itemElements().map(ratioOf));
 
   const grabBar = (bar: number, event: ReactPointerEvent<HTMLElement>) => {
@@ -134,7 +144,7 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
       setSizing(latest);
     }, (released) => {
       setSizing(null);
-      if (released && write(setWidths(row, latest.widths))) takeFocus(editor);
+      if (released && commit(setWidths(row, latest.widths))) takeFocus(editor);
     });
   };
 
@@ -170,7 +180,7 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
                   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => grabBar(index - 1, event),
                   onDoubleClick: () => {
                     const level = levelOf(index - 1).left;
-                    if (write(setWidths(row, dragBar(widths, index - 1, level)))) takeFocus(editor);
+                    if (commit(setWidths(row, dragBar(widths, index - 1, level)))) takeFocus(editor);
                   },
                 })}
               >
@@ -190,7 +200,7 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
             >
               {picture
                 ? <RowImage item={item} editable={editable} onChange={(source) => write(setItem(row, index, source))} />
-                : <RowFrame item={item} editor={editor} onChange={(source) => write(setItem(row, index, source))} />}
+                : <RowFrame item={item} editor={editor} onChange={(source) => commit(setItem(row, index, source))} />}
               {editable && handle(index, "lx-md-row-grip", picture ? t`Move this picture` : t`Move this page`, <GripVertical aria-hidden="true" />)}
               {editable && !picture && (
                 <span className="lx-md-row-tools">
@@ -205,6 +215,14 @@ export function MediaRowView({ node, editor, getPos, row, onEditSource }: Pick<N
           </Fragment>
         );
       })}
+      {/* Where no item carries the source button (read-only, or pictures alone), the row does. */}
+      {!(editable && row.items.some((item) => item.tag === "iframe")) && (
+        <span className="lx-md-row-source">
+          <IconButton size="compact" tooltip={false} label={t`Edit HTML`} onClick={onEditSource}>
+            <Code aria-hidden="true" />
+          </IconButton>
+        </span>
+      )}
     </div>
   );
 }

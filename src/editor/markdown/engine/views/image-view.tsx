@@ -39,7 +39,7 @@ import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
 
 /** Schemes that never reach the DOM as an image source. */
-export const UNSAFE_SOURCE = /^\s*(?:javascript|vbscript|file|data:text\/html):/i;
+const UNSAFE_SOURCE = /^\s*(?:javascript|vbscript|file|data:text\/html):/i;
 
 const MIN_WIDTH = 48;
 
@@ -87,10 +87,13 @@ export function ImageView(props: NodeViewProps) {
     onResize: (size) => setNodeAttrs(editor, getPos, node, { width: size.width }),
   });
   const width = dragged?.width ?? (typeof node.attrs.width === "number" ? node.attrs.width : null);
+  // A share of the line is held by the wrapper, whose containing block is the line; the frame fills it.
+  const share = width == null && typeof node.attrs.width === "string" ? node.attrs.width : null;
+  const sized = width != null || share != null;
   const editable = editor.isEditable;
   const alt = String(node.attrs.alt ?? "");
   const missing = !safe || !authored || image.targetExistence === "missing";
-  const reserved = image.naturalSize ? reservedBox(image.naturalSize, width != null) : undefined;
+  const reserved = image.naturalSize ? reservedBox(image.naturalSize, sized) : undefined;
 
   const setAlign = (next: Align) => {
     const value = next === "center" && node.attrs.align !== "center" ? null : next;
@@ -101,13 +104,14 @@ export function ImageView(props: NodeViewProps) {
     <NodeViewWrapper
       as="span"
       className={`lx-md-image${props.selected ? " is-selected" : ""}`}
-      data-image-size={width ? "authored" : "auto"}
+      data-image-size={sized ? "authored" : "auto"}
+      style={share ? { width: share } : undefined}
       data-align={align}
     >
       <span
         ref={frameRef}
         className="lx-md-image-frame"
-        style={width ? { width: `${width}px` } : undefined}
+        style={width ? { width: `${width}px` } : share ? { width: "100%" } : undefined}
         data-resizing={dragged ? "" : undefined}
         contentEditable={false}
         onPointerDown={(event) => {

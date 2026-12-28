@@ -300,14 +300,15 @@ function leaves(parent: PmNode): Leaf[] {
  */
 function image(attrs: Record<string, unknown>): MdNode {
   if (typeof attrs.source === "string" && attrs.sourceKey === imageKey(attrs)) return { type: "latticeRaw", value: attrs.source };
-  const width = typeof attrs.width === "number" && attrs.width > 0 ? Math.round(attrs.width) : null;
+  const width = typeof attrs.width === "number" && attrs.width > 0 ? Math.round(attrs.width)
+    : typeof attrs.width === "string" && attrs.width.endsWith("%") ? attrs.width : null;
   if (!attrs.html && width == null && !attrs.align) {
     return { type: "image", url: attrs.src ?? "", alt: attrs.alt ?? "", title: attrs.title ?? null };
   }
   const props: ComponentProp[] = [{ name: "src", kind: "string", value: String(attrs.src ?? "") }];
   if (attrs.alt) props.push({ name: "alt", kind: "string", value: String(attrs.alt) });
   if (attrs.title) props.push({ name: "title", kind: "string", value: String(attrs.title) });
-  if (width != null) props.push({ name: "width", kind: "number", value: width });
+  if (width != null) props.push(typeof width === "number" ? { name: "width", kind: "number", value: width } : { name: "width", kind: "string", value: width });
   if (attrs.align) props.push({ name: "align", kind: "string", value: String(attrs.align) });
   return { type: "latticeRaw", value: writeImageTag(props) };
 }

@@ -16,6 +16,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import DOMPurify, { type Config, type DOMPurify as Purifier } from "dompurify";
+import { PROJECT_SRC, RASTER_DATA_URL } from "../html-image";
 
 const HTML_TAGS = [
   "a", "abbr", "article", "aside", "b", "bdi", "bdo", "blockquote", "br", "caption", "center", "cite", "code", "col",
@@ -61,8 +62,6 @@ const CONFIG: Config = {
   RETURN_DOM_FRAGMENT: true,
 };
 
-/** A raster image carried in the file itself; anything else (SVG included) could fetch or script. */
-const RASTER_DATA_URL = /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);base64,[a-z0-9+/=\s]*$/i;
 /** `url(…)` is only a reference inside the drawing (`url(#arrow)`), never a fetch. */
 const CSS_URL = /url\s*\(\s*(['"]?)([^'")]*)\1\s*\)/gi;
 const CSS_FETCH = /@import|image-set\s*\(|expression\s*\(|\burl\s*\(|\\/i;
@@ -82,8 +81,6 @@ function attributeAllowed(element: Element, name: string, value: string): boolea
   return !CSS_FETCH.test(withoutLocal);
 }
 
-/** An `<img src>` naming a file in the project: no scheme, not protocol-relative. */
-const PROJECT_SRC = /^(?!\/\/)(?![a-z][a-z\d+.-]*:)[^\s]/i;
 /** Marks an `<img>` whose project file the preview loads itself, through the project's asset reader. */
 export const PROJECT_SRC_ATTRIBUTE = "data-lattice-src";
 

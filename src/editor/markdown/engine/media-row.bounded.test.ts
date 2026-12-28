@@ -68,7 +68,7 @@ describe("a written row", () => {
         const written = writeRow(picked.map((item) => ({ tag: item.tag, source: item.source("640") })), widths);
         const read = parseRow(written);
         const expected = picked.map((item, index) => item.source(`${widths[index]}%`));
-        if (!read || read.items.some((item, index) => item.source !== expected[index]) || read.items.length !== count) wrong.push({ written, expected });
+        if (!read || read.items.some((item, index) => item.source !== expected[index] || item.width !== widths[index]) || read.items.length !== count) wrong.push({ written, expected });
         else if (setWidths(read, widths) !== written) wrong.push({ rewritten: setWidths(read, widths), written });
       }
     }
@@ -95,6 +95,21 @@ describe("a written row", () => {
     });
     expect(rows).toEqual([2]);
     expect(serializeMarkdown(opened.doc, opened.baseline).text).toBe(file);
+  });
+
+  // The approved plan: "iframe 的其他源码一个字节不变". A container's prefix is taken off a later line, and only that.
+  it.each([
+    ["a quote", '> <img src="a.png" alt="" width="49%" /> <iframe src="p.html"\n>   title="t" width="49%"></iframe>', '<iframe src="p.html"\n  title="t" width="49%"></iframe>'],
+    ["a list item", '- one\n\n  <img src="a.png" alt="" width="49%" /> <iframe src="p.html"\n      title="t" width="49%"></iframe>', '<iframe src="p.html"\n    title="t" width="49%"></iframe>'],
+  ])("keeps the indentation inside a frame written over lines in %s", (_name, file, frame) => {
+    const opened = openMarkdown(file, engineSchema());
+    if ("unavailable" in opened) throw new Error(opened.unavailable);
+    const frames: string[] = [];
+    opened.doc.descendants((node) => {
+      const read = node.type.name === "latticeRawBlock" ? parseRow(node.textContent) : null;
+      if (read) frames.push(read.items[1]!.source);
+    });
+    expect(frames).toEqual([frame]);
   });
 
   it.each([

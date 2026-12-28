@@ -8,7 +8,6 @@
 import type { EditorView } from "@tiptap/pm/view";
 import { runAt } from "../block-move";
 import { dropBeside, mediaAt, type MediaPlace, type MediaTarget, type RatioOf } from "../media-move";
-import { parseRow } from "../media-row";
 import type { DragTarget } from "./item-drag";
 
 /** How far inside an edge, and how far outside it, a drop beside it is meant. */
@@ -24,14 +23,14 @@ export function draggedMedia(view: EditorView, target: DragTarget): MediaPlace |
   if (target.kind !== "image") {
     const run = runAt(view.state, pos);
     if (run.first !== run.last) return null;
-    let node = view.state.doc.nodeAt(pos);
-    // An item that is one picture and nothing else is that picture.
-    if (target.kind === "item" && node?.childCount === 1) {
-      node = node.firstChild;
-      pos += 1;
+    if (target.picture !== undefined) pos = target.picture;
+    else {
+      // An item dragged by its grip or box moves as an item, its check with it.
+      if (target.kind === "item") return null;
+      const node = view.state.doc.nodeAt(pos);
+      if (node?.type.name === "paragraph" && node.childCount === 1) pos += 1;
+      else if (node?.type.name !== "latticeRawBlock") return null;
     }
-    if (node?.type.name === "paragraph" && node.childCount === 1) pos += 1;
-    else if (node?.type.name !== "latticeRawBlock") return null;
   }
   const place = { pos, index: null };
   return mediaAt(view.state, place) ? place : null;
@@ -47,10 +46,10 @@ function drawn(view: EditorView): Drawn[] {
     if (!image && node.type.name !== "latticeRawBlock") return true;
     const dom = view.nodeDOM(pos);
     if (!(dom instanceof HTMLElement)) return false;
-    if (!image && parseRow(node.textContent)) {
-      dom.querySelectorAll<HTMLElement>(".lx-md-row-item").forEach((element, index) => found.push({ place: { pos, index }, element }));
-      return false;
-    }
+    // Read from the drawing, not the source: this runs on every move of a drag.
+    const items = image ? [] : [...dom.querySelectorAll<HTMLElement>(".lx-md-row-item")];
+    items.forEach((element, index) => found.push({ place: { pos, index }, element }));
+    if (items.length) return false;
     const element = dom.querySelector<HTMLElement>(image ? ".lx-md-image-frame" : ".lx-md-iframe");
     if (element) found.push({ place: { pos, index: null }, element });
     return false;
@@ -67,9 +66,14 @@ export function ratioIn(view: EditorView): RatioOf {
   };
 }
 
-/** The drop beside something at the pointer, or null where the drag means a place between blocks. */
-export function besideSlot(view: EditorView, from: MediaPlace, x: number, y: number): SideSlot | null {
-  for (const { place, element } of drawn(view)) {
+/**
+ * The drop beside something at the pointer; "stay" over an item's own row where
+ * no other place in it is meant, so letting go there changes nothing; null
+ * where the drag means a place between blocks.
+ */
+export function besideSlot(view: EditorView, from: MediaPlace, x: number, y: number): SideSlot | "stay" | null {
+  const all = drawn(view);
+  for (const { place, element } of all) {
     if (place.pos === from.pos && place.index === from.index) continue;
     const box = element.getBoundingClientRect();
     if (!box.width || y < box.top || y > box.bottom || x < box.left - OUTSIDE || x > box.right + OUTSIDE) continue;
@@ -77,12 +81,16 @@ export function besideSlot(view: EditorView, from: MediaPlace, x: number, y: num
     // Within its own row the whole item counts: its nearer half says which side.
     const inside = own ? box.width / 2 : Math.min(INSIDE, box.width / 3);
     const side = x <= box.left + inside ? "left" : x >= box.right - inside ? "right" : null;
-    if (!side) return null;
+    if (!side) break;
     const to: MediaTarget = place.index === null ? { pos: place.pos, side } : { pos: place.pos, index: place.index + (side === "right" ? 1 : 0) };
-    if (!dropBeside(view.state, from, to, () => null)) return null;
+    if (!dropBeside(view.state, from, to, () => null)) break;
     return { to, x: side === "left" ? box.left - 2 : box.right + 2, top: box.top, height: box.height };
   }
-  return null;
+  if (from.index === null) return null;
+  const row = all.filter((entry) => entry.place.pos === from.pos).map((entry) => entry.element.getBoundingClientRect());
+  const over = row.length > 0 && x >= Math.min(...row.map((box) => box.left)) && x <= Math.max(...row.map((box) => box.right))
+    && y >= Math.min(...row.map((box) => box.top)) && y <= Math.max(...row.map((box) => box.bottom));
+  return over ? "stay" : null;
 }
 
 export function dropBesideSlot(view: EditorView, target: DragTarget, slot: SideSlot) {

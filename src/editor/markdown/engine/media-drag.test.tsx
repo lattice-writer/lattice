@@ -25,14 +25,14 @@ function renderEditor(text: string) {
 
 /** The pictures as drawn: blocks 100px tall, 20 apart, from 100 down; a row's items share its width. */
 async function place(count: number) {
-  await waitFor(() => expect(surface().querySelectorAll(".lx-md-image-frame")).toHaveLength(count));
+  await waitFor(() => expect(surface().querySelectorAll(".lx-md-image-frame, .lx-md-iframe")).toHaveLength(count));
   setRect(surface(), new DOMRect(100, 80, 400, 600));
   [...surface().children].forEach((block, index) => {
     const box = new DOMRect(100, 100 + index * 120, 400, 100);
     setRect(block, box);
     const row = block.querySelector(".lx-md-row");
     if (!row) {
-      const picture = block.querySelector(".lx-md-image-frame");
+      const picture = block.querySelector(".lx-md-image-frame, .lx-md-iframe");
       if (picture) setRect(picture, box);
       return;
     }
@@ -88,6 +88,10 @@ describe("pictures side by side", () => {
   it("moves one within its row by its own grip, widths along with it", async () => {
     const onChange = renderEditor(rowOf(["a", 50], ["b", 30], ["c", 16]));
     await place(3);
+    // Its own place, and the near half of its neighbour that faces it: the reviewed plan's drop that changes nothing.
+    drag(screen.getAllByLabelText("Move this picture")[2]!, 440, 150);
+    drag(screen.getAllByLabelText("Move this picture")[2]!, 340, 150);
+    expect(surface().querySelectorAll(".lx-md-row-item")).toHaveLength(3);
     drag(screen.getAllByLabelText("Move this picture")[2]!, 110, 150);
     expect(await written(onChange, 1)).toBe(rowOf(["c", 16], ["a", 50], ["b", 30]));
   });
@@ -117,5 +121,72 @@ describe("pictures side by side", () => {
     expect(await written(onChange, 1)).toBe(rowOf(["a", 32], ["b", 42], ["c", 22]));
     fireEvent.doubleClick(screen.getAllByRole("separator")[1]!);
     expect(await written(onChange, 2)).toBe(rowOf(["a", 32], ["b", 32], ["c", 32]));
+  });
+
+  // The brief: "把图片或 HTML iframe 拖到另一张图片或 iframe 的左右边"; a page keeps its height and its other bytes.
+  it("joins a page to a picture and another page to that one, one change a drop", async () => {
+    const onChange = renderEditor('<iframe src="p.html" width="640" height="140"></iframe>\n\n![a](a.png)\n\n<iframe title="q" src="q.html" height="200"></iframe>');
+    const label = (index: number) => surface().querySelectorAll(".lx-md-raw-label")[index]!;
+    await place(3);
+    drag(label(0), 105, 270);
+    const pair = '<iframe src="p.html" width="49%" height="140"></iframe> <img src="a.png" alt="a" width="49%" />';
+    expect(await written(onChange, 1)).toBe(`${pair}\n\n<iframe title="q" src="q.html" height="200"></iframe>`);
+    await place(3);
+    drag(label(0), 105, 150);
+    expect(await written(onChange, 2)).toBe('<iframe title="q" src="q.html" height="200" width="32%"></iframe> <iframe src="p.html" width="32%" height="140"></iframe> <img src="a.png" alt="a" width="32%" />');
+  });
+
+  // The approved plan: each drag of a line is one undo step.
+  it("publishes a finished gesture at once, not with the next", async () => {
+    const onChange = renderEditor(rowOf(["a", 50], ["b", 30], ["c", 16]));
+    await place(3);
+    fireEvent.doubleClick(screen.getAllByRole("separator")[0]!);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.lastCall![0]).toBe(rowOf(["a", 40], ["b", 40], ["c", 16]));
+  });
+
+  // Review finding: a list item's box and grip move the item, so its check cannot be lost to a row.
+  it("moves a checked task by its box as a task, even beside a picture", async () => {
+    const onChange = renderEditor("- [x] ![a](a.png)\n\n![b](b.png)");
+    await place(2);
+    drag(surface().querySelector("li[data-type=taskItem] > label")!, 495, 300);
+    expect(await written(onChange, 1)).toBe("![b](b.png)\n\n- [x] ![a](a.png)");
+  });
+
+  // Review finding: positions held by a drag name other things once the document changes under it.
+  it("gives a drag up when the file changes under it", async () => {
+    const onChange = vi.fn((_markdown: string, _previous: string) => true);
+    const editor = (text: string) => <LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} />;
+    const { rerender } = render(editor(rowOf(["a", 49], ["b", 49])));
+    await place(2);
+    fireEvent.pointerDown(screen.getAllByLabelText("Move this picture")[1]!, { button: 0, clientX: 300, clientY: 0 });
+    fireEvent.pointerMove(window, { clientX: 300, clientY: 400, buttons: 1 });
+    rerender(editor(rowOf(["b", 49], ["a", 49])));
+    await waitFor(() => expect(surface().querySelector(".lx-md-row-item img, .lx-md-row-item [role=img]")?.getAttribute("aria-label")).toBe("b"));
+    fireEvent.pointerUp(window, { clientX: 300, clientY: 400 });
+    expect(surface().querySelectorAll(".lx-md-row-item")).toHaveLength(2);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  // The approved plan: "图片照画" with text between, and "剩下的那张变回单张，还能拖".
+  it("draws pictures whose row was broken by hand, and joins one again", async () => {
+    const onChange = renderEditor('see <img src="a.png" alt="a" width="49%" /> and <img src="c.png" alt="c" width="49%" />\n\n<img src="b.png" alt="b" width="49%" />\n\n![d](d.png)');
+    await place(4);
+    drag(picture("b"), 495, 270);
+    expect(await written(onChange, 1)).toBe(`see <img src="a.png" alt="a" width="49%" /> and <img src="c.png" alt="c" width="49%" />\n\n${rowOf(["d", 49], ["b", 49])}`);
+  });
+
+  // R-BLK-16: a file from someone else makes no request when it is drawn.
+  it("loads nothing from the network for a row", async () => {
+    renderEditor('<img src="https://example.com/a.png" alt="a" width="49%" /> <img src="//example.com/b.png" alt="b" width="49%" />');
+    await waitFor(() => expect(surface().querySelectorAll(".lx-md-image-missing")).toHaveLength(2));
+    expect(surface().querySelector("img[src]")).toBeNull();
+  });
+
+  // R-BLK-16: a block's source is one button away, a row of pictures included.
+  it("keeps the source button for a row of pictures", async () => {
+    renderEditor(rowOf(["a", 49], ["b", 49]));
+    await place(2);
+    expect(screen.getByRole("button", { name: "Edit HTML" })).toBeTruthy();
   });
 });

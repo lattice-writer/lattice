@@ -32,13 +32,15 @@ import { gapSlots, isRightToLeft, itemSlots, pickSlot, startEdge, type Slot } fr
  * A block the drag moves: its DOM, its position, and what kind it is; an `image`
  * is one inside a line of text, a `media` item `index` of the row at `position`.
  */
-export type DragTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" | "image" } | { element: HTMLElement; position: number; kind: "media"; index: number };
+export type DragTarget = BlockTarget | { element: HTMLElement; position: number; kind: "media"; index: number };
+/** `picture` is the image pressed itself, where its drag moves the block around it (an item's grip or box carries none). */
+type BlockTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" | "image"; picture?: number };
 
 /** A press that moves less than this is a click. */
 const DRAG_THRESHOLD = 4;
 
 /** The target a drag of the block at `position` itself takes (not its grip): an item's first block stands for the item. */
-export function blockDragTarget(view: EditorView, position: number): DragTarget | null {
+export function blockDragTarget(view: EditorView, position: number): BlockTarget | null {
   const $at = view.state.doc.resolve(position);
   const item = $at.depth > 0 && $at.index() === 0 && isItem($at.parent);
   const at = item ? $at.before() : position;
@@ -49,7 +51,10 @@ export function blockDragTarget(view: EditorView, position: number): DragTarget 
 /** An image alone on its line is dragged as that block; one among text leaves the line. */
 export function imageDragTarget(view: EditorView, position: number): DragTarget | null {
   const $at = view.state.doc.resolve(position);
-  if ($at.parent.type.name === "paragraph" && $at.parent.childCount === 1) return blockDragTarget(view, $at.before());
+  if ($at.parent.type.name === "paragraph" && $at.parent.childCount === 1) {
+    const target = blockDragTarget(view, $at.before());
+    return target && { ...target, picture: position };
+  }
   const element = view.nodeDOM(position);
   return element instanceof HTMLElement ? { element, position, kind: "image" } : null;
 }
@@ -103,7 +108,10 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
   document.body.append(line);
   let ghost: HTMLElement | null = null;
   let slot: Slot | null = null;
-  let side: SideSlot | null = null;
+  let side: SideSlot | "stay" | null = null;
+  // Every position the drag holds is one in this document; a document changed under it (another writer, the file on
+  // disk) would have them name other things.
+  const pressed = view.state.doc;
   let pointer = { x: start.clientX, y: start.clientY };
   let scrolling: number | null = null;
   let captured: number | null = null;
@@ -115,10 +123,21 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
 
   const aim = () => {
     if (view.isDestroyed || !ghost) return;
+    if (view.state.doc !== pressed) {
+      swallowHeldRelease();
+      stop();
+      return;
+    }
     const media = draggedMedia(view, target);
     side = media ? besideSlot(view, media, pointer.x, pointer.y) : null;
-    line.classList.toggle("is-side", side !== null);
-    line.style.height = side ? `${side.height}px` : "";
+    const beside = side === "stay" ? null : side;
+    line.classList.toggle("is-side", beside !== null);
+    line.style.height = beside ? `${beside.height}px` : "";
+    if (side === "stay") {
+      slot = null;
+      line.hidden = true;
+      return;
+    }
     if (side) {
       slot = null;
       line.hidden = false;
@@ -223,7 +242,7 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
       return;
     }
     swallowClick();
-    if (slot || side) drop(view, target, slot, side, copying);
+    if (view.state.doc === pressed && side !== "stay" && (slot || side)) drop(view, target, slot, side, copying);
     view.focus();
     finish(true);
   };
@@ -247,7 +266,10 @@ export function beginItemDrag(view: EditorView, target: DragTarget, start: { cli
 
 function drop(view: EditorView, target: DragTarget, slot: Slot | null, side: SideSlot | null, copy: boolean): void {
   const editor = (view.dom as HTMLElement & { editor?: Editor }).editor!;
+  const pressed = view.state.doc;
   const dropped = dispatchBlocks(editor, (state) => {
+    // The pending edit written first may itself have replaced the document.
+    if (state.doc !== pressed) return null;
     const gap = slot?.drop.kind === "gap" ? slot.drop.pos : null;
     const transaction = side
       ? dropBesideSlot(view, target, side)
