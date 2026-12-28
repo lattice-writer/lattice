@@ -30,6 +30,27 @@ const PART: &str = "== Included part\nThe included sentence sits here, on a line
 const NOTES: &str = "#set page(width: 12cm, height: 9cm)\n#set heading(numbering: \"1.\")\n= Typst notes <notes>\nSee @notes, and $integral_0^1 x dif x = 1/2$.\n\n#lorem(120)\n";
 
 impl Run {
+    /// Have Typst support download from the stand-in release `gpui/script/e2e`
+    /// makes on disk.
+    pub(in crate::scenario) fn use_stand_in_typst(&self, cx: &mut AsyncApp) -> Result<()> {
+        let release = std::env::var_os("LATTICE_E2E_TYPST_RELEASE")
+            .map(std::path::PathBuf::from)
+            .context("no stand-in release: LATTICE_E2E_TYPST_RELEASE (gpui/script/e2e makes it from target/release/lattice-typst)")?;
+        let public_key = std::fs::read_to_string(release.join("key.pub"))
+            .context("the stand-in release has no key.pub")?;
+        let archive = release.join("lattice-typst.tar.gz");
+        cx.update(|cx| {
+            crate::typst::use_source(
+                crate::typst::install::Source {
+                    urls: vec![format!("file://{}", archive.display())],
+                    public_key,
+                },
+                cx,
+            )
+        });
+        Ok(())
+    }
+
     async fn typst(
         &self,
         cx: &mut AsyncApp,
@@ -42,30 +63,14 @@ impl Run {
         let editor = self.open(cx, &source, Some(1))?;
         self.flushed(cx).await;
 
-        let release = std::env::var_os("LATTICE_E2E_TYPST_RELEASE").map(std::path::PathBuf::from);
-        let archive = release
-            .as_ref()
-            .map(|release| release.join("lattice-typst.tar.gz"));
-        let public_key = release
-            .as_ref()
-            .and_then(|release| std::fs::read_to_string(release.join("key.pub")).ok());
-        let (Some(archive), Some(public_key)) = (archive, public_key) else {
+        if let Err(error) = self.use_stand_in_typst(cx) {
             steps.check(
                 "the first Typst build asks to download Typst support, with its size, and Not now keeps the project as it was",
                 false,
-                json!({ "error": "no stand-in release: LATTICE_E2E_TYPST_RELEASE (gpui/script/e2e makes it from target/release/lattice-typst)" }),
+                json!({ "error": format!("{error:#}") }),
             );
             return Ok(());
-        };
-        cx.update(|cx| {
-            crate::typst::use_source(
-                crate::typst::install::Source {
-                    urls: vec![format!("file://{}", archive.display())],
-                    public_key,
-                },
-                cx,
-            )
-        });
+        }
         let question = |cx: &mut AsyncApp| {
             cx.update(|cx| {
                 crate::confirm::install(cx)
