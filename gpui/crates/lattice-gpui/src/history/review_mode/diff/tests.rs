@@ -280,6 +280,30 @@ fn a_sentence_typed_before_the_agents_is_kept() {
     assert_eq!(typing.base, "Then, we left. First, the cat sat.\n");
 }
 
+/// Intent: in a Visual editor, a sentence typed before the Agent's that starts
+/// with the same characters stays out of the change and whole in the original.
+#[test]
+fn a_sentence_typed_before_the_agents_in_a_visual_editor_is_whole() {
+    for (base, seen, words, whole) in [
+        (
+            "First, the cat sat.\n",
+            "The dog ran.\n",
+            "Then, we left. ",
+            "Then, we left. First, the cat sat.\n",
+        ),
+        (
+            "首先，结果很好。\n",
+            "我们用新方法。\n",
+            "然后，我们测试。",
+            "然后，我们测试。首先，结果很好。\n",
+        ),
+    ] {
+        let mut typing = Typing::new(base, seen, false);
+        typing.typed(keys(seen, "", "", words));
+        assert_eq!(typing.base, whole);
+    }
+}
+
 /// Intent: wrapping the Agent's words in brackets, one step of two edits, and
 /// typing on never moves those words into the original.
 #[test]
