@@ -577,6 +577,9 @@ impl EditorPanel {
         choice: ConflictChoice,
         cx: &mut Context<Self>,
     ) {
+        if self.editor.read(cx).read_only(cx) {
+            return;
+        }
         let text = self.buffer.read(cx).text();
         let Some(hunk) = conflict_hunks(&text)
             .into_iter()

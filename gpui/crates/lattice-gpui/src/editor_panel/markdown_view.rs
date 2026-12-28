@@ -127,6 +127,7 @@ impl EditorPanel {
             MarkdownEvent::Caret(line, column) => {
                 let moved = self.cursor.0 != *line;
                 self.cursor = (*line, *column);
+                self.note_page_caret(Some((*line, *column)));
                 if moved {
                     cx.emit(EditorPanelEvent::CaretLine);
                 }

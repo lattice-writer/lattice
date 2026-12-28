@@ -43,6 +43,7 @@ impl EditorPanel {
                 let line = head.row + 1;
                 let moved = self.cursor.0 != line;
                 self.cursor = (line, column);
+                self.note_page_caret(None);
                 self.overleaf_caret = (
                     head.row,
                     overleaf_carets::utf16_units(snapshot.text_for_range(line_start..head)),

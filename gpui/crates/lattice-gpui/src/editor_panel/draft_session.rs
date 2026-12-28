@@ -2,12 +2,19 @@
 //! and the only way to type are `lattice_editor::draft`; here are the session
 //! (start, clock, saving, end) and the keys on the panel.
 
-use std::time::{Duration, Instant, SystemTime};
+use std::{
+    path::Path,
+    time::{Duration, Instant, SystemTime},
+};
 
+use editor::{SelectionEffects, ToPoint as _, scroll::Autoscroll};
 use gpui::{App, Context, FocusHandle, Focusable as _, Subscription, Task, Window};
+use language::{Bias, Point, PointUtf16, Unclipped};
 use lattice_editor::draft::DraftGate;
+use lattice_i18n::t;
 
 use super::{DocumentView, EditorPanel, EditorPanelEvent};
+use crate::notices::{self, Notice, ToastLevel};
 
 mod cards;
 mod count;
@@ -34,6 +41,7 @@ pub(crate) struct Session {
     state: State,
     /// The source stands in for a visual view or preview while drafting.
     source_only: bool,
+    page_caret: Option<(u32, u32)>,
 }
 
 #[derive(Default)]
@@ -156,8 +164,9 @@ impl EditorPanel {
         if !self.can_draft(cx) {
             return;
         }
-        // The source takes a visual view's place before the gate reads the
-        // caret.
+        // The source takes a visual view's place, at the page's caret, before
+        // the gate reads it.
+        let at = self.page_caret(cx);
         self.draft_session.source_only = true;
         self.sync_latex_view(window, cx);
         let came_from = self
@@ -168,9 +177,21 @@ impl EditorPanel {
         if came_from.is_some() {
             self.set_document_view(DocumentView::Source, window, cx);
         }
+        if let Some(at) = at {
+            self.editor.update(cx, |editor, cx| {
+                editor.change_selections(
+                    SelectionEffects::scroll(Autoscroll::center()),
+                    window,
+                    cx,
+                    |selections| selections.select_ranges([at..at]),
+                );
+            });
+        }
         let file = self.path.clone();
         self.lattice
             .update(cx, |lattice, cx| lattice.start_draft(file, window, cx));
+        // Conflict choices show only where the file can be edited.
+        self.paint_conflicts(cx);
         window.focus(&self.editor.focus_handle(cx), cx);
         let tick = cx.spawn_in(window, async move |this, cx| {
             loop {
@@ -208,6 +229,31 @@ impl EditorPanel {
         });
         cx.emit(EditorPanelEvent::Drafting);
         cx.notify();
+    }
+
+    /// Where the writer is in a visual view, as a place in the source; `None`
+    /// when the source editor's own caret is the writer's.
+    fn page_caret(&self, cx: &App) -> Option<Point> {
+        // The LaTeX page mirrors its caret into the source editor.
+        if self.shows_latex_visual(cx) {
+            let editor = self.editor.read(cx);
+            let text = editor.buffer().read(cx).snapshot(cx);
+            return Some(editor.selections.newest_anchor().head().to_point(&text));
+        }
+        let view = self.views.as_ref()?.view();
+        let (line, column) = self
+            .draft_session
+            .page_caret
+            .filter(|_| view != DocumentView::Source && self.markdown_document().is_some())?;
+        let text = self.buffer.read(cx).snapshot();
+        let at = PointUtf16::new(line.saturating_sub(1), column.saturating_sub(1));
+        Some(text.point_utf16_to_point(text.clip_point_utf16(Unclipped(at), Bias::Left)))
+    }
+
+    /// The Markdown page's caret, a 1-based line and UTF-16 column, or `None`
+    /// once the source editor's caret has moved since.
+    pub(super) fn note_page_caret(&mut self, caret: Option<(u32, u32)>) {
+        self.draft_session.page_caret = caret;
     }
 
     fn draft_gate(&self, cx: &App) -> Option<gpui::Entity<DraftGate>> {
@@ -281,6 +327,7 @@ impl EditorPanel {
         } else {
             ((running.elapsed().as_secs() + 30) / 60).max(1)
         };
+        self.paint_conflicts(cx);
         self.draft_session.source_only = false;
         self.sync_latex_view(window, cx);
         if let Some(view) = running.came_from {
@@ -308,4 +355,25 @@ impl EditorPanel {
     fn is_latex_source(&self) -> bool {
         super::latex_view::is_latex_document(&self.path)
     }
+}
+
+/// Whether a command that would change written text has to wait for a draft,
+/// saying so: true when a drafted file is one it `touches`.
+pub(crate) fn waits_for_draft(touches: impl Fn(&Path) -> bool, cx: &mut App) -> bool {
+    let Some(file) = lattice_editor::draft::locked_files(cx)
+        .into_iter()
+        .find(|file| touches(file))
+    else {
+        return false;
+    };
+    let file = file
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let message = t!(
+        "{file} is being drafted. Try again when the draft ends.",
+        file = file
+    );
+    notices::show(Notice::new(ToastLevel::Warning, message), cx);
+    true
 }

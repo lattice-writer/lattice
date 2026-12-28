@@ -9,6 +9,7 @@
 //! does: a thread with a message and no anchor is one the panel lists as no
 //! longer in the document, while an anchor with no thread shows nothing.
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use std::path::Path;
 
 use lattice_core::overleaf_rt::tracked;
@@ -283,8 +284,21 @@ impl OverleafBridge {
         );
     }
 
+    /// Whether `path` is being drafted, which a reject waits for.
+    pub(crate) fn is_drafted(&self, path: &str, cx: &gpui::App) -> bool {
+        self.root
+            .as_ref()
+            .is_some_and(|root| lattice_editor::draft::locked_files(cx).contains(&root.join(path)))
+    }
+
     /// Reject the live document's suggestions `ids`.
     pub fn reject_changes(&mut self, path: &str, ids: Vec<String>, cx: &mut Context<Self>) {
+        // A reject takes text out of the file, which a timed draft holds
+        // still.
+        let drafted = self.root.as_ref().map(|root| root.join(path));
+        if drafted.is_some_and(|drafted| waits_for_draft(|file| file == drafted, cx)) {
+            return;
+        }
         let Some(doc_id) = self.doc_of_path(path) else {
             return;
         };

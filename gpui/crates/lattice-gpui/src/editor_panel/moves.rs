@@ -14,6 +14,7 @@ impl EditorPanel {
     pub fn moved_to(&mut self, relative: String, cx: &mut Context<Self>) {
         let root = self.project.read(cx).root().to_path_buf();
         self.path = root.join(&relative);
+        lattice_editor::draft::moved(&self.buffer, self.path.clone(), cx);
         if let Some(diagnostics) = &self.diagnostics {
             let relative = relative.clone();
             diagnostics.update(cx, |diagnostics, cx| diagnostics.set_path(relative, cx));

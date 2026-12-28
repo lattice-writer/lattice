@@ -86,11 +86,14 @@ impl Run {
         self.press(cx, 'z', true).await?;
         self.flushed(cx).await;
         let after = self.editor_text(cx, &editor);
+        let kept = after
+            .strip_prefix(head)
+            .and_then(|rest| rest.strip_suffix(tail));
         steps.check(
             "drafting: the end unlocks, and undo takes back drafted text first",
             said.as_deref() == Some("abc你好")
-                && after.len() < head.len() + tail.len() + "abc你好".len(),
-            json!({ "written": said, "after_undo": after.strip_prefix(head) }),
+                && kept.is_some_and(|kept| kept != "abc你好" && "abc你好".starts_with(kept)),
+            json!({ "written": said, "after_undo": after }),
         );
         self.drafting_rule(cx, steps, &editor).await?;
         self.drafting_vim_and_drag(cx, steps, &editor).await?;

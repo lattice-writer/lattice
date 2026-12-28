@@ -477,6 +477,9 @@ impl HistoryPanel {
             question,
             true,
             move |this, cx| {
+                if this.waits_for_draft(None, cx) {
+                    return;
+                }
                 this.overleaf_action(
                     t!("Project restored.").into(),
                     true,
@@ -497,6 +500,9 @@ impl HistoryPanel {
         file: OverleafFile,
         cx: &mut Context<Self>,
     ) {
+        if self.waits_for_draft(Some(&file.pathname), cx) {
+            return;
+        }
         let done = t!("Restored {path}.", path = &file.pathname).to_string();
         self.overleaf_action(
             done,

@@ -74,6 +74,10 @@ msgstr "字"
 msgid "{count} words drafted"
 msgstr "{count} 字"
 
+#: lattice-gpui/src/editor_panel/draft_session.rs
+msgid "{file} is being drafted. Try again when the draft ends."
+msgstr "{file} 正在限时起草，结束后再操作。"
+
 #: lattice-gpui/src/editor_panel/draft_session/cards.rs
 msgid "{minutes} min"
 msgstr "{minutes} 分钟"

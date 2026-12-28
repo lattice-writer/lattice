@@ -400,6 +400,10 @@ fn change_card(
 ) -> impl IntoElement {
     let palette = cx.palette().clone();
     let mut card = change_card::card("overleaf-suggestion-card", cx);
+    // A reject takes text out of the file, which a timed draft holds still.
+    let drafting = panel
+        .upgrade()
+        .is_some_and(|panel| panel.read(cx).drafting(cx));
     for (index, mark) in marks.iter().enumerate() {
         let change = &mark.change;
         let decide = |act: ReviewAction| {
@@ -420,7 +424,7 @@ fn change_card(
                 .disabled(!mark.can_act)
                 .on_click(decide(ReviewAction::Accept(change.id.clone()))),
             reject
-                .disabled(!mark.can_act)
+                .disabled(!mark.can_act || drafting)
                 .on_click(decide(ReviewAction::Reject(change.id.clone()))),
         );
         let entry = change_card::entry(mark.entry(), buttons, cx);

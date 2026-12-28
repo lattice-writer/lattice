@@ -7,6 +7,7 @@
 //! (lattice-core's `apply_annotation_restore`), then the project brought up
 //! to date as after any restore.
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use gpui::{AnyElement, AppContext as _, Context, Entity, IntoElement as _, Subscription, Window};
 use lattice_i18n::t;
 
@@ -116,6 +117,12 @@ impl Shell {
         let Some(root) = self.root(cx) else {
             return;
         };
+        if waits_for_draft(
+            |drafted| files.iter().any(|(file, _)| drafted == root.join(file)),
+            cx,
+        ) {
+            return;
+        }
         let saved = self.save_editors(cx);
         cx.spawn_in(window, async move |this, cx| {
             if !saved.await {

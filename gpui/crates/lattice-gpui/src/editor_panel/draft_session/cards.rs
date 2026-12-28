@@ -17,7 +17,7 @@ use super::{DURATIONS, EditorPanel, State, count, keys::Refused};
 impl EditorPanel {
     /// The start or end card, over the bottom left of the editor.
     pub(in crate::editor_panel) fn draft_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        match &self.draft_session.state {
+        let card = match &self.draft_session.state {
             State::Choosing { minutes, focus } => {
                 Some(self.start_card(*minutes, focus.clone(), cx))
             }
@@ -28,7 +28,9 @@ impl EditorPanel {
                 ..
             } => Some(self.end_card(*words, *minutes, *timed_out, cx)),
             State::Off | State::Running(_) => None,
-        }
+        };
+        // Only deferred content draws over a visual view's web page.
+        card.map(|card| gpui::deferred(card).into_any_element())
     }
 
     fn start_card(

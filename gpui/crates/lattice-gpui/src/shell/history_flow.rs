@@ -13,6 +13,7 @@
 //! conflicts…", which takes the file in front when it has markers and else
 //! the first file Git names.
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use std::{collections::BTreeSet, path::Path};
 
 use gpui::{AppContext as _, Context, Window, actions};
@@ -217,6 +218,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(root) = self.root(cx) else { return };
+        let resolved = root.join(&path);
+        if waits_for_draft(|file| file == resolved, cx) {
+            return;
+        }
         // The editor's unsaved edits reach the file first, so the markers
         // read are the ones on screen.
         for editor in self.open_editors() {

@@ -13,7 +13,7 @@ use std::{collections::HashMap, ops::Range, path::PathBuf};
 use editor::{Editor, SelectionEffects};
 use gpui::{
     App, BorrowAppContext as _, Bounds, Context, DispatchPhase, ElementInputHandler, Entity,
-    EntityId, EntityInputHandler, FocusHandle, Global, MouseButton, MouseDownEvent, Pixels, Point,
+    EntityId, EntityInputHandler, FocusHandle, Global, MouseButton, MouseMoveEvent, Pixels, Point,
     TextInputConfiguration, UTF16Selection, Window,
 };
 use language::{Buffer, BufferSnapshot};
@@ -37,6 +37,15 @@ pub fn locked_files(cx: &App) -> Vec<PathBuf> {
     cx.try_global::<Drafting>()
         .map(|drafting| drafting.0.values().cloned().collect())
         .unwrap_or_default()
+}
+
+/// The drafted `buffer`'s file was renamed or moved.
+pub fn moved(buffer: &Entity<Buffer>, file: PathBuf, cx: &mut App) {
+    if locked(buffer, cx) {
+        cx.default_global::<Drafting>()
+            .0
+            .insert(buffer.entity_id(), file);
+    }
 }
 
 pub struct DraftGate {
@@ -444,8 +453,10 @@ impl EntityInputHandler for DraftGate {
 }
 
 /// Painted after the editor, over the same bounds, so these are the handlers
-/// the frame keeps: the gate takes the platform's text input, and a press
-/// never starts a drag of selected text, which would move it past read-only.
+/// the frame keeps: the gate takes the platform's text input, and a press on
+/// selected text never becomes a drag, which would move it past read-only.
+/// The press itself is left alone: menus and buttons over the text act on the
+/// selection.
 pub(crate) fn paint(
     gate: Entity<DraftGate>,
     focus: &FocusHandle,
@@ -455,19 +466,10 @@ pub(crate) fn paint(
 ) {
     let editor = gate.read(cx).editor.clone();
     window.handle_input(focus, ElementInputHandler::new(bounds, gate), cx);
-    window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-        // With nothing selected the press has nothing to pick up.
-        if phase == DispatchPhase::Capture
-            && event.button == MouseButton::Left
-            && !event.modifiers.shift
-            && bounds.contains(&event.position)
-        {
-            editor.update(cx, |editor, cx| {
-                let head = editor.selections.newest_anchor().head();
-                editor.change_selections(SelectionEffects::default(), window, cx, |selections| {
-                    selections.select_anchor_ranges([head..head])
-                });
-            });
+    // Capture runs before the editor's own move handler starts the drag.
+    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+        if phase == DispatchPhase::Capture && event.pressed_button == Some(MouseButton::Left) {
+            editor.update(cx, |editor, _| editor.clear_selection_drag_state());
         }
     });
 }

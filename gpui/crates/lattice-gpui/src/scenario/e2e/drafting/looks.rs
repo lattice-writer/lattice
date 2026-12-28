@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use anyhow::{Context as _, Result};
+use editor::ToOffset as _;
 use gpui::{AsyncApp, Entity, point, px};
 use lattice_settings::{InterfaceLanguage, ThemePreference};
 use serde_json::json;
@@ -62,6 +63,17 @@ impl Run {
         native::send_mouse(native, native::Mouse::Down, grab)?;
         self.real_time(cx, Duration::from_millis(400), "a press held to drag")
             .await;
+        let held = cx.update(|cx| {
+            let zed = editor.read(cx).editor().read(cx);
+            let text = zed.buffer().read(cx).snapshot(cx);
+            let selection = zed.selections.newest_anchor();
+            selection.end.to_offset(&text).0 - selection.start.to_offset(&text).0
+        });
+        steps.check(
+            "drafting: a press on selected text keeps it selected",
+            held == "vimtext".len(),
+            json!({ "selected": held }),
+        );
         native::send_mouse(native, native::Mouse::Dragged, drop)?;
         self.flushed(cx).await;
         native::send_mouse(native, native::Mouse::Up, drop)?;

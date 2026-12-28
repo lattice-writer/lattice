@@ -180,7 +180,7 @@ impl EditorPanel {
                         .disabled(disabled)
                         .on_click(emit(ReviewAction::Accept(change.id.clone()))),
                     reject
-                        .disabled(disabled)
+                        .disabled(disabled || self.drafting(cx))
                         .on_click(emit(ReviewAction::Reject(change.id.clone()))),
                 );
                 card.p(px(12.))

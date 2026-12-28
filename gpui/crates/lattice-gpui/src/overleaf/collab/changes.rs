@@ -112,7 +112,7 @@ impl OverleafCollabPanel {
         let (accept_bridge, reject_bridge) = (self.bridge.clone(), self.bridge.clone());
         let (accept_ids, reject_ids) = (ids.clone(), ids);
         let (accept_path, reject_path) = (path.to_string(), path.to_string());
-        let _ = cx;
+        let drafted = self.bridge.read(cx).is_drafted(path, cx);
         div()
             .flex()
             .justify_end()
@@ -133,7 +133,7 @@ impl OverleafCollabPanel {
                 Button::new("overleaf-reject-all", t!("Reject all"))
                     .variant(ButtonVariant::Ghost)
                     .size(ButtonSize::Compact)
-                    .disabled(disabled)
+                    .disabled(disabled || drafted)
                     .on_click(move |_, _, cx| {
                         let ids = reject_ids.clone();
                         reject_bridge.update(cx, |bridge, cx| {
@@ -179,6 +179,7 @@ impl OverleafCollabPanel {
         } else {
             Some(t!("This account cannot accept or reject suggestions here"))
         };
+        let bridge_drafted = self.bridge.read(cx).is_drafted(path, cx);
         let id = change.id.clone();
         let (accept_bridge, reject_bridge) = (self.bridge.clone(), self.bridge.clone());
         let (accept_id, reject_id) = (id.clone(), id.clone());
@@ -200,7 +201,7 @@ impl OverleafCollabPanel {
             Icon::X,
         )
         .tooltip(tip.unwrap_or_else(|| t!("Reject")))
-        .disabled(disabled)
+        .disabled(disabled || bridge_drafted)
         .on_click(move |_, _, cx| {
             let ids = vec![reject_id.clone()];
             reject_bridge.update(cx, |bridge, cx| {

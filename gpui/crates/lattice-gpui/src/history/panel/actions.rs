@@ -3,6 +3,7 @@
 //! a name, a file or the whole project restored to a version, an agent's
 //! edit reverted, an activity entry deleted, and the Save version field.
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use std::{path::Path, rc::Rc};
 
 use gpui::{AppContext as _, Context, Window};
@@ -82,6 +83,20 @@ impl HistoryPanel {
         .detach();
     }
 
+    /// Whether a restore of `path`, or of the whole project, would rewrite a
+    /// file being drafted.
+    pub(in crate::history) fn waits_for_draft(
+        &self,
+        path: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(root) = &self.root else {
+            return false;
+        };
+        let restored = path.map_or_else(|| root.clone(), |path| root.join(path));
+        waits_for_draft(|file| file.starts_with(&restored), cx)
+    }
+
     pub(crate) fn enable_tracking(&mut self, cx: &mut Context<Self>) {
         self.run_action(
             |root| {
@@ -134,6 +149,9 @@ impl HistoryPanel {
             false,
             move |this, cx| {
                 let (hash, path) = (hash.clone(), path.clone());
+                if this.waits_for_draft(Some(&path), cx) {
+                    return;
+                }
                 this.run_action(
                     move |root| {
                         lattice_core::git::restore_file(root, &hash, &path)?;
@@ -161,6 +179,9 @@ impl HistoryPanel {
             question,
             false,
             move |this, cx| {
+                if this.waits_for_draft(None, cx) {
+                    return;
+                }
                 let hash = hash.clone();
                 this.run_action(
                     move |root| {
@@ -195,6 +216,9 @@ impl HistoryPanel {
             question,
             false,
             move |this, cx| {
+                if this.waits_for_draft(only.as_deref(), cx) {
+                    return;
+                }
                 let Some(root) = this.root.clone() else {
                     return;
                 };
