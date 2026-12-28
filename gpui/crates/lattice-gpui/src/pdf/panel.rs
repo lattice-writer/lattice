@@ -350,6 +350,7 @@ impl PdfPanel {
                 line: *line,
             }),
             PdfViewEvent::OpenCitation(key) => cx.emit(PdfEvent::OpenCitation(key.clone())),
+            PdfViewEvent::OpenPaper(key) => cx.emit(PdfEvent::OpenPaper(key.clone())),
             PdfViewEvent::Annotation(request) => cx.emit(PdfEvent::Annotation(request.clone())),
             PdfViewEvent::OverleafNote {
                 id,

@@ -40,6 +40,7 @@ use lattice_ui::{
 
 use super::{model, row::tooltip};
 use crate::editor_panel::{DocumentView, EditorPanel, EditorPanelEvent};
+use crate::pdf::CitationLookup;
 use crate::structured::{PaperNoteIdentity, PaperPdfIdentity, PaperReading};
 
 mod pdf;
@@ -90,6 +91,9 @@ pub enum PaperReaderEvent {
     /// Open a project file (project-relative): the note a passage was just
     /// added to.
     OpenPath(String),
+    /// A citation card's title on the PDF: open the library's paper with
+    /// this `paper_key`.
+    OpenPaper(String),
 }
 
 /// A text the reader holds, and whether its masthead was last reported
@@ -107,6 +111,8 @@ pub struct PaperReader {
     view: ReaderView,
     texts: Vec<Text>,
     pdf: Option<ShownPdf>,
+    /// The library's papers, for the cards over the PDF's citation links.
+    citations: Option<CitationLookup>,
     /// The strip's width as last drawn, for its narrow rules.
     width: Rc<Cell<Option<Pixels>>>,
     /// The tab is its group's displayed one. The text's editor shows its
@@ -134,11 +140,18 @@ impl PaperReader {
             view,
             texts: Vec::new(),
             pdf: None,
+            citations: None,
             width: Rc::default(),
             active: false,
             focus: cx.focus_handle(),
             selecting: Default::default(),
         }
+    }
+
+    /// Tell the reader how its PDF's citations are looked up, before the PDF
+    /// is first shown.
+    pub fn set_citations(&mut self, lookup: Option<CitationLookup>) {
+        self.citations = lookup;
     }
 
     pub fn paper(&self) -> &PaperSummary {

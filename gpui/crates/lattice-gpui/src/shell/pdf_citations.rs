@@ -1,10 +1,10 @@
-//! The citation cards over the compiled PDF's citation links: the project
-//! index's entries (`citations` in the Tauri app's
-//! `use-document-surfaces.tsx`), and what a card's title opens, as the
-//! source editor's citation card and the PDF's open the same thing
-//! (`onOpenCitation`): the paper in its reader when Papers has its text or
+//! The citation cards over PDFs' citation links: the project index's
+//! entries, the library's paper that a reference list's entry names, and
+//! what a card's title opens. A key opens as the source editor's citation
+//! card opens it: the paper in its reader when Papers has its text or
 //! overview, else its source on the web (the entry's own address, its DOI's
-//! resolver, or arXiv's PDF).
+//! resolver, or arXiv's PDF). A paper found by its entry opens as its row in
+//! Papers does.
 //!
 //! And the key cards over chemnum compound numbers: once a build writes a
 //! PDF, what chemnum numbered in it (its `.aux` files) goes to the live PDF
@@ -15,13 +15,13 @@
 //! download fails, its source opens after the error.
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Window};
-use lattice_core::papers::PaperSummary;
+use lattice_core::{papers::PaperSummary, pdf_citation::cited_paper};
 use lattice_editor::index::Citation;
 
 use super::Shell;
 use crate::{
     papers::{PapersPanel, model as paper_model},
-    pdf::{CitationLookup, PdfPanel},
+    pdf::{CitationLookup, CitedWork, OpensWork, PdfPanel},
 };
 
 /// A download Papers started has come back (`fetchAndOpenPaper`'s answer):
@@ -35,31 +35,61 @@ impl EventEmitter<PaperFetched> for PapersPanel {}
 
 impl Shell {
     /// How a PDF of this project reads its citations; `None` without a
-    /// project.
-    fn citation_lookup(&self, cx: &App) -> Option<CitationLookup> {
+    /// project. `compiled`: the project built it, so its `cite.KEY` names are
+    /// the project's keys; any other PDF's are its authors' own.
+    pub(super) fn citation_lookup(&self, compiled: bool, cx: &App) -> Option<CitationLookup> {
         let index = self.project.as_ref()?.read(cx).index().downgrade();
         let papers = self.papers.downgrade();
-        let find_index = index.clone();
+        let (key_index, key_papers) = (index.clone(), papers.clone());
         Some(CitationLookup {
-            find: std::rc::Rc::new(move |key, cx| {
-                find_index.upgrade()?.read(cx).citation(key).cloned()
+            by_key: std::rc::Rc::new(move |key, cx| {
+                if !compiled {
+                    return None;
+                }
+                let citation = key_index.upgrade()?.read(cx).citation(key)?.clone();
+                let library = key_papers.upgrade()?;
+                let library = &library.read(cx).papers;
+                Some(keyed_work(citation, library))
             }),
-            can_open: std::rc::Rc::new(move |key, cx| {
-                let citation = index
-                    .upgrade()
-                    .and_then(|index| index.read(cx).citation(key).cloned());
-                let readable = papers
-                    .upgrade()
-                    .is_some_and(|papers| paper_cited(&papers.read(cx).papers, key).is_some());
-                readable || citation.as_ref().and_then(source_url).is_some()
+            by_entry: std::rc::Rc::new(move |entry, cx| {
+                let library = papers.upgrade()?;
+                let library = &library.read(cx).papers;
+                let paper = &library[cited_paper(entry, library)?];
+                let index = index.upgrade();
+                let citation = paper
+                    .citation_key
+                    .as_deref()
+                    .and_then(|key| index.as_ref()?.read(cx).citation(key));
+                Some(library_work(paper, citation))
             }),
         })
     }
 
-    /// Give `panel` the project's citations.
+    /// Give `panel`, which shows a PDF the project built, its citations.
     pub(super) fn give_citations(&self, panel: &Entity<PdfPanel>, cx: &mut Context<Self>) {
-        let lookup = self.citation_lookup(cx);
+        let lookup = self.citation_lookup(true, cx);
         panel.update(cx, |panel, cx| panel.set_citations(lookup, cx));
+    }
+
+    /// A citation card's title, for a paper found by its entry: what its row
+    /// in Papers does.
+    pub(super) fn open_cited_paper(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let papers = self.papers.clone();
+        papers.update(cx, |papers, cx| {
+            let found = papers
+                .papers
+                .iter()
+                .find(|paper| paper_model::paper_key(paper) == key)
+                .cloned();
+            if let Some(paper) = found {
+                papers.activate(&paper, None, window, cx);
+            }
+        });
     }
 
     /// A build of `root_document` wrote the live PDF: its compounds, read
@@ -135,6 +165,48 @@ impl Shell {
     fn citation_source(&self, key: &str, cx: &App) -> Option<String> {
         let project = self.project.as_ref()?.read(cx);
         source_url(project.index().read(cx).citation(key)?)
+    }
+}
+
+/// The bibliography's entry, with what the library has of it.
+fn keyed_work(citation: Citation, library: &[PaperSummary]) -> CitedWork {
+    let listed = library.iter().find(|paper| {
+        paper
+            .citation_key
+            .as_deref()
+            .is_some_and(|cited| cited.eq_ignore_ascii_case(&citation.key))
+    });
+    let opens = (paper_cited(library, &citation.key).is_some() || source_url(&citation).is_some())
+        .then(|| OpensWork::Citation(citation.key.clone()));
+    CitedWork {
+        full_text: listed.map(|paper| paper.has_full_text),
+        opens,
+        key: Some(citation.key),
+        title: citation.title,
+        authors: citation.authors,
+        venue: citation.venue,
+        year: citation.year,
+    }
+}
+
+/// The library's paper, its words as the bibliography sets them when it has
+/// an entry there.
+fn library_work(paper: &PaperSummary, citation: Option<&Citation>) -> CitedWork {
+    let entry = citation.filter(|citation| !citation.title.is_empty());
+    let opens = (paper_model::readable(paper)
+        || paper_model::can_download(paper)
+        || paper_model::link_url(paper).is_some())
+    .then(|| OpensWork::Paper(paper_model::paper_key(paper)));
+    CitedWork {
+        key: None,
+        title: entry.map_or_else(|| paper.title.clone(), |entry| entry.title.clone()),
+        authors: paper.authors.clone(),
+        venue: citation
+            .map(|citation| citation.venue.clone())
+            .unwrap_or_default(),
+        year: paper.year.clone().unwrap_or_default(),
+        full_text: Some(paper.has_full_text),
+        opens,
     }
 }
 

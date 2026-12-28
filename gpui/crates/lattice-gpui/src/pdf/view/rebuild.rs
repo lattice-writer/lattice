@@ -19,6 +19,7 @@ impl PdfView {
         self.loading = false;
         self.message = None;
         self.dismiss_citation(cx);
+        self.citation.forget_entries();
         self.dismiss_compound(cx);
         self.stop_autoscroll(cx);
         let generation = info.generation;

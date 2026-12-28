@@ -128,11 +128,15 @@ impl PaperReader {
             // A selection is offered Copy source link and Add to note
             // (`selection.rs`) rather than Annotate.
             view.set_offers_selection(true);
+            view.set_citations(self.citations.clone(), cx);
             view
         });
         let events = cx.subscribe_in(&view, window, |this, _, event, window, cx| match event {
             PdfViewEvent::Start => this.show(this.view, window, cx),
             PdfViewEvent::SelectionOffered(offered) => this.offer_quote(offered.clone(), cx),
+            PdfViewEvent::OpenPaper(key) => {
+                cx.emit(super::PaperReaderEvent::OpenPaper(key.clone()))
+            }
             _ => {}
         });
         // A page asked for before the pages had loaded is shown once they

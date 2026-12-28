@@ -72,7 +72,7 @@ mod tile_plan;
 mod window_wide;
 
 pub use cache::{CACHE_LIMIT_BYTES, set_cache_limit};
-pub use citation::CitationLookup;
+pub use citation::{CitationContent, CitationLookup, CitedWork, OpensWork};
 pub use compound::CompoundSource;
 pub use notes::{NoteDestination, OverleafNotes, PdfNotes, note_destination};
 

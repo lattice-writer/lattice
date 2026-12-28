@@ -80,6 +80,7 @@ impl Shell {
             // the PDF, as a jump from the caret makes it.
             PdfEvent::Outline { path, line } => self.jump_to_heading(path, *line, window, cx),
             PdfEvent::OpenCitation(key) => self.open_citation(key, window, cx),
+            PdfEvent::OpenPaper(key) => self.open_cited_paper(key, window, cx),
             PdfEvent::Annotation(request) => self.on_annotation_request(request, window, cx),
             PdfEvent::OverleafNote {
                 id,
@@ -597,7 +598,11 @@ impl Shell {
         if let Some(root) = self.root(cx) {
             remember_file(&panel, &root, &path, cx);
         }
-        panel.update(cx, |panel, cx| panel.open(path, window, cx));
+        let citations = self.citation_lookup(false, cx);
+        panel.update(cx, |panel, cx| {
+            panel.set_citations(citations, cx);
+            panel.open(path, window, cx)
+        });
         self.file_pdfs.push(panel.clone());
         panel
     }

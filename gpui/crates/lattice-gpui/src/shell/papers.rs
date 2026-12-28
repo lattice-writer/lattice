@@ -110,6 +110,7 @@ impl Shell {
                         PaperReaderEvent::Show(view) => {
                             this.give_reader_text(reader, *view, window, cx)
                         }
+                        PaperReaderEvent::OpenPaper(key) => this.open_cited_paper(key, window, cx),
                         PaperReaderEvent::OpenPath(path) => {
                             if let Some(root) = this.root(cx) {
                                 this.open_path(root.join(path), None, window, cx);
@@ -119,7 +120,11 @@ impl Shell {
                 )
                 .detach();
                 self.give_reader_text(&reader, view, window, cx);
-                reader.update(cx, |reader, cx| reader.resume_pdf(window, cx));
+                let citations = self.citation_lookup(false, cx);
+                reader.update(cx, |reader, cx| {
+                    reader.set_citations(citations);
+                    reader.resume_pdf(window, cx)
+                });
                 self.documents.readers.push(reader.clone());
                 reader
             }

@@ -215,6 +215,7 @@ fn forward(owner: &WeakEntity<PdfPanel>, event: &PdfViewEvent, cx: &mut App) {
             line: *line,
         },
         PdfViewEvent::OpenCitation(key) => super::PdfEvent::OpenCitation(key.clone()),
+        PdfViewEvent::OpenPaper(key) => super::PdfEvent::OpenPaper(key.clone()),
         PdfViewEvent::Annotation(request) => super::PdfEvent::Annotation(request.clone()),
         PdfViewEvent::OverleafNote {
             id,

@@ -28,6 +28,9 @@ pub enum PdfViewEvent {
     Outline { path: String, line: u32 },
     /// A citation card's title: open the paper cited under the key.
     OpenCitation(String),
+    /// A citation card's title: open the library's paper with this
+    /// `paper_key`, which the reference list's entry names.
+    OpenPaper(String),
     /// A note made here goes to Overleaf as a comment: the text selected on
     /// the PDF, placed by SyncTeX on `line` of `path` where the file read
     /// `quote`, and the comment. The host answers with
