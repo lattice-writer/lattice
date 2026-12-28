@@ -8,15 +8,21 @@
 //! changed, all within one synchronous call. Collaborators, the Agent and the
 //! disk write the buffer directly, which read-only does not stop.
 
-use std::{collections::HashMap, ops::Range, path::PathBuf};
+use std::{
+    collections::HashMap,
+    ops::Range,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
-use editor::{Editor, SelectionEffects};
+use editor::{Editor, EditorSettings, SelectionEffects};
 use gpui::{
     App, BorrowAppContext as _, Bounds, Context, DispatchPhase, ElementInputHandler, Entity,
-    EntityId, EntityInputHandler, FocusHandle, Global, MouseButton, MouseMoveEvent, Pixels, Point,
-    TextInputConfiguration, UTF16Selection, Window,
+    EntityId, EntityInputHandler, FocusHandle, Global, MouseButton, MouseDownEvent, MouseMoveEvent,
+    Pixels, Point, TextInputConfiguration, UTF16Selection, Window,
 };
 use language::{Buffer, BufferSnapshot};
+use settings::Settings as _;
 
 /// The buffers being drafted, with their files. Everything that writes a
 /// buffer of its own accord, not through the editor, asks [`locked`] first.
@@ -62,6 +68,9 @@ pub struct DraftGate {
     reverted: usize,
     /// The file may not be edited just now (a read-only role, a repair).
     held: bool,
+    /// When the mouse button last went down, to tell a drag held long enough
+    /// to pick text up from one that selects.
+    pressed: Instant,
 }
 
 impl DraftGate {
@@ -106,6 +115,7 @@ impl DraftGate {
             composing: String::new(),
             reverted: 0,
             held: false,
+            pressed: Instant::now(),
         }
     }
 
@@ -453,10 +463,10 @@ impl EntityInputHandler for DraftGate {
 }
 
 /// Painted after the editor, over the same bounds, so these are the handlers
-/// the frame keeps: the gate takes the platform's text input, and a press on
-/// selected text never becomes a drag, which would move it past read-only.
-/// The press itself is left alone: menus and buttons over the text act on the
-/// selection.
+/// the frame keeps: the gate takes the platform's text input, and a press held
+/// on selected text never becomes a drag, which would move it past read-only.
+/// The press itself and a quick drag are left alone: menus and buttons over
+/// the text act on the selection, and a quick drag selects anew.
 pub(crate) fn paint(
     gate: Entity<DraftGate>,
     focus: &FocusHandle,
@@ -465,10 +475,21 @@ pub(crate) fn paint(
     cx: &mut App,
 ) {
     let editor = gate.read(cx).editor.clone();
-    window.handle_input(focus, ElementInputHandler::new(bounds, gate), cx);
-    // Capture runs before the editor's own move handler starts the drag.
+    window.handle_input(focus, ElementInputHandler::new(bounds, gate.clone()), cx);
+    let pressed = gate.clone();
+    window.on_mouse_event(move |event: &MouseDownEvent, phase, _, cx| {
+        if phase == DispatchPhase::Capture && event.button == MouseButton::Left {
+            pressed.update(cx, |gate, _| gate.pressed = Instant::now());
+        }
+    });
+    // Capture runs before the editor's own move handler starts the drag, which
+    // it does only once the press is as old as the drag delay.
     window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-        if phase == DispatchPhase::Capture && event.pressed_button == Some(MouseButton::Left) {
+        if phase != DispatchPhase::Capture || event.pressed_button != Some(MouseButton::Left) {
+            return;
+        }
+        let delay = EditorSettings::get_global(cx).drag_and_drop_selection.delay;
+        if gate.read(cx).pressed.elapsed() >= Duration::from_millis(delay.0) {
             editor.update(cx, |editor, _| editor.clear_selection_drag_state());
         }
     });

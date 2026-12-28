@@ -71,7 +71,8 @@ pub enum MarkdownEvent {
     OpenCitation(String),
     /// A citation card's Go to entry, for this key.
     GotoCitation(String),
-    /// The caret moved to this 1-based line and column of the file.
+    /// The caret moved to this 1-based line and 0-based UTF-16 column of the
+    /// file.
     Caret(u32, u32),
     /// Split: the source line the preview's centre maps to, fractional
     /// within a wrapped line, for the source's centre to follow.

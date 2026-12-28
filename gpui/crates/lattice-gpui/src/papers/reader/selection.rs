@@ -18,6 +18,7 @@
 //! Tauri app's component runs as it is (`structured/markdown/paper_quotes.rs`
 //! answers what it asks of the app).
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use std::{cell::Cell, rc::Rc};
 
 type ButtonBounds = Rc<Cell<[Option<Bounds<Pixels>>; 2]>>;
@@ -179,6 +180,11 @@ impl PaperReader {
                             format!("[{}]({href})", t!("Full text"))
                         });
                     let entry = quote_markdown(&selection.text, &link);
+                    let note = root.join(note_path(&paper));
+                    if cx.update(|cx| waits_for_draft(|file| file == note, cx)) {
+                        this.update(cx, |this, cx| this.finish_quote(cx)).ok();
+                        return;
+                    }
                     let written = cx
                         .background_executor()
                         .spawn(async move { add_to_note(&root, &paper, &entry) })

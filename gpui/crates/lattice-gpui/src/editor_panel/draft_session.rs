@@ -108,6 +108,7 @@ impl EditorPanel {
     }
 
     /// For scenarios: as if the running session's time had passed.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn expire_draft(&mut self) {
         if let State::Running(running) = &mut self.draft_session.state {
             running.started -= Duration::from_secs(u64::from(running.minutes) * 60);
@@ -246,12 +247,12 @@ impl EditorPanel {
             .page_caret
             .filter(|_| view != DocumentView::Source && self.markdown_document().is_some())?;
         let text = self.buffer.read(cx).snapshot();
-        let at = PointUtf16::new(line.saturating_sub(1), column.saturating_sub(1));
+        let at = PointUtf16::new(line.saturating_sub(1), column);
         Some(text.point_utf16_to_point(text.clip_point_utf16(Unclipped(at), Bias::Left)))
     }
 
-    /// The Markdown page's caret, a 1-based line and UTF-16 column, or `None`
-    /// once the source editor's caret has moved since.
+    /// The writer's caret in the Markdown page, a 1-based line and 0-based
+    /// UTF-16 column, or `None` once the source editor has been used since.
     pub(super) fn note_page_caret(&mut self, caret: Option<(u32, u32)>) {
         self.draft_session.page_caret = caret;
     }
@@ -358,14 +359,21 @@ impl EditorPanel {
 }
 
 /// Whether a command that would change written text has to wait for a draft,
-/// saying so: true when a drafted file is one it `touches`.
+/// saying so: true when a drafted file is one it `touches`. Every command of
+/// the writer's that rewrites project files on disk asks first.
 pub(crate) fn waits_for_draft(touches: impl Fn(&Path) -> bool, cx: &mut App) -> bool {
-    let Some(file) = lattice_editor::draft::locked_files(cx)
-        .into_iter()
-        .find(|file| touches(file))
-    else {
+    let Some(message) = drafted_message(touches, cx) else {
         return false;
     };
+    notices::show(Notice::new(ToastLevel::Warning, message), cx);
+    true
+}
+
+/// [`waits_for_draft`] for a command whose own window says why it failed.
+pub(crate) fn drafted_message(touches: impl Fn(&Path) -> bool, cx: &App) -> Option<String> {
+    let file = lattice_editor::draft::locked_files(cx)
+        .into_iter()
+        .find(|file| touches(file))?;
     let file = file
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
@@ -374,6 +382,16 @@ pub(crate) fn waits_for_draft(touches: impl Fn(&Path) -> bool, cx: &mut App) -> 
         "{file} is being drafted. Try again when the draft ends.",
         file = file
     );
-    notices::show(Notice::new(ToastLevel::Warning, message), cx);
-    true
+    Some(message.to_string())
+}
+
+/// For a command that picks which files of the project at `root` it writes
+/// only as it runs: whether `file` is one of these kinds there.
+pub(crate) fn of_kind(file: &Path, root: &Path, extensions: &[&str]) -> bool {
+    file.starts_with(root)
+        && file.extension().is_some_and(|own| {
+            extensions
+                .iter()
+                .any(|extension| own.eq_ignore_ascii_case(extension))
+        })
 }

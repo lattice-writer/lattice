@@ -10,6 +10,7 @@
 //!   `write_project_file`), answered for that one file alone: the page may
 //!   write the note of the paper it shows, and nothing else in the project.
 
+use crate::editor_panel::draft_session::drafted_message;
 use gpui::Context;
 use lattice_core::project as core_project;
 use serde_json::{Value, json};
@@ -87,6 +88,11 @@ impl StructuredDocument {
             _ => {
                 let content = text(args, "content").unwrap_or_default();
                 let base = text(args, "baseContent");
+                let note = root.join(&path);
+                if let Some(message) = drafted_message(|file| file == note, cx) {
+                    self.respond(id, Err(message), cx);
+                    return true;
+                }
                 self.answer_off_thread(id, cx, move || {
                     // The text read is the base: an edit that lands
                     // meanwhile is merged, not overwritten.

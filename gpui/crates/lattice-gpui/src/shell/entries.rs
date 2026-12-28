@@ -2,6 +2,7 @@
 //! (rewriting a moved document's figure paths) and delete, with the open
 //! tabs following every path that changes.
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use std::collections::HashSet;
 
 use gpui::{AppContext as _, Context, Entity, Window};
@@ -184,8 +185,19 @@ impl Shell {
             .into_iter()
             .filter(|editor| moving(editor.read(cx).relative()))
             .collect();
-        let saves = Self::save_dirty(&editors, cx);
         let root = project.read(cx).root().to_path_buf();
+        // A moved document's figure paths are rewritten.
+        if waits_for_draft(
+            |file| {
+                paths
+                    .iter()
+                    .any(|path| moved_paths::is_movable_document(path) && file == root.join(path))
+            },
+            cx,
+        ) {
+            return;
+        }
+        let saves = Self::save_dirty(&editors, cx);
         let assets = asset_paths(project.read(cx).files());
         cx.spawn_in(window, async move |this, cx| {
             for save in saves {
@@ -279,6 +291,12 @@ impl Shell {
             return;
         };
         let root = project.read(cx).root().to_path_buf();
+        if waits_for_draft(
+            |file| paths.iter().any(|path| file.starts_with(root.join(path))),
+            cx,
+        ) {
+            return;
+        }
         let deleted = cx.background_spawn({
             let paths = paths.clone();
             async move {

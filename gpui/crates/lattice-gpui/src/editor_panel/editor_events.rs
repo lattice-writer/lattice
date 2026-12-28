@@ -59,6 +59,7 @@ impl EditorPanel {
                 cx.notify();
             }
             EditorEvent::Focused => {
+                self.note_page_caret(None);
                 self.bib_source_focused(true);
                 if let Some(diagnostics) = &self.diagnostics {
                     diagnostics.update(cx, |diagnostics, cx| diagnostics.set_focused(true, cx));

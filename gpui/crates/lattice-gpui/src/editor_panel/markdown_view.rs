@@ -127,7 +127,16 @@ impl EditorPanel {
             MarkdownEvent::Caret(line, column) => {
                 let moved = self.cursor.0 != *line;
                 self.cursor = (*line, *column);
-                self.note_page_caret(Some((*line, *column)));
+                // The page also reports its caret after loading a change made
+                // elsewhere; only the writer in the page moves the writing
+                // point.
+                if document
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_some_and(|focus| focus.contains_focused(window, cx))
+                {
+                    self.note_page_caret(Some((*line, *column)));
+                }
                 if moved {
                     cx.emit(EditorPanelEvent::CaretLine);
                 }

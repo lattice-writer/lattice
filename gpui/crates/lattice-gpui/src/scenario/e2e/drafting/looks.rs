@@ -84,6 +84,32 @@ impl Run {
             dragged == expected,
             json!({ "text": dragged }),
         );
+        // A drag begun at once from inside a selection selects from the press.
+        self.select(cx, editor, from, from + "vimtext".len())?;
+        self.real_time(cx, Duration::from_millis(600), "not a double click")
+            .await;
+        let mut edges = Vec::new();
+        for index in [2, 5] {
+            let (_, at) = self
+                .text_point(cx, editor, &lattice, "vimtext", index)
+                .await?;
+            edges.push(point(at.origin.x + px(1.), at.center().y));
+        }
+        native::send_mouse(native, native::Mouse::Down, edges[0])?;
+        native::send_mouse(native, native::Mouse::Dragged, edges[1])?;
+        native::send_mouse(native, native::Mouse::Up, edges[1])?;
+        self.flushed(cx).await;
+        let picked = cx.update(|cx| {
+            let zed = editor.read(cx).editor().read(cx);
+            let text = zed.buffer().read(cx).snapshot(cx);
+            let selection = zed.selections.newest_anchor();
+            selection.start.to_offset(&text).0..selection.end.to_offset(&text).0
+        });
+        steps.check(
+            "drafting: a quick drag from selected text selects anew",
+            picked == (from + 2..from + 5) && self.editor_text(cx, editor) == expected,
+            json!({ "selected": [picked.start, picked.end] }),
+        );
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| editor.finish_draft(window, cx))
         })?;

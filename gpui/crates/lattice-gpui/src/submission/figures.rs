@@ -16,6 +16,7 @@
 pub mod scan;
 mod view;
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use std::{
     cell::RefCell,
     collections::{BTreeMap, HashMap},
@@ -264,6 +265,12 @@ impl FigureInventory {
     /// Save the open edits, check every file still holds the text the plan
     /// was made from, then write each one; each file written joins the undo.
     fn write(&mut self, edits: Vec<FigureEdit>, restoring: bool, cx: &mut Context<Self>) {
+        if waits_for_draft(
+            |file| edits.iter().any(|edit| file == self.root.join(&edit.path)),
+            cx,
+        ) {
+            return;
+        }
         self.busy = true;
         self.error = None;
         let saved = (self.save)(cx);

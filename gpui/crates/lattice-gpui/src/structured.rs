@@ -32,6 +32,7 @@
 //! bar, no tools in the strip; this does the same. Until the page has drawn,
 //! the pane shows a skeleton over the island (`structured/skeleton.rs`).
 
+use crate::editor_panel::draft_session::drafted_message;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -576,6 +577,14 @@ impl StructuredDocument {
     /// An Open Slide save: applied to the project, answered with what landed.
     fn apply_mutation(&mut self, id: u64, payload: Value, cx: &mut Context<Self>) {
         let root = self.root.clone();
+        let target = payload
+            .get("path")
+            .and_then(Value::as_str)
+            .map(|path| root.join(path));
+        if let Some(message) = drafted_message(|file| Some(file) == target.as_deref(), cx) {
+            self.respond(id, Err(message), cx);
+            return;
+        }
         let this = cx.entity().downgrade();
         cx.spawn(async move |_, cx| {
             let applied = cx

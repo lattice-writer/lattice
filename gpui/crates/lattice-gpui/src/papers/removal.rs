@@ -5,6 +5,7 @@
 //! citations reads the files on disk, so the window saves its editors
 //! before it starts, and they read the files again after.
 
+use crate::editor_panel::draft_session::{of_kind, waits_for_draft};
 use gpui::{App, AppContext as _, Context};
 use lattice_core::papers::{self as core_papers, CitationRemovalMode, PaperSummary};
 use lattice_i18n::t;
@@ -43,7 +44,9 @@ impl PapersPanel {
         let Some(key) = paper.citation_key.clone() else {
             return;
         };
-        if self.root.as_ref() != Some(&root) {
+        if self.root.as_ref() != Some(&root)
+            || waits_for_draft(|file| of_kind(file, &root, &["bib"]), cx)
+        {
             return;
         }
         let view = cx.entity().downgrade();
@@ -68,7 +71,9 @@ impl PapersPanel {
                 Ok(preview) => {
                     let question = t!("Remove “{title}” from the bibliography?", title = title);
                     let run = move |mode: CitationRemovalMode, cx: &mut App| {
-                        if !current(cx) {
+                        if !current(cx)
+                            || waits_for_draft(|file| of_kind(file, &root, &["bib"]), cx)
+                        {
                             return;
                         }
                         let (root, key) = (root.clone(), key.clone());

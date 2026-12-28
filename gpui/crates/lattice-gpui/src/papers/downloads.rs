@@ -6,6 +6,7 @@
 //! at once, so whatever the backend answers later is ignored, and a download
 //! opens its paper only while it is still the writer's latest navigation.
 
+use crate::editor_panel::draft_session::{of_kind, waits_for_draft};
 use std::{
     path::PathBuf,
     sync::{
@@ -244,6 +245,9 @@ impl PapersPanel {
         let Some(root) = self.root.clone() else {
             return;
         };
+        if waits_for_draft(|file| of_kind(file, &root, &["bib"]), cx) {
+            return;
+        }
         self.import_tickets += 1;
         let ticket = self.import_tickets;
         let cancel = Arc::new(AtomicBool::new(false));

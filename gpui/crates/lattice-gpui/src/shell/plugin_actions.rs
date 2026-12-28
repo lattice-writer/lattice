@@ -7,6 +7,7 @@
 //! history like every citation edit; a file opens at its line; a link opens in the browser;
 //! text goes to the clipboard.
 
+use crate::editor_panel::draft_session::drafted_message;
 use editor::ToOffset as _;
 use gpui::{App, AppContext as _, ClipboardItem, Context, Task, Window};
 use lattice_core::plugins::protocol::{Cursor, Selection};
@@ -191,6 +192,10 @@ impl Shell {
         let Some(root) = self.root(cx) else {
             return Task::ready(Err(no_bibliography()));
         };
+        let target = root.join(&file);
+        if let Some(message) = drafted_message(|drafted| drafted == target, cx) {
+            return Task::ready(Err(message));
+        }
         let saved = self.save_editors(cx);
         cx.spawn_in(window, async move |this, cx| {
             if !saved.await {

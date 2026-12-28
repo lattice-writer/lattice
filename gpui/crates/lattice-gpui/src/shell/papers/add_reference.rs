@@ -2,6 +2,7 @@
 //! an entry edited, for the project's bibliography, in the sheet that takes
 //! Add papers' place, and what its Save writes.
 
+use crate::editor_panel::draft_session::{drafted_message, of_kind};
 use gpui::{AppContext as _, Context, Entity, Window};
 use lattice_core::papers::PaperSummary;
 use lattice_i18n::t;
@@ -146,6 +147,10 @@ impl Shell {
         let Some(root) = self.root(cx) else {
             return;
         };
+        if let Some(message) = drafted_message(|file| of_kind(file, &root, &["bib"]), cx) {
+            view.update(cx, |view, cx| view.save_failed(message, cx));
+            return;
+        }
         let saved = self.save_editors(cx);
         cx.spawn_in(window, async move |this, cx| {
             let failed = |error: String, cx: &mut gpui::AsyncWindowContext| {

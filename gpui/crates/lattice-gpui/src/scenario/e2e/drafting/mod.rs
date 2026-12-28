@@ -5,6 +5,7 @@
 //! person's typing makes. macOS only: the input method calls are AppKit's.
 
 mod looks;
+mod pages;
 mod rule;
 mod writers;
 
@@ -101,6 +102,7 @@ impl Run {
         self.drafting_looks(cx, steps, &editor).await?;
         self.drafting_time_up(cx, steps, &editor).await?;
         self.drafting_writers(cx, steps, root).await?;
+        self.drafting_pages(cx, steps, root).await?;
         drop(front);
         self.with_window(cx, |_, window, cx| {
             editor.update(cx, |editor, cx| {

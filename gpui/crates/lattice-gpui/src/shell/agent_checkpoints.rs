@@ -21,6 +21,7 @@
 //! editing as an outside edit (`suspendPaths`); here the project watcher
 //! already carries every write on disk to the open editors and the sync.
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use std::collections::HashSet;
 
 use gpui::{AppContext as _, Context, Task, Window};
@@ -158,6 +159,13 @@ impl Shell {
             .model
             .restorable(&entry.thread_id)
         {
+            return;
+        }
+        let Some(root) = self.root(cx) else { return };
+        if waits_for_draft(
+            |file| entry.files.iter().any(|own| file == root.join(&own.path)),
+            cx,
+        ) {
             return;
         }
         let message = checkpoints::restore(entry);

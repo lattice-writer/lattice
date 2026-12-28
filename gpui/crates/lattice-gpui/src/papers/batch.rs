@@ -5,6 +5,7 @@
 //! papers under way and adds none of the rest, and a failed one can be
 //! tried again. A batch whose project closed is dropped.
 
+use crate::editor_panel::draft_session::{of_kind, waits_for_draft};
 use std::{
     collections::{HashMap, VecDeque},
     sync::{
@@ -315,6 +316,10 @@ impl PapersPanel {
         let Some(root) = self.root.clone() else {
             return false;
         };
+        // A batch writes the bibliography, and Zotero's notes beside it.
+        if waits_for_draft(|file| of_kind(file, &root, &["bib", "md"]), cx) {
+            return false;
+        }
         // One read of Zotero's annotations for the whole batch, made when the
         // first paper with some needs it; every item comes from one library.
         let wanted: Vec<String> = requests
@@ -497,6 +502,12 @@ impl PapersPanel {
     /// (`retryAddItem`).
     pub(crate) fn retry_batch_item(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.batch.run.is_none() || self.batch.pending.iter().any(|waiting| waiting == id) {
+            return;
+        }
+        let drafted = self.root.clone();
+        if drafted
+            .is_some_and(|root| waits_for_draft(|file| of_kind(file, &root, &["bib", "md"]), cx))
+        {
             return;
         }
         let Some(item) = self

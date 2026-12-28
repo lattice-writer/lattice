@@ -1,0 +1,129 @@
+//! Where a draft of a Markdown file starts writing: the page's caret when the
+//! writer was in the page, the source's when they were in the source.
+
+use std::{path::Path, time::Duration};
+
+use anyhow::{Context as _, Result};
+use gpui::{AsyncApp, Entity};
+use lattice_webview::Island;
+use serde_json::json;
+
+use super::super::Steps;
+use crate::{
+    editor_panel::{DocumentView, EditorPanel},
+    scenario::Run,
+};
+
+const NOTES: &str = "First line\n\nSecond line\n";
+
+impl Run {
+    pub(super) async fn drafting_pages(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+    ) -> Result<()> {
+        let file = root.join("chapters/drafting-pages.md");
+        std::fs::write(&file, NOTES)?;
+        let result = self.drafting_page_steps(cx, steps, &file).await;
+        std::fs::remove_file(&file).ok();
+        // The watcher closes the deleted file's tab a moment later.
+        self.wait_for(cx, Duration::from_secs(10), |shell, cx| {
+            shell.update(cx, |shell, cx| shell.open_editor(&file, cx).is_none())
+        })
+        .await;
+        result
+    }
+
+    async fn drafting_page_steps(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        file: &Path,
+    ) -> Result<()> {
+        let panel = self.open(cx, file, Some(1))?;
+        let before = cx.update(|cx| panel.read(cx).document_view());
+        self.show_view(cx, &panel, DocumentView::Split)?;
+        self.wait_for(cx, Duration::from_secs(40), |_, cx| {
+            panel
+                .read(cx)
+                .markdown_document()
+                .is_some_and(|document| document.read(cx).is_drawn())
+        })
+        .await;
+        let island: Entity<Island> = cx
+            .update(|cx| {
+                let document = panel.read(cx).markdown_document()?;
+                document.read(cx).island().cloned()
+            })
+            .context("no Markdown page")?;
+
+        // Preview gives the page the keyboard; position 11 ends the first
+        // paragraph.
+        self.show_view(cx, &panel, DocumentView::Preview)?;
+        self.evaluate(
+            cx,
+            &island,
+            "JSON.stringify(document.querySelector('.lx-md-surface').editor.commands.setTextSelection(11))",
+        )
+        .await;
+        self.real_time(cx, Duration::from_millis(500), "the page reports its caret")
+            .await;
+        self.draft_one(cx, &panel, "X").await?;
+        let paged = self.editor_text(cx, &panel);
+        steps.check(
+            "drafting: a start from the preview writes at the page's caret",
+            paged == "First lineX\n\nSecond line\n",
+            json!({ "text": paged }),
+        );
+
+        self.show_view(cx, &panel, DocumentView::Split)?;
+        let end = paged.trim_end().len();
+        self.select(cx, &panel, end, end)?;
+        self.type_text(cx, "a").await?;
+        self.real_time(cx, Duration::from_millis(1500), "the page loads the edit")
+            .await;
+        self.draft_one(cx, &panel, "b").await?;
+        let split = self.editor_text(cx, &panel);
+        steps.check(
+            "drafting: a start from the split's source stays at its caret",
+            split == "First lineX\n\nSecond lineab\n",
+            json!({ "text": split }),
+        );
+        if let Some(view) = before {
+            self.show_view(cx, &panel, view)?;
+        }
+        Ok(())
+    }
+
+    fn show_view(
+        &self,
+        cx: &mut AsyncApp,
+        panel: &Entity<EditorPanel>,
+        view: DocumentView,
+    ) -> Result<()> {
+        self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| panel.set_document_view(view, window, cx))
+        })
+    }
+
+    /// Start a draft, type `text` and end it.
+    async fn draft_one(
+        &self,
+        cx: &mut AsyncApp,
+        panel: &Entity<EditorPanel>,
+        text: &str,
+    ) -> Result<()> {
+        self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| panel.start_draft(5, window, cx))
+        })?;
+        self.flushed(cx).await;
+        self.type_text(cx, text).await?;
+        self.flushed(cx).await;
+        self.with_window(cx, |_, window, cx| {
+            panel.update(cx, |panel, cx| panel.finish_draft(window, cx))
+        })?;
+        self.flushed(cx).await;
+        Ok(())
+    }
+}

@@ -110,12 +110,14 @@ impl EditorPanel {
     }
 
     /// Whether the status bar is saying why a key did nothing.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn draft_is_refusing(&self) -> bool {
         matches!(&self.draft_session.state, State::Running(running) if running.notice.is_some())
     }
 
     /// Keep the notice up for a scenario's picture, which can take longer to
     /// capture than the notice lasts.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub(crate) fn hold_draft_notice(&mut self) {
         if let State::Running(running) = &mut self.draft_session.state
             && let Some((_, fade)) = &mut running.notice

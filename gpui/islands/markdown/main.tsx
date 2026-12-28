@@ -56,7 +56,7 @@
  *   md:annotate       (request) { from, to, quote, body, intent, revise } → saved   a note on the file's UTF-16 range
  *   md:view-in-source { offset }        show the source with the caret at a UTF-16 offset
  *   md:open-path      { path }          a project link followed
- *   md:caret          { line, column }  1-based, in the file
+ *   md:caret          { line, column }  line 1-based, column 0-based, in the file
  *   md:selection      { text }          the visual editor's selection, for the Agent
  *   md:scrolled       { center }        Split: the source line the preview's centre maps to
  *   md:masthead       { inView }        a paper's masthead (its title at the top) is on screen or not

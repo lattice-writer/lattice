@@ -7,6 +7,7 @@
 //! they ticked. Unticked changes are not offered again: the link remembers
 //! the library as it was when the writer last looked.
 
+use crate::editor_panel::draft_session::waits_for_draft;
 use std::{collections::HashSet, path::PathBuf};
 
 use gpui::{
@@ -301,6 +302,10 @@ impl LinkedLibrary {
             return;
         };
         if self.busy {
+            return;
+        }
+        let written = self.root.join(self.target());
+        if waits_for_draft(|file| file == written, cx) {
             return;
         }
         self.busy = true;
