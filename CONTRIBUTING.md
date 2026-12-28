@@ -141,6 +141,12 @@ The local `core.hooksPath` that husky sets takes precedence over a global
 one. The flip side is that hooks in your global directory stop running in this
 repository.
 
+### The pre-commit lint check
+
+The same hook runs Oxlint on the staged JavaScript and TypeScript files under `src/`, `tools/` and `scripts/`, so an error such as a string not marked for translation stops the commit, in about a second.
+Warnings pass here: the warning cap in `pnpm lint` is counted over the whole tree, on GitHub.
+Where the hook is installed but `lint-staged` or `oxlint` is missing, the commit stops and says to run `pnpm install`.
+
 ### The pre-commit GPUI rustfmt check
 
 When a commit stages Rust under `gpui/crates/` or `gpui/compat/`, `gpui/rust-toolchain.toml` or `gpui/script/fmt`, the same hook runs `gpui/script/fmt --check`, the check CI's GPUI macOS job starts with.
@@ -239,7 +245,7 @@ the frontend. If you add a new one, add it there in the same commit.
 
 ## Verify your change
 
-A pull request merges with no local check; GitHub runs only the fast checks on it (below), and the whole gate runs on main before a release. A focused test you run while iterating is for your own diagnosis only:
+A pull request merges with no local check beyond the commit hook; GitHub runs only the fast checks on it (below), and the whole gate runs on main before a release. A focused test you run while iterating is for your own diagnosis only:
 
 ```bash
 pnpm vitest run src/path/to/file.test.ts
@@ -259,7 +265,7 @@ and Windows, so a cross-platform compile or lint error is caught before it
 reaches main; a change to the native app also gets `gpui.yml`'s release clippy
 on Windows and macOS. The benchmarks, `cargo test` and every e2e run stay
 off pull requests: they run on every push to main and by hand, never for a
-release tag, and the nightly e2e runs on main. Nothing runs locally before a merge;
+release tag, and the nightly e2e runs on main. Nothing but the commit hook runs locally before a merge;
 the full check is the pre-release run on main, with the e2e on the Mac mini
 (docs/agent-validation.md).
 `pnpm signoff` (`scripts/signoff.mjs`) is an optional, slower local check you

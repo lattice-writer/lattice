@@ -5,8 +5,8 @@ interrupted session, reads evidence, and reviews. Reached from `CLAUDE.md`.
 
 ## Prove the change
 
-An ordinary fix ships as a pull request. Nothing runs locally before its
-merge, and no build, benchmark or e2e runs on the pull request. GitHub runs
+An ordinary fix ships as a pull request. Nothing but the commit hook runs
+locally before its merge, and no build, benchmark or e2e runs on the pull request. GitHub runs
 only the fast jobs of `ci.yml` on it: lint, typecheck, knip, the Vitest unit
 tests, and the Rust format check, clippy and compile on macOS, Linux and
 Windows. Everything runs once on main before a release (see below), and the
@@ -249,7 +249,7 @@ and tags (`--strict-flaky`), so a real regression still turns main red with the 
 that caused it. Add a flaky-tier entry only with runs that show the step both
 failing and passing on the same code.
 
-A pull request merges with no local check: only the fast GitHub jobs above run on it (a change to native code also gets `gpui.yml`'s compile and clippy `check` and `check-macos`, and a change to the design tokens or code themes its `tokens` or `code-themes` check), and nothing runs locally.
+A pull request merges with no local check beyond the commit hook: only the fast GitHub jobs above run on it (a change to native code also gets `gpui.yml`'s compile and clippy `check` and `check-macos`, and a change to the design tokens or code themes its `tokens` or `code-themes` check).
 Before each release, everything runs once on main: lint, typecheck, the unit tests, the full release build and the whole e2e, which runs on the Mac mini.
 A failure is fixed on main then.
 Before that release run, one task takes the pre-release batch: every

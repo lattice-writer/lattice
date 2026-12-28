@@ -9,5 +9,8 @@
 export default {
   "*": "node scripts/check-file-size.mjs",
   ".oxlintrc.json": "node scripts/check-use-state-allowlist.mjs",
+  // Oxlint itself, not scripts/lint.mjs: that wrapper also fails when the
+  // warning count is below the cap, which a subset of the files always is.
+  "{src,tools,scripts}/**/*.{ts,tsx,js,jsx,mjs,cjs}": "oxlint",
   "gpui/{{crates,compat}/**/*.rs,rust-toolchain.toml,script/fmt}": () => "bash gpui/script/fmt --check",
 };
