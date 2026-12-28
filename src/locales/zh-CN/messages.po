@@ -5950,6 +5950,7 @@ msgstr "定义"
 #: src/app/use-project-tree.ts
 #: src/components/ui/confirm-action-dialog.tsx
 #: src/editor/comments/editor-comments-panel.tsx
+#: src/editor/markdown/engine/chrome/block-menu.tsx
 #: src/editor/spreadsheet/spreadsheet-univer.ts
 #: src/papers/bib-entry-detail.tsx
 #: src/project/project-file-tree.tsx
@@ -6476,6 +6477,7 @@ msgstr "源文件和图片请分开拖"
 msgid "Drop source files onto an editor or the Project pane"
 msgstr "把源文件拖到编辑器或项目栏"
 
+#: src/editor/markdown/engine/chrome/block-menu.tsx
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "Duplicate"
 msgstr "复制一份"
@@ -15827,6 +15829,10 @@ msgstr "选下一处"
 msgid "Select the text to proofread first."
 msgstr "请先选中要校对的文字。"
 
+#: src/editor/markdown/engine/chrome/block-menu.tsx
+msgid "Select whole list"
+msgstr "选中整个列表"
+
 #: src/canvas/paper-selection-actions.tsx
 msgid "Selected passage"
 msgstr "选中的文字"
@@ -19532,6 +19538,10 @@ msgstr "清华大学学位论文（{name}）"
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "TSV (tab)"
 msgstr "TSV（制表符分隔）"
+
+#: src/editor/markdown/engine/chrome/block-menu.tsx
+msgid "Turn into…"
+msgstr "变成其他类型…"
 
 #: src/settings/mcp-host-pane.tsx
 msgid "Turn it on"

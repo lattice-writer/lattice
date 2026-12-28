@@ -34,6 +34,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/
 import { useProjectImage, type ImageSize } from "../../project-image-host";
 import { useNearViewport } from "../../use-near-viewport";
 import { changedBlockRanges } from "../changed-ranges";
+import { beginItemDrag, imageDragTarget } from "../chrome/item-drag";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
 
@@ -109,6 +110,14 @@ export function ImageView(props: NodeViewProps) {
         style={width ? { width: `${width}px` } : undefined}
         data-resizing={dragged ? "" : undefined}
         contentEditable={false}
+        onPointerDown={(event) => {
+          // The open zoom is portaled out of the frame but its events still arrive here.
+          const pressed = event.target as Element;
+          if (event.button !== 0 || !editable || !event.currentTarget.contains(pressed) || pressed.closest(".lx-md-image-toolbar")) return;
+          const position = getPos();
+          const target = typeof position === "number" ? imageDragTarget(editor.view, position) : null;
+          if (target) beginItemDrag(editor.view, target, event, () => {});
+        }}
       >
         {missing
           ? (

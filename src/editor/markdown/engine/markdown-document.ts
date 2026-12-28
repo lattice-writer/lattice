@@ -20,6 +20,7 @@ import { documentToMarkdownTree } from "./document-to-markdown";
 import { parseMarkdownTree, stringifyMarkdownTree } from "./markdown-syntax";
 import { documentBlocks, rawBlock, type ParseOptions } from "./markdown-to-document";
 import { semanticKey } from "./semantic-key";
+import { movedBodies } from "./source-move";
 
 export { semanticKey } from "./semantic-key";
 
@@ -290,9 +291,10 @@ export function adoptNodes(baseline: MarkdownBaseline, doc: PmNode): MarkdownBas
 }
 
 /**
- * Pair each current top-level node with the baseline node it still equals,
- * in order. Common prefix and suffix first; in between, identity (ProseMirror
- * reuses untouched nodes) and then a short structural look-ahead.
+ * Pair each current top-level node with the baseline node it still equals.
+ * Common prefix and suffix first; in between, identity wherever the node now
+ * stands (ProseMirror reuses a moved node, which then keeps its own bytes) and
+ * a short structural look-ahead for a node built again.
  */
 function alignBlocks(current: readonly PmNode[], baseline: readonly PmNode[]): number[] {
   const matches = new Array<number>(current.length).fill(-1);
@@ -312,22 +314,25 @@ function alignBlocks(current: readonly PmNode[], baseline: readonly PmNode[]): n
   const baseEnd = baseline.length - suffix;
   const identity = new Map<PmNode, number>();
   for (let index = prefix; index < baseEnd; index += 1) identity.set(baseline[index]!, index);
+  const used = new Set<number>();
+  for (let index = prefix; index < current.length - suffix; index += 1) {
+    const found = identity.get(current[index]!);
+    if (found === undefined || used.has(found)) continue;
+    matches[index] = found;
+    used.add(found);
+  }
   let last = prefix - 1;
   for (let index = prefix; index < current.length - suffix; index += 1) {
-    const node = current[index]!;
-    let found = identity.get(node) ?? -1;
-    if (found <= last) {
-      found = -1;
-      for (let candidate = last + 1; candidate < Math.min(baseEnd, last + 33); candidate += 1) {
-        if (node.eq(baseline[candidate]!)) {
-          found = candidate;
-          break;
-        }
-      }
+    if (matches[index]! >= 0) {
+      last = matches[index]!;
+      continue;
     }
-    if (found > last) {
-      matches[index] = found;
-      last = found;
+    for (let candidate = last + 1; candidate < Math.min(baseEnd, last + 33); candidate += 1) {
+      if (used.has(candidate) || !current[index]!.eq(baseline[candidate]!)) continue;
+      matches[index] = candidate;
+      used.add(candidate);
+      last = candidate;
+      break;
     }
   }
   return matches;
@@ -350,6 +355,8 @@ type Assembly = { entries: BaselineEntry[]; labels: Labels; verified: boolean; s
  * keep them apart.
  */
 export function serializeMarkdown(doc: PmNode, baseline: MarkdownBaseline): SerializedMarkdown {
+  const moved = serializeMoved(doc, baseline);
+  if (moved) return moved;
   const matches = alignBlocks(doc.children, baseline.entries.map((entry) => entry.node));
   let assembly = assemble(doc, baseline, matches);
   for (;;) {
@@ -367,6 +374,20 @@ export function serializeMarkdown(doc: PmNode, baseline: MarkdownBaseline): Seri
     baseline: { envelope: baseline.envelope, options: baseline.options, entries, trailing, labels },
     verified,
   };
+}
+
+/** A dragged block's move as a move of its own lines (source-move.ts), where one reads back as `doc` shows. */
+function serializeMoved(doc: PmNode, baseline: MarkdownBaseline): SerializedMarkdown | null {
+  // Empty paragraphs have no Markdown.
+  const written = (nodes: readonly PmNode[]) => semanticKey(nodes.filter((node) => node.type.name !== "paragraph" || node.childCount > 0));
+  let expected: string | null = null;
+  for (const body of movedBodies(doc, baseline)) {
+    expected ??= written(doc.children);
+    const { entries, trailing, labels } = parseBlocks(body, doc.type.schema, "", true, baseline.options);
+    if (written(entries.map((entry) => entry.node)) !== expected) continue;
+    return { text: closeEnvelope(body, baseline.envelope), baseline: { ...baseline, entries, trailing, labels }, verified: true };
+  }
+  return null;
 }
 
 /** Splice baseline bytes and serialized runs in document order, noting every new seam. */

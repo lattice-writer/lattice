@@ -29,16 +29,13 @@ import { Plugin, Selection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { blockMarqueeKey, selectBlocks, type MarqueeState } from "../block-selection";
 import type { Box } from "../drawn-selection";
+import { edgeScrollStep } from "../edge-scroll";
 import { isList } from "../list-fold-model";
 import { appendZoomChild, belowZoomedItem, zoomedPos } from "../list-zoom";
 import { scrollerOf } from "../viewport-anchor";
 
 /** A press that moves less than this is a click (as a grip's, item-drag.ts). */
 const DRAG_THRESHOLD = 4;
-/** How near the pane's top or bottom edge the pointer scrolls the page, in px. */
-const SCROLL_EDGE = 48;
-/** The fastest the page scrolls under the box, at the very edge, in px a frame. */
-const SCROLL_STEP = 18;
 
 const IDLE: MarqueeState = { active: false, planned: null };
 
@@ -265,19 +262,9 @@ function follow(view: EditorView, press: MouseEvent, click?: () => void): void {
     view.dispatch(view.state.tr.setMeta(blockMarqueeKey, { active: true, planned } satisfies MarqueeState).setMeta("addToHistory", false));
   };
 
-  /** How far the page scrolls this frame: towards the edge the pointer is near, faster the nearer it is. */
-  const scrollStep = () => {
-    if (!scroller) return 0;
-    const pane = scroller.getBoundingClientRect();
-    const above = pane.top + SCROLL_EDGE - pointer.y;
-    const below = pointer.y - (pane.bottom - SCROLL_EDGE);
-    if (above > 0) return -Math.ceil(SCROLL_STEP * Math.min(1, above / SCROLL_EDGE));
-    if (below > 0) return Math.ceil(SCROLL_STEP * Math.min(1, below / SCROLL_EDGE));
-    return 0;
-  };
   const scrollFrame = () => {
     scrolling = null;
-    const step = scrollStep();
+    const step = edgeScrollStep(scroller, pointer.y);
     if (!step || !scroller || !box) return;
     const before = scroller.scrollTop;
     scroller.scrollTop += step;
@@ -298,7 +285,7 @@ function follow(view: EditorView, press: MouseEvent, click?: () => void): void {
       view.dispatch(view.state.tr.setMeta(blockMarqueeKey, { active: true, planned: null } satisfies MarqueeState).setMeta("addToHistory", false));
     }
     draw();
-    if (scrolling === null && scrollStep()) scrolling = requestAnimationFrame(scrollFrame);
+    if (scrolling === null && edgeScrollStep(scroller, pointer.y)) scrolling = requestAnimationFrame(scrollFrame);
   };
   // The writer's own scrolling (a wheel) moves the page under a box held still.
   const scrolled = () => draw();

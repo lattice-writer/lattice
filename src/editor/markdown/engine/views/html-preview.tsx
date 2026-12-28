@@ -27,6 +27,7 @@ import { iframeSize, resizeIframe, type IframeSize } from "../iframe-source";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
 import { PROJECT_SRC_ATTRIBUTE, sanitizeHtmlPreview } from "./html-sanitize";
+import { beginItemDrag, blockDragTarget } from "../chrome/item-drag";
 import { onLiveNode } from "./view-chrome";
 
 /**
@@ -137,7 +138,19 @@ export function HtmlBlockView({ node, editor, getPos }: NodeViewProps) {
   return (
     <NodeViewWrapper className="lx-md-raw" data-kind="html" data-preview={!sourceShown} role="group" aria-label={t`HTML`}>
       <span className="lx-md-raw-header" contentEditable={false}>
-        <span className="lx-md-raw-label">{t`HTML`}</span>
+        <span
+          className="lx-md-raw-label"
+          data-drag={editable || undefined}
+          onPointerDown={(event) => {
+            const position = getPos();
+            if (event.button !== 0 || !editable || typeof position !== "number") return;
+            event.preventDefault();
+            const target = blockDragTarget(editor.view, position);
+            if (target) beginItemDrag(editor.view, target, event, () => {});
+          }}
+        >
+          {t`HTML`}
+        </span>
         {source.trim() && (
           <IconButton
             size="compact"

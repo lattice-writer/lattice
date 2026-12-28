@@ -5950,6 +5950,7 @@ msgstr "Definition"
 #: src/app/use-project-tree.ts
 #: src/components/ui/confirm-action-dialog.tsx
 #: src/editor/comments/editor-comments-panel.tsx
+#: src/editor/markdown/engine/chrome/block-menu.tsx
 #: src/editor/spreadsheet/spreadsheet-univer.ts
 #: src/papers/bib-entry-detail.tsx
 #: src/project/project-file-tree.tsx
@@ -6476,6 +6477,7 @@ msgstr "Drop source files and figures separately"
 msgid "Drop source files onto an editor or the Project pane"
 msgstr "Drop source files onto an editor or the Project pane"
 
+#: src/editor/markdown/engine/chrome/block-menu.tsx
 #: src/trellis/trellis-workspace-switch.tsx
 msgid "Duplicate"
 msgstr "Duplicate"
@@ -15827,6 +15829,10 @@ msgstr "Select the next occurrence"
 msgid "Select the text to proofread first."
 msgstr "Select the text to proofread first."
 
+#: src/editor/markdown/engine/chrome/block-menu.tsx
+msgid "Select whole list"
+msgstr "Select whole list"
+
 #: src/canvas/paper-selection-actions.tsx
 msgid "Selected passage"
 msgstr "Selected passage"
@@ -19532,6 +19538,10 @@ msgstr "Tsinghua University thesis ({name})"
 #: src/editor/insert/table-generator-dialog.tsx
 msgid "TSV (tab)"
 msgstr "TSV (tab)"
+
+#: src/editor/markdown/engine/chrome/block-menu.tsx
+msgid "Turn into…"
+msgstr "Turn into…"
 
 #: src/settings/mcp-host-pane.tsx
 msgid "Turn it on"

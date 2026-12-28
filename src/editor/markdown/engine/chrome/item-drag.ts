@@ -1,87 +1,193 @@
 /**
- * Moving a block or list item by pointer drag (block-controls.tsx's grip, and
- * list-folds.ts's bullet: a list item is dragged by its bullet, not by a grip
- * of its own). The drag is ProseMirror transactions, not native drag and
- * drop, so it behaves the same in WebKit. Without a move of more than 4 px a
- * press and release is a click, which the caller decides what it means. A
- * block selected together with others (block-selection.ts) takes them along,
- * and the ghost shows them all.
+ * Moving a block or list item by pointer drag (block-controls.tsx's grip,
+ * list-folds.ts's bullet, an image, an HTML block's label and a task's box).
+ * The drag is ProseMirror transactions, not native drag and drop, so it
+ * behaves the same in WebKit. Without a move of more than 4 px a press and
+ * release is a click, which the caller decides what it means. A block selected
+ * together with others (block-selection.ts) takes them along, and the ghost
+ * shows them all.
  *
- * A list item drops at a level of any list tree of the document, not only
- * among its siblings or in its own list: the pointer's height picks the place
- * between two items of whichever list is there and its sideways
- * move from where the item was picks the depth (a sibling of an item above,
- * or the first child of the item before it), and the drop line starts at the
- * left edge of the depth it shows (list-relocate.ts).
+ * The drop line shows where the blocks land (drop-slots.ts): the pointer's
+ * height picks the gap, its sideways move from where the block was picks the
+ * level, and the line starts at that level's left edge. Near the pane's top or
+ * bottom the page scrolls. Escape, a lost window or a cancelled pointer moves
+ * nothing.
  */
 import type { EditorView } from "@tiptap/pm/view";
-import { moveBlockTo, selectedGroup } from "../block-moves";
+import { BLOCK_MOVE, moveInlineImage, moveRun, runAt } from "../block-move";
 import { BlockSelection, selectedBlocks } from "../block-selection";
-import { childStart, dropOptions, itemsToMove, listRows, relocateItems, rootListPositions, type Destination, type MovedItems } from "../list-relocate";
+import { edgeScrollStep } from "../edge-scroll";
+import { isItem, isList } from "../list-fold-model";
+import { rememberMove } from "../source-move";
+import { scrollerOf } from "../viewport-anchor";
+import { gapSlots, itemSlots, pickSlot, type Slot } from "./drop-slots";
 
-/** A block the drag moves: its DOM, its position, and what kind it is. */
-export type DragTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" };
+/** A block the drag moves: its DOM, its position, and what kind it is; an `image` is one inside a line of text. */
+export type DragTarget = { element: HTMLElement; position: number; kind: "block" | "item" | "list" | "image" };
 
 /** A press that moves less than this is a click. */
 const DRAG_THRESHOLD = 4;
 
+/** The target a drag of the block at `position` itself takes (not its grip): an item's first block stands for the item. */
+export function blockDragTarget(view: EditorView, position: number): DragTarget | null {
+  const $at = view.state.doc.resolve(position);
+  const item = $at.depth > 0 && $at.index() === 0 && isItem($at.parent);
+  const at = item ? $at.before() : position;
+  const element = view.nodeDOM(at);
+  return element instanceof HTMLElement ? { element, position: at, kind: item ? "item" : "block" } : null;
+}
+
+/** An image alone on its line is dragged as that block; one among text leaves the line. */
+export function imageDragTarget(view: EditorView, position: number): DragTarget | null {
+  const $at = view.state.doc.resolve(position);
+  if ($at.parent.type.name === "paragraph" && $at.parent.childCount === 1) return blockDragTarget(view, $at.before());
+  const element = view.nodeDOM(position);
+  return element instanceof HTMLElement ? { element, position, kind: "image" } : null;
+}
+
 const dragging = new WeakSet<EditorView>();
 
-/** Whether a drag started by `beginItemDrag` is in progress on this editor (its controls and hover stay still meanwhile). */
+/** Whether a press started by `beginItemDrag` is being followed on this editor (its controls and hover stay still meanwhile). */
 export function isItemDragging(view: EditorView): boolean {
   return dragging.has(view);
+}
+
+/** The click a drag's release would make on what was pressed (an image's zoom, a task's box) is not one. */
+function swallowClick(): void {
+  const swallow = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener("click", swallow, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
 }
 
 /**
  * Follow the pointer from a press at `start` until its release. `finish` hears
  * whether the release ended a drag (the block moved if it was dropped on a
- * boundary) or was a click, which moved nothing.
+ * boundary) or was a click, which moved nothing. A cancelled press calls
+ * nothing.
  */
 export function beginItemDrag(view: EditorView, target: DragTarget, start: { clientX: number; clientY: number }, finish: (dragged: boolean) => void): void {
   if (dragging.has(view)) return;
   const frame = view.dom.closest<HTMLElement>(".lx-md-editor");
+  const scroller = scrollerOf(view.dom);
   const line = document.createElement("div");
   line.className = "lx-md-drop-line";
   line.hidden = true;
   document.body.append(line);
   let ghost: HTMLElement | null = null;
-  let drop: Drop | null = null;
+  let slot: Slot | null = null;
+  let pointer = { x: start.clientX, y: start.clientY };
+  let scrolling: number | null = null;
+  let captured: number | null = null;
+  const startLeft = (target.kind === "image" ? target.element.parentElement ?? target.element : target.element).getBoundingClientRect().left;
   dragging.add(view);
+  // An iframe's page takes the pointer's moves and its release from this one, from the press on.
+  frame?.setAttribute("data-lx-item-pressed", "");
 
-  const move = (event: PointerEvent) => {
-    if (!ghost && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < DRAG_THRESHOLD) return;
-    if (!ghost) frame?.setAttribute("data-lx-item-dragging", "");
-    ghost ??= createGhost(draggedElements(view, target));
-    ghost.style.transform = `translate(${event.clientX + 12}px, ${event.clientY - 8}px)`;
-    drop = target.kind === "item" ? levelDropAt(view, target, start, event, line) : dropAt(view, target, event.clientY, line);
+  const aim = () => {
+    if (view.isDestroyed || !ghost) return;
+    const run = runAt(view.state, target.position);
+    const node = view.state.doc.nodeAt(run.from);
+    const items = isList(view.state.doc.resolve(run.from).parent);
+    const lists = target.kind !== "image" && (items || (run.first === run.last && !!node && isList(node)));
+    const moved = target.kind === "image" ? { ...run, from: target.position, to: target.position } : run;
+    const slots = gapSlots(view, moved, lists);
+    if (lists) slots.push(...itemSlots(view, run));
+    slot = pickSlot(slots, pointer.y, startLeft + pointer.x - start.clientX);
+    line.hidden = !slot;
+    if (!slot) return;
+    line.style.top = `${slot.y - 1}px`;
+    line.style.left = `${slot.left}px`;
+    line.style.width = `${Math.max(0, slot.right - slot.left)}px`;
   };
-  const end = () => {
+  const scrollFrame = () => {
+    scrolling = null;
+    const step = ghost ? edgeScrollStep(scroller, pointer.y) : 0;
+    if (!step || !scroller) return;
+    const before = scroller.scrollTop;
+    scroller.scrollTop += step;
+    if (scroller.scrollTop === before) return;
+    aim();
+    scrolling = requestAnimationFrame(scrollFrame);
+  };
+  const move = (event: PointerEvent) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    if (!ghost && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < DRAG_THRESHOLD) return;
+    if (!ghost) {
+      frame?.setAttribute("data-lx-item-dragging", "");
+      ghost = createGhost(draggedElements(view, target));
+      // Held here, the release arrives even over an iframe or outside the window.
+      view.dom.setPointerCapture?.(event.pointerId);
+      captured = event.pointerId;
+    }
+    ghost.style.transform = `translate(${event.clientX + 12}px, ${event.clientY - 8}px)`;
+    aim();
+    if (scrolling === null && edgeScrollStep(scroller, pointer.y)) scrolling = requestAnimationFrame(scrollFrame);
+  };
+  // A press on the content itself would otherwise start a text selection or WebKit's own drag of an image.
+  const hold = (event: Event) => event.preventDefault();
+  const stop = () => {
+    window.removeEventListener("selectstart", hold, true);
+    window.removeEventListener("dragstart", hold, true);
     window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", end);
-    window.removeEventListener("pointercancel", end);
+    window.removeEventListener("pointerup", release);
+    window.removeEventListener("pointercancel", cancel);
+    window.removeEventListener("blur", cancel);
+    window.removeEventListener("keydown", escape, true);
+    scroller?.removeEventListener("scroll", aim);
+    if (scrolling !== null) cancelAnimationFrame(scrolling);
+    if (captured !== null) view.dom.releasePointerCapture?.(captured);
     dragging.delete(view);
     frame?.removeAttribute("data-lx-item-dragging");
+    frame?.removeAttribute("data-lx-item-pressed");
     line.remove();
     ghost?.remove();
+  };
+  const cancel = () => {
+    // The button is still down: its release must not click what it was pressed on.
+    if (ghost) window.addEventListener("pointerup", swallowClick, { capture: true, once: true });
+    stop();
+  };
+  const release = () => {
+    stop();
+    if (view.isDestroyed) return;
     if (!ghost) {
       finish(false);
       return;
     }
-    if (drop && "destination" in drop) {
-      const transaction = relocateItems(view.state, drop.moved, drop.destination, true);
-      if (transaction) view.dispatch(transaction);
-    } else if (drop) {
-      moveBlockTo(view.state, view.dispatch.bind(view), target.position, drop.position, drop.after);
-    }
+    swallowClick();
+    if (slot) drop(view, target, slot);
     view.focus();
     finish(true);
   };
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancel();
+  };
+  window.addEventListener("selectstart", hold, true);
+  window.addEventListener("dragstart", hold, true);
   window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", end);
-  window.addEventListener("pointercancel", end);
+  window.addEventListener("pointerup", release);
+  window.addEventListener("pointercancel", cancel);
+  window.addEventListener("blur", cancel);
+  window.addEventListener("keydown", escape, true);
+  scroller?.addEventListener("scroll", aim, { passive: true });
 }
 
-type Drop = { position: number; after: boolean } | { destination: Destination; moved: MovedItems };
+function drop(view: EditorView, target: DragTarget, slot: Slot): void {
+  const before = view.state.doc;
+  const transaction = target.kind === "image"
+    ? (slot.drop.kind === "gap" ? moveInlineImage(view.state, target.position, slot.drop.pos) : null)
+    : moveRun(view.state, runAt(view.state, target.position), slot.drop);
+  if (!transaction) return;
+  view.dispatch(transaction);
+  const moved = transaction.getMeta(BLOCK_MOVE) as Parameters<typeof rememberMove>[2] | undefined;
+  if (moved) rememberMove(view.state.doc, before, moved);
+}
 
 /**
  * What the drag carries on screen: every block selected together with the
@@ -127,6 +233,15 @@ function copyOf(element: HTMLElement): HTMLElement {
 /** A floating copy of the dragged blocks, one card holding them in their order, as wide as the first. */
 function createGhost(elements: readonly HTMLElement[]): HTMLElement {
   const copies = elements.map(copyOf);
+  // A copied iframe would load its page again under the pointer; a titled box stands for it.
+  for (const copy of copies) {
+    for (const frame of copy.querySelectorAll("iframe")) {
+      const box = document.createElement("div");
+      box.className = "lx-md-ghost-frame";
+      box.textContent = frame.title || "HTML";
+      frame.replaceWith(box);
+    }
+  }
   let ghost = copies[0]!;
   if (copies.length > 1) {
     ghost = document.createElement("div");
@@ -143,123 +258,4 @@ function createGhost(elements: readonly HTMLElement[]): HTMLElement {
   scope.append(surface);
   document.body.append(scope);
   return scope;
-}
-
-/**
- * The nearest drop boundary to `y` among the dragged block's siblings: other
- * top-level blocks, or the items of its own list and the gap at the list's
- * end. Draws the drop line there.
- */
-function dropAt(view: EditorView, target: DragTarget, y: number, line: HTMLElement): Drop | null {
-  const { doc } = view.state;
-  const $at = doc.resolve(target.position);
-  const parent = $at.parent;
-  const parentStart = $at.start();
-  const candidates: { position: number; element: HTMLElement }[] = [];
-  let offset = parentStart;
-  parent.forEach((child) => {
-    const element = view.nodeDOM(offset) as HTMLElement | null;
-    if (element) candidates.push({ position: offset, element });
-    offset += child.nodeSize;
-  });
-  let best: { position: number; after: boolean; edge: number } | null = null;
-  const withinList = target.kind === "item";
-  const listRect = withinList ? (view.nodeDOM($at.before()) as HTMLElement | null)?.getBoundingClientRect() : null;
-  // A list item drops within its list and the small gap at its end, not into the following prose.
-  if (listRect && (y < listRect.top - 8 || y > listRect.bottom + 12)) {
-    line.hidden = true;
-    return null;
-  }
-  for (const candidate of candidates) {
-    const rect = candidate.element.getBoundingClientRect();
-    for (const [edge, after] of [[rect.top, false], [rect.bottom, true]] as const) {
-      const distance = Math.abs(edge - y);
-      if (!best || distance < Math.abs(best.edge - y)) best = { position: candidate.position, after, edge };
-    }
-  }
-  if (!best) {
-    line.hidden = true;
-    return null;
-  }
-  const surfaceRect = view.dom.getBoundingClientRect();
-  const left = listRect ? listRect.left : surfaceRect.left + parseFloat(getComputedStyle(view.dom).paddingLeft || "0");
-  const right = listRect ? listRect.right : surfaceRect.right - parseFloat(getComputedStyle(view.dom).paddingRight || "0");
-  line.hidden = false;
-  line.style.top = `${best.edge - 1}px`;
-  line.style.left = `${left}px`;
-  line.style.width = `${Math.max(0, right - left)}px`;
-  return { position: best.position, after: best.after };
-}
-
-/** Used where a nested row has none to measure by: one level of indent, in pixels. */
-const DEFAULT_STEP = 28;
-
-/**
- * Where the dragged item lands for a pointer at `event`: the place between two items of any top-level list of the
- * document nearest the pointer's height (so an item can leave its list for another), at the depth whose left edge is
- * nearest the item's own, moved by the pointer's sideways travel. Draws the drop line at that place, from that
- * depth's left edge.
- */
-function levelDropAt(view: EditorView, target: DragTarget, start: { clientX: number }, event: PointerEvent, line: HTMLElement): Drop | null {
-  const { doc } = view.state;
-  const moved = itemsToMove(view.state, target.position, selectedGroup(view.state));
-  const movedList = doc.nodeAt(moved.listPos);
-  if (!movedList) {
-    line.hidden = true;
-    return null;
-  }
-  const from = childStart(moved.listPos, movedList, moved.first);
-  const to = childStart(moved.listPos, movedList, moved.last + 1);
-  type Outline = { rows: ReturnType<typeof listRows>; rects: (DOMRect | null)[]; rect: DOMRect };
-  const outlines: Outline[] = [];
-  for (const rootPos of rootListPositions(doc)) {
-    const element = view.nodeDOM(rootPos) as HTMLElement | null;
-    if (!element) continue;
-    const rect = element.getBoundingClientRect();
-    if (event.clientY < rect.top - 8 || event.clientY > rect.bottom + 12) continue;
-    const rows = listRows(doc, rootPos);
-    outlines.push({ rows, rect, rects: rows.map((row) => (view.nodeDOM(row.pos) as HTMLElement | null)?.getBoundingClientRect() ?? null) });
-  }
-  const shownIn = (outline: Outline, index: number) => !!outline.rects[index] && outline.rects[index]!.height > 0;
-  let best: { y: number; outline: Outline; boundary: ReturnType<typeof dropOptions>[number] } | null = null;
-  for (const outline of outlines) {
-    const { rows, rects, rect } = outline;
-    const shown = (index: number) => shownIn(outline, index);
-    /** The height of the line between row `at` and the visible row after it (or the end of the outline). */
-    const heightAfter = (at: number) => {
-      for (let index = at + 1; index < rows.length; index += 1) if (shown(index)) return rects[index]!.top;
-      return at < 0 ? rect.top : rect.bottom;
-    };
-    for (const boundary of dropOptions(rows, { from, to }, (index) => !shown(index))) {
-      if (!boundary.levels.length || (boundary.row >= 0 && !shown(boundary.row))) continue;
-      const y = heightAfter(boundary.row);
-      if (!best || Math.abs(y - event.clientY) < Math.abs(best.y - event.clientY)) best = { y, outline, boundary };
-    }
-  }
-  if (!best) {
-    line.hidden = true;
-    return null;
-  }
-  const { rows, rects, rect: rootRect } = best.outline;
-  const nested = rows.findIndex((row, index) => row.depth === 1 && shownIn(best!.outline, row.parent) && shownIn(best!.outline, index));
-  const step = nested < 0 ? DEFAULT_STEP : rects[nested]!.left - rects[rows[nested]!.parent]!.left;
-  const previous = best.boundary.previous;
-  const leftOf = (depth: number) => {
-    if (previous < 0) return rootRect.left;
-    let row = rows[previous]!;
-    if (depth > row.depth) return rects[previous]!.left + step;
-    while (row.depth > depth) row = rows[row.parent]!;
-    return rects[rows.indexOf(row)]!.left;
-  };
-  const wanted = (target.element.getBoundingClientRect().left) + (event.clientX - start.clientX);
-  let level = best.boundary.levels[0]!;
-  for (const candidate of best.boundary.levels) {
-    if (Math.abs(leftOf(candidate.depth) - wanted) < Math.abs(leftOf(level.depth) - wanted)) level = candidate;
-  }
-  const left = leftOf(level.depth);
-  line.hidden = false;
-  line.style.top = `${best.y - 1}px`;
-  line.style.left = `${left}px`;
-  line.style.width = `${Math.max(0, rootRect.right - left)}px`;
-  return { destination: level.destination, moved };
 }

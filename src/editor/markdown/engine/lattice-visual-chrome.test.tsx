@@ -541,6 +541,8 @@ describe("block controls (R-CHR-5)", () => {
     fireEvent.mouseMove(blocks[1]!, { clientX: 150, clientY: 170 });
     pressGrip(await screen.findByRole("button", { name: "Select block" }));
     expect((editor.state.selection as NodeSelection).node?.textContent).toBe("Second");
+    // The click opened the grip's menu, which holds the controls until it closes.
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.mouseMove(blocks[0]!, { clientX: 150, clientY: 112 });
     fireEvent.click(await screen.findByRole("button", { name: "Add block below" }));
     expect(editor.state.doc.child(1).textContent).toBe("/");
@@ -562,27 +564,7 @@ describe("block controls (R-CHR-5)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Add block below" })).toBeNull());
   });
 
-  it.each(["ltr", "rtl"])("offers the whole list from its marker gutter, on any of its rows (%s)", async (direction) => {
-    const { editor } = renderEditor({ text: "Before\n\n98. Alpha\n99. Bravo\n100. Charlie\n\nAfter", listFolds: { folds: [], onChange: vi.fn(), onZoom: vi.fn() } });
-    surface().style.direction = direction;
-    const list = surface().querySelector("ol")!;
-    const items = [...list.children];
-    setRect(surface().children[0]!, new DOMRect(100, 80, 400, 28));
-    setRect(list, new DOMRect(100, 120, 400, 120));
-    setRect(surface().children[2]!, new DOMRect(100, 260, 400, 28));
-    items.forEach((item, index) => setRect(item, new DOMRect(140, 120 + index * 36, 320, 28)));
-    const gutterX = direction === "rtl" ? 480 : 120;
-    for (const y of [130, 170, 210]) {
-      fireEvent.mouseMove(list, { clientX: gutterX, clientY: y });
-      const grip = await screen.findByRole("button", { name: "Select numbered list" });
-      expect(screen.getByRole("button", { name: "Add block below" })).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Select list item" })).toBeNull();
-      pressGrip(grip);
-      expect((editor.state.selection as NodeSelection).node?.type.name).toBe("orderedList");
-    }
-  });
-
-  it("drags a list item as a ghost in its own type, dropping only within its list and end gap", async () => {
+  it("drags a list item as a ghost in its own type, to another place in its list or out of it", async () => {
     const { onChange } = renderEditor("Before\n\n- Alpha\n- Bravo longer\n- Charlie\n\nAfter");
     const list = surface().querySelector("ul")!;
     const items = [...list.children] as HTMLElement[];
@@ -590,9 +572,12 @@ describe("block controls (R-CHR-5)", () => {
     setRect(surface().children[0]!, new DOMRect(100, 80, 400, 28));
     setRect(list, new DOMRect(100, 120, 400, 84));
     setRect(surface().children[2]!, new DOMRect(100, 260, 400, 28));
-    items.forEach((item, index) => setRect(item, new DOMRect(140, 120 + index * 28, 360, 28)));
-    const paragraph = items[0]!.querySelector("p")!;
-    fireEvent.mouseMove(paragraph, { clientX: 200, clientY: 130 });
+    items.forEach((item, index) => {
+      setRect(item, new DOMRect(140, 120 + index * 28, 360, 28));
+      setRect(item.querySelector("p")!, new DOMRect(140, 120 + index * 28, 360, 28));
+    });
+    const paragraph = items[1]!.querySelector("p")!;
+    fireEvent.mouseMove(paragraph, { clientX: 200, clientY: 158 });
     const grip = await screen.findByRole("button", { name: "Select list item" });
     const computed = window.getComputedStyle.bind(window);
     const styles = vi.spyOn(window, "getComputedStyle").mockImplementation((element) => {
@@ -600,19 +585,20 @@ describe("block controls (R-CHR-5)", () => {
       if (element === paragraph) Object.assign(style, { fontSize: "13px", lineHeight: "21px" });
       return style;
     });
-    fireEvent.pointerDown(grip, { button: 0, clientY: 130 });
+    fireEvent.pointerDown(grip, { button: 0, clientY: 158 });
     fireEvent.pointerMove(window, { clientY: 208 });
     styles.mockRestore();
     expect(document.querySelector(".lx-md-drag-ghost p")).toHaveStyle({ fontSize: "13px", lineHeight: "21px" });
     const line = document.querySelector<HTMLElement>(".lx-md-drop-line")!;
     expect(line.parentElement).toBe(document.body);
     expect(line.hidden).toBe(false);
-    // The following prose is not a drop zone for a list item.
-    fireEvent.pointerMove(window, { clientY: 270 });
-    expect(line.hidden).toBe(true);
+    // An item can also leave its list, past the prose after it.
+    fireEvent.pointerMove(window, { clientY: 290 });
+    expect(line.hidden).toBe(false);
+    expect(line.style.top).toBe("287px");
     fireEvent.pointerMove(window, { clientY: 208 });
     fireEvent.pointerUp(window, { clientY: 208 });
-    await waitFor(() => expect(lastChange(onChange)).toBe("Before\n\n- Bravo longer\n- Charlie\n- Alpha\n\nAfter"));
+    await waitFor(() => expect(lastChange(onChange)).toBe("Before\n\n- Alpha\n- Charlie\n- Bravo longer\n\nAfter"));
     expect(document.querySelector(".lx-md-drag-ghost, .lx-md-drop-line")).toBeNull();
   });
 

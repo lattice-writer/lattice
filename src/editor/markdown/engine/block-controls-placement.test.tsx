@@ -87,83 +87,103 @@ describe("block controls placement (R-CHR-5)", () => {
     expect(parseFloat(grip.parentElement!.style.top) + 12).toBeCloseTo(100 + lineHeight / 2, 5);
   });
 
-  // The captain's "鼠标 hover 到哪里具体显示哪个功能，感觉需要再优化一下": on a list the plus and grip stay on its first line while the
-  // hovered row's focus icon stands before its own bullet; nothing swaps at a boundary.
+  // The captain's "我觉得 hover 到下面这个列表上时，左边应该也得有吧": every row has its own plus and grip, in one column
+  // (the captain's choice "固定在左边一列：只上下移动"), and the first row's drag the whole list (their "拖整个列表").
   describe("a list under the pointer", () => {
     const folds = { folds: [], onChange: vi.fn(), onZoom: vi.fn() };
-    const place = () => {
-      renderEditor("- a\n  - a1\n- b\n- c", folds);
+    /** Rows 28px tall with 4px between: a at 100, a1 at 128 under it, b at 160, c at 192. */
+    const place = (text = "- a\n  - a1\n- b\n- c") => {
+      renderEditor(text, folds);
       const list = surface().querySelector("ul")!;
       const [a, a1, b, c] = [...list.querySelectorAll("li")] as HTMLElement[];
+      const rows: [HTMLElement, number, number][] = [[a!, 123, 100], [a1!, 160, 128], [b!, 123, 160], [c!, 123, 192]];
       setRect(list, new DOMRect(100, 100, 400, 120));
-      setRect(a!, new DOMRect(123, 100, 377, 56));
-      setRect(a1!, new DOMRect(160, 128, 340, 28));
-      setRect(b!, new DOMRect(123, 160, 377, 28));
-      setRect(c!, new DOMRect(123, 192, 377, 28));
-      return { list, a: a!, a1: a1!, b: b!, c: c! };
+      for (const [item, x, y] of rows) {
+        setRect(item, new DOMRect(x, y, 500 - x, item === a ? 56 : 28));
+        setRect(item.querySelector("p")!, new DOMRect(x, y, 500 - x, 28));
+      }
+      setRect(a!.querySelector("ul")!, new DOMRect(160, 128, 340, 28));
+    };
+    const controlsAt = async (y: number, name: string) => {
+      fireEvent.mouseMove(surface(), { clientX: 60, clientY: y });
+      return waitFor(() => {
+        const controls = screen.getByRole("button", { name }).parentElement!;
+        expect(screen.getAllByRole("button", { name: "Add block below" })).toHaveLength(1);
+        return controls;
+      });
     };
 
     it.each([
-      ["from the third row's left margin", 60, 205, 192],
-      ["from the nested row", 300, 140, 128],
-      ["from the first row's text", 300, 110, 100],
-    ])("shows the list's plus and grip on its first line and the focus icon on the pointer's row, %s", async (_name, x, y, rowTop) => {
+      ["a later row", 205, "Select list item", 192],
+      ["a nested row", 140, "Select list item", 128],
+      ["the first row", 110, "Select bulleted list", 100],
+    ])("shows one plus and grip on %s, with its focus icon", async (_name, y, grip, rowTop) => {
       place();
-      fireEvent.mouseMove(surface(), { clientX: x, clientY: y });
-      const grip = await screen.findByRole("button", { name: "Select bulleted list" });
-      expect(screen.getByRole("button", { name: "Add block below" })).toBeInTheDocument();
-      expect(grip.parentElement!.style.top).toBe("100px");
+      const controls = await controlsAt(y, grip);
+      expect(controls.style.top).toBe(`${rowTop}px`);
       expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe(`${rowTop}px`);
-      expect(screen.queryByRole("button", { name: "Select list item" })).toBeNull();
     });
 
-    // The captain's "当鼠标 hover 到下面的列表中时，聚焦按钮就会消失，导致'选中列表'和'加一段'按钮往右移了一点": the plus and grip
-    // leave the first row's focus icon its place on every row, so they never move as the pointer goes down the list.
-    it("keeps the plus and grip left of the first row's focus icon whichever row is hovered", async () => {
+    it("keeps every row's controls in one column, left of the first row's focus icon", async () => {
       place();
-      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 110 });
-      const controls = (await screen.findByRole("button", { name: "Select bulleted list" })).parentElement!;
-      expect(controls.dataset.clear).toBe("bullet");
-      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 205 });
-      await waitFor(() => expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("192px"));
-      expect(screen.getByRole("button", { name: "Select bulleted list" }).parentElement).toBe(controls);
-      expect(controls.dataset.clear).toBe("bullet");
-      expect(controls.style.top).toBe("100px");
+      const first = await controlsAt(110, "Select bulleted list");
+      const column = [first.style.left, first.dataset.clear];
+      for (const y of [140, 175, 205]) {
+        const controls = await controlsAt(y, "Select list item");
+        expect([controls.style.left, controls.dataset.clear]).toEqual(column);
+      }
+      expect(column[1]).toBe("bullet");
     });
 
-    // The captain's "鼠标往下滑时，聚焦按钮一会儿出现、一会儿消失": the margin between two children sits inside their parent's box,
-    // and drew the parent's focus icon back on the first row each time the pointer crossed it.
+    // The captain's "鼠标往下滑时，聚焦按钮一会儿出现、一会儿消失": the margin between two children sits inside their parent's box.
     it("gives the margin between two nested items to the nearer of them, not to their parent", async () => {
       renderEditor("- a\n  - a1\n  - a2\n- b", folds);
       const list = surface().querySelector("ul")!;
       const [a, a1, a2, b] = [...list.querySelectorAll("li")] as HTMLElement[];
       setRect(list, new DOMRect(100, 100, 400, 120));
       setRect(a!, new DOMRect(123, 100, 377, 88));
-      setRect(a!.querySelector(":scope > ul")!, new DOMRect(160, 128, 340, 60));
-      setRect(a1!, new DOMRect(160, 128, 340, 28));
-      setRect(a2!, new DOMRect(160, 160, 340, 28));
+      setRect(a!.querySelector("p")!, new DOMRect(123, 100, 377, 28));
+      setRect(a!.querySelector("ul")!, new DOMRect(160, 128, 340, 60));
+      for (const [item, y] of [[a1!, 128], [a2!, 160]] as const) {
+        setRect(item, new DOMRect(160, y, 340, 28));
+        setRect(item.querySelector("p")!, new DOMRect(160, y, 340, 28));
+      }
       setRect(b!, new DOMRect(123, 192, 377, 28));
       // 157 is in the 4px between a1 (128 to 156) and a2 (160 to 188), 1px from a1.
-      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 157 });
-      const controls = (await screen.findByRole("button", { name: "Select bulleted list" })).parentElement!;
-      expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("128px");
-      expect(controls.dataset.clear).toBe("bullet");
-      // The parent's own line still shows the parent's icon.
-      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 110 });
-      await waitFor(() => expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("100px"));
+      expect((await controlsAt(157, "Select list item")).style.top).toBe("128px");
+      expect((await controlsAt(110, "Select bulleted list")).style.top).toBe("100px");
     });
 
-    it("keeps a task item's own grip beside the list's controls and the focus icon", async () => {
+    // LATT-967's brief: "清单现在画两个拖动条，去掉一个".
+    it("shows one grip on a task row", async () => {
       renderEditor("- [ ] one\n- [ ] two", folds);
       const list = surface().querySelector("ul")!;
       const [one, two] = [...list.querySelectorAll("li")] as HTMLElement[];
       setRect(list, new DOMRect(100, 100, 400, 60));
       setRect(one!, new DOMRect(120, 100, 380, 28));
       setRect(two!, new DOMRect(120, 132, 380, 28));
-      fireEvent.mouseMove(surface(), { clientX: 300, clientY: 140 });
-      expect(await screen.findByRole("button", { name: "Select task list" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Select list item" }).parentElement!.style.top).toBe("132px");
-      expect(screen.getByRole("button", { name: "Focus on this item" }).style.top).toBe("132px");
+      expect((await controlsAt(140, "Select list item")).style.top).toBe("132px");
+      expect(screen.queryByRole("button", { name: "Select task list" })).toBeNull();
     });
+  });
+
+  // The captain's goal: "列表项、引用、提示框、折叠块里的任意一块 … 左边都出现加号和拖动条".
+  it("gives a later block inside a quote its own controls, and the quote's first row the quote's", async () => {
+    const { editor } = renderEditor("> one\n>\n> two");
+    const quote = surface().querySelector("blockquote")!;
+    const [one, two] = [...quote.children] as HTMLElement[];
+    setRect(quote, new DOMRect(100, 100, 400, 68));
+    setRect(one!, new DOMRect(116, 100, 384, 28));
+    setRect(two!, new DOMRect(116, 140, 384, 28));
+    fireEvent.mouseMove(quote, { clientX: 60, clientY: 150 });
+    const later = await screen.findByRole("button", { name: "Select block" });
+    expect(later.parentElement!.style.top).toBe("140px");
+    pressGrip(later);
+    expect((editor.state.selection as NodeSelection).node.textContent).toBe("two");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.mouseMove(quote, { clientX: 60, clientY: 110 });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Select block" }).parentElement!.style.top).toBe("100px"));
+    pressGrip(screen.getByRole("button", { name: "Select block" }));
+    expect((editor.state.selection as NodeSelection).node.type.name).toBe("blockquote");
   });
 });

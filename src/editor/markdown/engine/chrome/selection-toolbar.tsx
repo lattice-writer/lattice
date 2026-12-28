@@ -215,6 +215,12 @@ function applyToWholeBlock(editor: Editor, command: (editor: Editor) => void) {
   editor.view.dispatch(editor.state.tr.setSelection(selectionAfter));
 }
 
+/** Give the selected block the type `type`, as the toolbar's type menu does (block-menu.tsx). */
+// eslint-disable-next-line react-refresh/only-export-components -- the grip's menu turns blocks with the toolbar's own commands
+export function turnBlockInto(editor: Editor, type: MarkdownBlockType): void {
+  applyToWholeBlock(editor, BLOCK_COMMANDS[type].apply);
+}
+
 function selectionShows(editor: Editor, host: ChromeHost): boolean {
   const { selection } = editor.state;
   if (selection.empty) return false;

@@ -261,17 +261,18 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   position: absolute;
   z-index: var(--z-editor-overlay);
   display: flex;
-  gap: var(--gap-hairline);
   transform: translateX(calc(-100% - var(--space-3)));
   animation: lx-md-fade-in var(--motion-reveal);
 }
-.lx-md-editor .lx-md-block-controls[data-kind="item"] { transform: translateX(calc(-100% - 1.6em)); }
 .lx-md-editor .lx-md-block-controls[data-direction="rtl"] { flex-direction: row-reverse; transform: translateX(var(--space-3)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"] { transform: translateX(1.6em); }
 .lx-md-editor .lx-md-block-control {
+  position: relative;
   display: grid;
   place-items: center;
-  width: var(--space-10);
+  flex: none;
+  /* The two icons and the focus icon stand one distance apart, measured at the drawn strokes, so the buttons are
+     narrower than their press areas, which reach outward (::before). */
+  width: 14px;
   height: var(--space-12);
   padding: 0;
   border: 0;
@@ -282,9 +283,23 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
   transition: background-color var(--motion-fast), color var(--motion-fast);
 }
 .lx-md-editor .lx-md-block-control:hover { background: var(--control-hover-surface); color: var(--text-primary); }
-.lx-md-editor .lx-md-block-control:not(.is-grip) { width: var(--space-12); }
+.lx-md-editor .lx-md-block-control:not(.is-grip) { width: 18px; }
 .lx-md-editor .lx-md-block-control.is-grip { cursor: grab; }
+.lx-md-editor .lx-md-block-control::before { content: ""; position: absolute; inset: 0; inset-inline-start: calc(0px - var(--space-3)); }
+.lx-md-editor .lx-md-block-control.is-grip::before { inset-inline: 0 calc(0px - var(--space-2)); }
 .lx-md-editor .lx-md-block-control svg { width: 15px; height: 15px; }
+.lx-md-editor .lx-md-block-menu-anchor { position: absolute; width: 0; height: 0; }
+
+/* An iframe's page would take a drag's moves and release from this one. */
+.lx-md-editor[data-lx-item-pressed] iframe { pointer-events: none; }
+.lx-md-ghost-frame {
+  display: grid;
+  place-items: center;
+  height: calc(2 * var(--space-16));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-compact);
+  color: var(--text-tertiary);
+}
 
 .lx-md-drop-line {
   position: fixed;
@@ -535,24 +550,13 @@ body:has(.modal-backdrop, .drawer-backdrop) .lx-md-emoji-picker { display: none;
 .lx-md-editor .lx-md-zoom-focus[data-direction="rtl"] { transform: translateX(calc(var(--lx-fold-center) + var(--lx-fold-ring) / 2 + 3px)); }
 .lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="ordered"] { transform: translateX(1.9em); }
 .lx-md-editor .lx-md-zoom-focus[data-direction="rtl"][data-list="task"] { transform: translateX(0.36em); }
-.lx-md-editor .lx-md-block-controls[data-kind="item"][data-list] { transform: translateX(calc(-100% - 2.6em)); }
-.lx-md-editor .lx-md-block-controls[data-kind="item"][data-list="ordered"] { transform: translateX(calc(-100% - 3.1em)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"][data-list] { transform: translateX(2.6em); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-kind="item"][data-list="ordered"] { transform: translateX(3.1em); }
-
-/* A list's controls and the hovered row's focus icon show together. On the first item's row the icon stands where the
-   controls would, so they stand left of its place on every row with 3 px between (a task item's own grip goes between too). The offsets are
-   those of the icon above, in the body's font size; the list starts 1.45em before its items (lattice-visual-editor.css). */
+/* In a list the controls and the hovered row's focus icon show together. The controls stand left of the icon's place
+   on every row with 3 px between. The offsets are those of the icon above, in the body's font size; the list starts
+   1.45em before its items (lattice-visual-editor.css), a task list 0.2em. */
 .lx-md-editor .lx-md-block-controls[data-clear] { font-size: var(--lx-md-font-size); }
-.lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 1.45em - var(--lx-fold-center) - var(--lx-fold-ring) / 2 - 20px)); }
-.lx-md-editor .lx-md-block-controls[data-clear="ordered"] { transform: translateX(calc(-100% - 0.45em - 17px)); }
-.lx-md-editor .lx-md-block-controls[data-clear="task"] { transform: translateX(calc(-100% - 2.4em - 23px)); }
-.lx-md-editor .lx-md-block-controls[data-clear="task-focus"] { transform: translateX(calc(-100% - 0.16em - 17px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="task-focus"] { transform: translateX(calc(0.16em + 17px)); }
-.lx-md-editor .lx-md-block-controls[data-clear="grip"] { transform: translateX(calc(-100% - 0.15em - 23px)); }
-.lx-md-editor .lx-md-block-controls[data-clear="grip-task"] { transform: translateX(calc(-100% - 1.4em - 23px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="grip"] { transform: translateX(calc(0.15em + 23px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="grip-task"] { transform: translateX(calc(1.4em + 23px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="bullet"] { transform: translateX(calc(-1.45em + var(--lx-fold-center) + var(--lx-fold-ring) / 2 + 20px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="ordered"] { transform: translateX(calc(0.45em + 17px)); }
-.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="task"] { transform: translateX(calc(2.4em + 23px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="bullet"] { transform: translateX(calc(-100% + 1.45em - var(--lx-fold-center) - var(--lx-fold-ring) / 2 - 21px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="ordered"] { transform: translateX(calc(-100% - 0.45em - 18px)); }
+.lx-md-editor .lx-md-block-controls[data-clear="task"] { transform: translateX(calc(-100% - 0.16em - 17px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="bullet"] { transform: translateX(calc(-1.45em + var(--lx-fold-center) + var(--lx-fold-ring) / 2 + 21px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="ordered"] { transform: translateX(calc(0.45em + 18px)); }
+.lx-md-editor .lx-md-block-controls[data-direction="rtl"][data-clear="task"] { transform: translateX(calc(0.16em + 17px)); }

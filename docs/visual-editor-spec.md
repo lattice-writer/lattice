@@ -441,10 +441,7 @@ here, with the requirement it rests on.
 - **Block moves (R-FMT-15, R-FMT-16, R-CHR-5).** Mod-Shift-Up and
   Mod-Shift-Down move the block at the caret, or the list items the selection
   covers, one step. Dragging a grip while several list items are selected
-  moves all of them. On a hovered item's own row the marker gutter keeps the
-  item targeted, so its grip stays reachable (on the right in right-to-left
-  text); elsewhere the gutter targets the whole list. The drag ghost keeps
-  each text block's font metrics.
+  moves all of them. The drag ghost keeps each text block's font metrics.
 - **Find (R-CHR-3).** Matching runs across formatting within a block but
   stops at atoms such as formulas and chips. The shortcuts also work in a
   read-only document. The bar sits at the top of the article and stays there
@@ -1619,8 +1616,8 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2004`;
 - Typing a marker in a list item's continuation paragraph creates a new task item without
   retagging the outer item.
 - Lists never move as a whole at their edges, and keyboard moves never join separate lists.
-  Dragging a list item by its bullet is freer: it can drop in any list of the document, at any
-  level of that list's tree.
+  Dragging a list item (by its grip, bullet, number or task box) is freer: it can drop in any list
+  of the document, at any level of that list's tree, or between blocks as a list of its own.
 - Tab nests the selected items under the item before them and Shift-Tab moves them one level out,
   whatever mix of task and plain items the lists hold. With the selection in a list neither key
   moves the focus out of the editor, even where nothing can move, such as Tab on the first item of
@@ -1800,17 +1797,33 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:3017 "opens l
 Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:2121,2089`; `src/editor/markdown/visual-link-hover.test.tsx:35,52,61,70,81,107,120`.
 
 **R-CHR-5: Block controls and drag.**
-- Hovering a block shows "Add block below" and a "Select block" grip. List items get a "Select
-  list item" grip, reachable across the marker gutter in both LTR and RTL. Hovering the list
-  gutter shows "Select numbered list".
-- Add-below inserts a paragraph containing `/`, leaves the caret after it, and opens the slash
-  menu without scroll jumps. The viewport is preserved through deferred publication, and a block
+- Hovering a list row, or any block, shows "Add block below" and one grip for it. This holds for
+  every row at every depth and for every block inside a list item, quote, callout or fold.
+  Only one set shows at a time.
+- The buttons stand in one column left of the outermost block (right of it in right-to-left text)
+  and move only vertically. In a list they stand left of the focus icon's place, and the drawn
+  icons of plus, grip, focus and bullet are one distance apart.
+- The first row of a list is the whole list's, and the first row of a quote or callout is the
+  quote's or callout's. A list's first item is dragged by its bullet, number or task box.
+- Add-below inserts a line containing `/`, leaves the caret after it, and opens the slash menu
+  without scroll jumps: a sibling item after an item and its children, else a paragraph after the
+  block in the same container. The viewport is preserved through deferred publication, and a line
   added below the fold is revealed with about 40 px of breathing room.
-- A drag shows a ghost that keeps the source font metrics. The drop line is rendered outside the
-  clipped viewport, and list drops are limited to the list and its end gap.
+- A click on a grip selects its block and opens a menu: Duplicate, Turn into (text blocks and
+  lists), Select whole list (on an item), Delete. Delete also removes a list or container it
+  would leave empty.
+- A drag starts after 4 px, from a grip, a bullet, a task box, an image or an HTML block's label.
+  It shows a ghost that keeps the source font metrics, and a drop line, rendered outside the
+  clipped viewport, at the gap the pointer's height picks and the level its sideways move picks.
+  Paragraphs, images and HTML move in and out of lists, quotes and callouts; items moved out of a
+  list become a list of their own. The pane scrolls near its top and bottom. Escape, a lost window
+  or a cancelled pointer moves nothing. One drag is one undo step.
+- After a move every block is in the file once, and nothing but the moved block, its place's
+  prefixes and markers, ordered numbers and the blank lines around it is rewritten. Inside a
+  callout or fold the moved container may be rewritten by the serializer.
 - Delete removes a node-selected block.
 
-Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1151,1205,1263,1285,1299,1322,1372,321`.
+Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1151,1205,1263,1285,1299,1322,1372,321`; `src/editor/markdown/engine/block-controls-placement.test.tsx`; `src/editor/markdown/engine/block-drag.test.tsx`; `src/editor/markdown/engine/block-move.bounded.test.ts`.
 
 **R-CHR-6: Drawn selection.** A text selection is drawn as the PDF reader draws one, in
 `--editor-selection-fill` (the selection blue at 35%), with the native highlight hidden:

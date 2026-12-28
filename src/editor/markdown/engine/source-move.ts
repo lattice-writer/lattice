@@ -1,0 +1,217 @@
+/**
+ * A dragged block's move written as a move of its own lines, so nothing but
+ * those lines and the blank lines around them changes: a table's padding or a
+ * list's indent beside them stays as authored. The lines take the prefix of
+ * the place they land in (an item's indent, a quote's `>`), and ordered
+ * markers follow their new order. The serializer (markdown-document.ts) reads
+ * each candidate back and keeps the first that means what the editor shows;
+ * where none does, it writes the changed blocks itself.
+ *
+ * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
+ */
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { isItem, isList } from "./list-fold-model";
+import type { MarkdownBaseline } from "./markdown-document";
+import { parseMarkdownTree } from "./markdown-syntax";
+
+type Placed = { first: number; last: number; prefix: string; parent: PmNode | null };
+type Syntax = { position?: { start: { line: number; column: number }; end: { line: number } }; children?: Syntax[] };
+/** A line of the body; `item` marks the line holding that list item's marker. */
+type Line = { text: string; item?: PmNode };
+
+const MARKER = /^([-+*]|\d{1,9}[.)])([ \t]{1,4}(?![ \t])|[ \t])?/;
+/** A line holding nothing but indentation and quote marks. */
+const BLANK = /^[\s>]*$/;
+/** A list marker or other text turned into the spaces its continuation lines hold in its place. */
+const blank = (prefix: string) => prefix.replace(/[^>\s]/g, " ");
+
+/** Where each block of the entry stands in the body, walking the document and the syntax tree together. */
+function place(placed: Map<PmNode, Placed>, lines: readonly Line[], node: PmNode, syntax: Syntax, base: number, parent: PmNode | null): void {
+  const { position } = syntax;
+  if (!position) return;
+  const first = base + position.start.line - 1;
+  let last = base + position.end.line - 1;
+  while (last > first && BLANK.test(lines[last]?.text ?? "")) last -= 1;
+  placed.set(node, { first, last, prefix: lines[first]!.text.slice(0, position.start.column - 1), parent });
+  const holds = isList(node) || isItem(node) || node.type.name === "blockquote";
+  if (holds && syntax.children?.length === node.childCount) {
+    node.forEach((child, _offset, index) => place(placed, lines, child, syntax.children![index]!, base, node));
+  }
+}
+
+/** The prefix a child of `container` takes on its lines; `sibling` is one already there. */
+function childPrefix(placed: Map<PmNode, Placed>, lines: readonly Line[], container: PmNode | null, sibling: PmNode): string | null {
+  if (!container) return "";
+  const own = placed.get(container);
+  if (!own) return null;
+  if (isList(container)) return blank(placed.get(sibling)?.prefix ?? own.prefix);
+  if (isItem(container)) {
+    const marker = MARKER.exec(lines[own.first]!.text.slice(own.prefix.length))?.[0];
+    return marker ? blank(own.prefix) + " ".repeat(marker.length) : null;
+  }
+  const beside = placed.get(sibling)?.prefix;
+  return beside !== undefined ? blank(beside) : null;
+}
+
+/** Where `node` stands in `doc`, found by identity. */
+function positionOf(doc: PmNode, node: PmNode): number | null {
+  let found: number | null = null;
+  doc.descendants((child, pos) => {
+    if (child === node) found = pos;
+    return found === null;
+  });
+  return found;
+}
+
+type Landing = { after: boolean; sibling: PmNode; container: PmNode | null; list: PmNode | null };
+
+/**
+ * The unchanged neighbour the moved nodes now stand beside. A list built
+ * around them is stepped out of, to the neighbour of that list.
+ */
+function landing(doc: PmNode, placed: Map<PmNode, Placed>, moved: readonly PmNode[]): Landing | null {
+  const pos = positionOf(doc, moved[0]!);
+  if (pos === null) return null;
+  let $at = doc.resolve(pos);
+  let count = moved.length;
+  const list = isList($at.parent) ? $at.parent : null;
+  for (;;) {
+    const { parent } = $at;
+    const index = $at.index();
+    const before = index > 0 ? parent.child(index - 1) : null;
+    const after = index + count < parent.childCount ? parent.child(index + count) : null;
+    const sibling = before && placed.has(before) ? before : after && placed.has(after) ? after : null;
+    if (sibling) return { after: sibling === before, sibling, container: placed.get(sibling)!.parent, list };
+    if (!isList(parent) || $at.depth === 0) return null;
+    $at = doc.resolve($at.before());
+    count = 1;
+  }
+}
+
+/** The marker a moved item takes in `list`: its own where the kind matches, else one of the list's kind. */
+function markerFor(list: PmNode | null, own: string): string {
+  if (!list) return own;
+  const ordered = list.type.name === "orderedList";
+  if (ordered) return /^\d/.test(own) ? own.replace(/[.)]/, String(list.attrs.delimiter ?? ".")) : `1${String(list.attrs.delimiter ?? ".")}`;
+  return String(list.attrs.bullet ?? "-");
+}
+
+/** The moved lines as they read at their new place, under `prefix`. */
+function rewritten(lines: readonly Line[], placed: Map<PmNode, Placed>, moved: readonly PmNode[], to: Landing, prefix: string): Line[] | null {
+  const result: Line[] = [];
+  let end = -1;
+  for (const node of moved) {
+    const own = placed.get(node)!;
+    const outer = blank(own.prefix);
+    // The blank lines authored between two moved siblings come along.
+    for (let index = end + 1; end >= 0 && index < own.first; index += 1) result.push({ text: prefix.trimEnd() });
+    end = own.last;
+    const marker = isItem(node) ? MARKER.exec(lines[own.first]!.text.slice(own.prefix.length)) : null;
+    if (isItem(node) && !marker) return null;
+    const next = marker ? markerFor(to.list, marker[1]!) + (marker[2] ?? " ") : "";
+    for (let index = own.first; index <= own.last; index += 1) {
+      const { text, item } = lines[index]!;
+      if (index === own.first) {
+        const body = text.slice(own.prefix.length + (marker?.[0].length ?? 0));
+        result.push({ text: prefix + next + body, item });
+        continue;
+      }
+      if (BLANK.test(text)) {
+        result.push({ text: prefix.trimEnd() });
+        continue;
+      }
+      const inner = outer + " ".repeat(marker?.[0].length ?? 0);
+      const strip = text.startsWith(inner) ? inner.length : text.startsWith(outer) ? outer.length : Math.min(/^[\s>]*/.exec(text)![0].length, outer.length);
+      const widen = text.startsWith(inner) ? " ".repeat(next.length) : "";
+      result.push({ text: prefix + widen + text.slice(strip), item });
+    }
+  }
+  return result;
+}
+
+/** Ordered markers of every list the move changed, numbered in their new order. */
+function renumber(lines: Line[], before: PmNode, after: PmNode): void {
+  const old = new Set<PmNode>();
+  before.descendants((node) => { old.add(node); });
+  const numbers = new Map<PmNode, number>();
+  after.descendants((node) => {
+    if (node.type.name !== "orderedList" || old.has(node)) return;
+    const start = Number(node.attrs.start ?? 1);
+    node.forEach((item, _offset, index) => numbers.set(item, start + (node.attrs.incrementListMarker ? index : 0)));
+  });
+  for (const line of lines) {
+    const number = line.item && numbers.get(line.item);
+    if (number !== undefined) line.text = line.text.replace(/^([\s>]*)\d+/, `$1${number}`);
+  }
+}
+
+/** The body with the moved lines taken out and put back, one spacing of blank lines at a time. */
+function* spliced(lines: readonly Line[], from: number, to: number, at: number, block: readonly Line[], prefix: string, loose: boolean): Generator<Line[]> {
+  const gap: Line = { text: prefix.trimEnd() };
+  const isBlank = (line: Line | undefined) => !!line && BLANK.test(line.text);
+  for (const drop of [true, false]) {
+    for (const before of [loose, !loose]) {
+      for (const after of [loose, !loose]) {
+        let low = from;
+        let high = to + 1;
+        // One of the blank lines the removal leaves doubled, or trailing, goes with it.
+        if (drop && isBlank(lines[high]) && (low === 0 || isBlank(lines[low - 1]))) high += 1;
+        else if (drop && isBlank(lines[low - 1]) && !lines.slice(high).some((line) => line.text !== "")) low -= 1;
+        const rest = [...lines.slice(0, low), ...lines.slice(high)];
+        const where = at >= high ? at - (high - low) : Math.min(at, low);
+        const insert = [...block];
+        const above = rest[where - 1];
+        const below = rest[where];
+        if (before && above && !isBlank(above)) insert.unshift({ ...gap });
+        if (after && below && !isBlank(below)) insert.push({ ...gap });
+        // A list ends without a blank line under it where the file ends.
+        if (where === rest.length && above?.text === "") yield [...rest.slice(0, -1), ...insert, above];
+        yield [...rest.slice(0, where), ...insert, ...rest.slice(where)];
+      }
+    }
+  }
+}
+
+type Move = { before: PmNode; moved: readonly PmNode[] };
+
+const moves = new WeakMap<PmNode, Move>();
+
+/** Note that `after` is `before` with the nodes of `moved` moved, for the next time `after` is written. */
+export function rememberMove(after: PmNode, before: PmNode, moved: readonly PmNode[]): void {
+  moves.set(after, { before, moved });
+}
+
+/** The bodies `after` may be written as by moving lines alone, the likeliest first; none where it is not a remembered move. */
+export function* movedBodies(after: PmNode, baseline: MarkdownBaseline): Generator<string> {
+  const move = moves.get(after);
+  if (!move) return;
+  const { before, moved } = move;
+  const body = baseline.entries.map((entry) => entry.gapBefore + entry.source).join("") + baseline.trailing;
+  const lines: Line[] = body.split("\n").map((text) => ({ text }));
+  const placed = new Map<PmNode, Placed>();
+  let line = 0;
+  for (const entry of baseline.entries) {
+    line += entry.gapBefore.split("\n").length - 1;
+    const syntax = parseMarkdownTree(entry.source).children as unknown as Syntax[];
+    if (syntax.length === 1) place(placed, lines, entry.node, syntax[0]!, line, null);
+    line += entry.source.split("\n").length - 1;
+  }
+  for (const [node, own] of placed) if (isItem(node)) lines[own.first]!.item = node;
+  if (!moved.length || !moved.every((node) => placed.has(node))) return;
+  const to = landing(after, placed, moved);
+  if (!to) return;
+  const beside = placed.get(to.sibling)!;
+  const prefix = childPrefix(placed, lines, to.container, to.sibling);
+  const block = prefix === null ? null : rewritten(lines, placed, moved, to, prefix);
+  if (prefix === null || !block) return;
+  const from = placed.get(moved[0]!)!.first;
+  const end = placed.get(moved[moved.length - 1]!)!.last;
+  const at = to.after ? beside.last + 1 : beside.first;
+  const container = to.container && placed.get(to.container);
+  const loose = !container || lines.slice(container.first, container.last + 1).some((row) => BLANK.test(row.text));
+  for (const candidate of spliced(lines, from, end, at, block, prefix, loose)) {
+    const output = candidate.map((row) => ({ ...row }));
+    renumber(output, before, after);
+    yield output.map((row) => row.text).join("\n");
+  }
+}

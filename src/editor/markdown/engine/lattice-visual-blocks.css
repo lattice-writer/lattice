@@ -688,6 +688,7 @@
 /* Block HTML: the drawing, contained so nothing it lays out leaves the box; its header shows on hover. */
 .lx-md-editor .lx-md-raw-header { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
 .lx-md-editor .lx-md-raw-header .lx-md-raw-label { margin-bottom: 0; }
+.lx-md-editor .lx-md-raw-label[data-drag] { cursor: grab; }
 .lx-md-editor .lx-md-raw-toggle { margin-left: auto; }
 .lx-md-editor .lx-md-raw[data-preview="true"] { background: none; border-color: transparent; }
 .lx-md-editor .lx-md-raw[data-preview="true"] .lx-md-raw-header { position: absolute; inset: var(--space-2) var(--space-2) auto auto; z-index: 1; margin: 0; opacity: 0; }
