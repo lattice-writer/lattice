@@ -194,10 +194,11 @@ fn the_helper_is_held_from_a_compile_until_its_table_is_read() {
     let answer = serde_json::to_string(&TableAnswer::To(table.clone())).unwrap();
     // It exits once it has answered: a failed assertion skips `stop`, and must
     // leave no helper running.
+    // `printf`, as `sh`'s `echo` would turn the table's `\n` into line breaks.
     let helper = script(
         dir.path(),
         "tabled",
-        &format!("echo '{hello}'\nread line\necho '{reply}'\nread line\necho '{answer}'"),
+        &format!("echo '{hello}'\nread line\necho '{reply}'\nread line\nprintf '%s\\n' '{answer}'"),
     );
 
     let mut held = false;
