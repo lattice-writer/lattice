@@ -11,7 +11,10 @@ use gpui::{App, Context};
 use lattice_core::project::{self, Author, Authorship, Found, Untracked};
 use serde_json::Value;
 
-use super::{ReviewModes, editor_text, renames};
+use super::{
+    ReviewModes, editor_text, renames,
+    sync::{self, Moved},
+};
 use crate::history::review_mode::diff;
 
 /// How long after the Agent's turn ends a disk write is still its own: the
@@ -49,15 +52,6 @@ struct Read {
     path: String,
     found: Found,
     identity: Option<(u64, u64)>,
-}
-
-/// What Git did to the files being read since they were last looked at.
-#[derive(Default)]
-struct Switch {
-    /// Now as the version switched to has them.
-    brought: Vec<String>,
-    /// Not in it.
-    removed: Vec<String>,
 }
 
 /// A board's elements carry counters that a resave changes without the
@@ -450,90 +444,72 @@ impl ReviewModes {
         };
         let head = review.head.clone();
         let read_root = root.to_path_buf();
-        let read = cx.background_executor().spawn(async move {
-            // A folder that appeared may be all the watcher names.
-            let folders: Vec<String> = candidates
-                .iter()
-                .filter(|path| read_root.join(path).is_dir())
-                .map(|path| format!("{path}/"))
-                .collect();
-            if (all || !folders.is_empty())
-                && let Ok(files) = project::listed_files(&read_root)
-            {
-                candidates.extend(
-                    files.into_iter().filter(|path| {
+        let read =
+            cx.background_executor().spawn(async move {
+                // A folder that appeared may be all the watcher names.
+                let folders: Vec<String> = candidates
+                    .iter()
+                    .filter(|path| read_root.join(path).is_dir())
+                    .map(|path| format!("{path}/"))
+                    .collect();
+                if (all || !folders.is_empty())
+                    && let Ok(files) = project::listed_files(&read_root)
+                {
+                    candidates.extend(files.into_iter().filter(|path| {
                         all || folders.iter().any(|folder| path.starts_with(folder))
-                    }),
-                );
-            }
-            // A name the disk still opens but lists otherwise is gone, and
-            // the listed one is read in its place.
-            let respelled = project::respellings(&read_root, &candidates);
-            candidates.extend(respelled.values().cloned());
-            let reads: Vec<Read> = candidates
-                .into_iter()
-                .map(|path| Read {
-                    found: if respelled.contains_key(&path) {
-                        Found::Absent
-                    } else {
-                        project::find_tracked(&read_root, &path)
-                    },
-                    // Kept for a gone name: it pairs it with the listed one
-                    // when tracking has only just been loaded.
-                    identity: project::file_identity(&read_root, &path),
-                    path,
-                })
-                .collect();
-            let differs = all
-                || reads.iter().any(|read| match &read.found {
-                    Found::Text(text) => seen.get(&read.path) != Some(&editor_text(text)),
-                    _ => seen.contains_key(&read.path),
-                });
-            let moved = differs
-                .then(|| lattice_core::git::head_move(&read_root))
-                .flatten();
-            let commit = |entry: &str| entry.split(' ').next().unwrap_or_default().to_string();
-            let switch = match (&head, &moved) {
-                (Some(old), Some((new, true))) if old != new => {
-                    let paths: Vec<String> = reads.iter().map(|read| read.path.clone()).collect();
-                    let (old, new) = (commit(old), commit(new));
-                    let changed =
-                        lattice_core::git::paths_changed(&read_root, &old, &new, false, &paths);
-                    // Against what was read, not the disk as it is by now.
-                    let brought = reads
-                        .iter()
-                        .filter(|read| changed.contains(&read.path))
-                        .filter_map(|read| {
-                            let Found::Text(text) = &read.found else {
-                                return None;
-                            };
-                            let committed =
-                                lattice_core::git::committed_text(&read_root, &new, &read.path)?;
-                            (editor_text(&committed) == editor_text(text))
-                                .then(|| read.path.clone())
+                    }));
+                }
+                // A name the disk still opens but lists otherwise is gone, and
+                // the listed one is read in its place.
+                let respelled = project::respellings(&read_root, &candidates);
+                candidates.extend(respelled.values().cloned());
+                let reads: Vec<Read> = candidates
+                    .into_iter()
+                    .map(|path| Read {
+                        found: if respelled.contains_key(&path) {
+                            Found::Absent
+                        } else {
+                            project::find_tracked(&read_root, &path)
+                        },
+                        // Kept for a gone name: it pairs it with the listed one
+                        // when tracking has only just been loaded.
+                        identity: project::file_identity(&read_root, &path),
+                        path,
+                    })
+                    .collect();
+                let differs = all
+                    || reads.iter().any(|read| match &read.found {
+                        Found::Text(text) => seen.get(&read.path) != Some(&editor_text(text)),
+                        _ => seen.contains_key(&read.path),
+                    });
+                let (newest, moved) = if differs {
+                    let texts: Vec<(String, Option<&str>)> = (reads.iter())
+                        .map(|read| match &read.found {
+                            Found::Text(text) => (read.path.clone(), Some(text.as_str())),
+                            _ => (read.path.clone(), None),
                         })
                         .collect();
-                    Some(Switch {
-                        brought,
-                        removed: lattice_core::git::paths_changed(
-                            &read_root, &old, &new, true, &paths,
-                        ),
-                    })
-                }
-                _ => None,
-            };
-            (reads, moved.map(|(entry, _)| entry), switch)
-        });
+                    sync::read_moves(&read_root, head.as_deref(), &texts)
+                } else {
+                    (None, Moved::default())
+                };
+                (reads, head, newest, moved)
+            });
         let root = root.to_path_buf();
         cx.spawn(async move |this, cx| {
-            let (reads, head, switch) = read.await;
+            let (reads, since, head, moved) = read.await;
             this.update(cx, |this, cx| {
                 if this.on(&root).map(|review| review.generation) != Some(generation) {
                     return;
                 }
-                // A switch rewrites files this batch may not name: all are
-                // read against it before HEAD is taken as seen.
-                if switch.is_some() && !all {
+                // A move of HEAD rewrites files this batch may not name: all
+                // are read against it before HEAD is taken as seen.
+                let switched = !moved.brought.is_empty() || !moved.removed.is_empty();
+                // A merge is applied once: not by a second reading of the same
+                // move.
+                let stale = !moved.merges.is_empty()
+                    && this.on(&root).map(|review| &review.head) != Some(&since);
+                if stale || (!all && (switched || !moved.merges.is_empty())) {
                     this.reconcile(&root, None, cx);
                     return;
                 }
@@ -544,7 +520,15 @@ impl ReviewModes {
                     review.head = head;
                     review.head_at = issued;
                 }
-                this.take(&root, reads, &switch.unwrap_or_default(), issued, cx);
+                if !moved.merges.is_empty() {
+                    for merge in &moved.merges {
+                        this.merged(&root, merge, cx);
+                    }
+                    // What was read came before the originals moved.
+                    this.reconcile(&root, None, cx);
+                    return;
+                }
+                this.take(&root, reads, &moved, issued, cx);
                 // The first full read says whether anything waits at all.
                 if all
                     && let Some(review) = this.projects.get_mut(&root)
@@ -562,7 +546,7 @@ impl ReviewModes {
         &mut self,
         root: &PathBuf,
         mut reads: Vec<Read>,
-        switch: &Switch,
+        moved: &Moved,
         issued: u64,
         cx: &mut Context<Self>,
     ) {
@@ -597,7 +581,7 @@ impl ReviewModes {
             match read.found {
                 Found::Text(text) => {
                     review.blocked.remove(&path);
-                    if switch.brought.contains(&path) {
+                    if moved.brought.contains(&path) {
                         self.take_version(root, &path, &editor_text(&text), cx);
                     } else {
                         self.observe(root, &path, &text, Source::Disk, cx);
@@ -608,7 +592,7 @@ impl ReviewModes {
                         self.block(root, &path, reason, cx);
                     }
                 }
-                Found::Absent if based && !switch.removed.contains(&path) => {
+                Found::Absent if based && !moved.removed.contains(&path) => {
                     self.observe_deletion(root, &path, cx)
                 }
                 Found::Absent => self.forget(root, &path, cx),
@@ -683,12 +667,11 @@ impl ReviewModes {
             .map(|path| renames::File {
                 path: path.to_string(),
                 text: last(path).unwrap_or_default(),
-                identity: review.identities.get(path).copied().or_else(|| {
-                    reads
-                        .iter()
-                        .find(|read| read.path == path)
-                        .and_then(|read| read.identity)
-                }),
+                // A name the disk now lists in another case was read as
+                // the file it is, which a rewrite may have made anew.
+                identity: (reads.iter().find(|read| read.path == path))
+                    .and_then(|read| read.identity)
+                    .or_else(|| review.identities.get(path).copied()),
             })
             .collect();
         if gone.is_empty() {

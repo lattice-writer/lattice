@@ -5,18 +5,61 @@ use std::path::Path;
 
 use super::git_output;
 
-/// HEAD's newest reflog entry, to tell two moves apart, and whether it put
-/// other versions of files in the folder (a commit does not).
-pub fn head_move(root: &Path) -> Option<(String, bool)> {
-    let entry =
-        git_output(root, &["reflog", "show", "-1", "--date=unix", "--format=%H %gd %gs", "HEAD"])
+/// How many of HEAD's moves are looked back over.
+const MOVES: &str = "-50";
+
+/// A move of HEAD that put other versions of files in the folder.
+#[derive(Debug, PartialEq, Eq)]
+pub struct HeadMove {
+    /// The commits it went between.
+    pub from: String,
+    pub to: String,
+    /// A merge or pull, which adds someone's work to the version here rather
+    /// than switching to another.
+    pub merged: bool,
+}
+
+/// HEAD's newest reflog entry, to hand back as `seen` next time, and the
+/// moves after `seen`, oldest first (a commit writes no file). Without `seen`
+/// there is nothing to tell them from.
+pub fn head_moves(root: &Path, seen: Option<&str>) -> Option<(String, Vec<HeadMove>)> {
+    let log =
+        git_output(root, &["reflog", "show", MOVES, "--date=unix", "--format=%H %gd %gs", "HEAD"])
             .ok()?;
-    let entry = entry.trim().to_string();
-    let action = entry.splitn(3, ' ').nth(2)?;
-    let switched = ["checkout", "reset", "merge", "pull", "rebase", "revert"]
-        .iter()
-        .any(|verb| action.starts_with(verb));
-    Some((entry, switched))
+    let entries: Vec<&str> = log.lines().map(str::trim).filter(|line| !line.is_empty()).collect();
+    let newest = entries.first()?.to_string();
+    let Some(seen) = seen else {
+        return Some((newest, Vec::new()));
+    };
+    // Past the end of what is looked over: only the newest is certain.
+    let since = entries.iter().position(|entry| *entry == seen).unwrap_or(1);
+    let commit = |entry: &str| entry.split(' ').next().unwrap_or_default().to_string();
+    let mut moves: Vec<HeadMove> = (entries.windows(2).take(since))
+        .filter_map(|pair| {
+            let action = pair[0].splitn(3, ' ').nth(2)?;
+            let starts = |verbs: &[&str]| verbs.iter().any(|verb| action.starts_with(verb));
+            // A pull that rebases switches like any rebase.
+            let merged = starts(&["merge", "pull", "commit (merge)"]) && !action.contains("rebase");
+            let switched = starts(&["checkout", "reset", "rebase", "revert", "pull"]);
+            (merged || switched).then(|| HeadMove {
+                from: commit(pair[1]),
+                to: commit(pair[0]),
+                merged,
+            })
+        })
+        .collect();
+    moves.reverse();
+    Some((newest, moves))
+}
+
+/// The files the move from `before` to `after` renamed, as (from, to).
+pub fn renamed_between(root: &Path, before: &str, after: &str) -> Vec<(String, String)> {
+    let args =
+        ["diff", "--name-status", "-M", "--diff-filter=R", "--relative", "-z", before, after];
+    let out = git_output(root, &args).unwrap_or_default();
+    let fields: Vec<&str> = out.split('\0').collect();
+    // Each is a status, the old path and the new.
+    fields.chunks_exact(3).map(|rename| (rename[1].to_string(), rename[2].to_string())).collect()
 }
 
 /// The text `revision` has at `path`, as committed.

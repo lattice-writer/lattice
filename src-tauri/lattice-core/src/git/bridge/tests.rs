@@ -115,8 +115,6 @@ fn a_remote_whose_branch_is_main_syncs_both_ways() {
     let outcome = sync_with(&overleaf, &root).unwrap();
 
     assert_eq!(outcome.pulled, ["extra.tex"]);
-    // Tracked changes move by this, not by a later read of the disk.
-    assert_eq!(outcome.written["extra.tex"], (None, Some("from overleaf\n".to_string())));
     assert_eq!(outcome.pushed, ["main.tex"]);
     assert_eq!(overleaf.file("main.tex"), "two");
     assert!(root.join("extra.tex").exists());
@@ -258,26 +256,6 @@ fn finishing_a_merge_commits_the_resolution_and_sends_it_up() {
     assert_eq!(overleaf.file("main.tex"), "our line");
     assert_eq!(run(&root, &["rev-parse", "HEAD^2"]), theirs);
     assert!(run(&root, &["log", "-1", "--format=%s"]).starts_with("Merge"));
-}
-
-/// Tracked changes move by the whole way a file went: what the writer chose
-/// in the merge and what arrived right after it, from what was there before.
-#[test]
-fn what_arrives_as_a_merge_is_finished_is_recorded_with_the_resolution() {
-    let Some(overleaf) = Overleaf::new(&[("main.tex", "shared\n\n\n\nlast\n")]) else { return };
-    let root = clone_of(&overleaf, "finish-then-pull");
-    commit(&root, &[("main.tex", "mine\n\n\n\nlast\n")], "Mine");
-    overleaf.edit("main.tex", "theirs\n\n\n\nlast\n");
-    assert!(sync_with(&overleaf, &root).unwrap().merge_open);
-    overleaf.edit("main.tex", "theirs\n\n\n\nmore\n");
-
-    fs::write(root.join("main.tex"), "ours\n\n\n\nlast\n").unwrap();
-    let finished = finish_merge(&root, &overleaf.url(), TOKEN).unwrap();
-
-    assert_eq!(
-        finished.written["main.tex"],
-        (Some("mine\n\n\n\nlast\n".to_string()), Some("ours\n\n\n\nmore\n".to_string()))
-    );
 }
 
 /// Cancelling puts the folder back as it was before the sync, and leaves

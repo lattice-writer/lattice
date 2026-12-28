@@ -6,7 +6,8 @@
 //! `project::tracking`), never in the writer's files: those hold the edited
 //! text, as a document in Word does with Track Changes on. Turning tracking
 //! on copies every text file in; accepting a change rewrites that file's
-//! copy; turning it off deletes the folder and leaves the files as they are.
+//! copy; turning it off deletes the folder, all but a held copy, and leaves
+//! the files as they are.
 //!
 //! An open file's base is held by its editor too (`editor_panel/review_marks.rs`),
 //! so an accept is one undo step there; the editor writes it back here, and

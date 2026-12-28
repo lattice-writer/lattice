@@ -9,14 +9,19 @@
 //! - a file written after its change was listed is left alone;
 //! - a rename by letter case keeps the original, and so does a co-author's
 //!   rename with edits, carried by a sync;
+//! - a rename a sync does not name, the same text gone and arrived, keeps the
+//!   original and what waits;
 //! - a version restored from history becomes the original;
+//! - a Git merge moves the original once, by what it changed, whether the
+//!   watcher or the sync hears of it first; a branch switch replaces it;
 //! - with the setting on, a disk change waits while typing beside it or in
 //!   it does not change the original under it.
 
 use std::{fs, path::Path, time::Duration};
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use gpui::{AsyncApp, Entity};
+use lattice_core::overleaf::OverleafSyncResult;
 use serde_json::json;
 
 use super::Steps;
@@ -148,14 +153,17 @@ impl Run {
         self.with_window(cx, |_, _, cx| {
             fs::rename(&spelled, &moved).ok();
             fs::write(&moved, &theirs).ok();
-            let written = [(
-                "moved.md".to_string(),
-                (Some(second.clone()), Some(theirs.clone())),
-            )]
-            .into_iter()
-            .collect();
-            let renamed = [("Plan.md".to_string(), "moved.md".to_string())];
-            store::after_sync(root, &renamed, &written, cx);
+            let result = OverleafSyncResult {
+                written: [(
+                    "moved.md".to_string(),
+                    (Some(second.clone()), Some(theirs.clone())),
+                )]
+                .into_iter()
+                .collect(),
+                renamed: vec![("Plan.md".to_string(), "moved.md".to_string())],
+                ..Default::default()
+            };
+            store::after_sync(root, &result, cx);
         })?;
         let carried = self.waits(cx, root, &[("moved.md", Change::Edited)]).await
             && self.tracked_base(cx, root, "moved.md", &original).await;
@@ -165,6 +173,39 @@ impl Run {
             "a co-author's rename carried by a sync keeps the original, moved by their edit",
             carried && back,
             json!({ "carried": carried, "back": back }),
+        );
+
+        // An edit already synced up still waits when a co-author renames the
+        // file: the sync names no rename, only one file gone and one arrived.
+        fs::write(&moved, original.replace("draw", "sketch"))?;
+        let waiting = self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
+        let renamed = root.join("renamed.md");
+        let text = fs::read_to_string(&moved)?;
+        self.with_window(cx, |_, _, cx| {
+            fs::rename(&moved, &renamed).ok();
+            let result = OverleafSyncResult {
+                written: [
+                    ("moved.md".to_string(), (Some(text.clone()), None)),
+                    ("renamed.md".to_string(), (None, Some(text.clone()))),
+                ]
+                .into_iter()
+                .collect(),
+                ..Default::default()
+            };
+            store::after_sync(root, &result, cx);
+        })?;
+        let kept = self
+            .waits(cx, root, &[("renamed.md", Change::Edited)])
+            .await
+            && self.tracked_base(cx, root, "renamed.md", &original).await;
+        fs::rename(&renamed, &moved)?;
+        let returned = self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
+        self.decide_files(cx, root, &["moved.md"]).await;
+        let back = self.on_disk(cx, &moved, Some(&original)).await;
+        steps.check(
+            "a rename the sync does not name keeps the original and what waits",
+            waiting && kept && returned && back,
+            json!({ "waiting": waiting, "kept": kept, "returned": returned, "back": back }),
         );
 
         // History brings back an older version while a change waits.
@@ -184,6 +225,8 @@ impl Run {
             json!({ "waiting": waiting, "settled": settled }),
         );
 
+        self.merges_and_switches(cx, steps, root, &moved).await?;
+
         self.with_window(cx, |_, _, cx| {
             let root = root.to_path_buf();
             store::store(cx).update(cx, |store, cx| store.stop(&root, cx))
@@ -197,6 +240,91 @@ impl Run {
         })?;
         for path in [&notes, &moved] {
             fs::remove_file(path)?;
+        }
+        Ok(())
+    }
+
+    /// What Git brings into `path` while a change waits there.
+    async fn merges_and_switches(
+        &self,
+        cx: &mut AsyncApp,
+        steps: &mut Steps,
+        root: &Path,
+        path: &Path,
+    ) -> Result<()> {
+        // Far enough apart for Git to merge edits of each.
+        const START: &str = "# Plan\n\nAlpha.\n\none\n\nBeta.\n\ntwo\n\nGamma.\n";
+        let own_repository = !root.join(".git").exists();
+        fs::write(path, START)?;
+        self.with_window(cx, |_, _, cx| {
+            let files = vec![("moved.md".to_string(), Some(START.to_string()))];
+            store::store(cx).update(cx, |store, cx| store.restored(root, files, cx))
+        })?;
+        git(root, &["init", "--quiet"])?;
+        git(root, &["add", "moved.md"])?;
+        git(root, &["commit", "--quiet", "-m", "start"])?;
+        for (branch, from, to) in [
+            ("first", "Gamma.", "Gamma, theirs."),
+            ("second", "Beta.", "Beta, theirs."),
+            ("other", "Alpha.", "Another branch."),
+        ] {
+            git(root, &["checkout", "--quiet", "-b", branch])?;
+            fs::write(path, START.replace(from, to))?;
+            git(root, &["commit", "--quiet", "-am", branch])?;
+            git(root, &["checkout", "--quiet", "-"])?;
+        }
+
+        // A change that waits, so that HEAD has been read since the branches.
+        let mine = |text: &str| text.replace("Alpha.", "Alpha, by the agent.");
+        fs::write(path, mine(START))?;
+        let waiting = self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
+        self.decide_files(cx, root, &["moved.md"]).await;
+        let clean = self.waits(cx, root, &[]).await;
+        git(root, &["merge", "--quiet", "--no-edit", "first"])?;
+        let first = "# Plan\n\nAlpha.\n\none\n\nBeta.\n\ntwo\n\nGamma, theirs.\n";
+        let alone =
+            self.tracked_base(cx, root, "moved.md", first).await && self.waits(cx, root, &[]).await;
+        steps.check(
+            "a Git merge with nothing waiting leaves nothing to review",
+            waiting && clean && alone,
+            json!({ "waiting": waiting, "clean": clean, "alone": alone }),
+        );
+
+        fs::write(path, mine(first))?;
+        let waiting = self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
+        git(root, &["commit", "--quiet", "-am", "by the agent"])?;
+        git(root, &["merge", "--quiet", "--no-edit", "second"])?;
+        // As a sync through Git ends: it names no file it wrote.
+        self.with_window(cx, |_, _, cx| {
+            let result = OverleafSyncResult {
+                pulled: vec!["moved.md".to_string()],
+                ..Default::default()
+            };
+            store::after_sync(root, &result, cx);
+        })?;
+        let both = "# Plan\n\nAlpha.\n\none\n\nBeta, theirs.\n\ntwo\n\nGamma, theirs.\n";
+        let merged = self.tracked_base(cx, root, "moved.md", both).await;
+        // Time for the watcher to hear of it too, and not to move it again.
+        cx.background_executor().timer(Duration::from_secs(1)).await;
+        let once = self.tracked_base(cx, root, "moved.md", both).await
+            && self.waits(cx, root, &[("moved.md", Change::Edited)]).await;
+        steps.check(
+            "a Git merge moves the original once, and a committed change still waits",
+            waiting && merged && once,
+            json!({ "waiting": waiting, "merged": merged, "once": once }),
+        );
+
+        git(root, &["checkout", "--quiet", "other"])?;
+        let other = "# Plan\n\nAnother branch.\n\none\n\nBeta.\n\ntwo\n\nGamma.\n";
+        let switched =
+            self.tracked_base(cx, root, "moved.md", other).await && self.waits(cx, root, &[]).await;
+        steps.check(
+            "a branch switch makes its version the original",
+            switched,
+            json!({ "switched": switched }),
+        );
+        if own_repository {
+            fs::remove_dir_all(root.join(".git")).ok();
         }
         Ok(())
     }
@@ -306,6 +434,22 @@ impl Run {
         })
         .await
     }
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<()> {
+    let status = std::process::Command::new("git")
+        .current_dir(root)
+        .args([
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+        ])
+        .args(["-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"])
+        .args(args)
+        .status()?;
+    ensure!(status.success(), "git {args:?} failed");
+    Ok(())
 }
 
 /// This file's registration as the e2e module `track_changes_files`

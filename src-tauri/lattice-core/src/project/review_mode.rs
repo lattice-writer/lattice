@@ -6,8 +6,9 @@
 //! The writer's files keep their edits, as a document in Word does with
 //! Track Changes on; the bases are copies under `base/`, mirroring the
 //! project's paths. Turning review mode on copies every `.tex` and `.bib` in;
-//! accepting a change rewrites one copy; turning it off deletes the folder
-//! and touches nothing else. `review.json` says review mode is on, when it
+//! accepting a change rewrites one copy; turning it off deletes the folder,
+//! all but any text held in `held/` (`project::tracking`), and touches
+//! nothing else. `review.json` says review mode is on, when it
 //! was turned on, and which files it left out: a base written after it was
 //! turned off (a save still on its way) is refused rather than turning it back
 //! on.

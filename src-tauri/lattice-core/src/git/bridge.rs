@@ -33,7 +33,9 @@ const REMOTE: &str = "overleaf-git";
 /// What one sync moved.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
-    /// Each of `pulled` with its text before and after.
+    /// Each file a first checkout into an empty history put here, with its text
+    /// before and after. Nothing for a merge, which moves
+    /// HEAD, which tracked changes read for themselves.
     pub written: Written,
     /// Files the merge brought in, or changed.
     pub pulled: Vec<String>,
@@ -60,17 +62,6 @@ pub fn merge_open(root: &Path) -> bool {
 /// Files the open merge has not settled.
 pub fn unmerged(root: &Path) -> Result<Vec<String>, String> {
     names(root, &["diff", "-z", "--name-only", "--diff-filter=U"])
-}
-
-/// What `names` held at `from` (`None`: nothing yet) and hold at HEAD.
-fn written(root: &Path, from: Option<&str>, names: &[String]) -> Written {
-    names
-        .iter()
-        .map(|path| {
-            let before = from.and_then(|from| committed_text(root, from, path));
-            (path.clone(), (before, committed_text(root, "HEAD", path)))
-        })
-        .collect()
 }
 
 fn tracking_ref(branch: &str) -> String {
@@ -285,7 +276,6 @@ pub fn sync(root: &Path, url: &str, token: &str) -> Result<Outcome, String> {
             return Ok(outcome);
         }
         outcome.pulled = names(root, &["diff", "-z", "--name-only", &before, "HEAD"])?;
-        outcome.written = written(root, Some(&before), &outcome.pulled);
     }
 
     let (ahead, _) = divergence(root, "HEAD", &remote)?;
@@ -329,14 +319,7 @@ pub fn finish_merge(root: &Path, url: &str, token: &str) -> Result<Outcome, Stri
         return Err(commands::stderr_or(&output, "git commit failed."));
     }
     let brought_in = names(root, &["diff", "-z", "--name-only", "HEAD^1", "HEAD"])?;
-    let resolved = written(root, Some("HEAD^1"), &brought_in);
     let mut outcome = sync(root, url, token)?;
-    // A file the sync then wrote again went from what it was before the merge.
-    for (path, (before, after)) in resolved {
-        (outcome.written.entry(path))
-            .and_modify(|later| later.0 = before.clone())
-            .or_insert((before, after));
-    }
     outcome.pulled.extend(brought_in);
     outcome.pulled.sort();
     outcome.pulled.dedup();

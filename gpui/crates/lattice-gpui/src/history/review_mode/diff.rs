@@ -393,16 +393,27 @@ pub fn base_after(base: &str, before: &str, after: &str) -> (String, bool) {
 /// The base after the writer's own change from `seen` to `text`, where only
 /// others' changes wait for review: what they did beside those changes becomes
 /// part of the base. What replaces text inside a waiting change leaves the
-/// base there as it was, so rejecting it still writes the original. Also
+/// base there as it was, so rejecting it still writes the original. So does
+/// what starts where text was removed: it may be that text typed back. Also
 /// whether anything did.
 pub fn base_beside(base: &str, seen: &str, text: &str) -> (String, bool) {
+    if text == base {
+        return (base.to_string(), true);
+    }
     let waiting = hunks(base, seen);
-    let (inside, beside): (Vec<Edit>, Vec<Edit>) =
-        edits_between(seen, text).into_iter().partition(|edit| {
-            waiting
-                .iter()
-                .any(|hunk| edit.range.start < hunk.to && edit.range.end > hunk.from)
-        });
+    let within = |edit: &Edit, hunk: &Hunk| {
+        let Range { start, end } = edit.range;
+        if hunk.from < hunk.to {
+            return start < hunk.to && end > hunk.from;
+        }
+        // Words and the spaces between them can be matched up either way, so
+        // only spaces apart is the same place.
+        let apart = &seen[start.min(hunk.from)..start.max(hunk.from)];
+        apart.chars().all(is_space) || (start < hunk.from && end > hunk.from)
+    };
+    let (inside, beside): (Vec<Edit>, Vec<Edit>) = edits_between(seen, text)
+        .into_iter()
+        .partition(|edit| waiting.iter().any(|hunk| within(edit, hunk)));
     // Unlike a co-author's, text typed where a change starts stays before
     // what the base has there.
     let to_base = |at: usize, passed: &dyn Fn(usize) -> bool| {
@@ -699,6 +710,30 @@ mod tests {
             base = base_beside(&base, &seen, text).0;
             seen = text.to_string();
             assert_eq!(base, expected, "after {text:?}");
+        }
+
+        // Words the Agent only removed, typed back: whole, with another change
+        // still waiting, then a letter at a time.
+        assert_eq!(
+            base_beside(
+                "A cat. One two three.\n",
+                "A dog. One three.\n",
+                "A dog. One two three.\n"
+            )
+            .0,
+            "A cat. One two three.\n"
+        );
+        let mut base = "One two three.\n".to_string();
+        let mut seen = "One three.\n".to_string();
+        for text in [
+            "One tthree.\n",
+            "One twthree.\n",
+            "One twothree.\n",
+            "One two three.\n",
+        ] {
+            base = base_beside(&base, &seen, text).0;
+            seen = text.to_string();
+            assert_eq!(base, "One two three.\n", "after {text:?}");
         }
     }
 

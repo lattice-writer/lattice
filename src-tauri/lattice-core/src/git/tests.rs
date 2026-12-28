@@ -605,12 +605,12 @@ fn a_switch_moves_head_and_leaves_the_files_it_wrote_committed() {
     commit(&root, &[("notes.md", "one\n")], "one");
     git(&root, &["branch", "other"]);
     commit(&root, &[("notes.md", "two\n"), ("paper.tex", "tex\n")], "two");
-    let (committed, switched) = head_move(&root).unwrap();
-    assert!(!switched, "a commit writes no file");
+    let (committed, moves) = head_moves(&root, None).unwrap();
+    assert!(moves.is_empty());
 
     git(&root, &["checkout", "other"]);
-    let (moved, switched) = head_move(&root).unwrap();
-    assert!(switched && moved != committed);
+    let (moved, moves) = head_moves(&root, Some(&committed)).unwrap();
+    assert!(moved != committed && moves.len() == 1 && !moves[0].merged);
     root.write("draft.md", "new\n");
     let paths = ["notes.md", "draft.md", "paper.tex"].map(String::from);
     // A restore brought the files to this version, whatever is written over
@@ -620,5 +620,35 @@ fn a_switch_moves_head_and_leaves_the_files_it_wrote_committed() {
     assert_eq!(
         restored_files(&root, "HEAD", &paths),
         [("notes.md".to_string(), Some("one\n".to_string())), ("paper.tex".to_string(), None),]
+    );
+}
+
+/// Intent: tracked originals follow every merge since the last look, and a
+/// commit between two of them moves nothing.
+#[test]
+fn every_merge_since_the_last_look_is_told_with_its_renames_and_no_commit() {
+    let Some(root) = repo("head-merges") else { return };
+    commit(&root, &[("notes.md", "one\ntwo\nthree\n")], "one");
+    git(&root, &["checkout", "-b", "theirs"]);
+    git(&root, &["mv", "notes.md", "plan.md"]);
+    git(&root, &["commit", "--quiet", "-m", "rename"]);
+    git(&root, &["checkout", "-"]);
+    commit(&root, &[("mine.md", "mine\n")], "mine");
+    let (seen, _) = head_moves(&root, None).unwrap();
+
+    git(&root, &["merge", "--no-edit", "theirs"]);
+    commit(&root, &[("mine.md", "more\n")], "more");
+    git(&root, &["checkout", "theirs"]);
+    commit(&root, &[("extra.md", "extra\n")], "extra");
+    git(&root, &["checkout", "-"]);
+    git(&root, &["merge", "--no-edit", "theirs"]);
+
+    let (_, moves) = head_moves(&root, Some(&seen)).unwrap();
+    let merged: Vec<bool> = moves.iter().map(|one| one.merged).collect();
+    // The merge, the two checkouts, then the second merge.
+    assert_eq!(merged, [true, false, false, true]);
+    assert_eq!(
+        renamed_between(&root, &moves[0].from, &moves[0].to),
+        [("notes.md".to_string(), "plan.md".to_string())]
     );
 }
