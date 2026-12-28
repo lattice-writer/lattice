@@ -1347,16 +1347,16 @@ Derived from: `src/editor/markdown/visual-markdown-editor.test.tsx:1423` ("delet
 ```
 
 **R-FMT-17: Citations.** Citations write a Markdown link to the paper's local file:
-- Accepting a citation suggestion writes `[<title>](<rel>/.research/papers/<arxivId>/paper.md)`
-  followed by a space. Papers without full text but with a blog use `blog.md`.
+- Accepting a citation suggestion writes `[@<citationKey>](<rel>/.research/papers/<arxivId>/paper.md)`
+  followed by a space; a paper without a key is labelled `@<title>`. Papers without full text but with a blog use `blog.md`.
 - `<rel>` is the path from the current note, with `../` added for nested notes.
-- Dropping a paper from the library writes `[@<citationKey>](…)` at the pointer.
+- Dropping a paper from the library writes the same `[@<citationKey>](…)` at the pointer.
 - Deleting the atom removes the whole link.
 
 Derived from: `src/editor/markdown/visual-paper-citation-suggestion.test.tsx:51,69,177,198`.
 ```json
 "Before after" (notes/reading.md), drop paper at pos 8 → "Before [@vaswani2017attention](../.research/papers/1706.03762/paper.md)after"
-"Before @attention" Enter, then "after" → "Before [Attention Is All You Need](.research/papers/1706.03762/paper.md) after"
+"Before @attention" Enter, then "after" → "Before [@vaswani2017attention](.research/papers/1706.03762/paper.md) after"
 delete atom (Backspace or Delete) → "Before  after"   (two spaces); undo restores the link
 ```
 
@@ -2138,8 +2138,8 @@ Cite: the rebuild's keep list; `src/editor/markdown/markdown-workspace-index.tes
 *Not evidenced:* the unresolved-page and percent-escape forms (R-INL-6).
 
 **11.10 Paper citations (E).** A plain Markdown link to the paper file:
-`[<title>](<rel>.research/papers/<arxivId>/paper.md)` or `…/blog.md`. A pointer drop uses the
-`[@<citationKey>](…)` label form. There is no special syntax: a citation is recognized purely by
+`[<label>](<rel>.research/papers/<arxivId>/paper.md)` or `…/blog.md`. The `@` menu and a pointer drop
+write `@<citationKey>` as the label; any other label, such as a title, is a citation too. There is no special syntax: a citation is recognized purely by
 its target path.
 ```json
 "Before [@vaswani2017attention](../.research/papers/1706.03762/paper.md)after"

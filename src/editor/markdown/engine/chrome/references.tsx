@@ -7,7 +7,8 @@
  *   writes `[[docName]]` or `[[docName#heading-slug]]`.
  * - Typing `@` offers the library's papers that have local content, matching
  *   every word of the query against title and citation key; choosing one
- *   writes a citation chip linking the paper's reading file, then a space.
+ *   writes a `@key` citation linking the paper's reading file, then a space; the
+ *   label matches a drop's and LaTeX's key, so the title stays out of the prose.
  * - A paper dropped from the Papers list becomes a `@key` citation at the
  *   pointer; papers from another project, and drops into a read-only
  *   document, are ignored.
@@ -123,7 +124,7 @@ export function citationExtension(store: MenuStore<PaperSummary>, host: ChromeHo
     store,
     items: (query) => matchPapers(host.props().papers ?? [], query),
     onSelect: (editor, range, paper) => {
-      const citation = editor.schema.nodes.latticeCitation!.create({ label: paper.title, href: paperLinkHref(host.props().activePath, paper) });
+      const citation = editor.schema.nodes.latticeCitation!.create({ label: paperCitationLabel(paper), href: paperLinkHref(host.props().activePath, paper) });
       const transaction = editor.state.tr.replaceWith(range.from, range.to, [citation, editor.schema.text(" ")]);
       transaction.setSelection(TextSelection.create(transaction.doc, range.from + 2));
       editor.view.dispatch(transaction);

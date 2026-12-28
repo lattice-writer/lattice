@@ -692,7 +692,7 @@ describe("citations (R-INL-7, R-FMT-17)", () => {
     return screen.findByRole("listbox", { name: "Paper citation suggestions" });
   };
 
-  it("offers papers with local content, preselects the first, and accepts with Tab", async () => {
+  it("offers papers with local content, preselects the first, and Tab writes @key", async () => {
     const { editor, onChange } = renderEditor({ text: "Before", papers: PAPERS });
     const menu = await openCitations(editor, " @");
     const options = within(menu).getAllByRole("option");
@@ -701,7 +701,7 @@ describe("citations (R-INL-7, R-FMT-17)", () => {
     fireEvent.keyDown(surface(), { key: "ArrowDown" });
     await waitFor(() => expect(options[1]).toHaveAttribute("aria-selected", "true"));
     fireEvent.keyDown(surface(), { key: "Tab" });
-    await waitFor(() => expect(lastChange(onChange)).toBe("Before [An Image is Worth 16x16 Words](.research/papers/2010.11929/blog.md)"));
+    await waitFor(() => expect(lastChange(onChange)).toBe("Before [@dosovitskiy2021image](.research/papers/2010.11929/blog.md)"));
   });
 
   it("links relative to a nested note, filters on every word, and says when nothing matches", async () => {
@@ -709,7 +709,7 @@ describe("citations (R-INL-7, R-FMT-17)", () => {
     const menu = await openCitations(editor, " @attention need");
     expect(within(menu).getAllByRole("option")).toHaveLength(1);
     fireEvent.keyDown(surface(), { key: "Enter" });
-    await waitFor(() => expect(lastChange(onChange)).toBe("See [Attention Is All You Need](../.research/papers/1706.03762/paper.md)"));
+    await waitFor(() => expect(lastChange(onChange)).toBe("See [@vaswani2017attention](../.research/papers/1706.03762/paper.md)"));
     type(editor, "@nonexistent");
     expect(await screen.findByRole("status")).toHaveTextContent("No matching papers");
     expect(screen.queryByRole("listbox", { name: "Paper citation suggestions" })).toBeNull();
