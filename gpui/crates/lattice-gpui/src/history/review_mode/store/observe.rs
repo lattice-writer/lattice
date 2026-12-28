@@ -31,8 +31,8 @@ pub enum Change {
 /// Where a text came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
-    /// Typed or edited in the source, leaving the caret there.
-    Typed { caret: Option<usize> },
+    /// Typed or edited in the source or a Visual page.
+    Typed,
     /// Put there by the source editor's undo history.
     Undone,
     /// A board's, sheet's or deck's own page, which holds the writer's edits
@@ -184,6 +184,19 @@ impl ReviewModes {
         source: Source,
         cx: &mut Context<Self>,
     ) {
+        self.observe_made(root, path, text, source, None, cx);
+    }
+
+    /// `observe`, with the edits the source's buffer made to get there.
+    pub fn observe_made(
+        &mut self,
+        root: &Path,
+        path: &str,
+        text: &str,
+        source: Source,
+        made: Option<Vec<diff::Edit>>,
+        cx: &mut Context<Self>,
+    ) {
         self.stamp(root, path);
         let Some(review) = self.on(root) else {
             return;
@@ -209,7 +222,7 @@ impl ReviewModes {
             self.refresh(root, path, Some(&text), cx);
             return;
         }
-        let edited = matches!(source, Source::Typed { .. } | Source::Page | Source::Undone)
+        let edited = matches!(source, Source::Typed | Source::Page | Source::Undone)
             && seen
                 .as_ref()
                 .is_none_or(|seen| !same_content(path, seen, &text));
@@ -221,7 +234,7 @@ impl ReviewModes {
             _ => Some(
                 self.announced(root, path, &seen, &text, source)
                     .unwrap_or_else(|| match source {
-                        Source::Typed { .. } | Source::Undone => Author::You,
+                        Source::Typed | Source::Undone => Author::You,
                         Source::Page if !self.agent_writing(root, cx) => Author::You,
                         Source::Disk if !self.agent_writing(root, cx) => Author::Outside,
                         _ => Author::Agent,
@@ -265,14 +278,10 @@ impl ReviewModes {
         let mut inside = false;
         let mut run = review.typed.remove(path);
         if accepted {
-            let caret = match source {
-                Source::Typed { caret } => caret,
-                _ => None,
-            };
             let base = match review.bases.get(path) {
                 Some(base) => {
                     let (base, touched, typing) =
-                        diff::base_beside(base, &seen, &text, caret, run.take());
+                        diff::base_beside(base, &seen, &text, made, run.take());
                     (inside, run) = (touched, typing);
                     Some(base)
                 }

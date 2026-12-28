@@ -213,9 +213,11 @@ impl EditorPanel {
                     editor.edit([(range, insert)], cx)
                 });
             });
+            self.review_marks.page_edit = Some(self.buffer.read(cx).version());
             return;
         };
         self.take_grouped_page_edit(range, insert, join, window, cx);
+        self.review_marks.page_edit = Some(self.buffer.read(cx).version());
     }
 
     /// Show the source, the caret at a UTF-16 `offset` of the file, centred.

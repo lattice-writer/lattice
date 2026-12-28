@@ -52,28 +52,31 @@ impl TypingRun {
     }
 }
 
-/// The edits from `seen` to `text`, with an insertion that the diff ends past
-/// `caret`, and that reads the same ending there, made there. A diff puts a
-/// comma typed at the end of a run after the equal one that follows, where it
-/// would no longer meet the run; only the caret tells that from a clause put in
-/// past the comma.
-fn edits_at(caret: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
+/// The edits from `seen` to `text` when only the two texts tell them, as after
+/// a Visual page's edit. A diff puts a comma typed at the end of a run after
+/// the equal one that follows, where it would no longer meet the run, so an
+/// insertion goes back to `run_end` when it is exactly the text it would pass,
+/// and to the end of the keystroke's edit before it when it ends with it. A
+/// looser rule for the run would take in a clause put in past the comma.
+fn guessed_edits(run_end: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
     let mut edits: Vec<Edit> = Vec::new();
-    let (mut added, mut gone) = (0, 0);
     for edit in edits_between(seen, text) {
         let at = edit.range.start;
-        let end = at + added - gone + edit.insert.len();
-        added += edit.insert.len();
-        gone += edit.range.len();
-        let free = edits.last().map_or(0, |last| last.range.end);
-        let back = caret
-            .and_then(|caret| end.checked_sub(caret))
-            .filter(|&back| edit.range.is_empty() && back > 0 && back <= edit.insert.len());
-        let moved = back.and_then(|back| {
-            let stop = at.checked_sub(back).filter(|&stop| stop >= free)?;
-            let gap = seen.get(stop..at)?;
-            edit.insert.ends_with(gap).then_some((stop, gap))
-        });
+        let before = edits.last().map(|last| last.range.end);
+        let free = before.unwrap_or(0);
+        let moved = [(before, false), (run_end, true)]
+            .into_iter()
+            .find_map(|(stop, whole)| {
+                let stop =
+                    stop.filter(|&stop| edit.range.is_empty() && free <= stop && stop < at)?;
+                let gap = seen.get(stop..at)?;
+                let fits = if whole {
+                    edit.insert == gap
+                } else {
+                    edit.insert.ends_with(gap)
+                };
+                fits.then_some((stop, gap))
+            });
         let Some((stop, gap)) = moved else {
             edits.push(edit);
             continue;
@@ -90,6 +93,22 @@ fn edits_at(caret: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
     edits
 }
 
+/// Whether `made` turns `seen` into `text`.
+fn gives(seen: &str, made: &[Edit], text: &str) -> bool {
+    let (mut at, mut rest) = (0, text);
+    for edit in made {
+        let Some(after) = seen
+            .get(at..edit.range.start)
+            .and_then(|kept| rest.strip_prefix(kept))
+            .and_then(|after| after.strip_prefix(edit.insert.as_str()))
+        else {
+            return false;
+        };
+        (at, rest) = (edit.range.end, after);
+    }
+    seen.get(at..) == Some(rest)
+}
+
 /// The base after the writer's own change from `seen` to `text`: what they did
 /// beside the waiting changes becomes part of it. What replaces text inside a
 /// waiting change leaves the base there as it was, so rejecting it still
@@ -97,12 +116,12 @@ fn edits_at(caret: Option<usize>, seen: &str, text: &str) -> Vec<Edit> {
 /// change over. What they type where text was only removed joins the base, and
 /// when the removed text then stands beside itself again there, the removal is
 /// over. Also whether anything stayed inside a change, and the run now.
-/// `caret` is where the writer typing in `text` left it.
+/// `made` are the edits the source's buffer made, where it made them.
 pub fn base_beside(
     base: &str,
     seen: &str,
     text: &str,
-    caret: Option<usize>,
+    made: Option<Vec<Edit>>,
     run: Option<TypingRun>,
 ) -> (String, bool, Option<TypingRun>) {
     if text == base {
@@ -124,7 +143,11 @@ pub fn base_beside(
         (hunk.from < hunk.to && start < hunk.to && end > hunk.from)
             || (theirs && hunk.base_from < hunk.base_to && start <= hunk.to && end >= hunk.from)
     };
-    let edits = edits_at(caret, seen, text);
+    // The buffer's own edits say what two texts can only guess: which of the
+    // punctuation a paste shares with its neighbours it replaced.
+    let edits = made
+        .filter(|made| gives(seen, made, text))
+        .unwrap_or_else(|| guessed_edits(run.as_ref().map(|run| run.range.end), seen, text));
     // Unlike a co-author's, text typed where a change starts stays before
     // what the base has there.
     let to_base = |at: usize, passed: &dyn Fn(usize) -> bool| {

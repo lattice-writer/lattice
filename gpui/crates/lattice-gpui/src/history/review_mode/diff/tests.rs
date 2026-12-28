@@ -231,45 +231,29 @@ impl Typing {
     }
 
     /// The original after every state of `keys`.
-    fn typed<K: Into<Key>>(&mut self, keys: impl IntoIterator<Item = K>) -> &str {
-        for key in keys {
-            let Key { text, caret } = key.into();
-            let (base, _, run) = base_beside(&self.base, &self.seen, &text, caret, self.run.take());
+    fn typed(&mut self, keys: impl IntoIterator<Item = String>) -> &str {
+        for text in keys {
+            let (base, _, run) = base_beside(&self.base, &self.seen, &text, None, self.run.take());
             (self.base, self.seen, self.run) = (base, text, run);
         }
         &self.base
     }
 }
 
-fn typed<K: Into<Key>>(base: &str, seen: &str, keys: impl IntoIterator<Item = K>) -> String {
+fn typed(base: &str, seen: &str, keys: impl IntoIterator<Item = String>) -> String {
     Typing::new(base, seen).typed(keys).to_string()
-}
-
-/// The text after one edit, and where it left the caret.
-struct Key {
-    text: String,
-    caret: Option<usize>,
-}
-
-impl From<String> for Key {
-    fn from(text: String) -> Self {
-        Key { text, caret: None }
-    }
 }
 
 /// `words` typed a character at a time after `before` in `seen`, the first
 /// one replacing `over`.
-fn keys(seen: &str, before: &str, over: &str, words: &str) -> Vec<Key> {
+fn keys(seen: &str, before: &str, over: &str, words: &str) -> Vec<String> {
     let start = seen.find(before).expect("the place") + before.len();
     let rest = &seen[start + over.len()..];
     words
         .char_indices()
         .map(|(at, c)| {
             let typed = &words[..at + c.len_utf8()];
-            Key {
-                text: format!("{}{typed}{rest}", &seen[..start]),
-                caret: Some(start + typed.len()),
-            }
+            format!("{}{typed}{rest}", &seen[..start])
         })
         .collect()
 }
@@ -373,18 +357,12 @@ fn the_original_holds_through_a_run_of_typing() {
         assert_eq!(got, base, "{words}");
     }
 
-    // A clause put in past the comma reads as if it ended the run; the caret
-    // says it did not.
+    // A clause put in past the comma reads as if it ended the run.
     let seen = "A dog ran, then left.\n";
     let mut typing = Typing::new("The cat sat, then left.\n", seen);
     typing.typed(keys(seen, "", "A dog ran", "The bird flew"));
-    let pasted = "The bird flew, slowly, then left.\n".to_string();
-    let caret = "The bird flew, slowly, ".len();
     assert_eq!(
-        typing.typed([Key {
-            text: pasted,
-            caret: Some(caret),
-        }]),
+        typing.typed(["The bird flew, slowly, then left.\n".to_string()]),
         "The cat sat, slowly, then left.\n"
     );
 
@@ -464,6 +442,38 @@ fn the_original_holds_through_a_run_of_typing() {
     assert_eq!(
         typed("One two three.\n", seen, keys(seen, "One ", "", "two ")),
         "One two three.\n"
+    );
+}
+
+/// Intent: what is pasted over a change stays with it, the punctuation it
+/// shares with its neighbours included.
+#[test]
+fn a_paste_over_a_change_stays_with_it_by_the_buffers_edit() {
+    let base = "大约需要两天。表一列出所有数值，并给出以后的工作。\n";
+    let seen = "大约需要两天。图二给出训练曲线。并给出以后的工作。\n";
+    let text = "大约需要两天。也更稳定。我们先收集数据，并给出以后的工作。\n";
+    let pasted = Edit {
+        range: "大约需要两天。".len()..seen.find("并给出").expect("what follows"),
+        insert: "也更稳定。我们先收集数据，".into(),
+    };
+    let (got, inside, _) = base_beside(base, seen, text, Some(vec![pasted]), None);
+    assert_eq!((got.as_str(), inside), (base, true));
+
+    // Edits left from another text are not the ones that made this one.
+    let stale = Edit {
+        range: 0..3,
+        insert: "x".into(),
+    };
+    assert_eq!(
+        base_beside(
+            "A cat.\n",
+            "A dog.\n",
+            "A dog. End.\n",
+            Some(vec![stale]),
+            None
+        )
+        .0,
+        "A cat. End.\n"
     );
 }
 

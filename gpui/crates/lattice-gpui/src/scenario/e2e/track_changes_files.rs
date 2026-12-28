@@ -15,7 +15,8 @@
 //! - a Git merge moves the original once, by what it changed, whether the
 //!   watcher or the sync hears of it first; a branch switch replaces it;
 //! - with the setting on, a disk change waits while typing beside it or in
-//!   it does not change the original under it.
+//!   it does not change the original under it; a sentence typed or pasted
+//!   over a change, in the source or the Visual editor, stays with that change.
 
 use std::{fs, path::Path, time::Duration};
 
@@ -26,14 +27,47 @@ use serde_json::json;
 
 use super::Steps;
 use crate::{
-    editor_panel::EditorPanel,
+    editor_panel::{DocumentView, EditorPanel},
     history::review_mode::store::{self, Change},
     scenario::Run,
+    structured::{MarkdownEvent, StructuredEvent},
 };
 
 const WAIT: Duration = Duration::from_secs(8);
 const NOTES: &str = "# Notes\n\nThe cat sat.\n\nThe end.\n";
 const PLAN: &str = "# Plan\n\nFirst, read.\n\nThen, write.\n";
+
+/// How the writer puts words over a change.
+#[derive(Clone, Copy, PartialEq)]
+enum Typing {
+    /// A key at a time in the source.
+    Source,
+    /// A key at a time in the Visual editor, whose edits carry no caret.
+    VisualPage,
+    /// All at once in the source. Its full stops are those around it, which
+    /// only the buffer's own edit tells apart.
+    Pasted,
+}
+
+impl Typing {
+    /// The step's name, and the words.
+    fn step(self) -> (&'static str, &'static str) {
+        match self {
+            Typing::Source => (
+                "a sentence typed over a change, its full stops and all, stays with the change",
+                "He left. Then sang",
+            ),
+            Typing::VisualPage => (
+                "a sentence typed over a change in the Visual editor stays with the change",
+                "He left. Then sang",
+            ),
+            Typing::Pasted => (
+                "a sentence pasted over a change stays with the change",
+                "He left. A bird sang",
+            ),
+        }
+    }
+}
 
 impl Run {
     pub(super) async fn track_changes_files(
@@ -388,52 +422,94 @@ impl Run {
             }),
         );
 
-        // A full stop typed beside the one after the change, a key at a time:
-        // only the caret keeps it, and the rest, with the change.
-        fs::write(notes, beside.replace("The cat sat", "A dog ran"))?;
-        let waits = self.waits(cx, root, &[("notes.md", Change::Edited)]).await;
-        let shown = self
-            .wait_for(cx, WAIT, |_, cx| {
-                editor.read(cx).text(cx).contains("A dog ran")
-            })
-            .await;
-        let words = "He left. Then sang";
-        let start = self.editor_text(cx, editor).find("A dog ran");
-        if let Some(start) = start {
-            for (at, key) in words.char_indices() {
-                let from = start + at;
-                let to = if at == 0 {
-                    start + "A dog ran".len()
-                } else {
-                    from
-                };
+        for way in [Typing::Source, Typing::VisualPage, Typing::Pasted] {
+            fs::write(notes, beside.replace("The cat sat", "A dog ran"))?;
+            let waits = self.waits(cx, root, &[("notes.md", Change::Edited)]).await;
+            let shown = self
+                .wait_for(cx, WAIT, |_, cx| {
+                    editor.read(cx).text(cx).contains("A dog ran")
+                })
+                .await;
+            let (step, words) = way.step();
+            self.type_over(cx, editor, "A dog ran", words, way)?;
+            let typed = self.editor_text(cx, editor).contains(words);
+            let kept = self.tracked_base(cx, root, "notes.md", &beside).await;
+            let save = self.with_window(cx, |_, _, cx| {
+                editor.update(cx, |editor, cx| editor.save(cx))
+            })?;
+            save.await?;
+            self.with_window(cx, |_, window, cx| {
+                editor.update(cx, |editor, cx| {
+                    editor.set_document_view(DocumentView::Source, window, cx);
+                    editor.review_reject_file(window, cx)
+                })
+            })?;
+            let back = self.on_disk(cx, notes, Some(&beside)).await;
+            steps.check(
+                step,
+                waits && shown && typed && kept && back,
+                json!({
+                    "waits": waits, "shown": shown, "typed": typed,
+                    "kept": kept, "back": back,
+                }),
+            );
+        }
+        cx.update(|cx| crate::settings::update(cx, |settings| settings.mark_agent_changes = false));
+        Ok(())
+    }
+
+    /// `words` over `over` in the open file, by `way`.
+    fn type_over(
+        &self,
+        cx: &mut AsyncApp,
+        editor: &Entity<EditorPanel>,
+        over: &str,
+        words: &str,
+        way: Typing,
+    ) -> Result<()> {
+        let Some(start) = self.editor_text(cx, editor).find(over) else {
+            return Ok(());
+        };
+        if way == Typing::VisualPage {
+            self.with_window(cx, |_, window, cx| {
+                editor.update(cx, |editor, cx| {
+                    editor.set_document_view(DocumentView::Preview, window, cx)
+                })
+            })?;
+        }
+        let keys: Vec<String> = match way {
+            Typing::Pasted => vec![words.to_string()],
+            _ => words.chars().map(String::from).collect(),
+        };
+        let (mut from, mut to) = (start, start + over.len());
+        for key in keys {
+            let caret = from + key.len();
+            if way == Typing::VisualPage {
+                // The page's own message: the whole text, and no caret moved.
+                let base = self.editor_text(cx, editor);
+                let mut source = base.clone();
+                source.replace_range(from..to, &key);
+                self.with_window(cx, |_, _, cx| {
+                    let Some(document) = editor.read(cx).markdown_document().cloned() else {
+                        return;
+                    };
+                    document.update(cx, |_, cx| {
+                        cx.emit(StructuredEvent::Markdown(MarkdownEvent::Edit {
+                            base,
+                            source,
+                            join: None,
+                        }))
+                    });
+                })?;
+            } else {
                 self.with_window(cx, |_, window, cx| {
                     editor.update(cx, |editor, cx| {
-                        let caret = from + key.len_utf8();
-                        editor.replace_range(from, to, &key.to_string(), caret, window, cx);
+                        editor.replace_range(from, to, &key, caret, window, cx);
                     })
                 })?;
             }
+            (from, to) = (caret, caret);
         }
-        let typed = self.editor_text(cx, editor).contains(words);
-        let kept = self.tracked_base(cx, root, "notes.md", &beside).await;
-        let save = self.with_window(cx, |_, _, cx| {
-            editor.update(cx, |editor, cx| editor.save(cx))
-        })?;
-        save.await?;
-        self.with_window(cx, |_, window, cx| {
-            editor.update(cx, |editor, cx| editor.review_reject_file(window, cx))
-        })?;
-        let back = self.on_disk(cx, notes, Some(&beside)).await;
-        steps.check(
-            "a sentence typed over a change, its full stops and all, stays with the change",
-            waits && shown && typed && kept && back,
-            json!({
-                "waits": waits, "shown": shown, "typed": typed,
-                "kept": kept, "back": back,
-            }),
-        );
-        cx.update(|cx| crate::settings::update(cx, |settings| settings.mark_agent_changes = false));
         Ok(())
     }
 

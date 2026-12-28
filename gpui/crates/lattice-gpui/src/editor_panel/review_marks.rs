@@ -70,6 +70,10 @@ pub(super) struct ReviewMarks {
     attached: bool,
     /// The store's version of the file the hunks were drawn from.
     version: u64,
+    /// The buffer's version when its text was last told to the store.
+    seen_at: Option<clock::Global>,
+    /// The buffer's version right after a Visual page's edit.
+    pub(super) page_edit: Option<clock::Global>,
     /// Who made each hunk, as the cards name them.
     names: Vec<SharedString>,
     /// The bar lists the project's changed files.
@@ -133,6 +137,7 @@ impl EditorPanel {
             self.review_marks.untracked = None;
             if self.review_marks.session.is_some() {
                 self.review_marks.untracked = core_project::untracked_reason(&root, &self.relative);
+                self.review_marks.seen_at = Some(self.buffer.read(cx).version());
                 // Edits made before this editor saw tracking.
                 self.review_seen(&self.review_text(cx), Source::Disk, cx);
             }
@@ -149,12 +154,22 @@ impl EditorPanel {
 
     /// Tell the store what this file is now seen to hold.
     pub(super) fn review_seen(&mut self, text: &str, source: Source, cx: &mut Context<Self>) {
+        self.review_tell(text, source, None, cx);
+    }
+
+    fn review_tell(
+        &mut self,
+        text: &str,
+        source: Source,
+        made: Option<Vec<diff::Edit>>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(store) = store::try_store(cx) else {
             return;
         };
         let root = self.project_root(cx);
         store.update(cx, |store, cx| {
-            store.observe(&root, &self.relative, text, source, cx)
+            store.observe_made(&root, &self.relative, text, source, made, cx)
         });
     }
 
@@ -191,15 +206,35 @@ impl EditorPanel {
             // Typing empties the redo stack.
             Source::Undone
         } else {
-            // The buffer's event arrives after the update that moved the caret.
-            Source::Typed {
-                caret: Some(self.review_caret(cx)),
-            }
+            Source::Typed
         };
-        self.review_seen(&self.review_text(cx), source, cx);
+        // A board's, sheet's or deck's page rewrites its whole source.
+        let made = self.review_made(cx).filter(|_| source != Source::Page);
+        self.review_tell(&self.review_text(cx), source, made, cx);
         if self.review_marks.base.is_some() {
             self.recompute_review(cx);
         }
+    }
+
+    /// What the buffer did since its text was last told to the store. None
+    /// after a Visual page's edit: that replaces one stretch worked out from
+    /// two texts (`minimal_change`), so it says no more than they do.
+    fn review_made(&mut self, cx: &App) -> Option<Vec<diff::Edit>> {
+        let buffer = self.buffer.read(cx);
+        let version = buffer.version();
+        let since = self.review_marks.seen_at.replace(version.clone())?;
+        if self.review_marks.page_edit.take() == Some(version) {
+            return None;
+        }
+        Some(
+            buffer
+                .edits_since::<usize>(&since)
+                .map(|edit| diff::Edit {
+                    range: edit.old,
+                    insert: buffer.text_for_range(edit.new).collect(),
+                })
+                .collect(),
+        )
     }
 
     /// Overleaf's live editing replaced `before` with the buffer's text: the
