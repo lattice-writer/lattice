@@ -30,18 +30,21 @@ mod active;
 mod beside;
 mod current;
 pub(super) mod engine_choice;
+mod pipes;
 mod unchanged;
 pub(crate) use active::begin_active;
 pub use active::{abort, is_running, ActiveBuild};
 use active::{finish_active, stop_stalled, terminate, was_stalled, BuildSession};
 pub use current::current_build;
+use pipes::RunEnd;
 
 /// Run `command` as this project's build and capture its output, reporting
 /// whether it was cancelled. The error texts prefix the spawn/wait error.
 ///
 /// Both pipes are read a line at a time as the process writes them, so the
 /// passes latexmk announces reach `steps` while it runs; the step still open
-/// when the process exits ends with it.
+/// when the process exits ends with it. A pipe held by a process outside the
+/// run does not keep it waiting (`pipes`).
 pub(super) fn run_tracked(
     command: Command, active: &ActiveBuild, steps: &BuildSteps, start_error: &str, wait_error: &str,
 ) -> Result<(Output, bool), String> {
@@ -64,26 +67,33 @@ fn run_watched(
         Ok(false) => {}
         Err(error) => {
             terminate(pid);
-            let _ = child.wait_with_output();
+            // Closed, not read to the end: a foreign child may hold them open.
+            drop((child.stdout.take(), child.stderr.take()));
+            let _ = child.wait();
             return Err(error);
         }
     }
     let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
     let progress = Progress::new();
-    let (stdout, stderr) = std::thread::scope(|scope| {
+    let run = RunEnd::new(pid);
+    let (stdout, stderr, status) = std::thread::scope(|scope| {
+        let stdout = stdout.map(|pipe| run.pipe(pipe));
+        let stderr = stderr.map(|pipe| run.pipe(pipe));
         let stdout = scope.spawn(|| read_lines(stdout, steps, &progress));
         let stderr = scope.spawn(|| read_lines(stderr, steps, &progress));
         scope.spawn(|| progress.stalled_for(stall_limits).then(|| stop_stalled(active)));
+        let status = child.wait();
+        run.process_exited();
         let read = (stdout.join().unwrap_or_default(), stderr.join().unwrap_or_default());
         progress.finish();
-        read
+        (read.0, read.1, status)
     });
-    let status = child.wait().map_err(|error| format!("{wait_error}{error}"))?;
+    let status = status.map_err(|error| format!("{wait_error}{error}"))?;
     steps.finish();
     Ok((Output { status, stdout, stderr }, finish_active(active)))
 }
 
-/// Everything `pipe` carries until it closes, each line shown to `steps` as
+/// Everything `pipe` carries until it ends, each line shown to `steps` as
 /// it lands and each chunk to `progress` as it arrives.
 fn read_lines(pipe: Option<impl Read>, steps: &BuildSteps, progress: &Progress) -> Vec<u8> {
     let mut bytes = Vec::new();

@@ -85,3 +85,55 @@ fn a_build_between_two_processes_counts_as_running() {
     drop(session);
     assert!(!is_running(&active));
 }
+
+/// A shell that leaves `sleep` holding its output from outside its process
+/// group (`set -m` gives a background job its own), as a child another thread
+/// started does when it inherits the pipe. Prints that holder's pid, then `rest`.
+#[cfg(unix)]
+fn with_a_foreign_holder(rest: &str) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command.args(["-c", &format!("set -m; sleep 20 & echo $!; set +m; {rest}")]);
+    command
+}
+
+/// Ends the holder `output` names, and says whether it was still running: the
+/// run must have returned without waiting for it.
+#[cfg(unix)]
+fn end_holder(output: &std::process::Output) -> bool {
+    let printed = String::from_utf8_lossy(&output.stdout);
+    let pid: i32 = printed.lines().next().unwrap().parse().unwrap();
+    // SAFETY: signals the one process the test started.
+    unsafe { libc::kill(pid, libc::SIGKILL) == 0 }
+}
+
+#[test]
+#[cfg(unix)]
+fn a_stop_does_not_wait_for_a_foreign_process_holding_the_output() {
+    let active = ActiveBuild::default();
+    let session = BuildSession::open(&active);
+    let started = Instant::now();
+    let (output, cancelled) = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(500));
+            abort(&active).unwrap();
+        });
+        let command = with_a_foreign_holder("sleep 20");
+        run_tracked(command, &active, &BuildSteps::silent(), "start: ", "wait: ").unwrap()
+    });
+    assert!(end_holder(&output), "waited {:?} for the holder", started.elapsed());
+    assert!(cancelled);
+    drop(session);
+}
+
+#[test]
+#[cfg(unix)]
+fn a_finished_run_keeps_its_output_while_a_foreign_process_holds_it() {
+    let active = ActiveBuild::default();
+    let command = with_a_foreign_holder("echo done; echo warned >&2");
+    let (output, cancelled) =
+        run_tracked(command, &active, &BuildSteps::silent(), "start: ", "wait: ").unwrap();
+    assert!(end_holder(&output), "waited for the holder");
+    assert!(!cancelled);
+    assert!(String::from_utf8_lossy(&output.stdout).ends_with("done\n"));
+    assert_eq!(output.stderr, b"warned\n");
+}
