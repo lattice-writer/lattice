@@ -1,4 +1,5 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
+import { DOMParser as SchemaParser, DOMSerializer } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 import { engineSchema } from "./engine-schema";
@@ -203,5 +204,21 @@ describe("moving pictures and pages", () => {
     expect(wrong.slice(0, 5)).toEqual([]);
     // Ten sources and the places beside and between them: far fewer moves would mean most were refused.
     expect(moves).toBeGreaterThan(150);
+  });
+});
+
+describe("a picture outside a row", () => {
+  // The approved plan: the one left of a row, or pictures with text between, stay as written; a cut and paste
+  // (which reads the editor's own HTML back) is no edit of their width.
+  it("keeps its share of the line through a cut and paste", () => {
+    const opened = openMarkdown('see <img src="a.png" alt="a" width="49%" /> here', engineSchema());
+    if ("unavailable" in opened) throw new Error(opened.unavailable);
+    const clipboard = document.createElement("div");
+    clipboard.append(DOMSerializer.fromSchema(opened.doc.type.schema).serializeFragment(opened.doc.content));
+    const widths: unknown[] = [];
+    SchemaParser.fromSchema(opened.doc.type.schema).parse(clipboard).descendants((node) => {
+      if (node.type.name === "image") widths.push(node.attrs.width);
+    });
+    expect(widths).toEqual(["49%"]);
   });
 });

@@ -34,9 +34,17 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../../../components/
 import { useProjectImage, type ImageSize } from "../../project-image-host";
 import { useNearViewport } from "../../use-near-viewport";
 import { changedBlockRanges } from "../changed-ranges";
+import { RASTER_DATA_URL } from "../html-image";
 import { beginItemDrag, imageDragTarget } from "../chrome/item-drag";
 import { ResizeHandles, useEdgeResize } from "./edge-resize";
 import { Field, setNodeAttrs, useCommitKeys } from "./view-chrome";
+
+/**
+ * Whether `src` is the authored one handed straight back because no project file answers to it (a path out of the
+ * project, one no reader takes, no open project). A browser would then resolve it itself, against the app or the
+ * network, so drawn HTML shows only what the reader gave or what the text carries.
+ */
+export const unread = (authored: string, src: string | undefined) => src === authored && !RASTER_DATA_URL.test(authored.trim());
 
 /** Schemes that never reach the DOM as an image source. */
 const UNSAFE_SOURCE = /^\s*(?:javascript|vbscript|file|data:text\/html):/i;
@@ -92,7 +100,8 @@ export function ImageView(props: NodeViewProps) {
   const sized = width != null || share != null;
   const editable = editor.isEditable;
   const alt = String(node.attrs.alt ?? "");
-  const missing = !safe || !authored || image.targetExistence === "missing";
+  const missing = !safe || !authored || image.targetExistence === "missing"
+    || (typeof node.attrs.width === "string" && unread(authored, image.src));
   const reserved = image.naturalSize ? reservedBox(image.naturalSize, sized) : undefined;
 
   const setAlign = (next: Align) => {

@@ -27,6 +27,9 @@ export const imageKey = (attrs: { src?: unknown; alt?: unknown; title?: unknown;
   attrs.src ?? "", attrs.alt || null, attrs.title || null, attrs.width ?? null, attrs.align ?? null,
 ]);
 
+/** Whether an `<img width>` is a share of the line that is kept: a percentage, on a source drawn HTML may load. */
+export const isShare = (width: string, src: string): boolean => /^\d+(?:\.\d+)?%$/.test(width) && drawableSource(src);
+
 /**
  * `<img>` is HTML, so every value, numbers included, is a quoted attribute
  * with character references: CommonMark takes a component's `{"…"}` spelling
@@ -64,7 +67,7 @@ export function htmlImage(source: string): JSONContent | null {
   }
   if (typeof values.width === "string") {
     if (/^\d+$/.test(values.width)) values.width = Number(values.width);
-    else if (!/^\d+(?:\.\d+)?%$/.test(values.width) || !drawableSource(String(values.src ?? ""))) return null;
+    else if (!isShare(values.width, String(values.src ?? ""))) return null;
   }
   if (values.align != null && !["left", "center", "right"].includes(String(values.align))) return null;
   const attrs = {

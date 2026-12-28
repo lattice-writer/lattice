@@ -22,7 +22,7 @@ import { iframeSize, resizeIframe } from "../iframe-source";
 import { dragBar, element, GAP_SHARE, levelWidth, parseRow, setAttribute, setItem, setWidths, snapWidth, type MediaRow, type RowItem } from "../media-row";
 import { followResize, ResizeHandles, takeFocus, useEdgeResize } from "./edge-resize";
 import { HtmlSandboxFrame } from "./html-sandbox-frame";
-import { CloseZoomIcon, ImageProperties, reservedBox } from "./image-view";
+import { CloseZoomIcon, ImageProperties, reservedBox, unread } from "./image-view";
 import { onLiveNode } from "./view-chrome";
 
 type Editor = NodeViewProps["editor"];
@@ -39,13 +39,13 @@ function RowImage({ item, editable, onChange }: { item: RowItem; editable: boole
   const tag = element(item.source);
   const authored = tag?.getAttribute("src") ?? "";
   const alt = tag?.getAttribute("alt") ?? "";
-  // The row was drawn as HTML before it was drawn side by side, and loads no more than HTML does.
+  // A row loads project files and images carried in the text, as an HTML block does (R-BLK-16).
   const safe = drawableSource(authored);
   // An image is read only as it nears the viewport (R-PERF-4, R-PERF-7).
   const { nearViewport, viewportRef } = useNearViewport<HTMLSpanElement>();
   const image = useProjectImage(safe && authored ? authored : undefined, nearViewport);
   const [loaded, markLoaded] = useReducer(() => true, false);
-  const missing = !safe || !authored || image.targetExistence === "missing";
+  const missing = !safe || !authored || image.targetExistence === "missing" || unread(authored, image.src);
   const reserved = image.naturalSize ? reservedBox(image.naturalSize, true) : undefined;
   return (
     <span className="lx-md-image" data-image-size="authored">

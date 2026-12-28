@@ -145,7 +145,7 @@ describe("pictures side by side", () => {
     expect(onChange.mock.lastCall![0]).toBe(rowOf(["a", 40], ["b", 40], ["c", 16]));
   });
 
-  // Review finding: a list item's box and grip move the item, so its check cannot be lost to a row.
+  // A list item's box and grip move the item, so its check cannot be lost to a row.
   it("moves a checked task by its box as a task, even beside a picture", async () => {
     const onChange = renderEditor("- [x] ![a](a.png)\n\n![b](b.png)");
     await place(2);
@@ -153,7 +153,7 @@ describe("pictures side by side", () => {
     expect(await written(onChange, 1)).toBe("![b](b.png)\n\n- [x] ![a](a.png)");
   });
 
-  // Review finding: positions held by a drag name other things once the document changes under it.
+  // Positions held by a drag name other things once the document changes under it.
   it("gives a drag up when the file changes under it", async () => {
     const onChange = vi.fn((_markdown: string, _previous: string) => true);
     const editor = (text: string) => <LatticeVisualMarkdownEditor text={text} activePath="notes.md" onChangeMarkdown={onChange} onUndo={() => true} onRedo={() => true} />;
@@ -162,7 +162,7 @@ describe("pictures side by side", () => {
     fireEvent.pointerDown(screen.getAllByLabelText("Move this picture")[1]!, { button: 0, clientX: 300, clientY: 0 });
     fireEvent.pointerMove(window, { clientX: 300, clientY: 400, buttons: 1 });
     rerender(editor(rowOf(["b", 49], ["a", 49])));
-    await waitFor(() => expect(surface().querySelector(".lx-md-row-item img, .lx-md-row-item [role=img]")?.getAttribute("aria-label")).toBe("b"));
+    await waitFor(() => expect(surface().querySelector(".lx-md-row-item")?.contains(picture("b"))).toBe(true));
     fireEvent.pointerUp(window, { clientX: 300, clientY: 400 });
     expect(surface().querySelectorAll(".lx-md-row-item")).toHaveLength(2);
     expect(onChange).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ describe("pictures side by side", () => {
   it("draws pictures whose row was broken by hand, and joins one again", async () => {
     const onChange = renderEditor('see <img src="a.png" alt="a" width="49%" /> and <img src="c.png" alt="c" width="49%" />\n\n<img src="b.png" alt="b" width="49%" />\n\n![d](d.png)');
     await place(4);
-    drag(picture("b"), 495, 270);
+    drag(picture("b"), 495, 390);
     expect(await written(onChange, 1)).toBe(`see <img src="a.png" alt="a" width="49%" /> and <img src="c.png" alt="c" width="49%" />\n\n${rowOf(["d", 49], ["b", 49])}`);
   });
 
@@ -180,6 +180,11 @@ describe("pictures side by side", () => {
   it("loads nothing from the network for a row", async () => {
     renderEditor('<img src="https://example.com/a.png" alt="a" width="49%" /> <img src="//example.com/b.png" alt="b" width="49%" />');
     await waitFor(() => expect(surface().querySelectorAll(".lx-md-image-missing")).toHaveLength(2));
+    expect(surface().querySelector("img[src]")).toBeNull();
+    cleanup();
+    // A browser strips the control character and resolves the rest; a path out of the project is no file of it.
+    renderEditor('<img src="&#1;https://example.com/%zz.png" alt="a" width="49%" /> <img src="../../b.png" alt="b" width="49%" />\n\nsee <img src="../../c.png" alt="c" width="49%" />');
+    await place(3);
     expect(surface().querySelector("img[src]")).toBeNull();
   });
 

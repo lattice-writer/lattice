@@ -31,6 +31,7 @@ import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table
 import StarterKit from "@tiptap/starter-kit";
 import type { Schema } from "@tiptap/pm/model";
 import { CALLOUT } from "./mdx-components";
+import { isShare } from "./html-image";
 
 
 /** Attributes that only record how a node was written; never rendered, never semantic. */
@@ -384,7 +385,10 @@ export const LatticeImage = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      width: { default: null, parseHTML: (element) => Number(element.getAttribute("width")) || null, renderHTML: ({ width }) => (width ? { width } : {}) },
+      width: { default: null, parseHTML: (element) => {
+        const width = element.getAttribute("width") ?? "";
+        return isShare(width, element.getAttribute("src") ?? "") ? width : Number(width) || null;
+      }, renderHTML: ({ width }) => (width ? { width } : {}) },
       align: { default: null, parseHTML: (element) => element.getAttribute("data-align"), renderHTML: ({ align }) => (align ? { "data-align": align } : {}) },
       ...style({ source: null, sourceKey: null, html: false }),
     };
