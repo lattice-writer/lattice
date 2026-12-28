@@ -90,7 +90,3 @@ msgstr "{name} 删掉了这部分。"
 
 msgid "{path} changed since, so its rejection was not undone."
 msgstr "{path} 之后又有改动，没有撤销对它的拒绝。"
-
-#: lattice-gpui/src/host_errors/catalog.rs
-msgid "{path} is not a file whose changes are tracked."
-msgstr "{path} 不是跟踪修订的文件。"

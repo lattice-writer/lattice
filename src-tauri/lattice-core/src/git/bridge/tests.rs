@@ -260,6 +260,26 @@ fn finishing_a_merge_commits_the_resolution_and_sends_it_up() {
     assert!(run(&root, &["log", "-1", "--format=%s"]).starts_with("Merge"));
 }
 
+/// Tracked changes move by the whole way a file went: what the writer chose
+/// in the merge and what arrived right after it, from what was there before.
+#[test]
+fn what_arrives_as_a_merge_is_finished_is_recorded_with_the_resolution() {
+    let Some(overleaf) = Overleaf::new(&[("main.tex", "shared\n\n\n\nlast\n")]) else { return };
+    let root = clone_of(&overleaf, "finish-then-pull");
+    commit(&root, &[("main.tex", "mine\n\n\n\nlast\n")], "Mine");
+    overleaf.edit("main.tex", "theirs\n\n\n\nlast\n");
+    assert!(sync_with(&overleaf, &root).unwrap().merge_open);
+    overleaf.edit("main.tex", "theirs\n\n\n\nmore\n");
+
+    fs::write(root.join("main.tex"), "ours\n\n\n\nlast\n").unwrap();
+    let finished = finish_merge(&root, &overleaf.url(), TOKEN).unwrap();
+
+    assert_eq!(
+        finished.written["main.tex"],
+        (Some("mine\n\n\n\nlast\n".to_string()), Some("ours\n\n\n\nmore\n".to_string()))
+    );
+}
+
 /// Cancelling puts the folder back as it was before the sync, and leaves
 /// Overleaf's commits fetched, so the next sync merges them again.
 #[test]

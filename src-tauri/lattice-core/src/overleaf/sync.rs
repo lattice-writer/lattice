@@ -395,6 +395,17 @@ fn sync_files(
     }
     result.pushed = pushed;
     report(&mut result, &renames, &moved);
+    // A carried file was moved here and then written, so it went from what
+    // the old name held.
+    for (from, to) in &result.renamed {
+        result.written.remove(from);
+        if let (Some(entry), Some(Ok(before))) = (
+            result.written.get_mut(to),
+            local.get(from).map(|bytes| String::from_utf8(bytes.clone())),
+        ) {
+            entry.0 = Some(before);
+        }
+    }
     result.read_only = !writable;
     result.edited_during_sync.sort();
     result.edited_during_sync.dedup();

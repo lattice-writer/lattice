@@ -202,9 +202,10 @@ pub use symbols::{
 pub use symbols::{RenameSymbolResult, UnusedSymbols};
 pub use tracking::{
     file_identity, find_tracked, is_tracked_location, listed_files, load_tracking,
-    move_tracked_bases, remove_tracked_base, replace_tracked, save_authorship, save_tracked_base,
-    set_tracking_automatic, start_tracking, stop_tracking, tracked_files, tracked_text,
-    untracked_reason, Author, Authorship, Found, Touch, Tracking, Untracked, LARGEST_TRACKED_FILE,
+    move_tracked_bases, remove_tracked_base, replace_tracked, respellings, save_authorship,
+    save_tracked_base, set_tracking_automatic, start_tracking, stop_tracking, tracked_files,
+    tracked_text, untracked_reason, Author, Authorship, Found, Touch, Tracking, Untracked,
+    LARGEST_TRACKED_FILE,
 };
 pub use tree::{project_tree_path_visible, scan_tree, tree_files, TreeView};
 pub use tree::{read_file, stat_file, ProjectFileStat};

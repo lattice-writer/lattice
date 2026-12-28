@@ -47,6 +47,12 @@ export const WORKSPACE_HOST_ERRORS: readonly HostErrorEntry[] = [
   // the translation says only that it did not.
   ["ipc.rs", "The project changed before {action}.", () => t`The project changed before the action could start.`],
 
+  // Tracked changes (project/tracking.rs)
+  ["project/tracking.rs", "{path} is not a file whose changes are tracked.", ([path]) => t`${path} is not a file whose changes are tracked.`],
+  ["project/tracking.rs", "Review mode is off in this project.", () => t`Review mode is off in this project.`],
+  ["project/tracking.rs", "{path} changed after it was reviewed, so it was left as it is.", ([path]) => t`${path} changed after it was reviewed, so it was left as it is.`],
+  ["project/tracking.rs", "{path} changed; its earlier text is in {}.", ([path, copy]) => t`${path} changed; its earlier text is in ${copy}.`],
+
   // History (project/history.rs)
   ["project/history.rs", "The transaction contains no edits.", () => t`The transaction contains no edits.`],
   ["project/history.rs", "Cannot remove the reference because {relative} changed. Try again.", ([path]) => t`Cannot remove the reference because ${path} changed. Try again.`],

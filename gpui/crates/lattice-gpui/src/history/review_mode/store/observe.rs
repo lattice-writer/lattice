@@ -267,12 +267,25 @@ impl ReviewModes {
         // what they are reviewed against.
         let accepted =
             review.automatic && !deciding && !calling && (author == Some(Author::You) || off);
+        // What was typed inside a waiting change stays for review, signed too.
+        let mut inside = false;
         if accepted {
             let base = match review.bases.get(path) {
-                Some(base) => diff::base_after(base, &seen, &text).0,
-                None => text.clone(),
+                Some(base) => {
+                    let (base, touched) = diff::base_beside(base, &seen, &text);
+                    inside = touched;
+                    Some(base)
+                }
+                // A file someone else made waits whole.
+                None if review.changes.get(path) == Some(&Change::New) => {
+                    inside = true;
+                    None
+                }
+                None => Some(text.clone()),
             };
-            review.bases.insert(path.to_string(), base);
+            if let Some(base) = base {
+                review.bases.insert(path.to_string(), base);
+            }
         }
         let authorship = review
             .authors
@@ -281,7 +294,7 @@ impl ReviewModes {
         authorship.deleted = None;
         authorship.record(
             &edits,
-            author.as_ref().filter(|_| !accepted),
+            author.as_ref().filter(|_| !accepted || inside),
             source == Source::Undone,
         );
         self.save_soon(root, path, accepted, cx);
@@ -409,10 +422,16 @@ impl ReviewModes {
                 paths
                     .iter()
                     .flat_map(|changed| {
-                        let folder = format!("{changed}/");
+                        // Spelled any way: a case-only rename may be heard
+                        // by its new name alone.
+                        let file = changed.to_lowercase();
+                        let folder = format!("{file}/");
                         known
                             .iter()
-                            .filter(move |path| path.starts_with(&folder))
+                            .filter(move |path| {
+                                let path = path.to_lowercase();
+                                path == file || path.starts_with(&folder)
+                            })
                             .cloned()
                             .chain([changed.clone()])
                     })
@@ -447,10 +466,20 @@ impl ReviewModes {
                     }),
                 );
             }
+            // A name the disk still opens but lists otherwise is gone, and
+            // the listed one is read in its place.
+            let respelled = project::respellings(&read_root, &candidates);
+            candidates.extend(respelled.values().cloned());
             let reads: Vec<Read> = candidates
                 .into_iter()
                 .map(|path| Read {
-                    found: project::find_tracked(&read_root, &path),
+                    found: if respelled.contains_key(&path) {
+                        Found::Absent
+                    } else {
+                        project::find_tracked(&read_root, &path)
+                    },
+                    // Kept for a gone name: it pairs it with the listed one
+                    // when tracking has only just been loaded.
                     identity: project::file_identity(&read_root, &path),
                     path,
                 })
@@ -654,7 +683,12 @@ impl ReviewModes {
             .map(|path| renames::File {
                 path: path.to_string(),
                 text: last(path).unwrap_or_default(),
-                identity: review.identities.get(path).copied(),
+                identity: review.identities.get(path).copied().or_else(|| {
+                    reads
+                        .iter()
+                        .find(|read| read.path == path)
+                        .and_then(|read| read.identity)
+                }),
             })
             .collect();
         if gone.is_empty() {

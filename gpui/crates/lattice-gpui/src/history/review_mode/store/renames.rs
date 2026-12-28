@@ -92,6 +92,17 @@ mod tests {
         );
         assert!(pair(&[file("e.md", "", None)], &[file("f.md", "", None)]).is_empty());
 
+        // Renamed by case alone, with and without the system's number.
+        for number in [Some(7), None] {
+            assert_eq!(
+                pair(
+                    &[file("notes.md", "# Notes\n", number)],
+                    &[file("Notes.md", "# Notes\n", number)]
+                ),
+                [("notes.md".to_string(), "Notes.md".to_string())]
+            );
+        }
+
         // One number for two files says nothing about which one moved.
         let linked = [
             file("g.md", "# Edited\n", Some(7)),

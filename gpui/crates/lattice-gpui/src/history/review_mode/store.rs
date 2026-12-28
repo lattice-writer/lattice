@@ -16,7 +16,8 @@
 //! [`observe`] is told of every text a file is seen to hold, and by whom
 //! ([`expect`] knows an MCP client's writes);
 //! [`decide`] accepts and rejects whole files; [`undo`] keeps rejections to
-//! take back; [`renames`] tells a rename from a deletion and a new file.
+//! take back; [`renames`] tells a rename from a deletion and a new file, and
+//! [`sync`] takes in what a sync wrote.
 //!
 //! One store per app, holding each project by its root, so every window and
 //! every editor on a project sees one tracking.
@@ -25,6 +26,7 @@ mod decide;
 mod expect;
 mod observe;
 mod renames;
+mod sync;
 mod undo;
 
 use std::{
@@ -38,14 +40,12 @@ use futures::{FutureExt as _, channel::oneshot, future::Shared};
 use gpui::{
     App, AppContext as _, Context, Entity, EntityId, Global, SharedString, Task, WeakEntity,
 };
-use lattice_core::{
-    git::bridge::Written,
-    project::{self, Authorship, Tracking, Untracked},
-};
+use lattice_core::project::{self, Authorship, Tracking, Untracked};
 use lattice_i18n::t;
 
 pub use decide::Decision;
 pub use observe::{Change, Source, same_content};
+pub use sync::after_sync;
 pub use undo::{Rejected, Rejection, take_back, undo_orphan};
 
 use super::diff;
@@ -522,7 +522,8 @@ impl ReviewModes {
     }
 
     /// With the setting off, tracking it alone turned on stops once nothing
-    /// waits, whether that is now, after the last decision or after a reload.
+    /// waits: when the setting is turned off, or when a reload has read every
+    /// file. A decision does not stop it, so ⌘Z still has the original.
     fn settle_off(&mut self, root: &Path, cx: &mut Context<Self>) {
         let done = !self.marking
             && self.on(root).is_some_and(|review| {
@@ -772,54 +773,6 @@ impl ReviewModes {
             }
         }
     }
-
-    /// A co-author's edits took `path` from `before` to `after` on disk: its
-    /// base moves with them. What the disk holds since is read as anyone's.
-    pub fn advance(
-        &mut self,
-        root: &Path,
-        path: &str,
-        before: &str,
-        after: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(base) = self.base_for(root, path) else {
-            return;
-        };
-        let (before, after) = (editor_text(before), editor_text(after));
-        if before == after {
-            return;
-        }
-        let (base, _) = diff::base_after(&base, &before, &after);
-        if self.holds(root, path).as_deref() == Some(before.as_str()) {
-            self.observe(root, path, &after, Source::Coauthor, cx);
-        }
-        self.set_base(root, path, base, cx);
-        self.reconcile(root, Some(vec![path.to_string()]), cx);
-    }
-}
-
-/// After an Overleaf sync: move the base of every file it pulled, merged or
-/// deleted by what it `written` (`afterSync`), which is not the writer's to
-/// review. A file that was not there before is the co-author's whole: it
-/// comes in as its base.
-pub fn after_sync(root: &Path, written: &Written, cx: &mut App) {
-    let Some(store) = try_store(cx) else {
-        return;
-    };
-    store.update(cx, |store, cx| {
-        for (path, (before, after)) in written {
-            match (before, after) {
-                (Some(before), Some(after)) => store.advance(root, path, before, after, cx),
-                (None, Some(after)) => {
-                    store.set_base(root, path, editor_text(after), cx);
-                    store.reconcile(root, Some(vec![path.clone()]), cx);
-                }
-                (_, None) if !root.join(path).exists() => store.forget(root, path, cx),
-                (_, None) => {}
-            }
-        }
-    });
 }
 
 /// Ask before turning tracking off with changes waiting: they stop being

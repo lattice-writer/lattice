@@ -264,7 +264,11 @@ pub fn sync(root: &Path, url: &str, token: &str) -> Result<Outcome, String> {
             .unwrap_or_else(|_| branch.clone());
         git_run(root, &["checkout", "--quiet", "-B", &local, &remote])?;
         outcome.pulled = names(root, &["ls-tree", "-r", "-z", "--name-only", &remote])?;
-        outcome.written = written(root, None, &outcome.pulled);
+        // Read from what was just checked out: asking Git for each file of a
+        // whole project would start it once per file.
+        outcome.written = (outcome.pulled.iter())
+            .map(|path| (path.clone(), (None, std::fs::read_to_string(root.join(path)).ok())))
+            .collect();
         return Ok(outcome);
     }
 
@@ -327,7 +331,12 @@ pub fn finish_merge(root: &Path, url: &str, token: &str) -> Result<Outcome, Stri
     let brought_in = names(root, &["diff", "-z", "--name-only", "HEAD^1", "HEAD"])?;
     let resolved = written(root, Some("HEAD^1"), &brought_in);
     let mut outcome = sync(root, url, token)?;
-    outcome.written.extend(resolved);
+    // A file the sync then wrote again went from what it was before the merge.
+    for (path, (before, after)) in resolved {
+        (outcome.written.entry(path))
+            .and_modify(|later| later.0 = before.clone())
+            .or_insert((before, after));
+    }
     outcome.pulled.extend(brought_in);
     outcome.pulled.sort();
     outcome.pulled.dedup();

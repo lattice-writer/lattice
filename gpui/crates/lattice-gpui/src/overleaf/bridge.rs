@@ -767,7 +767,12 @@ impl OverleafBridge {
                 match result {
                     Ok(result) => {
                         this.version_read = Some(Instant::now());
-                        crate::history::review_mode::store::after_sync(&root, &result.written, cx);
+                        crate::history::review_mode::store::after_sync(
+                            &root,
+                            &result.renamed,
+                            &result.written,
+                            cx,
+                        );
                         this.synced(root, result, options, cx)
                     }
                     Err(error) => this.failed(error, options, cx),

@@ -390,6 +390,47 @@ pub fn base_after(base: &str, before: &str, after: &str) -> (String, bool) {
     advanced_base(base, &hunks(base, before), &edits_between(before, after))
 }
 
+/// The base after the writer's own change from `seen` to `text`, where only
+/// others' changes wait for review: what they did beside those changes becomes
+/// part of the base. What replaces text inside a waiting change leaves the
+/// base there as it was, so rejecting it still writes the original. Also
+/// whether anything did.
+pub fn base_beside(base: &str, seen: &str, text: &str) -> (String, bool) {
+    let waiting = hunks(base, seen);
+    let (inside, beside): (Vec<Edit>, Vec<Edit>) =
+        edits_between(seen, text).into_iter().partition(|edit| {
+            waiting
+                .iter()
+                .any(|hunk| edit.range.start < hunk.to && edit.range.end > hunk.from)
+        });
+    // Unlike a co-author's, text typed where a change starts stays before
+    // what the base has there.
+    let to_base = |at: usize, passed: &dyn Fn(usize) -> bool| {
+        waiting
+            .iter()
+            .take_while(|hunk| passed(hunk.to))
+            .last()
+            .map_or(at, |hunk| hunk.base_to + at - hunk.to)
+    };
+    let mapped: Vec<Edit> = beside
+        .into_iter()
+        .map(|edit| {
+            let Range { start, end } = edit.range;
+            let from = to_base(start, &|to| to <= start);
+            let to = if end == start {
+                from
+            } else {
+                to_base(end, &|to| to < end)
+            };
+            Edit {
+                range: from..to,
+                insert: edit.insert,
+            }
+        })
+        .collect();
+    (apply(base, &mapped), !inside.is_empty())
+}
+
 /// The hunk at `at` (touching either end counts), or with `after` the first
 /// after it.
 pub fn hunk_at(hunks: &[Hunk], at: usize, after: bool) -> Option<usize> {
@@ -615,6 +656,31 @@ mod tests {
             &reject_all_edits(&advanced, &hunks(&advanced, &after)),
         );
         assert_eq!(rejected, advanced);
+    }
+
+    /// Intent: with only the Agent's changes marked, typing never alters the
+    /// original a rejection writes back.
+    #[test]
+    fn typing_inside_a_waiting_change_leaves_the_original_alone() {
+        let base = "The cat sat.\n";
+        let seen = "The dog sat.\n";
+        let typed = |text| base_beside(base, seen, text);
+        assert_eq!(typed("The dogs sat.\n"), ("The cat sat.\n".into(), true));
+        assert_eq!(typed("The cat sat.\n"), ("The cat sat.\n".into(), true));
+        assert_eq!(
+            typed("The big dog sat.\n"),
+            ("The big cat sat.\n".into(), false)
+        );
+        assert_eq!(
+            typed("The dog sat down.\n"),
+            ("The cat sat down.\n".into(), false)
+        );
+        assert_eq!(typed("A dog sat.\n"), ("A cat sat.\n".into(), false));
+        // Beside what was taken out, which stays in the original.
+        assert_eq!(
+            base_beside("One two three.\n", "One three.\n", "1 three.\n"),
+            ("1 two three.\n".into(), false)
+        );
     }
 
     #[test]

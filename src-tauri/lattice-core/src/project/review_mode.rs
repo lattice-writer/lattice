@@ -170,10 +170,30 @@ pub fn save_review_base(root: &Path, path: &str, base: &str) -> Result<(), Strin
 
 /// Turn review mode off: the bases, and the PDF with changes marked, are deleted.
 pub fn stop_review(root: &Path) -> Result<(), String> {
-    match fs::remove_dir_all(root.join(REVIEW_DIRECTORY)) {
+    let directory = root.join(REVIEW_DIRECTORY);
+    let gone = |removed: std::io::Result<()>| match removed {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(err(error)),
         _ => Ok(()),
+    };
+    // A file a rejection could not put back waits in `held/`, and is its only
+    // copy. An empty `held/` goes with the rest.
+    let held = directory.join("held");
+    let _ = fs::remove_dir(&held);
+    if !held.exists() {
+        return gone(fs::remove_dir_all(&directory));
     }
+    for entry in fs::read_dir(&directory).map_err(err)? {
+        let entry = entry.map_err(err)?;
+        if entry.path() == held {
+            continue;
+        }
+        if entry.file_type().map_err(err)?.is_dir() {
+            gone(fs::remove_dir_all(entry.path()))?;
+        } else {
+            gone(fs::remove_file(entry.path()))?;
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn write_state(root: &Path, state: &ReviewState) -> Result<(), String> {

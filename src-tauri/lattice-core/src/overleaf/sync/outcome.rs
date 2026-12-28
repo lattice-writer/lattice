@@ -44,6 +44,10 @@ pub struct OverleafSyncResult {
     /// not by what the disk holds afterwards.
     #[serde(skip)]
     pub written: crate::git::bridge::Written,
+    /// Each co-author's rename carried here, as (from, to), for tracked
+    /// changes to take the original along.
+    #[serde(skip)]
+    pub renamed: Vec<(String, String)>,
     pub pulled: Vec<String>,
     pub pushed: Vec<String>,
     /// Files where both sides had edits that combined cleanly.

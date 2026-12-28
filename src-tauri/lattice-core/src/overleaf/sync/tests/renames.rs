@@ -98,6 +98,13 @@ fn a_remote_rename_carries_the_local_edit_to_the_new_name() {
         assert_eq!(result.merged, ["sections/approach.tex"]);
         assert_eq!(result.pushed, ["sections/approach.tex"]);
         assert_eq!(result.deleted_local, ["sections/method.tex"]);
+        // Tracked changes take the original along, and move it by what the
+        // co-author changed in what was here.
+        let renamed = ("sections/method.tex".to_string(), "sections/approach.tex".to_string());
+        assert_eq!(result.renamed, [renamed], "grouped: {grouped}");
+        let text = |bytes: &[u8]| Some(String::from_utf8(bytes.to_vec()).unwrap());
+        assert_eq!(result.written.get("sections/approach.tex"), Some(&(text(AGENT), text(MERGED))));
+        assert!(!result.written.contains_key("sections/method.tex"));
         assert!(result.conflicts.is_empty() && result.held_renames.is_empty());
         assert_eq!(uploaded_names(&server), ["approach.tex"], "the old name never goes up");
         let files = state_files(&root);

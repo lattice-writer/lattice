@@ -60,7 +60,12 @@ impl EditorPanel {
     }
 
     /// Put `next` in place of the text, if it still holds `expected`.
-    fn review_write(&mut self, expected: &str, next: &str, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn review_write(
+        &mut self,
+        expected: &str,
+        next: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let now = self.review_text(cx);
         if !store::same_content(&self.relative, expected, &now) {
             return false;
@@ -84,6 +89,9 @@ impl EditorPanel {
                 cx,
             );
         });
+        // A closed file's write tells the Agent panel from the store; this
+        // one is saved by its editor.
+        crate::agent::host_writes::note(&root, [self.relative.clone()], cx);
         // Told now, so what comes next acts on the text as decided.
         self.review_seen(next, Source::Decision, cx);
         self.recompute_review(cx);
@@ -271,11 +279,7 @@ impl EditorPanel {
 
     /// Reject this whole file: a tracked one goes back to its base, a new one
     /// to the Trash.
-    pub(in crate::editor_panel) fn review_reject_file(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn review_reject_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.review_reject_paths(vec![self.relative.clone()], window, cx);
     }
 

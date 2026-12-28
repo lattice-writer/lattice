@@ -473,6 +473,7 @@ pub(super) fn refuse_case_aliases(plan: SyncPlan) -> Result<SyncPlan, String> {
 pub(super) fn report(result: &mut OverleafSyncResult, renames: &Renames, moved: &[String]) {
     result.held_renames = renames.held.keys().cloned().collect();
     for (to, from) in renames.carried.iter().filter(|(_, from)| moved.contains(from)) {
+        result.renamed.push((from.clone(), to.clone()));
         result.deleted_local.push(from.clone());
         let lists = [&result.pulled, &result.merged, &result.pushed, &result.edited_during_sync];
         let named = lists.iter().any(|list| list.contains(to))

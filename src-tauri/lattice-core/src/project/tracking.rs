@@ -8,10 +8,10 @@
 //! left the other files without one, and they are given their present text
 //! rather than read as made since.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io::{ErrorKind, Write as _};
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 use chrono::Utc;
 use serde::Serialize;
@@ -151,6 +151,68 @@ pub fn file_identity(root: &Path, relative: &str) -> Option<(u64, u64)> {
     }
 }
 
+/// The paths among `paths` that are there only because the disk ignores case
+/// (or the form of an accent), each with the spelling it is listed under: a
+/// case-only rename leaves the old name opening the same file, which must
+/// not be read, written or trashed as a second one.
+pub fn respellings<'a>(
+    root: &Path, paths: impl IntoIterator<Item = &'a String>,
+) -> BTreeMap<String, String> {
+    let mut listings = HashMap::new();
+    paths
+        .into_iter()
+        .filter_map(|path| Some((path.clone(), listed_as(root, path, &mut listings)?)))
+        .collect()
+}
+
+/// The other spelling `relative` is listed under, if it has one.
+fn listed_as(
+    root: &Path, relative: &str, listings: &mut HashMap<PathBuf, Vec<fs::DirEntry>>,
+) -> Option<String> {
+    let mut folder = root.to_path_buf();
+    let mut listed = Vec::new();
+    let mut respelled = false;
+    for name in relative.split('/') {
+        let found = fs::symlink_metadata(folder.join(name)).ok()?;
+        let entries = listings.entry(folder.clone()).or_insert_with(|| {
+            fs::read_dir(&folder).map(|read| read.flatten().collect()).unwrap_or_default()
+        });
+        let actual = if entries.iter().any(|entry| entry.file_name() == name) {
+            name.to_string()
+        } else {
+            respelled = true;
+            let lower = name.to_lowercase();
+            entries
+                .iter()
+                .find(|entry| entry.file_name().to_string_lossy().to_lowercase() == lower)
+                .or_else(|| entries.iter().find(|entry| same_file(entry, &found)))?
+                .file_name()
+                .into_string()
+                .ok()?
+        };
+        folder.push(&actual);
+        listed.push(actual);
+    }
+    respelled.then(|| listed.join("/"))
+}
+
+#[cfg(unix)]
+fn same_file(entry: &fs::DirEntry, other: &fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    entry.metadata().is_ok_and(|found| (found.dev(), found.ino()) == (other.dev(), other.ino()))
+}
+
+#[cfg(not(unix))]
+fn same_file(_: &fs::DirEntry, _: &fs::Metadata) -> bool {
+    false
+}
+
+/// Whether something is at `relative` under exactly that name.
+fn is_there_exactly(root: &Path, relative: &str) -> bool {
+    fs::symlink_metadata(root.join(relative)).is_ok()
+        && listed_as(root, relative, &mut HashMap::new()).is_none()
+}
+
 fn breaks_normalized(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n")
 }
@@ -163,6 +225,9 @@ pub fn replace_tracked(
     root: &Path, path: &str, expected: Option<&str>, next: Option<&str>,
 ) -> Result<(), String> {
     require_on(root, path)?;
+    if !respellings(root, [&path.to_string()]).is_empty() {
+        return Err(changed_since(path));
+    }
     let current = match find_tracked(root, path) {
         Found::Text(text) => Some(text),
         Found::Absent => None,
@@ -233,15 +298,10 @@ fn trash_reviewed(root: &Path, path: &str, reviewed: &str) -> Result<(), String>
         } else {
             Err(changed_since(path))
         };
-    if held.exists() {
-        // Put back, unless a newer file has taken the name.
-        let held_bytes = fs::read(&held).map_err(err)?;
-        match create_new(&source, &held_bytes) {
-            Ok(()) => fs::remove_file(&held).map_err(err)?,
-            Err(_) => {
-                return Err(format!("{path} changed; its earlier text is in {}.", held.display()))
-            }
-        }
+    if held.exists() && ProjectDir::open(root)?.move_file(&relative_to(root, &held)?, path).is_err()
+    {
+        // A newer file has taken the name.
+        return Err(format!("{path} changed; its earlier text is in {}.", held.display()));
     }
     let _ = fs::remove_dir(&folder);
     result
@@ -431,6 +491,8 @@ fn remove_private(root: &Path, folder: &str, path: &str) -> Result<(), String> {
     contained(root)?;
     let relative = format!("{folder}/{path}");
     match fs::symlink_metadata(root.join(&relative)) {
+        // Another spelling's file: forgetting this name must not take it.
+        Ok(_) if !is_there_exactly(root, &relative) => Ok(()),
         Ok(_) => ProjectDir::open(root)?.remove(&relative),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
         Err(error) => Err(err(error)),
@@ -445,7 +507,9 @@ pub fn move_tracked_bases(root: &Path, from: &str, to: &str) -> Result<(), Strin
     contained(root)?;
     for folder in [BASE_DIRECTORY, AUTHORS_DIRECTORY] {
         let (source, destination) = (format!("{folder}/{from}"), format!("{folder}/{to}"));
-        if fs::symlink_metadata(root.join(&source)).is_ok() {
+        // Asked again after a case-only rename, the old spelling still opens
+        // what has already moved.
+        if is_there_exactly(root, &source) {
             // What an earlier file left at that name goes.
             if root.join(&destination).is_file() {
                 remove_private(root, folder, to)?;

@@ -243,3 +243,47 @@ fn private_copies_stay_to_tracked_files_inside_the_project() {
     assert!(stop_tracking(&root).is_err());
     assert_eq!(fs::read_to_string(kept.join("review/review.json")).unwrap(), state);
 }
+
+/// Intent: a rename keeps a file's original through every later step, and a
+/// rejection never writes or trashes through a name the file no longer has.
+/// Only a disk that ignores case has two names open one file.
+#[test]
+fn a_case_only_rename_keeps_the_original_through_what_follows() {
+    let root = project("tracking-case");
+    start_tracking(&root, false).unwrap();
+    if !root.join("NOTES.md").is_file() {
+        return;
+    }
+    root.write("notes.md", "# Edited\n");
+    ProjectDir::open(&root).unwrap().move_file("notes.md", "Notes.md").unwrap();
+    let old = "notes.md".to_string();
+    assert_eq!(respellings(&root, [&old]), BTreeMap::from([(old.clone(), "Notes.md".to_string())]));
+    assert!(replace_tracked(&root, "notes.md", Some("# Edited\n"), None).is_err());
+    assert_eq!(fs::read_to_string(root.join("Notes.md")).unwrap(), "# Edited\n");
+
+    // The window that renamed and the watcher may both ask.
+    move_tracked_bases(&root, "notes.md", "Notes.md").unwrap();
+    move_tracked_bases(&root, "notes.md", "Notes.md").unwrap();
+    remove_tracked_base(&root, "notes.md").unwrap();
+    let loaded = load_tracking(&root).unwrap().unwrap();
+    assert_eq!(paths(&loaded), ["Notes.md", "main.tex", "scripts/plot.py"]);
+    assert_eq!(loaded.bases["Notes.md"], "# Notes\n");
+
+    replace_tracked(&root, "Notes.md", Some("# Edited\n"), Some("# Notes\n")).unwrap();
+    assert_eq!(fs::read_to_string(root.join("Notes.md")).unwrap(), "# Notes\n");
+}
+
+/// Intent: a copy a rejection could not put back is someone's only one.
+#[test]
+fn a_held_copy_outlives_tracking() {
+    let root = project("tracking-held");
+    start_tracking(&root, false).unwrap();
+    root.write(".research/review/held/a/notes.md", "Theirs.\n");
+    stop_tracking(&root).unwrap();
+    let held = root.join(".research/review/held/a/notes.md");
+    assert_eq!(fs::read_to_string(&held).unwrap(), "Theirs.\n");
+    assert!(load_tracking(&root).unwrap().is_none());
+    assert!(!root.join(".research/review/base").exists());
+    start_tracking(&root, false).unwrap();
+    assert_eq!(fs::read_to_string(&held).unwrap(), "Theirs.\n");
+}
