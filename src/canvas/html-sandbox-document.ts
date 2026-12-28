@@ -76,7 +76,7 @@ export function buildPreviewDocument(
   const showUnreadable = (frame: HTMLIFrameElement, projectPath: string) => {
     const notice = document.createElement("p");
     notice.dataset.latticePreview = "unreadable";
-    notice.setAttribute("style", "font:13px/1.5 -apple-system,system-ui,sans-serif;color:#8a8a8a;overflow-wrap:anywhere");
+    notice.setAttribute("style", "font:small/1.5 -apple-system,system-ui,sans-serif;color:#8a8a8a;overflow-wrap:anywhere");
     notice.textContent = unreadableText(projectPath);
     frame.replaceWith(notice);
   };
