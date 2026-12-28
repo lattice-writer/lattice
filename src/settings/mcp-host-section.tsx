@@ -149,7 +149,7 @@ export function McpHostSection(props: {
       <h3 id="mcp-host-title" className="ui-settings-group-title">{t`Use your agents with Lattice`}</h3>
       <p className="mcp-host-summary">{classic
         ? t`A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, and writes files in them. Lattice connects it for every folder, and again after Lattice restarts.`
-        : t`A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts.`}</p>
+        : t`A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. It can also start Lattice to open another project folder. Lattice connects it for every folder, and again after Lattice restarts.`}</p>
       <SettingsGroup>
         {state.supported && (
           <SettingsRow
@@ -215,7 +215,9 @@ export function McpHostSection(props: {
           data-setting="mcp-host"
           label={t`MCP host`}
           description={on
-            ? t`On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once.`
+            ? classic
+              ? t`On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once.`
+              : t`On. Connected agents reach the projects open in Lattice, and can start Lattice to open one. Turn it off to disconnect them all at once.`
             : t`Off. Connecting an agent turns it on; until then Lattice listens for no one.`}
           checked={on}
           disabled={!state.supported}
@@ -247,7 +249,7 @@ export function McpHostSection(props: {
         <InlineMessage>
           {classic
             ? t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, create and edit boards and sheets, and open a file at a line; it cannot reach a project that is not open, add to the annotations, or reach a slide or Overleaf.`
-            : t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf.`}
+            : t`A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line. It can start Lattice and open any project folder, except your home folder and the folders above it, Desktop, Downloads, Documents, a drive’s root and temporary folders. It cannot reach the bibliography’s file, a figure, a slide or Overleaf.`}
         </InlineMessage>
         {state.supported && (
           <InlineMessage>

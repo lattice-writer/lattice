@@ -2,11 +2,18 @@
 //! `open_project` reads to find the app and its MCP switch.
 #![cfg(target_os = "macos")]
 
-use std::{os::unix::fs::PermissionsExt as _, process::Command};
+use std::{
+    io::Write as _,
+    os::unix::fs::PermissionsExt as _,
+    process::{Command, Stdio},
+};
+
+use serde_json::{Value, json};
 
 /// The captain's rule: with the MCP switch off no call starts Lattice, and
 /// the answer says where to turn it on. The switch on is asked too, so that
-/// reading the wrong file or key cannot pass as "off".
+/// reading the wrong file or key cannot pass as "off". The plan's rule with
+/// it: each request gets exactly one answer, a start that fails included.
 #[test]
 fn the_bridge_reads_the_apps_own_switch_before_it_starts_anything() {
     let scratch = tempfile::tempdir().unwrap();
@@ -34,26 +41,48 @@ fn the_bridge_reads_the_apps_own_switch_before_it_starts_anything() {
     let data = home.join("Library/Application Support/lattice-gpui");
     std::fs::create_dir_all(&data).unwrap();
 
+    // Two calls on one stdio session, and every line it writes back.
     let call = |switch: bool| {
         std::fs::write(data.join("settings.json"), format!(r#"{{"mcpHost":{switch}}}"#)).unwrap();
-        let answer = Command::new(&bridge)
-            .args(["call", "open_project", r#"{"project":"x"}"#])
+        let mut running = Command::new(&bridge)
             .env("HOME", &home)
             .env_remove("LATTICE_MCP_SESSION")
-            .output()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
             .unwrap();
-        assert!(!answer.status.success(), "{answer:?}");
-        String::from_utf8_lossy(&answer.stderr).into_owned()
+        let mut stdin = running.stdin.take().unwrap();
+        for id in [1, 2] {
+            let request = json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "method": "tools/call",
+                "params": { "name": "open_project", "arguments": { "project": "x" } },
+            });
+            writeln!(stdin, "{request}").unwrap();
+        }
+        drop(stdin);
+        let said = running.wait_with_output().unwrap();
+        let answers: Vec<Value> = String::from_utf8(said.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let ids: Vec<&Value> = answers.iter().map(|answer| &answer["id"]).collect();
+        assert_eq!(ids, [1, 2], "{answers:?}");
+        answers.iter().map(Value::to_string).collect::<Vec<_>>()
     };
 
-    let off = call(false);
-    assert!(off.contains("MCP host is off, so it was not started"), "{off}");
-    assert!(off.contains("Settings › Agent › MCP"), "{off}");
+    for off in call(false) {
+        assert!(off.contains("MCP host is off, so it was not started"), "{off}");
+        assert!(off.contains("Settings › Agent › MCP"), "{off}");
+    }
     assert!(!started.exists(), "the app was started with the switch off");
 
-    let on = call(true);
-    assert!(
-        on.contains("Lattice was started") || on.contains("Lattice could not be started"),
-        "{on}"
-    );
+    for on in call(true) {
+        assert!(
+            on.contains("Lattice was started") || on.contains("Lattice could not be started"),
+            "{on}"
+        );
+    }
 }

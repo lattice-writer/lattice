@@ -1538,8 +1538,8 @@ msgid "A citation key cannot be empty or contain spaces, commas, braces, quotes 
 msgstr "A citation key cannot be empty or contain spaces, commas, braces, quotes or %."
 
 #: src/settings/mcp-host-section.tsx
-msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
-msgstr "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line; it cannot reach a project that is not open, the bibliography’s file, a figure, a slide or Overleaf."
+msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line. It can start Lattice and open any project folder, except your home folder and the folders above it, Desktop, Downloads, Documents, a drive’s root and temporary folders. It cannot reach the bibliography’s file, a figure, a slide or Overleaf."
+msgstr "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, add notes, replies, questions and proposals to its annotations under its own name, and open a file at a line. It can start Lattice and open any project folder, except your home folder and the folders above it, Desktop, Downloads, Documents, a drive’s root and temporary folders. It cannot reach the bibliography’s file, a figure, a slide or Overleaf."
 
 #: src/settings/mcp-host-section.tsx
 msgid "A client gains Lattice’s own tools: the open projects’ files and documents, the caret and selection, the annotations, the build’s diagnostics, the compiled PDF’s page, and the bibliography Lattice verifies. It can write text files in an open project, create and edit boards and sheets, and open a file at a line; it cannot reach a project that is not open, add to the annotations, or reach a slide or Overleaf."
@@ -1566,8 +1566,8 @@ msgid "A connected agent works in the projects open in Lattice: it reads their f
 msgstr "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, and writes files in them. Lattice connects it for every folder, and again after Lattice restarts."
 
 #: src/settings/mcp-host-section.tsx
-msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
-msgstr "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. Lattice connects it for every folder, and again after Lattice restarts."
+msgid "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. It can also start Lattice to open another project folder. Lattice connects it for every folder, and again after Lattice restarts."
+msgstr "A connected agent works in the projects open in Lattice: it reads their files, annotations, the selection and the build’s diagnostics, writes files in them and adds notes. It can also start Lattice to open another project folder. Lattice connects it for every folder, and again after Lattice restarts."
 
 #: src/platform/host-errors-workspace.ts
 msgid "A copy must keep a text file's extension, such as .tex or .txt."
@@ -11948,6 +11948,10 @@ msgstr "On this Mac"
 #: src/settings/mcp-host-section.tsx
 msgid "On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once."
 msgstr "On. Connected agents reach the projects open in Lattice while Lattice runs. Turn it off to disconnect them all at once."
+
+#: src/settings/mcp-host-section.tsx
+msgid "On. Connected agents reach the projects open in Lattice, and can start Lattice to open one. Turn it off to disconnect them all at once."
+msgstr "On. Connected agents reach the projects open in Lattice, and can start Lattice to open one. Turn it off to disconnect them all at once."
 
 #: src/papers/add-papers-sheet.tsx
 #: src/papers/pdf-card.ts
