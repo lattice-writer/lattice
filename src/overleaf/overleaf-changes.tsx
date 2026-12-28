@@ -2,8 +2,9 @@
  * Overleaf's tracked-change suggestions, as a panel you can actually work in.
  *
  * A suggestion is read, not decoded: the sentence around it in the reading
- * font, trimmed at word edges, with the change marked in its author's colour
- * (the colour they have in comments, chat and the presence stack); who and
+ * font, trimmed at word edges, with the change tinted as it is in the editor,
+ * the author's colour (the one they have in comments, chat and the presence
+ * stack) staying on their face; who and
  * when on one quiet line; accept and reject as two labelled icons at that
  * line's end. Suggestions sit under the section of the paper they are in, so
  * "the abstract" reads apart from "the method" without opening anything.
@@ -25,6 +26,7 @@ import { formatCommentTimestamp } from "../editor/comments/editor-comments";
 import { parseLatexOutline, flattenOutline } from "../editor/latex/latex-outline";
 import { lineCounter } from "../editor/latex/latex-text";
 import { hueColor } from "../components/ui/collab-colors";
+import { changeWords } from "../editor/tracked-changes";
 import { formatCount } from "../i18n";
 import { trackedChangeContext } from "./overleaf-editor-extensions";
 import { PersonAvatar } from "./overleaf-person-avatar";
@@ -96,7 +98,7 @@ export function OverleafChangeCard(props: {
   const before = wholeWords(prefix, "before", prefix.length < CONTEXT_CHARS);
   const after = wholeWords(suffix, "after", suffix.length < CONTEXT_CHARS);
   const color = hueColor(change.hue);
-  const mark = { borderColor: color, textDecorationColor: color, background: hueColor(change.hue, change.deletion ? 0.1 : 0.14) };
+  const { lead, words, trail } = changeWords(quote || t`(no text)`);
   const Root = margin ? "div" : "li";
   return (
     <Root className="overleaf-change" data-variant={margin ? "margin" : undefined}>
@@ -139,9 +141,11 @@ export function OverleafChangeCard(props: {
       </div>
       <button type="button" className="overleaf-change-text" title={t`Show this in the editor`} onClick={() => props.onReveal(change.position)}>
         {!margin && <span className="overleaf-change-context">{before.cut && "…"}{before.text}</span>}
+        {lead}
         {change.deletion
-          ? <del style={mark}>{quote || t`(no text)`}</del>
-          : <ins style={mark}>{quote || t`(no text)`}</ins>}
+          ? <del className="lx-change is-delete lx-change-start lx-change-end">{words}</del>
+          : <ins className="lx-change is-insert lx-change-start lx-change-end">{words}</ins>}
+        {trail}
         {!margin && <span className="overleaf-change-context">{after.text}{after.cut && "…"}</span>}
       </button>
     </Root>

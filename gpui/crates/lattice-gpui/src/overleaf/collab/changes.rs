@@ -2,14 +2,14 @@
 //! suggestions in the order they come in the text, under the section each
 //! falls in, each a row saying who added or deleted what and when, with
 //! Accept and Reject, and the sentence around it as the paper reads, the
-//! change marked in its author's colour (which shows it in the editor).
+//! change tinted as it is in the editor (which a press shows it in).
 //! With two or more, Accept all and Reject all.
 
 use std::{ops::Range, sync::LazyLock};
 
-use gpui::{HighlightStyle, StrikethroughStyle, StyledText, UnderlineStyle};
+use gpui::{HighlightStyle, StrikethroughStyle, StyledText};
 use lattice_core::overleaf_rt::{TrackedChange, tracked};
-use lattice_editor::remote_cursors::hue_color;
+use lattice_editor::{remote_cursors::hue_color, tracked as look};
 use lattice_i18n::t;
 use lattice_ui::components::{Button, ButtonSize, ButtonVariant, IconButton};
 use regex::Regex;
@@ -208,26 +208,26 @@ impl OverleafCollabPanel {
             });
         });
         let (sentence, marked) = quoted(text, change);
+        let colors = look::colors(&palette, false);
         let style = if change.deletion {
             HighlightStyle {
-                background_color: Some(hue.opacity(0.10)),
+                color: Some(palette.text_secondary),
+                background_color: Some(colors.delete),
                 strikethrough: Some(StrikethroughStyle {
-                    thickness: px(1.5),
-                    color: Some(hue),
+                    thickness: look::STRIKE,
+                    color: Some(colors.strike),
                 }),
                 ..HighlightStyle::default()
             }
         } else {
             HighlightStyle {
-                background_color: Some(hue.opacity(0.14)),
-                underline: Some(UnderlineStyle {
-                    thickness: px(1.5),
-                    color: Some(hue),
-                    wavy: false,
-                }),
+                background_color: Some(colors.insert),
                 ..HighlightStyle::default()
             }
         };
+        // The spaces at the change's ends stay bare.
+        let words = look::words(&sentence[marked.clone()]);
+        let tinted = marked.start + words.start..marked.start + words.end;
         let context = HighlightStyle {
             color: Some(palette.text_secondary),
             ..HighlightStyle::default()
@@ -236,7 +236,7 @@ impl OverleafCollabPanel {
         if marked.start > 0 {
             highlights.push((0..marked.start, context));
         }
-        highlights.push((marked.clone(), style));
+        highlights.push((tinted, style));
         if marked.end < sentence.len() {
             highlights.push((marked.end..sentence.len(), context));
         }

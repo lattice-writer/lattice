@@ -1,15 +1,14 @@
 //! A margin review item's card (`OverleafThreadCard` and
 //! `OverleafChangeCard` in their margin variant): a comment's first message
 //! with Resolve and Delete in its corner, its later replies folded and its
-//! reply box; a suggestion's author, kind and age with Accept and Reject over
-//! its text in the author's hue.
+//! reply box; a suggestion as every change card draws one
+//! (`change_card.rs`).
 
 use gpui::{
     AnyElement, App, Context, InteractiveElement as _, IntoElement, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
-use lattice_editor::remote_cursors::hue_color;
 use lattice_i18n::t;
 use lattice_ui::{
     ActiveLattice as _, Elevation, Icon, TextRole, TextRoleStyle as _, components::IconButton,
@@ -17,7 +16,9 @@ use lattice_ui::{
 };
 
 use super::{CARD, CardVariant, ItemKind, MarginItem};
-use crate::editor_panel::{EditorPanel, EditorPanelEvent, overleaf_review::ReviewAction};
+use crate::editor_panel::{
+    EditorPanel, EditorPanelEvent, change_card, overleaf_review::ReviewAction,
+};
 
 impl EditorPanel {
     /// An item's card (`data-variant="margin"`).
@@ -167,86 +168,28 @@ impl EditorPanel {
                 )
                 .into_any_element()
             }
-            ItemKind::Change(change) => {
-                let hue = hue_color(change.change.hue as f32);
-                let kind = if change.change.deletion {
-                    t!("deleted")
-                } else {
-                    t!("added")
-                };
-                let at = change
-                    .change
-                    .timestamp
-                    .as_deref()
-                    .map(crate::overleaf::picker::relative_time)
-                    .unwrap_or_default();
-                let id = change.change.id.clone();
-                let disabled = !change.can_act || id.starts_with("provisional:");
-                let text = change.change.text.clone();
-                let body = div()
-                    .pl(px(24.))
-                    .font_family(cx.lattice().fonts.display.clone())
-                    .text_size(px(15.))
-                    .line_height(px(22.))
-                    .bg(hue.opacity(if change.change.deletion { 0.10 } else { 0.14 }))
-                    .when(change.change.deletion, |this| this.line_through())
-                    .when(!change.change.deletion, |this| this.underline())
-                    .child(if text.trim().is_empty() {
-                        t!("(no text)").to_string()
-                    } else {
-                        text
-                    });
-                card.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .text_role(TextRole::Caption, cx)
-                        .text_color(palette.text_secondary)
-                        .child(crate::overleaf::collab::avatar(
-                            &change.author,
-                            hue,
-                            px(18.),
-                        ))
-                        .child(
-                            div()
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_color(palette.text)
-                                .font_weight(FONT_WEIGHT_MEDIUM)
-                                .child(change.author.clone()),
-                        )
-                        .child(div().flex_none().child(kind))
-                        .child(div().flex_none().child(at))
-                        .child(
-                            div()
-                                .ml_auto()
-                                .flex()
-                                .gap(px(2.))
-                                .child(
-                                    IconButton::new(
-                                        SharedString::from(format!("margin-accept-{id}")),
-                                        Icon::CHECK,
-                                    )
-                                    .tooltip(t!("Accept"))
-                                    .disabled(disabled)
-                                    .on_click(emit(ReviewAction::Accept(id.clone()))),
-                                )
-                                .child(
-                                    IconButton::new(
-                                        SharedString::from(format!("margin-reject-{id}")),
-                                        Icon::X,
-                                    )
-                                    .tooltip(t!("Reject"))
-                                    .disabled(disabled)
-                                    .on_click(emit(ReviewAction::Reject(id.clone()))),
-                                ),
-                        ),
-                )
-                .child(body)
-                .into_any_element()
+            ItemKind::Change(mark) => {
+                let change = &mark.change;
+                let disabled = !mark.can_act || change.id.starts_with("provisional:");
+                let (accept, reject) = change_card::actions(
+                    SharedString::from(format!("margin-accept-{}", change.id)),
+                    SharedString::from(format!("margin-reject-{}", change.id)),
+                );
+                let buttons = (
+                    accept
+                        .disabled(disabled)
+                        .on_click(emit(ReviewAction::Accept(change.id.clone()))),
+                    reject
+                        .disabled(disabled)
+                        .on_click(emit(ReviewAction::Reject(change.id.clone()))),
+                );
+                card.p(px(12.))
+                    .font_family(cx.lattice().fonts.ui.clone())
+                    .text_size(px(13.))
+                    .line_height(px(18.))
+                    .text_color(palette.text)
+                    .child(change_card::entry(mark.entry(), buttons, cx))
+                    .into_any_element()
             }
         }
     }

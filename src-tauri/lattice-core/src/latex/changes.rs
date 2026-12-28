@@ -127,7 +127,8 @@ pub fn export_changes_pdf(
     }
     let run = Runner { exports, export, capture: &scratch.0 };
     let versions = Versions { older: &older, newer: &newer, document: &document };
-    let built = mark_and_build(&run, &latexdiff, versions, options, &manifest)?;
+    let markup = markup_definitions(options);
+    let built = mark_and_build(&run, &latexdiff, versions, options, &markup, &manifest)?;
     let saved = changes_name(&document, "pdf");
     let target = project::safe_path(root, &saved)?;
     fs::copy(&built.pdf, &target).map_err(|error| format!("Could not save {saved}: {error}"))?;
@@ -151,11 +152,12 @@ struct Built {
     unmarked: usize,
 }
 
-/// latexdiff, then the build in the newer version's folder: every change
-/// marked first, then with plainer markup. The reason the first attempt
-/// failed is the error when neither builds.
+/// latexdiff, then the build in the newer version's folder, with `markup`
+/// defining how a change looks: every change marked first, then with plainer
+/// markup. The reason the first attempt failed is the error when neither
+/// builds.
 fn mark_and_build(
-    run: &Runner, latexdiff: &Path, versions: Versions, options: ChangesPdfOptions,
+    run: &Runner, latexdiff: &Path, versions: Versions, options: ChangesPdfOptions, markup: &str,
     manifest: &ProjectManifest,
 ) -> Result<Built, String> {
     repair::same_bibliography(versions.older, versions.newer, versions.document)?;
@@ -170,7 +172,7 @@ fn mark_and_build(
             options,
             simplified,
         )
-        .and_then(|tex| build_repairing(run, versions, with_markup(&tex, options), manifest));
+        .and_then(|tex| build_repairing(run, versions, with_markup(&tex, markup), manifest));
         match attempt {
             Ok((pdf, unmarked)) => return Ok(Built { pdf, simplified, unmarked }),
             Err(Failed::Export(reason)) => return Err(reason),
@@ -275,9 +277,8 @@ fn latexdiff_output(
         .map_err(|error| format!("latexdiff wrote invalid text: {error}").into())
 }
 
-/// The marks the sheet asked for, defined after latexdiff's own.
-fn with_markup(tex: &str, options: ChangesPdfOptions) -> String {
-    let block = markup_definitions(options);
+/// `tex` with the definitions in `block` after latexdiff's own.
+fn with_markup(tex: &str, block: &str) -> String {
     if let Some(at) = tex.find(PREAMBLE_END) {
         let end = tex[at..].find('\n').map_or(tex.len(), |line| at + line + 1);
         return format!("{}{block}{}", &tex[..end], &tex[end..]);
@@ -288,6 +289,7 @@ fn with_markup(tex: &str, options: ChangesPdfOptions) -> String {
     }
 }
 
+/// The marks the export sheet asked for.
 fn markup_definitions(options: ChangesPdfOptions) -> String {
     let added = if options.colour { r"{\protect\color{blue}\uwave{#1}}" } else { r"{\uwave{#1}}" };
     let deleted = match (options.keep_deleted, options.colour) {
@@ -415,7 +417,7 @@ mod tests {
         let tex = format!(
             "\\documentclass{{article}}\n{PREAMBLE_END}\n\\begin{{document}}x\\end{{document}}\n"
         );
-        let marked = with_markup(&tex, OPTIONS);
+        let marked = with_markup(&tex, &markup_definitions(OPTIONS));
         let ours = marked.find("%DIF LATTICE MARKUP").unwrap();
         assert!(
             ours > marked.find(PREAMBLE_END).unwrap()
@@ -438,8 +440,10 @@ mod tests {
         assert!(bars.contains(r"\protect\cbstart{\protect\color{blue}\uwave{#1}}\protect\cbend"));
 
         // Without latexdiff's marker the definitions still land in the preamble.
-        let bare =
-            with_markup("\\documentclass{article}\n\\begin{document}x\\end{document}\n", OPTIONS);
+        let bare = with_markup(
+            "\\documentclass{article}\n\\begin{document}x\\end{document}\n",
+            &markup_definitions(OPTIONS),
+        );
         assert!(
             bare.find("%DIF LATTICE MARKUP").unwrap() < bare.find("\\begin{document}").unwrap()
         );

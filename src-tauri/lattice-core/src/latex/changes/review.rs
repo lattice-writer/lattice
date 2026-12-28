@@ -28,13 +28,51 @@ use std::fs;
 use std::path::Path;
 use walkdir::WalkDir;
 
-/// Insertions in blue and deletions struck through in red, on every page: Word's look.
+/// What latexdiff is asked for: every change and deleted text, on every page.
+/// [`MARKUP`], not `colour`, says how they look.
 const OPTIONS: ChangesPdfOptions = ChangesPdfOptions {
     colour: true,
     keep_deleted: true,
     margin_bars: false,
     only_changed_pages: false,
 };
+
+/// The app's own tracked-change look: added words on pale green, deleted ones
+/// grey and struck through on pale red. The PDF exported for a reviewer keeps
+/// its blue and red.
+///
+/// The tints are ulem leaders so they break with the line, and are smashed so
+/// that no line moves. In maths ulem draws its leaders over the formula, which
+/// an opaque tint would hide, so there the formula is boxed and set on top.
+/// The `{}` keeps the space before a relation that opens an `align` column.
+/// Under xeCJK only xeCJKfntef lets ulem break between Chinese characters.
+const MARKUP: &str = r"%DIF LATTICE MARKUP
+\RequirePackage{color}
+\ifdefined\xeCJKsetup\RequirePackage{xeCJKfntef}\fi
+\definecolor{latticeadd}{RGB}{217,230,225}
+\definecolor{latticedel}{RGB}{247,232,232}
+\definecolor{latticestrike}{RGB}{188,65,62}
+\definecolor{latticeold}{RGB}{95,95,100}
+\newcommand{\latticeblock}[2]{\textcolor{#1}{\vrule width #2 height .85em depth .25em}}
+\newcommand{\latticestroke}[1]{\textcolor{latticestrike}{\vrule width #1 height .3em depth -.22em}}
+\newsavebox{\latticebox}
+\DeclareRobustCommand{\latticeadded}[1]{\ifmmode
+  \sbox{\latticebox}{$\displaystyle{}#1$}%
+  \rlap{\textcolor{latticeadd}{\vrule width\wd\latticebox height\ht\latticebox depth\dp\latticebox}}\usebox{\latticebox}%
+\else
+  \bgroup\markoverwith{\smash{\hbox to .5pt{\latticeblock{latticeadd}{1pt}\hss}}}\ULon{#1}%
+\fi}
+\DeclareRobustCommand{\latticedeleted}[1]{\ifmmode
+  \sbox{\latticebox}{$\displaystyle{}#1$}%
+  \rlap{\textcolor{latticedel}{\vrule width\wd\latticebox height\ht\latticebox depth\dp\latticebox}}%
+  \rlap{\latticestroke{\wd\latticebox}}\usebox{\latticebox}%
+\else
+  \bgroup\markoverwith{\smash{\hbox to .5pt{\rlap{\latticeblock{latticedel}{1pt}}\latticestroke{1pt}\hss}}}\ULon{#1}%
+\fi}
+\renewcommand{\DIFadd}[1]{{\latticeadded{#1}}}
+\renewcommand{\DIFdel}[1]{{\color{latticeold}\latticedeleted{#1}}}
+%DIF END LATTICE MARKUP
+";
 
 /// The PDF with the changes since review mode's base marked, as bytes; the
 /// number `exports.begin()` gave this build stops it once a later one starts.
@@ -82,7 +120,7 @@ pub fn review_changes_pdf(
     let latexdiff = commands::resolve("latexdiff");
     let run = Runner { exports, export, capture: &build };
     let versions = Versions { older: &older, newer: &newer, document: &document };
-    let built = mark_and_build(&run, &latexdiff, versions, OPTIONS, &manifest)?;
+    let built = mark_and_build(&run, &latexdiff, versions, OPTIONS, MARKUP, &manifest)?;
     fs::read(&built.pdf).map_err(|error| error.to_string())
 }
 

@@ -362,8 +362,8 @@
 .overleaf-change-actions .ui-icon-button { color: var(--text-secondary); }
 .overleaf-change-actions .overleaf-change-accept:hover:not(:disabled) { background: var(--status-success-soft); color: var(--status-success); }
 .overleaf-change-actions .overleaf-change-reject:hover:not(:disabled) { background: var(--status-danger-soft); color: var(--status-danger); }
-/* The sentence as the paper reads, the change marked in its author's colour.
-   It lines up with the name, past the face. */
+/* The sentence as the paper reads, the change tinted as tracked-changes.css
+   tints it. It lines up with the name, past the face. */
 .overleaf-change-text {
   min-width: 0;
   padding: 0 0 0 calc(18px + var(--space-3));
@@ -379,14 +379,7 @@
 }
 .overleaf-change-context { color: var(--text-secondary); transition: color var(--motion-fast); }
 .overleaf-change-text:hover .overleaf-change-context { color: var(--text-primary); }
-.overleaf-change-text :is(ins, del) {
-  padding: 0 1px;
-  color: var(--text-primary);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-.overleaf-change-text ins { text-decoration: none; border-bottom: 2px solid; border-radius: 2px 2px 0 0; }
-.overleaf-change-text del { text-decoration-line: line-through; text-decoration-thickness: 2px; border-radius: 2px; }
+.overleaf-change-text ins { text-decoration: none; }
 
 /* ---------------------------------------------------------------- chat */
 

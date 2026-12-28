@@ -95,7 +95,8 @@ pub(super) fn entry(change: ChangeEntry, buttons: (Button, Button), cx: &App) ->
         .child(div().flex().gap(px(6.)).child(buttons.0).child(buttons.1))
 }
 
-/// The old words struck through on red, then the new on green.
+/// The old words struck through on red, then the new on green; a change of
+/// nothing but spaces or line breaks reads "(no text)".
 fn drawn(removed: &str, added: &str, cx: &App) -> StyledText {
     let palette = cx.palette();
     let colors = tracked::colors(palette, false);
@@ -132,5 +133,15 @@ fn drawn(removed: &str, added: &str, cx: &App) -> StyledText {
             ..HighlightStyle::default()
         },
     );
+    if text.is_empty() {
+        text = t!("(no text)").to_string();
+        runs.push((
+            0..text.len(),
+            HighlightStyle {
+                color: Some(palette.text_secondary),
+                ..HighlightStyle::default()
+            },
+        ));
+    }
     StyledText::new(text).with_highlights(runs)
 }

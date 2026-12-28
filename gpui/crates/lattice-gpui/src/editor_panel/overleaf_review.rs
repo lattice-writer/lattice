@@ -63,6 +63,28 @@ pub struct ChangeMark {
     pub can_act: bool,
 }
 
+impl ChangeMark {
+    /// The suggestion as a change card says it, its author's colour on the dot.
+    pub(super) fn entry(&self) -> ChangeEntry {
+        let change = &self.change;
+        let (removed, added) = if change.deletion {
+            (change.text.clone(), String::new())
+        } else {
+            (String::new(), change.text.clone())
+        };
+        ChangeEntry {
+            dot: hue_color(change.hue as f32),
+            author: self.author.clone(),
+            age: change
+                .timestamp
+                .as_deref()
+                .map(|at| crate::overleaf::picker::relative_time(at).into()),
+            removed,
+            added,
+        }
+    }
+}
+
 /// What the writer asked of a suggestion on its card.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ReviewAction {
@@ -401,25 +423,7 @@ fn change_card(
                 .disabled(!mark.can_act)
                 .on_click(decide(ReviewAction::Reject(change.id.clone()))),
         );
-        let (removed, added) = if change.deletion {
-            (change.text.clone(), String::new())
-        } else {
-            (String::new(), change.text.clone())
-        };
-        let entry = change_card::entry(
-            ChangeEntry {
-                dot: hue_color(change.hue as f32),
-                author: mark.author.clone(),
-                age: change
-                    .timestamp
-                    .as_deref()
-                    .map(|at| crate::overleaf::picker::relative_time(at).into()),
-                removed,
-                added,
-            },
-            buttons,
-            cx,
-        );
+        let entry = change_card::entry(mark.entry(), buttons, cx);
         card = card.child(entry.when(index > 0, |this| {
             this.pt(px(8.)).border_t_1().border_color(palette.line)
         }));
