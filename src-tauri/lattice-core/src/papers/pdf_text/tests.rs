@@ -1,5 +1,4 @@
 use super::*;
-use crate::papers::test_support::TestProject;
 use lopdf::content::{Content, Operation};
 use lopdf::{dictionary, Document, Object, Stream};
 
@@ -140,7 +139,9 @@ mod adding_a_link {
     use crate::commands;
     use crate::papers::import::{import_reference, FullText};
     use crate::papers::library::list_papers;
-    use crate::papers::test_support::{fake_raw_bibcite, serve_once, tool_lock, ToolOverride};
+    use crate::papers::test_support::{
+        fake_raw_bibcite, serve_once, tool_lock, TestProject, ToolOverride,
+    };
     use crate::papers::{HistoryMode, ImportResult};
     use std::fs;
     use std::sync::atomic::AtomicBool;
