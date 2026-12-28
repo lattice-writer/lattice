@@ -6,7 +6,6 @@
  */
 import { PDFSlick, type PDFSlickOptions } from "@pdfslick/core";
 import {
-  adaptPdfSlickL10n,
   PDF_CMAP_URL,
   PDF_MIN_SCALE,
   PDF_STANDARD_FONT_DATA_URL,
@@ -155,8 +154,6 @@ export function createViewerRecord(
   // of a long PDF's. The window reaches as far as the smallest zoom shows, so
   // a zoom previewed as a transform of the pages (use-pdf-zoom.ts) has them.
   slick.viewer.pageWindowMinScale = toViewerScale(PDF_MIN_SCALE);
-  // Before loadDocument, whose metadata parser asks for these strings.
-  adaptPdfSlickL10n(slick.l10n);
   const record: ViewerRecord = { key, slick, root, viewer, textLayers: new Map(), cleanup: [], destroyed: false };
   // After the window moves to a display of another pixel density. refresh()
   // recomputes every page's output scale from the new devicePixelRatio and
