@@ -191,14 +191,19 @@ pub fn base_beside(
         let theirs = run
             .as_ref()
             .is_some_and(|run| run.range.start <= hunk.from && hunk.to <= run.range.end);
-        // The buffer tells a letter added to a changed word as an insertion
-        // beside it, where two texts show the word replaced. In front counts
-        // too: a first letter taken into the base makes one word of the two,
-        // and what is typed next would leave that letter there.
-        let lengthens = end == start
-            && (start == hunk.to && one_word(&seen[..start], &edit.insert)
-                || start == hunk.from && one_word(&edit.insert, &seen[start..]));
-        (hunk.from < hunk.to && (start < hunk.to && end > hunk.from || lengthens))
+        // The buffer tells a letter added to a changed word, or the space
+        // beside it taken out, as an edit next to the change, where two texts
+        // show the word replaced. In front counts too: a first letter taken
+        // into the base makes one word of the two, and what is typed next
+        // would leave that letter there. Where text was only removed, a
+        // deletion can join two words the base has apart.
+        let (before, after) = (&seen[..start], &seen[end..]);
+        let insert = edit.insert.as_str();
+        let lengthens = start == hunk.to
+            && one_word(before, if insert.is_empty() { after } else { insert })
+            || end == hunk.from && one_word(if insert.is_empty() { before } else { insert }, after);
+        ((hunk.from < hunk.to || insert.is_empty()) && lengthens)
+            || (hunk.from < hunk.to && start < hunk.to && end > hunk.from)
             || (theirs && hunk.base_from < hunk.base_to && start <= hunk.to && end >= hunk.from)
     };
     // The buffer's own edits say what two texts can only guess: which of the
@@ -227,7 +232,10 @@ pub fn base_beside(
             continue;
         }
         let Range { start, end } = edit.range;
+        // A letter that starts the word after a removal goes behind the
+        // removed words, not before them.
         let removed_here = end == start
+            && !one_word(&edit.insert, &seen[end..])
             && waiting
                 .iter()
                 .any(|hunk| hunk.from == start && hunk.to == start);
@@ -275,7 +283,39 @@ pub fn base_beside(
             took_over,
         }
     });
+    // A step of several edits leaves no run to take out, so the Agent's words
+    // are never taken for the writer's.
+    if edits.len() == 1
+        && let Some(based) = run
+            .as_ref()
+            .and_then(|run| typed_before_a_change(&based, text, run))
+    {
+        return (based, false, None);
+    }
     (based, true, run)
+}
+
+/// The base with what the writer typed straight before a waiting change, such
+/// as a sentence before the Agent's: once the typing no longer ends inside a
+/// word, a change that starts where it stood without it shows it was never
+/// part of that change.
+fn typed_before_a_change(base: &str, text: &str, run: &TypingRun) -> Option<String> {
+    let Range { start, end } = run.range;
+    let typed = &text[start..end];
+    if run.took_over || typed.chars().next_back().is_none_or(is_word) {
+        return None;
+    }
+    let rest = format!("{}{}", &text[..start], &text[end..]);
+    let hunk = hunks(base, &rest)
+        .into_iter()
+        .find(|hunk| hunk.from == start && hunk.from < hunk.to)?;
+    Some(apply(
+        base,
+        &[Edit {
+            range: hunk.base_from..hunk.base_from,
+            insert: typed.to_string(),
+        }],
+    ))
 }
 
 /// The bytes at the start and, past those, at the end of what `edit` replaces
