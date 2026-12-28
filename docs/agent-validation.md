@@ -607,10 +607,16 @@ it is green locally but red in CI, suspect its freshness cache first:
 
 ## A failed check
 
+A main commit's macOS job shown `cancelled` with no step run was usually
+replaced by a newer commit's (`ci.yml`, `concurrency`); it is not a failure to
+chase, and a `perf-bench-webkit` check reads red with it.
+`gh run rerun <run> --failed` runs it after all.
+
 A red CI check that your change cannot reach is probably a known flake: search
 the pinned [Known flakes](https://github.com/lattice-writer/lattice/issues/342) issue
 for the test's name before you investigate it. When CI fails on `main`,
-`flake-rerun.yml` re-runs the failed jobs once; on any branch, a re-run that
+`flake-rerun.yml` re-runs the failed jobs once (not for a commit main has moved
+past whose jobs include some cancelled before they started); on any branch, a re-run that
 passes records what failed the attempt before. `synara-pin` is never recorded:
 it checks the published Synara fork, so it rightly passes on a re-run once the
 fork branch is pushed. `flake-hunt.yml` records what

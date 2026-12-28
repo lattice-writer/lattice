@@ -57,9 +57,21 @@ on:
         default: ""
 
 # One run per pull request, branch and platform: a newer push cancels the one
-# in progress. Main and tags group by commit instead, so every merge and
-# release runs to its end, and a dispatch for a commit already running queues
-# behind it.
+# in progress. Main and tags group by commit instead, so no merge's or
+# release's run is cancelled as a whole, and a dispatch for a commit already
+# running queues behind it.
+#
+# A push to main's macOS jobs also share one group per job, because GitHub
+# runs at most five macOS jobs at once for the account and a run per merge
+# filled that queue ahead of every pull request's check-macos. Each group holds
+# one job waiting for or running on a runner and one waiting behind it, which a
+# newer commit's replaces (cancelled, never started); the one holding the group
+# is left to finish. So a main commit's macOS jobs may be cancelled as
+# superseded while its other jobs run to their end. Dispatches, pull requests
+# and re-run attempts get a group to themselves, so they neither wait nor
+# replace the tip's job. GitHub orders a group by when each job reaches it, so
+# an older commit whose earlier jobs finished after a newer one's can still
+# take its place.
 concurrency:
   group: ci-${{ github.ref }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.sha || 'branch' }}-${{ inputs.platform || 'all' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
@@ -368,6 +380,8 @@ jobs:
     needs: [changes, bench-page]
     if: ${{ !cancelled() && needs.bench-page.result == 'success' && github.event_name != 'pull_request' && needs.changes.outputs.perf-bench != 'false' && needs.changes.outputs.macos-local-webkit != 'true' }}
     runs-on: macos-latest
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.run_attempt == 1 && 'main-macos-perf-bench-webkit' || format('macos-perf-bench-webkit-{0}-{1}', github.run_id, github.run_attempt) }}-${{ matrix.shard }}
     strategy:
       fail-fast: false
       matrix:
@@ -406,6 +420,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' && needs.changes.outputs.macos != 'false' && needs.changes.outputs.macos-local-rust != 'true' }}
     runs-on: macos-latest
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.run_attempt == 1 && 'main-macos-rust' || format('macos-rust-{0}-{1}', github.run_id, github.run_attempt) }}
     steps:
       - uses: actions/checkout@v7
       # Installs the Rust release rust-toolchain.toml pins, with its components and target.

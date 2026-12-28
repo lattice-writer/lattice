@@ -27,6 +27,11 @@ name: Flake rerun
 # the signal they need. Only the first attempt: the re-run's own completion
 # must not re-run it again.
 #
+# A commit main has moved past is not re-run when any of its jobs was cancelled
+# with no step run: ci.yml and gpui.yml cancel a superseded commit's waiting
+# macOS jobs, and `--failed` re-runs cancelled jobs too, which would put them
+# back in the queue they were cleared from.
+#
 # Bench harness is watched beside CI: its smoke test has flaked on main.
 # GPUI is watched too: its macOS job is often cancelled after exactly 15
 # minutes in the runner queue with no step run (GitHub runs at most five macOS
@@ -75,10 +80,18 @@ jobs:
                 else ([.steps[] | select(.conclusion == "failure")] | sort_by(.number) | first | .name // "") as $s
                   | if ($s | compile_step) then "compile" else "rerun" end end]
             | any(. == "rerun")' jobs.json)
+          tip=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          unrun=$(jq -s '[.[].jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0)] | length' jobs.json)
+          if [ "$tip" != "$HEAD_SHA" ] && [ "$unrun" -gt 0 ]; then
+            echo "main has moved past this commit and $unrun of its jobs never started; not re-running. $RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+            rerun=false
+          else
+            [ "$rerun" = true ] || echo "Every failed job failed in a compile, clippy or format step; a re-run would fail again. $RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "rerun=$rerun" | tee -a "$GITHUB_OUTPUT"
-          [ "$rerun" = true ] || echo "Every failed job failed in a compile, clippy or format step; a re-run would fail again. $RUN_URL" >> "$GITHUB_STEP_SUMMARY"
         env:
           RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
       - name: Re-run the failed jobs once
         if: steps.decide.outputs.rerun == 'true'
         run: gh run rerun "$RUN_ID" --failed --repo "$REPO"
