@@ -36,6 +36,7 @@ async function pageDataUrl(url: string): Promise<string> {
   if (url.startsWith("data:")) return url;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${response.status}`);
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- a data URL, not words anyone reads
   return `data:text/html;charset=utf-8,${encodeURIComponent(await response.text())}`;
 }
 
