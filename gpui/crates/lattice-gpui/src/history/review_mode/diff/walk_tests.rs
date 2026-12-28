@@ -90,8 +90,8 @@ fn next_goes_through_every_change_before_any_comes_round_again() {
             let mut selection = head..at[tail + below(at.len() - tail)];
             let mut visited = Vec::new();
             for _ in 0..=found.len() {
-                let index = step_from(&found, selection.clone(), head, forward)
-                    .expect("a change to go to");
+                let index =
+                    step_from(&found, selection.clone(), head, forward).expect("a change to go to");
                 head = found[index].from;
                 selection = head..head;
                 assert_eq!(
