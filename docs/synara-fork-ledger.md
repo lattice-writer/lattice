@@ -19,7 +19,23 @@ contracts. Treat "keep it in the seam" as the goal for new work. Re-measure afte
 git diff --shortstat upstream/main HEAD
 ```
 
-The current pin is `332c2eb13`, the squash commit of fork PR [118](https://github.com/leo1oel/synara/pull/118) on `amp/lattice-v1.6.8-sync`.
+The current pin is `6e845551c`, the merge commit of fork PR [119](https://github.com/leo1oel/synara/pull/119) on `amp/lattice-v1.6.8-sync`.
+PR 119 is the only change over the previous pin `332c2eb13`.
+
+- **Selected text (PR 119):** in the embed, selected text in replies, your own messages and the composer draws as the PDF and the visual Markdown editor draw it, a rounded blue block (`#3d7af2` at 35%, light and dark) that joins across paragraphs.
+  The browser's own selection stays underneath, so copying and editing are unchanged, and text an input method is still composing is left to it.
+  Elsewhere in the embed, the native highlight takes the same blue instead of the accent color; standalone Synara keeps its own.
+- **Range:** web app only; no migration or protocol contract changed.
+  `apps/web/package.json` gains `fast-check` as a test dependency, so `bun.lock` changes; nothing the service ships changes.
+- **Open:** the fork's streaming-follow browser test (`MessagesTimeline.scroll.browser.tsx`) failed on a developer Mac at this change and passed in the fork's CI; whether the selection layer slows streaming is still being measured.
+- **Checks:** `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass, the audit on clean checkouts of both pins.
+  The embed browser and server regressions pass at this pin.
+  In an unbundled Lattice build with the staged runtime, reply and composer selections match the Markdown and PDF ones, and the copied text is the same as at the previous pin.
+- **Not run:** no size report, packaged app or start with port 3773 occupied; the [pin-change checklist](release-process.md#after-a-synara-pin-change) is owed before the next release.
+
+**Fork size.** `git diff --shortstat 724cc93e4 6e845551c` in the fork (upstream `v2.7.0`): 1142 files, +116,987 / −14,702 lines.
+
+Under it, `332c2eb13` is the squash commit of fork PR [118](https://github.com/leo1oel/synara/pull/118) on `amp/lattice-v1.6.8-sync`.
 It brings fork PRs [117](https://github.com/leo1oel/synara/pull/117) and 118 over the previous pin `38ce33538`.
 
 - **File links (PR 117):** in the embed, links with Chinese characters, spaces, `./` or a `:line` suffix can be clicked, files outside the project are sent to Lattice, and the message carries `line` and `column`.
@@ -29,8 +45,6 @@ It brings fork PRs [117](https://github.com/leo1oel/synara/pull/117) and 118 ove
 - **Checks:** both fork PRs' CI passed.
   `check-synara-upgrade.mjs` and `check-synara-pin.mjs` pass.
 - **Not run:** no staging, size report or installed app; the [pin-change checklist](release-process.md#after-a-synara-pin-change) is owed before the next release.
-
-**Fork size.** `git diff --shortstat 724cc93e4 332c2eb13` in the fork (upstream `v2.7.0`): 1135 files, +116,062 / −14,686 lines.
 
 Under it, `38ce33538` is the squash commit of fork PR [116](https://github.com/leo1oel/synara/pull/116), one commit over `989d47f74`.
 
