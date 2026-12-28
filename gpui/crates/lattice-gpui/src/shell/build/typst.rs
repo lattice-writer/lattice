@@ -7,6 +7,7 @@ use std::{
 
 use lattice_core::{
     latex::{BuildResult, ScrollMap},
+    project::is_typst_path,
     typst_wire::Reply,
 };
 use lattice_i18n::t;
@@ -38,5 +39,31 @@ pub(super) fn compile(
             *needs_typst = true;
             failed(t!("Typst support isn’t installed").to_string())
         }
+    }
+}
+
+/// Whether a build that left a PDF replaces the table held for it, with its
+/// own or with none. A restated LaTeX failure leaves the PDF before it, which
+/// keeps its table. Typst writes a PDF only when it succeeds, whatever
+/// `rewritten` says of a file that had no fingerprint before the build.
+pub(super) fn replaces_table(document: &str, success: bool, rewritten: bool) -> bool {
+    success || (rewritten && !is_typst_path(document))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::replaces_table;
+
+    /// The approved plan keeps the last table through a failed compile, and a
+    /// table answers only for the compile that wrote its PDF.
+    #[test]
+    fn a_typst_table_outlives_a_failed_compile_and_not_a_new_one() {
+        // Written again with the same bytes, and no table came with it.
+        assert!(replaces_table("book.typ", true, false));
+        // Failed, over a PDF the build had not fingerprinted.
+        assert!(!replaces_table("book.typ", false, true));
+        // LaTeX writes a PDF past its errors.
+        assert!(replaces_table("paper.tex", false, true));
+        assert!(!replaces_table("paper.tex", false, false));
     }
 }

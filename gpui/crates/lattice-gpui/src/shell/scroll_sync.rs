@@ -23,6 +23,7 @@ use lattice_core::latex::{
     self, PdfPlace, ScrollMap, SourcePlace,
     scroll_follow::{Carry, Follow, Pane, Report},
 };
+use lattice_core::project::is_typst_path;
 use lattice_i18n::t;
 use lattice_ui::components::ToastLevel;
 
@@ -91,14 +92,16 @@ pub(super) fn table_of(
     digest: Option<&str>,
     buffers: Buffers,
 ) -> Option<Table> {
-    let map = typeset.or_else(|| {
+    let map = if is_typst_path(document) {
+        typeset?
+    } else {
         let compiled = (buffers.0.iter())
             .map(|(path, written)| (path.clone(), written.text.clone()))
             .collect();
         latex::scroll_map_as_compiled(root, Some(document), &compiled)
             .inspect_err(|error| log::debug!("no table to scroll by: {error}"))
-            .ok()?
-    })?;
+            .ok()??
+    };
     Some(Table {
         pdf: root.join(document).with_extension("pdf"),
         digest: digest?.to_string(),

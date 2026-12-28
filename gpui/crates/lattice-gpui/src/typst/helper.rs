@@ -328,6 +328,19 @@ pub fn build(
     overlay: &HashMap<String, String>,
     one_off: bool,
 ) -> Result<(BuildResult, Option<ScrollMap>), Failure> {
+    build_between(binary, root, document, overlay, one_off, || {})
+}
+
+/// `build`, running `between` once the compile has answered and before its
+/// table is asked for: where a test tries to get another compile in.
+fn build_between(
+    binary: &Path,
+    root: &Path,
+    document: &str,
+    overlay: &HashMap<String, String>,
+    one_off: bool,
+    between: impl FnOnce(),
+) -> Result<(BuildResult, Option<ScrollMap>), Failure> {
     let request = Request::Compile(Compile {
         root: root.to_path_buf(),
         document: document.to_string(),
@@ -340,6 +353,7 @@ pub fn build(
     if !result.success {
         return Ok((result, None));
     }
+    between();
     let request = Request::ScrollTable(ScrollTable {
         root: root.to_path_buf(),
         document: document.to_string(),

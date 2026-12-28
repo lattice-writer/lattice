@@ -3,6 +3,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use lattice_core::latex::{TypesetFile, TypesetMark};
+
 use super::*;
 
 /// A helper script in `dir` that runs `body` after its shebang.
@@ -20,12 +22,15 @@ fn compile(binary: &Path, root: &Path) -> BuildResult {
     )
 }
 
+/// The helper is one per process: its tests take turns.
+static HELPER: Mutex<()> = Mutex::new(());
+
 /// A helper that never says hello, or that takes a compile and never
 /// answers, is killed at its deadline instead of holding every later build;
 /// and `stop` kills a helper mid-compile without waiting for the compile.
-/// One test, as the helper is one per process.
 #[test]
 fn a_hung_helper_is_killed_and_stop_never_waits() {
+    let _turn = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
     let dir = tempfile::tempdir().unwrap();
     let hello = format!(
         "echo '{}'",
@@ -151,4 +156,69 @@ fn a_hung_helper_is_killed_and_stop_never_waits() {
         !failure.outdated && !failure.message.is_empty(),
         "{failure:?}"
     );
+}
+
+/// The approved plan's rule that a table answers only for the PDF its compile
+/// wrote: the helper keeps one document, so another window's compile waits
+/// until this one's table is read.
+#[test]
+fn another_projects_compile_cannot_come_between_a_compile_and_its_table() {
+    let _turn = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
+    let dir = tempfile::tempdir().unwrap();
+    let (mine, theirs) = (dir.path().join("mine"), dir.path().join("theirs"));
+    let file = TypesetFile {
+        path: "main.typ".into(),
+        text: "Text.\n".into(),
+        includes: Vec::new(),
+    };
+    let mark = TypesetMark {
+        file: 0,
+        line: 1,
+        page: 1,
+        x: 72.0,
+        y: 96.0,
+    };
+    let table = ScrollMap::typeset(&[file], 0, &[mark], 1).unwrap();
+    let hello = serde_json::to_string(&Hello {
+        protocol: PROTOCOL,
+        version: "test".into(),
+    })
+    .unwrap();
+    let reply = serde_json::to_string(&Reply {
+        success: true,
+        has_pdf: true,
+        ..Reply::default()
+    })
+    .unwrap();
+    let answer = serde_json::to_string(&TableAnswer::To(table.clone())).unwrap();
+    let gone = serde_json::to_string(&TableAnswer::NotCompiled).unwrap();
+    // Like the real helper, it has a table only for the root it compiled last.
+    let helper = script(
+        dir.path(),
+        "keeping",
+        &format!(
+            r#"echo '{hello}'
+while IFS= read -r line; do
+  root=${{line#*'"root":"'}}
+  root=${{root%%'"'*}}
+  case $line in
+    '{{"compile"'*) kept=$root; echo '{reply}' ;;
+    *) if [ "$root" = "$kept" ]; then echo '{answer}'; else echo '{gone}'; fi ;;
+  esac
+done"#
+        ),
+    );
+
+    let mut other = None;
+    let (result, read) = build_between(&helper, &mine, "main.typ", &HashMap::new(), false, || {
+        let (helper, theirs) = (helper.clone(), theirs.clone());
+        other = Some(std::thread::spawn(move || compile(&helper, &theirs)));
+        // Long enough for that compile to finish, were the helper free.
+        std::thread::sleep(Duration::from_millis(500));
+    })
+    .unwrap();
+    assert!(result.success);
+    assert_eq!(read, Some(table));
+    assert!(other.unwrap().join().unwrap().success);
+    stop();
 }
