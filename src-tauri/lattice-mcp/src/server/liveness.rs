@@ -51,7 +51,7 @@ pub enum Beat {
 }
 
 /// One connection's standing, from its `notifications/initialized` on.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Pulse {
     /// It has answered a ping, so its silence means something.
     proven: bool,
