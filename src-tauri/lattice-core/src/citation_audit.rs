@@ -25,6 +25,7 @@ use std::fs;
 use std::path::Path;
 
 mod apply;
+mod authors;
 mod batch;
 mod bibcite;
 mod bibtex;
@@ -61,6 +62,7 @@ pub(crate) fn prepare_supplied(raw: &str) -> String {
 pub use scan::scan;
 // The stages share these through `use super::*`.
 use apply::registered_entry;
+use authors::*;
 use bibcite::*;
 use bibtex::*;
 use identity::*;
