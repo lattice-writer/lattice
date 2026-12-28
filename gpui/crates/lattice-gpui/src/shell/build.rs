@@ -535,11 +535,14 @@ impl Shell {
                     }
                 });
                 if wrote_pdf {
-                    if typst::replaces_table(&result.root_document, result.success, rewritten) {
-                        let root = project.read(cx).root();
-                        let pdf = root.join(&result.root_document).with_extension("pdf");
-                        self.keep_scroll_table(pdf, pdf_digest.as_deref(), scroll, cx);
-                    }
+                    self.keep_scroll_table(
+                        &result.root_document,
+                        result.success,
+                        rewritten,
+                        pdf_digest.as_deref(),
+                        scroll,
+                        cx,
+                    );
                     self.read_compounds(
                         result.root_document.clone(),
                         result.aux_folder.clone(),

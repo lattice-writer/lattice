@@ -1,5 +1,6 @@
 use std::{
     os::unix::fs::PermissionsExt as _,
+    sync::TryLockError,
     time::{Duration, Instant},
 };
 
@@ -159,26 +160,26 @@ fn a_hung_helper_is_killed_and_stop_never_waits() {
 }
 
 /// The approved plan's rule that a table answers only for the PDF its compile
-/// wrote: the helper keeps one document, so another window's compile waits
-/// until this one's table is read.
+/// wrote: the helper keeps one document, so it stays held, against another
+/// window's compile, until this one's table is read.
 #[test]
-fn another_projects_compile_cannot_come_between_a_compile_and_its_table() {
+fn the_helper_is_held_from_a_compile_until_its_table_is_read() {
     let _turn = HELPER.lock().unwrap_or_else(PoisonError::into_inner);
     let dir = tempfile::tempdir().unwrap();
-    let (mine, theirs) = (dir.path().join("mine"), dir.path().join("theirs"));
     let file = TypesetFile {
         path: "main.typ".into(),
         text: "Text.\n".into(),
         includes: Vec::new(),
     };
-    let mark = TypesetMark {
+    // A line set at one spot has no width to scroll by.
+    let marks = [72.0, 96.0].map(|x| TypesetMark {
         file: 0,
         line: 1,
         page: 1,
-        x: 72.0,
+        x,
         y: 96.0,
-    };
-    let table = ScrollMap::typeset(&[file], 0, &[mark], 1).unwrap();
+    });
+    let table = ScrollMap::typeset(&[file], 0, &marks, 1).unwrap();
     let hello = serde_json::to_string(&Hello {
         protocol: PROTOCOL,
         version: "test".into(),
@@ -191,34 +192,29 @@ fn another_projects_compile_cannot_come_between_a_compile_and_its_table() {
     })
     .unwrap();
     let answer = serde_json::to_string(&TableAnswer::To(table.clone())).unwrap();
-    let gone = serde_json::to_string(&TableAnswer::NotCompiled).unwrap();
-    // Like the real helper, it has a table only for the root it compiled last.
     let helper = script(
         dir.path(),
-        "keeping",
+        "tabled",
         &format!(
-            r#"echo '{hello}'
-while IFS= read -r line; do
-  root=${{line#*'"root":"'}}
-  root=${{root%%'"'*}}
-  case $line in
-    '{{"compile"'*) kept=$root; echo '{reply}' ;;
-    *) if [ "$root" = "$kept" ]; then echo '{answer}'; else echo '{gone}'; fi ;;
-  esac
-done"#
+            "echo '{hello}'\nread line\necho '{reply}'\nread line\necho '{answer}'\nexec sleep 600"
         ),
     );
 
-    let mut other = None;
-    let (result, read) = build_between(&helper, &mine, "main.typ", &HashMap::new(), false, || {
-        let (helper, theirs) = (helper.clone(), theirs.clone());
-        other = Some(std::thread::spawn(move || compile(&helper, &theirs)));
-        // Long enough for that compile to finish, were the helper free.
-        std::thread::sleep(Duration::from_millis(500));
-    })
+    let mut held = false;
+    let (result, read) = build_between(
+        &helper,
+        dir.path(),
+        "main.typ",
+        &HashMap::new(),
+        false,
+        || held = matches!(RUNNING.try_lock(), Err(TryLockError::WouldBlock)),
+    )
     .unwrap();
+    assert!(
+        held,
+        "the helper was free between the compile and its table"
+    );
     assert!(result.success);
     assert_eq!(read, Some(table));
-    assert!(other.unwrap().join().unwrap().success);
     stop();
 }

@@ -120,11 +120,53 @@ struct KeptCarry {
     carry: Arc<Carry>,
 }
 
+/// The tables held to scroll by, the newest first: the next compile's is in
+/// before its PDF is shown.
+#[derive(Default)]
+struct Tables(Vec<Arc<Table>>);
+
+impl Tables {
+    /// A build of `document` left the PDF at `pdf`: hold its table, which may
+    /// be none, in place of anything held for the same bytes. A restated
+    /// LaTeX failure leaves the PDF before it, which keeps its table. Typst
+    /// writes a PDF only when it succeeds, whatever `rewritten` says of a
+    /// file that had no fingerprint before the build. Says whether the build
+    /// had a say.
+    fn built(
+        &mut self,
+        document: &str,
+        success: bool,
+        rewritten: bool,
+        pdf: &Path,
+        digest: Option<&str>,
+        table: Option<Table>,
+    ) -> bool {
+        let Some(digest) = digest else {
+            return false;
+        };
+        if !(success || (rewritten && !is_typst_path(document))) {
+            return false;
+        }
+        self.0
+            .retain(|held| (held.pdf.as_path(), held.digest.as_str()) != (pdf, digest));
+        if let Some(table) = table {
+            self.0.insert(0, Arc::new(table));
+            self.0.truncate(2);
+        }
+        true
+    }
+
+    fn of(&self, pdf: &Path, digest: &str) -> Option<Arc<Table>> {
+        let mut held = self.0.iter();
+        held.find(|table| table.pdf == pdf && table.digest == digest)
+            .cloned()
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct ScrollSync {
     follow: Follow,
-    /// The newest first: the next compile's is in before its PDF is shown.
-    tables: Vec<Arc<Table>>,
+    tables: Tables,
     /// The last carry worked out.
     carry: Option<KeptCarry>,
     /// The wait before the source changes file; dropping it calls that off.
@@ -180,24 +222,24 @@ impl Shell {
         Buffers(open)
     }
 
-    /// A compile wrote `pdf`: keep what it left to scroll by, which may be
-    /// nothing, in place of anything held for the same bytes.
+    /// A build of `document` left a PDF: [`Tables::built`], and what follows
+    /// from it on screen.
     pub(super) fn keep_scroll_table(
         &mut self,
-        pdf: PathBuf,
+        document: &str,
+        success: bool,
+        rewritten: bool,
         digest: Option<&str>,
         table: Option<Table>,
         cx: &mut Context<Self>,
     ) {
-        let Some(digest) = digest else {
+        let Some(pdf) = (self.root(cx)).map(|root| root.join(document).with_extension("pdf"))
+        else {
             return;
         };
-        let sync = self.parts.get_mut::<ScrollSync>();
-        sync.tables
-            .retain(|held| (held.pdf.as_path(), held.digest.as_str()) != (&pdf, digest));
-        if let Some(table) = table {
-            sync.tables.insert(0, Arc::new(table));
-            sync.tables.truncate(2);
+        let tables = &mut self.parts.get_mut::<ScrollSync>().tables;
+        if !tables.built(document, success, rewritten, &pdf, digest, table) {
+            return;
         }
         // Neither pane moves for a table: what was under way was read from the
         // one before.
@@ -221,11 +263,7 @@ impl Shell {
     fn scroll_table(&self, cx: &App) -> Option<Arc<Table>> {
         let view = self.pdf.read(cx).docked_view().read(cx);
         let (pdf, digest) = view.shown()?;
-        let tables = &self.parts.get::<ScrollSync>().tables;
-        tables
-            .iter()
-            .find(|table| table.pdf == pdf && table.digest == digest)
-            .cloned()
+        self.parts.get::<ScrollSync>().tables.of(pdf, &digest)
     }
 
     fn offer_scroll_sync(&mut self, cx: &mut Context<Self>) {
@@ -520,5 +558,54 @@ impl Shell {
             }
         });
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lattice_core::latex::{TypesetFile, TypesetMark};
+
+    use super::*;
+
+    /// The approved plan keeps the last table through a failed compile, and a
+    /// table answers only for the compile that wrote its PDF.
+    #[test]
+    fn a_table_outlives_a_failed_compile_and_not_a_newer_one() {
+        let pdf = Path::new("/paper/book.pdf");
+        let file = TypesetFile {
+            path: "book.typ".into(),
+            text: "Text.\n".into(),
+            includes: Vec::new(),
+        };
+        let marks = [72.0, 96.0].map(|x| TypesetMark {
+            file: 0,
+            line: 1,
+            page: 1,
+            x,
+            y: 96.0,
+        });
+        let table = || Table {
+            pdf: pdf.to_path_buf(),
+            digest: "first".into(),
+            map: ScrollMap::typeset(std::slice::from_ref(&file), 0, &marks, 1).unwrap(),
+            buffers: Buffers(HashMap::new()),
+        };
+        let mut tables = Tables::default();
+        tables.built("book.typ", true, true, pdf, Some("first"), Some(table()));
+
+        // Failed, over a PDF the build had no fingerprint of.
+        tables.built("book.typ", false, true, pdf, Some("first"), None);
+        assert!(tables.of(pdf, "first").is_some());
+
+        // Written again with the same bytes, and no table came with it.
+        tables.built("book.typ", true, false, pdf, Some("first"), None);
+        assert!(tables.of(pdf, "first").is_none());
+
+        // LaTeX writes a PDF past its errors.
+        tables.built("book.tex", true, true, pdf, Some("first"), Some(table()));
+        tables.built("book.tex", false, false, pdf, Some("first"), None);
+        assert!(tables.of(pdf, "first").is_some());
+        tables.built("book.tex", false, true, pdf, Some("first"), None);
+        assert!(tables.of(pdf, "first").is_none());
     }
 }
