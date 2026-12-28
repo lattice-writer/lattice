@@ -11,9 +11,9 @@ import type { Editor } from "@tiptap/core";
 import { Fragment, type Node as PmNode } from "@tiptap/pm/model";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../../components/ui/dropdown-menu";
-import { isContainer } from "../block-move";
+import { isFrontmatter } from "../block-move";
+import { emptiedRange, isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
-import { emptiedRange } from "../list-relocate";
 import { TOOLBAR_BLOCK_TYPES } from "./selection-toolbar-items";
 import { turnBlockInto } from "./selection-toolbar";
 
@@ -106,7 +106,7 @@ export function BlockMenu({ editor, position, anchor, container, onClose }: {
           ))
           : (
             <>
-              <DropdownMenuItem onSelect={() => duplicateAt(editor, position)}>{t`Duplicate`}</DropdownMenuItem>
+              {!isFrontmatter(node) && <DropdownMenuItem onSelect={() => duplicateAt(editor, position)}>{t`Duplicate`}</DropdownMenuItem>}
               {changesType(node) && (
                 <DropdownMenuItem
                   onSelect={(event) => {

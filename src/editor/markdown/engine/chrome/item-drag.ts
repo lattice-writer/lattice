@@ -42,9 +42,7 @@ export function blockDragTarget(view: EditorView, position: number): DragTarget 
 /** An image alone on its line is dragged as that block; one among text leaves the line. */
 export function imageDragTarget(view: EditorView, position: number): DragTarget | null {
   const $at = view.state.doc.resolve(position);
-  // A table cell keeps its line, so its image leaves it as one among text does.
-  const alone = $at.parent.type.name === "paragraph" && $at.parent.childCount === 1 && !["tableCell", "tableHeader"].includes($at.node($at.depth - 1).type.name);
-  if (alone) return blockDragTarget(view, $at.before());
+  if ($at.parent.type.name === "paragraph" && $at.parent.childCount === 1) return blockDragTarget(view, $at.before());
   const element = view.nodeDOM(position);
   return element instanceof HTMLElement ? { element, position, kind: "image" } : null;
 }

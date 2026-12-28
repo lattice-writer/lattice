@@ -13,15 +13,8 @@ import { canJoin } from "@tiptap/pm/transform";
 import { selectBlocks } from "./block-selection";
 import { selectedGroup } from "./block-moves";
 import { isList, listFoldsKey, type FoldMeta } from "./list-fold-model";
-import { emptiedRange, fittingType, relocateItems, widen, type Destination } from "./list-relocate";
-
-/** The components whose body is ordinary blocks, which the controls and a drag may enter. */
-// eslint-disable-next-line lingui/no-unlocalized-strings -- component names
-const OPEN_COMPONENTS = new Set(["Callout", "Accordion", "details"]);
-
-/** Whether `node` is a quote, callout or fold: a block holding blocks of its own. */
-export const isContainer = (node: PmNode): boolean => node.type.name === "blockquote"
-  || (node.type.name === "latticeComponent" && OPEN_COMPONENTS.has(String(node.attrs.name)));
+import { emptiedRange } from "./containers";
+import { fittingType, relocateItems, widen, type Destination } from "./list-relocate";
 
 /** Frontmatter is frontmatter only as the file's first bytes, so it stays there and nothing goes above it. */
 export const isFrontmatter = (node: PmNode | null): boolean => node?.type.name === "latticeRawBlock" && node.attrs.kind === "frontmatter";
@@ -55,8 +48,13 @@ const childrenOf = (parent: PmNode, first: number, last: number) => {
   return nodes;
 };
 
-/** Whether Markdown reads the two lists as one kind when they stand side by side: a checklist is a bulleted list. */
-export const sameListKind = (a: PmNode, b: PmNode): boolean => (a.type.name === "orderedList") === (b.type.name === "orderedList");
+/**
+ * Whether Markdown reads the two lists as one when they stand side by side: the
+ * same bullet or number delimiter; a checklist is a bulleted list.
+ */
+export const sameListKind = (a: PmNode, b: PmNode): boolean => a.type.name === "orderedList"
+  ? b.type.name === "orderedList" && a.attrs.delimiter === b.attrs.delimiter
+  : b.type.name !== "orderedList" && a.attrs.bullet === b.attrs.bullet;
 
 /** Two lists of one kind that a move left side by side read as one list in Markdown, so they become one. */
 function joinListsAt(transaction: Transaction, pos: number): void {
@@ -86,8 +84,15 @@ export function moveRun(state: EditorState, run: Run, drop: Drop): Transaction |
     const list = !items && nodes.length === 1 && isList(nodes[0]!) ? nodes[0]! : null;
     if (!items && !list) return null;
     const moved = list ? { listPos: run.from, first: 0, last: list.childCount - 1 } : { listPos: $from.before(), first: run.first, last: run.last };
+    const source = doc.nodeAt(moved.listPos)!;
     const transaction = relocateItems(state, moved, drop, true);
-    return transaction && transaction.setMeta(BLOCK_MOVE, list ? childrenOf(list, 0, list.childCount - 1) : nodes);
+    if (!transaction) return null;
+    // A list that left whole may have stood between two of one kind.
+    if (moved.first === 0 && moved.last === source.childCount - 1) {
+      const gone = emptiedRange(doc, moved.listPos, moved.listPos + source.nodeSize);
+      joinListsAt(transaction, transaction.mapping.map(gone.from));
+    }
+    return transaction.setMeta(BLOCK_MOVE, list ? childrenOf(list, 0, list.childCount - 1) : nodes);
   }
   const listPos = items ? $from.before() : -1;
   const whole = items && run.first === 0 && run.last === parent.childCount - 1;
@@ -102,9 +107,11 @@ export function moveRun(state: EditorState, run: Run, drop: Drop): Transaction |
   const $drop = doc.resolve(drop.pos);
   if (!$drop.parent.canReplace($drop.index(), $drop.index(), content)) return null;
   const $out = doc.resolve(out.from);
-  const removed = whole || widened ? 1 : nodes.length;
-  if (!$out.parent.canReplace($out.index(), $out.index() + removed, Fragment.empty)) return null;
-  const transaction = state.tr.delete(out.from, out.to);
+  const past = $out.index() + (whole || widened ? 1 : nodes.length);
+  // A block that was all a footnote held leaves it an empty line, so its mark still has a note.
+  const left = $out.parent.canReplace($out.index(), past, Fragment.empty) ? Fragment.empty : Fragment.from(state.schema.nodes.paragraph!.create());
+  if (!$out.parent.canReplace($out.index(), past, left)) return null;
+  const transaction = state.tr.replaceWith(out.from, out.to, left);
   const at = transaction.mapping.map(drop.pos, 1);
   transaction.insert(at, content);
   const inside = items ? at + 1 : at;

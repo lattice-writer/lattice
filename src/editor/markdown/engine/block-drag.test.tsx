@@ -129,7 +129,31 @@ describe("where a dragged block lands", () => {
     const { doc } = surface().editor.state;
     expect(doc.child(0).firstChild?.type.name).toBe("image");
     expect(doc.child(2).type.name).toBe("table");
+    expect(doc.child(2).childCount).toBe(2);
+    expect(doc.child(2).child(1).childCount).toBe(1);
     expect(doc.child(2).textContent).toBe("head");
+  });
+
+  it("leaves a footnote its label when its only image is dragged out", async () => {
+    const onChange = renderEditor("First[^a]\n\n[^a]: ![A plot](plot.png)");
+    const blocks = place();
+    dragTo(await imageFrame(blocks[1]!), { clientX: 150, clientY: 150 }, { clientX: 150, clientY: 92 });
+    await waitFor(() => expect(onChange.mock.lastCall?.[0]).toMatch(/^!\[A plot\]\(plot\.png\)\n\nFirst\[\^a\]\n\n\[\^a\]:/));
+  });
+
+  it("offers frontmatter no other place and no duplicate", async () => {
+    const onChange = renderEditor("---\ntitle: x\n---\n\nFirst\n\nSecond");
+    place();
+    const grip = await gripAt(110);
+    fireEvent.pointerDown(grip, { button: 0, clientX: 60, clientY: 110 });
+    fireEvent.pointerMove(window, { clientX: 60, clientY: 208, buttons: 1 });
+    expect(document.querySelector<HTMLElement>(".lx-md-drop-line")!.hidden).toBe(true);
+    fireEvent.pointerUp(window, { clientX: 60, clientY: 208 });
+    expect(onChange).not.toHaveBeenCalled();
+    pressGrip(await gripAt(110));
+    await screen.findByRole("menu");
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Duplicate" })).toBeNull();
   });
 
   it("keeps a numbered list its own list when dropped beside a bulleted one", async () => {
@@ -239,7 +263,7 @@ describe("giving a drag up", () => {
     const blocks = place();
     fireEvent.pointerDown(await imageFrame(blocks[1]!), { button: 0, clientX: 150, clientY: 150, ...press });
     fireEvent.pointerMove(window, { clientX: 150, clientY: 92, buttons });
-    expect(document.querySelector(".lx-md-drag-ghost, .lx-md-drop-line")?.matches(".lx-md-drag-ghost") ?? false).toBe(false);
+    expect(document.querySelector(".lx-md-drag-ghost")).toBeNull();
     fireEvent.pointerUp(window, { clientX: 150, clientY: 92 });
     expect(surface().editor.state.doc.child(0).textContent).toBe("First");
   });

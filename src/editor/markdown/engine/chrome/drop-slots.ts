@@ -8,7 +8,8 @@
  */
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
-import { isContainer, isFrontmatter, sameListKind, type Drop, type Run } from "../block-move";
+import { isFrontmatter, sameListKind, type Drop, type Run } from "../block-move";
+import { isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
 import { dropOptions, listRows, rootListPositions, type Destination } from "../list-relocate";
 import { zoomedPos } from "../list-zoom";
@@ -40,6 +41,8 @@ const shownBox = (view: EditorView, pos: number): DOMRect | null => {
  */
 export function gapSlots(view: EditorView, moved: Run, list: PmNode | null): Slot[] {
   const slots: Slot[] = [];
+  // Frontmatter has no other place, so its drag shows none.
+  if (isFrontmatter(view.state.doc.nodeAt(moved.from))) return slots;
   const surface = view.dom.getBoundingClientRect();
   const style = getComputedStyle(view.dom);
   const page = { left: surface.left + (parseFloat(style.paddingLeft) || 0), right: surface.right - (parseFloat(style.paddingRight) || 0) };

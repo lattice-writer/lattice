@@ -10,7 +10,7 @@
  */
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { isContainer } from "../block-move";
+import { isContainer } from "../containers";
 import { isItem, isList } from "../list-fold-model";
 import { zoomedPos } from "../list-zoom";
 import { drawsMarker } from "../task-markers";

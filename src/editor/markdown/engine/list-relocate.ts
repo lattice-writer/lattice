@@ -10,6 +10,7 @@
 import { Fragment, type Node as PmNode, type NodeType } from "@tiptap/pm/model";
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { BlockSelection, selectBlocks } from "./block-selection";
+import { emptiedRange } from "./containers";
 import { isItem, isList, listFoldsKey, type FoldMeta } from "./list-fold-model";
 
 const boxed = (items: Fragment) => {
@@ -130,17 +131,6 @@ export function dropOptions(rows: readonly Row[], moved: { from: number; to: num
     boundaries.push({ row: at, previous: before, levels });
   }
   return boundaries;
-}
-
-/** `from`…`to`, widened over every quote, callout or list that taking it out would leave empty. */
-export function emptiedRange(doc: PmNode, from: number, to: number): { from: number; to: number } {
-  let $from = doc.resolve(from);
-  while ($from.depth > 0 && from === $from.start() && to === $from.end() && !$from.parent.canReplace(0, $from.parent.childCount, Fragment.empty)) {
-    from = $from.before();
-    to = $from.after();
-    $from = doc.resolve(from);
-  }
-  return { from, to };
 }
 
 /**

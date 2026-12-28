@@ -69,9 +69,25 @@ const SOURCE = [
   "",
   "- [ ] pi boxed",
   "",
+  "chi middle",
+  "",
+  "- upsilon",
+  "",
+  "1. psi",
+  "",
+  "- omega",
+  "",
+  "phi middle",
+  "",
+  "- beth",
+  "",
+  "gimel between",
+  "",
+  "* daleth",
+  "",
 ].join("\n");
 
-const WORDS = ["Title", "Intro", "alpha", "beta", "gamma", "gammamore", "quoted", "second", "Name", "delta", "frameone", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "sigma", "tau", "lambda", "mu", "nu", "omicron", "pi"];
+const WORDS = ["Title", "Intro", "alpha", "beta", "gamma", "gammamore", "quoted", "second", "Name", "delta", "frameone", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "sigma", "tau", "lambda", "mu", "nu", "omicron", "pi", "chi", "upsilon", "psi", "omega", "phi", "beth", "gimel", "daleth"];
 
 const wordsIn = (text: string) => WORDS.filter((word) => new RegExp(`(^|[^A-Za-z])${word}(?![A-Za-z])`).test(text));
 /** A line without its place: quote markers, indentation and a list marker. */
