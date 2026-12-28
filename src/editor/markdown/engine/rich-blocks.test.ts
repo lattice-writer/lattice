@@ -380,6 +380,26 @@ describe("images (R-BLK-3, R-FMT-7, R-RT-12k)", () => {
       .toBe("<img src=\"figures/plot.png\" alt=\"Plot\" align=\"right\" />");
   });
 
+  it.each([
+    [
+      "a linked badge",
+      "[![CI](https://x/ci.svg?branch=main&style=flat)](https://x/ci)",
+      "[<img src=\"https://x/ci.svg?branch=main&amp;style=flat\" alt=\"CI\" width={120} />](https://x/ci)",
+    ],
+    [
+      "quotes and line breaks",
+      "![Editor & \"builds\"\nsettings](a.png)",
+      "<img src=\"a.png\" alt=\"Editor &amp; &quot;builds&quot;&#10;settings\" width={120} />",
+    ],
+    [
+      "a pipe in a table cell",
+      "| ![a\\|b](a.png) |\n| --- |",
+      "| <img src=\"a.png\" alt=\"a&#124;b\" width={120} /> |\n| --- |",
+    ],
+  ])("writes a resized image as HTML that reads back as the image: %s", (_, text, expected) => {
+    expect(edited(text, setAttrs(isType("image"), { width: 120 }))).toBe(expected);
+  });
+
   it("keeps an image's source-sensitive syntax when its paragraph is edited", () => {
     const text = "Before ![Plot](<../figures/my plot.png> \"Results\") after";
     expect(edited(text, insertBefore("Before ", "Updated "))).toBe(`Updated ${text}`);

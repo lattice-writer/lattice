@@ -9,7 +9,7 @@ import type { Mark as PmMark, Node as PmNode } from "@tiptap/pm/model";
 import { TableMap } from "@tiptap/pm/tables";
 import { closeColorSpan, foregroundColor, spanColor } from "./inline-color";
 import { UPPERCASE_CHECK, type LatticeNodeStyle } from "./markdown-syntax";
-import { imageKey } from "./html-image";
+import { imageKey, writeImageTag } from "./html-image";
 import { INLINE_HTML_TAGS } from "./inline-syntax";
 import { citationKey, displayMathTex, SINGLE_LINE_DISPLAY } from "./markdown-to-document";
 import { writeOpenTag, type ComponentProp } from "./mdx-components";
@@ -306,7 +306,7 @@ function image(attrs: Record<string, unknown>): MdNode {
   if (attrs.title) props.push({ name: "title", kind: "string", value: String(attrs.title) });
   if (width != null) props.push({ name: "width", kind: "number", value: width });
   if (attrs.align) props.push({ name: "align", kind: "string", value: String(attrs.align) });
-  return { type: "latticeRaw", value: writeOpenTag("img", props, true) };
+  return { type: "latticeRaw", value: writeImageTag(props) };
 }
 
 /**

@@ -4,7 +4,7 @@
  * Clean implementation for Lattice; spec: docs/visual-editor-spec.md.
  */
 import type { JSONContent } from "@tiptap/core";
-import { readOpenTag } from "./mdx-components";
+import { readOpenTag, type ComponentProp } from "./mdx-components";
 
 const IMAGE_PROPS = new Set(["src", "alt", "title", "width", "align"]);
 
@@ -12,6 +12,22 @@ const IMAGE_PROPS = new Set(["src", "alt", "title", "width", "align"]);
 export const imageKey = (attrs: { src?: unknown; alt?: unknown; title?: unknown; width?: unknown; align?: unknown }) => JSON.stringify([
   attrs.src ?? "", attrs.alt || null, attrs.title || null, attrs.width ?? null, attrs.align ?? null,
 ]);
+
+/**
+ * `<img>` is HTML, so a string stays a quoted attribute with character
+ * references: CommonMark takes a component's `{"…"}` spelling for text. `|` is
+ * a reference too, or it would split a table cell.
+ */
+const attributeValue = (value: string) => value.replace(/[&"|\n\r]/g, (char) => (
+  char === "&" ? "&amp;" : char === "\"" ? "&quot;" : `&#${char.charCodeAt(0)};`
+));
+
+export function writeImageTag(props: readonly ComponentProp[]): string {
+  const attributes = props.map((prop) => (
+    prop.kind === "number" ? `${prop.name}={${prop.value}}` : `${prop.name}="${attributeValue(String(prop.value))}"`
+  ));
+  return `<img ${attributes.join(" ")} />`;
+}
 
 /**
  * An HTML `<img>` with only the attributes Lattice writes (`src`, `alt`,

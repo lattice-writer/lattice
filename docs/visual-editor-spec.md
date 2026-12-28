@@ -1233,6 +1233,9 @@ a byte-preserved block.
 image writes an HTML `<img>` element:
 - src, alt and title are carried over;
 - width is written as an integer JSX expression; height is never written;
+- every other value is a quoted HTML attribute, with `&`, `"`, `|` and line breaks written as
+  character references; R-FMT-5's JSX expression string is for components only, because Markdown
+  reads an `<img>` holding one as text;
 - alignment is written as `align="…"`;
 - no internal-only attributes (such as a source-URL cache) are written.
 
@@ -2058,7 +2061,8 @@ Cite: `src-tauri/lattice-core/src/papers/markdown.rs:199-276,278-290,427-469`; `
 **11.5 Images (E/T/H/C).**
 - Markdown images: `![alt](src)`, `![alt](src "title")`, and an angle-bracket destination.
 - HTML images: `<img src="…" />` with optional `alt="…"`, `title="…"`, `width={N}` and
-  `align="…"`, where N is an integer JSX expression. There is never a height.
+  `align="…"`, where N is an integer JSX expression. There is never a height. String values are
+  quoted, with character references where needed (`src="a.svg?x=1&amp;y=2"`).
 - The converter replaces unrendered source images with a quoted placeholder:
   `> **Figure:** <caption>`, or `> **Figure unavailable in source conversion.**` when there is no
   caption.
