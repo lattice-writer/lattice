@@ -2,11 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type * as Y from "yjs";
-import type { LatticeSpreadsheetFile, SpreadsheetCellData, SpreadsheetWorkbookData } from "./spreadsheet-types";
-
-type CellValues = Record<string, Record<string, SpreadsheetCellData | null>>;
-type MockCommand = { id: string; type: number; params?: { unitId?: string; subUnitId?: string; cellValue?: CellValues } };
-type MockMenuItem = { id: string; title: string; tooltip?: string; icon?: string; action: () => void; order?: number };
+import type { LatticeSpreadsheetFile, SpreadsheetWorkbookData } from "./spreadsheet-types";
+import { clone, makeApi, type CellValues, type MockApi, type MockMenuItem, type MockWorkbook } from "./spreadsheet-univer-test-utils";
 
 const univerMock = vi.hoisted(() => ({
   uiPlugin: class MockUniverUIPlugin {},
@@ -22,100 +19,6 @@ const univerMock = vi.hoisted(() => ({
 const tauriMock = vi.hoisted(() => ({ invoke: vi.fn(), save: vi.fn() }));
 /** Each mounted editor's workbook document, by path, as the Agent tools see it. */
 const sheetDocs = vi.hoisted(() => new Map<string, Y.Doc>());
-
-type MockRange = ReturnType<typeof mockRange>;
-type MockWorkbook = ReturnType<typeof makeWorkbook>;
-type MockApi = ReturnType<typeof makeApi>;
-
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}
-
-function mockRange(notation: string) {
-  return {
-    getA1Notation: () => notation,
-    activate: vi.fn(),
-    activateAsCurrentCell: vi.fn(),
-  };
-}
-
-function makeSheet(snapshot: SpreadsheetWorkbookData, sheetId: string) {
-  const sheet = () => snapshot.sheets[sheetId];
-  const activeRange = mockRange("B2:C3");
-  const activeCell = mockRange("B2");
-  return {
-    getSheetId: () => sheetId,
-    getActiveRange: () => activeRange,
-    getActiveCell: () => activeCell,
-    getRange: (rowOrNotation: number | string, column?: number): MockRange =>
-      mockRange(typeof rowOrNotation === "string" ? rowOrNotation : `${rowOrNotation}:${String(column)}`),
-    getSheet: () => ({
-      getCellRaw: (row: number, column: number) => sheet().cellData[row]?.[column] ?? null,
-      getScrollLeftTopFromSnapshot: () => ({ scrollTop: sheet().scrollTop, scrollLeft: sheet().scrollLeft }),
-    }),
-    getZoom: () => sheet().zoomRatio,
-    setDefaultStyle: vi.fn((style: Record<string, unknown>) => { sheet().defaultStyle = clone(style); }),
-  };
-}
-
-function makeWorkbook(data: SpreadsheetWorkbookData) {
-  const snapshot = clone(data);
-  const sheets = new Map(snapshot.sheetOrder.map((sheetId) => [sheetId, makeSheet(snapshot, sheetId)]));
-  const sheet = sheets.get(snapshot.sheetOrder[0])!;
-  let activeSheet = sheet;
-  const workbook = {
-    data: snapshot,
-    sheet,
-    getId: () => snapshot.id,
-    save: vi.fn(() => clone(snapshot)),
-    getActiveSheet: () => activeSheet,
-    getSheets: () => [...sheets.values()],
-    getSheetBySheetId: (id: string) => sheets.get(id) ?? null,
-    setActiveSheet: vi.fn((next: typeof sheet) => (activeSheet = next)),
-  };
-  univerMock.workbooks.push(workbook);
-  return workbook;
-}
-
-function makeApi() {
-  let active: MockWorkbook | null = null;
-  const api = {
-    Event: Object.fromEntries(["SelectionChanged", "CellPointerMove", "SheetEditStarted", "SheetEditEnded", "ActiveSheetChanged"].map((name) => [name, name])),
-    commandListener: undefined as ((command: MockCommand, options?: Record<string, unknown>) => void) | undefined,
-    beforeListener: undefined as ((command: MockCommand) => void) | undefined,
-    onBeforeCommandExecute: (listener: (command: MockCommand) => void) => {
-      api.beforeListener = listener;
-      return { dispose: () => { if (api.beforeListener === listener) api.beforeListener = undefined; } };
-    },
-    createWorkbook: (data: SpreadsheetWorkbookData) => (active = makeWorkbook(data)),
-    disposeUnit: vi.fn(() => { active = null; }),
-    onCommandExecuted: (listener: (command: MockCommand, options?: Record<string, unknown>) => void) => {
-      api.commandListener = listener;
-      return { dispose: () => { if (api.commandListener === listener) api.commandListener = undefined; } };
-    },
-    addEvent: () => ({ dispose: vi.fn() }),
-    syncExecuteCommand: vi.fn((command: string, params: { subUnitId: string; cellValue: CellValues }) => {
-      if (!active) return false;
-      api.beforeListener?.({ id: command, type: 2, params });
-      const cells = active.data.sheets[params.subUnitId].cellData;
-      for (const [row, columns] of Object.entries(params.cellValue)) {
-        for (const [column, value] of Object.entries(columns)) {
-          if (value === null) delete cells[Number(row)]?.[Number(column)];
-          else (cells[Number(row)] ??= {})[Number(column)] = clone(value);
-        }
-      }
-      return true;
-    }),
-    getActiveWorkbook: () => active,
-    createMenu: (item: MockMenuItem) => {
-      const menu: { item: MockMenuItem; path?: string } = { item };
-      univerMock.menus.push(menu);
-      return { id: item.id, appendTo: (path: string) => { menu.path = path; } };
-    },
-  };
-  univerMock.api = api;
-  return api;
-}
 
 vi.mock("@univerjs/core", () => ({
   BorderStyleTypes: { THIN: 1 },
@@ -146,7 +49,7 @@ vi.mock("@univerjs/core", () => ({
 }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauriMock.invoke }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: tauriMock.save }));
-vi.mock("@univerjs/core/facade", () => ({ FUniver: { newAPI: () => makeApi() } }));
+vi.mock("@univerjs/core/facade", () => ({ FUniver: { newAPI: () => makeApi(univerMock) } }));
 vi.mock("@univerjs/engine-render", () => ({
   IRenderManagerService: Symbol("IRenderManagerService"),
   SHEET_VIEWPORT_KEY: { VIEW_MAIN: "viewMain" },
